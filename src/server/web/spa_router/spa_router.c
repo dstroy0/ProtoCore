@@ -22,10 +22,10 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_spa_router_has_extension(const uint8_t *work);
-void protocore_spa_router_route(const uint8_t *work);
+void protocore_spa_router_has_extension(const embed_u8 *work);
+void protocore_spa_router_route(const embed_u8 *work);
 
-void protocore_spa_router_has_extension(const uint8_t *work)
+void protocore_spa_router_has_extension(const embed_u8 *work)
 {
     (void)work;
     const char *path = SpaRouterV.has_extension_args.path;
@@ -50,7 +50,7 @@ void protocore_spa_router_has_extension(const uint8_t *work)
         }
         seg = slash + 1;
     }
-    const char *dot = NULL;
+    const char *dot = EMBED_NULL;
     const char *q = seg;
     for (embed_word i = 0; i < n; ++i)
     {
@@ -66,7 +66,7 @@ void protocore_spa_router_has_extension(const uint8_t *work)
     SpaRouterV.ok = dot && dot != seg && dot[1] != '\0';
 }
 
-void protocore_spa_router_route(const uint8_t *work)
+void protocore_spa_router_route(const embed_u8 *work)
 {
     (void)work;
     const char *path = SpaRouterV.route_args.path;
@@ -93,7 +93,7 @@ void protocore_spa_router_route(const uint8_t *work)
     SpaRouterV.action = SpaRouterV.ok ? PROTOCORE_SPA_SERVE_FILE : PROTOCORE_SPA_SERVE_SHELL;
 }
 
-void protocore_spa_router_route_ex(const uint8_t *work)
+void protocore_spa_router_route_ex(const embed_u8 *work)
 {
     (void)work;
     const char *path = SpaRouterV.route_ex_args.path;
@@ -102,7 +102,7 @@ void protocore_spa_router_route_ex(const uint8_t *work)
     if (!ctx)
     {
         SpaRouterV.route_args.path = path;
-        SpaRouterV.route_args.api_prefix = NULL;
+        SpaRouterV.route_args.api_prefix = EMBED_NULL;
         protocore_spa_router_route(work);
         return;
     }
@@ -131,7 +131,7 @@ void protocore_spa_router_route_ex(const uint8_t *work)
 // Conditional UI streaming
 // ---------------------------------------------------------------------------
 
-void protocore_spa_router_ui_stream_begin(const uint8_t *work)
+void protocore_spa_router_ui_stream_begin(const embed_u8 *work)
 {
     (void)work;
     protocore_ui_stream *s = SpaRouterV.ui_stream_begin_args.s;
@@ -151,7 +151,7 @@ void protocore_spa_router_ui_stream_begin(const uint8_t *work)
     s->done = (s->count == 0);
 }
 
-void protocore_spa_router_ui_stream_next(const uint8_t *work)
+void protocore_spa_router_ui_stream_next(const embed_u8 *work)
 {
     (void)work;
     protocore_ui_stream *s = SpaRouterV.ui_stream_next_args.s;
@@ -199,7 +199,7 @@ void protocore_spa_router_ui_stream_next(const uint8_t *work)
     SpaRouterV.n = written;
 }
 
-void protocore_spa_router_ui_stream_done(const uint8_t *work)
+void protocore_spa_router_ui_stream_done(const embed_u8 *work)
 {
     (void)work;
     const protocore_ui_stream *s = SpaRouterV.ui_stream_done_args.s;

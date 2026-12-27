@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the sample aggregators (services/iot/telemetry/telemetry.h).
@@ -15,7 +15,7 @@
 
 #include <unity.h>
 
-static uint8_t telemetry_work[16]; // the borrow an entry takes; Telemetry never reads it
+static embed_u8 telemetry_work[16]; // the borrow an entry takes; Telemetry never reads it
 
 void setUp(void)
 {
@@ -29,7 +29,7 @@ static float g_buf[8];
 static TelemetryRate g_r;
 static TelemetryTotalizer g_t;
 
-static void window_init(uint16_t cap)
+static void window_init(embed_u16 cap)
 {
     TelemetryV.window.w = &g_w;
     TelemetryV.window.buf = g_buf;
@@ -44,7 +44,7 @@ static void push(float sample)
     Telemetry.window_push(telemetry_work);
 }
 
-static float rate(float value, uint32_t now_ms)
+static float rate(float value, embed_u32 now_ms)
 {
     TelemetryV.rate.r = &g_r;
     TelemetryV.rate.value = value;
@@ -53,7 +53,7 @@ static float rate(float value, uint32_t now_ms)
     return TelemetryV.f32;
 }
 
-static double integrate(float r, uint32_t now_ms)
+static double integrate(float r, embed_u32 now_ms)
 {
     TelemetryV.totalizer.t = &g_t;
     TelemetryV.totalizer.rate = r;
@@ -138,12 +138,12 @@ void test_window_evicts_the_oldest_sample(void)
 void test_window_count_stops_at_capacity(void)
 {
     window_init(3);
-    for (uint16_t i = 0; i < 10; i++)
+    for (embed_u16 i = 0; i < 10; i++)
     {
         push((float)i);
         TelemetryV.window.w = &g_w;
         Telemetry.window_count(telemetry_work);
-        const uint16_t want = (uint16_t)((i + 1u) < 3u ? (i + 1u) : 3u);
+        const embed_u16 want = (embed_u16)((i + 1u) < 3u ? (i + 1u) : 3u);
         TEST_ASSERT_EQUAL_UINT16(want, TelemetryV.u16);
     }
 }
@@ -228,7 +228,7 @@ void test_window_init_empties_the_window(void)
 void test_window_push_needs_bound_storage(void)
 {
     TelemetryV.window.w = &g_w;
-    TelemetryV.window.buf = NULL;
+    TelemetryV.window.buf = EMBED_NULL;
     TelemetryV.window.cap = 8;
     Telemetry.window_init(telemetry_work);
     push(1.0f);
@@ -344,7 +344,7 @@ void test_totalizer_of_a_constant_rate(void)
     TelemetryV.totalizer.t = &g_t;
     Telemetry.totalizer_init(telemetry_work);
     (void)integrate(100.0f, 0u);
-    for (uint32_t i = 1; i <= 10u; i++)
+    for (embed_u32 i = 1; i <= 10u; i++)
     {
         (void)integrate(100.0f, i * 1000u);
     }
@@ -405,7 +405,7 @@ void test_totalizer_across_a_counter_rollover(void)
 // Every call names its accumulator through the handle; a null one is reported, not written through.
 void test_calls_refuse_a_null_accumulator(void)
 {
-    TelemetryV.window.w = NULL;
+    TelemetryV.window.w = EMBED_NULL;
     Telemetry.window_init(telemetry_work);
     TEST_ASSERT_FALSE(TelemetryV.ok);
     Telemetry.window_push(telemetry_work);
@@ -414,14 +414,14 @@ void test_calls_refuse_a_null_accumulator(void)
     TEST_ASSERT_FALSE(TelemetryV.ok);
     TEST_ASSERT_EQUAL_UINT16(0u, TelemetryV.u16);
 
-    TelemetryV.rate.r = NULL;
+    TelemetryV.rate.r = EMBED_NULL;
     Telemetry.rate_init(telemetry_work);
     TEST_ASSERT_FALSE(TelemetryV.ok);
     Telemetry.rate_update(telemetry_work);
     TEST_ASSERT_FALSE(TelemetryV.ok);
     TEST_ASSERT_EQUAL_FLOAT(0.0f, TelemetryV.f32);
 
-    TelemetryV.totalizer.t = NULL;
+    TelemetryV.totalizer.t = EMBED_NULL;
     Telemetry.totalizer_init(telemetry_work);
     TEST_ASSERT_FALSE(TelemetryV.ok);
     Telemetry.totalizer_add(telemetry_work);

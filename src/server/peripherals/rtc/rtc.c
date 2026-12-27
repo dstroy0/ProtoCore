@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -22,13 +22,13 @@
 #include "server/peripherals/i2c/i2c.h"
 #include "server/peripherals/rtc/rtc.h"
 
-static int bcd2int(uint8_t b)
+static int bcd2int(embed_u8 b)
 {
     return (b >> 4) * 10 + (b & 0x0F);
 }
-static uint8_t int2bcd(int v)
+static embed_u8 int2bcd(int v)
 {
-    return (uint8_t)(((v / 10) << 4) | (v % 10));
+    return (embed_u8)(((v / 10) << 4) | (v % 10));
 }
 
 // Days from 1970-01-01 for a civil (y, m, d), and its inverse.
@@ -36,7 +36,7 @@ static long days_from_civil(int y, int m, int d)
 {
     y -= m <= 2;
     long era = (y >= 0 ? y : y - 399) / 400;
-    // feeds year = 2000 + bcd2int(r[6]) (uint8_t. Thus
+    // feeds year = 2000 + bcd2int(r[6]) (embed_u8. Thus
     // bcd2int >= 0) minus at most 1 for m<=2. Thus y >= 1999
     unsigned yoe = (unsigned)(y - era * 400);
     unsigned doy = (153u * (unsigned)(m + (m > 2 ? -3 : 9)) + 2u) / 5u + (unsigned)d - 1u;
@@ -48,7 +48,7 @@ static void civil_from_days(long z, int *y, int *m, int *d)
     z += 719468;
     long era = (z >= 0 ? z : z - 146096) / 146097;
     // caller passes days = epoch/86400u, and epoch
-    // is uint32_t so days is always >= 0
+    // is embed_u32 so days is always >= 0
     unsigned doe = (unsigned)(z - era * 146097);
     unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
     long yy = (long)yoe + era * 400;
@@ -67,7 +67,7 @@ static void civil_from_days(long z, int *y, int *m, int *d)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_I2C_DEVICE_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_I2C_DEVICE_BORROW persistent bytes
 } RtcOwnCtx;
 static RtcOwnCtx s_own;
 
@@ -76,20 +76,20 @@ PROTOCORE_POOL_STORAGE(rtc_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_I2C_D
 LocusCarcerum(rtc_span_site, MMGR_MINIMUM_SECURITY(rtc_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_rtc_span(void)
+embed_u8 *protocore_rtc_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&rtc_span_site.rtc_span_cells, PROTOCORE_I2C_DEVICE_BORROW);
+            (embed_u8 *)protocore_plain_persist_from(&rtc_span_site.rtc_span_cells, PROTOCORE_I2C_DEVICE_BORROW);
     }
     return s_own.span;
 }
 
-embed_bool protocore_rtc_regs_to_epoch(const uint8_t *work, const uint8_t *regs, uint32_t *epoch)
+embed_bool protocore_rtc_regs_to_epoch(const embed_u8 *work, const embed_u8 *regs, embed_u32 *epoch)
 {
     (void)work;
-    const uint8_t *r = regs;
+    const embed_u8 *r = regs;
 
     if (!r || !epoch)
     {
@@ -120,21 +120,21 @@ embed_bool protocore_rtc_regs_to_epoch(const uint8_t *work, const uint8_t *regs,
         return EMBED_FALSE;
     }
     // int64: days*86400 exceeds a 32-bit long (Windows host and ESP32 both) past ~2038.
-    int64_t t = (int64_t)days_from_civil(year, month, date) * 86400 + hour * 3600 + min * 60 + sec;
+    embed_i64 t = (embed_i64)days_from_civil(year, month, date) * 86400 + hour * 3600 + min * 60 + sec;
     if (t < 0 || t > 0xFFFFFFFFLL)
     // is always >= 2000. Thus days_from_civil (and t) is always positive;
     // t > 0xFFFFFFFF (year rollover past 2106) is real and tested below
     {
         return EMBED_FALSE;
     }
-    *epoch = (uint32_t)t;
+    *epoch = (embed_u32)t;
     return EMBED_TRUE;
 }
 
-void protocore_rtc_epoch_to_regs(const uint8_t *work, uint32_t epoch, uint8_t *regs)
+void protocore_rtc_epoch_to_regs(const embed_u8 *work, embed_u32 epoch, embed_u8 *regs)
 {
     (void)work;
-    uint8_t *r = regs;
+    embed_u8 *r = regs;
 
     long days = (long)(epoch / 86400u);
     int rem = (int)(epoch % 86400u);
@@ -144,8 +144,8 @@ void protocore_rtc_epoch_to_regs(const uint8_t *work, uint32_t epoch, uint8_t *r
     civil_from_days(days, &y, &m, &d);
     r[0] = int2bcd(rem % 60);
     r[1] = int2bcd((rem % 3600) / 60);
-    r[2] = int2bcd(rem / 3600);                   // 24-hour mode (bit 6 clear)
-    r[3] = (uint8_t)((((days % 7) + 3) % 7) + 1); // 1 = Mon .. 7 = Sun
+    r[2] = int2bcd(rem / 3600);                    // 24-hour mode (bit 6 clear)
+    r[3] = (embed_u8)((((days % 7) + 3) % 7) + 1); // 1 = Mon .. 7 = Sun
     r[4] = int2bcd(d);
     r[5] = int2bcd(m);       // century bit clear
     r[6] = int2bcd(y % 100); // the part holds the last two digits of the year
@@ -160,7 +160,7 @@ void protocore_rtc_epoch_to_regs(const uint8_t *work, uint32_t epoch, uint8_t *r
 // because a transfer is composed in place, and eight bytes is the widest this part moves.
 typedef struct
 {
-    uint8_t frame[1 + RTC_REG_COUNT];
+    embed_u8 frame[1 + RTC_REG_COUNT];
 } RtcCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -181,10 +181,10 @@ EMBED_STATIC_ASSERT(RTC_OFF_CTX % _Alignof(RtcCtx) == 0,
 // The region, at its offset in the caller's borrow.
 #define RTC_CTX(w)                                                                                                     \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const RtcCtx *)(const void *)((w) + RTC_OFF_CTX),                                            \
+        const embed_u8 *: (const RtcCtx *)(const void *)((w) + RTC_OFF_CTX),                                           \
         default: (RtcCtx *)(void *)((w) + RTC_OFF_CTX))
 
-embed_bool protocore_rtc_begin(const uint8_t *work)
+embed_bool protocore_rtc_begin(const embed_u8 *work)
 {
     (void)work;
 
@@ -192,19 +192,19 @@ embed_bool protocore_rtc_begin(const uint8_t *work)
     return EMBED_TRUE;
 }
 
-uint32_t protocore_rtc_read_epoch(uint8_t *work)
+embed_u32 protocore_rtc_read_epoch(embed_u8 *work)
 {
-    uint8_t reg = 0x00; // register 0: seconds
+    embed_u8 reg = 0x00; // register 0: seconds
     if (!protocore_i2c_write_read(PROTOCORE_RTC_I2C_ADDR, &reg, 1, RTC_CTX(work)->frame, RTC_REG_COUNT))
     {
         return 0;
     }
-    uint32_t e = 0;
+    embed_u32 e = 0;
     embed_bool rtc_ok = Rtc.regs_to_epoch(work, RTC_CTX(work)->frame, &e);
     return rtc_ok ? e : 0;
 }
 
-embed_bool protocore_rtc_set_epoch(uint8_t *work, uint32_t epoch)
+embed_bool protocore_rtc_set_epoch(embed_u8 *work, embed_u32 epoch)
 {
 
     RTC_CTX(work)->frame[0] = 0x00; // point at register 0, then the seven registers follow it
@@ -212,7 +212,7 @@ embed_bool protocore_rtc_set_epoch(uint8_t *work, uint32_t epoch)
     return protocore_i2c_write(PROTOCORE_RTC_I2C_ADDR, RTC_CTX(work)->frame, sizeof(RTC_CTX(work)->frame));
 }
 
-uint32_t protocore_rtc_time_source(void)
+embed_u32 protocore_rtc_time_source(void)
 {
     return Rtc.read_epoch(protocore_rtc_span());
 }

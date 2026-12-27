@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -41,21 +41,21 @@ extern const HexStorage PROTOCORE_HEX;
 /** @brief What a digit conversion names: one nibble, or one character. */
 typedef struct
 {
-    uint8_t nibble;   ///< the nibble a digit lookup renders
+    embed_u8 nibble;  ///< the nibble a digit lookup renders
     char ch;          ///< the character a value lookup reads
-    uint32_t v;       ///< the value a u32 render writes
+    embed_u32 v;      ///< the value a u32 render writes
     embed_bool upper; ///< render A-F and not a-f
 } HexArgs;
 
 /** @brief The buffers a run conversion moves between. */
 typedef struct
 {
-    const uint8_t *in; ///< the bytes an encode reads
-    const char *text;  ///< the characters a decode reads
-    uint32_t n;        ///< how many bytes to encode, or how many characters to decode
-    char *out;         ///< where an encode or a u32 render writes
-    uint8_t *bytes;    ///< where a decode writes
-    uint32_t cap;      ///< how much room that has
+    const embed_u8 *in; ///< the bytes an encode reads
+    const char *text;   ///< the characters a decode reads
+    embed_u32 n;        ///< how many bytes to encode, or how many characters to decode
+    char *out;          ///< where an encode or a u32 render writes
+    embed_u8 *bytes;    ///< where a decode writes
+    embed_u32 cap;      ///< how much room that has
 } HexIoArgs;
 
 /**
@@ -108,9 +108,9 @@ typedef struct
     HexArgs args;
     HexIoArgs io;
     char ch;
-    int8_t i8;
-    uint8_t u8;
-    int32_t i32;
+    embed_i8 i8;
+    embed_u8 u8;
+    embed_i32 i32;
 } HexVars;
 
 /** @brief The operands and the outcome. */
@@ -119,24 +119,24 @@ extern HexVars HexV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const digit)(const uint8_t *work);
-    void (*const val)(const uint8_t *work);
-    void (*const u32)(const uint8_t *work);
-    void (*const encode)(const uint8_t *work);
-    void (*const decode)(const uint8_t *work);
-    void (*const uri_decode)(const uint8_t *work);
-    void (*const uri_encode)(const uint8_t *work);
+    void (*const digit)(const embed_u8 *work);
+    void (*const val)(const embed_u8 *work);
+    void (*const u32)(const embed_u8 *work);
+    void (*const encode)(const embed_u8 *work);
+    void (*const decode)(const embed_u8 *work);
+    void (*const uri_decode)(const embed_u8 *work);
+    void (*const uri_encode)(const embed_u8 *work);
 } HexNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in HexV, or a region of the borrow at a fixed offset.
-void protocore_hex_digit(const uint8_t *work);
-void protocore_hex_val(const uint8_t *work);
-void protocore_hex_u32(const uint8_t *work);
-void protocore_hex_encode(const uint8_t *work);
-void protocore_hex_decode(const uint8_t *work);
-void protocore_hex_uri_decode(const uint8_t *work);
-void protocore_hex_uri_encode(const uint8_t *work);
+void protocore_hex_digit(const embed_u8 *work);
+void protocore_hex_val(const embed_u8 *work);
+void protocore_hex_u32(const embed_u8 *work);
+void protocore_hex_encode(const embed_u8 *work);
+void protocore_hex_decode(const embed_u8 *work);
+void protocore_hex_uri_decode(const embed_u8 *work);
+void protocore_hex_uri_encode(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Hex.digit(work)` resolves to a named function and

@@ -42,7 +42,7 @@ EMBED_STATIC_ASSERT(SOUTHBOUND_OFF_CTX + sizeof(struct SouthboundStorage) <= PRO
 // The region, at its offset in the caller's borrow.
 #define SOUTHBOUND_CTX(w)                                                                                              \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct SouthboundStorage *)(const void *)((w) + SOUTHBOUND_OFF_CTX),                   \
+        const embed_u8 *: (const struct SouthboundStorage *)(const void *)((w) + SOUTHBOUND_OFF_CTX),                  \
         default: (struct SouthboundStorage *)(void *)((w) + SOUTHBOUND_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -51,7 +51,7 @@ EMBED_STATIC_ASSERT(SOUTHBOUND_OFF_CTX + sizeof(struct SouthboundStorage) <= PRO
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SOUTHBOUND_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SOUTHBOUND_BORROW persistent bytes
 } SouthboundOwnCtx;
 static SouthboundOwnCtx s_own;
 
@@ -60,12 +60,12 @@ PROTOCORE_POOL_STORAGE(southbound_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCOR
 LocusCarcerum(southbound_span_site, MMGR_MINIMUM_SECURITY(southbound_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_southbound_span(void)
+embed_u8 *protocore_southbound_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&southbound_span_site.southbound_span_cells,
-                                                             PROTOCORE_SOUTHBOUND_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&southbound_span_site.southbound_span_cells,
+                                                              PROTOCORE_SOUTHBOUND_BORROW);
     }
     return s_own.span;
 }
@@ -80,7 +80,7 @@ static const SouthboundDriver *lookup(const struct SouthboundStorage *store, con
 {
     if (!name)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     for (embed_word i = 0; i < store->count; i++)
     {
@@ -90,11 +90,11 @@ static const SouthboundDriver *lookup(const struct SouthboundStorage *store, con
             return store->drivers[i];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // Append a borrowed driver to the table.
-void protocore_southbound_add(uint8_t *work)
+void protocore_southbound_add(embed_u8 *work)
 {
     const SouthboundDriver *drv = SouthboundV.drv;
     if (!drv || !drv->name)
@@ -117,27 +117,27 @@ void protocore_southbound_add(uint8_t *work)
 }
 
 // Empty the table and its count together.
-void protocore_southbound_clear(uint8_t *work)
+void protocore_southbound_clear(embed_u8 *work)
 {
     for (embed_word i = 0; i < PROTOCORE_SOUTHBOUND_MAX_DRIVERS; i++)
     {
-        SOUTHBOUND_CTX(work)->drivers[i] = NULL;
+        SOUTHBOUND_CTX(work)->drivers[i] = EMBED_NULL;
     }
     SOUTHBOUND_CTX(work)->count = 0;
 }
 
-void protocore_southbound_count(uint8_t *work)
+void protocore_southbound_count(embed_u8 *work)
 {
     SouthboundV.n = SOUTHBOUND_CTX(work)->count;
 }
 
-void protocore_southbound_find(uint8_t *work)
+void protocore_southbound_find(embed_u8 *work)
 {
     SouthboundV.driver = lookup(SOUTHBOUND_CTX(work), SouthboundV.name);
 }
 
 // Read one point through the named driver's read callback.
-void protocore_southbound_read(uint8_t *work)
+void protocore_southbound_read(embed_u8 *work)
 {
     if (!SouthboundV.point.value_out)
     {
@@ -159,7 +159,7 @@ void protocore_southbound_read(uint8_t *work)
 }
 
 // Write one point through the named driver's write callback.
-void protocore_southbound_write(uint8_t *work)
+void protocore_southbound_write(embed_u8 *work)
 {
     const SouthboundDriver *d = lookup(SOUTHBOUND_CTX(work), SouthboundV.name);
     if (!d)
@@ -176,7 +176,7 @@ void protocore_southbound_write(uint8_t *work)
 }
 
 // Read a contiguous span of points in one driver call.
-void protocore_southbound_read_block(uint8_t *work)
+void protocore_southbound_read_block(embed_u8 *work)
 {
     if (!SouthboundV.block.out || SouthboundV.block.n == 0)
     {
@@ -198,7 +198,7 @@ void protocore_southbound_read_block(uint8_t *work)
 }
 
 // Write a contiguous span of points in one driver call.
-void protocore_southbound_write_block(uint8_t *work)
+void protocore_southbound_write_block(embed_u8 *work)
 {
     if (!SouthboundV.block.in || SouthboundV.block.n == 0)
     {

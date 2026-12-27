@@ -21,16 +21,16 @@
 #include "server/net/gateway/gateway.h"
 #include "services/radio/zwave/zwave.h"
 
-static uint8_t zwave_work[16]; // the borrow an entry takes; Zwave never reads it
+static embed_u8 zwave_work[16]; // the borrow an entry takes; Zwave never reads it
 
-static const uint8_t RADIO_PORT = 0;
+static const embed_u8 RADIO_PORT = 0;
 static const int PIN_RX = 16, PIN_TX = 17; // UART2 to the Z-Wave controller
 
-static uint8_t g_buf[256];
-static uint16_t g_len = 0;
+static embed_u8 g_buf[256];
+static embed_u16 g_len = 0;
 
 // FUNC_ID_APPLICATION_COMMAND_HANDLER: a node sent an application command.
-static const uint8_t FUNC_APP_CMD_HANDLER = 0x04;
+static const embed_u8 FUNC_APP_CMD_HANDLER = 0x04;
 
 static bool northbound_publish(const protocore_gateway_msg *m, void *)
 {
@@ -40,10 +40,10 @@ static bool northbound_publish(const protocore_gateway_msg *m, void *)
     return true;
 }
 
-static void drop_front(uint16_t n)
+static void drop_front(embed_u16 n)
 {
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (g_buf), .src = (g_buf + n), .bytes = (g_len - n));
-    g_len = (uint16_t)(g_len - n);
+    g_len = (embed_u16)(g_len - n);
 }
 
 void setup()
@@ -60,8 +60,8 @@ void setup()
     Gateway.set_uplink_cb(protocore_gateway_span(), northbound_publish, nullptr);
     Gateway.set_topic_prefix(protocore_gateway_span(), "zwave");
 
-    uint8_t frame[8];
-    uint16_t n = Zwave.build_frame(zwave_work, protocore_zwave_type::ZWAVE_REQ, 0x15, nullptr, 0, frame, sizeof(frame)); // GetVersion
+    embed_u8 frame[8];
+    embed_u16 n = Zwave.build_frame(zwave_work, protocore_zwave_type::ZWAVE_REQ, 0x15, nullptr, 0, frame, sizeof(frame)); // GetVersion
     Serial2.write(frame, n);
     Serial.println("Z-Wave gateway: Serial API -> codec -> publish (zwave/0/<node>)");
 }
@@ -70,7 +70,7 @@ void loop()
 {
     while (Serial2.available() && g_len < sizeof(g_buf))
     {
-        g_buf[g_len++] = (uint8_t)Serial2.read();
+        g_buf[g_len++] = (embed_u8)Serial2.read();
     }
 
     for (;;)
@@ -85,8 +85,8 @@ void loop()
             drop_front(1);
             continue;
         }
-        uint8_t type = 0, cmd = 0, pdlen = 0;
-        const uint8_t *pd = nullptr;
+        embed_u8 type = 0, cmd = 0, pdlen = 0;
+        const embed_u8 *pd = nullptr;
         int n = Zwave.parse_frame(zwave_work, g_buf, g_len, &type, &cmd, &pd, &pdlen);
         if (n == 0)
         {
@@ -97,14 +97,14 @@ void loop()
             drop_front(1); // junk: resync
             continue;
         }
-        uint8_t ack = ZWAVE_ACK;
+        embed_u8 ack = ZWAVE_ACK;
         Serial2.write(&ack, 1); // acknowledge the data frame
         // ApplicationCommandHandler payload: rxStatus | sourceNode | cmdLen | ZW cmd...
         if (cmd == FUNC_APP_CMD_HANDLER && pdlen >= 3)
         {
-            uint8_t node = pd[1];
-            Gateway.uplink(protocore_gateway_span(), RADIO_PORT, node, &pd[3], (uint16_t)(pdlen - 3), 0);
+            embed_u8 node = pd[1];
+            Gateway.uplink(protocore_gateway_span(), RADIO_PORT, node, &pd[3], (embed_u16)(pdlen - 3), 0);
         }
-        drop_front((uint16_t)n);
+        drop_front((embed_u16)n);
     }
 }

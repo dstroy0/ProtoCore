@@ -40,7 +40,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 // --- CHANGE ME: the controller's raw DNC program port ---
 static const char *CNC_HOST = "192.168.1.60"; // the controller's IP address
-static const uint16_t CNC_PORT = 5000;        // the raw program port (check your controller's manual)
+static const embed_u16 CNC_PORT = 5000;        // the raw program port (check your controller's manual)
 
 // The G-code program to send (the % start/end markers are added by dnc_stream).
 static const char *PROGRAM = "O0001 (DEMO)\n"
@@ -50,7 +50,7 @@ static const char *PROGRAM = "O0001 (DEMO)\n"
                              "N40 M30\n";
 
 // dnc_stream's transport seam, bound to protocore_client.
-static int cl_send(void *ctx, const uint8_t *data, embed_word len)
+static int cl_send(void *ctx, const embed_u8 *data, embed_word len)
 {
     int cid = *(int *)ctx;
     embed_word sent = 0;
@@ -76,7 +76,7 @@ static int cl_send(void *ctx, const uint8_t *data, embed_word len)
 
 // Non-blocking read of any reverse-channel bytes (XON/XOFF). A short idle delay paces the engine's
 // XOFF wait loop without busy-spinning; a closed connection is an error.
-static int cl_recv(void *ctx, uint8_t *buf, embed_word cap)
+static int cl_recv(void *ctx, embed_u8 *buf, embed_word cap)
 {
     int cid = *(int *)ctx;
     TcpClientV.cid = cid;
@@ -120,7 +120,7 @@ void send_program()
     }
 
     DncCfg cfg;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .bytes = (sizeof(cfg)), .val = (uint8_t)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .bytes = (sizeof(cfg)), .val = (embed_u8)(0));
     cfg.code = DNC_CODE_ISO; // ISO 7-bit / ASCII; use DncCode::DNC_CODE_EIA for an EIA RS-244 controller
     cfg.crlf = true;                  // many controllers expect CR before the LF End-of-Block
     cfg.leader_len = 16;              // a short NUL runout before/after the program

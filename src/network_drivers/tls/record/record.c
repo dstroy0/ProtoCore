@@ -33,7 +33,7 @@ static void build_nonce(TlsRecordKeys *keys)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = keys->nonce, .src = keys->iv, .bytes = PROTOCORE_TLS_RECORD_IV_LEN);
     for (int i = 0; i < 8; i++)
     {
-        keys->nonce[PROTOCORE_TLS_RECORD_IV_LEN - 1 - i] ^= (uint8_t)(keys->seq >> (8 * i));
+        keys->nonce[PROTOCORE_TLS_RECORD_IV_LEN - 1 - i] ^= (embed_u8)(keys->seq >> (8 * i));
     }
 }
 
@@ -55,10 +55,10 @@ embed_bool protocore_tls_cipher_is384(TlsCipher c)
 }
 
 // The suite's IANA CipherSuite code point (RFC 8446 sec B.4).
-uint16_t protocore_tls_cipher_code(TlsCipher c)
+embed_u16 protocore_tls_cipher_code(TlsCipher c)
 {
-    return c == TLS_CIPHER_AES_256_GCM_SHA384 ? (uint16_t)PROTOCORE_TLS_SUITE_AES_256_GCM_SHA384
-                                              : (uint16_t)PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
+    return c == TLS_CIPHER_AES_256_GCM_SHA384 ? (embed_u16)PROTOCORE_TLS_SUITE_AES_256_GCM_SHA384
+                                              : (embed_u16)PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
 }
 
 // The AEAD key length the suite expands out of the traffic secret (RFC 8446 sec 7.3).
@@ -68,8 +68,8 @@ static embed_word cipher_key_len(TlsCipher c)
 }
 
 // The operands of one record: @p len octets at @p in, whose associated data is the header at @p header.
-static AeadRecord aead_record(const TlsRecordKeys *keys, const uint8_t *header, const uint8_t *in, embed_word len,
-                              uint8_t *out)
+static AeadRecord aead_record(const TlsRecordKeys *keys, const embed_u8 *header, const embed_u8 *in, embed_word len,
+                              embed_u8 *out)
 {
     const AeadRecord record = {.nonce = keys->nonce,
                                .nonce_len = PROTOCORE_TLS_RECORD_IV_LEN,
@@ -82,18 +82,18 @@ static AeadRecord aead_record(const TlsRecordKeys *keys, const uint8_t *header, 
 }
 
 // Write the 5-byte record header: type, legacy_record_version, and the body length.
-static void hdr_write(uint8_t *out, uint8_t content_type, embed_word body_len)
+static void hdr_write(embed_u8 *out, embed_u8 content_type, embed_word body_len)
 {
     out[0] = content_type;
-    out[1] = (uint8_t)(PROTOCORE_TLS_LEGACY_VERSION >> 8);
-    out[2] = (uint8_t)PROTOCORE_TLS_LEGACY_VERSION;
-    out[3] = (uint8_t)(body_len >> 8);
-    out[4] = (uint8_t)body_len;
+    out[1] = (embed_u8)(PROTOCORE_TLS_LEGACY_VERSION >> 8);
+    out[2] = (embed_u8)PROTOCORE_TLS_LEGACY_VERSION;
+    out[3] = (embed_u8)(body_len >> 8);
+    out[4] = (embed_u8)body_len;
 }
 
 // HKDF-Expand-Label of the traffic secret under the "tls13 " prefix, into out.
-static void expand_label(const uint8_t *work, TlsCipher cipher, uint8_t *scratch, const uint8_t *secret,
-                         const char *label, uint8_t *out, embed_word out_len)
+static void expand_label(const embed_u8 *work, TlsCipher cipher, embed_u8 *scratch, const embed_u8 *secret,
+                         const char *label, embed_u8 *out, embed_word out_len)
 {
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.is384 = protocore_tls_cipher_is384(cipher);
@@ -105,7 +105,7 @@ static void expand_label(const uint8_t *work, TlsCipher cipher, uint8_t *scratch
     Tls13Ks.expand_label(work);
 }
 
-void protocore_tls_record_keys_derive(const uint8_t *work)
+void protocore_tls_record_keys_derive(const embed_u8 *work)
 {
     TlsRecordKeys *out = TlsRecordV.key.keys;
     out->cipher = TlsRecordV.key.cipher;
@@ -121,11 +121,11 @@ void protocore_tls_record_keys_derive(const uint8_t *work)
     const embed_word key_len = cipher_key_len(out->cipher);
     mmgr_span k =
         EMBED_CALL(spat.from, SpatiumCfg,
-                   .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(key_len, protocore_secure_owner()),
+                   .buf = (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(key_len, protocore_secure_owner()),
                    .cap = key_len);
     mmgr_span ws = EMBED_CALL(spat.from, SpatiumCfg,
-                              .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_HKDF_WORK_BYTES,
-                                                                                              protocore_secure_owner()),
+                              .buf = (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(
+                                  IDEMIP_HKDF_WORK_BYTES, protocore_secure_owner()),
                               .cap = IDEMIP_HKDF_WORK_BYTES);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = k) || !EMBED_CALL(spat.ok, SpatiumCfg, .span = ws))
     {
@@ -142,7 +142,7 @@ void protocore_tls_record_keys_derive(const uint8_t *work)
     protocore_secure_guard()->buf_release(k.buf, protocore_secure_owner());
 }
 
-void protocore_tls_record_keys_wipe(const uint8_t *work)
+void protocore_tls_record_keys_wipe(const embed_u8 *work)
 {
     (void)work;
     TlsRecordKeys *keys = TlsRecordV.key.keys;
@@ -157,11 +157,11 @@ void protocore_tls_record_keys_wipe(const uint8_t *work)
 // TLSPlaintext (RFC 8446 sec 5.1): unencrypted record
 // ---------------------------------------------------------------------------
 
-void protocore_tls_record_plaintext_build(const uint8_t *work)
+void protocore_tls_record_plaintext_build(const embed_u8 *work)
 {
     (void)work;
     const embed_word frag_len = TlsRecordV.plain.frag_len;
-    uint8_t *out = TlsRecordV.out_args.out;
+    embed_u8 *out = TlsRecordV.out_args.out;
     const embed_word total = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + frag_len;
     TlsRecordV.n = 0;
     if (total > TlsRecordV.out_args.out_cap || frag_len > PROTOCORE_TLS_MAX_PLAINTEXT)
@@ -177,10 +177,10 @@ void protocore_tls_record_plaintext_build(const uint8_t *work)
     TlsRecordV.n = total;
 }
 
-void protocore_tls_record_plaintext_parse(const uint8_t *work)
+void protocore_tls_record_plaintext_parse(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *rec = TlsRecordV.sealed.rec;
+    const embed_u8 *rec = TlsRecordV.sealed.rec;
     const embed_word rec_len = TlsRecordV.sealed.rec_len;
     TlsRecordV.n = 0;
     if (rec_len < PROTOCORE_TLS_PLAINTEXT_HDR_LEN)
@@ -204,14 +204,14 @@ void protocore_tls_record_plaintext_parse(const uint8_t *work)
 // TLSCiphertext (RFC 8446 sec 5.2): AEAD-protected record
 // ---------------------------------------------------------------------------
 
-void protocore_tls_record_protect(const uint8_t *work)
+void protocore_tls_record_protect(const embed_u8 *work)
 {
     (void)work;
     TlsRecordKeys *keys = TlsRecordV.key.keys;
-    const uint8_t content_type = TlsRecordV.content_type;
-    const uint8_t *pt = TlsRecordV.sealed.pt;
+    const embed_u8 content_type = TlsRecordV.content_type;
+    const embed_u8 *pt = TlsRecordV.sealed.pt;
     const embed_word pt_len = TlsRecordV.sealed.pt_len;
-    uint8_t *out = TlsRecordV.out_args.out;
+    embed_u8 *out = TlsRecordV.out_args.out;
 
     TlsRecordV.n = 0;
     if (!keys->ready || pt_len > PROTOCORE_TLS_MAX_PLAINTEXT)
@@ -245,7 +245,7 @@ void protocore_tls_record_protect(const uint8_t *work)
     out[PROTOCORE_TLS_PLAINTEXT_HDR_LEN + pt_len] = content_type;
 
     build_nonce(keys);
-    uint8_t *const body = out + PROTOCORE_TLS_PLAINTEXT_HDR_LEN;
+    embed_u8 *const body = out + PROTOCORE_TLS_PLAINTEXT_HDR_LEN;
     const AeadRecord record = aead_record(keys, out, body, inner_len, body);
     if (!aes_gcm.seal(keys->gcm, &record, body + inner_len))
     {
@@ -255,13 +255,13 @@ void protocore_tls_record_protect(const uint8_t *work)
     TlsRecordV.n = total;
 }
 
-void protocore_tls_record_unprotect(const uint8_t *work)
+void protocore_tls_record_unprotect(const embed_u8 *work)
 {
     (void)work;
     TlsRecordKeys *keys = TlsRecordV.key.keys;
-    const uint8_t *rec = TlsRecordV.sealed.rec;
+    const embed_u8 *rec = TlsRecordV.sealed.rec;
     const embed_word rec_len = TlsRecordV.sealed.rec_len;
-    uint8_t *out = TlsRecordV.out_args.out;
+    embed_u8 *out = TlsRecordV.out_args.out;
     TlsCiphertext *out_info = TlsRecordV.sealed.info;
 
     TlsRecordV.ok = EMBED_FALSE;
@@ -281,7 +281,7 @@ void protocore_tls_record_unprotect(const uint8_t *work)
     }
 
     build_nonce(keys);
-    const uint8_t *ct = rec + PROTOCORE_TLS_PLAINTEXT_HDR_LEN;
+    const embed_u8 *ct = rec + PROTOCORE_TLS_PLAINTEXT_HDR_LEN;
     const AeadRecord record = aead_record(keys, rec, ct, inner_len, out);
     if (!aes_gcm.open(keys->gcm, &record, ct + inner_len))
     {

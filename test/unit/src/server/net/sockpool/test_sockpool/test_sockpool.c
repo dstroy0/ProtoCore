@@ -13,7 +13,7 @@
 
 #include <unity.h>
 
-static uint8_t sockpool_work[16]; // the borrow an entry takes; Sockpool never reads it
+static embed_u8 sockpool_work[16]; // the borrow an entry takes; Sockpool never reads it
 
 void setUp(void)
 {
@@ -36,16 +36,16 @@ static void fresh(void)
 }
 
 // Fill every entry, one connection for each entry, at ticks that increase.
-static void fill(uint32_t first_id, uint32_t first_tick)
+static void fill(embed_u32 first_id, embed_u32 first_tick)
 {
     for (embed_word i = 0; i < POOL_N; i++)
     {
         embed_word idx = (embed_word)-1;
         SockpoolV.acquire_args.p = &g_pool;
-        SockpoolV.acquire_args.id = first_id + (uint32_t)i;
-        SockpoolV.acquire_args.now = first_tick + (uint32_t)i;
+        SockpoolV.acquire_args.id = first_id + (embed_u32)i;
+        SockpoolV.acquire_args.now = first_tick + (embed_u32)i;
         SockpoolV.acquire_args.idx = &idx;
-        SockpoolV.acquire_args.evicted_id = NULL;
+        SockpoolV.acquire_args.evicted_id = EMBED_NULL;
         Sockpool.acquire(sockpool_work);
         TEST_ASSERT_EQUAL_INT(SOCK_ACQ_FREE, SockpoolV.acq);
     }
@@ -78,10 +78,10 @@ void test_acquire_takes_free_slots_first(void)
     for (embed_word i = 0; i < POOL_N; i++)
     {
         embed_word idx = (embed_word)-1;
-        uint32_t evicted = 0xFFFFFFFFu;
+        embed_u32 evicted = 0xFFFFFFFFu;
         SockpoolV.acquire_args.p = &g_pool;
-        SockpoolV.acquire_args.id = 100u + (uint32_t)i;
-        SockpoolV.acquire_args.now = (uint32_t)i;
+        SockpoolV.acquire_args.id = 100u + (embed_u32)i;
+        SockpoolV.acquire_args.now = (embed_u32)i;
         SockpoolV.acquire_args.idx = &idx;
         SockpoolV.acquire_args.evicted_id = &evicted;
         Sockpool.acquire(sockpool_work);
@@ -104,9 +104,9 @@ void test_saturated_pool_evicts_in_last_used_order(void)
     // A scripted mix of refreshes and new connections, which drives the LRU choice around the table.
     static const struct
     {
-        uint32_t touch_idx; // POOL_N means "no touch this round"
-        uint32_t tick;
-        uint32_t new_id;
+        embed_u32 touch_idx; // POOL_N means "no touch this round"
+        embed_u32 tick;
+        embed_u32 new_id;
     } STEP[] = {
         {POOL_N, 20u, 200u}, {2u, 21u, 201u}, {POOL_N, 22u, 202u}, {0u, 23u, 203u},
         {3u, 24u, 204u},     {3u, 25u, 205u}, {POOL_N, 26u, 206u},
@@ -132,10 +132,10 @@ void test_saturated_pool_evicts_in_last_used_order(void)
                 want = i;
             }
         }
-        uint32_t want_id = g_slots[want].id;
+        embed_u32 want_id = g_slots[want].id;
 
         embed_word idx = (embed_word)-1;
-        uint32_t evicted = 0u;
+        embed_u32 evicted = 0u;
         SockpoolV.acquire_args.p = &g_pool;
         SockpoolV.acquire_args.id = STEP[s].new_id;
         SockpoolV.acquire_args.now = STEP[s].tick + 1u;
@@ -165,7 +165,7 @@ void test_touch_refreshes_the_lru_position(void)
     Sockpool.touch(sockpool_work);
 
     embed_word idx = (embed_word)-1;
-    uint32_t evicted = 0u;
+    embed_u32 evicted = 0u;
     SockpoolV.acquire_args.p = &g_pool;
     SockpoolV.acquire_args.id = 900u;
     SockpoolV.acquire_args.now = 51u;
@@ -210,7 +210,7 @@ void test_release_returns_a_slot_to_the_free_list(void)
     SockpoolV.acquire_args.id = 500u;
     SockpoolV.acquire_args.now = 60u;
     SockpoolV.acquire_args.idx = &idx;
-    SockpoolV.acquire_args.evicted_id = NULL;
+    SockpoolV.acquire_args.evicted_id = EMBED_NULL;
     Sockpool.acquire(sockpool_work);
     TEST_ASSERT_EQUAL_INT(SOCK_ACQ_FREE, SockpoolV.acq);
     TEST_ASSERT_EQUAL_size_t(2u, idx);
@@ -236,7 +236,7 @@ void test_release_refuses_a_free_or_out_of_range_slot(void)
     SockpoolV.release_args.idx = POOL_N;
     Sockpool.release(sockpool_work);
     TEST_ASSERT_FALSE(SockpoolV.ok);
-    SockpoolV.release_args.p = NULL;
+    SockpoolV.release_args.p = EMBED_NULL;
     SockpoolV.release_args.idx = 0u;
     Sockpool.release(sockpool_work);
     TEST_ASSERT_FALSE(SockpoolV.ok);
@@ -250,7 +250,7 @@ void test_find_tracks_the_live_ids(void)
 {
     fresh();
     fill(100u, 10u);
-    for (uint32_t i = 0; i < POOL_N; i++)
+    for (embed_u32 i = 0; i < POOL_N; i++)
     {
         embed_word idx = (embed_word)-1;
         SockpoolV.find_args.p = &g_pool;
@@ -262,7 +262,7 @@ void test_find_tracks_the_live_ids(void)
     }
     SockpoolV.find_args.p = &g_pool;
     SockpoolV.find_args.id = 999u;
-    SockpoolV.find_args.idx = NULL;
+    SockpoolV.find_args.idx = EMBED_NULL;
     Sockpool.find(sockpool_work);
     TEST_ASSERT_FALSE(SockpoolV.ok);
 
@@ -272,12 +272,12 @@ void test_find_tracks_the_live_ids(void)
     TEST_ASSERT_TRUE(SockpoolV.ok);
     SockpoolV.find_args.p = &g_pool;
     SockpoolV.find_args.id = 103u;
-    SockpoolV.find_args.idx = NULL;
+    SockpoolV.find_args.idx = EMBED_NULL;
     Sockpool.find(sockpool_work);
     TEST_ASSERT_FALSE(SockpoolV.ok);
     SockpoolV.find_args.p = &g_pool;
     SockpoolV.find_args.id = 102u;
-    SockpoolV.find_args.idx = NULL;
+    SockpoolV.find_args.idx = EMBED_NULL;
     Sockpool.find(sockpool_work);
     TEST_ASSERT_TRUE(SockpoolV.ok); // The others do not change.
 }
@@ -292,7 +292,7 @@ void test_find_follows_a_recycle(void)
     SockpoolV.acquire_args.id = 777u;
     SockpoolV.acquire_args.now = 40u;
     SockpoolV.acquire_args.idx = &idx;
-    SockpoolV.acquire_args.evicted_id = NULL;
+    SockpoolV.acquire_args.evicted_id = EMBED_NULL;
     Sockpool.acquire(sockpool_work);
     TEST_ASSERT_EQUAL_INT(SOCK_ACQ_RECYCLED, SockpoolV.acq);
     embed_word found = (embed_word)-1;
@@ -304,7 +304,7 @@ void test_find_follows_a_recycle(void)
     TEST_ASSERT_EQUAL_size_t(idx, found);
     SockpoolV.find_args.p = &g_pool;
     SockpoolV.find_args.id = 100u;
-    SockpoolV.find_args.idx = NULL;
+    SockpoolV.find_args.idx = EMBED_NULL;
     Sockpool.find(sockpool_work);
     TEST_ASSERT_FALSE(SockpoolV.ok);
 }
@@ -317,13 +317,13 @@ void test_out_parameters_are_optional(void)
     SockpoolV.acquire_args.p = &g_pool;
     SockpoolV.acquire_args.id = 2u;
     SockpoolV.acquire_args.now = 9u;
-    SockpoolV.acquire_args.idx = NULL;
-    SockpoolV.acquire_args.evicted_id = NULL;
+    SockpoolV.acquire_args.idx = EMBED_NULL;
+    SockpoolV.acquire_args.evicted_id = EMBED_NULL;
     Sockpool.acquire(sockpool_work);
     TEST_ASSERT_EQUAL_INT(SOCK_ACQ_RECYCLED, SockpoolV.acq);
     SockpoolV.find_args.p = &g_pool;
     SockpoolV.find_args.id = 2u;
-    SockpoolV.find_args.idx = NULL;
+    SockpoolV.find_args.idx = EMBED_NULL;
     Sockpool.find(sockpool_work);
     TEST_ASSERT_TRUE(SockpoolV.ok);
 }
@@ -333,15 +333,15 @@ void test_a_pool_with_no_slots_fails_closed(void)
 {
     SockPool empty;
     SockpoolV.init_args.p = &empty;
-    SockpoolV.init_args.slots = NULL;
+    SockpoolV.init_args.slots = EMBED_NULL;
     SockpoolV.init_args.n = 8u;
     Sockpool.init(sockpool_work);
     TEST_ASSERT_EQUAL_size_t(0u, empty.n);
     SockpoolV.acquire_args.p = &empty;
     SockpoolV.acquire_args.id = 1u;
     SockpoolV.acquire_args.now = 1u;
-    SockpoolV.acquire_args.idx = NULL;
-    SockpoolV.acquire_args.evicted_id = NULL;
+    SockpoolV.acquire_args.idx = EMBED_NULL;
+    SockpoolV.acquire_args.evicted_id = EMBED_NULL;
     Sockpool.acquire(sockpool_work);
     TEST_ASSERT_EQUAL_INT(SOCK_ACQ_FAIL, SockpoolV.acq);
     SockpoolV.in_use_args.p = &empty;
@@ -349,7 +349,7 @@ void test_a_pool_with_no_slots_fails_closed(void)
     TEST_ASSERT_EQUAL_size_t(0u, SockpoolV.n);
     SockpoolV.find_args.p = &empty;
     SockpoolV.find_args.id = 1u;
-    SockpoolV.find_args.idx = NULL;
+    SockpoolV.find_args.idx = EMBED_NULL;
     Sockpool.find(sockpool_work);
     TEST_ASSERT_FALSE(SockpoolV.ok);
 
@@ -360,31 +360,31 @@ void test_a_pool_with_no_slots_fails_closed(void)
     SockpoolV.acquire_args.p = &empty;
     SockpoolV.acquire_args.id = 1u;
     SockpoolV.acquire_args.now = 1u;
-    SockpoolV.acquire_args.idx = NULL;
-    SockpoolV.acquire_args.evicted_id = NULL;
+    SockpoolV.acquire_args.idx = EMBED_NULL;
+    SockpoolV.acquire_args.evicted_id = EMBED_NULL;
     Sockpool.acquire(sockpool_work);
     TEST_ASSERT_EQUAL_INT(SOCK_ACQ_FAIL, SockpoolV.acq);
 
-    SockpoolV.acquire_args.p = NULL;
+    SockpoolV.acquire_args.p = EMBED_NULL;
     SockpoolV.acquire_args.id = 1u;
     SockpoolV.acquire_args.now = 1u;
-    SockpoolV.acquire_args.idx = NULL;
-    SockpoolV.acquire_args.evicted_id = NULL;
+    SockpoolV.acquire_args.idx = EMBED_NULL;
+    SockpoolV.acquire_args.evicted_id = EMBED_NULL;
     Sockpool.acquire(sockpool_work);
     TEST_ASSERT_EQUAL_INT(SOCK_ACQ_FAIL, SockpoolV.acq);
-    SockpoolV.in_use_args.p = NULL;
+    SockpoolV.in_use_args.p = EMBED_NULL;
     Sockpool.in_use(sockpool_work);
     TEST_ASSERT_EQUAL_size_t(0u, SockpoolV.n);
-    SockpoolV.find_args.p = NULL;
+    SockpoolV.find_args.p = EMBED_NULL;
     SockpoolV.find_args.id = 1u;
-    SockpoolV.find_args.idx = NULL;
+    SockpoolV.find_args.idx = EMBED_NULL;
     Sockpool.find(sockpool_work);
     TEST_ASSERT_FALSE(SockpoolV.ok);
-    SockpoolV.init_args.p = NULL;
+    SockpoolV.init_args.p = EMBED_NULL;
     SockpoolV.init_args.slots = g_slots;
     SockpoolV.init_args.n = POOL_N;
     Sockpool.init(sockpool_work); // must not fault
-    SockpoolV.touch_args.p = NULL;
+    SockpoolV.touch_args.p = EMBED_NULL;
     SockpoolV.touch_args.idx = 0u;
     SockpoolV.touch_args.now = 1u;
     Sockpool.touch(sockpool_work);
@@ -394,7 +394,7 @@ void test_a_pool_with_no_slots_fails_closed(void)
 void test_in_use_never_exceeds_the_table(void)
 {
     fresh();
-    for (uint32_t k = 0; k < 200u; k++)
+    for (embed_u32 k = 0; k < 200u; k++)
     {
         if ((k & 3u) == 3u)
         {
@@ -408,8 +408,8 @@ void test_in_use_never_exceeds_the_table(void)
             SockpoolV.acquire_args.p = &g_pool;
             SockpoolV.acquire_args.id = k;
             SockpoolV.acquire_args.now = k;
-            SockpoolV.acquire_args.idx = NULL;
-            SockpoolV.acquire_args.evicted_id = NULL;
+            SockpoolV.acquire_args.idx = EMBED_NULL;
+            SockpoolV.acquire_args.evicted_id = EMBED_NULL;
             Sockpool.acquire(sockpool_work);
             (void)SockpoolV.acq;
         }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Does a namespace struct cost anything? Built twice from one source (see ../build_s3_nsbench.sh):
@@ -15,13 +15,13 @@
 #define PROTOCORE_NS_FORM 0
 #endif
 
-volatile uint32_t sink = 0;
+volatile embed_u32 sink = 0;
 
 // Each leaf is the same shape and distinct constant, so none folds into another and none is empty.
 // noinline keeps each one a real function with its own symbol: inlined leaves leave nothing for the
 // linker to strip, which measures the wrong thing.
 #define LEAF(n)                                                                                                        \
-    static void __attribute__((noinline)) f##n(uint32_t v)                                                             \
+    static void __attribute__((noinline)) f##n(embed_u32 v)                                                            \
     {                                                                                                                  \
         sink += (v ^ 0x##n##u) * 2654435761u;                                                                          \
         sink ^= sink >> 13;                                                                                            \
@@ -41,22 +41,22 @@ LEAF(16) LEAF(17) LEAF(18) LEAF(19) LEAF(20) LEAF(21) LEAF(22) LEAF(23)
     // struct rather than as a file-scope name.
     typedef struct
 {
-    uint32_t tries;
+    embed_u32 tries;
 } AuthCtx;
 typedef struct
 {
-    uint32_t epoch;
+    embed_u32 epoch;
 } TlsCtx;
 typedef struct
 {
-    uint32_t depth;
+    embed_u32 depth;
 } SignalCtx;
 
 static AuthCtx s_auth = {0};
 static TlsCtx s_tls = {0};
 static SignalCtx s_signal = {0};
 
-typedef void (*leaf_fn)(uint32_t);
+typedef void (*leaf_fn)(embed_u32);
 
 typedef struct
 {

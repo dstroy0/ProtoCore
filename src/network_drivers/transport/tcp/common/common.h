@@ -55,27 +55,27 @@ EMBED_BEGIN_DECLS
  */
 typedef struct TcpConn
 {
-    uint8_t id;                ///< Fixed connection index (0 … MAX_CONNS-1).
-    embed_atomic_u32 state;    ///< Lifecycle state; acquire/release for inter-task visibility.
-    protocore_pcb *pcb;        ///< Stack control block; null when the entry is free.
-    uint32_t serial;           ///< Count of the accepts on this entry; tells a new connection from the last one.
-    uint32_t last_activity_ms; ///< `protocore_millis()` timestamp of last TX/RX event.
-    uint32_t idle_ms;          ///< Idle limit from the listener at accept; 0 takes conn_timeout_ms of the pool.
-    embed_bool drops;          ///< In CONN_CLOSING: read and drop the data that still comes from the peer.
+    embed_u8 id;                ///< Fixed connection index (0 … MAX_CONNS-1).
+    embed_atomic_u32 state;     ///< Lifecycle state; acquire/release for inter-task visibility.
+    protocore_pcb *pcb;         ///< Stack control block; null when the entry is free.
+    embed_u32 serial;           ///< Count of the accepts on this entry; tells a new connection from the last one.
+    embed_u32 last_activity_ms; ///< `protocore_millis()` timestamp of last TX/RX event.
+    embed_u32 idle_ms;          ///< Idle limit from the listener at accept; 0 takes conn_timeout_ms of the pool.
+    embed_bool drops;           ///< In CONN_CLOSING: read and drop the data that still comes from the peer.
 
-    EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t rx_buffer[RX_BUF_SIZE]; ///< The ring's bytes, owned here.
-    mmgr_ring rx;                                                 ///< The receive ring over rx_buffer.
+    EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 rx_buffer[RX_BUF_SIZE]; ///< The ring's bytes, owned here.
+    mmgr_ring rx;                                                  ///< The receive ring over rx_buffer.
     embed_word rx_unacked; ///< Bytes drained since the last ACK to the stack. Worker-only: the window is
                            ///< reopened by exactly these. Thus it tracks ring occupancy (ack-on-consume)
                            ///< and not copy.
 
-    uint8_t listener_id; ///< Index into listener_pool[]; set at accept time.
-    uint8_t owner;       ///< Worker that owns this connection (round-robin at accept). Always 0 at N=1.
-    ProtoConn proto;     ///< Application protocol for this connection.
-    uint8_t
+    embed_u8 listener_id; ///< Index into listener_pool[]; set at accept time.
+    embed_u8 owner;       ///< Worker that owns this connection (round-robin at accept). Always 0 at N=1.
+    ProtoConn proto;      ///< Application protocol for this connection.
+    embed_u8
         proto_slot; ///< Per-protocol session/pool index (0xFF = none): the SSH session, an MQTT/Modbus session, etc.
     protocore_if_kind iface; ///< Interface this connection arrived on; set at accept time.
-    uint8_t tls;             ///< Non-zero when this connection is TLS (set at accept time).
+    embed_u8 tls;            ///< Non-zero when this connection is TLS (set at accept time).
     /**
      * How the connection ended: EVT_DISCONNECT or EVT_ERROR, and 0 while it did not end. Only the pool writes it. An
      * ended connection keeps its entry until the worker told its protocol (ConnPool.end). Thus no new connection takes
@@ -117,7 +117,7 @@ _Static_assert(MAX_CONNS <= MMGR_RING_LOCULI,
  * Zero when there is no access point configuration. Set through set_ap_ip(). The accept callback tags each connection
  * PROTOCORE_IF_WIFI_AP when its local IP equals this, else PROTOCORE_IF_WIFI_STA. Per-route interface filters use it.
  */
-extern uint32_t protocore_ap_ip;
+extern embed_u32 protocore_ap_ip;
 
 /** @brief Static pool of connection contexts. Defined in protocol/protocol.c.
  *  Sized `CONN_POOL_SLOTS`: `MAX_CONNS` TCP entries, plus the reserved internal dispatch entries
@@ -149,20 +149,20 @@ extern mmgr_ring protocore_conn_slots;
  */
 typedef struct
 {
-    uint16_t port;             ///< TCP port this listener binds.
+    embed_u16 port;            ///< TCP port this listener binds.
     ProtoConn proto;           ///< Application protocol for all connections accepted here.
-    protocore_pcb *listen_pcb; ///< the listen control block; NULL when inactive.
+    protocore_pcb *listen_pcb; ///< the listen control block; EMBED_NULL when inactive.
 #if PROTOCORE_WORKER_COUNT == 1
     // One worker owns every connection. Thus the own queue of the listener is the only path of an event. With more than
     // one worker, an event goes to the queue of the owner of its connection, and no event comes to this one.
-    protocore_platform_queue_ctrl _queue_struct;              ///< Static queue descriptor.
-    uint8_t _queue_storage[EVT_QUEUE_DEPTH * sizeof(TcpEvt)]; ///< Queue storage.
-    protocore_platform_queue queue;                           ///< Handle returned by protocore_platform_queue_create().
+    protocore_platform_queue_ctrl _queue_struct;               ///< Static queue descriptor.
+    embed_u8 _queue_storage[EVT_QUEUE_DEPTH * sizeof(TcpEvt)]; ///< Queue storage.
+    protocore_platform_queue queue; ///< Handle returned by protocore_platform_queue_create().
 #endif
     embed_bool active; ///< True after listener_add(), false after listener_stop().
     embed_bool tls;    ///< True when connections accepted here begin a TLS handshake.
-    uint8_t dscp;      ///< Per-listener DiffServ DSCP for accepted connections; PROTOCORE_DSCP_UNSET = use the default.
-    uint32_t idle_ms;  ///< Idle limit of each connection accepted here; 0 takes conn_timeout_ms of the pool.
+    embed_u8 dscp;     ///< Per-listener DiffServ DSCP for accepted connections; PROTOCORE_DSCP_UNSET = use the default.
+    embed_u32 idle_ms; ///< Idle limit of each connection accepted here; 0 takes conn_timeout_ms of the pool.
 } Listener;
 
 /**

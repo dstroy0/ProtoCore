@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the preempting work queue (services/system/preempt_queue), the v5
@@ -29,16 +29,16 @@
 
 // High-priority sink: pulls each posted item off the lane and touches it so the compiler cannot
 // elide the drain. Runs on core 0 (see task setup) while the bench posts from core 1.
-static volatile uint32_t g_drained = 0;
+static volatile embed_u32 g_drained = 0;
 static void pq_drain_handler(const void *item, void *ctx)
 {
     (void)ctx;
-    uint32_t v;
+    embed_u32 v;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&v), .src = (item), .bytes = (sizeof(v)));
     g_drained += v;
 }
 
-static uint8_t preempt_queue_work[16]; // the borrow of an entry that has no state
+static embed_u8 preempt_queue_work[16]; // the borrow of an entry that has no state
 
 void dbench_run(void)
 {
@@ -47,19 +47,19 @@ void dbench_run(void)
     // at max priority so posts are consumed promptly instead of piling up against the depth-4 ring.
     protocore_pq_config cfg = {};
     cfg.handler = pq_drain_handler;
-    cfg.ctx = NULL;
+    cfg.ctx = EMBED_NULL;
     cfg.priority = 24; // ceiling (configMAX_PRIORITIES-1); high enough to drain between posts
     cfg.core = 0;      // drain on the other core so this task's CCOUNT measures the post side
     cfg.name = "pq_sink";
     protocore_pq_start(&cfg);
 
-    uint32_t item = 0xDEADBEEF; // one 4-byte item == PROTOCORE_PQ_ITEM_SIZE
+    embed_u32 item = 0xDEADBEEF; // one 4-byte item == PROTOCORE_PQ_ITEM_SIZE
 
     for (;;)
     {
         DBENCH_BANNER("preempt_queue");
-        volatile uint32_t sink = 0;  // count accepted posts; keeps the calls live
-        volatile uint32_t psink = 0; // accumulate priorities; keeps the pure lookup live
+        volatile embed_u32 sink = 0;  // count accepted posts; keeps the calls live
+        volatile embed_u32 psink = 0; // accumulate priorities; keeps the pure lookup live
 
         // Back-post (normal ingest): guard + xQueueSendToBack(copy 4B) + high-water note.
         DBENCH_OP("protocore_pq_post back", 20000, sink += protocore_pq_post(&item, 0) ? 1u : 0u);

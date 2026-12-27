@@ -20,7 +20,7 @@
 
 #include <unity.h>
 
-static uint8_t webdav_work[16]; // the borrow an entry takes; Webdav never reads it
+static embed_u8 webdav_work[16]; // the borrow an entry takes; Webdav never reads it
 
 void setUp(void)
 {
@@ -139,26 +139,26 @@ void test_write_needs_the_covering_lock_token(void)
 {
     DavLockTable t;
     Webdav.lock_init(webdav_work, &t);
-    embed_bool webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/r", NULL, EMBED_FALSE);
+    embed_bool webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/r", EMBED_NULL, EMBED_FALSE);
     TEST_ASSERT_TRUE(webdav_ok); // nothing locked yet
 
     const DavLock *webdav_ptr =
         Webdav.lock_acquire(webdav_work, &t, "/r", "opaquelocktoken:1", EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NOT_NULL(webdav_ptr);
-    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/r", NULL, EMBED_FALSE);
+    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/r", EMBED_NULL, EMBED_FALSE);
     TEST_ASSERT_FALSE(webdav_ok);
     webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/r", "(<opaquelocktoken:2>)", EMBED_FALSE);
     TEST_ASSERT_FALSE(webdav_ok);
     webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/r", "(<opaquelocktoken:1>)", EMBED_FALSE);
     TEST_ASSERT_TRUE(webdav_ok);
-    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/other", NULL, EMBED_FALSE);
+    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/other", EMBED_NULL, EMBED_FALSE);
     TEST_ASSERT_TRUE(webdav_ok);
 
     // A Depth-infinity lock gates its whole subtree the same way.
     Webdav.lock_init(webdav_work, &t);
     webdav_ptr = Webdav.lock_acquire(webdav_work, &t, "/c", "opaquelocktoken:9", EMBED_TRUE, EMBED_TRUE, 0);
     TEST_ASSERT_NOT_NULL(webdav_ptr);
-    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/c/deep/file", NULL, EMBED_FALSE);
+    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/c/deep/file", EMBED_NULL, EMBED_FALSE);
     TEST_ASSERT_FALSE(webdav_ok);
     webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/c/deep/file", "(<opaquelocktoken:9>)", EMBED_FALSE);
     TEST_ASSERT_TRUE(webdav_ok);
@@ -166,7 +166,7 @@ void test_write_needs_the_covering_lock_token(void)
     // UNLOCK releases by token and the resource becomes writable again.
     webdav_ok = Webdav.lock_release(webdav_work, &t, "opaquelocktoken:9");
     TEST_ASSERT_TRUE(webdav_ok);
-    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/c/deep/file", NULL, EMBED_FALSE);
+    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/c/deep/file", EMBED_NULL, EMBED_FALSE);
     TEST_ASSERT_TRUE(webdav_ok);
     webdav_ok = Webdav.lock_release(webdav_work, &t, "opaquelocktoken:9");
     TEST_ASSERT_FALSE(webdav_ok); // already gone
@@ -250,33 +250,33 @@ void test_lock_oversized_path_and_token_are_refused(void)
     Webdav.lock_init(webdav_work, &t);
 
     char long_path[PROTOCORE_DAV_LOCK_PATH_MAX + 8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_path), .val = (uint8_t)('p'), .bytes = (sizeof(long_path) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_path), .val = (embed_u8)('p'), .bytes = (sizeof(long_path) - 1));
     long_path[0] = '/';
     long_path[sizeof(long_path) - 1] = '\0';
     const DavLock *webdav_ptr = Webdav.lock_acquire(webdav_work, &t, long_path, "tok", EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NULL(webdav_ptr);
 
     char long_token[PROTOCORE_DAV_LOCK_TOKEN_MAX + 8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_token), .val = (uint8_t)('t'), .bytes = (sizeof(long_token) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_token), .val = (embed_u8)('t'), .bytes = (sizeof(long_token) - 1));
     long_token[sizeof(long_token) - 1] = '\0';
     webdav_ptr = Webdav.lock_acquire(webdav_work, &t, "/r", long_token, EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NULL(webdav_ptr);
 
-    webdav_ptr = Webdav.lock_acquire(webdav_work, NULL, "/r", "tok", EMBED_TRUE, EMBED_FALSE, 0);
+    webdav_ptr = Webdav.lock_acquire(webdav_work, EMBED_NULL, "/r", "tok", EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NULL(webdav_ptr);
-    webdav_ptr = Webdav.lock_acquire(webdav_work, &t, NULL, "tok", EMBED_TRUE, EMBED_FALSE, 0);
+    webdav_ptr = Webdav.lock_acquire(webdav_work, &t, EMBED_NULL, "tok", EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NULL(webdav_ptr);
-    webdav_ptr = Webdav.lock_acquire(webdav_work, &t, "/r", NULL, EMBED_TRUE, EMBED_FALSE, 0);
+    webdav_ptr = Webdav.lock_acquire(webdav_work, &t, "/r", EMBED_NULL, EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NULL(webdav_ptr);
-    webdav_ptr = Webdav.lock_find(webdav_work, NULL, "/r");
+    webdav_ptr = Webdav.lock_find(webdav_work, EMBED_NULL, "/r");
     TEST_ASSERT_NULL(webdav_ptr);
-    webdav_ptr = Webdav.lock_find(webdav_work, &t, NULL);
+    webdav_ptr = Webdav.lock_find(webdav_work, &t, EMBED_NULL);
     TEST_ASSERT_NULL(webdav_ptr);
-    embed_bool webdav_ok = Webdav.lock_release(webdav_work, NULL, "tok");
+    embed_bool webdav_ok = Webdav.lock_release(webdav_work, EMBED_NULL, "tok");
     TEST_ASSERT_FALSE(webdav_ok);
-    webdav_ok = Webdav.lock_release(webdav_work, &t, NULL);
+    webdav_ok = Webdav.lock_release(webdav_work, &t, EMBED_NULL);
     TEST_ASSERT_FALSE(webdav_ok);
-    embed_word webdav_n = Webdav.lock_sweep(webdav_work, NULL, 1);
+    embed_word webdav_n = Webdav.lock_sweep(webdav_work, EMBED_NULL, 1);
     TEST_ASSERT_EQUAL_size_t(0, webdav_n);
 }
 
@@ -324,9 +324,9 @@ void test_if_header_state_token(void)
     webdav_ok = Webdav.if_token(webdav_work, "(<opaquelocktoken:abc>)", tiny, sizeof(tiny));
     TEST_ASSERT_FALSE(webdav_ok);
 
-    webdav_ok = Webdav.if_token(webdav_work, NULL, out, sizeof(out));
+    webdav_ok = Webdav.if_token(webdav_work, EMBED_NULL, out, sizeof(out));
     TEST_ASSERT_FALSE(webdav_ok);
-    webdav_ok = Webdav.if_token(webdav_work, "(<a>)", NULL, sizeof(out));
+    webdav_ok = Webdav.if_token(webdav_work, "(<a>)", EMBED_NULL, sizeof(out));
     TEST_ASSERT_FALSE(webdav_ok);
     webdav_ok = Webdav.if_token(webdav_work, "(<a>)", out, 0);
     TEST_ASSERT_FALSE(webdav_ok);
@@ -344,7 +344,7 @@ void test_depth_header(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DAV_DEPTH_INFINITY, webdav_i32);
     TEST_ASSERT_EQUAL_INT(0x7fffffff, PROTOCORE_DAV_DEPTH_INFINITY);
 
-    webdav_i32 = Webdav.depth(webdav_work, NULL, 7);
+    webdav_i32 = Webdav.depth(webdav_work, EMBED_NULL, 7);
     TEST_ASSERT_EQUAL_INT(7, webdav_i32);
     webdav_i32 = Webdav.depth(webdav_work, "", 7);
     TEST_ASSERT_EQUAL_INT(7, webdav_i32);
@@ -391,7 +391,7 @@ void test_method_classification(void)
         WebDavMethod webdav_value = Webdav.method(webdav_work, CASES[i].name);
         TEST_ASSERT_EQUAL_INT_MESSAGE(CASES[i].want, webdav_value, CASES[i].name);
     }
-    WebDavMethod webdav_value = Webdav.method(webdav_work, NULL);
+    WebDavMethod webdav_value = Webdav.method(webdav_work, EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(DAV_M_UNSUPPORTED, webdav_value);
 }
 
@@ -428,7 +428,7 @@ void test_xml_escape(void)
 
     // The result is always NUL-terminated inside the caller's buffer, whatever gets clipped.
     char small[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)(0x7F), .bytes = (sizeof(small)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)(0x7F), .bytes = (sizeof(small)));
     webdav_n = Webdav.xml_escape(webdav_work, small, sizeof(small), "&&&&&&&&");
     embed_word n = webdav_n;
     TEST_ASSERT_TRUE(n < sizeof(small));
@@ -483,9 +483,9 @@ void test_destination_header_path(void)
     TEST_ASSERT_TRUE(webdav_ok);
     TEST_ASSERT_EQUAL_STRING("/ab", tiny);
 
-    webdav_ok = Webdav.dest_path(webdav_work, NULL, out, sizeof(out));
+    webdav_ok = Webdav.dest_path(webdav_work, EMBED_NULL, out, sizeof(out));
     TEST_ASSERT_FALSE(webdav_ok);
-    webdav_ok = Webdav.dest_path(webdav_work, "/p", NULL, sizeof(out));
+    webdav_ok = Webdav.dest_path(webdav_work, "/p", EMBED_NULL, sizeof(out));
     TEST_ASSERT_FALSE(webdav_ok);
     webdav_ok = Webdav.dest_path(webdav_work, "/p", out, 0);
     TEST_ASSERT_FALSE(webdav_ok);
@@ -690,11 +690,11 @@ static unsigned count_of(const char *document, const char *want)
     const embed_word step = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = MMGR_CARCER_MAX);
     const char *at = document;
     unsigned count = 0u;
-    while (at != NULL)
+    while (at != EMBED_NULL)
     {
         at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = MMGR_CARCER_MAX, .other = want,
                         .other_cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE);
-        if (at != NULL)
+        if (at != EMBED_NULL)
         {
             count++;
             at += step;
@@ -714,7 +714,7 @@ void test_a_list_is_whole_at_each_size_of_the_buffer(void)
         while (len != before)
         {
             before = len;
-            len = Webdav.ms_entry(webdav_work, buf, cap, len, "/a", EMBED_FALSE, 0u, NULL, NULL);
+            len = Webdav.ms_entry(webdav_work, buf, cap, len, "/a", EMBED_FALSE, 0u, EMBED_NULL, EMBED_NULL);
         }
         len = Webdav.ms_end(webdav_work, buf, cap, len);
         TEST_ASSERT_TRUE(len < cap);
@@ -732,7 +732,7 @@ void test_an_href_goes_in_whole(void)
     static char buf[2048];
     static char href[102];
     static char want[520];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = href, .val = (uint8_t)'&', .bytes = 100u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = href, .val = (embed_u8)'&', .bytes = 100u);
     embed_word at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = want, .src = "<D:href>", .cap = sizeof(want));
     for (unsigned mark = 0u; mark < 100u; mark++)
     {
@@ -829,24 +829,24 @@ void test_a_destination_path_keeps_its_own_text(void)
     static const struct
     {
         const char *value;
-        const char *path; // NULL when the value names no path
+        const char *path; // EMBED_NULL when the value names no path
     } ROWS[] = {
         {"/dav/a://b/c", "/dav/a://b/c"},
         {"/http://h/x", "/http://h/x"},
         {"http://h/x://y/z", "/x://y/z"},
         {"http://h/", "/"},
-        {"http:/h", NULL},
-        {"p/q://h/x", NULL},
-        {"p", NULL},
-        {"", NULL},
-        {"http://", NULL},
+        {"http:/h", EMBED_NULL},
+        {"p/q://h/x", EMBED_NULL},
+        {"p", EMBED_NULL},
+        {"", EMBED_NULL},
+        {"http://", EMBED_NULL},
     };
     char out[64];
     for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
     {
         const embed_bool ok = Webdav.dest_path(webdav_work, ROWS[row].value, out, sizeof(out));
-        TEST_ASSERT_EQUAL_MESSAGE(ROWS[row].path != NULL, ok, ROWS[row].value);
-        if (ROWS[row].path != NULL)
+        TEST_ASSERT_EQUAL_MESSAGE(ROWS[row].path != EMBED_NULL, ok, ROWS[row].value);
+        if (ROWS[row].path != EMBED_NULL)
         {
             TEST_ASSERT_EQUAL_STRING(ROWS[row].path, out);
         }
@@ -864,7 +864,7 @@ void test_a_lock_of_the_root_and_of_no_path(void)
     TEST_ASSERT_NULL(Webdav.lock_acquire(webdav_work, &t, "/a/b", "tok2", EMBED_TRUE, EMBED_FALSE, 0u));
     TEST_ASSERT_NOT_NULL(Webdav.lock_find(webdav_work, &t, "/a/b"));
     TEST_ASSERT_NULL(Webdav.lock_find(webdav_work, &t, ""));
-    TEST_ASSERT_FALSE(Webdav.lock_can_write(webdav_work, &t, "/a", NULL, EMBED_TRUE));
+    TEST_ASSERT_FALSE(Webdav.lock_can_write(webdav_work, &t, "/a", EMBED_NULL, EMBED_TRUE));
     Webdav.lock_drop(webdav_work, &t, "");
     TEST_ASSERT_NOT_NULL(Webdav.lock_find(webdav_work, &t, "/a/b"));
     Webdav.lock_drop(webdav_work, &t, "/");
@@ -874,8 +874,8 @@ void test_a_lock_of_the_root_and_of_no_path(void)
     TEST_ASSERT_NOT_NULL(Webdav.lock_acquire(webdav_work, &t, "/a/b", "tok", EMBED_TRUE, EMBED_FALSE, 0u));
     TEST_ASSERT_NULL(Webdav.lock_acquire(webdav_work, &t, "/", "tok2", EMBED_TRUE, EMBED_TRUE, 0u));
     TEST_ASSERT_NOT_NULL(Webdav.lock_acquire(webdav_work, &t, "/", "tok2", EMBED_TRUE, EMBED_FALSE, 0u));
-    TEST_ASSERT_TRUE(Webdav.lock_can_write(webdav_work, &t, "x", NULL, EMBED_FALSE));
-    TEST_ASSERT_TRUE(Webdav.lock_can_write(webdav_work, &t, "x", NULL, EMBED_TRUE));
+    TEST_ASSERT_TRUE(Webdav.lock_can_write(webdav_work, &t, "x", EMBED_NULL, EMBED_FALSE));
+    TEST_ASSERT_TRUE(Webdav.lock_can_write(webdav_work, &t, "x", EMBED_NULL, EMBED_TRUE));
     Webdav.lock_drop(webdav_work, &t, "/a/bc");
     TEST_ASSERT_NOT_NULL(Webdav.lock_find(webdav_work, &t, "/a/b"));
 }
@@ -906,28 +906,29 @@ void test_a_token_needs_its_brackets(void)
 void test_lock_calls_with_no_argument(void)
 {
     DavLockTable t;
-    Webdav.lock_init(webdav_work, NULL);
+    Webdav.lock_init(webdav_work, EMBED_NULL);
     Webdav.lock_init(webdav_work, &t);
     TEST_ASSERT_NOT_NULL(Webdav.lock_acquire(webdav_work, &t, "/a", "one", EMBED_FALSE, EMBED_FALSE, 5u));
     TEST_ASSERT_NOT_NULL(Webdav.lock_acquire(webdav_work, &t, "/a", "two", EMBED_FALSE, EMBED_FALSE, 5u));
 
-    TEST_ASSERT_NULL(Webdav.lock_refresh(webdav_work, NULL, "one", 9u));
-    TEST_ASSERT_NULL(Webdav.lock_refresh(webdav_work, &t, NULL, 9u));
+    TEST_ASSERT_NULL(Webdav.lock_refresh(webdav_work, EMBED_NULL, "one", 9u));
+    TEST_ASSERT_NULL(Webdav.lock_refresh(webdav_work, &t, EMBED_NULL, 9u));
     TEST_ASSERT_EQUAL_PTR(&t.locks[1], Webdav.lock_refresh(webdav_work, &t, "two", 9u));
     TEST_ASSERT_EQUAL_UINT32(5u, t.locks[0].expiry_s);
 
-    TEST_ASSERT_NULL(Webdav.lock_of(webdav_work, NULL, "/a", "one"));
-    TEST_ASSERT_NULL(Webdav.lock_of(webdav_work, &t, NULL, "one"));
-    TEST_ASSERT_NULL(Webdav.lock_of(webdav_work, &t, "/a", NULL));
+    TEST_ASSERT_NULL(Webdav.lock_of(webdav_work, EMBED_NULL, "/a", "one"));
+    TEST_ASSERT_NULL(Webdav.lock_of(webdav_work, &t, EMBED_NULL, "one"));
+    TEST_ASSERT_NULL(Webdav.lock_of(webdav_work, &t, "/a", EMBED_NULL));
     TEST_ASSERT_EQUAL_PTR(&t.locks[1], Webdav.lock_of(webdav_work, &t, "/a", "two"));
 
-    Webdav.lock_drop(webdav_work, NULL, "/a");
-    Webdav.lock_drop(webdav_work, &t, NULL);
-    TEST_ASSERT_NULL(Webdav.lock_find(webdav_work, NULL, "/a"));
-    TEST_ASSERT_NULL(Webdav.lock_find(webdav_work, &t, NULL));
+    Webdav.lock_drop(webdav_work, EMBED_NULL, "/a");
+    Webdav.lock_drop(webdav_work, &t, EMBED_NULL);
+    TEST_ASSERT_NULL(Webdav.lock_find(webdav_work, EMBED_NULL, "/a"));
+    TEST_ASSERT_NULL(Webdav.lock_find(webdav_work, &t, EMBED_NULL));
     TEST_ASSERT_NULL(Webdav.lock_find(webdav_work, &t, "/b"));
     TEST_ASSERT_NOT_NULL(Webdav.lock_find(webdav_work, &t, "/a"));
 
-    TEST_ASSERT_TRUE(Webdav.lock_can_write(webdav_work, NULL, "/a", NULL, EMBED_FALSE)); // with no table, no lock
-    TEST_ASSERT_FALSE(Webdav.lock_can_write(webdav_work, &t, NULL, NULL, EMBED_FALSE));
+    TEST_ASSERT_TRUE(
+        Webdav.lock_can_write(webdav_work, EMBED_NULL, "/a", EMBED_NULL, EMBED_FALSE)); // with no table, no lock
+    TEST_ASSERT_FALSE(Webdav.lock_can_write(webdav_work, &t, EMBED_NULL, EMBED_NULL, EMBED_FALSE));
 }

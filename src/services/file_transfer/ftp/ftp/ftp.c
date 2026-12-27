@@ -84,7 +84,7 @@ static embed_word protocore_ftp_finish(char *buf, embed_word cap, embed_word n)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_ftp_build_command(const uint8_t *work)
+void protocore_ftp_build_command(const embed_u8 *work)
 {
     (void)work;
     char *buf = FtpV.build_command_args.buf;
@@ -108,13 +108,13 @@ void protocore_ftp_build_command(const uint8_t *work)
     FtpV.n = protocore_ftp_finish(buf, cap, n);
 }
 
-void protocore_ftp_build_port(const uint8_t *work)
+void protocore_ftp_build_port(const embed_u8 *work)
 {
     (void)work;
     char *buf = FtpV.build_port_args.buf;
     embed_word cap = FtpV.build_port_args.cap;
-    const uint8_t *ip = FtpV.build_port_args.ip;
-    uint16_t port = FtpV.build_port_args.port;
+    const embed_u8 *ip = FtpV.build_port_args.ip;
+    embed_u16 port = FtpV.build_port_args.port;
 
     if (!buf || !ip)
     {
@@ -135,14 +135,14 @@ void protocore_ftp_build_port(const uint8_t *work)
     FtpV.n = protocore_ftp_finish(buf, cap, n);
 }
 
-void protocore_ftp_build_eprt(const uint8_t *work)
+void protocore_ftp_build_eprt(const embed_u8 *work)
 {
     (void)work;
     char *buf = FtpV.build_eprt_args.buf;
     embed_word cap = FtpV.build_eprt_args.cap;
     const char *ip_str = FtpV.build_eprt_args.ip_str;
     embed_bool ipv6 = FtpV.build_eprt_args.ipv6;
-    uint16_t port = FtpV.build_eprt_args.port;
+    embed_u16 port = FtpV.build_eprt_args.port;
 
     if (!buf || !ip_str || !ip_str[0])
     {
@@ -183,7 +183,7 @@ static embed_word protocore_ftp_line_end(const char *buf, embed_word len, embed_
     return 0;
 }
 
-void protocore_ftp_parse_reply(const uint8_t *work)
+void protocore_ftp_parse_reply(const embed_u8 *work)
 {
     (void)work;
     const char *buf = FtpV.parse_reply_args.buf;
@@ -252,13 +252,13 @@ void protocore_ftp_parse_reply(const uint8_t *work)
     FtpV.ok = EMBED_FALSE; // no terminator yet
 }
 
-void protocore_ftp_parse_pasv(const uint8_t *work)
+void protocore_ftp_parse_pasv(const embed_u8 *work)
 {
     (void)work;
     const char *buf = FtpV.parse_pasv_args.buf;
     embed_word len = FtpV.parse_pasv_args.len;
-    uint8_t *ip = FtpV.parse_pasv_args.ip;
-    uint16_t *port = FtpV.parse_pasv_args.port;
+    embed_u8 *ip = FtpV.parse_pasv_args.ip;
+    embed_u16 *port = FtpV.parse_pasv_args.port;
 
     if (!buf || !ip || !port)
     {
@@ -307,20 +307,20 @@ void protocore_ftp_parse_pasv(const uint8_t *work)
             i++;
         }
     }
-    ip[0] = (uint8_t)nums[0];
-    ip[1] = (uint8_t)nums[1];
-    ip[2] = (uint8_t)nums[2];
-    ip[3] = (uint8_t)nums[3];
-    *port = (uint16_t)(nums[4] * 256 + nums[5]);
+    ip[0] = (embed_u8)nums[0];
+    ip[1] = (embed_u8)nums[1];
+    ip[2] = (embed_u8)nums[2];
+    ip[3] = (embed_u8)nums[3];
+    *port = (embed_u16)(nums[4] * 256 + nums[5]);
     FtpV.ok = EMBED_TRUE;
 }
 
-void protocore_ftp_parse_epsv(const uint8_t *work)
+void protocore_ftp_parse_epsv(const embed_u8 *work)
 {
     (void)work;
     const char *buf = FtpV.parse_epsv_args.buf;
     embed_word len = FtpV.parse_epsv_args.len;
-    uint16_t *port = FtpV.parse_epsv_args.port;
+    embed_u16 *port = FtpV.parse_epsv_args.port;
 
     if (!buf || !port)
     {
@@ -377,7 +377,7 @@ void protocore_ftp_parse_epsv(const uint8_t *work)
         }
         i++;
     }
-    *port = (uint16_t)v;
+    *port = (embed_u16)v;
     FtpV.ok = EMBED_TRUE;
 }
 

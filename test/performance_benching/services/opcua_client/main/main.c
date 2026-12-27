@@ -28,12 +28,12 @@
 
 // Browse resolver the server-side builder calls to manufacture a realistic BrowseResponse (two
 // forward references off the Objects folder) - copied verbatim from test/test_opcua_client.
-static int32_t srv_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
+static embed_i32 srv_browse(embed_u16 ns, embed_u32 id, const OpcUaBrowseWindow *window)
 {
     if (ns == 0 && id == 85)
     {
         const char *names[2] = {"Uptime", "Temperature"};
-        for (uint32_t i = 0; i < 2u; i++)
+        for (embed_u32 i = 0; i < 2u; i++)
         {
             OpcUaReference *const out = protocore_opcua_browse_entry(window, i);
             if (!out)
@@ -63,20 +63,20 @@ void dbench_run(void)
 
     // Two nodes to read (ns=1 ids 1,2, the Value attribute) - the request the Read builder frames.
     static const OpcUaReadItem items[2] = {{1, 1, EMBED_TRUE, OPCUA_ATTR_VALUE}, {1, 2, EMBED_TRUE, OPCUA_ATTR_VALUE}};
-    static uint8_t reqbuf[256]; // scratch the builders write into
+    static embed_u8 reqbuf[256]; // scratch the builders write into
 
     // ---- Prepare a wire-accurate ReadResponse for the on_read parser (server builder, once) ----
-    static uint8_t read_resp[256];
+    static embed_u8 read_resp[256];
     embed_word read_resp_len = 0;
     {
-        uint8_t rq[256];
+        embed_u8 rq[256];
         embed_word rn = protocore_opcua_client_read(&c, items, 2, rq, sizeof(rq));
         OpcUaReadRequest rr;
         if (rn > 0 && protocore_opcua_parse_read(rq, rn, &rr))
         {
             OpcUaVariant sv[2];
-            uint32_t ss[2];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = (sv), .val = (uint8_t)(0), .bytes = (sizeof(sv)));
+            embed_u32 ss[2];
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (sv), .val = (embed_u8)(0), .bytes = (sizeof(sv)));
             sv[0].type = OPCUA_VAR_UINT32;
             sv[0].u32 = 4242;
             ss[0] = OPCUA_STATUS_GOOD;
@@ -88,16 +88,16 @@ void dbench_run(void)
     }
 
     // ---- Prepare a wire-accurate BrowseResponse for the on_browse parser (server builder, once) ----
-    static uint8_t browse_resp[512];
+    static embed_u8 browse_resp[512];
     embed_word browse_resp_len = 0;
     {
-        uint8_t bq[256];
+        embed_u8 bq[256];
         embed_word bn = protocore_opcua_client_browse(&c, 0, 85, bq, sizeof(bq));
         OpcUaBrowseRequest br;
         if (bn > 0 && protocore_opcua_parse_browse(bq, bn, &br))
         {
-            browse_resp_len =
-                protocore_opcua_build_browse_response(&br, srv_browse, NULL, 4, 0, browse_resp, sizeof(browse_resp));
+            browse_resp_len = protocore_opcua_build_browse_response(&br, srv_browse, EMBED_NULL, 4, 0, browse_resp,
+                                                                    sizeof(browse_resp));
         }
     }
 
@@ -105,7 +105,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("opcua_client");
         volatile embed_word sink = 0;
-        volatile int32_t isink = 0;
+        volatile embed_i32 isink = 0;
 
         // Request builders (little-endian encode into a caller buffer, then patch the frame size).
         DBENCH_OP("protocore_opcua_client_hello", 20000,
@@ -117,7 +117,7 @@ void dbench_run(void)
 
         // Response parsers (validate the UACP + MSG envelope, then decode the service body).
         OpcUaVariant cvals[2];
-        uint32_t csts[2];
+        embed_u32 csts[2];
         DBENCH_OP("protocore_opcua_client_on_read x2", 20000,
                   isink += protocore_opcua_client_on_read(read_resp, read_resp_len, cvals, csts, 2));
         OpcUaClientRef refs[4];

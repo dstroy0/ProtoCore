@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host device model: ST VL53L0X optical time-of-flight ranging sensor.
@@ -61,11 +61,11 @@
 
 typedef struct
 {
-    uint16_t range_mm;    /**< the distance the part is measuring, in millimetres */
-    uint8_t range_status; /**< the raw DeviceRangeStatus, 11 for a completed measurement */
-    uint8_t reg[256];     /**< the register file, addressed as the part addresses it */
-    uint8_t ptr;          /**< the register the last transfer named */
-    uint8_t ranging;      /**< SYSRANGE_START put it in continuous back-to-back mode */
+    embed_u16 range_mm;    /**< the distance the part is measuring, in millimetres */
+    embed_u8 range_status; /**< the raw DeviceRangeStatus, 11 for a completed measurement */
+    embed_u8 reg[256];     /**< the register file, addressed as the part addresses it */
+    embed_u8 ptr;          /**< the register the last transfer named */
+    embed_u8 ranging;      /**< SYSRANGE_START put it in continuous back-to-back mode */
 } protocore_vl53l0x_dev;
 
 /** @brief Power-up state: the DS11555 Table 5 reference registers, not ranging, nothing measured. */
@@ -73,7 +73,7 @@ static inline void protocore_vl53l0x_dev_init(protocore_vl53l0x_dev *d)
 {
     d->range_mm = 0;
     d->range_status = PROTOCORE_VL53L0X_DEV_RANGECOMPLETE;
-    for (uint32_t i = 0; i < 256u; i++)
+    for (embed_u32 i = 0; i < 256u; i++)
     {
         d->reg[i] = 0;
     }
@@ -85,7 +85,7 @@ static inline void protocore_vl53l0x_dev_init(protocore_vl53l0x_dev *d)
 }
 
 /** @brief Raise a data-ready interrupt with one measurement behind it, as a completed range does. */
-static inline void protocore_vl53l0x_dev_measure(protocore_vl53l0x_dev *d, uint16_t mm)
+static inline void protocore_vl53l0x_dev_measure(protocore_vl53l0x_dev *d, embed_u16 mm)
 {
     d->range_mm = mm;
     if (!d->ranging)
@@ -95,13 +95,13 @@ static inline void protocore_vl53l0x_dev_measure(protocore_vl53l0x_dev *d, uint1
     d->reg[PROTOCORE_VL53L0X_DEV_RESULT_INTERRUPT_STATUS] = 0x04u; // the new-measure-ready bit
     // The twelve result registers from RESULT_RANGE_STATUS: the status is bits 6:3 of the first,
     // and the distance is the pair at +10 and +11, MSB first (DS11555 Table 6).
-    d->reg[PROTOCORE_VL53L0X_DEV_RESULT_RANGE_STATUS] = (uint8_t)((d->range_status & 0x0Fu) << 3);
-    d->reg[PROTOCORE_VL53L0X_DEV_RESULT_RANGE_STATUS + 10u] = (uint8_t)(mm >> 8);
-    d->reg[PROTOCORE_VL53L0X_DEV_RESULT_RANGE_STATUS + 11u] = (uint8_t)(mm & 0xFFu);
+    d->reg[PROTOCORE_VL53L0X_DEV_RESULT_RANGE_STATUS] = (embed_u8)((d->range_status & 0x0Fu) << 3);
+    d->reg[PROTOCORE_VL53L0X_DEV_RESULT_RANGE_STATUS + 10u] = (embed_u8)(mm >> 8);
+    d->reg[PROTOCORE_VL53L0X_DEV_RESULT_RANGE_STATUS + 11u] = (embed_u8)(mm & 0xFFu);
 }
 
 // One byte into the register the pointer names.
-static inline void protocore_vl53l0x_dev_store(protocore_vl53l0x_dev *d, uint8_t v)
+static inline void protocore_vl53l0x_dev_store(protocore_vl53l0x_dev *d, embed_u8 v)
 {
     if (d->ptr == PROTOCORE_VL53L0X_DEV_SYSRANGE_START)
     {
@@ -120,19 +120,20 @@ static inline void protocore_vl53l0x_dev_store(protocore_vl53l0x_dev *d, uint8_t
 // One transfer. The first byte written is the register index; the bytes after it land there. A read
 // returns from that register onward, ascending, which is how the twelve result registers come back
 // in one go (DS11555 Table 6).
-static inline uint32_t protocore_vl53l0x_dev_txn(void *ctx, const uint8_t *w, uint32_t wlen, uint8_t *r, uint32_t rlen)
+static inline embed_u32 protocore_vl53l0x_dev_txn(void *ctx, const embed_u8 *w, embed_u32 wlen, embed_u8 *r,
+                                                  embed_u32 rlen)
 {
     protocore_vl53l0x_dev *d = (protocore_vl53l0x_dev *)ctx;
     if (w && wlen)
     {
         d->ptr = w[0];
-        for (uint32_t i = 1; i < wlen; i++)
+        for (embed_u32 i = 1; i < wlen; i++)
         {
             protocore_vl53l0x_dev_store(d, w[i]);
             d->ptr++;
         }
     }
-    uint32_t n = 0;
+    embed_u32 n = 0;
     while (n < rlen)
     {
         r[n++] = d->reg[d->ptr++];
@@ -141,7 +142,7 @@ static inline uint32_t protocore_vl53l0x_dev_txn(void *ctx, const uint8_t *w, ui
 }
 
 /** @brief Reset the model and put it on the I2C bus at one address. 0 when the table is full. */
-static inline int protocore_vl53l0x_dev_place(protocore_vl53l0x_dev *d, uint16_t addr)
+static inline int protocore_vl53l0x_dev_place(protocore_vl53l0x_dev *d, embed_u16 addr)
 {
     protocore_vl53l0x_dev_init(d);
     return protocore_bus_host_attach(PROTOCORE_BUS_HOST_I2C, addr, d, protocore_vl53l0x_dev_txn);

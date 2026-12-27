@@ -9,10 +9,11 @@
 
 #include <unity.h>
 
-static uint32_t s_aligned[PROTOCORE_ESP_ALIGNED_WORDS];
+static embed_u32 s_aligned[PROTOCORE_ESP_ALIGNED_WORDS];
 
 // The word at index n is n + 1. Thus each entry of the result names the word that it came from.
-static const uint32_t s_words[PROTOCORE_ESP_CALL_WORDS] = {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u, 10u, 11u, 12u, 13u, 14u};
+static const embed_u32 s_words[PROTOCORE_ESP_CALL_WORDS] = {1u, 2u, 3u,  4u,  5u,  6u,  7u,
+                                                            8u, 9u, 10u, 11u, 12u, 13u, 14u};
 
 void setUp(void)
 {
@@ -34,7 +35,7 @@ static void align(const char *format, embed_word first_register)
 
 void test_words_of_32_bits_stay_in_order(void)
 {
-    const uint32_t expected[5] = {1u, 2u, 3u, 4u, 0u};
+    const embed_u32 expected[5] = {1u, 2u, 3u, 4u, 0u};
 
     align("%d and %-08x, %5.2s then %c", 1u);
     TEST_ASSERT_EQUAL_UINT32_ARRAY(expected, s_aligned, 5);
@@ -43,7 +44,7 @@ void test_words_of_32_bits_stay_in_order(void)
 // printf has its format in register 0. The first word after it is register 1, and the value starts at register 2.
 void test_a_wide_value_skips_the_odd_register(void)
 {
-    const uint32_t expected[4] = {2u, 3u, 4u, 0u};
+    const embed_u32 expected[4] = {2u, 3u, 4u, 0u};
 
     align("%llu %d", 1u);
     TEST_ASSERT_EQUAL_UINT32_ARRAY(expected, s_aligned, 4);
@@ -52,7 +53,7 @@ void test_a_wide_value_skips_the_odd_register(void)
 // sprintf has its first word in register 2, where a value of 64 bits starts at once.
 void test_a_wide_value_at_an_even_register_stays(void)
 {
-    const uint32_t expected[4] = {1u, 2u, 3u, 0u};
+    const embed_u32 expected[4] = {1u, 2u, 3u, 0u};
 
     align("%lld%u", 2u);
     TEST_ASSERT_EQUAL_UINT32_ARRAY(expected, s_aligned, 4);
@@ -61,7 +62,7 @@ void test_a_wide_value_at_an_even_register_stays(void)
 // The int goes to entry 0. The value is at registers 2 and 3 of the call, and MMgr reads it at entries 2 and 3.
 void test_a_wide_value_after_an_int_starts_at_an_even_entry(void)
 {
-    const uint32_t expected[5] = {1u, 0u, 2u, 3u, 4u};
+    const embed_u32 expected[5] = {1u, 0u, 2u, 3u, 4u};
 
     align("%d %llx %d", 1u);
     TEST_ASSERT_EQUAL_UINT32_ARRAY(expected, s_aligned, 5);
@@ -71,7 +72,7 @@ void test_each_wide_size_and_each_double_takes_two_words(void)
 {
     static const char *const formats[] = {"%jd", "%qd", "%Lf", "%llo", "%f", "%F", "%e",
                                           "%E",  "%g",  "%G",  "%a",   "%A", "%lf"};
-    const uint32_t expected[3] = {2u, 3u, 0u};
+    const embed_u32 expected[3] = {2u, 3u, 0u};
 
     for (embed_word index = 0u; index < sizeof formats / sizeof formats[0]; index++)
     {
@@ -84,7 +85,7 @@ void test_each_wide_size_and_each_double_takes_two_words(void)
 void test_each_other_size_takes_one_word(void)
 {
     static const char *const formats[] = {"%ld%d", "%hd%d", "%hhd%d", "%zu%d", "%td%d", "%p%d"};
-    const uint32_t expected[3] = {1u, 2u, 0u};
+    const embed_u32 expected[3] = {1u, 2u, 0u};
 
     for (embed_word index = 0u; index < sizeof formats / sizeof formats[0]; index++)
     {
@@ -96,7 +97,7 @@ void test_each_other_size_takes_one_word(void)
 
 void test_a_star_takes_one_word_for_the_width_and_one_for_the_precision(void)
 {
-    const uint32_t expected[5] = {1u, 2u, 4u, 5u, 0u};
+    const embed_u32 expected[5] = {1u, 2u, 4u, 5u, 0u};
 
     align("%*.*f", 1u);
     TEST_ASSERT_EQUAL_UINT32_ARRAY(expected, s_aligned, 5);
@@ -104,7 +105,7 @@ void test_a_star_takes_one_word_for_the_width_and_one_for_the_precision(void)
 
 void test_a_percent_sign_takes_no_word(void)
 {
-    const uint32_t expected[2] = {1u, 0u};
+    const embed_u32 expected[2] = {1u, 0u};
 
     align("100%% of %d", 1u);
     TEST_ASSERT_EQUAL_UINT32_ARRAY(expected, s_aligned, 2);
@@ -112,7 +113,7 @@ void test_a_percent_sign_takes_no_word(void)
 
 void test_a_format_with_no_conversion_copies_nothing(void)
 {
-    const uint32_t expected[PROTOCORE_ESP_ALIGNED_WORDS] = {0u};
+    const embed_u32 expected[PROTOCORE_ESP_ALIGNED_WORDS] = {0u};
 
     align("text", 1u);
     align("", 1u);

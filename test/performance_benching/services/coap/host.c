@@ -34,7 +34,7 @@ static void h_info(const CoapRequest *req, CoapResponse *resp)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (resp->payload), .src = (body), .bytes = (n));
     resp->payload_len = n;
     resp->content_format = COAP_CF_JSON;
-    resp->code = (uint8_t)COAP_RSP_CONTENT;
+    resp->code = (embed_u8)COAP_RSP_CONTENT;
 }
 
 int main(void)
@@ -50,11 +50,11 @@ int main(void)
     Coap.add_resource(protocore_coap_span());
 
     // A CON GET /info: ver=1 type=CON tkl=4, code=0.01 GET, MID, 4-byte token, Uri-Path "info".
-    const uint8_t get_info[] = {0x44, 0x01, 0x12, 0x34, 0xAA, 0xBB, 0xCC, 0xDD, 0xB4, 'i', 'n', 'f', 'o'};
+    const embed_u8 get_info[] = {0x44, 0x01, 0x12, 0x34, 0xAA, 0xBB, 0xCC, 0xDD, 0xB4, 'i', 'n', 'f', 'o'};
     // A CON GET /a/b/c: three Uri-Path options (each delta 11, len 1).
-    const uint8_t get_abc[] = {0x40, 0x01, 0x56, 0x78, 0xB1, 'a', 0x11, 'b', 0x11, 'c'};
+    const embed_u8 get_abc[] = {0x40, 0x01, 0x56, 0x78, 0xB1, 'a', 0x11, 'b', 0x11, 'c'};
 
-    uint8_t resp[256];
+    embed_u8 resp[256];
 
     hbench_header();
 

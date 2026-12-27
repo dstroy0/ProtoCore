@@ -76,47 +76,47 @@ EMBED_BEGIN_DECLS
 /** @brief The caller buffer one encoder row appends into. */
 typedef struct
 {
-    uint8_t *buf;   ///< the octets an encode writes over
+    embed_u8 *buf;  ///< the octets an encode writes over
     embed_word cap; ///< how many of them there are
 } ProtobufWriterArgs;
 
 /** @brief The tag an encode stamps: `(field_number << 3) | wire_type`. */
 typedef struct
 {
-    uint32_t field_number; ///< the record's field number, the tag's high bits
-    uint8_t wire_type;     ///< the record's wire type, the tag's low three bits
+    embed_u32 field_number; ///< the record's field number, the tag's high bits
+    embed_u8 wire_type;     ///< the record's wire type, the tag's low three bits
 } ProtobufTagArgs;
 
 /** @brief The payload a record carries, one member per wire type the encoders and decoders take. */
 typedef struct
 {
-    uint64_t u64;        ///< VARINT payload, I64 bits, or the ZigZag source a decode converts
-    int64_t i64;         ///< signed VARINT payload: two's complement for int64, the ZigZag source for sint64
-    uint32_t u32;        ///< I32 bits: a fixed32 payload, or the bits a decode converts
-    float f32;           ///< float payload, encoded as I32
-    double f64;          ///< double payload, encoded as I64
-    embed_bool flag;     ///< bool payload, encoded as the VARINT 0 or 1
-    const uint8_t *data; ///< LEN payload octets
-    embed_word len;      ///< how many of them there are
-    const char *text;    ///< NUL-terminated LEN payload, bounded by the row's capacity
+    embed_u64 u64;        ///< VARINT payload, I64 bits, or the ZigZag source a decode converts
+    embed_i64 i64;        ///< signed VARINT payload: two's complement for int64, the ZigZag source for sint64
+    embed_u32 u32;        ///< I32 bits: a fixed32 payload, or the bits a decode converts
+    float f32;            ///< float payload, encoded as I32
+    double f64;           ///< double payload, encoded as I64
+    embed_bool flag;      ///< bool payload, encoded as the VARINT 0 or 1
+    const embed_u8 *data; ///< LEN payload octets
+    embed_word len;       ///< how many of them there are
+    const char *text;     ///< NUL-terminated LEN payload, bounded by the row's capacity
 } ProtobufValueArgs;
 
 /** @brief The encoded octets one decoder row walks. */
 typedef struct
 {
-    const uint8_t *buf; ///< the message octets
-    embed_word len;     ///< how many are buffered
-    embed_word pos;     ///< the offset an open seats the cursor at, clamped to @c len
+    const embed_u8 *buf; ///< the message octets
+    embed_word len;      ///< how many are buffered
+    embed_word pos;      ///< the offset an open seats the cursor at, clamped to @c len
 } ProtobufSourceArgs;
 
 /** @brief One decoded record. For LEN, @c data points INTO the source octets and nothing is copied. */
 typedef struct
 {
-    uint32_t field_number; ///< the tag's high bits
-    uint8_t wire_type;     ///< the tag's low three bits
-    uint64_t value;        ///< the VARINT payload, or the raw little-endian bits of an I32 / I64 payload
-    const uint8_t *data;   ///< the LEN payload
-    embed_word len;        ///< the length prefix that preceded it
+    embed_u32 field_number; ///< the tag's high bits
+    embed_u8 wire_type;     ///< the tag's low three bits
+    embed_u64 value;        ///< the VARINT payload, or the raw little-endian bits of an I32 / I64 payload
+    const embed_u8 *data;   ///< the LEN payload
+    embed_word len;         ///< the length prefix that preceded it
 } ProtobufRecord;
 
 /**
@@ -196,16 +196,16 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t slot;              ///< the encoder or decoder row every call names
+    embed_u8 slot;             ///< the encoder or decoder row every call names
     ProtobufWriterArgs writer; ///< where an encode lands
     ProtobufTagArgs tag;       ///< what a tag says
     ProtobufValueArgs value;   ///< what a payload carries
     ProtobufSourceArgs source; ///< what a decode walks
     embed_bool ok;
     embed_word n;
-    uint64_t u64;
-    int64_t i64;
-    int32_t i32;
+    embed_u64 u64;
+    embed_i64 i64;
+    embed_i32 i32;
     float f32;
     double f64;
     ProtobufRecord record;
@@ -217,52 +217,52 @@ extern ProtobufVars ProtobufV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const writer_open)(uint8_t *work);
-    void (*const write_varint)(uint8_t *work);
-    void (*const write_tag)(uint8_t *work);
-    void (*const write_uint64)(uint8_t *work);
-    void (*const write_int64)(uint8_t *work);
-    void (*const write_sint64)(uint8_t *work);
-    void (*const write_bool)(uint8_t *work);
-    void (*const write_fixed32)(uint8_t *work);
-    void (*const write_fixed64)(uint8_t *work);
-    void (*const write_float)(uint8_t *work);
-    void (*const write_double)(uint8_t *work);
-    void (*const write_bytes)(uint8_t *work);
-    void (*const write_string)(uint8_t *work);
-    void (*const writer_finish)(uint8_t *work);
-    void (*const reader_open)(uint8_t *work);
-    void (*const read_varint)(uint8_t *work);
-    void (*const read_record)(uint8_t *work);
-    void (*const zigzag64)(const uint8_t *work);
-    void (*const zigzag32)(const uint8_t *work);
-    void (*const float_bits)(const uint8_t *work);
-    void (*const double_bits)(const uint8_t *work);
+    void (*const writer_open)(embed_u8 *work);
+    void (*const write_varint)(embed_u8 *work);
+    void (*const write_tag)(embed_u8 *work);
+    void (*const write_uint64)(embed_u8 *work);
+    void (*const write_int64)(embed_u8 *work);
+    void (*const write_sint64)(embed_u8 *work);
+    void (*const write_bool)(embed_u8 *work);
+    void (*const write_fixed32)(embed_u8 *work);
+    void (*const write_fixed64)(embed_u8 *work);
+    void (*const write_float)(embed_u8 *work);
+    void (*const write_double)(embed_u8 *work);
+    void (*const write_bytes)(embed_u8 *work);
+    void (*const write_string)(embed_u8 *work);
+    void (*const writer_finish)(embed_u8 *work);
+    void (*const reader_open)(embed_u8 *work);
+    void (*const read_varint)(embed_u8 *work);
+    void (*const read_record)(embed_u8 *work);
+    void (*const zigzag64)(const embed_u8 *work);
+    void (*const zigzag32)(const embed_u8 *work);
+    void (*const float_bits)(const embed_u8 *work);
+    void (*const double_bits)(const embed_u8 *work);
 } ProtobufNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in ProtobufV, or a region of the borrow at a fixed offset.
-void protocore_protobuf_writer_open(uint8_t *work);
-void protocore_protobuf_write_varint(uint8_t *work);
-void protocore_protobuf_write_tag(uint8_t *work);
-void protocore_protobuf_write_uint64(uint8_t *work);
-void protocore_protobuf_write_int64(uint8_t *work);
-void protocore_protobuf_write_sint64(uint8_t *work);
-void protocore_protobuf_write_bool(uint8_t *work);
-void protocore_protobuf_write_fixed32(uint8_t *work);
-void protocore_protobuf_write_fixed64(uint8_t *work);
-void protocore_protobuf_write_float(uint8_t *work);
-void protocore_protobuf_write_double(uint8_t *work);
-void protocore_protobuf_write_bytes(uint8_t *work);
-void protocore_protobuf_write_string(uint8_t *work);
-void protocore_protobuf_writer_finish(uint8_t *work);
-void protocore_protobuf_reader_open(uint8_t *work);
-void protocore_protobuf_read_varint(uint8_t *work);
-void protocore_protobuf_read_record(uint8_t *work);
-void protocore_protobuf_zigzag64(const uint8_t *work);
-void protocore_protobuf_zigzag32(const uint8_t *work);
-void protocore_protobuf_float_bits(const uint8_t *work);
-void protocore_protobuf_double_bits(const uint8_t *work);
+void protocore_protobuf_writer_open(embed_u8 *work);
+void protocore_protobuf_write_varint(embed_u8 *work);
+void protocore_protobuf_write_tag(embed_u8 *work);
+void protocore_protobuf_write_uint64(embed_u8 *work);
+void protocore_protobuf_write_int64(embed_u8 *work);
+void protocore_protobuf_write_sint64(embed_u8 *work);
+void protocore_protobuf_write_bool(embed_u8 *work);
+void protocore_protobuf_write_fixed32(embed_u8 *work);
+void protocore_protobuf_write_fixed64(embed_u8 *work);
+void protocore_protobuf_write_float(embed_u8 *work);
+void protocore_protobuf_write_double(embed_u8 *work);
+void protocore_protobuf_write_bytes(embed_u8 *work);
+void protocore_protobuf_write_string(embed_u8 *work);
+void protocore_protobuf_writer_finish(embed_u8 *work);
+void protocore_protobuf_reader_open(embed_u8 *work);
+void protocore_protobuf_read_varint(embed_u8 *work);
+void protocore_protobuf_read_record(embed_u8 *work);
+void protocore_protobuf_zigzag64(const embed_u8 *work);
+void protocore_protobuf_zigzag32(const embed_u8 *work);
+void protocore_protobuf_float_bits(const embed_u8 *work);
+void protocore_protobuf_double_bits(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Protobuf.writer_open(work)` resolves to a named
@@ -301,7 +301,7 @@ static const ProtobufNs Protobuf __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_protobuf_span(void);
+embed_u8 *protocore_protobuf_span(void);
 
 #endif // PROTOCORE_ENABLE_PROTOBUF
 

@@ -54,52 +54,52 @@ EMBED_BEGIN_DECLS
 /** @brief What prescale takes: freq_hz. */
 typedef struct
 {
-    uint32_t freq_hz;
+    embed_u32 freq_hz;
 } Pca9685PrescaleArgs;
 
 /** @brief What channel_reg takes: channel. */
 typedef struct
 {
-    uint8_t channel;
+    embed_u8 channel;
 } Pca9685ChannelRegArgs;
 
 /** @brief What us_to_count takes: microseconds, freq_hz. */
 typedef struct
 {
-    uint32_t microseconds;
-    uint32_t freq_hz;
+    embed_u32 microseconds;
+    embed_u32 freq_hz;
 } Pca9685UsToCountArgs;
 
 /** @brief What set_pwm_bytes takes: buf, cap, channel, on, off. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint8_t channel;
-    uint16_t on;
-    uint16_t off;
+    embed_u8 channel;
+    embed_u16 on;
+    embed_u16 off;
 } Pca9685SetPwmBytesArgs;
 
 /** @brief What begin takes: addr, freq_hz. */
 typedef struct
 {
-    uint8_t addr;
-    uint32_t freq_hz;
+    embed_u8 addr;
+    embed_u32 freq_hz;
 } Pca9685BeginArgs;
 
 /** @brief What set_pwm takes: channel, on, off. */
 typedef struct
 {
-    uint8_t channel;
-    uint16_t on;
-    uint16_t off;
+    embed_u8 channel;
+    embed_u16 on;
+    embed_u16 off;
 } Pca9685SetPwmArgs;
 
 /** @brief What set_servo_us takes: channel, microseconds. */
 typedef struct
 {
-    uint8_t channel;
-    uint32_t microseconds;
+    embed_u8 channel;
+    embed_u32 microseconds;
 } Pca9685SetServoUsArgs;
 
 /**
@@ -165,8 +165,8 @@ typedef struct
     Pca9685SetPwmArgs set_pwm_args;
     Pca9685SetServoUsArgs set_servo_us_args;
     embed_bool ok;
-    uint8_t value;
-    uint16_t count;
+    embed_u8 value;
+    embed_u16 count;
     embed_word n;
 } Pca9685Vars;
 
@@ -176,24 +176,24 @@ extern Pca9685Vars Pca9685V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const prescale)(const uint8_t *work);
-    void (*const channel_reg)(const uint8_t *work);
-    void (*const us_to_count)(const uint8_t *work);
-    void (*const set_pwm_bytes)(const uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const set_pwm)(uint8_t *work);
-    void (*const set_servo_us)(uint8_t *work);
+    void (*const prescale)(const embed_u8 *work);
+    void (*const channel_reg)(const embed_u8 *work);
+    void (*const us_to_count)(const embed_u8 *work);
+    void (*const set_pwm_bytes)(const embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const set_pwm)(embed_u8 *work);
+    void (*const set_servo_us)(embed_u8 *work);
 } Pca9685Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Pca9685V, or a region of the borrow at a fixed offset.
-void protocore_pca9685_prescale(const uint8_t *work);
-void protocore_pca9685_channel_reg(const uint8_t *work);
-void protocore_pca9685_us_to_count(const uint8_t *work);
-void protocore_pca9685_set_pwm_bytes(const uint8_t *work);
-void protocore_pca9685_begin(uint8_t *work);
-void protocore_pca9685_set_pwm(uint8_t *work);
-void protocore_pca9685_set_servo_us(uint8_t *work);
+void protocore_pca9685_prescale(const embed_u8 *work);
+void protocore_pca9685_channel_reg(const embed_u8 *work);
+void protocore_pca9685_us_to_count(const embed_u8 *work);
+void protocore_pca9685_set_pwm_bytes(const embed_u8 *work);
+void protocore_pca9685_begin(embed_u8 *work);
+void protocore_pca9685_set_pwm(embed_u8 *work);
+void protocore_pca9685_set_servo_us(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Pca9685.prescale(work)` resolves to a named
@@ -218,7 +218,7 @@ static const Pca9685Ns Pca9685 __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_pca9685_span(void);
+embed_u8 *protocore_pca9685_span(void);
 
 EMBED_END_DECLS
 

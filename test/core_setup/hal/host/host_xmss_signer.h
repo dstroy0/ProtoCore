@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -35,16 +35,16 @@ EMBED_BEGIN_DECLS
  * @param index  the index of the next signature
  * @return 0 for a key number out of range or an OID with no approval
  */
-int protocore_host_xmss_load(uint32_t key, uint32_t oid, uint8_t multi, const uint8_t *seed, uint64_t index);
+int protocore_host_xmss_load(embed_u32 key, embed_u32 oid, embed_u8 multi, const embed_u8 *seed, embed_u64 index);
 
 /** @brief Remove key number @p key from the model. */
-void protocore_host_xmss_clear(uint32_t key);
+void protocore_host_xmss_clear(embed_u32 key);
 
 /** @brief Change one bit of the next signature of key @p key, as a module with a fault would. */
-void protocore_host_xmss_fault_next(uint32_t key);
+void protocore_host_xmss_fault_next(embed_u32 key);
 
 /** @brief The index of the next signature of key @p key. */
-uint64_t protocore_host_xmss_index(uint32_t key);
+embed_u64 protocore_host_xmss_index(embed_u32 key);
 
 EMBED_END_DECLS
 

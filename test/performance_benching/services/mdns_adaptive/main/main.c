@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the adaptive mDNS beacon scheduler (network_drivers/application/mdns_adaptive):
@@ -40,16 +40,16 @@ void dbench_run(void)
     MdnsAdaptive.beacon_init(protocore_mdns_adaptive_span());
     // A contention-sampling window and its scratch out-param.
     MdnsContentionWindow w;
-    uint16_t c = 0;
+    embed_u16 c = 0;
 
-    uint8_t *work = protocore_mdns_adaptive_span();
+    embed_u8 *work = protocore_mdns_adaptive_span();
 
     for (;;)
     {
         DBENCH_BANNER("mdns_adaptive");
-        volatile uint32_t sink32 = 0;
-        volatile uint32_t sinkb = 0;
-        volatile uint16_t sink16 = 0;
+        volatile embed_u32 sink32 = 0;
+        volatile embed_u32 sinkb = 0;
+        volatile embed_u16 sink16 = 0;
 
         // The operands do not vary across iterations. Thus each is staged once above its macro;
         // only the call is inside the timed loop.

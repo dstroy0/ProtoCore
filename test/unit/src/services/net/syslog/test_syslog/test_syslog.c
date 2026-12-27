@@ -9,10 +9,10 @@
 
 #include <unity.h>
 
-static const uint8_t *udp_cap(void)
+static const embed_u8 *udp_cap(void)
 {
     embed_word n = protocore_net_host_udp_count();
-    return n ? protocore_net_host_udp_at(n - 1)->data : NULL;
+    return n ? protocore_net_host_udp_at(n - 1)->data : EMBED_NULL;
 }
 static embed_word udp_cap_len(void)
 {
@@ -76,7 +76,7 @@ void test_nilvalue_for_empty_fields()
     SyslogV.line.cap = sizeof(buf);
     SyslogV.header.facility = SYSLOG_FAC_USER;
     SyslogV.record.severity = SYSLOG_DEBUG;
-    SyslogV.header.hostname = NULL;
+    SyslogV.header.hostname = EMBED_NULL;
     SyslogV.header.app_name = "";
     SyslogV.record.msg = "msg";
     Syslog.format(protocore_syslog_span());
@@ -93,7 +93,7 @@ void test_empty_message_ok()
     SyslogV.record.severity = SYSLOG_NOTICE;
     SyslogV.header.hostname = "h";
     SyslogV.header.app_name = "a";
-    SyslogV.record.msg = NULL;
+    SyslogV.record.msg = EMBED_NULL;
     Syslog.format(protocore_syslog_span());
     embed_word n = SyslogV.n;
     TEST_ASSERT_GREATER_THAN_UINT(0, n);
@@ -153,7 +153,7 @@ void test_init_and_log_captured()
 void test_log_not_ready_when_no_server()
 {
     protocore_net_host_udp_reset();
-    SyslogV.collector.addr = NULL;
+    SyslogV.collector.addr = EMBED_NULL;
     SyslogV.collector.port = 514;
     SyslogV.header.hostname = "h";
     SyslogV.header.app_name = "a";
@@ -170,7 +170,7 @@ void test_format_null_and_pri_clamp()
 {
     char buf[64];
 
-    SyslogV.line.out = NULL;
+    SyslogV.line.out = EMBED_NULL;
     SyslogV.line.cap = sizeof(buf);
     SyslogV.header.facility = (SyslogFacility)0;
     SyslogV.record.severity = (SyslogSeverity)0;
@@ -204,7 +204,7 @@ void test_init_truncates_long_fields()
 {
     protocore_net_host_udp_reset();
     char longname[PROTOCORE_SYSLOG_FIELD_MAX + 16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longname), .val = (uint8_t)('H'), .bytes = (sizeof(longname) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longname), .val = (embed_u8)('H'), .bytes = (sizeof(longname) - 1));
     longname[sizeof(longname) - 1] = '\0';
     SyslogV.collector.addr = "10.0.0.1";
     SyslogV.collector.port = 514;
@@ -252,7 +252,7 @@ void test_init_with_absent_header_fields()
     SyslogV.collector.addr = "192.168.1.1";
     SyslogV.collector.port = 514;
     SyslogV.header.hostname = "";
-    SyslogV.header.app_name = NULL;
+    SyslogV.header.app_name = EMBED_NULL;
     SyslogV.header.facility = SYSLOG_FAC_LOCAL0;
     Syslog.init(protocore_syslog_span());
     SyslogV.record.severity = SYSLOG_INFO;
@@ -273,7 +273,7 @@ void test_format_hostname_empty_appname_null()
     SyslogV.header.facility = SYSLOG_FAC_USER;
     SyslogV.record.severity = SYSLOG_WARNING;
     SyslogV.header.hostname = "";
-    SyslogV.header.app_name = NULL;
+    SyslogV.header.app_name = EMBED_NULL;
     SyslogV.record.msg = "msg2";
     Syslog.format(protocore_syslog_span());
     embed_word n = SyslogV.n;
@@ -317,7 +317,7 @@ void test_log_overflow_when_ready()
 {
     protocore_net_host_udp_reset();
     char longname[PROTOCORE_SYSLOG_FIELD_MAX + 16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longname), .val = (uint8_t)('H'), .bytes = (sizeof(longname) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longname), .val = (embed_u8)('H'), .bytes = (sizeof(longname) - 1));
     longname[sizeof(longname) - 1] = '\0';
     SyslogV.collector.addr = "10.0.0.1";
     SyslogV.collector.port = 514;
@@ -326,7 +326,7 @@ void test_log_overflow_when_ready()
     SyslogV.header.facility = SYSLOG_FAC_LOCAL0;
     Syslog.init(protocore_syslog_span());
     char longmsg[240];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longmsg), .val = (uint8_t)('M'), .bytes = (sizeof(longmsg) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longmsg), .val = (embed_u8)('M'), .bytes = (sizeof(longmsg) - 1));
     longmsg[sizeof(longmsg) - 1] = '\0';
 
     SyslogV.record.severity = SYSLOG_INFO;

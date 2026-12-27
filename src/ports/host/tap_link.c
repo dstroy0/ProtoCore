@@ -48,7 +48,7 @@ _Static_assert(IDEMIP_DMA_FRAME_MAX == PROTOCORE_WIN_TAP_FRAME_MAX,
 // The receive ring: its loculi are the receive buffers, and its byte stream holds the number of each filled buffer.
 // The stream has room for each buffer at once, and a power of two of octets.
 static mmgr_ring s_tap_rx;
-static uint8_t s_tap_rx_order[2u * IDEMIP_RX_DESCRIPTORS];
+static embed_u8 s_tap_rx_order[2u * IDEMIP_RX_DESCRIPTORS];
 
 // ---------------------------------------------------------------------------
 // The device layer: one arm for each system
@@ -65,7 +65,7 @@ typedef struct
 {
     char ifr_name[16];
     short ifr_flags;
-    uint8_t rest[22];
+    embed_u8 rest[22];
 } TapRequest;
 _Static_assert(sizeof(TapRequest) == 40u, "the kernel copies sizeof(struct ifreq), which is 40 on a 64-bit host");
 
@@ -96,13 +96,13 @@ static TapDevice tap_device_attach(const char *name)
 }
 
 // Reads one frame into @p frame. Gives its length, or 0 or less when no frame waits.
-static long tap_device_read(TapDevice device, uint8_t *frame, embed_word capacity)
+static long tap_device_read(TapDevice device, embed_u8 *frame, embed_word capacity)
 {
     return protocore_linux_read(device, frame, capacity);
 }
 
 // The write gives the whole frame to the kernel before it returns.
-static embed_bool tap_device_write(TapDevice device, const uint8_t *frame, embed_word len)
+static embed_bool tap_device_write(TapDevice device, const embed_u8 *frame, embed_word len)
 {
     // Explicit cast keeps the length, which is that of one frame
     return (embed_bool)(protocore_linux_write(device, frame, len) == (long)len);
@@ -139,15 +139,16 @@ static TapDevice tap_device_attach(const char *name)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_tap_path, .src = PROTOCORE_WIN_TAP_PATH_PREFIX, .bytes = prefix);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_tap_path + prefix, .src = name, .bytes = len);
     s_tap_path[prefix + len] = '\0';
-    return CreateFileA(s_tap_path, GENERIC_READ | GENERIC_WRITE, 0u, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    return CreateFileA(s_tap_path, GENERIC_READ | GENERIC_WRITE, 0u, EMBED_NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
+                       EMBED_NULL);
 }
 
 // Reads one frame into @p frame. Gives its length, or 0 or less when no frame waits.
-static long tap_device_read(TapDevice device, uint8_t *frame, embed_word capacity)
+static long tap_device_read(TapDevice device, embed_u8 *frame, embed_word capacity)
 {
     DWORD got = 0u;
     // Explicit cast narrows the capacity, which IDEMIP_DMA_BUF_STRIDE holds below 2^32
-    if (!ReadFile(device, frame, (DWORD)capacity, &got, NULL))
+    if (!ReadFile(device, frame, (DWORD)capacity, &got, EMBED_NULL))
     {
         // The driver gives the start of a frame longer than the buffer, with ERROR_MORE_DATA. The length then tells
         // the caller that the frame is too long.
@@ -157,11 +158,11 @@ static long tap_device_read(TapDevice device, uint8_t *frame, embed_word capacit
 }
 
 // The driver indicates the frame to Windows before the write returns.
-static embed_bool tap_device_write(TapDevice device, const uint8_t *frame, embed_word len)
+static embed_bool tap_device_write(TapDevice device, const embed_u8 *frame, embed_word len)
 {
     DWORD done = 0u;
     // Explicit cast narrows the length, which IDEMIP_DMA_BUF_STRIDE holds below 2^32
-    return (embed_bool)(WriteFile(device, frame, (DWORD)len, &done, NULL) && done == (DWORD)len);
+    return (embed_bool)(WriteFile(device, frame, (DWORD)len, &done, EMBED_NULL) && done == (DWORD)len);
 }
 
 static void tap_device_close(TapDevice device)
@@ -179,8 +180,8 @@ static void tap_device_close(TapDevice device)
 typedef struct
 {
     TapDevice device;     ///< the open device, TAP_DEVICE_NONE while the link has no device
-    uint32_t tx_next;     ///< the transmit buffer that the next claim gives
-    uint8_t *tx_claimed;  ///< the buffer of the last claim
+    embed_u32 tx_next;    ///< the transmit buffer that the next claim gives
+    embed_u8 *tx_claimed; ///< the buffer of the last claim
     embed_word rx_window; ///< the frames that the open pass can still claim
 } TapLink;
 
@@ -188,13 +189,13 @@ typedef struct
 static TapLink s_tap = {.device = TAP_DEVICE_NONE};
 
 // A locally administered unicast address (IEEE 802 sec 8.2.2): the second bit of the first octet set, the first clear.
-static const uint8_t s_tap_mac[6] = {0x02u, 0x50u, 0x43u, 0x00u, 0x00u, 0x01u};
+static const embed_u8 s_tap_mac[6] = {0x02u, 0x50u, 0x43u, 0x00u, 0x00u, 0x01u};
 
 // Reads one frame from the device into the free buffer @p slot, and puts the buffer on the ring. Returns false when the
 // device has no frame. A frame longer than the longest Ethernet frame drops, and the buffer stays free.
 static embed_bool tap_rx_fill(embed_word slot)
 {
-    uint8_t *const frame = protocore_net_rx_frames() + (slot * IDEMIP_DMA_BUF_STRIDE);
+    embed_u8 *const frame = protocore_net_rx_frames() + (slot * IDEMIP_DMA_BUF_STRIDE);
     const long len = tap_device_read(s_tap.device, frame, IDEMIP_DMA_FRAME_MAX + 1u);
     if (len <= 0)
     {
@@ -205,7 +206,7 @@ static embed_bool tap_rx_fill(embed_word slot)
         (void)EMBED_CALL(anularis.loculus_hold, AnularisCfg, .ring = &s_tap_rx, .index = slot, .src = frame,
                          .bytes = (embed_word)len);
         // Explicit cast narrows the index, which IDEMIP_RX_DESCRIPTORS holds below 256
-        const uint8_t number = (uint8_t)slot;
+        const embed_u8 number = (embed_u8)slot;
         (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &s_tap_rx, .src = &number, .bytes = 1u);
     }
     return EMBED_TRUE;
@@ -219,7 +220,7 @@ static void tap_rx_open(void)
     // count of buffers from 1 to EMBED_WORD_BITS.
     const embed_word buffers = ~(embed_word)0u >> (EMBED_WORD_BITS - IDEMIP_RX_DESCRIPTORS);
     embed_bool more = EMBED_TRUE;
-    for (uint32_t guard = 0u; more && s_tap.device != TAP_DEVICE_NONE && guard < IDEMIP_RX_DESCRIPTORS; guard++)
+    for (embed_u32 guard = 0u; more && s_tap.device != TAP_DEVICE_NONE && guard < IDEMIP_RX_DESCRIPTORS; guard++)
     {
         const embed_word ready = EMBED_CALL(anularis.loculus_ready, AnularisCfg, .ring = &s_tap_rx);
         const embed_iword slot = EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = ready & buffers);
@@ -231,14 +232,14 @@ static void tap_rx_open(void)
     s_tap.rx_window = EMBED_CALL(anularis.available, AnularisCfg, .ring = &s_tap_rx);
 }
 
-static size_t tap_rx_claim(const uint8_t **frame)
+static size_t tap_rx_claim(const embed_u8 **frame)
 {
     if (s_tap.rx_window == 0u)
     {
         return 0u;
     }
     s_tap.rx_window--;
-    uint8_t number = 0u;
+    embed_u8 number = 0u;
     const embed_bool filled = EMBED_CALL(anularis.read_byte, AnularisCfg, .ring = &s_tap_rx, .dst = &number);
     if (!filled)
     {
@@ -250,19 +251,19 @@ static size_t tap_rx_claim(const uint8_t **frame)
     return held->bytes;
 }
 
-static void tap_rx_release(const uint8_t *frame)
+static void tap_rx_release(const embed_u8 *frame)
 {
     const embed_word slot = (embed_word)(frame - protocore_net_rx_frames()) / IDEMIP_DMA_BUF_STRIDE;
     EMBED_CALL(anularis.loculus_drop, AnularisCfg, .ring = &s_tap_rx, .index = slot);
 }
 
-static uint8_t *tap_tx_claim(size_t len)
+static embed_u8 *tap_tx_claim(size_t len)
 {
     if (len > IDEMIP_DMA_BUF_STRIDE)
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    const uint32_t slot = s_tap.tx_next % IDEMIP_TX_DESCRIPTORS;
+    const embed_u32 slot = s_tap.tx_next % IDEMIP_TX_DESCRIPTORS;
     s_tap.tx_next++;
     s_tap.tx_claimed = protocore_net_tx_frames() + ((embed_word)slot * IDEMIP_DMA_BUF_STRIDE);
     return s_tap.tx_claimed;
@@ -270,7 +271,7 @@ static uint8_t *tap_tx_claim(size_t len)
 
 static embed_bool tap_tx_commit(size_t len)
 {
-    if (s_tap.tx_claimed == NULL || s_tap.device == TAP_DEVICE_NONE)
+    if (s_tap.tx_claimed == EMBED_NULL || s_tap.device == TAP_DEVICE_NONE)
     {
         return EMBED_FALSE;
     }
@@ -286,7 +287,7 @@ static IdemIpPhyLink tap_link_state(void)
     return state;
 }
 
-static const uint8_t *tap_link_mac(void)
+static const embed_u8 *tap_link_mac(void)
 {
     return s_tap_mac;
 }
@@ -299,7 +300,7 @@ static void tap_cache(const void *p, size_t len)
 }
 
 // A TAP device has no Clause 22 management interface.
-static embed_bool tap_mdio_read(uint8_t phy_addr, uint8_t reg, uint16_t *out)
+static embed_bool tap_mdio_read(embed_u8 phy_addr, embed_u8 reg, embed_u16 *out)
 {
     (void)phy_addr;
     (void)reg;
@@ -307,7 +308,7 @@ static embed_bool tap_mdio_read(uint8_t phy_addr, uint8_t reg, uint16_t *out)
     return EMBED_FALSE;
 }
 
-static embed_bool tap_mdio_write(uint8_t phy_addr, uint8_t reg, uint16_t val)
+static embed_bool tap_mdio_write(embed_u8 phy_addr, embed_u8 reg, embed_u16 val)
 {
     (void)phy_addr;
     (void)reg;

@@ -55,17 +55,17 @@ typedef struct BridgeTarget
 {
     BridgeBus bus;
     BridgeMode mode;
-    uint8_t unit;      ///< UART port # / SPI host # / I2C bus #
-    uint16_t addr_cs;  ///< I2C 7-bit address, or SPI chip-select GPIO
-    uint32_t rate;     ///< UART baud, or SPI/I2C clock (Hz)
-    uint8_t spi_mode;  ///< SPI mode 0..3 (SPI only)
-    uint8_t bit_order; ///< 0 = MSB-first, 1 = LSB-first (SPI only)
+    embed_u8 unit;      ///< UART port # / SPI host # / I2C bus #
+    embed_u16 addr_cs;  ///< I2C 7-bit address, or SPI chip-select GPIO
+    embed_u32 rate;     ///< UART baud, or SPI/I2C clock (Hz)
+    embed_u8 spi_mode;  ///< SPI mode 0..3 (SPI only)
+    embed_u8 bit_order; ///< 0 = MSB-first, 1 = LSB-first (SPI only)
 } BridgeTarget;
 
 typedef struct
 {
     protocore_ip listen_ip; ///< bind address (x.x.x.x / [v6]); family PROTOCORE_IP_NONE = any interface
-    uint16_t listen_port;   ///< nnnn
+    embed_u16 listen_port;  ///< nnnn
     BridgeProto proto;      ///< TCP or UDP
     BridgeTarget target;
     embed_bool used;
@@ -81,7 +81,7 @@ typedef struct
 typedef struct
 {
     const char *ip;
-    uint16_t port;
+    embed_u16 port;
     BridgeProto proto;
     const BridgeTarget *target;
 } IfaceBridgeMapArgs;
@@ -89,28 +89,28 @@ typedef struct
 /** @brief What find takes: port, proto. */
 typedef struct
 {
-    uint16_t port;
+    embed_u16 port;
     BridgeProto proto;
 } IfaceBridgeFindArgs;
 
 /** @brief What txn_parse takes: buf, len, write_len, read_len, ... */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
-    uint16_t *write_len;
-    uint16_t *read_len;
-    const uint8_t **write_data;
+    embed_u16 *write_len;
+    embed_u16 *read_len;
+    const embed_u8 **write_data;
 } IfaceBridgeTxnParseArgs;
 
 /** @brief What txn_build takes: out, cap, write_data, write_len, ... */
 typedef struct
 {
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
-    const uint8_t *write_data;
-    uint16_t write_len;
-    uint16_t read_len;
+    const embed_u8 *write_data;
+    embed_u16 write_len;
+    embed_u16 read_len;
 } IfaceBridgeTxnBuildArgs;
 
 /**
@@ -170,7 +170,7 @@ typedef struct
     IfaceBridgeTxnBuildArgs txn_build_args;
     embed_bool ok;
     const BridgeRule *rule;
-    uint8_t u8;
+    embed_u8 u8;
     embed_word n;
 } IfaceBridgeVars;
 
@@ -180,24 +180,24 @@ extern IfaceBridgeVars IfaceBridgeV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const clear)(uint8_t *work);
-    void (*const add)(uint8_t *work);
-    void (*const map)(uint8_t *work);
-    void (*const find)(uint8_t *work);
-    void (*const count)(uint8_t *work);
-    void (*const txn_parse)(const uint8_t *work);
-    void (*const txn_build)(const uint8_t *work);
+    void (*const clear)(embed_u8 *work);
+    void (*const add)(embed_u8 *work);
+    void (*const map)(embed_u8 *work);
+    void (*const find)(embed_u8 *work);
+    void (*const count)(embed_u8 *work);
+    void (*const txn_parse)(const embed_u8 *work);
+    void (*const txn_build)(const embed_u8 *work);
 } IfaceBridgeNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in IfaceBridgeV, or a region of the borrow at a fixed offset.
-void protocore_iface_bridge_clear(uint8_t *work);
-void protocore_iface_bridge_add(uint8_t *work);
-void protocore_iface_bridge_map(uint8_t *work);
-void protocore_iface_bridge_find(uint8_t *work);
-void protocore_iface_bridge_count(uint8_t *work);
-void protocore_iface_bridge_txn_parse(const uint8_t *work);
-void protocore_iface_bridge_txn_build(const uint8_t *work);
+void protocore_iface_bridge_clear(embed_u8 *work);
+void protocore_iface_bridge_add(embed_u8 *work);
+void protocore_iface_bridge_map(embed_u8 *work);
+void protocore_iface_bridge_find(embed_u8 *work);
+void protocore_iface_bridge_count(embed_u8 *work);
+void protocore_iface_bridge_txn_parse(const embed_u8 *work);
+void protocore_iface_bridge_txn_build(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `IfaceBridge.clear(work)` resolves to a named
@@ -222,7 +222,7 @@ static const IfaceBridgeNs IfaceBridge __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_iface_bridge_span(void);
+embed_u8 *protocore_iface_bridge_span(void);
 
 EMBED_END_DECLS
 

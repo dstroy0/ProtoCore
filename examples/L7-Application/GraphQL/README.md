@@ -121,7 +121,7 @@ static bool resolver(const char *path, const protocore_gql_args *args, protocore
     {
         static char ip[20];
         Physical.egress_ip(protocore_physical_span()); // octet n of the egress IPv4 is PhysicalV.ip[n]
-        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(PhysicalV.ip[0])), MMGR_VU64((uint64_t)(PhysicalV.ip[1])), MMGR_VU64((uint64_t)(PhysicalV.ip[2])), MMGR_VU64((uint64_t)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ip), .cap = (embed_word)(sizeof(ip)), .spec = spec, .vals = values, .nvals = 4u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(PhysicalV.ip[0])), MMGR_VU64((embed_u64)(PhysicalV.ip[1])), MMGR_VU64((embed_u64)(PhysicalV.ip[2])), MMGR_VU64((embed_u64)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ip), .cap = (embed_word)(sizeof(ip)), .spec = spec, .vals = values, .nvals = 4u); }());
         out->type = protocore_gql_type::PROTOCORE_GQL_STR;
         out->s = ip;
         return true;
@@ -133,7 +133,7 @@ static bool resolver(const char *path, const protocore_gql_args *args, protocore
         GraphQL.arg_str(protocore_graphql_span());
         const char *who = GraphQLV.ok ? GraphQLV.text : "?";
         static char b[64];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("hi ") - 1u), "hi "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(who))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("hi ") - 1u), "hi "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(who))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
         out->type = protocore_gql_type::PROTOCORE_GQL_STR;
         out->s = b;
         return true;
@@ -154,7 +154,7 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    on_http("/graphql", HTTP_POST, [](uint8_t id, HttpReq *req) {
+    on_http("/graphql", HTTP_POST, [](embed_u8 id, HttpReq *req) {
         char body[512];
         GraphQLV.request.document = (const char *)req->body;
         GraphQLV.request.len = req->body_len;
@@ -168,7 +168,7 @@ void setup()
         send_text(id, rc == protocore_gql_result::PROTOCORE_GQL_OK ? 200 : 400, "application/json", body);
     });
 
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

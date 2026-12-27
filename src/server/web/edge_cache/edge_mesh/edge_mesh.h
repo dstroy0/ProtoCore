@@ -79,11 +79,11 @@ typedef struct
 {
     EdgeMeshStatus st;
     int cid;
-    uint32_t start_ms;
+    embed_u32 start_ms;
     embed_word got;       ///< response bytes accumulated
     embed_word entry_off; ///< offset of the entry frame within buf (valid on HIT)
     embed_word entry_len; ///< length of the entry frame (valid on HIT)
-    uint8_t *buf;         ///< caller-owned accumulation buffer
+    embed_u8 *buf;        ///< caller-owned accumulation buffer
     embed_word cap;       ///< its capacity (must be >= PROTOCORE_EDGE_MESH_RESP_MAX)
 } EdgeMeshFetch;
 
@@ -96,20 +96,20 @@ struct EdgeFetchTransport;
 /** @brief What build_request takes: digest, canon, req_hdrs, out, cap. */
 typedef struct
 {
-    const uint8_t *digest; ///< 32 bytes.
+    const embed_u8 *digest; ///< 32 bytes.
     const char *canon;
     const char
         *req_hdrs; ///< the requester's header snapshot (name RS value US ...) so the peer can match Vary variants; ...
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } EdgeMeshBuildRequestArgs;
 
 /** @brief What parse_request takes: buf, len, digest_out, canon_out, ... */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
-    uint8_t *digest_out; ///< 32 bytes.
+    embed_u8 *digest_out; ///< 32 bytes.
     char *canon_out;
     embed_word canon_cap;
     char *hdrs_out;
@@ -121,34 +121,34 @@ typedef struct
 {
     const struct EdgeEntry *e;
     long current_age; ///< the sender's corrected age for e at send time (RFC 9111 sec 4.2.3), clamped >= 0
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } EdgeMeshSerializeEntryArgs;
 
 /** @brief What deserialize_entry takes: entry_buf, buf, len, e, now_ms. */
 typedef struct
 {
-    uint8_t *entry_buf;
-    const uint8_t *buf;
+    embed_u8 *entry_buf;
+    const embed_u8 *buf;
     embed_word len;
     struct EdgeEntry *e;
-    uint32_t now_ms;
+    embed_u32 now_ms;
 } EdgeMeshDeserializeEntryArgs;
 
 /** @brief What build_response takes: hit, entry, entry_len, out, cap. */
 typedef struct
 {
     embed_bool hit;
-    const uint8_t *entry;
+    const embed_u8 *entry;
     embed_word entry_len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } EdgeMeshBuildResponseArgs;
 
 /** @brief What parse_response takes: buf, len, entry_off, entry_len. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     embed_word *entry_off;
     embed_word *entry_len;
@@ -160,12 +160,12 @@ typedef struct
     EdgeMeshFetch *m;
     const struct EdgeFetchTransport *t;
     const char *host;
-    uint16_t port;
-    const uint8_t *request;
+    embed_u16 port;
+    const embed_u8 *request;
     embed_word req_len;
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint32_t now_ms;
+    embed_u32 now_ms;
 } EdgeMeshFetchBeginArgs;
 
 /** @brief What fetch_pump takes: m, t, now_ms. */
@@ -173,7 +173,7 @@ typedef struct
 {
     EdgeMeshFetch *m;
     const struct EdgeFetchTransport *t;
-    uint32_t now_ms;
+    embed_u32 now_ms;
 } EdgeMeshFetchPumpArgs;
 
 /** @brief What fetch_end takes: m, t. */
@@ -272,28 +272,28 @@ extern EdgeMeshVars EdgeMeshV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_request)(const uint8_t *work);
-    void (*const parse_request)(const uint8_t *work);
-    void (*const serialize_entry)(const uint8_t *work);
-    void (*const deserialize_entry)(const uint8_t *work);
-    void (*const build_response)(const uint8_t *work);
-    void (*const parse_response)(const uint8_t *work);
-    void (*const fetch_begin)(const uint8_t *work);
-    void (*const fetch_pump)(const uint8_t *work);
-    void (*const fetch_end)(const uint8_t *work);
+    void (*const build_request)(const embed_u8 *work);
+    void (*const parse_request)(const embed_u8 *work);
+    void (*const serialize_entry)(const embed_u8 *work);
+    void (*const deserialize_entry)(const embed_u8 *work);
+    void (*const build_response)(const embed_u8 *work);
+    void (*const parse_response)(const embed_u8 *work);
+    void (*const fetch_begin)(const embed_u8 *work);
+    void (*const fetch_pump)(const embed_u8 *work);
+    void (*const fetch_end)(const embed_u8 *work);
 } EdgeMeshNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in EdgeMeshV, or a region of the borrow at a fixed offset.
-void protocore_edge_mesh_build_request(const uint8_t *work);
-void protocore_edge_mesh_parse_request(const uint8_t *work);
-void protocore_edge_mesh_serialize_entry(const uint8_t *work);
-void protocore_edge_mesh_deserialize_entry(const uint8_t *work);
-void protocore_edge_mesh_build_response(const uint8_t *work);
-void protocore_edge_mesh_parse_response(const uint8_t *work);
-void protocore_edge_mesh_fetch_begin(const uint8_t *work);
-void protocore_edge_mesh_fetch_pump(const uint8_t *work);
-void protocore_edge_mesh_fetch_end(const uint8_t *work);
+void protocore_edge_mesh_build_request(const embed_u8 *work);
+void protocore_edge_mesh_parse_request(const embed_u8 *work);
+void protocore_edge_mesh_serialize_entry(const embed_u8 *work);
+void protocore_edge_mesh_deserialize_entry(const embed_u8 *work);
+void protocore_edge_mesh_build_response(const embed_u8 *work);
+void protocore_edge_mesh_parse_response(const embed_u8 *work);
+void protocore_edge_mesh_fetch_begin(const embed_u8 *work);
+void protocore_edge_mesh_fetch_pump(const embed_u8 *work);
+void protocore_edge_mesh_fetch_end(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `EdgeMesh.build_request(work)` resolves to a named

@@ -8,7 +8,7 @@
 #include "device_bench.h"
 #include "services/iot/xmpp/xmpp.h"
 
-static uint8_t xmpp_work[16]; // the borrow an entry takes; Xmpp never reads it
+static embed_u8 xmpp_work[16]; // the borrow an entry takes; Xmpp never reads it
 
 /** @brief Write the nine characters of the escape fixture through the predefined entities. */
 static embed_word xmpp_escape(char *out, embed_word cap)
@@ -50,8 +50,8 @@ static embed_word xmpp_iq(char *out, embed_word cap)
 {
     XmppV.out.buf = out;
     XmppV.out.cap = cap;
-    XmppV.common.to = NULL;
-    XmppV.common.from = NULL;
+    XmppV.common.to = EMBED_NULL;
+    XmppV.common.from = EMBED_NULL;
     XmppV.common.type = "get";
     XmppV.common.id = "q1";
     XmppV.child.extension = "<ping xmlns='urn:xmpp:ping'/>";

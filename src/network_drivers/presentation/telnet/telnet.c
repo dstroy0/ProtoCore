@@ -37,12 +37,12 @@ EMBED_ENUM_BYTE(TelnetState, TN_NORMAL, TN_IAC, TN_OPT, TN_SB, TN_SB_IAC);
 
 typedef struct
 {
-    uint8_t slot;
+    embed_u8 slot;
     embed_bool used;
     TelnetState st;    // IAC parser state
-    uint8_t cmd;       // pending WILL/WONT/DO/DONT
+    embed_u8 cmd;      // pending WILL/WONT/DO/DONT
     embed_bool saw_cr; // last data byte was CR: the next one completes CR LF or CR NUL
-    uint16_t len;      // bytes in line[]
+    embed_u16 len;     // bytes in line[]
     char line[TELNET_BUF_SIZE];
 } Nvt;
 
@@ -54,9 +54,9 @@ typedef struct
 struct TelnetStorage
 {
     Nvt tn[MAX_TELNET_CONNS];
-    uint8_t rx[PROTOCORE_TELNET_RX_CHUNK]; ///< one piece of the receive ring, for the IAC walk
-    TelnetCommandCb cmd_cb;                ///< the callback that gets a completed line
-    Nvt *conn;                             ///< the row of the connection that a call names, or NULL
+    embed_u8 rx[PROTOCORE_TELNET_RX_CHUNK]; ///< one piece of the receive ring, for the IAC walk
+    TelnetCommandCb cmd_cb;                 ///< the callback that gets a completed line
+    Nvt *conn;                              ///< the row of the connection that a call names, or EMBED_NULL
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
@@ -70,7 +70,7 @@ EMBED_STATIC_ASSERT(TELNET_OFF_CTX + sizeof(struct TelnetStorage) <= PROTOCORE_T
 // The region, at its offset in the caller's borrow.
 #define TELNET_CTX(w)                                                                                                  \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct TelnetStorage *)(const void *)((w) + TELNET_OFF_CTX),                           \
+        const embed_u8 *: (const struct TelnetStorage *)(const void *)((w) + TELNET_OFF_CTX),                          \
         default: (struct TelnetStorage *)(void *)((w) + TELNET_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -79,7 +79,7 @@ EMBED_STATIC_ASSERT(TELNET_OFF_CTX + sizeof(struct TelnetStorage) <= PROTOCORE_T
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_TELNET_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_TELNET_BORROW persistent bytes
 } TelnetOwnCtx;
 static TelnetOwnCtx s_own;
 
@@ -88,20 +88,20 @@ PROTOCORE_POOL_STORAGE(telnet_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TE
 LocusCarcerum(telnet_span_site, MMGR_MINIMUM_SECURITY(telnet_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_telnet_span(void)
+embed_u8 *protocore_telnet_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&telnet_span_site.telnet_span_cells, PROTOCORE_TELNET_BORROW);
+            (embed_u8 *)protocore_plain_persist_from(&telnet_span_site.telnet_span_cells, PROTOCORE_TELNET_BORROW);
     }
     return s_own.span;
 }
 
-// Point `TELNET_CTX(work)->conn` at the row of the connection `ns->slot`, or NULL.
-static void find_conn(uint8_t *work)
+// Point `TELNET_CTX(work)->conn` at the row of the connection `ns->slot`, or EMBED_NULL.
+static void find_conn(embed_u8 *work)
 {
-    TELNET_CTX(work)->conn = NULL;
+    TELNET_CTX(work)->conn = EMBED_NULL;
     for (int i = 0; i < MAX_TELNET_CONNS; i++)
     {
         if (TELNET_CTX(work)->tn[i].used && TELNET_CTX(work)->tn[i].slot == TelnetV.slot)
@@ -112,7 +112,7 @@ static void find_conn(uint8_t *work)
     }
 }
 
-static void command_send(uint8_t slot, const void *data, embed_word n)
+static void command_send(embed_u8 slot, const void *data, embed_word n)
 {
     ConnPoolV.slot = slot;
     ConnPool.active(protocore_conn_pool_span());
@@ -132,7 +132,7 @@ static void command_send(uint8_t slot, const void *data, embed_word n)
 // (0xFF), so that the client does not read it as the start of a command (RFC 854). This sends
 // runs of other bytes directly, and "\xff\xff" for each IAC. Protocol commands (IAC WILL/DO/...)
 // use command_send directly, because their IAC is a command.
-static void data_send(uint8_t slot, const void *data, embed_word n)
+static void data_send(embed_u8 slot, const void *data, embed_word n)
 {
     ConnPoolV.slot = slot;
     ConnPool.active(protocore_conn_pool_span());
@@ -140,7 +140,7 @@ static void data_send(uint8_t slot, const void *data, embed_word n)
     {
         return;
     }
-    const uint8_t *b = (const uint8_t *)data;
+    const embed_u8 *b = (const embed_u8 *)data;
     embed_word start = 0;
     for (embed_word i = 0; i < n; i++)
     {
@@ -171,9 +171,9 @@ static void data_send(uint8_t slot, const void *data, embed_word n)
 // Connection lifecycle (called from the session layer)
 // ---------------------------------------------------------------------------
 
-void protocore_telnet_accept(uint8_t *work)
+void protocore_telnet_accept(embed_u8 *work)
 {
-    Nvt *t = NULL;
+    Nvt *t = EMBED_NULL;
     for (int i = 0; i < MAX_TELNET_CONNS; i++)
     {
         if (!TELNET_CTX(work)->tn[i].used)
@@ -196,13 +196,13 @@ void protocore_telnet_accept(uint8_t *work)
     TELNET_CTX(work)->conn = t;
 
     // Server-side echo + character-at-a-time (suppress go-ahead).
-    static const uint8_t neg[] = {T_IAC, T_WILL, OPT_ECHO, T_IAC, T_WILL, OPT_SGA};
+    static const embed_u8 neg[] = {T_IAC, T_WILL, OPT_ECHO, T_IAC, T_WILL, OPT_SGA};
     command_send(TelnetV.slot, neg, sizeof(neg));
     static const char greet[] = "PC Telnet ready\r\n> ";
     command_send(TelnetV.slot, greet, sizeof(greet) - 1);
 }
 
-void protocore_telnet_close(uint8_t *work)
+void protocore_telnet_close(embed_u8 *work)
 {
     find_conn(work);
     if (TELNET_CTX(work)->conn)
@@ -212,20 +212,20 @@ void protocore_telnet_close(uint8_t *work)
 }
 
 // Terminate the line, echo the newline, hand it to the application, and prompt again.
-static void line_dispatch(uint8_t slot, Nvt *t)
+static void line_dispatch(embed_u8 slot, Nvt *t)
 {
     t->line[t->len] = '\0';
     command_send(slot, "\r\n", 2);
-    if (TELNET_CTX(protocore_telnet_span())->cmd_cb != NULL)
+    if (TELNET_CTX(protocore_telnet_span())->cmd_cb != EMBED_NULL)
     {
-        TELNET_CTX(protocore_telnet_span())->cmd_cb(t->line, (uint8_t)(t - TELNET_CTX(protocore_telnet_span())->tn));
+        TELNET_CTX(protocore_telnet_span())->cmd_cb(t->line, (embed_u8)(t - TELNET_CTX(protocore_telnet_span())->tn));
     }
     t->len = 0;
     command_send(slot, "> ", 2);
 }
 
 // Process one decoded data byte (not part of an IAC sequence).
-static void nvt_data(uint8_t slot, Nvt *t, uint8_t b)
+static void nvt_data(embed_u8 slot, Nvt *t, embed_u8 b)
 {
     // RFC 854: LF follows a CR for a new line, and NUL follows a CR for a carriage return alone.
     // Both pairs end the line. This arm takes the second byte of the pair. The control-byte arm
@@ -270,7 +270,7 @@ static void nvt_data(uint8_t slot, Nvt *t, uint8_t b)
 }
 
 // One octet through the IAC state machine.
-static void iac_octet(uint8_t slot, Nvt *t, uint8_t b)
+static void iac_octet(embed_u8 slot, Nvt *t, embed_u8 b)
 {
     switch (t->st)
     // Each state (TN_NORMAL/TN_IAC/TN_OPT/TN_SB/TN_SB_IAC) has a case below. No host input can
@@ -309,7 +309,7 @@ static void iac_octet(uint8_t slot, Nvt *t, uint8_t b)
     case TN_OPT: {
         // Refuse what we don't actively support; stay quiet on options we
         // already offered (ECHO/SGA) to avoid negotiation loops.
-        uint8_t reply = 0;
+        embed_u8 reply = 0;
         if (t->cmd == T_DO && b != OPT_ECHO && b != OPT_SGA)
         {
             reply = T_WONT;
@@ -320,7 +320,7 @@ static void iac_octet(uint8_t slot, Nvt *t, uint8_t b)
         }
         if (reply)
         {
-            uint8_t resp[3] = {T_IAC, reply, b};
+            embed_u8 resp[3] = {T_IAC, reply, b};
             command_send(slot, resp, 3);
         }
         t->st = TN_NORMAL;
@@ -347,14 +347,14 @@ static void iac_octet(uint8_t slot, Nvt *t, uint8_t b)
 
 // The IAC state machine walks the bytes of the ring, one piece at a time. A command handler can call the pool, and it
 // can close this connection. Thus the walk keeps its own count, and stops when the row is free.
-void protocore_telnet_rx(uint8_t *work)
+void protocore_telnet_rx(embed_u8 *work)
 {
     find_conn(work);
     if (!TELNET_CTX(work)->conn)
     {
         return;
     }
-    const uint8_t slot = TelnetV.slot;
+    const embed_u8 slot = TelnetV.slot;
     Nvt *t = TELNET_CTX(work)->conn;
 
     embed_word count = sizeof(TELNET_CTX(work)->rx);
@@ -376,13 +376,13 @@ void protocore_telnet_rx(uint8_t *work)
 // Application API
 // ---------------------------------------------------------------------------
 
-void protocore_telnet_on_command(uint8_t *work)
+void protocore_telnet_on_command(embed_u8 *work)
 {
     TELNET_CTX(work)->cmd_cb = TelnetV.cb;
 }
 
 // RFC 854: application output goes on the NVT data stream. Thus the send doubles a literal IAC.
-static void broadcast(uint8_t *work, const char *s, embed_word n)
+static void broadcast(embed_u8 *work, const char *s, embed_word n)
 {
     for (int i = 0; i < MAX_TELNET_CONNS; i++)
     {
@@ -393,7 +393,7 @@ static void broadcast(uint8_t *work, const char *s, embed_word n)
     }
 }
 
-void protocore_telnet_print(uint8_t *work)
+void protocore_telnet_print(embed_u8 *work)
 {
     if (TelnetV.out.text)
     {
@@ -403,7 +403,7 @@ void protocore_telnet_print(uint8_t *work)
     }
 }
 
-void protocore_telnet_println(uint8_t *work)
+void protocore_telnet_println(embed_u8 *work)
 {
     if (TelnetV.out.text)
     {
@@ -413,7 +413,7 @@ void protocore_telnet_println(uint8_t *work)
     broadcast(work, "\r\n", 2);
 }
 
-void protocore_telnet_frame(uint8_t *work)
+void protocore_telnet_frame(embed_u8 *work)
 {
     char buf[TELNET_BUF_SIZE];
     embed_word n = EMBED_CALL(numer.build, NumerosCfg, .out = buf, .cap = sizeof(buf), .spec = TelnetV.out.spec,
@@ -424,9 +424,9 @@ void protocore_telnet_frame(uint8_t *work)
     }
 }
 
-void protocore_telnet_client_count(uint8_t *work)
+void protocore_telnet_client_count(embed_u8 *work)
 {
-    uint8_t c = 0;
+    embed_u8 c = 0;
     for (int i = 0; i < MAX_TELNET_CONNS; i++)
     {
         if (TELNET_CTX(work)->tn[i].used)
@@ -439,17 +439,17 @@ void protocore_telnet_client_count(uint8_t *work)
 
 // The seam of the session layer sets these shapes. Thus they stay as they are, and put the
 // connection on the handle before the call that does the work.
-static void evt_accept(uint8_t slot)
+static void evt_accept(embed_u8 slot)
 {
     TelnetV.slot = slot;
     protocore_telnet_accept(protocore_telnet_span());
 }
-static void evt_rx(uint8_t slot)
+static void evt_rx(embed_u8 slot)
 {
     TelnetV.slot = slot;
     protocore_telnet_rx(protocore_telnet_span());
 }
-static void evt_close(uint8_t slot)
+static void evt_close(embed_u8 slot)
 {
     TelnetV.slot = slot;
     protocore_telnet_close(protocore_telnet_span());
@@ -462,7 +462,7 @@ static void evt_close(uint8_t slot)
 // this protocol has no poll.
 static const ProtoHandler s_telnet_handler = {.on_accept = evt_accept, .on_data = evt_rx, .on_close = evt_close};
 
-void protocore_telnet_proto_handler(const uint8_t *work)
+void protocore_telnet_proto_handler(const embed_u8 *work)
 {
     (void)work;
     TelnetV.handler = &s_telnet_handler;

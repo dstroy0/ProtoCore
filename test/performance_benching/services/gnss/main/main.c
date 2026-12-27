@@ -27,18 +27,18 @@
 
 // pyrtcm-confirmed reference frames + the ECEF antenna reference point behind them (copied verbatim
 // from test/test_rtcm3/test_rtcm3.cpp - already known-good, spec-conformant, CRC-valid).
-static const uint16_t SID = 2003;
-static const int64_t EX = 11149789412LL;
-static const int64_t EY = -48500020000LL;
-static const int64_t EZ = 39752890000LL;
-static const uint16_t AH = 12500; // antenna height (0.1 mm) for 1006
+static const embed_u16 SID = 2003;
+static const embed_i64 EX = 11149789412LL;
+static const embed_i64 EY = -48500020000LL;
+static const embed_i64 EZ = 39752890000LL;
+static const embed_u16 AH = 12500; // antenna height (0.1 mm) for 1006
 
-static const uint8_t FRAME_1005[] = {0xD3, 0x00, 0x13, 0x3E, 0xD7, 0xD3, 0x02, 0x02, 0x98, 0x94, 0x48, 0xE4, 0x34,
-                                     0xB5, 0x2C, 0x6C, 0xE0, 0x09, 0x41, 0x74, 0xF6, 0x90, 0x1E, 0xA5, 0x47};
+static const embed_u8 FRAME_1005[] = {0xD3, 0x00, 0x13, 0x3E, 0xD7, 0xD3, 0x02, 0x02, 0x98, 0x94, 0x48, 0xE4, 0x34,
+                                      0xB5, 0x2C, 0x6C, 0xE0, 0x09, 0x41, 0x74, 0xF6, 0x90, 0x1E, 0xA5, 0x47};
 
 void dbench_run(void)
 {
-    static uint8_t frame[RTCM3_MAX_FRAME];
+    static embed_u8 frame[RTCM3_MAX_FRAME];
 
     for (;;)
     {
@@ -61,7 +61,7 @@ void dbench_run(void)
         }
         // Decode the 1005 payload into the station ARP struct (MSB-first bit unpack of every DF field).
         {
-            const uint8_t *payload = FRAME_1005 + RTCM3_HDR_LEN;
+            const embed_u8 *payload = FRAME_1005 + RTCM3_HDR_LEN;
             Rtcm3StationArp arp;
             DBENCH_OP("rtcm3_parse_1005", 20000,
                       bsink ^=

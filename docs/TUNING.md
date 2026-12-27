@@ -62,7 +62,7 @@ with a short life. The only question is whether the bytes are secret.
 ### Borrowing
 
 ```c
-uint8_t *k = protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AES128GCM_KEY_LEN, protocore_secure_owner());
+embed_u8 *k = protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AES128GCM_KEY_LEN, protocore_secure_owner());
 /* ... use k ... */
 protocore_secure_guard()->buf_release(k, protocore_secure_owner()); /* wipes, then reclaims */
 ```

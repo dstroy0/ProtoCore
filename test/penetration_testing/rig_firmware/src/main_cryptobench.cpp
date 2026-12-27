@@ -42,7 +42,7 @@
 
 // RSASSA-PKCS1-v1_5 with SHA-256 over "Test": the modulus, d and the signature of OpenSSL, from
 // test/vectors/openssl_rsa_2048_sign.json.
-static const uint8_t RSA_N[256] = {
+static const embed_u8 RSA_N[256] = {
     0xbc, 0xbd, 0xb6, 0x20, 0xf2, 0x3c, 0x86, 0x25, 0xb5, 0x7a, 0x6b, 0xc4, 0x24, 0x1d, 0xb9, 0x1e, 0x68, 0x8d, 0x77,
     0x3b, 0x6a, 0x71, 0xbd, 0x90, 0x90, 0xdb, 0x1e, 0x4a, 0xde, 0x7d, 0x97, 0xfe, 0x64, 0x4e, 0x99, 0x8f, 0x78, 0x29,
     0xd1, 0x35, 0xbd, 0xa3, 0x73, 0x20, 0x41, 0x19, 0x02, 0x26, 0xe2, 0x8c, 0xf7, 0x2e, 0x3f, 0x38, 0xa0, 0x7d, 0x5c,
@@ -59,7 +59,7 @@ static const uint8_t RSA_N[256] = {
     0xcb, 0x4b, 0x0d, 0x6f, 0xdd, 0x11, 0x0f, 0x21, 0x15,
 };
 
-static const uint8_t RSA_D[256] = {
+static const embed_u8 RSA_D[256] = {
     0x71, 0xb6, 0xa7, 0x0d, 0x90, 0x84, 0x90, 0x9a, 0x15, 0x8d, 0xcd, 0x71, 0xde, 0x04, 0x9e, 0x6c, 0xc8, 0xb7, 0x3a,
     0xb7, 0xec, 0x78, 0xdc, 0xaa, 0x45, 0xec, 0x0e, 0x83, 0x33, 0x2b, 0x5e, 0x30, 0xe1, 0xc4, 0x4d, 0x56, 0x98, 0x22,
     0x31, 0xae, 0xfc, 0x33, 0x87, 0x00, 0x4e, 0xd8, 0x3f, 0x68, 0xa8, 0x24, 0x20, 0x24, 0x97, 0xe8, 0x89, 0x21, 0x1e,
@@ -76,7 +76,7 @@ static const uint8_t RSA_D[256] = {
     0xff, 0x1d, 0x22, 0x0f, 0xd5, 0x00, 0xf0, 0xc1, 0xdd,
 };
 
-static const uint8_t RSA_SIG[256] = {
+static const embed_u8 RSA_SIG[256] = {
     0x4e, 0x39, 0xf9, 0xb4, 0xbe, 0x6b, 0xe4, 0x9b, 0x6e, 0x6c, 0xfe, 0xf6, 0xc3, 0x52, 0x30, 0x92, 0xdb, 0x04, 0x4e,
     0xf4, 0xe2, 0x41, 0x27, 0xf9, 0x16, 0xce, 0x57, 0x9d, 0x59, 0xf1, 0xa3, 0xcf, 0x39, 0xa5, 0x14, 0x32, 0x50, 0xe0,
     0x9f, 0x61, 0x3e, 0x6d, 0x6d, 0xca, 0xf2, 0x2f, 0xfe, 0x52, 0x69, 0x12, 0x4c, 0x47, 0x82, 0x8f, 0x7f, 0xd1, 0xf5,
@@ -94,34 +94,34 @@ static const uint8_t RSA_SIG[256] = {
 };
 
 // Group 14 of RFC 3526 with the last 32 octets of RSA_D as the secret x: SHA-256 of 2^x and of (2^x)^x, from Python.
-static const uint8_t DH_PUBLIC_SHA256[32] = {
+static const embed_u8 DH_PUBLIC_SHA256[32] = {
     0xb9, 0x40, 0x01, 0xd7, 0x2f, 0x99, 0xf7, 0x2d, 0x3f, 0xb7, 0xe8, 0xba, 0x55, 0x8a, 0x0b, 0xda,
     0x17, 0x92, 0x25, 0x0f, 0xc6, 0x93, 0xa3, 0x0f, 0xe4, 0x3b, 0x9b, 0xae, 0x57, 0x1c, 0x30, 0x6a,
 };
 
-static const uint8_t DH_SHARED_SHA256[32] = {
+static const embed_u8 DH_SHARED_SHA256[32] = {
     0xaf, 0x97, 0x9e, 0x7a, 0x15, 0x5c, 0x02, 0xe4, 0xea, 0x0d, 0x23, 0xa3, 0xf5, 0x3c, 0xbf, 0xd3,
     0x91, 0x36, 0x68, 0x34, 0x37, 0x70, 0x60, 0x4b, 0x6e, 0xe0, 0xb9, 0x7b, 0xce, 0x8f, 0x66, 0xaf,
 };
 
 // FIPS 180-4: the digests of "abc".
-static const uint8_t SHA1_ABC[20] = {
+static const embed_u8 SHA1_ABC[20] = {
     0xa9, 0x99, 0x3e, 0x36, 0x47, 0x06, 0x81, 0x6a, 0xba, 0x3e,
     0x25, 0x71, 0x78, 0x50, 0xc2, 0x6c, 0x9c, 0xd0, 0xd8, 0x9d,
 };
 
-static const uint8_t SHA256_ABC[32] = {
+static const embed_u8 SHA256_ABC[32] = {
     0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea, 0x41, 0x41, 0x40, 0xde, 0x5d, 0xae, 0x22, 0x23,
     0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17, 0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad,
 };
 
-static const uint8_t SHA384_ABC[48] = {
+static const embed_u8 SHA384_ABC[48] = {
     0xcb, 0x00, 0x75, 0x3f, 0x45, 0xa3, 0x5e, 0x8b, 0xb5, 0xa0, 0x3d, 0x69, 0x9a, 0xc6, 0x50, 0x07,
     0x27, 0x2c, 0x32, 0xab, 0x0e, 0xde, 0xd1, 0x63, 0x1a, 0x8b, 0x60, 0x5a, 0x43, 0xff, 0x5b, 0xed,
     0x80, 0x86, 0x07, 0x2b, 0xa1, 0xe7, 0xcc, 0x23, 0x58, 0xba, 0xec, 0xa1, 0x34, 0xc8, 0x25, 0xa7,
 };
 
-static const uint8_t SHA512_ABC[64] = {
+static const embed_u8 SHA512_ABC[64] = {
     0xdd, 0xaf, 0x35, 0xa1, 0x93, 0x61, 0x7a, 0xba, 0xcc, 0x41, 0x73, 0x49, 0xae, 0x20, 0x41, 0x31,
     0x12, 0xe6, 0xfa, 0x4e, 0x89, 0xa9, 0x7e, 0xa2, 0x0a, 0x9e, 0xee, 0xe6, 0x4b, 0x55, 0xd3, 0x9a,
     0x21, 0x92, 0x99, 0x2a, 0x27, 0x4f, 0xc1, 0xa8, 0x36, 0xba, 0x3c, 0x23, 0xa3, 0xfe, 0xeb, 0xbd,
@@ -129,35 +129,35 @@ static const uint8_t SHA512_ABC[64] = {
 };
 
 // FIPS 197 appendix C.1 and C.3.
-static const uint8_t AES_KEY[32] = {
+static const embed_u8 AES_KEY[32] = {
     0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
     0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f,
 };
 
-static const uint8_t AES_IN[16] = {
+static const embed_u8 AES_IN[16] = {
     0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff,
 };
 
-static const uint8_t AES128_OUT[16] = {
+static const embed_u8 AES128_OUT[16] = {
     0x69, 0xc4, 0xe0, 0xd8, 0x6a, 0x7b, 0x04, 0x30, 0xd8, 0xcd, 0xb7, 0x80, 0x70, 0xb4, 0xc5, 0x5a,
 };
 
-static const uint8_t AES256_OUT[16] = {
+static const embed_u8 AES256_OUT[16] = {
     0x8e, 0xa2, 0xb7, 0xca, 0x51, 0x67, 0x45, 0xbf, 0xea, 0xfc, 0x49, 0x90, 0x4b, 0x49, 0x60, 0x89,
 };
 
 // RFC 8032 sec 7.1, TEST 2.
-static const uint8_t ED_SEED[32] = {
+static const embed_u8 ED_SEED[32] = {
     0x4c, 0xcd, 0x08, 0x9b, 0x28, 0xff, 0x96, 0xda, 0x9d, 0xb6, 0xc3, 0x46, 0xec, 0x11, 0x4e, 0x0f,
     0x5b, 0x8a, 0x31, 0x9f, 0x35, 0xab, 0xa6, 0x24, 0xda, 0x8c, 0xf6, 0xed, 0x4f, 0xb8, 0xa6, 0xfb,
 };
 
-static const uint8_t ED_PUBLIC[32] = {
+static const embed_u8 ED_PUBLIC[32] = {
     0x3d, 0x40, 0x17, 0xc3, 0xe8, 0x43, 0x89, 0x5a, 0x92, 0xb7, 0x0a, 0xa7, 0x4d, 0x1b, 0x7e, 0xbc,
     0x9c, 0x98, 0x2c, 0xcf, 0x2e, 0xc4, 0x96, 0x8c, 0xc0, 0xcd, 0x55, 0xf1, 0x2a, 0xf4, 0x66, 0x0c,
 };
 
-static const uint8_t ED_SIG[64] = {
+static const embed_u8 ED_SIG[64] = {
     0x92, 0xa0, 0x09, 0xa9, 0xf0, 0xd4, 0xca, 0xb8, 0x72, 0x0e, 0x82, 0x0b, 0x5f, 0x64, 0x25, 0x40,
     0xa2, 0xb2, 0x7b, 0x54, 0x16, 0x50, 0x3f, 0x8f, 0xb3, 0x76, 0x22, 0x23, 0xeb, 0xdb, 0x69, 0xda,
     0x08, 0x5a, 0xc1, 0xe4, 0x3e, 0x15, 0x99, 0x6e, 0x45, 0x8f, 0x36, 0x13, 0xd0, 0xf1, 0x1d, 0x8c,
@@ -165,12 +165,12 @@ static const uint8_t ED_SIG[64] = {
 };
 
 // RFC 6979 sec A.2.5, SHA-256 over "sample".
-static const uint8_t P256_SECRET[32] = {
+static const embed_u8 P256_SECRET[32] = {
     0xc9, 0xaf, 0xa9, 0xd8, 0x45, 0xba, 0x75, 0x16, 0x6b, 0x5c, 0x21, 0x57, 0x67, 0xb1, 0xd6, 0x93,
     0x4e, 0x50, 0xc3, 0xdb, 0x36, 0xe8, 0x9b, 0x12, 0x7b, 0x8a, 0x62, 0x2b, 0x12, 0x0f, 0x67, 0x21,
 };
 
-static const uint8_t P256_SIG[64] = {
+static const embed_u8 P256_SIG[64] = {
     0xef, 0xd4, 0x8b, 0x2a, 0xac, 0xb6, 0xa8, 0xfd, 0x11, 0x40, 0xdd, 0x9c, 0xd4, 0x5e, 0x81, 0xd6,
     0x9d, 0x2c, 0x87, 0x7b, 0x56, 0xaa, 0xf9, 0x91, 0xc3, 0x4d, 0x0e, 0xa8, 0x4e, 0xaf, 0x37, 0x16,
     0xf7, 0xcb, 0x1c, 0x94, 0x2d, 0x65, 0x7c, 0x41, 0xd4, 0x36, 0xc7, 0xa1, 0xb6, 0xe2, 0x9f, 0x65,
@@ -178,34 +178,34 @@ static const uint8_t P256_SIG[64] = {
 };
 
 // RFC 5903 sec 8.1.
-static const uint8_t ECDH_SECRET[32] = {
+static const embed_u8 ECDH_SECRET[32] = {
     0xc8, 0x8f, 0x01, 0xf5, 0x10, 0xd9, 0xac, 0x3f, 0x70, 0xa2, 0x92, 0xda, 0xa2, 0x31, 0x6d, 0xe5,
     0x44, 0xe9, 0xaa, 0xb8, 0xaf, 0xe8, 0x40, 0x49, 0xc6, 0x2a, 0x9c, 0x57, 0x86, 0x2d, 0x14, 0x33,
 };
 
-static const uint8_t ECDH_PEER[65] = {
+static const embed_u8 ECDH_PEER[65] = {
     0x04, 0xd1, 0x2d, 0xfb, 0x52, 0x89, 0xc8, 0xd4, 0xf8, 0x12, 0x08, 0xb7, 0x02, 0x70, 0x39, 0x8c, 0x34,
     0x22, 0x96, 0x97, 0x0a, 0x0b, 0xcc, 0xb7, 0x4c, 0x73, 0x6f, 0xc7, 0x55, 0x44, 0x94, 0xbf, 0x63, 0x56,
     0xfb, 0xf3, 0xca, 0x36, 0x6c, 0xc2, 0x3e, 0x81, 0x57, 0x85, 0x4c, 0x13, 0xc5, 0x8d, 0x6a, 0xac, 0x23,
     0xf0, 0x46, 0xad, 0xa3, 0x0f, 0x83, 0x53, 0xe7, 0x4f, 0x33, 0x03, 0x98, 0x72, 0xab,
 };
 
-static const uint8_t ECDH_SHARED[32] = {
+static const embed_u8 ECDH_SHARED[32] = {
     0xd6, 0x84, 0x0f, 0x6b, 0x42, 0xf6, 0xed, 0xaf, 0xd1, 0x31, 0x16, 0xe0, 0xe1, 0x25, 0x65, 0x20,
     0x2f, 0xef, 0x8e, 0x9e, 0xce, 0x7d, 0xce, 0x03, 0x81, 0x24, 0x64, 0xd0, 0x4b, 0x94, 0x42, 0xde,
 };
 
-static const uint8_t RSA_E[3] = {0x01, 0x00, 0x01};
+static const embed_u8 RSA_E[3] = {0x01, 0x00, 0x01};
 
 // The working set of each call, one at a time. The RSA signature takes the most.
-EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t g_work[24u * 1024u];
+EMBED_ALIGN(IDEMIP_ALIGN) static embed_u8 g_work[24u * 1024u];
 EMBED_STATIC_ASSERT(IDEMIP_RSA_SIGN_BYTES <= sizeof(g_work), "the working set must hold an RSA signature");
 EMBED_STATIC_ASSERT(IDEMIP_DH_GROUP14_WORK_BYTES <= sizeof(g_work), "the working set must hold a group 14 power");
 EMBED_STATIC_ASSERT(IDEMIP_ML_KEM_WORK_BYTES <= sizeof(g_work), "the working set must hold ML-KEM");
 
-static uint8_t g_octets[1024u + 64u]; // the message of a bulk operation, with room for a length and a tag
-static const uint32_t BULK = 1024u;   // its octets
-static double g_mhz = 240.0;          // the clock of the CPU: it is not the same on each die
+static embed_u8 g_octets[1024u + 64u]; // the message of a bulk operation, with room for a length and a tag
+static const embed_u32 BULK = 1024u;   // its octets
+static double g_mhz = 240.0;           // the clock of the CPU: it is not the same on each die
 static bool g_good = true;
 
 static void check(const char *name, bool good)
@@ -214,12 +214,12 @@ static void check(const char *name, bool good)
     g_good = g_good && good;
 }
 
-static bool same(const uint8_t *left, const uint8_t *right, embed_word len)
+static bool same(const embed_u8 *left, const embed_u8 *right, embed_word len)
 {
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = len) == 0;
 }
 
-static bool digest_is(const uint8_t *msg, embed_word len, const uint8_t *want)
+static bool digest_is(const embed_u8 *msg, embed_word len, const embed_u8 *want)
 {
     sha256.begin(g_work);
     sha256.take(g_work, msg, len);
@@ -227,20 +227,20 @@ static bool digest_is(const uint8_t *msg, embed_word len, const uint8_t *want)
 }
 
 // The random octets of the benchmark: a count, because the time does not depend on them
-static embed_bool count_octets(uint8_t *out, size_t len)
+static embed_bool count_octets(embed_u8 *out, size_t len)
 {
-    static uint32_t s_next = 1u;
+    static embed_u32 s_next = 1u;
     for (embed_word at = 0u; at < len; at++)
     {
         s_next = s_next * 1664525u + 1013904223u;
-        out[at] = (uint8_t)(s_next >> 24); // the high octet, which changes the most
+        out[at] = (embed_u8)(s_next >> 24); // the high octet, which changes the most
     }
     return EMBED_TRUE;
 }
 
 static void check_hashes()
 {
-    static const uint8_t ABC[3] = {'a', 'b', 'c'};
+    static const embed_u8 ABC[3] = {'a', 'b', 'c'};
     sha1.begin(g_work);
     sha1.take(g_work, ABC, sizeof(ABC));
     check("sha1", same(sha1.finish(g_work), SHA1_ABC, sizeof(SHA1_ABC)));
@@ -253,18 +253,18 @@ static void check_hashes()
     check("sha512", same(sha512.finish(g_work), SHA512_ABC, sizeof(SHA512_ABC)));
 
     // A block at each alignment, and a message of several blocks. The digest must not depend on either.
-    uint8_t first[IDEMIP_SHA256_LEN];
-    uint8_t first512[IDEMIP_SHA512_LEN];
+    embed_u8 first[IDEMIP_SHA256_LEN];
+    embed_u8 first512[IDEMIP_SHA512_LEN];
     bool good = true;
     for (embed_word shift = 0u; shift < 4u; shift++)
     {
         for (embed_word at = 0u; at < 300u; at++)
         {
-            g_octets[shift + at] = (uint8_t)(at * 7u); // the low octet of a pattern
+            g_octets[shift + at] = (embed_u8)(at * 7u); // the low octet of a pattern
         }
         sha256.begin(g_work);
         sha256.take(g_work, g_octets + shift, 300u);
-        const uint8_t *const digest = sha256.finish(g_work);
+        const embed_u8 *const digest = sha256.finish(g_work);
         if (shift == 0u)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first, .src = digest, .bytes = sizeof(first));
@@ -272,7 +272,7 @@ static void check_hashes()
         good = good && same(digest, first, sizeof(first));
         sha512.begin(g_work);
         sha512.take(g_work, g_octets + shift, 300u);
-        const uint8_t *const digest512 = sha512.finish(g_work);
+        const embed_u8 *const digest512 = sha512.finish(g_work);
         if (shift == 0u)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first512, .src = digest512, .bytes = sizeof(first512));
@@ -284,7 +284,7 @@ static void check_hashes()
 
 static void check_aes()
 {
-    uint8_t out[16];
+    embed_u8 out[16];
     bool made = aes_ctr.key(g_work, AES_KEY, 16u);
     aes_ctr.encrypt(g_work, AES_IN, out);
     check("aes128", made && same(out, AES128_OUT, sizeof(out)));
@@ -295,9 +295,9 @@ static void check_aes()
 
 static void check_products()
 {
-    static const uint8_t TEXT[4] = {'T', 'e', 's', 't'};
-    static uint8_t number[IDEMIP_DH_GROUP14_LEN];
-    static uint8_t shared[IDEMIP_DH_GROUP14_LEN];
+    static const embed_u8 TEXT[4] = {'T', 'e', 's', 't'};
+    static embed_u8 number[IDEMIP_DH_GROUP14_LEN];
+    static embed_u8 shared[IDEMIP_DH_GROUP14_LEN];
     const RsaKey secret_key = {
         .modulus = RSA_N, .modulus_len = sizeof(RSA_N), .exponent = RSA_D, .exponent_len = sizeof(RSA_D)};
     const RsaKey public_key = {
@@ -306,30 +306,30 @@ static void check_products()
     check("rsa verify", rsa.pkcs1_verify(g_work, &public_key, &message, RSA_SIG, sizeof(RSA_SIG)));
     check("rsa sign", rsa.pkcs1_sign(g_work, &secret_key, &message, number) && same(number, RSA_SIG, sizeof(RSA_SIG)));
 
-    const uint8_t *const secret = RSA_D + sizeof(RSA_D) - 32u;
+    const embed_u8 *const secret = RSA_D + sizeof(RSA_D) - 32u;
     bool made = dh_group14.public_key(g_work, secret, 32u, number);
     check("group14 public", made && digest_is(number, sizeof(number), DH_PUBLIC_SHA256));
     made = dh_group14.shared(g_work, secret, 32u, number, shared);
     check("group14 shared", made && digest_is(shared, sizeof(shared), DH_SHARED_SHA256));
 
-    static const uint8_t SAMPLE[6] = {'s', 'a', 'm', 'p', 'l', 'e'};
-    uint8_t key[IDEMIP_ECDSA_P256_PUBLIC_LEN];
-    uint8_t sig[IDEMIP_ECDSA_P256_SIG_LEN];
+    static const embed_u8 SAMPLE[6] = {'s', 'a', 'm', 'p', 'l', 'e'};
+    embed_u8 key[IDEMIP_ECDSA_P256_PUBLIC_LEN];
+    embed_u8 sig[IDEMIP_ECDSA_P256_SIG_LEN];
     made = ecdsa_p256.public_key(g_work, P256_SECRET, key) &&
            ecdsa_p256.sign(g_work, P256_SECRET, SAMPLE, sizeof(SAMPLE), sig);
     check("ecdsa sign", made && same(sig, P256_SIG, sizeof(sig)));
     check("ecdsa verify", ecdsa_p256.verify(g_work, key, SAMPLE, sizeof(SAMPLE), P256_SIG));
     sig[40] ^= 1u;
     check("ecdsa refusal", !ecdsa_p256.verify(g_work, key, SAMPLE, sizeof(SAMPLE), sig));
-    uint8_t x[IDEMIP_ECDH_P256_LEN];
+    embed_u8 x[IDEMIP_ECDH_P256_LEN];
     check("ecdh", ecdh_p256.shared(g_work, ECDH_SECRET, ECDH_PEER, x) && same(x, ECDH_SHARED, sizeof(x)));
 }
 
 static void check_ed25519()
 {
-    static const uint8_t TEXT[1] = {0x72};
-    uint8_t key[IDEMIP_ED25519_KEY_LEN];
-    uint8_t sig[IDEMIP_ED25519_SIG_LEN];
+    static const embed_u8 TEXT[1] = {0x72};
+    embed_u8 key[IDEMIP_ED25519_KEY_LEN];
+    embed_u8 sig[IDEMIP_ED25519_SIG_LEN];
     ed25519.public_key(g_work, ED_SEED, key);
     ed25519.sign(g_work, ED_SEED, TEXT, sizeof(TEXT), sig);
     check("ed25519", same(key, ED_PUBLIC, sizeof(key)) && same(sig, ED_SIG, sizeof(sig)) &&
@@ -360,13 +360,13 @@ static void check_ed25519()
 static void bench_engines()
 {
 #if IDEMIP_SHA_ENGINE
-    uint32_t state[16] = {0};
+    embed_u32 state[16] = {0};
     BENCH_OP("sha lock", 200, (protocore_sha_hw_acquire(), protocore_sha_hw_release()));
     BENCH_OP("sha256 block", 200, idemip_sha_engine.block256(state, g_octets, 1u));
     BENCH_OP("sha512 block", 200, idemip_sha_engine.block512((embed_stored_u64 *)(void *)state, g_octets, 1u));
 #endif
 #if IDEMIP_AES_ENGINE
-    static const uint8_t KEY[32] = {1, 2, 3};
+    static const embed_u8 KEY[32] = {1, 2, 3};
     BENCH_OP("aes lock", 200, (protocore_aes_hw_acquire(), protocore_aes_hw_release()));
     BENCH_OP("aes256 1 block", 200, idemip_aes_engine.encrypt(KEY, sizeof(KEY), g_octets, g_octets, 1u));
     BENCH_OP("aes256 2 blocks", 200, idemip_aes_engine.encrypt(KEY, sizeof(KEY), g_octets, g_octets, 2u));
@@ -376,10 +376,10 @@ static void bench_engines()
 
 static void bench_bulk()
 {
-    static const uint8_t KEY[64] = {1, 2, 3};
-    static const uint8_t NONCE[12] = {4, 5, 6};
-    uint8_t counter[16] = {0};
-    uint8_t tag[16];
+    static const embed_u8 KEY[64] = {1, 2, 3};
+    static const embed_u8 NONCE[12] = {4, 5, 6};
+    embed_u8 counter[16] = {0};
+    embed_u8 tag[16];
     BENCH_BULK("sha1", 200, (sha1.begin(g_work), sha1.take(g_work, g_octets, BULK), (void)sha1.finish(g_work)));
     BENCH_BULK("sha256", 200, (sha256.begin(g_work), sha256.take(g_work, g_octets, BULK), (void)sha256.finish(g_work)));
     BENCH_BULK("sha512", 200, (sha512.begin(g_work), sha512.take(g_work, g_octets, BULK), (void)sha512.finish(g_work)));
@@ -408,12 +408,12 @@ static void bench_bulk()
 
 static void bench_keys()
 {
-    static uint8_t number[IDEMIP_DH_GROUP14_LEN];
-    static uint8_t shared[IDEMIP_DH_GROUP14_LEN];
-    static uint8_t kem_key[IDEMIP_ML_KEM_PUBLIC_LEN];
-    static uint8_t kem_secret[IDEMIP_ML_KEM_SECRET_LEN];
-    static uint8_t kem_cipher[IDEMIP_ML_KEM_CIPHER_LEN];
-    uint8_t out[64];
+    static embed_u8 number[IDEMIP_DH_GROUP14_LEN];
+    static embed_u8 shared[IDEMIP_DH_GROUP14_LEN];
+    static embed_u8 kem_key[IDEMIP_ML_KEM_PUBLIC_LEN];
+    static embed_u8 kem_secret[IDEMIP_ML_KEM_SECRET_LEN];
+    static embed_u8 kem_cipher[IDEMIP_ML_KEM_CIPHER_LEN];
+    embed_u8 out[64];
     BENCH_OP("hkdf-sha256 extract", 100, (void)hkdf.extract(g_work, IDEMIP_SHA256_LEN, AES_IN, 16u, AES_KEY, 32u, out));
     BENCH_OP("x25519 public", 8, x25519.public_key(g_work, ED_SEED, out));
     BENCH_OP("x25519 shared", 8, (void)x25519.shared(g_work, P256_SECRET, out, number));
@@ -423,7 +423,7 @@ static void bench_keys()
     (void)ecdsa_p256.public_key(g_work, P256_SECRET, number);
     BENCH_OP("ecdsa-p256 verify", 4, (void)ecdsa_p256.verify(g_work, number, g_octets, 32u, out));
     BENCH_OP("ecdh-p256 shared", 4, (void)ecdh_p256.shared(g_work, ECDH_SECRET, ECDH_PEER, out));
-    const uint8_t *const secret = RSA_D + sizeof(RSA_D) - 32u;
+    const embed_u8 *const secret = RSA_D + sizeof(RSA_D) - 32u;
     BENCH_OP("group14 public", 2, (void)dh_group14.public_key(g_work, secret, 32u, number));
     BENCH_OP("group14 shared", 2, (void)dh_group14.shared(g_work, secret, 32u, number, shared));
     const RsaKey secret_key = {

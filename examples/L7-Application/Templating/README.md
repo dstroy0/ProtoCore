@@ -86,24 +86,24 @@ static const char *resolver(const char *name)
     }
     if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX, .other = ("uptime"), .ci = EMBED_FALSE)) == 0)
     {
-        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(millis()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(millis()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
         return buf;
     }
     if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX, .other = ("hits"), .ci = EMBED_FALSE)) == 0)
     {
-        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(hit_count))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(hit_count))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
         return buf;
     }
     if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX, .other = ("heap"), .ci = EMBED_FALSE)) == 0)
     {
-        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
         return buf;
     }
     return nullptr; // unknown -> empty
 }
 
 // GET / - render an HTML page from a template.
-void handle_root(uint8_t slot_id, HttpReq *req)
+void handle_root(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     hit_count++;
@@ -134,7 +134,7 @@ void setup()
 
     on_http("/", HTTP_GET, handle_root);
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

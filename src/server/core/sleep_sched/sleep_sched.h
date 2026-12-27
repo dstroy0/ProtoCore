@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -30,17 +30,17 @@ EMBED_BEGIN_DECLS
 /** @brief Scheduler configuration (all times in ms). */
 typedef struct
 {
-    uint32_t idle_ms; ///< stay fully awake until idle at least this long.
-    uint32_t min_ms;  ///< first sleep window once idle (also the floor).
-    uint32_t max_ms;  ///< longest single sleep window (the ceiling as the idle streak grows).
-    uint32_t ramp_ms; ///< every additional `ramp_ms` of idle doubles the window (0 => jump to max_ms).
+    embed_u32 idle_ms; ///< stay fully awake until idle at least this long.
+    embed_u32 min_ms;  ///< first sleep window once idle (also the floor).
+    embed_u32 max_ms;  ///< longest single sleep window (the ceiling as the idle streak grows).
+    embed_u32 ramp_ms; ///< every additional `ramp_ms` of idle doubles the window (0 => jump to max_ms).
 } protocore_sleep_cfg;
 
 /** @brief What the decision reads: where the clock stands against the last activity. */
 typedef struct
 {
-    uint32_t now;                   ///< current time (protocore_millis units)
-    uint32_t last_active_ms;        ///< timestamp of the last activity (a request, a send, app work)
+    embed_u32 now;                  ///< current time (protocore_millis units)
+    embed_u32 last_active_ms;       ///< timestamp of the last activity (a request, a send, app work)
     const protocore_sleep_cfg *cfg; ///< the thresholds
 } SleepAskArgs;
 
@@ -67,7 +67,7 @@ typedef struct
 typedef struct
 {
     SleepAskArgs ask;
-    uint32_t ms;
+    embed_u32 ms;
 } SleepSchedVars;
 
 /** @brief The operands and the outcome. */
@@ -76,12 +76,12 @@ extern SleepSchedVars SleepSchedV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const next)(const uint8_t *work);
+    void (*const next)(const embed_u8 *work);
 } SleepSchedNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SleepSchedV, or a region of the borrow at a fixed offset.
-void protocore_sleep_sched_next(const uint8_t *work);
+void protocore_sleep_sched_next(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SleepSched.next(work)` resolves to a named

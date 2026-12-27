@@ -57,20 +57,20 @@ EMBED_BEGIN_DECLS
 /** @brief Anti-replay sliding-window state for one inbound SA (zero-heap). */
 typedef struct
 {
-    uint32_t highest;    ///< highest accepted sequence number so far
-    uint64_t bitmap;     ///< bit i set = (highest - i) already accepted (bit 0 = highest itself)
+    embed_u32 highest;   ///< highest accepted sequence number so far
+    embed_u64 bitmap;    ///< bit i set = (highest - i) already accepted (bit 0 = highest itself)
     embed_bool seen_any; ///< false until the first packet is accepted
 } EspReplay;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_word (*gcm_encapsulate)(const uint8_t *, uint32_t, uint32_t, const uint8_t *, const uint8_t *,
-                                  const uint8_t *, uint8_t, const uint8_t *, embed_word, uint8_t *, embed_word);
-    embed_bool (*gcm_decapsulate)(const uint8_t *, const uint8_t *, const uint8_t *, uint8_t *, embed_word, uint32_t *,
-                                  uint32_t *, uint8_t *, const uint8_t **, embed_word *);
-    void (*replay_init)(const uint8_t *, EspReplay *);
-    embed_bool (*replay_check)(const uint8_t *, EspReplay *, uint32_t);
+    embed_word (*gcm_encapsulate)(const embed_u8 *, embed_u32, embed_u32, const embed_u8 *, const embed_u8 *,
+                                  const embed_u8 *, embed_u8, const embed_u8 *, embed_word, embed_u8 *, embed_word);
+    embed_bool (*gcm_decapsulate)(const embed_u8 *, const embed_u8 *, const embed_u8 *, embed_u8 *, embed_word,
+                                  embed_u32 *, embed_u32 *, embed_u8 *, const embed_u8 **, embed_word *);
+    void (*replay_init)(const embed_u8 *, EspReplay *);
+    embed_bool (*replay_check)(const embed_u8 *, EspReplay *, embed_u32);
 } EspNs;
 PROTOCORE_NS_LAYOUT(EspNs, gcm_encapsulate, gcm_decapsulate, replay_init, replay_check);
 
@@ -89,9 +89,9 @@ PROTOCORE_NS_LAYOUT(EspNs, gcm_encapsulate, gcm_decapsulate, replay_init, replay
  * @param out_cap Out cap
  * @return the ESP packet length written, or 0 on a bad argument / overflow.
  */
-embed_word protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint32_t seq, const uint8_t *key,
-                                         const uint8_t *salt, const uint8_t *iv, uint8_t next_header,
-                                         const uint8_t *payload, embed_word payload_len, uint8_t *out,
+embed_word protocore_esp_gcm_encapsulate(const embed_u8 *work, embed_u32 spi, embed_u32 seq, const embed_u8 *key,
+                                         const embed_u8 *salt, const embed_u8 *iv, embed_u8 next_header,
+                                         const embed_u8 *payload, embed_word payload_len, embed_u8 *out,
                                          embed_word out_cap);
 /**
  * @brief Verify + decapsulate an ESP packet in place (the call decrypts the ciphertext in @p packet).
@@ -107,15 +107,16 @@ embed_word protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint
  * @param payload_len_out Payload len out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_esp_gcm_decapsulate(const uint8_t *work, const uint8_t *key, const uint8_t *salt, uint8_t *packet,
-                                         embed_word len, uint32_t *spi_out, uint32_t *seq_out, uint8_t *next_header_out,
-                                         const uint8_t **payload_out, embed_word *payload_len_out);
+embed_bool protocore_esp_gcm_decapsulate(const embed_u8 *work, const embed_u8 *key, const embed_u8 *salt,
+                                         embed_u8 *packet, embed_word len, embed_u32 *spi_out, embed_u32 *seq_out,
+                                         embed_u8 *next_header_out, const embed_u8 **payload_out,
+                                         embed_word *payload_len_out);
 /**
  * @brief Reset an anti-replay window (no packets seen yet).
  * @param work PROTOCORE_ESP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param r R
  */
-void protocore_esp_replay_init(const uint8_t *work, EspReplay *r);
+void protocore_esp_replay_init(const embed_u8 *work, EspReplay *r);
 /**
  * @brief Anti-replay check + record for a received sequence number seq (RFC .
  * @param work PROTOCORE_ESP_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -123,7 +124,7 @@ void protocore_esp_replay_init(const uint8_t *work, EspReplay *r);
  * @param seq Seq
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_esp_replay_check(const uint8_t *work, EspReplay *r, uint32_t seq);
+embed_bool protocore_esp_replay_check(const embed_u8 *work, EspReplay *r, embed_u32 seq);
 
 /** @brief Module namespace. */
 PROTOCORE_NS EspNs Esp PROTOCORE_UNUSED = {.gcm_encapsulate = protocore_esp_gcm_encapsulate,

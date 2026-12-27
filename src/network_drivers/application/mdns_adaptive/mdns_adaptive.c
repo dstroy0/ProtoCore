@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -21,34 +21,34 @@
 EMBED_BEGIN_DECLS
 
 // The entries that this file calls before their definitions.
-void protocore_mdns_adaptive_beacon_adapt(const uint8_t *work);
-void protocore_mdns_adaptive_beacon_due(const uint8_t *work);
-void protocore_mdns_adaptive_beacon_init(const uint8_t *work);
-void protocore_mdns_adaptive_contention_init(const uint8_t *work);
-void protocore_mdns_adaptive_contention_sample(const uint8_t *work);
-void protocore_mdns_adaptive_refresh_interval(const uint8_t *work);
+void protocore_mdns_adaptive_beacon_adapt(const embed_u8 *work);
+void protocore_mdns_adaptive_beacon_due(const embed_u8 *work);
+void protocore_mdns_adaptive_beacon_init(const embed_u8 *work);
+void protocore_mdns_adaptive_contention_init(const embed_u8 *work);
+void protocore_mdns_adaptive_contention_sample(const embed_u8 *work);
+void protocore_mdns_adaptive_refresh_interval(const embed_u8 *work);
 
-void protocore_mdns_adaptive_refresh_interval(const uint8_t *work)
+void protocore_mdns_adaptive_refresh_interval(const embed_u8 *work)
 {
     (void)work;
-    uint32_t ttl_s = MdnsAdaptiveV.refresh_interval_args.ttl_s;
+    embed_u32 ttl_s = MdnsAdaptiveV.refresh_interval_args.ttl_s;
 
     // Half the TTL, in ms; guard the *1000 against overflow.
-    uint64_t half_ms = (uint64_t)ttl_s * 1000 / 2;
+    embed_u64 half_ms = (embed_u64)ttl_s * 1000 / 2;
     MdnsAdaptiveV.ms = 0xFFFFFFFFu; // a half TTL past 32 bits saturates
     if (half_ms <= 0xFFFFFFFFu)
     {
-        MdnsAdaptiveV.ms = (uint32_t)half_ms; // Explicit cast narrows half_ms, which the test above holds in 32 bits
+        MdnsAdaptiveV.ms = (embed_u32)half_ms; // Explicit cast narrows half_ms, which the test above holds in 32 bits
     }
 }
 
-void protocore_mdns_adaptive_beacon_init(const uint8_t *work)
+void protocore_mdns_adaptive_beacon_init(const embed_u8 *work)
 {
     (void)work;
     MdnsBeacon *b = MdnsAdaptiveV.beacon_init_args.b;
-    uint32_t base_ms = MdnsAdaptiveV.beacon_init_args.base_ms;
-    uint32_t max_ms = MdnsAdaptiveV.beacon_init_args.max_ms;
-    uint16_t hi_thresh = MdnsAdaptiveV.beacon_init_args.hi_thresh;
+    embed_u32 base_ms = MdnsAdaptiveV.beacon_init_args.base_ms;
+    embed_u32 max_ms = MdnsAdaptiveV.beacon_init_args.max_ms;
+    embed_u16 hi_thresh = MdnsAdaptiveV.beacon_init_args.hi_thresh;
 
     if (!b)
     {
@@ -68,11 +68,11 @@ void protocore_mdns_adaptive_beacon_init(const uint8_t *work)
     }
 }
 
-void protocore_mdns_adaptive_beacon_adapt(const uint8_t *work)
+void protocore_mdns_adaptive_beacon_adapt(const embed_u8 *work)
 {
     (void)work;
     MdnsBeacon *b = MdnsAdaptiveV.beacon_adapt_args.b;
-    uint16_t contention = MdnsAdaptiveV.beacon_adapt_args.contention;
+    embed_u16 contention = MdnsAdaptiveV.beacon_adapt_args.contention;
 
     if (!b)
     {
@@ -81,7 +81,7 @@ void protocore_mdns_adaptive_beacon_adapt(const uint8_t *work)
     }
     if (contention >= b->hi_thresh)
     {
-        uint32_t up = b->cur_ms << 1;
+        embed_u32 up = b->cur_ms << 1;
         if (up < b->cur_ms || up > b->max_ms) // overflow or past ceiling
         {
             up = b->max_ms;
@@ -90,7 +90,7 @@ void protocore_mdns_adaptive_beacon_adapt(const uint8_t *work)
     }
     else if (contention == 0)
     {
-        uint32_t down = b->cur_ms >> 1;
+        embed_u32 down = b->cur_ms >> 1;
         if (down < b->base_ms)
         {
             down = b->base_ms;
@@ -100,38 +100,38 @@ void protocore_mdns_adaptive_beacon_adapt(const uint8_t *work)
     MdnsAdaptiveV.ms = b->cur_ms;
 }
 
-void protocore_mdns_adaptive_beacon_due(const uint8_t *work)
+void protocore_mdns_adaptive_beacon_due(const embed_u8 *work)
 {
     (void)work;
     const MdnsBeacon *b = MdnsAdaptiveV.beacon_due_args.b;
-    uint32_t last_ms = MdnsAdaptiveV.beacon_due_args.last_ms;
-    uint32_t now_ms = MdnsAdaptiveV.beacon_due_args.now_ms;
+    embed_u32 last_ms = MdnsAdaptiveV.beacon_due_args.last_ms;
+    embed_u32 now_ms = MdnsAdaptiveV.beacon_due_args.now_ms;
 
     if (!b)
     {
         MdnsAdaptiveV.ok = EMBED_FALSE;
         return;
     }
-    uint32_t elapsed = now_ms - last_ms; // wrap-safe modular subtraction
+    embed_u32 elapsed = now_ms - last_ms; // wrap-safe modular subtraction
     MdnsAdaptiveV.ok = elapsed >= b->cur_ms;
 }
 
-void protocore_mdns_adaptive_beacon_presleep_due(const uint8_t *work)
+void protocore_mdns_adaptive_beacon_presleep_due(const embed_u8 *work)
 {
     (void)work;
     const MdnsBeacon *b = MdnsAdaptiveV.beacon_presleep_due_args.b;
-    uint32_t last_ms = MdnsAdaptiveV.beacon_presleep_due_args.last_ms;
-    uint32_t now_ms = MdnsAdaptiveV.beacon_presleep_due_args.now_ms;
-    uint32_t sleep_ms = MdnsAdaptiveV.beacon_presleep_due_args.sleep_ms;
+    embed_u32 last_ms = MdnsAdaptiveV.beacon_presleep_due_args.last_ms;
+    embed_u32 now_ms = MdnsAdaptiveV.beacon_presleep_due_args.now_ms;
+    embed_u32 sleep_ms = MdnsAdaptiveV.beacon_presleep_due_args.sleep_ms;
 
     if (!b)
     {
         MdnsAdaptiveV.ok = EMBED_FALSE;
         return;
     }
-    uint32_t elapsed = now_ms - last_ms;
+    embed_u32 elapsed = now_ms - last_ms;
     // Would the record lapse during the sleep? Compute in 64-bit so elapsed + sleep_ms cannot wrap.
-    uint64_t after = (uint64_t)elapsed + sleep_ms;
+    embed_u64 after = (embed_u64)elapsed + sleep_ms;
     MdnsAdaptiveV.ok = after >= b->cur_ms;
 }
 
@@ -139,13 +139,13 @@ void protocore_mdns_adaptive_beacon_presleep_due(const uint8_t *work)
 // Contention sampling
 // ---------------------------------------------------------------------------
 
-void protocore_mdns_adaptive_contention_init(const uint8_t *work)
+void protocore_mdns_adaptive_contention_init(const embed_u8 *work)
 {
     (void)work;
     MdnsContentionWindow *w = MdnsAdaptiveV.contention_init_args.w;
-    uint32_t window_ms = MdnsAdaptiveV.contention_init_args.window_ms;
-    uint32_t frames_now = MdnsAdaptiveV.contention_init_args.frames_now;
-    uint32_t now_ms = MdnsAdaptiveV.contention_init_args.now_ms;
+    embed_u32 window_ms = MdnsAdaptiveV.contention_init_args.window_ms;
+    embed_u32 frames_now = MdnsAdaptiveV.contention_init_args.frames_now;
+    embed_u32 now_ms = MdnsAdaptiveV.contention_init_args.now_ms;
 
     if (!w)
     {
@@ -160,20 +160,20 @@ void protocore_mdns_adaptive_contention_init(const uint8_t *work)
     }
 }
 
-void protocore_mdns_adaptive_contention_sample(const uint8_t *work)
+void protocore_mdns_adaptive_contention_sample(const embed_u8 *work)
 {
     (void)work;
     MdnsContentionWindow *w = MdnsAdaptiveV.contention_sample_args.w;
-    uint32_t frames_now = MdnsAdaptiveV.contention_sample_args.frames_now;
-    uint32_t now_ms = MdnsAdaptiveV.contention_sample_args.now_ms;
-    uint16_t *out = MdnsAdaptiveV.contention_sample_args.out;
+    embed_u32 frames_now = MdnsAdaptiveV.contention_sample_args.frames_now;
+    embed_u32 now_ms = MdnsAdaptiveV.contention_sample_args.now_ms;
+    embed_u16 *out = MdnsAdaptiveV.contention_sample_args.out;
 
     if (!w || !out)
     {
         MdnsAdaptiveV.ok = EMBED_FALSE;
         return;
     }
-    uint32_t elapsed = now_ms - w->last_ms; // wrap-safe modular subtraction
+    embed_u32 elapsed = now_ms - w->last_ms; // wrap-safe modular subtraction
     if (elapsed < w->window_ms)
     {
         MdnsAdaptiveV.ok = EMBED_FALSE;
@@ -181,11 +181,11 @@ void protocore_mdns_adaptive_contention_sample(const uint8_t *work)
     }
     // Modular difference. Thus a frame counter that wraps still gives the true count, if fewer than 2^32
     // frames pass in one window. No radio sends that many frames in a second.
-    uint32_t delta = frames_now - w->last_count;
+    embed_u32 delta = frames_now - w->last_count;
     *out = 0xFFFFu; // a count past 16 bits saturates
     if (delta <= 0xFFFFu)
     {
-        *out = (uint16_t)delta; // Explicit cast narrows delta, which the test above holds in 16 bits
+        *out = (embed_u16)delta; // Explicit cast narrows delta, which the test above holds in 16 bits
     }
     w->last_count = frames_now;
     w->last_ms = now_ms;
@@ -202,11 +202,11 @@ typedef struct
     MdnsAdaptiveCfg cfg;
     MdnsBeacon beacon;
     MdnsContentionWindow window;
-    volatile uint32_t frames; ///< running frame total, bumped in the capture callback.
-    uint32_t last_announce_ms;
-    uint16_t last_contention;
-    uint32_t announces;
-    uint8_t channel; ///< the channel capture is currently pinned to.
+    volatile embed_u32 frames; ///< running frame total, bumped in the capture callback.
+    embed_u32 last_announce_ms;
+    embed_u16 last_contention;
+    embed_u32 announces;
+    embed_u8 channel; ///< the channel capture is currently pinned to.
     embed_bool running;
 } MdnsAdaptiveCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
@@ -231,7 +231,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define MDNS_ADAPTIVE_CTX(w)                                                                                           \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const MdnsAdaptiveCtx *)(const void *)((w) + MDNS_ADAPTIVE_OFF_CTX),                         \
+        const embed_u8 *: (const MdnsAdaptiveCtx *)(const void *)((w) + MDNS_ADAPTIVE_OFF_CTX),                        \
         default: (MdnsAdaptiveCtx *)(void *)((w) + MDNS_ADAPTIVE_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -240,7 +240,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_MDNS_ADAPTIVE_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_MDNS_ADAPTIVE_BORROW persistent bytes
 } MdnsAdaptiveOwnCtx;
 static MdnsAdaptiveOwnCtx s_own;
 
@@ -249,23 +249,23 @@ PROTOCORE_POOL_STORAGE(mdns_adaptive_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTO
 LocusCarcerum(mdns_adaptive_span_site, MMGR_MINIMUM_SECURITY(mdns_adaptive_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_mdns_adaptive_span(void)
+embed_u8 *protocore_mdns_adaptive_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&mdns_adaptive_span_site.mdns_adaptive_span_cells,
-                                                             PROTOCORE_MDNS_ADAPTIVE_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&mdns_adaptive_span_site.mdns_adaptive_span_cells,
+                                                              PROTOCORE_MDNS_ADAPTIVE_BORROW);
     }
     return s_own.span;
 }
 
 // Promiscuous sink: it only counts. It runs in the callback context of the WiFi driver. Thus it
 // only changes the running total. It does not parse, allocate or block.
-static void adaptive_sink(const uint8_t *frame, uint16_t len, int8_t rssi, uint8_t channel)
+static void adaptive_sink(const embed_u8 *frame, embed_u16 len, embed_i8 rssi, embed_u8 channel)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_mdns_adaptive_span();
+    embed_u8 *work = protocore_mdns_adaptive_span();
 
     (void)frame;
     (void)len;
@@ -274,7 +274,7 @@ static void adaptive_sink(const uint8_t *frame, uint16_t len, int8_t rssi, uint8
     MDNS_ADAPTIVE_CTX(work)->frames++;
 }
 
-void protocore_mdns_adaptive_begin(uint8_t *work)
+void protocore_mdns_adaptive_begin(embed_u8 *work)
 {
     const MdnsAdaptiveCfg *cfg = MdnsAdaptiveV.begin_args.cfg;
 
@@ -284,7 +284,7 @@ void protocore_mdns_adaptive_begin(uint8_t *work)
         return;
     }
     Physical.wifi_channel(protocore_physical_span());
-    uint8_t ch = PhysicalV.u8;
+    embed_u8 ch = PhysicalV.u8;
     if (ch == 0)
     {
         MdnsAdaptiveV.ok = EMBED_FALSE; // not associated: there is no channel to pin capture to
@@ -293,23 +293,23 @@ void protocore_mdns_adaptive_begin(uint8_t *work)
 
     MDNS_ADAPTIVE_CTX(work)->cfg = *cfg;
     Clock.millis(Clock.internal);
-    uint32_t now = Clock.ms;
+    embed_u32 now = Clock.ms;
     MdnsAdaptiveV.refresh_interval_args.ttl_s = cfg->ttl_s;
     protocore_mdns_adaptive_refresh_interval(work);
-    uint32_t base = MdnsAdaptiveV.ms;
+    embed_u32 base = MdnsAdaptiveV.ms;
 
     // The backoff never moves the refresh past the TTL, because a cache removes the record at its TTL. A
     // slower announce makes the device silently undiscoverable. Thus the ceiling stops at 7/8 of the TTL,
     // with a margin for propagation. A longer TTL gives a wider adaptive range. The range is always
     // in [TTL/2, ~TTL).
-    uint64_t ttl_ms = (uint64_t)cfg->ttl_s * 1000;
-    const uint64_t seven_eighths = ttl_ms - ttl_ms / 8;
-    uint32_t safe_ceiling = 0xFFFFFFFFu; // 7/8 of a TTL past 32 bits saturates
+    embed_u64 ttl_ms = (embed_u64)cfg->ttl_s * 1000;
+    const embed_u64 seven_eighths = ttl_ms - ttl_ms / 8;
+    embed_u32 safe_ceiling = 0xFFFFFFFFu; // 7/8 of a TTL past 32 bits saturates
     if (seven_eighths <= 0xFFFFFFFFu)
     {
-        safe_ceiling = (uint32_t)seven_eighths; // Explicit cast narrows seven_eighths, which the test keeps in 32 bits
+        safe_ceiling = (embed_u32)seven_eighths; // Explicit cast narrows seven_eighths, which the test keeps in 32 bits
     }
-    uint32_t ceiling = safe_ceiling;
+    embed_u32 ceiling = safe_ceiling;
     if (cfg->max_interval_ms < safe_ceiling)
     {
         ceiling = cfg->max_interval_ms;
@@ -336,18 +336,18 @@ void protocore_mdns_adaptive_begin(uint8_t *work)
     MdnsAdaptiveV.ok = MDNS_ADAPTIVE_CTX(work)->running;
 }
 
-void protocore_mdns_adaptive_tick(uint8_t *work)
+void protocore_mdns_adaptive_tick(embed_u8 *work)
 {
     if (!MDNS_ADAPTIVE_CTX(work)->running)
     {
         return;
     }
     Clock.millis(Clock.internal);
-    uint32_t now = Clock.ms;
+    embed_u32 now = Clock.ms;
 
     // Follow the station if it roamed to another channel. Thus capture stays on the live link.
     Physical.wifi_channel(protocore_physical_span());
-    uint8_t ch = PhysicalV.u8;
+    embed_u8 ch = PhysicalV.u8;
     if (ch != 0 && ch != MDNS_ADAPTIVE_CTX(work)->channel)
     {
         Promisc.set_channel(protocore_promisc_span(), ch);
@@ -355,13 +355,13 @@ void protocore_mdns_adaptive_tick(uint8_t *work)
     }
 
     // Close a contention window if one elapsed, and let it move the interval.
-    uint16_t c;
+    embed_u16 c;
     MdnsAdaptiveV.contention_sample_args.w = &MDNS_ADAPTIVE_CTX(work)->window;
     MdnsAdaptiveV.contention_sample_args.frames_now = MDNS_ADAPTIVE_CTX(work)->frames;
     MdnsAdaptiveV.contention_sample_args.now_ms = now;
     MdnsAdaptiveV.contention_sample_args.out = &c;
     protocore_mdns_adaptive_contention_sample(work);
-    MdnsAdaptiveV.contention_sample_args.out = NULL;
+    MdnsAdaptiveV.contention_sample_args.out = EMBED_NULL;
     if (MdnsAdaptiveV.ok)
     {
         MDNS_ADAPTIVE_CTX(work)->last_contention = c;
@@ -386,7 +386,7 @@ void protocore_mdns_adaptive_tick(uint8_t *work)
     }
 }
 
-void protocore_mdns_adaptive_end(uint8_t *work)
+void protocore_mdns_adaptive_end(embed_u8 *work)
 {
     if (!MDNS_ADAPTIVE_CTX(work)->running)
     {
@@ -396,17 +396,17 @@ void protocore_mdns_adaptive_end(uint8_t *work)
     MDNS_ADAPTIVE_CTX(work)->running = EMBED_FALSE;
 }
 
-void protocore_mdns_adaptive_interval_ms(uint8_t *work)
+void protocore_mdns_adaptive_interval_ms(embed_u8 *work)
 {
     MdnsAdaptiveV.ms = MDNS_ADAPTIVE_CTX(work)->beacon.cur_ms;
 }
 
-void protocore_mdns_adaptive_contention(uint8_t *work)
+void protocore_mdns_adaptive_contention(embed_u8 *work)
 {
     MdnsAdaptiveV.value = MDNS_ADAPTIVE_CTX(work)->last_contention;
 }
 
-void protocore_mdns_adaptive_announces(uint8_t *work)
+void protocore_mdns_adaptive_announces(embed_u8 *work)
 {
     MdnsAdaptiveV.ms = MDNS_ADAPTIVE_CTX(work)->announces;
 }

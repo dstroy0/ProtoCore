@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -46,7 +46,7 @@ static embed_bool rsa_is_up(void)
 // The caller has the lock of periph_rcc_enter, because these registers have bits of other blocks.
 static void rsa_bring_up(void)
 {
-    uint32_t v = PROTOCORE_RSA_RD(PROTOCORE_RSA_CLK_REG);
+    embed_u32 v = PROTOCORE_RSA_RD(PROTOCORE_RSA_CLK_REG);
     v |= PROTOCORE_RSA_CLK_BIT; // bus clock on
     PROTOCORE_HW_WR(PROTOCORE_RSA_CLK_REG, v);
 
@@ -81,7 +81,7 @@ static void rsa_bring_up(void)
 
     // Bounded: this runs with interrupts off. Thus a clean bit that never clears would leave only the
     // watchdog. On expiry the block is left as it is and the modmul that follows zeroes its result.
-    uint32_t spins = 0u;
+    embed_u32 spins = 0u;
     while (!PROTOCORE_RSA_CLEAN_READY(PROTOCORE_RSA_RD(PROTOCORE_RSA_CLEAN))) // wait for the memory init to complete
     {
         spins++;

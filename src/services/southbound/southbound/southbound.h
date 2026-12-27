@@ -54,29 +54,29 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    const char *name;                                                         ///< unique driver name (borrowed).
-    int (*read)(void *ctx, uint32_t point, int32_t *value_out);               ///< read one point.
-    int (*write)(void *ctx, uint32_t point, int32_t value);                   ///< write one point.
-    int (*read_block)(void *ctx, uint32_t first, int32_t *out, embed_word n); ///< read n points -> out (>=0 count).
-    int (*write_block)(void *ctx, uint32_t first, const int32_t *in, embed_word n); ///< write n points (>=0 count).
+    const char *name;                                                            ///< unique driver name (borrowed).
+    int (*read)(void *ctx, embed_u32 point, embed_i32 *value_out);               ///< read one point.
+    int (*write)(void *ctx, embed_u32 point, embed_i32 value);                   ///< write one point.
+    int (*read_block)(void *ctx, embed_u32 first, embed_i32 *out, embed_word n); ///< read n points -> out (>=0 count).
+    int (*write_block)(void *ctx, embed_u32 first, const embed_i32 *in, embed_word n); ///< write n points (>=0 count).
     void *ctx; ///< driver instance state (borrowed).
 } SouthboundDriver;
 
 /** @brief The one point a read or a write moves. */
 typedef struct
 {
-    uint32_t point;     ///< the point id (register, coil, object) the call addresses
-    int32_t value;      ///< the value a write carries
-    int32_t *value_out; ///< where a read lands the value it got
+    embed_u32 point;      ///< the point id (register, coil, object) the call addresses
+    embed_i32 value;      ///< the value a write carries
+    embed_i32 *value_out; ///< where a read lands the value it got
 } SouthboundPointArgs;
 
 /** @brief The contiguous span of points a block read or a block write moves in one driver call. */
 typedef struct
 {
-    uint32_t first;    ///< the first point id of the span
-    int32_t *out;      ///< where a block read lands the values it got
-    const int32_t *in; ///< the values a block write carries
-    embed_word n;      ///< how many points the span covers
+    embed_u32 first;     ///< the first point id of the span
+    embed_i32 *out;      ///< where a block read lands the values it got
+    const embed_i32 *in; ///< the values a block write carries
+    embed_word n;        ///< how many points the span covers
 } SouthboundBlockArgs;
 
 /**
@@ -122,7 +122,7 @@ typedef struct
     const SouthboundDriver *drv; ///< the driver an add registers
     SouthboundPointArgs point;   ///< the one point a read or a write moves
     SouthboundBlockArgs block;   ///< the span a block read or a block write moves
-    int32_t i32;
+    embed_i32 i32;
     embed_word n;
     const SouthboundDriver *driver;
 } SouthboundVars;
@@ -133,26 +133,26 @@ extern SouthboundVars SouthboundV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const add)(uint8_t *work);
-    void (*const clear)(uint8_t *work);
-    void (*const count)(uint8_t *work);
-    void (*const find)(uint8_t *work);
-    void (*const read)(uint8_t *work);
-    void (*const write)(uint8_t *work);
-    void (*const read_block)(uint8_t *work);
-    void (*const write_block)(uint8_t *work);
+    void (*const add)(embed_u8 *work);
+    void (*const clear)(embed_u8 *work);
+    void (*const count)(embed_u8 *work);
+    void (*const find)(embed_u8 *work);
+    void (*const read)(embed_u8 *work);
+    void (*const write)(embed_u8 *work);
+    void (*const read_block)(embed_u8 *work);
+    void (*const write_block)(embed_u8 *work);
 } SouthboundNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SouthboundV, or a region of the borrow at a fixed offset.
-void protocore_southbound_add(uint8_t *work);
-void protocore_southbound_clear(uint8_t *work);
-void protocore_southbound_count(uint8_t *work);
-void protocore_southbound_find(uint8_t *work);
-void protocore_southbound_read(uint8_t *work);
-void protocore_southbound_write(uint8_t *work);
-void protocore_southbound_read_block(uint8_t *work);
-void protocore_southbound_write_block(uint8_t *work);
+void protocore_southbound_add(embed_u8 *work);
+void protocore_southbound_clear(embed_u8 *work);
+void protocore_southbound_count(embed_u8 *work);
+void protocore_southbound_find(embed_u8 *work);
+void protocore_southbound_read(embed_u8 *work);
+void protocore_southbound_write(embed_u8 *work);
+void protocore_southbound_read_block(embed_u8 *work);
+void protocore_southbound_write_block(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Southbound.add(work)` resolves to a named function
@@ -178,7 +178,7 @@ static const SouthboundNs Southbound __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_southbound_span(void);
+embed_u8 *protocore_southbound_span(void);
 
 EMBED_END_DECLS
 

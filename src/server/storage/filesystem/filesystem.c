@@ -70,13 +70,13 @@ typedef struct
 {
     char name[PROTOCORE_FS_ROOT_NAME_MAX];    ///< what a service asked for, e.g. "mnt/scp".
     char path[PROTOCORE_FILESYSTEM_PATH_MAX]; ///< the prefix it resolves to; always ends '/'.
-    const protocore_mnt_backend *backend;     ///< the store of the root. NULL: the mounted store.
+    const protocore_mnt_backend *backend;     ///< the store of the root. EMBED_NULL: the mounted store.
 } FsRoot;
 
 typedef struct
 {
     FsRoot root[PROTOCORE_FS_MAX_ROOTS];
-    uint8_t count;
+    embed_u8 count;
     char path[2][PROTOCORE_FILESYSTEM_PATH_MAX];
 
     // The path of the tree walks (protocore_fs_remove / protocore_fs_copy), plus the destination of a copy. One buffer
@@ -88,13 +88,13 @@ typedef struct
     // The resume point of each level. Remove opens again, and takes the first survivor on every pass. Thus its own
     // removals cannot make its cursor invalid. Copy does not consume what it reads. Thus it opens again, and skips to
     // its last place.
-    uint16_t idx[PROTOCORE_FS_MAX_DEPTH + 2];
+    embed_u16 idx[PROTOCORE_FS_MAX_DEPTH + 2];
 
     // One storage block. The copy transfers whole blocks. Thus the store never read-modify-writes a
     // partial one (see PROTOCORE_FS_BLOCK).
-    uint8_t block[PROTOCORE_FS_BLOCK];
+    embed_u8 block[PROTOCORE_FS_BLOCK];
 
-    uint32_t status; ///< sticky reasons operations failed (see the status block in filesystem.h).
+    embed_u32 status; ///< sticky reasons operations failed (see the status block in filesystem.h).
 } FilesystemCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -116,7 +116,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define FILESYSTEM_CTX(w)                                                                                              \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const FilesystemCtx *)(const void *)((w) + FILESYSTEM_OFF_CTX),                              \
+        const embed_u8 *: (const FilesystemCtx *)(const void *)((w) + FILESYSTEM_OFF_CTX),                             \
         default: (FilesystemCtx *)(void *)((w) + FILESYSTEM_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -125,7 +125,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_FILESYSTEM_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_FILESYSTEM_BORROW persistent bytes
 } FilesystemOwnCtx;
 static FilesystemOwnCtx s_own;
 
@@ -134,20 +134,20 @@ PROTOCORE_POOL_STORAGE(filesystem_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCOR
 LocusCarcerum(filesystem_span_site, MMGR_MINIMUM_SECURITY(filesystem_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_filesystem_span(void)
+embed_u8 *protocore_filesystem_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&filesystem_span_site.filesystem_span_cells,
-                                                             PROTOCORE_FILESYSTEM_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&filesystem_span_site.filesystem_span_cells,
+                                                              PROTOCORE_FILESYSTEM_BORROW);
     }
     return s_own.span;
 }
 
-// The store of the root @p root, or NULL. A root with no store of its own has the mounted one.
-static const protocore_mnt_backend *root_store(const uint8_t *work, int root)
+// The store of the root @p root, or EMBED_NULL. A root with no store of its own has the mounted one.
+static const protocore_mnt_backend *root_store(const embed_u8 *work, int root)
 {
-    if (root >= 0 && root < (int)FILESYSTEM_CTX(work)->count && FILESYSTEM_CTX(work)->root[root].backend != NULL)
+    if (root >= 0 && root < (int)FILESYSTEM_CTX(work)->count && FILESYSTEM_CTX(work)->root[root].backend != EMBED_NULL)
     {
         return FILESYSTEM_CTX(work)->root[root].backend;
     }
@@ -185,12 +185,12 @@ static int handle_file(int handle)
     return handle < 0 ? -1 : handle & FS_HANDLE_MASK;
 }
 
-// The store of the root @p root, or NULL. A filesystem with no store behind it is a legitimate configuration. Thus the
-// code records the absence in the status mask, and does not return a bare false.
-static const protocore_mnt_backend *store(uint8_t *work, int root)
+// The store of the root @p root, or EMBED_NULL. A filesystem with no store behind it is a legitimate configuration.
+// Thus the code records the absence in the status mask, and does not return a bare false.
+static const protocore_mnt_backend *store(embed_u8 *work, int root)
 {
     const protocore_mnt_backend *b = root_store(work, root);
-    if (b == NULL)
+    if (b == EMBED_NULL)
     {
         FILESYSTEM_CTX(work)->status |= PROTOCORE_FS_STORAGE_EXHAUSTED;
     }
@@ -234,56 +234,56 @@ static embed_word walk_pop(char *path, embed_word len)
     return len;
 }
 
-// Resolve a request against @p root into buffer @p slot. Returns NULL on a bad root, traversal, or overflow. Thus every
-// operation below is a single null test, and not an error-code ladder.
-static const char *resolve_into(uint8_t *work, int slot, int root, const char *dir, const char *name)
+// Resolve a request against @p root into buffer @p slot. Returns EMBED_NULL on a bad root, traversal, or overflow. Thus
+// every operation below is a single null test, and not an error-code ladder.
+static const char *resolve_into(embed_u8 *work, int slot, int root, const char *dir, const char *name)
 {
-    if (root < 0 || root >= (int)FILESYSTEM_CTX(work)->count || dir == NULL || name == NULL)
+    if (root < 0 || root >= (int)FILESYSTEM_CTX(work)->count || dir == EMBED_NULL || name == EMBED_NULL)
     {
         FILESYSTEM_CTX(work)->status |= PROTOCORE_FS_BAD_ROOT;
-        return NULL;
+        return EMBED_NULL;
     }
     // protocore_fs_resolve separates the two causes of a path rejection. The mask keeps them separate for the caller.
-    // It does not flatten both into the same NULL.
+    // It does not flatten both into the same EMBED_NULL.
     int rc = protocore_fs_resolve(FILESYSTEM_CTX(work)->root[root].path, dir, name, FILESYSTEM_CTX(work)->path[slot],
                                   PROTOCORE_FILESYSTEM_PATH_MAX);
     if (rc != 0)
     {
         FILESYSTEM_CTX(work)->status |= (rc == -1) ? PROTOCORE_FS_TRAVERSAL : PROTOCORE_FS_TOO_LONG;
-        return NULL;
+        return EMBED_NULL;
     }
     return FILESYSTEM_CTX(work)->path[slot];
 }
 
-static void fs_status(uint8_t *work)
+static void fs_status(embed_u8 *work)
 {
     Fs.bits = FILESYSTEM_CTX(work)->status;
 }
 
-static void fs_clear(uint8_t *work)
+static void fs_clear(embed_u8 *work)
 {
     FILESYSTEM_CTX(work)->status = PROTOCORE_FS_OK;
 }
 
-static void fs_present(const uint8_t *work)
+static void fs_present(const embed_u8 *work)
 {
     (void)work;
 
     // The question goes to the mount directly, and not to the mask. The mask says what failed, and this says what is
     // true now. A hotswap can attach a store between the two.
     Mnt.active(work);
-    Fs.ok = MntV.backend != NULL;
+    Fs.ok = MntV.backend != EMBED_NULL;
 }
 
 // A root names a directory of the store. The bind makes that directory on a store that has a mount. Thus a stat or a
 // listing of the root finds it, as a request for a path inside the root does. A store with no tree makes it in one
 // step. A store with a tree refuses it while a directory above it does not exist, and the bind then makes each
 // directory above it first. A directory that exists already stays as it is.
-static void root_directory_make(uint8_t *work, int id)
+static void root_directory_make(embed_u8 *work, int id)
 {
     // A bind with no store is not a failed request, and records nothing in the mask.
     const protocore_mnt_backend *b = root_store(work, id);
-    if (b == NULL)
+    if (b == EMBED_NULL)
     {
         return;
     }
@@ -298,8 +298,8 @@ static void root_directory_make(uint8_t *work, int id)
     // Each separator past the first octet ends the name of a directory above the root. The walk cuts the path there,
     // makes that directory, and puts the separator back.
     const char *sep = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = path + 1,
-                                 .cap = PROTOCORE_FILESYSTEM_PATH_MAX - 1u, .byte = (uint8_t)'/');
-    while (sep != NULL)
+                                 .cap = PROTOCORE_FILESYSTEM_PATH_MAX - 1u, .byte = (embed_u8)'/');
+    while (sep != EMBED_NULL)
     {
         // The place of the separator in the writable path. chr returns an address inside the src that it received.
         char *const at = path + (sep - path);
@@ -307,23 +307,23 @@ static void root_directory_make(uint8_t *work, int id)
         (void)b->mkdir(path);
         *at = '/';
         sep = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at + 1,
-                         .cap = PROTOCORE_FILESYSTEM_PATH_MAX - (embed_word)(at + 1 - path), .byte = (uint8_t)'/');
+                         .cap = PROTOCORE_FILESYSTEM_PATH_MAX - (embed_word)(at + 1 - path), .byte = (embed_u8)'/');
     }
     (void)b->mkdir(path);
 }
 
-static void fs_begin(uint8_t *work)
+static void fs_begin(embed_u8 *work)
 {
     const char *name = Fs.mount;
     const protocore_mnt_backend *const backend = Fs.backend;
-    Fs.backend = NULL;
+    Fs.backend = EMBED_NULL;
 
-    const char *want = (name == NULL || name[0] == '\0') ? "/" : name;
+    const char *want = (name == EMBED_NULL || name[0] == '\0') ? "/" : name;
 
     // A bind of a name already bound in the same store gives back the same root. Two services can name the same
     // storage, and the application can make that arrangement. It must not cost a second root, or give them two views of
     // one store.
-    for (uint8_t i = 0; i < FILESYSTEM_CTX(work)->count; i++)
+    for (embed_u8 i = 0; i < FILESYSTEM_CTX(work)->count; i++)
     {
         if (FILESYSTEM_CTX(work)->root[i].backend == backend &&
             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = FILESYSTEM_CTX(work)->root[i].name, .other = want,
@@ -375,7 +375,7 @@ static void fs_begin(uint8_t *work)
     Fs.i32 = id;
 }
 
-static void fs_resolve(uint8_t *work)
+static void fs_resolve(embed_u8 *work)
 {
     const int root = Fs.path.root;
     const char *dir = Fs.path.dir;
@@ -384,7 +384,7 @@ static void fs_resolve(uint8_t *work)
     Fs.text = resolve_into(work, 0, root, dir, name);
 }
 
-static void fs_open(uint8_t *work)
+static void fs_open(embed_u8 *work)
 {
     const int root = Fs.path.root;
     const char *dir = Fs.path.dir;
@@ -393,7 +393,7 @@ static void fs_open(uint8_t *work)
 
     const protocore_mnt_backend *b = store(work, root);
     const char *p = resolve_into(work, 0, root, dir, name);
-    if (b == NULL || p == NULL)
+    if (b == EMBED_NULL || p == EMBED_NULL)
     {
         Fs.i32 = -1;
         return;
@@ -401,47 +401,47 @@ static void fs_open(uint8_t *work)
     Fs.i32 = handle_of(b, root, b->open(p, (int)(mode))); // cross the int backend ABI
 }
 
-static void fs_read(uint8_t *work)
+static void fs_read(embed_u8 *work)
 {
     const int handle = Fs.io.handle;
     void *buf = Fs.io.buf;
     const embed_word n = Fs.io.n;
 
     const protocore_mnt_backend *b = store(work, handle_root(handle));
-    Fs.i32 = (b == NULL) ? -1 : b->read(handle_file(handle), buf, n);
+    Fs.i32 = (b == EMBED_NULL) ? -1 : b->read(handle_file(handle), buf, n);
 }
 
-static void fs_write(uint8_t *work)
+static void fs_write(embed_u8 *work)
 {
     const int handle = Fs.io.handle;
     const void *buf = Fs.io.wbuf;
     const embed_word n = Fs.io.n;
 
     const protocore_mnt_backend *b = store(work, handle_root(handle));
-    Fs.i32 = (b == NULL) ? -1 : b->write(handle_file(handle), buf, n);
+    Fs.i32 = (b == EMBED_NULL) ? -1 : b->write(handle_file(handle), buf, n);
 }
 
-static void fs_close(uint8_t *work)
+static void fs_close(embed_u8 *work)
 {
     const int handle = Fs.io.handle;
 
     const protocore_mnt_backend *b = store(work, handle_root(handle));
-    if (b != NULL)
+    if (b != EMBED_NULL)
     {
         b->close(handle_file(handle));
     }
 }
 
-static void fs_seek(uint8_t *work)
+static void fs_seek(embed_u8 *work)
 {
     const int handle = Fs.io.handle;
-    const uint64_t off = Fs.io.off;
+    const embed_u64 off = Fs.io.off;
 
     const protocore_mnt_backend *b = store(work, handle_root(handle));
-    Fs.ok = (b == NULL) ? EMBED_FALSE : b->seek(handle_file(handle), off);
+    Fs.ok = (b == EMBED_NULL) ? EMBED_FALSE : b->seek(handle_file(handle), off);
 }
 
-static void fs_size(uint8_t *work)
+static void fs_size(embed_u8 *work)
 {
     const int root = Fs.path.root;
     const char *dir = Fs.path.dir;
@@ -449,7 +449,7 @@ static void fs_size(uint8_t *work)
 
     const protocore_mnt_backend *b = store(work, root);
     const char *p = resolve_into(work, 0, root, dir, name);
-    if (b == NULL || p == NULL)
+    if (b == EMBED_NULL || p == EMBED_NULL)
     {
         Fs.len = -1;
         return;
@@ -457,7 +457,7 @@ static void fs_size(uint8_t *work)
     Fs.len = b->size(p);
 }
 
-static void fs_exists(uint8_t *work)
+static void fs_exists(embed_u8 *work)
 {
     const int root = Fs.path.root;
     const char *dir = Fs.path.dir;
@@ -465,7 +465,7 @@ static void fs_exists(uint8_t *work)
 
     const protocore_mnt_backend *b = store(work, root);
     const char *p = resolve_into(work, 0, root, dir, name);
-    if (b == NULL || p == NULL)
+    if (b == EMBED_NULL || p == EMBED_NULL)
     {
         Fs.ok = EMBED_FALSE;
         return;
@@ -473,7 +473,7 @@ static void fs_exists(uint8_t *work)
     Fs.ok = b->exists(p);
 }
 
-static void fs_stat(uint8_t *work)
+static void fs_stat(embed_u8 *work)
 {
     const int root = Fs.path.root;
     const char *dir = Fs.path.dir;
@@ -482,7 +482,7 @@ static void fs_stat(uint8_t *work)
 
     const protocore_mnt_backend *b = store(work, root);
     const char *p = resolve_into(work, 0, root, dir, name);
-    if (b == NULL || p == NULL)
+    if (b == EMBED_NULL || p == EMBED_NULL)
     {
         Fs.ok = EMBED_FALSE;
         return;
@@ -490,7 +490,7 @@ static void fs_stat(uint8_t *work)
     Fs.ok = b->stat(p, out);
 }
 
-static void fs_remove(uint8_t *work)
+static void fs_remove(embed_u8 *work)
 {
     const int root = Fs.path.root;
     const char *dir = Fs.path.dir;
@@ -498,7 +498,7 @@ static void fs_remove(uint8_t *work)
 
     const protocore_mnt_backend *b = store(work, root);
     const char *p = resolve_into(work, 0, root, dir, name);
-    if (b == NULL || p == NULL)
+    if (b == EMBED_NULL || p == EMBED_NULL)
     {
         Fs.ok = EMBED_FALSE;
         return;
@@ -609,7 +609,7 @@ static void fs_remove(uint8_t *work)
     }
 }
 
-static void fs_rename(uint8_t *work)
+static void fs_rename(embed_u8 *work)
 {
     const int root = Fs.path.root;
     const char *from_dir = Fs.path.dir;
@@ -620,7 +620,7 @@ static void fs_rename(uint8_t *work)
     const protocore_mnt_backend *b = store(work, root);
     const char *fp = resolve_into(work, 0, root, from_dir, from_name);
     const char *tp = resolve_into(work, 1, root, to_dir, to_name); // the only op that needs both paths live at once
-    if (b == NULL || fp == NULL || tp == NULL)
+    if (b == EMBED_NULL || fp == EMBED_NULL || tp == EMBED_NULL)
     {
         Fs.ok = EMBED_FALSE;
         return;
@@ -630,7 +630,7 @@ static void fs_rename(uint8_t *work)
 
 // Copy one file's bytes through the chunk buffer. The only place in this file that holds two handles
 // at once, and the only reader of FILESYSTEM_CTX(work)->block.
-static embed_bool copy_one(uint8_t *work, const protocore_mnt_backend *b, const char *src, const char *dst)
+static embed_bool copy_one(embed_u8 *work, const protocore_mnt_backend *b, const char *src, const char *dst)
 {
     int in = b->open(src, PROTOCORE_MNT_READ);
     if (in < 0)
@@ -660,7 +660,7 @@ static embed_bool copy_one(uint8_t *work, const protocore_mnt_backend *b, const 
     return ok;
 }
 
-static void fs_copy(uint8_t *work)
+static void fs_copy(embed_u8 *work)
 {
     const int root = Fs.path.root;
     const char *from_dir = Fs.path.dir;
@@ -671,7 +671,7 @@ static void fs_copy(uint8_t *work)
     const protocore_mnt_backend *b = store(work, root);
     const char *sp = resolve_into(work, 0, root, from_dir, from_name);
     const char *dp = resolve_into(work, 1, root, to_dir, to_name); // both paths live at once, as in rename
-    if (b == NULL || sp == NULL || dp == NULL)
+    if (b == EMBED_NULL || sp == EMBED_NULL || dp == EMBED_NULL)
     {
         Fs.ok = EMBED_FALSE;
         return;
@@ -724,7 +724,7 @@ static void fs_copy(uint8_t *work)
         protocore_mnt_stat cst;
         // Read past the entries that the walk already did, and stop at the next one. A path with no room reads nothing.
         embed_bool got = at + 1 < PROTOCORE_FILESYSTEM_PATH_MAX;
-        uint32_t entry = 0;
+        embed_u32 entry = 0;
         while (got && entry <= FILESYSTEM_CTX(work)->idx[lvl])
         {
             got = b->readdir(d, &cst, FILESYSTEM_CTX(work)->walk + at, PROTOCORE_FILESYSTEM_PATH_MAX - at);
@@ -789,7 +789,7 @@ static void fs_copy(uint8_t *work)
     }
 }
 
-static void fs_mkdir(uint8_t *work)
+static void fs_mkdir(embed_u8 *work)
 {
     const int root = Fs.path.root;
     const char *dir = Fs.path.dir;
@@ -797,7 +797,7 @@ static void fs_mkdir(uint8_t *work)
 
     const protocore_mnt_backend *b = store(work, root);
     const char *p = resolve_into(work, 0, root, dir, name);
-    if (b == NULL || p == NULL)
+    if (b == EMBED_NULL || p == EMBED_NULL)
     {
         Fs.ok = EMBED_FALSE;
         return;
@@ -805,7 +805,7 @@ static void fs_mkdir(uint8_t *work)
     Fs.ok = b->mkdir(p);
 }
 
-static void fs_rmdir(uint8_t *work)
+static void fs_rmdir(embed_u8 *work)
 {
     const int root = Fs.path.root;
     const char *dir = Fs.path.dir;
@@ -813,7 +813,7 @@ static void fs_rmdir(uint8_t *work)
 
     const protocore_mnt_backend *b = store(work, root);
     const char *p = resolve_into(work, 0, root, dir, name);
-    if (b == NULL || p == NULL)
+    if (b == EMBED_NULL || p == EMBED_NULL)
     {
         Fs.ok = EMBED_FALSE;
         return;
@@ -821,7 +821,7 @@ static void fs_rmdir(uint8_t *work)
     Fs.ok = b->rmdir(p);
 }
 
-static void fs_opendir(uint8_t *work)
+static void fs_opendir(embed_u8 *work)
 {
     const int root = Fs.path.root;
     const char *dir = Fs.path.dir;
@@ -829,7 +829,7 @@ static void fs_opendir(uint8_t *work)
 
     const protocore_mnt_backend *b = store(work, root);
     const char *p = resolve_into(work, 0, root, dir, name);
-    if (b == NULL || p == NULL)
+    if (b == EMBED_NULL || p == EMBED_NULL)
     {
         Fs.i32 = -1;
         return;
@@ -837,7 +837,7 @@ static void fs_opendir(uint8_t *work)
     Fs.i32 = handle_of(b, root, b->opendir(p));
 }
 
-static void fs_readdir(uint8_t *work)
+static void fs_readdir(embed_u8 *work)
 {
     const int handle = Fs.io.handle;
     protocore_mnt_stat *out = Fs.io.stat;
@@ -845,10 +845,10 @@ static void fs_readdir(uint8_t *work)
     const embed_word name_cap = Fs.io.name_cap;
 
     const protocore_mnt_backend *b = store(work, handle_root(handle));
-    Fs.ok = (b == NULL) ? EMBED_FALSE : b->readdir(handle_file(handle), out, name, name_cap);
+    Fs.ok = (b == EMBED_NULL) ? EMBED_FALSE : b->readdir(handle_file(handle), out, name, name_cap);
 }
 
-static void fs_read_file(uint8_t *work)
+static void fs_read_file(embed_u8 *work)
 {
     const int root = Fs.path.root;
     const char *dir = Fs.path.dir;
@@ -858,7 +858,7 @@ static void fs_read_file(uint8_t *work)
 
     const protocore_mnt_backend *b = store(work, root);
     const char *p = resolve_into(work, 0, root, dir, name); // resolved once; the loop below works on the handle
-    if (b == NULL || p == NULL)
+    if (b == EMBED_NULL || p == EMBED_NULL)
     {
         Fs.len = -1;
         return;
@@ -876,7 +876,7 @@ static void fs_read_file(uint8_t *work)
         return;
     }
     embed_word total = 0;
-    uint8_t *out = (uint8_t *)(buf);
+    embed_u8 *out = (embed_u8 *)(buf);
     while (total < (embed_word)(sz))
     {
         int r = b->read(h, out + total, (embed_word)(sz)-total);
@@ -890,7 +890,7 @@ static void fs_read_file(uint8_t *work)
     Fs.len = (long)(total);
 }
 
-static void fs_write_file(uint8_t *work)
+static void fs_write_file(embed_u8 *work)
 {
     const int root = Fs.path.root;
     const char *dir = Fs.path.dir;
@@ -900,7 +900,7 @@ static void fs_write_file(uint8_t *work)
 
     const protocore_mnt_backend *b = store(work, root);
     const char *p = resolve_into(work, 0, root, dir, name);
-    if (b == NULL || p == NULL)
+    if (b == EMBED_NULL || p == EMBED_NULL)
     {
         Fs.ok = EMBED_FALSE;
         return;
@@ -912,7 +912,7 @@ static void fs_write_file(uint8_t *work)
         return;
     }
     embed_word total = 0;
-    const uint8_t *in = (const uint8_t *)(buf);
+    const embed_u8 *in = (const embed_u8 *)(buf);
     while (total < n)
     {
         int w = b->write(h, in + total, n - total);

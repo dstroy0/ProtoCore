@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -35,14 +35,14 @@ EMBED_BEGIN_DECLS
  */
 typedef struct ProtoHandler
 {
-    void (*on_accept)(uint8_t slot); ///< EvtType::EVT_CONNECT: a new connection was accepted.
-    void (*on_data)(uint8_t slot);   ///< EvtType::EVT_DATA: bytes are available in the slot's rx ring.
-    void (*on_close)(uint8_t slot);  ///< EvtType::EVT_DISCONNECT: the peer closed normally.
+    void (*on_accept)(embed_u8 slot); ///< EvtType::EVT_CONNECT: a new connection was accepted.
+    void (*on_data)(embed_u8 slot);   ///< EvtType::EVT_DATA: bytes are available in the slot's rx ring.
+    void (*on_close)(embed_u8 slot);  ///< EvtType::EVT_DISCONNECT: the peer closed normally.
     /// EvtType::EVT_ERROR: the connection was aborted, not closed. RFC 9293 sec 3.6 MUST-12 - "the
     /// local application MUST be informed whether it closed normally or was aborted" - so the two
     /// arrive separately. Null falls back to on_close, which cannot tell them apart.
-    void (*on_abort)(uint8_t slot);
-    void (*on_poll)(uint8_t slot); ///< Called for an active slot each handle() loop (nullable).
+    void (*on_abort)(embed_u8 slot);
+    void (*on_poll)(embed_u8 slot); ///< Called for an active slot each handle() loop (nullable).
 } ProtoHandler;
 
 /**

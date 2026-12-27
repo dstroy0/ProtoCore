@@ -26,7 +26,7 @@
 
 EMBED_BEGIN_DECLS
 
-/** @brief Interface kind (informational; selection is by priority). Stored in a uint8_t field and
+/** @brief Interface kind (informational; selection is by priority). Stored in a embed_u8 field and
  *  compared. Thus integer constants in a namespacing struct - cast-free. */
 #define LINK_KIND_ETH 0      ///< wired Ethernet PHY.
 #define LINK_KIND_WIFI_STA 1 ///< WiFi station.
@@ -36,9 +36,9 @@ EMBED_BEGIN_DECLS
 /** @brief One managed interface. */
 typedef struct
 {
-    uint8_t kind;     ///< LINK_KIND_*.
-    uint8_t priority; ///< higher wins when up (ties break to the lower index).
-    embed_bool up;    ///< link currently up.
+    embed_u8 kind;     ///< LINK_KIND_*.
+    embed_u8 priority; ///< higher wins when up (ties break to the lower index).
+    embed_bool up;     ///< link currently up.
 } LinkIface;
 
 /** @brief The link-manager state over a caller-owned interface table. */
@@ -103,18 +103,18 @@ extern LinkVars LinkV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(const uint8_t *work);
-    void (*const select)(const uint8_t *work);
-    void (*const active)(const uint8_t *work);
-    void (*const set)(const uint8_t *work);
+    void (*const init)(const embed_u8 *work);
+    void (*const select)(const embed_u8 *work);
+    void (*const active)(const embed_u8 *work);
+    void (*const set)(const embed_u8 *work);
 } LinkManagerNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in LinkV, or a region of the borrow at a fixed offset.
-void protocore_link_init(const uint8_t *work);
-void protocore_link_select(const uint8_t *work);
-void protocore_link_active(const uint8_t *work);
-void protocore_link_set(const uint8_t *work);
+void protocore_link_init(const embed_u8 *work);
+void protocore_link_select(const embed_u8 *work);
+void protocore_link_active(const embed_u8 *work);
+void protocore_link_set(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Link.init(work)` resolves to a named function and

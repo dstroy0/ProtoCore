@@ -64,14 +64,14 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 #define MIC_CLK 42
 #define MIC_DATA 41
 
-static const uint32_t AUDIO_RATE = 16000; // 16 kHz / 16-bit / mono PCM
+static const embed_u32 AUDIO_RATE = 16000; // 16 kHz / 16-bit / mono PCM
 I2SClass I2S;
 static bool g_cam = false, g_mic = false;
 
 static bool camera_init()
 {
     camera_config_t c;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .bytes = (sizeof(c)), .val = (uint8_t)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .bytes = (sizeof(c)), .val = (embed_u8)(0));
     c.ledc_channel = LEDC_CHANNEL_0;
     c.ledc_timer = LEDC_TIMER_0;
     c.pin_d0 = CAM_Y2;
@@ -111,7 +111,7 @@ struct VideoCtx
     embed_word hlen, hoff;
 };
 static VideoCtx g_vid;
-static embed_word video_source(uint8_t *buf, embed_word cap, void *v)
+static embed_word video_source(embed_u8 *buf, embed_word cap, void *v)
 {
     VideoCtx *s = (VideoCtx *)v;
     if (s->phase == 0)
@@ -121,7 +121,7 @@ static embed_word video_source(uint8_t *buf, embed_word cap, void *v)
         {
             return 0; // camera stall ends the stream
         }
-        s->hlen = (embed_word)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n--") - 1u), "\r\n--"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\nContent-Type: image/jpeg\r\nContent-Length: ") - 1u), "\r\nContent-Type: image/jpeg\r\nContent-Length: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(MJPEG_BOUNDARY)), MMGR_VU64((uint64_t)((unsigned)s->fb->len))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(s->hdr), .cap = (embed_word)(sizeof(s->hdr)), .spec = spec, .vals = values, .nvals = 2u); }());
+        s->hlen = (embed_word)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n--") - 1u), "\r\n--"}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\nContent-Type: image/jpeg\r\nContent-Length: ") - 1u), "\r\nContent-Type: image/jpeg\r\nContent-Length: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(MJPEG_BOUNDARY)), MMGR_VU64((embed_u64)((unsigned)s->fb->len))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(s->hdr), .cap = (embed_word)(sizeof(s->hdr)), .spec = spec, .vals = values, .nvals = 2u); }());
         s->hoff = 0;
         s->off = 0;
         s->phase = 1;
@@ -148,7 +148,7 @@ static embed_word video_source(uint8_t *buf, embed_word cap, void *v)
     }
     return n;
 }
-void handle_video(uint8_t slot, HttpReq *)
+void handle_video(embed_u8 slot, HttpReq *)
 {
     if (!g_cam)
     {
@@ -161,7 +161,7 @@ void handle_video(uint8_t slot, HttpReq *)
     {
         esp_camera_fb_return(g_vid.fb);
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_vid), .bytes = (sizeof(g_vid)), .val = (uint8_t)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_vid), .bytes = (sizeof(g_vid)), .val = (embed_u8)(0));
     send_chunked(slot, 200, "multipart/x-mixed-replace; boundary=detframe", video_source, &g_vid);
 }
 
@@ -172,7 +172,7 @@ struct PhotoCtx
     embed_word off;
 };
 static PhotoCtx g_photo;
-static embed_word photo_source(uint8_t *buf, embed_word cap, void *v)
+static embed_word photo_source(embed_u8 *buf, embed_word cap, void *v)
 {
     PhotoCtx *c = (PhotoCtx *)v;
     if (!c->fb)
@@ -191,7 +191,7 @@ static embed_word photo_source(uint8_t *buf, embed_word cap, void *v)
     c->off += n;
     return n;
 }
-void handle_photo(uint8_t slot, HttpReq *)
+void handle_photo(embed_u8 slot, HttpReq *)
 {
     if (!g_cam)
     {
@@ -213,11 +213,11 @@ void handle_photo(uint8_t slot, HttpReq *)
 }
 
 // ---- audio: WAV (44-byte RIFF header, little-endian) ----
-static void wav_header(uint8_t *h, uint32_t data_len)
+static void wav_header(embed_u8 *h, embed_u32 data_len)
 {
-    uint16_t ch = 1, bits = 16;
-    uint32_t byte_rate = AUDIO_RATE * ch * bits / 8, riff = 36 + data_len, fmtlen = 16;
-    uint16_t block_align = ch * bits / 8, pcm = 1;
+    embed_u16 ch = 1, bits = 16;
+    embed_u32 byte_rate = AUDIO_RATE * ch * bits / 8, riff = 36 + data_len, fmtlen = 16;
+    embed_u16 block_align = ch * bits / 8, pcm = 1;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h), .src = ("RIFF"), .bytes = (4));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h + 4), .src = (&riff), .bytes = (4));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h + 8), .src = ("WAVE"), .bytes = (4));
@@ -238,10 +238,10 @@ struct AudioCtx
 {
     bool hdr_sent;
     embed_word hoff;
-    uint8_t hdr[44];
+    embed_u8 hdr[44];
 };
 static AudioCtx g_aud;
-static embed_word audio_source(uint8_t *buf, embed_word cap, void *v)
+static embed_word audio_source(embed_u8 *buf, embed_word cap, void *v)
 {
     AudioCtx *s = (AudioCtx *)v;
     if (!s->hdr_sent)
@@ -257,7 +257,7 @@ static embed_word audio_source(uint8_t *buf, embed_word cap, void *v)
     }
     return I2S.readBytes((char *)buf, cap); // continuous 16-bit PCM, paced by the mic (1x realtime)
 }
-void handle_audio(uint8_t slot, HttpReq *)
+void handle_audio(embed_u8 slot, HttpReq *)
 {
     if (!g_mic)
     {
@@ -271,14 +271,14 @@ void handle_audio(uint8_t slot, HttpReq *)
 }
 
 // a fixed 2 s WAV recording
-static const uint32_t CLIP_DATA = AUDIO_RATE * 2 * 2; // 2 s of 16-bit mono
-static uint8_t *g_clip = nullptr;                     // 44 + CLIP_DATA in PSRAM
+static const embed_u32 CLIP_DATA = AUDIO_RATE * 2 * 2; // 2 s of 16-bit mono
+static embed_u8 *g_clip = nullptr;                     // 44 + CLIP_DATA in PSRAM
 struct ClipCtx
 {
     embed_word total, off;
 };
 static ClipCtx g_cc;
-static embed_word clip_source(uint8_t *buf, embed_word cap, void *v)
+static embed_word clip_source(embed_u8 *buf, embed_word cap, void *v)
 {
     ClipCtx *c = (ClipCtx *)v;
     embed_word rem = c->total - c->off;
@@ -291,7 +291,7 @@ static embed_word clip_source(uint8_t *buf, embed_word cap, void *v)
     c->off += n;
     return n;
 }
-void handle_clip(uint8_t slot, HttpReq *)
+void handle_clip(embed_u8 slot, HttpReq *)
 {
     if (!g_mic || !g_clip)
     {
@@ -300,7 +300,7 @@ void handle_clip(uint8_t slot, HttpReq *)
     }
     wav_header(g_clip, CLIP_DATA);
     embed_word got = 0;
-    uint32_t t0 = millis();
+    embed_u32 t0 = millis();
     while (got < CLIP_DATA && millis() - t0 < 5000)
     {
         embed_word n = I2S.readBytes((char *)(g_clip + 44 + got), CLIP_DATA - got);
@@ -319,7 +319,7 @@ static void media_begin()
 {
     g_cam = camera_init();
     I2S.setPinsPdmRx(MIC_CLK, MIC_DATA);
-    g_clip = (uint8_t *)heap_caps_malloc(44 + CLIP_DATA, MALLOC_CAP_SPIRAM);
+    g_clip = (embed_u8 *)heap_caps_malloc(44 + CLIP_DATA, MALLOC_CAP_SPIRAM);
     g_mic = I2S.begin(I2S_MODE_PDM_RX, AUDIO_RATE, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO) && g_clip;
     Serial.printf("camera %s, mic %s\n", g_cam ? "OK" : "FAILED", g_mic ? "OK" : "FAILED");
     on_http("/video", HTTP_GET, handle_video);
@@ -330,7 +330,7 @@ static void media_begin()
 
 #endif // MEDIA_SUPPORTED
 
-void handle_root(uint8_t slot, HttpReq *)
+void handle_root(embed_u8 slot, HttpReq *)
 {
 #if MEDIA_SUPPORTED
     send_text(slot, 200, "text/html",
@@ -356,7 +356,7 @@ void setup()
     PhysicalV.wifi.password = PASSWORD;
     Physical.wifi_init(protocore_physical_span());
     Serial.print("Wi-Fi connecting");
-    uint32_t t0 = millis();
+    embed_u32 t0 = millis();
     while (!protocore_physical_wifi_up() && millis() - t0 < 20000)
     {
         delay(250);
@@ -373,7 +373,7 @@ void setup()
 #if MEDIA_SUPPORTED
     media_begin();
 #endif
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

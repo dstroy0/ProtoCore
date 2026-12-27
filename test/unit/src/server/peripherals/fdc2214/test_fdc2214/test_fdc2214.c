@@ -28,7 +28,7 @@ void setUp(void)
 {
     protocore_bus_host_reset();
     protocore_bus_host_detach_all();
-    protocore_fdc2214_dev_place(&s_part, (uint16_t)PROTOCORE_FDC2214_I2C_ADDR);
+    protocore_fdc2214_dev_place(&s_part, (embed_u16)PROTOCORE_FDC2214_I2C_ADDR);
 }
 void tearDown(void)
 {
@@ -77,12 +77,12 @@ void test_snoscz5_data_register_pair_is_a_28_bit_result(void)
 // A 28-bit result never sets bits 31:28, whatever the register pair says.
 void test_data_never_exceeds_twenty_eight_bits(void)
 {
-    for (uint32_t m = 0u; m <= 0xFFFFu; m += 337u)
+    for (embed_u32 m = 0u; m <= 0xFFFFu; m += 337u)
     {
-        for (uint32_t l = 0u; l <= 0xFFFFu; l += 4093u)
+        for (embed_u32 l = 0u; l <= 0xFFFFu; l += 4093u)
         {
-            Fdc2214V.data_args.msb_reg = (uint16_t)m;
-            Fdc2214V.data_args.lsb_reg = (uint16_t)l;
+            Fdc2214V.data_args.msb_reg = (embed_u16)m;
+            Fdc2214V.data_args.lsb_reg = (embed_u16)l;
             Fdc2214.data(protocore_fdc2214_span());
             TEST_ASSERT_EQUAL_HEX32(0u, Fdc2214V.value & 0xF0000000u);
         }
@@ -109,16 +109,16 @@ void test_snoscz5_status_flags_come_from_the_top_nibble(void)
     Fdc2214.error(protocore_fdc2214_span());
     TEST_ASSERT_EQUAL_HEX8(0xFu, Fdc2214V.flags); // every bit above the data
     // The flag field and the data field partition the MSB register: neither ever reads the other.
-    for (uint32_t m = 0u; m <= 0xFFFFu; m += 1u)
+    for (embed_u32 m = 0u; m <= 0xFFFFu; m += 1u)
     {
-        Fdc2214V.data_args.msb_reg = (uint16_t)m;
+        Fdc2214V.data_args.msb_reg = (embed_u16)m;
         Fdc2214V.data_args.lsb_reg = 0u;
         Fdc2214.data(protocore_fdc2214_span());
-        uint32_t data = Fdc2214V.value >> 16;
-        Fdc2214V.error_args.msb_reg = (uint16_t)m;
+        embed_u32 data = Fdc2214V.value >> 16;
+        Fdc2214V.error_args.msb_reg = (embed_u16)m;
         Fdc2214.error(protocore_fdc2214_span());
-        uint32_t flags = Fdc2214V.flags;
-        TEST_ASSERT_EQUAL_HEX32(m, (uint32_t)((flags << 12) | data));
+        embed_u32 flags = Fdc2214V.flags;
+        TEST_ASSERT_EQUAL_HEX32(m, (embed_u32)((flags << 12) | data));
     }
 }
 
@@ -162,13 +162,13 @@ void test_snoscz5_sensor_frequency_scales_data_over_two_to_the_28(void)
 // The scale is proportional. Thus a larger conversion result is never a lower frequency.
 void test_sensor_frequency_is_monotone_in_the_data(void)
 {
-    uint64_t prev = 0u;
-    for (uint32_t d = 0u; d <= 0x0FFFFFFFu; d += 0x00100000u)
+    embed_u64 prev = 0u;
+    for (embed_u32 d = 0u; d <= 0x0FFFFFFFu; d += 0x00100000u)
     {
         Fdc2214V.sensor_freq_hz_args.data28 = d;
         Fdc2214V.sensor_freq_hz_args.fref_hz = 40000000u;
         Fdc2214.sensor_freq_hz(protocore_fdc2214_span());
-        uint64_t f = Fdc2214V.hz;
+        embed_u64 f = Fdc2214V.hz;
         TEST_ASSERT_TRUE(f >= prev);
         prev = f;
     }
@@ -179,7 +179,7 @@ void test_sensor_frequency_is_monotone_in_the_data(void)
 // big-endian, and CONFIG (0x1A) is written last because it starts the conversion.
 void test_config_sequence_register_order_and_addresses(void)
 {
-    uint8_t buf[FDC2214_CONFIG_MAX];
+    embed_u8 buf[FDC2214_CONFIG_MAX];
     Fdc2214V.build_config_args.buf = buf;
     Fdc2214V.build_config_args.cap = sizeof(buf);
     Fdc2214V.build_config_args.rcount = 0x0480u;
@@ -189,7 +189,7 @@ void test_config_sequence_register_order_and_addresses(void)
     TEST_ASSERT_EQUAL_size_t(21u, n);
     TEST_ASSERT_EQUAL_size_t(7u * 3u, n);
 
-    static const uint8_t WANT_REG[7] = {
+    static const embed_u8 WANT_REG[7] = {
         FDC2214_REG_RCOUNT_CH0,
         FDC2214_REG_SETTLECOUNT_CH0,
         FDC2214_REG_CLOCK_DIVIDERS_CH0,
@@ -212,7 +212,7 @@ void test_config_sequence_register_order_and_addresses(void)
     TEST_ASSERT_EQUAL_HEX8(0x0Au, buf[5]);
 
     // A different pair moves only those four octets.
-    uint8_t other[FDC2214_CONFIG_MAX];
+    embed_u8 other[FDC2214_CONFIG_MAX];
     Fdc2214V.build_config_args.buf = other;
     Fdc2214V.build_config_args.cap = sizeof(other);
     Fdc2214V.build_config_args.rcount = 0xBEEFu;
@@ -259,8 +259,8 @@ void test_snoscz5_identity_registers(void)
 // conversion on a partly configured channel.
 void test_config_builder_fails_closed(void)
 {
-    uint8_t buf[FDC2214_CONFIG_MAX];
-    Fdc2214V.build_config_args.buf = NULL;
+    embed_u8 buf[FDC2214_CONFIG_MAX];
+    Fdc2214V.build_config_args.buf = EMBED_NULL;
     Fdc2214V.build_config_args.cap = sizeof(buf);
     Fdc2214V.build_config_args.rcount = 0x0480u;
     Fdc2214V.build_config_args.settlecount = 0x000Au;
@@ -296,19 +296,23 @@ void test_config_builder_fails_closed(void)
 // wrong driver.
 void test_snoscz5_model_reset_values(void)
 {
-    uint8_t reg = 0x7Fu;
-    uint8_t r[2] = {0u, 0u};
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_FDC2214_I2C_ADDR, &reg, 1u, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x3055u, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    embed_u8 reg = 0x7Fu;
+    embed_u8 r[2] = {0u, 0u};
+    TEST_ASSERT_TRUE(
+        protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_FDC2214_I2C_ADDR, &reg, 1u, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x3055u, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
     reg = 0x7Eu;
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_FDC2214_I2C_ADDR, &reg, 1u, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x5449u, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    TEST_ASSERT_TRUE(
+        protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_FDC2214_I2C_ADDR, &reg, 1u, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x5449u, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
     reg = 0x1Au;
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_FDC2214_I2C_ADDR, &reg, 1u, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x2801u, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    TEST_ASSERT_TRUE(
+        protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_FDC2214_I2C_ADDR, &reg, 1u, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x2801u, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
     reg = 0x08u;
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_FDC2214_I2C_ADDR, &reg, 1u, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x0080u, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    TEST_ASSERT_TRUE(
+        protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_FDC2214_I2C_ADDR, &reg, 1u, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x0080u, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
     // 7.4.1: it powers up in Sleep Mode, waiting to be configured
     TEST_ASSERT_FALSE(protocore_fdc2214_dev_awake(&s_part));
 }
@@ -319,7 +323,7 @@ void test_snoscz5_model_reset_values(void)
 void test_snoscz5_begin_refuses_a_part_that_is_not_an_fdc(void)
 {
     s_part.reg[0x7Fu] = 0x1234u;
-    Fdc2214V.begin_args.addr = (uint8_t)PROTOCORE_FDC2214_I2C_ADDR;
+    Fdc2214V.begin_args.addr = (embed_u8)PROTOCORE_FDC2214_I2C_ADDR;
     Fdc2214V.begin_args.rcount = 0xFFFFu;
     Fdc2214V.begin_args.settlecount = 0x0400u;
     Fdc2214.begin(protocore_fdc2214_span());
@@ -329,7 +333,7 @@ void test_snoscz5_begin_refuses_a_part_that_is_not_an_fdc(void)
 
     // the 12-bit sibling is accepted
     s_part.reg[0x7Fu] = 0x3054u;
-    Fdc2214V.begin_args.addr = (uint8_t)PROTOCORE_FDC2214_I2C_ADDR;
+    Fdc2214V.begin_args.addr = (embed_u8)PROTOCORE_FDC2214_I2C_ADDR;
     Fdc2214V.begin_args.rcount = 0xFFFFu;
     Fdc2214V.begin_args.settlecount = 0x0400u;
     Fdc2214.begin(protocore_fdc2214_span());
@@ -340,7 +344,7 @@ void test_snoscz5_begin_refuses_a_part_that_is_not_an_fdc(void)
 // and 7.4.1's Sleep Mode is left behind - CONFIG is written last because it starts the conversion.
 void test_snoscz5_begin_leaves_the_part_configured_and_converting(void)
 {
-    Fdc2214V.begin_args.addr = (uint8_t)PROTOCORE_FDC2214_I2C_ADDR;
+    Fdc2214V.begin_args.addr = (embed_u8)PROTOCORE_FDC2214_I2C_ADDR;
     Fdc2214V.begin_args.rcount = 0xFFFFu;
     Fdc2214V.begin_args.settlecount = 0x0400u;
     Fdc2214.begin(protocore_fdc2214_span());
@@ -355,7 +359,7 @@ void test_snoscz5_begin_leaves_the_part_configured_and_converting(void)
     TEST_ASSERT_EQUAL_HEX16(0x1E01u, s_part.reg[0x1Au]); // CONFIG, written last
     TEST_ASSERT_TRUE(protocore_fdc2214_dev_awake(&s_part));
     // 7.6.28 Table 7-38 requires bits 12 and 10 set and bit 8 clear; the written word obeys it
-    TEST_ASSERT_EQUAL_HEX16(0x1400u, (uint16_t)(s_part.reg[0x1Au] & 0x1500u));
+    TEST_ASSERT_EQUAL_HEX16(0x1400u, (embed_u16)(s_part.reg[0x1Au] & 0x1500u));
 }
 
 // SNOSCZ5B 7.6.2 / 7.6.3: the result is 28 bits, its high twelve in DATA_CH0's bits 11:0 and its
@@ -363,16 +367,16 @@ void test_snoscz5_begin_leaves_the_part_configured_and_converting(void)
 // reads as the same number.
 void test_snoscz5_a_conversion_reads_back_whole(void)
 {
-    Fdc2214V.begin_args.addr = (uint8_t)PROTOCORE_FDC2214_I2C_ADDR;
+    Fdc2214V.begin_args.addr = (embed_u8)PROTOCORE_FDC2214_I2C_ADDR;
     Fdc2214V.begin_args.rcount = 0xFFFFu;
     Fdc2214V.begin_args.settlecount = 0x0400u;
     Fdc2214.begin(protocore_fdc2214_span());
 
-    static const uint32_t APPLIED[5] = {0u, 1u, 0x0ABC1234u, 0x08000000u, 0x0FFFFFFFu};
-    for (uint32_t i = 0; i < 5u; i++)
+    static const embed_u32 APPLIED[5] = {0u, 1u, 0x0ABC1234u, 0x08000000u, 0x0FFFFFFFu};
+    for (embed_u32 i = 0; i < 5u; i++)
     {
         s_part.ch0 = APPLIED[i];
-        uint32_t out = 0xFFFFFFFFu;
+        embed_u32 out = 0xFFFFFFFFu;
         Fdc2214V.read_ch0_args.out = &out;
         Fdc2214.read_ch0(protocore_fdc2214_span());
         TEST_ASSERT_TRUE(Fdc2214V.ok);
@@ -384,14 +388,14 @@ void test_snoscz5_a_conversion_reads_back_whole(void)
 // carrying both flags still reads back as its own 28-bit value, because the decode masks them off.
 void test_snoscz5_the_error_flags_do_not_leak_into_the_result(void)
 {
-    Fdc2214V.begin_args.addr = (uint8_t)PROTOCORE_FDC2214_I2C_ADDR;
+    Fdc2214V.begin_args.addr = (embed_u8)PROTOCORE_FDC2214_I2C_ADDR;
     Fdc2214V.begin_args.rcount = 0xFFFFu;
     Fdc2214V.begin_args.settlecount = 0x0400u;
     Fdc2214.begin(protocore_fdc2214_span());
 
     s_part.ch0 = 0x0ABC1234u;
     s_part.err = 0x3u; // ERR_WD and ERR_AW both raised
-    uint32_t out = 0u;
+    embed_u32 out = 0u;
     Fdc2214V.read_ch0_args.out = &out;
     Fdc2214.read_ch0(protocore_fdc2214_span());
     TEST_ASSERT_TRUE(Fdc2214V.ok);
@@ -407,32 +411,36 @@ void test_snoscz5_the_error_flags_do_not_leak_into_the_result(void)
 // that changes between the two still reads back as one coherent moment and not a mix.
 void test_snoscz5_the_low_half_is_latched_by_reading_the_high_half(void)
 {
-    Fdc2214V.begin_args.addr = (uint8_t)PROTOCORE_FDC2214_I2C_ADDR;
+    Fdc2214V.begin_args.addr = (embed_u8)PROTOCORE_FDC2214_I2C_ADDR;
     Fdc2214V.begin_args.rcount = 0xFFFFu;
     Fdc2214V.begin_args.settlecount = 0x0400u;
     Fdc2214.begin(protocore_fdc2214_span());
 
     // read the low half on its own: it holds whatever the last high read latched, which is nothing
-    uint8_t reg = 0x01u;
-    uint8_t r[2] = {0xAAu, 0xAAu};
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_FDC2214_I2C_ADDR, &reg, 1u, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x0000u, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    embed_u8 reg = 0x01u;
+    embed_u8 r[2] = {0xAAu, 0xAAu};
+    TEST_ASSERT_TRUE(
+        protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_FDC2214_I2C_ADDR, &reg, 1u, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x0000u, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
 
     // now a conversion, and the pair read in the documented order
     s_part.ch0 = 0x0ABC1234u;
     reg = 0x00u;
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_FDC2214_I2C_ADDR, &reg, 1u, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x0ABCu, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    TEST_ASSERT_TRUE(
+        protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_FDC2214_I2C_ADDR, &reg, 1u, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x0ABCu, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
     reg = 0x01u;
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_FDC2214_I2C_ADDR, &reg, 1u, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x1234u, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    TEST_ASSERT_TRUE(
+        protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_FDC2214_I2C_ADDR, &reg, 1u, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x1234u, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
 
     // the channel moves, but nothing read the high half since. Thus the low half still holds the
     // moment that was latched
     s_part.ch0 = 0x01115678u;
     reg = 0x01u;
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_FDC2214_I2C_ADDR, &reg, 1u, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x1234u, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    TEST_ASSERT_TRUE(
+        protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_FDC2214_I2C_ADDR, &reg, 1u, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x1234u, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
 }
 
 // SNOSCZ5B 7.4.1: the part powers up in Sleep Mode and waits for configuration. Thus a channel read
@@ -440,7 +448,7 @@ void test_snoscz5_the_low_half_is_latched_by_reading_the_high_half(void)
 void test_snoscz5_nothing_converts_while_the_part_is_asleep(void)
 {
     s_part.ch0 = 0x0ABC1234u;
-    uint32_t out = 0xFFFFFFFFu;
+    embed_u32 out = 0xFFFFFFFFu;
     Fdc2214V.read_ch0_args.out = &out;
     Fdc2214.read_ch0(protocore_fdc2214_span());
     TEST_ASSERT_TRUE(Fdc2214V.ok);
@@ -470,7 +478,7 @@ void test_begin_sends_later_transfers_to_the_address_it_was_given(void)
 void test_a_refused_transfer_fails_begin(void)
 {
     protocore_bus_host_fail = 1u;
-    Fdc2214V.begin_args.addr = (uint8_t)PROTOCORE_FDC2214_I2C_ADDR;
+    Fdc2214V.begin_args.addr = (embed_u8)PROTOCORE_FDC2214_I2C_ADDR;
     Fdc2214V.begin_args.rcount = 0xFFFFu;
     Fdc2214V.begin_args.settlecount = 0x0400u;
     Fdc2214.begin(protocore_fdc2214_span());

@@ -71,7 +71,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 
 // GET /headers - attach a custom header and a cookie, then respond.
-void handle_headers(uint8_t slot_id, HttpReq *req)
+void handle_headers(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     proto_add_response_header(slot_id, "X-Api-Version", "1.2.5");
@@ -80,7 +80,7 @@ void handle_headers(uint8_t slot_id, HttpReq *req)
 }
 
 // GET /cleared - queue a header, then change our mind before sending.
-void handle_cleared(uint8_t slot_id, HttpReq *req)
+void handle_cleared(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     proto_add_response_header(slot_id, "X-Scratch", "should-not-appear");
@@ -110,7 +110,7 @@ void setup()
     on_http("/headers", HTTP_GET, handle_headers);
     on_http("/cleared", HTTP_GET, handle_cleared);
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

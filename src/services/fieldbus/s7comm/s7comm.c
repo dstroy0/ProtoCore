@@ -15,20 +15,20 @@
 
 EMBED_BEGIN_DECLS
 
-static embed_word put16(uint8_t *p, uint16_t v)
+static embed_word put16(embed_u8 *p, embed_u16 v)
 {
-    p[0] = (uint8_t)(v >> 8);
-    p[1] = (uint8_t)v;
+    p[0] = (embed_u8)(v >> 8);
+    p[1] = (embed_u8)v;
     return 2;
 }
 
-static uint16_t get16(const uint8_t *p)
+static embed_u16 get16(const embed_u8 *p)
 {
-    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+    return (embed_u16)(((embed_u16)p[0] << 8) | p[1]);
 }
 
 // Write the 10-octet job/request header (protocol id, ROSCTR, redundancy, pdu-ref, lengths).
-static embed_word write_job_header(uint8_t *buf, uint16_t pdu_ref, uint16_t param_len, uint16_t data_len)
+static embed_word write_job_header(embed_u8 *buf, embed_u16 pdu_ref, embed_u16 param_len, embed_u16 data_len)
 {
     embed_word p = 0;
     buf[p++] = S7_PROTOCOL_ID;
@@ -45,22 +45,22 @@ static embed_word write_job_header(uint8_t *buf, uint16_t pdu_ref, uint16_t para
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_s7comm_build_setup(const uint8_t *work)
+void protocore_s7comm_build_setup(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = S7commV.build_setup_args.buf;
+    embed_u8 *buf = S7commV.build_setup_args.buf;
     embed_word cap = S7commV.build_setup_args.cap;
-    uint16_t pdu_ref = S7commV.build_setup_args.pdu_ref;
-    uint16_t max_amq_calling = S7commV.build_setup_args.max_amq_calling;
-    uint16_t max_amq_called = S7commV.build_setup_args.max_amq_called;
-    uint16_t pdu_size = S7commV.build_setup_args.pdu_size;
+    embed_u16 pdu_ref = S7commV.build_setup_args.pdu_ref;
+    embed_u16 max_amq_calling = S7commV.build_setup_args.max_amq_calling;
+    embed_u16 max_amq_called = S7commV.build_setup_args.max_amq_called;
+    embed_u16 pdu_size = S7commV.build_setup_args.pdu_size;
 
     if (!buf)
     {
         S7commV.n = 0;
         return;
     }
-    const uint16_t param_len = 8;
+    const embed_u16 param_len = 8;
     embed_word total = 10 + param_len;
     if (total > cap)
     {
@@ -76,12 +76,12 @@ void protocore_s7comm_build_setup(const uint8_t *work)
     S7commV.n = p;
 }
 
-void protocore_s7comm_build_read_request(const uint8_t *work)
+void protocore_s7comm_build_read_request(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = S7commV.build_read_request_args.buf;
+    embed_u8 *buf = S7commV.build_read_request_args.buf;
     embed_word cap = S7commV.build_read_request_args.cap;
-    uint16_t pdu_ref = S7commV.build_read_request_args.pdu_ref;
+    embed_u16 pdu_ref = S7commV.build_read_request_args.pdu_ref;
     const S7ReadItem *items = S7commV.build_read_request_args.items;
     embed_word n = S7commV.build_read_request_args.n;
 
@@ -90,7 +90,7 @@ void protocore_s7comm_build_read_request(const uint8_t *work)
         S7commV.n = 0;
         return;
     }
-    uint16_t param_len = (uint16_t)(2 + 12 * n); // func + count + items
+    embed_u16 param_len = (embed_u16)(2 + 12 * n); // func + count + items
     embed_word total = 10 + param_len;
     if (total > cap)
     {
@@ -99,7 +99,7 @@ void protocore_s7comm_build_read_request(const uint8_t *work)
     }
     embed_word p = write_job_header(buf, pdu_ref, param_len, 0);
     buf[p++] = S7_FUNC_READ_VAR;
-    buf[p++] = (uint8_t)n;
+    buf[p++] = (embed_u8)n;
     for (embed_word i = 0; i < n; i++)
     {
         const S7ReadItem *it = &items[i];
@@ -110,31 +110,31 @@ void protocore_s7comm_build_read_request(const uint8_t *work)
         p += put16(buf + p, it->count);
         p += put16(buf + p, it->db_number);
         buf[p++] = it->area;
-        uint32_t addr = it->byte_address << 3; // bit address = byte * 8 (bit offset 0)
-        buf[p++] = (uint8_t)(addr >> 16);
-        buf[p++] = (uint8_t)(addr >> 8);
-        buf[p++] = (uint8_t)(addr & 0xFF);
+        embed_u32 addr = it->byte_address << 3; // bit address = byte * 8 (bit offset 0)
+        buf[p++] = (embed_u8)(addr >> 16);
+        buf[p++] = (embed_u8)(addr >> 8);
+        buf[p++] = (embed_u8)(addr & 0xFF);
     }
     S7commV.n = p;
 }
 
 // The 2-octet data-item length is expressed in bits for the bit/byte/int data transport sizes, else in bytes
 // (the inverse of S7comm.read_next_item's decode).
-static uint16_t s7_data_wire_len(uint8_t data_transport_size, uint16_t data_len)
+static embed_u16 s7_data_wire_len(embed_u8 data_transport_size, embed_u16 data_len)
 {
     if (data_transport_size == S7_DTS_BIT || data_transport_size == S7_DTS_BYTE || data_transport_size == S7_DTS_INT)
     {
-        return (uint16_t)(data_len * 8);
+        return (embed_u16)(data_len * 8);
     }
     return data_len;
 }
 
-void protocore_s7comm_build_write_request(const uint8_t *work)
+void protocore_s7comm_build_write_request(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = S7commV.build_write_request_args.buf;
+    embed_u8 *buf = S7commV.build_write_request_args.buf;
     embed_word cap = S7commV.build_write_request_args.cap;
-    uint16_t pdu_ref = S7commV.build_write_request_args.pdu_ref;
+    embed_u16 pdu_ref = S7commV.build_write_request_args.pdu_ref;
     const S7WriteItem *items = S7commV.build_write_request_args.items;
     embed_word n = S7commV.build_write_request_args.n;
 
@@ -143,7 +143,7 @@ void protocore_s7comm_build_write_request(const uint8_t *work)
         S7commV.n = 0;
         return;
     }
-    uint16_t param_len = (uint16_t)(2 + 12 * n); // func + count + item specs (same 12-octet spec as a read)
+    embed_u16 param_len = (embed_u16)(2 + 12 * n); // func + count + item specs (same 12-octet spec as a read)
     // Sum the data section: each item is a 4-octet data header + the value bytes, even-padded except the last.
     embed_word data_len = 0;
     for (embed_word i = 0; i < n; i++)
@@ -172,9 +172,9 @@ void protocore_s7comm_build_write_request(const uint8_t *work)
         return;
     }
 
-    embed_word p = write_job_header(buf, pdu_ref, param_len, (uint16_t)data_len);
+    embed_word p = write_job_header(buf, pdu_ref, param_len, (embed_u16)data_len);
     buf[p++] = S7_FUNC_WRITE_VAR;
-    buf[p++] = (uint8_t)n;
+    buf[p++] = (embed_u8)n;
     for (embed_word i = 0; i < n; i++) // parameter: one S7-ANY item spec per item (identical layout to a read)
     {
         const S7WriteItem *it = &items[i];
@@ -185,10 +185,10 @@ void protocore_s7comm_build_write_request(const uint8_t *work)
         p += put16(buf + p, it->count);
         p += put16(buf + p, it->db_number);
         buf[p++] = it->area;
-        uint32_t addr = it->byte_address << 3; // bit address = byte * 8 (bit offset 0)
-        buf[p++] = (uint8_t)(addr >> 16);
-        buf[p++] = (uint8_t)(addr >> 8);
-        buf[p++] = (uint8_t)(addr & 0xFF);
+        embed_u32 addr = it->byte_address << 3; // bit address = byte * 8 (bit offset 0)
+        buf[p++] = (embed_u8)(addr >> 16);
+        buf[p++] = (embed_u8)(addr >> 8);
+        buf[p++] = (embed_u8)(addr & 0xFF);
     }
     for (embed_word i = 0; i < n; i++) // data: one data item per item
     {
@@ -209,10 +209,10 @@ void protocore_s7comm_build_write_request(const uint8_t *work)
     S7commV.n = p;
 }
 
-void protocore_s7comm_parse_header(const uint8_t *work)
+void protocore_s7comm_parse_header(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *buf = S7commV.parse_header_args.buf;
+    const embed_u8 *buf = S7commV.parse_header_args.buf;
     embed_word len = S7commV.parse_header_args.len;
     S7Header *out = S7commV.parse_header_args.out;
 
@@ -254,10 +254,10 @@ void protocore_s7comm_parse_header(const uint8_t *work)
     S7commV.ok = EMBED_TRUE;
 }
 
-void protocore_s7comm_read_next_item(const uint8_t *work)
+void protocore_s7comm_read_next_item(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *data = S7commV.read_next_item_args.data;
+    const embed_u8 *data = S7commV.read_next_item_args.data;
     embed_word data_len = S7commV.read_next_item_args.data_len;
     embed_word *offset = S7commV.read_next_item_args.offset;
     S7DataItem *out = S7commV.read_next_item_args.out;
@@ -275,7 +275,7 @@ void protocore_s7comm_read_next_item(const uint8_t *work)
     }
     out->return_code = data[o];
     out->transport_size = data[o + 1];
-    uint16_t raw_len = get16(data + o + 2);
+    embed_u16 raw_len = get16(data + o + 2);
 
     // The length is in bits for the bit/byte/int transport sizes, otherwise in bytes.
     embed_word bytes;

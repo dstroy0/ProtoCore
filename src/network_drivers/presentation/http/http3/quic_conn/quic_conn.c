@@ -22,13 +22,13 @@
 #include "server/core/worker/worker.h" // the context span is key material
 #include "src/crypto/aead/aead.h"      // IDEMIP_AEAD_TAG_LEN
 
-static uint8_t quic_tls_work[16];    // the borrow an entry takes; QuicTlsServer never reads it
-static uint8_t quic_crypto_work[16]; // the borrow an entry takes; QuicCrypto never reads it
+static embed_u8 quic_tls_work[16];    // the borrow an entry takes; QuicTlsServer never reads it
+static embed_u8 quic_crypto_work[16]; // the borrow an entry takes; QuicCrypto never reads it
 
-static uint8_t quic_packet_work[16]; // the borrow an entry takes; QuicPacket never reads it
+static embed_u8 quic_packet_work[16]; // the borrow an entry takes; QuicPacket never reads it
 
-static uint8_t quic_frame_work[16];  // the borrow an entry takes; QuicFrame never reads it
-static uint8_t quic_varint_work[16]; // the borrow an entry takes; QuicVarint never reads it
+static embed_u8 quic_frame_work[16];  // the borrow an entry takes; QuicFrame never reads it
+static embed_u8 quic_varint_work[16]; // the borrow an entry takes; QuicVarint never reads it
 
 EMBED_BEGIN_DECLS
 
@@ -58,21 +58,21 @@ enum
 // The packets that came in one number space. All zero is a space that got no packet.
 typedef struct
 {
-    uint64_t largest; ///< the largest number
-    uint64_t seen;    ///< bit k: the packet @c largest - k came
+    embed_u64 largest; ///< the largest number
+    embed_u64 seen;    ///< bit k: the packet @c largest - k came
 } QuicPnRx;
 
 // What a packet had, or a union over some packets.
 typedef struct
 {
-    uint32_t streams; ///< bit k: data or a control frame of the stream entry k
-    uint32_t control; ///< the control frames of the connection, one bit each; the caller defines them
+    embed_u32 streams; ///< bit k: data or a control frame of the stream entry k
+    embed_u32 control; ///< the control frames of the connection, one bit each; the caller defines them
 } QuicPnContent;
 
 // One sent packet that waits for its ACK.
 typedef struct
 {
-    uint64_t pn;
+    embed_u64 pn;
     QuicPnContent has; ///< zero in the two members is a free entry
 } QuicPnSent;
 
@@ -93,32 +93,32 @@ typedef struct
 #define RX_WINDOW 64u
 
 // True when @p pn came before, or is more than 63 below the largest (RFC 9000 sec 12.3).
-static embed_bool pn_duplicate(const QuicPnRx *rx, uint64_t pn)
+static embed_bool pn_duplicate(const QuicPnRx *rx, embed_u64 pn)
 {
     if (rx->seen == 0u || pn > rx->largest)
     {
         return EMBED_FALSE;
     }
-    const uint64_t age = rx->largest - pn;
+    const embed_u64 age = rx->largest - pn;
     return (embed_bool)(age >= RX_WINDOW || ((rx->seen >> age) & 1u) != 0u);
 }
 
 // Note that the packet @p pn came and that the engine processed it.
-static void pn_came(QuicPnRx *rx, uint64_t pn)
+static void pn_came(QuicPnRx *rx, embed_u64 pn)
 {
     if (rx->seen == 0u || pn > rx->largest)
     {
-        const uint64_t step = pn - rx->largest;
+        const embed_u64 step = pn - rx->largest;
         // C does not define a shift by the width of the type. A step past the window leaves none of the old numbers.
-        const uint64_t kept = step < RX_WINDOW ? rx->seen << step : 0u;
+        const embed_u64 kept = step < RX_WINDOW ? rx->seen << step : 0u;
         rx->seen = kept | 1u;
         rx->largest = pn;
         return;
     }
-    const uint64_t age = rx->largest - pn;
+    const embed_u64 age = rx->largest - pn;
     if (age < RX_WINDOW)
     {
-        rx->seen |= (uint64_t)1u << age;
+        rx->seen |= (embed_u64)1u << age;
     }
 }
 
@@ -147,7 +147,7 @@ static embed_bool pn_room(const QuicPnTx *tx)
 }
 
 // Note the sent packet @p pn. The build of a packet examines pn_room first.
-static void pn_sent(QuicPnTx *tx, uint64_t pn, QuicPnContent has)
+static void pn_sent(QuicPnTx *tx, embed_u64 pn, QuicPnContent has)
 {
     for (embed_word i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
     {
@@ -161,11 +161,11 @@ static void pn_sent(QuicPnTx *tx, uint64_t pn, QuicPnContent has)
 
 // True when the ACK frame acknowledges @p pn. QuicFrame.parse examined the ranges: each varint is there, and no range
 // goes below zero (RFC 9000 sec 19.3.1).
-static embed_bool in_ranges(const QuicAckFrame *ack, uint64_t pn)
+static embed_bool in_ranges(const QuicAckFrame *ack, embed_u64 pn)
 {
-    uint64_t high = ack->largest;
-    uint64_t low = high - ack->first_range;
-    const uint8_t *at = ack->ranges;
+    embed_u64 high = ack->largest;
+    embed_u64 low = high - ack->first_range;
+    const embed_u8 *at = ack->ranges;
     embed_word left = ack->ranges_len;
     if (pn > high)
     {
@@ -173,8 +173,8 @@ static embed_bool in_ranges(const QuicAckFrame *ack, uint64_t pn)
     }
     while (pn < low && left > 0u)
     {
-        uint64_t gap = 0u;
-        uint64_t length = 0u;
+        embed_u64 gap = 0u;
+        embed_u64 length = 0u;
         embed_word used = 0u;
         (void)QuicVarint.decode(quic_varint_work, at, left, &gap, &used);
         at += used;
@@ -264,14 +264,14 @@ EMBED_STATIC_ASSERT(PROTOCORE_QUIC_MAX_STREAMS <= 32u, "QuicPnContent.streams ha
 // that the code cannot derive is here.
 typedef struct
 {
-    uint64_t id;            ///< stream id (UINT64_MAX = free entry)
-    uint64_t rx_off;        ///< next in-order byte offset expected; the final size after rx_fin
-    uint64_t tx_limit;      ///< the bytes that the peer lets us send on this stream (MAX_STREAM_DATA)
-    uint64_t reset_error;   ///< the error code of our RESET_STREAM
-    uint64_t stop_error;    ///< the error code of our STOP_SENDING
-    uint8_t *tx;            ///< PROTOCORE_QUIC_STREAM_TX bytes of the connection's plaintext span
-    uint64_t tx_base;       ///< the stream offset of the first byte in tx; the peer has each byte before it
-    uint64_t tx_high;       ///< the offset after the last byte that went out; the peer counts these against its limits
+    embed_u64 id;           ///< stream id (0xFFFFFFFFFFFFFFFFull = free entry)
+    embed_u64 rx_off;       ///< next in-order byte offset expected; the final size after rx_fin
+    embed_u64 tx_limit;     ///< the bytes that the peer lets us send on this stream (MAX_STREAM_DATA)
+    embed_u64 reset_error;  ///< the error code of our RESET_STREAM
+    embed_u64 stop_error;   ///< the error code of our STOP_SENDING
+    embed_u8 *tx;           ///< PROTOCORE_QUIC_STREAM_TX bytes of the connection's plaintext span
+    embed_u64 tx_base;      ///< the stream offset of the first byte in tx; the peer has each byte before it
+    embed_u64 tx_high;      ///< the offset after the last byte that went out; the peer counts these against its limits
     embed_word tx_have;     ///< bytes buffered to send
     embed_word tx_sent;     ///< bytes of tx on the wire in this pass; a loss starts the pass again
     embed_bool rx_fin;      ///< the peer ended its side, with a FIN or a RESET_STREAM
@@ -286,38 +286,38 @@ typedef struct
 // The streams of one kind that the client opened. A stream number is the id without its two low bits.
 typedef struct
 {
-    uint64_t base;  ///< each stream below this number ended
-    uint64_t ended; ///< bit k: the stream base + k ended
-    uint64_t limit; ///< the client can open the streams below this number (MAX_STREAMS)
+    embed_u64 base;  ///< each stream below this number ended
+    embed_u64 ended; ///< bit k: the stream base + k ended
+    embed_u64 limit; ///< the client can open the streams below this number (MAX_STREAMS)
 } QuicStreamWindow;
 
 // One packet-number space (Initial / Handshake / Application).
 typedef struct
 {
-    uint64_t next_pn;            ///< next packet number to send in this space
-    int64_t largest_acked;       ///< largest of our PNs the peer acknowledged (-1 = none)
+    embed_u64 next_pn;           ///< next packet number to send in this space
+    embed_i64 largest_acked;     ///< largest of our PNs the peer acknowledged (-1 = none)
     QuicPnRx rx;                 ///< the packets that came in this space
     QuicPnTx tx;                 ///< our packets that wait for an ACK
     embed_bool ack_eliciting_rx; ///< a packet that elicits an ACK has no ACK yet (we owe an ACK)
     embed_bool discarded;        ///< this space has no keys now
-    uint64_t crypto_rx_off;      ///< in-order CRYPTO bytes already delivered to the TLS handshake
-    uint8_t *crypto_rx;          ///< PROTOCORE_QUIC_CRYPTO_RX bytes of the connection's plaintext span
+    embed_u64 crypto_rx_off;     ///< in-order CRYPTO bytes already delivered to the TLS handshake
+    embed_u8 *crypto_rx;         ///< PROTOCORE_QUIC_CRYPTO_RX bytes of the connection's plaintext span
     embed_word crypto_rx_have;   ///< contiguous CRYPTO bytes buffered at crypto_rx_off
-    uint64_t crypto_tx_off;      ///< CRYPTO flight bytes already sent from this level
+    embed_u64 crypto_tx_off;     ///< CRYPTO flight bytes already sent from this level
 } QuicPnSpace;
 
 // The one definition, private to this TU. It sits at QUIC_OFF_CTX in the caller's secure span. Thus
 // its size never leaves this file and no consumer can name it.
 typedef struct
 {
-    uint8_t *b; ///< the plaintext span of the connection, bound one time and kept for its life
+    embed_u8 *b; ///< the plaintext span of the connection, bound one time and kept for its life
 
-    uint8_t scid[QUIC_MAX_CID_LEN]; ///< our connection ID (peer's DCID toward us)
-    uint8_t scid_len;
-    uint8_t dcid[QUIC_MAX_CID_LEN]; ///< peer's connection ID (our DCID toward the peer)
-    uint8_t dcid_len;
-    uint8_t odcid[QUIC_MAX_CID_LEN]; ///< client's original DCID (Initial keys + transport param)
-    uint8_t odcid_len;
+    embed_u8 scid[QUIC_MAX_CID_LEN]; ///< our connection ID (peer's DCID toward us)
+    embed_u8 scid_len;
+    embed_u8 dcid[QUIC_MAX_CID_LEN]; ///< peer's connection ID (our DCID toward the peer)
+    embed_u8 dcid_len;
+    embed_u8 odcid[QUIC_MAX_CID_LEN]; ///< client's original DCID (Initial keys + transport param)
+    embed_u8 odcid_len;
 
     QuicInitialSecrets initial; ///< Initial keys derived from odcid
     QuicTls tls;                ///< the TLS 1.3 handshake
@@ -328,36 +328,36 @@ typedef struct
 
     QuicConnCallbacks cb;
 
-    QuicStreamWindow bidi;  ///< the request streams of the client
-    QuicStreamWindow uni;   ///< the control streams of the client
-    uint64_t rx_total;      ///< bytes of stream data that came
-    uint64_t rx_limit;      ///< the bytes that the client can send in total (MAX_DATA)
-    uint64_t rx_window;     ///< the step of that limit
-    uint64_t rx_bidi_limit; ///< the bytes that the client can send on one request stream
-    uint64_t rx_uni_limit;  ///< the bytes that the client can send on one control stream
-    uint64_t tx_total;      ///< bytes of stream data that went out, each one counted one time
-    uint64_t tx_limit;      ///< the bytes that we can send in total
-    uint32_t control_due;   ///< the CTL_ frames that need a send
-    embed_bool path_due;    ///< a PATH_RESPONSE needs a send
-    uint8_t path_data[PROTOCORE_QUIC_PATH_DATA_LEN];
+    QuicStreamWindow bidi;   ///< the request streams of the client
+    QuicStreamWindow uni;    ///< the control streams of the client
+    embed_u64 rx_total;      ///< bytes of stream data that came
+    embed_u64 rx_limit;      ///< the bytes that the client can send in total (MAX_DATA)
+    embed_u64 rx_window;     ///< the step of that limit
+    embed_u64 rx_bidi_limit; ///< the bytes that the client can send on one request stream
+    embed_u64 rx_uni_limit;  ///< the bytes that the client can send on one control stream
+    embed_u64 tx_total;      ///< bytes of stream data that went out, each one counted one time
+    embed_u64 tx_limit;      ///< the bytes that we can send in total
+    embed_u32 control_due;   ///< the CTL_ frames that need a send
+    embed_bool path_due;     ///< a PATH_RESPONSE needs a send
+    embed_u8 path_data[PROTOCORE_QUIC_PATH_DATA_LEN];
 
     embed_bool established;       ///< the handshake completed, and the application knows it
     embed_bool closed;            ///< a CONNECTION_CLOSE went out or arrived
     embed_bool draining;          ///< peer closed; we only drain
-    uint64_t recv_bytes;          ///< total bytes received (anti-amplification budget)
-    uint64_t sent_bytes;          ///< total bytes sent before address validation
+    embed_u64 recv_bytes;         ///< total bytes received (anti-amplification budget)
+    embed_u64 sent_bytes;         ///< total bytes sent before address validation
     embed_bool address_validated; ///< handshake-complete or received enough to lift the 3x limit
 
-    embed_bool pto_armed;     ///< a Probe Timeout runs for the handshake flight in flight
-    uint8_t pto_count;        ///< consecutive PTO expirations (exponential backoff exponent)
-    uint32_t pto_deadline_ms; ///< when the PTO fires (caller's monotonic ms; valid when pto_armed)
+    embed_bool pto_armed;      ///< a Probe Timeout runs for the handshake flight in flight
+    embed_u8 pto_count;        ///< consecutive PTO expirations (exponential backoff exponent)
+    embed_u32 pto_deadline_ms; ///< when the PTO fires (caller's monotonic ms; valid when pto_armed)
 
-    embed_bool close_queued;   ///< we owe the peer a CONNECTION_CLOSE (fatal error hit)
-    embed_bool close_is_app;   ///< send the application variant (0x1d)
-    embed_bool close_sent;     ///< the CONNECTION_CLOSE is on the wire
-    uint64_t close_error;      ///< error code to report
-    uint64_t close_frame_type; ///< frame type that triggered it (0 when not frame-specific)
-    uint8_t close_level;       ///< encryption level to send the close at
+    embed_bool close_queued;    ///< we owe the peer a CONNECTION_CLOSE (fatal error hit)
+    embed_bool close_is_app;    ///< send the application variant (0x1d)
+    embed_bool close_sent;      ///< the CONNECTION_CLOSE is on the wire
+    embed_u64 close_error;      ///< error code to report
+    embed_u64 close_frame_type; ///< frame type that triggered it (0 when not frame-specific)
+    embed_u8 close_level;       ///< encryption level to send the close at
 } QuicConnCtx;
 
 // The two spans of the caller, split. The context takes the whole secure span, and the plaintext span has groups by
@@ -385,10 +385,11 @@ EMBED_STATIC_ASSERT(QUIC_OFF_CTX % _Alignof(QuicConnCtx) == 0,
 // The regions, at their offsets in the caller's spans.
 #define QUIC_CTX(w)                                                                                                    \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const QuicConnCtx *)(const void *)((w) + QUIC_OFF_CTX),                                      \
+        const embed_u8 *: (const QuicConnCtx *)(const void *)((w) + QUIC_OFF_CTX),                                     \
         default: (QuicConnCtx *)(void *)((w) + QUIC_OFF_CTX))
 // QUIC_OFF_CTX is 0. Thus a callback gets back the span of its bind.
-#define QUIC_SPAN(c) _Generic((c), const uint8_t *: (const uint8_t *)(const void *)(c), default: (uint8_t *)(void *)(c))
+#define QUIC_SPAN(c)                                                                                                   \
+    _Generic((c), const embed_u8 *: (const embed_u8 *)(const void *)(c), default: (embed_u8 *)(void *)(c))
 #define QUIC_TX(b, i) ((b) + QUIC_OFF_TX + (embed_word)(i) * PROTOCORE_QUIC_STREAM_TX)
 #define QUIC_CRYPTO(b, i) ((b) + QUIC_OFF_CRYPTO + (embed_word)(i) * PROTOCORE_QUIC_CRYPTO_RX)
 
@@ -411,7 +412,7 @@ EMBED_STATIC_ASSERT(
     "what lets build_frames assume every frame builder has room");
 
 // The open (decrypt) keys for an encryption level: Initial keys come from the DCID, Handshake and
-// 1-RTT keys from the TLS handshake. Returns NULL if that level's keys are not available yet.
+// 1-RTT keys from the TLS handshake. Returns EMBED_NULL if that level's keys are not available yet.
 static QuicPacketKeys *open_keys(QuicConnCtx *qc, int level)
 {
     if (level == QUIC_ENC_INITIAL)
@@ -438,18 +439,18 @@ static QuicPacketKeys *seal_keys(QuicConnCtx *qc, int level)
 }
 
 // The engine is one translation unit. Their definitions are below, in dependency order.
-static void quic_conn_close_transport(QuicConnCtx *qc, uint64_t error_code);
-static void quic_conn_close_application(QuicConnCtx *qc, uint64_t error_code);
-static embed_word quic_conn_stream_put(QuicConnCtx *qc, uint64_t stream_id, const uint8_t *data, embed_word len,
+static void quic_conn_close_transport(QuicConnCtx *qc, embed_u64 error_code);
+static void quic_conn_close_application(QuicConnCtx *qc, embed_u64 error_code);
+static embed_word quic_conn_stream_put(QuicConnCtx *qc, embed_u64 stream_id, const embed_u8 *data, embed_word len,
                                        embed_bool fin);
 static embed_bool quic_conn_done(const QuicConnCtx *qc);
 static embed_bool quic_conn_gone(const QuicConnCtx *qc);
-static void queue_close(QuicConnCtx *qc, uint64_t error_code, uint64_t frame_type, int level, embed_bool app);
+static void queue_close(QuicConnCtx *qc, embed_u64 error_code, embed_u64 frame_type, int level, embed_bool app);
 
 // The connection's plaintext bytes, split by offset over its streams and packet-number spaces.
 static embed_bool quic_conn_slot_storage(QuicConnCtx *qc)
 {
-    if (qc->b == NULL)
+    if (qc->b == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -464,32 +465,32 @@ static embed_bool quic_conn_slot_storage(QuicConnCtx *qc)
     return EMBED_TRUE;
 }
 
-// Find a stream entry by id, or allocate one. NULL if the table is full.
+// Find a stream entry by id, or allocate one. EMBED_NULL if the table is full.
 
-static QuicStream *stream_get(QuicConnCtx *qc, uint64_t id, embed_bool create)
+static QuicStream *stream_get(QuicConnCtx *qc, embed_u64 id, embed_bool create)
 {
     if (!quic_conn_slot_storage(qc))
     {
-        return NULL; // the connection has no bytes; it holds no streams either
+        return EMBED_NULL; // the connection has no bytes; it holds no streams either
     }
-    QuicStream *free_slot = NULL;
+    QuicStream *free_slot = EMBED_NULL;
     for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
-        if (qc->streams[i].id == id && qc->streams[i].id != UINT64_MAX)
+        if (qc->streams[i].id == id && qc->streams[i].id != 0xFFFFFFFFFFFFFFFFull)
         {
             return &qc->streams[i];
         }
-        if (!free_slot && qc->streams[i].id == UINT64_MAX)
+        if (!free_slot && qc->streams[i].id == 0xFFFFFFFFFFFFFFFFull)
         {
             free_slot = &qc->streams[i];
         }
     }
     if (!create || !free_slot)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // The bytes belong to the connection, and last longer than the stream that last used them.
-    uint8_t *tx = free_slot->tx;
+    embed_u8 *tx = free_slot->tx;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = free_slot, .val = 0, .bytes = sizeof(*free_slot));
     free_slot->tx = tx;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = tx, .val = 0, .bytes = PROTOCORE_QUIC_STREAM_TX);
@@ -501,21 +502,21 @@ static QuicStream *stream_get(QuicConnCtx *qc, uint64_t id, embed_bool create)
 }
 
 // Queue a transport close for an error in a 1-RTT frame.
-static void refuse_frame(QuicConnCtx *qc, uint64_t error_code, uint64_t frame_type)
+static void refuse_frame(QuicConnCtx *qc, embed_u64 error_code, embed_u64 frame_type)
 {
     queue_close(qc, error_code, frame_type, QUIC_ENC_APP, EMBED_FALSE);
 }
 
 // True when the stream @p number of the window ended.
-static embed_bool window_ended(const QuicStreamWindow *w, uint64_t number)
+static embed_bool window_ended(const QuicStreamWindow *w, embed_u64 number)
 {
     return (embed_bool)(number < w->base || (number - w->base < 64u && ((w->ended >> (number - w->base)) & 1u) != 0u));
 }
 
 // Note the end of the stream @p number, which is in the window.
-static void window_end(QuicStreamWindow *w, uint64_t number)
+static void window_end(QuicStreamWindow *w, embed_u64 number)
 {
-    w->ended |= (uint64_t)1u << (number - w->base);
+    w->ended |= (embed_u64)1u << (number - w->base);
     while ((w->ended & 1u) != 0u)
     {
         w->ended >>= 1;
@@ -524,7 +525,7 @@ static void window_end(QuicStreamWindow *w, uint64_t number)
 }
 
 // Raise a stream limit to @p limit, and tell the client. Sec 4.6: a limit does not go down.
-static void window_raise(QuicConnCtx *qc, QuicStreamWindow *w, uint64_t limit, uint32_t frame)
+static void window_raise(QuicConnCtx *qc, QuicStreamWindow *w, embed_u64 limit, embed_u32 frame)
 {
     if (limit > w->limit)
     {
@@ -539,7 +540,7 @@ static void grant_streams(QuicConnCtx *qc)
     embed_word ours = 0u;
     for (embed_word i = 0u; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
-        if (qc->streams[i].id != UINT64_MAX && (qc->streams[i].id & 3u) == STREAM_SERVER_UNI)
+        if (qc->streams[i].id != 0xFFFFFFFFFFFFFFFFull && (qc->streams[i].id & 3u) == STREAM_SERVER_UNI)
         {
             ours++;
         }
@@ -555,17 +556,17 @@ static void grant_streams(QuicConnCtx *qc)
 static void settle_stream(QuicConnCtx *qc, embed_word i)
 {
     QuicStream *const st = &qc->streams[i];
-    const uint64_t id = st->id;
-    if (id == UINT64_MAX || (pn_waiting(&qc->space[QUIC_ENC_APP].tx).streams & (1u << i)) != 0u)
+    const embed_u64 id = st->id;
+    if (id == 0xFFFFFFFFFFFFFFFFull || (pn_waiting(&qc->space[QUIC_ENC_APP].tx).streams & (1u << i)) != 0u)
     {
         return;
     }
-    const uint64_t kind = id & 3u;
+    const embed_u64 kind = id & 3u;
     if (kind == STREAM_SERVER_UNI)
     {
         if (st->tx_have > 0u && st->tx_sent == st->tx_have)
         {
-            st->id = UINT64_MAX;
+            st->id = 0xFFFFFFFFFFFFFFFFull;
             grant_streams(qc);
         }
         return;
@@ -575,7 +576,7 @@ static void settle_stream(QuicConnCtx *qc, embed_word i)
     {
         return;
     }
-    st->id = UINT64_MAX;
+    st->id = 0xFFFFFFFFFFFFFFFFull;
     window_end(kind == STREAM_CLIENT_UNI ? &qc->uni : &qc->bidi, id >> 2);
     grant_streams(qc);
     if (qc->cb.on_stream_closed)
@@ -584,29 +585,30 @@ static void settle_stream(QuicConnCtx *qc, embed_word i)
     }
 }
 
-// The entry of the stream that a frame of the client names, or NULL. @p client_sends is true for a frame about data of
-// the client. Sec 19.4 to 19.10: a stream that cannot take the frame, and one past the limit, close the connection.
-static QuicStream *named_stream(QuicConnCtx *qc, uint64_t id, uint64_t frame_type, embed_bool client_sends)
+// The entry of the stream that a frame of the client names, or EMBED_NULL. @p client_sends is true for a frame about
+// data of the client. Sec 19.4 to 19.10: a stream that cannot take the frame, and one past the limit, close the
+// connection.
+static QuicStream *named_stream(QuicConnCtx *qc, embed_u64 id, embed_u64 frame_type, embed_bool client_sends)
 {
-    const uint64_t kind = id & 3u;
+    const embed_u64 kind = id & 3u;
     if (kind == STREAM_SERVER_BIDI || kind == (client_sends ? STREAM_SERVER_UNI : STREAM_CLIENT_UNI))
     {
         refuse_frame(qc, PROTOCORE_QUIC_ERR_STREAM_STATE, frame_type);
-        return NULL;
+        return EMBED_NULL;
     }
     if (kind == STREAM_SERVER_UNI)
     {
         return stream_get(qc, id, EMBED_FALSE);
     }
     const QuicStreamWindow *const w = kind == STREAM_CLIENT_UNI ? &qc->uni : &qc->bidi;
-    const uint64_t number = id >> 2;
+    const embed_u64 number = id >> 2;
     if (number >= w->limit)
     {
         refuse_frame(qc, QUIC_ERR_STREAM_LIMIT, frame_type);
-        return NULL;
+        return EMBED_NULL;
     }
     // A late copy of a frame can name a stream that ended. It must not open the stream again.
-    return window_ended(w, number) ? NULL : stream_get(qc, id, EMBED_TRUE);
+    return window_ended(w, number) ? EMBED_NULL : stream_get(qc, id, EMBED_TRUE);
 }
 
 // Send the content of a lost packet again (sec 13.3). A stream goes out from the first byte in its buffer. The peer
@@ -617,7 +619,7 @@ static void send_again(QuicConnCtx *qc, int level, QuicPnContent lost)
     {
         qc->space[level].crypto_tx_off = 0u;
     }
-    qc->control_due |= lost.control & ~(uint32_t)CTL_CRYPTO; // Explicit cast gives the mask the width of the member
+    qc->control_due |= lost.control & ~(embed_u32)CTL_CRYPTO; // Explicit cast gives the mask the width of the member
     for (embed_word i = 0u; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
         if ((lost.streams & (1u << i)) != 0u)
@@ -634,7 +636,7 @@ static void send_again(QuicConnCtx *qc, int level, QuicPnContent lost)
 
 // Count bytes of the client against its limit, and raise the limit when less than half of the step remains (sec 4.2).
 // False when they go past the limit, and the connection then closes.
-static embed_bool count_received(QuicConnCtx *qc, uint64_t bytes, uint64_t frame_type)
+static embed_bool count_received(QuicConnCtx *qc, embed_u64 bytes, embed_u64 frame_type)
 {
     if (bytes > qc->rx_limit - qc->rx_total)
     {
@@ -650,11 +652,11 @@ static embed_bool count_received(QuicConnCtx *qc, uint64_t bytes, uint64_t frame
     return EMBED_TRUE;
 }
 
-static void quic_conn_open(const uint8_t *work, QuicConnCtx *qc, const QuicTlsConfig *cfg, const uint8_t *odcid,
-                           uint8_t odcid_len, const uint8_t *peer_scid, uint8_t peer_scid_len, const uint8_t *our_scid,
-                           uint8_t our_scid_len, const QuicConnCallbacks *cb)
+static void quic_conn_open(const embed_u8 *work, QuicConnCtx *qc, const QuicTlsConfig *cfg, const embed_u8 *odcid,
+                           embed_u8 odcid_len, const embed_u8 *peer_scid, embed_u8 peer_scid_len,
+                           const embed_u8 *our_scid, embed_u8 our_scid_len, const QuicConnCallbacks *cb)
 {
-    uint8_t *b = qc->b; // the plaintext span is the connection's, bound before this call
+    embed_u8 *b = qc->b; // the plaintext span is the connection's, bound before this call
     EMBED_CALL(memor.set, MemoriaCfg, .dst = qc, .val = 0, .bytes = sizeof(*qc));
     qc->b = b;
     (void)quic_conn_slot_storage(qc); // the entry refused a connection with no bytes
@@ -676,7 +678,7 @@ static void quic_conn_open(const uint8_t *work, QuicConnCtx *qc, const QuicTlsCo
     }
     for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
-        qc->streams[i].id = UINT64_MAX;
+        qc->streams[i].id = 0xFFFFFFFFFFFFFFFFull;
     }
 
     // The server's transport parameters carry the connection IDs the handshake must echo.
@@ -707,7 +709,7 @@ static void quic_conn_open(const uint8_t *work, QuicConnCtx *qc, const QuicTlsCo
 
 // Queue a transport CONNECTION_CLOSE for a fatal error at @p level. The first error wins (RFC 9000
 // sec 10.2.3). A send at the level of the error makes sure that the peer holds keys to read it.
-static void queue_close(QuicConnCtx *qc, uint64_t error_code, uint64_t frame_type, int level, embed_bool app)
+static void queue_close(QuicConnCtx *qc, embed_u64 error_code, embed_u64 frame_type, int level, embed_bool app)
 {
     if (qc->close_queued || qc->closed)
     {
@@ -717,14 +719,14 @@ static void queue_close(QuicConnCtx *qc, uint64_t error_code, uint64_t frame_typ
     qc->close_is_app = app;
     qc->close_error = error_code;
     qc->close_frame_type = frame_type;
-    qc->close_level = (uint8_t)level;
+    qc->close_level = (embed_u8)level;
 }
 
 // Take a CRYPTO frame. False when bytes before it did not come yet.
 static embed_bool handle_crypto(QuicConnCtx *qc, int level, const QuicFrameHeader *f)
 {
     QuicPnSpace *s = &qc->space[level];
-    uint64_t want = s->crypto_rx_off;
+    embed_u64 want = s->crypto_rx_off;
     if (f->crypto.offset > want)
     {
         return EMBED_FALSE;
@@ -734,7 +736,7 @@ static embed_bool handle_crypto(QuicConnCtx *qc, int level, const QuicFrameHeade
         return EMBED_TRUE; // the bytes came before
     }
     embed_word skip = (embed_word)(want - f->crypto.offset);
-    const uint8_t *nd = f->crypto.data + skip;
+    const embed_u8 *nd = f->crypto.data + skip;
     embed_word nl = (embed_word)(f->crypto.length - skip);
     if (nl > PROTOCORE_QUIC_CRYPTO_RX - s->crypto_rx_have)
     {
@@ -762,8 +764,8 @@ static embed_bool handle_crypto(QuicConnCtx *qc, int level, const QuicFrameHeade
     // their own error (RFC 9000 sec 7.4).
     if (qc->tls.state == QTLS_FAILED)
     {
-        const uint64_t error =
-            qc->tls.params_refused ? PROTOCORE_QUIC_ERR_PARAMETER : (uint64_t)QUIC_ERR_CRYPTO_BASE + qc->tls.alert;
+        const embed_u64 error =
+            qc->tls.params_refused ? PROTOCORE_QUIC_ERR_PARAMETER : (embed_u64)QUIC_ERR_CRYPTO_BASE + qc->tls.alert;
         queue_close(qc, error, QUIC_FT_CRYPTO, level, EMBED_FALSE);
         return EMBED_TRUE;
     }
@@ -793,7 +795,7 @@ static embed_bool handle_stream(QuicConnCtx *qc, const QuicFrameHeader *f)
         return EMBED_TRUE;
     }
     // A varint has 62 bits. Thus the sum does not wrap.
-    const uint64_t end = f->stream.offset + f->stream.length;
+    const embed_u64 end = f->stream.offset + f->stream.length;
     const embed_bool fin = (embed_bool)(f->stream.fin != 0u);
     // Sec 4.5: the final size does not change, and no data is past it.
     if ((st->rx_fin && (end > st->rx_off || (fin && end != st->rx_off))) || (fin && end < st->rx_off))
@@ -820,7 +822,7 @@ static embed_bool handle_stream(QuicConnCtx *qc, const QuicFrameHeader *f)
     {
         return EMBED_TRUE;
     }
-    const uint8_t *const data = fresh > 0u ? f->stream.data + (st->rx_off - f->stream.offset) : NULL;
+    const embed_u8 *const data = fresh > 0u ? f->stream.data + (st->rx_off - f->stream.offset) : EMBED_NULL;
     st->rx_off += fresh;
     st->rx_fin = fin;
     if (qc->cb.on_stream_data)
@@ -832,7 +834,7 @@ static embed_bool handle_stream(QuicConnCtx *qc, const QuicFrameHeader *f)
 }
 
 // End our side of the stream with a RESET_STREAM. The data in flight does not go out again.
-static void reset_stream(QuicConnCtx *qc, QuicStream *st, uint64_t error_code)
+static void reset_stream(QuicConnCtx *qc, QuicStream *st, embed_u64 error_code)
 {
     if (st->tx_reset)
     {
@@ -872,7 +874,7 @@ static void handle_reset(QuicConnCtx *qc, const QuicStreamCtlFrame *f)
 }
 
 // STOP_SENDING and MAX_STREAM_DATA: the client speaks about data of ours.
-static void handle_stream_ctl(QuicConnCtx *qc, uint64_t type, const QuicStreamCtlFrame *f)
+static void handle_stream_ctl(QuicConnCtx *qc, embed_u64 type, const QuicStreamCtlFrame *f)
 {
     QuicStream *const st = named_stream(qc, f->id, type, EMBED_FALSE);
     if (!st)
@@ -912,9 +914,9 @@ static void handle_ack(QuicConnCtx *qc, int level, const QuicFrameHeader *f)
         queue_close(qc, QUIC_ERR_PROTOCOL_VIOLATION, f->type, level, EMBED_FALSE);
         return;
     }
-    if ((int64_t)f->ack.largest > s->largest_acked) // Explicit cast: a packet number has 62 bits
+    if ((embed_i64)f->ack.largest > s->largest_acked) // Explicit cast: a packet number has 62 bits
     {
-        s->largest_acked = (int64_t)f->ack.largest;
+        s->largest_acked = (embed_i64)f->ack.largest;
     }
     const QuicPnVerdict verdict = pn_acked(&s->tx, &f->ack);
     if (verdict.progress)
@@ -933,7 +935,7 @@ static void handle_ack(QuicConnCtx *qc, int level, const QuicFrameHeader *f)
 // RFC 9000 sec 12.4: an Initial or a Handshake packet has only the frames of the handshake. Anyone can make an Initial
 // packet, because its keys come from the packet itself. A server sends NEW_TOKEN and HANDSHAKE_DONE, and a client does
 // not.
-static embed_bool frame_allowed(int level, uint64_t type)
+static embed_bool frame_allowed(int level, embed_u64 type)
 {
     if (level == QUIC_ENC_APP)
     {
@@ -992,7 +994,7 @@ typedef struct
 } PacketVerdict;
 
 // Process the frames in one decrypted packet. The function stops at a fatal connection error.
-static PacketVerdict process_frames(QuicConnCtx *qc, int level, const uint8_t *p, embed_word len)
+static PacketVerdict process_frames(QuicConnCtx *qc, int level, const embed_u8 *p, embed_word len)
 {
     PacketVerdict verdict = {.ack_eliciting = EMBED_FALSE, .gap = EMBED_FALSE};
     embed_word off = 0;
@@ -1037,9 +1039,9 @@ static PacketVerdict process_frames(QuicConnCtx *qc, int level, const uint8_t *p
 }
 
 // Skip the Token field of an Initial packet (RFC 9000 sec 17.2.2), and move *off forward. False if malformed.
-static embed_bool skip_initial_token(const uint8_t *dg, embed_word len, embed_word *off)
+static embed_bool skip_initial_token(const embed_u8 *dg, embed_word len, embed_word *off)
 {
-    uint64_t tok_len = 0;
+    embed_u64 tok_len = 0;
     embed_word c = 0;
     embed_bool quic_varint_ok = QuicVarint.decode(quic_varint_work, dg + *off, len - *off, &tok_len, &c);
     if (!quic_varint_ok)
@@ -1052,8 +1054,8 @@ static embed_bool skip_initial_token(const uint8_t *dg, embed_word len, embed_wo
 
 // Parse the header (long or short) of one packet. Fill the fields that the code needs to find and unprotect it. Returns
 // false on a malformed header, or an unsupported type/version (drop the packet).
-static embed_bool parse_packet_header(const QuicConnCtx *qc, const uint8_t *dg, embed_word len, embed_bool is_long,
-                                      int *level, embed_word *pn_offset, embed_word *pkt_len, uint64_t *payload_length)
+static embed_bool parse_packet_header(const QuicConnCtx *qc, const embed_u8 *dg, embed_word len, embed_bool is_long,
+                                      int *level, embed_word *pn_offset, embed_word *pkt_len, embed_u64 *payload_length)
 {
     if (!is_long)
     {
@@ -1111,7 +1113,7 @@ static embed_bool parse_packet_header(const QuicConnCtx *qc, const uint8_t *dg, 
 
 // Decrypt and process one packet at datagram offset; returns bytes consumed (0 to stop the datagram). The packet has
 // one octet or more.
-static embed_word recv_packet(QuicConnCtx *qc, const uint8_t *dg, embed_word len)
+static embed_word recv_packet(QuicConnCtx *qc, const embed_u8 *dg, embed_word len)
 {
     embed_bool quic_packet_ok = QuicPacket.is_long_header(quic_packet_work, dg[0]);
     embed_bool is_long = quic_packet_ok;
@@ -1119,7 +1121,7 @@ static embed_word recv_packet(QuicConnCtx *qc, const uint8_t *dg, embed_word len
     int level = 0;
     embed_word pn_offset = 0;
     embed_word pkt_len = 0; // total on-wire bytes of this packet
-    uint64_t payload_length = 0;
+    embed_u64 payload_length = 0;
     if (!parse_packet_header(qc, dg, len, is_long, &level, &pn_offset, &pkt_len, &payload_length))
     {
         return 0;
@@ -1139,14 +1141,14 @@ static embed_word recv_packet(QuicConnCtx *qc, const uint8_t *dg, embed_word len
 
     // Unprotect on a copy. Thus a failed decrypt does not corrupt the coalesced packets after it. The engine runs
     // sequentially on one task. Thus the scratch is a shared static (not reentrant).
-    static uint8_t work[PROTOCORE_QUIC_MAX_DATAGRAM];
-    static uint8_t plain[PROTOCORE_QUIC_MAX_DATAGRAM];
+    static embed_u8 work[PROTOCORE_QUIC_MAX_DATAGRAM];
+    static embed_u8 plain[PROTOCORE_QUIC_MAX_DATAGRAM];
     if (pkt_len > sizeof(work))
     {
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = work, .src = dg, .bytes = pkt_len);
-    uint64_t pn = 0;
+    embed_u64 pn = 0;
     embed_word quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, work, pn_offset, (embed_word)payload_length,
                                     qc->space[level].rx.largest, keys, is_long, plain, &pn);
@@ -1159,7 +1161,7 @@ static embed_word recv_packet(QuicConnCtx *qc, const uint8_t *dg, embed_word len
     // RFC 9000 sec 17.2 / 17.3.1: the Reserved Bits are zero. work[0] is the unprotected first byte, and the AEAD check
     // of the packet passed before this point. Thus the peer set a non-zero value, and it is not a bit flipped in
     // flight. Long headers reserve 0x0c, short headers 0x18.
-    uint8_t reserved_mask = 0x18;
+    embed_u8 reserved_mask = 0x18;
     if (is_long)
     {
         reserved_mask = 0x0c;
@@ -1194,7 +1196,7 @@ static embed_word recv_packet(QuicConnCtx *qc, const uint8_t *dg, embed_word len
     return pkt_len;
 }
 
-static embed_bool quic_conn_take(QuicConnCtx *qc, const uint8_t *datagram, embed_word len)
+static embed_bool quic_conn_take(QuicConnCtx *qc, const embed_u8 *datagram, embed_word len)
 {
     if (qc->closed)
     {
@@ -1219,7 +1221,7 @@ static embed_bool quic_conn_take(QuicConnCtx *qc, const uint8_t *datagram, embed
 // --- Send path -------------------------------------------------------------------------------
 
 // Append the owed ACK frame for space @p s (RFC 9000 sec 13.2); returns bytes written.
-static embed_word build_ack_frame(const uint8_t *work, QuicPnSpace *s, uint8_t *buf, embed_word cap)
+static embed_word build_ack_frame(const embed_u8 *work, QuicPnSpace *s, embed_u8 *buf, embed_word cap)
 {
     if (!s->ack_eliciting_rx)
     {
@@ -1235,8 +1237,8 @@ static embed_word build_ack_frame(const uint8_t *work, QuicPnSpace *s, uint8_t *
 
 // Append the CRYPTO flight for INITIAL/HANDSHAKE (ServerHello / EE..Finished). Returns the bytes written, and notes the
 // frame in @p has.
-static embed_word build_crypto_frame(const uint8_t *work, const QuicConnCtx *qc, int level, QuicPnSpace *s,
-                                     uint8_t *buf, embed_word cap, QuicPnContent *has)
+static embed_word build_crypto_frame(const embed_u8 *work, const QuicConnCtx *qc, int level, QuicPnSpace *s,
+                                     embed_u8 *buf, embed_word cap, QuicPnContent *has)
 {
     if (level != QUIC_ENC_INITIAL && level != QUIC_ENC_HANDSHAKE)
     {
@@ -1247,7 +1249,7 @@ static embed_word build_crypto_frame(const uint8_t *work, const QuicConnCtx *qc,
     QuicTlsServerV.flight_args.level = level;
     QuicTlsServerV.flight_args.len = &flen;
     QuicTlsServer.flight(work);
-    const uint8_t *flight = QuicTlsServerV.bytes;
+    const embed_u8 *flight = QuicTlsServerV.bytes;
     if (s->crypto_tx_off >= flen)
     {
         return 0; // all of the flight went out
@@ -1268,7 +1270,7 @@ static embed_word build_crypto_frame(const uint8_t *work, const QuicConnCtx *qc,
 }
 
 // Append one control frame of the connection; returns bytes written.
-static embed_word build_control_frame(const uint8_t *work, const QuicConnCtx *qc, uint32_t frame, uint8_t *buf,
+static embed_word build_control_frame(const embed_u8 *work, const QuicConnCtx *qc, embed_u32 frame, embed_u8 *buf,
                                       embed_word cap)
 {
     switch (frame)
@@ -1288,19 +1290,19 @@ static embed_word build_control_frame(const uint8_t *work, const QuicConnCtx *qc
 // that went out before does not count against the limit of the connection again.
 static embed_word sendable(const QuicConnCtx *qc, const QuicStream *st, embed_word room)
 {
-    const uint64_t next = st->tx_base + st->tx_sent;
-    const uint64_t remain = st->tx_have - st->tx_sent;
-    const uint64_t on_stream = st->tx_limit > next ? st->tx_limit - next : 0u;
-    const uint64_t on_conn = (st->tx_high - next) + (qc->tx_limit - qc->tx_total);
-    uint64_t take = remain < room ? remain : room;
+    const embed_u64 next = st->tx_base + st->tx_sent;
+    const embed_u64 remain = st->tx_have - st->tx_sent;
+    const embed_u64 on_stream = st->tx_limit > next ? st->tx_limit - next : 0u;
+    const embed_u64 on_conn = (st->tx_high - next) + (qc->tx_limit - qc->tx_total);
+    embed_u64 take = remain < room ? remain : room;
     take = on_stream < take ? on_stream : take;
     take = on_conn < take ? on_conn : take;
     return (embed_word)take; // Explicit cast: the value is not more than room
 }
 
 // Append the frames of the stream entry @p i: a RESET_STREAM, a STOP_SENDING, or data. Returns bytes written.
-static embed_word build_stream_frames(const uint8_t *work, QuicConnCtx *qc, embed_word i, uint8_t *buf, embed_word cap,
-                                      QuicPnContent *has)
+static embed_word build_stream_frames(const embed_u8 *work, QuicConnCtx *qc, embed_word i, embed_u8 *buf,
+                                      embed_word cap, QuicPnContent *has)
 {
     QuicStream *const st = &qc->streams[i];
     embed_word p = 0;
@@ -1331,7 +1333,7 @@ static embed_word build_stream_frames(const uint8_t *work, QuicConnCtx *qc, embe
             p += n;
             st->tx_sent += take;
             st->tx_fin_sent = fin; // nothing goes out behind a FIN
-            const uint64_t out = st->tx_base + st->tx_sent;
+            const embed_u64 out = st->tx_base + st->tx_sent;
             if (out > st->tx_high)
             {
                 qc->tx_total += out - st->tx_high;
@@ -1344,13 +1346,13 @@ static embed_word build_stream_frames(const uint8_t *work, QuicConnCtx *qc, embe
 }
 
 // Append the control frames and the stream frames of a 1-RTT packet; returns bytes written.
-static embed_word build_app_frames(const uint8_t *work, QuicConnCtx *qc, uint8_t *buf, embed_word cap,
+static embed_word build_app_frames(const embed_u8 *work, QuicConnCtx *qc, embed_u8 *buf, embed_word cap,
                                    QuicPnContent *has)
 {
     embed_word p = 0;
-    for (uint32_t left = qc->control_due; left != 0u; left &= left - 1u)
+    for (embed_u32 left = qc->control_due; left != 0u; left &= left - 1u)
     {
-        const uint32_t frame = left & (~left + 1u); // the lowest set bit
+        const embed_u32 frame = left & (~left + 1u); // the lowest set bit
         const embed_word n = build_control_frame(work, qc, frame, buf + p, cap - p);
         if (n > 0u)
         {
@@ -1361,7 +1363,7 @@ static embed_word build_app_frames(const uint8_t *work, QuicConnCtx *qc, uint8_t
     }
     for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
-        if (qc->streams[i].id != UINT64_MAX)
+        if (qc->streams[i].id != 0xFFFFFFFFFFFFFFFFull)
         {
             p += build_stream_frames(work, qc, i, buf + p, cap - p, has);
         }
@@ -1371,7 +1373,7 @@ static embed_word build_app_frames(const uint8_t *work, QuicConnCtx *qc, uint8_t
 
 // Build the frame payload for one encryption level into buf. Returns its length (0 = nothing to send). @p has gets what
 // the peer must acknowledge, and loss recovery then keeps the packet.
-static embed_word build_frames(const uint8_t *work, QuicConnCtx *qc, int level, uint8_t *buf, embed_word cap,
+static embed_word build_frames(const embed_u8 *work, QuicConnCtx *qc, int level, embed_u8 *buf, embed_word cap,
                                QuicPnContent *has)
 {
     QuicPnSpace *s = &qc->space[level];
@@ -1383,7 +1385,7 @@ static embed_word build_frames(const uint8_t *work, QuicConnCtx *qc, int level, 
     if (qc->close_queued && !qc->close_sent)
     {
         embed_word quic_frame_n = QuicFrame.build_connection_close(work, buf, cap, qc->close_is_app, qc->close_error,
-                                                                   qc->close_frame_type, NULL, 0);
+                                                                   qc->close_frame_type, EMBED_NULL, 0);
         return quic_frame_n;
     }
 
@@ -1408,13 +1410,13 @@ static embed_word build_frames(const uint8_t *work, QuicConnCtx *qc, int level, 
 }
 
 // Long-header packet type for an encryption level.
-static uint8_t level_lp_type(int level)
+static embed_u8 level_lp_type(int level)
 {
     return level == QUIC_ENC_INITIAL ? QUIC_LP_INITIAL : QUIC_LP_HANDSHAKE;
 }
 
 // Bytes a protected packet needs on top of its payload: AEAD tag + packet number, plus the header.
-static embed_word packet_overhead(const QuicConnCtx *qc, embed_bool is_long, uint8_t pn_len)
+static embed_word packet_overhead(const QuicConnCtx *qc, embed_bool is_long, embed_u8 pn_len)
 {
     embed_word overhead = (embed_word)IDEMIP_AEAD_TAG_LEN + pn_len;
     if (is_long)
@@ -1431,7 +1433,7 @@ static embed_word packet_overhead(const QuicConnCtx *qc, embed_bool is_long, uin
 }
 
 // Build one protected packet for a level into out; returns its length (0 = nothing to send).
-static embed_word build_packet(const uint8_t *work, QuicConnCtx *qc, int level, uint8_t *out, embed_word cap)
+static embed_word build_packet(const embed_u8 *work, QuicConnCtx *qc, int level, embed_u8 *out, embed_word cap)
 {
     QuicPnSpace *s = &qc->space[level];
     if (s->discarded)
@@ -1444,9 +1446,9 @@ static embed_word build_packet(const uint8_t *work, QuicConnCtx *qc, int level, 
         return 0;
     }
 
-    uint64_t pn = s->next_pn;
-    uint8_t quic_packet_u8 = QuicPacket.pn_length(work, pn, s->largest_acked);
-    uint8_t pn_len = quic_packet_u8;
+    embed_u64 pn = s->next_pn;
+    embed_u8 quic_packet_u8 = QuicPacket.pn_length(work, pn, s->largest_acked);
+    embed_u8 pn_len = quic_packet_u8;
     embed_bool is_long = (level != QUIC_ENC_APP);
 
     // Reserve the frame room BEFORE the payload fills. As it writes, build_frames() moves the send offsets of the
@@ -1464,7 +1466,7 @@ static embed_word build_packet(const uint8_t *work, QuicConnCtx *qc, int level, 
     }
     embed_word budget = cap - overhead;
 
-    uint8_t frames[PROTOCORE_QUIC_MAX_DATAGRAM];
+    embed_u8 frames[PROTOCORE_QUIC_MAX_DATAGRAM];
     // quic_conn_build() bounds the datagram at PROTOCORE_QUIC_MAX_DATAGRAM. Thus the budget is below the size of
     // frames. Leave room for the PADDING the header-protection minimum may need (RFC 9001 sec 5.4.2).
     if (budget < 4)
@@ -1501,14 +1503,14 @@ static embed_word build_packet(const uint8_t *work, QuicConnCtx *qc, int level, 
             embed_word quic_varint_n = QuicVarint.encode(work, out + p, cap - p, 0);
             p += quic_varint_n; // empty token
         }
-        uint64_t length = (uint64_t)pn_len + frame_len + IDEMIP_AEAD_TAG_LEN;
+        embed_u64 length = (embed_u64)pn_len + frame_len + IDEMIP_AEAD_TAG_LEN;
         embed_word quic_varint_n = QuicVarint.encode(work, out + p, cap - p, length);
         p += quic_varint_n;
     }
     else
     {
         // Short header: 0x40 fixed bit | pn_len-1; then the peer's DCID (no length on the wire).
-        out[0] = (uint8_t)(0x40 | (pn_len - 1));
+        out[0] = (embed_u8)(0x40 | (pn_len - 1));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 1, .src = qc->dcid, .bytes = qc->dcid_len);
         p = 1 + qc->dcid_len;
     }
@@ -1516,9 +1518,9 @@ static embed_word build_packet(const uint8_t *work, QuicConnCtx *qc, int level, 
     embed_word pn_offset = p;
     // The budget at the start keeps the header, the packet number, the payload and the tag within cap. Thus no write
     // here passes it, and the protection of the packet has its room. Write the (unprotected) truncated packet number.
-    for (uint8_t i = 0; i < pn_len; i++)
+    for (embed_u8 i = 0; i < pn_len; i++)
     {
-        out[pn_offset + i] = (uint8_t)(pn >> (8 * (pn_len - 1 - i)));
+        out[pn_offset + i] = (embed_u8)(pn >> (8 * (pn_len - 1 - i)));
     }
     p += pn_len;
 
@@ -1549,7 +1551,7 @@ static int protocore_quic_highest_sealed_level(QuicConnCtx *qc)
     return QUIC_ENC_INITIAL;
 }
 
-static embed_word quic_conn_build(const uint8_t *work, QuicConnCtx *qc, uint8_t *out, embed_word cap)
+static embed_word quic_conn_build(const embed_u8 *work, QuicConnCtx *qc, embed_u8 *out, embed_word cap)
 {
     if (qc->closed && !qc->draining)
     {
@@ -1612,10 +1614,10 @@ static embed_word quic_conn_build(const uint8_t *work, QuicConnCtx *qc, uint8_t 
 }
 
 // PTO period with exponential backoff, capped so the shift cannot overflow (RFC 9002 sec 6.2.1).
-static uint32_t pto_period(uint8_t count)
+static embed_u32 pto_period(embed_u8 count)
 {
-    uint32_t p = PROTOCORE_QUIC_PTO_MS;
-    uint8_t i = 0;
+    embed_u32 p = PROTOCORE_QUIC_PTO_MS;
+    embed_u8 i = 0;
     while (i < count && p < (1u << 30))
     {
         p <<= 1;
@@ -1630,7 +1632,7 @@ static embed_bool space_outstanding(const QuicPnSpace *s)
     return (embed_bool)(!s->discarded && (waits.streams | waits.control) != 0u);
 }
 
-static void quic_conn_timeout(QuicConnCtx *qc, uint32_t now_ms)
+static void quic_conn_timeout(QuicConnCtx *qc, embed_u32 now_ms)
 {
     if (qc->closed)
     {
@@ -1655,7 +1657,7 @@ static void quic_conn_timeout(QuicConnCtx *qc, uint32_t now_ms)
         qc->pto_deadline_ms = now_ms + pto_period(qc->pto_count);
         return;
     }
-    if ((int32_t)(now_ms - qc->pto_deadline_ms) < 0)
+    if ((embed_i32)(now_ms - qc->pto_deadline_ms) < 0)
     {
         return; // not yet (wrap-safe compare)
     }
@@ -1680,7 +1682,7 @@ static void quic_conn_timeout(QuicConnCtx *qc, uint32_t now_ms)
 // that went out: a loss sets tx_sent back to zero. Thus those bytes leave the buffer.
 static embed_word stream_room(const QuicConnCtx *qc, QuicStream *st)
 {
-    const uint32_t bit = 1u << (st - qc->streams);
+    const embed_u32 bit = 1u << (st - qc->streams);
     if (st->tx_sent > 0u && (pn_waiting(&qc->space[QUIC_ENC_APP].tx).streams & bit) == 0u)
     {
         st->tx_base += st->tx_sent;
@@ -1694,7 +1696,7 @@ static embed_word stream_room(const QuicConnCtx *qc, QuicStream *st)
     return PROTOCORE_QUIC_STREAM_TX - st->tx_have;
 }
 
-static embed_word quic_conn_stream_put(QuicConnCtx *qc, uint64_t stream_id, const uint8_t *data, embed_word len,
+static embed_word quic_conn_stream_put(QuicConnCtx *qc, embed_u64 stream_id, const embed_u8 *data, embed_word len,
                                        embed_bool fin)
 {
     if ((stream_id & 3u) == STREAM_CLIENT_BIDI && window_ended(&qc->bidi, stream_id >> 2))
@@ -1720,14 +1722,14 @@ static embed_word quic_conn_stream_put(QuicConnCtx *qc, uint64_t stream_id, cons
     return take;
 }
 
-static void quic_conn_close_transport(QuicConnCtx *qc, uint64_t error_code)
+static void quic_conn_close_transport(QuicConnCtx *qc, embed_u64 error_code)
 {
     // Application-initiated close: send at the highest level we still hold keys for.
     int level = protocore_quic_highest_sealed_level(qc);
     queue_close(qc, error_code, 0, level, EMBED_FALSE);
 }
 
-static void quic_conn_close_application(QuicConnCtx *qc, uint64_t error_code)
+static void quic_conn_close_application(QuicConnCtx *qc, embed_u64 error_code)
 {
     // RFC 9000 sec 19.19 / 10.2.3: the application variant travels only in 1-RTT packets. Before those keys exist, the
     // same intent goes as a transport close with APPLICATION_ERROR, and its error code belongs to the transport. Thus
@@ -1755,12 +1757,12 @@ static embed_bool quic_conn_gone(const QuicConnCtx *qc)
 
 // The bound context span, as the connection of this file. Every entry starts here. Thus no entry reads the bind two
 // times, and no entry carries the span as a parameter.
-static QuicConnCtx *qc_bound(uint8_t *work)
+static QuicConnCtx *qc_bound(embed_u8 *work)
 {
-    return work ? QUIC_CTX(work) : NULL;
+    return work ? QUIC_CTX(work) : EMBED_NULL;
 }
 
-void protocore_quic_conn_init(uint8_t *work)
+void protocore_quic_conn_init(embed_u8 *work)
 {
     QuicConnCtx *qc = qc_bound(work);
     QuicConnV.ok = EMBED_FALSE;
@@ -1775,7 +1777,7 @@ void protocore_quic_conn_init(uint8_t *work)
     QuicConnV.ok = !qc->closed;
 }
 
-void protocore_quic_conn_callbacks(uint8_t *work)
+void protocore_quic_conn_callbacks(embed_u8 *work)
 {
     QuicConnCtx *qc = qc_bound(work);
     QuicConnV.ok = EMBED_FALSE;
@@ -1787,7 +1789,7 @@ void protocore_quic_conn_callbacks(uint8_t *work)
     QuicConnV.ok = EMBED_TRUE;
 }
 
-void protocore_quic_conn_recv(uint8_t *work)
+void protocore_quic_conn_recv(embed_u8 *work)
 {
     QuicConnCtx *qc = qc_bound(work);
     QuicConnV.ok = EMBED_FALSE;
@@ -1798,7 +1800,7 @@ void protocore_quic_conn_recv(uint8_t *work)
     QuicConnV.ok = quic_conn_take(qc, QuicConnV.recv_args.datagram, QuicConnV.recv_args.len);
 }
 
-void protocore_quic_conn_send(uint8_t *work)
+void protocore_quic_conn_send(embed_u8 *work)
 {
     QuicConnCtx *qc = qc_bound(work);
     QuicConnV.ok = EMBED_FALSE;
@@ -1811,7 +1813,7 @@ void protocore_quic_conn_send(uint8_t *work)
     QuicConnV.ok = EMBED_TRUE;
 }
 
-void protocore_quic_conn_on_timeout(uint8_t *work)
+void protocore_quic_conn_on_timeout(embed_u8 *work)
 {
     QuicConnCtx *qc = qc_bound(work);
     QuicConnV.ok = EMBED_FALSE;
@@ -1823,7 +1825,7 @@ void protocore_quic_conn_on_timeout(uint8_t *work)
     QuicConnV.ok = EMBED_TRUE;
 }
 
-void protocore_quic_conn_stream_send(uint8_t *work)
+void protocore_quic_conn_stream_send(embed_u8 *work)
 {
     QuicConnCtx *qc = qc_bound(work);
     QuicConnV.ok = EMBED_FALSE;
@@ -1837,12 +1839,12 @@ void protocore_quic_conn_stream_send(uint8_t *work)
     QuicConnV.ok = EMBED_TRUE;
 }
 
-void protocore_quic_conn_stream_room(uint8_t *work)
+void protocore_quic_conn_stream_room(embed_u8 *work)
 {
     QuicConnCtx *qc = qc_bound(work);
     QuicConnV.ok = EMBED_FALSE;
     QuicConnV.n = 0;
-    QuicStream *const st = qc ? stream_get(qc, QuicConnV.stream_send_args.stream_id, EMBED_FALSE) : NULL;
+    QuicStream *const st = qc ? stream_get(qc, QuicConnV.stream_send_args.stream_id, EMBED_FALSE) : EMBED_NULL;
     if (!st || st->tx_fin || st->tx_reset || quic_conn_gone(qc))
     {
         return;
@@ -1851,11 +1853,11 @@ void protocore_quic_conn_stream_room(uint8_t *work)
     QuicConnV.ok = EMBED_TRUE;
 }
 
-void protocore_quic_conn_stream_reset(uint8_t *work)
+void protocore_quic_conn_stream_reset(embed_u8 *work)
 {
     QuicConnCtx *qc = qc_bound(work);
     QuicConnV.ok = EMBED_FALSE;
-    QuicStream *const st = qc ? stream_get(qc, QuicConnV.stream_stop_args.stream_id, EMBED_FALSE) : NULL;
+    QuicStream *const st = qc ? stream_get(qc, QuicConnV.stream_stop_args.stream_id, EMBED_FALSE) : EMBED_NULL;
     if (!st || st->tx_fin)
     {
         return;
@@ -1864,7 +1866,7 @@ void protocore_quic_conn_stream_reset(uint8_t *work)
     QuicConnV.ok = EMBED_TRUE;
 }
 
-void protocore_quic_conn_stream_stop(uint8_t *work)
+void protocore_quic_conn_stream_stop(embed_u8 *work)
 {
     QuicConnCtx *qc = qc_bound(work);
     QuicConnV.ok = EMBED_FALSE;
@@ -1885,12 +1887,12 @@ void protocore_quic_conn_stream_stop(uint8_t *work)
 // A datagram names its connection by DCID. A long header carries the id that we chose (scid), or the one that the
 // client first used (odcid). A short header carries only the first one. The ids belong to the context. Thus this file
 // asks for the match, and does not read the ids.
-void protocore_quic_conn_owns(uint8_t *work)
+void protocore_quic_conn_owns(embed_u8 *work)
 {
     const QuicConnCtx *qc = qc_bound(work);
     QuicConnV.ok = EMBED_FALSE;
-    const uint8_t *dcid = QuicConnV.owns_args.dcid;
-    const uint8_t len = QuicConnV.owns_args.dcid_len;
+    const embed_u8 *dcid = QuicConnV.owns_args.dcid;
+    const embed_u8 len = QuicConnV.owns_args.dcid_len;
     if (!qc || !dcid)
     {
         return;
@@ -1906,7 +1908,7 @@ void protocore_quic_conn_owns(uint8_t *work)
     }
 }
 
-void protocore_quic_conn_close(uint8_t *work)
+void protocore_quic_conn_close(embed_u8 *work)
 {
     QuicConnCtx *qc = qc_bound(work);
     QuicConnV.ok = EMBED_FALSE;
@@ -1918,7 +1920,7 @@ void protocore_quic_conn_close(uint8_t *work)
     QuicConnV.ok = EMBED_TRUE;
 }
 
-void protocore_quic_conn_close_app(uint8_t *work)
+void protocore_quic_conn_close_app(embed_u8 *work)
 {
     QuicConnCtx *qc = qc_bound(work);
     QuicConnV.ok = EMBED_FALSE;
@@ -1930,22 +1932,22 @@ void protocore_quic_conn_close_app(uint8_t *work)
     QuicConnV.ok = EMBED_TRUE;
 }
 
-void protocore_quic_conn_is_established(uint8_t *work)
+void protocore_quic_conn_is_established(embed_u8 *work)
 {
     const QuicConnCtx *qc = qc_bound(work);
     QuicConnV.established = EMBED_FALSE;
-    QuicConnV.ok = (qc != NULL);
+    QuicConnV.ok = (qc != EMBED_NULL);
     if (qc)
     {
         QuicConnV.established = quic_conn_done(qc);
     }
 }
 
-void protocore_quic_conn_is_closed(uint8_t *work)
+void protocore_quic_conn_is_closed(embed_u8 *work)
 {
     const QuicConnCtx *qc = qc_bound(work);
     QuicConnV.closed = EMBED_TRUE; // an unbound connection answers nothing, as a closed one does
-    QuicConnV.ok = (qc != NULL);
+    QuicConnV.ok = (qc != EMBED_NULL);
     if (qc)
     {
         QuicConnV.closed = quic_conn_gone(qc);

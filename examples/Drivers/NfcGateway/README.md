@@ -20,11 +20,11 @@ The only code for this hardware is the I2C carry of the frame bytes. The PN532 p
 build a command, verify the 6-byte ACK, parse the response - is `services/pn532`:
 
 ```cpp
-uint8_t frame[32];
-uint16_t n = protocore_pn532_build_frame(PN532_TFI_HOST, cmd, cmd_len, frame, sizeof(frame));
+embed_u8 frame[32];
+embed_u16 n = protocore_pn532_build_frame(PN532_TFI_HOST, cmd, cmd_len, frame, sizeof(frame));
 // ... write frame over I2C, read back ...
 if (protocore_pn532_is_ack(ack, 6)) { /* command accepted */ }
-uint8_t tfi; const uint8_t *pd; uint8_t pdlen;
+embed_u8 tfi; const embed_u8 *pd; embed_u8 pdlen;
 if (protocore_pn532_parse_frame(resp, r, &tfi, &pd, &pdlen) > 0) { /* pd = response PData */ }
 ```
 

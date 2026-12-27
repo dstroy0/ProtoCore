@@ -14,12 +14,12 @@ void tearDown()
 {
 }
 
-static int32_t srv_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
+static embed_i32 srv_browse(embed_u16 ns, embed_u32 id, const OpcUaBrowseWindow *window)
 {
     if (ns == 0 && id == 85)
     {
         const char *names[2] = {"Uptime", "Temperature"};
-        for (uint32_t i = 0; i < 2u; i++)
+        for (embed_u32 i = 0; i < 2u; i++)
         {
             OpcUaReference *const out = protocore_opcua_browse_entry(window, i);
             if (!out)
@@ -46,7 +46,7 @@ void test_hello_ack_roundtrip()
     OpcUaClient c;
     protocore_opcua_client_init(&c);
 
-    uint8_t req[128];
+    embed_u8 req[128];
     embed_word rn = protocore_opcua_client_hello("opc.tcp://host:4840", req, sizeof(req));
     TEST_ASSERT_TRUE(rn > 0);
 
@@ -54,7 +54,7 @@ void test_hello_ack_roundtrip()
     TEST_ASSERT_TRUE(protocore_opcua_parse_hello(req, rn, &hello));
     TEST_ASSERT_EQUAL_UINT32(PROTOCORE_OPCUA_BUF, hello.recv_buf_size);
 
-    uint8_t ack[64];
+    embed_u8 ack[64];
     embed_word an = protocore_opcua_build_ack(&hello, ack, sizeof(ack));
     TEST_ASSERT_TRUE(an > 0);
 
@@ -69,7 +69,7 @@ void test_open_roundtrip()
     OpcUaClient c;
     protocore_opcua_client_init(&c);
 
-    uint8_t req[256];
+    embed_u8 req[256];
     embed_word rn = protocore_opcua_client_open(&c, req, sizeof(req));
     TEST_ASSERT_TRUE(rn > 0);
 
@@ -77,7 +77,7 @@ void test_open_roundtrip()
     TEST_ASSERT_TRUE(protocore_opcua_parse_open(req, rn, &oc));
     TEST_ASSERT_EQUAL_UINT32(1, oc.message_security_mode);
 
-    uint8_t resp[256];
+    embed_u8 resp[256];
     embed_word sn = protocore_opcua_build_open_response(&oc, 77, 88, 1, 0, 3600000, resp, sizeof(resp));
     TEST_ASSERT_TRUE(sn > 0);
 
@@ -92,14 +92,14 @@ void test_session_roundtrip()
     protocore_opcua_client_init(&c);
     c.token_id = 88;
 
-    uint8_t req[256];
+    embed_u8 req[256];
     embed_word rn = protocore_opcua_client_create_session(&c, "sess", "opc.tcp://host:4840", req, sizeof(req));
     TEST_ASSERT_TRUE(rn > 0);
     OpcUaMsg m;
     TEST_ASSERT_TRUE(protocore_opcua_parse_msg(req, rn, &m));
     TEST_ASSERT_EQUAL_UINT32(OPCUA_ID_CREATE_SESSION_REQ, m.type_id);
 
-    uint8_t resp[512];
+    embed_u8 resp[512];
     OpcUaServerInfo si = {"opc.tcp://host:4840", "urn:test", "TestServer"};
     embed_word sn =
         protocore_opcua_build_create_session_response(&m, 0x500, 0x600, 1200000.0, &si, 1, 0, resp, sizeof(resp));
@@ -124,7 +124,7 @@ void test_read_roundtrip()
     c.token_id = 88;
 
     OpcUaReadItem items[2] = {{1, 1, EMBED_TRUE, OPCUA_ATTR_VALUE}, {1, 2, EMBED_TRUE, OPCUA_ATTR_VALUE}};
-    uint8_t req[256];
+    embed_u8 req[256];
     embed_word rn = protocore_opcua_client_read(&c, items, 2, req, sizeof(req));
     TEST_ASSERT_TRUE(rn > 0);
 
@@ -135,8 +135,8 @@ void test_read_roundtrip()
     TEST_ASSERT_EQUAL_UINT32(2, rr.items[1].id);
 
     OpcUaVariant svals[2];
-    uint32_t ssts[2];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (svals), .val = (uint8_t)(0), .bytes = (sizeof(svals)));
+    embed_u32 ssts[2];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (svals), .val = (embed_u8)(0), .bytes = (sizeof(svals)));
     svals[0].type = OPCUA_VAR_UINT32;
     svals[0].u32 = 4242;
     ssts[0] = OPCUA_STATUS_GOOD;
@@ -144,13 +144,13 @@ void test_read_roundtrip()
     svals[1].f64 = 2.5;
     ssts[1] = OPCUA_STATUS_GOOD;
 
-    uint8_t resp[256];
+    embed_u8 resp[256];
     embed_word sn = protocore_opcua_build_read_response(&rr, svals, ssts, 3, 0, resp, sizeof(resp));
     TEST_ASSERT_TRUE(sn > 0);
 
     OpcUaVariant cvals[2];
-    uint32_t csts[2];
-    int32_t n = protocore_opcua_client_on_read(resp, sn, cvals, csts, 2);
+    embed_u32 csts[2];
+    embed_i32 n = protocore_opcua_client_on_read(resp, sn, cvals, csts, 2);
     TEST_ASSERT_EQUAL_INT32(2, n);
     TEST_ASSERT_EQUAL_HEX8(OPCUA_VAR_UINT32, cvals[0].type);
     TEST_ASSERT_EQUAL_UINT32(4242, cvals[0].u32);
@@ -165,7 +165,7 @@ void test_browse_roundtrip()
     protocore_opcua_client_init(&c);
     c.token_id = 88;
 
-    uint8_t req[256];
+    embed_u8 req[256];
     embed_word rn = protocore_opcua_client_browse(&c, 0, 85, req, sizeof(req));
     TEST_ASSERT_TRUE(rn > 0);
 
@@ -174,12 +174,12 @@ void test_browse_roundtrip()
     TEST_ASSERT_EQUAL_UINT32(1, br.count);
     TEST_ASSERT_EQUAL_UINT32(85, br.items[0].id);
 
-    uint8_t resp[512];
-    embed_word sn = protocore_opcua_build_browse_response(&br, srv_browse, NULL, 4, 0, resp, sizeof(resp));
+    embed_u8 resp[512];
+    embed_word sn = protocore_opcua_build_browse_response(&br, srv_browse, EMBED_NULL, 4, 0, resp, sizeof(resp));
     TEST_ASSERT_TRUE(sn > 0);
 
     OpcUaClientRef refs[4];
-    int32_t n = protocore_opcua_client_on_browse(resp, sn, refs, 4);
+    embed_i32 n = protocore_opcua_client_on_browse(resp, sn, refs, 4);
     TEST_ASSERT_EQUAL_INT32(2, n);
     TEST_ASSERT_EQUAL_STRING("Uptime", refs[0].browse_name);
     TEST_ASSERT_EQUAL_UINT32(1, refs[0].target_id);
@@ -194,7 +194,7 @@ void test_get_endpoints_roundtrip()
     protocore_opcua_client_init(&c);
     c.token_id = 88;
 
-    uint8_t req[256];
+    embed_u8 req[256];
     embed_word rn = protocore_opcua_client_get_endpoints(&c, "opc.tcp://host:4840", req, sizeof(req));
     TEST_ASSERT_TRUE(rn > 0);
     OpcUaMsg m;
@@ -202,11 +202,11 @@ void test_get_endpoints_roundtrip()
     TEST_ASSERT_EQUAL_UINT32(OPCUA_ID_GET_ENDPOINTS_REQ, m.type_id);
 
     OpcUaServerInfo si = {"opc.tcp://host:4840", "urn:test", "TestServer"};
-    uint8_t resp[512];
+    embed_u8 resp[512];
     embed_word sn = protocore_opcua_build_get_endpoints_response(&m, &si, 7, 0, resp, sizeof(resp));
     TEST_ASSERT_TRUE(sn > 0);
 
-    int32_t ep = protocore_opcua_client_on_get_endpoints(resp, sn);
+    embed_i32 ep = protocore_opcua_client_on_get_endpoints(resp, sn);
     TEST_ASSERT_EQUAL_INT32(1, ep);
 }
 
@@ -214,17 +214,17 @@ void test_service_fault_rejected_by_parsers()
 {
 
     OpcUaMsg m;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (uint8_t)(0), .bytes = (sizeof(m)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (embed_u8)(0), .bytes = (sizeof(m)));
     m.token_id = 88;
     m.request_id = 9;
     m.request_handle = 3;
-    uint8_t resp[64];
+    embed_u8 resp[64];
     embed_word sn =
         protocore_opcua_build_service_fault(&m, OPCUA_STATUS_BAD_SERVICE_UNSUPPORTED, 1, 0, resp, sizeof(resp));
     TEST_ASSERT_TRUE(sn > 0);
 
     OpcUaVariant vals[1];
-    uint32_t sts[1];
+    embed_u32 sts[1];
     TEST_ASSERT_EQUAL_INT32(-1, protocore_opcua_client_on_read(resp, sn, vals, sts, 1));
     TEST_ASSERT_FALSE(protocore_opcua_client_on_activate_session(resp, sn));
 }
@@ -236,7 +236,7 @@ void test_write_roundtrip()
     c.token_id = 88;
 
     OpcUaWriteItem items[1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (items), .val = (uint8_t)(0), .bytes = (sizeof(items)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (items), .val = (embed_u8)(0), .bytes = (sizeof(items)));
     items[0].ns = 1;
     items[0].id = 10;
     items[0].numeric = EMBED_TRUE;
@@ -244,7 +244,7 @@ void test_write_roundtrip()
     items[0].value.type = OPCUA_VAR_UINT32;
     items[0].value.u32 = 4242;
 
-    uint8_t req[128];
+    embed_u8 req[128];
     embed_word rn = protocore_opcua_client_write(&c, items, 1, req, sizeof(req));
     TEST_ASSERT_TRUE(rn > 0);
 
@@ -255,13 +255,13 @@ void test_write_roundtrip()
     TEST_ASSERT_EQUAL_HEX8(OPCUA_VAR_UINT32, wr.items[0].value.type);
     TEST_ASSERT_EQUAL_UINT32(4242, wr.items[0].value.u32);
 
-    uint32_t res[1] = {OPCUA_STATUS_GOOD};
-    uint8_t resp[64];
+    embed_u32 res[1] = {OPCUA_STATUS_GOOD};
+    embed_u8 resp[64];
     embed_word sn = protocore_opcua_build_write_response(&wr, res, 9, 0, resp, sizeof(resp));
     TEST_ASSERT_TRUE(sn > 0);
 
-    uint32_t got[1] = {0xFFFFFFFFu};
-    int32_t nres = protocore_opcua_client_on_write(resp, sn, got, 1);
+    embed_u32 got[1] = {0xFFFFFFFFu};
+    embed_i32 nres = protocore_opcua_client_on_write(resp, sn, got, 1);
     TEST_ASSERT_EQUAL_INT32(1, nres);
     TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, got[0]);
 }
@@ -272,14 +272,14 @@ void test_close_session_roundtrip()
     protocore_opcua_client_init(&c);
     c.token_id = 88;
 
-    uint8_t req[128];
+    embed_u8 req[128];
     embed_word rn = protocore_opcua_client_close_session(&c, req, sizeof(req));
     TEST_ASSERT_TRUE(rn > 0);
     OpcUaMsg m;
     TEST_ASSERT_TRUE(protocore_opcua_parse_msg(req, rn, &m));
     TEST_ASSERT_EQUAL_UINT32(OPCUA_ID_CLOSE_SESSION_REQ, m.type_id);
 
-    uint8_t resp[64];
+    embed_u8 resp[64];
     embed_word sn = protocore_opcua_build_close_session_response(&m, 5, 0, resp, sizeof(resp));
     TEST_ASSERT_TRUE(sn > 0);
     UaMsgHeader h;
@@ -289,7 +289,7 @@ void test_close_session_roundtrip()
 
 void test_close_channel_is_clo()
 {
-    uint8_t req[16];
+    embed_u8 req[16];
     embed_word rn = protocore_opcua_client_close_channel(req, sizeof(req));
     TEST_ASSERT_EQUAL_size_t(8, rn);
     UaMsgHeader h;
@@ -301,7 +301,7 @@ void test_seq_and_request_id_increment()
 {
     OpcUaClient c;
     protocore_opcua_client_init(&c);
-    uint8_t req[256];
+    embed_u8 req[256];
     protocore_opcua_client_open(&c, req, sizeof(req));
     protocore_opcua_client_create_session(&c, "s", "u", req, sizeof(req));
     TEST_ASSERT_EQUAL_UINT32(2, c.seq);
@@ -312,12 +312,12 @@ void test_seq_and_request_id_increment()
 void test_on_read_all_variant_types()
 {
     OpcUaReadRequest rr;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rr), .val = (uint8_t)(0), .bytes = (sizeof(rr)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rr), .val = (embed_u8)(0), .bytes = (sizeof(rr)));
     rr.count = 5;
 
     OpcUaVariant sv[5];
-    uint32_t ss[5];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sv), .val = (uint8_t)(0), .bytes = (sizeof(sv)));
+    embed_u32 ss[5];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sv), .val = (embed_u8)(0), .bytes = (sizeof(sv)));
     sv[0].type = OPCUA_VAR_BOOL;
     sv[0].b = EMBED_TRUE;
     sv[1].type = OPCUA_VAR_INT32;
@@ -332,13 +332,13 @@ void test_on_read_all_variant_types()
     ss[0] = ss[1] = ss[2] = ss[3] = OPCUA_STATUS_GOOD;
     ss[4] = OPCUA_STATUS_BAD_SERVICE_UNSUPPORTED;
 
-    uint8_t resp[512];
+    embed_u8 resp[512];
     embed_word sn = protocore_opcua_build_read_response(&rr, sv, ss, 5, 0, resp, sizeof(resp));
     TEST_ASSERT_TRUE(sn > 0);
 
     OpcUaVariant cv[5];
-    uint32_t cs[5];
-    int32_t n = protocore_opcua_client_on_read(resp, sn, cv, cs, 5);
+    embed_u32 cs[5];
+    embed_i32 n = protocore_opcua_client_on_read(resp, sn, cv, cs, 5);
     TEST_ASSERT_EQUAL_INT32(5, n);
     TEST_ASSERT_TRUE(cv[0].b);
     TEST_ASSERT_EQUAL_INT32(-5, cv[1].i32);
@@ -351,8 +351,8 @@ void test_on_read_all_variant_types()
 void test_client_parsers_reject_fault()
 {
     OpcUaMsg m;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (uint8_t)(0), .bytes = (sizeof(m)));
-    uint8_t resp[128];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (embed_u8)(0), .bytes = (sizeof(m)));
+    embed_u8 resp[128];
     embed_word sn =
         protocore_opcua_build_service_fault(&m, OPCUA_STATUS_BAD_SERVICE_UNSUPPORTED, 1, 0, resp, sizeof(resp));
     TEST_ASSERT_TRUE(sn > 0);
@@ -361,7 +361,7 @@ void test_client_parsers_reject_fault()
     protocore_opcua_client_init(&c);
     TEST_ASSERT_EQUAL_INT32(-1, protocore_opcua_client_on_get_endpoints(resp, sn));
     TEST_ASSERT_FALSE(protocore_opcua_client_on_create_session(&c, resp, sn));
-    uint32_t results[1];
+    embed_u32 results[1];
     TEST_ASSERT_EQUAL_INT32(-1, protocore_opcua_client_on_write(resp, sn, results, 1));
     OpcUaClientRef refs[1];
     TEST_ASSERT_EQUAL_INT32(-1, protocore_opcua_client_on_browse(resp, sn, refs, 1));
@@ -370,16 +370,16 @@ void test_client_parsers_reject_fault()
 void test_client_parsers_reject_malformed()
 {
     OpcUaAckInfo ai;
-    uint8_t ack[28] = {'A', 'C', 'K', 'F', 28, 0, 0, 0};
+    embed_u8 ack[28] = {'A', 'C', 'K', 'F', 28, 0, 0, 0};
     ack[0] = 'X';
     TEST_ASSERT_FALSE(protocore_opcua_client_on_ack(ack, sizeof(ack), &ai));
-    uint8_t shortack[12] = {'A', 'C', 'K', 'F', 12, 0, 0, 0};
+    embed_u8 shortack[12] = {'A', 'C', 'K', 'F', 12, 0, 0, 0};
     TEST_ASSERT_FALSE(protocore_opcua_client_on_ack(shortack, sizeof(shortack), &ai));
 
     OpcUaClient c;
     protocore_opcua_client_init(&c);
-    uint8_t opn[64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (opn), .val = (uint8_t)(0), .bytes = (sizeof(opn)));
+    embed_u8 opn[64];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (opn), .val = (embed_u8)(0), .bytes = (sizeof(opn)));
     opn[0] = 'M';
     opn[1] = 'S';
     opn[2] = 'G';
@@ -388,15 +388,15 @@ void test_client_parsers_reject_malformed()
     TEST_ASSERT_FALSE(protocore_opcua_client_on_open(&c, opn, sizeof(opn)));
 
     OpcUaReadRequest rr;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rr), .val = (uint8_t)(0), .bytes = (sizeof(rr)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rr), .val = (embed_u8)(0), .bytes = (sizeof(rr)));
     rr.count = 0;
-    uint8_t resp[128];
-    embed_word sn = protocore_opcua_build_read_response(&rr, NULL, NULL, 0, 0, resp, sizeof(resp));
+    embed_u8 resp[128];
+    embed_word sn = protocore_opcua_build_read_response(&rr, EMBED_NULL, EMBED_NULL, 0, 0, resp, sizeof(resp));
     TEST_ASSERT_TRUE(sn > 0);
-    uint8_t save = resp[24];
+    embed_u8 save = resp[24];
     resp[24] = 0x06;
     OpcUaVariant v[1];
-    uint32_t s[1];
+    embed_u32 s[1];
     TEST_ASSERT_EQUAL_INT32(-1, protocore_opcua_client_on_read(resp, sn, v, s, 1));
     resp[24] = save;
 
@@ -406,7 +406,7 @@ void test_client_parsers_reject_malformed()
 void test_builder_overflow_guard()
 {
 
-    uint8_t tiny[6];
+    embed_u8 tiny[6];
     TEST_ASSERT_EQUAL_size_t(0, protocore_opcua_client_hello("opc.tcp://host:4840", tiny, sizeof(tiny)));
     OpcUaClient c;
     protocore_opcua_client_init(&c);
@@ -420,24 +420,24 @@ void test_on_read_unknown_variant_rejected()
     OpcUaClient c;
     protocore_opcua_client_init(&c);
     OpcUaReadItem items[1] = {{1, 1, EMBED_TRUE, OPCUA_ATTR_VALUE}};
-    uint8_t req[128];
+    embed_u8 req[128];
     embed_word rn = protocore_opcua_client_read(&c, items, 1, req, sizeof(req));
     OpcUaReadRequest rr;
     TEST_ASSERT_TRUE(protocore_opcua_parse_read(req, rn, &rr));
     OpcUaVariant sv[1];
-    uint32_t ss[1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sv), .val = (uint8_t)(0), .bytes = (sizeof(sv)));
+    embed_u32 ss[1];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sv), .val = (embed_u8)(0), .bytes = (sizeof(sv)));
     sv[0].type = OPCUA_VAR_UINT32;
     sv[0].u32 = 0xA1B2C3D4;
     ss[0] = OPCUA_STATUS_GOOD;
-    uint8_t resp[128];
+    embed_u8 resp[128];
     embed_word sn = protocore_opcua_build_read_response(&rr, sv, ss, 1, 0, resp, sizeof(resp));
     TEST_ASSERT_TRUE(sn > 0);
     int type_off = -1;
     for (embed_word i = 1; i + 4 < sn; i++)
     {
-        if (resp[i] == (uint8_t)OPCUA_VAR_UINT32 && resp[i + 1] == 0xD4 && resp[i + 2] == 0xC3 && resp[i + 3] == 0xB2 &&
-            resp[i + 4] == 0xA1)
+        if (resp[i] == (embed_u8)OPCUA_VAR_UINT32 && resp[i + 1] == 0xD4 && resp[i + 2] == 0xC3 &&
+            resp[i + 3] == 0xB2 && resp[i + 4] == 0xA1)
         {
             type_off = (int)i;
             break;
@@ -446,12 +446,12 @@ void test_on_read_unknown_variant_rejected()
     TEST_ASSERT_TRUE(type_off > 0);
     resp[type_off] = 200;
     OpcUaVariant cv[1];
-    uint32_t cs[1];
+    embed_u32 cs[1];
     TEST_ASSERT_EQUAL_INT32(-1, protocore_opcua_client_on_read(resp, sn, cv, cs, 1));
 }
 
-static embed_word build_min_response(uint8_t *out, embed_word cap, uint32_t type_id, int32_t count_field,
-                                     int32_t str_table)
+static embed_word build_min_response(embed_u8 *out, embed_word cap, embed_u32 type_id, embed_i32 count_field,
+                                     embed_i32 str_table)
 {
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     protocore_ua_w_u8(&w, 'M');
@@ -469,29 +469,29 @@ static embed_word build_min_response(uint8_t *out, embed_word cap, uint32_t type
     protocore_ua_w_u32(&w, OPCUA_STATUS_GOOD);
     protocore_ua_w_u8(&w, 0);
     protocore_ua_w_i32(&w, str_table);
-    for (int32_t i = 0; i < str_table; i++)
+    for (embed_i32 i = 0; i < str_table; i++)
     {
         protocore_ua_w_i32(&w, -1);
     }
     protocore_ua_w_nodeid_numeric(&w, 0, 0);
     protocore_ua_w_u8(&w, 0);
     protocore_ua_w_i32(&w, count_field);
-    out[4] = (uint8_t)w.n;
-    out[5] = (uint8_t)(w.n >> 8);
-    out[6] = (uint8_t)(w.n >> 16);
-    out[7] = (uint8_t)(w.n >> 24);
+    out[4] = (embed_u8)w.n;
+    out[5] = (embed_u8)(w.n >> 8);
+    out[6] = (embed_u8)(w.n >> 16);
+    out[7] = (embed_u8)(w.n >> 24);
     return w.ok ? w.n : 0;
 }
 
 void test_response_parsers_reject_negative_count()
 {
-    uint8_t resp[128];
+    embed_u8 resp[128];
     OpcUaVariant v[1];
-    uint32_t s[1];
+    embed_u32 s[1];
     embed_word n = build_min_response(resp, sizeof(resp), OPCUA_ID_READ_RESP, -1, 0);
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_EQUAL_INT32(-1, protocore_opcua_client_on_read(resp, n, v, s, 1));
-    uint32_t wr[1];
+    embed_u32 wr[1];
     n = build_min_response(resp, sizeof(resp), OPCUA_ID_WRITE_RESP, -1, 0);
     TEST_ASSERT_EQUAL_INT32(-1, protocore_opcua_client_on_write(resp, n, wr, 1));
     OpcUaClientRef refs[1];
@@ -499,8 +499,8 @@ void test_response_parsers_reject_negative_count()
     TEST_ASSERT_EQUAL_INT32(-1, protocore_opcua_client_on_browse(resp, n, refs, 1));
 }
 
-static embed_word build_opn(uint8_t *out, embed_word cap, uint32_t type_id, int32_t policy_len, embed_bool with_rh,
-                            uint32_t svc, embed_bool with_body, embed_bool string_type_id)
+static embed_word build_opn(embed_u8 *out, embed_word cap, embed_u32 type_id, embed_i32 policy_len, embed_bool with_rh,
+                            embed_u32 svc, embed_bool with_body, embed_bool string_type_id)
 {
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     protocore_ua_w_u8(&w, 'O');
@@ -510,7 +510,7 @@ static embed_word build_opn(uint8_t *out, embed_word cap, uint32_t type_id, int3
     protocore_ua_w_u32(&w, 0);
     protocore_ua_w_u32(&w, 0);
     protocore_ua_w_i32(&w, policy_len);
-    for (int32_t i = 0; i < policy_len; i++)
+    for (embed_i32 i = 0; i < policy_len; i++)
     {
         protocore_ua_w_u8(&w, 'x');
     }
@@ -546,20 +546,20 @@ static embed_word build_opn(uint8_t *out, embed_word cap, uint32_t type_id, int3
         protocore_ua_w_u64(&w, 0);
         protocore_ua_w_u32(&w, 1000);
     }
-    out[4] = (uint8_t)w.n;
-    out[5] = (uint8_t)(w.n >> 8);
-    out[6] = (uint8_t)(w.n >> 16);
-    out[7] = (uint8_t)(w.n >> 24);
+    out[4] = (embed_u8)w.n;
+    out[5] = (embed_u8)(w.n >> 8);
+    out[6] = (embed_u8)(w.n >> 16);
+    out[7] = (embed_u8)(w.n >> 24);
     return w.ok ? w.n : 0;
 }
 
-static embed_word forge_msg(uint8_t *out, embed_word cap, uint32_t type_id, uint32_t svc, const uint8_t *body,
+static embed_word forge_msg(embed_u8 *out, embed_word cap, embed_u32 type_id, embed_u32 svc, const embed_u8 *body,
                             embed_word body_len, embed_bool string_type_id, const char *magic)
 {
     UaWriter w = {out, cap, 0, EMBED_TRUE};
-    protocore_ua_w_u8(&w, (uint8_t)magic[0]);
-    protocore_ua_w_u8(&w, (uint8_t)magic[1]);
-    protocore_ua_w_u8(&w, (uint8_t)magic[2]);
+    protocore_ua_w_u8(&w, (embed_u8)magic[0]);
+    protocore_ua_w_u8(&w, (embed_u8)magic[1]);
+    protocore_ua_w_u8(&w, (embed_u8)magic[2]);
     protocore_ua_w_u8(&w, 'F');
     protocore_ua_w_u32(&w, 0);
     protocore_ua_w_u32(&w, 0);
@@ -587,10 +587,10 @@ static embed_word forge_msg(uint8_t *out, embed_word cap, uint32_t type_id, uint
     {
         protocore_ua_w_u8(&w, body[i]);
     }
-    out[4] = (uint8_t)w.n;
-    out[5] = (uint8_t)(w.n >> 8);
-    out[6] = (uint8_t)(w.n >> 16);
-    out[7] = (uint8_t)(w.n >> 24);
+    out[4] = (embed_u8)w.n;
+    out[5] = (embed_u8)(w.n >> 8);
+    out[6] = (embed_u8)(w.n >> 16);
+    out[7] = (embed_u8)(w.n >> 24);
     return w.ok ? w.n : 0;
 }
 
@@ -598,7 +598,7 @@ void test_on_open_guards()
 {
     OpcUaClient c;
     protocore_opcua_client_init(&c);
-    uint8_t buf[128];
+    embed_u8 buf[128];
 
     embed_word n =
         build_opn(buf, sizeof(buf), OPCUA_ID_OPEN_RESP, 10, EMBED_FALSE, OPCUA_STATUS_GOOD, EMBED_FALSE, EMBED_FALSE);
@@ -607,7 +607,7 @@ void test_on_open_guards()
     n = build_opn(buf, sizeof(buf), 999, 0, EMBED_TRUE, OPCUA_STATUS_GOOD, EMBED_FALSE, EMBED_FALSE);
     TEST_ASSERT_FALSE(protocore_opcua_client_on_open(&c, buf, n));
 
-    uint8_t ovf[16];
+    embed_u8 ovf[16];
     UaWriter w = {ovf, sizeof(ovf), 0, EMBED_TRUE};
     protocore_ua_w_u8(&w, 'O');
     protocore_ua_w_u8(&w, 'P');
@@ -616,7 +616,7 @@ void test_on_open_guards()
     protocore_ua_w_u32(&w, 0);
     protocore_ua_w_u32(&w, 0);
     protocore_ua_w_i32(&w, 1000000);
-    ovf[4] = (uint8_t)w.n;
+    ovf[4] = (embed_u8)w.n;
     ovf[5] = ovf[6] = ovf[7] = 0;
     TEST_ASSERT_FALSE(protocore_opcua_client_on_open(&c, ovf, w.n));
 }
@@ -624,14 +624,14 @@ void test_on_open_guards()
 void test_response_header_string_table_skip()
 {
 
-    uint8_t resp[128];
+    embed_u8 resp[128];
     embed_word n = build_min_response(resp, sizeof(resp), OPCUA_ID_READ_RESP, 0, 1);
     OpcUaVariant v[1];
-    uint32_t s[1];
+    embed_u32 s[1];
     TEST_ASSERT_EQUAL_INT32(0, protocore_opcua_client_on_read(resp, n, v, s, 1));
 }
 
-static embed_word build_browse_with_locale(uint8_t *out, embed_word cap)
+static embed_word build_browse_with_locale(embed_u8 *out, embed_word cap)
 {
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     protocore_ua_w_u8(&w, 'M');
@@ -666,21 +666,21 @@ static embed_word build_browse_with_locale(uint8_t *out, embed_word cap)
     protocore_ua_w_string(&w, "Node 7", 6);
     protocore_ua_w_u32(&w, OPCUA_NODECLASS_VARIABLE);
     protocore_ua_w_nodeid_numeric(&w, 0, OPCUA_TYPEDEF_BASE_DATA_VARIABLE);
-    out[4] = (uint8_t)w.n;
-    out[5] = (uint8_t)(w.n >> 8);
-    out[6] = (uint8_t)(w.n >> 16);
-    out[7] = (uint8_t)(w.n >> 24);
+    out[4] = (embed_u8)w.n;
+    out[5] = (embed_u8)(w.n >> 8);
+    out[6] = (embed_u8)(w.n >> 16);
+    out[7] = (embed_u8)(w.n >> 24);
     return w.ok ? w.n : 0;
 }
 
 void test_browse_display_name_locale()
 {
-    uint8_t resp[256];
+    embed_u8 resp[256];
     embed_word n = build_browse_with_locale(resp, sizeof(resp));
     TEST_ASSERT_TRUE(n > 0);
 
     OpcUaClientRef refs[2];
-    int32_t got = protocore_opcua_client_on_browse(resp, n, refs, 2);
+    embed_i32 got = protocore_opcua_client_on_browse(resp, n, refs, 2);
     TEST_ASSERT_EQUAL_INT32(1, got);
     TEST_ASSERT_EQUAL_STRING("Node7", refs[0].browse_name);
     TEST_ASSERT_EQUAL_UINT32(7, refs[0].target_id);
@@ -689,8 +689,8 @@ void test_browse_display_name_locale()
 
 void test_builders_encode_null_strings()
 {
-    uint8_t req[256];
-    embed_word rn = protocore_opcua_client_hello(NULL, req, sizeof(req));
+    embed_u8 req[256];
+    embed_word rn = protocore_opcua_client_hello(EMBED_NULL, req, sizeof(req));
     TEST_ASSERT_TRUE(rn > 0);
     OpcUaHello hello;
     TEST_ASSERT_TRUE(protocore_opcua_parse_hello(req, rn, &hello));
@@ -698,13 +698,13 @@ void test_builders_encode_null_strings()
 
     OpcUaClient c;
     protocore_opcua_client_init(&c);
-    rn = protocore_opcua_client_get_endpoints(&c, NULL, req, sizeof(req));
+    rn = protocore_opcua_client_get_endpoints(&c, EMBED_NULL, req, sizeof(req));
     TEST_ASSERT_TRUE(rn > 0);
     OpcUaMsg m;
     TEST_ASSERT_TRUE(protocore_opcua_parse_msg(req, rn, &m));
     TEST_ASSERT_EQUAL_UINT32(OPCUA_ID_GET_ENDPOINTS_REQ, m.type_id);
 
-    rn = protocore_opcua_client_create_session(&c, NULL, NULL, req, sizeof(req));
+    rn = protocore_opcua_client_create_session(&c, EMBED_NULL, EMBED_NULL, req, sizeof(req));
     TEST_ASSERT_TRUE(rn > 0);
     TEST_ASSERT_TRUE(protocore_opcua_parse_msg(req, rn, &m));
     TEST_ASSERT_EQUAL_UINT32(OPCUA_ID_CREATE_SESSION_REQ, m.type_id);
@@ -713,11 +713,11 @@ void test_builders_encode_null_strings()
 void test_on_ack_header_guards()
 {
     OpcUaAckInfo ai;
-    uint8_t tiny[4] = {'A', 'C', 'K', 'F'};
+    embed_u8 tiny[4] = {'A', 'C', 'K', 'F'};
     TEST_ASSERT_FALSE(protocore_opcua_client_on_ack(tiny, sizeof(tiny), &ai));
 
-    uint8_t ack[28];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ack), .val = (uint8_t)(0), .bytes = (sizeof(ack)));
+    embed_u8 ack[28];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ack), .val = (embed_u8)(0), .bytes = (sizeof(ack)));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (ack), .src = ("ACKF"), .bytes = (4));
     ack[4] = 28;
     ack[12] = 0x11;
@@ -737,12 +737,12 @@ void test_on_ack_header_guards()
 void test_msg_envelope_guards()
 {
     OpcUaVariant v[1];
-    uint32_t s[1];
-    uint8_t tiny[4] = {'M', 'S', 'G', 'F'};
+    embed_u32 s[1];
+    embed_u8 tiny[4] = {'M', 'S', 'G', 'F'};
     TEST_ASSERT_EQUAL_INT32(-1, protocore_opcua_client_on_read(tiny, sizeof(tiny), v, s, 1));
 
-    uint8_t resp[128];
-    const uint8_t cnt0[4] = {0, 0, 0, 0};
+    embed_u8 resp[128];
+    const embed_u8 cnt0[4] = {0, 0, 0, 0};
     const char *wrong[3] = {"XSG", "MXG", "MSX"};
     for (int i = 0; i < 3; i++)
     {
@@ -756,8 +756,8 @@ void test_msg_envelope_guards()
         forge_msg(resp, sizeof(resp), OPCUA_ID_READ_RESP, OPCUA_STATUS_GOOD, cnt0, sizeof(cnt0), EMBED_FALSE, "MSG");
     TEST_ASSERT_TRUE(sn > 0);
     TEST_ASSERT_EQUAL_INT32(0, protocore_opcua_client_on_read(resp, sn, v, s, 1));
-    uint8_t save = resp[4];
-    resp[4] = (uint8_t)(save + 1);
+    embed_u8 save = resp[4];
+    resp[4] = (embed_u8)(save + 1);
     TEST_ASSERT_EQUAL_INT32(-1, protocore_opcua_client_on_read(resp, sn, v, s, 1));
     resp[4] = save;
 
@@ -770,10 +770,10 @@ void test_on_open_envelope_and_result_guards()
 {
     OpcUaClient c;
     protocore_opcua_client_init(&c);
-    uint8_t tiny[4] = {'O', 'P', 'N', 'F'};
+    embed_u8 tiny[4] = {'O', 'P', 'N', 'F'};
     TEST_ASSERT_FALSE(protocore_opcua_client_on_open(&c, tiny, sizeof(tiny)));
 
-    uint8_t buf[192];
+    embed_u8 buf[192];
     embed_word n =
         build_opn(buf, sizeof(buf), OPCUA_ID_OPEN_RESP, 0, EMBED_TRUE, OPCUA_STATUS_GOOD, EMBED_TRUE, EMBED_FALSE);
     TEST_ASSERT_TRUE(n > 0);
@@ -803,7 +803,7 @@ void test_on_open_rejects_message_size_mismatch(void)
 {
     OpcUaClient c;
     protocore_opcua_client_init(&c);
-    uint8_t buf[192];
+    embed_u8 buf[192];
     embed_word n =
         build_opn(buf, sizeof(buf), OPCUA_ID_OPEN_RESP, 0, EMBED_TRUE, OPCUA_STATUS_GOOD, EMBED_TRUE, EMBED_FALSE);
     TEST_ASSERT_TRUE(n > 0);
@@ -811,7 +811,7 @@ void test_on_open_rejects_message_size_mismatch(void)
 
     c.channel_id = 0;
     c.token_id = 0;
-    buf[4] = (uint8_t)(n + 1);
+    buf[4] = (embed_u8)(n + 1);
     TEST_ASSERT_FALSE(protocore_opcua_client_on_open(&c, buf, n));
     TEST_ASSERT_EQUAL_UINT32(0, c.channel_id);
     TEST_ASSERT_EQUAL_UINT32(0, c.token_id);
@@ -819,9 +819,9 @@ void test_on_open_rejects_message_size_mismatch(void)
 
 void test_parsers_reject_bad_service_result()
 {
-    const uint8_t cnt0[4] = {0, 0, 0, 0};
-    const uint32_t bad = OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
-    uint8_t resp[128];
+    const embed_u8 cnt0[4] = {0, 0, 0, 0};
+    const embed_u32 bad = OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
+    embed_u8 resp[128];
 
     embed_word sn =
         forge_msg(resp, sizeof(resp), OPCUA_ID_GET_ENDPOINTS_RESP, bad, cnt0, sizeof(cnt0), EMBED_FALSE, "MSG");
@@ -829,7 +829,7 @@ void test_parsers_reject_bad_service_result()
     TEST_ASSERT_EQUAL_INT32(-1, protocore_opcua_client_on_get_endpoints(resp, sn));
 
     OpcUaVariant v[1];
-    uint32_t s[1];
+    embed_u32 s[1];
     sn = forge_msg(resp, sizeof(resp), OPCUA_ID_READ_RESP, bad, cnt0, sizeof(cnt0), EMBED_FALSE, "MSG");
     TEST_ASSERT_EQUAL_INT32(-1, protocore_opcua_client_on_read(resp, sn, v, s, 1));
 
@@ -840,7 +840,7 @@ void test_parsers_reject_bad_service_result()
     sn = forge_msg(resp, sizeof(resp), OPCUA_ID_BROWSE_RESP, bad, cnt0, sizeof(cnt0), EMBED_FALSE, "MSG");
     TEST_ASSERT_EQUAL_INT32(-1, protocore_opcua_client_on_browse(resp, sn, refs, 1));
 
-    const uint8_t ids[4] = {0x00, 0x11, 0x00, 0x22};
+    const embed_u8 ids[4] = {0x00, 0x11, 0x00, 0x22};
     OpcUaClient c;
     protocore_opcua_client_init(&c);
     sn = forge_msg(resp, sizeof(resp), OPCUA_ID_CREATE_SESSION_RESP, bad, ids, sizeof(ids), EMBED_FALSE, "MSG");
@@ -850,24 +850,25 @@ void test_parsers_reject_bad_service_result()
 
 void test_parsers_reject_truncated_body()
 {
-    uint8_t resp[96];
-    embed_word sn =
-        forge_msg(resp, sizeof(resp), OPCUA_ID_GET_ENDPOINTS_RESP, OPCUA_STATUS_GOOD, NULL, 0, EMBED_FALSE, "MSG");
+    embed_u8 resp[96];
+    embed_word sn = forge_msg(resp, sizeof(resp), OPCUA_ID_GET_ENDPOINTS_RESP, OPCUA_STATUS_GOOD, EMBED_NULL, 0,
+                              EMBED_FALSE, "MSG");
     TEST_ASSERT_TRUE(sn > 0);
     TEST_ASSERT_EQUAL_INT32(-1, protocore_opcua_client_on_get_endpoints(resp, sn));
 
-    const uint8_t neg[4] = {0xFF, 0xFF, 0xFF, 0xFF};
+    const embed_u8 neg[4] = {0xFF, 0xFF, 0xFF, 0xFF};
     sn = forge_msg(resp, sizeof(resp), OPCUA_ID_GET_ENDPOINTS_RESP, OPCUA_STATUS_GOOD, neg, sizeof(neg), EMBED_FALSE,
                    "MSG");
     TEST_ASSERT_EQUAL_INT32(-1, protocore_opcua_client_on_get_endpoints(resp, sn));
 
     OpcUaClient c;
     protocore_opcua_client_init(&c);
-    sn = forge_msg(resp, sizeof(resp), OPCUA_ID_CREATE_SESSION_RESP, OPCUA_STATUS_GOOD, NULL, 0, EMBED_FALSE, "MSG");
+    sn = forge_msg(resp, sizeof(resp), OPCUA_ID_CREATE_SESSION_RESP, OPCUA_STATUS_GOOD, EMBED_NULL, 0, EMBED_FALSE,
+                   "MSG");
     TEST_ASSERT_FALSE(protocore_opcua_client_on_create_session(&c, resp, sn));
 
-    const uint8_t one[4] = {1, 0, 0, 0};
-    uint32_t got[2];
+    const embed_u8 one[4] = {1, 0, 0, 0};
+    embed_u32 got[2];
     sn = forge_msg(resp, sizeof(resp), OPCUA_ID_WRITE_RESP, OPCUA_STATUS_GOOD, one, sizeof(one), EMBED_FALSE, "MSG");
     TEST_ASSERT_EQUAL_INT32(-1, protocore_opcua_client_on_write(resp, sn, got, 2));
 
@@ -879,26 +880,26 @@ void test_parsers_reject_truncated_body()
 void test_on_read_optional_fields_and_limits()
 {
     OpcUaReadRequest rr;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rr), .val = (uint8_t)(0), .bytes = (sizeof(rr)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rr), .val = (embed_u8)(0), .bytes = (sizeof(rr)));
     rr.count = 4;
 
     OpcUaVariant sv[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sv), .val = (uint8_t)(0), .bytes = (sizeof(sv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sv), .val = (embed_u8)(0), .bytes = (sizeof(sv)));
     sv[0].type = OPCUA_VAR_STRING;
-    sv[0].str = NULL;
+    sv[0].str = EMBED_NULL;
     sv[0].str_len = -1;
     sv[1].type = OPCUA_VAR_INT32;
     sv[1].i32 = 11;
     sv[2].type = OPCUA_VAR_INT32;
     sv[2].i32 = 22;
 
-    uint8_t resp[256];
-    embed_word sn = protocore_opcua_build_read_response(&rr, sv, NULL, 1, 0, resp, sizeof(resp));
+    embed_u8 resp[256];
+    embed_word sn = protocore_opcua_build_read_response(&rr, sv, EMBED_NULL, 1, 0, resp, sizeof(resp));
     TEST_ASSERT_TRUE(sn > 0);
 
     OpcUaVariant cv[4];
-    uint32_t cs[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cv), .val = (uint8_t)(0), .bytes = (sizeof(cv)));
+    embed_u32 cs[4];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cv), .val = (embed_u8)(0), .bytes = (sizeof(cv)));
     TEST_ASSERT_EQUAL_INT32(4, protocore_opcua_client_on_read(resp, sn, cv, cs, 4));
     TEST_ASSERT_EQUAL_HEX8(OPCUA_VAR_STRING, cv[0].type);
     TEST_ASSERT_EQUAL_INT32(-1, cv[0].str_len);
@@ -906,62 +907,62 @@ void test_on_read_optional_fields_and_limits()
     TEST_ASSERT_EQUAL_INT32(22, cv[2].i32);
     TEST_ASSERT_EQUAL_HEX8(OPCUA_VAR_NULL, cv[3].type);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cv), .val = (uint8_t)(0), .bytes = (sizeof(cv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cv), .val = (embed_u8)(0), .bytes = (sizeof(cv)));
     TEST_ASSERT_EQUAL_INT32(2, protocore_opcua_client_on_read(resp, sn, cv, cs, 2));
     TEST_ASSERT_EQUAL_INT32(11, cv[1].i32);
     TEST_ASSERT_EQUAL_HEX8(OPCUA_VAR_NULL, cv[2].type);
 
-    TEST_ASSERT_EQUAL_INT32(4, protocore_opcua_client_on_read(resp, sn, NULL, cs, 4));
-    TEST_ASSERT_EQUAL_INT32(4, protocore_opcua_client_on_read(resp, sn, cv, NULL, 4));
+    TEST_ASSERT_EQUAL_INT32(4, protocore_opcua_client_on_read(resp, sn, EMBED_NULL, cs, 4));
+    TEST_ASSERT_EQUAL_INT32(4, protocore_opcua_client_on_read(resp, sn, cv, EMBED_NULL, 4));
 }
 
 void test_on_write_limits_and_null_sink()
 {
     OpcUaWriteRequest wr;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&wr), .val = (uint8_t)(0), .bytes = (sizeof(wr)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&wr), .val = (embed_u8)(0), .bytes = (sizeof(wr)));
     wr.count = 3;
-    uint32_t res[3] = {OPCUA_STATUS_GOOD, OPCUA_STATUS_BAD_NOT_WRITABLE, OPCUA_STATUS_BAD_NODE_ID_UNKNOWN};
+    embed_u32 res[3] = {OPCUA_STATUS_GOOD, OPCUA_STATUS_BAD_NOT_WRITABLE, OPCUA_STATUS_BAD_NODE_ID_UNKNOWN};
 
-    uint8_t resp[128];
+    embed_u8 resp[128];
     embed_word sn = protocore_opcua_build_write_response(&wr, res, 1, 0, resp, sizeof(resp));
     TEST_ASSERT_TRUE(sn > 0);
 
-    uint32_t got[3] = {0, 0, 0};
+    embed_u32 got[3] = {0, 0, 0};
     TEST_ASSERT_EQUAL_INT32(3, protocore_opcua_client_on_write(resp, sn, got, 3));
     TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_NOT_WRITABLE, got[1]);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (got), .val = (uint8_t)(0), .bytes = (sizeof(got)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (got), .val = (embed_u8)(0), .bytes = (sizeof(got)));
     TEST_ASSERT_EQUAL_INT32(2, protocore_opcua_client_on_write(resp, sn, got, 2));
     TEST_ASSERT_EQUAL_HEX32(0, got[2]);
 
-    TEST_ASSERT_EQUAL_INT32(3, protocore_opcua_client_on_write(resp, sn, NULL, 3));
+    TEST_ASSERT_EQUAL_INT32(3, protocore_opcua_client_on_write(resp, sn, EMBED_NULL, 3));
 }
 
 void test_on_browse_limits_and_null_sink()
 {
     OpcUaClient c;
     protocore_opcua_client_init(&c);
-    uint8_t req[256];
+    embed_u8 req[256];
     embed_word rn = protocore_opcua_client_browse(&c, 0, 85, req, sizeof(req));
     TEST_ASSERT_TRUE(rn > 0);
     OpcUaBrowseRequest br;
     TEST_ASSERT_TRUE(protocore_opcua_parse_browse(req, rn, &br));
 
-    uint8_t resp[512];
-    embed_word sn = protocore_opcua_build_browse_response(&br, srv_browse, NULL, 4, 0, resp, sizeof(resp));
+    embed_u8 resp[512];
+    embed_word sn = protocore_opcua_build_browse_response(&br, srv_browse, EMBED_NULL, 4, 0, resp, sizeof(resp));
     TEST_ASSERT_TRUE(sn > 0);
 
     OpcUaClientRef refs[2];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (refs), .val = (uint8_t)(0), .bytes = (sizeof(refs)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (refs), .val = (embed_u8)(0), .bytes = (sizeof(refs)));
     TEST_ASSERT_EQUAL_INT32(1, protocore_opcua_client_on_browse(resp, sn, refs, 1));
     TEST_ASSERT_EQUAL_STRING("Uptime", refs[0].browse_name);
     TEST_ASSERT_EQUAL_UINT32(0, refs[1].target_id);
-    TEST_ASSERT_EQUAL_INT32(2, protocore_opcua_client_on_browse(resp, sn, NULL, 2));
+    TEST_ASSERT_EQUAL_INT32(2, protocore_opcua_client_on_browse(resp, sn, EMBED_NULL, 2));
 }
 
 void test_on_browse_display_name_empty_mask()
 {
-    uint8_t body[128];
+    embed_u8 body[128];
     UaWriter b = {body, sizeof(body), 0, EMBED_TRUE};
     protocore_ua_w_i32(&b, 1);
     protocore_ua_w_u32(&b, OPCUA_STATUS_GOOD);
@@ -977,7 +978,7 @@ void test_on_browse_display_name_empty_mask()
     protocore_ua_w_nodeid_numeric(&b, 0, OPCUA_TYPEDEF_BASE_OBJECT);
     TEST_ASSERT_TRUE(b.ok);
 
-    uint8_t resp[256];
+    embed_u8 resp[256];
     embed_word sn =
         forge_msg(resp, sizeof(resp), OPCUA_ID_BROWSE_RESP, OPCUA_STATUS_GOOD, body, b.n, EMBED_FALSE, "MSG");
     TEST_ASSERT_TRUE(sn > 0);

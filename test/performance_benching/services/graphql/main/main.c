@@ -96,7 +96,7 @@ static embed_bool gql_resolver(const char *path, const struct protocore_gql_args
         static char b[64];
         ((void)EMBED_CALL(
             numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("hi ") - 1u), "hi "}, MMGR_STR, MMGR_END},
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("hi ") - 1u), "hi "}, MMGR_STR, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(who))}, .nvals = 1u));
         out->type = PROTOCORE_GQL_STR;
         out->s = b;
@@ -133,19 +133,19 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("graphql");
-        volatile int32_t sink = 0;
+        volatile embed_i32 sink = 0;
         DBENCH_OP("GraphQL.execute flat", 20000,
-                  sink += (int32_t)gql_execute(q_flat, sizeof(q_flat) - 1, resp, sizeof(resp)));
+                  sink += (embed_i32)gql_execute(q_flat, sizeof(q_flat) - 1, resp, sizeof(resp)));
         DBENCH_OP("GraphQL.execute nested", 20000,
-                  sink += (int32_t)gql_execute(q_nested, sizeof(q_nested) - 1, resp, sizeof(resp)));
+                  sink += (embed_i32)gql_execute(q_nested, sizeof(q_nested) - 1, resp, sizeof(resp)));
         DBENCH_OP("GraphQL.execute args", 20000,
-                  sink += (int32_t)gql_execute(q_args, sizeof(q_args) - 1, resp, sizeof(resp)));
+                  sink += (embed_i32)gql_execute(q_args, sizeof(q_args) - 1, resp, sizeof(resp)));
         DBENCH_OP("GraphQL.execute strarg", 20000,
-                  sink += (int32_t)gql_execute(q_strarg, sizeof(q_strarg) - 1, resp, sizeof(resp)));
+                  sink += (embed_i32)gql_execute(q_strarg, sizeof(q_strarg) - 1, resp, sizeof(resp)));
         DBENCH_OP("GraphQL.execute parse_err", 20000,
-                  sink += (int32_t)gql_execute(q_err, sizeof(q_err) - 1, resp, sizeof(resp)));
+                  sink += (embed_i32)gql_execute(q_err, sizeof(q_err) - 1, resp, sizeof(resp)));
         DBENCH_BULK("GraphQL.execute bulk", 20000, sizeof(q_bulk) - 1,
-                    sink += (int32_t)gql_execute(q_bulk, sizeof(q_bulk) - 1, resp, sizeof(resp)));
+                    sink += (embed_i32)gql_execute(q_bulk, sizeof(q_bulk) - 1, resp, sizeof(resp)));
         (void)sink;
         DBENCH_DONE();
     }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -70,7 +70,7 @@ EMBED_ENUM_BYTE(protocore_esc_pwm,
 /** @brief What encode takes: value11, telemetry, bidirectional. */
 typedef struct
 {
-    uint16_t value11;         ///< the 11-bit value (0..2047): a throttle (48..2047) or a special command (0..47)
+    embed_u16 value11;        ///< the 11-bit value (0..2047): a throttle (48..2047) or a special command (0..47)
     embed_bool telemetry;     ///< request telemetry on this frame
     embed_bool bidirectional; ///< bidirectional/extended DShot (the CRC is inverted)
 } DshotEncodeArgs;
@@ -78,8 +78,8 @@ typedef struct
 /** @brief What decode takes: frame, value11, telemetry, bidirectional. */
 typedef struct
 {
-    uint16_t frame;           ///< the received 16-bit frame
-    uint16_t *value11;        ///< out: the 11-bit value (may be null)
+    embed_u16 frame;          ///< the received 16-bit frame
+    embed_u16 *value11;       ///< out: the 11-bit value (may be null)
     embed_bool *telemetry;    ///< out: the telemetry-request bit (may be null)
     embed_bool bidirectional; ///< interpret the CRC as the inverted (bidirectional) form
 } DshotDecodeArgs;
@@ -87,15 +87,15 @@ typedef struct
 /** @brief What bit_ns takes: rate_kbit, bit. */
 typedef struct
 {
-    uint16_t rate_kbit; ///< one of 150, 300, 600, 1200. Others return 0
-    embed_bool bit;     ///< the bit value (false = 0, true = 1)
+    embed_u16 rate_kbit; ///< one of 150, 300, 600, 1200. Others return 0
+    embed_bool bit;      ///< the bit value (false = 0, true = 1)
 } DshotBitNsArgs;
 
 /** @brief What esc_pwm_ns takes: throttle_1000, mode. */
 typedef struct
 {
-    uint16_t throttle_1000; ///< throttle 0..1000 (clamped); 0 = min pulse (idle/arm), 1000 = max
-    protocore_esc_pwm mode; ///< one of protocore_esc_pwm
+    embed_u16 throttle_1000; ///< throttle 0..1000 (clamped); 0 = min pulse (idle/arm), 1000 = max
+    protocore_esc_pwm mode;  ///< one of protocore_esc_pwm
 } DshotEscPwmNsArgs;
 
 /**
@@ -145,8 +145,8 @@ typedef struct
     DshotBitNsArgs bit_ns_args;
     DshotEscPwmNsArgs esc_pwm_ns_args;
     embed_bool ok;
-    uint16_t frame;
-    uint32_t ns;
+    embed_u16 frame;
+    embed_u32 ns;
 } DshotVars;
 
 /** @brief The operands and the outcome. */
@@ -155,18 +155,18 @@ extern DshotVars DshotV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const encode)(const uint8_t *work);
-    void (*const decode)(const uint8_t *work);
-    void (*const bit_ns)(const uint8_t *work);
-    void (*const esc_pwm_ns)(const uint8_t *work);
+    void (*const encode)(const embed_u8 *work);
+    void (*const decode)(const embed_u8 *work);
+    void (*const bit_ns)(const embed_u8 *work);
+    void (*const esc_pwm_ns)(const embed_u8 *work);
 } DshotNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in DshotV, or a region of the borrow at a fixed offset.
-void protocore_dshot_encode(const uint8_t *work);
-void protocore_dshot_decode(const uint8_t *work);
-void protocore_dshot_bit_ns(const uint8_t *work);
-void protocore_dshot_esc_pwm_ns(const uint8_t *work);
+void protocore_dshot_encode(const embed_u8 *work);
+void protocore_dshot_decode(const embed_u8 *work);
+void protocore_dshot_bit_ns(const embed_u8 *work);
+void protocore_dshot_esc_pwm_ns(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Dshot.encode(work)` resolves to a named function

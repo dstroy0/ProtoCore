@@ -13,18 +13,18 @@
 #include "device_bench.h"
 #include "services/fieldbus/rawl2/rawl2.h"
 
-static uint8_t rawl2_work[16]; // the borrow an entry takes; Rawl2 never reads it
+static embed_u8 rawl2_work[16]; // the borrow an entry takes; Rawl2 never reads it
 
 void dbench_run(void)
 {
-    static const uint8_t DST[6] = {0x01, 0x80, 0xC2, 0x00, 0x00, 0x0E};
-    static const uint8_t SRC[6] = {0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x01};
-    static uint8_t payload[64];
+    static const embed_u8 DST[6] = {0x01, 0x80, 0xC2, 0x00, 0x00, 0x0E};
+    static const embed_u8 SRC[6] = {0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x01};
+    static embed_u8 payload[64];
     for (int i = 0; i < (int)sizeof(payload); i++)
     {
-        payload[i] = (uint8_t)(i * 7 + 1);
+        payload[i] = (embed_u8)(i * 7 + 1);
     }
-    static uint8_t frame[128], vframe[128];
+    static embed_u8 frame[128], vframe[128];
     Rawl2V.build_args.dst = DST;
     Rawl2V.build_args.src = SRC;
     Rawl2V.build_args.ethertype = 0x88B8;
@@ -50,7 +50,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("rawl2");
         volatile embed_word sink = 0;
-        static uint8_t out[128];
+        static embed_u8 out[128];
         Rawl2V.build_args.dst = DST;
         Rawl2V.build_args.src = SRC;
         Rawl2V.build_args.ethertype = 0x88B8;

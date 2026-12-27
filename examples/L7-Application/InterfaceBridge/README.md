@@ -56,11 +56,11 @@ binds it to a `BridgeTarget` and starts the bus. The poll loop of the server doe
 struct BridgeTarget {
     BridgeBus  bus;       // uart | spi | i2c
     BridgeMode mode;      // stream | transaction
-    uint8_t    unit;      // UART port # (0=Serial, 1=Serial1, 2=Serial2) / SPI host / I2C bus
-    uint16_t   addr_cs;   // I2C 7-bit address, or SPI chip-select GPIO
-    uint32_t   rate;      // UART baud, or SPI/I2C clock (Hz)
-    uint8_t    spi_mode;  // SPI mode 0..3 (SPI only)
-    uint8_t    bit_order; // 0 = MSB-first, 1 = LSB-first (SPI only)
+    embed_u8    unit;      // UART port # (0=Serial, 1=Serial1, 2=Serial2) / SPI host / I2C bus
+    embed_u16   addr_cs;   // I2C 7-bit address, or SPI chip-select GPIO
+    embed_u32   rate;      // UART baud, or SPI/I2C clock (Hz)
+    embed_u8    spi_mode;  // SPI mode 0..3 (SPI only)
+    embed_u8    bit_order; // 0 = MSB-first, 1 = LSB-first (SPI only)
 };
 ```
 

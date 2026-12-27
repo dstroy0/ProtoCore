@@ -25,8 +25,8 @@
 int main(void)
 {
     // A protection-trip GOOSE control block (two boolean dataset entries in allData: 83 01 00, 83 01 01).
-    const uint8_t utc[8] = {0x66, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0a};
-    const uint8_t all_data[] = {0x83, 0x01, 0x00, 0x83, 0x01, 0x01};
+    const embed_u8 utc[8] = {0x66, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0a};
+    const embed_u8 all_data[] = {0x83, 0x01, 0x00, 0x83, 0x01, 0x01};
     protocore_goose g = {0};
     g.gocb_ref = "IED1LD0/LLN0$GO$gcb01";
     g.time_allowed_to_live = 2000;
@@ -42,19 +42,19 @@ int main(void)
     g.all_data = all_data;
     g.all_data_len = sizeof(all_data);
 
-    uint8_t pdu[256];
+    embed_u8 pdu[256];
     embed_word pdu_len = protocore_goose_pdu(&g, pdu, sizeof(pdu));
 
-    const uint8_t dst[6] = {0x01, 0x0c, 0xcd, 0x01, 0x00, 0x01}; // IEC 61850 GOOSE multicast
-    const uint8_t src[6] = {0x02, 0x00, 0x00, 0x00, 0x00, 0x01};
-    uint8_t frame[300];
+    const embed_u8 dst[6] = {0x01, 0x0c, 0xcd, 0x01, 0x00, 0x01}; // IEC 61850 GOOSE multicast
+    const embed_u8 src[6] = {0x02, 0x00, 0x00, 0x00, 0x00, 0x01};
+    embed_u8 frame[300];
     embed_word frame_len = protocore_goose_frame(dst, src, 0x0001, &g, frame, sizeof(frame));
 
     hbench_header();
 
     // protocore_goose_pdu: BER-encode the IECGoosePdu (11 control fields + the allData blob) - the publish core.
     {
-        uint8_t buf[256];
+        embed_u8 buf[256];
         volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(5000000, sink += protocore_goose_pdu(&g, buf, sizeof(buf)), ns);
@@ -64,7 +64,7 @@ int main(void)
 
     // protocore_goose_frame: wrap the PDU in the Ethernet header + 8-octet GOOSE header (the full L2 datagram).
     {
-        uint8_t buf[300];
+        embed_u8 buf[300];
         volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(5000000, sink += protocore_goose_frame(dst, src, 0x0001, &g, buf, sizeof(buf)), ns);

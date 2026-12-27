@@ -29,14 +29,14 @@
 #include "server/core/preempt_queue/preempt_queue.h"
 
 
-static const uint8_t IF_A = 0; // ingress interface (DMA channel 0)
-static const uint8_t IF_B = 1; // egress interface
+static const embed_u8 IF_A = 0; // ingress interface (DMA channel 0)
+static const embed_u8 IF_B = 1; // egress interface
 
-static uint32_t g_out_frames = 0; // frames sent out interface B
-static uint32_t g_out_bytes = 0;
+static embed_u32 g_out_frames = 0; // frames sent out interface B
+static embed_u32 g_out_bytes = 0;
 
 // Interface B egress: a real build would send on Wi-Fi / Ethernet / a bus / a DMA channel.
-static bool if_b_send(uint8_t, const uint8_t *data, uint16_t len, void *)
+static bool if_b_send(embed_u8, const embed_u8 *data, embed_u16 len, void *)
 {
     g_out_frames++;
     g_out_bytes += len;
@@ -47,13 +47,13 @@ static bool if_b_send(uint8_t, const uint8_t *data, uint16_t len, void *)
 // FORWARD-lane item: a self-contained copy of the frame (see DmaIngest for why we copy).
 struct fwd_msg
 {
-    uint16_t len;
-    uint8_t src;
-    uint8_t bytes[16];
+    embed_u16 len;
+    embed_u8 src;
+    embed_u8 bytes[16];
 };
 union pq_item {
     fwd_msg msg;
-    uint8_t raw[PROTOCORE_PQ_ITEM_SIZE];
+    embed_u8 raw[PROTOCORE_PQ_ITEM_SIZE];
 };
 
 // Runs on the FORWARD lane (high priority): drive the forwarding plane off the "ISR".
@@ -68,9 +68,9 @@ static void on_forward(const void *item, void *)
 
 // DMA-complete on interface A: copy the frame and post it onto the FORWARD lane.
 // The direction a port reports for a completed receive, and the peripheral numbers it is opened on.
-static const uint8_t DMA_DIRECTION_RX = 0u;
-static const uint8_t DMA_PERIPHERAL_UART = 0u;
-static const uint8_t DMA_PERIPHERAL_SPI = 2u;
+static const embed_u8 DMA_DIRECTION_RX = 0u;
+static const embed_u8 DMA_PERIPHERAL_UART = 0u;
+static const embed_u8 DMA_PERIPHERAL_SPI = 2u;
 
 static void on_dma_complete(const mmgr_praet_event *ev, void *)
 {
@@ -81,7 +81,7 @@ static void on_dma_complete(const mmgr_praet_event *ev, void *)
     pq_item it = {};
     it.msg.src = IF_A;
     it.msg.len = ev->bytes;
-    uint16_t n = (ev->bytes < sizeof(it.msg.bytes)) ? ev->bytes : sizeof(it.msg.bytes);
+    embed_u16 n = (ev->bytes < sizeof(it.msg.bytes)) ? ev->bytes : sizeof(it.msg.bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (it.msg.bytes), .src = (ev->data), .bytes = (n));
     PreemptQueueV.queue_lane = protocore_pq_lane::PROTOCORE_PQ_LANE_FORWARD;
     PreemptQueueV.post_args.item = &it;
@@ -123,7 +123,7 @@ void setup()
     Forward.add_rule(protocore_forward_span());
 
     // Ingress ACL: drop frames whose first byte is 0xFF (a "bad" marker) before forwarding.
-    uint8_t bad_pat[1] = {0xFF}, bad_mask[1] = {0xFF};
+    embed_u8 bad_pat[1] = {0xFF}, bad_mask[1] = {0xFF};
     ForwardV.src_if = IF_A;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = bad_pat;
@@ -135,14 +135,14 @@ void setup()
     Serial.println("forwarding: IF_A (DMA) -> FORWARD lane -> ACL + plane -> IF_B egress");
 }
 
-static uint8_t g_seq = 0;
+static embed_u8 g_seq = 0;
 
 void loop()
 {
     // A frame arrives on interface A. praet.poll completes the RX, which fires the
     // callback -> FORWARD lane -> forwarding plane -> IF_B egress. Every 5th frame is a
     // "bad" one (first byte 0xFF) that the ingress ACL should drop.
-    uint8_t frame[8] = {0xBB, g_seq, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+    embed_u8 frame[8] = {0xBB, g_seq, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
     if ((g_seq % 5) == 4)
     {
         frame[0] = 0xFF;

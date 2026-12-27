@@ -63,8 +63,8 @@ void test_router_solicitations_back_off(void)
     TEST_ASSERT_TRUE_MESSAGE(last >= first + 3u && last <= HOST_PEER_RS_LOG, "too few Router Solicitations to measure");
     for (unsigned index = first + 2u; index < last; index++)
     {
-        const uint32_t before = host_peer_router_solicit_ms(index - 1u) - host_peer_router_solicit_ms(index - 2u);
-        const uint32_t after = host_peer_router_solicit_ms(index) - host_peer_router_solicit_ms(index - 1u);
+        const embed_u32 before = host_peer_router_solicit_ms(index - 1u) - host_peer_router_solicit_ms(index - 2u);
+        const embed_u32 after = host_peer_router_solicit_ms(index) - host_peer_router_solicit_ms(index - 1u);
         TEST_ASSERT_TRUE_MESSAGE(after * 10u >= before * 19u - 10u * 100u, "a time between two did not double");
         TEST_ASSERT_TRUE_MESSAGE(after * 10u <= before * 21u + 10u * 100u, "a time between two grew past double");
     }
@@ -85,9 +85,9 @@ void test_a_router_advertisement_stops_the_solicitations(void)
 // the preferred state. Thus the R, S and O flags are clear. A link-local address draws none.
 void test_a_new_global_address_is_announced_to_the_routers(void)
 {
-    uint8_t flags = 0xFFu;
+    embed_u8 flags = 0xFFu;
     TEST_ASSERT_EQUAL_UINT(0u, host_peer_unsolicited_nas(&flags));
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     host_peer_advance(5000u);
     TEST_ASSERT_EQUAL_UINT(IDEMIP_ND6_MAX_NEIGHBOR_ADVERTISEMENT, host_peer_unsolicited_nas(&flags));
     TEST_ASSERT_EQUAL_HEX8(0u, flags);
@@ -100,7 +100,7 @@ void test_a_new_global_address_is_announced_to_the_routers(void)
 // time between two grows by BACKOFF_MULTIPLE each time. Thus each time is more than the time before it.
 void test_an_unanswered_neighbor_goes_unreachable(void)
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     protocore_udp_pcb *const pcb = protocore_net_udp_new();
     TEST_ASSERT_NOT_NULL(pcb);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY, ND6_TEST_PORT));
@@ -121,21 +121,21 @@ void test_an_unanswered_neighbor_goes_unreachable(void)
     TEST_ASSERT_TRUE_MESSAGE(last >= first + 3u && last <= HOST_PEER_NS_LOG, "too few multicast solicitations");
     for (unsigned index = first + 2u; index < last; index++)
     {
-        const uint32_t before = host_peer_ns_multicast_ms(index - 1u) - host_peer_ns_multicast_ms(index - 2u);
-        const uint32_t after = host_peer_ns_multicast_ms(index) - host_peer_ns_multicast_ms(index - 1u);
+        const embed_u32 before = host_peer_ns_multicast_ms(index - 1u) - host_peer_ns_multicast_ms(index - 2u);
+        const embed_u32 after = host_peer_ns_multicast_ms(index) - host_peer_ns_multicast_ms(index - 1u);
         TEST_ASSERT_TRUE_MESSAGE(after > before, "a time between two solicitations did not grow");
     }
     protocore_net_udp_remove(pcb);
 }
 
 // The count of IPv6 addresses of interface 0 in the state @p state, a PROTOCORE_NET_ADDR6_* value.
-static unsigned addresses_in(uint8_t state)
+static unsigned addresses_in(embed_u8 state)
 {
     unsigned count = 0u;
-    for (uint8_t slot = 0u; slot < (uint8_t)IDEMIP_IP6_ADDRESSES; slot++)
+    for (embed_u8 slot = 0u; slot < (embed_u8)IDEMIP_IP6_ADDRESSES; slot++)
     {
         protocore_net_ip entry;
-        uint8_t held = 0u;
+        embed_u8 held = 0u;
         if (protocore_net_get_addr6(slot, &entry, &held) && held == state)
         {
             count++;
@@ -147,8 +147,8 @@ static unsigned addresses_in(uint8_t state)
 // RFC 7527 sec 4.1: each solicitation of Duplicate Address Detection carries a random nonce in a Nonce option.
 void test_each_dad_solicitation_carries_a_nonce(void)
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
-    uint8_t nonce[IDEMIP_DAD_NONCE_LEN];
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
+    embed_u8 nonce[IDEMIP_DAD_NONCE_LEN];
     unsigned with_nonce = 0u;
     const unsigned sent = host_peer_dad_solicits(nonce, &with_nonce);
     TEST_ASSERT_TRUE(sent >= 1u);
@@ -160,9 +160,9 @@ void test_each_dad_solicitation_carries_a_nonce(void)
 void test_an_own_solicitation_come_back_is_no_duplicate(void)
 {
     host_peer_dad_echo(1u);
-    (void)host_peer_ipv6_up(NULL);
+    (void)host_peer_ipv6_up(EMBED_NULL);
     host_peer_advance(10000u);
-    uint8_t nonce[IDEMIP_DAD_NONCE_LEN];
+    embed_u8 nonce[IDEMIP_DAD_NONCE_LEN];
     unsigned with_nonce = 0u;
     TEST_ASSERT_TRUE(host_peer_dad_solicits(nonce, &with_nonce) >= 1u + IDEMIP_ND6_MAX_MULTICAST_SOLICIT);
     TEST_ASSERT_EQUAL_UINT(0u, addresses_in(PROTOCORE_NET_ADDR6_DUPLICATE));
@@ -175,9 +175,9 @@ void test_an_own_solicitation_come_back_is_no_duplicate(void)
 void test_another_nodes_solicitation_makes_a_duplicate(void)
 {
     host_peer_dad_contend(1u);
-    (void)host_peer_ipv6_up(NULL);
+    (void)host_peer_ipv6_up(EMBED_NULL);
     host_peer_advance(10000u);
-    uint8_t nonce[IDEMIP_DAD_NONCE_LEN];
+    embed_u8 nonce[IDEMIP_DAD_NONCE_LEN];
     unsigned with_nonce = 0u;
     TEST_ASSERT_EQUAL_UINT(3u, host_peer_dad_solicits(nonce, &with_nonce));
     TEST_ASSERT_EQUAL_UINT(2u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED));
@@ -187,7 +187,7 @@ void test_another_nodes_solicitation_makes_a_duplicate(void)
 // RFC 4862 sec 5.3: a link that comes up can be another link. Thus no address stays on the interface past its link.
 void test_no_address_stays_past_its_link(void)
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(2u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED));
     protocore_host_link_set_up(EMBED_FALSE);
     host_peer_advance(500u);
@@ -195,14 +195,14 @@ void test_no_address_stays_past_its_link(void)
 }
 
 /** @brief The name server of the router: 2001:db8::a. */
-static const uint8_t s_router_dns[IDEMIP_IP6_ADDR_LEN] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0u, 0u, 0u,
-                                                          0u,    0u,    0u,    0u,    0u, 0u, 0u, 0x0Au};
+static const embed_u8 s_router_dns[IDEMIP_IP6_ADDR_LEN] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0u, 0u, 0u,
+                                                           0u,    0u,    0u,    0u,    0u, 0u, 0u, 0x0Au};
 
 // RFC 8106 sec 5.1: the name server of a Router Advertisement serves the resolver. A Lifetime of 0 says that hosts must
 // not use the server any more.
 void test_the_name_server_of_a_router_serves_the_resolver(void)
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     protocore_net_ip server;
     TEST_ASSERT_FALSE(protocore_net_dns_server_get(&server));
     host_peer_ra_dns_send(s_router_dns, 600u);
@@ -216,7 +216,7 @@ void test_the_name_server_of_a_router_serves_the_resolver(void)
 // RFC 8106 sec 5.1: the server goes away at the end of its Lifetime.
 void test_the_name_server_of_a_router_ends_with_its_lifetime(void)
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     host_peer_ra_dns_send(s_router_dns, 600u);
     host_peer_advance(590u * 1000u);
     protocore_net_ip server;
@@ -228,7 +228,7 @@ void test_the_name_server_of_a_router_ends_with_its_lifetime(void)
 // The application gave the name server. Thus no advertisement takes its place, and none revokes it.
 void test_the_name_server_of_a_router_takes_no_place_of_another(void)
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     protocore_net_ip mine;
     protocore_net_ip4_set(&mine, 192u, 0u, 2u, 53u);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_dns_server_set(&mine));
@@ -241,12 +241,12 @@ void test_the_name_server_of_a_router_takes_no_place_of_another(void)
 }
 
 /** @brief An address that neither prefix of the link covers: 2001:db8:ff::1. */
-static const uint8_t s_off_link[IDEMIP_IP6_ADDR_LEN] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0xFFu, 0u, 0u,
-                                                        0u,    0u,    0u,    0u,    0u, 0u,    0u, 0x01u};
+static const embed_u8 s_off_link[IDEMIP_IP6_ADDR_LEN] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0xFFu, 0u, 0u,
+                                                         0u,    0u,    0u,    0u,    0u, 0u,    0u, 0x01u};
 
 // One datagram of four octets from @p pcb to @p dst. The source of it goes into @p src. True where it went to the
 // second router of the link.
-static embed_bool send_to_address(const protocore_udp_pcb *pcb, const uint8_t *dst, uint8_t *src)
+static embed_bool send_to_address(const protocore_udp_pcb *pcb, const embed_u8 *dst, embed_u8 *src)
 {
     protocore_pbuf *const b = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM);
     TEST_ASSERT_NOT_NULL(b);
@@ -261,26 +261,26 @@ static embed_bool send_to_address(const protocore_udp_pcb *pcb, const uint8_t *d
 }
 
 // One datagram to s_off_link, with @p host as the last octet of the address, as send_to_address() sends it.
-static embed_bool send_off_link_to(const protocore_udp_pcb *pcb, uint8_t host, uint8_t *src)
+static embed_bool send_off_link_to(const protocore_udp_pcb *pcb, embed_u8 host, embed_u8 *src)
 {
-    uint8_t dst[IDEMIP_IP6_ADDR_LEN];
+    embed_u8 dst[IDEMIP_IP6_ADDR_LEN];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst, .src = s_off_link, .bytes = IDEMIP_IP6_ADDR_LEN);
     dst[IDEMIP_IP6_ADDR_LEN - 1u] = host;
     return send_to_address(pcb, dst, src);
 }
 
 // One datagram to s_off_link itself, as send_off_link_to() sends it.
-static embed_bool send_off_link(const protocore_udp_pcb *pcb, uint8_t *src)
+static embed_bool send_off_link(const protocore_udp_pcb *pcb, embed_u8 *src)
 {
     return send_off_link_to(pcb, s_off_link[IDEMIP_IP6_ADDR_LEN - 1u], src);
 }
 
 // The preferred address of interface 0 in the 64-bit prefix @p prefix, into @p out. False where it holds none.
-static embed_bool address_of(const uint8_t *prefix, protocore_net_ip *out)
+static embed_bool address_of(const embed_u8 *prefix, protocore_net_ip *out)
 {
-    for (uint8_t slot = 0u; slot < (uint8_t)IDEMIP_IP6_ADDRESSES; slot++)
+    for (embed_u8 slot = 0u; slot < (embed_u8)IDEMIP_IP6_ADDRESSES; slot++)
     {
-        uint8_t held = 0u;
+        embed_u8 held = 0u;
         if (protocore_net_get_addr6(slot, out, &held) && held == PROTOCORE_NET_ADDR6_PREFERRED &&
             EMBED_CALL(memor.cmp, MemoriaCfg, .src = out->bytes, .other = prefix, .bytes = 8u) == 0)
         {
@@ -294,9 +294,9 @@ static embed_bool address_of(const uint8_t *prefix, protocore_net_ip *out)
 // router of a higher preference. The second router has the High preference, and each source still goes to its own.
 void test_each_source_goes_to_the_router_of_its_prefix(void)
 {
-    static const uint8_t first_prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_PREFIX6;
-    static const uint8_t second_prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_ROUTER2_PREFIX6;
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    static const embed_u8 first_prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_PREFIX6;
+    static const embed_u8 second_prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_ROUTER2_PREFIX6;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     host_peer_router2_advertise(IDEMIP_ICMP6_PRF_HIGH);
     host_peer_advance(5000u);
     protocore_net_ip first;
@@ -305,7 +305,7 @@ void test_each_source_goes_to_the_router_of_its_prefix(void)
     TEST_ASSERT_TRUE(address_of(second_prefix, &second));
     protocore_udp_pcb *const pcb = protocore_net_udp_new();
     TEST_ASSERT_NOT_NULL(pcb);
-    uint8_t src[IDEMIP_IP6_ADDR_LEN];
+    embed_u8 src[IDEMIP_IP6_ADDR_LEN];
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, &first, ND6_TEST_PORT));
     TEST_ASSERT_FALSE_MESSAGE(send_off_link(pcb, src), "the first prefix went to the second router");
     TEST_ASSERT_EQUAL_HEX8_ARRAY(first.bytes, src, IDEMIP_IP6_ADDR_LEN);
@@ -322,8 +322,8 @@ void test_each_source_goes_to_the_router_of_its_prefix(void)
 // in it stays preferred. When the last router withdraws the prefix, the address does not stay preferred.
 void test_a_prefix_stays_while_one_router_advertises_it(void)
 {
-    static const uint8_t prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_PREFIX6;
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    static const embed_u8 prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_PREFIX6;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     host_peer_advance(5000u);
     protocore_net_ip address;
     TEST_ASSERT_TRUE(address_of(prefix, &address));
@@ -346,15 +346,15 @@ void test_a_prefix_stays_while_one_router_advertises_it(void)
 // RFC 4311 sec 2: two routers of one preference divide the destinations. Each destination keeps its router.
 void test_equal_routers_divide_the_destinations(void)
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     host_peer_router2_advertise(IDEMIP_ICMP6_PRF_MEDIUM);
     host_peer_advance(5000u);
     protocore_udp_pcb *const pcb = protocore_net_udp_new();
     TEST_ASSERT_NOT_NULL(pcb);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY, ND6_TEST_PORT));
-    uint8_t src[IDEMIP_IP6_ADDR_LEN];
+    embed_u8 src[IDEMIP_IP6_ADDR_LEN];
     unsigned to_second = 0u;
-    for (uint8_t host = 1u; host <= ND6_TEST_DESTINATIONS; host++)
+    for (embed_u8 host = 1u; host <= ND6_TEST_DESTINATIONS; host++)
     {
         const embed_bool second = send_off_link_to(pcb, host, src);
         TEST_ASSERT_EQUAL_MESSAGE(second, send_off_link_to(pcb, host, src), "a destination changed its router");
@@ -366,9 +366,9 @@ void test_equal_routers_divide_the_destinations(void)
 }
 
 // RFC 4193: a unique local prefix of this site, and a host in another prefix of the same site.
-static const uint8_t s_local_prefix[IDEMIP_IP6_ADDR_LEN] = {0xFDu, 0x12u, 0x34u, 0x56u, 0x78u, 0x9Au, 0u, 0x01u};
-static const uint8_t s_local_host[IDEMIP_IP6_ADDR_LEN] = {0xFDu, 0x12u, 0x34u, 0x56u, 0x78u, 0x9Au, 0u, 0x02u,
-                                                          0u,    0u,    0u,    0u,    0u,    0u,    0u, 0x01u};
+static const embed_u8 s_local_prefix[IDEMIP_IP6_ADDR_LEN] = {0xFDu, 0x12u, 0x34u, 0x56u, 0x78u, 0x9Au, 0u, 0x01u};
+static const embed_u8 s_local_host[IDEMIP_IP6_ADDR_LEN] = {0xFDu, 0x12u, 0x34u, 0x56u, 0x78u, 0x9Au, 0u, 0x02u,
+                                                           0u,    0u,    0u,    0u,    0u,    0u,    0u, 0x01u};
 
 // RFC 6724 sec 5 Rule 6: the source has the label of the destination. The host has a unique local address and a global
 // one, both from the next hop. A destination on the internet gets the global one: no router there has a way back to a
@@ -376,12 +376,12 @@ static const uint8_t s_local_host[IDEMIP_IP6_ADDR_LEN] = {0xFDu, 0x12u, 0x34u, 0
 // host formed them does not count.
 static void source_has_the_label_of_the_destination(embed_bool local_first)
 {
-    static const uint8_t global_prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_PREFIX6;
+    static const embed_u8 global_prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_PREFIX6;
     if (local_first)
     {
         host_peer_ra_prefix_send(s_local_prefix);
     }
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     if (!local_first)
     {
         host_peer_ra_prefix_send(s_local_prefix);
@@ -394,7 +394,7 @@ static void source_has_the_label_of_the_destination(embed_bool local_first)
     protocore_udp_pcb *const pcb = protocore_net_udp_new();
     TEST_ASSERT_NOT_NULL(pcb);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY, ND6_TEST_PORT));
-    uint8_t src[IDEMIP_IP6_ADDR_LEN];
+    embed_u8 src[IDEMIP_IP6_ADDR_LEN];
     (void)send_off_link(pcb, src);
     TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(global.bytes, src, IDEMIP_IP6_ADDR_LEN, "to the internet");
     (void)send_to_address(pcb, s_local_host, src);
@@ -416,8 +416,8 @@ void test_the_label_picks_the_source_with_the_global_address_first(void)
 // prefix that the next hop advertised. The second router has the High preference, and thus is the next hop.
 void test_the_source_is_in_a_prefix_of_the_next_hop(void)
 {
-    static const uint8_t second_prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_ROUTER2_PREFIX6;
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    static const embed_u8 second_prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_ROUTER2_PREFIX6;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     host_peer_router2_advertise(IDEMIP_ICMP6_PRF_HIGH);
     host_peer_advance(5000u);
     protocore_net_ip second;
@@ -425,7 +425,7 @@ void test_the_source_is_in_a_prefix_of_the_next_hop(void)
     protocore_udp_pcb *const pcb = protocore_net_udp_new();
     TEST_ASSERT_NOT_NULL(pcb);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY, ND6_TEST_PORT));
-    uint8_t src[IDEMIP_IP6_ADDR_LEN];
+    embed_u8 src[IDEMIP_IP6_ADDR_LEN];
     TEST_ASSERT_TRUE_MESSAGE(send_off_link(pcb, src), "the datagram did not go to the next hop");
     TEST_ASSERT_EQUAL_HEX8_ARRAY(second.bytes, src, IDEMIP_IP6_ADDR_LEN);
     protocore_net_udp_remove(pcb);
@@ -440,16 +440,16 @@ void test_the_source_is_in_a_prefix_of_the_next_hop(void)
 
 // One write of ND6_PATH_WRITE octets over IPv6, on a path of ND6_PATH_MTU octets. Each Packet Too Big adds
 // @p quote_shift to the sequence number that it quotes. The peer then runs for @p run_ms.
-static void write_on_a_narrow_path(uint32_t quote_shift, uint32_t run_ms)
+static void write_on_a_narrow_path(embed_u32 quote_shift, embed_u32 run_ms)
 {
-    static const uint8_t text[ND6_PATH_WRITE];
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    static const embed_u8 text[ND6_PATH_WRITE];
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     protocore_pcb *const pcb = host_peer_test_open6();
     TEST_ASSERT_NOT_NULL(pcb);
-    host_peer_path_mtu((uint16_t)ND6_PATH_MTU, quote_shift);
+    host_peer_path_mtu((embed_u16)ND6_PATH_MTU, quote_shift);
     tcp_capture_reset();
     (void)host_peer_tcp_text_max();
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(pcb, text, (uint16_t)ND6_PATH_WRITE, 0u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(pcb, text, (embed_u16)ND6_PATH_WRITE, 0u));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_output(pcb));
     host_peer_advance(run_ms);
     TEST_ASSERT_TRUE(host_peer_too_bigs() >= 1u);
@@ -481,7 +481,7 @@ void test_a_packet_too_big_that_quotes_no_sent_octet_is_ignored(void)
 // CurHopLimit (RFC 4861 sec 6.3.2) as its Hop Limit.
 void test_an_acknowledgment_has_the_traffic_class_of_its_connection(void)
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     protocore_pcb *const pcb = host_peer_test_open6();
     TEST_ASSERT_NOT_NULL(pcb);
     pcb->tos = 0xB8u;

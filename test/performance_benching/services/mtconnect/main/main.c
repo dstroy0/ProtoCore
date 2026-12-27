@@ -31,7 +31,7 @@
 void dbench_run(void)
 {
     static char buf[1024];
-    uint8_t *const w = protocore_mtconnect_span();
+    embed_u8 *const w = protocore_mtconnect_span();
 
     // A populated rolling observation ring for the `sample` long-poll query (built once).
     MtConnectV.streams.next_seq = 1;
@@ -92,13 +92,15 @@ void dbench_run(void)
         MtConnectV.assets.asset_buffer_size = 1024;
         DBENCH_OP("MtConnect.devices probe build", 20000, MtConnect.devices_begin(w);
                   MtConnectV.item.cat = PROTOCORE_MTC_EVENT; MtConnectV.item.id = "avail";
-                  MtConnectV.item.type = "Availability"; MtConnectV.item.name = NULL; MtConnectV.item.units = NULL;
-                  MtConnect.devices_add(w); MtConnectV.item.cat = PROTOCORE_MTC_SAMPLE; MtConnectV.item.id = "xpos";
+                  MtConnectV.item.type = "Availability"; MtConnectV.item.name = EMBED_NULL;
+                  MtConnectV.item.units = EMBED_NULL; MtConnect.devices_add(w);
+                  MtConnectV.item.cat = PROTOCORE_MTC_SAMPLE; MtConnectV.item.id = "xpos";
                   MtConnectV.item.type = "Position"; MtConnectV.item.name = "Xabs";
                   MtConnectV.item.units = "MILLIMETER"; MtConnect.devices_add(w);
                   MtConnectV.item.cat = PROTOCORE_MTC_CONDITION; MtConnectV.item.id = "sys";
-                  MtConnectV.item.type = "SystemCondition"; MtConnectV.item.name = NULL; MtConnectV.item.units = NULL;
-                  MtConnect.devices_add(w); MtConnect.devices_end(w); sink += MtConnectV.n);
+                  MtConnectV.item.type = "SystemCondition"; MtConnectV.item.name = EMBED_NULL;
+                  MtConnectV.item.units = EMBED_NULL; MtConnect.devices_add(w); MtConnect.devices_end(w);
+                  sink += MtConnectV.n);
 
         // MTConnectAssets (`asset`): one CuttingTool with a ToolLife.
         MtConnectV.tool.asset_id = "tool-1";

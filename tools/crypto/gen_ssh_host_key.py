@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Generate a throwaway SSH host key pair for this server - never committed, made
@@ -130,7 +130,7 @@ def write_header(path, symbol, blob, what):
         "#pragma once",
         '#include "embed_types.h"',
         "",
-        "static const uint8_t %s[] = {" % symbol,
+        "static const embed_u8 %s[] = {" % symbol,
     ]
     for i in range(0, len(blob), 16):
         lines.append("    " + ", ".join("0x%02x" % b for b in blob[i : i + 16]) + ",")

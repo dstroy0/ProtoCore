@@ -24,12 +24,12 @@ void tearDown(void)
 }
 
 // One read at @p pos over @p buf. Thus a case reads as one call.
-static embed_bool read_at(const uint8_t *buf, embed_word len, embed_word pos)
+static embed_bool read_at(const embed_u8 *buf, embed_word len, embed_word pos)
 {
     DerV.read_args.buf = buf;
     DerV.read_args.len = len;
     DerV.read_args.pos = pos;
-    Der.read(NULL);
+    Der.read(EMBED_NULL);
     return DerV.ok;
 }
 
@@ -40,7 +40,7 @@ static embed_bool read_at(const uint8_t *buf, embed_word len, embed_word pos)
 // The short form: one length octet under 128.
 void test_a_short_form_value_reports_its_content_and_successor(void)
 {
-    const uint8_t v[] = {0x02, 0x01, 0x2A, 0xFF}; // INTEGER 42, then a byte that is not part of it
+    const embed_u8 v[] = {0x02, 0x01, 0x2A, 0xFF}; // INTEGER 42, then a byte that is not part of it
     TEST_ASSERT_TRUE(read_at(v, sizeof(v), 0));
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_DER_INTEGER, DerV.tlv.tag);
     TEST_ASSERT_EQUAL_UINT(1, DerV.tlv.len);
@@ -51,8 +51,8 @@ void test_a_short_form_value_reports_its_content_and_successor(void)
 // The long form: a count octet with the high bit set, then that many length octets.
 void test_a_long_form_length_is_read(void)
 {
-    uint8_t v[4 + 200];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (v), .val = (uint8_t)(0), .bytes = (sizeof(v)));
+    embed_u8 v[4 + 200];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (v), .val = (embed_u8)(0), .bytes = (sizeof(v)));
     v[0] = PROTOCORE_DER_OCTET_STRING;
     v[1] = 0x81; // long form, one length octet
     v[2] = 200;
@@ -65,14 +65,14 @@ void test_a_long_form_length_is_read(void)
 // The long form of such a value is a second encoding of the same value.
 void test_a_long_form_that_fits_the_short_one_is_refused(void)
 {
-    const uint8_t v[] = {0x02, 0x81, 0x01, 0x2A};
+    const embed_u8 v[] = {0x02, 0x81, 0x01, 0x2A};
     TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0));
 }
 
 // The same clause: a long form padded with a leading zero octet.
 void test_a_long_form_with_a_leading_zero_is_refused(void)
 {
-    const uint8_t v[] = {0x04, 0x82, 0x00, 0x80};
+    const embed_u8 v[] = {0x04, 0x82, 0x00, 0x80};
     TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0));
 }
 
@@ -80,7 +80,7 @@ void test_a_long_form_with_a_leading_zero_is_refused(void)
 // for an end-of-contents marker inside bytes from an attacker.
 void test_an_indefinite_length_is_refused(void)
 {
-    const uint8_t v[] = {0x30, 0x80, 0x02, 0x01, 0x2A, 0x00, 0x00};
+    const embed_u8 v[] = {0x30, 0x80, 0x02, 0x01, 0x2A, 0x00, 0x00};
     TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0));
 }
 
@@ -88,7 +88,7 @@ void test_an_indefinite_length_is_refused(void)
 // follows the caller's bytes.
 void test_a_length_past_the_buffer_is_refused(void)
 {
-    const uint8_t v[] = {0x04, 0x10, 0x01, 0x02};
+    const embed_u8 v[] = {0x04, 0x10, 0x01, 0x02};
     TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0));
 }
 
@@ -96,7 +96,7 @@ void test_a_length_past_the_buffer_is_refused(void)
 // the address space.
 void test_a_length_that_would_wrap_is_refused(void)
 {
-    const uint8_t v[] = {0x04, 0x88, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    const embed_u8 v[] = {0x04, 0x88, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0));
 }
 
@@ -104,16 +104,16 @@ void test_a_length_that_would_wrap_is_refused(void)
 // Thus the reader refuses it, and does not walk past it.
 void test_a_multi_octet_tag_is_refused(void)
 {
-    const uint8_t v[] = {0x1F, 0x81, 0x00, 0x01, 0x00};
+    const embed_u8 v[] = {0x1F, 0x81, 0x00, 0x01, 0x00};
     TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0));
 }
 
 void test_an_empty_or_truncated_buffer_is_refused(void)
 {
-    const uint8_t v[] = {0x02};
+    const embed_u8 v[] = {0x02};
     TEST_ASSERT_FALSE(read_at(v, 0, 0));
     TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0)); // an identifier with no length octet
-    TEST_ASSERT_FALSE(read_at(NULL, 4, 0));
+    TEST_ASSERT_FALSE(read_at(EMBED_NULL, 4, 0));
 }
 
 // ---------------------------------------------------------------------------
@@ -124,7 +124,7 @@ void test_an_empty_or_truncated_buffer_is_refused(void)
 // the first field, and each field's `next` walks to the field after it.
 void test_entering_a_sequence_lands_on_its_first_field(void)
 {
-    const uint8_t cert[] = {
+    const embed_u8 cert[] = {
         0x30, 0x09,                   // The Certificate SEQUENCE, 9 octets.
         0x30, 0x03, 0x02, 0x01, 0x02, // The tbsCertificate SEQUENCE { INTEGER 2 }.
         0x02, 0x01, 0x07,             // The signatureAlgorithm, as INTEGER 7 for the test.
@@ -133,7 +133,7 @@ void test_entering_a_sequence_lands_on_its_first_field(void)
     DerV.read_args.buf = cert;
     DerV.read_args.len = sizeof(cert);
     DerV.read_args.pos = 0;
-    Der.enter(NULL);
+    Der.enter(EMBED_NULL);
     TEST_ASSERT_TRUE(DerV.ok);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_DER_SEQUENCE, DerV.tlv.tag); // tbsCertificate
     TEST_ASSERT_EQUAL_UINT(3, DerV.tlv.len);
@@ -148,21 +148,21 @@ void test_entering_a_sequence_lands_on_its_first_field(void)
 // not a read of the content.
 void test_entering_a_primitive_is_refused(void)
 {
-    const uint8_t v[] = {0x02, 0x03, 0x30, 0x01, 0x00};
+    const embed_u8 v[] = {0x02, 0x03, 0x30, 0x01, 0x00};
     DerV.read_args.buf = v;
     DerV.read_args.len = sizeof(v);
     DerV.read_args.pos = 0;
-    Der.enter(NULL);
+    Der.enter(EMBED_NULL);
     TEST_ASSERT_FALSE(DerV.ok);
 }
 
 void test_entering_an_empty_sequence_is_refused(void)
 {
-    const uint8_t v[] = {0x30, 0x00};
+    const embed_u8 v[] = {0x30, 0x00};
     DerV.read_args.buf = v;
     DerV.read_args.len = sizeof(v);
     DerV.read_args.pos = 0;
-    Der.enter(NULL);
+    Der.enter(EMBED_NULL);
     TEST_ASSERT_FALSE(DerV.ok);
 }
 
@@ -170,12 +170,12 @@ void test_entering_an_empty_sequence_is_refused(void)
 // EXPLICIT.
 void test_a_context_tag_is_entered_like_any_constructed_value(void)
 {
-    const uint8_t v[] = {0xA0, 0x03, 0x02, 0x01, 0x02}; // [0] EXPLICIT { INTEGER 2 } - version v3
+    const embed_u8 v[] = {0xA0, 0x03, 0x02, 0x01, 0x02}; // [0] EXPLICIT { INTEGER 2 } - version v3
     TEST_ASSERT_TRUE(read_at(v, sizeof(v), 0));
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_DER_CONTEXT_CONSTRUCTED(0), DerV.tlv.tag);
 
     DerV.read_args.pos = 0;
-    Der.enter(NULL);
+    Der.enter(EMBED_NULL);
     TEST_ASSERT_TRUE(DerV.ok);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_DER_INTEGER, DerV.tlv.tag);
     TEST_ASSERT_EQUAL_HEX8(0x02, DerV.tlv.content[0]); // v3
@@ -185,26 +185,26 @@ void test_a_context_tag_is_entered_like_any_constructed_value(void)
 // INTEGER (X.690 sec 8.3)
 // ---------------------------------------------------------------------------
 
-static embed_bool uint_at(const uint8_t *buf, embed_word len)
+static embed_bool uint_at(const embed_u8 *buf, embed_word len)
 {
     DerV.read_args.buf = buf;
     DerV.read_args.len = len;
     DerV.read_args.pos = 0;
-    Der.uint(NULL);
+    Der.uint(EMBED_NULL);
     return DerV.ok;
 }
 
 void test_an_integer_reports_its_value(void)
 {
-    const uint8_t zero[] = {0x02, 0x01, 0x00};
+    const embed_u8 zero[] = {0x02, 0x01, 0x00};
     TEST_ASSERT_TRUE(uint_at(zero, sizeof(zero)));
     TEST_ASSERT_EQUAL_UINT64(0, DerV.u64);
 
-    const uint8_t v3[] = {0x02, 0x01, 0x02};
+    const embed_u8 v3[] = {0x02, 0x01, 0x02};
     TEST_ASSERT_TRUE(uint_at(v3, sizeof(v3)));
     TEST_ASSERT_EQUAL_UINT64(2, DerV.u64);
 
-    const uint8_t big[] = {0x02, 0x03, 0x01, 0x00, 0x01}; // 65537, the usual RSA exponent
+    const embed_u8 big[] = {0x02, 0x03, 0x01, 0x00, 0x01}; // 65537, the usual RSA exponent
     TEST_ASSERT_TRUE(uint_at(big, sizeof(big)));
     TEST_ASSERT_EQUAL_UINT64(65537, DerV.u64);
 }
@@ -212,7 +212,7 @@ void test_an_integer_reports_its_value(void)
 // sec 8.3.2: a leading 0x00 is there only to keep a high-bit value positive.
 void test_a_leading_zero_is_read_when_the_value_needs_it(void)
 {
-    const uint8_t v[] = {0x02, 0x02, 0x00, 0x80};
+    const embed_u8 v[] = {0x02, 0x02, 0x00, 0x80};
     TEST_ASSERT_TRUE(uint_at(v, sizeof(v)));
     TEST_ASSERT_EQUAL_UINT64(0x80, DerV.u64);
 }
@@ -220,7 +220,7 @@ void test_a_leading_zero_is_read_when_the_value_needs_it(void)
 // And refused when it does not: that is a second encoding of the same number.
 void test_a_redundant_leading_zero_is_refused(void)
 {
-    const uint8_t v[] = {0x02, 0x02, 0x00, 0x7F};
+    const embed_u8 v[] = {0x02, 0x02, 0x00, 0x7F};
     TEST_ASSERT_FALSE(uint_at(v, sizeof(v)));
 }
 
@@ -228,7 +228,7 @@ void test_a_redundant_leading_zero_is_refused(void)
 // field this profile reads is one, and reading it as unsigned would turn -1 into a huge positive.
 void test_a_negative_integer_is_refused(void)
 {
-    const uint8_t v[] = {0x02, 0x01, 0xFF};
+    const embed_u8 v[] = {0x02, 0x01, 0xFF};
     TEST_ASSERT_FALSE(uint_at(v, sizeof(v)));
 }
 
@@ -236,13 +236,13 @@ void test_a_negative_integer_is_refused(void)
 // the call refuses it, and does not truncate it to its low 8 octets.
 void test_an_integer_wider_than_the_value_is_refused(void)
 {
-    const uint8_t v[] = {0x02, 0x09, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
+    const embed_u8 v[] = {0x02, 0x09, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
     TEST_ASSERT_FALSE(uint_at(v, sizeof(v)));
 }
 
 void test_an_empty_integer_is_refused(void)
 {
-    const uint8_t v[] = {0x02, 0x00};
+    const embed_u8 v[] = {0x02, 0x00};
     TEST_ASSERT_FALSE(uint_at(v, sizeof(v)));
 }
 
@@ -254,11 +254,11 @@ void test_an_empty_integer_is_refused(void)
 // signature are whole octets. Thus the reader hands back the content past that octet.
 void test_a_bit_string_yields_its_octets_past_the_unused_count(void)
 {
-    const uint8_t v[] = {0x03, 0x04, 0x00, 0xDE, 0xAD, 0xBE};
+    const embed_u8 v[] = {0x03, 0x04, 0x00, 0xDE, 0xAD, 0xBE};
     DerV.read_args.buf = v;
     DerV.read_args.len = sizeof(v);
     DerV.read_args.pos = 0;
-    Der.bitstring(NULL);
+    Der.bitstring(EMBED_NULL);
     TEST_ASSERT_TRUE(DerV.ok);
     TEST_ASSERT_EQUAL_UINT(3, DerV.tlv.len);
     TEST_ASSERT_EQUAL_HEX8(0xDE, DerV.tlv.content[0]);
@@ -269,21 +269,21 @@ void test_a_bit_string_yields_its_octets_past_the_unused_count(void)
 // shift the bits out and hand back something that is nearly the key.
 void test_a_bit_string_with_unused_bits_is_refused(void)
 {
-    const uint8_t v[] = {0x03, 0x03, 0x04, 0xDE, 0xA0};
+    const embed_u8 v[] = {0x03, 0x03, 0x04, 0xDE, 0xA0};
     DerV.read_args.buf = v;
     DerV.read_args.len = sizeof(v);
     DerV.read_args.pos = 0;
-    Der.bitstring(NULL);
+    Der.bitstring(EMBED_NULL);
     TEST_ASSERT_FALSE(DerV.ok);
 }
 
 void test_an_empty_bit_string_is_refused(void)
 {
-    const uint8_t v[] = {0x03, 0x00};
+    const embed_u8 v[] = {0x03, 0x00};
     DerV.read_args.buf = v;
     DerV.read_args.len = sizeof(v);
     DerV.read_args.pos = 0;
-    Der.bitstring(NULL);
+    Der.bitstring(EMBED_NULL);
     TEST_ASSERT_FALSE(DerV.ok);
 }
 
@@ -292,50 +292,50 @@ void test_an_empty_bit_string_is_refused(void)
 // ---------------------------------------------------------------------------
 
 // id-ecPublicKey, 1.2.840.10045.2.1 (RFC 5480 sec 2.1.1).
-static const uint8_t OID_EC_PUBKEY[] = {0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01};
+static const embed_u8 OID_EC_PUBKEY[] = {0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01};
 // id-Ed25519, 1.3.101.112 (RFC 8410 sec 3).
-static const uint8_t OID_ED25519[] = {0x2B, 0x65, 0x70};
+static const embed_u8 OID_ED25519[] = {0x2B, 0x65, 0x70};
 
 void test_an_oid_matches_only_itself(void)
 {
-    const uint8_t v[] = {0x06, 0x07, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01};
+    const embed_u8 v[] = {0x06, 0x07, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01};
     DerV.read_args.buf = v;
     DerV.read_args.len = sizeof(v);
     DerV.read_args.pos = 0;
     DerV.oid_args.oid = OID_EC_PUBKEY;
     DerV.oid_args.oid_len = sizeof(OID_EC_PUBKEY);
-    Der.oid_eq(NULL);
+    Der.oid_eq(EMBED_NULL);
     TEST_ASSERT_TRUE(DerV.ok);
 
     DerV.read_args.pos = 0;
     DerV.oid_args.oid = OID_ED25519;
     DerV.oid_args.oid_len = sizeof(OID_ED25519);
-    Der.oid_eq(NULL);
+    Der.oid_eq(EMBED_NULL);
     TEST_ASSERT_FALSE(DerV.ok);
 }
 
 // A prefix is not a match: an OID that begins with another names a different thing entirely.
 void test_an_oid_prefix_is_not_a_match(void)
 {
-    const uint8_t v[] = {0x06, 0x03, 0x2A, 0x86, 0x48}; // the first three octets of id-ecPublicKey
+    const embed_u8 v[] = {0x06, 0x03, 0x2A, 0x86, 0x48}; // the first three octets of id-ecPublicKey
     DerV.read_args.buf = v;
     DerV.read_args.len = sizeof(v);
     DerV.read_args.pos = 0;
     DerV.oid_args.oid = OID_EC_PUBKEY;
     DerV.oid_args.oid_len = sizeof(OID_EC_PUBKEY);
-    Der.oid_eq(NULL);
+    Der.oid_eq(EMBED_NULL);
     TEST_ASSERT_FALSE(DerV.ok);
 }
 
 void test_a_value_that_is_not_an_oid_does_not_match_one(void)
 {
-    const uint8_t v[] = {0x04, 0x03, 0x2B, 0x65, 0x70}; // the Ed25519 octets, tagged OCTET STRING
+    const embed_u8 v[] = {0x04, 0x03, 0x2B, 0x65, 0x70}; // the Ed25519 octets, tagged OCTET STRING
     DerV.read_args.buf = v;
     DerV.read_args.len = sizeof(v);
     DerV.read_args.pos = 0;
     DerV.oid_args.oid = OID_ED25519;
     DerV.oid_args.oid_len = sizeof(OID_ED25519);
-    Der.oid_eq(NULL);
+    Der.oid_eq(EMBED_NULL);
     TEST_ASSERT_FALSE(DerV.ok);
 }
 
@@ -343,19 +343,19 @@ void test_a_value_that_is_not_an_oid_does_not_match_one(void)
 // Validity times (RFC 5280 sec 4.1.2.5)
 // ---------------------------------------------------------------------------
 
-static embed_bool time_at(const uint8_t *buf, embed_word len)
+static embed_bool time_at(const embed_u8 *buf, embed_word len)
 {
     DerV.read_args.buf = buf;
     DerV.read_args.len = len;
     DerV.read_args.pos = 0;
-    Der.time(NULL);
+    Der.time(EMBED_NULL);
     return DerV.ok;
 }
 
 // sec 4.1.2.5.1: YYMMDDHHMMSSZ, and YY < 50 is 20YY.
 void test_a_utc_time_below_the_pivot_is_this_century(void)
 {
-    const uint8_t v[] = {0x17, 0x0D, '2', '6', '0', '8', '1', '8', '0', '0', '0', '0', '0', '0', 'Z'};
+    const embed_u8 v[] = {0x17, 0x0D, '2', '6', '0', '8', '1', '8', '0', '0', '0', '0', '0', '0', 'Z'};
     TEST_ASSERT_TRUE(time_at(v, sizeof(v)));
     TEST_ASSERT_EQUAL_UINT64(1787011200ULL, DerV.u64); // 2026-08-18T00:00:00Z
 }
@@ -364,7 +364,7 @@ void test_a_utc_time_below_the_pivot_is_this_century(void)
 // in 1998 would read as valid until 2098.
 void test_a_utc_time_at_or_above_the_pivot_is_last_century(void)
 {
-    const uint8_t v[] = {0x17, 0x0D, '9', '8', '0', '1', '0', '1', '0', '0', '0', '0', '0', '0', 'Z'};
+    const embed_u8 v[] = {0x17, 0x0D, '9', '8', '0', '1', '0', '1', '0', '0', '0', '0', '0', '0', 'Z'};
     TEST_ASSERT_TRUE(time_at(v, sizeof(v)));
     TEST_ASSERT_EQUAL_UINT64(883612800ULL, DerV.u64); // 1998-01-01T00:00:00Z
 
@@ -372,14 +372,14 @@ void test_a_utc_time_at_or_above_the_pivot_is_last_century(void)
     // refuses it, and does not report it as 2050. That confusion is the whole reason for the pivot. Sec 4.1.2.5 also
     // requires GeneralizedTime for 2050 and later, and the next case tests that path. A real certificate's dates are
     // well inside the representable range: 1998 above is one.
-    const uint8_t pivot[] = {0x17, 0x0D, '5', '0', '0', '1', '0', '1', '0', '0', '0', '0', '0', '0', 'Z'};
+    const embed_u8 pivot[] = {0x17, 0x0D, '5', '0', '0', '1', '0', '1', '0', '0', '0', '0', '0', '0', 'Z'};
     TEST_ASSERT_FALSE(time_at(pivot, sizeof(pivot)));
 }
 
 // sec 4.1.2.5.2: YYYYMMDDHHMMSSZ. RFC 5280 requires GeneralizedTime for 2050 and later.
 void test_a_generalized_time_carries_its_whole_year(void)
 {
-    const uint8_t v[] = {0x18, 0x0F, '2', '0', '5', '0', '0', '1', '0', '1', '0', '0', '0', '0', '0', '0', 'Z'};
+    const embed_u8 v[] = {0x18, 0x0F, '2', '0', '5', '0', '0', '1', '0', '1', '0', '0', '0', '0', '0', '0', 'Z'};
     TEST_ASSERT_TRUE(time_at(v, sizeof(v)));
     TEST_ASSERT_EQUAL_UINT64(2524608000ULL, DerV.u64); // 2050-01-01T00:00:00Z
 }
@@ -387,7 +387,7 @@ void test_a_generalized_time_carries_its_whole_year(void)
 // A leap day is a real date, and most leap tests get the year-2000 rule wrong.
 void test_a_leap_day_is_counted(void)
 {
-    const uint8_t v[] = {0x17, 0x0D, '0', '0', '0', '2', '2', '9', '0', '0', '0', '0', '0', '0', 'Z'};
+    const embed_u8 v[] = {0x17, 0x0D, '0', '0', '0', '2', '2', '9', '0', '0', '0', '0', '0', '0', 'Z'};
     TEST_ASSERT_TRUE(time_at(v, sizeof(v)));
     TEST_ASSERT_EQUAL_UINT64(951782400ULL, DerV.u64); // 2000-02-29T00:00:00Z
 }
@@ -396,31 +396,31 @@ void test_a_leap_day_is_counted(void)
 // reader refuses it.
 void test_a_time_missing_its_seconds_or_zone_is_refused(void)
 {
-    const uint8_t no_z[] = {0x17, 0x0D, '2', '6', '0', '8', '1', '8', '0', '0', '0', '0', '0', '0', '+'};
+    const embed_u8 no_z[] = {0x17, 0x0D, '2', '6', '0', '8', '1', '8', '0', '0', '0', '0', '0', '0', '+'};
     TEST_ASSERT_FALSE(time_at(no_z, sizeof(no_z)));
 
-    const uint8_t no_secs[] = {0x17, 0x0B, '2', '6', '0', '8', '1', '8', '0', '0', '0', '0', 'Z'};
+    const embed_u8 no_secs[] = {0x17, 0x0B, '2', '6', '0', '8', '1', '8', '0', '0', '0', '0', 'Z'};
     TEST_ASSERT_FALSE(time_at(no_secs, sizeof(no_secs)));
 }
 
 void test_a_time_with_a_non_digit_or_an_impossible_field_is_refused(void)
 {
-    const uint8_t letter[] = {0x17, 0x0D, '2', 'X', '0', '8', '1', '8', '0', '0', '0', '0', '0', '0', 'Z'};
+    const embed_u8 letter[] = {0x17, 0x0D, '2', 'X', '0', '8', '1', '8', '0', '0', '0', '0', '0', '0', 'Z'};
     TEST_ASSERT_FALSE(time_at(letter, sizeof(letter)));
 
-    const uint8_t month13[] = {0x17, 0x0D, '2', '6', '1', '3', '0', '1', '0', '0', '0', '0', '0', '0', 'Z'};
+    const embed_u8 month13[] = {0x17, 0x0D, '2', '6', '1', '3', '0', '1', '0', '0', '0', '0', '0', '0', 'Z'};
     TEST_ASSERT_FALSE(time_at(month13, sizeof(month13)));
 
-    const uint8_t hour24[] = {0x17, 0x0D, '2', '6', '0', '8', '1', '8', '2', '4', '0', '0', '0', '0', 'Z'};
+    const embed_u8 hour24[] = {0x17, 0x0D, '2', '6', '0', '8', '1', '8', '2', '4', '0', '0', '0', '0', 'Z'};
     TEST_ASSERT_FALSE(time_at(hour24, sizeof(hour24)));
 
-    const uint8_t day0[] = {0x17, 0x0D, '2', '6', '0', '8', '0', '0', '0', '0', '0', '0', '0', '0', 'Z'};
+    const embed_u8 day0[] = {0x17, 0x0D, '2', '6', '0', '8', '0', '0', '0', '0', '0', '0', '0', '0', 'Z'};
     TEST_ASSERT_FALSE(time_at(day0, sizeof(day0)));
 }
 
 void test_a_value_that_is_not_a_time_is_refused(void)
 {
-    const uint8_t v[] = {0x04, 0x0D, '2', '6', '0', '8', '1', '8', '0', '0', '0', '0', '0', '0', 'Z'};
+    const embed_u8 v[] = {0x04, 0x0D, '2', '6', '0', '8', '1', '8', '0', '0', '0', '0', '0', '0', 'Z'};
     TEST_ASSERT_FALSE(time_at(v, sizeof(v)));
 }
 
@@ -438,7 +438,7 @@ void test_a_time_with_one_field_out_of_range_is_refused(void)
         "21000229000000Z",
         "19691231235959Z",
     };
-    uint8_t value[17] = {0x17u, 0x0Du};
+    embed_u8 value[17] = {0x17u, 0x0Du};
     for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value + 2u, .src = BAD[k], .bytes = 13u);
@@ -459,7 +459,7 @@ void test_a_time_with_one_field_out_of_range_is_refused(void)
 typedef struct
 {
     const char *text;
-    uint64_t want;
+    embed_u64 want;
 } TimeCase;
 
 void test_a_time_at_each_edge_of_the_calendar_is_read(void)
@@ -469,7 +469,7 @@ void test_a_time_at_each_edge_of_the_calendar_is_read(void)
         {"21000301000000Z", 4107542400ULL}, {"20260430000000Z", 1777507200ULL}, {"20261231235959Z", 1798761599ULL},
         {"20161231235960Z", 1483228799ULL}, {"20000301000000Z", 951868800ULL},
     };
-    uint8_t value[17] = {0x18u, 0x0Fu};
+    embed_u8 value[17] = {0x18u, 0x0Fu};
     for (embed_word k = 0u; k < sizeof(GOOD) / sizeof(GOOD[0]); k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value + 2u, .src = GOOD[k].text, .bytes = 15u);
@@ -481,31 +481,31 @@ void test_a_time_at_each_edge_of_the_calendar_is_read(void)
 // Each entry reads a value first. With no whole value, it reports false.
 void test_each_entry_refuses_a_value_that_is_cut(void)
 {
-    static const uint8_t CUT[] = {0x02, 0x82, 0x01};
-    static const uint8_t OTHER[] = {0x05, 0x00};
-    static const uint8_t OID[] = {0x06, 0x01, 0x2A};
+    static const embed_u8 CUT[] = {0x02, 0x82, 0x01};
+    static const embed_u8 OTHER[] = {0x05, 0x00};
+    static const embed_u8 OID[] = {0x06, 0x01, 0x2A};
     // An INTEGER of nine octets, with no zero ahead of them
-    static const uint8_t WIDE[] = {0x02, 0x09, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09};
-    void (*const entry[])(const uint8_t *work) = {Der.read, Der.enter, Der.uint, Der.bitstring, Der.oid_eq, Der.time};
+    static const embed_u8 WIDE[] = {0x02, 0x09, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09};
+    void (*const entry[])(const embed_u8 *work) = {Der.read, Der.enter, Der.uint, Der.bitstring, Der.oid_eq, Der.time};
     for (embed_word k = 0u; k < sizeof(entry) / sizeof(entry[0]); k++)
     {
         DerV.read_args.buf = CUT;
         DerV.read_args.len = sizeof(CUT);
         DerV.read_args.pos = 0u;
-        entry[k](NULL);
+        entry[k](EMBED_NULL);
         TEST_ASSERT_FALSE(DerV.ok);
         if (k > 0u)
         {
             DerV.read_args.buf = OTHER;
             DerV.read_args.len = sizeof(OTHER);
-            entry[k](NULL);
+            entry[k](EMBED_NULL);
             TEST_ASSERT_FALSE(DerV.ok);
         }
     }
     TEST_ASSERT_FALSE(uint_at(WIDE, sizeof(WIDE)));
     DerV.read_args.buf = OID;
     DerV.read_args.len = sizeof(OID);
-    DerV.oid_args.oid = NULL;
-    Der.oid_eq(NULL);
+    DerV.oid_args.oid = EMBED_NULL;
+    Der.oid_eq(EMBED_NULL);
     TEST_ASSERT_FALSE(DerV.ok);
 }

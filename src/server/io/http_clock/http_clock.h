@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -44,7 +44,7 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    uint8_t n;
+    embed_u8 n;
     const char *imf;
 } HttpClockVars;
 
@@ -65,12 +65,12 @@ extern HttpClockVars HttpClockV;
  */
 typedef struct
 {
-    uint8_t n;
+    embed_u8 n;
     const char *imf;
-    void (*const date)(uint8_t *work);
+    void (*const date)(embed_u8 *work);
 } HttpClockNs;
 
-void protocore_http_clock_date(uint8_t *work);
+void protocore_http_clock_date(embed_u8 *work);
 
 /**
  * @brief The bytes this module runs out of, for a caller that holds no borrow of its own.
@@ -79,7 +79,7 @@ void protocore_http_clock_date(uint8_t *work);
  * anywhere along the response path. It forwards this span and the entry carves its region out of
  * it at ::PROTOCORE_HTTP_CLOCK_BORROW's fixed offset.
  */
-uint8_t *protocore_http_clock_span(void);
+embed_u8 *protocore_http_clock_span(void);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `HttpClock.date(work)` resolves to a named function

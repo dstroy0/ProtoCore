@@ -23,19 +23,19 @@
 #include "device_bench.h"
 #include "services/fieldbus/interbus/interbus.h"
 
-static uint8_t interbus_work[16]; // the borrow an entry takes; Interbus never reads it
+static embed_u8 interbus_work[16]; // the borrow an entry takes; Interbus never reads it
 
 void dbench_run(void)
 {
     // A realistic process image: 8 device slices of two 16-bit words each (16 words total). The
     // literal word pattern mirrors the known-good slices exercised by test/test_interbus (0x1111,
     // 0x2222, 0x3333, ...), just widened to a fuller ring so the FCS covers a representative payload.
-    static const uint16_t words[16] = {0x1111, 0x2222, 0x3333, 0x4444, 0x5555, 0x6666, 0x7777, 0x8888,
-                                       0x9999, 0xAAAA, 0xBBBB, 0xCCCC, 0xDDDD, 0xEEEE, 0xF0F0, 0x0F0F};
+    static const embed_u16 words[16] = {0x1111, 0x2222, 0x3333, 0x4444, 0x5555, 0x6666, 0x7777, 0x8888,
+                                        0x9999, 0xAAAA, 0xBBBB, 0xCCCC, 0xDDDD, 0xEEEE, 0xF0F0, 0x0F0F};
     static const embed_word word_count = sizeof(words) / sizeof(words[0]);
 
     // Pre-build a valid frame once so parse() and fcs() bench against a real, spec-conformant frame.
-    static uint8_t frame[2 + 16 * 2 + 2]; // loopback(2) + words(32) + FCS(2) = 36 bytes
+    static embed_u8 frame[2 + 16 * 2 + 2]; // loopback(2) + words(32) + FCS(2) = 36 bytes
     InterbusV.build_args.words = words;
     InterbusV.build_args.word_count = word_count;
     InterbusV.build_args.out = frame;
@@ -43,14 +43,14 @@ void dbench_run(void)
     Interbus.build(interbus_work);
     embed_word frame_len = InterbusV.n;
 
-    static uint8_t buf[64];  // build() output scratch
-    static uint16_t out[32]; // parse() decoded-words scratch
+    static embed_u8 buf[64];  // build() output scratch
+    static embed_u16 out[32]; // parse() decoded-words scratch
 
     for (;;)
     {
         DBENCH_BANNER("interbus");
         volatile embed_word sink = 0;
-        volatile uint16_t sink16 = 0;
+        volatile embed_u16 sink16 = 0;
 
         // Assemble the summation frame (build words -> loopback + big-endian words + FCS).
         InterbusV.build_args.words = words;

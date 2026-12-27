@@ -27,44 +27,44 @@ void tearDown(void)
     protocore_host_xmss_clear(1u);
 }
 
-static uint8_t g_work[PROTOCORE_XMSS_BORROW] __attribute__((aligned(8)));
-static uint8_t g_sig[16384];
-static uint8_t g_pub[128];
+static embed_u8 g_work[PROTOCORE_XMSS_BORROW] __attribute__((aligned(8)));
+static embed_u8 g_sig[16384];
+static embed_u8 g_pub[128];
 
 #define CASES(table_) (sizeof(table_) / sizeof((table_)[0]))
 
 // The reference seed is 0, 1, 2, ... of 3n octets. The reference index is 2^(h - 1) + 5.
-static uint8_t g_seed[96];
+static embed_u8 g_seed[96];
 
-static uint32_t case_oid(const XmssKatCase *kat)
+static embed_u32 case_oid(const XmssKatCase *kat)
 {
-    return (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = kat->pub, .width = MMGR_ENDIAN_32);
+    return (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = kat->pub, .width = MMGR_ENDIAN_32);
 }
 
 // The total height h of a reference case, from its OID (RFC 8391 Tables 2 and 3).
-static uint32_t case_height(const XmssKatCase *kat)
+static embed_u32 case_height(const XmssKatCase *kat)
 {
-    const uint32_t oid = case_oid(kat);
+    const embed_u32 oid = case_oid(kat);
     if (!kat->multi)
     {
-        const uint32_t row = (oid <= 3u) ? oid - 1u : (oid - 13u) % 3u;
+        const embed_u32 row = (oid <= 3u) ? oid - 1u : (oid - 13u) % 3u;
         return (row == 0u) ? 10u : (row == 1u) ? 16u : 20u;
     }
-    const uint32_t row = (oid <= 8u) ? oid - 1u : (oid - 0x21u) % 8u;
+    const embed_u32 row = (oid <= 8u) ? oid - 1u : (oid - 0x21u) % 8u;
     return (row < 2u) ? 20u : (row < 5u) ? 40u : 60u;
 }
 
-static void load_case(uint32_t key, const XmssKatCase *kat, uint64_t index)
+static void load_case(embed_u32 key, const XmssKatCase *kat, embed_u64 index)
 {
-    for (uint32_t at = 0u; at < sizeof(g_seed); at++)
+    for (embed_u32 at = 0u; at < sizeof(g_seed); at++)
     {
-        g_seed[at] = (uint8_t)at;
+        g_seed[at] = (embed_u8)at;
     }
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, protocore_host_xmss_load(key, case_oid(kat), kat->multi ? 1u : 0u, g_seed, index),
                                   kat->name);
 }
 
-static uint64_t reference_index(const XmssKatCase *kat)
+static embed_u64 reference_index(const XmssKatCase *kat)
 {
     return (1ull << (case_height(kat) - 1u)) + 5u;
 }
@@ -104,10 +104,10 @@ void test_each_signature_spends_one_index(void)
 {
     const XmssKatCase *const kat = small_case();
     load_case(0u, kat, 0u);
-    const uint64_t before = Xmss.remaining(0u);
+    const embed_u64 before = Xmss.remaining(0u);
     TEST_ASSERT_TRUE(before == (1ull << 20));
 
-    static uint8_t first[16384];
+    static embed_u8 first[16384];
     embed_word first_len = 0u;
     embed_word sig_len = 0u;
     TEST_ASSERT_TRUE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, first, sizeof(first), &first_len));
@@ -130,7 +130,7 @@ void test_each_signature_spends_one_index(void)
 void test_an_exhausted_key_refuses(void)
 {
     const XmssKatCase *const kat = small_case();
-    const uint64_t last = (1ull << 20) - 1u;
+    const embed_u64 last = (1ull << 20) - 1u;
     load_case(0u, kat, last);
     TEST_ASSERT_TRUE(Xmss.remaining(0u) == 1u);
 
@@ -181,22 +181,22 @@ void test_an_unknown_key_or_short_buffer_refuses(void)
     TEST_ASSERT_FALSE(Xmss.public_key(1u, g_pub, kat->pub_len - 1u, &len, &multi));
 }
 
-// The entries refuse a NULL pointer. They refuse a NULL message only where its length is not zero.
+// The entries refuse a EMBED_NULL pointer. They refuse a EMBED_NULL message only where its length is not zero.
 void test_missing_pointers_fail(void)
 {
     const XmssKatCase *const kat = small_case();
     load_case(0u, kat, 0u);
     embed_word len = 0u;
     embed_bool multi = EMBED_FALSE;
-    TEST_ASSERT_FALSE(Xmss.sign(NULL, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &len));
-    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, NULL, kat->msg_len, g_sig, sizeof(g_sig), &len));
-    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, NULL, sizeof(g_sig), &len));
-    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), NULL));
-    TEST_ASSERT_FALSE(Xmss.public_key(0u, NULL, sizeof(g_pub), &len, &multi));
-    TEST_ASSERT_FALSE(Xmss.public_key(0u, g_pub, sizeof(g_pub), NULL, &multi));
-    TEST_ASSERT_FALSE(Xmss.public_key(0u, g_pub, sizeof(g_pub), &len, NULL));
+    TEST_ASSERT_FALSE(Xmss.sign(EMBED_NULL, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &len));
+    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, EMBED_NULL, kat->msg_len, g_sig, sizeof(g_sig), &len));
+    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, EMBED_NULL, sizeof(g_sig), &len));
+    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), EMBED_NULL));
+    TEST_ASSERT_FALSE(Xmss.public_key(0u, EMBED_NULL, sizeof(g_pub), &len, &multi));
+    TEST_ASSERT_FALSE(Xmss.public_key(0u, g_pub, sizeof(g_pub), EMBED_NULL, &multi));
+    TEST_ASSERT_FALSE(Xmss.public_key(0u, g_pub, sizeof(g_pub), &len, EMBED_NULL));
     TEST_ASSERT_TRUE(protocore_host_xmss_index(0u) == 0u);
 
     // An empty message is a message.
-    TEST_ASSERT_TRUE(Xmss.sign(g_work, 0u, NULL, 0u, g_sig, sizeof(g_sig), &len));
+    TEST_ASSERT_TRUE(Xmss.sign(g_work, 0u, EMBED_NULL, 0u, g_sig, sizeof(g_sig), &len));
 }

@@ -50,7 +50,7 @@ void tearDown(void)
 
 static void assert_field(const HaasMdcResp *r, embed_word idx, const char *want)
 {
-    const char *p = NULL;
+    const char *p = EMBED_NULL;
     embed_word l = 0;
     TEST_ASSERT_TRUE_MESSAGE(protocore_haas_mdc_field(r, idx, &p, &l), want);
     TEST_ASSERT_EQUAL_size_t_MESSAGE(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), l,
@@ -92,19 +92,19 @@ static const HaasMdcResp *framed(const char *payload)
 // ```
 void test_query_numbers_match_the_published_table(void)
 {
-    TEST_ASSERT_EQUAL_UINT16(100u, (uint16_t)HAAS_Q_SERIAL);
-    TEST_ASSERT_EQUAL_UINT16(101u, (uint16_t)HAAS_Q_SOFTWARE);
-    TEST_ASSERT_EQUAL_UINT16(102u, (uint16_t)HAAS_Q_MODEL);
-    TEST_ASSERT_EQUAL_UINT16(104u, (uint16_t)HAAS_Q_MODE);
-    TEST_ASSERT_EQUAL_UINT16(200u, (uint16_t)HAAS_Q_TOOL_CHANGES);
-    TEST_ASSERT_EQUAL_UINT16(201u, (uint16_t)HAAS_Q_TOOL_IN_USE);
-    TEST_ASSERT_EQUAL_UINT16(300u, (uint16_t)HAAS_Q_POWERON_TIME);
-    TEST_ASSERT_EQUAL_UINT16(301u, (uint16_t)HAAS_Q_CUTTING_TIME);
-    TEST_ASSERT_EQUAL_UINT16(303u, (uint16_t)HAAS_Q_LAST_CYCLE);
-    TEST_ASSERT_EQUAL_UINT16(304u, (uint16_t)HAAS_Q_PREV_CYCLE);
-    TEST_ASSERT_EQUAL_UINT16(402u, (uint16_t)HAAS_Q_M30_COUNTER_1);
-    TEST_ASSERT_EQUAL_UINT16(403u, (uint16_t)HAAS_Q_M30_COUNTER_2);
-    TEST_ASSERT_EQUAL_UINT16(500u, (uint16_t)HAAS_Q_PROGRAM_STATUS);
+    TEST_ASSERT_EQUAL_UINT16(100u, (embed_u16)HAAS_Q_SERIAL);
+    TEST_ASSERT_EQUAL_UINT16(101u, (embed_u16)HAAS_Q_SOFTWARE);
+    TEST_ASSERT_EQUAL_UINT16(102u, (embed_u16)HAAS_Q_MODEL);
+    TEST_ASSERT_EQUAL_UINT16(104u, (embed_u16)HAAS_Q_MODE);
+    TEST_ASSERT_EQUAL_UINT16(200u, (embed_u16)HAAS_Q_TOOL_CHANGES);
+    TEST_ASSERT_EQUAL_UINT16(201u, (embed_u16)HAAS_Q_TOOL_IN_USE);
+    TEST_ASSERT_EQUAL_UINT16(300u, (embed_u16)HAAS_Q_POWERON_TIME);
+    TEST_ASSERT_EQUAL_UINT16(301u, (embed_u16)HAAS_Q_CUTTING_TIME);
+    TEST_ASSERT_EQUAL_UINT16(303u, (embed_u16)HAAS_Q_LAST_CYCLE);
+    TEST_ASSERT_EQUAL_UINT16(304u, (embed_u16)HAAS_Q_PREV_CYCLE);
+    TEST_ASSERT_EQUAL_UINT16(402u, (embed_u16)HAAS_Q_M30_COUNTER_1);
+    TEST_ASSERT_EQUAL_UINT16(403u, (embed_u16)HAAS_Q_M30_COUNTER_2);
+    TEST_ASSERT_EQUAL_UINT16(500u, (embed_u16)HAAS_Q_PROGRAM_STATUS);
 }
 
 // [NGC] Query Format: the correct query format is ?Q###, where ### is the query number. The table writes the lines in
@@ -164,7 +164,7 @@ void test_numbered_query_is_terminated_with_a_new_line(void)
     char buf[32];
     embed_word n = protocore_haas_mdc_build_q(buf, sizeof(buf), HAAS_Q_SERIAL);
     TEST_ASSERT_TRUE(n >= 6u);
-    TEST_ASSERT_EQUAL_HEX8(0x0Au, (uint8_t)buf[n - 1u]);
+    TEST_ASSERT_EQUAL_HEX8(0x0Au, (embed_u8)buf[n - 1u]);
 }
 
 // The same sentence governs the ?Q600 line: it is a query in the ?Q### family.
@@ -173,16 +173,16 @@ void test_macro_query_is_terminated_with_a_new_line(void)
     char buf[32];
     embed_word n = protocore_haas_mdc_build_var(buf, sizeof(buf), 100);
     TEST_ASSERT_TRUE(n >= 10u);
-    TEST_ASSERT_EQUAL_HEX8(0x0Au, (uint8_t)buf[n - 1u]);
+    TEST_ASSERT_EQUAL_HEX8(0x0Au, (embed_u8)buf[n - 1u]);
 }
 
 // [S143] output format: "<STX><CSV response><ETB><CR/LF><0x3E>", with "STX = 0x02 (ctrl-B); ETB = 0x17 (ctrl-W)", and
 // 0x3E as the last octet.
 void test_setting143_frame_bytes(void)
 {
-    TEST_ASSERT_EQUAL_HEX8(0x02u, (uint8_t)PROTOCORE_HAAS_MDC_STX);
-    TEST_ASSERT_EQUAL_HEX8(0x17u, (uint8_t)PROTOCORE_HAAS_MDC_ETB);
-    TEST_ASSERT_EQUAL_HEX8(0x3Eu, (uint8_t)PROTOCORE_HAAS_MDC_PROMPT);
+    TEST_ASSERT_EQUAL_HEX8(0x02u, (embed_u8)PROTOCORE_HAAS_MDC_STX);
+    TEST_ASSERT_EQUAL_HEX8(0x17u, (embed_u8)PROTOCORE_HAAS_MDC_ETB);
+    TEST_ASSERT_EQUAL_HEX8(0x3Eu, (embed_u8)PROTOCORE_HAAS_MDC_PROMPT);
 }
 
 // The Example Response column of the [NGC] "Data Collection Queries and Commands Table", verbatim. The [NGC] Response
@@ -218,7 +218,7 @@ void test_published_example_responses_split_on_the_commas(void)
         assert_field(r, 0, ROW[i].name);
         assert_field(r, 1, ROW[i].value);
 
-        const char *p = NULL;
+        const char *p = EMBED_NULL;
         embed_word l = 0;
         TEST_ASSERT_TRUE_MESSAGE(protocore_haas_mdc_value(r, &p, &l), ROW[i].payload);
         assert_slice(p, l, ROW[i].value);
@@ -266,7 +266,7 @@ void test_unknown_is_the_unrecognized_request_reply(void)
     const HaasMdcResp *r = framed("UNKNOWN");
     TEST_ASSERT_TRUE(protocore_haas_mdc_is_error(r));
     TEST_ASSERT_EQUAL_UINT8(1u, r->n_fields);
-    TEST_ASSERT_FALSE(protocore_haas_mdc_value(r, NULL, NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_value(r, EMBED_NULL, EMBED_NULL));
 
     TEST_ASSERT_FALSE(protocore_haas_mdc_is_error(framed("SERIAL NUMBER, 1234567")));
     TEST_ASSERT_FALSE(protocore_haas_mdc_is_error(framed("UNKNOWNS, 1")));
@@ -323,7 +323,7 @@ void test_incomplete_frame_is_refused(void)
     static const char NO_STX[] = "SERIAL NUMBER, 1234567\x17\r\n>";
     TEST_ASSERT_FALSE(protocore_haas_mdc_parse(NO_ETB, sizeof(NO_ETB) - 1u, &r));
     TEST_ASSERT_FALSE(protocore_haas_mdc_parse(NO_STX, sizeof(NO_STX) - 1u, &r));
-    TEST_ASSERT_FALSE(protocore_haas_mdc_parse(NULL, 4u, &r));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse(EMBED_NULL, 4u, &r));
 }
 
 // Property: the codec reports a parts field that is not a decimal number as absent, and not as zero parts. It does not
@@ -344,8 +344,8 @@ void test_q500_refuses_a_non_numeric_parts_field(void)
 // refuses a variable field that is not a decimal number.
 void test_macro_row_with_a_variable_number_decodes(void)
 {
-    uint32_t var = 0;
-    const char *value = NULL;
+    embed_u32 var = 0;
+    const char *value = EMBED_NULL;
     embed_word value_len = 0;
     const HaasMdcResp *r = framed("MACRO, 100, 1.000000");
     TEST_ASSERT_TRUE(protocore_haas_mdc_parse_macro(r, &var, &value, &value_len));
@@ -363,7 +363,7 @@ void test_dprnt_line_is_unframed_text(void)
     static const char LINE[] = "\x12"
                                "TOOL 5 LIFE 87"
                                "\r\n\x14";
-    const char *text = NULL;
+    const char *text = EMBED_NULL;
     embed_word len = 0;
     TEST_ASSERT_TRUE(protocore_haas_mdc_dprnt_line(LINE, sizeof(LINE) - 1u, &text, &len));
     assert_slice(text, len, "TOOL 5 LIFE 87");
@@ -383,7 +383,7 @@ void test_dprnt_line_is_unframed_text(void)
 void test_dprnt_keeps_interior_spaces(void)
 {
     static const char LINE[] = "X 12.5  Y 3.0\r\n";
-    const char *text = NULL;
+    const char *text = EMBED_NULL;
     embed_word len = 0;
     TEST_ASSERT_TRUE(protocore_haas_mdc_dprnt_line(LINE, sizeof(LINE) - 1u, &text, &len));
     assert_slice(text, len, "X 12.5  Y 3.0");
@@ -398,10 +398,10 @@ void test_field_table_is_bounded(void)
                                 "\x17";
     HaasMdcResp r;
     TEST_ASSERT_TRUE(protocore_haas_mdc_parse(FRAME, sizeof(FRAME) - 1u, &r));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)PROTOCORE_HAAS_MDC_MAX_FIELDS, r.n_fields);
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)PROTOCORE_HAAS_MDC_MAX_FIELDS, r.n_fields);
     assert_field(&r, 0, "1");
     assert_field(&r, PROTOCORE_HAAS_MDC_MAX_FIELDS - 1u, "8");
-    TEST_ASSERT_FALSE(protocore_haas_mdc_field(&r, PROTOCORE_HAAS_MDC_MAX_FIELDS, NULL, NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_field(&r, PROTOCORE_HAAS_MDC_MAX_FIELDS, EMBED_NULL, EMBED_NULL));
 }
 
 // Property: a builder that cannot write the whole line writes none of it. Half a query is a
@@ -411,7 +411,7 @@ void test_builders_refuse_a_short_buffer(void)
     char buf[8];
     TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_q(buf, 6, HAAS_Q_SERIAL));
     TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_var(buf, sizeof(buf), 100));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_q(NULL, sizeof(buf), HAAS_Q_SERIAL));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_q(EMBED_NULL, sizeof(buf), HAAS_Q_SERIAL));
     TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_q(buf, 0, HAAS_Q_SERIAL));
 }
 
@@ -429,7 +429,7 @@ void test_a_frame_with_no_complete_payload_is_refused(void)
         TEST_ASSERT_FALSE_MESSAGE(protocore_haas_mdc_parse(FRAME[i], len, &r), FRAME[i]);
         TEST_ASSERT_EQUAL_UINT8(0u, r.n_fields);
     }
-    TEST_ASSERT_FALSE(protocore_haas_mdc_parse(">A\r\n", 4u, NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse(">A\r\n", 4u, EMBED_NULL));
 
     // A line feed alone ends an Ethernet reply also, and an empty field stays a field.
     TEST_ASSERT_TRUE(protocore_haas_mdc_parse(">MODE,,\n", 8u, &r));
@@ -443,14 +443,14 @@ void test_a_frame_with_no_complete_payload_is_refused(void)
 void test_a_number_past_32_bits_is_refused(void)
 {
     HaasMdcStatus st;
-    uint32_t var = 0;
+    embed_u32 var = 0;
     TEST_ASSERT_TRUE(protocore_haas_mdc_parse_status(framed("PROGRAM, MDI, IDLE, PARTS, 4294967295"), &st));
     TEST_ASSERT_TRUE(st.parts_valid);
     TEST_ASSERT_EQUAL_UINT32(4294967295u, st.parts);
     TEST_ASSERT_TRUE(protocore_haas_mdc_parse_status(framed("PROGRAM, MDI, IDLE, PARTS, 4294967296"), &st));
     TEST_ASSERT_FALSE(st.parts_valid);
-    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_macro(framed("MACRO, 42949672950, 1"), &var, NULL, NULL));
-    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_macro(framed("MACRO, , 1"), &var, NULL, NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_macro(framed("MACRO, 42949672950, 1"), &var, EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_macro(framed("MACRO, , 1"), &var, EMBED_NULL, EMBED_NULL));
 }
 
 // A reply with fewer fields than its form has gives what is there. An absent operand gives false.
@@ -467,19 +467,19 @@ void test_short_replies_and_absent_operands(void)
     TEST_ASSERT_FALSE(protocore_haas_mdc_parse_status(framed("PROGRAM, MDI"), &st));
     TEST_ASSERT_FALSE(protocore_haas_mdc_parse_status(framed("PROGRAMS, MDI, IDLE"), &st));
     TEST_ASSERT_FALSE(protocore_haas_mdc_parse_status(&none, &st));
-    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_status(&none, NULL));
-    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_status(NULL, &st));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_status(&none, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_status(EMBED_NULL, &st));
 
-    TEST_ASSERT_TRUE(protocore_haas_mdc_parse_macro(framed("MACRO, 100, 1.0"), NULL, NULL, NULL));
-    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_macro(framed("MACRO, 0.0"), NULL, NULL, NULL));
-    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_macro(framed("MODEL, 100, 1.0"), NULL, NULL, NULL));
-    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_macro(NULL, NULL, NULL, NULL));
+    TEST_ASSERT_TRUE(protocore_haas_mdc_parse_macro(framed("MACRO, 100, 1.0"), EMBED_NULL, EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_macro(framed("MACRO, 0.0"), EMBED_NULL, EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_macro(framed("MODEL, 100, 1.0"), EMBED_NULL, EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_macro(EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL));
 
-    TEST_ASSERT_TRUE(protocore_haas_mdc_field(framed("MODE, ZERO"), 0u, NULL, NULL));
-    TEST_ASSERT_FALSE(protocore_haas_mdc_field(NULL, 0u, NULL, NULL));
-    TEST_ASSERT_FALSE(protocore_haas_mdc_is_error(NULL));
-    TEST_ASSERT_TRUE(protocore_haas_mdc_dprnt_line("A\r", 2u, NULL, NULL));
-    TEST_ASSERT_FALSE(protocore_haas_mdc_dprnt_line(NULL, 2u, NULL, NULL));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_var(NULL, sizeof(buf), 1u));
+    TEST_ASSERT_TRUE(protocore_haas_mdc_field(framed("MODE, ZERO"), 0u, EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_field(EMBED_NULL, 0u, EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_is_error(EMBED_NULL));
+    TEST_ASSERT_TRUE(protocore_haas_mdc_dprnt_line("A\r", 2u, EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_dprnt_line(EMBED_NULL, 2u, EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_var(EMBED_NULL, sizeof(buf), 1u));
     TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_var(buf, 0u, 1u));
 }

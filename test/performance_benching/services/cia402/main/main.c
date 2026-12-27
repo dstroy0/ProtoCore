@@ -21,13 +21,13 @@
 #include "services/fieldbus/canopen/canopen.h"
 #include "services/fieldbus/cia402/cia402.h"
 
-static uint8_t cia402_work[16]; // the borrow an entry takes; Cia402 never reads it
+static embed_u8 cia402_work[16]; // the borrow an entry takes; Cia402 never reads it
 
 void dbench_run(void)
 {
     // Statusword 0x0637: Operation Enabled (mask 0x6F == 0x27) plus remote + target-reached high
     // bits, per test_cia402.cpp's test_state_decode_ignores_high_bits / test_sdo_get_roundtrip.
-    const uint16_t sw_op_enabled = 0x0637;
+    const embed_u16 sw_op_enabled = 0x0637;
 
     // Crafted SDO server upload response (0x580 + node 7): expedited, 2 data octets (cmd 0x4B),
     // Statusword index 0x6041, value 0x0637 LE - mirrors test_cia402.cpp's test_sdo_get_roundtrip.
@@ -47,24 +47,24 @@ void dbench_run(void)
 
     // Cyclic TPDO payload = Statusword (u16 LE) + Actual (i32 LE), 6 octets, from
     // test_cia402.cpp's test_pdo_pack_unpack (status 0x0637, actual -12345).
-    static const uint8_t tpdo[6] = {0x37, 0x06, 0xC7, 0xCF, 0xFF, 0xFF};
-    static uint8_t pdo_out[6];
-    static uint16_t sdo_val = 0;
-    static uint16_t pdo_sw = 0;
-    static int32_t pdo_actual = 0;
+    static const embed_u8 tpdo[6] = {0x37, 0x06, 0xC7, 0xCF, 0xFF, 0xFF};
+    static embed_u8 pdo_out[6];
+    static embed_u16 sdo_val = 0;
+    static embed_u16 pdo_sw = 0;
+    static embed_i32 pdo_actual = 0;
 
     for (;;)
     {
         DBENCH_BANNER("cia402");
 
-        volatile uint8_t sink8 = 0;
-        volatile uint16_t sink16 = 0;
+        volatile embed_u8 sink8 = 0;
+        volatile embed_u16 sink16 = 0;
         volatile embed_word sinksz = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
         CanFrame f = {0};
 
         Cia402V.state_args.statusword = sw_op_enabled;
-        DBENCH_OP("Cia402.state", 200000, sink8 += (uint8_t)(Cia402.state(cia402_work), Cia402V.value));
+        DBENCH_OP("Cia402.state", 200000, sink8 += (embed_u8)(Cia402.state(cia402_work), Cia402V.value));
         Cia402V.enable_sequence_args.state = CIA402_STATE_SWITCHED_ON;
         DBENCH_OP("Cia402.enable_sequence", 200000, sink16 += (Cia402.enable_sequence(cia402_work), Cia402V.u16));
         Cia402V.sdo_set_controlword_args.out = &f;

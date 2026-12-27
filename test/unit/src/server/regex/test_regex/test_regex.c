@@ -13,7 +13,7 @@
 
 static embed_bool g_called;
 
-static void h_ok(uint8_t slot, HttpReq *req)
+static void h_ok(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     g_called = EMBED_TRUE;
@@ -26,7 +26,7 @@ void setUp()
     for (int i = 0; i < MAX_CONNS; i++)
     {
         conn_pool[i] = (TcpConn){0};
-        conn_pool[i].id = (uint8_t)i;
+        conn_pool[i].id = (embed_u8)i;
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_ACTIVE);
         conn_pool[i].proto = PROTO_HTTP;
@@ -61,9 +61,9 @@ static embed_bool hit(const char *method, const char *path)
         numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
         .spec =
             (const mmgr_field[]){MMGR_STR,
-                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "},
+                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" ") - 1u), " "},
                                  MMGR_STR,
-                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" HTTP/1.1\r\n\r\n") - 1u), " HTTP/1.1\r\n\r\n"},
+                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" HTTP/1.1\r\n\r\n") - 1u), " HTTP/1.1\r\n\r\n"},
                                  MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path))}, .nvals = 2u));
     push_str(0, req);

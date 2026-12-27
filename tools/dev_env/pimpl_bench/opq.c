@@ -4,12 +4,12 @@
 // Bulk backing, split from the hot state so a sweep over RtInternal does not stride a ring.
 struct RtStorage
 {
-    uint8_t buf[RT_CAP];
+    embed_u8 buf[RT_CAP];
 };
 
 struct RtInternal
 {
-    uint8_t id;
+    embed_u8 id;
     embed_word head;
     embed_word tail;
     struct RtStorage *store;
@@ -23,12 +23,12 @@ __attribute__((constructor)) static void rt_bind(void)
 {
     for (unsigned i = 0; i < RT_SLOTS; i++)
     {
-        s_internal[i].id = (uint8_t)i;
+        s_internal[i].id = (embed_u8)i;
         s_internal[i].store = &s_storage[i];
     }
 }
 
-embed_word rt_available(uint8_t slot)
+embed_word rt_available(embed_u8 slot)
 {
     const struct RtInternal *restrict c = &s_internal[slot];
     embed_word h = __atomic_load_n(&c->head, __ATOMIC_ACQUIRE);
@@ -36,7 +36,7 @@ embed_word rt_available(uint8_t slot)
     return (h - t) & (RT_CAP - 1u);
 }
 
-int rt_read_byte(uint8_t slot, uint8_t *out)
+int rt_read_byte(embed_u8 slot, embed_u8 *out)
 {
     struct RtInternal *restrict c = &s_internal[slot];
     embed_word t = __atomic_load_n(&c->tail, __ATOMIC_ACQUIRE);
@@ -49,7 +49,7 @@ int rt_read_byte(uint8_t slot, uint8_t *out)
     return 1;
 }
 
-void rt_produce(uint8_t slot, const uint8_t *src, embed_word n)
+void rt_produce(embed_u8 slot, const embed_u8 *src, embed_word n)
 {
     struct RtInternal *restrict c = &s_internal[slot];
     embed_word h = __atomic_load_n(&c->head, __ATOMIC_ACQUIRE);

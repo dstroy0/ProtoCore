@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -6,43 +6,43 @@
 
 #include <unity.h>
 
-static uint8_t cc1101_work[16]; // the borrow an entry takes; Cc1101 never reads it
+static embed_u8 cc1101_work[16]; // the borrow an entry takes; Cc1101 never reads it
 
 typedef struct
 {
-    uint8_t reg[0x30];
-    uint8_t version;
-    uint8_t rssi_raw;
-    uint8_t state;
-    uint8_t txfifo[66];
-    uint8_t txlen;
-    uint8_t rxfifo[70];
-    uint8_t rxcount;
-    uint8_t rxread;
-    uint8_t last_strobe;
+    embed_u8 reg[0x30];
+    embed_u8 version;
+    embed_u8 rssi_raw;
+    embed_u8 state;
+    embed_u8 txfifo[66];
+    embed_u8 txlen;
+    embed_u8 rxfifo[70];
+    embed_u8 rxcount;
+    embed_u8 rxread;
+    embed_u8 last_strobe;
 } MockCC;
 static MockCC g;
 
-static void mock_spi(const uint8_t *tx, uint8_t *rx, uint8_t len, void *)
+static void mock_spi(const embed_u8 *tx, embed_u8 *rx, embed_u8 len, void *)
 {
-    uint8_t hdr = tx[0];
+    embed_u8 hdr = tx[0];
     embed_bool read = (hdr & 0x80) != 0;
     embed_bool burst = (hdr & 0x40) != 0;
-    uint8_t addr = hdr & 0x3F;
-    rx[0] = (uint8_t)((g.state << 4) | (g.rxcount & 0x0F));
+    embed_u8 addr = hdr & 0x3F;
+    rx[0] = (embed_u8)((g.state << 4) | (g.rxcount & 0x0F));
 
     if (addr <= 0x2E)
     {
         if (read)
         {
-            for (uint8_t i = 1; i < len; i++)
+            for (embed_u8 i = 1; i < len; i++)
             {
                 rx[i] = g.reg[(addr + (burst ? i - 1 : 0)) & 0x2F];
             }
         }
         else
         {
-            for (uint8_t i = 1; i < len; i++)
+            for (embed_u8 i = 1; i < len; i++)
             {
                 g.reg[(addr + (burst ? i - 1 : 0)) & 0x2F] = tx[i];
             }
@@ -52,7 +52,7 @@ static void mock_spi(const uint8_t *tx, uint8_t *rx, uint8_t len, void *)
     {
         if (read && burst)
         {
-            uint8_t v = 0;
+            embed_u8 v = 0;
             if (addr == 0x31)
             {
                 v = g.version;
@@ -99,15 +99,15 @@ static void mock_spi(const uint8_t *tx, uint8_t *rx, uint8_t len, void *)
     {
         if (read)
         {
-            for (uint8_t i = 1; i < len; i++)
+            for (embed_u8 i = 1; i < len; i++)
             {
                 rx[i] = g.rxfifo[g.rxread++];
             }
         }
         else
         {
-            g.txlen = (uint8_t)(len - 1);
-            for (uint8_t i = 1; i < len; i++)
+            g.txlen = (embed_u8)(len - 1);
+            for (embed_u8 i = 1; i < len; i++)
             {
                 g.txfifo[i - 1] = tx[i];
             }
@@ -115,8 +115,8 @@ static void mock_spi(const uint8_t *tx, uint8_t *rx, uint8_t len, void *)
     }
 }
 
-static protocore_cc1101_bus g_bus = {mock_spi, NULL};
-static protocore_cc1101_bus g_bus_no_spi = {NULL, NULL};
+static protocore_cc1101_bus g_bus = {mock_spi, EMBED_NULL};
+static protocore_cc1101_bus g_bus_no_spi = {EMBED_NULL, EMBED_NULL};
 
 static const protocore_cc1101_reg REGS[] = {{0x00, 0x29}, {0x08, 0x05}};
 
@@ -131,7 +131,7 @@ static protocore_cc1101_config default_cfg()
 
 void setUp()
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g), .val = (uint8_t)(0), .bytes = (sizeof(g)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g), .val = (embed_u8)(0), .bytes = (sizeof(g)));
     g.version = 0x14;
 }
 void tearDown()
@@ -162,7 +162,7 @@ void test_init_fails_when_absent(void)
 
 void test_send_writes_fifo_and_strobes_tx(void)
 {
-    const uint8_t data[3] = {0xAA, 0xBB, 0xCC};
+    const embed_u8 data[3] = {0xAA, 0xBB, 0xCC};
     embed_bool cc1101_ok = Cc1101.send(cc1101_work, &g_bus, data, 3);
     TEST_ASSERT_TRUE(cc1101_ok);
     TEST_ASSERT_EQUAL_UINT8(4, g.txlen);
@@ -174,10 +174,10 @@ void test_send_writes_fifo_and_strobes_tx(void)
 
 void test_send_rejects_bad_len(void)
 {
-    const uint8_t d[1] = {0};
+    const embed_u8 d[1] = {0};
     embed_bool cc1101_ok = Cc1101.send(cc1101_work, &g_bus, d, 0);
     TEST_ASSERT_FALSE(cc1101_ok);
-    uint8_t big[64] = {0};
+    embed_u8 big[64] = {0};
     cc1101_ok = Cc1101.send(cc1101_work, &g_bus, big, 64);
     TEST_ASSERT_FALSE(cc1101_ok);
 }
@@ -202,15 +202,15 @@ void test_set_rx(void)
 void test_recv_reads_packet_and_rssi(void)
 {
 
-    uint8_t payload[3] = {0x11, 0x22, 0x33};
+    embed_u8 payload[3] = {0x11, 0x22, 0x33};
     g.rxfifo[0] = 3;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g.rxfifo + 1), .src = (payload), .bytes = (3));
     g.rxfifo[4] = 0x50;
     g.rxfifo[5] = 0x80;
     g.rxcount = 6;
     g.rxread = 0;
-    uint8_t buf[16];
-    int16_t rssi = 0;
+    embed_u8 buf[16];
+    embed_i16 rssi = 0;
     int cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, sizeof(buf), &rssi);
     int n = cc1101_n;
     TEST_ASSERT_EQUAL_INT(3, n);
@@ -221,8 +221,8 @@ void test_recv_reads_packet_and_rssi(void)
 void test_recv_empty(void)
 {
     g.rxcount = 0;
-    uint8_t buf[16];
-    int cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, sizeof(buf), NULL);
+    embed_u8 buf[16];
+    int cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, sizeof(buf), EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(-1, cc1101_n);
 }
 
@@ -231,14 +231,14 @@ void test_recv_truncates(void)
     g.rxfifo[0] = 4;
     for (int i = 0; i < 4; i++)
     {
-        g.rxfifo[1 + i] = (uint8_t)(0x60 + i);
+        g.rxfifo[1 + i] = (embed_u8)(0x60 + i);
     }
     g.rxfifo[5] = 0x40;
     g.rxfifo[6] = 0x80;
     g.rxcount = 7;
     g.rxread = 0;
-    uint8_t buf[2];
-    int cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, sizeof(buf), NULL);
+    embed_u8 buf[2];
+    int cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, sizeof(buf), EMBED_NULL);
     int n = cc1101_n;
     TEST_ASSERT_EQUAL_INT(2, n);
     TEST_ASSERT_EQUAL_HEX8(0x60, buf[0]);
@@ -248,7 +248,7 @@ void test_recv_truncates(void)
 void test_rssi_decode(void)
 {
 
-    int16_t cc1101_value = Cc1101.rssi_dbm(cc1101_work, 0x50);
+    embed_i16 cc1101_value = Cc1101.rssi_dbm(cc1101_work, 0x50);
     TEST_ASSERT_EQUAL_INT16(-34, cc1101_value);
     cc1101_value = Cc1101.rssi_dbm(cc1101_work, 0x00);
     TEST_ASSERT_EQUAL_INT16(-74, cc1101_value);
@@ -258,10 +258,10 @@ void test_rssi_decode(void)
 
 void test_send_guard_subconditions()
 {
-    uint8_t data[8] = {0};
-    embed_bool cc1101_ok = Cc1101.send(cc1101_work, NULL, data, 8);
+    embed_u8 data[8] = {0};
+    embed_bool cc1101_ok = Cc1101.send(cc1101_work, EMBED_NULL, data, 8);
     TEST_ASSERT_FALSE(cc1101_ok);
-    cc1101_ok = Cc1101.send(cc1101_work, &g_bus, NULL, 8);
+    cc1101_ok = Cc1101.send(cc1101_work, &g_bus, EMBED_NULL, 8);
     TEST_ASSERT_FALSE(cc1101_ok);
     cc1101_ok = Cc1101.send(cc1101_work, &g_bus, data, 0);
     TEST_ASSERT_FALSE(cc1101_ok);
@@ -274,18 +274,18 @@ void test_send_guard_subconditions()
 void test_init_null_args(void)
 {
     protocore_cc1101_config c = default_cfg();
-    embed_bool cc1101_ok = Cc1101.init(cc1101_work, NULL, &c);
+    embed_bool cc1101_ok = Cc1101.init(cc1101_work, EMBED_NULL, &c);
     TEST_ASSERT_FALSE(cc1101_ok);
     cc1101_ok = Cc1101.init(cc1101_work, &g_bus_no_spi, &c);
     TEST_ASSERT_FALSE(cc1101_ok);
-    cc1101_ok = Cc1101.init(cc1101_work, &g_bus, NULL);
+    cc1101_ok = Cc1101.init(cc1101_work, &g_bus, EMBED_NULL);
     TEST_ASSERT_FALSE(cc1101_ok);
 }
 
 void test_init_no_regs(void)
 {
     protocore_cc1101_config c = {0};
-    c.regs = NULL;
+    c.regs = EMBED_NULL;
     c.nregs = 2;
     c.channel = 7;
     embed_bool cc1101_ok = Cc1101.init(cc1101_work, &g_bus, &c);
@@ -295,7 +295,7 @@ void test_init_no_regs(void)
 
 void test_tx_done_null_args(void)
 {
-    embed_bool cc1101_ok = Cc1101.tx_done(cc1101_work, NULL);
+    embed_bool cc1101_ok = Cc1101.tx_done(cc1101_work, EMBED_NULL);
     TEST_ASSERT_FALSE(cc1101_ok);
     cc1101_ok = Cc1101.tx_done(cc1101_work, &g_bus_no_spi);
     TEST_ASSERT_FALSE(cc1101_ok);
@@ -304,32 +304,32 @@ void test_tx_done_null_args(void)
 void test_set_rx_null_args(void)
 {
     g.last_strobe = 0xEE;
-    Cc1101.set_rx(cc1101_work, NULL);
+    Cc1101.set_rx(cc1101_work, EMBED_NULL);
     Cc1101.set_rx(cc1101_work, &g_bus_no_spi);
     TEST_ASSERT_EQUAL_HEX8(0xEE, g.last_strobe);
 }
 
 void test_recv_null_args(void)
 {
-    uint8_t buf[16];
-    int16_t rssi = 0;
-    int cc1101_n = Cc1101.recv(cc1101_work, NULL, buf, sizeof(buf), &rssi);
+    embed_u8 buf[16];
+    embed_i16 rssi = 0;
+    int cc1101_n = Cc1101.recv(cc1101_work, EMBED_NULL, buf, sizeof(buf), &rssi);
     TEST_ASSERT_EQUAL_INT(-1, cc1101_n);
     cc1101_n = Cc1101.recv(cc1101_work, &g_bus_no_spi, buf, sizeof(buf), &rssi);
     TEST_ASSERT_EQUAL_INT(-1, cc1101_n);
-    cc1101_n = Cc1101.recv(cc1101_work, &g_bus, NULL, sizeof(buf), &rssi);
+    cc1101_n = Cc1101.recv(cc1101_work, &g_bus, EMBED_NULL, sizeof(buf), &rssi);
     TEST_ASSERT_EQUAL_INT(-1, cc1101_n);
 }
 
 void test_recv_bad_length(void)
 {
-    uint8_t buf[16];
+    embed_u8 buf[16];
 
     g.rxfifo[0] = 0;
     g.rxcount = 1;
     g.rxread = 0;
     g.last_strobe = 0;
-    int cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, sizeof(buf), NULL);
+    int cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, sizeof(buf), EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(-1, cc1101_n);
     TEST_ASSERT_EQUAL_HEX8(0x3A, g.last_strobe);
 
@@ -337,14 +337,14 @@ void test_recv_bad_length(void)
     g.rxcount = 5;
     g.rxread = 0;
     g.last_strobe = 0;
-    cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, sizeof(buf), NULL);
+    cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, sizeof(buf), EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(-1, cc1101_n);
     TEST_ASSERT_EQUAL_HEX8(0x3A, g.last_strobe);
 }
 
 void test_send_null_spi(void)
 {
-    const uint8_t data[8] = {0};
+    const embed_u8 data[8] = {0};
     embed_bool cc1101_ok = Cc1101.send(cc1101_work, &g_bus_no_spi, data, 8);
     TEST_ASSERT_FALSE(cc1101_ok);
 }

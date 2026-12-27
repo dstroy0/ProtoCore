@@ -12,11 +12,11 @@
 #include <unity.h>
 
 static EMBED_ALIGN(8) RsnLink s_link;
-static uint8_t s_pmk[PROTOCORE_RSN_PMK_LEN];
-static uint8_t s_frame[512];
-static uint8_t s_other_nonce[PROTOCORE_RSN_NONCE_LEN];
+static embed_u8 s_pmk[PROTOCORE_RSN_PMK_LEN];
+static embed_u8 s_frame[512];
+static embed_u8 s_other_nonce[PROTOCORE_RSN_NONCE_LEN];
 
-static void copy(uint8_t *to, const uint8_t *from, embed_word len)
+static void copy(embed_u8 *to, const embed_u8 *from, embed_word len)
 {
     for (embed_word at = 0u; at < len; at++)
     {
@@ -24,7 +24,7 @@ static void copy(uint8_t *to, const uint8_t *from, embed_word len)
     }
 }
 
-static embed_bool begin_with(const uint8_t *element, embed_word len)
+static embed_bool begin_with(const embed_u8 *element, embed_word len)
 {
     const RsnBegin facts = {.pmk = RSN_V_PMK,
                             .station = RSN_V_STATION,
@@ -66,22 +66,22 @@ static void join(void)
 // IEEE Std 802.11-2020 sec J.4.2 publishes these three.
 void test_the_published_passwords_give_their_keys(void)
 {
-    static const uint8_t first[PROTOCORE_RSN_PMK_LEN] = {
+    static const embed_u8 first[PROTOCORE_RSN_PMK_LEN] = {
         0xF4, 0x2C, 0x6F, 0xC5, 0x2D, 0xF0, 0xEB, 0xEF, 0x9E, 0xBB, 0x4B, 0x90, 0xB3, 0x8A, 0x5F, 0x90,
         0x2E, 0x83, 0xFE, 0x1B, 0x13, 0x5A, 0x70, 0xE2, 0x3A, 0xED, 0x76, 0x2E, 0x97, 0x10, 0xA1, 0x2E};
-    static const uint8_t second[PROTOCORE_RSN_PMK_LEN] = {
+    static const embed_u8 second[PROTOCORE_RSN_PMK_LEN] = {
         0x0D, 0xC0, 0xD6, 0xEB, 0x90, 0x55, 0x5E, 0xD6, 0x41, 0x97, 0x56, 0xB9, 0xA1, 0x5E, 0xC3, 0xE3,
         0x20, 0x9B, 0x63, 0xDF, 0x70, 0x7D, 0xD5, 0x08, 0xD1, 0x45, 0x81, 0xF8, 0x98, 0x27, 0x21, 0xAF};
-    static const uint8_t third[PROTOCORE_RSN_PMK_LEN] = {
+    static const embed_u8 third[PROTOCORE_RSN_PMK_LEN] = {
         0xBE, 0xCB, 0x93, 0x86, 0x6B, 0xB8, 0xC3, 0x83, 0x2C, 0xB7, 0x77, 0xC2, 0xF5, 0x59, 0x80, 0x7C,
         0x8C, 0x59, 0xAF, 0xCB, 0x6E, 0xAE, 0x73, 0x48, 0x85, 0x00, 0x13, 0x00, 0xA9, 0x81, 0xCC, 0x62};
 
-    TEST_ASSERT_TRUE(Rsn.password(&s_link, "password", (const uint8_t *)"IEEE", 4u, s_pmk));
+    TEST_ASSERT_TRUE(Rsn.password(&s_link, "password", (const embed_u8 *)"IEEE", 4u, s_pmk));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(first, s_pmk, PROTOCORE_RSN_PMK_LEN);
-    TEST_ASSERT_TRUE(Rsn.password(&s_link, "ThisIsAPassword", (const uint8_t *)"ThisIsASSID", 11u, s_pmk));
+    TEST_ASSERT_TRUE(Rsn.password(&s_link, "ThisIsAPassword", (const embed_u8 *)"ThisIsASSID", 11u, s_pmk));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(second, s_pmk, PROTOCORE_RSN_PMK_LEN);
     TEST_ASSERT_TRUE(Rsn.password(&s_link, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                                  (const uint8_t *)"ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ", 32u, s_pmk));
+                                  (const embed_u8 *)"ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ", 32u, s_pmk));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(third, s_pmk, PROTOCORE_RSN_PMK_LEN);
 }
 
@@ -123,7 +123,7 @@ void test_a_password_out_of_its_bounds_is_a_refusal(void)
 
 void test_the_element_of_the_station(void)
 {
-    uint8_t element[PROTOCORE_RSN_ELEMENT_LEN];
+    embed_u8 element[PROTOCORE_RSN_ELEMENT_LEN];
 
     Rsn.element(element);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(RSN_V_STATION_ELEMENT, element, PROTOCORE_RSN_ELEMENT_LEN);
@@ -143,7 +143,7 @@ void test_the_offer_of_an_access_point(void)
 // The elements of a beacon: the network name, the RSN element, and one that ends after the frame.
 void test_an_element_in_a_beacon(void)
 {
-    static const uint8_t beacon[] = {0, 3, 'a', 'b', 'c', 0x30, 2, 1, 0, 0xDD, 9, 1, 2};
+    static const embed_u8 beacon[] = {0, 3, 'a', 'b', 'c', 0x30, 2, 1, 0, 0xDD, 9, 1, 2};
 
     TEST_ASSERT_EQUAL_PTR(beacon, Rsn.find(beacon, sizeof beacon, 0u));
     TEST_ASSERT_EQUAL_PTR(beacon + 5, Rsn.find(beacon, sizeof beacon, PROTOCORE_RSN_ELEMENT_ID));
@@ -155,8 +155,8 @@ void test_an_element_in_a_beacon(void)
 
 void test_an_element_with_no_capabilities_is_good(void)
 {
-    static const uint8_t element[20] = {0x30, 0x12, 1,    0, 0, 0x0F, 0xAC, 4,    1,    0,
-                                        0,    0x0F, 0xAC, 4, 1, 0,    0,    0x0F, 0xAC, 2};
+    static const embed_u8 element[20] = {0x30, 0x12, 1,    0, 0, 0x0F, 0xAC, 4,    1,    0,
+                                         0,    0x0F, 0xAC, 4, 1, 0,    0,    0x0F, 0xAC, 2};
 
     TEST_ASSERT_TRUE(begin_with(element, sizeof element));
 }
@@ -174,7 +174,7 @@ void test_an_element_with_a_fault_is_a_refusal(void)
     for (embed_word len = 2u; len < 24u; len++)
     {
         // The length octet agrees, and a list ends before its count says so
-        s_frame[1] = (uint8_t)(len - 2u);
+        s_frame[1] = (embed_u8)(len - 2u);
         TEST_ASSERT_FALSE(Rsn.offer(s_frame, len, &offer));
     }
     s_frame[1] = 24u;
@@ -307,7 +307,7 @@ void test_key_data_with_a_fault_ends_the_link(void)
 {
     static const struct
     {
-        const uint8_t *frame;
+        const embed_u8 *frame;
         embed_word len;
         const char *name;
     } cases[] = {
@@ -392,7 +392,7 @@ void test_another_frame_gets_no_answer(void)
 
 void test_the_end_of_a_link_leaves_no_octet_of_it(void)
 {
-    const uint8_t *const octets = (const uint8_t *)&s_link;
+    const embed_u8 *const octets = (const embed_u8 *)&s_link;
 
     join();
     Rsn.end(&s_link);

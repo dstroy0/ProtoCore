@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SHT3x codec (server/peripherals/sht3x): the CRC-8 (used to validate
@@ -12,12 +12,12 @@
 void dbench_run(void)
 {
     // A real SHT3x measurement response: T word + CRC, RH word + CRC.
-    static const uint8_t resp[6] = {0x61, 0x3D, 0x42, 0x5C, 0xE7, 0x3E};
+    static const embed_u8 resp[6] = {0x61, 0x3D, 0x42, 0x5C, 0xE7, 0x3E};
 
     for (;;)
     {
         DBENCH_BANNER("sht3x");
-        volatile int32_t sink = 0;
+        volatile embed_i32 sink = 0;
         Sht3xV.crc8_args.data = resp;
         Sht3xV.crc8_args.len = 2;
         DBENCH_OP("Sht3x.crc8 (2 bytes)", 200000, (Sht3x.crc8(protocore_sht3x_span()), sink += Sht3xV.crc));
@@ -25,7 +25,7 @@ void dbench_run(void)
         DBENCH_OP("Sht3x.temp_mc", 200000, (Sht3x.temp_mc(protocore_sht3x_span()), sink += Sht3xV.milli));
         Sht3xV.rh_mpct_args.raw = 0x425C;
         DBENCH_OP("Sht3x.rh_mpct", 200000, (Sht3x.rh_mpct(protocore_sht3x_span()), sink += Sht3xV.milli));
-        int32_t t, rh;
+        embed_i32 t, rh;
         Sht3xV.parse_args.resp = resp;
         Sht3xV.parse_args.temp_mc = &t;
         Sht3xV.parse_args.rh_mpct = &rh;

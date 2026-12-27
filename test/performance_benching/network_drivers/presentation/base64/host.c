@@ -16,20 +16,20 @@
 
 #include "host_bench.h"
 
-static uint8_t base64_work[16]; // the borrow an entry takes; Base64 never reads it
+static embed_u8 base64_work[16]; // the borrow an entry takes; Base64 never reads it
 
 int main(void)
 {
     hbench_header();
 
     const embed_word N = 1024;
-    uint8_t src[N];
+    embed_u8 src[N];
     for (embed_word i = 0; i < N; i++)
     {
-        src[i] = (uint8_t)(i * 31 + 7);
+        src[i] = (embed_u8)(i * 31 + 7);
     }
     char enc[((N + 2) / 3) * 4 + 1];
-    uint8_t dec[N];
+    embed_u8 dec[N];
     volatile embed_word sink = 0;
 
     double ns_e = 0.0;

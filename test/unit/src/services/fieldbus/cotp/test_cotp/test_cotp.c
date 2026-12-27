@@ -16,7 +16,7 @@
 
 #include <unity.h>
 
-static uint8_t cotp_work[16]; // the borrow an entry takes; Cotp never reads it
+static embed_u8 cotp_work[16]; // the borrow an entry takes; Cotp never reads it
 
 void setUp(void)
 {
@@ -53,20 +53,20 @@ void test_published_constants(void)
 // ```
 void test_smallest_tpkt_is_seven_octets(void)
 {
-    static const uint8_t WANT[7] = {0x03, 0x00, 0x00, 0x07, 0x02, 0xF0, 0x80};
+    static const embed_u8 WANT[7] = {0x03, 0x00, 0x00, 0x07, 0x02, 0xF0, 0x80};
 
-    uint8_t dt[8];
+    embed_u8 dt[8];
     CotpV.build_dt_args.buf = dt;
     CotpV.build_dt_args.cap = sizeof(dt);
-    CotpV.build_dt_args.data = NULL;
+    CotpV.build_dt_args.data = EMBED_NULL;
     CotpV.build_dt_args.data_len = 0;
     CotpV.build_dt_args.eot = EMBED_TRUE;
     Cotp.build_dt(cotp_work);
     embed_word dlen = CotpV.n;
     TEST_ASSERT_EQUAL_size_t(3u, dlen);
 
-    uint8_t frame[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (uint8_t)(0xEE), .bytes = (sizeof(frame)));
+    embed_u8 frame[16];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (embed_u8)(0xEE), .bytes = (sizeof(frame)));
     CotpV.tpkt_build_args.buf = frame;
     CotpV.tpkt_build_args.cap = sizeof(frame);
     CotpV.tpkt_build_args.payload = dt;
@@ -82,8 +82,8 @@ void test_smallest_tpkt_is_seven_octets(void)
 // payload back whole.
 void test_tpkt_length_includes_the_header(void)
 {
-    static const uint8_t PAYLOAD[4] = {0x02, 0xF0, 0x80, 0x32};
-    uint8_t frame[16];
+    static const embed_u8 PAYLOAD[4] = {0x02, 0xF0, 0x80, 0x32};
+    embed_u8 frame[16];
     CotpV.tpkt_build_args.buf = frame;
     CotpV.tpkt_build_args.cap = sizeof(frame);
     CotpV.tpkt_build_args.payload = PAYLOAD;
@@ -94,7 +94,7 @@ void test_tpkt_length_includes_the_header(void)
     TEST_ASSERT_EQUAL_HEX8(0x00u, frame[2]);
     TEST_ASSERT_EQUAL_HEX8(0x08u, frame[3]);
 
-    const uint8_t *slice = NULL;
+    const embed_u8 *slice = EMBED_NULL;
     embed_word slice_len = 0, consumed = 0;
     CotpV.tpkt_parse_args.buf = frame;
     CotpV.tpkt_parse_args.len = n;
@@ -112,9 +112,9 @@ void test_tpkt_length_includes_the_header(void)
 // consumed count is what advances the reader to the second one.
 void test_consumed_advances_past_one_packet_in_a_stream(void)
 {
-    static const uint8_t A[3] = {0x02, 0xF0, 0x80};
-    static const uint8_t B[5] = {0x02, 0xF0, 0x80, 0xAA, 0xBB};
-    uint8_t stream[32];
+    static const embed_u8 A[3] = {0x02, 0xF0, 0x80};
+    static const embed_u8 B[5] = {0x02, 0xF0, 0x80, 0xAA, 0xBB};
+    embed_u8 stream[32];
     CotpV.tpkt_build_args.buf = stream;
     CotpV.tpkt_build_args.cap = sizeof(stream);
     CotpV.tpkt_build_args.payload = A;
@@ -130,7 +130,7 @@ void test_consumed_advances_past_one_packet_in_a_stream(void)
     TEST_ASSERT_EQUAL_size_t(7u, n);
     TEST_ASSERT_EQUAL_size_t(9u, m);
 
-    const uint8_t *slice;
+    const embed_u8 *slice;
     embed_word slice_len, consumed;
     CotpV.tpkt_parse_args.buf = stream;
     CotpV.tpkt_parse_args.len = n + m;
@@ -158,8 +158,8 @@ void test_consumed_advances_past_one_packet_in_a_stream(void)
 // the rest instead of handing a truncated TPDU up.
 void test_tpkt_refusals(void)
 {
-    uint8_t frame[16] = {0x03, 0x00, 0x00, 0x08, 0x02, 0xF0, 0x80, 0x32};
-    const uint8_t *slice;
+    embed_u8 frame[16] = {0x03, 0x00, 0x00, 0x08, 0x02, 0xF0, 0x80, 0x32};
+    const embed_u8 *slice;
     embed_word slice_len, consumed;
 
     CotpV.tpkt_parse_args.buf = frame;
@@ -203,7 +203,7 @@ void test_tpkt_refusals(void)
     CotpV.tpkt_parse_args.consumed = &consumed;
     Cotp.tpkt_parse(cotp_work);
     TEST_ASSERT_FALSE(CotpV.ok);
-    CotpV.tpkt_parse_args.buf = NULL;
+    CotpV.tpkt_parse_args.buf = EMBED_NULL;
     CotpV.tpkt_parse_args.len = 8;
     CotpV.tpkt_parse_args.payload = &slice;
     CotpV.tpkt_parse_args.payload_len = &slice_len;
@@ -211,15 +211,15 @@ void test_tpkt_refusals(void)
     Cotp.tpkt_parse(cotp_work);
     TEST_ASSERT_FALSE(CotpV.ok);
 
-    uint8_t out[8];
-    static const uint8_t PAYLOAD[5] = {1, 2, 3, 4, 5};
+    embed_u8 out[8];
+    static const embed_u8 PAYLOAD[5] = {1, 2, 3, 4, 5};
     CotpV.tpkt_build_args.buf = out;
     CotpV.tpkt_build_args.cap = 8;
     CotpV.tpkt_build_args.payload = PAYLOAD;
     CotpV.tpkt_build_args.payload_len = sizeof(PAYLOAD);
     Cotp.tpkt_build(cotp_work);
     TEST_ASSERT_EQUAL_size_t(0u, CotpV.n); // 4+5 > 8
-    CotpV.tpkt_build_args.buf = NULL;
+    CotpV.tpkt_build_args.buf = EMBED_NULL;
     CotpV.tpkt_build_args.cap = sizeof(out);
     CotpV.tpkt_build_args.payload = PAYLOAD;
     CotpV.tpkt_build_args.payload_len = sizeof(PAYLOAD);
@@ -227,7 +227,7 @@ void test_tpkt_refusals(void)
     TEST_ASSERT_EQUAL_size_t(0u, CotpV.n);
     CotpV.tpkt_build_args.buf = out;
     CotpV.tpkt_build_args.cap = sizeof(out);
-    CotpV.tpkt_build_args.payload = NULL;
+    CotpV.tpkt_build_args.payload = EMBED_NULL;
     CotpV.tpkt_build_args.payload_len = 2;
     Cotp.tpkt_build(cotp_work);
     TEST_ASSERT_EQUAL_size_t(0u, CotpV.n);
@@ -237,8 +237,8 @@ void test_tpkt_refusals(void)
 // and the user data follows the 3-octet header.
 void test_data_tpdu_layout(void)
 {
-    static const uint8_t DATA[4] = {0x32, 0x01, 0x00, 0x00};
-    uint8_t buf[16];
+    static const embed_u8 DATA[4] = {0x32, 0x01, 0x00, 0x00};
+    embed_u8 buf[16];
     CotpV.build_dt_args.buf = buf;
     CotpV.build_dt_args.cap = sizeof(buf);
     CotpV.build_dt_args.data = DATA;
@@ -246,7 +246,7 @@ void test_data_tpdu_layout(void)
     CotpV.build_dt_args.eot = EMBED_TRUE;
     Cotp.build_dt(cotp_work);
     embed_word n = CotpV.n;
-    static const uint8_t WANT[7] = {0x02, 0xF0, 0x80, 0x32, 0x01, 0x00, 0x00};
+    static const embed_u8 WANT[7] = {0x02, 0xF0, 0x80, 0x32, 0x01, 0x00, 0x00};
     TEST_ASSERT_EQUAL_size_t(7u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 7);
 
@@ -284,7 +284,7 @@ void test_data_tpdu_layout(void)
     CotpV.build_dt_args.eot = EMBED_TRUE;
     Cotp.build_dt(cotp_work);
     TEST_ASSERT_EQUAL_size_t(0u, CotpV.n);
-    CotpV.build_dt_args.buf = NULL;
+    CotpV.build_dt_args.buf = EMBED_NULL;
     CotpV.build_dt_args.cap = sizeof(buf);
     CotpV.build_dt_args.data = DATA;
     CotpV.build_dt_args.data_len = sizeof(DATA);
@@ -293,7 +293,7 @@ void test_data_tpdu_layout(void)
     TEST_ASSERT_EQUAL_size_t(0u, CotpV.n);
     CotpV.build_dt_args.buf = buf;
     CotpV.build_dt_args.cap = sizeof(buf);
-    CotpV.build_dt_args.data = NULL;
+    CotpV.build_dt_args.data = EMBED_NULL;
     CotpV.build_dt_args.data_len = 4;
     CotpV.build_dt_args.eot = EMBED_TRUE;
     Cotp.build_dt(cotp_work);
@@ -305,16 +305,16 @@ void test_data_tpdu_layout(void)
 // extra parameters LI = 1 + 2 + 2 + 1 + 3 = 9. Thus the TPDU is 10 octets.
 void test_connection_request_layout(void)
 {
-    uint8_t buf[32];
+    embed_u8 buf[32];
     CotpV.build_cr_args.buf = buf;
     CotpV.build_cr_args.cap = sizeof(buf);
     CotpV.build_cr_args.src_ref = 0x0001u;
     CotpV.build_cr_args.tpdu_size_code = 0x0Au;
-    CotpV.build_cr_args.extra_params = NULL;
+    CotpV.build_cr_args.extra_params = EMBED_NULL;
     CotpV.build_cr_args.extra_len = 0;
     Cotp.build_cr(cotp_work);
     embed_word n = CotpV.n;
-    static const uint8_t WANT[10] = {0x09, 0xE0, 0x00, 0x00, 0x00, 0x01, 0x00, 0xC0, 0x01, 0x0A};
+    static const embed_u8 WANT[10] = {0x09, 0xE0, 0x00, 0x00, 0x00, 0x01, 0x00, 0xC0, 0x01, 0x0A};
     TEST_ASSERT_EQUAL_size_t(10u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 10);
 
@@ -336,7 +336,7 @@ void test_connection_request_layout(void)
     CotpV.build_cr_args.cap = sizeof(buf);
     CotpV.build_cr_args.src_ref = 0x1234u;
     CotpV.build_cr_args.tpdu_size_code = 0x0Au;
-    CotpV.build_cr_args.extra_params = NULL;
+    CotpV.build_cr_args.extra_params = EMBED_NULL;
     CotpV.build_cr_args.extra_len = 0;
     Cotp.build_cr(cotp_work);
     n = CotpV.n;
@@ -355,8 +355,8 @@ void test_connection_request_layout(void)
 // takes LI to 9 + 8 = 17 and the whole TPKT to 4 + 18 = 22 octets.
 void test_connection_request_with_tsap_parameters(void)
 {
-    static const uint8_t TSAPS[8] = {0xC1, 0x02, 0x01, 0x00, 0xC2, 0x02, 0x01, 0x02};
-    uint8_t cr[32];
+    static const embed_u8 TSAPS[8] = {0xC1, 0x02, 0x01, 0x00, 0xC2, 0x02, 0x01, 0x02};
+    embed_u8 cr[32];
     CotpV.build_cr_args.buf = cr;
     CotpV.build_cr_args.cap = sizeof(cr);
     CotpV.build_cr_args.src_ref = 0x0001u;
@@ -369,7 +369,7 @@ void test_connection_request_with_tsap_parameters(void)
     TEST_ASSERT_EQUAL_HEX8(0x11u, cr[0]); // LI = 17
     TEST_ASSERT_EQUAL_HEX8_ARRAY(TSAPS, cr + 10, 8);
 
-    uint8_t frame[64];
+    embed_u8 frame[64];
     CotpV.tpkt_build_args.buf = frame;
     CotpV.tpkt_build_args.cap = sizeof(frame);
     CotpV.tpkt_build_args.payload = cr;
@@ -377,12 +377,12 @@ void test_connection_request_with_tsap_parameters(void)
     Cotp.tpkt_build(cotp_work);
     embed_word flen = CotpV.n;
     TEST_ASSERT_EQUAL_size_t(22u, flen);
-    static const uint8_t WANT[22] = {0x03, 0x00, 0x00, 0x16, 0x11, 0xE0, 0x00, 0x00, 0x00, 0x01, 0x00,
-                                     0xC0, 0x01, 0x0A, 0xC1, 0x02, 0x01, 0x00, 0xC2, 0x02, 0x01, 0x02};
+    static const embed_u8 WANT[22] = {0x03, 0x00, 0x00, 0x16, 0x11, 0xE0, 0x00, 0x00, 0x00, 0x01, 0x00,
+                                      0xC0, 0x01, 0x0A, 0xC1, 0x02, 0x01, 0x00, 0xC2, 0x02, 0x01, 0x02};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, frame, 22);
 
     // Parsed back out of the stream.
-    const uint8_t *slice;
+    const embed_u8 *slice;
     embed_word slice_len, consumed;
     CotpV.tpkt_parse_args.buf = frame;
     CotpV.tpkt_parse_args.len = flen;
@@ -405,17 +405,17 @@ void test_connection_request_with_tsap_parameters(void)
 // server that swaps the two hands the client a connection it cannot match to its request.
 void test_connection_confirm_echoes_the_peer_reference(void)
 {
-    uint8_t buf[32];
+    embed_u8 buf[32];
     CotpV.build_cc_args.buf = buf;
     CotpV.build_cc_args.cap = sizeof(buf);
     CotpV.build_cc_args.dst_ref = 0x1234u;
     CotpV.build_cc_args.src_ref = 0xABCDu;
     CotpV.build_cc_args.tpdu_size_code = 0x0Au;
-    CotpV.build_cc_args.extra_params = NULL;
+    CotpV.build_cc_args.extra_params = EMBED_NULL;
     CotpV.build_cc_args.extra_len = 0;
     Cotp.build_cc(cotp_work);
     embed_word n = CotpV.n;
-    static const uint8_t WANT[10] = {0x09, 0xD0, 0x12, 0x34, 0xAB, 0xCD, 0x00, 0xC0, 0x01, 0x0A};
+    static const embed_u8 WANT[10] = {0x09, 0xD0, 0x12, 0x34, 0xAB, 0xCD, 0x00, 0xC0, 0x01, 0x0A};
     TEST_ASSERT_EQUAL_size_t(10u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 10);
 
@@ -430,12 +430,12 @@ void test_connection_confirm_echoes_the_peer_reference(void)
     TEST_ASSERT_EQUAL_HEX16(0xABCDu, h.src_ref);
 
     // A CR's src-ref becomes the CC's dst-ref: the two halves of one connection.
-    uint8_t cr[32];
+    embed_u8 cr[32];
     CotpV.build_cr_args.buf = cr;
     CotpV.build_cr_args.cap = sizeof(cr);
     CotpV.build_cr_args.src_ref = 0x0055u;
     CotpV.build_cr_args.tpdu_size_code = 0x0Au;
-    CotpV.build_cr_args.extra_params = NULL;
+    CotpV.build_cr_args.extra_params = EMBED_NULL;
     CotpV.build_cr_args.extra_len = 0;
     Cotp.build_cr(cotp_work);
     TEST_ASSERT_EQUAL_size_t(10u, CotpV.n);
@@ -450,7 +450,7 @@ void test_connection_confirm_echoes_the_peer_reference(void)
     CotpV.build_cc_args.dst_ref = req.src_ref;
     CotpV.build_cc_args.src_ref = 0x0077u;
     CotpV.build_cc_args.tpdu_size_code = 0x0Au;
-    CotpV.build_cc_args.extra_params = NULL;
+    CotpV.build_cc_args.extra_params = EMBED_NULL;
     CotpV.build_cc_args.extra_len = 0;
     Cotp.build_cc(cotp_work);
     n = CotpV.n;
@@ -466,16 +466,16 @@ void test_connection_confirm_echoes_the_peer_reference(void)
     CotpV.build_cc_args.dst_ref = 1;
     CotpV.build_cc_args.src_ref = 2;
     CotpV.build_cc_args.tpdu_size_code = 0x0Au;
-    CotpV.build_cc_args.extra_params = NULL;
+    CotpV.build_cc_args.extra_params = EMBED_NULL;
     CotpV.build_cc_args.extra_len = 0;
     Cotp.build_cc(cotp_work);
     TEST_ASSERT_EQUAL_size_t(0u, CotpV.n);
-    CotpV.build_cc_args.buf = NULL;
+    CotpV.build_cc_args.buf = EMBED_NULL;
     CotpV.build_cc_args.cap = sizeof(buf);
     CotpV.build_cc_args.dst_ref = 1;
     CotpV.build_cc_args.src_ref = 2;
     CotpV.build_cc_args.tpdu_size_code = 0x0Au;
-    CotpV.build_cc_args.extra_params = NULL;
+    CotpV.build_cc_args.extra_params = EMBED_NULL;
     CotpV.build_cc_args.extra_len = 0;
     Cotp.build_cc(cotp_work);
     TEST_ASSERT_EQUAL_size_t(0u, CotpV.n);
@@ -484,7 +484,7 @@ void test_connection_confirm_echoes_the_peer_reference(void)
     CotpV.build_cc_args.dst_ref = 1;
     CotpV.build_cc_args.src_ref = 2;
     CotpV.build_cc_args.tpdu_size_code = 0x0Au;
-    CotpV.build_cc_args.extra_params = NULL;
+    CotpV.build_cc_args.extra_params = EMBED_NULL;
     CotpV.build_cc_args.extra_len = 4;
     Cotp.build_cc(cotp_work);
     TEST_ASSERT_EQUAL_size_t(0u, CotpV.n);
@@ -492,15 +492,15 @@ void test_connection_confirm_echoes_the_peer_reference(void)
     CotpV.build_cr_args.cap = 9;
     CotpV.build_cr_args.src_ref = 1;
     CotpV.build_cr_args.tpdu_size_code = 0x0Au;
-    CotpV.build_cr_args.extra_params = NULL;
+    CotpV.build_cr_args.extra_params = EMBED_NULL;
     CotpV.build_cr_args.extra_len = 0;
     Cotp.build_cr(cotp_work);
     TEST_ASSERT_EQUAL_size_t(0u, CotpV.n);
-    CotpV.build_cr_args.buf = NULL;
+    CotpV.build_cr_args.buf = EMBED_NULL;
     CotpV.build_cr_args.cap = sizeof(buf);
     CotpV.build_cr_args.src_ref = 1;
     CotpV.build_cr_args.tpdu_size_code = 0x0Au;
-    CotpV.build_cr_args.extra_params = NULL;
+    CotpV.build_cr_args.extra_params = EMBED_NULL;
     CotpV.build_cr_args.extra_len = 0;
     Cotp.build_cr(cotp_work);
     TEST_ASSERT_EQUAL_size_t(0u, CotpV.n);
@@ -508,7 +508,7 @@ void test_connection_confirm_echoes_the_peer_reference(void)
     CotpV.build_cr_args.cap = sizeof(buf);
     CotpV.build_cr_args.src_ref = 1;
     CotpV.build_cr_args.tpdu_size_code = 0x0Au;
-    CotpV.build_cr_args.extra_params = NULL;
+    CotpV.build_cr_args.extra_params = EMBED_NULL;
     CotpV.build_cr_args.extra_len = 4;
     Cotp.build_cr(cotp_work);
     TEST_ASSERT_EQUAL_size_t(0u, CotpV.n);
@@ -520,7 +520,7 @@ void test_type_is_the_high_nibble(void)
 {
     CotpHeader h;
 
-    static const uint8_t DR[7] = {0x06, 0x80, 0x00, 0x01, 0x00, 0x02, 0x00}; // Disconnect Request
+    static const embed_u8 DR[7] = {0x06, 0x80, 0x00, 0x01, 0x00, 0x02, 0x00}; // Disconnect Request
     CotpV.parse_args.buf = DR;
     CotpV.parse_args.len = sizeof(DR);
     CotpV.parse_args.out = &h;
@@ -530,7 +530,7 @@ void test_type_is_the_high_nibble(void)
     TEST_ASSERT_EQUAL_size_t(0u, h.data_len);
     TEST_ASSERT_NULL(h.data);
 
-    static const uint8_t ER[5] = {0x04, 0x70, 0x00, 0x00, 0x01}; // TPDU Error
+    static const embed_u8 ER[5] = {0x04, 0x70, 0x00, 0x00, 0x01}; // TPDU Error
     CotpV.parse_args.buf = ER;
     CotpV.parse_args.len = sizeof(ER);
     CotpV.parse_args.out = &h;
@@ -539,7 +539,7 @@ void test_type_is_the_high_nibble(void)
     TEST_ASSERT_EQUAL_HEX8(COTP_ER, h.code);
 
     // A credit in the low nibble does not change the type.
-    static const uint8_t DT_WITH_CDT[4] = {0x02, 0xF5, 0x80, 0xAA};
+    static const embed_u8 DT_WITH_CDT[4] = {0x02, 0xF5, 0x80, 0xAA};
     CotpV.parse_args.buf = DT_WITH_CDT;
     CotpV.parse_args.len = sizeof(DT_WITH_CDT);
     CotpV.parse_args.out = &h;
@@ -555,48 +555,48 @@ void test_cotp_refusals(void)
 {
     CotpHeader h;
 
-    static const uint8_t LI_ZERO[3] = {0x00, 0xF0, 0x80};
+    static const embed_u8 LI_ZERO[3] = {0x00, 0xF0, 0x80};
     CotpV.parse_args.buf = LI_ZERO;
     CotpV.parse_args.len = sizeof(LI_ZERO);
     CotpV.parse_args.out = &h;
     Cotp.parse(cotp_work);
     TEST_ASSERT_FALSE(CotpV.ok);
 
-    static const uint8_t LI_TOO_BIG[3] = {0x20, 0xF0, 0x80}; // header of 33 octets in a 3-octet TPDU
+    static const embed_u8 LI_TOO_BIG[3] = {0x20, 0xF0, 0x80}; // header of 33 octets in a 3-octet TPDU
     CotpV.parse_args.buf = LI_TOO_BIG;
     CotpV.parse_args.len = sizeof(LI_TOO_BIG);
     CotpV.parse_args.out = &h;
     Cotp.parse(cotp_work);
     TEST_ASSERT_FALSE(CotpV.ok);
 
-    static const uint8_t DT_SHORT[2] = {0x01, 0xF0}; // DT needs the EOT/TPDU-NR octet
+    static const embed_u8 DT_SHORT[2] = {0x01, 0xF0}; // DT needs the EOT/TPDU-NR octet
     CotpV.parse_args.buf = DT_SHORT;
     CotpV.parse_args.len = sizeof(DT_SHORT);
     CotpV.parse_args.out = &h;
     Cotp.parse(cotp_work);
     TEST_ASSERT_FALSE(CotpV.ok);
 
-    static const uint8_t CR_SHORT[6] = {0x05, 0xE0, 0x00, 0x00, 0x00, 0x01}; // CR needs LI >= 6
+    static const embed_u8 CR_SHORT[6] = {0x05, 0xE0, 0x00, 0x00, 0x00, 0x01}; // CR needs LI >= 6
     CotpV.parse_args.buf = CR_SHORT;
     CotpV.parse_args.len = sizeof(CR_SHORT);
     CotpV.parse_args.out = &h;
     Cotp.parse(cotp_work);
     TEST_ASSERT_FALSE(CotpV.ok);
 
-    static const uint8_t ONE[1] = {0x02};
+    static const embed_u8 ONE[1] = {0x02};
     CotpV.parse_args.buf = ONE;
     CotpV.parse_args.len = sizeof(ONE);
     CotpV.parse_args.out = &h;
     Cotp.parse(cotp_work);
     TEST_ASSERT_FALSE(CotpV.ok);
-    CotpV.parse_args.buf = NULL;
+    CotpV.parse_args.buf = EMBED_NULL;
     CotpV.parse_args.len = 3;
     CotpV.parse_args.out = &h;
     Cotp.parse(cotp_work);
     TEST_ASSERT_FALSE(CotpV.ok);
     CotpV.parse_args.buf = LI_ZERO;
     CotpV.parse_args.len = 3;
-    CotpV.parse_args.out = NULL;
+    CotpV.parse_args.out = EMBED_NULL;
     Cotp.parse(cotp_work);
     TEST_ASSERT_FALSE(CotpV.ok);
 }
@@ -605,8 +605,8 @@ void test_cotp_refusals(void)
 // whole "ISO transport on TCP" stack round-trips.
 void test_stack_round_trip(void)
 {
-    static const uint8_t S7[10] = {0x32, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x0E, 0x00, 0x00};
-    uint8_t dt[32];
+    static const embed_u8 S7[10] = {0x32, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x0E, 0x00, 0x00};
+    embed_u8 dt[32];
     CotpV.build_dt_args.buf = dt;
     CotpV.build_dt_args.cap = sizeof(dt);
     CotpV.build_dt_args.data = S7;
@@ -614,7 +614,7 @@ void test_stack_round_trip(void)
     CotpV.build_dt_args.eot = EMBED_TRUE;
     Cotp.build_dt(cotp_work);
     embed_word dlen = CotpV.n;
-    uint8_t frame[64];
+    embed_u8 frame[64];
     CotpV.tpkt_build_args.buf = frame;
     CotpV.tpkt_build_args.cap = sizeof(frame);
     CotpV.tpkt_build_args.payload = dt;
@@ -623,7 +623,7 @@ void test_stack_round_trip(void)
     embed_word flen = CotpV.n;
     TEST_ASSERT_EQUAL_size_t(4u + 3u + 10u, flen);
 
-    const uint8_t *slice;
+    const embed_u8 *slice;
     embed_word slice_len, consumed;
     CotpV.tpkt_parse_args.buf = frame;
     CotpV.tpkt_parse_args.len = flen;

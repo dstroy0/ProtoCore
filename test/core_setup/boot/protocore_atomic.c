@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -28,15 +28,15 @@
 #if defined(__ARM_ARCH_6M__)
 
 /** @brief Mask interrupts, returning PRIMASK as it was. */
-static inline uint32_t protocore_irq_save(void)
+static inline embed_u32 protocore_irq_save(void)
 {
-    uint32_t primask;
+    embed_u32 primask;
     __asm volatile("mrs %0, primask\n\tcpsid i" : "=r"(primask)::"memory");
     return primask;
 }
 
 /** @brief Put PRIMASK back, which unmasks only if it was unmasked on the way in. */
-static inline void protocore_irq_restore(uint32_t primask)
+static inline void protocore_irq_restore(embed_u32 primask)
 {
     __asm volatile("msr primask, %0" ::"r"(primask) : "memory");
 }
@@ -46,87 +46,87 @@ static inline void protocore_irq_restore(uint32_t primask)
 #define PROTOCORE_MSTATUS_MIE 0x8u
 
 /** @brief Clear mstatus.MIE, returning the bit as it was. */
-static inline uint32_t protocore_irq_save(void)
+static inline embed_u32 protocore_irq_save(void)
 {
-    uint32_t prev;
+    embed_u32 prev;
     __asm volatile("csrrc %0, mstatus, %1" : "=r"(prev) : "r"(PROTOCORE_MSTATUS_MIE) : "memory");
     return prev & PROTOCORE_MSTATUS_MIE;
 }
 
 /** @brief Set mstatus.MIE back, which is a no-op when it was already clear. */
-static inline void protocore_irq_restore(uint32_t prev)
+static inline void protocore_irq_restore(embed_u32 prev)
 {
     __asm volatile("csrs mstatus, %0" ::"r"(prev) : "memory");
 }
 
 #endif
 
-uint32_t __atomic_fetch_add_4(volatile void *ptr, uint32_t val, int memorder)
+embed_u32 __atomic_fetch_add_4(volatile void *ptr, embed_u32 val, int memorder)
 {
     (void)memorder;
-    volatile uint32_t *const p = (volatile uint32_t *)ptr;
-    const uint32_t mask = protocore_irq_save();
-    const uint32_t old = *p;
+    volatile embed_u32 *const p = (volatile embed_u32 *)ptr;
+    const embed_u32 mask = protocore_irq_save();
+    const embed_u32 old = *p;
     *p = old + val;
     protocore_irq_restore(mask);
     return old;
 }
 
-uint32_t __atomic_fetch_sub_4(volatile void *ptr, uint32_t val, int memorder)
+embed_u32 __atomic_fetch_sub_4(volatile void *ptr, embed_u32 val, int memorder)
 {
     (void)memorder;
-    volatile uint32_t *const p = (volatile uint32_t *)ptr;
-    const uint32_t mask = protocore_irq_save();
-    const uint32_t old = *p;
+    volatile embed_u32 *const p = (volatile embed_u32 *)ptr;
+    const embed_u32 mask = protocore_irq_save();
+    const embed_u32 old = *p;
     *p = old - val;
     protocore_irq_restore(mask);
     return old;
 }
 
-uint32_t __atomic_fetch_or_4(volatile void *ptr, uint32_t val, int memorder)
+embed_u32 __atomic_fetch_or_4(volatile void *ptr, embed_u32 val, int memorder)
 {
     (void)memorder;
-    volatile uint32_t *const p = (volatile uint32_t *)ptr;
-    const uint32_t mask = protocore_irq_save();
-    const uint32_t old = *p;
+    volatile embed_u32 *const p = (volatile embed_u32 *)ptr;
+    const embed_u32 mask = protocore_irq_save();
+    const embed_u32 old = *p;
     *p = old | val;
     protocore_irq_restore(mask);
     return old;
 }
 
-uint32_t __atomic_fetch_and_4(volatile void *ptr, uint32_t val, int memorder)
+embed_u32 __atomic_fetch_and_4(volatile void *ptr, embed_u32 val, int memorder)
 {
     (void)memorder;
-    volatile uint32_t *const p = (volatile uint32_t *)ptr;
-    const uint32_t mask = protocore_irq_save();
-    const uint32_t old = *p;
+    volatile embed_u32 *const p = (volatile embed_u32 *)ptr;
+    const embed_u32 mask = protocore_irq_save();
+    const embed_u32 old = *p;
     *p = old & val;
     protocore_irq_restore(mask);
     return old;
 }
 
-uint32_t __atomic_exchange_4(volatile void *ptr, uint32_t val, int memorder)
+embed_u32 __atomic_exchange_4(volatile void *ptr, embed_u32 val, int memorder)
 {
     (void)memorder;
-    volatile uint32_t *const p = (volatile uint32_t *)ptr;
-    const uint32_t mask = protocore_irq_save();
-    const uint32_t old = *p;
+    volatile embed_u32 *const p = (volatile embed_u32 *)ptr;
+    const embed_u32 mask = protocore_irq_save();
+    const embed_u32 old = *p;
     *p = val;
     protocore_irq_restore(mask);
     return old;
 }
 
 /** @brief Writes @p desired only if the word still reads @p *expected; reports whether it did. */
-int __atomic_compare_exchange_4(volatile void *ptr, void *expected, uint32_t desired, int weak, int success,
+int __atomic_compare_exchange_4(volatile void *ptr, void *expected, embed_u32 desired, int weak, int success,
                                 int failure)
 {
     (void)weak;
     (void)success;
     (void)failure;
-    volatile uint32_t *const p = (volatile uint32_t *)ptr;
-    uint32_t *const want = (uint32_t *)expected;
-    const uint32_t mask = protocore_irq_save();
-    const uint32_t old = *p;
+    volatile embed_u32 *const p = (volatile embed_u32 *)ptr;
+    embed_u32 *const want = (embed_u32 *)expected;
+    const embed_u32 mask = protocore_irq_save();
+    const embed_u32 old = *p;
     const int matched = (old == *want);
     if (matched)
     {

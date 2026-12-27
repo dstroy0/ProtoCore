@@ -52,7 +52,7 @@ void test_event_carries_every_interval_in_order(void)
     OpenAdrInterval iv[3];
     for (embed_word i = 0; i < 3; i++)
     {
-        iv[i].start = (uint32_t)(1000u + i);
+        iv[i].start = (embed_u32)(1000u + i);
         iv[i].duration = 60u;
         iv[i].type = "PRICE";
         iv[i].value = 0.25;
@@ -78,7 +78,7 @@ void test_event_carries_every_interval_in_order(void)
                                            .other = ("}]},{\"id\":1"), .other_cap = MMGR_CARCER_MAX)));
 
     // No intervals is an empty array, not a missing member.
-    n = protocore_openadr_event("P", "E", NULL, 0u, g_out, sizeof(g_out));
+    n = protocore_openadr_event("P", "E", EMBED_NULL, 0u, g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"objectType\":\"EVENT\",\"programID\":\"P\",\"eventName\":\"E\",\"intervals\":[]}",
                              g_out);
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
@@ -126,7 +126,7 @@ void test_rfc8259_string_escaping(void)
         .other = ("\"programID\":\"\\u0001\\u001f\""), .other_cap = MMGR_CARCER_MAX)));
 
     // A null string member serializes as the empty string and not being dropped.
-    n = protocore_openadr_report(NULL, NULL, NULL, 0.0, 0u, g_out, sizeof(g_out));
+    n = protocore_openadr_report(EMBED_NULL, EMBED_NULL, EMBED_NULL, 0.0, 0u, g_out, sizeof(g_out));
     TEST_ASSERT_TRUE(n > 0u);
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
@@ -209,12 +209,12 @@ void test_overflow_reports_zero(void)
     TEST_ASSERT_EQUAL_UINT(full, protocore_openadr_event("P1", "E1", &iv, 1u, g_out, full + 1u));
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_openadr_event("P1", "E1", &iv, 1u, g_out, 0u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_openadr_event("P1", "E1", &iv, 1u, NULL, sizeof(g_out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_openadr_event("P1", "E1", NULL, 1u, g_out, sizeof(g_out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_openadr_event("P1", "E1", &iv, 1u, EMBED_NULL, sizeof(g_out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_openadr_event("P1", "E1", EMBED_NULL, 1u, g_out, sizeof(g_out)));
 
     embed_word rep = protocore_openadr_report("P1", "E1", "R", 1.0, 1u, g_out, sizeof(g_out));
     TEST_ASSERT_TRUE(rep > 0u);
     TEST_ASSERT_EQUAL_UINT(0u, protocore_openadr_report("P1", "E1", "R", 1.0, 1u, g_out, rep));
     TEST_ASSERT_EQUAL_UINT(rep, protocore_openadr_report("P1", "E1", "R", 1.0, 1u, g_out, rep + 1u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_openadr_report("P1", "E1", "R", 1.0, 1u, NULL, sizeof(g_out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_openadr_report("P1", "E1", "R", 1.0, 1u, EMBED_NULL, sizeof(g_out)));
 }

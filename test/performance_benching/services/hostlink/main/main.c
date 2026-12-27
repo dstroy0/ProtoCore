@@ -20,7 +20,7 @@
 #include "device_bench.h"
 #include "services/fieldbus/hostlink/hostlink.h"
 
-static uint8_t hostlink_work[16]; // the borrow an entry takes; Hostlink never reads it
+static embed_u8 hostlink_work[16]; // the borrow an entry takes; Hostlink never reads it
 
 void dbench_run(void)
 {
@@ -44,7 +44,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("hostlink");
-        volatile uint32_t sink = 0;
+        volatile embed_u32 sink = 0;
 
         // FCS: 8-bit XOR over the ASCII body (throughput over the frame body bytes).
         HostlinkV.fcs_args.data = body;
@@ -73,7 +73,7 @@ void dbench_run(void)
         HostlinkV.parse_args.out = &f;
         Hostlink.parse(hostlink_work);
         (void)HostlinkV.ok;
-        uint8_t code = 0;
+        embed_u8 code = 0;
         HostlinkV.end_code_args.f = &f;
         HostlinkV.end_code_args.code = &code;
         DBENCH_OP("Hostlink.end_code", 200000, sink += (Hostlink.end_code(hostlink_work), HostlinkV.ok));

@@ -21,30 +21,30 @@ EMBED_BEGIN_DECLS
 
 // --- NTCIP 1202 Actuated Signal Controller ---
 // asc(1206.4.2.1) phase(1) ...
-const uint32_t NTCIP_1202_MAX_PHASES[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2, 1, 1, 1};
+const embed_u32 NTCIP_1202_MAX_PHASES[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2, 1, 1, 1};
 const embed_word NTCIP_1202_MAX_PHASES_LEN = sizeof(NTCIP_1202_MAX_PHASES) / sizeof(NTCIP_1202_MAX_PHASES[0]);
 
 // phaseMinimumGreen: phaseTable(2) entry(1) col(4)
-const uint32_t NTCIP_1202_PHASE_MIN_GREEN[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2, 1, 2, 1, 4};
+const embed_u32 NTCIP_1202_PHASE_MIN_GREEN[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2, 1, 2, 1, 4};
 const embed_word NTCIP_1202_PHASE_MIN_GREEN_LEN =
     sizeof(NTCIP_1202_PHASE_MIN_GREEN) / sizeof(NTCIP_1202_PHASE_MIN_GREEN[0]);
 
 // phaseStatusGroupGreens: phaseStatusGroup(5) table(2) entry(1) col(4)
-const uint32_t NTCIP_1202_PHASE_STATUS[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2, 1, 5, 2, 1, 4};
+const embed_u32 NTCIP_1202_PHASE_STATUS[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2, 1, 5, 2, 1, 4};
 const embed_word NTCIP_1202_PHASE_STATUS_LEN = sizeof(NTCIP_1202_PHASE_STATUS) / sizeof(NTCIP_1202_PHASE_STATUS[0]);
 
 // --- NTCIP 1203 Dynamic Message Sign ---
 // dms(1206.4.2.3) dmsSignCfg(1) dmsMaxMultiStringLength(9)
-const uint32_t NTCIP_1203_DMS_MAX_LENGTH[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2, 3, 1, 9};
+const embed_u32 NTCIP_1203_DMS_MAX_LENGTH[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2, 3, 1, 9};
 const embed_word NTCIP_1203_DMS_MAX_LENGTH_LEN =
     sizeof(NTCIP_1203_DMS_MAX_LENGTH) / sizeof(NTCIP_1203_DMS_MAX_LENGTH[0]);
 
 // dmsMessageMultiString: dmsMessage(5) table(8) entry(1) col(3)
-const uint32_t NTCIP_1203_DMS_MESSAGE_MULTI[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2, 3, 5, 8, 1, 3};
+const embed_u32 NTCIP_1203_DMS_MESSAGE_MULTI[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2, 3, 5, 8, 1, 3};
 const embed_word NTCIP_1203_DMS_MESSAGE_MULTI_LEN =
     sizeof(NTCIP_1203_DMS_MESSAGE_MULTI) / sizeof(NTCIP_1203_DMS_MESSAGE_MULTI[0]);
 
-embed_word protocore_ntcip_oid(const uint32_t *root, embed_word root_len, uint32_t index, uint32_t *out,
+embed_word protocore_ntcip_oid(const embed_u32 *root, embed_word root_len, embed_u32 index, embed_u32 *out,
                                embed_word out_cap)
 {
     if (!root || !out || root_len == 0 || root_len + 1 > out_cap)

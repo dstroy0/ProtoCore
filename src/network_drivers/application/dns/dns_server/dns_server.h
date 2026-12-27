@@ -40,21 +40,21 @@ EMBED_BEGIN_DECLS
  * @param name the name of the query, in the case that the client sent. The match has no regard to case (sec 2.3.3).
  * @return the address in host byte order (0xC0A80105 == 192.168.1.5), or 0 for "not found".
  */
-typedef uint32_t (*DnsResolveFn)(const char *name);
+typedef embed_u32 (*DnsResolveFn)(const char *name);
 
 /** @brief RFC 1035 sec 4.1: the query message that the build reads, and the response message that it writes. */
 typedef struct
 {
-    const uint8_t *query; ///< the received query message, header first (RFC 1035 sec 4.1.1)
-    embed_word qlen;      ///< its length in octets; under 12 is shorter than the header
-    uint8_t *out;         ///< where the build writes the response message
-    embed_word out_cap;   ///< how many octets that holds
+    const embed_u8 *query; ///< the received query message, header first (RFC 1035 sec 4.1.1)
+    embed_word qlen;       ///< its length in octets; under 12 is shorter than the header
+    embed_u8 *out;         ///< where the build writes the response message
+    embed_word out_cap;    ///< how many octets that holds
 } DnsMsgArgs;
 
 /** @brief RFC 1035 sec 4.1.3: what the answer resource record carries, and where its RDATA comes from. */
 typedef struct
 {
-    uint32_t ttl;         ///< the TTL the answer RR advertises, in seconds (RFC 1035 sec 4.1.3)
+    embed_u32 ttl;        ///< the TTL the answer RR advertises, in seconds (RFC 1035 sec 4.1.3)
     DnsResolveFn resolve; ///< the function that resolves a QNAME
 } DnsAnswerArgs;
 
@@ -62,10 +62,10 @@ typedef struct
 typedef struct
 {
     const char *name; ///< the owner name; the match has no regard to ASCII case (RFC 1035 sec 2.3.3)
-    uint8_t a;        ///< ADDRESS octet 1 (RFC 1035 sec 3.4.1)
-    uint8_t b;        ///< ADDRESS octet 2
-    uint8_t c;        ///< ADDRESS octet 3
-    uint8_t d;        ///< ADDRESS octet 4
+    embed_u8 a;       ///< ADDRESS octet 1 (RFC 1035 sec 3.4.1)
+    embed_u8 b;       ///< ADDRESS octet 2
+    embed_u8 c;       ///< ADDRESS octet 3
+    embed_u8 d;       ///< ADDRESS octet 4
 } DnsRecordArgs;
 
 /** @brief The name table's own state and the calls that reach it, described only in dns_server.c. */
@@ -108,7 +108,7 @@ typedef struct
     DnsRecordArgs rec; ///< the record a table call names (RFC 1035 sec 3.4.1)
     embed_bool ok;
     embed_word n;
-    uint32_t ip;
+    embed_u32 ip;
 } DnsServerVars;
 
 /** @brief The operands and the outcome. */
@@ -117,20 +117,20 @@ extern DnsServerVars DnsServerV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_response)(const uint8_t *work);
-    void (*const add)(uint8_t *work);
-    void (*const clear)(uint8_t *work);
-    void (*const begin)(const uint8_t *work);
-    void (*const lookup)(uint8_t *work);
+    void (*const build_response)(const embed_u8 *work);
+    void (*const add)(embed_u8 *work);
+    void (*const clear)(embed_u8 *work);
+    void (*const begin)(const embed_u8 *work);
+    void (*const lookup)(embed_u8 *work);
 } DnsServerNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in DnsServerV, or a region of the borrow at a fixed offset.
-void protocore_dns_server_build_response(const uint8_t *work);
-void protocore_dns_server_add(uint8_t *work);
-void protocore_dns_server_clear(uint8_t *work);
-void protocore_dns_server_begin(const uint8_t *work);
-void protocore_dns_server_lookup(uint8_t *work);
+void protocore_dns_server_build_response(const embed_u8 *work);
+void protocore_dns_server_add(embed_u8 *work);
+void protocore_dns_server_clear(embed_u8 *work);
+void protocore_dns_server_begin(const embed_u8 *work);
+void protocore_dns_server_lookup(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `DnsServer.build_response(work)` resolves to a
@@ -153,7 +153,7 @@ static const DnsServerNs DnsServer __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_dns_server_span(void);
+embed_u8 *protocore_dns_server_span(void);
 
 /**
  * @brief The built-in table as a ::DnsResolveFn, for @ref DnsServerVars::ans, its @c resolve.
@@ -164,7 +164,7 @@ uint8_t *protocore_dns_server_span(void);
  *
  * @return the ADDRESS in host byte order, or 0 when the name is absent.
  */
-uint32_t protocore_dns_server_resolve(const char *name);
+embed_u32 protocore_dns_server_resolve(const char *name);
 
 EMBED_END_DECLS
 

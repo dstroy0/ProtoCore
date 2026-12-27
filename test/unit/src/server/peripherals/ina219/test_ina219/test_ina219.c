@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TI INA219 current/power codec (server/peripherals/ina219/ina219.h).
@@ -30,7 +30,7 @@ void setUp(void)
 {
     protocore_bus_host_reset();
     protocore_bus_host_detach_all();
-    protocore_ina219_dev_place(&s_part, (uint16_t)PROTOCORE_INA219_I2C_ADDR);
+    protocore_ina219_dev_place(&s_part, (embed_u16)PROTOCORE_INA219_I2C_ADDR);
 }
 void tearDown(void)
 {
@@ -66,14 +66,14 @@ void test_sbos448_bus_voltage_register(void)
 // reading: the same voltage with every low bit set decodes identically.
 void test_sbos448_bus_status_bits_do_not_reach_the_voltage(void)
 {
-    for (uint32_t lsbs = 0u; lsbs <= 8191u; lsbs += 97u)
+    for (embed_u32 lsbs = 0u; lsbs <= 8191u; lsbs += 97u)
     {
-        uint16_t clean = (uint16_t)(lsbs << 3);
-        int32_t want = (int32_t)(lsbs * 4u);
+        embed_u16 clean = (embed_u16)(lsbs << 3);
+        embed_i32 want = (embed_i32)(lsbs * 4u);
         Ina219V.bus_mv_args.raw = clean;
         Ina219.bus_mv(protocore_ina219_span());
         TEST_ASSERT_EQUAL_INT32(want, Ina219V.value);
-        Ina219V.bus_mv_args.raw = (uint16_t)(clean | 0x0007u);
+        Ina219V.bus_mv_args.raw = (embed_u16)(clean | 0x0007u);
         Ina219.bus_mv(protocore_ina219_span());
         TEST_ASSERT_EQUAL_INT32(want, Ina219V.value);
     }
@@ -107,7 +107,7 @@ void test_sbos448_shunt_voltage_register(void)
     Ina219V.shunt_uv_args.raw = 32767;
     Ina219.shunt_uv(protocore_ina219_span());
     TEST_ASSERT_EQUAL_INT32(327670, Ina219V.value);
-    Ina219V.shunt_uv_args.raw = (int16_t)-32768;
+    Ina219V.shunt_uv_args.raw = (embed_i16)-32768;
     Ina219.shunt_uv(protocore_ina219_span());
     TEST_ASSERT_EQUAL_INT32(-327680, Ina219V.value);
 }
@@ -202,13 +202,13 @@ void test_calibration_zero_denominator(void)
 // equation divides by their product.
 void test_calibration_falls_as_the_denominator_grows(void)
 {
-    uint16_t prev = 0xFFFFu;
-    for (uint32_t lsb = 100u; lsb <= 2000u; lsb += 25u)
+    embed_u16 prev = 0xFFFFu;
+    for (embed_u32 lsb = 100u; lsb <= 2000u; lsb += 25u)
     {
         Ina219V.calibration_args.current_lsb_ua = lsb;
         Ina219V.calibration_args.shunt_mohm = 100u;
         Ina219.calibration(protocore_ina219_span());
-        uint16_t cal = Ina219V.cal;
+        embed_u16 cal = Ina219V.cal;
         TEST_ASSERT_TRUE(cal <= prev);
         prev = cal;
     }
@@ -217,7 +217,7 @@ void test_calibration_falls_as_the_denominator_grows(void)
     Ina219V.calibration_args.current_lsb_ua = 100u;
     Ina219V.calibration_args.shunt_mohm = 10u;
     Ina219.calibration(protocore_ina219_span());
-    const uint16_t small_shunt = Ina219V.cal;
+    const embed_u16 small_shunt = Ina219V.cal;
     Ina219V.calibration_args.current_lsb_ua = 100u;
     Ina219V.calibration_args.shunt_mohm = 100u;
     Ina219.calibration(protocore_ina219_span());
@@ -251,7 +251,7 @@ void test_sbos448_current_scaling(void)
     Ina219V.current_ua_args.current_lsb_ua = 100u;
     Ina219.current_ua(protocore_ina219_span());
     TEST_ASSERT_EQUAL_INT32(3276700, Ina219V.value);
-    Ina219V.current_ua_args.raw = (int16_t)-32768;
+    Ina219V.current_ua_args.raw = (embed_i16)-32768;
     Ina219V.current_ua_args.current_lsb_ua = 100u;
     Ina219.current_ua(protocore_ina219_span());
     TEST_ASSERT_EQUAL_INT32(-3276800, Ina219V.value);
@@ -274,14 +274,14 @@ void test_sbos448_power_lsb_is_twenty_times_the_current_lsb(void)
     Ina219V.power_uw_args.current_lsb_ua = 100u;
     Ina219.power_uw(protocore_ina219_span());
     TEST_ASSERT_EQUAL_INT32(1000000, Ina219V.value);
-    for (int32_t raw = -30000; raw < 30000; raw += 3701)
+    for (embed_i32 raw = -30000; raw < 30000; raw += 3701)
     {
         // The current is captured before the power runs: both report through the one namespace.
-        Ina219V.current_ua_args.raw = (int16_t)raw;
+        Ina219V.current_ua_args.raw = (embed_i16)raw;
         Ina219V.current_ua_args.current_lsb_ua = 100u;
         Ina219.current_ua(protocore_ina219_span());
-        const int32_t current = Ina219V.value;
-        Ina219V.power_uw_args.raw = (int16_t)raw;
+        const embed_i32 current = Ina219V.value;
+        Ina219V.power_uw_args.raw = (embed_i16)raw;
         Ina219V.power_uw_args.current_lsb_ua = 100u;
         Ina219.power_uw(protocore_ina219_span());
         TEST_ASSERT_EQUAL_INT32(20 * current, Ina219V.value);
@@ -291,23 +291,23 @@ void test_sbos448_power_lsb_is_twenty_times_the_current_lsb(void)
 // Both scalings are linear through zero. Thus they are odd about it.
 void test_current_and_power_are_odd_about_zero(void)
 {
-    for (int32_t raw = 1; raw <= 32767; raw += 991)
+    for (embed_i32 raw = 1; raw <= 32767; raw += 991)
     {
         // Each positive reading is captured before its negative runs: both report through the one
         // namespace. Thus testing them in a single expression would test the second one twice.
-        Ina219V.current_ua_args.raw = (int16_t)raw;
+        Ina219V.current_ua_args.raw = (embed_i16)raw;
         Ina219V.current_ua_args.current_lsb_ua = 250u;
         Ina219.current_ua(protocore_ina219_span());
-        const int32_t current_pos = Ina219V.value;
-        Ina219V.current_ua_args.raw = (int16_t)(-raw);
+        const embed_i32 current_pos = Ina219V.value;
+        Ina219V.current_ua_args.raw = (embed_i16)(-raw);
         Ina219V.current_ua_args.current_lsb_ua = 250u;
         Ina219.current_ua(protocore_ina219_span());
         TEST_ASSERT_EQUAL_INT32(-current_pos, Ina219V.value);
-        Ina219V.power_uw_args.raw = (int16_t)raw;
+        Ina219V.power_uw_args.raw = (embed_i16)raw;
         Ina219V.power_uw_args.current_lsb_ua = 250u;
         Ina219.power_uw(protocore_ina219_span());
-        const int32_t power_pos = Ina219V.value;
-        Ina219V.power_uw_args.raw = (int16_t)(-raw);
+        const embed_i32 power_pos = Ina219V.value;
+        Ina219V.power_uw_args.raw = (embed_i16)(-raw);
         Ina219V.power_uw_args.current_lsb_ua = 250u;
         Ina219.power_uw(protocore_ina219_span());
         TEST_ASSERT_EQUAL_INT32(-power_pos, Ina219V.value);
@@ -329,12 +329,12 @@ void test_sbos448_register_addresses(void)
 // lower voltage.
 void test_bus_voltage_is_monotone(void)
 {
-    int32_t prev = -1;
-    for (uint32_t lsbs = 0u; lsbs <= 8191u; lsbs++)
+    embed_i32 prev = -1;
+    for (embed_u32 lsbs = 0u; lsbs <= 8191u; lsbs++)
     {
-        Ina219V.bus_mv_args.raw = (uint16_t)(lsbs << 3);
+        Ina219V.bus_mv_args.raw = (embed_u16)(lsbs << 3);
         Ina219.bus_mv(protocore_ina219_span());
-        int32_t mv = Ina219V.value;
+        embed_i32 mv = Ina219V.value;
         TEST_ASSERT_TRUE(mv > prev);
         prev = mv;
     }
@@ -351,24 +351,24 @@ void test_bus_voltage_is_monotone(void)
 // pointer selected, and a model that lost it would answer plausibly wrong.
 void test_sbos448g_model_reset_values_and_a_persistent_address_pointer(void)
 {
-    uint8_t reg = 0x00u;
-    uint8_t r[2] = {0u, 0u};
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_INA219_I2C_ADDR, &reg, 1u, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x399Fu, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    embed_u8 reg = 0x00u;
+    embed_u8 r[2] = {0u, 0u};
+    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_INA219_I2C_ADDR, &reg, 1u, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x399Fu, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
     // no pointer this time: the part still answers from the register it was left on
-    TEST_ASSERT_TRUE(protocore_platform_i2c_read(0u, (uint16_t)PROTOCORE_INA219_I2C_ADDR, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x399Fu, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    TEST_ASSERT_TRUE(protocore_platform_i2c_read(0u, (embed_u16)PROTOCORE_INA219_I2C_ADDR, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x399Fu, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
     reg = 0x05u; // calibration, reset 0
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_INA219_I2C_ADDR, &reg, 1u, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x0000u, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_INA219_I2C_ADDR, &reg, 1u, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x0000u, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
     // 8.5.3: "The Current register and Power register are only available if the Calibration
     // register contains a programmed value" - until begin() writes one, both read zero.
     reg = 0x04u;
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_INA219_I2C_ADDR, &reg, 1u, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x0000u, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_INA219_I2C_ADDR, &reg, 1u, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x0000u, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
     reg = 0x03u;
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_INA219_I2C_ADDR, &reg, 1u, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x0000u, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_INA219_I2C_ADDR, &reg, 1u, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x0000u, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
 }
 
 // SBOS448G 8.5.2 Eq 1: the calibration is trunc(0.04096 / (Current_LSB * R_shunt)), which at
@@ -376,14 +376,14 @@ void test_sbos448g_model_reset_values_and_a_persistent_address_pointer(void)
 // continuous config word - two writes, in that order, to the device address.
 void test_sbos448g_begin_programs_the_calibration_then_the_config(void)
 {
-    Ina219V.begin_args.addr = (uint8_t)PROTOCORE_INA219_I2C_ADDR;
+    Ina219V.begin_args.addr = (embed_u8)PROTOCORE_INA219_I2C_ADDR;
     Ina219V.begin_args.current_lsb_ua = 100u;
     Ina219V.begin_args.shunt_mohm = 100u;
     Ina219.begin(protocore_ina219_span());
     TEST_ASSERT_TRUE(Ina219V.ok);
 
-    uint32_t len = 0u;
-    const uint8_t *tx = protocore_bus_host_written(&len);
+    embed_u32 len = 0u;
+    const embed_u8 *tx = protocore_bus_host_written(&len);
     TEST_ASSERT_EQUAL_UINT32(2u, protocore_bus_host_log_len);
     // the calibration write: pointer 05h, then 4096 big-endian
     TEST_ASSERT_EQUAL_HEX16(PROTOCORE_INA219_I2C_ADDR, protocore_bus_host_log[0].target);
@@ -404,7 +404,7 @@ void test_sbos448g_begin_programs_the_calibration_then_the_config(void)
 void test_sbos448g_the_bus_reading_is_the_applied_voltage(void)
 {
     s_part.bus_uv = 12000000;
-    int32_t mv = 0;
+    embed_i32 mv = 0;
     Ina219V.read_bus_mv_args.millivolts = &mv;
     Ina219.read_bus_mv(protocore_ina219_span());
     TEST_ASSERT_TRUE(Ina219V.ok);
@@ -416,7 +416,7 @@ void test_sbos448g_the_bus_reading_is_the_applied_voltage(void)
 void test_sbos448g_the_shunt_reading_is_the_applied_drop(void)
 {
     s_part.shunt_uv = 100000;
-    int32_t uv = 0;
+    embed_i32 uv = 0;
     Ina219V.read_shunt_uv_args.microvolts = &uv;
     Ina219.read_shunt_uv(protocore_ina219_span());
     TEST_ASSERT_TRUE(Ina219V.ok);
@@ -433,7 +433,7 @@ void test_sbos448g_the_shunt_reading_is_the_applied_drop(void)
 void test_sbos448g_a_drop_past_the_pga_range_clips(void)
 {
     s_part.shunt_uv = 400000;
-    int32_t uv = 0;
+    embed_i32 uv = 0;
     Ina219V.read_shunt_uv_args.microvolts = &uv;
     Ina219.read_shunt_uv(protocore_ina219_span());
     TEST_ASSERT_TRUE(Ina219V.ok);
@@ -450,14 +450,14 @@ void test_sbos448g_a_drop_past_the_pga_range_clips(void)
 // LSB: 1.000 A through a 100 mohm shunt is a 100 mV drop, and at 100 uA/bit it reads 1000000 uA.
 void test_sbos448g_one_amp_through_the_shunt_reads_one_amp(void)
 {
-    Ina219V.begin_args.addr = (uint8_t)PROTOCORE_INA219_I2C_ADDR;
+    Ina219V.begin_args.addr = (embed_u8)PROTOCORE_INA219_I2C_ADDR;
     Ina219V.begin_args.current_lsb_ua = 100u;
     Ina219V.begin_args.shunt_mohm = 100u;
     Ina219.begin(protocore_ina219_span());
     TEST_ASSERT_TRUE(Ina219V.ok);
 
     s_part.shunt_uv = 100000; // 1.000 A across 100 mohm
-    int32_t ua = 0;
+    embed_i32 ua = 0;
     Ina219V.read_current_ua_args.microamps = &ua;
     Ina219.read_current_ua(protocore_ina219_span());
     TEST_ASSERT_TRUE(Ina219V.ok);
@@ -474,14 +474,14 @@ void test_sbos448g_one_amp_through_the_shunt_reads_one_amp(void)
 // times amps. 12.000 V at 1.000 A is 12 W, reached through the part's own two divisions.
 void test_sbos448g_power_is_the_bus_voltage_times_the_current(void)
 {
-    Ina219V.begin_args.addr = (uint8_t)PROTOCORE_INA219_I2C_ADDR;
+    Ina219V.begin_args.addr = (embed_u8)PROTOCORE_INA219_I2C_ADDR;
     Ina219V.begin_args.current_lsb_ua = 100u;
     Ina219V.begin_args.shunt_mohm = 100u;
     Ina219.begin(protocore_ina219_span());
 
     s_part.bus_uv = 12000000; // 12.000 V
     s_part.shunt_uv = 100000; // 1.000 A across 100 mohm
-    int32_t uw = 0;
+    embed_i32 uw = 0;
     Ina219V.read_power_uw_args.microwatts = &uw;
     Ina219.read_power_uw(protocore_ina219_span());
     TEST_ASSERT_TRUE(Ina219V.ok);
@@ -494,12 +494,12 @@ void test_sbos448g_current_reads_zero_until_the_calibration_is_programmed(void)
 {
     s_part.shunt_uv = 100000;
     s_part.bus_uv = 12000000;
-    int32_t ua = -1;
+    embed_i32 ua = -1;
     Ina219V.read_current_ua_args.microamps = &ua;
     Ina219.read_current_ua(protocore_ina219_span());
     TEST_ASSERT_TRUE(Ina219V.ok);
     TEST_ASSERT_EQUAL_INT32(0, ua);
-    int32_t uw = -1;
+    embed_i32 uw = -1;
     Ina219V.read_power_uw_args.microwatts = &uw;
     Ina219.read_power_uw(protocore_ina219_span());
     TEST_ASSERT_TRUE(Ina219V.ok);
@@ -510,15 +510,15 @@ void test_sbos448g_current_reads_zero_until_the_calibration_is_programmed(void)
 // same shunt reads the same amperage whichever scaling was programmed.
 void test_the_reading_is_independent_of_the_programmed_current_lsb(void)
 {
-    static const uint32_t LSB_UA[3] = {50u, 100u, 200u};
-    for (uint32_t i = 0; i < 3u; i++)
+    static const embed_u32 LSB_UA[3] = {50u, 100u, 200u};
+    for (embed_u32 i = 0; i < 3u; i++)
     {
-        Ina219V.begin_args.addr = (uint8_t)PROTOCORE_INA219_I2C_ADDR;
+        Ina219V.begin_args.addr = (embed_u8)PROTOCORE_INA219_I2C_ADDR;
         Ina219V.begin_args.current_lsb_ua = LSB_UA[i];
         Ina219V.begin_args.shunt_mohm = 100u;
         Ina219.begin(protocore_ina219_span());
         s_part.shunt_uv = 100000; // 1.000 A across 100 mohm
-        int32_t ua = 0;
+        embed_i32 ua = 0;
         Ina219V.read_current_ua_args.microamps = &ua;
         Ina219.read_current_ua(protocore_ina219_span());
         TEST_ASSERT_TRUE(Ina219V.ok);
@@ -539,7 +539,7 @@ void test_begin_sends_later_transfers_to_the_address_it_was_given(void)
     Ina219.begin(protocore_ina219_span());
     TEST_ASSERT_TRUE(Ina219V.ok);
     s_part.shunt_uv = 100000;
-    int32_t ua = 0;
+    embed_i32 ua = 0;
     Ina219V.read_current_ua_args.microamps = &ua;
     Ina219.read_current_ua(protocore_ina219_span());
     TEST_ASSERT_EQUAL_INT32(1000000, ua);
@@ -556,9 +556,9 @@ void test_begin_sends_later_transfers_to_the_address_it_was_given(void)
 void test_a_part_at_another_address_is_not_read(void)
 {
     protocore_bus_host_detach_all();
-    protocore_ina219_dev_place(&s_part, (uint16_t)(PROTOCORE_INA219_I2C_ADDR + 1));
+    protocore_ina219_dev_place(&s_part, (embed_u16)(PROTOCORE_INA219_I2C_ADDR + 1));
     s_part.bus_uv = 12000000;
-    int32_t mv = -1;
+    embed_i32 mv = -1;
     Ina219V.read_bus_mv_args.millivolts = &mv;
     Ina219.read_bus_mv(protocore_ina219_span());
     TEST_ASSERT_TRUE(Ina219V.ok); // the transfer completed; nothing answered it
@@ -570,7 +570,7 @@ void test_a_refused_transfer_fails_the_reading(void)
 {
     s_part.bus_uv = 12000000;
     protocore_bus_host_fail = 1u;
-    int32_t mv = 12345;
+    embed_i32 mv = 12345;
     Ina219V.read_bus_mv_args.millivolts = &mv;
     Ina219.read_bus_mv(protocore_ina219_span());
     TEST_ASSERT_FALSE(Ina219V.ok);
@@ -582,7 +582,7 @@ void test_a_refused_transfer_fails_the_reading(void)
 void test_begin_reports_a_refused_write(void)
 {
     protocore_bus_host_fail = 1u;
-    Ina219V.begin_args.addr = (uint8_t)PROTOCORE_INA219_I2C_ADDR;
+    Ina219V.begin_args.addr = (embed_u8)PROTOCORE_INA219_I2C_ADDR;
     Ina219V.begin_args.current_lsb_ua = 100u;
     Ina219V.begin_args.shunt_mohm = 100u;
     Ina219.begin(protocore_ina219_span());

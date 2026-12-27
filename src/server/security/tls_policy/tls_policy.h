@@ -40,30 +40,30 @@ EMBED_BEGIN_DECLS
 /** @brief The client's offer and the server's supported range. */
 typedef struct
 {
-    uint16_t client_max; ///< the client's highest offered version
-    uint16_t server_min; ///< the lowest version this server accepts
-    uint16_t server_max; ///< the highest it supports
+    embed_u16 client_max; ///< the client's highest offered version
+    embed_u16 server_min; ///< the lowest version this server accepts
+    embed_u16 server_max; ///< the highest it supports
 } TlsPolicyNegotiateArgs;
 
 /** @brief The version word a name is asked for. */
 typedef struct
 {
-    uint16_t version; ///< the wire word
+    embed_u16 version; ///< the wire word
 } TlsPolicyNameArgs;
 
 /** @brief The offered suites, and the pinned list that orders the choice. */
 typedef struct
 {
-    const uint16_t *client_offered; ///< what the client sent
-    embed_word n_client;            ///< how many
-    const uint16_t *server_pinned;  ///< the audited allowlist, in preference order
-    embed_word n_server;            ///< how many
+    const embed_u16 *client_offered; ///< what the client sent
+    embed_word n_client;             ///< how many
+    const embed_u16 *server_pinned;  ///< the audited allowlist, in preference order
+    embed_word n_server;             ///< how many
 } TlsPolicySelectArgs;
 
 /** @brief The suite a classification is asked about. */
 typedef struct
 {
-    uint16_t suite; ///< the wire id
+    embed_u16 suite; ///< the wire id
 } TlsPolicyAeadArgs;
 
 /**
@@ -120,8 +120,8 @@ typedef struct
     TlsPolicySelectArgs select_args;
     TlsPolicyAeadArgs aead_args;
     embed_bool ok;
-    uint16_t version;
-    uint16_t suite;
+    embed_u16 version;
+    embed_u16 suite;
     const char *text;
     embed_bool aead;
 } TlsPolicyVars;
@@ -132,18 +132,18 @@ extern TlsPolicyVars TlsPolicyV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const negotiate)(const uint8_t *work);
-    void (*const name)(const uint8_t *work);
-    void (*const select)(const uint8_t *work);
-    void (*const is_aead)(const uint8_t *work);
+    void (*const negotiate)(const embed_u8 *work);
+    void (*const name)(const embed_u8 *work);
+    void (*const select)(const embed_u8 *work);
+    void (*const is_aead)(const embed_u8 *work);
 } TlsPolicyNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in TlsPolicyV, or a region of the borrow at a fixed offset.
-void protocore_tls_policy_negotiate(const uint8_t *work);
-void protocore_tls_policy_name(const uint8_t *work);
-void protocore_tls_policy_select(const uint8_t *work);
-void protocore_tls_policy_is_aead(const uint8_t *work);
+void protocore_tls_policy_negotiate(const embed_u8 *work);
+void protocore_tls_policy_name(const embed_u8 *work);
+void protocore_tls_policy_select(const embed_u8 *work);
+void protocore_tls_policy_is_aead(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `TlsPolicy.negotiate(work)` resolves to a named

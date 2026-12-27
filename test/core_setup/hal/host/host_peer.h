@@ -72,7 +72,7 @@ void host_peer_pump(void);
  *
  * @return the connection of the peer, or -1 when the stack did not answer the SYN
  */
-int host_peer_connect(uint16_t port);
+int host_peer_connect(embed_u16 port);
 
 /**
  * @brief Open a connection again from the port of @p conn, which both sides closed, to the same port of the stack. The
@@ -81,7 +81,7 @@ int host_peer_connect(uint16_t port);
  * @param refuse the peer answers the SYN,ACK with a RST, as for an old duplicate SYN (RFC 9293 sec 3.6.1)
  * @return the connection of the peer, or -1 when none is open
  */
-int host_peer_connect_again(int conn, uint32_t ahead, embed_bool refuse);
+int host_peer_connect_again(int conn, embed_u32 ahead, embed_bool refuse);
 
 /**
  * @brief Send a SYN from the peer to @p port of the stack, and answer the SYN,ACK of the stack with a RST. The kernel
@@ -89,7 +89,7 @@ int host_peer_connect_again(int conn, uint32_t ahead, embed_bool refuse);
  *
  * @return true where the stack answered the SYN with a SYN,ACK
  */
-embed_bool host_peer_syn_refused(uint16_t port);
+embed_bool host_peer_syn_refused(embed_u16 port);
 
 /**
  * @brief Open a connection from the global IPv6 address of the peer to @p port of the stack, at the global address of
@@ -97,14 +97,14 @@ embed_bool host_peer_syn_refused(uint16_t port);
  *
  * @return the connection of the peer, or -1 when the stack holds no global address or did not answer the SYN
  */
-int host_peer_connect6(uint16_t port);
+int host_peer_connect6(embed_u16 port);
 
 /**
  * @brief Send a SYN to @p port of the stack, and hold back the ACK of its SYN,ACK.
  *
  * @return the connection, or -1 where the stack sent no SYN,ACK
  */
-int host_peer_syn_held(uint16_t port);
+int host_peer_syn_held(embed_u16 port);
 
 /** @brief Send the ACK that host_peer_syn_held() kept back on connection @p conn. */
 void host_peer_handshake_finish(int conn);
@@ -124,7 +124,7 @@ void host_peer_reset(int conn);
  *
  * @return the window, or 0 where @p conn holds no connection
  */
-uint32_t host_peer_window(int conn);
+embed_u32 host_peer_window(int conn);
 
 /**
  * @brief Hold back the acknowledgment of the data of the stack on connection @p conn, or stop that.
@@ -135,7 +135,7 @@ uint32_t host_peer_window(int conn);
 void host_peer_hold(int conn, embed_bool hold);
 
 /** @brief Acknowledge @p octets more of the data that the peer holds back on connection @p conn. */
-void host_peer_ack(int conn, uint32_t octets);
+void host_peer_ack(int conn, embed_u32 octets);
 
 /**
  * @brief Stop the reads of the peer on connection @p conn, or start them again.
@@ -151,20 +151,20 @@ void host_peer_stall(int conn, embed_bool stall);
  *
  * @return EMBED_TRUE where the storage of the stack has @p room octets free now
  */
-embed_bool host_peer_room(protocore_pcb *pcb, uint16_t room);
+embed_bool host_peer_room(protocore_pcb *pcb, embed_u16 room);
 
 /** @brief The octets of data and of SYN and FIN that the peer sent on connection @p conn and the stack did not ACK. */
-uint32_t host_peer_unacked(int conn);
+embed_u32 host_peer_unacked(int conn);
 
 /**
  * @brief The octets of data that the stack sent on connection @p conn, and that the peer holds its ACK of.
  *
  * @return the octets, or 0 where the peer does not hold its ACKs back on @p conn
  */
-uint32_t host_peer_held(int conn);
+embed_u32 host_peer_held(int conn);
 
 /** @brief The next sequence number that the peer expects on @p conn. Its steps count the octets that the peer took. */
-uint32_t host_peer_rcv_nxt(int conn);
+embed_u32 host_peer_rcv_nxt(int conn);
 
 /** @brief EMBED_TRUE when the stack sent a FIN on connection @p conn. */
 embed_bool host_peer_fin_seen(int conn);
@@ -178,7 +178,7 @@ typedef enum
 } HostPeerSynAnswer;
 
 /** @brief Answer each SYN to @p port of the peer with @p answer. One port holds a rule at a time. */
-void host_peer_syn_answer(uint16_t port, HostPeerSynAnswer answer);
+void host_peer_syn_answer(embed_u16 port, HostPeerSynAnswer answer);
 
 /**
  * @brief Make the gateway drop each IPv4 TCP segment of the stack to @p port. It answers each one with a Destination
@@ -186,15 +186,15 @@ void host_peer_syn_answer(uint16_t port, HostPeerSynAnswer answer);
  *
  * @note The quote_shift of host_peer_path_mtu moves the quoted sequence number here too.
  */
-void host_peer_unreachable(uint16_t port, uint8_t code);
+void host_peer_unreachable(embed_u16 port, embed_u8 code);
 
 /** @brief The Destination Unreachable messages that host_peer_unreachable made the gateway send. */
 unsigned host_peer_gateway_refusals(void);
 
 /** @brief The connection that the stack opened to @p peer_port of the peer, or -1. */
-int host_peer_conn_to(uint16_t peer_port);
+int host_peer_conn_to(embed_u16 peer_port);
 
-/** @brief The control block of the stack end of connection @p conn, or NULL. */
+/** @brief The control block of the stack end of connection @p conn, or EMBED_NULL. */
 protocore_pcb *host_peer_stack_pcb(int conn);
 
 /** @brief The connection of the peer whose stack end is control block @p pcb, or -1. */
@@ -210,10 +210,10 @@ void host_peer_link_set(embed_bool up);
  * @brief EMBED_TRUE where the stack has a UDP binding on @p port. A datagram to a port with no binding draws ICMP Port
  *        Unreachable (RFC 1122 sec 4.1.3.1), and the peer sends an empty one to find out.
  */
-embed_bool host_peer_udp_bound(uint16_t port);
+embed_bool host_peer_udp_bound(embed_u16 port);
 
 /** @brief Send one UDP datagram from the peer, from @p src_port to @p dst_port of the stack. */
-void host_peer_udp_send(uint16_t src_port, uint16_t dst_port, const void *data, embed_word len);
+void host_peer_udp_send(embed_u16 src_port, embed_u16 dst_port, const void *data, embed_word len);
 
 /**
  * @brief Send the UDP datagram "opts" from the peer to @p dst_port of the stack, with IPv4 options (RFC 791 sec 3.1).
@@ -221,7 +221,7 @@ void host_peer_udp_send(uint16_t src_port, uint16_t dst_port, const void *data, 
  * @param options  the options, with their padding
  * @param len      the octets of the options: a multiple of 4, and 40 at most
  */
-void host_peer_ip4_options_send(uint16_t dst_port, const uint8_t *options, uint8_t len);
+void host_peer_ip4_options_send(embed_u16 dst_port, const embed_u8 *options, embed_u8 len);
 
 /**
  * @brief Give the stack one lease, as the DHCP server at the gateway does (RFC 2131 sec 4.3). The static address of
@@ -231,7 +231,7 @@ void host_peer_ip4_options_send(uint16_t dst_port, const uint8_t *options, uint8
  * @param dns     the name server of option 6, host order, 0 for a lease with no option 6
  * @return        EMBED_TRUE when interface 0 holds @p address
  */
-embed_bool host_peer_dhcp_lease(uint32_t address, uint32_t dns);
+embed_bool host_peer_dhcp_lease(embed_u32 address, embed_u32 dns);
 
 /** @brief Stop the DHCP server of the peer. It answers no later message, and the lease of the stack runs on. */
 void host_peer_dhcp_off(void);
@@ -247,16 +247,16 @@ void host_peer_dhcp_nak(unsigned count);
  * @param route_bits   the width of that route, 0 for no option 121
  * @param route_router the router of that route, host order, 0 for a subnet on the link
  */
-void host_peer_dhcp_options(uint32_t ntp, uint32_t route_dest, uint8_t route_bits, uint32_t route_router);
+void host_peer_dhcp_options(embed_u32 ntp, embed_u32 route_dest, embed_u8 route_bits, embed_u32 route_router);
 
 /** @brief The target address of the last ARP REQUEST that the stack sent to resolve an address (RFC 826). */
-uint32_t host_peer_arp_target(void);
+embed_u32 host_peer_arp_target(void);
 
 /** @brief The DHCPDECLINE messages that the stack sent (RFC 2131 sec 4.4.1). */
 unsigned host_peer_dhcp_declines(void);
 
 /** @brief Send one ARP Announcement of @p address from the peer (RFC 5227 sec 1.1), as a second host that uses it. */
-void host_peer_arp_announce(uint32_t address);
+void host_peer_arp_announce(embed_u32 address);
 
 /** @brief The ARP Probes that the stack sent (RFC 5227 sec 1.1): REQUESTs with a sender IP address of zero. */
 unsigned host_peer_arp_probes(void);
@@ -280,7 +280,7 @@ void host_peer_far(embed_bool on);
  * Datagram Too Big. It drops each IPv6 packet that passes @p mtu too, and answers with a Packet Too Big. For TCP,
  * @p quote_shift moves the quoted sequence number, as a forged message does (RFC 5927 sec 7.2).
  */
-void host_peer_path_mtu(uint16_t mtu, uint32_t quote_shift);
+void host_peer_path_mtu(embed_u16 mtu, embed_u32 quote_shift);
 
 /** @brief The forms of a Datagram Too Big that the gateway sends (RFC 4884 sec 4). */
 typedef enum
@@ -297,21 +297,21 @@ void host_peer_too_big_form(HostPeerTooBigForm form);
 typedef struct
 {
     unsigned count; ///< the messages
-    uint32_t dst;   ///< the destination address
+    embed_u32 dst;  ///< the destination address
     embed_word len; ///< the octets of the message, with its header
-    uint8_t type;   ///< the Type (RFC 792)
-    uint8_t code;   ///< the Code
-    uint8_t tos;    ///< the TOS octet of the IPv4 header
+    embed_u8 type;  ///< the Type (RFC 792)
+    embed_u8 code;  ///< the Code
+    embed_u8 tos;   ///< the TOS octet of the IPv4 header
 } HostPeerIcmp4;
 
 /** @brief The ICMP errors of the stack about a packet, over IPv4 and IPv6, and what the last one had. */
 typedef struct
 {
-    unsigned count;         ///< the Destination Unreachable and the Time Exceeded messages
-    uint8_t type;           ///< the Type (RFC 792, RFC 4443)
-    uint8_t code;           ///< the Code
-    uint8_t quoted_traffic; ///< the TOS octet or the Traffic Class of the packet that the message quotes
-    uint16_t quoted_len;    ///< the octets of that packet, with its IP header
+    unsigned count;          ///< the Destination Unreachable and the Time Exceeded messages
+    embed_u8 type;           ///< the Type (RFC 792, RFC 4443)
+    embed_u8 code;           ///< the Code
+    embed_u8 quoted_traffic; ///< the TOS octet or the Traffic Class of the packet that the message quotes
+    embed_u16 quoted_len;    ///< the octets of that packet, with its IP header
 } HostPeerIpError;
 
 /** @brief The ICMP errors of the stack, over IPv4 and IPv6. */
@@ -323,19 +323,19 @@ HostPeerIpError host_peer_ip_error(void);
 /** @brief One fragment of a datagram. */
 typedef struct
 {
-    uint16_t offset;   ///< the octets before it: a multiple of 8
-    uint16_t len;      ///< its octets
-    embed_bool more;   ///< the More Fragments flag
-    uint8_t codepoint; ///< its ECN codepoint (RFC 3168 sec 5)
+    embed_u16 offset;   ///< the octets before it: a multiple of 8
+    embed_u16 len;      ///< its octets
+    embed_bool more;    ///< the More Fragments flag
+    embed_u8 codepoint; ///< its ECN codepoint (RFC 3168 sec 5)
 } HostPeerFragment;
 
 /** @brief A UDP datagram that the peer sends in fragments. */
 typedef struct
 {
-    const uint8_t *dst;            ///< the IPv6 address of the stack, or NULL for its IPv4 address
-    uint16_t port;                 ///< the port of the stack
-    const uint8_t *data;           ///< the data behind the UDP header
-    uint16_t len;                  ///< the octets of the data: HOST_PEER_FRAGMENTS_MAX at most
+    const embed_u8 *dst;           ///< the IPv6 address of the stack, or EMBED_NULL for its IPv4 address
+    embed_u16 port;                ///< the port of the stack
+    const embed_u8 *data;          ///< the data behind the UDP header
+    embed_u16 len;                 ///< the octets of the data: HOST_PEER_FRAGMENTS_MAX at most
     const HostPeerFragment *parts; ///< the fragments, in the order that they go out. The offsets count the UDP header
     embed_word count;              ///< the fragments
     embed_bool options;            ///< a Destination Options header goes before each Fragment header (RFC 8200 sec 4.5)
@@ -345,7 +345,7 @@ typedef struct
 void host_peer_fragments_send(const HostPeerFragments *datagram);
 
 /** @brief Sends the stack an ICMP Echo Request of @p len octets with the TOS octet @p tos (RFC 792). */
-void host_peer_ping(uint8_t tos, embed_word len);
+void host_peer_ping(embed_u8 tos, embed_word len);
 
 /** @brief The ICMPv4 messages of the stack. */
 HostPeerIcmp4 host_peer_icmp4(void);
@@ -354,13 +354,13 @@ HostPeerIcmp4 host_peer_icmp4(void);
 unsigned host_peer_too_bigs(void);
 
 /** @brief The longest TCP text of the stack that the path carried since the last call. The call sets it to 0. */
-uint16_t host_peer_tcp_text_max(void);
+embed_u16 host_peer_tcp_text_max(void);
 
 /** @brief The marks of one TCP segment of the stack in its IP header. */
 typedef struct
 {
-    uint8_t tos; ///< the TOS octet of IPv4, or the Traffic Class of IPv6
-    uint8_t ttl; ///< the TTL of IPv4, or the Hop Limit of IPv6
+    embed_u8 tos; ///< the TOS octet of IPv4, or the Traffic Class of IPv6
+    embed_u8 ttl; ///< the TTL of IPv4, or the Hop Limit of IPv6
 } HostPeerMarks;
 
 /** @brief The marks of the last TCP segment of the stack with no data: an acknowledgment, a FIN or a reset. */
@@ -374,7 +374,7 @@ embed_bool host_peer_tcp_df(void);
  *        (RFC 4861 sec 6.2), and answers each Router Solicitation after this call. The virtual clock moves over the
  *        Duplicate Address Detection of the stack (RFC 4862 sec 5.4).
  *
- * @return EMBED_TRUE when the stack holds a preferred global address, which @p global takes where it is not NULL
+ * @return EMBED_TRUE when the stack holds a preferred global address, which @p global takes where it is not EMBED_NULL
  */
 embed_bool host_peer_ipv6_up(protocore_net_ip *global);
 
@@ -385,30 +385,30 @@ embed_bool host_peer_ipv6_up(protocore_net_ip *global);
  *
  * @return the Neighbor Advertisements that the stack sent in answer
  */
-unsigned host_peer_ns_answers(const uint8_t target[16], const uint8_t dst[16], embed_bool from_unspecified,
+unsigned host_peer_ns_answers(const embed_u8 target[16], const embed_u8 dst[16], embed_bool from_unspecified,
                               embed_bool sllao);
 
 /**
  * @brief Send one Neighbor Advertisement for @p target to @p dst, with the flags @p flags (RFC 4861 sec 4.4). It comes
  *        from the link-local address of the peer, with a Target Link-Layer Address option.
  */
-void host_peer_na_inject(const uint8_t target[16], const uint8_t dst[16], uint8_t flags);
+void host_peer_na_inject(const embed_u8 target[16], const embed_u8 dst[16], embed_u8 flags);
 
 /** @brief Move the virtual clock @p ms forward, in steps of a tenth of a second, and pump after each step. */
-void host_peer_advance(uint32_t ms);
+void host_peer_advance(embed_u32 ms);
 
 /**
  * @brief Send one Router Advertisement of the prefix HOST_PEER_PREFIX6, with the Retrans Timer @p retrans_ms (RFC 4861
  *        sec 4.2, 0 for unspecified). Each later answer to a Router Solicitation carries the same field.
  */
-void host_peer_ra_send(uint32_t retrans_ms);
+void host_peer_ra_send(embed_u32 retrans_ms);
 
 /**
  * @brief Send one Router Advertisement with a Router Lifetime of 0, so that the peer is no default router. It carries
  *        an RFC 4191 sec 2.3 Route Information option for @p prefix of @p prefix_bits bits. Each later advertisement
  *        of the peer is the same.
  */
-void host_peer_ra_route_send(const uint8_t prefix[16], uint8_t prefix_bits);
+void host_peer_ra_route_send(const embed_u8 prefix[16], embed_u8 prefix_bits);
 
 /**
  * @brief Send one Router Advertisement of the prefix HOST_PEER_PREFIX6 with the name server @p server in a Recursive
@@ -416,22 +416,22 @@ void host_peer_ra_route_send(const uint8_t prefix[16], uint8_t prefix_bits);
  *
  * @param lifetime_s the Lifetime of the server in seconds, 0 for a server that hosts must not use any more
  */
-void host_peer_ra_dns_send(const uint8_t server[16], uint32_t lifetime_s);
+void host_peer_ra_dns_send(const embed_u8 server[16], embed_u32 lifetime_s);
 
 /**
  * @brief Send one Router Advertisement of the gateway that gives the 64-bit prefix @p prefix with the L and A flags.
  */
-void host_peer_ra_prefix_send(const uint8_t prefix[16]);
+void host_peer_ra_prefix_send(const embed_u8 prefix[16]);
 
 /**
  * @brief Make the peer the DHCPv6 server of the link (RFC 8415 sec 18.3). Each Reply carries @p dns in option 23
  *        (RFC 3646 sec 3) and @p ntp in option 56 (RFC 5908 sec 4.1).
  *
- * @param address the address of each IA_NA of the server, NULL for no IA_NA
- * @param dns     the name server of each Reply, NULL for none
- * @param ntp     the time server of each Reply, NULL for none
+ * @param address the address of each IA_NA of the server, EMBED_NULL for no IA_NA
+ * @param dns     the name server of each Reply, EMBED_NULL for none
+ * @param ntp     the time server of each Reply, EMBED_NULL for none
  */
-void host_peer_dhcp6_server(const uint8_t address[16], const uint8_t dns[16], const uint8_t ntp[16]);
+void host_peer_dhcp6_server(const embed_u8 address[16], const embed_u8 dns[16], const embed_u8 ntp[16]);
 
 /** @brief The DHCPv6 server of the link answers no message after this call. */
 void host_peer_dhcp6_off(void);
@@ -443,14 +443,14 @@ void host_peer_dhcp6_reply_multicast(embed_bool on);
  * @brief Send one Router Advertisement with the M and O flags @p flags (RFC 4861 sec 4.2). Each later advertisement
  *        of the peer is the same.
  */
-void host_peer_ra_flags_send(uint8_t flags);
+void host_peer_ra_flags_send(embed_u8 flags);
 
 /**
  * @brief Option 61 of the last DHCP message of the stack (RFC 2132 sec 9.14), into @p out.
  *
  * @return the octets of the option, 0 for no option 61 or for an option longer than @p cap
  */
-embed_word host_peer_dhcp_client_id(uint8_t *out, embed_word cap);
+embed_word host_peer_dhcp_client_id(embed_u8 *out, embed_word cap);
 
 /** @brief The Router Solicitations (RFC 4861 sec 6.3.7) that the stack sent since the case began. */
 unsigned host_peer_router_solicits(void);
@@ -459,7 +459,7 @@ unsigned host_peer_router_solicits(void);
  * @brief The unsolicited Neighbor Advertisements to the all-routers group (RFC 9131 sec 6.1.2) that the stack sent
  *        since the case began. The flags octet of the last one goes into @p flags.
  */
-unsigned host_peer_unsolicited_nas(uint8_t *flags);
+unsigned host_peer_unsolicited_nas(embed_u8 *flags);
 
 /**
  * @brief The solicitations of Duplicate Address Detection that the stack sent since the case began.
@@ -467,14 +467,14 @@ unsigned host_peer_unsolicited_nas(uint8_t *flags);
  * The count of those with an RFC 7527 Nonce option goes into @p with_nonce. The IDEMIP_DAD_NONCE_LEN octets of the
  * last nonce go into @p nonce.
  */
-unsigned host_peer_dad_solicits(uint8_t *nonce, unsigned *with_nonce);
+unsigned host_peer_dad_solicits(embed_u8 *nonce, unsigned *with_nonce);
 
 /**
  * @brief Send one Router Advertisement from the second router of the link. It gives the prefix
  *        HOST_PEER_ROUTER2_PREFIX6 with the L and A flags.
  * @param prf The preference of RFC 4191 sec 2.2, such as IDEMIP_ICMP6_PRF_HIGH. The first router has the Medium one.
  */
-void host_peer_router2_advertise(uint8_t prf);
+void host_peer_router2_advertise(embed_u8 prf);
 
 /**
  * @brief Send one Router Advertisement that gives the prefix HOST_PEER_PREFIX6 with the L and A flags. Its Valid and
@@ -488,7 +488,7 @@ void host_peer_prefix_withdraw(embed_bool second);
  *
  * @return EMBED_TRUE where that datagram went to the Ethernet address of the second router
  */
-embed_bool host_peer_udp6_last(uint8_t *src);
+embed_bool host_peer_udp6_last(embed_u8 *src);
 
 /** @brief The peer sends the next @p count solicitations of DAD of the stack back to it, as a link that loops does. */
 void host_peer_dad_echo(unsigned count);
@@ -509,7 +509,7 @@ void host_peer_ns_silent(embed_bool silent);
 unsigned host_peer_ns_multicasts(void);
 
 /** @brief The time of the solicitation @p index of host_peer_ns_multicasts, for the first HOST_PEER_NS_LOG of them. */
-uint32_t host_peer_ns_multicast_ms(unsigned index);
+embed_u32 host_peer_ns_multicast_ms(unsigned index);
 
 /** @brief The Neighbor Solicitations to a solicited-node group whose time the peer keeps. */
 #define HOST_PEER_NS_LOG 8u
@@ -518,7 +518,7 @@ uint32_t host_peer_ns_multicast_ms(unsigned index);
 #define HOST_PEER_RS_LOG 8u
 
 /** @brief The time of Router Solicitation @p index of the case, 0 past the first HOST_PEER_RS_LOG. */
-uint32_t host_peer_router_solicit_ms(unsigned index);
+embed_u32 host_peer_router_solicit_ms(unsigned index);
 
 /** @brief The DHCPv6 Request messages (RFC 8415 sec 18.2.2) that the stack sent since the case began. */
 unsigned host_peer_dhcp6_requests(void);
@@ -536,14 +536,14 @@ unsigned host_peer_dhcp6_declines(void);
  * @brief EMBED_TRUE where the stack sent a report for @p group since the case began. That is an MLDv1 Report (RFC
  *        2710 sec 4), or a record of an MLDv2 Report (RFC 3810 sec 5.2).
  */
-embed_bool host_peer_mld_reported(const uint8_t group[16]);
+embed_bool host_peer_mld_reported(const embed_u8 group[16]);
 
 /**
  * @brief The IPv6 source of the first Multicast Listener Report for @p group, into @p source.
  *
  * @return EMBED_FALSE where the stack sent no report for @p group since the case began
  */
-embed_bool host_peer_mld_report_source(const uint8_t group[16], uint8_t source[16]);
+embed_bool host_peer_mld_report_source(const embed_u8 group[16], embed_u8 source[16]);
 
 /**
  * @brief The leaves of a group that the stack sent since the case began. Each MLDv1 Done (RFC 2710 sec 4) is one, and
@@ -564,7 +564,7 @@ unsigned host_peer_igmp_malformed(void);
  * @brief The Record Type (RFC 3376 sec 4.2.12) of the last record of the last IGMPv3 Report, with its Multicast Address
  *        in host order into @p group. 0 where no Report came.
  */
-uint8_t host_peer_igmp_record(uint32_t *group);
+embed_u8 host_peer_igmp_record(embed_u32 *group);
 
 /**
  * @brief Send one IGMPv3 General Query (RFC 3376 sec 4.1) from the gateway to 224.0.0.1, with the Router Alert option
@@ -576,7 +576,8 @@ void host_peer_igmp_query(void);
  * @brief Send one UDP datagram from the global IPv6 address of the peer to the IPv6 address @p dst, at @p dst_port.
  *        The address @p dst is a group or a unicast address.
  */
-void host_peer_udp6_send(const uint8_t dst[16], uint16_t src_port, uint16_t dst_port, const void *data, embed_word len);
+void host_peer_udp6_send(const embed_u8 dst[16], embed_u16 src_port, embed_u16 dst_port, const void *data,
+                         embed_word len);
 
 /**
  * @brief Send the UDP datagram "opts" from the peer to @p dst_port of the IPv6 address @p dst, behind a Destination
@@ -586,7 +587,7 @@ void host_peer_udp6_send(const uint8_t dst[16], uint16_t src_port, uint16_t dst_
  * @param options  the options, with their padding
  * @param len      the octets of the options: 6 more than a multiple of 8
  */
-void host_peer_ip6_options_send(const uint8_t dst[16], uint16_t dst_port, const uint8_t *options, uint8_t len);
+void host_peer_ip6_options_send(const embed_u8 dst[16], embed_u16 dst_port, const embed_u8 *options, embed_u8 len);
 
 /**
  * @brief Each later IPv6 UDP datagram of the peer carries a zero Checksum where @p zero is EMBED_TRUE (RFC 6936 sec
@@ -611,21 +612,21 @@ void host_peer_udp6_zero_cksum(embed_bool zero);
 /** @brief One UDP datagram that the stack sent. */
 typedef struct
 {
-    uint8_t type;     ///< PROTOCORE_NET_TYPE_V4
-    uint8_t addr[16]; ///< the destination, network order, in the first four octets
-    uint16_t src_port;
-    uint16_t dst_port;
-    uint8_t tos;
-    uint8_t ttl;               ///< the TTL of IPv4, or the Hop Limit of IPv6
+    embed_u8 type;     ///< PROTOCORE_NET_TYPE_V4
+    embed_u8 addr[16]; ///< the destination, network order, in the first four octets
+    embed_u16 src_port;
+    embed_u16 dst_port;
+    embed_u8 tos;
+    embed_u8 ttl;              ///< the TTL of IPv4, or the Hop Limit of IPv6
     embed_bool link_broadcast; ///< the frame went to the Ethernet broadcast address
     embed_bool df;             ///< the IPv4 header had DF set (RFC 791 sec 3.1)
-    uint16_t ip_id;            ///< the Identification field of the IPv4 header (RFC 791 sec 3.1)
-    uint32_t ms;               ///< the virtual clock when the peer took it
-    uint16_t len;
-    uint8_t data[PROTOCORE_NET_HOST_DGRAM_LEN];
+    embed_u16 ip_id;           ///< the Identification field of the IPv4 header (RFC 791 sec 3.1)
+    embed_u32 ms;              ///< the virtual clock when the peer took it
+    embed_u16 len;
+    embed_u8 data[PROTOCORE_NET_HOST_DGRAM_LEN];
 } protocore_net_host_dgram;
 
-extern uint8_t protocore_net_host_tx[PROTOCORE_NET_HOST_TXCAP];
+extern embed_u8 protocore_net_host_tx[PROTOCORE_NET_HOST_TXCAP];
 extern embed_word protocore_net_host_tx_len;
 extern protocore_net_host_dgram protocore_net_host_dgrams[PROTOCORE_NET_HOST_DGRAMS];
 extern embed_word protocore_net_host_dgram_n;
@@ -638,9 +639,9 @@ void tcp_capture_reset(void);
 void tcp_capture_disable(void);
 
 /** @brief The TCP data that the stack sent, and its length. */
-const uint8_t *protocore_net_host_sent(embed_word *len);
+const embed_u8 *protocore_net_host_sent(embed_word *len);
 
-/** @brief Open a connection from the peer to the test listener of the stack. The block of the stack, or NULL. */
+/** @brief Open a connection from the peer to the test listener of the stack. The block of the stack, or EMBED_NULL. */
 protocore_pcb *host_peer_test_open(void);
 
 /** @brief As host_peer_test_open, over IPv6. The case brings IPv6 up with host_peer_ipv6_up first. */
@@ -663,7 +664,7 @@ void protocore_net_host_arm_reply(const void *data, embed_word len);
 void protocore_net_host_reply_reset(void);
 
 /** @brief Data from the peer on the connection of @p p. */
-protocore_net_err protocore_net_host_deliver(protocore_pcb *p, const void *data, uint16_t n);
+protocore_net_err protocore_net_host_deliver(protocore_pcb *p, const void *data, embed_u16 n);
 
 /** @brief A FIN from the peer on the connection of @p p. */
 protocore_net_err protocore_net_host_close_peer(protocore_pcb *p);
@@ -679,7 +680,8 @@ void protocore_net_host_udp_reset(void);
  *
  * @return 1 when the stack has a binding on @p port, 0 when it has none
  */
-int protocore_net_host_udp_deliver(uint16_t port, const char *src_ip, uint16_t src_port, const void *data, uint16_t n);
+int protocore_net_host_udp_deliver(embed_u16 port, const char *src_ip, embed_u16 src_port, const void *data,
+                                   embed_u16 n);
 
 /** @brief Drop the captures, the connections of the peer, and each connection and binding of the stack. */
 void protocore_net_host_reset(void);

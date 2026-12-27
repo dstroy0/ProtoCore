@@ -16,20 +16,20 @@
 
 #include "host_bench.h"
 
-static uint8_t bacnet_work[16]; // the borrow an entry takes; Bacnet never reads it
+static embed_u8 bacnet_work[16]; // the borrow an entry takes; Bacnet never reads it
 
 int main(void)
 {
     // An 8-octet APDU inside an NPDU (with a destination address + hop count), inside a BVLC Original-Unicast envelope.
     // It is a realistic received BACnet/IP datagram.
-    uint8_t apdu[8];
+    embed_u8 apdu[8];
     for (int i = 0; i < 8; i++)
     {
-        apdu[i] = (uint8_t)(i * 9 + 2);
+        apdu[i] = (embed_u8)(i * 9 + 2);
     }
-    const uint8_t dadr[2] = {0x01, 0x02};
+    const embed_u8 dadr[2] = {0x01, 0x02};
 
-    uint8_t npdu[64];
+    embed_u8 npdu[64];
     BacnetV.npdu_build_args.buf = npdu;
     BacnetV.npdu_build_args.cap = sizeof(npdu);
     BacnetV.npdu_build_args.expecting_reply = EMBED_TRUE;
@@ -44,7 +44,7 @@ int main(void)
     Bacnet.npdu_build(bacnet_work);
     embed_word npdu_len = BacnetV.n;
 
-    uint8_t frame[128];
+    embed_u8 frame[128];
     BacnetV.bvlc_build_args.buf = frame;
     BacnetV.bvlc_build_args.cap = sizeof(frame);
     BacnetV.bvlc_build_args.function = BVLC_FUNC_ORIGINAL_UNICAST;
@@ -62,8 +62,8 @@ int main(void)
         HBENCH_NS(
             10000000,
             {
-                uint8_t fn = 0;
-                const uint8_t *np = NULL;
+                embed_u8 fn = 0;
+                const embed_u8 *np = EMBED_NULL;
                 embed_word nl = 0;
                 BacnetV.bvlc_parse_args.buf = frame;
                 BacnetV.bvlc_parse_args.len = frame_len;

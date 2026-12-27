@@ -33,24 +33,24 @@ void setUp(void)
 void tearDown(void)
 {
     protocore_net_udp_remove(s_pcb);
-    s_pcb = NULL;
+    s_pcb = EMBED_NULL;
 }
 
 // One datagram of four octets to @p dst, port 9. The result of the send.
-static protocore_net_err send_to(uint32_t dst)
+static protocore_net_err send_to(embed_u32 dst)
 {
     protocore_pbuf *const b = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM);
     TEST_ASSERT_NOT_NULL(b);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->payload, .src = "ping", .bytes = 4u);
     protocore_net_ip to;
     // Explicit casts take one octet each out of the word
-    protocore_net_ip4_set(&to, (uint8_t)(dst >> 24), (uint8_t)(dst >> 16), (uint8_t)(dst >> 8), (uint8_t)dst);
+    protocore_net_ip4_set(&to, (embed_u8)(dst >> 24), (embed_u8)(dst >> 16), (embed_u8)(dst >> 8), (embed_u8)dst);
     const protocore_net_err sent = protocore_net_udp_sendto(s_pcb, b, &to, 9u);
     protocore_net_pbuf_free(b);
     return sent;
 }
 
-// The datagram of this suite that the peer took, or NULL where none came.
+// The datagram of this suite that the peer took, or EMBED_NULL where none came.
 static const protocore_net_host_dgram *taken(void)
 {
     host_peer_pump();
@@ -61,7 +61,7 @@ static const protocore_net_host_dgram *taken(void)
             return &protocore_net_host_dgrams[i];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // RFC 1122 sec 3.2.1.3 (a): the address 0.0.0.0 is a source only while the host learns its own address. Thus the
@@ -105,29 +105,29 @@ void test_the_directed_broadcast_of_the_network_goes_to_each_host(void)
 }
 
 // What the socket of this suite received last: its octets, its count, and the port of its source.
-static uint8_t s_heard[8];
-static uint16_t s_heard_len;
-static uint16_t s_heard_port;
+static embed_u8 s_heard[8];
+static embed_u16 s_heard_len;
+static embed_u16 s_heard_port;
 
-static void hear(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *b, const protocore_net_ip *from, uint16_t port)
+static void hear(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *b, const protocore_net_ip *from, embed_u16 port)
 {
     (void)arg;
     (void)pcb;
     (void)from;
-    s_heard_len = protocore_net_pbuf_copy(b, s_heard, (uint16_t)sizeof(s_heard), 0u);
+    s_heard_len = protocore_net_pbuf_copy(b, s_heard, (embed_u16)sizeof(s_heard), 0u);
     s_heard_port = port;
     protocore_net_pbuf_free(b);
 }
 
 // One datagram of four octets to @p dst, at the port of this suite. The result of the send.
-static protocore_net_err send_to_self(uint32_t dst)
+static protocore_net_err send_to_self(embed_u32 dst)
 {
     protocore_pbuf *const b = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM);
     TEST_ASSERT_NOT_NULL(b);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->payload, .src = "loop", .bytes = 4u);
     protocore_net_ip to;
     // Explicit casts take one octet each out of the word
-    protocore_net_ip4_set(&to, (uint8_t)(dst >> 24), (uint8_t)(dst >> 16), (uint8_t)(dst >> 8), (uint8_t)dst);
+    protocore_net_ip4_set(&to, (embed_u8)(dst >> 24), (embed_u8)(dst >> 16), (embed_u8)(dst >> 8), (embed_u8)dst);
     const protocore_net_err sent = protocore_net_udp_sendto(s_pcb, b, &to, IP4_TEST_PORT);
     protocore_net_pbuf_free(b);
     return sent;
@@ -139,7 +139,7 @@ void test_a_datagram_to_the_loopback_address_stays_in_the_host(void)
 {
     s_heard_len = 0u;
     s_heard_port = 0u;
-    protocore_net_udp_recv(s_pcb, hear, NULL);
+    protocore_net_udp_recv(s_pcb, hear, EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, send_to_self(0x7F000001u));
     TEST_ASSERT_NULL_MESSAGE(taken(), "a datagram to 127.0.0.1 went onto the link");
     TEST_ASSERT_EQUAL_UINT16(4u, s_heard_len);
@@ -152,7 +152,7 @@ void test_a_datagram_to_the_loopback_address_stays_in_the_host(void)
 void test_each_address_of_the_loopback_network_stays_in_the_host(void)
 {
     s_heard_len = 0u;
-    protocore_net_udp_recv(s_pcb, hear, NULL);
+    protocore_net_udp_recv(s_pcb, hear, EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, send_to_self(0x7F000002u));
     TEST_ASSERT_NULL_MESSAGE(taken(), "a datagram to 127.0.0.2 went onto the link");
     TEST_ASSERT_EQUAL_UINT16(4u, s_heard_len);
@@ -177,9 +177,9 @@ void test_an_unresolved_hop_draws_one_request(void)
 // effect. A datagram with them arrives.
 void test_rfc6274_a_datagram_with_a_source_route_is_dropped(void)
 {
-    static const uint8_t NO_OPERATION[4] = {1u, 1u, 1u, 0u};
-    static const uint8_t ROUTES[2][8] = {{0x83u, 7u, 8u, 192u, 0u, 2u, 1u, 0u}, {0x89u, 7u, 8u, 192u, 0u, 2u, 1u, 0u}};
-    protocore_net_udp_recv(s_pcb, hear, NULL);
+    static const embed_u8 NO_OPERATION[4] = {1u, 1u, 1u, 0u};
+    static const embed_u8 ROUTES[2][8] = {{0x83u, 7u, 8u, 192u, 0u, 2u, 1u, 0u}, {0x89u, 7u, 8u, 192u, 0u, 2u, 1u, 0u}};
+    protocore_net_udp_recv(s_pcb, hear, EMBED_NULL);
     s_heard_len = 0u;
     host_peer_ip4_options_send(IP4_TEST_PORT, NO_OPERATION, sizeof(NO_OPERATION));
     TEST_ASSERT_EQUAL_UINT16(4u, s_heard_len);
@@ -211,7 +211,7 @@ void test_rfc1812_an_echo_reply_has_the_tos_of_the_request(void)
 // the message quotes the whole of a short datagram, and it has the precedence INTERNETWORK CONTROL.
 void test_a_datagram_to_a_closed_port_draws_port_unreachable(void)
 {
-    static const uint8_t TEXT[32] = {0u};
+    static const embed_u8 TEXT[32] = {0u};
     host_peer_udp_send(9u, IP4_CLOSED_PORT, TEXT, sizeof(TEXT));
     const HostPeerIcmp4 error = host_peer_icmp4();
     TEST_ASSERT_EQUAL_UINT(1u, error.count);
@@ -254,7 +254,7 @@ static protocore_net_err take_text(void *arg, protocore_pcb *pcb, protocore_pbuf
 void test_a_segment_with_no_data_has_the_marks_of_its_connection(void)
 {
     // RFC 9293 sec 3.8.6.2.2: a window update needs half of the buffer. Thus the peer sends more octets than that.
-    static uint8_t text[600];
+    static embed_u8 text[600];
     protocore_pcb *const pcb = host_peer_test_open();
     TEST_ASSERT_NOT_NULL(pcb);
     protocore_net_on_recv(pcb, take_text);

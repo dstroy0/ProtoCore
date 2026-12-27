@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -149,8 +149,8 @@
         name_##_bytes = (bytes_)                                                                                       \
     };                                                                                                                 \
     EMBED_ALIGN(MMGR_ALIGN_BYTES)                                                                                      \
-    static uint8_t mmgr_pars_storage_##name_[bytes_] __attribute__((section(".protocore_" #segment_ "." #name_)));     \
-    static const uint8_t *const name_ EMBED_UNUSED = mmgr_pars_storage_##name_;                                        \
+    static embed_u8 mmgr_pars_storage_##name_[bytes_] __attribute__((section(".protocore_" #segment_ "." #name_)));    \
+    static const embed_u8 *const name_ EMBED_UNUSED = mmgr_pars_storage_##name_;                                       \
     EMBED_STATIC_ASSERT(sizeof(mmgr_pars_storage_##name_) == name_##_bytes, #name_ " is not the size it was declared")
 #endif
 

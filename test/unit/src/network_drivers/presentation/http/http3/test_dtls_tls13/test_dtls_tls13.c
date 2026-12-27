@@ -17,9 +17,9 @@
 
 #include <unity.h>
 
-static uint8_t tls13_rpk_work[16]; // the borrow an entry takes; Tls13Rpk never reads it
+static embed_u8 tls13_rpk_work[16]; // the borrow an entry takes; Tls13Rpk never reads it
 
-static uint8_t tls13_msg_work[16]; // the borrow an entry takes; Tls13Msg never reads it
+static embed_u8 tls13_msg_work[16]; // the borrow an entry takes; Tls13Msg never reads it
 
 void setUp(void)
 {
@@ -28,7 +28,7 @@ void tearDown(void)
 {
 }
 
-static uint8_t g_out[256];
+static embed_u8 g_out[256];
 
 // RFC 8446 sec 4.1.3: "the HelloRetryRequest message uses the same structure as the ServerHello, but
 // with Random set to the special value of the SHA-256 of "HelloRetryRequest":
@@ -39,9 +39,9 @@ static uint8_t g_out[256];
 // ```
 void test_rfc8446_hello_retry_request_random(void)
 {
-    static const uint8_t HRR[32] = {0xCF, 0x21, 0xAD, 0x74, 0xE5, 0x9A, 0x61, 0x11, 0xBE, 0x1D, 0x8C,
-                                    0x02, 0x1E, 0x65, 0xB8, 0x91, 0xC2, 0xA2, 0x11, 0x16, 0x7A, 0xBB,
-                                    0x8C, 0x5E, 0x07, 0x9E, 0x09, 0xE2, 0xC8, 0xA8, 0x33, 0x9C};
+    static const embed_u8 HRR[32] = {0xCF, 0x21, 0xAD, 0x74, 0xE5, 0x9A, 0x61, 0x11, 0xBE, 0x1D, 0x8C,
+                                     0x02, 0x1E, 0x65, 0xB8, 0x91, 0xC2, 0xA2, 0x11, 0x16, 0x7A, 0xBB,
+                                     0x8C, 0x5E, 0x07, 0x9E, 0x09, 0xE2, 0xC8, 0xA8, 0x33, 0x9C};
     TEST_ASSERT_EQUAL_MEMORY(HRR, protocore_tls13_hrr_random, 32);
 }
 
@@ -58,8 +58,8 @@ void test_rfc8446_hello_retry_request_random(void)
 // ```
 void test_dtls_hello_retry_request_bytes(void)
 {
-    static const uint8_t COOKIE[4] = {0xAA, 0xBB, 0xCC, 0xDD};
-    static const uint8_t WANT[66] = {
+    static const embed_u8 COOKIE[4] = {0xAA, 0xBB, 0xCC, 0xDD};
+    static const embed_u8 WANT[66] = {
         0x02, 0x00, 0x00, 0x3E,                                     // server_hello, 62 body octets
         0xFE, 0xFD,                                                 // legacy_version = DTLS 1.2
         0xCF, 0x21, 0xAD, 0x74, 0xE5, 0x9A, 0x61, 0x11,             // the HelloRetryRequest random
@@ -76,7 +76,7 @@ void test_dtls_hello_retry_request_bytes(void)
     };
     Tls13MsgV.build_hello_retry_request_args.out = g_out;
     Tls13MsgV.build_hello_retry_request_args.cap = sizeof(g_out);
-    Tls13MsgV.build_hello_retry_request_args.session_id = NULL;
+    Tls13MsgV.build_hello_retry_request_args.session_id = EMBED_NULL;
     Tls13MsgV.build_hello_retry_request_args.session_id_len = 0;
     Tls13MsgV.build_hello_retry_request_args.selected_group = TLS_GROUP_X25519;
     Tls13MsgV.build_hello_retry_request_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
@@ -93,14 +93,14 @@ void test_dtls_hello_retry_request_bytes(void)
 // 4.2.1), and echoes the client's legacy_session_id verbatim.
 void test_tls_hello_retry_request_codepoints(void)
 {
-    static const uint8_t SID[4] = {0x11, 0x22, 0x33, 0x44};
+    static const embed_u8 SID[4] = {0x11, 0x22, 0x33, 0x44};
     Tls13MsgV.build_hello_retry_request_args.out = g_out;
     Tls13MsgV.build_hello_retry_request_args.cap = sizeof(g_out);
     Tls13MsgV.build_hello_retry_request_args.session_id = SID;
     Tls13MsgV.build_hello_retry_request_args.session_id_len = sizeof(SID);
     Tls13MsgV.build_hello_retry_request_args.selected_group = TLS_GROUP_X25519;
     Tls13MsgV.build_hello_retry_request_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
-    Tls13MsgV.build_hello_retry_request_args.cookie = NULL;
+    Tls13MsgV.build_hello_retry_request_args.cookie = EMBED_NULL;
     Tls13MsgV.build_hello_retry_request_args.cookie_len = 0;
     Tls13MsgV.build_hello_retry_request_args.dtls = EMBED_FALSE;
     Tls13Msg.build_hello_retry_request(tls13_msg_work);
@@ -114,8 +114,8 @@ void test_tls_hello_retry_request_codepoints(void)
     TEST_ASSERT_EQUAL_MEMORY(SID, g_out + 39, 4);
 
     // supported_versions -> 0x0304, then the key_share group, and nothing after it
-    static const uint8_t TAIL[14] = {0x00, 0x0C, 0x00, 0x2B, 0x00, 0x02, 0x03,
-                                     0x04, 0x00, 0x33, 0x00, 0x02, 0x00, 0x1D};
+    static const embed_u8 TAIL[14] = {0x00, 0x0C, 0x00, 0x2B, 0x00, 0x02, 0x03,
+                                      0x04, 0x00, 0x33, 0x00, 0x02, 0x00, 0x1D};
     TEST_ASSERT_EQUAL_MEMORY(TAIL, g_out + n - 14, 14);
 }
 
@@ -124,8 +124,8 @@ void test_tls_hello_retry_request_codepoints(void)
 // Hash.length is 32 for SHA-256. Thus the whole synthetic message is 36 octets.
 void test_rfc8446_message_hash(void)
 {
-    uint8_t ch1[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ch1), .val = (uint8_t)(0x5A), .bytes = (sizeof(ch1)));
+    embed_u8 ch1[32];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ch1), .val = (embed_u8)(0x5A), .bytes = (sizeof(ch1)));
     Tls13MsgV.build_message_hash_args.out = g_out;
     Tls13MsgV.build_message_hash_args.cap = sizeof(g_out);
     Tls13MsgV.build_message_hash_args.ch1_hash = ch1;
@@ -144,11 +144,11 @@ void test_rfc8446_message_hash(void)
 // the 4-octet header plus a zero length.
 void test_rfc8446_empty_encrypted_extensions(void)
 {
-    static const uint8_t WANT[6] = {0x08, 0x00, 0x00, 0x02, 0x00, 0x00};
+    static const embed_u8 WANT[6] = {0x08, 0x00, 0x00, 0x02, 0x00, 0x00};
     Tls13MsgV.build_encrypted_extensions_empty_args.out = g_out;
     Tls13MsgV.build_encrypted_extensions_empty_args.cap = sizeof(g_out);
     Tls13MsgV.build_encrypted_extensions_empty_args.rpk_server_cert = EMBED_FALSE;
-    Tls13MsgV.build_encrypted_extensions_empty_args.alpn = NULL;
+    Tls13MsgV.build_encrypted_extensions_empty_args.alpn = EMBED_NULL;
     Tls13Msg.build_encrypted_extensions_empty(tls13_msg_work);
     embed_word n = Tls13MsgV.n;
     TEST_ASSERT_EQUAL_UINT(6u, n);
@@ -160,11 +160,11 @@ void test_rfc8446_empty_encrypted_extensions(void)
 // - type, a length of 1, and the value - inside the EncryptedExtensions list.
 void test_rfc7250_negotiated_server_certificate_type(void)
 {
-    static const uint8_t WANT[11] = {0x08, 0x00, 0x00, 0x07, 0x00, 0x05, 0x00, 0x14, 0x00, 0x01, 0x02};
+    static const embed_u8 WANT[11] = {0x08, 0x00, 0x00, 0x07, 0x00, 0x05, 0x00, 0x14, 0x00, 0x01, 0x02};
     Tls13MsgV.build_encrypted_extensions_empty_args.out = g_out;
     Tls13MsgV.build_encrypted_extensions_empty_args.cap = sizeof(g_out);
     Tls13MsgV.build_encrypted_extensions_empty_args.rpk_server_cert = EMBED_TRUE;
-    Tls13MsgV.build_encrypted_extensions_empty_args.alpn = NULL;
+    Tls13MsgV.build_encrypted_extensions_empty_args.alpn = EMBED_NULL;
     Tls13Msg.build_encrypted_extensions_empty(tls13_msg_work);
     embed_word n = Tls13MsgV.n;
     TEST_ASSERT_EQUAL_UINT(11u, n);
@@ -182,9 +182,9 @@ void test_rfc7250_negotiated_server_certificate_type(void)
 // octets behind the 4-octet handshake header.
 void test_rfc7250_raw_public_key_certificate(void)
 {
-    static const uint8_t RFC8410_KEY[32] = {0x19, 0xBF, 0x44, 0x09, 0x69, 0x84, 0xCD, 0xFE, 0x85, 0x41, 0xBA,
-                                            0xC1, 0x67, 0xDC, 0x3B, 0x96, 0xC8, 0x50, 0x86, 0xAA, 0x30, 0xB6,
-                                            0xB6, 0xCB, 0x0C, 0x5C, 0x38, 0xAD, 0x70, 0x31, 0x66, 0xE1};
+    static const embed_u8 RFC8410_KEY[32] = {0x19, 0xBF, 0x44, 0x09, 0x69, 0x84, 0xCD, 0xFE, 0x85, 0x41, 0xBA,
+                                             0xC1, 0x67, 0xDC, 0x3B, 0x96, 0xC8, 0x50, 0x86, 0xAA, 0x30, 0xB6,
+                                             0xB6, 0xCB, 0x0C, 0x5C, 0x38, 0xAD, 0x70, 0x31, 0x66, 0xE1};
     embed_word tls13_rpk_n = Tls13Rpk.build_certificate(tls13_rpk_work, g_out, sizeof(g_out), RFC8410_KEY);
     embed_word n = tls13_rpk_n;
     TEST_ASSERT_EQUAL_UINT(57u, n);
@@ -209,7 +209,7 @@ void test_rfc7250_raw_public_key_certificate(void)
 // field between legacy_session_id and cipher_suites and by advertising 0xFEFC in supported_versions.
 // It carries the sec 4.2.2 cookie the server asked for in its HelloRetryRequest, an RFC 7250
 // server_certificate_type list, and an RFC 9146 connection_id.
-static const uint8_t DTLS_CH[79] = {
+static const embed_u8 DTLS_CH[79] = {
     0x01, 0x00, 0x00, 0x4B, // client_hello, 75 body octets
     0xFE, 0xFD,             // legacy_version = DTLS 1.2
     0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
@@ -229,7 +229,7 @@ static const uint8_t DTLS_CH[79] = {
 // whose body is a 2-octet length followed by the cookie itself.
 void test_rfc8446_cookie_extension_is_parsed(void)
 {
-    static const uint8_t COOKIE[4] = {0xAA, 0xBB, 0xCC, 0xDD};
+    static const embed_u8 COOKIE[4] = {0xAA, 0xBB, 0xCC, 0xDD};
     Tls13ClientHello ch;
     Tls13MsgV.parse_client_hello_args.msg = DTLS_CH;
     Tls13MsgV.parse_client_hello_args.len = sizeof(DTLS_CH);
@@ -264,7 +264,7 @@ void test_rfc7250_server_certificate_type_is_parsed(void)
 // place in records it sends. RFC 9147 sec 9 carries it into DTLS 1.3.
 void test_rfc9146_connection_id_is_parsed(void)
 {
-    static const uint8_t CID[2] = {0xC1, 0xD5};
+    static const embed_u8 CID[2] = {0xC1, 0xD5};
     Tls13ClientHello ch;
     Tls13MsgV.parse_client_hello_args.msg = DTLS_CH;
     Tls13MsgV.parse_client_hello_args.len = sizeof(DTLS_CH);
@@ -282,7 +282,7 @@ void test_rfc9146_connection_id_is_parsed(void)
 // handshake with an illegal_parameter alert."
 void test_rfc9147_legacy_cookie_must_be_empty(void)
 {
-    uint8_t bad[sizeof(DTLS_CH)];
+    embed_u8 bad[sizeof(DTLS_CH)];
     Tls13ClientHello ch;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (DTLS_CH), .bytes = (sizeof(bad)));
     bad[39] = 0x01; // the legacy_cookie length, right after the empty legacy_session_id
@@ -307,12 +307,12 @@ void test_rfc9147_legacy_cookie_must_be_empty(void)
 // back-patched length prefixes disagree with what was written.
 void test_builders_refuse_a_short_destination(void)
 {
-    static const uint8_t COOKIE[4] = {0xAA, 0xBB, 0xCC, 0xDD};
-    uint8_t ch1[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ch1), .val = (uint8_t)(0), .bytes = (sizeof(ch1)));
+    static const embed_u8 COOKIE[4] = {0xAA, 0xBB, 0xCC, 0xDD};
+    embed_u8 ch1[32];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ch1), .val = (embed_u8)(0), .bytes = (sizeof(ch1)));
     Tls13MsgV.build_hello_retry_request_args.out = g_out;
     Tls13MsgV.build_hello_retry_request_args.cap = 65;
-    Tls13MsgV.build_hello_retry_request_args.session_id = NULL;
+    Tls13MsgV.build_hello_retry_request_args.session_id = EMBED_NULL;
     Tls13MsgV.build_hello_retry_request_args.session_id_len = 0;
     Tls13MsgV.build_hello_retry_request_args.selected_group = TLS_GROUP_X25519;
     Tls13MsgV.build_hello_retry_request_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
@@ -324,7 +324,7 @@ void test_builders_refuse_a_short_destination(void)
     Tls13MsgV.build_encrypted_extensions_empty_args.out = g_out;
     Tls13MsgV.build_encrypted_extensions_empty_args.cap = 5;
     Tls13MsgV.build_encrypted_extensions_empty_args.rpk_server_cert = EMBED_FALSE;
-    Tls13MsgV.build_encrypted_extensions_empty_args.alpn = NULL;
+    Tls13MsgV.build_encrypted_extensions_empty_args.alpn = EMBED_NULL;
     Tls13Msg.build_encrypted_extensions_empty(tls13_msg_work);
     TEST_ASSERT_EQUAL_UINT(0u, Tls13MsgV.n);
     Tls13MsgV.build_message_hash_args.out = g_out;

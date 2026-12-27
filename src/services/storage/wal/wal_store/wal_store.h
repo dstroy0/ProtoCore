@@ -45,7 +45,7 @@ EMBED_BEGIN_DECLS
 #define WAL_SUPER_SIZE 64
 
 /** @brief Byte offset where the WAL data region begins (past both superblock copies). */
-#define WAL_DATA_OFFSET (2u * (uint32_t)WAL_SUPER_SIZE)
+#define WAL_DATA_OFFSET (2u * (embed_u32)WAL_SUPER_SIZE)
 
 /**
  * @brief The block-device seam. Every store I/O is one of these three ops. Thus the store is host-testable
@@ -57,24 +57,24 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    embed_word (*read)(void *ctx, uint64_t off, uint8_t *buf, embed_word len);
-    embed_word (*write)(void *ctx, uint64_t off, const uint8_t *buf, embed_word len);
+    embed_word (*read)(void *ctx, embed_u64 off, embed_u8 *buf, embed_word len);
+    embed_word (*write)(void *ctx, embed_u64 off, const embed_u8 *buf, embed_word len);
     embed_bool (*sync)(void *ctx);
     void *ctx;
-    uint64_t size;
+    embed_u64 size;
 } WalDev;
 
 /** @brief A mounted durable WAL store. Treat fields as read-only; use the accessors below. */
 typedef struct
 {
     WalDev dev;
-    uint64_t data_off;  ///< first byte of the data region (== ::WAL_DATA_OFFSET)
-    uint64_t data_cap;  ///< usable data-region bytes (dev.size - data_off)
-    uint64_t head;      ///< bytes used in the data region, including not-yet-checkpointed appends
-    uint64_t committed; ///< head as of the last durable checkpoint
-    uint64_t next_seq;  ///< sequence number the next appended record will carry
-    uint64_t gen;       ///< generation of the currently newest superblock
-    int ab;             ///< index (0/1) of the newest superblock copy; the next checkpoint writes 1 - ab
+    embed_u64 data_off;  ///< first byte of the data region (== ::WAL_DATA_OFFSET)
+    embed_u64 data_cap;  ///< usable data-region bytes (dev.size - data_off)
+    embed_u64 head;      ///< bytes used in the data region, including not-yet-checkpointed appends
+    embed_u64 committed; ///< head as of the last durable checkpoint
+    embed_u64 next_seq;  ///< sequence number the next appended record will carry
+    embed_u64 gen;       ///< generation of the currently newest superblock
+    int ab;              ///< index (0/1) of the newest superblock copy; the next checkpoint writes 1 - ab
 } WalStore;
 
 /**
@@ -95,7 +95,7 @@ embed_bool protocore_wal_store_mount(WalStore *s, const WalDev *dev);
  * ::protocore_wal_store_checkpoint to make appends durable. @return false if the record does not fit the remaining data
  * region (log full) or a device write is short.
  */
-embed_bool protocore_wal_store_append(WalStore *s, const uint8_t *payload, uint32_t len);
+embed_bool protocore_wal_store_append(WalStore *s, const embed_u8 *payload, embed_u32 len);
 
 /**
  * @brief Make every append so far durable and advance the committed head: sync data, write the next-generation
@@ -105,7 +105,7 @@ embed_bool protocore_wal_store_checkpoint(WalStore *s);
 
 /** @brief Per-record callback for ::protocore_wal_store_scan - like ::WalRecordCb but also gives the record's
  * data-region byte offset (so an index can record where to re-read the payload later). */
-typedef void (*WalStoreRecordCb)(uint64_t seq, uint64_t data_off, const uint8_t *payload, uint32_t len, void *ctx);
+typedef void (*WalStoreRecordCb)(embed_u64 seq, embed_u64 data_off, const embed_u8 *payload, embed_u32 len, void *ctx);
 
 /**
  * @brief Walk every valid record currently in the store (offsets [0, head)) in order, invoking @p cb for each.
@@ -114,27 +114,27 @@ typedef void (*WalStoreRecordCb)(uint64_t seq, uint64_t data_off, const uint8_t 
  * payload) and re-validates it with the codec, stopping at the first bad record. The point is to rebuild an
  * in-RAM index after mount (e.g. the dbm hash table replays puts/deletes this way). @return the record count.
  */
-embed_word protocore_wal_store_scan(const WalStore *s, WalStoreRecordCb cb, void *ctx, uint8_t *scratch,
+embed_word protocore_wal_store_scan(const WalStore *s, WalStoreRecordCb cb, void *ctx, embed_u8 *scratch,
                                     embed_word scratch_len);
 
 /**
  * @brief Read @p len bytes from data-region offset @p off (as reported to ::WalStoreRecordCb) into @p buf.
  * @return true on success. Lets an index re-read a value straight from the log without buffering it.
  */
-embed_bool protocore_wal_store_pread(const WalStore *s, uint64_t off, uint8_t *buf, embed_word len);
+embed_bool protocore_wal_store_pread(const WalStore *s, embed_u64 off, embed_u8 *buf, embed_word len);
 
 /** @brief Bytes used in the data region (including appends not yet checkpointed). */
-static inline uint64_t protocore_wal_store_used(const WalStore *s)
+static inline embed_u64 protocore_wal_store_used(const WalStore *s)
 {
     return s->head;
 }
 /** @brief The durable committed head as of the last checkpoint. */
-static inline uint64_t protocore_wal_store_committed(const WalStore *s)
+static inline embed_u64 protocore_wal_store_committed(const WalStore *s)
 {
     return s->committed;
 }
 /** @brief Total usable data-region capacity in bytes. */
-static inline uint64_t protocore_wal_store_capacity(const WalStore *s)
+static inline embed_u64 protocore_wal_store_capacity(const WalStore *s)
 {
     return s->data_cap;
 }

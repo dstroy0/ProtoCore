@@ -13,7 +13,7 @@
 #include "rx_feed.h"
 #include <unity.h>
 
-static uint8_t hex_work[16]; // the borrow an entry takes; Hex never reads it
+static embed_u8 hex_work[16]; // the borrow an entry takes; Hex never reads it
 
 static int g_log_status;
 static int g_log_len;
@@ -27,7 +27,7 @@ static void log_cb(const char *method, const char *path, int status, int body_le
 
 static int g_step;
 
-static embed_word src_hello(uint8_t *buf, embed_word cap, void *ctx)
+static embed_word src_hello(embed_u8 *buf, embed_word cap, void *ctx)
 {
     (void)cap;
     (void)ctx;
@@ -38,7 +38,7 @@ static embed_word src_hello(uint8_t *buf, embed_word cap, void *ctx)
     }
     return 0;
 }
-static embed_word src_multi(uint8_t *buf, embed_word cap, void *ctx)
+static embed_word src_multi(embed_u8 *buf, embed_word cap, void *ctx)
 {
     (void)cap;
     (void)ctx;
@@ -56,19 +56,19 @@ static embed_word src_multi(uint8_t *buf, embed_word cap, void *ctx)
     }
     return 0;
 }
-static embed_word src_printf(uint8_t *buf, embed_word cap, void *ctx)
+static embed_word src_printf(embed_u8 *buf, embed_word cap, void *ctx)
 {
     (void)ctx;
     if (g_step++ == 0)
     {
         return (embed_word)((int)EMBED_CALL(
             numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (embed_word)(cap),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("x=") - 1u), "x="}, MMGR_I64, MMGR_END},
-            .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(42))}, .nvals = 1u));
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("x=") - 1u), "x="}, MMGR_I64, MMGR_END},
+            .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(42))}, .nvals = 1u));
     }
     return 0;
 }
-static embed_word src_ok(uint8_t *buf, embed_word cap, void *ctx)
+static embed_word src_ok(embed_u8 *buf, embed_word cap, void *ctx)
 {
     (void)cap;
     (void)ctx;
@@ -79,14 +79,14 @@ static embed_word src_ok(uint8_t *buf, embed_word cap, void *ctx)
     }
     return 0;
 }
-static embed_word src_empty(uint8_t *buf, embed_word cap, void *ctx)
+static embed_word src_empty(embed_u8 *buf, embed_word cap, void *ctx)
 {
     (void)buf;
     (void)cap;
     (void)ctx;
     return 0;
 }
-static embed_word src_two5(uint8_t *buf, embed_word cap, void *ctx)
+static embed_word src_two5(embed_u8 *buf, embed_word cap, void *ctx)
 {
     (void)cap;
     (void)ctx;
@@ -106,7 +106,7 @@ static embed_word src_two5(uint8_t *buf, embed_word cap, void *ctx)
 }
 
 static const int BIG_TOTAL = 16000;
-static embed_word src_big(uint8_t *buf, embed_word cap, void *ctx)
+static embed_word src_big(embed_u8 *buf, embed_word cap, void *ctx)
 {
     (void)ctx;
     embed_word produced = (embed_word)g_step;
@@ -121,68 +121,68 @@ static embed_word src_big(uint8_t *buf, embed_word cap, void *ctx)
     }
     for (embed_word i = 0; i < n; i++)
     {
-        buf[i] = (uint8_t)('A' + ((produced + i) % 26));
+        buf[i] = (embed_u8)('A' + ((produced + i) % 26));
     }
     g_step += (int)n;
     return n;
 }
 
-static embed_word src_overreport(uint8_t *buf, embed_word cap, void *ctx)
+static embed_word src_overreport(embed_u8 *buf, embed_word cap, void *ctx)
 {
     (void)ctx;
     if (g_step++ == 0)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)('Z'), .bytes = (cap));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)('Z'), .bytes = (cap));
         return cap + 100;
     }
     return 0;
 }
 
-static void h_hello(uint8_t s, HttpReq *r)
+static void h_hello(embed_u8 s, HttpReq *r)
 {
     (void)r;
-    send_chunked(s, 200, "text/plain", src_hello, NULL);
+    send_chunked(s, 200, "text/plain", src_hello, EMBED_NULL);
 }
-static void h_multi(uint8_t s, HttpReq *r)
+static void h_multi(embed_u8 s, HttpReq *r)
 {
     (void)r;
-    send_chunked(s, 200, "text/plain", src_multi, NULL);
+    send_chunked(s, 200, "text/plain", src_multi, EMBED_NULL);
 }
-static void h_printf(uint8_t s, HttpReq *r)
+static void h_printf(embed_u8 s, HttpReq *r)
 {
     (void)r;
-    send_chunked(s, 200, "text/plain", src_printf, NULL);
+    send_chunked(s, 200, "text/plain", src_printf, EMBED_NULL);
 }
-static void h_ok(uint8_t s, HttpReq *r)
+static void h_ok(embed_u8 s, HttpReq *r)
 {
     (void)r;
-    send_chunked(s, 200, "text/plain", src_ok, NULL);
+    send_chunked(s, 200, "text/plain", src_ok, EMBED_NULL);
 }
-static void h_empty(uint8_t s, HttpReq *r)
+static void h_empty(embed_u8 s, HttpReq *r)
 {
     (void)r;
-    send_chunked(s, 200, "text/plain", src_empty, NULL);
+    send_chunked(s, 200, "text/plain", src_empty, EMBED_NULL);
 }
-static void h_two5(uint8_t s, HttpReq *r)
+static void h_two5(embed_u8 s, HttpReq *r)
 {
     (void)r;
-    send_chunked(s, 200, "text/plain", src_two5, NULL);
+    send_chunked(s, 200, "text/plain", src_two5, EMBED_NULL);
 }
-static void h_big(uint8_t s, HttpReq *r)
+static void h_big(embed_u8 s, HttpReq *r)
 {
     (void)r;
-    send_chunked(s, 200, "application/octet-stream", src_big, NULL);
+    send_chunked(s, 200, "application/octet-stream", src_big, EMBED_NULL);
 }
-static void h_overreport(uint8_t s, HttpReq *r)
+static void h_overreport(embed_u8 s, HttpReq *r)
 {
     (void)r;
-    send_chunked(s, 200, "application/octet-stream", src_overreport, NULL);
+    send_chunked(s, 200, "application/octet-stream", src_overreport, EMBED_NULL);
 }
-static void h_with_hdr(uint8_t s, HttpReq *r)
+static void h_with_hdr(embed_u8 s, HttpReq *r)
 {
     (void)r;
     proto_add_response_header(s, "X-Stream", "1");
-    send_chunked(s, 200, "text/plain", src_hello, NULL);
+    send_chunked(s, 200, "text/plain", src_hello, EMBED_NULL);
 }
 
 void setUp()
@@ -191,7 +191,7 @@ void setUp()
     for (int i = 0; i < MAX_CONNS; i++)
     {
         conn_pool[i] = (TcpConn){0};
-        conn_pool[i].id = (uint8_t)i;
+        conn_pool[i].id = (embed_u8)i;
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_ACTIVE);
         conn_pool[i].proto = PROTO_HTTP;
@@ -214,7 +214,7 @@ void tearDown()
     host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
 }
 
-static void feed_and_handle(uint8_t slot, const char *req_str)
+static void feed_and_handle(embed_u8 slot, const char *req_str)
 {
     push_str(slot, req_str);
     HttpConnV.slot = slot;
@@ -224,7 +224,7 @@ static void feed_and_handle(uint8_t slot, const char *req_str)
 
 // Polls the server until the response on @p slot is out. The peer acknowledges each segment between two polls, and
 // the send storage of the stack takes the next part of the body.
-static void serve_until_done(uint8_t slot)
+static void serve_until_done(embed_u8 slot)
 {
     for (unsigned poll = 0u; poll < 256u && protocore_resp_holds_slot(slot); poll++)
     {
@@ -401,7 +401,7 @@ void test_chunked_backpressure_resumes_across_polls()
         cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\r\n\r\n"),
         .other_cap = MMGR_CARCER_MAX));
     TEST_ASSERT_NOT_NULL(head_end);
-    const uint16_t head_len = (uint16_t)(head_end + 4 - tcp_captured());
+    const embed_u16 head_len = (embed_u16)(head_end + 4 - tcp_captured());
     tcp_capture_reset();
     g_step = 0;
     // Each entry of the pool is active. Thus the response closed the connection. Entry 0 takes a connection again, as
@@ -412,7 +412,7 @@ void test_chunked_backpressure_resumes_across_polls()
     HttpConn.reset(protocore_http_conn_span());
     // The peer holds its ACKs back, and the send storage takes the head and 8 octets more. A chunk frame needs 12.
     // The poll starts no request with so little room. Thus the case calls the handler of the route.
-    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, (uint16_t)(head_len + 8u)));
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, (embed_u16)(head_len + 8u)));
     push_str(0, "GET /c HTTP/1.1\r\n\r\n");
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
@@ -446,10 +446,10 @@ void test_chunked_source_overreport_clamped()
 
     char expect_sz[16];
     ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(expect_sz), .cap = (embed_word)(sizeof(expect_sz)),
-                     .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, NULL},
-                                                  {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n") - 1u), "\r\n"},
+                     .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, EMBED_NULL},
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n") - 1u), "\r\n"},
                                                   MMGR_END},
-                     .vals = (const mmgr_fval[]){MMGR_VHEX((uint64_t)((unsigned)CHUNK_BUF_SIZE))}, .nvals = 1u));
+                     .vals = (const mmgr_fval[]){MMGR_VHEX((embed_u64)((unsigned)CHUNK_BUF_SIZE))}, .nvals = 1u));
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
                                            .other = (expect_sz), .other_cap = MMGR_CARCER_MAX)));
@@ -468,13 +468,13 @@ void test_hex_u32_size_line()
     TEST_ASSERT_EQUAL_size_t(1, (embed_word)HexV.u8);
     TEST_ASSERT_EQUAL_HEX8('0', out[0]);
 
-    const uint32_t vals[] = {1, 0xF, 0x10, 0x5A0, 0xFFFF, 0x12345, 0xFFFFFFFFu};
+    const embed_u32 vals[] = {1, 0xF, 0x10, 0x5A0, 0xFFFF, 0x12345, 0xFFFFFFFFu};
     for (embed_word i = 0; i < sizeof(vals) / sizeof(vals[0]); i++)
     {
         char ref[16];
         int rn = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ref), .cap = (embed_word)(sizeof(ref)),
-                                  .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, NULL}, MMGR_END},
-                                  .vals = (const mmgr_fval[]){MMGR_VHEX((uint64_t)((unsigned)vals[i]))}, .nvals = 1u));
+                                  .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, EMBED_NULL}, MMGR_END},
+                                  .vals = (const mmgr_fval[]){MMGR_VHEX((embed_u64)((unsigned)vals[i]))}, .nvals = 1u));
         HexV.args.v = vals[i];
         HexV.io.out = out;
         Hex.u32(hex_work);

@@ -22,7 +22,7 @@ The trap runs only for lines at or above the threshold. Thus the critical lines 
 INFO lines only collect in the ring:
 
 ```cpp
-static void on_trap(uint8_t level, const char *line) {
+static void on_trap(embed_u8 level, const char *line) {
     Serial.printf("[trap] %s\n", line); // forward criticals here (SNMP trap / webhook)
 }
 ```
@@ -84,7 +84,7 @@ static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 
-static void on_trap(uint8_t level, const char *line)
+static void on_trap(embed_u8 level, const char *line)
 {
     Serial.printf("[trap] %s\n", line); // forward criticals here (SNMP trap / webhook)
     (void)level;
@@ -110,25 +110,25 @@ void setup()
     LogbufV.line.msg = "boot complete";
     Logbuf.put(protocore_logbuf_span());
 
-    on_http("/logs", HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/logs", HTTP_GET, [](embed_u8 id, HttpReq *) {
         char buf[PROTOCORE_LOG_LINES * PROTOCORE_LOG_LINE_LEN];
         LogbufV.read.out = buf;
         LogbufV.read.cap = sizeof(buf);
         Logbuf.dump(protocore_logbuf_span());
         send_text(id, 200, "text/plain", buf);
     });
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()
 {
-    static uint32_t last = 0;
+    static embed_u32 last = 0;
     if (millis() - last >= 5000)
     {
         last = millis();
         char msg[64];
-        uint32_t heap = ESP.getFreeHeap();
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("heap=") - 1u), "heap="}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" uptime=") - 1u), " uptime="}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)heap)), MMGR_VU64((uint64_t)(millis() / 1000))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 2u); }());
+        embed_u32 heap = ESP.getFreeHeap();
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("heap=") - 1u), "heap="}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" uptime=") - 1u), " uptime="}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("s") - 1u), "s"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)heap)), MMGR_VU64((embed_u64)(millis() / 1000))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 2u); }());
         LogbufV.line.level = heap < 20000 ? PROTOCORE_LOG_WARN : PROTOCORE_LOG_INFO;
         LogbufV.line.msg = msg;
         Logbuf.put(protocore_logbuf_span());

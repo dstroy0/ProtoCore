@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -24,11 +24,11 @@ EMBED_BEGIN_DECLS
 
 typedef struct
 {
-    protocore_ip addr;      ///< source address (family IpFamily::PROTOCORE_IP_NONE marks an empty bucket).
-    uint32_t lock_start_ms; ///< millis() when the current lockout began.
-    uint32_t lock_ms;       ///< current lockout duration (0 = not locked).
-    uint32_t last_ms;       ///< millis() of the last recorded failure (LRU eviction).
-    uint16_t fails;         ///< consecutive failures from this address.
+    protocore_ip addr;       ///< source address (family IpFamily::PROTOCORE_IP_NONE marks an empty bucket).
+    embed_u32 lock_start_ms; ///< millis() when the current lockout began.
+    embed_u32 lock_ms;       ///< current lockout duration (0 = not locked).
+    embed_u32 last_ms;       ///< millis() of the last recorded failure (LRU eviction).
+    embed_u16 fails;         ///< consecutive failures from this address.
 } LockoutBucket;
 
 // The one definition, private to this TU. It sits at LOCKOUT_OFF_CTX in the caller's borrow. Thus its
@@ -56,7 +56,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define LOCKOUT_CTX(w)                                                                                                 \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const LockoutCtx *)(const void *)((w) + LOCKOUT_OFF_CTX),                                    \
+        const embed_u8 *: (const LockoutCtx *)(const void *)((w) + LOCKOUT_OFF_CTX),                                   \
         default: (LockoutCtx *)(void *)((w) + LOCKOUT_OFF_CTX))
 
 // Whether @p a and @p b are the same family and address.
@@ -86,10 +86,10 @@ LockoutBucket *find_bucket(LockoutCtx *c, const protocore_ip *ip)
             return &c->buckets[i];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-embed_bool bucket_locked(const LockoutBucket *b, uint32_t now_ms)
+embed_bool bucket_locked(const LockoutBucket *b, embed_u32 now_ms)
 {
     // Unsigned subtraction wraps correctly across the millis() rollover.
     return b->lock_ms != 0 && (now_ms - b->lock_start_ms) < b->lock_ms;
@@ -100,7 +100,7 @@ embed_bool bucket_locked(const LockoutBucket *b, uint32_t now_ms)
 // The one owned instance, private to this TU: the pointer to the bytes this module took for itself.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_AUTH_LOCKOUT_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_AUTH_LOCKOUT_BORROW persistent bytes
 } LockoutOwnCtx;
 static LockoutOwnCtx s_own;
 
@@ -108,19 +108,19 @@ static LockoutOwnCtx s_own;
 PROTOCORE_POOL_STORAGE(auth_lockout_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_AUTH_LOCKOUT_BORROW));
 LocusCarcerum(auth_lockout_span_site, MMGR_MAXIMUM_SECURITY(auth_lockout_span_cells));
 
-uint8_t *protocore_auth_lockout_span(void)
+embed_u8 *protocore_auth_lockout_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist_from(&auth_lockout_span_site.auth_lockout_span_cells,
-                                                              PROTOCORE_AUTH_LOCKOUT_BORROW);
+        s_own.span = (embed_u8 *)protocore_secure_persist_from(&auth_lockout_span_site.auth_lockout_span_cells,
+                                                               PROTOCORE_AUTH_LOCKOUT_BORROW);
     }
     return s_own.span;
 }
 
 // --- the entries -----------------------------------------------------------
 
-void protocore_auth_lockout_remaining(uint8_t *work)
+void protocore_auth_lockout_remaining(embed_u8 *work)
 {
     AuthLockoutV.ok = EMBED_FALSE;
     AuthLockoutV.ms = 0;
@@ -136,7 +136,7 @@ void protocore_auth_lockout_remaining(uint8_t *work)
     {
         return;
     }
-    uint32_t elapsed = AuthLockoutV.args.now_ms - b->lock_start_ms; // wraps correctly across rollover
+    embed_u32 elapsed = AuthLockoutV.args.now_ms - b->lock_start_ms; // wraps correctly across rollover
     if (elapsed >= b->lock_ms)
     {
         return; // the lockout window passed
@@ -144,11 +144,11 @@ void protocore_auth_lockout_remaining(uint8_t *work)
     AuthLockoutV.ms = b->lock_ms - elapsed;
 }
 
-void protocore_auth_lockout_fail(uint8_t *work)
+void protocore_auth_lockout_fail(embed_u8 *work)
 {
     AuthLockoutV.ok = EMBED_FALSE;
     const protocore_ip *ip = AuthLockoutV.args.ip;
-    const uint32_t now_ms = AuthLockoutV.args.now_ms;
+    const embed_u32 now_ms = AuthLockoutV.args.now_ms;
     if (ip_none(ip))
     {
         return; // untrackable source
@@ -205,8 +205,8 @@ void protocore_auth_lockout_fail(uint8_t *work)
         // double so the shift can never overflow: the cap is hit (and the loop
         // breaks) before dur could exceed MAX_MS, and the config caps MAX_MS at
         // 0x80000000 so the surviving dur << 1 always fits in a uint32.
-        uint32_t dur = PROTOCORE_AUTH_LOCKOUT_BASE_MS;
-        for (uint16_t n = (uint16_t)(b->fails - PROTOCORE_AUTH_LOCKOUT_THRESHOLD); n > 0; n--)
+        embed_u32 dur = PROTOCORE_AUTH_LOCKOUT_BASE_MS;
+        for (embed_u16 n = (embed_u16)(b->fails - PROTOCORE_AUTH_LOCKOUT_THRESHOLD); n > 0; n--)
         {
             if (dur >= PROTOCORE_AUTH_LOCKOUT_MAX_MS)
             {
@@ -224,7 +224,7 @@ void protocore_auth_lockout_fail(uint8_t *work)
     }
 }
 
-void protocore_auth_lockout_succeed(uint8_t *work)
+void protocore_auth_lockout_succeed(embed_u8 *work)
 {
     AuthLockoutV.ok = EMBED_FALSE;
     const protocore_ip *ip = AuthLockoutV.args.ip;
@@ -245,7 +245,7 @@ void protocore_auth_lockout_succeed(uint8_t *work)
     }
 }
 
-void protocore_auth_lockout_reset(uint8_t *work)
+void protocore_auth_lockout_reset(embed_u8 *work)
 {
     AuthLockoutV.ok = EMBED_FALSE;
     LockoutCtx *s_lock = LOCKOUT_CTX(work);

@@ -42,38 +42,38 @@ typedef struct
 } ZoneText;
 
 // The quotient of @p number by a positive @p divisor, rounded toward minus infinity.
-static int64_t time_floor_div(int64_t number, int64_t divisor)
+static embed_i64 time_floor_div(embed_i64 number, embed_i64 divisor)
 {
-    const int64_t quotient = number / divisor;
+    const embed_i64 quotient = number / divisor;
 
     return (number % divisor < 0) ? quotient - 1 : quotient;
 }
 
-static embed_bool time_leap(int64_t year)
+static embed_bool time_leap(embed_i64 year)
 {
     return (embed_bool)((year % 4 == 0 && year % 100 != 0) || year % 400 == 0);
 }
 
 // The days from 1970-01-01 to the first day of @p month, 0 to 11, in @p year. The year starts on 1 March here. Thus
 // the leap day is the last day of a year.
-static int64_t time_days_to(int64_t year, int32_t month)
+static embed_i64 time_days_to(embed_i64 year, embed_i32 month)
 {
-    const int64_t from_march = month >= 2 ? month - 2 : month + 10;
-    const int64_t march_year = month >= 2 ? year : year - 1;
-    const int64_t era = time_floor_div(march_year, 400);
-    const int64_t of_era = march_year - era * 400;
-    const int64_t day_of_year = (153 * from_march + 2) / 5;
+    const embed_i64 from_march = month >= 2 ? month - 2 : month + 10;
+    const embed_i64 march_year = month >= 2 ? year : year - 1;
+    const embed_i64 era = time_floor_div(march_year, 400);
+    const embed_i64 of_era = march_year - era * 400;
+    const embed_i64 day_of_year = (153 * from_march + 2) / 5;
 
     return era * ESP_ERA_DAYS + of_era * 365 + of_era / 4 - of_era / 100 + day_of_year - ESP_EPOCH_SHIFT;
 }
 
 // The weekday of @p days since 1970-01-01.
-static int32_t time_weekday(int64_t days)
+static embed_i32 time_weekday(embed_i64 days)
 {
-    const int64_t shifted = days + ESP_EPOCH_WEEKDAY;
+    const embed_i64 shifted = days + ESP_EPOCH_WEEKDAY;
 
     // Explicit cast narrows the remainder, which is 0 to 6
-    return (int32_t)(shifted - time_floor_div(shifted, 7) * 7);
+    return (embed_i32)(shifted - time_floor_div(shifted, 7) * 7);
 }
 
 // Takes one octet when it is @p octet.
@@ -88,12 +88,12 @@ static embed_bool zone_take(ZoneText *text, char octet)
 }
 
 // Takes a number of @p low to @p high.
-static embed_bool zone_number(ZoneText *text, int32_t low, int32_t high, int32_t *out)
+static embed_bool zone_number(ZoneText *text, embed_i32 low, embed_i32 high, embed_i32 *out)
 {
     // Explicit cast gives the octets from here to the end of the text, and the end is never before the start
     const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text->at,
                                          .cap = (embed_word)(text->end - text->at), .other = ESP_DIGITS);
-    int32_t value = 0;
+    embed_i32 value = 0;
 
     if (digits == 0u || digits > ESP_ZONE_DIGITS_MAX)
     {
@@ -110,12 +110,12 @@ static embed_bool zone_number(ZoneText *text, int32_t low, int32_t high, int32_t
 }
 
 // Takes [+|-]hh[:mm[:ss]] as seconds.
-static embed_bool zone_seconds(ZoneText *text, int32_t hours_max, int32_t *out)
+static embed_bool zone_seconds(ZoneText *text, embed_i32 hours_max, embed_i32 *out)
 {
     const embed_bool negative = zone_take(text, '-');
-    int32_t hours = 0;
-    int32_t minutes = 0;
-    int32_t seconds = 0;
+    embed_i32 hours = 0;
+    embed_i32 minutes = 0;
+    embed_i32 seconds = 0;
 
     if (!negative)
     {
@@ -136,7 +136,7 @@ static embed_bool zone_seconds(ZoneText *text, int32_t hours_max, int32_t *out)
             return EMBED_FALSE;
         }
     }
-    const int32_t total = hours * ESP_HOUR_S + minutes * ESP_MINUTE_S + seconds;
+    const embed_i32 total = hours * ESP_HOUR_S + minutes * ESP_MINUTE_S + seconds;
     *out = negative ? -total : total;
     return EMBED_TRUE;
 }
@@ -225,7 +225,7 @@ embed_bool protocore_esp_zone_read(const char *text, EspZone *out)
     static const EspZone UTC = {.name = "UTC"};
 
     *out = UTC;
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -242,49 +242,49 @@ embed_bool protocore_esp_zone_read(const char *text, EspZone *out)
     return EMBED_FALSE;
 }
 
-embed_bool protocore_esp_civil(int64_t epoch, EspCivil *out)
+embed_bool protocore_esp_civil(embed_i64 epoch, EspCivil *out)
 {
-    const int64_t days = time_floor_div(epoch, ESP_DAY_S);
+    const embed_i64 days = time_floor_div(epoch, ESP_DAY_S);
     // Explicit cast narrows the seconds of the day, which are below 86400
-    const int32_t seconds = (int32_t)(epoch - days * ESP_DAY_S);
-    const int64_t shifted = days + ESP_EPOCH_SHIFT;
-    const int64_t era = time_floor_div(shifted, ESP_ERA_DAYS);
-    const int64_t of_era = shifted - era * ESP_ERA_DAYS;
-    const int64_t year_of_era = (of_era - of_era / 1460 + of_era / 36524 - of_era / 146096) / 365;
-    const int64_t of_year = of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    const int64_t from_march = (5 * of_year + 2) / 153;
-    const int64_t year = year_of_era + era * 400 + (from_march >= 10 ? 1 : 0);
+    const embed_i32 seconds = (embed_i32)(epoch - days * ESP_DAY_S);
+    const embed_i64 shifted = days + ESP_EPOCH_SHIFT;
+    const embed_i64 era = time_floor_div(shifted, ESP_ERA_DAYS);
+    const embed_i64 of_era = shifted - era * ESP_ERA_DAYS;
+    const embed_i64 year_of_era = (of_era - of_era / 1460 + of_era / 36524 - of_era / 146096) / 365;
+    const embed_i64 of_year = of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    const embed_i64 from_march = (5 * of_year + 2) / 153;
+    const embed_i64 year = year_of_era + era * 400 + (from_march >= 10 ? 1 : 0);
 
-    if (year > INT32_MAX || year < INT32_MIN)
+    if (year > 2147483647 || year < (-2147483647 - 1))
     {
         return EMBED_FALSE;
     }
     // Explicit casts narrow each field to its member, and each value is inside the range of that member
-    out->year = (int32_t)year;
-    out->month = (int32_t)(from_march < 10 ? from_march + 2 : from_march - 10);
-    out->day = (int32_t)(of_year - (153 * from_march + 2) / 5 + 1);
+    out->year = (embed_i32)year;
+    out->month = (embed_i32)(from_march < 10 ? from_march + 2 : from_march - 10);
+    out->day = (embed_i32)(of_year - (153 * from_march + 2) / 5 + 1);
     out->hour = seconds / ESP_HOUR_S;
     out->minute = seconds % ESP_HOUR_S / ESP_MINUTE_S;
     out->second = seconds % ESP_MINUTE_S;
     out->weekday = time_weekday(days);
-    out->yearday = (int32_t)(days - time_days_to(year, 0));
+    out->yearday = (embed_i32)(days - time_days_to(year, 0));
     out->summer = 0;
     return EMBED_TRUE;
 }
 
 // The instant of @p change in @p year. @p offset is the offset before the change.
-static int64_t time_of_change(const EspChange *change, int64_t year, int32_t offset)
+static embed_i64 time_of_change(const EspChange *change, embed_i64 year, embed_i32 offset)
 {
-    int64_t days = 0;
+    embed_i64 days = 0;
 
     if (change->form == ESP_DAY_WEEK)
     {
-        const int32_t month = change->month - 1;
-        const int64_t first = time_days_to(year, month);
-        const int64_t next = month == 11 ? time_days_to(year + 1, 0) : time_days_to(year, month + 1);
-        const int32_t ahead = change->day - time_weekday(first);
+        const embed_i32 month = change->month - 1;
+        const embed_i64 first = time_days_to(year, month);
+        const embed_i64 next = month == 11 ? time_days_to(year + 1, 0) : time_days_to(year, month + 1);
+        const embed_i32 ahead = change->day - time_weekday(first);
 
-        days = first + (ahead < 0 ? ahead + 7 : ahead) + (int64_t)(change->week - 1) * 7;
+        days = first + (ahead < 0 ? ahead + 7 : ahead) + (embed_i64)(change->week - 1) * 7;
         // Week 5 is the last one, and a month can have four of a weekday
         if (days >= next)
         {
@@ -304,7 +304,7 @@ static int64_t time_of_change(const EspChange *change, int64_t year, int32_t off
 }
 
 // Whether summer time is on in @p zone at @p epoch.
-static embed_bool time_in_summer(int64_t epoch, const EspZone *zone)
+static embed_bool time_in_summer(embed_i64 epoch, const EspZone *zone)
 {
     EspCivil standard = {0};
 
@@ -312,14 +312,14 @@ static embed_bool time_in_summer(int64_t epoch, const EspZone *zone)
     {
         return EMBED_FALSE;
     }
-    const int64_t start = time_of_change(&zone->start, standard.year, zone->offset);
-    const int64_t end = time_of_change(&zone->end, standard.year, zone->summer_offset);
+    const embed_i64 start = time_of_change(&zone->start, standard.year, zone->offset);
+    const embed_i64 end = time_of_change(&zone->end, standard.year, zone->summer_offset);
 
     // South of the equator, summer time goes over the end of a year
     return (embed_bool)(start < end ? (epoch >= start && epoch < end) : (epoch >= start || epoch < end));
 }
 
-embed_bool protocore_esp_civil_in(int64_t epoch, const EspZone *zone, EspCivil *out)
+embed_bool protocore_esp_civil_in(embed_i64 epoch, const EspZone *zone, EspCivil *out)
 {
     const embed_bool summer = time_in_summer(epoch, zone);
 
@@ -331,21 +331,21 @@ embed_bool protocore_esp_civil_in(int64_t epoch, const EspZone *zone, EspCivil *
     return EMBED_TRUE;
 }
 
-embed_bool protocore_esp_epoch(EspCivil *civil, const EspZone *zone, int64_t *epoch)
+embed_bool protocore_esp_epoch(EspCivil *civil, const EspZone *zone, embed_i64 *epoch)
 {
-    const int64_t year = (int64_t)civil->year + time_floor_div(civil->month, 12);
+    const embed_i64 year = (embed_i64)civil->year + time_floor_div(civil->month, 12);
     // Explicit cast narrows the remainder, which is 0 to 11
-    const int32_t month = (int32_t)(civil->month - time_floor_div(civil->month, 12) * 12);
-    const int64_t days = time_days_to(year, month) + civil->day - 1;
-    const int64_t local =
-        days * ESP_DAY_S + (int64_t)civil->hour * ESP_HOUR_S + (int64_t)civil->minute * ESP_MINUTE_S + civil->second;
-    const int64_t as_standard = local + zone->offset;
-    const int64_t as_summer = local + zone->summer_offset;
+    const embed_i32 month = (embed_i32)(civil->month - time_floor_div(civil->month, 12) * 12);
+    const embed_i64 days = time_days_to(year, month) + civil->day - 1;
+    const embed_i64 local = days * ESP_DAY_S + (embed_i64)civil->hour * ESP_HOUR_S +
+                            (embed_i64)civil->minute * ESP_MINUTE_S + civil->second;
+    const embed_i64 as_standard = local + zone->offset;
+    const embed_i64 as_summer = local + zone->summer_offset;
     const embed_bool has_summer = (embed_bool)(zone->summer_name[0] != '\0');
     // A caller that does not know gets summer time when the time is in it
     const embed_bool summer =
         (embed_bool)(has_summer && (civil->summer > 0 || (civil->summer < 0 && time_in_summer(as_summer, zone))));
-    const int64_t instant = summer ? as_summer : as_standard;
+    const embed_i64 instant = summer ? as_summer : as_standard;
 
     if (!protocore_esp_civil_in(instant, zone, civil))
     {

@@ -81,81 +81,81 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed / to-be-built RDM packet. UIDs are 48-bit (manufacturer<<32 | device). */
 typedef struct
 {
-    uint64_t dest_uid;
-    uint64_t src_uid;
-    uint8_t tn;           ///< transaction number
-    uint8_t port_id;      ///< port id (request) / response type (response)
-    uint8_t msg_count;    ///< queued message count
-    uint16_t sub_device;  ///< sub-device (0 = root)
-    uint8_t cc;           ///< command class (RDM_CC_*)
-    uint16_t pid;         ///< parameter id
-    uint8_t pdl;          ///< parameter data length
-    const uint8_t *pdata; ///< parameter data (points into the parsed buffer); nullptr when pdl 0
+    embed_u64 dest_uid;
+    embed_u64 src_uid;
+    embed_u8 tn;           ///< transaction number
+    embed_u8 port_id;      ///< port id (request) / response type (response)
+    embed_u8 msg_count;    ///< queued message count
+    embed_u16 sub_device;  ///< sub-device (0 = root)
+    embed_u8 cc;           ///< command class (RDM_CC_*)
+    embed_u16 pid;         ///< parameter id
+    embed_u8 pdl;          ///< parameter data length
+    const embed_u8 *pdata; ///< parameter data (points into the parsed buffer); nullptr when pdl 0
 } RdmPacket;
 
 /** @brief Decoded DEVICE_INFO (PID 0x0060) parameter data - the descriptor every RDM responder must
  *  answer, carrying the fields a controller needs to patch and identify the device. */
 typedef struct
 {
-    uint8_t proto_major;          ///< RDM protocol version major (1 for E1.20)
-    uint8_t proto_minor;          ///< RDM protocol version minor
-    uint16_t device_model_id;     ///< manufacturer-specific device model id
-    uint16_t product_category;    ///< E1.20 product category code
-    uint32_t software_version_id; ///< manufacturer-specific software version id
-    uint16_t dmx_footprint;       ///< number of DMX512 slots the current personality occupies
-    uint8_t current_personality;  ///< current DMX personality (1-based)
-    uint8_t personality_count;    ///< total number of DMX personalities
-    uint16_t dmx_start_address;   ///< DMX512 start address (1-512; 0xFFFF if the device uses no DMX)
-    uint16_t sub_device_count;    ///< number of sub-devices (0 = none)
-    uint8_t sensor_count;         ///< number of sensors
+    embed_u8 proto_major;          ///< RDM protocol version major (1 for E1.20)
+    embed_u8 proto_minor;          ///< RDM protocol version minor
+    embed_u16 device_model_id;     ///< manufacturer-specific device model id
+    embed_u16 product_category;    ///< E1.20 product category code
+    embed_u32 software_version_id; ///< manufacturer-specific software version id
+    embed_u16 dmx_footprint;       ///< number of DMX512 slots the current personality occupies
+    embed_u8 current_personality;  ///< current DMX personality (1-based)
+    embed_u8 personality_count;    ///< total number of DMX personalities
+    embed_u16 dmx_start_address;   ///< DMX512 start address (1-512; 0xFFFF if the device uses no DMX)
+    embed_u16 sub_device_count;    ///< number of sub-devices (0 = none)
+    embed_u8 sensor_count;         ///< number of sensors
 } RdmDeviceInfo;
 
 /** @brief What build takes: buf, cap, start_code, channels, n. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint8_t start_code;
-    const uint8_t *channels;
-    uint16_t n;
+    embed_u8 start_code;
+    const embed_u8 *channels;
+    embed_u16 n;
 } DmxBuildArgs;
 
 /** @brief What get_channel takes: buf, len, ch. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
-    uint16_t ch;
+    embed_u16 ch;
 } DmxGetChannelArgs;
 
 /** @brief What rdm_uid takes: manufacturer, device. */
 typedef struct
 {
-    uint16_t manufacturer;
-    uint32_t device;
+    embed_u16 manufacturer;
+    embed_u32 device;
 } DmxRdmUidArgs;
 
 /** @brief What rdm_checksum takes: buf, len. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
 } DmxRdmChecksumArgs;
 
 /** @brief What rdm_build takes: buf, cap, p, pdata, pdl. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const RdmPacket *p;
-    const uint8_t *pdata;
-    uint8_t pdl;
+    const embed_u8 *pdata;
+    embed_u8 pdl;
 } DmxRdmBuildArgs;
 
 /** @brief What rdm_parse takes: buf, len, out, consumed. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     RdmPacket *out;
     embed_word *consumed;
@@ -164,24 +164,24 @@ typedef struct
 /** @brief What rdm_decode_disc_response takes: buf, len, uid. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
-    uint64_t *uid;
+    embed_u64 *uid;
 } DmxRdmDecodeDiscResponseArgs;
 
 /** @brief What rdm_build_disc_response takes: buf, cap, uid, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint64_t uid;
-    uint8_t preamble_len;
+    embed_u64 uid;
+    embed_u8 preamble_len;
 } DmxRdmBuildDiscResponseArgs;
 
 /** @brief What rdm_build_device_info takes: pdata, cap, info. */
 typedef struct
 {
-    uint8_t *pdata;
+    embed_u8 *pdata;
     embed_word cap;
     const RdmDeviceInfo *info;
 } DmxRdmBuildDeviceInfoArgs;
@@ -189,8 +189,8 @@ typedef struct
 /** @brief What rdm_parse_device_info takes: pdata, pdl, out. */
 typedef struct
 {
-    const uint8_t *pdata;
-    uint8_t pdl;
+    const embed_u8 *pdata;
+    embed_u8 pdl;
     RdmDeviceInfo *out;
 } DmxRdmParseDeviceInfoArgs;
 
@@ -279,9 +279,9 @@ typedef struct
     DmxRdmParseDeviceInfoArgs rdm_parse_device_info_args;
     embed_bool ok;
     embed_word n;
-    uint8_t u8;
-    uint64_t uid;
-    uint16_t checksum;
+    embed_u8 u8;
+    embed_u64 uid;
+    embed_u16 checksum;
 } DmxVars;
 
 /** @brief The operands and the outcome. */
@@ -290,30 +290,30 @@ extern DmxVars DmxV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build)(const uint8_t *work);
-    void (*const get_channel)(const uint8_t *work);
-    void (*const rdm_uid)(const uint8_t *work);
-    void (*const rdm_checksum)(const uint8_t *work);
-    void (*const rdm_build)(const uint8_t *work);
-    void (*const rdm_parse)(const uint8_t *work);
-    void (*const rdm_decode_disc_response)(const uint8_t *work);
-    void (*const rdm_build_disc_response)(const uint8_t *work);
-    void (*const rdm_build_device_info)(const uint8_t *work);
-    void (*const rdm_parse_device_info)(const uint8_t *work);
+    void (*const build)(const embed_u8 *work);
+    void (*const get_channel)(const embed_u8 *work);
+    void (*const rdm_uid)(const embed_u8 *work);
+    void (*const rdm_checksum)(const embed_u8 *work);
+    void (*const rdm_build)(const embed_u8 *work);
+    void (*const rdm_parse)(const embed_u8 *work);
+    void (*const rdm_decode_disc_response)(const embed_u8 *work);
+    void (*const rdm_build_disc_response)(const embed_u8 *work);
+    void (*const rdm_build_device_info)(const embed_u8 *work);
+    void (*const rdm_parse_device_info)(const embed_u8 *work);
 } DmxNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in DmxV, or a region of the borrow at a fixed offset.
-void protocore_dmx_build(const uint8_t *work);
-void protocore_dmx_get_channel(const uint8_t *work);
-void protocore_dmx_rdm_uid(const uint8_t *work);
-void protocore_dmx_rdm_checksum(const uint8_t *work);
-void protocore_dmx_rdm_build(const uint8_t *work);
-void protocore_dmx_rdm_parse(const uint8_t *work);
-void protocore_dmx_rdm_decode_disc_response(const uint8_t *work);
-void protocore_dmx_rdm_build_disc_response(const uint8_t *work);
-void protocore_dmx_rdm_build_device_info(const uint8_t *work);
-void protocore_dmx_rdm_parse_device_info(const uint8_t *work);
+void protocore_dmx_build(const embed_u8 *work);
+void protocore_dmx_get_channel(const embed_u8 *work);
+void protocore_dmx_rdm_uid(const embed_u8 *work);
+void protocore_dmx_rdm_checksum(const embed_u8 *work);
+void protocore_dmx_rdm_build(const embed_u8 *work);
+void protocore_dmx_rdm_parse(const embed_u8 *work);
+void protocore_dmx_rdm_decode_disc_response(const embed_u8 *work);
+void protocore_dmx_rdm_build_disc_response(const embed_u8 *work);
+void protocore_dmx_rdm_build_device_info(const embed_u8 *work);
+void protocore_dmx_rdm_parse_device_info(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Dmx.build(work)` resolves to a named function and

@@ -19,13 +19,13 @@
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-embed_word protocore_tls13_rpk_ed25519_spki(const uint8_t *work, uint8_t *out, embed_word cap, const uint8_t *pub)
+embed_word protocore_tls13_rpk_ed25519_spki(const embed_u8 *work, embed_u8 *out, embed_word cap, const embed_u8 *pub)
 {
     (void)work;
 
     // DER SubjectPublicKeyInfo for id-Ed25519 (RFC 8410 sec 4): a fixed 12-byte prefix - SEQUENCE
     // { SEQUENCE { OID 1.3.101.112 } , BIT STRING (33, 0 unused) } - then the 32-byte public key.
-    static const uint8_t PREFIX[12] = {0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00};
+    static const embed_u8 PREFIX[12] = {0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00};
     if (cap < PROTOCORE_TLS13_ED25519_SPKI_LEN)
     {
         return 0;
@@ -35,12 +35,12 @@ embed_word protocore_tls13_rpk_ed25519_spki(const uint8_t *work, uint8_t *out, e
     return PROTOCORE_TLS13_ED25519_SPKI_LEN;
 }
 
-embed_bool protocore_tls13_rpk_ed25519_from_spki(const uint8_t *work, const uint8_t *spki, embed_word len,
-                                                 const uint8_t **pub)
+embed_bool protocore_tls13_rpk_ed25519_from_spki(const embed_u8 *work, const embed_u8 *spki, embed_word len,
+                                                 const embed_u8 **pub)
 {
     (void)work;
 
-    static const uint8_t PREFIX[12] = {0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00};
+    static const embed_u8 PREFIX[12] = {0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00};
     if (len != PROTOCORE_TLS13_ED25519_SPKI_LEN ||
         EMBED_CALL(memor.cmp, MemoriaCfg, .src = spki, .other = PREFIX, .bytes = sizeof(PREFIX)) != 0)
     {
@@ -50,11 +50,11 @@ embed_bool protocore_tls13_rpk_ed25519_from_spki(const uint8_t *work, const uint
     return EMBED_TRUE;
 }
 
-embed_word protocore_tls13_rpk_build_certificate(const uint8_t *work, uint8_t *out, embed_word cap,
-                                                 const uint8_t *ed25519_pub)
+embed_word protocore_tls13_rpk_build_certificate(const embed_u8 *work, embed_u8 *out, embed_word cap,
+                                                 const embed_u8 *ed25519_pub)
 {
 
-    uint8_t spki[PROTOCORE_TLS13_ED25519_SPKI_LEN];
+    embed_u8 spki[PROTOCORE_TLS13_ED25519_SPKI_LEN];
     embed_word tls13_rpk_n = Tls13Rpk.ed25519_spki(work, spki, sizeof(spki), ed25519_pub);
     if (!tls13_rpk_n)
     {

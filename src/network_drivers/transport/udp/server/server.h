@@ -48,7 +48,7 @@ struct protocore_udp_peer;
  * @param peer  reply token, valid only during this call.
  * @param ctx   the opaque context passed to listen().
  */
-typedef void (*protocore_udp_handler)(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer,
+typedef void (*protocore_udp_handler)(const embed_u8 *data, embed_word len, const struct protocore_udp_peer *peer,
                                       void *ctx);
 
 /** @brief RFC 768 "the creation of new receive ports": what binding one takes. */
@@ -57,15 +57,15 @@ typedef struct
     protocore_udp_handler handler; ///< the handler that gets each received datagram
     void *handler_ctx;             ///< the opaque context that the handler gets back
     const char *group_ip;          ///< the group to join, as text: an IPv4 group joins by IGMP, an IPv6 one by MLD
-    uint8_t multicast_ttl;         ///< the TTL or Hop Limit of a send to a group, 0 for 1 (RFC 1112 sec 6.1)
+    embed_u8 multicast_ttl;        ///< the TTL or Hop Limit of a send to a group, 0 for 1 (RFC 1112 sec 6.1)
 } UdpBindArgs;
 
 /** @brief RFC 768 "an operation that allows a datagram to be sent": where it goes and what it carries. */
 typedef struct
 {
     const protocore_ip *dst; ///< where a send goes
-    uint16_t dst_port;       ///< its port
-    const uint8_t *data;     ///< the octets to send
+    embed_u16 dst_port;      ///< its port
+    const embed_u8 *data;    ///< the octets to send
     embed_word len;          ///< how many
 } UdpSendArgs;
 
@@ -75,7 +75,7 @@ typedef struct
     const struct protocore_udp_peer *peer; ///< the sender a reply answers
     char *ip_out;                          ///< where the call writes its address as text
     embed_word ip_cap;                     ///< how much room that has
-    uint16_t *port_out;                    ///< where the call writes its port
+    embed_u16 *port_out;                   ///< where the call writes its port
 } UdpPeerArgs;
 
 /**
@@ -97,7 +97,7 @@ typedef struct
  * @var UdpListenerVars::ok
  *                                     a call's true/false outcome
  * @var UdpListenerVars::text
- *                                     the group a lookup reports, or NULL
+ *                                     the group a lookup reports, or EMBED_NULL
  * @var UdpListenerNs::listen
  *                                       bind a port and route its datagrams to a handler
  * @var UdpListenerNs::listen_multicast
@@ -115,7 +115,7 @@ typedef struct
  * @var UdpListenerNs::close
  *                                       leave any group, then unbind a port and free its entry
  * @var UdpListenerNs::joined_group
- *                                       the group a port joined, formatted, or NULL
+ *                                       the group a port joined, formatted, or EMBED_NULL
  *
  * reply() and sendto() send the caller's bytes from where they already are, and report whether the
  * stack took them. There is nothing between the caller and the wire. A refusal means that the
@@ -124,7 +124,7 @@ typedef struct
  */
 typedef struct
 {
-    uint16_t port;         ///< the receive port every call names
+    embed_u16 port;        ///< the receive port every call names
     UdpBindArgs bind;      ///< what the creation of a receive port takes (RFC 768 User Interface)
     UdpSendArgs send_args; ///< what the send of a datagram takes
     UdpPeerArgs peer_args; ///< what a sender lookup reads and writes
@@ -138,28 +138,28 @@ extern UdpListenerVars UdpListenerV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const listen)(uint8_t *work);
-    void (*const listen_multicast)(uint8_t *work);
-    void (*const leave_multicast)(uint8_t *work);
-    void (*const poll)(uint8_t *work);
-    void (*const reply)(uint8_t *work);
-    void (*const peer_addr)(const uint8_t *work);
-    void (*const sendto)(uint8_t *work);
-    void (*const close)(uint8_t *work);
-    void (*const joined_group)(uint8_t *work);
+    void (*const listen)(embed_u8 *work);
+    void (*const listen_multicast)(embed_u8 *work);
+    void (*const leave_multicast)(embed_u8 *work);
+    void (*const poll)(embed_u8 *work);
+    void (*const reply)(embed_u8 *work);
+    void (*const peer_addr)(const embed_u8 *work);
+    void (*const sendto)(embed_u8 *work);
+    void (*const close)(embed_u8 *work);
+    void (*const joined_group)(embed_u8 *work);
 } UdpListenerNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in UdpListenerV, or a region of the borrow at a fixed offset.
-void protocore_udp_listener_listen(uint8_t *work);
-void protocore_udp_listener_listen_multicast(uint8_t *work);
-void protocore_udp_listener_leave_multicast(uint8_t *work);
-void protocore_udp_listener_poll(uint8_t *work);
-void protocore_udp_listener_reply(uint8_t *work);
-void protocore_udp_listener_peer_addr(const uint8_t *work);
-void protocore_udp_listener_sendto(uint8_t *work);
-void protocore_udp_listener_close(uint8_t *work);
-void protocore_udp_listener_joined_group(uint8_t *work);
+void protocore_udp_listener_listen(embed_u8 *work);
+void protocore_udp_listener_listen_multicast(embed_u8 *work);
+void protocore_udp_listener_leave_multicast(embed_u8 *work);
+void protocore_udp_listener_poll(embed_u8 *work);
+void protocore_udp_listener_reply(embed_u8 *work);
+void protocore_udp_listener_peer_addr(const embed_u8 *work);
+void protocore_udp_listener_sendto(embed_u8 *work);
+void protocore_udp_listener_close(embed_u8 *work);
+void protocore_udp_listener_joined_group(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `UdpListener.listen(work)` resolves to a named
@@ -186,7 +186,7 @@ static const UdpListenerNs UdpListener __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_udp_listener_span(void);
+embed_u8 *protocore_udp_listener_span(void);
 
 EMBED_END_DECLS
 

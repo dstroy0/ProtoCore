@@ -26,8 +26,8 @@
 void dbench_run(void)
 {
     // A protection-trip GOOSE control block (two boolean dataset entries in allData: 83 01 00, 83 01 01).
-    static const uint8_t utc[8] = {0x66, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0a};
-    static const uint8_t all_data[] = {0x83, 0x01, 0x00, 0x83, 0x01, 0x01};
+    static const embed_u8 utc[8] = {0x66, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0a};
+    static const embed_u8 all_data[] = {0x83, 0x01, 0x00, 0x83, 0x01, 0x01};
     protocore_goose g = {};
     g.gocb_ref = "IED1LD0/LLN0$GO$gcb01";
     g.time_allowed_to_live = 2000;
@@ -44,11 +44,11 @@ void dbench_run(void)
     g.all_data_len = sizeof(all_data);
 
     // IEC 61850 GOOSE multicast dst / an arbitrary IED src for the frame wrap.
-    static const uint8_t dst[6] = {0x01, 0x0c, 0xcd, 0x01, 0x00, 0x01};
-    static const uint8_t src[6] = {0x02, 0x00, 0x00, 0x00, 0x00, 0x01};
+    static const embed_u8 dst[6] = {0x01, 0x0c, 0xcd, 0x01, 0x00, 0x01};
+    static const embed_u8 src[6] = {0x02, 0x00, 0x00, 0x00, 0x00, 0x01};
 
-    static uint8_t pdu[256];
-    static uint8_t frame[300];
+    static embed_u8 pdu[256];
+    static embed_u8 frame[300];
     embed_word pdu_len = protocore_goose_pdu(&g, pdu, sizeof(pdu));
     embed_word frame_len = protocore_goose_frame(dst, src, 0x0001, &g, frame, sizeof(frame));
 

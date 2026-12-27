@@ -45,15 +45,15 @@ struct EdgeEntry;
 typedef struct
 {
     const struct EdgeEntry *e;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } EdgeCacheSdSerializeArgs;
 
 /** @brief What deserialize takes: entry_buf, buf, len, e. */
 typedef struct
 {
-    uint8_t *entry_buf; ///< scratch the entry is decoded into
-    const uint8_t *buf;
+    embed_u8 *entry_buf; ///< scratch the entry is decoded into
+    const embed_u8 *buf;
     embed_word len;
     struct EdgeEntry *e;
 } EdgeCacheSdDeserializeArgs;
@@ -63,18 +63,18 @@ typedef struct
 {
     struct protocore_dbm *db;
     const struct EdgeEntry *e;
-    uint8_t *scratch;
+    embed_u8 *scratch;
     embed_word scratch_cap;
 } EdgeCacheSdPutArgs;
 
 /** @brief What get takes: entry_buf, db, digest, e, scratch, scratch_cap. */
 typedef struct
 {
-    uint8_t *entry_buf; ///< scratch the entry is decoded into
+    embed_u8 *entry_buf; ///< scratch the entry is decoded into
     struct protocore_dbm *db;
-    const uint8_t *digest; ///< 32 bytes.
+    const embed_u8 *digest; ///< 32 bytes.
     struct EdgeEntry *e;
-    uint8_t *scratch;
+    embed_u8 *scratch;
     embed_word scratch_cap;
 } EdgeCacheSdGetArgs;
 
@@ -82,7 +82,7 @@ typedef struct
 typedef struct
 {
     struct protocore_dbm *db;
-    const uint8_t *digest; ///< 32 bytes.
+    const embed_u8 *digest; ///< 32 bytes.
 } EdgeCacheSdDelArgs;
 
 /** @brief What purge_prefix takes: db, path_prefix, scratch, ... */
@@ -90,7 +90,7 @@ typedef struct
 {
     struct protocore_dbm *db;
     const char *path_prefix;
-    uint8_t *scratch;
+    embed_u8 *scratch;
     embed_word scratch_cap;
 } EdgeCacheSdPurgePrefixArgs;
 
@@ -164,7 +164,7 @@ typedef struct
     EdgeCacheSdPurgeAllArgs purge_all_args;
     embed_bool ok;
     embed_word n;
-    uint32_t count;
+    embed_u32 count;
     // The store operations are the only part that needs a key/value database behind it. Thus they
     // are the only part the flag gates. The codec above is pure and is always here.
 #if PROTOCORE_ENABLE_DBM
@@ -177,25 +177,25 @@ extern EdgeCacheSdVars EdgeCacheSdV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const serialize)(const uint8_t *work);
-    void (*const deserialize)(const uint8_t *work);
-    void (*const put)(const uint8_t *work);
-    void (*const get)(const uint8_t *work);
-    void (*const del)(const uint8_t *work);
-    void (*const purge_prefix)(const uint8_t *work);
-    void (*const purge_all)(const uint8_t *work);
+    void (*const serialize)(const embed_u8 *work);
+    void (*const deserialize)(const embed_u8 *work);
+    void (*const put)(const embed_u8 *work);
+    void (*const get)(const embed_u8 *work);
+    void (*const del)(const embed_u8 *work);
+    void (*const purge_prefix)(const embed_u8 *work);
+    void (*const purge_all)(const embed_u8 *work);
 } EdgeCacheSdNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in EdgeCacheSdV, or a region of the borrow at a fixed offset.
-void protocore_edge_cache_sd_serialize(const uint8_t *work);
-void protocore_edge_cache_sd_deserialize(const uint8_t *work);
+void protocore_edge_cache_sd_serialize(const embed_u8 *work);
+void protocore_edge_cache_sd_deserialize(const embed_u8 *work);
 #if PROTOCORE_ENABLE_DBM
-void protocore_edge_cache_sd_put(const uint8_t *work);
-void protocore_edge_cache_sd_get(const uint8_t *work);
-void protocore_edge_cache_sd_del(const uint8_t *work);
-void protocore_edge_cache_sd_purge_prefix(const uint8_t *work);
-void protocore_edge_cache_sd_purge_all(const uint8_t *work);
+void protocore_edge_cache_sd_put(const embed_u8 *work);
+void protocore_edge_cache_sd_get(const embed_u8 *work);
+void protocore_edge_cache_sd_del(const embed_u8 *work);
+void protocore_edge_cache_sd_purge_prefix(const embed_u8 *work);
+void protocore_edge_cache_sd_purge_all(const embed_u8 *work);
 #endif
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
@@ -212,11 +212,11 @@ static const EdgeCacheSdNs EdgeCacheSd __attribute__((unused)) = {
     .purge_prefix = protocore_edge_cache_sd_purge_prefix,
     .purge_all = protocore_edge_cache_sd_purge_all,
 #else
-    .put = NULL,
-    .get = NULL,
-    .del = NULL,
-    .purge_prefix = NULL,
-    .purge_all = NULL,
+    .put = EMBED_NULL,
+    .get = EMBED_NULL,
+    .del = EMBED_NULL,
+    .purge_prefix = EMBED_NULL,
+    .purge_all = EMBED_NULL,
 #endif
 };
 

@@ -59,12 +59,12 @@ typedef struct protocore_cache_control
     // request
     embed_bool only_if_cached; ///< `only-if-cached` (request)
     // delta-seconds (-1 = absent)
-    int32_t max_age;                ///< `max-age=N`
-    int32_t s_maxage;               ///< `s-maxage=N`
-    int32_t stale_while_revalidate; ///< `stale-while-revalidate=N` (RFC 5861)
-    int32_t stale_if_error;         ///< `stale-if-error=N` (RFC 5861)
-    int32_t max_stale;              ///< `max-stale[=N]` (request; -1 absent, -2 no value)
-    int32_t min_fresh;              ///< `min-fresh=N` (request)
+    embed_i32 max_age;                ///< `max-age=N`
+    embed_i32 s_maxage;               ///< `s-maxage=N`
+    embed_i32 stale_while_revalidate; ///< `stale-while-revalidate=N` (RFC 5861)
+    embed_i32 stale_if_error;         ///< `stale-if-error=N` (RFC 5861)
+    embed_i32 max_stale;              ///< `max-stale[=N]` (request; -1 absent, -2 no value)
+    embed_i32 min_fresh;              ///< `min-fresh=N` (request)
 } protocore_cache_control;
 
 /** @brief What control_init takes: cc. */
@@ -93,15 +93,15 @@ typedef struct
 typedef struct
 {
     protocore_cache_control *cc;
-    uint32_t max_age;
+    embed_u32 max_age;
 } HttpcacheImmutableAssetArgs;
 
 /** @brief What revalidatable takes: cc, max_age, ... */
 typedef struct
 {
     protocore_cache_control *cc;
-    uint32_t max_age;
-    int32_t stale_while_revalidate;
+    embed_u32 max_age;
+    embed_i32 stale_while_revalidate;
 } HttpcacheRevalidatableArgs;
 
 /** @brief What no_store takes: cc. */
@@ -114,8 +114,8 @@ typedef struct
 typedef struct
 {
     protocore_cache_control *cc;
-    uint32_t max_age;
-    uint32_t s_maxage;
+    embed_u32 max_age;
+    embed_u32 s_maxage;
 } HttpcacheSharedArgs;
 
 /** @brief What freshness_lifetime takes: cc, shared, ... */
@@ -200,26 +200,26 @@ extern HttpcacheVars HttpcacheV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const control_init)(const uint8_t *work);
-    void (*const control_build)(const uint8_t *work);
-    void (*const control_parse)(const uint8_t *work);
-    void (*const immutable_asset)(const uint8_t *work);
-    void (*const revalidatable)(const uint8_t *work);
-    void (*const no_store)(const uint8_t *work);
-    void (*const shared)(const uint8_t *work);
-    void (*const freshness_lifetime)(const uint8_t *work);
+    void (*const control_init)(const embed_u8 *work);
+    void (*const control_build)(const embed_u8 *work);
+    void (*const control_parse)(const embed_u8 *work);
+    void (*const immutable_asset)(const embed_u8 *work);
+    void (*const revalidatable)(const embed_u8 *work);
+    void (*const no_store)(const embed_u8 *work);
+    void (*const shared)(const embed_u8 *work);
+    void (*const freshness_lifetime)(const embed_u8 *work);
 } HttpcacheNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in HttpcacheV, or a region of the borrow at a fixed offset.
-void protocore_httpcache_control_init(const uint8_t *work);
-void protocore_httpcache_control_build(const uint8_t *work);
-void protocore_httpcache_control_parse(const uint8_t *work);
-void protocore_httpcache_immutable_asset(const uint8_t *work);
-void protocore_httpcache_revalidatable(const uint8_t *work);
-void protocore_httpcache_no_store(const uint8_t *work);
-void protocore_httpcache_shared(const uint8_t *work);
-void protocore_httpcache_freshness_lifetime(const uint8_t *work);
+void protocore_httpcache_control_init(const embed_u8 *work);
+void protocore_httpcache_control_build(const embed_u8 *work);
+void protocore_httpcache_control_parse(const embed_u8 *work);
+void protocore_httpcache_immutable_asset(const embed_u8 *work);
+void protocore_httpcache_revalidatable(const embed_u8 *work);
+void protocore_httpcache_no_store(const embed_u8 *work);
+void protocore_httpcache_shared(const embed_u8 *work);
+void protocore_httpcache_freshness_lifetime(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Httpcache.control_init(work)` resolves to a named

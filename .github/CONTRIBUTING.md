@@ -171,10 +171,10 @@ these READMEs, so the per-example README is where the real documentation lives.
     with it, so the error count points anywhere except the cause.
 
     The C spelling of each: `using X = T` is a `typedef`; a default argument is spelled at the call
-    site (or `NULL` means the default and the callee resolves it); a reference parameter is a
+    site (or `EMBED_NULL` means the default and the callee resolves it); a reference parameter is a
     pointer; `X::Y` is a prefixed name ([SYMBOLS.md](../docs/SYMBOLS.md) sec 3); an in-class
     initializer moves to the object's definition; `static_assert` is `_Static_assert`; `nullptr` is
-    `NULL`; `bool` is `proto_bool`. A forward-declared `struct X;` is fine and stays opaque, but in C
+    `EMBED_NULL`; `bool` is `proto_bool`. A forward-declared `struct X;` is fine and stays opaque, but in C
     it declares only the tag, so uses spell `struct X *`.
 
 - **Formatting is enforced.** C/C++/`.ino` follow

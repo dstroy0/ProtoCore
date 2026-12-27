@@ -34,8 +34,8 @@ EMBED_BEGIN_DECLS
 /** @brief One backtrace frame: a program counter and its stack pointer. */
 typedef struct
 {
-    uint32_t pc;
-    uint32_t sp;
+    embed_u32 pc;
+    embed_u32 sp;
 } ExcFrame;
 
 /** @brief A decoded panic. Fields not found in the input are left at their zeroed / -1 defaults. */
@@ -43,8 +43,8 @@ typedef struct
 {
     int core;                                  ///< panicking core number, or -1 if not present.
     char cause[32];                            ///< exception cause text (e.g. "LoadProhibited"), "" if absent.
-    uint32_t pc;                               ///< faulting PC (register-dump PC, else first backtrace frame).
-    uint32_t excvaddr;                         ///< faulting data address (EXCVADDR), 0 if absent.
+    embed_u32 pc;                              ///< faulting PC (register-dump PC, else first backtrace frame).
+    embed_u32 excvaddr;                        ///< faulting data address (EXCVADDR), 0 if absent.
     embed_bool has_excvaddr;                   ///< true if an EXCVADDR field was present.
     ExcFrame frames[PROTOCORE_EXC_MAX_FRAMES]; ///< backtrace, outermost-first as printed.
     embed_word frame_count;
@@ -60,7 +60,7 @@ typedef struct
 /** @brief Where a stored crash image sits, and how much of it there is. */
 typedef struct
 {
-    uint32_t addr;   ///< absolute flash address of the image
+    embed_u32 addr;  ///< absolute flash address of the image
     embed_word size; ///< image size in bytes
 } ExcCoreDump;
 
@@ -130,25 +130,25 @@ extern ExcVars ExcV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const parse)(const uint8_t *work);
-    void (*const json)(const uint8_t *work);
-    void (*const present)(const uint8_t *work);
-    void (*const summary)(const uint8_t *work);
-    void (*const read)(const uint8_t *work);
-    void (*const save)(const uint8_t *work);
-    void (*const erase)(const uint8_t *work);
+    void (*const parse)(const embed_u8 *work);
+    void (*const json)(const embed_u8 *work);
+    void (*const present)(const embed_u8 *work);
+    void (*const summary)(const embed_u8 *work);
+    void (*const read)(const embed_u8 *work);
+    void (*const save)(const embed_u8 *work);
+    void (*const erase)(const embed_u8 *work);
 } ExcDecoderNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in ExcV, or a region of the borrow at a fixed offset.
-void protocore_exc_parse(const uint8_t *work);
-void protocore_exc_json(const uint8_t *work);
+void protocore_exc_parse(const embed_u8 *work);
+void protocore_exc_json(const embed_u8 *work);
 #if PROTOCORE_HAS_VENDOR_COREDUMP
-void protocore_exc_present(const uint8_t *work);
-void protocore_exc_summary(const uint8_t *work);
-void protocore_exc_read(const uint8_t *work);
-void protocore_exc_save(const uint8_t *work);
-void protocore_exc_erase(const uint8_t *work);
+void protocore_exc_present(const embed_u8 *work);
+void protocore_exc_summary(const embed_u8 *work);
+void protocore_exc_read(const embed_u8 *work);
+void protocore_exc_save(const embed_u8 *work);
+void protocore_exc_erase(const embed_u8 *work);
 #endif
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
@@ -165,11 +165,11 @@ static const ExcDecoderNs Exc __attribute__((unused)) = {
     .save = protocore_exc_save,
     .erase = protocore_exc_erase,
 #else
-    .present = NULL,
-    .summary = NULL,
-    .read = NULL,
-    .save = NULL,
-    .erase = NULL,
+    .present = EMBED_NULL,
+    .summary = EMBED_NULL,
+    .read = EMBED_NULL,
+    .save = EMBED_NULL,
+    .erase = EMBED_NULL,
 #endif
 };
 

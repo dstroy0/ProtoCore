@@ -34,7 +34,7 @@ static protocore_pcb g_newpcb;
 // Move the virtual clock, and take the stamp that a dispatch pass takes. Clock.ms holds the last reading.
 // service_once() refreshes it one time on each pass, before code here reads the time. A case that drives the accept
 // callback directly does the work of that pass.
-static void advance_to(uint32_t ms)
+static void advance_to(embed_u32 ms)
 {
     set_millis(ms);
     Clock.millis(Clock.internal);
@@ -45,7 +45,7 @@ void setUp(void)
     advance_to(0);
     queue_stage_reset();
     mock_abort_call_reset();
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_newpcb), .val = (uint8_t)(0), .bytes = (sizeof(g_newpcb)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_newpcb), .val = (embed_u8)(0), .bytes = (sizeof(g_newpcb)));
     protocore_ap_ip = 0;
     ConnPoolV.life.conn_timeout_ms = CONN_TIMEOUT_MS;
     ConnPool.init(protocore_conn_pool_span());
@@ -67,12 +67,12 @@ void tearDown(void)
 
 // The accept callback takes its listener index through the user data of the control block, as listener_add() stamps it
 // onto the listen pcb.
-static protocore_net_err accept_on(uint8_t idx, protocore_pcb *pcb)
+static protocore_net_err accept_on(embed_u8 idx, protocore_pcb *pcb)
 {
     return listener_accept_cb((void *)(embed_address)idx, pcb, PROTOCORE_NET_OK);
 }
 
-static int drain_events(uint8_t idx, TcpEvt *out, int cap)
+static int drain_events(embed_u8 idx, TcpEvt *out, int cap)
 {
     int n = 0;
     while (n < cap && protocore_platform_queue_recv(listener_pool[idx].queue, &out[n], 0) == PROTOCORE_PLATFORM_OK)
@@ -82,10 +82,10 @@ static int drain_events(uint8_t idx, TcpEvt *out, int cap)
     return n;
 }
 
-static protocore_ip v4(uint8_t a, uint8_t b, uint8_t c, uint8_t d)
+static protocore_ip v4(embed_u8 a, embed_u8 b, embed_u8 c, embed_u8 d)
 {
     protocore_ip ip;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ip), .val = (uint8_t)(0), .bytes = (sizeof(ip)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ip), .val = (embed_u8)(0), .bytes = (sizeof(ip)));
     ip.family = PROTOCORE_IP_V4;
     ip.bytes[0] = a;
     ip.bytes[1] = b;
@@ -157,7 +157,7 @@ void test_accept_posts_a_connect_event(void)
 void test_successive_accepts_take_distinct_slots(void)
 {
     protocore_pcb second;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&second), .val = (uint8_t)(0), .bytes = (sizeof(second)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&second), .val = (embed_u8)(0), .bytes = (sizeof(second)));
     TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, accept_on(0, &g_newpcb));
     TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, accept_on(0, &second));
 
@@ -173,7 +173,7 @@ void test_successive_accepts_take_distinct_slots(void)
 // refuses for a full pool. It sends a reset, and does not leave the connection open.
 void test_accept_resets_the_connection_when_the_pool_is_full(void)
 {
-    for (uint8_t i = 0; i < MAX_CONNS; i++)
+    for (embed_u8 i = 0; i < MAX_CONNS; i++)
     {
         ConnPoolV.slot = i;
         ConnPoolV.st = CONN_ACTIVE;
@@ -189,7 +189,7 @@ void test_accept_resets_the_connection_when_the_pool_is_full(void)
 // The layer rejects a failed accept from the stack, or an absent control block, before it touches a pool entry.
 void test_accept_rejects_a_failed_handshake_or_a_null_control_block(void)
 {
-    TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_VAL, listener_accept_cb((void *)0, NULL, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_VAL, listener_accept_cb((void *)0, EMBED_NULL, PROTOCORE_NET_OK));
     TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_VAL, listener_accept_cb((void *)0, &g_newpcb, PROTOCORE_NET_ERR_ABRT));
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
@@ -198,7 +198,7 @@ void test_accept_rejects_a_failed_handshake_or_a_null_control_block(void)
 void test_accept_rejects_a_listener_index_past_the_pool(void)
 {
     TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_VAL, accept_on(MAX_LISTENERS, &g_newpcb));
-    TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_VAL, accept_on((uint8_t)(MAX_LISTENERS + 3), &g_newpcb));
+    TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_VAL, accept_on((embed_u8)(MAX_LISTENERS + 3), &g_newpcb));
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
 }
@@ -237,7 +237,7 @@ void test_each_listener_stamps_its_own_protocol(void)
     TcpListenerV.bind.tls = EMBED_FALSE;
     TcpListener.add(protocore_tcp_listener_span());
     protocore_pcb second;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&second), .val = (uint8_t)(0), .bytes = (sizeof(second)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&second), .val = (embed_u8)(0), .bytes = (sizeof(second)));
 
     TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, accept_on(0, &g_newpcb));
     TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, accept_on(1, &second));
@@ -272,7 +272,7 @@ void test_a_listener_dscp_marks_the_connections_it_accepts(void)
     TcpListener.set_dscp(protocore_tcp_listener_span());
     TEST_ASSERT_TRUE(TcpListenerV.ok);
     TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, accept_on(0, &g_newpcb));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)(PROTOCORE_DSCP_EF << 2), g_newpcb.tos);
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)(PROTOCORE_DSCP_EF << 2), g_newpcb.tos);
     TEST_ASSERT_EQUAL_UINT8(0, g_newpcb.tos & 0x03); // the two unused bits stay clear
 }
 
@@ -284,7 +284,7 @@ void test_a_listener_dscp_is_masked_to_six_bits(void)
     TcpListener.set_dscp(protocore_tcp_listener_span());
     TEST_ASSERT_TRUE(TcpListenerV.ok); // 0b1111110 -> 0b111110
     TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, accept_on(0, &g_newpcb));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)((0x7E & 0x3F) << 2), g_newpcb.tos);
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)((0x7E & 0x3F) << 2), g_newpcb.tos);
 }
 
 // The per-listener mark applies only to its own port.
@@ -333,7 +333,7 @@ void test_the_global_throttle_spends_and_refills_its_window(void)
 // The elapsed test is an unsigned subtraction. Thus the window still rolls across the counter wrap.
 void test_the_global_throttle_survives_the_counter_wrap(void)
 {
-    uint32_t late = 0xFFFFFF00u;
+    embed_u32 late = 0xFFFFFF00u;
     for (int i = 0; i < PROTOCORE_ACCEPT_THROTTLE_MAX; i++)
     {
         TcpListenerV.gate.now_ms = late;
@@ -394,7 +394,7 @@ void test_an_address_family_does_not_share_a_bucket(void)
 {
     protocore_ip v4a = v4(0, 0, 0, 1);
     protocore_ip v6a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v6a), .val = (uint8_t)(0), .bytes = (sizeof(v6a)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v6a), .val = (embed_u8)(0), .bytes = (sizeof(v6a)));
     v6a.family = PROTOCORE_IP_V6;
     v6a.bytes[15] = 1; // ::1, the same last octet as the v4 address
 
@@ -420,7 +420,7 @@ void test_an_address_family_does_not_share_a_bucket(void)
 void test_an_unspecified_address_defers_to_the_global_throttle(void)
 {
     protocore_ip none;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&none), .val = (uint8_t)(0), .bytes = (sizeof(none)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&none), .val = (embed_u8)(0), .bytes = (sizeof(none)));
     none.family = PROTOCORE_IP_NONE;
     for (int i = 0; i < PROTOCORE_PER_IP_THROTTLE_MAX + 4; i++)
     {
@@ -436,9 +436,9 @@ void test_the_bucket_table_is_bounded_and_evicts(void)
 {
     for (int i = 0; i < PROTOCORE_PER_IP_THROTTLE_SLOTS + 4; i++)
     {
-        protocore_ip ip = v4(10, 0, 1, (uint8_t)i);
+        protocore_ip ip = v4(10, 0, 1, (embed_u8)i);
         TcpListenerV.gate.addr = &ip;
-        TcpListenerV.gate.now_ms = (uint32_t)i;
+        TcpListenerV.gate.now_ms = (embed_u32)i;
         TcpListener.accept_allowed_ip(protocore_tcp_listener_span());
         TEST_ASSERT_TRUE(TcpListenerV.ok);
     }
@@ -552,7 +552,7 @@ void test_a_rule_never_matches_across_families(void)
     TEST_ASSERT_TRUE(TcpListenerV.ok); // "everything", in v4
 
     protocore_ip v6a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v6a), .val = (uint8_t)(0), .bytes = (sizeof(v6a)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v6a), .val = (embed_u8)(0), .bytes = (sizeof(v6a)));
     v6a.family = PROTOCORE_IP_V6;
     v6a.bytes[15] = 1;
     TcpListenerV.gate.addr = &v6a;
@@ -637,11 +637,11 @@ void test_a_prefix_wider_than_the_family_is_rejected(void)
 
 void test_malformed_rules_are_rejected(void)
 {
-    TcpListenerV.gate.addr = NULL;
+    TcpListenerV.gate.addr = EMBED_NULL;
     TcpListenerV.gate.prefix_len = 8;
     TcpListener.ip_allow_add(protocore_tcp_listener_span());
     TEST_ASSERT_FALSE(TcpListenerV.ok);
-    TcpListenerV.gate.cidr = NULL;
+    TcpListenerV.gate.cidr = EMBED_NULL;
     TcpListener.ip_allow_add_cidr(protocore_tcp_listener_span());
     TEST_ASSERT_FALSE(TcpListenerV.ok);
     TcpListenerV.gate.cidr = "10.0.0.0/";
@@ -655,7 +655,7 @@ void test_malformed_rules_are_rejected(void)
     TEST_ASSERT_FALSE(TcpListenerV.ok);
 
     protocore_ip none;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&none), .val = (uint8_t)(0), .bytes = (sizeof(none)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&none), .val = (embed_u8)(0), .bytes = (sizeof(none)));
     none.family = PROTOCORE_IP_NONE;
     TcpListenerV.gate.addr = &none;
     TcpListenerV.gate.prefix_len = 0;
@@ -668,7 +668,7 @@ void test_the_rule_table_is_bounded(void)
 {
     for (int i = 0; i < PROTOCORE_IP_ALLOWLIST_SLOTS; i++)
     {
-        protocore_ip net = v4(10, (uint8_t)i, 0, 0);
+        protocore_ip net = v4(10, (embed_u8)i, 0, 0);
         TcpListenerV.gate.addr = &net;
         TcpListenerV.gate.prefix_len = 16;
         TcpListener.ip_allow_add(protocore_tcp_listener_span());
@@ -767,7 +767,7 @@ void test_stop_all_clears_every_listener(void)
     TcpListenerV.bind.tls = EMBED_FALSE;
     TcpListener.add(protocore_tcp_listener_span());
     TcpListener.stop_all(protocore_tcp_listener_span());
-    for (uint8_t i = 0; i < MAX_LISTENERS; i++)
+    for (embed_u8 i = 0; i < MAX_LISTENERS; i++)
     {
         TEST_ASSERT_FALSE(listener_pool[i].active);
         TEST_ASSERT_NULL(listener_pool[i].queue);
@@ -802,23 +802,23 @@ void test_add_unwinds_when_the_queue_cannot_be_created(void)
     TEST_ASSERT_FALSE(listener_pool[1].active);
 }
 
-// A listener of the stack on @p port, outside the transport, so that the port is in use. NULL where the stack has no
-// block for it.
-static protocore_pcb *hold_port(uint16_t port)
+// A listener of the stack on @p port, outside the transport, so that the port is in use. EMBED_NULL where the stack has
+// no block for it.
+static protocore_pcb *hold_port(embed_u16 port)
 {
     protocore_pcb *const pcb = protocore_net_new(PROTOCORE_NET_TYPE_V4);
-    if (pcb == NULL)
+    if (pcb == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const protocore_net_err bound = protocore_net_bind(pcb, PROTOCORE_NET_ADDR_ANY, port);
     if (bound != PROTOCORE_NET_OK)
     {
         protocore_net_close(pcb);
-        return NULL;
+        return EMBED_NULL;
     }
     protocore_pcb *const listener = protocore_net_listen(pcb, 1u);
-    if (listener == NULL)
+    if (listener == EMBED_NULL)
     {
         // A refused listen leaves the block with its TCB, and the close gives the TCB back.
         protocore_net_close(pcb);
@@ -850,10 +850,10 @@ void test_add_unwinds_when_the_control_block_pool_is_spent(void)
 {
     TcpListenerV.idx = 1;
     TcpListener.stop(protocore_tcp_listener_span());
-    protocore_pcb *taken[IDEMIP_TCP_PCBS] = {NULL};
+    protocore_pcb *taken[IDEMIP_TCP_PCBS] = {EMBED_NULL};
     embed_word count = 0u;
     protocore_pcb *pcb = protocore_net_new(PROTOCORE_NET_TYPE_V4);
-    while (pcb != NULL && count < IDEMIP_TCP_PCBS)
+    while (pcb != EMBED_NULL && count < IDEMIP_TCP_PCBS)
     {
         taken[count] = pcb;
         count++;
@@ -879,15 +879,15 @@ void test_add_unwinds_when_the_listen_call_fails(void)
 {
     TcpListenerV.idx = 1;
     TcpListener.stop(protocore_tcp_listener_span());
-    protocore_pcb *held[IDEMIP_TCP_LISTEN_PCBS] = {NULL};
+    protocore_pcb *held[IDEMIP_TCP_LISTEN_PCBS] = {EMBED_NULL};
     embed_word count = 0u;
     protocore_pcb *holder = hold_port(9000u);
-    while (holder != NULL && count < IDEMIP_TCP_LISTEN_PCBS)
+    while (holder != EMBED_NULL && count < IDEMIP_TCP_LISTEN_PCBS)
     {
         held[count] = holder;
         count++;
         // Explicit cast narrows the port, which IDEMIP_TCP_LISTEN_PCBS holds far below 56536 past 9000
-        holder = hold_port((uint16_t)(9000u + count));
+        holder = hold_port((embed_u16)(9000u + count));
     }
     TEST_ASSERT_NULL(holder);
     TcpListenerV.idx = 1;
@@ -940,10 +940,10 @@ void test_enqueue_delivers_an_event_to_the_listener_queue(void)
 void test_enqueue_rejects_a_null_event_and_a_slot_past_the_pool(void)
 {
     TcpListenerV.idx = 0;
-    TcpListenerV.q.evt = NULL;
+    TcpListenerV.q.evt = EMBED_NULL;
     TcpListener.enqueue(protocore_tcp_listener_span());
     TEST_ASSERT_FALSE(TcpListenerV.ok);
-    TcpEvt bad = {EVT_DATA, (uint8_t)CONN_POOL_SLOTS, 0};
+    TcpEvt bad = {EVT_DATA, (embed_u8)CONN_POOL_SLOTS, 0};
     TcpListenerV.idx = 0;
     TcpListenerV.q.evt = &bad;
     TcpListener.enqueue(protocore_tcp_listener_span());

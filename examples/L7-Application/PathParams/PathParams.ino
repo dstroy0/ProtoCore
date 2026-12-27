@@ -23,21 +23,21 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 
 // GET /users/:id
-void handle_user(uint8_t slot_id, HttpReq *req)
+void handle_user(embed_u8 slot_id, HttpReq *req)
 {
     const char *id = HttpParser.get_param(protocore_http_parser_span(), req, "id");
     char body[96];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"user_id\":\"") - 1u), "{\"user_id\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(id ? id : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"user_id\":\"") - 1u), "{\"user_id\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(id ? id : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
     send_text(slot_id, 200, "application/json", body);
 }
 
 // GET /users/:id/posts/:slug  - two captured segments.
-void handle_user_post(uint8_t slot_id, HttpReq *req)
+void handle_user_post(embed_u8 slot_id, HttpReq *req)
 {
     const char *id = HttpParser.get_param(protocore_http_parser_span(), req, "id");
     const char *slug = HttpParser.get_param(protocore_http_parser_span(), req, "slug");
     char body[160];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"user_id\":\"") - 1u), "{\"user_id\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"slug\":\"") - 1u), "\",\"slug\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(id ? id : "?")), MMGR_VSTR((const char *)(slug ? slug : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"user_id\":\"") - 1u), "{\"user_id\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\",\"slug\":\"") - 1u), "\",\"slug\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(id ? id : "?")), MMGR_VSTR((const char *)(slug ? slug : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
     send_text(slot_id, 200, "application/json", body);
 }
 
@@ -61,7 +61,7 @@ void setup()
     on_http("/users/:id/posts/:slug", HTTP_GET, handle_user_post);
     on_http("/users/:id", HTTP_GET, handle_user);
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

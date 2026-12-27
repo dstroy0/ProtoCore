@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -49,11 +49,11 @@ EMBED_BEGIN_DECLS
 /** @brief One completed pre/post-trigger sample window, handed to the sink inline. */
 typedef struct
 {
-    const uint16_t *samples;     ///< pretrigger_samples + posttrigger_samples contiguous codes
-    uint16_t n_samples;          ///< total samples in the window (== the configured split's sum)
-    uint16_t pretrigger_samples; ///< how many of @ref samples precede the trigger instant
-    uint32_t trace_id;           ///< monotonic capture sequence (wraps), one per completed window
-    uint32_t assembly_cycles;    ///< protocore_cycles() delta from trigger() to this callback
+    const embed_u16 *samples;     ///< pretrigger_samples + posttrigger_samples contiguous codes
+    embed_u16 n_samples;          ///< total samples in the window (== the configured split's sum)
+    embed_u16 pretrigger_samples; ///< how many of @ref samples precede the trigger instant
+    embed_u32 trace_id;           ///< monotonic capture sequence (wraps), one per completed window
+    embed_u32 assembly_cycles;    ///< protocore_cycles() delta from trigger() to this callback
 } protocore_tc_window;
 
 /** @brief Sink for one completed window. Called inline from protocore_tc_feed() / protocore_tc_trigger(). */
@@ -62,25 +62,25 @@ typedef void (*protocore_tc_sink_fn)(const protocore_tc_window *win, void *ctx);
 /** @brief Capture configuration passed to protocore_tc_begin(). */
 typedef struct
 {
-    uint16_t pretrigger_samples;  ///< samples of history kept before the trigger instant
-    uint16_t posttrigger_samples; ///< samples collected after the trigger before the window fires
-    protocore_tc_sink_fn sink;    ///< completed-window callback (required)
-    void *ctx;                    ///< opaque, forwarded to @ref sink
+    embed_u16 pretrigger_samples;  ///< samples of history kept before the trigger instant
+    embed_u16 posttrigger_samples; ///< samples collected after the trigger before the window fires
+    protocore_tc_sink_fn sink;     ///< completed-window callback (required)
+    void *ctx;                     ///< opaque, forwarded to @ref sink
 } protocore_tc_config;
 
 /** @brief Rolling telemetry: never inferred from state, always the ground truth counters. */
 typedef struct
 {
-    uint32_t windows_completed; ///< total windows handed to the sink
-    uint32_t triggers_dropped;  ///< trigger() calls rejected because a window was already filling
-    uint32_t samples_dropped;   ///< feed() samples rejected because the window buffer was full
+    embed_u32 windows_completed; ///< total windows handed to the sink
+    embed_u32 triggers_dropped;  ///< trigger() calls rejected because a window was already filling
+    embed_u32 samples_dropped;   ///< feed() samples rejected because the window buffer was full
 } protocore_tc_stats;
 
 /** @brief The samples one feed carries, and where a stats read lands. */
 typedef struct
 {
-    const uint16_t *samples;   ///< the block just sampled
-    uint16_t n;                ///< how many
+    const embed_u16 *samples;  ///< the block just sampled
+    embed_u16 n;               ///< how many
     protocore_tc_stats *stats; ///< where a stats read copies the tallies
 } TcFeedArgs;
 
@@ -119,7 +119,7 @@ typedef struct
     const protocore_tc_config *cfg;
     TcFeedArgs feed;
     embed_bool ok;
-    uint16_t accepted;
+    embed_u16 accepted;
 } TraceCaptureVars;
 
 /** @brief The operands and the outcome. */
@@ -128,22 +128,22 @@ extern TraceCaptureVars TraceCaptureV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const begin)(uint8_t *work);
-    void (*const feed_in)(uint8_t *work);
-    void (*const trigger)(uint8_t *work);
-    void (*const get_stats)(uint8_t *work);
-    void (*const capturing)(uint8_t *work);
-    void (*const end)(uint8_t *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const feed_in)(embed_u8 *work);
+    void (*const trigger)(embed_u8 *work);
+    void (*const get_stats)(embed_u8 *work);
+    void (*const capturing)(embed_u8 *work);
+    void (*const end)(embed_u8 *work);
 } TraceCaptureNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in TraceCaptureV, or a region of the borrow at a fixed offset.
-void protocore_trace_capture_begin(uint8_t *work);
-void protocore_trace_capture_feed_in(uint8_t *work);
-void protocore_trace_capture_trigger(uint8_t *work);
-void protocore_trace_capture_get_stats(uint8_t *work);
-void protocore_trace_capture_capturing(uint8_t *work);
-void protocore_trace_capture_end(uint8_t *work);
+void protocore_trace_capture_begin(embed_u8 *work);
+void protocore_trace_capture_feed_in(embed_u8 *work);
+void protocore_trace_capture_trigger(embed_u8 *work);
+void protocore_trace_capture_get_stats(embed_u8 *work);
+void protocore_trace_capture_capturing(embed_u8 *work);
+void protocore_trace_capture_end(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `TraceCapture.begin(work)` resolves to a named
@@ -167,7 +167,7 @@ static const TraceCaptureNs TraceCapture __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_trace_capture_span(void);
+embed_u8 *protocore_trace_capture_span(void);
 
 EMBED_END_DECLS
 

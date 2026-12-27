@@ -50,37 +50,37 @@ EMBED_BEGIN_DECLS
 /** @brief Vendor NetFlow Version 5 packet header. The builder writes Version 5 itself. */
 typedef struct
 {
-    uint16_t count;             ///< number of records that follow
-    uint32_t sys_uptime;        ///< ms since the device booted
-    uint32_t unix_secs;         ///< seconds since the epoch
-    uint32_t unix_nsecs;        ///< residual nanoseconds
-    uint32_t flow_sequence;     ///< running count of exported flows
-    uint8_t engine_type;        ///< flow-switching engine type
-    uint8_t engine_id;          ///< flow-switching engine id
-    uint16_t sampling_interval; ///< sampling mode in the top 2 bits, interval in the rest
+    embed_u16 count;             ///< number of records that follow
+    embed_u32 sys_uptime;        ///< ms since the device booted
+    embed_u32 unix_secs;         ///< seconds since the epoch
+    embed_u32 unix_nsecs;        ///< residual nanoseconds
+    embed_u32 flow_sequence;     ///< running count of exported flows
+    embed_u8 engine_type;        ///< flow-switching engine type
+    embed_u8 engine_id;          ///< flow-switching engine id
+    embed_u16 sampling_interval; ///< sampling mode in the top 2 bits, interval in the rest
 } FlowV5Header;
 
 /** @brief One vendor NetFlow Version 5 flow record. The builder zero-fills both pad spans. */
 typedef struct
 {
-    uint32_t src_addr; ///< source IPv4, host order, written big-endian
-    uint32_t dst_addr; ///< destination IPv4
-    uint32_t next_hop; ///< next-hop router IPv4
-    uint16_t input;    ///< ingress interface SNMP index
-    uint16_t output;   ///< egress interface SNMP index
-    uint32_t d_pkts;   ///< packets in the flow
-    uint32_t d_octets; ///< octets in the flow
-    uint32_t first;    ///< sys_uptime at flow start
-    uint32_t last;     ///< sys_uptime at the last packet
-    uint16_t src_port; ///< source transport port
-    uint16_t dst_port; ///< destination transport port
-    uint8_t tcp_flags; ///< cumulative OR of the flow's TCP flags
-    uint8_t prot;      ///< IP protocol number
-    uint8_t tos;       ///< IP type of service
-    uint16_t src_as;   ///< source autonomous system
-    uint16_t dst_as;   ///< destination autonomous system
-    uint8_t src_mask;  ///< source prefix length
-    uint8_t dst_mask;  ///< destination prefix length
+    embed_u32 src_addr; ///< source IPv4, host order, written big-endian
+    embed_u32 dst_addr; ///< destination IPv4
+    embed_u32 next_hop; ///< next-hop router IPv4
+    embed_u16 input;    ///< ingress interface SNMP index
+    embed_u16 output;   ///< egress interface SNMP index
+    embed_u32 d_pkts;   ///< packets in the flow
+    embed_u32 d_octets; ///< octets in the flow
+    embed_u32 first;    ///< sys_uptime at flow start
+    embed_u32 last;     ///< sys_uptime at the last packet
+    embed_u16 src_port; ///< source transport port
+    embed_u16 dst_port; ///< destination transport port
+    embed_u8 tcp_flags; ///< cumulative OR of the flow's TCP flags
+    embed_u8 prot;      ///< IP protocol number
+    embed_u8 tos;       ///< IP type of service
+    embed_u16 src_as;   ///< source autonomous system
+    embed_u16 dst_as;   ///< destination autonomous system
+    embed_u8 src_mask;  ///< source prefix length
+    embed_u8 dst_mask;  ///< destination prefix length
 } FlowV5Record;
 
 /**
@@ -89,14 +89,14 @@ typedef struct
  */
 typedef struct
 {
-    uint16_t information_element_id; ///< RFC 7012 sec 2.1 elementId, E bit zero
-    uint16_t field_length;           ///< RFC 7011 sec 3.2 Field Length, in octets
+    embed_u16 information_element_id; ///< RFC 7012 sec 2.1 elementId, E bit zero
+    embed_u16 field_length;           ///< RFC 7011 sec 3.2 Field Length, in octets
 } FlowFieldSpecifier;
 
 /** @brief Where a builder writes and how far it may go. */
 typedef struct
 {
-    uint8_t *buf;   ///< the octets a build fills
+    embed_u8 *buf;  ///< the octets a build fills
     embed_word cap; ///< how many octets it may use
 } FlowOutArgs;
 
@@ -110,11 +110,11 @@ typedef struct
 /** @brief The Message Header fields a begin writes: RFC 7011 sec 3.1, RFC 3954 sec 5.1. */
 typedef struct
 {
-    uint32_t sys_uptime;            ///< RFC 3954 sec 5.1 sysUpTime, ms since the device booted
-    uint32_t unix_secs;             ///< RFC 3954 sec 5.1 UNIX Secs, seconds since the epoch
-    uint32_t export_time;           ///< RFC 7011 sec 3.1 Export Time, seconds since the epoch
-    uint32_t sequence_number;       ///< RFC 3954 sec 5.1 counts Export Packets, RFC 7011 sec 3.1 counts Data Records
-    uint32_t observation_domain_id; ///< RFC 7011 sec 3.1 Observation Domain ID, RFC 3954 sec 5.1 Source ID
+    embed_u32 sys_uptime;            ///< RFC 3954 sec 5.1 sysUpTime, ms since the device booted
+    embed_u32 unix_secs;             ///< RFC 3954 sec 5.1 UNIX Secs, seconds since the epoch
+    embed_u32 export_time;           ///< RFC 7011 sec 3.1 Export Time, seconds since the epoch
+    embed_u32 sequence_number;       ///< RFC 3954 sec 5.1 counts Export Packets, RFC 7011 sec 3.1 counts Data Records
+    embed_u32 observation_domain_id; ///< RFC 7011 sec 3.1 Observation Domain ID, RFC 3954 sec 5.1 Source ID
 } FlowMessageArgs;
 
 /** @brief RFC 7011 sec 3.4.1 / RFC 3954 sec 5.2: what one Template Record lists. */
@@ -127,8 +127,8 @@ typedef struct
 /** @brief RFC 7011 sec 3.4.3 / RFC 3954 sec 5.3: one already-encoded Data Record. */
 typedef struct
 {
-    const uint8_t *record; ///< its Field Values in Template order, big-endian
-    embed_word len;        ///< its octet length
+    const embed_u8 *record; ///< its Field Values in Template order, big-endian
+    embed_word len;         ///< its octet length
 } FlowDataArgs;
 
 /**
@@ -176,7 +176,7 @@ typedef struct
  */
 typedef struct
 {
-    uint16_t template_id;    ///< the Template ID a Template Set or a Data Set names
+    embed_u16 template_id;   ///< the Template ID a Template Set or a Data Set names
     FlowOutArgs out;         ///< where a builder writes
     FlowV5Args v5;           ///< the vendor Version 5 structures a fixed write emits
     FlowMessageArgs message; ///< the Message Header fields a begin writes
@@ -192,28 +192,28 @@ extern FlowExportVars FlowExportV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const v5_header)(const uint8_t *work);
-    void (*const v5_record)(const uint8_t *work);
-    void (*const ipfix_begin)(uint8_t *work);
-    void (*const v9_begin)(uint8_t *work);
-    void (*const template_set)(uint8_t *work);
-    void (*const data_set_begin)(uint8_t *work);
-    void (*const data_record)(uint8_t *work);
-    void (*const data_set_end)(uint8_t *work);
-    void (*const message_finish)(uint8_t *work);
+    void (*const v5_header)(const embed_u8 *work);
+    void (*const v5_record)(const embed_u8 *work);
+    void (*const ipfix_begin)(embed_u8 *work);
+    void (*const v9_begin)(embed_u8 *work);
+    void (*const template_set)(embed_u8 *work);
+    void (*const data_set_begin)(embed_u8 *work);
+    void (*const data_record)(embed_u8 *work);
+    void (*const data_set_end)(embed_u8 *work);
+    void (*const message_finish)(embed_u8 *work);
 } FlowExportNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in FlowExportV, or a region of the borrow at a fixed offset.
-void protocore_flow_export_v5_header(const uint8_t *work);
-void protocore_flow_export_v5_record(const uint8_t *work);
-void protocore_flow_export_ipfix_begin(uint8_t *work);
-void protocore_flow_export_v9_begin(uint8_t *work);
-void protocore_flow_export_template_set(uint8_t *work);
-void protocore_flow_export_data_set_begin(uint8_t *work);
-void protocore_flow_export_data_record(uint8_t *work);
-void protocore_flow_export_data_set_end(uint8_t *work);
-void protocore_flow_export_message_finish(uint8_t *work);
+void protocore_flow_export_v5_header(const embed_u8 *work);
+void protocore_flow_export_v5_record(const embed_u8 *work);
+void protocore_flow_export_ipfix_begin(embed_u8 *work);
+void protocore_flow_export_v9_begin(embed_u8 *work);
+void protocore_flow_export_template_set(embed_u8 *work);
+void protocore_flow_export_data_set_begin(embed_u8 *work);
+void protocore_flow_export_data_record(embed_u8 *work);
+void protocore_flow_export_data_set_end(embed_u8 *work);
+void protocore_flow_export_message_finish(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `FlowExport.v5_header(work)` resolves to a named
@@ -240,7 +240,7 @@ static const FlowExportNs FlowExport __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_flow_export_span(void);
+embed_u8 *protocore_flow_export_span(void);
 
 EMBED_END_DECLS
 

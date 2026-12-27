@@ -68,7 +68,7 @@ typedef struct
 typedef struct
 {
     const protocore_widget *widgets;
-    uint8_t count;
+    embed_u8 count;
 } DashboardConfigureArgs;
 
 /** @brief What set takes: key, value. */
@@ -82,14 +82,14 @@ typedef struct
 typedef struct
 {
     char *out;
-    uint32_t cap;
+    embed_u32 cap;
 } DashboardLayoutJsonArgs;
 
 /** @brief What values_json takes: out, cap. */
 typedef struct
 {
     char *out;
-    uint32_t cap;
+    embed_u32 cap;
 } DashboardValuesJsonArgs;
 
 /** @brief What on_control takes: cb. */
@@ -118,7 +118,7 @@ typedef struct
 {
     const char *path;
     const protocore_widget *widgets;
-    uint8_t count;
+    embed_u8 count;
 } DashboardBeginArgs;
 
 /**
@@ -186,7 +186,7 @@ typedef struct
     DashboardDispatchControlArgs dispatch_control_args;
     DashboardBeginArgs begin_args;
     embed_bool ok;
-    int32_t value;
+    embed_i32 value;
 } DashboardVars;
 
 /** @brief The operands and the outcome. */
@@ -195,28 +195,28 @@ extern DashboardVars DashboardV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const configure)(uint8_t *work);
-    void (*const set)(uint8_t *work);
-    void (*const layout_json)(uint8_t *work);
-    void (*const values_json)(uint8_t *work);
-    void (*const on_control)(uint8_t *work);
-    void (*const parse_control)(const uint8_t *work);
-    void (*const dispatch_control)(uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const publish)(uint8_t *work);
+    void (*const configure)(embed_u8 *work);
+    void (*const set)(embed_u8 *work);
+    void (*const layout_json)(embed_u8 *work);
+    void (*const values_json)(embed_u8 *work);
+    void (*const on_control)(embed_u8 *work);
+    void (*const parse_control)(const embed_u8 *work);
+    void (*const dispatch_control)(embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const publish)(embed_u8 *work);
 } DashboardNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in DashboardV, or a region of the borrow at a fixed offset.
-void protocore_dashboard_configure(uint8_t *work);
-void protocore_dashboard_set(uint8_t *work);
-void protocore_dashboard_layout_json(uint8_t *work);
-void protocore_dashboard_values_json(uint8_t *work);
-void protocore_dashboard_on_control(uint8_t *work);
-void protocore_dashboard_parse_control(const uint8_t *work);
-void protocore_dashboard_dispatch_control(uint8_t *work);
-void protocore_dashboard_begin(uint8_t *work);
-void protocore_dashboard_publish(uint8_t *work);
+void protocore_dashboard_configure(embed_u8 *work);
+void protocore_dashboard_set(embed_u8 *work);
+void protocore_dashboard_layout_json(embed_u8 *work);
+void protocore_dashboard_values_json(embed_u8 *work);
+void protocore_dashboard_on_control(embed_u8 *work);
+void protocore_dashboard_parse_control(const embed_u8 *work);
+void protocore_dashboard_dispatch_control(embed_u8 *work);
+void protocore_dashboard_begin(embed_u8 *work);
+void protocore_dashboard_publish(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Dashboard.configure(work)` resolves to a named
@@ -243,7 +243,7 @@ static const DashboardNs Dashboard __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_dashboard_span(void);
+embed_u8 *protocore_dashboard_span(void);
 
 EMBED_END_DECLS
 

@@ -17,14 +17,14 @@ EMBED_BEGIN_DECLS
 
 const char NTS_EXPORTER_LABEL[] = "EXPORTER-network-time-security";
 
-static void put_u16(uint8_t *p, uint16_t v)
+static void put_u16(embed_u8 *p, embed_u16 v)
 {
-    p[0] = (uint8_t)(v >> 8);
-    p[1] = (uint8_t)v;
+    p[0] = (embed_u8)(v >> 8);
+    p[1] = (embed_u8)v;
 }
-static uint16_t get_u16(const uint8_t *p)
+static embed_u16 get_u16(const embed_u8 *p)
 {
-    return (uint16_t)((p[0] << 8) | p[1]);
+    return (embed_u16)((p[0] << 8) | p[1]);
 }
 
 // The entries that this file calls before their definitions. --- the entries
@@ -33,17 +33,17 @@ static uint16_t get_u16(const uint8_t *p)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_nts_ef(const uint8_t *work);
-void protocore_nts_ke_record(const uint8_t *work);
+void protocore_nts_ef(const embed_u8 *work);
+void protocore_nts_ke_record(const embed_u8 *work);
 
-void protocore_nts_ke_record(const uint8_t *work)
+void protocore_nts_ke_record(const embed_u8 *work)
 {
     (void)work;
     embed_bool critical = NtsV.ke_record_args.critical;
-    uint16_t type = NtsV.ke_record_args.type;
-    const uint8_t *body = NtsV.ke_record_args.body;
+    embed_u16 type = NtsV.ke_record_args.type;
+    const embed_u8 *body = NtsV.ke_record_args.body;
     embed_word body_len = NtsV.ke_record_args.body_len;
-    uint8_t *out = NtsV.ke_record_args.out;
+    embed_u8 *out = NtsV.ke_record_args.out;
     embed_word cap = NtsV.ke_record_args.cap;
 
     if (!out || (body_len && !body) || body_len > 0xFFFF)
@@ -57,8 +57,8 @@ void protocore_nts_ke_record(const uint8_t *work)
         NtsV.n = 0;
         return;
     }
-    put_u16(out, (uint16_t)((type & 0x7FFF) | (critical ? NTS_KE_CRITICAL : 0)));
-    put_u16(out + 2, (uint16_t)body_len);
+    put_u16(out, (embed_u16)((type & 0x7FFF) | (critical ? NTS_KE_CRITICAL : 0)));
+    put_u16(out + 2, (embed_u16)body_len);
     if (body_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 4, .src = body, .bytes = body_len);
@@ -66,14 +66,14 @@ void protocore_nts_ke_record(const uint8_t *work)
     NtsV.n = n;
 }
 
-void protocore_nts_ke_request(const uint8_t *work)
+void protocore_nts_ke_request(const embed_u8 *work)
 {
-    uint8_t *out = NtsV.ke_request_args.out;
+    embed_u8 *out = NtsV.ke_request_args.out;
     embed_word cap = NtsV.ke_request_args.cap;
 
-    uint8_t proto[2];
+    embed_u8 proto[2];
     put_u16(proto, NTS_NEXT_PROTO_NTPV4);
-    uint8_t aead[2];
+    embed_u8 aead[2];
     put_u16(aead, NTS_AEAD_AES_SIV_CMAC_256);
 
     embed_word n = 0;
@@ -85,7 +85,7 @@ void protocore_nts_ke_request(const uint8_t *work)
     NtsV.ke_record_args.out = out + n;
     NtsV.ke_record_args.cap = cap - n;
     protocore_nts_ke_record(work);
-    NtsV.ke_record_args.body = NULL;
+    NtsV.ke_record_args.body = EMBED_NULL;
     r = NtsV.n;
     if (!r)
     {
@@ -100,7 +100,7 @@ void protocore_nts_ke_request(const uint8_t *work)
     NtsV.ke_record_args.out = out + n;
     NtsV.ke_record_args.cap = cap - n;
     protocore_nts_ke_record(work);
-    NtsV.ke_record_args.body = NULL;
+    NtsV.ke_record_args.body = EMBED_NULL;
     r = NtsV.n;
     if (!r)
     {
@@ -110,7 +110,7 @@ void protocore_nts_ke_request(const uint8_t *work)
     n += r;
     NtsV.ke_record_args.critical = EMBED_TRUE;
     NtsV.ke_record_args.type = NTS_KE_END_OF_MESSAGE;
-    NtsV.ke_record_args.body = NULL;
+    NtsV.ke_record_args.body = EMBED_NULL;
     NtsV.ke_record_args.body_len = 0;
     NtsV.ke_record_args.out = out + n;
     NtsV.ke_record_args.cap = cap - n;
@@ -125,10 +125,10 @@ void protocore_nts_ke_request(const uint8_t *work)
     NtsV.n = n;
 }
 
-void protocore_nts_ke_parse(const uint8_t *work)
+void protocore_nts_ke_parse(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *buf = NtsV.ke_parse_args.buf;
+    const embed_u8 *buf = NtsV.ke_parse_args.buf;
     embed_word len = NtsV.ke_parse_args.len;
     protocore_nts_ke_cb cb = NtsV.ke_parse_args.cb;
     void *arg = NtsV.ke_parse_args.arg;
@@ -136,10 +136,10 @@ void protocore_nts_ke_parse(const uint8_t *work)
     embed_word off = 0;
     while (off + 4 <= len)
     {
-        uint16_t tf = get_u16(buf + off);
-        uint16_t blen = get_u16(buf + off + 2);
+        embed_u16 tf = get_u16(buf + off);
+        embed_u16 blen = get_u16(buf + off + 2);
         embed_bool critical = (tf & NTS_KE_CRITICAL) != 0;
-        uint16_t type = (uint16_t)(tf & 0x7FFF);
+        embed_u16 type = (embed_u16)(tf & 0x7FFF);
         if (off + 4 + blen > len)
         {
             NtsV.ok = EMBED_FALSE; // truncated body
@@ -147,7 +147,7 @@ void protocore_nts_ke_parse(const uint8_t *work)
         }
         if (cb)
         {
-            cb(critical, type, blen ? (buf + off + 4) : NULL, blen, arg);
+            cb(critical, type, blen ? (buf + off + 4) : EMBED_NULL, blen, arg);
         }
         off += 4 + blen;
         if (type == NTS_KE_END_OF_MESSAGE)
@@ -160,13 +160,13 @@ void protocore_nts_ke_parse(const uint8_t *work)
     NtsV.ok = EMBED_FALSE; // no End-of-Message record
 }
 
-void protocore_nts_ef(const uint8_t *work)
+void protocore_nts_ef(const embed_u8 *work)
 {
     (void)work;
-    uint16_t field_type = NtsV.ef_args.field_type;
-    const uint8_t *value = NtsV.ef_args.value;
+    embed_u16 field_type = NtsV.ef_args.field_type;
+    const embed_u8 *value = NtsV.ef_args.value;
     embed_word value_len = NtsV.ef_args.value_len;
-    uint8_t *out = NtsV.ef_args.out;
+    embed_u8 *out = NtsV.ef_args.out;
     embed_word cap = NtsV.ef_args.cap;
 
     if (!out || (value_len && !value))
@@ -183,7 +183,7 @@ void protocore_nts_ef(const uint8_t *work)
         return;
     }
     put_u16(out, field_type);
-    put_u16(out + 2, (uint16_t)padded);
+    put_u16(out + 2, (embed_u16)padded);
     if (value_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 4, .src = value, .bytes = value_len);
@@ -195,11 +195,11 @@ void protocore_nts_ef(const uint8_t *work)
     NtsV.n = padded;
 }
 
-void protocore_nts_ef_unique_id(const uint8_t *work)
+void protocore_nts_ef_unique_id(const embed_u8 *work)
 {
-    const uint8_t *nonce = NtsV.ef_unique_id_args.nonce;
+    const embed_u8 *nonce = NtsV.ef_unique_id_args.nonce;
     embed_word nonce_len = NtsV.ef_unique_id_args.nonce_len;
-    uint8_t *out = NtsV.ef_unique_id_args.out;
+    embed_u8 *out = NtsV.ef_unique_id_args.out;
     embed_word cap = NtsV.ef_unique_id_args.cap;
 
     NtsV.ef_args.field_type = NTS_EF_UNIQUE_IDENTIFIER;
@@ -210,11 +210,11 @@ void protocore_nts_ef_unique_id(const uint8_t *work)
     protocore_nts_ef(work);
 }
 
-void protocore_nts_ef_cookie(const uint8_t *work)
+void protocore_nts_ef_cookie(const embed_u8 *work)
 {
-    const uint8_t *cookie = NtsV.ef_cookie_args.cookie;
+    const embed_u8 *cookie = NtsV.ef_cookie_args.cookie;
     embed_word cookie_len = NtsV.ef_cookie_args.cookie_len;
-    uint8_t *out = NtsV.ef_cookie_args.out;
+    embed_u8 *out = NtsV.ef_cookie_args.out;
     embed_word cap = NtsV.ef_cookie_args.cap;
 
     NtsV.ef_args.field_type = NTS_EF_COOKIE;

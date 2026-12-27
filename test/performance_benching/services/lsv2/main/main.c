@@ -23,35 +23,35 @@
 
 void dbench_run(void)
 {
-    static uint8_t buf[512];
+    static embed_u8 buf[512];
 
     // A T_ER error response with the 2-byte error-class + error-code payload (test golden vector),
     // parsed once so the error decoder is benched on a ready telegram (as a caller would hold it).
-    static const uint8_t err_frame[] = {0x00, 0x00, 0x00, 0x02, 'T', '_', 'E', 'R', 0x01, 0x31};
+    static const embed_u8 err_frame[] = {0x00, 0x00, 0x00, 0x02, 'T', '_', 'E', 'R', 0x01, 0x31};
     // An S_RI run-info data reply carrying 3 payload bytes (test golden vector) for the parser.
-    static const uint8_t sri_frame[] = {0x00, 0x00, 0x00, 0x03, 'S', '_', 'R', 'I', 0xAA, 0xBB, 0xCC};
+    static const embed_u8 sri_frame[] = {0x00, 0x00, 0x00, 0x03, 'S', '_', 'R', 'I', 0xAA, 0xBB, 0xCC};
     static Lsv2Telegram err_t;
-    protocore_lsv2_parse(err_frame, sizeof(err_frame), &err_t, NULL);
+    protocore_lsv2_parse(err_frame, sizeof(err_frame), &err_t, EMBED_NULL);
 
     // A 256-byte payload for a bulk framing pass (e.g. a C_FL file-data block): exercises the
     // header write + memcpy throughput the framer is dominated by for real transfers.
-    static uint8_t big_payload[256];
+    static embed_u8 big_payload[256];
     for (embed_word i = 0; i < sizeof(big_payload); i++)
     {
-        big_payload[i] = (uint8_t)i;
+        big_payload[i] = (embed_u8)i;
     }
 
     for (;;)
     {
         DBENCH_BANNER("lsv2");
         volatile embed_word sink = 0;
-        volatile uint8_t bsink = 0;
+        volatile embed_u8 bsink = 0;
 
         // ── request builders (cheap: header write + a small copy) ──────────────────────────────
         DBENCH_OP("protocore_lsv2_build_run_info", 200000,
                   sink += protocore_lsv2_build_run_info(buf, sizeof(buf), LSV2_RI_PGM_STATE));
         DBENCH_OP("protocore_lsv2_build_login", 100000,
-                  sink += protocore_lsv2_build_login(buf, sizeof(buf), PROTOCORE_LSV2_LOGIN_INSPECT, NULL));
+                  sink += protocore_lsv2_build_login(buf, sizeof(buf), PROTOCORE_LSV2_LOGIN_INSPECT, EMBED_NULL));
         DBENCH_OP("protocore_lsv2_build_filename", 100000,
                   sink += protocore_lsv2_build_filename(buf, sizeof(buf), PROTOCORE_LSV2_CMD_FILE_LOAD, "PGM.H"));
 
@@ -68,9 +68,9 @@ void dbench_run(void)
                       sink += protocore_lsv2_parse(sri_frame, sizeof(sri_frame), &t, &consumed) ? consumed : 0);
         }
         {
-            uint8_t ec = 0, code = 0;
+            embed_u8 ec = 0, code = 0;
             DBENCH_OP("protocore_lsv2_error decode", 200000,
-                      bsink += protocore_lsv2_error(&err_t, &ec, &code) ? (uint8_t)(ec + code) : 0);
+                      bsink += protocore_lsv2_error(&err_t, &ec, &code) ? (embed_u8)(ec + code) : 0);
         }
 
         (void)sink;

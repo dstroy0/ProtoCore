@@ -38,11 +38,11 @@ EMBED_BEGIN_DECLS
 /** @brief One in-RAM index slot. `state`: 0 empty, 1 live, 2 deleted (tombstone, still probed through). */
 typedef struct
 {
-    uint8_t state;
-    uint16_t key_len;
-    uint64_t hash;
-    uint64_t val_off; ///< data-region offset of the value bytes in the WAL
-    uint32_t val_len;
+    embed_u8 state;
+    embed_u16 key_len;
+    embed_u64 hash;
+    embed_u64 val_off; ///< data-region offset of the value bytes in the WAL
+    embed_u32 val_len;
     char key[PROTOCORE_DBM_KEY_MAX];
 } protocore_dbm_slot;
 
@@ -50,7 +50,7 @@ typedef struct
 typedef struct protocore_dbm
 {
     WalStore *wal;
-    uint32_t count; ///< live keys
+    embed_u32 count; ///< live keys
     protocore_dbm_slot slots[PROTOCORE_DBM_SLOTS];
 } protocore_dbm;
 
@@ -65,36 +65,37 @@ embed_bool protocore_dbm_open(struct protocore_dbm *db, WalStore *wal);
  * @return false if @p key_len > ::PROTOCORE_DBM_KEY_MAX, @p val_len > ::PROTOCORE_DBM_VAL_MAX, the index is full
  * (a new key with no free slot), or the WAL is full.
  */
-embed_bool protocore_dbm_put(struct protocore_dbm *db, const char *key, uint16_t key_len, const uint8_t *val,
-                             uint32_t val_len);
+embed_bool protocore_dbm_put(struct protocore_dbm *db, const char *key, embed_u16 key_len, const embed_u8 *val,
+                             embed_u32 val_len);
 
 /**
  * @brief Fetch @p key's value into @p buf (up to @p cap).
  * @return the value length on success, or -1 if the key is absent or the value is larger than @p cap.
  */
-long protocore_dbm_get(const struct protocore_dbm *db, const char *key, uint16_t key_len, uint8_t *buf, embed_word cap);
+long protocore_dbm_get(const struct protocore_dbm *db, const char *key, embed_u16 key_len, embed_u8 *buf,
+                       embed_word cap);
 
 /**
  * @brief Delete @p key (appends a tombstone record and drops it from the index).
  * @return true if the key existed (and the tombstone was appended); false if absent or the WAL is full.
  */
-embed_bool protocore_dbm_del(struct protocore_dbm *db, const char *key, uint16_t key_len);
+embed_bool protocore_dbm_del(struct protocore_dbm *db, const char *key, embed_u16 key_len);
 
 /** @brief @return true if @p key is live. */
-embed_bool protocore_dbm_contains(const struct protocore_dbm *db, const char *key, uint16_t key_len);
+embed_bool protocore_dbm_contains(const struct protocore_dbm *db, const char *key, embed_u16 key_len);
 
 /** @brief @return the number of live keys. */
-uint32_t protocore_dbm_count(const struct protocore_dbm *db);
+embed_u32 protocore_dbm_count(const struct protocore_dbm *db);
 
 /** @brief Make all writes since the last sync durable (checkpoints the WAL). @return false on I/O failure. */
 embed_bool protocore_dbm_sync(struct protocore_dbm *db);
 
 /** @brief Per-key callback for ::protocore_dbm_iterate; return false to stop early. The key bytes are not
  * NUL-terminated. Do not put/delete during iteration (it mutates the index). */
-typedef embed_bool (*protocore_dbm_iter_cb)(const char *key, uint16_t key_len, void *ctx);
+typedef embed_bool (*protocore_dbm_iter_cb)(const char *key, embed_u16 key_len, void *ctx);
 
 /** @brief Visit every live key (unordered). @return the number of keys visited. */
-uint32_t protocore_dbm_iterate(const struct protocore_dbm *db, protocore_dbm_iter_cb cb, void *ctx);
+embed_u32 protocore_dbm_iterate(const struct protocore_dbm *db, protocore_dbm_iter_cb cb, void *ctx);
 
 /**
  * @brief Bytes the live keys would occupy after a compaction (the summed framed size of one WAL record per
@@ -102,7 +103,7 @@ uint32_t protocore_dbm_iterate(const struct protocore_dbm *db, protocore_dbm_ite
  * difference is reclaimable dead space from overwritten and deleted keys. Pair the two to decide when the
  * dead fraction is worth a ::protocore_dbm_compact.
  */
-uint64_t protocore_dbm_live_bytes(const struct protocore_dbm *db);
+embed_u64 protocore_dbm_live_bytes(const struct protocore_dbm *db);
 
 /**
  * @brief Compact the store: copy only the live keys (the latest value each, no tombstones) into a freshly

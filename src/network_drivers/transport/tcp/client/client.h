@@ -36,9 +36,9 @@ EMBED_BEGIN_DECLS
 /** @brief RFC 9293 sec 3.9.1.1 active OPEN: where a dial goes, and its time limit. */
 typedef struct
 {
-    uint32_t ipv4;       ///< the IPv4 address it dials, in host order. Zero is no address
-    uint16_t port;       ///< the port it dials
-    uint32_t timeout_ms; ///< the time limit of the connect
+    embed_u32 ipv4;       ///< the IPv4 address it dials, in host order. Zero is no address
+    embed_u16 port;       ///< the port it dials
+    embed_u32 timeout_ms; ///< the time limit of the connect
 } TcpDialArgs;
 
 /** @brief The bytes a send or a read moves. Nothing a dial reads. */
@@ -46,7 +46,7 @@ typedef struct
 {
     const void *data; ///< bytes for a send
     embed_word len;   ///< how many
-    uint8_t *buf;     ///< where a read writes
+    embed_u8 *buf;    ///< where a read writes
     embed_word cap;   ///< how much room it has
 } TcpClientIoArgs;
 
@@ -96,7 +96,7 @@ typedef struct
     TcpDialArgs dial;   ///< what an active OPEN dials (RFC 9293 sec 3.9.1.1)
     TcpClientIoArgs io; ///< the bytes a send or a read moves
     embed_bool ok;
-    int32_t i32;
+    embed_i32 i32;
     embed_word n;
 } TcpClientVars;
 
@@ -106,28 +106,28 @@ extern TcpClientVars TcpClientV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const open)(uint8_t *work);
-    void (*const connected)(uint8_t *work);
-    void (*const opened)(uint8_t *work);
-    void (*const is_closed)(uint8_t *work);
-    void (*const send)(uint8_t *work);
-    void (*const sndbuf)(uint8_t *work);
-    void (*const available)(uint8_t *work);
-    void (*const read)(uint8_t *work);
-    void (*const close)(uint8_t *work);
+    void (*const open)(embed_u8 *work);
+    void (*const connected)(embed_u8 *work);
+    void (*const opened)(embed_u8 *work);
+    void (*const is_closed)(embed_u8 *work);
+    void (*const send)(embed_u8 *work);
+    void (*const sndbuf)(embed_u8 *work);
+    void (*const available)(embed_u8 *work);
+    void (*const read)(embed_u8 *work);
+    void (*const close)(embed_u8 *work);
 } TcpClientNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in TcpClientV, or a region of the borrow at a fixed offset.
-void protocore_tcp_client_open(uint8_t *work);
-void protocore_tcp_client_connected(uint8_t *work);
-void protocore_tcp_client_opened(uint8_t *work);
-void protocore_tcp_client_is_closed(uint8_t *work);
-void protocore_tcp_client_send(uint8_t *work);
-void protocore_tcp_client_sndbuf(uint8_t *work);
-void protocore_tcp_client_available(uint8_t *work);
-void protocore_tcp_client_read(uint8_t *work);
-void protocore_tcp_client_close(uint8_t *work);
+void protocore_tcp_client_open(embed_u8 *work);
+void protocore_tcp_client_connected(embed_u8 *work);
+void protocore_tcp_client_opened(embed_u8 *work);
+void protocore_tcp_client_is_closed(embed_u8 *work);
+void protocore_tcp_client_send(embed_u8 *work);
+void protocore_tcp_client_sndbuf(embed_u8 *work);
+void protocore_tcp_client_available(embed_u8 *work);
+void protocore_tcp_client_read(embed_u8 *work);
+void protocore_tcp_client_close(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `TcpClient.open(work)` resolves to a named function
@@ -154,7 +154,7 @@ static const TcpClientNs TcpClient __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_tcp_client_span(void);
+embed_u8 *protocore_tcp_client_span(void);
 
 EMBED_END_DECLS
 

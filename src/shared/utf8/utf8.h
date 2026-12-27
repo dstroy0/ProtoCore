@@ -22,15 +22,15 @@ EMBED_BEGIN_DECLS
 /** @brief The octet run a check walks. */
 typedef struct
 {
-    const uint8_t *s; ///< the octets
-    embed_word n;     ///< how many
+    const embed_u8 *s; ///< the octets
+    embed_word n;      ///< how many
 } Utf8Args;
 
 /** @brief A text, and the place of its UTF-16LE form. */
 typedef struct
 {
-    const char *text; ///< the text in UTF-8, up to its NUL. NULL is a text of no octets.
-    uint8_t *out;     ///< the place of the result. With NULL, the call counts the octets and writes none.
+    const char *text; ///< the text in UTF-8, up to its NUL. EMBED_NULL is a text of no octets.
+    embed_u8 *out;    ///< the place of the result. With EMBED_NULL, the call counts the octets and writes none.
     embed_word cap;   ///< the octets at @p out
     embed_bool upper; ///< give each letter in upper case
 } Utf16Args;
@@ -67,14 +67,14 @@ extern Utf8Vars Utf8V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const valid)(const uint8_t *work);
-    void (*const to_utf16le)(const uint8_t *work);
+    void (*const valid)(const embed_u8 *work);
+    void (*const to_utf16le)(const embed_u8 *work);
 } Utf8Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Utf8V, or a region of the borrow at a fixed offset.
-void protocore_utf8_valid(const uint8_t *work);
-void protocore_utf8_to_utf16le(const uint8_t *work);
+void protocore_utf8_valid(const embed_u8 *work);
+void protocore_utf8_to_utf16le(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Utf8.valid(work)` resolves to a named function and

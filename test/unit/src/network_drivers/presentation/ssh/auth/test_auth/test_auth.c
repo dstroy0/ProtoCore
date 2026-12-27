@@ -17,7 +17,7 @@
 #include <Arduino.h> // set_millis(): time travel past the change cooldown
 #include <unity.h>
 
-static int auth_parse_request(const uint8_t *payload, embed_word len, SshAuthReq *req)
+static int auth_parse_request(const embed_u8 *payload, embed_word len, SshAuthReq *req)
 {
     SshAuthV.msg.payload = payload;
     SshAuthV.msg.len = len;
@@ -29,7 +29,7 @@ static int auth_parse_request(const uint8_t *payload, embed_word len, SshAuthReq
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
 // RFC 4256 sec 3.4. The member exists only in a build with the method. Thus the same gate holds the helper and
 // the calls to it.
-static int auth_handle_info_response(uint8_t slot, const uint8_t *payload, embed_word len, uint8_t *out,
+static int auth_handle_info_response(embed_u8 slot, const embed_u8 *payload, embed_word len, embed_u8 *out,
                                      embed_word *out_len, embed_word cap)
 {
     SshAuthV.slot = slot;
@@ -46,7 +46,7 @@ static int auth_handle_info_response(uint8_t slot, const uint8_t *payload, embed
 }
 #endif // PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
 
-static int auth_build_failure(uint8_t *out, embed_word *out_len, embed_word cap, embed_bool partial)
+static int auth_build_failure(embed_u8 *out, embed_word *out_len, embed_word cap, embed_bool partial)
 {
     SshAuthV.out_args.out = out;
     SshAuthV.out_args.cap = cap;
@@ -59,7 +59,7 @@ static int auth_build_failure(uint8_t *out, embed_word *out_len, embed_word cap,
     return SshAuthV.i32;
 }
 
-static int auth_build_success(uint8_t *out, embed_word *out_len, embed_word cap)
+static int auth_build_success(embed_u8 *out, embed_word *out_len, embed_word cap)
 {
     SshAuthV.out_args.out = out;
     SshAuthV.out_args.cap = cap;
@@ -72,8 +72,8 @@ static int auth_build_success(uint8_t *out, embed_word *out_len, embed_word cap)
 }
 
 // The publickey USERAUTH_REQUEST body writer, reached through the auth namespace.
-static void auth_write_publickey_request(mmgr_span *w, const uint8_t *sid, embed_word sid_len, const char *user,
-                                         const char *service, const char *pk_algo, const uint8_t *pk_blob,
+static void auth_write_publickey_request(mmgr_span *w, const embed_u8 *sid, embed_word sid_len, const char *user,
+                                         const char *service, const char *pk_algo, const embed_u8 *pk_blob,
                                          embed_word pk_len)
 {
     SshAuthV.out_args.w = w;
@@ -89,7 +89,7 @@ static void auth_write_publickey_request(mmgr_span *w, const uint8_t *sid, embed
 
 // The userauth layer, reached through its namespace: set the members a call reads, invoke it, take
 // the outcome off the same handle.
-static void auth_reset(uint8_t slot)
+static void auth_reset(embed_u8 slot)
 {
     SshAuthV.slot = slot;
     SshAuth.reset(protocore_ssh_auth_span());
@@ -107,15 +107,15 @@ static void auth_set_password_change_cb(SshPasswordChangeCb cb)
     SshAuth.set_password_change_cb(protocore_ssh_auth_span());
 }
 
-static void auth_pw_change_report(uint8_t slot, embed_bool ok)
+static void auth_pw_change_report(embed_u8 slot, embed_bool ok)
 {
     SshAuthV.slot = slot;
     SshAuthV.ok = ok;
     SshAuth.pw_change_report(protocore_ssh_auth_span());
 }
 
-static int auth_handle_request(uint8_t slot, const uint8_t *payload, embed_word len, uint8_t *out, embed_word *out_len,
-                               embed_word cap)
+static int auth_handle_request(embed_u8 slot, const embed_u8 *payload, embed_word len, embed_u8 *out,
+                               embed_word *out_len, embed_word cap)
 {
     SshAuthV.slot = slot;
     SshAuthV.msg.payload = payload;
@@ -131,7 +131,7 @@ static int auth_handle_request(uint8_t slot, const uint8_t *payload, embed_word 
 }
 
 static embed_bool s_change_seen;
-static uint32_t s_clock;
+static embed_u32 s_clock;
 
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
 static char s_seen_user[SSH_AUTH_USER_MAX];
@@ -140,22 +140,22 @@ static embed_bool s_answer;
 static int s_calls;
 #endif
 
-static embed_word put_str(uint8_t *p, embed_word off, const char *s, uint32_t n)
+static embed_word put_str(embed_u8 *p, embed_word off, const char *s, embed_u32 n)
 {
-    p[off] = (uint8_t)(n >> 24);
-    p[off + 1] = (uint8_t)(n >> 16);
-    p[off + 2] = (uint8_t)(n >> 8);
-    p[off + 3] = (uint8_t)n;
-    for (uint32_t k = 0; k < n; k++)
+    p[off] = (embed_u8)(n >> 24);
+    p[off + 1] = (embed_u8)(n >> 16);
+    p[off + 2] = (embed_u8)(n >> 8);
+    p[off + 3] = (embed_u8)n;
+    for (embed_u32 k = 0; k < n; k++)
     {
-        p[off + 4 + k] = (uint8_t)s[k];
+        p[off + 4 + k] = (embed_u8)s[k];
     }
     return off + 4 + n;
 }
 
-static embed_word put_cstr(uint8_t *p, embed_word off, const char *s)
+static embed_word put_cstr(embed_u8 *p, embed_word off, const char *s)
 {
-    uint32_t n = 0;
+    embed_u32 n = 0;
     while (s[n] != 0)
     {
         n++;
@@ -163,12 +163,12 @@ static embed_word put_cstr(uint8_t *p, embed_word off, const char *s)
     return put_str(p, off, s, n);
 }
 
-static uint32_t rd32(const uint8_t *p)
+static embed_u32 rd32(const embed_u8 *p)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+    return ((embed_u32)p[0] << 24) | ((embed_u32)p[1] << 16) | ((embed_u32)p[2] << 8) | (embed_u32)p[3];
 }
 
-static embed_word build_req_head(uint8_t *p, const char *user, const char *service, const char *method)
+static embed_word build_req_head(embed_u8 *p, const char *user, const char *service, const char *method)
 {
     p[0] = SSH_MSG_USERAUTH_REQUEST;
     embed_word n = put_cstr(p, 1, user);
@@ -176,15 +176,15 @@ static embed_word build_req_head(uint8_t *p, const char *user, const char *servi
     return put_cstr(p, n, method);
 }
 
-static embed_word put_sig_blob(uint8_t *p, embed_word off, const char *fmt, const char *raw, uint32_t raw_len)
+static embed_word put_sig_blob(embed_u8 *p, embed_word off, const char *fmt, const char *raw, embed_u32 raw_len)
 {
-    uint8_t inner[128];
+    embed_u8 inner[128];
     embed_word io = put_cstr(inner, 0, fmt);
     io = put_str(inner, io, raw, raw_len);
-    return put_str(p, off, (const char *)inner, (uint32_t)io);
+    return put_str(p, off, (const char *)inner, (embed_u32)io);
 }
 
-static void change_cb(uint8_t slot, const char *user, const char *oldpw, const char *newpw)
+static void change_cb(embed_u8 slot, const char *user, const char *oldpw, const char *newpw)
 {
     (void)slot;
     (void)user;
@@ -193,7 +193,7 @@ static void change_cb(uint8_t slot, const char *user, const char *oldpw, const c
     s_change_seen = EMBED_TRUE; // returns at once; the outcome arrives via pw_change_report()
 }
 
-static embed_word build_pw_change(uint8_t *p, const char *oldpw, const char *newpw)
+static embed_word build_pw_change(embed_u8 *p, const char *oldpw, const char *newpw)
 {
     embed_word n = build_req_head(p, "root", "ssh-connection", "password");
     p[n++] = 1; // boolean TRUE: change request
@@ -211,12 +211,12 @@ static void clock_past_cooldown(void)
     Clock.millis(Clock.internal);
 }
 
-static uint32_t rd_u32(const uint8_t *p)
+static embed_u32 rd_u32(const embed_u8 *p)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+    return ((embed_u32)p[0] << 24) | ((embed_u32)p[1] << 16) | ((embed_u32)p[2] << 8) | (embed_u32)p[3];
 }
 
-static embed_word blob_of(uint8_t *p, const char *type, uint32_t type_len)
+static embed_word blob_of(embed_u8 *p, const char *type, embed_u32 type_len)
 {
     embed_word n = put_str(p, 0, type, type_len);
     return put_str(p, n, "\x01\x02\x03\x04", 4); // stand-in for the other fields of the type
@@ -228,12 +228,12 @@ static embed_bool pw_cb(const char *user, const char *pass)
 {
     s_calls++;
     embed_word k = 0;
-    for (; user != NULL && user[k] != '\0' && k + 1 < sizeof(s_seen_user); k++)
+    for (; user != EMBED_NULL && user[k] != '\0' && k + 1 < sizeof(s_seen_user); k++)
     {
         s_seen_user[k] = user[k];
     }
     s_seen_user[k] = '\0';
-    for (k = 0; pass != NULL && pass[k] != '\0' && k + 1 < sizeof(s_seen_pass); k++)
+    for (k = 0; pass != EMBED_NULL && pass[k] != '\0' && k + 1 < sizeof(s_seen_pass); k++)
     {
         s_seen_pass[k] = pass[k];
     }
@@ -241,12 +241,12 @@ static embed_bool pw_cb(const char *user, const char *pass)
     return s_answer;
 }
 
-static embed_word put_u32(uint8_t *p, embed_word off, uint32_t v)
+static embed_word put_u32(embed_u8 *p, embed_word off, embed_u32 v)
 {
-    p[off] = (uint8_t)(v >> 24);
-    p[off + 1] = (uint8_t)(v >> 16);
-    p[off + 2] = (uint8_t)(v >> 8);
-    p[off + 3] = (uint8_t)v;
+    p[off] = (embed_u8)(v >> 24);
+    p[off + 1] = (embed_u8)(v >> 16);
+    p[off + 2] = (embed_u8)(v >> 8);
+    p[off + 3] = (embed_u8)v;
     return off + 4;
 }
 
@@ -260,32 +260,32 @@ static embed_word strlen_of(const char *s)
     return n;
 }
 
-static embed_word build_kbdint_request(uint8_t *p, const char *user, const char *submethods)
+static embed_word build_kbdint_request(embed_u8 *p, const char *user, const char *submethods)
 {
     embed_word n = 0;
     p[n++] = SSH_MSG_USERAUTH_REQUEST;
-    n = put_str(p, n, user, (uint32_t)strlen_of(user));
+    n = put_str(p, n, user, (embed_u32)strlen_of(user));
     n = put_str(p, n, "ssh-connection", 14);
     n = put_str(p, n, "keyboard-interactive", 20);
     n = put_str(p, n, "", 0); // language tag
-    return put_str(p, n, submethods, (uint32_t)strlen_of(submethods));
+    return put_str(p, n, submethods, (embed_u32)strlen_of(submethods));
 }
 
-static embed_word build_info_response(uint8_t *p, uint32_t num, const char *const *responses)
+static embed_word build_info_response(embed_u8 *p, embed_u32 num, const char *const *responses)
 {
     embed_word n = 0;
     p[n++] = SSH_MSG_USERAUTH_INFO_RESPONSE;
     n = put_u32(p, n, num);
-    for (uint32_t k = 0; k < num; k++)
+    for (embed_u32 k = 0; k < num; k++)
     {
-        n = put_str(p, n, responses[k], (uint32_t)strlen_of(responses[k]));
+        n = put_str(p, n, responses[k], (embed_u32)strlen_of(responses[k]));
     }
     return n;
 }
 
-static embed_word arm(const char *user, uint8_t *out, embed_word cap)
+static embed_word arm(const char *user, embed_u8 *out, embed_word cap)
 {
-    uint8_t req[128];
+    embed_u8 req[128];
     const embed_word rn = build_kbdint_request(req, user, "");
     embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, req, rn, out, &olen, cap));
@@ -310,13 +310,13 @@ void setUp(void)
 void tearDown(void)
 {
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
-    auth_set_password_cb(NULL);
+    auth_set_password_cb(EMBED_NULL);
 #endif
 }
 
 static void test_sec5_common_fields_are_parsed(void)
 {
-    uint8_t p[128];
+    embed_u8 p[128];
     SshAuthReq req;
     embed_word n = build_req_head(p, "root", "ssh-connection", "none");
 
@@ -328,7 +328,7 @@ static void test_sec5_common_fields_are_parsed(void)
 
 static void test_sec5_wrong_message_number_is_refused(void)
 {
-    uint8_t p[128];
+    embed_u8 p[128];
     SshAuthReq req;
     embed_word n = build_req_head(p, "root", "ssh-connection", "none");
     p[0] = SSH_MSG_USERAUTH_SUCCESS;
@@ -338,7 +338,7 @@ static void test_sec5_wrong_message_number_is_refused(void)
 
 static void test_sec5_truncation_at_each_field_is_refused(void)
 {
-    uint8_t p[128];
+    embed_u8 p[128];
     SshAuthReq req;
     embed_word n = build_req_head(p, "root", "ssh-connection", "none");
 
@@ -351,14 +351,14 @@ static void test_sec5_truncation_at_each_field_is_refused(void)
 static void test_sec5_empty_payload_is_refused(void)
 {
     SshAuthReq req;
-    uint8_t p[1] = {0};
+    embed_u8 p[1] = {0};
 
     TEST_ASSERT_EQUAL_INT(-1, auth_parse_request(p, 0, &req));
 }
 
 static void test_sec5_overlong_user_name_is_refused(void)
 {
-    uint8_t p[1024];
+    embed_u8 p[1024];
     SshAuthReq req;
     char big[SSH_AUTH_USER_MAX + 64];
     for (embed_word k = 0; k < sizeof(big) - 1u; k++)
@@ -373,7 +373,7 @@ static void test_sec5_overlong_user_name_is_refused(void)
 
 static void test_sec5_length_header_beyond_payload_is_refused(void)
 {
-    uint8_t p[64];
+    embed_u8 p[64];
     SshAuthReq req;
     p[0] = SSH_MSG_USERAUTH_REQUEST;
     p[1] = 0x7Fu; // a user-name length near 2 GB
@@ -386,7 +386,7 @@ static void test_sec5_length_header_beyond_payload_is_refused(void)
 
 static void test_sec5_2_none_carries_no_method_fields(void)
 {
-    uint8_t p[128];
+    embed_u8 p[128];
     SshAuthReq req;
     embed_word n = build_req_head(p, "root", "ssh-connection", "none");
 
@@ -399,7 +399,7 @@ static void test_sec5_2_none_carries_no_method_fields(void)
 
 static void test_sec8_password_request_is_parsed(void)
 {
-    uint8_t p[192];
+    embed_u8 p[192];
     SshAuthReq req;
     embed_word n = build_req_head(p, "root", "ssh-connection", "password");
     p[n++] = 0; // boolean FALSE: not a change request
@@ -413,7 +413,7 @@ static void test_sec8_password_request_is_parsed(void)
 
 static void test_sec8_password_change_carries_both_passwords(void)
 {
-    uint8_t p[256];
+    embed_u8 p[256];
     SshAuthReq req;
     embed_word n = build_req_head(p, "root", "ssh-connection", "password");
     p[n++] = 1; // boolean TRUE: change request
@@ -429,7 +429,7 @@ static void test_sec8_password_change_carries_both_passwords(void)
 
 static void test_sec8_change_without_new_password_is_refused(void)
 {
-    uint8_t p[192];
+    embed_u8 p[192];
     SshAuthReq req;
     embed_word n = build_req_head(p, "root", "ssh-connection", "password");
     p[n++] = 1;
@@ -445,7 +445,7 @@ static void test_sec8_change_without_new_password_is_refused(void)
 
 static void test_sec8_password_method_without_fields_is_refused(void)
 {
-    uint8_t p[128];
+    embed_u8 p[128];
     SshAuthReq req;
     embed_word n = build_req_head(p, "root", "ssh-connection", "password");
 
@@ -454,7 +454,7 @@ static void test_sec8_password_method_without_fields_is_refused(void)
 
 static void test_sec8_empty_password_parses(void)
 {
-    uint8_t p[128];
+    embed_u8 p[128];
     SshAuthReq req;
     embed_word n = build_req_head(p, "root", "ssh-connection", "password");
     p[n++] = 0;
@@ -467,7 +467,7 @@ static void test_sec8_empty_password_parses(void)
 
 static void test_sec7_query_form_has_no_signature(void)
 {
-    uint8_t p[256];
+    embed_u8 p[256];
     SshAuthReq req;
     embed_word n = build_req_head(p, "root", "ssh-connection", "publickey");
     p[n++] = 0; // boolean FALSE: the "is this key acceptable" query
@@ -483,7 +483,7 @@ static void test_sec7_query_form_has_no_signature(void)
 
 static void test_sec7_signed_form_reports_signature_and_covered_prefix(void)
 {
-    uint8_t p[512];
+    embed_u8 p[512];
     SshAuthReq req;
     embed_word n = build_req_head(p, "root", "ssh-connection", "publickey");
     p[n++] = 1; // boolean TRUE: a real attempt
@@ -497,12 +497,12 @@ static void test_sec7_signed_form_reports_signature_and_covered_prefix(void)
     TEST_ASSERT_TRUE(req.has_signature);
     TEST_ASSERT_EQUAL_UINT32(5u, req.signature_len);
     TEST_ASSERT_EQUAL_PTR(p, req.signed_prefix);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)before_sig, (uint32_t)req.signed_prefix_len);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)before_sig, (embed_u32)req.signed_prefix_len);
 }
 
 static void test_sec6_6_signature_without_a_format_identifier_is_refused(void)
 {
-    uint8_t p[512];
+    embed_u8 p[512];
     SshAuthReq req;
     embed_word n = build_req_head(p, "root", "ssh-connection", "publickey");
     p[n++] = 1;
@@ -515,7 +515,7 @@ static void test_sec6_6_signature_without_a_format_identifier_is_refused(void)
 
 static void test_sec7_signature_promised_but_absent_is_refused(void)
 {
-    uint8_t p[256];
+    embed_u8 p[256];
     SshAuthReq req;
     embed_word n = build_req_head(p, "root", "ssh-connection", "publickey");
     p[n++] = 1;
@@ -527,7 +527,7 @@ static void test_sec7_signature_promised_but_absent_is_refused(void)
 
 static void test_sec7_missing_key_blob_is_refused(void)
 {
-    uint8_t p[256];
+    embed_u8 p[256];
     SshAuthReq req;
     embed_word n = build_req_head(p, "root", "ssh-connection", "publickey");
     p[n++] = 0;
@@ -538,7 +538,7 @@ static void test_sec7_missing_key_blob_is_refused(void)
 
 static void test_sec7_overlong_algorithm_name_is_refused(void)
 {
-    uint8_t p[512];
+    embed_u8 p[512];
     SshAuthReq req;
     char big[SSH_AUTH_ALGO_MAX + 32];
     for (embed_word k = 0; k < sizeof(big) - 1u; k++)
@@ -557,20 +557,20 @@ static void test_sec7_overlong_algorithm_name_is_refused(void)
 
 static void test_sec5_1_failure_has_type_namelist_and_partial_flag(void)
 {
-    uint8_t out[128];
+    embed_u8 out[128];
     embed_word len = 0;
 
     TEST_ASSERT_EQUAL_INT(0, auth_build_failure(out, &len, sizeof(out), EMBED_FALSE));
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
 
-    uint32_t nl = rd32(out + 1);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)len, 1u + 4u + nl + 1u); // type, name-list, boolean
+    embed_u32 nl = rd32(out + 1);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)len, 1u + 4u + nl + 1u); // type, name-list, boolean
     TEST_ASSERT_EQUAL_UINT8(0u, out[len - 1u]);
 }
 
 static void test_sec5_1_partial_success_flag_is_carried(void)
 {
-    uint8_t out[128];
+    embed_u8 out[128];
     embed_word len = 0;
 
     TEST_ASSERT_EQUAL_INT(0, auth_build_failure(out, &len, sizeof(out), EMBED_TRUE));
@@ -582,14 +582,14 @@ static void test_sec5_1_partial_success_flag_is_carried(void)
 
 static void test_sec5_2_none_is_not_offered_in_the_continue_list(void)
 {
-    uint8_t out[128];
+    embed_u8 out[128];
     embed_word len = 0;
     TEST_ASSERT_EQUAL_INT(0, auth_build_failure(out, &len, sizeof(out), EMBED_FALSE));
 
-    uint32_t nl = rd32(out + 1);
+    embed_u32 nl = rd32(out + 1);
     char buf[96];
     TEST_ASSERT_TRUE(nl < sizeof(buf));
-    for (uint32_t k = 0; k < nl; k++)
+    for (embed_u32 k = 0; k < nl; k++)
     {
         buf[k] = (char)out[5 + k];
     }
@@ -597,7 +597,7 @@ static void test_sec5_2_none_is_not_offered_in_the_continue_list(void)
 
     // Walk the comma-separated names; none of them may be "none".
     const char *start = buf;
-    for (uint32_t k = 0; k <= nl; k++)
+    for (embed_u32 k = 0; k <= nl; k++)
     {
         if (buf[k] == ',' || buf[k] == 0)
         {
@@ -612,16 +612,16 @@ static void test_sec5_2_none_is_not_offered_in_the_continue_list(void)
 
 static void test_sec5_1_continue_list_is_a_well_formed_name_list(void)
 {
-    uint8_t out[128];
+    embed_u8 out[128];
     embed_word len = 0;
     TEST_ASSERT_EQUAL_INT(0, auth_build_failure(out, &len, sizeof(out), EMBED_FALSE));
 
-    uint32_t nl = rd32(out + 1);
-    const uint8_t *names = out + 5;
+    embed_u32 nl = rd32(out + 1);
+    const embed_u8 *names = out + 5;
     TEST_ASSERT_TRUE(nl > 0u);
     TEST_ASSERT_NOT_EQUAL(',', names[0]);
     TEST_ASSERT_NOT_EQUAL(',', names[nl - 1u]);
-    for (uint32_t k = 1; k < nl; k++)
+    for (embed_u32 k = 1; k < nl; k++)
     {
         if (names[k] == ',')
         {
@@ -632,7 +632,7 @@ static void test_sec5_1_continue_list_is_a_well_formed_name_list(void)
 
 static void test_sec5_1_failure_into_an_undersized_buffer_is_refused(void)
 {
-    uint8_t out[128];
+    embed_u8 out[128];
     embed_word full = 0;
     TEST_ASSERT_EQUAL_INT(0, auth_build_failure(out, &full, sizeof(out), EMBED_FALSE));
 
@@ -645,17 +645,17 @@ static void test_sec5_1_failure_into_an_undersized_buffer_is_refused(void)
 
 static void test_sec5_1_success_is_a_single_byte(void)
 {
-    uint8_t out[16];
+    embed_u8 out[16];
     embed_word len = 0;
 
     TEST_ASSERT_EQUAL_INT(0, auth_build_success(out, &len, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT32(1u, (uint32_t)len);
+    TEST_ASSERT_EQUAL_UINT32(1u, (embed_u32)len);
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_SUCCESS, out[0]);
 }
 
 static void test_sec5_1_success_needs_one_byte_of_room(void)
 {
-    uint8_t out[16];
+    embed_u8 out[16];
     embed_word len = 0;
 
     TEST_ASSERT_EQUAL_INT(-1, auth_build_success(out, &len, 0));
@@ -681,8 +681,8 @@ static void test_outcome_for_a_slot_with_no_change_in_flight_is_ignored(void)
 
 static void test_sec8_change_outcome_round_trip(void)
 {
-    uint8_t p[256];
-    uint8_t out[256];
+    embed_u8 p[256];
+    embed_u8 out[256];
     embed_word out_len = 0;
 
     auth_reset(0);
@@ -700,14 +700,14 @@ static void test_sec8_change_outcome_round_trip(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_OK, protocore_ssh_auth_pw_change_take(0));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(0));
 
-    auth_set_password_change_cb(NULL);
+    auth_set_password_change_cb(EMBED_NULL);
     auth_reset(0);
 }
 
 static void test_sec8_change_refusal_round_trip(void)
 {
-    uint8_t p[256];
-    uint8_t out[256];
+    embed_u8 p[256];
+    embed_u8 out[256];
     embed_word out_len = 0;
 
     auth_reset(0);
@@ -721,14 +721,14 @@ static void test_sec8_change_refusal_round_trip(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_FAIL, protocore_ssh_auth_pw_change_take(0));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(0));
 
-    auth_set_password_change_cb(NULL);
+    auth_set_password_change_cb(EMBED_NULL);
     auth_reset(0);
 }
 
 static void test_sec8_second_change_inside_the_cooldown_is_refused(void)
 {
-    uint8_t p[256];
-    uint8_t out[256];
+    embed_u8 p[256];
+    embed_u8 out[256];
     embed_word out_len = 0;
 
     auth_reset(0);
@@ -748,14 +748,14 @@ static void test_sec8_second_change_inside_the_cooldown_is_refused(void)
     (void)auth_handle_request(0, p, n, out, &out_len, sizeof(out));
     TEST_ASSERT_FALSE(s_change_seen);
 
-    auth_set_password_change_cb(NULL);
+    auth_set_password_change_cb(EMBED_NULL);
     auth_reset(0);
 }
 
 static void test_sec8_change_while_one_is_in_flight_is_refused(void)
 {
-    uint8_t p[256];
-    uint8_t out[256];
+    embed_u8 p[256];
+    embed_u8 out[256];
     embed_word out_len = 0;
 
     auth_reset(0);
@@ -771,7 +771,7 @@ static void test_sec8_change_while_one_is_in_flight_is_refused(void)
     TEST_ASSERT_FALSE(s_change_seen);
 
     auth_pw_change_report(0, EMBED_FALSE);
-    auth_set_password_change_cb(NULL);
+    auth_set_password_change_cb(EMBED_NULL);
     auth_reset(0);
 }
 
@@ -779,8 +779,8 @@ static void test_sec8_change_while_one_is_in_flight_is_refused(void)
 // no request, on this connection and on the next one with the same number. After the report, a change can start again.
 static void test_sec5_the_outcome_of_an_abandoned_change_answers_nothing(void)
 {
-    uint8_t p[256];
-    uint8_t out[256];
+    embed_u8 p[256];
+    embed_u8 out[256];
     embed_word out_len = 0;
     auth_reset(0);
     auth_set_password_change_cb(change_cb);
@@ -804,18 +804,18 @@ static void test_sec5_the_outcome_of_an_abandoned_change_answers_nothing(void)
     TEST_ASSERT_TRUE(s_change_seen);
     auth_pw_change_report(0, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_OK, protocore_ssh_auth_pw_change_take(0));
-    auth_set_password_change_cb(NULL);
+    auth_set_password_change_cb(EMBED_NULL);
     auth_reset(0);
 }
 
 static void test_sec8_change_without_a_callback_is_refused(void)
 {
-    uint8_t p[256];
-    uint8_t out[256];
+    embed_u8 p[256];
+    embed_u8 out[256];
     embed_word out_len = 0;
 
     auth_reset(0);
-    auth_set_password_change_cb(NULL);
+    auth_set_password_change_cb(EMBED_NULL);
     clock_past_cooldown();
 
     embed_word n = build_pw_change(p, "oldpass", "newpass");
@@ -827,61 +827,61 @@ static void test_sec8_change_without_a_callback_is_refused(void)
 
 static void test_out_of_range_slot_is_ignored(void)
 {
-    auth_reset((uint8_t)MAX_SSH_CONNS);
-    auth_pw_change_report((uint8_t)MAX_SSH_CONNS, EMBED_TRUE);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take((uint8_t)MAX_SSH_CONNS));
+    auth_reset((embed_u8)MAX_SSH_CONNS);
+    auth_pw_change_report((embed_u8)MAX_SSH_CONNS, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take((embed_u8)MAX_SSH_CONNS));
 }
 
 static void test_sec7_ed25519_name_with_its_own_blob(void)
 {
-    uint8_t b[64];
+    embed_u8 b[64];
     const embed_word n = blob_of(b, "ssh-ed25519", 11);
-    TEST_ASSERT_TRUE(ssh_pubkey_algo_supported("ssh-ed25519", b, (uint32_t)n));
+    TEST_ASSERT_TRUE(ssh_pubkey_algo_supported("ssh-ed25519", b, (embed_u32)n));
 }
 
 static void test_sec7_ecdsa_name_with_its_own_blob(void)
 {
-    uint8_t b[64];
+    embed_u8 b[64];
     const embed_word n = blob_of(b, "ecdsa-sha2-nistp256", 19);
-    TEST_ASSERT_TRUE(ssh_pubkey_algo_supported("ecdsa-sha2-nistp256", b, (uint32_t)n));
+    TEST_ASSERT_TRUE(ssh_pubkey_algo_supported("ecdsa-sha2-nistp256", b, (embed_u32)n));
 }
 
 static void test_sec7_both_rsa_names_take_an_ssh_rsa_blob(void)
 {
-    uint8_t b[64];
+    embed_u8 b[64];
     const embed_word n = blob_of(b, "ssh-rsa", 7);
-    TEST_ASSERT_TRUE(ssh_pubkey_algo_supported("rsa-sha2-256", b, (uint32_t)n));
-    TEST_ASSERT_TRUE(ssh_pubkey_algo_supported("rsa-sha2-512", b, (uint32_t)n));
+    TEST_ASSERT_TRUE(ssh_pubkey_algo_supported("rsa-sha2-256", b, (embed_u32)n));
+    TEST_ASSERT_TRUE(ssh_pubkey_algo_supported("rsa-sha2-512", b, (embed_u32)n));
 }
 
 static void test_sec7_unsupported_algorithm_is_rejected(void)
 {
-    uint8_t b[64];
+    embed_u8 b[64];
     const embed_word n = blob_of(b, "ssh-dss", 7);
-    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-dss", b, (uint32_t)n));
+    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-dss", b, (embed_u32)n));
 }
 
 static void test_sec7_bare_ssh_rsa_signature_name_is_rejected(void)
 {
-    uint8_t b[64];
+    embed_u8 b[64];
     const embed_word n = blob_of(b, "ssh-rsa", 7);
-    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-rsa", b, (uint32_t)n));
+    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-rsa", b, (embed_u32)n));
 }
 
 static void test_sec7_name_and_blob_must_agree(void)
 {
-    uint8_t rsa[64], ed[64];
+    embed_u8 rsa[64], ed[64];
     const embed_word rn = blob_of(rsa, "ssh-rsa", 7);
     const embed_word en = blob_of(ed, "ssh-ed25519", 11);
 
-    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", rsa, (uint32_t)rn));
-    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("rsa-sha2-256", ed, (uint32_t)en));
-    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ecdsa-sha2-nistp256", ed, (uint32_t)en));
+    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", rsa, (embed_u32)rn));
+    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("rsa-sha2-256", ed, (embed_u32)en));
+    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ecdsa-sha2-nistp256", ed, (embed_u32)en));
 }
 
 static void test_sec7_truncated_blob_is_rejected(void)
 {
-    uint8_t b[64];
+    embed_u8 b[64];
     const embed_word n = blob_of(b, "ssh-ed25519", 11);
     TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", b, 8u)); // inside the type string
     TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", b, 3u)); // inside the length prefix
@@ -890,7 +890,7 @@ static void test_sec7_truncated_blob_is_rejected(void)
 
 static void test_sec7_wrong_type_length_is_rejected(void)
 {
-    uint8_t b[64];
+    embed_u8 b[64];
     (void)blob_of(b, "ssh-ed25519", 11);
     b[3] = 10; // claim a ten-byte type where the request offers an eleven-byte name
     TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", b, 32u));
@@ -898,19 +898,19 @@ static void test_sec7_wrong_type_length_is_rejected(void)
 
 static void test_sec7_null_arguments_are_rejected(void)
 {
-    uint8_t b[64];
+    embed_u8 b[64];
     const embed_word n = blob_of(b, "ssh-ed25519", 11);
-    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported(NULL, b, (uint32_t)n));
-    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", NULL, (uint32_t)n));
+    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported(EMBED_NULL, b, (embed_u32)n));
+    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", EMBED_NULL, (embed_u32)n));
 }
 
 static void test_sec7_signed_data_field_order(void)
 {
-    uint8_t pk[32];
+    embed_u8 pk[32];
     const embed_word pkn = blob_of(pk, "ssh-ed25519", 11);
-    const uint8_t sid[4] = {0xDE, 0xAD, 0xBE, 0xEF};
+    const embed_u8 sid[4] = {0xDE, 0xAD, 0xBE, 0xEF};
 
-    uint8_t buf[256];
+    embed_u8 buf[256];
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = sizeof(buf));
     auth_write_publickey_request(&w, sid, sizeof(sid), "root", "ssh-connection", "ssh-ed25519", pk, pkn);
     TEST_ASSERT_TRUE(EMBED_CALL(spat.ok, SpatiumCfg, .span = w));
@@ -932,24 +932,24 @@ static void test_sec7_signed_data_field_order(void)
     o += 1;
     TEST_ASSERT_EQUAL_UINT32(11u, rd_u32(buf + o)); // string algorithm name
     o += 4 + 11;
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)pkn, rd_u32(buf + o)); // string public key
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)pkn, rd_u32(buf + o)); // string public key
     o += 4 + pkn;
     TEST_ASSERT_EQUAL_size_t(o, w.pos);
 }
 
 static void test_sec7_request_is_the_signed_data_without_the_session_id(void)
 {
-    uint8_t pk[32];
+    embed_u8 pk[32];
     const embed_word pkn = blob_of(pk, "ssh-ed25519", 11);
-    const uint8_t sid[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    const embed_u8 sid[8] = {1, 2, 3, 4, 5, 6, 7, 8};
 
-    uint8_t signed_data[256];
+    embed_u8 signed_data[256];
     mmgr_span sd = EMBED_CALL(spat.from, SpatiumCfg, .buf = signed_data, .cap = sizeof(signed_data));
     auth_write_publickey_request(&sd, sid, sizeof(sid), "user", "ssh-connection", "ssh-ed25519", pk, pkn);
 
-    uint8_t request[256];
+    embed_u8 request[256];
     mmgr_span rq = EMBED_CALL(spat.from, SpatiumCfg, .buf = request, .cap = sizeof(request));
-    auth_write_publickey_request(&rq, NULL, 0, "user", "ssh-connection", "ssh-ed25519", pk, pkn);
+    auth_write_publickey_request(&rq, EMBED_NULL, 0, "user", "ssh-connection", "ssh-ed25519", pk, pkn);
 
     TEST_ASSERT_TRUE(EMBED_CALL(spat.ok, SpatiumCfg, .span = sd));
     TEST_ASSERT_TRUE(EMBED_CALL(spat.ok, SpatiumCfg, .span = rq));
@@ -964,15 +964,15 @@ static void test_sec7_request_is_the_signed_data_without_the_session_id(void)
 
 static void test_sec7_long_session_identifier_is_carried_whole(void)
 {
-    uint8_t pk[32];
+    embed_u8 pk[32];
     const embed_word pkn = blob_of(pk, "ssh-ed25519", 11);
-    uint8_t sid[64];
+    embed_u8 sid[64];
     for (embed_word k = 0; k < sizeof(sid); k++)
     {
-        sid[k] = (uint8_t)k;
+        sid[k] = (embed_u8)k;
     }
 
-    uint8_t buf[256];
+    embed_u8 buf[256];
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = sizeof(buf));
     auth_write_publickey_request(&w, sid, sizeof(sid), "u", "ssh-connection", "ssh-ed25519", pk, pkn);
     TEST_ASSERT_TRUE(EMBED_CALL(spat.ok, SpatiumCfg, .span = w));
@@ -982,11 +982,11 @@ static void test_sec7_long_session_identifier_is_carried_whole(void)
 
 static void test_sec7_undersized_span_is_reported(void)
 {
-    uint8_t pk[32];
+    embed_u8 pk[32];
     const embed_word pkn = blob_of(pk, "ssh-ed25519", 11);
-    uint8_t buf[16];
+    embed_u8 buf[16];
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = sizeof(buf));
-    auth_write_publickey_request(&w, NULL, 0, "user", "ssh-connection", "ssh-ed25519", pk, pkn);
+    auth_write_publickey_request(&w, EMBED_NULL, 0, "user", "ssh-connection", "ssh-ed25519", pk, pkn);
     TEST_ASSERT_FALSE(EMBED_CALL(spat.ok, SpatiumCfg, .span = w));
 }
 
@@ -994,13 +994,13 @@ static void test_sec7_undersized_span_is_reported(void)
 
 static void test_sec5_message_numbers(void)
 {
-    TEST_ASSERT_EQUAL_UINT32(60u, (uint32_t)SSH_MSG_USERAUTH_INFO_REQUEST);
-    TEST_ASSERT_EQUAL_UINT32(61u, (uint32_t)SSH_MSG_USERAUTH_INFO_RESPONSE);
+    TEST_ASSERT_EQUAL_UINT32(60u, (embed_u32)SSH_MSG_USERAUTH_INFO_REQUEST);
+    TEST_ASSERT_EQUAL_UINT32(61u, (embed_u32)SSH_MSG_USERAUTH_INFO_RESPONSE);
 }
 
 static void test_sec3_2_request_field_order(void)
 {
-    uint8_t out[128];
+    embed_u8 out[128];
     const embed_word n = arm("root", out, sizeof(out));
 
     embed_word o = 0;
@@ -1014,7 +1014,7 @@ static void test_sec3_2_request_field_order(void)
     o += 4;
     TEST_ASSERT_EQUAL_UINT32(1u, rd_u32(out + o)); // num-prompts: this end asks one
     o += 4;
-    const uint32_t prompt_len = rd_u32(out + o);
+    const embed_u32 prompt_len = rd_u32(out + o);
     TEST_ASSERT_GREATER_THAN_UINT32(0u, prompt_len);
     o += 4 + prompt_len;
     // "boolean echo[n]" - the client does not echo a password prompt.
@@ -1025,11 +1025,11 @@ static void test_sec3_2_request_field_order(void)
 
 static void test_sec3_4_the_one_response_reaches_the_verifier(void)
 {
-    uint8_t out[128];
+    embed_u8 out[128];
     (void)arm("alice", out, sizeof(out));
 
     const char *r[] = {"hunter2"};
-    uint8_t pkt[64];
+    embed_u8 pkt[64];
     const embed_word pn = build_info_response(pkt, 1, r);
 
     embed_word olen = 0;
@@ -1042,12 +1042,12 @@ static void test_sec3_4_the_one_response_reaches_the_verifier(void)
 
 static void test_sec3_4_rejected_response_fails(void)
 {
-    uint8_t out[128];
+    embed_u8 out[128];
     (void)arm("alice", out, sizeof(out));
     s_answer = EMBED_FALSE;
 
     const char *r[] = {"wrong"};
-    uint8_t pkt[64];
+    embed_u8 pkt[64];
     const embed_word pn = build_info_response(pkt, 1, r);
 
     embed_word olen = 0;
@@ -1057,11 +1057,11 @@ static void test_sec3_4_rejected_response_fails(void)
 
 static void test_sec3_4_zero_responses_against_one_prompt_fails(void)
 {
-    uint8_t out[128];
+    embed_u8 out[128];
     (void)arm("alice", out, sizeof(out));
 
-    uint8_t pkt[64];
-    const embed_word pn = build_info_response(pkt, 0, NULL);
+    embed_u8 pkt[64];
+    const embed_word pn = build_info_response(pkt, 0, EMBED_NULL);
 
     embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(0, auth_handle_info_response(0, pkt, pn, out, &olen, sizeof(out)));
@@ -1071,11 +1071,11 @@ static void test_sec3_4_zero_responses_against_one_prompt_fails(void)
 
 static void test_sec3_4_two_responses_against_one_prompt_fails(void)
 {
-    uint8_t out[128];
+    embed_u8 out[128];
     (void)arm("alice", out, sizeof(out));
 
     const char *r[] = {"a", "b"};
-    uint8_t pkt[64];
+    embed_u8 pkt[64];
     const embed_word pn = build_info_response(pkt, 2, r);
 
     embed_word olen = 0;
@@ -1086,10 +1086,10 @@ static void test_sec3_4_two_responses_against_one_prompt_fails(void)
 
 static void test_sec3_4_count_past_the_packet_fails(void)
 {
-    uint8_t out[128];
+    embed_u8 out[128];
     (void)arm("alice", out, sizeof(out));
 
-    uint8_t pkt[16];
+    embed_u8 pkt[16];
     embed_word n = 0;
     pkt[n++] = SSH_MSG_USERAUTH_INFO_RESPONSE;
     n = put_u32(pkt, n, 1);
@@ -1107,9 +1107,9 @@ static void test_sec5_a_new_request_abandons_the_prompt(void)
 {
     static const char *const USERS[2] = {"alice", "bob"};
     const char *r[] = {"hunter2"};
-    uint8_t pkt[64];
-    uint8_t req[128];
-    uint8_t out[128];
+    embed_u8 pkt[64];
+    embed_u8 req[128];
+    embed_u8 out[128];
     const embed_word pn = build_info_response(pkt, 1, r);
     for (embed_word k = 0u; k < 2u; k++)
     {
@@ -1118,7 +1118,7 @@ static void test_sec5_a_new_request_abandons_the_prompt(void)
         (void)arm("alice", out, sizeof(out));
         req[0] = SSH_MSG_USERAUTH_REQUEST;
         // Explicit cast narrows the length of a short name
-        embed_word n = put_str(req, 1u, USERS[k], (uint32_t)strlen_of(USERS[k]));
+        embed_word n = put_str(req, 1u, USERS[k], (embed_u32)strlen_of(USERS[k]));
         n = put_str(req, n, "ssh-connection", 14);
         n = put_str(req, n, "none", 4);
         TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, req, n, out, &olen, sizeof(out)));
@@ -1133,13 +1133,13 @@ static void test_sec5_a_new_request_abandons_the_prompt(void)
 // the reply fails too.
 static void test_sec3_1_no_prompt_without_a_verifier_or_room(void)
 {
-    uint8_t req[128];
-    uint8_t out[128];
+    embed_u8 req[128];
+    embed_u8 out[128];
     embed_word olen = 0;
     const embed_word n = build_kbdint_request(req, "alice", "");
     TEST_ASSERT_EQUAL_INT(-1, auth_handle_request(0, req, n, out, &olen, 8u));
     auth_reset(0);
-    auth_set_password_cb(NULL);
+    auth_set_password_cb(EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, req, n, out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
 }
@@ -1148,8 +1148,8 @@ static void test_sec3_1_no_prompt_without_a_verifier_or_room(void)
 static void test_sec3_4_a_response_with_no_count_or_no_verifier_fails(void)
 {
     const char *r[] = {"hunter2"};
-    uint8_t pkt[64];
-    uint8_t out[128];
+    embed_u8 pkt[64];
+    embed_u8 out[128];
     embed_word olen = 0;
     const embed_word pn = build_info_response(pkt, 1, r);
     (void)arm("alice", out, sizeof(out));
@@ -1157,7 +1157,7 @@ static void test_sec3_4_a_response_with_no_count_or_no_verifier_fails(void)
     (void)arm("alice", out, sizeof(out));
     TEST_ASSERT_EQUAL_INT(-1, auth_handle_info_response(0, pkt, 0u, out, &olen, sizeof(out)));
     (void)arm("alice", out, sizeof(out));
-    auth_set_password_cb(NULL);
+    auth_set_password_cb(EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(0, auth_handle_info_response(0, pkt, pn, out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
     TEST_ASSERT_EQUAL_INT(0, s_calls);
@@ -1166,10 +1166,10 @@ static void test_sec3_4_a_response_with_no_count_or_no_verifier_fails(void)
 static void test_sec3_4_response_without_a_prompt_is_refused(void)
 {
     const char *r[] = {"hunter2"};
-    uint8_t pkt[64];
+    embed_u8 pkt[64];
     const embed_word pn = build_info_response(pkt, 1, r);
 
-    uint8_t out[64];
+    embed_u8 out[64];
     embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(-1, auth_handle_info_response(0, pkt, pn, out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL_INT(0, s_calls);
@@ -1177,11 +1177,11 @@ static void test_sec3_4_response_without_a_prompt_is_refused(void)
 
 static void test_sec3_4_the_exchange_is_single_use(void)
 {
-    uint8_t out[128];
+    embed_u8 out[128];
     (void)arm("alice", out, sizeof(out));
 
     const char *r[] = {"hunter2"};
-    uint8_t pkt[64];
+    embed_u8 pkt[64];
     const embed_word pn = build_info_response(pkt, 1, r);
 
     embed_word olen = 0;
@@ -1192,10 +1192,10 @@ static void test_sec3_4_the_exchange_is_single_use(void)
 
 static void test_sec3_4_wrong_message_number_is_refused(void)
 {
-    uint8_t out[128];
+    embed_u8 out[128];
     (void)arm("alice", out, sizeof(out));
 
-    uint8_t pkt[16];
+    embed_u8 pkt[16];
     embed_word n = 0;
     pkt[n++] = SSH_MSG_USERAUTH_REQUEST; // 50, not 61
     n = put_u32(pkt, n, 1);
@@ -1207,16 +1207,16 @@ static void test_sec3_4_wrong_message_number_is_refused(void)
 static void test_slot_past_the_pool_is_refused(void)
 {
     const char *r[] = {"x"};
-    uint8_t pkt[32];
+    embed_u8 pkt[32];
     const embed_word pn = build_info_response(pkt, 1, r);
-    uint8_t out[32];
+    embed_u8 out[32];
     embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(-1, auth_handle_info_response(MAX_SSH_CONNS, pkt, pn, out, &olen, sizeof(out)));
 }
 
 #endif
 
-static const char *user_of(uint8_t slot)
+static const char *user_of(embed_u8 slot)
 {
     SshAuthV.slot = slot;
     SshAuth.user_of(protocore_ssh_auth_span());
@@ -1227,8 +1227,8 @@ static const char *user_of(uint8_t slot)
 // request, and a connection past the pool, have none.
 static void test_sec5_the_connection_has_the_user_of_its_request(void)
 {
-    uint8_t p[256];
-    uint8_t out[256];
+    embed_u8 p[256];
+    embed_u8 out[256];
     embed_word out_len = 0;
     auth_reset(0);
     TEST_ASSERT_NULL(user_of(0));
@@ -1242,11 +1242,11 @@ static void test_sec5_the_connection_has_the_user_of_its_request(void)
 }
 
 // The session id of the publickey cases. The exchange hash of a first key exchange is this long (RFC 4253 sec 7.2).
-static uint8_t s_sid[sizeof(AUTH_SESSION_ID)];
-static uint32_t s_key_calls;
+static embed_u8 s_sid[sizeof(AUTH_SESSION_ID)];
+static embed_u32 s_key_calls;
 static embed_bool s_key_answer;
 
-static embed_bool key_cb(const char *user, const uint8_t *blob, embed_word blob_len)
+static embed_bool key_cb(const char *user, const embed_u8 *blob, embed_word blob_len)
 {
     (void)user;
     (void)blob;
@@ -1265,13 +1265,13 @@ static void pubkey_arm(SshPubkeyCb cb, embed_bool answer, embed_bool with_sid)
     s_key_answer = answer;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_sid, .src = AUTH_SESSION_ID, .bytes = sizeof(AUTH_SESSION_ID));
     ssh_sess[0].session_id = s_sid;
-    ssh_sess[0].session_id_len = (uint8_t)sizeof(AUTH_SESSION_ID);
+    ssh_sess[0].session_id_len = (embed_u8)sizeof(AUTH_SESSION_ID);
     ssh_sess[0].have_session_id = with_sid;
 }
 
 static void pubkey_disarm(void)
 {
-    SshAuthV.cbs.pubkey_cb = NULL;
+    SshAuthV.cbs.pubkey_cb = EMBED_NULL;
     SshAuth.set_pubkey_cb(protocore_ssh_auth_span());
     ssh_sess[0].have_session_id = EMBED_FALSE;
 }
@@ -1281,7 +1281,7 @@ static void pubkey_disarm(void)
 static void test_sec7_a_probe_for_an_accepted_key_draws_pk_ok(void)
 {
     pubkey_arm(key_cb, EMBED_TRUE, EMBED_TRUE);
-    uint8_t out[128];
+    embed_u8 out[128];
     embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, AUTH_PROBE, sizeof(AUTH_PROBE), out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT32(1u, s_key_calls);
@@ -1289,7 +1289,7 @@ static void test_sec7_a_probe_for_an_accepted_key_draws_pk_ok(void)
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_PK_OK, out[0]);
     TEST_ASSERT_EQUAL_UINT32(11u, rd_u32(out + 1));
     TEST_ASSERT_EQUAL_MEMORY("ssh-ed25519", out + 5, 11u);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)sizeof(AUTH_PUBKEY_BLOB), rd_u32(out + 16));
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)sizeof(AUTH_PUBKEY_BLOB), rd_u32(out + 16));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(AUTH_PUBKEY_BLOB, out + 20, sizeof(AUTH_PUBKEY_BLOB));
     TEST_ASSERT_EQUAL_INT(-1, auth_handle_request(0, AUTH_PROBE, sizeof(AUTH_PROBE), out, &olen, 20u));
     pubkey_disarm();
@@ -1298,13 +1298,13 @@ static void test_sec7_a_probe_for_an_accepted_key_draws_pk_ok(void)
 // RFC 4252 sec 7: a key that the owner refuses, or a server with no key check, draws a FAILURE to the probe.
 static void test_sec7_a_probe_for_a_refused_key_draws_failure(void)
 {
-    uint8_t out[128];
+    embed_u8 out[128];
     embed_word olen = 0;
     pubkey_arm(key_cb, EMBED_FALSE, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, AUTH_PROBE, sizeof(AUTH_PROBE), out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
     TEST_ASSERT_EQUAL_UINT32(1u, s_key_calls);
-    pubkey_arm(NULL, EMBED_TRUE, EMBED_TRUE);
+    pubkey_arm(EMBED_NULL, EMBED_TRUE, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, AUTH_PROBE, sizeof(AUTH_PROBE), out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
     pubkey_disarm();
@@ -1314,9 +1314,9 @@ static void test_sec7_a_probe_for_a_refused_key_draws_failure(void)
 // ask the application about either.
 static void test_sec7_a_probe_with_an_unknown_algorithm_or_a_damaged_key_fails(void)
 {
-    static uint8_t probe[sizeof(AUTH_PROBE)];
+    static embed_u8 probe[sizeof(AUTH_PROBE)];
     static const char NAME[] = "ssh-ed25519";
-    uint8_t out[128];
+    embed_u8 out[128];
     embed_word olen = 0;
     embed_word name_at[2] = {0u, 0u};
     embed_word found = 0u;
@@ -1347,7 +1347,7 @@ static void test_sec7_a_probe_with_an_unknown_algorithm_or_a_damaged_key_fails(v
 static void test_sec7_a_good_signature_draws_success(void)
 {
     pubkey_arm(key_cb, EMBED_TRUE, EMBED_TRUE);
-    uint8_t out[128];
+    embed_u8 out[128];
     embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, AUTH_SIGNED, sizeof(AUTH_SIGNED), out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL_size_t(1u, olen);
@@ -1359,8 +1359,8 @@ static void test_sec7_a_good_signature_draws_success(void)
 // session id each draw a FAILURE.
 static void test_sec7_a_signature_that_does_not_verify_draws_failure(void)
 {
-    static uint8_t changed[sizeof(AUTH_SIGNED)];
-    uint8_t out[128];
+    static embed_u8 changed[sizeof(AUTH_SIGNED)];
+    embed_u8 out[128];
     embed_word olen = 0;
     pubkey_arm(key_cb, EMBED_TRUE, EMBED_TRUE);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = changed, .src = AUTH_SIGNED, .bytes = sizeof(AUTH_SIGNED));
@@ -1389,7 +1389,7 @@ static embed_word plain_room(void)
         const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = protocore_plain_guard()->temporary_buf_alloc(mid, protocore_plain_owner());
         protocore_plain_guard()->buf_release(p, protocore_plain_owner());
-        if (p != NULL)
+        if (p != EMBED_NULL)
         {
             lo = mid;
         }
@@ -1406,7 +1406,7 @@ static embed_word plain_room(void)
 static void test_sec7_a_full_pool_fails_the_signature_closed(void)
 {
     pubkey_arm(key_cb, EMBED_TRUE, EMBED_TRUE);
-    uint8_t out[128];
+    embed_u8 out[128];
     embed_word olen = 0;
     void *const hog =
         protocore_plain_guard()->temporary_buf_alloc(plain_room() - SSH_PKT_BUF_SIZE, protocore_plain_owner());
@@ -1422,17 +1422,17 @@ static void test_sec7_a_full_pool_fails_the_signature_closed(void)
 // than one packet of this end does not fit their cell, and it gets a FAILURE.
 static void test_sec7_a_request_longer_than_the_signed_data_fails(void)
 {
-    static uint8_t request[SSH_PKT_BUF_SIZE + 512u];
-    static uint8_t blob[SSH_PKT_BUF_SIZE];
+    static embed_u8 request[SSH_PKT_BUF_SIZE + 512u];
+    static embed_u8 blob[SSH_PKT_BUF_SIZE];
     char octets[64] = {0};
     const embed_word type = put_cstr(blob, 0u, "ssh-ed25519");
     (void)put_str(blob, type, octets, 32u);
     embed_word len = build_req_head(request, "root", "ssh-connection", "publickey");
     request[len++] = 1u; // boolean TRUE: the request has a signature
     len = put_cstr(request, len, "ssh-ed25519");
-    len = put_str(request, len, (const char *)blob, (uint32_t)sizeof(blob));
+    len = put_str(request, len, (const char *)blob, (embed_u32)sizeof(blob));
     len = put_sig_blob(request, len, "ssh-ed25519", octets, sizeof(octets));
-    uint8_t out[128];
+    embed_u8 out[128];
     embed_word out_len = 0u;
     pubkey_arm(key_cb, EMBED_TRUE, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, request, len, out, &out_len, sizeof(out)));
@@ -1446,8 +1446,8 @@ static embed_bool auth_is_complete(void);
 // the server starts it at once. This case runs first, before a case that starts a change.
 static void test_sec8_the_first_change_after_a_boot_has_no_cooldown(void)
 {
-    uint8_t p[256];
-    uint8_t out[256];
+    embed_u8 p[256];
+    embed_u8 out[256];
     embed_word out_len = 0;
     s_clock = 5u;
     set_millis(s_clock);
@@ -1460,7 +1460,7 @@ static void test_sec8_the_first_change_after_a_boot_has_no_cooldown(void)
     s_change_seen = EMBED_FALSE;
     (void)auth_handle_request(0, p, build_pw_change(p, "oldpass", "newpass"), out, &out_len, sizeof(out));
     TEST_ASSERT_FALSE_MESSAGE(s_change_seen, "the second change started inside the cooldown");
-    auth_set_password_change_cb(NULL);
+    auth_set_password_change_cb(EMBED_NULL);
     auth_reset(0);
 }
 
@@ -1468,8 +1468,8 @@ static void test_sec8_the_first_change_after_a_boot_has_no_cooldown(void)
 // change deferred.
 static void change_then_reply(embed_bool outcome)
 {
-    uint8_t p[256];
-    uint8_t out[256];
+    embed_u8 p[256];
+    embed_u8 out[256];
     embed_word out_len = 0;
     auth_reset(0);
     auth_set_password_change_cb(change_cb);
@@ -1493,7 +1493,7 @@ static void test_sec8_the_deferred_reply_carries_the_outcome(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(0));
     SshAuth.passwd_change_reply(protocore_ssh_auth_span());
     TEST_ASSERT_FALSE(auth_is_complete());
-    auth_set_password_change_cb(NULL);
+    auth_set_password_change_cb(EMBED_NULL);
     auth_reset(0);
 }
 
@@ -1501,8 +1501,8 @@ static void test_sec8_the_deferred_reply_carries_the_outcome(void)
 // closed. The next pass that has the memory sends the answer.
 static void test_sec8_the_outcome_waits_for_the_memory_of_its_reply(void)
 {
-    uint8_t p[256];
-    uint8_t out[256];
+    embed_u8 p[256];
+    embed_u8 out[256];
     embed_word out_len = 0;
     auth_reset(0);
     auth_set_password_change_cb(change_cb);
@@ -1518,7 +1518,7 @@ static void test_sec8_the_outcome_waits_for_the_memory_of_its_reply(void)
     SshAuthV.slot = 0;
     SshAuth.passwd_change_reply(protocore_ssh_auth_span());
     TEST_ASSERT_TRUE_MESSAGE(auth_is_complete(), "the outcome of the change is lost");
-    auth_set_password_change_cb(NULL);
+    auth_set_password_change_cb(EMBED_NULL);
     auth_reset(0);
 }
 
@@ -1526,8 +1526,8 @@ static void test_sec8_the_outcome_waits_for_the_memory_of_its_reply(void)
 // authentication gets no reply, and the module drops its outcome.
 static void test_sec5_1_a_change_after_success_gets_no_reply(void)
 {
-    uint8_t p[256];
-    uint8_t out[256];
+    embed_u8 p[256];
+    embed_u8 out[256];
     embed_word out_len = 0;
     auth_set_password_change_cb(change_cb);
     clock_past_cooldown();
@@ -1538,7 +1538,7 @@ static void test_sec5_1_a_change_after_success_gets_no_reply(void)
     SshAuthV.slot = 0;
     SshAuth.passwd_change_reply(protocore_ssh_auth_span());
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(0));
-    auth_set_password_change_cb(NULL);
+    auth_set_password_change_cb(EMBED_NULL);
     auth_reset(0);
 }
 
@@ -1566,7 +1566,7 @@ static embed_bool auth_is_complete(void)
 }
 
 // Route one message of number @p msg_type through the dispatch of connection 0, and give the result.
-static int auth_dispatch(uint8_t msg_type, const uint8_t *payload, embed_word len)
+static int auth_dispatch(embed_u8 msg_type, const embed_u8 *payload, embed_word len)
 {
     SshAuthV.slot = 0;
     SshAuthV.msg_type = msg_type;
@@ -1577,7 +1577,7 @@ static int auth_dispatch(uint8_t msg_type, const uint8_t *payload, embed_word le
 }
 
 // A USERAUTH_REQUEST of the "none" method for "alice" (RFC 4252 sec 5.2), in @p p. The result is its length.
-static embed_word none_request(uint8_t *p)
+static embed_word none_request(embed_u8 *p)
 {
     embed_word n = 0;
     p[n] = SSH_MSG_USERAUTH_REQUEST;
@@ -1600,10 +1600,10 @@ static embed_bool one_pair_cb(const char *user, const char *password)
 }
 
 // One attempt of the password method on connection 0 (RFC 4252 sec 8). The result is the message number of the answer.
-static uint8_t password_attempt(const char *user, const char *password)
+static embed_u8 password_attempt(const char *user, const char *password)
 {
-    uint8_t p[256];
-    uint8_t out[256];
+    embed_u8 p[256];
+    embed_u8 out[256];
     embed_word out_len = 0;
     embed_word n = build_req_head(p, user, "ssh-connection", "password");
     p[n] = 0u; // boolean FALSE: not a change
@@ -1619,7 +1619,7 @@ static uint8_t password_attempt(const char *user, const char *password)
 static void test_sec8_only_the_right_password_opens_the_session(void)
 {
     run_to_auth();
-    auth_set_password_cb(NULL);
+    auth_set_password_cb(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, password_attempt("alice", "correct"));
     s_verifies = 0;
     auth_set_password_cb(one_pair_cb);
@@ -1631,15 +1631,15 @@ static void test_sec8_only_the_right_password_opens_the_session(void)
     TEST_ASSERT_EQUAL_INT(4, s_verifies);
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_SUCCESS, password_attempt("alice", "correct"));
     TEST_ASSERT_TRUE(auth_is_complete());
-    auth_set_password_cb(NULL);
+    auth_set_password_cb(EMBED_NULL);
 }
 
 // RFC 4252 sec 5: a request with another user name flushes the state of the first one. The outcome of a password change
 // for the first user then opens no session for the second one.
 static void test_sec5_another_user_name_flushes_the_state(void)
 {
-    uint8_t p[256];
-    uint8_t out[256];
+    embed_u8 p[256];
+    embed_u8 out[256];
     embed_word out_len = 0;
     run_to_auth();
     auth_set_password_cb(one_pair_cb);
@@ -1651,14 +1651,14 @@ static void test_sec5_another_user_name_flushes_the_state(void)
     SshAuthV.slot = 0;
     SshAuth.passwd_change_reply(protocore_ssh_auth_span());
     TEST_ASSERT_FALSE_MESSAGE(auth_is_complete(), "the change of one user opened the session of another");
-    auth_set_password_change_cb(NULL);
+    auth_set_password_change_cb(EMBED_NULL);
 }
 
 // RFC 4252 sec 7: a publickey request that ends inside a field is not valid.
 static void test_sec7_a_cut_publickey_request_fails(void)
 {
-    uint8_t p[256];
-    uint8_t inner[64];
+    embed_u8 p[256];
+    embed_u8 inner[64];
     SshAuthReq req;
     embed_word n = build_req_head(p, "alice", "ssh-connection", "publickey");
     TEST_ASSERT_EQUAL_INT_MESSAGE(-1, auth_parse_request(p, n, &req), "no signature flag");
@@ -1667,14 +1667,14 @@ static void test_sec7_a_cut_publickey_request_fails(void)
     n = put_cstr(p, n, "ssh-ed25519");
     n = put_cstr(p, n, "blob");
     const embed_word inner_len = put_cstr(inner, 0, "ssh-ed25519");
-    n = put_str(p, n, (const char *)inner, (uint32_t)inner_len); // Explicit cast: the length is less than 64
+    n = put_str(p, n, (const char *)inner, (embed_u32)inner_len); // Explicit cast: the length is less than 64
     TEST_ASSERT_EQUAL_INT_MESSAGE(-1, auth_parse_request(p, n, &req), "a signature with no octets of the signature");
 }
 
 // A password past SSH_AUTH_PASS_MAX is not valid, and the request keeps none of it.
 static void test_sec8_a_password_past_its_bound_fails(void)
 {
-    uint8_t p[SSH_AUTH_PASS_MAX + 128u];
+    embed_u8 p[SSH_AUTH_PASS_MAX + 128u];
     static char longest[SSH_AUTH_PASS_MAX + 2u];
     SshAuthReq req;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = longest, .val = 'p', .bytes = sizeof(longest) - 1u);
@@ -1690,8 +1690,8 @@ static void test_sec8_a_password_past_its_bound_fails(void)
 // of RFC 4253 sec 6.1.
 static void test_an_index_past_the_pool_fails_and_a_long_request_does_not(void)
 {
-    static uint8_t p[SSH_RFC_MAX_PAYLOAD];
-    uint8_t out[128];
+    static embed_u8 p[SSH_RFC_MAX_PAYLOAD];
+    embed_u8 out[128];
     embed_word out_len = 0;
     const embed_word n = none_request(p);
     TEST_ASSERT_EQUAL_INT(-1, auth_handle_request(MAX_SSH_CONNS, p, n, out, &out_len, sizeof(out)));
@@ -1711,7 +1711,7 @@ static void test_an_index_past_the_pool_fails_and_a_long_request_does_not(void)
 // gets no reply yet, and it does not count as a failure.
 static void test_dispatch_needs_memory_and_a_change_has_no_reply_yet(void)
 {
-    uint8_t p[256];
+    embed_u8 p[256];
     run_to_auth();
     const embed_word n = none_request(p);
     void *const hog = protocore_plain_guard()->temporary_buf_alloc(plain_room(), protocore_plain_owner());
@@ -1728,13 +1728,13 @@ static void test_dispatch_needs_memory_and_a_change_has_no_reply_yet(void)
     TEST_ASSERT_FALSE(auth_is_complete());
     TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(0),
                                   "a change that still runs has an outcome");
-    auth_set_password_change_cb(NULL);
+    auth_set_password_change_cb(EMBED_NULL);
 }
 
 // RFC 4252 sec 5: the server disconnects when it does not offer the service of the request.
 static void test_sec5_a_service_that_the_server_does_not_offer_fails(void)
 {
-    uint8_t p[128];
+    embed_u8 p[128];
     SshAuthReq req;
     TEST_ASSERT_EQUAL_INT(-1, auth_parse_request(p, build_req_head(p, "alice", "ssh-userauth", "none"), &req));
     TEST_ASSERT_EQUAL_INT(-1, auth_parse_request(p, build_req_head(p, "alice", "SSH-connection", "none"), &req));
@@ -1745,9 +1745,9 @@ static void test_sec5_a_service_that_the_server_does_not_offer_fails(void)
 static void test_dispatch_sec4_too_many_failures_end_the_connection(void)
 {
     run_to_auth();
-    uint8_t req[64];
+    embed_u8 req[64];
     const embed_word n = none_request(req);
-    for (uint32_t k = 1u; k < SSH_MAX_AUTH_ATTEMPTS; k++)
+    for (embed_u32 k = 1u; k < SSH_MAX_AUTH_ATTEMPTS; k++)
     {
         TEST_ASSERT_EQUAL_INT(0, auth_dispatch(SSH_MSG_USERAUTH_REQUEST, req, n));
     }
@@ -1761,7 +1761,7 @@ static void test_dispatch_sec5_1_a_request_after_success_is_ignored(void)
     run_to_auth();
     PhaseMachineV.auth_done_args.i = 0;
     PhaseMachine.auth_done(protocore_ssh_auth_span());
-    uint8_t req[64];
+    embed_u8 req[64];
     TEST_ASSERT_EQUAL_INT(0, auth_dispatch(SSH_MSG_USERAUTH_REQUEST, req, none_request(req)));
     TEST_ASSERT_TRUE(auth_is_complete());
 }
@@ -1769,7 +1769,7 @@ static void test_dispatch_sec5_1_a_request_after_success_is_ignored(void)
 // RFC 4252 sec 5: a request before the service request, or a request that ends inside a field, ends the connection.
 static void test_dispatch_sec5_a_request_out_of_place_or_cut_fails(void)
 {
-    uint8_t req[64];
+    embed_u8 req[64];
     const embed_word n = none_request(req);
     TEST_ASSERT_EQUAL_INT(-1, auth_dispatch(SSH_MSG_USERAUTH_REQUEST, req, n));
     run_to_auth();
@@ -1782,9 +1782,9 @@ static void test_dispatch_sec5_a_request_out_of_place_or_cut_fails(void)
 static void test_dispatch_sec6_and_sec11_4_route_other_numbers(void)
 {
     run_to_auth();
-    static const uint8_t GLOBAL[] = {SSH_MSG_GLOBAL_REQUEST, 0, 0, 0, 0, 0};
+    static const embed_u8 GLOBAL[] = {SSH_MSG_GLOBAL_REQUEST, 0, 0, 0, 0, 0};
     TEST_ASSERT_EQUAL_INT(-1, auth_dispatch(SSH_MSG_GLOBAL_REQUEST, GLOBAL, sizeof(GLOBAL)));
-    static const uint8_t UNKNOWN[] = {79u};
+    static const embed_u8 UNKNOWN[] = {79u};
     TEST_ASSERT_EQUAL_INT(0, auth_dispatch(79u, UNKNOWN, sizeof(UNKNOWN)));
     SshAuthV.slot = MAX_SSH_CONNS;
     SshAuth.dispatch(protocore_ssh_auth_span());
@@ -1797,10 +1797,10 @@ static void test_dispatch_sec6_and_sec11_4_route_other_numbers(void)
 static void test_dispatch_rfc4256_s3_4_a_response_ends_authentication(void)
 {
     run_to_auth();
-    uint8_t req[128];
+    embed_u8 req[128];
     TEST_ASSERT_EQUAL_INT(0, auth_dispatch(SSH_MSG_USERAUTH_REQUEST, req, build_kbdint_request(req, "alice", "")));
     const char *r[] = {"hunter2"};
-    uint8_t pkt[64];
+    embed_u8 pkt[64];
     const embed_word pn = build_info_response(pkt, 1, r);
     TEST_ASSERT_EQUAL_INT(0, auth_dispatch(SSH_MSG_USERAUTH_INFO_RESPONSE, pkt, pn));
     TEST_ASSERT_EQUAL_INT(1, s_calls);
@@ -1814,16 +1814,16 @@ static void test_dispatch_rfc4256_s3_4_a_response_ends_authentication(void)
 static void test_dispatch_rfc4256_s3_4_failed_or_out_of_place_responses_end_it(void)
 {
     const char *r[] = {"wrong"};
-    uint8_t pkt[64];
+    embed_u8 pkt[64];
     const embed_word pn = build_info_response(pkt, 1, r);
     TEST_ASSERT_EQUAL_INT(-1, auth_dispatch(SSH_MSG_USERAUTH_INFO_RESPONSE, pkt, pn));
     run_to_auth();
     TEST_ASSERT_EQUAL_INT(-1, auth_dispatch(SSH_MSG_USERAUTH_INFO_RESPONSE, pkt, pn));
     s_answer = EMBED_FALSE;
-    uint8_t req[128];
+    embed_u8 req[128];
     const embed_word rn = build_kbdint_request(req, "alice", "");
     int rc = 0;
-    uint32_t tries = 0u;
+    embed_u32 tries = 0u;
     while (rc == 0 && tries < 2u * SSH_MAX_AUTH_ATTEMPTS)
     {
         TEST_ASSERT_EQUAL_INT(0, auth_dispatch(SSH_MSG_USERAUTH_REQUEST, req, rn));

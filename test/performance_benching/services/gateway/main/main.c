@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the radio / wireless gateway bridge (server/net/gateway):
@@ -32,7 +32,7 @@ embed_bool stub_uplink(const protocore_gateway_msg *, void *)
 
 // Trivial southbound transmit: accepts everything - stands in for the radio's SPI/UART write a
 // real LoRa/nRF24/CC1101 driver would perform (see test_gateway.cpp's cap_tx()).
-embed_bool stub_tx(uint8_t, uint16_t, const uint8_t *, uint16_t, void *)
+embed_bool stub_tx(embed_u8, embed_u16, const embed_u8 *, embed_u16, void *)
 {
     return EMBED_TRUE;
 }
@@ -40,14 +40,14 @@ embed_bool stub_tx(uint8_t, uint16_t, const uint8_t *, uint16_t, void *)
 void dbench_run(void)
 {
     Gateway.reset(protocore_gateway_span());
-    Gateway.set_uplink_cb(protocore_gateway_span(), stub_uplink, NULL);
+    Gateway.set_uplink_cb(protocore_gateway_span(), stub_uplink, EMBED_NULL);
 
     // Receive-only port (no tx) for the uplink bench, unlimited rate cap so the publish path is
     // always taken (see test_gateway.cpp's test_uplink_envelopes_and_publishes()).
     protocore_gateway_port_config up_cfg = {};
     up_cfg.port_id = 0;
     up_cfg.kind = PROTOCORE_GW_LORA;
-    up_cfg.tx = NULL;
+    up_cfg.tx = EMBED_NULL;
     up_cfg.rate_cap = 0;
     Gateway.add_port(protocore_gateway_span(), &up_cfg);
 
@@ -60,9 +60,9 @@ void dbench_run(void)
     Gateway.add_port(protocore_gateway_span(), &down_cfg);
 
     // 2-byte payload, matches test_gateway.cpp's test_uplink_envelopes_and_publishes().
-    static const uint8_t up_payload[2] = {'h', 'i'};
+    static const embed_u8 up_payload[2] = {'h', 'i'};
     // 3-byte payload, matches test_gateway.cpp's test_downlink_transmits().
-    static const uint8_t down_payload[3] = {'c', 'm', 'd'};
+    static const embed_u8 down_payload[3] = {'c', 'm', 'd'};
 
     // Matches test_gateway.cpp's test_topic_format(): port 2, addr 0x42 -> "gw/2/66".
     protocore_gateway_msg topic_msg = {};
@@ -74,7 +74,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("gateway");
         volatile embed_bool sinkb = EMBED_FALSE;
-        volatile uint16_t sink16 = 0;
+        volatile embed_u16 sink16 = 0;
         DBENCH_OP("protocore_gateway_uplink (publish)", 50000,
                   sinkb =
                       protocore_gateway_uplink(protocore_gateway_span(), 0, 0x42, up_payload, sizeof(up_payload), -50));

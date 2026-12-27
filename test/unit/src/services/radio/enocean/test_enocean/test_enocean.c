@@ -21,7 +21,7 @@
 
 #include <unity.h>
 
-static uint8_t enocean_work[16]; // the borrow an entry takes; Enocean never reads it
+static embed_u8 enocean_work[16]; // the borrow an entry takes; Enocean never reads it
 
 void setUp(void)
 {
@@ -36,8 +36,8 @@ void test_esp3_crc8_published_table(void)
 {
     struct
     {
-        uint8_t octet;
-        uint8_t crc;
+        embed_u8 octet;
+        embed_u8 crc;
     } static const TABLE[] = {
         {0x00, 0x00}, {0x01, 0x07}, {0x02, 0x0E}, {0x03, 0x09}, {0x04, 0x1C}, {0x07, 0x15},
         {0x08, 0x38}, {0x0F, 0x2D}, {0x10, 0x70}, {0x14, 0x6C}, {0x20, 0xE0}, {0x40, 0xC7},
@@ -45,18 +45,18 @@ void test_esp3_crc8_published_table(void)
     };
     for (embed_word i = 0; i < sizeof(TABLE) / sizeof(TABLE[0]); i++)
     {
-        const uint8_t one = TABLE[i].octet;
-        uint8_t enocean_value = Enocean.esp3_crc8(enocean_work, &one, 1);
+        const embed_u8 one = TABLE[i].octet;
+        embed_u8 enocean_value = Enocean.esp3_crc8(enocean_work, &one, 1);
         TEST_ASSERT_EQUAL_HEX8(TABLE[i].crc, enocean_value);
     }
 
     // The published check value of the CRC catalog for CRC-8/SMBUS: the CRC of the nine ASCII characters "123456789" is
     // 0xF4.
-    uint8_t enocean_value = Enocean.esp3_crc8(enocean_work, (const uint8_t *)"123456789", 9);
+    embed_u8 enocean_value = Enocean.esp3_crc8(enocean_work, (const embed_u8 *)"123456789", 9);
     TEST_ASSERT_EQUAL_HEX8(0xF4, enocean_value);
 
     // An empty message leaves the register at its init value, 0x00.
-    enocean_value = Enocean.esp3_crc8(enocean_work, (const uint8_t *)"", 0);
+    enocean_value = Enocean.esp3_crc8(enocean_work, (const embed_u8 *)"", 0);
     TEST_ASSERT_EQUAL_HEX8(0x00, enocean_value);
 }
 
@@ -78,11 +78,11 @@ void test_esp3_crc8_published_table(void)
 // ```
 void test_esp3_published_crc_octets(void)
 {
-    static const uint8_t DATA[1] = {0x00};
-    static const uint8_t WANT[] = {0x55, 0x00, 0x01, 0x00, 0x01, 0x6C, 0x00, 0x00};
-    uint8_t out[32];
-    uint16_t enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, 1, NULL, 0, out, sizeof(out));
-    const uint16_t n = enocean_u16;
+    static const embed_u8 DATA[1] = {0x00};
+    static const embed_u8 WANT[] = {0x55, 0x00, 0x01, 0x00, 0x01, 0x6C, 0x00, 0x00};
+    embed_u8 out[32];
+    embed_u16 enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, 1, EMBED_NULL, 0, out, sizeof(out));
+    const embed_u16 n = enocean_u16;
     TEST_ASSERT_EQUAL_UINT16(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
 }
@@ -92,12 +92,12 @@ void test_esp3_published_crc_octets(void)
 // over both of them.
 void test_esp3_telegram_field_offsets(void)
 {
-    static const uint8_t DATA[7] = {0xF6, 0x50, 0x00, 0x29, 0x26, 0x8C, 0x30};
-    static const uint8_t OPT[3] = {0x01, 0xFF, 0xFF};
-    uint8_t out[64];
-    uint16_t enocean_u16 =
+    static const embed_u8 DATA[7] = {0xF6, 0x50, 0x00, 0x29, 0x26, 0x8C, 0x30};
+    static const embed_u8 OPT[3] = {0x01, 0xFF, 0xFF};
+    embed_u8 out[64];
+    embed_u16 enocean_u16 =
         Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, sizeof(DATA), OPT, sizeof(OPT), out, sizeof(out));
-    const uint16_t n = enocean_u16;
+    const embed_u16 n = enocean_u16;
     TEST_ASSERT_EQUAL_UINT16(6 + 7 + 3 + 1, n);
 
     TEST_ASSERT_EQUAL_HEX8(ESP3_SYNC, out[0]);
@@ -105,7 +105,7 @@ void test_esp3_telegram_field_offsets(void)
     TEST_ASSERT_EQUAL_HEX8(0x07, out[2]);
     TEST_ASSERT_EQUAL_HEX8(0x03, out[3]); // OPTIONAL_DATA length
     TEST_ASSERT_EQUAL_HEX8(0x01, out[4]); // PACKET type RADIO_ERP1
-    uint8_t enocean_value = Enocean.esp3_crc8(enocean_work, &out[1], 4);
+    embed_u8 enocean_value = Enocean.esp3_crc8(enocean_work, &out[1], 4);
     TEST_ASSERT_EQUAL_HEX8(enocean_value, out[5]);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, out + 6, sizeof(DATA));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(OPT, out + 6 + sizeof(DATA), sizeof(OPT));
@@ -117,15 +117,15 @@ void test_esp3_telegram_field_offsets(void)
 // pointers of the packet point into the octets of the caller.
 void test_esp3_build_parse_round_trip(void)
 {
-    static const uint8_t DATA[7] = {0xF6, 0x50, 0x00, 0x29, 0x26, 0x8C, 0x30};
-    static const uint8_t OPT[2] = {0x01, 0x02};
-    uint8_t wire[64];
-    uint16_t enocean_u16 =
+    static const embed_u8 DATA[7] = {0xF6, 0x50, 0x00, 0x29, 0x26, 0x8C, 0x30};
+    static const embed_u8 OPT[2] = {0x01, 0x02};
+    embed_u8 wire[64];
+    embed_u16 enocean_u16 =
         Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, sizeof(DATA), OPT, sizeof(OPT), wire, sizeof(wire));
-    const uint16_t n = enocean_u16;
+    const embed_u16 n = enocean_u16;
 
     protocore_esp3_packet p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
     int enocean_n = Enocean.esp3_parse(enocean_work, wire, n, &p);
     TEST_ASSERT_EQUAL_INT((int)n, enocean_n);
     TEST_ASSERT_EQUAL_HEX8(ESP3_RADIO_ERP1, p.type);
@@ -142,11 +142,11 @@ void test_esp3_build_parse_round_trip(void)
                                                 ESP3_REMOTE_MAN, ESP3_RADIO_ERP2};
     for (embed_word i = 0; i < sizeof(TYPES) / sizeof(TYPES[0]); i++)
     {
-        uint16_t enocean_u16 = Enocean.esp3_build(enocean_work, TYPES[i], DATA, 1, NULL, 0, wire, sizeof(wire));
-        const uint16_t m = enocean_u16;
+        embed_u16 enocean_u16 = Enocean.esp3_build(enocean_work, TYPES[i], DATA, 1, EMBED_NULL, 0, wire, sizeof(wire));
+        const embed_u16 m = enocean_u16;
         int enocean_n = Enocean.esp3_parse(enocean_work, wire, m, &p);
         TEST_ASSERT_EQUAL_INT((int)m, enocean_n);
-        TEST_ASSERT_EQUAL_HEX8((uint8_t)TYPES[i], (uint8_t)p.type);
+        TEST_ASSERT_EQUAL_HEX8((embed_u8)TYPES[i], (embed_u8)p.type);
     }
 }
 
@@ -154,14 +154,14 @@ void test_esp3_build_parse_round_trip(void)
 // prefix and the whole length only once the last octet is in.
 void test_esp3_parse_waits_for_the_whole_telegram(void)
 {
-    static const uint8_t DATA[4] = {0xA5, 0x01, 0x02, 0x03};
-    uint8_t wire[32];
+    static const embed_u8 DATA[4] = {0xA5, 0x01, 0x02, 0x03};
+    embed_u8 wire[32];
     protocore_esp3_packet p;
-    uint16_t enocean_u16 =
-        Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, sizeof(DATA), NULL, 0, wire, sizeof(wire));
-    const uint16_t n = enocean_u16;
+    embed_u16 enocean_u16 =
+        Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, sizeof(DATA), EMBED_NULL, 0, wire, sizeof(wire));
+    const embed_u16 n = enocean_u16;
 
-    for (uint16_t k = 1; k < n; k++)
+    for (embed_u16 k = 1; k < n; k++)
     {
         int enocean_n = Enocean.esp3_parse(enocean_work, wire, k, &p);
         TEST_ASSERT_EQUAL_INT_MESSAGE(0, enocean_n, "partial telegram");
@@ -171,14 +171,14 @@ void test_esp3_parse_waits_for_the_whole_telegram(void)
 
     // The parse leaves the octets after the telegram for the next frame call.
     wire[n] = 0x55;
-    enocean_n = Enocean.esp3_parse(enocean_work, wire, (uint16_t)(n + 1), &p);
+    enocean_n = Enocean.esp3_parse(enocean_work, wire, (embed_u16)(n + 1), &p);
     TEST_ASSERT_EQUAL_INT((int)n, enocean_n);
 
     // A caller without a packet still learns the length of the telegram.
-    enocean_n = Enocean.esp3_parse(enocean_work, wire, n, NULL);
+    enocean_n = Enocean.esp3_parse(enocean_work, wire, n, EMBED_NULL);
     TEST_ASSERT_EQUAL_INT((int)n, enocean_n);
 
-    enocean_n = Enocean.esp3_parse(enocean_work, NULL, 10, &p);
+    enocean_n = Enocean.esp3_parse(enocean_work, EMBED_NULL, 10, &p);
     TEST_ASSERT_EQUAL_INT(0, enocean_n);
     enocean_n = Enocean.esp3_parse(enocean_work, wire, 0, &p);
     TEST_ASSERT_EQUAL_INT(0, enocean_n);
@@ -189,8 +189,8 @@ void test_esp3_parse_waits_for_the_whole_telegram(void)
 // steps over the junk, and still finds the telegram.
 void test_esp3_resynchronizes_on_a_bad_frame(void)
 {
-    static const uint8_t DATA[4] = {0xA5, 0x01, 0x02, 0x03};
-    uint8_t stream[64];
+    static const embed_u8 DATA[4] = {0xA5, 0x01, 0x02, 0x03};
+    embed_u8 stream[64];
     protocore_esp3_packet p;
 
     // Not a sync octet at all.
@@ -206,25 +206,26 @@ void test_esp3_resynchronizes_on_a_bad_frame(void)
     stream[3] = 0x00;
     stream[4] = 0x01;
     stream[5] = 0x00;
-    uint16_t enocean_u16 =
-        Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, sizeof(DATA), NULL, 0, stream + 6, sizeof(stream) - 6);
-    const uint16_t n = enocean_u16;
-    enocean_n = Enocean.esp3_parse(enocean_work, stream, (uint16_t)(6 + n), &p);
+    embed_u16 enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, sizeof(DATA), EMBED_NULL, 0,
+                                               stream + 6, sizeof(stream) - 6);
+    const embed_u16 n = enocean_u16;
+    enocean_n = Enocean.esp3_parse(enocean_work, stream, (embed_u16)(6 + n), &p);
     TEST_ASSERT_EQUAL_INT(-1, enocean_n);
     enocean_n = Enocean.esp3_parse(enocean_work, stream + 6, n, &p);
     TEST_ASSERT_EQUAL_INT((int)n, enocean_n);
 
     // A corrupted data octet fails CRC8D. CRC8D has this purpose.
-    uint8_t wire[32];
-    enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, sizeof(DATA), NULL, 0, wire, sizeof(wire));
-    const uint16_t m = enocean_u16;
+    embed_u8 wire[32];
+    enocean_u16 =
+        Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, sizeof(DATA), EMBED_NULL, 0, wire, sizeof(wire));
+    const embed_u16 m = enocean_u16;
     wire[7] ^= 0x01;
     enocean_n = Enocean.esp3_parse(enocean_work, wire, m, &p);
     TEST_ASSERT_EQUAL_INT(-1, enocean_n);
 
     // A DATA length past the limit of this build is implausible. Thus the decoder finds the next sync,
     // and does not wait for octets that never come.
-    static const uint8_t TOO_LONG[6] = {0x55, 0x02, 0x01, 0x00, 0x01, 0x00}; // DATA length 513
+    static const embed_u8 TOO_LONG[6] = {0x55, 0x02, 0x01, 0x00, 0x01, 0x00}; // DATA length 513
     enocean_n = Enocean.esp3_parse(enocean_work, TOO_LONG, sizeof(TOO_LONG), &p);
     TEST_ASSERT_EQUAL_INT(-1, enocean_n);
 }
@@ -232,16 +233,17 @@ void test_esp3_resynchronizes_on_a_bad_frame(void)
 // A build writes the whole telegram or nothing.
 void test_esp3_build_fails_closed(void)
 {
-    static const uint8_t DATA[4] = {1, 2, 3, 4};
-    uint8_t out[16];
-    uint16_t enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, 4, NULL, 0, NULL, sizeof(out));
+    static const embed_u8 DATA[4] = {1, 2, 3, 4};
+    embed_u8 out[16];
+    embed_u16 enocean_u16 =
+        Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, 4, EMBED_NULL, 0, EMBED_NULL, sizeof(out));
     TEST_ASSERT_EQUAL_UINT16(0, enocean_u16);
-    enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, 4, NULL, 0, out, 10);
+    enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, 4, EMBED_NULL, 0, out, 10);
     TEST_ASSERT_EQUAL_UINT16(0, enocean_u16); // needs 11
-    enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, 4, NULL, 0, out, 11);
+    enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, 4, EMBED_NULL, 0, out, 11);
     TEST_ASSERT_EQUAL_UINT16(11, enocean_u16);
-    enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, NULL, PROTOCORE_ENOCEAN_MAX_DATA + 1, NULL, 0, out,
-                                     sizeof(out));
+    enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, EMBED_NULL, PROTOCORE_ENOCEAN_MAX_DATA + 1,
+                                     EMBED_NULL, 0, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT16(0, enocean_u16);
 }
 
@@ -250,7 +252,7 @@ void test_esp3_build_fails_closed(void)
 void test_erp1_field_layout(void)
 {
     // RPS (0xF6, rocker switches) carries one payload octet.
-    static const uint8_t RPS[7] = {0xF6, 0x50, 0x00, 0x29, 0x26, 0x8C, 0x30};
+    static const embed_u8 RPS[7] = {0xF6, 0x50, 0x00, 0x29, 0x26, 0x8C, 0x30};
     protocore_erp1 e;
     embed_bool enocean_ok = Enocean.erp1_parse(enocean_work, RPS, sizeof(RPS), &e);
     TEST_ASSERT_TRUE(enocean_ok);
@@ -262,7 +264,7 @@ void test_erp1_field_layout(void)
     TEST_ASSERT_EQUAL_HEX8(0x30, e.status);
 
     // 4BS (0xA5, sensors) carries four.
-    static const uint8_t FOURBS[10] = {0xA5, 0x08, 0x28, 0x46, 0x0F, 0x01, 0x82, 0x5D, 0x8B, 0x00};
+    static const embed_u8 FOURBS[10] = {0xA5, 0x08, 0x28, 0x46, 0x0F, 0x01, 0x82, 0x5D, 0x8B, 0x00};
     enocean_ok = Enocean.erp1_parse(enocean_work, FOURBS, sizeof(FOURBS), &e);
     TEST_ASSERT_TRUE(enocean_ok);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_ERP_RORG_4BS, e.rorg);
@@ -271,7 +273,7 @@ void test_erp1_field_layout(void)
     TEST_ASSERT_EQUAL_HEX8(0x00, e.status);
 
     // A telegram with no payload at all is still six octets: RORG, sender id, status.
-    static const uint8_t BARE[6] = {0xD2, 0x11, 0x22, 0x33, 0x44, 0x20};
+    static const embed_u8 BARE[6] = {0xD2, 0x11, 0x22, 0x33, 0x44, 0x20};
     enocean_ok = Enocean.erp1_parse(enocean_work, BARE, sizeof(BARE), &e);
     TEST_ASSERT_TRUE(enocean_ok);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_ERP_RORG_VLD, e.rorg);
@@ -283,19 +285,19 @@ void test_erp1_field_layout(void)
 // Build then decode returns every field unchanged, for each payload width the common RORGs use.
 void test_erp1_round_trip(void)
 {
-    static const uint8_t PAYLOAD[4] = {0xAA, 0xBB, 0xCC, 0xDD};
-    static const uint8_t RORGS[] = {PROTOCORE_ERP_RORG_RPS, PROTOCORE_ERP_RORG_1BS, PROTOCORE_ERP_RORG_4BS,
-                                    PROTOCORE_ERP_RORG_VLD, PROTOCORE_ERP_RORG_MSC, PROTOCORE_ERP_RORG_ADT,
-                                    PROTOCORE_ERP_RORG_UTE};
+    static const embed_u8 PAYLOAD[4] = {0xAA, 0xBB, 0xCC, 0xDD};
+    static const embed_u8 RORGS[] = {PROTOCORE_ERP_RORG_RPS, PROTOCORE_ERP_RORG_1BS, PROTOCORE_ERP_RORG_4BS,
+                                     PROTOCORE_ERP_RORG_VLD, PROTOCORE_ERP_RORG_MSC, PROTOCORE_ERP_RORG_ADT,
+                                     PROTOCORE_ERP_RORG_UTE};
     for (embed_word i = 0; i < sizeof(RORGS); i++)
     {
-        for (uint8_t plen = 0; plen <= 4; plen++)
+        for (embed_u8 plen = 0; plen <= 4; plen++)
         {
-            uint8_t out[16];
-            uint16_t enocean_u16 =
+            embed_u8 out[16];
+            embed_u16 enocean_u16 =
                 Enocean.erp1_build(enocean_work, out, sizeof(out), RORGS[i], PAYLOAD, plen, 0xFEDCBA98u, 0x30);
-            const uint16_t n = enocean_u16;
-            TEST_ASSERT_EQUAL_UINT16((uint16_t)(1 + plen + 5), n);
+            const embed_u16 n = enocean_u16;
+            TEST_ASSERT_EQUAL_UINT16((embed_u16)(1 + plen + 5), n);
 
             protocore_erp1 e;
             embed_bool enocean_ok = Enocean.erp1_parse(enocean_work, out, n, &e);
@@ -316,20 +318,20 @@ void test_erp1_round_trip(void)
 // after the buffer.
 void test_erp1_fails_closed(void)
 {
-    static const uint8_t FIVE[5] = {0xF6, 0x00, 0x29, 0x26, 0x8C};
+    static const embed_u8 FIVE[5] = {0xF6, 0x00, 0x29, 0x26, 0x8C};
     protocore_erp1 e;
     embed_bool enocean_ok = Enocean.erp1_parse(enocean_work, FIVE, sizeof(FIVE), &e);
     TEST_ASSERT_FALSE(enocean_ok);
-    enocean_ok = Enocean.erp1_parse(enocean_work, NULL, 6, &e);
+    enocean_ok = Enocean.erp1_parse(enocean_work, EMBED_NULL, 6, &e);
     TEST_ASSERT_FALSE(enocean_ok);
-    enocean_ok = Enocean.erp1_parse(enocean_work, FIVE, 6, NULL);
+    enocean_ok = Enocean.erp1_parse(enocean_work, FIVE, 6, EMBED_NULL);
     TEST_ASSERT_FALSE(enocean_ok);
 
-    static const uint8_t PAYLOAD[4] = {1, 2, 3, 4};
-    uint8_t out[16];
-    uint16_t enocean_u16 = Enocean.erp1_build(enocean_work, NULL, sizeof(out), 0xF6, PAYLOAD, 4, 1, 0);
+    static const embed_u8 PAYLOAD[4] = {1, 2, 3, 4};
+    embed_u8 out[16];
+    embed_u16 enocean_u16 = Enocean.erp1_build(enocean_work, EMBED_NULL, sizeof(out), 0xF6, PAYLOAD, 4, 1, 0);
     TEST_ASSERT_EQUAL_UINT16(0, enocean_u16);
-    enocean_u16 = Enocean.erp1_build(enocean_work, out, sizeof(out), 0xF6, NULL, 4, 1, 0);
+    enocean_u16 = Enocean.erp1_build(enocean_work, out, sizeof(out), 0xF6, EMBED_NULL, 4, 1, 0);
     TEST_ASSERT_EQUAL_UINT16(0, enocean_u16); // length, no payload
     enocean_u16 = Enocean.erp1_build(enocean_work, out, 9, 0xF6, PAYLOAD, 4, 1, 0);
     TEST_ASSERT_EQUAL_UINT16(0, enocean_u16); // needs 10
@@ -341,15 +343,15 @@ void test_erp1_fails_closed(void)
 // radio telegram, wrap it, frame it back out and decode it again.
 void test_erp1_inside_an_esp3_packet(void)
 {
-    static const uint8_t PAYLOAD[1] = {0x50};
-    uint8_t erp1[16];
-    uint16_t enocean_u16 =
+    static const embed_u8 PAYLOAD[1] = {0x50};
+    embed_u8 erp1[16];
+    embed_u16 enocean_u16 =
         Enocean.erp1_build(enocean_work, erp1, sizeof(erp1), PROTOCORE_ERP_RORG_RPS, PAYLOAD, 1, 0x0029268Cu, 0x30);
-    const uint16_t elen = enocean_u16;
+    const embed_u16 elen = enocean_u16;
 
-    uint8_t wire[64];
-    enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, erp1, elen, NULL, 0, wire, sizeof(wire));
-    const uint16_t wlen = enocean_u16;
+    embed_u8 wire[64];
+    enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, erp1, elen, EMBED_NULL, 0, wire, sizeof(wire));
+    const embed_u16 wlen = enocean_u16;
 
     protocore_esp3_packet p;
     int enocean_n = Enocean.esp3_parse(enocean_work, wire, wlen, &p);

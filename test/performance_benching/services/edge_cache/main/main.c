@@ -25,9 +25,9 @@
 #include "server/web/edge_cache/edge_cache/edge_cache.h"
 #include "shared/http_date/http_date.h"
 
-static uint8_t edge_cache_work[16]; // the borrow an entry takes; EdgeCache never reads it
+static embed_u8 edge_cache_work[16]; // the borrow an entry takes; EdgeCache never reads it
 
-static uint8_t tw[4096]; // test-side working bytes for the crypto entry points
+static embed_u8 tw[4096]; // test-side working bytes for the crypto entry points
 
 // Response head fixture (verbatim from test/test_edge_cache/test_edge_cache.cpp's RESP_HEAD).
 static const char *RESP_HEAD = "HTTP/1.1 200 OK\r\n"
@@ -62,7 +62,7 @@ static const char *vary_lookup(void *ctx, const char *name)
             return req_hdrs[i].value;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 void dbench_run(void)
@@ -70,7 +70,7 @@ void dbench_run(void)
     static char hdr_out[64];
     static char key_out[128];
     static char vary_out[128];
-    static uint8_t digest[32];
+    static embed_u8 digest[32];
 
     // Canonical key built once; edge_key_digest is benched over its real length below.
     EdgeCacheV.key_canon_args.method = "GET";
@@ -96,9 +96,9 @@ void dbench_run(void)
     {
         DBENCH_BANNER("edge_cache");
         volatile embed_bool sinkb = EMBED_FALSE;
-        volatile int64_t sink64 = 0;
+        volatile embed_i64 sink64 = 0;
         volatile embed_word sinksz = 0;
-        volatile void *sinkp = NULL;
+        volatile void *sinkp = EMBED_NULL;
 
         EdgeCacheV.header_value_args.hdrs = RESP_HEAD;
         EdgeCacheV.header_value_args.len =
@@ -127,7 +127,7 @@ void dbench_run(void)
         DBENCH_BULK("edge_key_digest (tw,SHA-256)", 2000, key_len, EdgeCache.key_digest(edge_cache_work));
         EdgeCacheV.vary_serialize_args.vary_header = "Accept-Encoding, Accept-Language";
         EdgeCacheV.vary_serialize_args.lookup = vary_lookup;
-        EdgeCacheV.vary_serialize_args.ctx = NULL;
+        EdgeCacheV.vary_serialize_args.ctx = EMBED_NULL;
         EdgeCacheV.vary_serialize_args.out = vary_out;
         EdgeCacheV.vary_serialize_args.out_cap = sizeof(vary_out);
         DBENCH_OP("EdgeCache.vary_serialize", 50000,

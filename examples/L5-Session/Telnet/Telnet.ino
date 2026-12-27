@@ -43,7 +43,7 @@ static const mmgr_field REPLY_HEAP[] = {
 static const mmgr_field REPLY_UPTIME[] = {{MMGR_FK_LIT, 0, 8, "uptime: "}, MMGR_U32, {MMGR_FK_LIT, 0, 5, " ms\r\n"}, MMGR_END};
 static const mmgr_field REPLY_ECHO[] = {{MMGR_FK_LIT, 0, 6, "echo: "}, MMGR_STR, {MMGR_FK_LIT, 0, 2, "\r\n"}, MMGR_END};
 
-void on_command(const char *line, uint8_t conn_id)
+void on_command(const char *line, embed_u8 conn_id)
 {
     (void)conn_id;
     if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("help"), .ci = EMBED_FALSE)) == 0)
@@ -53,7 +53,7 @@ void on_command(const char *line, uint8_t conn_id)
     }
     else if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("heap"), .ci = EMBED_FALSE)) == 0)
     {
-        const mmgr_fval heap[] = {MMGR_VU32((uint32_t)ESP.getFreeHeap())};
+        const mmgr_fval heap[] = {MMGR_VU32((embed_u32)ESP.getFreeHeap())};
         TelnetV.out.spec = REPLY_HEAP;
         TelnetV.out.val = heap;
         TelnetV.out.nv = 1;
@@ -61,7 +61,7 @@ void on_command(const char *line, uint8_t conn_id)
     }
     else if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("uptime"), .ci = EMBED_FALSE)) == 0)
     {
-        const mmgr_fval uptime[] = {MMGR_VU32((uint32_t)millis())};
+        const mmgr_fval uptime[] = {MMGR_VU32((embed_u32)millis())};
         TelnetV.out.spec = REPLY_UPTIME;
         TelnetV.out.val = uptime;
         TelnetV.out.nv = 1;
@@ -96,7 +96,7 @@ void setup()
     TelnetV.cb = on_command;
     Telnet.on_command(protocore_telnet_span());
 
-    begin_http(80, NULL); // also start HTTP (begin() activates all listeners)
+    begin_http(80, EMBED_NULL); // also start HTTP (begin() activates all listeners)
     Serial.println("Telnet on port 23 (try: telnet <ip>)");
 }
 

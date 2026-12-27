@@ -21,14 +21,14 @@
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
 #include "services/iot/cloudevents/cloudevents.h"
 
-static uint8_t cloudevents_work[16]; // the borrow an entry takes; CloudEvents never reads it
+static embed_u8 cloudevents_work[16]; // the borrow an entry takes; CloudEvents never reads it
 
-static void feed_request(uint8_t slot, const char *raw)
+static void feed_request(embed_u8 slot, const char *raw)
 {
     HttpParser.reset(protocore_http_parser_span(), &http_pool[slot]);
     for (const char *p = raw; *p; p++)
     {
-        HttpParser.feed(protocore_http_parser_span(), &http_pool[slot], (uint8_t)*p);
+        HttpParser.feed(protocore_http_parser_span(), &http_pool[slot], (embed_u8)*p);
     }
 }
 
@@ -55,10 +55,10 @@ void dbench_run(void)
         CloudEventsV.attr.id = "1001";
         CloudEventsV.attr.source = "/devices/esp32-1";
         CloudEventsV.attr.type = "com.example.sensor.reading";
-        CloudEventsV.attr.subject = NULL;
-        CloudEventsV.attr.datacontenttype = NULL;
-        CloudEventsV.data.json = NULL;
-        CloudEventsV.data.str = NULL;
+        CloudEventsV.attr.subject = EMBED_NULL;
+        CloudEventsV.attr.datacontenttype = EMBED_NULL;
+        CloudEventsV.data.json = EMBED_NULL;
+        CloudEventsV.data.str = EMBED_NULL;
         DBENCH_OP("CloudEvents.build_structured min", 50000, CloudEvents.build_structured(cloudevents_work);
                   sink += CloudEventsV.n);
 
@@ -71,9 +71,9 @@ void dbench_run(void)
 
         // Event carrying a plain string as data (JSON-escaped).
         CloudEventsV.attr.id = "8";
-        CloudEventsV.attr.subject = NULL;
+        CloudEventsV.attr.subject = EMBED_NULL;
         CloudEventsV.attr.datacontenttype = "text/plain";
-        CloudEventsV.data.json = NULL;
+        CloudEventsV.data.json = EMBED_NULL;
         CloudEventsV.data.str = "hi \"there\"";
         DBENCH_OP("CloudEvents.build_structured str-data", 50000, CloudEvents.build_structured(cloudevents_work);
                   sink += CloudEventsV.n);

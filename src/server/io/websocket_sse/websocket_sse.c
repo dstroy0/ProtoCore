@@ -51,7 +51,7 @@ static const char WS_MAGIC[] = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
  * RFC 6455 sec 4.2.2: the value is a SHA-1 digest in base64. The digest is over the client key and a fixed GUID. @p out
  * needs 29 bytes, for 28 characters and the NUL.
  */
-static embed_bool ws_accept_key(const uint8_t *work, const char *client_key, char *out)
+static embed_bool ws_accept_key(const embed_u8 *work, const char *client_key, char *out)
 {
     embed_word key_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = client_key, .cap = WS_MAX_KEY_LEN + 1);
     if (key_len > WS_MAX_KEY_LEN)
@@ -60,7 +60,7 @@ static embed_bool ws_accept_key(const uint8_t *work, const char *client_key, cha
         return EMBED_FALSE;
     }
     // RFC 6455 4.2.1: the Sec-WebSocket-Key must base64-decode to exactly 16 bytes.
-    uint8_t raw[24];
+    embed_u8 raw[24];
     Base64V.decode_args.src = client_key;
     Base64V.decode_args.dst = raw;
     Base64V.decode_args.dst_cap = sizeof(raw);
@@ -76,8 +76,8 @@ static embed_bool ws_accept_key(const uint8_t *work, const char *client_key, cha
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = concat + key_len, .src = WS_MAGIC, .bytes = magic_len);
 
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg,
-                             .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_SHA1_WORK_BYTES,
-                                                                                             protocore_secure_owner()),
+                             .buf = (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_SHA1_WORK_BYTES,
+                                                                                              protocore_secure_owner()),
                              .cap = IDEMIP_SHA1_WORK_BYTES);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = w))
     {
@@ -85,7 +85,7 @@ static embed_bool ws_accept_key(const uint8_t *work, const char *client_key, cha
         return EMBED_FALSE;
     }
     sha1.begin(w.buf);
-    sha1.take(w.buf, (const uint8_t *)concat, key_len + magic_len); // the octets of the text
+    sha1.take(w.buf, (const embed_u8 *)concat, key_len + magic_len); // the octets of the text
     Base64V.encode_args.src = sha1.finish(w.buf);
     Base64V.encode_args.src_len = IDEMIP_SHA1_LEN;
     Base64V.encode_args.dst = out;
@@ -103,7 +103,7 @@ static embed_bool ws_accept_key(const uint8_t *work, const char *client_key, cha
  */
 // RFC 6455 sec 4.4: "If the server doesn't support the requested version, it MUST respond with a
 // |Sec-WebSocket-Version| header field"
-void ws_send_version_required(uint8_t slot_id)
+void ws_send_version_required(embed_u8 slot_id)
 {
     if (protocore_resp_needs_http11(slot_id) || !protocore_resp_open(slot_id))
     {
@@ -160,7 +160,7 @@ static embed_bool has_deflate_offer(const char *offers)
 /**
  * @brief Send the HTTP 101 Switching Protocols answer, and give the connection to the frame parser.
  */
-int ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id)
+int ws_do_upgrade(const embed_u8 *work, embed_u8 slot_id, const HttpReq *req, embed_u8 route_id)
 {
     const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Sec-WebSocket-Key");
     const char *client_key = http_parser_text;
@@ -197,7 +197,7 @@ int ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint
     WsV.slot = slot_id;
     WsV.id = route_id;
     Ws.alloc(protocore_ws_span());
-    if (WsV.found == NULL)
+    if (WsV.found == EMBED_NULL)
     {
         return 503;
     }
@@ -255,7 +255,7 @@ int ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint
 /**
  * @brief Send the header fields of an event stream, and give the connection to the stream.
  */
-embed_bool protocore_sse_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id)
+embed_bool protocore_sse_do_upgrade(const embed_u8 *work, embed_u8 slot_id, const HttpReq *req, embed_u8 route_id)
 {
     (void)work;
     // An event stream takes its connection until the end. An HTTP/2 or HTTP/3 connection has one request at a time, and
@@ -276,7 +276,7 @@ embed_bool protocore_sse_do_upgrade(const uint8_t *work, uint8_t slot_id, const 
     SseV.slot = slot_id;
     SseV.route.path = req->path;
     Sse.alloc(protocore_sse_span());
-    if (SseV.conn == NULL)
+    if (SseV.conn == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -308,7 +308,7 @@ embed_bool protocore_sse_do_upgrade(const uint8_t *work, uint8_t slot_id, const 
 
 #if PROTOCORE_ENABLE_WEBSOCKET
 // RFC 6455 sec 5.5.1: "The application MUST NOT send any more data frames after sending a Close frame."
-void ws_send_text(uint8_t ws_id, const char *text)
+void ws_send_text(embed_u8 ws_id, const char *text)
 {
     if (ws_id >= MAX_WS_CONNS || !ws_pool[ws_id].active)
     {
@@ -319,10 +319,10 @@ void ws_send_text(uint8_t ws_id, const char *text)
     {
         return;
     }
-    uint16_t len = (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 0xFFFF);
+    embed_u16 len = (embed_u16)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 0xFFFF);
     WsV.conn = ws;
     WsV.frame.opcode = WS_OP_TEXT;
-    WsV.frame.payload = (const uint8_t *)text;
+    WsV.frame.payload = (const embed_u8 *)text;
     WsV.frame.len = len;
     Ws.send_frame(protocore_ws_span());
     if (WsV.ok)
@@ -339,7 +339,7 @@ void ws_send_text(uint8_t ws_id, const char *text)
 }
 
 // RFC 6455 sec 5.5.1: "The application MUST NOT send any more data frames after sending a Close frame."
-void ws_send_binary(uint8_t ws_id, const uint8_t *data, uint16_t len)
+void ws_send_binary(embed_u8 ws_id, const embed_u8 *data, embed_u16 len)
 {
     if (ws_id >= MAX_WS_CONNS || !ws_pool[ws_id].active)
     {
@@ -368,7 +368,7 @@ void ws_send_binary(uint8_t ws_id, const uint8_t *data, uint16_t len)
     }
 }
 
-void ws_disconnect(uint8_t ws_id)
+void ws_disconnect(embed_u8 ws_id)
 {
     if (ws_id >= MAX_WS_CONNS || !ws_pool[ws_id].active)
     {
@@ -398,7 +398,7 @@ void ws_disconnect(uint8_t ws_id)
 // ---------------------------------------------------------------------------
 
 #if PROTOCORE_ENABLE_SSE
-void protocore_sse_send(uint8_t protocore_sse_id, const char *data, const char *event, const char *id)
+void protocore_sse_send(embed_u8 protocore_sse_id, const char *data, const char *event, const char *id)
 {
     if (protocore_sse_id >= MAX_SSE_CONNS || !protocore_sse_pool[protocore_sse_id].active)
     {

@@ -28,15 +28,15 @@ void dbench_run(void)
 {
     // A plausible, spec-conformant client request (byte layout straight from
     // test/test_ntp_server: LI=0, VN=4, Mode=3 client, poll=6, transmit stamp 0xDEADBEEF.12345678).
-    static const uint8_t req[PROTOCORE_NTP_PACKET_LEN] = {
+    static const embed_u8 req[PROTOCORE_NTP_PACKET_LEN] = {
         0x23, 0x00, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xDE, 0xAD, 0xBE, 0xEF, 0x12, 0x34, 0x56, 0x78};
     // Arbitrary NTP time / half-second fraction (same literals the host test uses).
-    static const uint32_t secs = 0xE6C50000u;
-    static const uint32_t frac = 0x80000000u;
-    static uint8_t out[PROTOCORE_NTP_PACKET_LEN];
-    uint8_t *work = protocore_ntp_server_span();
+    static const embed_u32 secs = 0xE6C50000u;
+    static const embed_u32 frac = 0x80000000u;
+    static embed_u8 out[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 *work = protocore_ntp_server_span();
 
     for (;;)
     {

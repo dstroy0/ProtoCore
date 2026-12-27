@@ -21,7 +21,7 @@
 
 #include <unity.h>
 
-static uint8_t scp_work[16]; // the borrow an entry takes; Scp never reads it
+static embed_u8 scp_work[16]; // the borrow an entry takes; Scp never reads it
 
 void setUp(void)
 {
@@ -37,7 +37,7 @@ static ScpMode parse_cmd(const char *cmd, char *path, embed_word cap)
     return scp_value;
 }
 
-static embed_bool parse_cline(const char *line, uint32_t *mode, uint64_t *size, char *name, embed_word cap)
+static embed_bool parse_cline(const char *line, embed_u32 *mode, embed_u64 *size, char *name, embed_word cap)
 {
     embed_bool scp_ok =
         Scp.parse_cline(scp_work, line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX),
@@ -59,8 +59,8 @@ static embed_bool parse_cline(const char *line, uint32_t *mode, uint64_t *size, 
 // the four digits back from the numbers.
 void test_mode_is_the_posix_permission_word_in_octal(void)
 {
-    uint32_t mode = 0;
-    uint64_t size = 0;
+    embed_u32 mode = 0;
+    embed_u64 size = 0;
     char name[64];
 
     TEST_ASSERT_TRUE(parse_cline("C0644 0 f\n", &mode, &size, name, sizeof(name)));
@@ -90,8 +90,8 @@ void test_mode_is_the_posix_permission_word_in_octal(void)
 // than stop early and read the rest of the line as the size.
 void test_mode_rejects_non_octal_digits(void)
 {
-    uint32_t mode = 0;
-    uint64_t size = 0;
+    embed_u32 mode = 0;
+    embed_u64 size = 0;
     char name[64];
     TEST_ASSERT_FALSE(parse_cline("C0648 10 n\n", &mode, &size, name, sizeof(name)));
     TEST_ASSERT_FALSE(parse_cline("C0649 10 n\n", &mode, &size, name, sizeof(name)));
@@ -105,8 +105,8 @@ void test_control_line_round_trip(void)
 {
     struct
     {
-        uint32_t mode;
-        uint64_t size;
+        embed_u32 mode;
+        embed_u64 size;
         const char *name;
         const char *line;
     } static const CASES[] = {
@@ -125,8 +125,8 @@ void test_control_line_round_trip(void)
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i].line), .cap = MMGR_CARCER_MAX), n);
         TEST_ASSERT_EQUAL_STRING(CASES[i].line, out);
 
-        uint32_t mode = 0;
-        uint64_t size = 0;
+        embed_u32 mode = 0;
+        embed_u64 size = 0;
         char name[32];
         embed_bool scp_ok = Scp.parse_cline(scp_work, out, n, &mode, &size, name, sizeof(name));
         TEST_ASSERT_TRUE(scp_ok);
@@ -157,8 +157,8 @@ void test_build_masks_the_file_type_bits(void)
 // read as a file.
 void test_only_c_records_are_file_records(void)
 {
-    uint32_t mode = 0;
-    uint64_t size = 0;
+    embed_u32 mode = 0;
+    embed_u64 size = 0;
     char name[64];
     TEST_ASSERT_FALSE(parse_cline("D0755 0 dir\n", &mode, &size, name, sizeof(name)));
     TEST_ASSERT_FALSE(parse_cline("E\n", &mode, &size, name, sizeof(name)));
@@ -170,8 +170,8 @@ void test_only_c_records_are_file_records(void)
 // memory: the parser only accepts a line whose every field is terminated by its own separator.
 void test_truncated_records_are_refused(void)
 {
-    uint32_t mode = 0;
-    uint64_t size = 0;
+    embed_u32 mode = 0;
+    embed_u64 size = 0;
     char name[64];
     TEST_ASSERT_FALSE(parse_cline("C0644", &mode, &size, name, sizeof(name)));      // ends in the mode
     TEST_ASSERT_FALSE(parse_cline("C0644 ", &mode, &size, name, sizeof(name)));     // no size
@@ -180,7 +180,7 @@ void test_truncated_records_are_refused(void)
     TEST_ASSERT_FALSE(parse_cline("C0644 10 \n", &mode, &size, name, sizeof(name)));
     TEST_ASSERT_FALSE(parse_cline("C0644 12x name\n", &mode, &size, name, sizeof(name))); // junk in the size
     TEST_ASSERT_FALSE(parse_cline("C0644  10 n\n", &mode, &size, name, sizeof(name)));    // two separators
-    embed_bool scp_ok = Scp.parse_cline(scp_work, NULL, 12, &mode, &size, name, sizeof(name));
+    embed_bool scp_ok = Scp.parse_cline(scp_work, EMBED_NULL, 12, &mode, &size, name, sizeof(name));
     TEST_ASSERT_FALSE(scp_ok);
     scp_ok = Scp.parse_cline(scp_work, "C0644 1 x", 0, &mode, &size, name, sizeof(name));
     TEST_ASSERT_FALSE(scp_ok);
@@ -190,8 +190,8 @@ void test_truncated_records_are_refused(void)
 // without it parses the same way.
 void test_name_ends_at_the_newline_or_the_length(void)
 {
-    uint32_t mode = 0;
-    uint64_t size = 0;
+    embed_u32 mode = 0;
+    embed_u64 size = 0;
     char name[64];
 
     TEST_ASSERT_TRUE(parse_cline("C0644 7 a b c\n", &mode, &size, name, sizeof(name)));
@@ -212,10 +212,10 @@ void test_name_ends_at_the_newline_or_the_length(void)
 // different file, and the receiver would create it.
 void test_name_too_long_is_refused_not_truncated(void)
 {
-    uint32_t mode = 0;
-    uint64_t size = 0;
+    embed_u32 mode = 0;
+    embed_u64 size = 0;
     char small[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)('Z'), .bytes = (sizeof(small)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('Z'), .bytes = (sizeof(small)));
     TEST_ASSERT_FALSE(parse_cline("C0644 10 longname\n", &mode, &size, small, sizeof(small)));
     TEST_ASSERT_EQUAL_CHAR('Z', small[0]); // nothing was written
 
@@ -231,7 +231,7 @@ void test_name_too_long_is_refused_not_truncated(void)
 void test_mode_and_size_outputs_are_optional(void)
 {
     char name[64];
-    TEST_ASSERT_TRUE(parse_cline("C0644 10 n\n", NULL, NULL, name, sizeof(name)));
+    TEST_ASSERT_TRUE(parse_cline("C0644 10 n\n", EMBED_NULL, EMBED_NULL, name, sizeof(name)));
     TEST_ASSERT_EQUAL_STRING("n", name);
 }
 
@@ -240,7 +240,7 @@ void test_mode_and_size_outputs_are_optional(void)
 void test_build_refuses_a_short_buffer(void)
 {
     char tiny[6];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (tiny), .val = (uint8_t)('Z'), .bytes = (sizeof(tiny)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (tiny), .val = (embed_u8)('Z'), .bytes = (sizeof(tiny)));
     embed_word scp_n = Scp.build_cline(scp_work, 0644, 1234, "part.nc", tiny, sizeof(tiny));
     TEST_ASSERT_EQUAL_size_t(0, scp_n);
 
@@ -307,7 +307,7 @@ void test_command_tokenizing(void)
 void test_path_too_long_is_refused(void)
 {
     char small[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)('Z'), .bytes = (sizeof(small)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('Z'), .bytes = (sizeof(small)));
     TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, parse_cmd("scp -t /long/path", small, sizeof(small)));
     TEST_ASSERT_EQUAL_CHAR('Z', small[0]);
 
@@ -320,9 +320,9 @@ void test_path_too_long_is_refused(void)
 void test_command_null_arguments_are_refused(void)
 {
     char path[128];
-    ScpMode scp_value = Scp.parse_cmd(scp_work, NULL, 9, path, sizeof(path));
+    ScpMode scp_value = Scp.parse_cmd(scp_work, EMBED_NULL, 9, path, sizeof(path));
     TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, scp_value);
-    scp_value = Scp.parse_cmd(scp_work, "scp -t /x", 9, NULL, sizeof(path));
+    scp_value = Scp.parse_cmd(scp_work, "scp -t /x", 9, EMBED_NULL, sizeof(path));
     TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, scp_value);
     scp_value = Scp.parse_cmd(scp_work, "scp -t /x", 9, path, 0);
     TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, scp_value);

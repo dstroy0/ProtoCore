@@ -35,48 +35,48 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed UBX frame. @p payload aliases the caller's / stream's buffer (@p len octets). */
 typedef struct
 {
-    uint8_t cls;            ///< message class
-    uint8_t id;             ///< message id
-    uint16_t len;           ///< payload length
-    const uint8_t *payload; ///< payload (len octets); references an external buffer
+    embed_u8 cls;            ///< message class
+    embed_u8 id;             ///< message id
+    embed_u16 len;           ///< payload length
+    const embed_u8 *payload; ///< payload (len octets); references an external buffer
 } protocore_ubx;
 
 /**
  * @brief 8-bit Fletcher checksum over @p body (the class..payload-end span - everything the frame
  * checksums). Writes @p ck_a / @p ck_b.
  */
-void protocore_ubx_checksum(const uint8_t *body, embed_word len, uint8_t *ck_a, uint8_t *ck_b);
+void protocore_ubx_checksum(const embed_u8 *body, embed_word len, embed_u8 *ck_a, embed_u8 *ck_b);
 
 /**
  * @brief Build a UBX frame into @p buf: `B5 62 cls id len(LE) payload CK_A CK_B`.
- * @return total frame length (8 + @p len) or 0 on overflow / bad args (@p payload may be NULL
+ * @return total frame length (8 + @p len) or 0 on overflow / bad args (@p payload may be EMBED_NULL
  *         only when @p len is 0).
  */
-embed_word protocore_ubx_build(uint8_t *buf, embed_word cap, uint8_t cls, uint8_t id, const uint8_t *payload,
-                               uint16_t len);
+embed_word protocore_ubx_build(embed_u8 *buf, embed_word cap, embed_u8 cls, embed_u8 id, const embed_u8 *payload,
+                               embed_u16 len);
 
 /** @brief Build a zero-length poll request for (@p cls, @p id) - how UBX asks for a message. */
-embed_word protocore_ubx_build_poll(uint8_t *buf, embed_word cap, uint8_t cls, uint8_t id);
+embed_word protocore_ubx_build_poll(embed_u8 *buf, embed_word cap, embed_u8 cls, embed_u8 id);
 
 /**
  * @brief Parse exactly one complete UBX frame at the front of @p s. Validates the sync chars, the
  * declared length against @p len, and the checksum; fills @p out (payload aliases @p s). Returns
  * false on a short / malformed / bad-checksum frame.
  */
-embed_bool protocore_ubx_parse(const uint8_t *s, embed_word len, protocore_ubx *out);
+embed_bool protocore_ubx_parse(const embed_u8 *s, embed_word len, protocore_ubx *out);
 
 /**
  * @brief ACK helper. Returns 1 for UBX-ACK-ACK, 0 for UBX-ACK-NAK, -1 if @p m is not an ACK frame.
  * When it is an ACK, writes the acknowledged class/id (the payload's two octets) to @p acked_cls /
  * @p acked_id.
  */
-int protocore_ubx_ack(const protocore_ubx *m, uint8_t *acked_cls, uint8_t *acked_id);
+int protocore_ubx_ack(const protocore_ubx *m, embed_u8 *acked_cls, embed_u8 *acked_id);
 
 /** @brief Little-endian readers for a payload at byte offset @p off (caller bounds-checks @p off). */
-uint16_t protocore_ubx_u16(const uint8_t *p, embed_word off);
-uint32_t protocore_ubx_u32(const uint8_t *p, embed_word off);
-int16_t protocore_ubx_i16(const uint8_t *p, embed_word off);
-int32_t protocore_ubx_i32(const uint8_t *p, embed_word off);
+embed_u16 protocore_ubx_u16(const embed_u8 *p, embed_word off);
+embed_u32 protocore_ubx_u32(const embed_u8 *p, embed_word off);
+embed_i16 protocore_ubx_i16(const embed_u8 *p, embed_word off);
+embed_i32 protocore_ubx_i32(const embed_u8 *p, embed_word off);
 
 // -- NAV-PVT: the u-blox all-in-one navigation solution (position / velocity / time) --
 
@@ -100,33 +100,33 @@ enum protocore_ubx_fix_type
 typedef struct // NOSONAR(cpp:S1820): UBX-NAV-PVT is one fixed protocol message. Its ~30 fields mirror the
                // wire layout. Thus splitting the struct would be artificial, not clearer
 {
-    uint32_t itow_ms;      ///< GPS time of week of the solution (ms)
-    uint16_t year;         ///< UTC year
-    uint8_t month;         ///< UTC month (1..12)
-    uint8_t day;           ///< UTC day (1..31)
-    uint8_t hour;          ///< UTC hour (0..23)
-    uint8_t minute;        ///< UTC minute (0..59)
-    uint8_t second;        ///< UTC second (0..60)
-    uint8_t valid;         ///< validity flags (validDate / validTime / fullyResolved / validMag)
-    int32_t nano;          ///< fraction of second, -1e9..1e9 (ns)
-    uint32_t time_acc_ns;  ///< time accuracy estimate (ns)
-    uint8_t fix_type;      ///< @ref protocore_ubx_fix_type
-    uint8_t flags;         ///< fix status flags (bit 0 = @ref PROTOCORE_UBX_PVT_FIX_OK)
-    uint8_t num_sv;        ///< number of satellites used in the solution
-    int32_t lon_1e7;       ///< longitude (1e-7 deg)
-    int32_t lat_1e7;       ///< latitude (1e-7 deg)
-    int32_t height_mm;     ///< height above the ellipsoid (mm)
-    int32_t hmsl_mm;       ///< height above mean sea level (mm)
-    uint32_t h_acc_mm;     ///< horizontal accuracy estimate (mm)
-    uint32_t v_acc_mm;     ///< vertical accuracy estimate (mm)
-    int32_t vel_n_mm_s;    ///< NED north velocity (mm/s)
-    int32_t vel_e_mm_s;    ///< NED east velocity (mm/s)
-    int32_t vel_d_mm_s;    ///< NED down velocity (mm/s)
-    int32_t gspeed_mm_s;   ///< 2-D ground speed (mm/s)
-    int32_t head_mot_1e5;  ///< heading of motion (1e-5 deg)
-    uint32_t s_acc_mm_s;   ///< speed accuracy estimate (mm/s)
-    uint32_t head_acc_1e5; ///< heading accuracy estimate (1e-5 deg)
-    uint16_t pdop_1e2;     ///< position DOP (0.01)
+    embed_u32 itow_ms;      ///< GPS time of week of the solution (ms)
+    embed_u16 year;         ///< UTC year
+    embed_u8 month;         ///< UTC month (1..12)
+    embed_u8 day;           ///< UTC day (1..31)
+    embed_u8 hour;          ///< UTC hour (0..23)
+    embed_u8 minute;        ///< UTC minute (0..59)
+    embed_u8 second;        ///< UTC second (0..60)
+    embed_u8 valid;         ///< validity flags (validDate / validTime / fullyResolved / validMag)
+    embed_i32 nano;         ///< fraction of second, -1e9..1e9 (ns)
+    embed_u32 time_acc_ns;  ///< time accuracy estimate (ns)
+    embed_u8 fix_type;      ///< @ref protocore_ubx_fix_type
+    embed_u8 flags;         ///< fix status flags (bit 0 = @ref PROTOCORE_UBX_PVT_FIX_OK)
+    embed_u8 num_sv;        ///< number of satellites used in the solution
+    embed_i32 lon_1e7;      ///< longitude (1e-7 deg)
+    embed_i32 lat_1e7;      ///< latitude (1e-7 deg)
+    embed_i32 height_mm;    ///< height above the ellipsoid (mm)
+    embed_i32 hmsl_mm;      ///< height above mean sea level (mm)
+    embed_u32 h_acc_mm;     ///< horizontal accuracy estimate (mm)
+    embed_u32 v_acc_mm;     ///< vertical accuracy estimate (mm)
+    embed_i32 vel_n_mm_s;   ///< NED north velocity (mm/s)
+    embed_i32 vel_e_mm_s;   ///< NED east velocity (mm/s)
+    embed_i32 vel_d_mm_s;   ///< NED down velocity (mm/s)
+    embed_i32 gspeed_mm_s;  ///< 2-D ground speed (mm/s)
+    embed_i32 head_mot_1e5; ///< heading of motion (1e-5 deg)
+    embed_u32 s_acc_mm_s;   ///< speed accuracy estimate (mm/s)
+    embed_u32 head_acc_1e5; ///< heading accuracy estimate (1e-5 deg)
+    embed_u16 pdop_1e2;     ///< position DOP (0.01)
 } protocore_ubx_nav_pvt;
 
 /**
@@ -147,21 +147,21 @@ embed_bool protocore_ubx_parse_nav_pvt(const protocore_ubx *m, protocore_ubx_nav
 /** @brief NAV-SAT fixed header. */
 typedef struct
 {
-    uint32_t itow_ms; ///< GPS time of week (ms)
-    uint8_t version;  ///< message version (1)
-    uint8_t num_svs;  ///< number of satellite blocks that follow
+    embed_u32 itow_ms; ///< GPS time of week (ms)
+    embed_u8 version;  ///< message version (1)
+    embed_u8 num_svs;  ///< number of satellite blocks that follow
 } protocore_ubx_nav_sat_hdr;
 
 /** @brief One NAV-SAT satellite block. */
 typedef struct
 {
-    uint8_t gnss_id;    ///< GNSS identifier (0 GPS, 2 Galileo, 3 BeiDou, 5 QZSS, 6 GLONASS, ...)
-    uint8_t sv_id;      ///< satellite identifier within the GNSS
-    uint8_t cno_dbhz;   ///< carrier-to-noise density ratio (dB-Hz)
-    int8_t elev_deg;    ///< elevation (deg, -90..90; out of range if unknown)
-    int16_t azim_deg;   ///< azimuth (deg, 0..360)
-    int16_t pr_res_01m; ///< pseudorange residual (0.1 m)
-    uint32_t
+    embed_u8 gnss_id;     ///< GNSS identifier (0 GPS, 2 Galileo, 3 BeiDou, 5 QZSS, 6 GLONASS, ...)
+    embed_u8 sv_id;       ///< satellite identifier within the GNSS
+    embed_u8 cno_dbhz;    ///< carrier-to-noise density ratio (dB-Hz)
+    embed_i8 elev_deg;    ///< elevation (deg, -90..90; out of range if unknown)
+    embed_i16 azim_deg;   ///< azimuth (deg, 0..360)
+    embed_i16 pr_res_01m; ///< pseudorange residual (0.1 m)
+    embed_u32
         flags; ///< bitfield: quality (@ref PROTOCORE_UBX_SAT_QUALITY_MASK), used (@ref PROTOCORE_UBX_SAT_USED), ...
 } protocore_ubx_sat;
 
@@ -176,7 +176,7 @@ embed_bool protocore_ubx_parse_nav_sat(const protocore_ubx *m, protocore_ubx_nav
  * @brief Decode satellite block @p index (0-based) from a NAV-SAT frame into @p out.
  * @return true on success, false if @p index is out of range or @p m is not a valid NAV-SAT frame.
  */
-embed_bool protocore_ubx_nav_sat_get(const protocore_ubx *m, uint8_t index, protocore_ubx_sat *out);
+embed_bool protocore_ubx_nav_sat_get(const protocore_ubx *m, embed_u8 index, protocore_ubx_sat *out);
 
 // -- NAV-TIMEUTC: the validated UTC time solution (for a GNSS time source) --
 
@@ -189,17 +189,17 @@ embed_bool protocore_ubx_nav_sat_get(const protocore_ubx *m, uint8_t index, prot
 /** @brief Decoded UBX-NAV-TIMEUTC payload. */
 typedef struct
 {
-    uint32_t itow_ms;     ///< GPS time of week (ms)
-    uint32_t time_acc_ns; ///< time accuracy estimate (ns)
-    int32_t nano;         ///< fraction of second, -1e9..1e9 (ns)
-    uint16_t year;        ///< UTC year (1999..2099)
-    uint8_t month;        ///< UTC month (1..12)
-    uint8_t day;          ///< UTC day (1..31)
-    uint8_t hour;         ///< UTC hour (0..23)
-    uint8_t minute;       ///< UTC minute (0..59)
-    uint8_t second;       ///< UTC second (0..60)
-    uint8_t valid;        ///< validity flags (@ref PROTOCORE_UBX_TIMEUTC_VALID_TOW / _WKN / _UTC + utcStandard)
-    embed_bool utc_valid; ///< convenience: the UTC-valid bit is set (leap seconds resolved)
+    embed_u32 itow_ms;     ///< GPS time of week (ms)
+    embed_u32 time_acc_ns; ///< time accuracy estimate (ns)
+    embed_i32 nano;        ///< fraction of second, -1e9..1e9 (ns)
+    embed_u16 year;        ///< UTC year (1999..2099)
+    embed_u8 month;        ///< UTC month (1..12)
+    embed_u8 day;          ///< UTC day (1..31)
+    embed_u8 hour;         ///< UTC hour (0..23)
+    embed_u8 minute;       ///< UTC minute (0..59)
+    embed_u8 second;       ///< UTC second (0..60)
+    embed_u8 valid;        ///< validity flags (@ref PROTOCORE_UBX_TIMEUTC_VALID_TOW / _WKN / _UTC + utcStandard)
+    embed_bool utc_valid;  ///< convenience: the UTC-valid bit is set (leap seconds resolved)
 } protocore_ubx_nav_time_utc;
 
 /**
@@ -223,7 +223,7 @@ embed_bool protocore_ubx_parse_nav_timeutc(const protocore_ubx *m, protocore_ubx
  * This is the short (3-octet) form that targets the port the command arrives on.
  * @return the frame length (11) or 0 on overflow / a null buffer.
  */
-embed_word protocore_ubx_build_cfg_msg(uint8_t *buf, embed_word cap, uint8_t cls, uint8_t id, uint8_t rate);
+embed_word protocore_ubx_build_cfg_msg(embed_u8 *buf, embed_word cap, embed_u8 cls, embed_u8 id, embed_u8 rate);
 
 /**
  * @brief Build a CFG-RATE that sets the measurement + navigation rate.
@@ -234,8 +234,8 @@ embed_word protocore_ubx_build_cfg_msg(uint8_t *buf, embed_word cap, uint8_t cls
  * @param time_ref      the reference the measurements align to (@ref PROTOCORE_UBX_TIME_REF_UTC / _GPS).
  * @return the frame length (14) or 0 on overflow / a null buffer.
  */
-embed_word protocore_ubx_build_cfg_rate(uint8_t *buf, embed_word cap, uint16_t meas_rate_ms, uint16_t nav_rate,
-                                        uint16_t time_ref);
+embed_word protocore_ubx_build_cfg_rate(embed_u8 *buf, embed_word cap, embed_u16 meas_rate_ms, embed_u16 nav_rate,
+                                        embed_u16 time_ref);
 
 /** @brief Result of feeding one byte to the streaming demultiplexer. */
 enum protocore_ubx_feed
@@ -249,16 +249,16 @@ enum protocore_ubx_feed
 /** @brief Streaming demultiplexer state for a mixed NMEA + UBX byte stream. Zero-initialize / init. */
 typedef struct
 {
-    uint8_t state;                          ///< internal parser state
-    uint8_t cls;                            ///< class of the frame in progress
-    uint8_t id;                             ///< id of the frame in progress
-    uint16_t len;                           ///< declared payload length of the frame in progress
-    uint16_t idx;                           ///< payload bytes received so far
-    uint32_t skip;                          ///< bytes left to discard for an over-long frame
-    uint8_t ck_a;                           ///< running checksum A
-    uint8_t ck_b;                           ///< running checksum B
-    uint8_t rx_ck_a;                        ///< received checksum A (awaiting B to compare)
-    uint8_t buf[PROTOCORE_UBX_MAX_PAYLOAD]; ///< payload accumulator
+    embed_u8 state;                          ///< internal parser state
+    embed_u8 cls;                            ///< class of the frame in progress
+    embed_u8 id;                             ///< id of the frame in progress
+    embed_u16 len;                           ///< declared payload length of the frame in progress
+    embed_u16 idx;                           ///< payload bytes received so far
+    embed_u32 skip;                          ///< bytes left to discard for an over-long frame
+    embed_u8 ck_a;                           ///< running checksum A
+    embed_u8 ck_b;                           ///< running checksum B
+    embed_u8 rx_ck_a;                        ///< received checksum A (awaiting B to compare)
+    embed_u8 buf[PROTOCORE_UBX_MAX_PAYLOAD]; ///< payload accumulator
 } protocore_ubx_stream;
 
 /** @brief Reset a demux to the idle (hunting-for-sync) state. */
@@ -270,7 +270,7 @@ void protocore_ubx_stream_init(protocore_ubx_stream *st);
  * non-UBX byte - hand it to your NMEA assembler), PROTOCORE_UBX_OVERFLOW (an over-long frame was skipped),
  * or PROTOCORE_UBX_NONE.
  */
-int protocore_ubx_stream_feed(protocore_ubx_stream *st, uint8_t b, protocore_ubx *out, uint8_t *passthrough);
+int protocore_ubx_stream_feed(protocore_ubx_stream *st, embed_u8 b, protocore_ubx *out, embed_u8 *passthrough);
 
 EMBED_END_DECLS
 

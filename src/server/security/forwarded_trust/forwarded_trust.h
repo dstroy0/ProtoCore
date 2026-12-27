@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -38,7 +38,7 @@ struct protocore_ip;
 typedef struct
 {
     const struct protocore_ip *network;
-    uint8_t prefix_len;
+    embed_u8 prefix_len;
 } ForwardedTrustAddArgs;
 
 /** @brief What add_cidr takes. */
@@ -75,20 +75,20 @@ extern ForwardedTrustVars ForwardedTrustV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const reset)(uint8_t *work);
-    void (*const add)(uint8_t *work);
-    void (*const add_cidr)(uint8_t *work);
-    void (*const contains)(uint8_t *work);
-    void (*const effective_ip)(uint8_t *work);
+    void (*const reset)(embed_u8 *work);
+    void (*const add)(embed_u8 *work);
+    void (*const add_cidr)(embed_u8 *work);
+    void (*const contains)(embed_u8 *work);
+    void (*const effective_ip)(embed_u8 *work);
 } ForwardedTrustNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in ForwardedTrustV, or a region of the borrow at a fixed offset.
-void protocore_forwarded_trust_reset(uint8_t *work);
-void protocore_forwarded_trust_add(uint8_t *work);
-void protocore_forwarded_trust_add_cidr(uint8_t *work);
-void protocore_forwarded_trust_contains(uint8_t *work);
-void protocore_forwarded_trust_effective_ip(uint8_t *work);
+void protocore_forwarded_trust_reset(embed_u8 *work);
+void protocore_forwarded_trust_add(embed_u8 *work);
+void protocore_forwarded_trust_add_cidr(embed_u8 *work);
+void protocore_forwarded_trust_contains(embed_u8 *work);
+void protocore_forwarded_trust_effective_ip(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `ForwardedTrust.reset(work)` resolves to a named
@@ -111,7 +111,7 @@ static const ForwardedTrustNs ForwardedTrust __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_forwarded_trust_span(void);
+embed_u8 *protocore_forwarded_trust_span(void);
 
 EMBED_END_DECLS
 

@@ -15,16 +15,16 @@
 
 // Decode the code point at @p octets, which has @p room octets, into @p point. Gives the octets of its sequence, or 0
 // for octets that RFC 3629 sec 3 does not have as a sequence.
-static embed_word utf8_take(const uint8_t *octets, embed_word room, uint32_t *point)
+static embed_word utf8_take(const embed_u8 *octets, embed_word room, embed_u32 *point)
 {
     // The marks and the lowest value of a sequence with one, two and three continuation octets
     static const struct
     {
-        uint8_t lead_mask;
-        uint8_t mark;
-        uint32_t lowest;
+        embed_u8 lead_mask;
+        embed_u8 mark;
+        embed_u32 lowest;
     } LEADS[] = {{0xE0u, 0xC0u, 0x80u}, {0xF0u, 0xE0u, 0x800u}, {0xF8u, 0xF0u, 0x10000u}};
-    const uint8_t lead = octets[0];
+    const embed_u8 lead = octets[0];
     if (lead < 0x80u)
     {
         *point = lead;
@@ -42,7 +42,7 @@ static embed_word utf8_take(const uint8_t *octets, embed_word room, uint32_t *po
             return 0u; // the end of the run cuts the sequence
         }
         // Explicit cast takes the bits of the lead that the mark does not cover
-        uint32_t value = lead & (uint8_t)~LEADS[form].lead_mask;
+        embed_u32 value = lead & (embed_u8)~LEADS[form].lead_mask;
         for (embed_word at = 1u; at < length; at++)
         {
             if ((octets[at] & 0xC0u) != 0x80u)
@@ -63,14 +63,14 @@ static embed_word utf8_take(const uint8_t *octets, embed_word room, uint32_t *po
 
 // The capital letter of @p point, or @p point itself. In each row, the letters start at first and end at last, step
 // apart. The capital letter is down below each of them.
-static uint32_t utf8_upper(uint32_t point)
+static embed_u32 utf8_upper(embed_u32 point)
 {
     static const struct
     {
-        uint16_t first;
-        uint16_t last;
-        uint8_t step;
-        uint8_t down;
+        embed_u16 first;
+        embed_u16 last;
+        embed_u8 step;
+        embed_u8 down;
     } ROWS[] = {
         {0x61u, 0x7Au, 1u, 0x20u},   {0xE0u, 0xF6u, 1u, 0x20u},   {0xF8u, 0xFEu, 1u, 0x20u},
         {0x101u, 0x12Fu, 2u, 0x1u},  {0x133u, 0x137u, 2u, 0x1u},  {0x13Au, 0x148u, 2u, 0x1u},
@@ -94,23 +94,23 @@ static uint32_t utf8_upper(uint32_t point)
 }
 
 // Write one UTF-16 unit, the low octet first.
-static void utf16_put(uint8_t *out, uint32_t unit)
+static void utf16_put(embed_u8 *out, embed_u32 unit)
 {
-    out[0] = (uint8_t)unit; // Explicit casts keep one octet of the unit each
-    out[1] = (uint8_t)(unit >> 8);
+    out[0] = (embed_u8)unit; // Explicit casts keep one octet of the unit each
+    out[1] = (embed_u8)(unit >> 8);
 }
 
-void protocore_utf8_valid(const uint8_t *work)
+void protocore_utf8_valid(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *const octets = Utf8V.args.s;
+    const embed_u8 *const octets = Utf8V.args.s;
     const embed_word length = Utf8V.args.n;
 
     Utf8V.ok = EMBED_FALSE;
     embed_word at = 0u;
     while (at < length)
     {
-        uint32_t point = 0u;
+        embed_u32 point = 0u;
         const embed_word taken = utf8_take(octets + at, length - at, &point);
         if (taken == 0u)
         {
@@ -121,23 +121,23 @@ void protocore_utf8_valid(const uint8_t *work)
     Utf8V.ok = EMBED_TRUE;
 }
 
-void protocore_utf8_to_utf16le(const uint8_t *work)
+void protocore_utf8_to_utf16le(const embed_u8 *work)
 {
     (void)work;
     const char *const text = Utf8V.utf16_args.text;
-    uint8_t *const out = Utf8V.utf16_args.out;
+    embed_u8 *const out = Utf8V.utf16_args.out;
     // Explicit cast reads the characters as octets with no sign
-    const uint8_t *const octets = (const uint8_t *)text;
+    const embed_u8 *const octets = (const embed_u8 *)text;
 
     Utf8V.n = 0u;
     Utf8V.ok = EMBED_FALSE;
     const embed_word length =
-        text != NULL ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MMGR_CARCER_MAX) : 0u;
+        text != EMBED_NULL ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MMGR_CARCER_MAX) : 0u;
     embed_word at = 0u;
     embed_word written = 0u;
     while (at < length)
     {
-        uint32_t point = 0u;
+        embed_u32 point = 0u;
         const embed_word taken = utf8_take(octets + at, length - at, &point);
         if (taken == 0u)
         {
@@ -146,15 +146,15 @@ void protocore_utf8_to_utf16le(const uint8_t *work)
         at += taken;
         point = Utf8V.utf16_args.upper ? utf8_upper(point) : point;
         const embed_word width = point > 0xFFFFu ? 4u : 2u;
-        if (out != NULL && width > Utf8V.utf16_args.cap - written)
+        if (out != EMBED_NULL && width > Utf8V.utf16_args.cap - written)
         {
             return;
         }
-        if (out != NULL && width == 2u)
+        if (out != EMBED_NULL && width == 2u)
         {
             utf16_put(out + written, point);
         }
-        else if (out != NULL)
+        else if (out != EMBED_NULL)
         {
             // RFC 2781 sec 2.1: a point above U+FFFF is a pair of units
             utf16_put(out + written, 0xD800u + ((point - 0x10000u) >> 10));

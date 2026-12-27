@@ -50,13 +50,13 @@ EMBED_ENUM_BYTE(protocore_relay_status,
  * @return bytes read (> 0), 0 if none are available now, or < 0 once the peer closed its send
  *         side (EOF) or errored.
  */
-typedef int (*protocore_relay_recv_fn)(void *ctx, uint8_t *buf, embed_word cap);
+typedef int (*protocore_relay_recv_fn)(void *ctx, embed_u8 *buf, embed_word cap);
 
 /**
  * @brief Write up to @p len bytes to the peer.
  * @return bytes accepted (> 0, may be < @p len under backpressure), 0 if the seam can accept none now, or < 0 on error.
  */
-typedef int (*protocore_relay_send_fn)(void *ctx, const uint8_t *buf, embed_word len);
+typedef int (*protocore_relay_send_fn)(void *ctx, const embed_u8 *buf, embed_word len);
 
 /** @brief Optional: signal the peer that no more data comes (a write-side half-close). */
 typedef void (*protocore_relay_shutdown_fn)(void *ctx);
@@ -75,20 +75,20 @@ typedef struct
 {
     protocore_relay_end a;
     protocore_relay_end b;
-    uint8_t buf_a2b[PROTOCORE_RELAY_BUF];
-    uint8_t buf_b2a[PROTOCORE_RELAY_BUF];
-    uint16_t a2b_len; ///< bytes read from a pending send to b
-    uint16_t a2b_off; ///< how many of those already sent
-    uint16_t b2a_len;
-    uint16_t b2a_off;
+    embed_u8 buf_a2b[PROTOCORE_RELAY_BUF];
+    embed_u8 buf_b2a[PROTOCORE_RELAY_BUF];
+    embed_u16 a2b_len; ///< bytes read from a pending send to b
+    embed_u16 a2b_off; ///< how many of those already sent
+    embed_u16 b2a_len;
+    embed_u16 b2a_off;
     embed_bool a_eof;       ///< the recv side of a saw EOF
     embed_bool b_eof;       ///< the recv side of b saw EOF
     embed_bool a2b_done;    ///< the a->b direction finished (EOF + drained)
     embed_bool b2a_done;    ///< the b->a direction finished (EOF + drained)
     embed_bool a_shut_sent; ///< the pump called the shutdown seam of a
     embed_bool b_shut_sent; ///< the pump called the shutdown seam of b
-    uint32_t bytes_a2b;     ///< bytes forwarded a->b (observability)
-    uint32_t bytes_b2a;     ///< bytes forwarded b->a (observability)
+    embed_u32 bytes_a2b;    ///< bytes forwarded a->b (observability)
+    embed_u32 bytes_b2a;    ///< bytes forwarded b->a (observability)
 } protocore_relay;
 
 /** @brief What init takes: r, client, origin. */
@@ -161,16 +161,16 @@ extern RelayVars RelayV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(const uint8_t *work);
-    void (*const step)(const uint8_t *work);
-    void (*const note_eof)(const uint8_t *work);
+    void (*const init)(const embed_u8 *work);
+    void (*const step)(const embed_u8 *work);
+    void (*const note_eof)(const embed_u8 *work);
 } RelayNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in RelayV, or a region of the borrow at a fixed offset.
-void protocore_relay_init(const uint8_t *work);
-void protocore_relay_step(const uint8_t *work);
-void protocore_relay_note_eof(const uint8_t *work);
+void protocore_relay_init(const embed_u8 *work);
+void protocore_relay_step(const embed_u8 *work);
+void protocore_relay_note_eof(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Relay.init(work)` resolves to a named function and

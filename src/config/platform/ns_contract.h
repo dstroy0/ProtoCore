@@ -76,7 +76,7 @@
 
 /** @brief Assert that one member is at one dispatch position. */
 #define PROTOCORE_NS_SLOT(T, member, slot)                                                                             \
-    EMBED_STATIC_ASSERT(offsetof(T, member) == (embed_word)(slot) * PROTOCORE_FP_SIZE,                                 \
+    EMBED_STATIC_ASSERT(EMBED_OFFSETOF(T, member) == (embed_word)(slot) * PROTOCORE_FP_SIZE,                           \
                         #T "." #member " is not at dispatch slot " #slot)
 
 /*
@@ -502,7 +502,7 @@
  */
 #define PROTOCORE_NS_LAYOUT_OPEN(T, tail, ...)                                                                         \
     PROTOCORE_CAT(PROTOCORE_NS_L, PROTOCORE_NARG(__VA_ARGS__))(T, __VA_ARGS__)                                         \
-        EMBED_STATIC_ASSERT(offsetof(T, tail) == (embed_word)PROTOCORE_NARG(__VA_ARGS__) * PROTOCORE_FP_SIZE,          \
+        EMBED_STATIC_ASSERT(EMBED_OFFSETOF(T, tail) == (embed_word)PROTOCORE_NARG(__VA_ARGS__) * PROTOCORE_FP_SIZE,    \
                             #T "." #tail " does not begin where the dispatch run ends")
 
 /**

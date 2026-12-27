@@ -26,13 +26,13 @@ EMBED_BEGIN_DECLS
 #define COAPS_EPOCH_APP 3u          ///< the epoch application data travels in
 
 // Turn one datagram for the connection in ns->conn.
-void protocore_coaps_process(const uint8_t *work)
+void protocore_coaps_process(const embed_u8 *work)
 {
     (void)work;
     DtlsConn *c = CoapsV.conn;
-    const uint8_t *dgram = CoapsV.dgram.data;
+    const embed_u8 *dgram = CoapsV.dgram.data;
     const embed_word len = CoapsV.dgram.len;
-    uint8_t *out = CoapsV.dgram.out;
+    embed_u8 *out = CoapsV.dgram.out;
     const embed_word out_cap = CoapsV.dgram.out_cap;
 
     CoapsV.i32 = 0;
@@ -60,7 +60,7 @@ void protocore_coaps_process(const uint8_t *work)
     if (len >= 1 && (dgram[0] & COAPS_UHDR_FIXED_MASK) == COAPS_UHDR_FIXED &&
         (dgram[0] & COAPS_UHDR_EPOCH_MASK) == COAPS_EPOCH_APP)
     {
-        uint8_t req[PROTOCORE_COAPS_MSG_CAP];
+        embed_u8 req[PROTOCORE_COAPS_MSG_CAP];
         embed_word req_len = 0;
         DtlsServerV.open_app_args.c = c;
         DtlsServerV.open_app_args.rec = dgram;
@@ -73,7 +73,7 @@ void protocore_coaps_process(const uint8_t *work)
         {
             return; // replayed, truncated, or not application data
         }
-        uint8_t resp[PROTOCORE_COAPS_MSG_CAP];
+        embed_u8 resp[PROTOCORE_COAPS_MSG_CAP];
         CoapV.msg.req = req;
         CoapV.msg.req_len = req_len;
         CoapV.msg.resp = resp;
@@ -89,7 +89,7 @@ void protocore_coaps_process(const uint8_t *work)
         DtlsServerV.seal_app_args.out = out;
         DtlsServerV.seal_app_args.out_cap = out_cap;
         DtlsServer.seal_app(work);
-        CoapsV.i32 = (int32_t)DtlsServerV.n;
+        CoapsV.i32 = (embed_i32)DtlsServerV.n;
         return;
     }
     DtlsServerV.process_args.c = c;

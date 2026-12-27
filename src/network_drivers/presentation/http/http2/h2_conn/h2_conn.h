@@ -49,24 +49,24 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     /** @brief Send @p len bytes to the peer (through TLS/transport); must send all. */
-    void (*write)(void *io, const uint8_t *data, embed_word len);
+    void (*write)(void *io, const embed_u8 *data, embed_word len);
     /** @brief One decoded request header on @p stream_id (pseudo-headers included). */
-    void (*on_header)(void *app, uint32_t stream_id, const char *name, embed_word nlen, const char *val,
+    void (*on_header)(void *app, embed_u32 stream_id, const char *name, embed_word nlen, const char *val,
                       embed_word vlen);
     /**
      * @brief The request header block for @p stream_id is complete. @p end_stream: no body.
      * @return false if the request is malformed; the engine resets the stream (RFC 9113 sec 8.1.1).
      */
-    embed_bool (*on_headers_end)(void *app, uint32_t stream_id, embed_bool end_stream);
+    embed_bool (*on_headers_end)(void *app, embed_u32 stream_id, embed_bool end_stream);
     /**
      * @brief Request body bytes on @p stream_id (@p end_stream marks the last).
      *
-     * A trailer section that ends the stream (RFC 9113 sec 8.1) comes here as @p len 0, a NULL @p data and a TRUE
+     * A trailer section that ends the stream (RFC 9113 sec 8.1) comes here as @p len 0, a EMBED_NULL @p data and a TRUE
      * @p end_stream.
      */
-    void (*on_data)(void *app, uint32_t stream_id, const uint8_t *data, embed_word len, embed_bool end_stream);
+    void (*on_data)(void *app, embed_u32 stream_id, const embed_u8 *data, embed_word len, embed_bool end_stream);
     /** @brief The engine sent or received a RST_STREAM for @p stream_id. The request on it gets no response. */
-    void (*on_stream_reset)(void *app, uint32_t stream_id);
+    void (*on_stream_reset)(void *app, embed_u32 stream_id);
     void *io;  ///< opaque, passed to write()
     void *app; ///< opaque, passed to the on_* callbacks
 } H2Callbacks;
@@ -80,26 +80,26 @@ typedef struct
 /** @brief The inbound bytes ::H2ConnNs::recv feeds through the state machine. */
 typedef struct
 {
-    const uint8_t *data; ///< the bytes that arrived
-    embed_word len;      ///< how many
+    const embed_u8 *data; ///< the bytes that arrived
+    embed_word len;       ///< how many
 } H2ConnRecvArgs;
 
 /** @brief RFC 9113 sec 8.1: what the steps of one response take. */
 typedef struct
 {
-    uint32_t stream_id;  ///< the stream it answers
-    const char *head;    ///< its head in the form of HTTP/1.1, from the status line to the empty line
-    embed_word head_len; ///< the length of the head
-    const uint8_t *data; ///< the next octets of its body
-    embed_word data_len; ///< how many
-    embed_bool end;      ///< the response ends with this step
-    uint32_t error;      ///< the code of a reset (RFC 9113 sec 7)
+    embed_u32 stream_id;  ///< the stream it answers
+    const char *head;     ///< its head in the form of HTTP/1.1, from the status line to the empty line
+    embed_word head_len;  ///< the length of the head
+    const embed_u8 *data; ///< the next octets of its body
+    embed_word data_len;  ///< how many
+    embed_bool end;       ///< the response ends with this step
+    embed_u32 error;      ///< the code of a reset (RFC 9113 sec 7)
 } H2ConnRespondArgs;
 
 /** @brief RFC 9113 sec 6.8: the error a graceful shutdown reports. */
 typedef struct
 {
-    uint32_t error; ///< the code the GOAWAY carries
+    embed_u32 error; ///< the code the GOAWAY carries
 } H2ConnGoawayArgs;
 
 /**
@@ -154,24 +154,24 @@ extern H2ConnVars H2ConnV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(uint8_t *work);
-    void (*const recv)(uint8_t *work);
-    void (*const respond_head)(uint8_t *work);
-    void (*const respond_room)(uint8_t *work);
-    void (*const respond_data)(uint8_t *work);
-    void (*const respond_reset)(uint8_t *work);
-    void (*const goaway)(uint8_t *work);
+    void (*const init)(embed_u8 *work);
+    void (*const recv)(embed_u8 *work);
+    void (*const respond_head)(embed_u8 *work);
+    void (*const respond_room)(embed_u8 *work);
+    void (*const respond_data)(embed_u8 *work);
+    void (*const respond_reset)(embed_u8 *work);
+    void (*const goaway)(embed_u8 *work);
 } H2ConnNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in H2ConnV, or a region of the borrow at a fixed offset.
-void protocore_h2_conn_init(uint8_t *work);
-void protocore_h2_conn_recv(uint8_t *work);
-void protocore_h2_conn_respond_head(uint8_t *work);
-void protocore_h2_conn_respond_room(uint8_t *work);
-void protocore_h2_conn_respond_data(uint8_t *work);
-void protocore_h2_conn_respond_reset(uint8_t *work);
-void protocore_h2_conn_goaway(uint8_t *work);
+void protocore_h2_conn_init(embed_u8 *work);
+void protocore_h2_conn_recv(embed_u8 *work);
+void protocore_h2_conn_respond_head(embed_u8 *work);
+void protocore_h2_conn_respond_room(embed_u8 *work);
+void protocore_h2_conn_respond_data(embed_u8 *work);
+void protocore_h2_conn_respond_reset(embed_u8 *work);
+void protocore_h2_conn_goaway(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `H2Conn.init(work)` resolves to a named function

@@ -61,7 +61,7 @@ EMBED_ENUM_BYTE(WsClientOpcode,
 );
 
 /** @brief Where a reassembled Text or Binary message is delivered (RFC 6455 sec 5.6). */
-typedef void (*WsClientMessageCb)(uint8_t opcode, const uint8_t *payload, embed_word len);
+typedef void (*WsClientMessageCb)(embed_u8 opcode, const embed_u8 *payload, embed_word len);
 
 /**
  * @brief RFC 6455 sec 3 and sec 4.1: the four URI terms and the three fields the handshake names.
@@ -72,7 +72,7 @@ typedef void (*WsClientMessageCb)(uint8_t opcode, const uint8_t *payload, embed_
 typedef struct
 {
     const char *host;          ///< /host/, the Host field's value (RFC 6455 sec 4.1, RFC 9110 sec 7.2)
-    uint16_t port;             ///< /port/, the port dialed (RFC 6455 sec 3)
+    embed_u16 port;            ///< /port/, the port dialed (RFC 6455 sec 3)
     embed_bool secure;         ///< /secure/, the connection runs over TLS (RFC 6455 sec 3)
     const char *resource_name; ///< /resource name/, the request-line's target (RFC 6455 sec 3, RFC 9112 sec 3)
     const char *key;           ///< |Sec-WebSocket-Key|, base64 of 16 random octets (RFC 6455 sec 11.3.1)
@@ -84,31 +84,31 @@ typedef struct
 /** @brief RFC 6455 sec 5.2: the base framing protocol's fields, set by a build and filled by a parse. */
 typedef struct
 {
-    uint8_t opcode;             ///< the 4-bit opcode (RFC 6455 sec 5.2)
-    embed_bool fin;             ///< FIN, the final fragment of a message (RFC 6455 sec 5.2, sec 5.4)
-    uint8_t rsv;                ///< RSV1 to RSV3 of a frame that a parse read, in the bits 0x70
-    embed_bool masked;          ///< the frame that a parse read has a Masking-key
-    const uint8_t *payload;     ///< the Payload data a build masks into the frame
-    embed_word payload_len;     ///< its octet count; a parse reports the Payload data length it found
-    embed_word payload_off;     ///< where a parse found Payload data inside the frame
-    embed_word consumed;        ///< the whole frame a parse read: header plus Payload data, or 0 before the header
-    const uint8_t *masking_key; ///< the 4-octet Masking-key a build applies (RFC 6455 sec 5.3)
+    embed_u8 opcode;             ///< the 4-bit opcode (RFC 6455 sec 5.2)
+    embed_bool fin;              ///< FIN, the final fragment of a message (RFC 6455 sec 5.2, sec 5.4)
+    embed_u8 rsv;                ///< RSV1 to RSV3 of a frame that a parse read, in the bits 0x70
+    embed_bool masked;           ///< the frame that a parse read has a Masking-key
+    const embed_u8 *payload;     ///< the Payload data a build masks into the frame
+    embed_word payload_len;      ///< its octet count; a parse reports the Payload data length it found
+    embed_word payload_off;      ///< where a parse found Payload data inside the frame
+    embed_word consumed;         ///< the whole frame a parse read: header plus Payload data, or 0 before the header
+    const embed_u8 *masking_key; ///< the 4-octet Masking-key a build applies (RFC 6455 sec 5.3)
 } WsClientFrameArgs;
 
 /** @brief The octets a codec call moves: one buffer it writes, one it reads. */
 typedef struct
 {
-    uint8_t *out;      ///< where a build writes
-    embed_word cap;    ///< how much room it has
-    const uint8_t *in; ///< the octets a parse or a check reads
-    embed_word avail;  ///< how many are readable there
+    embed_u8 *out;      ///< where a build writes
+    embed_word cap;     ///< how much room it has
+    const embed_u8 *in; ///< the octets a parse or a check reads
+    embed_word avail;   ///< how many are readable there
 } WsBufArgs;
 
 /** @brief RFC 6455 sec 5.6: the Application data a Data frame carries, and where an inbound one lands. */
 typedef struct
 {
     const char *text;             ///< the UTF-8 Application data a Text frame carries
-    const uint8_t *data;          ///< the Application data a Binary frame carries
+    const embed_u8 *data;         ///< the Application data a Binary frame carries
     embed_word len;               ///< its octet count
     WsClientMessageCb on_message; ///< where a reassembled Text or Binary message is delivered
 } WsMessageArgs;
@@ -183,34 +183,34 @@ extern WsClientVars WsClientV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const accept_for_key)(const uint8_t *work);
-    void (*const build_opening_handshake)(const uint8_t *work);
-    void (*const check_server_handshake)(const uint8_t *work);
-    void (*const build_frame)(const uint8_t *work);
-    void (*const parse_frame)(const uint8_t *work);
-    void (*const on_message)(uint8_t *work);
-    void (*const connect)(uint8_t *work);
-    void (*const send_text)(uint8_t *work);
-    void (*const send_binary)(uint8_t *work);
-    void (*const loop)(uint8_t *work);
-    void (*const connected)(uint8_t *work);
-    void (*const close)(uint8_t *work);
+    void (*const accept_for_key)(const embed_u8 *work);
+    void (*const build_opening_handshake)(const embed_u8 *work);
+    void (*const check_server_handshake)(const embed_u8 *work);
+    void (*const build_frame)(const embed_u8 *work);
+    void (*const parse_frame)(const embed_u8 *work);
+    void (*const on_message)(embed_u8 *work);
+    void (*const connect)(embed_u8 *work);
+    void (*const send_text)(embed_u8 *work);
+    void (*const send_binary)(embed_u8 *work);
+    void (*const loop)(embed_u8 *work);
+    void (*const connected)(embed_u8 *work);
+    void (*const close)(embed_u8 *work);
 } WsClientNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in WsClientV, or a region of the borrow at a fixed offset.
-void protocore_ws_client_accept_for_key(const uint8_t *work);
-void protocore_ws_client_build_opening_handshake(const uint8_t *work);
-void protocore_ws_client_check_server_handshake(const uint8_t *work);
-void protocore_ws_client_build_frame(const uint8_t *work);
-void protocore_ws_client_parse_frame(const uint8_t *work);
-void protocore_ws_client_on_message(uint8_t *work);
-void protocore_ws_client_connect(uint8_t *work);
-void protocore_ws_client_send_text(uint8_t *work);
-void protocore_ws_client_send_binary(uint8_t *work);
-void protocore_ws_client_loop(uint8_t *work);
-void protocore_ws_client_connected(uint8_t *work);
-void protocore_ws_client_close(uint8_t *work);
+void protocore_ws_client_accept_for_key(const embed_u8 *work);
+void protocore_ws_client_build_opening_handshake(const embed_u8 *work);
+void protocore_ws_client_check_server_handshake(const embed_u8 *work);
+void protocore_ws_client_build_frame(const embed_u8 *work);
+void protocore_ws_client_parse_frame(const embed_u8 *work);
+void protocore_ws_client_on_message(embed_u8 *work);
+void protocore_ws_client_connect(embed_u8 *work);
+void protocore_ws_client_send_text(embed_u8 *work);
+void protocore_ws_client_send_binary(embed_u8 *work);
+void protocore_ws_client_loop(embed_u8 *work);
+void protocore_ws_client_connected(embed_u8 *work);
+void protocore_ws_client_close(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `WsClient.accept_for_key(work)` resolves to a named
@@ -241,7 +241,7 @@ static const WsClientNs WsClient __attribute__((unused)) = {
  * @return the span.
  */
 #if PROTOCORE_HAS_NET_STACK
-uint8_t *protocore_ws_client_span(void);
+embed_u8 *protocore_ws_client_span(void);
 #endif // PROTOCORE_HAS_NET_STACK
 
 EMBED_END_DECLS

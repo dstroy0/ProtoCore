@@ -63,7 +63,7 @@
 /** @brief One variable of namespace 1: its id and its browse name. */
 typedef struct
 {
-    uint32_t id;
+    embed_u32 id;
     const char *name;
 } OpcUaHostVariable;
 
@@ -83,7 +83,7 @@ static const OpcUaVariantType TYPED[OPCUA_HOST_TYPED_COUNT] = {OPCUA_VAR_BOOL,  
 // The values that a client writes. The setpoint starts at 100, as in the sketch.
 static struct
 {
-    uint32_t setpoint;
+    embed_u32 setpoint;
     OpcUaVariant typed[OPCUA_HOST_TYPED_COUNT];
     char text[OPCUA_HOST_STRING_MAX + 1u];
 } s_values;
@@ -93,11 +93,11 @@ static void opcua_host_say(const char *text)
 {
     const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     // Explicit cast narrows the length, which the cap of 256 holds within 32 bits
-    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (uint32_t)len);
+    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (embed_u32)len);
 }
 
 // The milliseconds of the monotonic clock of the host, modulo 2^32.
-static uint32_t opcua_host_now_ms(void)
+static embed_u32 opcua_host_now_ms(void)
 {
     return protocore_platform_monotonic_ms();
 }
@@ -112,7 +112,7 @@ static void opcua_host_gap(void)
 static void opcua_host_values_init(void)
 {
     s_values.setpoint = 100u;
-    for (uint32_t k = 0; k < OPCUA_HOST_TYPED_COUNT; k++)
+    for (embed_u32 k = 0; k < OPCUA_HOST_TYPED_COUNT; k++)
     {
         s_values.typed[k].type = TYPED[k];
     }
@@ -122,7 +122,7 @@ static void opcua_host_values_init(void)
 }
 
 // Read resolver: the value of each variable of namespace 1.
-static embed_bool opcua_host_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaVariant *out)
+static embed_bool opcua_host_read(embed_u16 ns, embed_u32 id, embed_u32 attribute, OpcUaVariant *out)
 {
     if (ns != 1u || attribute != OPCUA_ATTR_VALUE)
     {
@@ -137,7 +137,7 @@ static embed_bool opcua_host_read(uint16_t ns, uint32_t id, uint32_t attribute, 
     case 2u:
         out->type = OPCUA_VAR_UINT32;
         // Explicit cast keeps the low 32 bits: the variable is a UInt32, as in the sketch
-        out->u32 = (uint32_t)protocore_platform_heap_free();
+        out->u32 = (embed_u32)protocore_platform_heap_free();
         return EMBED_TRUE;
     case 3u:
         out->type = OPCUA_VAR_DOUBLE;
@@ -160,7 +160,7 @@ static embed_bool opcua_host_read(uint16_t ns, uint32_t id, uint32_t attribute, 
 
 // Write resolver: a writable variable takes a value of its own type. A String past OPCUA_HOST_STRING_MAX octets fails
 // and changes nothing.
-static uint32_t opcua_host_write(uint16_t ns, uint32_t id, uint32_t attribute, const OpcUaVariant *value)
+static embed_u32 opcua_host_write(embed_u16 ns, embed_u32 id, embed_u32 attribute, const OpcUaVariant *value)
 {
     if (ns != 1u || attribute != OPCUA_ATTR_VALUE)
     {
@@ -191,7 +191,7 @@ static uint32_t opcua_host_write(uint16_t ns, uint32_t id, uint32_t attribute, c
         return OPCUA_STATUS_GOOD;
     }
     // The decoded String points into the receive buffer. Thus the program keeps a copy of its own.
-    if (value->str_len > (int32_t)OPCUA_HOST_STRING_MAX)
+    if (value->str_len > (embed_i32)OPCUA_HOST_STRING_MAX)
     {
         return PROTOCORE_UA_BAD_OUT_OF_RANGE;
     }
@@ -206,13 +206,13 @@ static uint32_t opcua_host_write(uint16_t ns, uint32_t id, uint32_t attribute, c
 
 // Browse resolver: the Objects folder (ns=0;i=85) organizes each variable. The server asks for one window of the list
 // at a time, and the resolver fills the entries of that window.
-static int32_t opcua_host_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
+static embed_i32 opcua_host_browse(embed_u16 ns, embed_u32 id, const OpcUaBrowseWindow *window)
 {
     if (ns != 0u || id != 85u)
     {
         return -1;
     }
-    for (uint32_t k = 0; k < OPCUA_HOST_VARIABLES; k++)
+    for (embed_u32 k = 0; k < OPCUA_HOST_VARIABLES; k++)
     {
         OpcUaReference *const out = protocore_opcua_browse_entry(window, k);
         if (!out)
@@ -229,11 +229,11 @@ static int32_t opcua_host_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWind
         out->node_class = OPCUA_NODECLASS_VARIABLE;
         out->type_def_id = OPCUA_TYPEDEF_BASE_DATA_VARIABLE;
     }
-    return (int32_t)OPCUA_HOST_VARIABLES;
+    return (embed_i32)OPCUA_HOST_VARIABLES;
 }
 
 // The page on port 80: where the endpoint is.
-static void handle_root(uint8_t slot, HttpReq *request)
+static void handle_root(embed_u8 slot, HttpReq *request)
 {
     (void)request;
     send_text(slot, 200, "text/plain", "OPC UA on :4840");
@@ -257,7 +257,7 @@ int main(int argc, char **argv)
     listen(4840u, PROTO_OPCUA); // before begin_http, which starts the listeners
 
     on_http("/", HTTP_GET, handle_root);
-    if (begin_http(80, NULL) < 0)
+    if (begin_http(80, EMBED_NULL) < 0)
     {
         opcua_host_say("opcua: the server did not start\n");
         return 1;

@@ -56,7 +56,7 @@ static bool ssh_password_auth(const char *user, const char *pass)
 }
 
 // Send each byte that the client puts on a channel back on the same channel (RFC 4254 sec 5.2).
-static void ssh_on_data(uint8_t slot_id, uint32_t channel, const uint8_t *data, embed_word len)
+static void ssh_on_data(embed_u8 slot_id, embed_u32 channel, const embed_u8 *data, embed_word len)
 {
     SshConnectionV.chan.slot = slot_id;
     SshConnectionV.chan.channel = channel;
@@ -69,7 +69,7 @@ static void ssh_on_data(uint8_t slot_id, uint32_t channel, const uint8_t *data, 
 // the copy on the stack. Returns false when NVS refuses the seed.
 static bool install_host_key()
 {
-    uint8_t seed[32];
+    embed_u8 seed[32];
     if (protocore_nvs_get_blob(HOST_KEY_NS, HOST_KEY_ITEM, seed, sizeof(seed)) != sizeof(seed))
     {
         RngV.fill_args.out = seed;
@@ -115,7 +115,7 @@ void setup()
     SshConnection.set_data_cb(protocore_ssh_connection_span());
 
     listen(22, PROTO_SSH);
-    int32_t result = proto_begin(NULL);
+    embed_i32 result = proto_begin(EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

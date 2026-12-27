@@ -34,12 +34,12 @@ static const char B64_TABLE[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstu
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_base64_encode(const uint8_t *work);
+void protocore_base64_encode(const embed_u8 *work);
 
-void protocore_base64_encode(const uint8_t *work)
+void protocore_base64_encode(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *src = Base64V.encode_args.src;
+    const embed_u8 *src = Base64V.encode_args.src;
     embed_word src_len = Base64V.encode_args.src_len;
     char *dst = Base64V.encode_args.dst;
 
@@ -50,7 +50,7 @@ void protocore_base64_encode(const uint8_t *work)
     // characters (most-significant 6 bits first).
     while (i + 2 < src_len)
     {
-        uint32_t v = ((uint32_t)src[i] << 16) | ((uint32_t)src[i + 1] << 8) | (uint32_t)src[i + 2];
+        embed_u32 v = ((embed_u32)src[i] << 16) | ((embed_u32)src[i + 1] << 8) | (embed_u32)src[i + 2];
         dst[j++] = B64_TABLE[(v >> 18) & 0x3F];
         dst[j++] = B64_TABLE[(v >> 12) & 0x3F];
         dst[j++] = B64_TABLE[(v >> 6) & 0x3F];
@@ -61,10 +61,10 @@ void protocore_base64_encode(const uint8_t *work)
     // Tail of 1 or 2 leftover bytes: emit 2 or 3 characters, '='-padded to 4.
     if (i < src_len)
     {
-        uint32_t v = (uint32_t)src[i] << 16;
+        embed_u32 v = (embed_u32)src[i] << 16;
         if (i + 1 < src_len)
         {
-            v |= (uint32_t)src[i + 1] << 8;
+            v |= (embed_u32)src[i + 1] << 8;
         }
 
         dst[j++] = B64_TABLE[(v >> 18) & 0x3F];
@@ -83,19 +83,19 @@ void protocore_base64_encode(const uint8_t *work)
 
 // x, lo, hi are byte values (< 256). Thus a byte-domain subtraction's bit 31 is the borrow flag. Each helper
 // returns an all-ones (0xFFFFFFFF) or all-zero mask with no branch and no memory access.
-static inline uint32_t ct_ge(uint32_t x, uint32_t lo)
+static inline embed_u32 ct_ge(embed_u32 x, embed_u32 lo)
 {
     return ((x - lo) >> 31) - 1u; // x >= lo  <=>  no borrow  <=>  bit 31 clear
 }
-static inline uint32_t ct_le(uint32_t x, uint32_t hi)
+static inline embed_u32 ct_le(embed_u32 x, embed_u32 hi)
 {
     return ((hi - x) >> 31) - 1u;
 }
-static inline uint32_t ct_eq(uint32_t x, uint32_t y)
+static inline embed_u32 ct_eq(embed_u32 x, embed_u32 y)
 {
     return ct_ge(x, y) & ct_le(x, y);
 }
-static inline uint32_t ct_is_zero(uint32_t x)
+static inline embed_u32 ct_is_zero(embed_u32 x)
 {
     return 0u - ((x - 1u) >> 31); // x==0 -> (0-1)>>31 == 1 -> all-ones; x>=1 -> 0
 }
@@ -104,11 +104,11 @@ static inline uint32_t ct_is_zero(uint32_t x)
 // (value 0) from "no match" (0) without a branch. Exactly one range matches. Thus the ORed masked terms
 // collapse to that term. `urlsafe` picks the '-' '_' alphabet (RFC 4648 sec 5) over '+' '/'. It is a public
 // constant of the call, and a branch on it gives nothing away.
-static inline uint32_t ct_b64_val_plus1(uint32_t c, int urlsafe)
+static inline embed_u32 ct_b64_val_plus1(embed_u32 c, int urlsafe)
 {
-    uint32_t plus = urlsafe ? (uint32_t)'-' : (uint32_t)'+';
-    uint32_t slash = urlsafe ? (uint32_t)'_' : (uint32_t)'/';
-    uint32_t v = 0;
+    embed_u32 plus = urlsafe ? (embed_u32)'-' : (embed_u32)'+';
+    embed_u32 slash = urlsafe ? (embed_u32)'_' : (embed_u32)'/';
+    embed_u32 v = 0;
     v |= ct_ge(c, 'A') & ct_le(c, 'Z') & (c - 'A' + 1u);  // 1..26
     v |= ct_ge(c, 'a') & ct_le(c, 'z') & (c - 'a' + 27u); // 27..52
     v |= ct_ge(c, '0') & ct_le(c, '9') & (c - '0' + 53u); // 53..62
@@ -131,7 +131,7 @@ static inline uint32_t ct_b64_val_plus1(uint32_t c, int urlsafe)
 EMBED_STATIC_ASSERT(MMGR_SWAR_BYTES >= 4, "base64 SWAR decodes one four-character quad per word");
 
 // The lanes of @p a in [@p lo, @p hi], widened to 0xFF per lane.
-static inline embed_word swar_range(embed_word a, uint8_t lo, uint8_t hi)
+static inline embed_word swar_range(embed_word a, embed_u8 lo, embed_u8 hi)
 {
     embed_word m = EMBED_CALL(lane.ge, ScrutLaneCfg, .word = a, .byte = lo) &
                    EMBED_CALL(lane.le, ScrutLaneCfg, .word = a, .byte = hi);
@@ -139,7 +139,7 @@ static inline embed_word swar_range(embed_word a, uint8_t lo, uint8_t hi)
 }
 
 // Decode 4 packed characters (c0 in the low byte) to 4 packed 6-bit values; *ok gets 0xFF in each valid lane.
-static inline uint32_t swar_quad(uint32_t quad, uint32_t *ok)
+static inline embed_u32 swar_quad(embed_u32 quad, embed_u32 *ok)
 {
     const embed_word a = quad;
     embed_word mAZ = swar_range(a, 'A', 'Z');
@@ -151,26 +151,26 @@ static inline uint32_t swar_quad(uint32_t quad, uint32_t *ok)
                      (maz & (EMBED_CALL(lane.sub7, ScrutLaneCfg, .word = a, .byte = 'a') + 26u * MMGR_SWAR_ONES)) |
                      (m09 & (EMBED_CALL(lane.sub7, ScrutLaneCfg, .word = a, .byte = '0') + 52u * MMGR_SWAR_ONES)) |
                      (mpl & (62u * MMGR_SWAR_ONES)) | (msl & (63u * MMGR_SWAR_ONES));
-    *ok = (uint32_t)(mAZ | maz | m09 | mpl | msl);
-    return (uint32_t)val;
+    *ok = (embed_u32)(mAZ | maz | m09 | mpl | msl);
+    return (embed_u32)val;
 }
 
 // The four 6-bit values of @p quad, one in each octet. A character that is not in the alphabet sets bits of @p bad.
-static inline uint32_t quad_values(uint32_t quad, uint32_t *bad)
+static inline embed_u32 quad_values(embed_u32 quad, embed_u32 *bad)
 {
-    uint32_t ok = 0;
-    const uint32_t values = swar_quad(quad, &ok);
+    embed_u32 ok = 0;
+    const embed_u32 values = swar_quad(quad, &ok);
     *bad |= ~ok;
     return values;
 }
 #else
 // The four 6-bit values of @p quad, one in each octet. A character that is not in the alphabet sets bits of @p bad.
-static inline uint32_t quad_values(uint32_t quad, uint32_t *bad)
+static inline embed_u32 quad_values(embed_u32 quad, embed_u32 *bad)
 {
-    uint32_t values = 0;
-    for (uint32_t shift = 0; shift < 32u; shift += 8u)
+    embed_u32 values = 0;
+    for (embed_u32 shift = 0; shift < 32u; shift += 8u)
     {
-        const uint32_t value_plus1 = ct_b64_val_plus1((quad >> shift) & 0xFFu, 0);
+        const embed_u32 value_plus1 = ct_b64_val_plus1((quad >> shift) & 0xFFu, 0);
         *bad |= ct_is_zero(value_plus1);
         values |= ((value_plus1 - 1u) & 0x3Fu) << shift;
     }
@@ -178,11 +178,11 @@ static inline uint32_t quad_values(uint32_t quad, uint32_t *bad)
 }
 #endif // PROTOCORE_BASE64_SWAR
 
-void protocore_base64_decode(const uint8_t *work)
+void protocore_base64_decode(const embed_u8 *work)
 {
     (void)work;
     const char *const src = Base64V.decode_args.src;
-    uint8_t *const dst = Base64V.decode_args.dst;
+    embed_u8 *const dst = Base64V.decode_args.dst;
     const embed_word dst_cap = Base64V.decode_args.dst_cap;
     Base64V.n = 0;
 
@@ -195,7 +195,7 @@ void protocore_base64_decode(const uint8_t *work)
     }
 
     embed_word out = 0;
-    uint32_t bad = 0; // the OR of all the characters, with one check at the end. Thus the time gives nothing away
+    embed_u32 bad = 0; // the OR of all the characters, with one check at the end. Thus the time gives nothing away
     for (embed_word i = 0; i < src_len; i += 4)
     {
         // '=' is legal only as the last one or two characters of the final quad. The position is public, because it is
@@ -211,15 +211,15 @@ void protocore_base64_decode(const uint8_t *work)
         }
         // An 'A' (value 0) takes the place of each pad. Thus the four characters classify in one form.
         // Explicit casts take each character as its octet
-        const uint32_t quad = (uint32_t)(uint8_t)src[i] | ((uint32_t)(uint8_t)src[i + 1] << 8) |
-                              ((pad2 ? (uint32_t)'A' : (uint32_t)(uint8_t)src[i + 2]) << 16) |
-                              ((pad3 ? (uint32_t)'A' : (uint32_t)(uint8_t)src[i + 3]) << 24);
-        const uint32_t values = quad_values(quad, &bad);
-        const uint32_t group = ((values & 0x3Fu) << 18) | (((values >> 8) & 0x3Fu) << 12) |
-                               (((values >> 16) & 0x3Fu) << 6) | ((values >> 24) & 0x3Fu);
+        const embed_u32 quad = (embed_u32)(embed_u8)src[i] | ((embed_u32)(embed_u8)src[i + 1] << 8) |
+                               ((pad2 ? (embed_u32)'A' : (embed_u32)(embed_u8)src[i + 2]) << 16) |
+                               ((pad3 ? (embed_u32)'A' : (embed_u32)(embed_u8)src[i + 3]) << 24);
+        const embed_u32 values = quad_values(quad, &bad);
+        const embed_u32 group = ((values & 0x3Fu) << 18) | (((values >> 8) & 0x3Fu) << 12) |
+                                (((values >> 16) & 0x3Fu) << 6) | ((values >> 24) & 0x3Fu);
         for (embed_word k = 0; k < count; k++)
         {
-            dst[out + k] = (uint8_t)(group >> (16u - 8u * k)); // Explicit cast keeps one octet of the 24-bit group
+            dst[out + k] = (embed_u8)(group >> (16u - 8u * k)); // Explicit cast keeps one octet of the 24-bit group
         }
         out += count;
     }
@@ -233,9 +233,9 @@ void protocore_base64_decode(const uint8_t *work)
 // alphabet alone, and refuses each '='. Thus it needs no second buffer and no pads.
 // ---------------------------------------------------------------------------
 
-void protocore_base64_url_encode(const uint8_t *work)
+void protocore_base64_url_encode(const embed_u8 *work)
 {
-    const uint8_t *src = Base64V.url_encode_args.src;
+    const embed_u8 *src = Base64V.url_encode_args.src;
     embed_word src_len = Base64V.url_encode_args.src_len;
     char *dst = Base64V.url_encode_args.dst;
 
@@ -270,22 +270,22 @@ void protocore_base64_url_encode(const uint8_t *work)
 // text has no '=' at its end. RFC 4648 sec 3.3: the decoder MUST reject a character outside the alphabet, and '=' is
 // one. The last group can have 2 or 3 characters. One character has 6 bits and gives no octet, and the text is not
 // valid.
-void protocore_base64_url_decode(const uint8_t *work)
+void protocore_base64_url_decode(const embed_u8 *work)
 {
     (void)work;
     const char *src = Base64V.url_decode_args.src;
     embed_word src_len = Base64V.url_decode_args.src_len;
-    uint8_t *dst = Base64V.url_decode_args.dst;
+    embed_u8 *dst = Base64V.url_decode_args.dst;
     embed_word dst_cap = Base64V.url_decode_args.dst_cap;
 
     embed_word o = 0;
-    uint32_t acc = 0;
+    embed_u32 acc = 0;
     int bits = 0;
-    uint32_t bad = 0; // branchless invalidity accumulator; one check at the end (no per-character leak)
+    embed_u32 bad = 0; // branchless invalidity accumulator; one check at the end (no per-character leak)
     for (embed_word i = 0; i < src_len; i++)
     {
-        uint32_t ch = (uint8_t)src[i];
-        uint32_t vp = ct_b64_val_plus1(ch, 1);
+        embed_u32 ch = (embed_u8)src[i];
+        embed_u32 vp = ct_b64_val_plus1(ch, 1);
         bad |= ct_is_zero(vp);
         acc = (acc << 6) | ((vp - 1u) & 0x3Fu);
         bits += 6;
@@ -297,7 +297,7 @@ void protocore_base64_url_decode(const uint8_t *work)
                 Base64V.n = 0;
                 return;
             }
-            dst[o++] = (uint8_t)((acc >> bits) & 0xFF);
+            dst[o++] = (embed_u8)((acc >> bits) & 0xFF);
         }
     }
     if (bad || (src_len & 3u) == 1u)

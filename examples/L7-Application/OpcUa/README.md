@@ -18,7 +18,7 @@ event loop of the HTTP server.
 for a node id (false -> `BadNodeIdUnknown`):
 
 ```cpp
-static bool protocore_opcua_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaVariant *out) {
+static bool protocore_opcua_read(embed_u16 ns, embed_u32 id, embed_u32 attribute, OpcUaVariant *out) {
     if (ns != 1 || attribute != OPCUA_ATTR_VALUE) return false;
     switch (id) {
     case 1:  out->type = OpcUaVariantType::OPCUA_VAR_UINT32; out->u32 = millis() / 1000;    return true; // Uptime
@@ -33,7 +33,7 @@ Write returns an OPC UA StatusCode - `0` (Good) on success, or a Bad code the cl
 surfaces:
 
 ```cpp
-static uint32_t protocore_opcua_write(uint16_t ns, uint32_t id, uint32_t attribute, const OpcUaVariant *value) {
+static embed_u32 protocore_opcua_write(embed_u16 ns, embed_u32 id, embed_u32 attribute, const OpcUaVariant *value) {
     if (ns == 1 && id == 10 && attribute == OPCUA_ATTR_VALUE && value->type == OpcUaVariantType::OPCUA_VAR_UINT32) {
         setpoint = value->u32; return 0; // Good
     }
@@ -51,7 +51,7 @@ protocore_opcua_set_read_handler(protocore_opcua_read);
 protocore_opcua_set_write_handler(protocore_opcua_write);
 protocore_opcua_set_browse_handler(protocore_opcua_browse);
 listen(4840, PROTO_OPCUA); // before begin() - it activates the listeners
-begin_http(80, NULL);
+begin_http(80, EMBED_NULL);
 ```
 
 ## Build and run
@@ -106,12 +106,12 @@ static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 
-static uint32_t setpoint = 100; // a writable variable, exposed at ns=1;i=10
+static embed_u32 setpoint = 100; // a writable variable, exposed at ns=1;i=10
 
 // Read resolver: map a tiny address space (namespace 1) onto live values. A client
 // Reads node ns=1;i=1 (uptime), i=2 (free heap), i=3 (a Double) or i=10 (the writable
 // setpoint). Return false for anything else and the server answers BadNodeIdUnknown.
-static bool protocore_opcua_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaVariant *out)
+static bool protocore_opcua_read(embed_u16 ns, embed_u32 id, embed_u32 attribute, OpcUaVariant *out)
 {
     if (ns != 1 || attribute != OPCUA_ATTR_VALUE)
     {
@@ -142,7 +142,7 @@ static bool protocore_opcua_read(uint16_t ns, uint32_t id, uint32_t attribute, O
 
 // Write resolver: only ns=1;i=10 (the setpoint) is writable. Returns a StatusCode -
 // Good (0) on success, or a Bad code the client surfaces as the write result.
-static uint32_t protocore_opcua_write(uint16_t ns, uint32_t id, uint32_t attribute, const OpcUaVariant *value)
+static embed_u32 protocore_opcua_write(embed_u16 ns, embed_u32 id, embed_u32 attribute, const OpcUaVariant *value)
 {
     if (ns == 1 && id == 10 && attribute == OPCUA_ATTR_VALUE && value->type == OPCUA_VAR_UINT32)
     {
@@ -154,15 +154,15 @@ static uint32_t protocore_opcua_write(uint16_t ns, uint32_t id, uint32_t attribu
 
 // Browse resolver: the standard Objects folder (ns=0;i=85) organizes our three
 // variables (ns=1;i=1..3). Browsing anything else is BadNodeIdUnknown.
-static int32_t protocore_opcua_browse(uint16_t ns, uint32_t id, OpcUaReference *out, uint32_t max)
+static embed_i32 protocore_opcua_browse(embed_u16 ns, embed_u32 id, OpcUaReference *out, embed_u32 max)
 {
     if (ns != 0 || id != 85) // i=85 == Objects folder
     {
         return -1;
     }
     static const char *names[3] = {"Uptime", "FreeHeap", "Temperature"};
-    int32_t n = 0;
-    for (uint32_t i = 0; i < 3 && (uint32_t)n < max; i++, n++)
+    embed_i32 n = 0;
+    for (embed_u32 i = 0; i < 3 && (embed_u32)n < max; i++, n++)
     {
         out[n].ref_type_id = OPCUA_REFTYPE_ORGANIZES;
         out[n].is_forward = true;
@@ -191,12 +191,12 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/", HTTP_GET,
-              [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "OPC UA on :4840"); });
+              [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "OPC UA on :4840"); });
     protocore_opcua_set_read_handler(protocore_opcua_read);     // serve Reads for ns=1;i=1..3,10
     protocore_opcua_set_write_handler(protocore_opcua_write);   // accept Writes to ns=1;i=10 (the setpoint)
     protocore_opcua_set_browse_handler(protocore_opcua_browse); // list those under the Objects folder
     listen(4840, PROTO_OPCUA);  // OPC UA Binary endpoint - before begin() (it activates listeners)
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
     Serial.println("OPC UA endpoint: opc.tcp://<ip>:4840 (handshake + SecureChannel + Session + Read/Write + Browse)");
 }
 

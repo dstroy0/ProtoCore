@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -15,10 +15,10 @@
 
 EMBED_BEGIN_DECLS
 
-void protocore_dial_open(uint8_t *work)
+void protocore_dial_open(embed_u8 *work)
 {
     DialV.i32 = -2;
-    if (DialV.dial.host == NULL)
+    if (DialV.dial.host == EMBED_NULL)
     {
         DialV.state = PROTOCORE_DNS_FAILED;
         return;

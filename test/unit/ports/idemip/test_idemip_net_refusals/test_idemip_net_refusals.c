@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the refusals of the idemIP adapter (src/ports/idemip/idemip_net.c). Each public call fails closed: a
-// call that cannot do its work changes no state. The cases call the adapter before the stack starts, with a NULL
+// call that cannot do its work changes no state. The cases call the adapter before the stack starts, with a EMBED_NULL
 // argument, on a block of another kind, and with a full table. The first case runs before anything starts the stack.
 // Thus it must stay first in this file.
 
@@ -31,14 +31,14 @@ void tearDown(void)
     s_begun = EMBED_TRUE; // each case after the first one has the stack
 }
 
-static protocore_net_ip ip4(uint8_t first, uint8_t second, uint8_t third, uint8_t fourth)
+static protocore_net_ip ip4(embed_u8 first, embed_u8 second, embed_u8 third, embed_u8 fourth)
 {
     protocore_net_ip address;
     protocore_net_ip4_set(&address, first, second, third, fourth);
     return address;
 }
 
-static protocore_net_ip ip6(uint8_t first, uint8_t second, uint8_t last)
+static protocore_net_ip ip6(embed_u8 first, embed_u8 second, embed_u8 last)
 {
     protocore_net_ip address = {PROTOCORE_NET_TYPE_V6, {0}};
     address.bytes[0] = first;
@@ -55,15 +55,15 @@ void test_each_call_refuses_before_the_stack_starts(void)
     const protocore_net_ip host = ip4(192u, 0u, 2u, 1u);
     const protocore_net_ip group4 = ip4(239u, 1u, 2u, 3u);
     const protocore_net_ip group6 = ip6(0xFFu, 0x05u, 0x42u);
-    uint32_t word = 0u;
+    embed_u32 word = 0u;
     TEST_ASSERT_FALSE(protocore_net_reset());
     protocore_net_pass();
     TEST_ASSERT_FALSE(protocore_net_set_addr4(1u, 1u, 1u));
     TEST_ASSERT_FALSE(protocore_net_get_addr4(&word, &word, &word));
-    TEST_ASSERT_FALSE(protocore_net_get_addr6(0u, NULL, NULL));
+    TEST_ASSERT_FALSE(protocore_net_get_addr6(0u, EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_bind(&block, &host, REFUSAL_PORT));
     TEST_ASSERT_NULL(protocore_net_listen(&block, 1u));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_connect(&block, &host, REFUSAL_PORT, NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_connect(&block, &host, REFUSAL_PORT, EMBED_NULL));
     protocore_net_close(&block);
     protocore_net_abort(&block);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_write(&block, "x", 1u, 0u));
@@ -76,13 +76,13 @@ void test_each_call_refuses_before_the_stack_starts(void)
     TEST_ASSERT_NULL(protocore_net_udp_find(1u));
     TEST_ASSERT_NULL(protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM));
     protocore_net_pbuf_free(&buffer);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_udp_bind(&datagrams, NULL, REFUSAL_PORT));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_udp_bind(&datagrams, EMBED_NULL, REFUSAL_PORT));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_udp_sendto(&datagrams, &buffer, &host, 9u));
     protocore_net_udp_remove(&datagrams);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_igmp_join(NULL, &group4));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_igmp_leave(NULL, &group4));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_mld6_join(NULL, &group6));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_mld6_leave(NULL, &group6));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_igmp_join(EMBED_NULL, &group4));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_igmp_leave(EMBED_NULL, &group4));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_mld6_join(EMBED_NULL, &group6));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_mld6_leave(EMBED_NULL, &group6));
     TEST_ASSERT_EQUAL_UINT32(0u, block.so_options);
 }
 
@@ -90,42 +90,42 @@ void test_each_tcp_call_refuses_a_missing_block_and_a_block_of_another_kind(void
 {
     const protocore_net_ip host = ip4(192u, 0u, 2u, 1u);
     const protocore_net_ip none = {PROTOCORE_IP_NONE, {0}};
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_bind(NULL, &host, REFUSAL_PORT));
-    TEST_ASSERT_NULL(protocore_net_listen(NULL, 1u));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_connect(NULL, &host, REFUSAL_PORT, NULL));
-    protocore_net_close(NULL);
-    protocore_net_abort(NULL);
-    protocore_net_arg(NULL, NULL);
-    protocore_net_on_recv(NULL, NULL);
-    protocore_net_on_sent(NULL, NULL);
-    protocore_net_on_accept(NULL, NULL);
-    protocore_net_on_err(NULL, NULL);
-    protocore_net_recved(NULL, 1u);
-    protocore_net_nagle_disable(NULL);
-    protocore_net_opt_set(NULL, PROTOCORE_NET_OPT_REUSEADDR);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_write(NULL, "x", 1u, 0u));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_output(NULL));
-    TEST_ASSERT_EQUAL_UINT16(0u, protocore_net_sndbuf(NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_bind(EMBED_NULL, &host, REFUSAL_PORT));
+    TEST_ASSERT_NULL(protocore_net_listen(EMBED_NULL, 1u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_connect(EMBED_NULL, &host, REFUSAL_PORT, EMBED_NULL));
+    protocore_net_close(EMBED_NULL);
+    protocore_net_abort(EMBED_NULL);
+    protocore_net_arg(EMBED_NULL, EMBED_NULL);
+    protocore_net_on_recv(EMBED_NULL, EMBED_NULL);
+    protocore_net_on_sent(EMBED_NULL, EMBED_NULL);
+    protocore_net_on_accept(EMBED_NULL, EMBED_NULL);
+    protocore_net_on_err(EMBED_NULL, EMBED_NULL);
+    protocore_net_recved(EMBED_NULL, 1u);
+    protocore_net_nagle_disable(EMBED_NULL);
+    protocore_net_opt_set(EMBED_NULL, PROTOCORE_NET_OPT_REUSEADDR);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_write(EMBED_NULL, "x", 1u, 0u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_output(EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT16(0u, protocore_net_sndbuf(EMBED_NULL));
 
     // A new block has no connection: nothing goes out on it
     protocore_pcb *block = protocore_net_new(PROTOCORE_NET_TYPE_V4);
     TEST_ASSERT_NOT_NULL(block);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_connect(block, NULL, REFUSAL_PORT, NULL));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_connect(block, &none, REFUSAL_PORT, NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_connect(block, EMBED_NULL, REFUSAL_PORT, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_connect(block, &none, REFUSAL_PORT, EMBED_NULL));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_write(block, "x", 1u, 0u));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_write(block, NULL, 1u, 0u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_write(block, EMBED_NULL, 1u, 0u));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_output(block));
     TEST_ASSERT_EQUAL_UINT16(0u, protocore_net_sndbuf(block));
     protocore_net_recved(block, 1u);
     protocore_net_nagle_disable(block);
 
     // A listener has its port and its kind already
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_bind(block, NULL, REFUSAL_PORT));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_bind(block, EMBED_NULL, REFUSAL_PORT));
     block = protocore_net_listen(block, 0u);
     TEST_ASSERT_NOT_NULL(block);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_bind(block, NULL, REFUSAL_PORT + 1u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_bind(block, EMBED_NULL, REFUSAL_PORT + 1u));
     TEST_ASSERT_NULL(protocore_net_listen(block, 1u));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_connect(block, &host, REFUSAL_PORT, NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_connect(block, &host, REFUSAL_PORT, EMBED_NULL));
     protocore_net_abort(block); // the abort of a listener is its close
 
     // A block that is free already closes with no work
@@ -148,7 +148,7 @@ void test_a_bind_refuses_only_an_address_that_overlaps(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_bind(held, &first, REFUSAL_PORT));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_USE, protocore_net_bind(block, &first, REFUSAL_PORT));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_USE, protocore_net_bind(block, &zero, REFUSAL_PORT));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_USE, protocore_net_bind(block, NULL, REFUSAL_PORT));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_USE, protocore_net_bind(block, EMBED_NULL, REFUSAL_PORT));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_bind(block, &second, REFUSAL_PORT));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_bind(block, &six, REFUSAL_PORT));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_bind(held, &six, REFUSAL_PORT + 1u));
@@ -196,12 +196,12 @@ void test_a_listener_of_one_version_and_a_second_listener(void)
 // back with its close.
 void test_a_full_table_refuses_and_a_close_gives_the_entry_back(void)
 {
-    protocore_pcb *blocks[REFUSAL_BLOCKS] = {NULL};
-    protocore_udp_pcb *bindings[REFUSAL_BLOCKS] = {NULL};
+    protocore_pcb *blocks[REFUSAL_BLOCKS] = {EMBED_NULL};
+    protocore_udp_pcb *bindings[REFUSAL_BLOCKS] = {EMBED_NULL};
     for (unsigned round = 0u; round < 2u; round++)
     {
         embed_word taken = 0u;
-        while (taken < REFUSAL_BLOCKS && (blocks[taken] = protocore_net_new(PROTOCORE_NET_TYPE_V4)) != NULL)
+        while (taken < REFUSAL_BLOCKS && (blocks[taken] = protocore_net_new(PROTOCORE_NET_TYPE_V4)) != EMBED_NULL)
         {
             taken++;
         }
@@ -212,7 +212,7 @@ void test_a_full_table_refuses_and_a_close_gives_the_entry_back(void)
             protocore_net_close(blocks[i]);
         }
         taken = 0u;
-        while (taken < REFUSAL_BLOCKS && (bindings[taken] = protocore_net_udp_new()) != NULL)
+        while (taken < REFUSAL_BLOCKS && (bindings[taken] = protocore_net_udp_new()) != EMBED_NULL)
         {
             taken++;
         }
@@ -228,7 +228,7 @@ void test_a_full_table_refuses_and_a_close_gives_the_entry_back(void)
 void test_the_packet_buffers_refuse_a_length_and_a_buffer_past_the_pool(void)
 {
     TEST_ASSERT_NULL(protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 0xFFFFu, PROTOCORE_NET_PBUF_RAM));
-    protocore_pbuf *held[PROTOCORE_NET_PBUFS] = {NULL};
+    protocore_pbuf *held[PROTOCORE_NET_PBUFS] = {EMBED_NULL};
     for (embed_word i = 0u; i < PROTOCORE_NET_PBUFS; i++)
     {
         held[i] = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM);
@@ -237,15 +237,15 @@ void test_the_packet_buffers_refuse_a_length_and_a_buffer_past_the_pool(void)
     TEST_ASSERT_NULL(protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = held[0]->payload, .src = "abcd", .bytes = 4u);
     char out[4] = {0};
-    TEST_ASSERT_EQUAL_UINT16(0u, protocore_net_pbuf_copy(NULL, out, 4u, 0u));
-    TEST_ASSERT_EQUAL_UINT16(0u, protocore_net_pbuf_copy(held[0], NULL, 4u, 0u));
+    TEST_ASSERT_EQUAL_UINT16(0u, protocore_net_pbuf_copy(EMBED_NULL, out, 4u, 0u));
+    TEST_ASSERT_EQUAL_UINT16(0u, protocore_net_pbuf_copy(held[0], EMBED_NULL, 4u, 0u));
     TEST_ASSERT_EQUAL_UINT16(0u, protocore_net_pbuf_copy(held[0], out, 4u, 4u));
     TEST_ASSERT_EQUAL_UINT16(1u, protocore_net_pbuf_copy(held[0], out, 4u, 3u));
     TEST_ASSERT_EQUAL_CHAR('d', out[0]);
     TEST_ASSERT_EQUAL_UINT16(2u, protocore_net_pbuf_copy(held[0], out, 2u, 0u));
     TEST_ASSERT_EQUAL_CHAR('a', out[0]);
     protocore_pbuf foreign = {0};
-    protocore_net_pbuf_free(NULL);
+    protocore_net_pbuf_free(EMBED_NULL);
     protocore_net_pbuf_free(&foreign); // a buffer that the pool does not hold frees none
     TEST_ASSERT_NULL(protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM));
     for (embed_word i = 0u; i < PROTOCORE_NET_PBUFS; i++)
@@ -266,15 +266,15 @@ void test_each_udp_call_refuses_a_missing_argument(void)
     protocore_pbuf *const b = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM);
     TEST_ASSERT_NOT_NULL(pcb);
     TEST_ASSERT_NOT_NULL(b);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_udp_bind(NULL, NULL, REFUSAL_PORT));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_udp_bind(&empty, NULL, REFUSAL_PORT));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_udp_sendto(NULL, b, &host, 9u));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_udp_sendto(pcb, NULL, &host, 9u));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_udp_sendto(pcb, b, NULL, 9u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_udp_bind(EMBED_NULL, EMBED_NULL, REFUSAL_PORT));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_udp_bind(&empty, EMBED_NULL, REFUSAL_PORT));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_udp_sendto(EMBED_NULL, b, &host, 9u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_udp_sendto(pcb, EMBED_NULL, &host, 9u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_udp_sendto(pcb, b, EMBED_NULL, 9u));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_udp_sendto(&empty, b, &host, 9u));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_udp_sendto(pcb, b, &none, 9u));
-    protocore_net_udp_recv(NULL, NULL, NULL);
-    protocore_net_udp_remove(NULL);
+    protocore_net_udp_recv(EMBED_NULL, EMBED_NULL, EMBED_NULL);
+    protocore_net_udp_remove(EMBED_NULL);
     protocore_net_udp_remove(&empty);
     protocore_net_opt_set(&empty, PROTOCORE_NET_OPT_REUSEADDR); // no block of the adapter
     TEST_ASSERT_EQUAL_UINT32(0u, empty.so_options);
@@ -289,11 +289,11 @@ void test_a_shared_udp_port_stays_until_its_last_binding(void)
     protocore_udp_pcb *const second = protocore_net_udp_new();
     TEST_ASSERT_NOT_NULL(first);
     TEST_ASSERT_NOT_NULL(second);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(first, NULL, REFUSAL_PORT));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(first, EMBED_NULL, REFUSAL_PORT));
     protocore_net_opt_set(second, PROTOCORE_NET_OPT_REUSEADDR);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_USE, protocore_net_udp_bind(second, NULL, REFUSAL_PORT));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_USE, protocore_net_udp_bind(second, EMBED_NULL, REFUSAL_PORT));
     protocore_net_opt_set(first, PROTOCORE_NET_OPT_REUSEADDR);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(second, NULL, REFUSAL_PORT));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(second, EMBED_NULL, REFUSAL_PORT));
     TEST_ASSERT_EQUAL_PTR(first, protocore_net_udp_find(REFUSAL_PORT));
     protocore_net_udp_remove(first);
     TEST_ASSERT_EQUAL_PTR(second, protocore_net_udp_find(REFUSAL_PORT));
@@ -313,9 +313,9 @@ void test_a_refused_udp_bind_holds_no_port(void)
     TEST_ASSERT_NOT_NULL(both);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(six, &any6, REFUSAL_PORT));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_USE, protocore_net_udp_bind(both, &any6, REFUSAL_PORT));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_USE, protocore_net_udp_bind(both, NULL, REFUSAL_PORT));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_USE, protocore_net_udp_bind(both, EMBED_NULL, REFUSAL_PORT));
     TEST_ASSERT_FALSE(host_peer_udp_bound(REFUSAL_PORT));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(both, NULL, REFUSAL_PORT + 1u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(both, EMBED_NULL, REFUSAL_PORT + 1u));
     TEST_ASSERT_TRUE(host_peer_udp_bound(REFUSAL_PORT + 1u));
     protocore_net_udp_remove(both);
     protocore_net_udp_remove(six);
@@ -327,20 +327,20 @@ void test_each_group_call_refuses_an_address_that_is_no_group(void)
     const protocore_net_ip host6 = ip6(0x20u, 0x01u, 1u);
     const protocore_net_ip group4 = ip4(239u, 1u, 2u, 3u);
     const protocore_net_ip group6 = ip6(0xFFu, 0x05u, 0x42u);
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_igmp_join(NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_igmp_join(NULL, &host6));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL, protocore_net_igmp_join(NULL, &host4));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_igmp_leave(NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_igmp_leave(NULL, &host6));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL, protocore_net_igmp_leave(NULL, &group4)); // no member
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_mld6_join(NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_mld6_join(NULL, &host4));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_mld6_join(NULL, &host6));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_mld6_leave(NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_mld6_leave(NULL, &host4));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_mld6_leave(NULL, &host6));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL, protocore_net_mld6_leave(NULL, &group6)); // no member
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_igmp_join(EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_igmp_join(EMBED_NULL, &host6));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL, protocore_net_igmp_join(EMBED_NULL, &host4));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_igmp_leave(EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_igmp_leave(EMBED_NULL, &host6));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL, protocore_net_igmp_leave(EMBED_NULL, &group4)); // no member
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_mld6_join(EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_mld6_join(EMBED_NULL, &host4));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_mld6_join(EMBED_NULL, &host6));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_mld6_leave(EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_mld6_leave(EMBED_NULL, &host4));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_mld6_leave(EMBED_NULL, &host6));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL, protocore_net_mld6_leave(EMBED_NULL, &group6)); // no member
 }
 
 // RFC 1112 sec 4 and RFC 4291 sec 2.8: the membership of the all-hosts group and of the all-nodes group is permanent.
@@ -348,12 +348,12 @@ void test_the_group_of_each_host_has_no_join_and_no_leave(void)
 {
     const protocore_net_ip hosts = ip4(224u, 0u, 0u, 1u);
     const protocore_net_ip nodes = ip6(0xFFu, 0x02u, 1u);
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     const unsigned leaves = host_peer_mld_leaves();
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_igmp_join(NULL, &hosts));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_igmp_leave(NULL, &hosts));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_mld6_join(NULL, &nodes));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_mld6_leave(NULL, &nodes));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_igmp_join(EMBED_NULL, &hosts));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_igmp_leave(EMBED_NULL, &hosts));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_mld6_join(EMBED_NULL, &nodes));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_mld6_leave(EMBED_NULL, &nodes));
     TEST_ASSERT_EQUAL_UINT(leaves, host_peer_mld_leaves());
 }
 
@@ -362,10 +362,10 @@ void test_the_server_calls_refuse_an_address_of_no_version(void)
     const protocore_net_ip none = {PROTOCORE_IP_NONE, {0}};
     const protocore_net_ip server = ip4(192u, 0u, 2u, 53u);
     protocore_net_ip held = none;
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_dns_server_set(NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_dns_server_set(EMBED_NULL));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_dns_server_set(&none));
-    TEST_ASSERT_FALSE(protocore_net_dns_server_get(NULL));
-    TEST_ASSERT_FALSE(protocore_net_ntp_server_get(NULL));
+    TEST_ASSERT_FALSE(protocore_net_dns_server_get(EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_net_ntp_server_get(EMBED_NULL));
     TEST_ASSERT_FALSE(protocore_net_dns_server_get(&held));
     TEST_ASSERT_FALSE(protocore_net_ntp_server_get(&held));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_dns_server_set(&server));
@@ -375,15 +375,15 @@ void test_the_server_calls_refuse_an_address_of_no_version(void)
 
 void test_the_address_calls_take_no_place_and_refuse_an_index_past_the_table(void)
 {
-    uint32_t address = 0u;
-    TEST_ASSERT_TRUE(protocore_net_get_addr4(NULL, NULL, NULL));
-    TEST_ASSERT_TRUE(protocore_net_get_addr4(&address, NULL, NULL));
+    embed_u32 address = 0u;
+    TEST_ASSERT_TRUE(protocore_net_get_addr4(EMBED_NULL, EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_TRUE(protocore_net_get_addr4(&address, EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_HEX32(HOST_PEER_STACK_IP, address);
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
-    TEST_ASSERT_TRUE(protocore_net_get_addr6(0u, NULL, NULL));
-    TEST_ASSERT_FALSE(protocore_net_get_addr6(0xFFu, NULL, NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
+    TEST_ASSERT_TRUE(protocore_net_get_addr6(0u, EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_net_get_addr6(0xFFu, EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_TRUE(protocore_net_set_addr4(0u, 0u, 0u));
-    TEST_ASSERT_FALSE(protocore_net_get_addr4(&address, NULL, NULL));
+    TEST_ASSERT_FALSE(protocore_net_get_addr4(&address, EMBED_NULL, EMBED_NULL));
 }
 
 // RFC 1122 sec 3.2.1.3 and RFC 6724 sec 4: a connect needs a source address of the version of its destination.
@@ -394,8 +394,8 @@ void test_a_connect_with_no_source_address_is_refused(void)
     const protocore_net_ip six = ip6(0x20u, 0x01u, 1u);
     protocore_pcb *const block = protocore_net_new(PROTOCORE_NET_TYPE_V4);
     TEST_ASSERT_NOT_NULL(block);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_CONN, protocore_net_connect(block, &six, REFUSAL_PORT, NULL));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_CONN, protocore_net_connect(block, &four, REFUSAL_PORT, NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_CONN, protocore_net_connect(block, &six, REFUSAL_PORT, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_CONN, protocore_net_connect(block, &four, REFUSAL_PORT, EMBED_NULL));
     protocore_net_close(block);
 }
 
@@ -422,7 +422,7 @@ void test_a_connection_that_no_user_takes_draws_a_reset(void)
         const int conn = host_peer_connect(REFUSAL_PORT);
         host_peer_pump();
         TEST_ASSERT_EQUAL_INT(resets + 1, mock_abort_call_count());
-        TEST_ASSERT_TRUE(conn < 0 || host_peer_stack_pcb(conn) == NULL);
+        TEST_ASSERT_TRUE(conn < 0 || host_peer_stack_pcb(conn) == EMBED_NULL);
         protocore_net_on_accept(listener, refuse_connection);
     }
     protocore_net_close(listener);
@@ -462,7 +462,7 @@ void test_a_write_and_a_close_with_no_queue_entry_go_out_later(void)
         TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(first, "f", 1u, 0u));
         TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_output(first));
     }
-    const uint32_t before = host_peer_rcv_nxt(second_conn);
+    const embed_u32 before = host_peer_rcv_nxt(second_conn);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(second, "second", 6u, 0u));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_output(second));
     protocore_net_close(second);
@@ -480,7 +480,7 @@ void test_a_write_and_a_close_with_no_queue_entry_go_out_later(void)
 // A connection with no receive callback takes the octets and drops them, and its window opens for them.
 void test_a_block_with_no_receive_callback_keeps_its_window_open(void)
 {
-    static const uint8_t text[1000] = {0};
+    static const embed_u8 text[1000] = {0};
     protocore_pcb *const block = host_peer_test_open();
     TEST_ASSERT_NOT_NULL(block);
     const int conn = host_peer_conn_of(block);
@@ -496,28 +496,28 @@ void test_the_address_text_refuses_a_missing_argument(void)
     const protocore_net_ip host = ip4(192u, 0u, 2u, 1u);
     protocore_net_ip parsed;
     char text[16] = "x";
-    TEST_ASSERT_EQUAL_INT(0, protocore_net_ip_parse(NULL, &parsed));
-    TEST_ASSERT_EQUAL_INT(0, protocore_net_ip_parse("192.0.2.1", NULL));
+    TEST_ASSERT_EQUAL_INT(0, protocore_net_ip_parse(EMBED_NULL, &parsed));
+    TEST_ASSERT_EQUAL_INT(0, protocore_net_ip_parse("192.0.2.1", EMBED_NULL));
     TEST_ASSERT_EQUAL_INT(0, protocore_net_ip_parse("192.0.2", &parsed));
     TEST_ASSERT_EQUAL_INT(1, protocore_net_ip_parse("192.0.2.1", &parsed));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(host.bytes, parsed.bytes, 4u);
-    TEST_ASSERT_NULL(protocore_net_ip_print(&host, NULL, 16));
+    TEST_ASSERT_NULL(protocore_net_ip_print(&host, EMBED_NULL, 16));
     TEST_ASSERT_EQUAL_PTR(text, protocore_net_ip_print(&host, text, 0));
     TEST_ASSERT_EQUAL_STRING("x", text);
-    TEST_ASSERT_EQUAL_STRING("", protocore_net_ip_print(NULL, text, (int)sizeof(text)));
+    TEST_ASSERT_EQUAL_STRING("", protocore_net_ip_print(EMBED_NULL, text, (int)sizeof(text)));
     TEST_ASSERT_EQUAL_STRING("192.0.2.1", protocore_net_ip_print(&host, text, (int)sizeof(text)));
 }
 
 void test_a_marshaled_call_needs_a_function_and_a_record(void)
 {
     protocore_net_call call = {0};
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_call_marshal(NULL, &call));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_call_marshal(EMBED_NULL, &call));
     TEST_ASSERT_TRUE(protocore_net_start()); // a second start finds the stack
 }
 
 static unsigned s_heard;
 
-static void hear(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *p, const protocore_net_ip *addr, uint16_t port)
+static void hear(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *p, const protocore_net_ip *addr, embed_u16 port)
 {
     (void)arg;
     (void)pcb;
@@ -532,17 +532,17 @@ static void hear(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *p, const pro
 // no answer to them.
 void test_an_ipv6_packet_with_too_many_options_goes_to_no_socket(void)
 {
-    static const uint8_t PADDED[6] = {1u, 4u};
-    static const uint8_t PAD1_RUN[14] = {0u};
+    static const embed_u8 PADDED[6] = {1u, 4u};
+    static const embed_u8 PAD1_RUN[14] = {0u};
     // Nine options of two octets with the type 0x1E, which a host that does not know it steps over, then a PadN
-    static const uint8_t MANY[22] = {0x1Eu, 0u,    0x1Eu, 0u,    0x1Eu, 0u,    0x1Eu, 0u, 0x1Eu, 0u, 0x1Eu,
-                                     0u,    0x1Eu, 0u,    0x1Eu, 0u,    0x1Eu, 0u,    1u, 2u,    0u, 0u};
+    static const embed_u8 MANY[22] = {0x1Eu, 0u,    0x1Eu, 0u,    0x1Eu, 0u,    0x1Eu, 0u, 0x1Eu, 0u, 0x1Eu,
+                                      0u,    0x1Eu, 0u,    0x1Eu, 0u,    0x1Eu, 0u,    1u, 2u,    0u, 0u};
     protocore_net_ip own;
     TEST_ASSERT_TRUE(host_peer_ipv6_up(&own));
     protocore_udp_pcb *const pcb = protocore_net_udp_new();
     TEST_ASSERT_NOT_NULL(pcb);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY, REFUSAL_PORT));
-    protocore_net_udp_recv(pcb, hear, NULL);
+    protocore_net_udp_recv(pcb, hear, EMBED_NULL);
     s_heard = 0u;
     host_peer_ip6_options_send(own.bytes, REFUSAL_PORT, PADDED, sizeof(PADDED));
     const unsigned padded = s_heard;

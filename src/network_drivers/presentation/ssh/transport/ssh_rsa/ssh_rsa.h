@@ -74,24 +74,24 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    uint8_t n[PROTOCORE_RSA_KEY_BYTES]; ///< Modulus n (256 bytes, big-endian).
-    uint8_t e_bytes[4];                 ///< Public exponent e (big-endian uint32).
-    embed_bool loaded;                  ///< True after protocore_ssh_rsa_load_pubkey() succeeds.
+    embed_u8 n[PROTOCORE_RSA_KEY_BYTES]; ///< Modulus n (256 bytes, big-endian).
+    embed_u8 e_bytes[4];                 ///< Public exponent e (big-endian uint32).
+    embed_bool loaded;                   ///< True after protocore_ssh_rsa_load_pubkey() succeeds.
 } SshRsaPubKey;
 
 /** @brief What sign takes: msg, msg_len, hash, sig. */
 typedef struct
 {
-    const uint8_t *msg;
+    const embed_u8 *msg;
     embed_word msg_len;
     embed_word hash; ///< the octets of the digest: IDEMIP_SHA256_LEN or IDEMIP_SHA512_LEN
-    uint8_t *sig;    ///< PROTOCORE_RSA_KEY_BYTES bytes.
+    embed_u8 *sig;   ///< PROTOCORE_RSA_KEY_BYTES bytes.
 } SshRsaSignArgs;
 
 /** @brief What encode_pubkey takes: out, out_len, out_cap. */
 typedef struct
 {
-    uint8_t *out;
+    embed_u8 *out;
     embed_word *out_len;
     embed_word out_cap;
 } SshRsaEncodePubkeyArgs;
@@ -140,16 +140,16 @@ extern SshRsaVars SshRsaV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const load_pubkey)(uint8_t *work);
-    void (*const sign)(uint8_t *work);
-    void (*const encode_pubkey)(const uint8_t *work);
+    void (*const load_pubkey)(embed_u8 *work);
+    void (*const sign)(embed_u8 *work);
+    void (*const encode_pubkey)(const embed_u8 *work);
 } SshRsaNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SshRsaV, or a region of the borrow at a fixed offset.
-void protocore_ssh_rsa_load_pubkey(uint8_t *work);
-void protocore_ssh_rsa_sign(uint8_t *work);
-void protocore_ssh_rsa_encode_pubkey(const uint8_t *work);
+void protocore_ssh_rsa_load_pubkey(embed_u8 *work);
+void protocore_ssh_rsa_sign(embed_u8 *work);
+void protocore_ssh_rsa_encode_pubkey(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SshRsa.load_pubkey(work)` resolves to a named
@@ -179,7 +179,7 @@ extern SshRsaPubKey ssh_host_pubkey;
  *
  * @return the span.
  */
-uint8_t *protocore_ssh_rsa_span(void);
+embed_u8 *protocore_ssh_rsa_span(void);
 
 EMBED_END_DECLS
 

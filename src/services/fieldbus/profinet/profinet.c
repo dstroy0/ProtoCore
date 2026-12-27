@@ -20,16 +20,16 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_profinet_dcp_header(const uint8_t *work)
+void protocore_profinet_dcp_header(const embed_u8 *work)
 {
     (void)work;
-    uint16_t frame_id = ProfinetV.dcp_header_args.frame_id;
-    uint8_t service_id = ProfinetV.dcp_header_args.service_id;
-    uint8_t service_type = ProfinetV.dcp_header_args.service_type;
-    uint32_t xid = ProfinetV.dcp_header_args.xid;
-    uint16_t response_delay = ProfinetV.dcp_header_args.response_delay;
-    uint16_t data_length = ProfinetV.dcp_header_args.data_length;
-    uint8_t *out = ProfinetV.dcp_header_args.out;
+    embed_u16 frame_id = ProfinetV.dcp_header_args.frame_id;
+    embed_u8 service_id = ProfinetV.dcp_header_args.service_id;
+    embed_u8 service_type = ProfinetV.dcp_header_args.service_type;
+    embed_u32 xid = ProfinetV.dcp_header_args.xid;
+    embed_u16 response_delay = ProfinetV.dcp_header_args.response_delay;
+    embed_u16 data_length = ProfinetV.dcp_header_args.data_length;
+    embed_u8 *out = ProfinetV.dcp_header_args.out;
     embed_word cap = ProfinetV.dcp_header_args.cap;
 
     if (!out || cap < PN_DCP_HDR_LEN)
@@ -37,29 +37,29 @@ void protocore_profinet_dcp_header(const uint8_t *work)
         ProfinetV.n = 0;
         return;
     }
-    out[0] = (uint8_t)(frame_id >> 8);
-    out[1] = (uint8_t)frame_id;
+    out[0] = (embed_u8)(frame_id >> 8);
+    out[1] = (embed_u8)frame_id;
     out[2] = service_id;
     out[3] = service_type;
-    out[4] = (uint8_t)(xid >> 24);
-    out[5] = (uint8_t)(xid >> 16);
-    out[6] = (uint8_t)(xid >> 8);
-    out[7] = (uint8_t)xid;
-    out[8] = (uint8_t)(response_delay >> 8);
-    out[9] = (uint8_t)response_delay;
-    out[10] = (uint8_t)(data_length >> 8);
-    out[11] = (uint8_t)data_length;
+    out[4] = (embed_u8)(xid >> 24);
+    out[5] = (embed_u8)(xid >> 16);
+    out[6] = (embed_u8)(xid >> 8);
+    out[7] = (embed_u8)xid;
+    out[8] = (embed_u8)(response_delay >> 8);
+    out[9] = (embed_u8)response_delay;
+    out[10] = (embed_u8)(data_length >> 8);
+    out[11] = (embed_u8)data_length;
     ProfinetV.n = PN_DCP_HDR_LEN;
 }
 
-void protocore_profinet_dcp_block(const uint8_t *work)
+void protocore_profinet_dcp_block(const embed_u8 *work)
 {
     (void)work;
-    uint8_t option = ProfinetV.dcp_block_args.option;
-    uint8_t suboption = ProfinetV.dcp_block_args.suboption;
-    const uint8_t *value = ProfinetV.dcp_block_args.value;
+    embed_u8 option = ProfinetV.dcp_block_args.option;
+    embed_u8 suboption = ProfinetV.dcp_block_args.suboption;
+    const embed_u8 *value = ProfinetV.dcp_block_args.value;
     embed_word value_len = ProfinetV.dcp_block_args.value_len;
-    uint8_t *out = ProfinetV.dcp_block_args.out;
+    embed_u8 *out = ProfinetV.dcp_block_args.out;
     embed_word cap = ProfinetV.dcp_block_args.cap;
 
     if (!out || (value_len && !value) || value_len > 0xFFFF)
@@ -76,8 +76,8 @@ void protocore_profinet_dcp_block(const uint8_t *work)
     }
     out[0] = option;
     out[1] = suboption;
-    out[2] = (uint8_t)(value_len >> 8);
-    out[3] = (uint8_t)value_len;
+    out[2] = (embed_u8)(value_len >> 8);
+    out[3] = (embed_u8)value_len;
     if (value_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 4, .src = value, .bytes = value_len);
@@ -89,10 +89,10 @@ void protocore_profinet_dcp_block(const uint8_t *work)
     ProfinetV.n = n;
 }
 
-void protocore_profinet_dcp_parse_header(const uint8_t *work)
+void protocore_profinet_dcp_parse_header(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *frame = ProfinetV.dcp_parse_header_args.frame;
+    const embed_u8 *frame = ProfinetV.dcp_parse_header_args.frame;
     embed_word len = ProfinetV.dcp_parse_header_args.len;
     PnDcpHeader *out = ProfinetV.dcp_parse_header_args.out;
 
@@ -101,19 +101,19 @@ void protocore_profinet_dcp_parse_header(const uint8_t *work)
         ProfinetV.ok = EMBED_FALSE;
         return;
     }
-    out->frame_id = (uint16_t)((frame[0] << 8) | frame[1]);
+    out->frame_id = (embed_u16)((frame[0] << 8) | frame[1]);
     out->service_id = frame[2];
     out->service_type = frame[3];
-    out->xid = ((uint32_t)frame[4] << 24) | ((uint32_t)frame[5] << 16) | ((uint32_t)frame[6] << 8) | frame[7];
-    out->response_delay = (uint16_t)((frame[8] << 8) | frame[9]);
-    out->data_length = (uint16_t)((frame[10] << 8) | frame[11]);
+    out->xid = ((embed_u32)frame[4] << 24) | ((embed_u32)frame[5] << 16) | ((embed_u32)frame[6] << 8) | frame[7];
+    out->response_delay = (embed_u16)((frame[8] << 8) | frame[9]);
+    out->data_length = (embed_u16)((frame[10] << 8) | frame[11]);
     ProfinetV.ok = EMBED_TRUE;
 }
 
-void protocore_profinet_dcp_walk(const uint8_t *work)
+void protocore_profinet_dcp_walk(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *blocks = ProfinetV.dcp_walk_args.blocks;
+    const embed_u8 *blocks = ProfinetV.dcp_walk_args.blocks;
     embed_word len = ProfinetV.dcp_walk_args.len;
     protocore_pn_dcp_block_cb cb = ProfinetV.dcp_walk_args.cb;
     void *arg = ProfinetV.dcp_walk_args.arg;
@@ -121,9 +121,9 @@ void protocore_profinet_dcp_walk(const uint8_t *work)
     embed_word off = 0;
     while (off + 4 <= len)
     {
-        uint8_t option = blocks[off];
-        uint8_t suboption = blocks[off + 1];
-        uint16_t blen = (uint16_t)((blocks[off + 2] << 8) | blocks[off + 3]);
+        embed_u8 option = blocks[off];
+        embed_u8 suboption = blocks[off + 1];
+        embed_u16 blen = (embed_u16)((blocks[off + 2] << 8) | blocks[off + 3]);
         if (off + 4 + blen > len)
         {
             ProfinetV.ok = EMBED_FALSE;
@@ -131,7 +131,7 @@ void protocore_profinet_dcp_walk(const uint8_t *work)
         }
         if (cb)
         {
-            cb(option, suboption, blen ? (blocks + off + 4) : NULL, blen, arg);
+            cb(option, suboption, blen ? (blocks + off + 4) : EMBED_NULL, blen, arg);
         }
         embed_word adv = 4 + blen + ((blen & 1) ? 1 : 0); // skip the even-pad filler
         off += adv;

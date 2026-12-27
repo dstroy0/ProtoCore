@@ -4,7 +4,7 @@
 // On-device CCOUNT microbenchmark for the FANUC Stream Motion / option J519 UDP codec
 // (services/machine_tool/fanuc_j519): builders and parsers for the PC->robot Motion Command and the robot->PC
 // Robot Status and Ack packets - straight-line field packing at fixed offsets (integers
-// little-endian via shared/endian.h, floats moved through a uint32_t with memcpy), pure
+// little-endian via shared/endian.h, floats moved through a embed_u32 with memcpy), pure
 // (no sockets, no heap). Worked pattern follows performance_benching/device/modbus (a pure protocol codec with no
 // hardware involved). Thus every call here exercises the real production code path. There is no
 // hardware to stub (Stream Motion is a plain UDP payload codec - the caller owns the socket).
@@ -26,15 +26,15 @@ void dbench_run(void)
     // Motion Command (PC -> robot, 64 octets): realistic joint setpoints, mirrors
     // test/test_fanuc_j519's make_motion() sample data.
     static J519MotionCommand cmd;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cmd), .val = (uint8_t)(0), .bytes = (sizeof(cmd)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cmd), .val = (embed_u8)(0), .bytes = (sizeof(cmd)));
     cmd.version_no = 1;
     cmd.sequence_no = 0x11223344;
     cmd.last_data = 0;
-    cmd.read_io_type = (uint8_t)J519_IO_DI;
+    cmd.read_io_type = (embed_u8)J519_IO_DI;
     cmd.read_io_index = 0x0102;
     cmd.read_io_mask = 0x0304;
-    cmd.data_style = (uint8_t)J519_STYLE_JOINT;
-    cmd.write_io_type = (uint8_t)J519_IO_DO;
+    cmd.data_style = (embed_u8)J519_STYLE_JOINT;
+    cmd.write_io_type = (embed_u8)J519_IO_DO;
     cmd.write_io_index = 0x0506;
     cmd.write_io_mask = 0x0708;
     cmd.write_io_value = 0x090A;
@@ -47,11 +47,11 @@ void dbench_run(void)
 
     // Robot Status (robot -> PC, 132 octets): mirrors test/test_fanuc_j519's make_status().
     static J519RobotStatus st;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&st), .val = (uint8_t)(0), .bytes = (sizeof(st)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&st), .val = (embed_u8)(0), .bytes = (sizeof(st)));
     st.version_no = 1;
     st.sequence_no = 0x55667788;
     st.status = J519_STATUS_READY | J519_STATUS_SYSRDY;
-    st.read_io_type = (uint8_t)J519_IO_RO;
+    st.read_io_type = (embed_u8)J519_IO_RO;
     st.read_io_index = 0x1112;
     st.read_io_mask = 0x1314;
     st.read_io_value = 0x1516;
@@ -66,10 +66,10 @@ void dbench_run(void)
     // Ack (robot -> PC, 184 octets): mirrors test/test_fanuc_j519's make_ack() (largest packet -
     // two 20-entry float tables).
     static J519Ack ack;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ack), .val = (uint8_t)(0), .bytes = (sizeof(ack)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ack), .val = (embed_u8)(0), .bytes = (sizeof(ack)));
     ack.version_no = 1;
     ack.axis_no = 6;
-    ack.threshold_type = (uint32_t)J519_THR_JERK;
+    ack.threshold_type = (embed_u32)J519_THR_JERK;
     ack.max_cart_speed = 2000;
     ack.unknown0 = 0xDEADBEEF;
     for (int i = 0; i < PROTOCORE_J519_THRESHOLDS; i++)
@@ -78,9 +78,9 @@ void dbench_run(void)
         ack.threshold_max_load[i] = (float)(1000 + i);
     }
 
-    static uint8_t motion_buf[PROTOCORE_J519_LEN_MOTION];
-    static uint8_t status_buf[PROTOCORE_J519_LEN_STATUS];
-    static uint8_t ack_buf[PROTOCORE_J519_LEN_ACK];
+    static embed_u8 motion_buf[PROTOCORE_J519_LEN_MOTION];
+    static embed_u8 status_buf[PROTOCORE_J519_LEN_STATUS];
+    static embed_u8 ack_buf[PROTOCORE_J519_LEN_ACK];
     protocore_j519_build_motion(motion_buf, sizeof(motion_buf), &cmd);
     protocore_j519_build_status(status_buf, sizeof(status_buf), &st);
     protocore_j519_build_ack(ack_buf, sizeof(ack_buf), &ack);

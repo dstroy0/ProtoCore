@@ -46,73 +46,73 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_ESPNOW_MAX_PAYLOAD 247
 
 /** @brief Decoded-frame callback: sender MAC, message type, payload. */
-typedef void (*protocore_espnow_recv_fn)(const uint8_t mac[6], uint8_t type, const uint8_t *payload, embed_word len);
+typedef void (*protocore_espnow_recv_fn)(const embed_u8 mac[6], embed_u8 type, const embed_u8 *payload, embed_word len);
 
 /** @brief What encode takes: type, payload, len, out, cap. */
 typedef struct
 {
-    uint8_t type;
-    const uint8_t *payload;
+    embed_u8 type;
+    const embed_u8 *payload;
     embed_word len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } EspnowEncodeArgs;
 
 /** @brief What decode takes: buf, len, type, payload, plen. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
-    uint8_t *type;
-    const uint8_t **payload; ///< set to point inside buf (no copy)
+    embed_u8 *type;
+    const embed_u8 **payload; ///< set to point inside buf (no copy)
     embed_word *plen;
 } EspnowDecodeArgs;
 
 /** @brief What peer_add takes: mac. */
 typedef struct
 {
-    const uint8_t *mac; ///< 6 bytes.
+    const embed_u8 *mac; ///< 6 bytes.
 } EspnowPeerAddArgs;
 
 /** @brief What peer_has takes: mac. */
 typedef struct
 {
-    const uint8_t *mac; ///< 6 bytes.
+    const embed_u8 *mac; ///< 6 bytes.
 } EspnowPeerHasArgs;
 
 /** @brief What peer_remove takes: mac. */
 typedef struct
 {
-    const uint8_t *mac; ///< 6 bytes.
+    const embed_u8 *mac; ///< 6 bytes.
 } EspnowPeerRemoveArgs;
 
 /** @brief What begin takes: channel, cb. */
 typedef struct
 {
-    uint8_t channel;
+    embed_u8 channel;
     protocore_espnow_recv_fn cb;
 } EspnowBeginArgs;
 
 /** @brief What add_peer takes: mac. */
 typedef struct
 {
-    const uint8_t *mac; ///< 6 bytes.
+    const embed_u8 *mac; ///< 6 bytes.
 } EspnowAddPeerArgs;
 
 /** @brief What send takes: mac, type, payload, len. */
 typedef struct
 {
-    const uint8_t *mac; ///< 6 bytes.
-    uint8_t type;
-    const uint8_t *payload;
+    const embed_u8 *mac; ///< 6 bytes.
+    embed_u8 type;
+    const embed_u8 *payload;
     embed_word len;
 } EspnowSendArgs;
 
 /** @brief What broadcast takes: type, payload, len. */
 typedef struct
 {
-    uint8_t type;
-    const uint8_t *payload;
+    embed_u8 type;
+    const embed_u8 *payload;
     embed_word len;
 } EspnowBroadcastArgs;
 
@@ -201,32 +201,32 @@ extern EspnowVars EspnowV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const encode)(const uint8_t *work);
-    void (*const decode)(const uint8_t *work);
-    void (*const peers_reset)(uint8_t *work);
-    void (*const peer_add)(uint8_t *work);
-    void (*const peer_has)(uint8_t *work);
-    void (*const peer_remove)(uint8_t *work);
-    void (*const peer_count)(uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const add_peer)(uint8_t *work);
-    void (*const send)(const uint8_t *work);
-    void (*const broadcast)(const uint8_t *work);
+    void (*const encode)(const embed_u8 *work);
+    void (*const decode)(const embed_u8 *work);
+    void (*const peers_reset)(embed_u8 *work);
+    void (*const peer_add)(embed_u8 *work);
+    void (*const peer_has)(embed_u8 *work);
+    void (*const peer_remove)(embed_u8 *work);
+    void (*const peer_count)(embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const add_peer)(embed_u8 *work);
+    void (*const send)(const embed_u8 *work);
+    void (*const broadcast)(const embed_u8 *work);
 } EspnowNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in EspnowV, or a region of the borrow at a fixed offset.
-void protocore_espnow_encode(const uint8_t *work);
-void protocore_espnow_decode(const uint8_t *work);
-void protocore_espnow_peers_reset(uint8_t *work);
-void protocore_espnow_peer_add(uint8_t *work);
-void protocore_espnow_peer_has(uint8_t *work);
-void protocore_espnow_peer_remove(uint8_t *work);
-void protocore_espnow_peer_count(uint8_t *work);
-void protocore_espnow_begin(uint8_t *work);
-void protocore_espnow_add_peer(uint8_t *work);
-void protocore_espnow_send(const uint8_t *work);
-void protocore_espnow_broadcast(const uint8_t *work);
+void protocore_espnow_encode(const embed_u8 *work);
+void protocore_espnow_decode(const embed_u8 *work);
+void protocore_espnow_peers_reset(embed_u8 *work);
+void protocore_espnow_peer_add(embed_u8 *work);
+void protocore_espnow_peer_has(embed_u8 *work);
+void protocore_espnow_peer_remove(embed_u8 *work);
+void protocore_espnow_peer_count(embed_u8 *work);
+void protocore_espnow_begin(embed_u8 *work);
+void protocore_espnow_add_peer(embed_u8 *work);
+void protocore_espnow_send(const embed_u8 *work);
+void protocore_espnow_broadcast(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Espnow.encode(work)` resolves to a named function
@@ -247,7 +247,7 @@ static const EspnowNs Espnow __attribute__((unused)) = {
 };
 
 /** @brief The 6-octet broadcast address every peer accepts, and always a peer itself. */
-extern const uint8_t PROTOCORE_ESPNOW_BROADCAST[6];
+extern const embed_u8 PROTOCORE_ESPNOW_BROADCAST[6];
 
 /**
  * @brief The PROTOCORE_ESPNOW_BORROW bytes this module's state lives in.
@@ -258,7 +258,7 @@ extern const uint8_t PROTOCORE_ESPNOW_BROADCAST[6];
  *
  * @return the span.
  */
-uint8_t *protocore_espnow_span(void);
+embed_u8 *protocore_espnow_span(void);
 
 EMBED_END_DECLS
 

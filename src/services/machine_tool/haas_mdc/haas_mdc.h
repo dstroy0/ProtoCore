@@ -51,9 +51,9 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_HAAS_MDC_MAX_FIELDS 8
 
 /** @brief The Q queries that have a number, for @ref protocore_haas_mdc_build_q. The enum has no scope. Thus a value
- *  converts to the `uint16_t` command number without a cast. `?Q600` takes an argument, and thus it has its own call,
+ *  converts to the `embed_u16` command number without a cast. `?Q600` takes an argument, and thus it has its own call,
  *  @ref protocore_haas_mdc_build_var. */
-enum HaasQ : uint16_t // NOSONAR(cpp:S3642): the call accepts each Haas command number, and no other enum is here
+enum HaasQ : embed_u16 // NOSONAR(cpp:S3642): the call accepts each Haas command number, and no other enum is here
 {
     HAAS_Q_SERIAL = 100,         ///< machine serial number
     HAAS_Q_SOFTWARE = 101,       ///< control software version
@@ -76,18 +76,18 @@ typedef struct
 {
     const char *field[PROTOCORE_HAAS_MDC_MAX_FIELDS];
     embed_word field_len[PROTOCORE_HAAS_MDC_MAX_FIELDS];
-    uint8_t n_fields;
+    embed_u8 n_fields;
 } HaasMdcResp;
 
 /** @brief The decoded Q500 (program + run status + parts) response. */
 typedef struct
 {
     embed_bool busy;     ///< true when the control returned `STATUS, BUSY` (no program/parts available)
-    const char *program; ///< selected program (`Oxxxxx` or a name); NULL when @ref busy
+    const char *program; ///< selected program (`Oxxxxx` or a name); EMBED_NULL when @ref busy
     embed_word program_len;
     const char *status; ///< run-status token (IDLE / FEED HOLD / ALARM / ...); `BUSY` when @ref busy
     embed_word status_len;
-    uint32_t parts;         ///< parts counter (valid only when @ref parts_valid)
+    embed_u32 parts;        ///< parts counter (valid only when @ref parts_valid)
     embed_bool parts_valid; ///< false when @ref busy or the parts field was absent / non-numeric
 } HaasMdcStatus;
 
@@ -96,14 +96,14 @@ typedef struct
  *        -> `"?Q100\n"`). Pass a @ref HaasQ value or a raw command number.
  * @return characters written, without the NUL, or 0 on overflow / bad input.
  */
-embed_word protocore_haas_mdc_build_q(char *buf, embed_word cap, uint16_t qnum);
+embed_word protocore_haas_mdc_build_q(char *buf, embed_word cap, embed_u16 qnum);
 
 /**
  * @brief Build a macro/system-variable read: `?Q600 <var>` + LF (e.g. `protocore_haas_mdc_build_var(..., 100)`
  *        -> `"?Q600 100\n"`). Reads any readable macro (e.g. #1-999) or system variable.
  * @return characters written, without the NUL, or 0 on overflow / bad input.
  */
-embed_word protocore_haas_mdc_build_var(char *buf, embed_word cap, uint32_t var);
+embed_word protocore_haas_mdc_build_var(char *buf, embed_word cap, embed_u32 var);
 
 /**
  * @brief Parse a response frame. The call finds the payload between STX (0x02) and ETB (0x17), and splits it at
@@ -145,7 +145,7 @@ embed_bool protocore_haas_mdc_parse_status(const HaasMdcResp *r, HaasMdcStatus *
  * Thus the caller has its full precision.
  * @return true on a well-formed `MACRO, ...` response with a numeric variable field.
  */
-embed_bool protocore_haas_mdc_parse_macro(const HaasMdcResp *r, uint32_t *var, const char **value,
+embed_bool protocore_haas_mdc_parse_macro(const HaasMdcResp *r, embed_u32 *var, const char **value,
                                           embed_word *value_len);
 
 /**

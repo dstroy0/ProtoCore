@@ -25,15 +25,15 @@ EMBED_BEGIN_DECLS
 // The caller owns each operand. Thus there is no context, and no entry reads the borrow that it takes.
 
 // The entries that this file calls before their definitions.
-void protocore_json_key(const uint8_t *work);
-void protocore_json_put_bool(const uint8_t *work);
-void protocore_json_put_int(const uint8_t *work);
-void protocore_json_put_null(const uint8_t *work);
-void protocore_json_put_raw(const uint8_t *work);
-void protocore_json_put_str(const uint8_t *work);
-void protocore_json_put_uint(const uint8_t *work);
+void protocore_json_key(const embed_u8 *work);
+void protocore_json_put_bool(const embed_u8 *work);
+void protocore_json_put_int(const embed_u8 *work);
+void protocore_json_put_null(const embed_u8 *work);
+void protocore_json_put_raw(const embed_u8 *work);
+void protocore_json_put_str(const embed_u8 *work);
+void protocore_json_put_uint(const embed_u8 *work);
 
-void protocore_json_init(const uint8_t *work)
+void protocore_json_init(const embed_u8 *work)
 {
     (void)work;
     protocore_json_writer *w = JsonV.init_args.w;
@@ -43,7 +43,7 @@ void protocore_json_init(const uint8_t *work)
     w->buf = buf;
     w->cap = cap;
     w->len = 0;
-    w->ok = (buf != NULL && cap >= 1) ? EMBED_TRUE : EMBED_FALSE;
+    w->ok = (buf != EMBED_NULL && cap >= 1) ? EMBED_TRUE : EMBED_FALSE;
     w->after_key = EMBED_FALSE;
     w->depth = 0;
     for (embed_word i = 0; i < JSON_MAX_DEPTH; i++)
@@ -81,7 +81,7 @@ static void json_put(protocore_json_writer *w, const char *text)
     }
 }
 
-// Append @p text as a JSON string, with its quotes and its escapes (RFC 8259 sec 7). NULL gives an empty string.
+// Append @p text as a JSON string, with its quotes and its escapes (RFC 8259 sec 7). EMBED_NULL gives an empty string.
 static void json_put_string(protocore_json_writer *w, const char *text)
 {
     if (w->ok)
@@ -137,28 +137,28 @@ static void json_pop(protocore_json_writer *w, const char *close)
     }
 }
 
-void protocore_json_begin_object(const uint8_t *work)
+void protocore_json_begin_object(const embed_u8 *work)
 {
     (void)work;
     protocore_json_writer *w = JsonV.begin_object_args.w;
 
     json_push(w, "{");
 }
-void protocore_json_end_object(const uint8_t *work)
+void protocore_json_end_object(const embed_u8 *work)
 {
     (void)work;
     protocore_json_writer *w = JsonV.end_object_args.w;
 
     json_pop(w, "}");
 }
-void protocore_json_begin_array(const uint8_t *work)
+void protocore_json_begin_array(const embed_u8 *work)
 {
     (void)work;
     protocore_json_writer *w = JsonV.begin_array_args.w;
 
     json_push(w, "[");
 }
-void protocore_json_end_array(const uint8_t *work)
+void protocore_json_end_array(const embed_u8 *work)
 {
     (void)work;
     protocore_json_writer *w = JsonV.end_array_args.w;
@@ -166,7 +166,7 @@ void protocore_json_end_array(const uint8_t *work)
     json_pop(w, "]");
 }
 
-void protocore_json_key(const uint8_t *work)
+void protocore_json_key(const embed_u8 *work)
 {
     (void)work;
     protocore_json_writer *w = JsonV.key_args.w;
@@ -178,7 +178,7 @@ void protocore_json_key(const uint8_t *work)
     w->after_key = EMBED_TRUE; // the next value has no comma of its own
 }
 
-void protocore_json_put_str(const uint8_t *work)
+void protocore_json_put_str(const embed_u8 *work)
 {
     (void)work;
     protocore_json_writer *w = JsonV.put_str_args.w;
@@ -188,7 +188,7 @@ void protocore_json_put_str(const uint8_t *work)
     json_put_string(w, v);
 }
 
-void protocore_json_put_int(const uint8_t *work)
+void protocore_json_put_int(const embed_u8 *work)
 {
     (void)work;
     protocore_json_writer *w = JsonV.put_int_args.w;
@@ -198,11 +198,11 @@ void protocore_json_put_int(const uint8_t *work)
     {
         // Explicit cast widens the long to the width that the writer takes
         json_took(w, EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = w->buf, .cap = w->cap, .at = w->len,
-                                .sval = (int64_t)JsonV.put_int_args.v));
+                                .sval = (embed_i64)JsonV.put_int_args.v));
     }
 }
 
-void protocore_json_put_uint(const uint8_t *work)
+void protocore_json_put_uint(const embed_u8 *work)
 {
     (void)work;
     protocore_json_writer *w = JsonV.put_uint_args.w;
@@ -212,11 +212,11 @@ void protocore_json_put_uint(const uint8_t *work)
     {
         // Explicit cast widens the unsigned long to the width that the writer takes
         json_took(w, EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = w->buf, .cap = w->cap, .at = w->len,
-                                .val = (uint64_t)JsonV.put_uint_args.v));
+                                .val = (embed_u64)JsonV.put_uint_args.v));
     }
 }
 
-void protocore_json_put_bool(const uint8_t *work)
+void protocore_json_put_bool(const embed_u8 *work)
 {
     (void)work;
     protocore_json_writer *w = JsonV.put_bool_args.w;
@@ -226,7 +226,7 @@ void protocore_json_put_bool(const uint8_t *work)
     json_put(w, v ? "true" : "false");
 }
 
-void protocore_json_put_null(const uint8_t *work)
+void protocore_json_put_null(const embed_u8 *work)
 {
     (void)work;
     protocore_json_writer *w = JsonV.put_null_args.w;
@@ -235,14 +235,14 @@ void protocore_json_put_null(const uint8_t *work)
     json_put(w, "null");
 }
 
-void protocore_json_put_raw(const uint8_t *work)
+void protocore_json_put_raw(const embed_u8 *work)
 {
     (void)work;
     protocore_json_writer *w = JsonV.put_raw_args.w;
     const char *literal = JsonV.put_raw_args.literal;
 
     // A member with no value is not a member (RFC 8259 sec 4)
-    if (literal == NULL || literal[0] == '\0')
+    if (literal == EMBED_NULL || literal[0] == '\0')
     {
         w->ok = EMBED_FALSE;
         return;
@@ -251,7 +251,7 @@ void protocore_json_put_raw(const uint8_t *work)
     json_put(w, literal);
 }
 
-void protocore_json_kv_str(const uint8_t *work)
+void protocore_json_kv_str(const embed_u8 *work)
 {
     protocore_json_writer *w = JsonV.kv_str_args.w;
     const char *k = JsonV.kv_str_args.k;
@@ -264,7 +264,7 @@ void protocore_json_kv_str(const uint8_t *work)
     JsonV.put_str_args.v = v;
     protocore_json_put_str(work);
 }
-void protocore_json_kv_int(const uint8_t *work)
+void protocore_json_kv_int(const embed_u8 *work)
 {
     protocore_json_writer *w = JsonV.kv_int_args.w;
     const char *k = JsonV.kv_int_args.k;
@@ -277,7 +277,7 @@ void protocore_json_kv_int(const uint8_t *work)
     JsonV.put_int_args.v = v;
     protocore_json_put_int(work);
 }
-void protocore_json_kv_uint(const uint8_t *work)
+void protocore_json_kv_uint(const embed_u8 *work)
 {
     protocore_json_writer *w = JsonV.kv_uint_args.w;
     const char *k = JsonV.kv_uint_args.k;
@@ -290,7 +290,7 @@ void protocore_json_kv_uint(const uint8_t *work)
     JsonV.put_uint_args.v = v;
     protocore_json_put_uint(work);
 }
-void protocore_json_kv_bool(const uint8_t *work)
+void protocore_json_kv_bool(const embed_u8 *work)
 {
     protocore_json_writer *w = JsonV.kv_bool_args.w;
     const char *k = JsonV.kv_bool_args.k;
@@ -303,7 +303,7 @@ void protocore_json_kv_bool(const uint8_t *work)
     JsonV.put_bool_args.v = v;
     protocore_json_put_bool(work);
 }
-void protocore_json_kv_null(const uint8_t *work)
+void protocore_json_kv_null(const embed_u8 *work)
 {
     protocore_json_writer *w = JsonV.kv_null_args.w;
     const char *k = JsonV.kv_null_args.k;
@@ -314,7 +314,7 @@ void protocore_json_kv_null(const uint8_t *work)
     JsonV.put_null_args.w = w;
     protocore_json_put_null(work);
 }
-void protocore_json_kv_raw(const uint8_t *work)
+void protocore_json_kv_raw(const embed_u8 *work)
 {
     protocore_json_writer *w = JsonV.kv_raw_args.w;
     const char *k = JsonV.kv_raw_args.k;
@@ -353,7 +353,7 @@ typedef struct
 #define JSON_WORD_MAX ((embed_word) ~(embed_word)0u >> 1)
 #define JSON_LONG_MAX (~0ul >> 1)
 static const embed_word JSON_INT_MAX =
-    ((uint64_t)JSON_LONG_MAX < (uint64_t)JSON_WORD_MAX) ? (embed_word)JSON_LONG_MAX : JSON_WORD_MAX;
+    ((embed_u64)JSON_LONG_MAX < (embed_u64)JSON_WORD_MAX) ? (embed_word)JSON_LONG_MAX : JSON_WORD_MAX;
 
 // The octets that can come behind a number or a literal name, and the whitespace of RFC 8259 sec 2.
 static const char JSON_AFTER_VALUE[] = " \t\r\n,]}";
@@ -383,7 +383,7 @@ static void skip_whitespace(JsonText *text)
 }
 
 // Read the four hexadecimal digits at @p text into @p value, and step past them. False when they are not there.
-static embed_bool json_hex4(JsonText *text, uint32_t *value)
+static embed_bool json_hex4(JsonText *text, embed_u32 *value)
 {
     if (text_span(text, "0123456789abcdefABCDEF") < 4u)
     {
@@ -394,18 +394,18 @@ static embed_bool json_hex4(JsonText *text, uint32_t *value)
     for (embed_word digit = 0u; digit < 4u; digit++)
     {
         // Explicit cast reads the digit with no sign
-        const uint32_t octet = (uint8_t)text->at[digit];
-        *value = (*value << 4) | ((octet & 0x0Fu) + ((octet > (uint32_t)'9') ? 9u : 0u));
+        const embed_u32 octet = (embed_u8)text->at[digit];
+        *value = (*value << 4) | ((octet & 0x0Fu) + ((octet > (embed_u32)'9') ? 9u : 0u));
     }
     text->at += 4;
     return EMBED_TRUE;
 }
 
 // Write the code point @p point as UTF-8 to @p piece (RFC 3629 sec 3).
-static void json_utf8(uint32_t point, JsonPiece *piece)
+static void json_utf8(embed_u32 point, JsonPiece *piece)
 {
     // The first octet has the high bits of the point behind a mark of the length. Each other octet has six bits.
-    static const uint8_t MARK[4] = {0x00u, 0xC0u, 0xE0u, 0xF0u};
+    static const embed_u8 MARK[4] = {0x00u, 0xC0u, 0xE0u, 0xF0u};
     piece->count = (point < 0x80u) ? 1u : (point < 0x800u) ? 2u : (point < 0x10000u) ? 3u : 4u;
     for (embed_word octet = piece->count - 1u; octet > 0u; octet--)
     {
@@ -422,7 +422,7 @@ static void json_utf8(uint32_t point, JsonPiece *piece)
 // text.
 static embed_bool json_unicode(JsonText *text, JsonPiece *piece)
 {
-    uint32_t point = 0u;
+    embed_u32 point = 0u;
     if (!json_hex4(text, &point) || point == 0u)
     {
         return EMBED_FALSE;
@@ -430,7 +430,7 @@ static embed_bool json_unicode(JsonText *text, JsonPiece *piece)
     if (point >= 0xD800u && point <= 0xDFFFu)
     {
         JsonText next = *text;
-        uint32_t low = 0u;
+        embed_u32 low = 0u;
         embed_bool pair = point <= 0xDBFFu && text->at[0] == '\\' && text->at[1] == 'u';
         if (pair)
         {
@@ -480,8 +480,8 @@ static embed_bool json_piece(JsonText *text, JsonPiece *piece)
     }
     // Explicit cast gives the search the octet of the text, with no sign
     const char *const escape =
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = ESCAPES, .cap = sizeof(ESCAPES), .byte = (uint8_t)text->at[0]);
-    if (escape == NULL)
+        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = ESCAPES, .cap = sizeof(ESCAPES), .byte = (embed_u8)text->at[0]);
+    if (escape == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -586,7 +586,7 @@ static embed_bool json_broken(JsonText *value)
 // @p value at the closing brace.
 static embed_bool json_find_value(const char *json, const char *key, JsonText *value)
 {
-    if (json == NULL || key == NULL)
+    if (json == EMBED_NULL || key == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -651,14 +651,14 @@ static embed_bool json_copy_string(JsonText *text, char *out, embed_word cap)
     return EMBED_TRUE;
 }
 
-void protocore_json_get_str(const uint8_t *work)
+void protocore_json_get_str(const embed_u8 *work)
 {
     (void)work;
     char *out = JsonV.get_str_args.out;
     const embed_word out_cap = JsonV.get_str_args.out_cap;
     JsonText value;
 
-    JsonV.ok = out != NULL && out_cap != 0u &&
+    JsonV.ok = out != EMBED_NULL && out_cap != 0u &&
                json_find_value(JsonV.get_str_args.json, JsonV.get_str_args.key, &value) && value.at[0] == '"';
     if (JsonV.ok && !json_copy_string(&value, out, out_cap))
     {
@@ -675,14 +675,14 @@ static embed_word json_token(const JsonText *value)
     return (length == text_room(value)) ? 0u : length;
 }
 
-void protocore_json_get_int(const uint8_t *work)
+void protocore_json_get_int(const embed_u8 *work)
 {
     (void)work;
     long *out = JsonV.get_int_args.out;
     JsonText value;
 
     JsonV.ok = EMBED_FALSE;
-    if (out == NULL || !json_find_value(JsonV.get_int_args.json, JsonV.get_int_args.key, &value))
+    if (out == EMBED_NULL || !json_find_value(JsonV.get_int_args.json, JsonV.get_int_args.key, &value))
     {
         return;
     }
@@ -698,7 +698,7 @@ void protocore_json_get_int(const uint8_t *work)
     }
     // The conversion gives all ones for a number past the word. Thus one compare refuses each number past the bound.
     const embed_word magnitude =
-        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = value.at, .end = NULL, .base = 10u);
+        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = value.at, .end = EMBED_NULL, .base = 10u);
     if (magnitude > JSON_INT_MAX)
     {
         return;
@@ -715,14 +715,14 @@ static embed_bool json_literal(const JsonText *value, embed_word length, const c
                                             .cap = name_len, .ci = EMBED_FALSE) == name_len;
 }
 
-void protocore_json_get_bool(const uint8_t *work)
+void protocore_json_get_bool(const embed_u8 *work)
 {
     (void)work;
     embed_bool *out = JsonV.get_bool_args.out;
     JsonText value;
 
     JsonV.ok = EMBED_FALSE;
-    if (out == NULL || !json_find_value(JsonV.get_bool_args.json, JsonV.get_bool_args.key, &value))
+    if (out == EMBED_NULL || !json_find_value(JsonV.get_bool_args.json, JsonV.get_bool_args.key, &value))
     {
         return;
     }
@@ -772,26 +772,26 @@ static embed_word json_number(const JsonText *value)
     return (embed_word)(step.at - value->at);
 }
 
-void protocore_json_get_double(const uint8_t *work)
+void protocore_json_get_double(const embed_u8 *work)
 {
     (void)work;
     double *out = JsonV.get_double_args.out;
     JsonText value;
 
     JsonV.ok = EMBED_FALSE;
-    if (out == NULL || !json_find_value(JsonV.get_double_args.json, JsonV.get_double_args.key, &value))
+    if (out == EMBED_NULL || !json_find_value(JsonV.get_double_args.json, JsonV.get_double_args.key, &value))
     {
         return;
     }
     const embed_word length = json_number(&value);
     if (length != 0u && length == json_token(&value))
     {
-        *out = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = value.at, .end = NULL);
+        *out = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = value.at, .end = EMBED_NULL);
         JsonV.ok = EMBED_TRUE;
     }
 }
 
-void protocore_json_lacks(const uint8_t *work)
+void protocore_json_lacks(const embed_u8 *work)
 {
     (void)work;
     JsonText value = {"", ""}; // a call with no document has no closing brace

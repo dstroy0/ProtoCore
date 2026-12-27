@@ -37,27 +37,27 @@ typedef struct
 } NemaTs2;
 
 /** @brief HDLC/X.25 CRC-16 (CRC-16/X-25) over @p len bytes. */
-uint16_t protocore_nema_ts2_crc(const uint8_t *bytes, embed_word len);
+embed_u16 protocore_nema_ts2_crc(const embed_u8 *bytes, embed_word len);
 
 /**
  * @brief Build a TS 2 SDLC frame: [address][control][frame_type][data...][FCS lo][FCS hi].
  * @return the frame length (3 + data_len + 2), or 0 on overflow / bad args.
  */
-embed_word protocore_nema_ts2_build(uint8_t address, uint8_t control, uint8_t frame_type, const uint8_t *data,
-                                    embed_word data_len, uint8_t *out, embed_word cap);
+embed_word protocore_nema_ts2_build(embed_u8 address, embed_u8 control, embed_u8 frame_type, const embed_u8 *data,
+                                    embed_word data_len, embed_u8 *out, embed_word cap);
 
 /** @brief A parsed TS 2 frame (data points into the input). */
 typedef struct
 {
-    uint8_t address;
-    uint8_t control;
-    uint8_t frame_type;
-    const uint8_t *data;
+    embed_u8 address;
+    embed_u8 control;
+    embed_u8 frame_type;
+    const embed_u8 *data;
     embed_word data_len;
 } NemaTs2Frame;
 
 /** @brief Validate the FCS and parse a TS 2 frame. @return true if the CRC matches and it is well-formed. */
-embed_bool protocore_nema_ts2_parse(const uint8_t *frame, embed_word len, NemaTs2Frame *out);
+embed_bool protocore_nema_ts2_parse(const embed_u8 *frame, embed_word len, NemaTs2Frame *out);
 
 EMBED_END_DECLS
 

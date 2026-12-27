@@ -44,7 +44,7 @@
 EMBED_BEGIN_DECLS
 
 /** @brief RFC 7252 sec 3 Code: a 3-bit class and a 5-bit detail, written "c.dd". */
-#define COAP_CODE(c, dd) ((uint8_t)(((c) << 5) | ((dd) & 0x1F)))
+#define COAP_CODE(c, dd) ((embed_u8)(((c) << 5) | ((dd) & 0x1F)))
 
 // One bit for each Method Code (RFC 7252 sec 12.1.1), at the position of the code. A resource registers the OR of them.
 // Thus they stay integer constants.
@@ -110,7 +110,7 @@ typedef struct
     CoapMethod method;                ///< the Method Code the request carries
     const char *path;                 ///< the Uri-Path segments rejoined, leading '/' included
     const char *query;                ///< the Uri-Query segments rejoined by '&', or "" when absent
-    const uint8_t *payload;           ///< the request payload, NULL when payload_len is 0
+    const embed_u8 *payload;          ///< the request payload, EMBED_NULL when payload_len is 0
     embed_word payload_len;           ///< its length in bytes
     CoapContentFormat content_format; ///< the request's Content-Format, or COAP_CF_NONE
     CoapContentFormat accept;         ///< the one format that the client takes (Accept), or COAP_CF_NONE
@@ -124,9 +124,9 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t code;                     ///< the Response Code byte, a ::CoapResponseCode
+    embed_u8 code;                    ///< the Response Code byte, a ::CoapResponseCode
     CoapContentFormat content_format; ///< what the body is, or COAP_CF_NONE
-    uint8_t *payload;                 ///< where the handler writes the body
+    embed_u8 *payload;                ///< where the handler writes the body
     embed_word payload_cap;           ///< how much room that has
     embed_word payload_len;           ///< how much it wrote
 } CoapResponse;
@@ -138,41 +138,41 @@ typedef void (*CoapHandler)(const CoapRequest *req, CoapResponse *resp);
 typedef struct
 {
     const char *path;    ///< its Uri-Path, which must outlive the server
-    uint8_t methods;     ///< the Method Codes it answers, as COAP_ALLOW_* bits
+    embed_u8 methods;    ///< the Method Codes it answers, as COAP_ALLOW_* bits
     CoapHandler handler; ///< what an allowed method on that path dispatches to
 } CoapResourceArgs;
 
 /** @brief RFC 7252 sec 3: one request datagram in, one response datagram out. */
 typedef struct
 {
-    const uint8_t *req;  ///< the request datagram's octets
+    const embed_u8 *req; ///< the request datagram's octets
     embed_word req_len;  ///< how many
-    uint8_t *resp;       ///< the place of the response datagram
+    embed_u8 *resp;      ///< the place of the response datagram
     embed_word resp_cap; ///< how much room that has
 } CoapMessageArgs;
 
 /** @brief RFC 7641: the Observe option a response carries, and the resource a notification renders. */
 typedef struct
 {
-    int32_t seq;      ///< the sequence number a 2.xx notification carries (sec 4.4); below 0 omits the option
+    embed_i32 seq;    ///< the sequence number a 2.xx notification carries (sec 4.4); below 0 omits the option
     const char *path; ///< the resource a notification re-renders (sec 4.2)
 } CoapObserveArgs;
 
 /** @brief RFC 7252 sec 4.5: the client and the Message ID of an exchange, and the answer that the cache keeps. */
 typedef struct
 {
-    const char *src_ip;  ///< the source endpoint's address, as text
-    uint16_t src_port;   ///< its port
-    embed_bool secure;   ///< the message came over DTLS
-    uint16_t mid;        ///< the Message ID that endpoint sent
-    const uint8_t *resp; ///< the response a store caches for it
-    embed_word resp_len; ///< how many octets that is
+    const char *src_ip;   ///< the source endpoint's address, as text
+    embed_u16 src_port;   ///< its port
+    embed_bool secure;    ///< the message came over DTLS
+    embed_u16 mid;        ///< the Message ID that endpoint sent
+    const embed_u8 *resp; ///< the response a store caches for it
+    embed_word resp_len;  ///< how many octets that is
 } CoapExchangeArgs;
 
 /** @brief The UDP endpoint the server receives on (RFC 7252 sec 12.6: port 5683, service "coap"). */
 typedef struct
 {
-    uint16_t port; ///< the port a begin binds
+    embed_u16 port; ///< the port a begin binds
 } CoapBindArgs;
 
 /** @brief The server's own state and the calls that reach it, described only in coap.c. */
@@ -201,7 +201,7 @@ struct CoapInternal;
  * @var CoapVars::n
  *                          the octets a call produced: the response datagram's length, or a cached response's
  * @var CoapVars::bytes
- *                          the cached response a deduplication lookup reports, NULL on a miss
+ *                          the cached response a deduplication lookup reports, EMBED_NULL on a miss
  * @var CoapNs::reset
  *                             empty the resource table and every cache
  * @var CoapNs::add_resource
@@ -228,7 +228,7 @@ typedef struct
     CoapBindArgs bind;         ///< the operand of begin
     embed_bool ok;
     embed_word n;
-    const uint8_t *bytes;
+    const embed_u8 *bytes;
 #if PROTOCORE_COAP_DEDUP_ENTRIES > 0
 #endif
 #if PROTOCORE_ENABLE_COAP_OBSERVE
@@ -241,29 +241,29 @@ extern CoapVars CoapV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const reset)(uint8_t *work);
-    void (*const add_resource)(uint8_t *work);
-    void (*const process)(uint8_t *work);
-    void (*const process_observe)(uint8_t *work);
-    void (*const dedup_lookup)(uint8_t *work);
-    void (*const dedup_store)(uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const notify)(uint8_t *work);
+    void (*const reset)(embed_u8 *work);
+    void (*const add_resource)(embed_u8 *work);
+    void (*const process)(embed_u8 *work);
+    void (*const process_observe)(embed_u8 *work);
+    void (*const dedup_lookup)(embed_u8 *work);
+    void (*const dedup_store)(embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const notify)(embed_u8 *work);
 } CoapNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in CoapV, or a region of the borrow at a fixed offset.
-void protocore_coap_reset(uint8_t *work);
-void protocore_coap_add_resource(uint8_t *work);
-void protocore_coap_process(uint8_t *work);
-void protocore_coap_process_observe(uint8_t *work);
+void protocore_coap_reset(embed_u8 *work);
+void protocore_coap_add_resource(embed_u8 *work);
+void protocore_coap_process(embed_u8 *work);
+void protocore_coap_process_observe(embed_u8 *work);
 #if PROTOCORE_COAP_DEDUP_ENTRIES > 0
-void protocore_coap_dedup_lookup(uint8_t *work);
-void protocore_coap_dedup_store(uint8_t *work);
+void protocore_coap_dedup_lookup(embed_u8 *work);
+void protocore_coap_dedup_store(embed_u8 *work);
 #endif
-void protocore_coap_begin(uint8_t *work);
+void protocore_coap_begin(embed_u8 *work);
 #if PROTOCORE_ENABLE_COAP_OBSERVE
-void protocore_coap_notify(uint8_t *work);
+void protocore_coap_notify(embed_u8 *work);
 #endif
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
@@ -279,14 +279,14 @@ static const CoapNs Coap __attribute__((unused)) = {
     .dedup_lookup = protocore_coap_dedup_lookup,
     .dedup_store = protocore_coap_dedup_store,
 #else
-    .dedup_lookup = NULL,
-    .dedup_store = NULL,
+    .dedup_lookup = EMBED_NULL,
+    .dedup_store = EMBED_NULL,
 #endif
     .begin = protocore_coap_begin,
 #if PROTOCORE_ENABLE_COAP_OBSERVE
     .notify = protocore_coap_notify,
 #else
-    .notify = NULL,
+    .notify = EMBED_NULL,
 #endif
 };
 
@@ -299,7 +299,7 @@ static const CoapNs Coap __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_coap_span(void);
+embed_u8 *protocore_coap_span(void);
 
 EMBED_END_DECLS
 

@@ -9,11 +9,11 @@
 #include "device_bench.h"
 #include "services/radio/sigfox/sigfox.h"
 
-static uint8_t sigfox_work[16]; // the borrow an entry takes; Sigfox never reads it
+static embed_u8 sigfox_work[16]; // the borrow an entry takes; Sigfox never reads it
 
 void dbench_run(void)
 {
-    static const uint8_t payload[12] = {0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x01, 0x21, 0x40, 0x30, 0x00, 0xAB, 0xCD};
+    static const embed_u8 payload[12] = {0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x01, 0x21, 0x40, 0x30, 0x00, 0xAB, 0xCD};
 
     for (;;)
     {

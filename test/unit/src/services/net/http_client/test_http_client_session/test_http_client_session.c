@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for one exchange of the HTTP client (services/net/http_client/http_client.h) over a stack.
@@ -44,7 +44,7 @@ void tearDown(void)
     clients_close();
 }
 
-static int32_t get(const char *url)
+static embed_i32 get(const char *url)
 {
     HttpClientV.target.url = url;
     HttpClient.get(protocore_http_client_span());
@@ -71,7 +71,7 @@ void test_a_get_brings_the_body_of_the_origin(void)
 void test_a_post_carries_its_content(void)
 {
     static const char REPLY[] = "HTTP/1.1 201 Created\r\nContent-Length: 0\r\n\r\n";
-    static const uint8_t CONTENT[] = "k=v";
+    static const embed_u8 CONTENT[] = "k=v";
     protocore_net_host_arm_reply(REPLY, sizeof(REPLY) - 1u);
     HttpClientV.target.url = ORIGIN "/form";
     HttpClientV.request.content_type = "text/plain";
@@ -88,28 +88,28 @@ void test_a_post_carries_its_content(void)
 void test_a_request_that_cannot_go_opens_no_connection(void)
 {
     static char type[1000];
-    static const uint8_t CONTENT[] = "k=v";
+    static const embed_u8 CONTENT[] = "k=v";
     tcp_capture_reset();
-    TEST_ASSERT_EQUAL_INT32((int32_t)HTTP_CLIENT_ERR_URL, get("ftp://192.0.2.2/a"));
-    TEST_ASSERT_EQUAL_INT32((int32_t)HTTP_CLIENT_ERR_TLS, get("https://192.0.2.2/a"));
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_URL, get("ftp://192.0.2.2/a"));
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_TLS, get("https://192.0.2.2/a"));
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = type, .val = (uint8_t)'t', .bytes = sizeof(type) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = type, .val = (embed_u8)'t', .bytes = sizeof(type) - 1u);
     HttpClientV.target.url = ORIGIN "/form";
     HttpClientV.request.content_type = type;
     HttpClientV.request.body = CONTENT;
     HttpClientV.request.body_len = sizeof(CONTENT) - 1u;
     HttpClient.post(protocore_http_client_span());
-    TEST_ASSERT_EQUAL_INT32((int32_t)HTTP_CLIENT_ERR_URL, HttpClientV.status);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_URL, HttpClientV.status);
     TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());
 }
 
 void test_an_origin_that_does_not_open_gives_its_error(void)
 {
     host_peer_syn_answer(ORIGIN_PORT, HOST_PEER_SYN_REFUSE);
-    TEST_ASSERT_EQUAL_INT32((int32_t)HTTP_CLIENT_ERR_CONNECT, get(ORIGIN "/"));
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_CONNECT, get(ORIGIN "/"));
     TEST_ASSERT_NULL(HttpClientV.body);
     host_peer_syn_answer(ORIGIN_PORT, HOST_PEER_SYN_DROP);
-    TEST_ASSERT_EQUAL_INT32((int32_t)HTTP_CLIENT_ERR_TIMEOUT, get(ORIGIN "/"));
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_TIMEOUT, get(ORIGIN "/"));
 }
 
 // No DNS server is there. Thus the name does not resolve inside the deadline.
@@ -130,12 +130,12 @@ void test_no_free_connection_is_a_connect_error(void)
         Dial.open(protocore_tcp_client_span());
         TEST_ASSERT_TRUE(DialV.i32 >= 0);
     }
-    TEST_ASSERT_EQUAL_INT32((int32_t)HTTP_CLIENT_ERR_CONNECT, get(ORIGIN "/"));
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_CONNECT, get(ORIGIN "/"));
 }
 
 void test_an_origin_that_does_not_answer_is_a_timeout(void)
 {
-    TEST_ASSERT_EQUAL_INT32((int32_t)HTTP_CLIENT_ERR_TIMEOUT, get(ORIGIN "/"));
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_TIMEOUT, get(ORIGIN "/"));
     TEST_ASSERT_TRUE(sent("GET / HTTP/1.1\r\n"));
     TEST_ASSERT_NULL(HttpClientV.body);
 }
@@ -144,7 +144,7 @@ void test_an_answer_that_is_not_http_is_a_response_error(void)
 {
     static const char REPLY[] = "220 mail.example.com ESMTP\r\n\r\n";
     protocore_net_host_arm_reply(REPLY, sizeof(REPLY) - 1u);
-    TEST_ASSERT_EQUAL_INT32((int32_t)HTTP_CLIENT_ERR_RESPONSE, get(ORIGIN "/"));
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE, get(ORIGIN "/"));
     TEST_ASSERT_NULL(HttpClientV.body);
 }
 
@@ -153,7 +153,7 @@ void test_an_answer_past_the_buffer_stops_at_its_end(void)
 {
     static const char HEAD[] = "HTTP/1.1 200 OK\r\n\r\n";
     static char reply[PROTOCORE_HTTP_CLIENT_BUF_SIZE + 500u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = reply, .val = (uint8_t)'z', .bytes = sizeof(reply));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = reply, .val = (embed_u8)'z', .bytes = sizeof(reply));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = reply, .src = HEAD, .bytes = sizeof(HEAD) - 1u);
     protocore_net_host_arm_reply(reply, sizeof(reply));
     TEST_ASSERT_EQUAL_INT32(200, get(ORIGIN "/"));

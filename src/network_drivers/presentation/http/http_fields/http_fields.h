@@ -42,9 +42,9 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    void (*take)(const uint8_t *, HttpReq *, uint8_t *, const char *, embed_word, const char *, embed_word);
-    embed_bool (*end)(const uint8_t *, HttpReq *, uint8_t *, embed_bool);
-    void (*body)(const uint8_t *, HttpReq *, const uint8_t *, embed_word, embed_bool);
+    void (*take)(const embed_u8 *, HttpReq *, embed_u8 *, const char *, embed_word, const char *, embed_word);
+    embed_bool (*end)(const embed_u8 *, HttpReq *, embed_u8 *, embed_bool);
+    void (*body)(const embed_u8 *, HttpReq *, const embed_u8 *, embed_word, embed_bool);
 } HttpFieldsNs;
 
 /**
@@ -58,8 +58,8 @@ typedef struct
  * @param value The value of the field, of @p value_len characters.
  * @param value_len The length of the value.
  */
-void protocore_http_fields_take(const uint8_t *work, HttpReq *req, uint8_t *seen, const char *name, embed_word name_len,
-                                const char *value, embed_word value_len);
+void protocore_http_fields_take(const embed_u8 *work, HttpReq *req, embed_u8 *seen, const char *name,
+                                embed_word name_len, const char *value, embed_word value_len);
 
 /**
  * @brief Give the verdict on the header section, and set @p seen to zero for the next one.
@@ -70,7 +70,7 @@ void protocore_http_fields_take(const uint8_t *work, HttpReq *req, uint8_t *seen
  * @param last The request has no body, and it is complete. If not, it waits for its body in PARSE_BODY.
  * @return EMBED_FALSE for a malformed section. The state is then PARSE_ERROR.
  */
-embed_bool protocore_http_fields_end(const uint8_t *work, HttpReq *req, uint8_t *seen, embed_bool last);
+embed_bool protocore_http_fields_end(const embed_u8 *work, HttpReq *req, embed_u8 *seen, embed_bool last);
 
 /**
  * @brief Append bytes to the body of a request in PARSE_BODY. The call drops the bytes of a request in another state.
@@ -80,11 +80,11 @@ embed_bool protocore_http_fields_end(const uint8_t *work, HttpReq *req, uint8_t 
  *
  * @param work A borrow. The call does not read it.
  * @param req The request.
- * @param data The bytes. It can be NULL when @p len is zero.
+ * @param data The bytes. It can be EMBED_NULL when @p len is zero.
  * @param len How many bytes.
  * @param last The body ends with these bytes.
  */
-void protocore_http_fields_body(const uint8_t *work, HttpReq *req, const uint8_t *data, embed_word len,
+void protocore_http_fields_body(const embed_u8 *work, HttpReq *req, const embed_u8 *data, embed_word len,
                                 embed_bool last);
 
 /** @brief Module namespace. */

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Wi-Fi promiscuous capture helpers (network_drivers/datalink/promisc/promisc.h).
@@ -21,7 +21,7 @@
 
 #include <unity.h>
 
-static uint8_t pcap_work[16]; // the borrow an entry takes; Pcap never reads it
+static embed_u8 pcap_work[16]; // the borrow an entry takes; Pcap never reads it
 
 void setUp(void)
 {
@@ -30,17 +30,17 @@ void tearDown(void)
 {
 }
 
-static const uint8_t A1[6] = {0x11, 0x11, 0x11, 0x11, 0x11, 0x11};
-static const uint8_t A2[6] = {0x22, 0x22, 0x22, 0x22, 0x22, 0x22};
-static const uint8_t A3[6] = {0x33, 0x33, 0x33, 0x33, 0x33, 0x33};
-static const uint8_t A4[6] = {0x44, 0x44, 0x44, 0x44, 0x44, 0x44};
+static const embed_u8 A1[6] = {0x11, 0x11, 0x11, 0x11, 0x11, 0x11};
+static const embed_u8 A2[6] = {0x22, 0x22, 0x22, 0x22, 0x22, 0x22};
+static const embed_u8 A3[6] = {0x33, 0x33, 0x33, 0x33, 0x33, 0x33};
+static const embed_u8 A4[6] = {0x44, 0x44, 0x44, 0x44, 0x44, 0x44};
 
 // A 30-octet MAC header: Frame Control(2), Duration/ID(2), Address 1..3, Sequence Control(2), and
 // room for Address 4. Clause 9.2.4.1 puts Protocol Version in bits 0-1 of octet 0, Type in bits
 // 2-3, Subtype in bits 4-7; To DS is bit 0 of octet 1 and From DS bit 1.
-static void header(uint8_t *f, uint8_t fc0, uint8_t fc1, uint16_t seq_ctrl)
+static void header(embed_u8 *f, embed_u8 fc0, embed_u8 fc1, embed_u16 seq_ctrl)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (f), .val = (uint8_t)(0), .bytes = (32));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (f), .val = (embed_u8)(0), .bytes = (32));
     f[0] = fc0;
     f[1] = fc1;
     f[2] = 0x00; // Duration/ID
@@ -48,15 +48,15 @@ static void header(uint8_t *f, uint8_t fc0, uint8_t fc1, uint16_t seq_ctrl)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (f + 4), .src = (A1), .bytes = (6));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (f + 10), .src = (A2), .bytes = (6));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (f + 16), .src = (A3), .bytes = (6));
-    f[22] = (uint8_t)(seq_ctrl & 0xFF); // Sequence Control, least significant octet first
-    f[23] = (uint8_t)(seq_ctrl >> 8);
+    f[22] = (embed_u8)(seq_ctrl & 0xFF); // Sequence Control, least significant octet first
+    f[23] = (embed_u8)(seq_ctrl >> 8);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (f + 24), .src = (A4), .bytes = (6));
 }
 
 // Clause 9.3.2 "Address field contents": the four To DS / From DS combinations.
 void test_ieee80211_address_fields_by_ds_bits(void)
 {
-    uint8_t f[32];
+    embed_u8 f[32];
     WifiFrameInfo w;
 
     // To DS 0, From DS 0 (IBSS or management): A1 = DA, A2 = SA, A3 = BSSID.
@@ -101,7 +101,7 @@ void test_ieee80211_address_fields_by_ds_bits(void)
 // Management Subtype 8 - so a Beacon's first Frame Control octet is 0x80.
 void test_ieee80211_frame_control_type_and_subtype(void)
 {
-    uint8_t f[32];
+    embed_u8 f[32];
     WifiFrameInfo w;
 
     header(f, 0x80, 0x00, 0); // Subtype 8, Type 0
@@ -139,7 +139,7 @@ void test_ieee80211_frame_control_type_and_subtype(void)
 // Sequence Number in bits 4-15, the field itself least significant octet first.
 void test_ieee80211_sequence_number(void)
 {
-    uint8_t f[32];
+    embed_u8 f[32];
     WifiFrameInfo w;
 
     // Field value 0x1237: fragment 7, sequence number 0x123.
@@ -165,7 +165,7 @@ void test_ieee80211_sequence_number(void)
 // of Frame Control adds.
 void test_ieee80211_header_length(void)
 {
-    uint8_t f[32];
+    embed_u8 f[32];
     WifiFrameInfo w;
 
     header(f, 0x08, 0x00, 0); // Data, not QoS
@@ -201,7 +201,7 @@ void test_ieee80211_header_length(void)
 // so nothing past octet 10 is read.
 void test_ieee80211_control_frame(void)
 {
-    uint8_t f[32];
+    embed_u8 f[32];
     WifiFrameInfo w;
     header(f, 0xD4, 0x00, 0); // Type 1 (Control), Subtype 13 (Acknowledgment)
     embed_bool promisc_ok = Promisc.wifi_frame_parse(protocore_promisc_span(), f, 10, &w);
@@ -217,7 +217,7 @@ void test_ieee80211_control_frame(void)
 // Frame Control bit 14 is the Protected Frame bit, which says the Frame Body is encrypted.
 void test_ieee80211_protected_frame_bit(void)
 {
-    uint8_t f[32];
+    embed_u8 f[32];
     WifiFrameInfo w;
     header(f, 0x08, 0x40, 0);
     embed_bool promisc_ok = Promisc.wifi_frame_parse(protocore_promisc_span(), f, 24, &w);
@@ -233,7 +233,7 @@ void test_ieee80211_protected_frame_bit(void)
 // A frame shorter than the header its own bits imply is refused and not read past.
 void test_parse_refuses_a_short_frame(void)
 {
-    uint8_t f[32];
+    embed_u8 f[32];
     WifiFrameInfo w;
 
     header(f, 0x08, 0x00, 0);
@@ -250,9 +250,9 @@ void test_parse_refuses_a_short_frame(void)
     promisc_ok = Promisc.wifi_frame_parse(protocore_promisc_span(), f, 29, &w);
     TEST_ASSERT_FALSE(promisc_ok); // WDS needs 30
 
-    promisc_ok = Promisc.wifi_frame_parse(protocore_promisc_span(), NULL, 24, &w);
+    promisc_ok = Promisc.wifi_frame_parse(protocore_promisc_span(), EMBED_NULL, 24, &w);
     TEST_ASSERT_FALSE(promisc_ok);
-    promisc_ok = Promisc.wifi_frame_parse(protocore_promisc_span(), f, 24, NULL);
+    promisc_ok = Promisc.wifi_frame_parse(protocore_promisc_span(), f, 24, EMBED_NULL);
     TEST_ASSERT_FALSE(promisc_ok);
 }
 
@@ -262,15 +262,15 @@ void test_parse_refuses_a_short_frame(void)
 // in the writer's own byte order, little-endian here, which is what the magic tells a reader.
 void test_pcap_global_header_declares_ieee80211(void)
 {
-    uint8_t out[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
+    embed_u8 out[32];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xAA), .bytes = (sizeof(out)));
     PcapV.args.out = out;
     PcapV.args.cap = sizeof(out);
     PcapV.args.linktype = PROTOCORE_DLT_IEEE802_11;
     Pcap.global_header(pcap_work);
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_PCAP_GLOBAL_HDR_LEN, PcapV.n);
 
-    static const uint8_t WANT[24] = {
+    static const embed_u8 WANT[24] = {
         0xd4, 0xc3, 0xb2, 0xa1, // magic 0xa1b2c3d4, little-endian
         0x02, 0x00, 0x04, 0x00, // version 2.4
         0x00, 0x00, 0x00, 0x00, // thiszone: GMT
@@ -286,8 +286,8 @@ void test_pcap_global_header_declares_ieee80211(void)
 // and the octets the frame had on the wire - four little-endian 32-bit fields, 16 octets.
 void test_pcap_record_header(void)
 {
-    uint8_t out[24];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
+    embed_u8 out[24];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xAA), .bytes = (sizeof(out)));
     PcapV.args.out = out;
     PcapV.args.cap = sizeof(out);
     PcapV.rec.ts_sec = 0x01020304u;
@@ -297,7 +297,7 @@ void test_pcap_record_header(void)
     Pcap.record_header(pcap_work);
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_PCAP_REC_HDR_LEN, PcapV.n);
 
-    static const uint8_t WANT[16] = {
+    static const embed_u8 WANT[16] = {
         0x04, 0x03, 0x02, 0x01, // ts_sec
         0x3f, 0x42, 0x0f, 0x00, // ts_usec 999999
         0x3c, 0x00, 0x00, 0x00, // caplen 60
@@ -310,14 +310,14 @@ void test_pcap_record_header(void)
 // null one: a short pcap header makes the whole capture file unreadable.
 void test_pcap_headers_fail_closed(void)
 {
-    uint8_t out[24];
+    embed_u8 out[24];
     PcapV.args.out = out;
     PcapV.args.cap = PROTOCORE_PCAP_GLOBAL_HDR_LEN - 1;
     PcapV.args.linktype = PROTOCORE_DLT_IEEE802_11;
     Pcap.global_header(pcap_work);
     TEST_ASSERT_EQUAL_size_t(0, PcapV.n);
 
-    PcapV.args.out = NULL;
+    PcapV.args.out = EMBED_NULL;
     PcapV.args.cap = sizeof(out);
     Pcap.global_header(pcap_work);
     TEST_ASSERT_EQUAL_size_t(0, PcapV.n);
@@ -331,17 +331,17 @@ void test_pcap_headers_fail_closed(void)
 // A sink with nowhere to deliver is a caller bug. Thus bring-up refuses it.
 void test_capture_refuses_a_null_sink(void)
 {
-    embed_bool promisc_ok = Promisc.begin(protocore_promisc_span(), 6, NULL);
+    embed_bool promisc_ok = Promisc.begin(protocore_promisc_span(), 6, EMBED_NULL);
     TEST_ASSERT_FALSE(promisc_ok);
 }
 
 // What the radio handed the sink on the last delivery.
-static uint16_t g_seen_len;
-static int8_t g_seen_rssi;
-static uint8_t g_seen_channel;
+static embed_u16 g_seen_len;
+static embed_i8 g_seen_rssi;
+static embed_u8 g_seen_channel;
 static unsigned g_seen_count;
 
-static void capture_sink(const uint8_t *frame, uint16_t len, int8_t rssi, uint8_t channel)
+static void capture_sink(const embed_u8 *frame, embed_u16 len, embed_i8 rssi, embed_u8 channel)
 {
     (void)frame;
     g_seen_len = len;
@@ -355,13 +355,13 @@ static void capture_sink(const uint8_t *frame, uint16_t len, int8_t rssi, uint8_
 // stopping unarms it so a further delivery is refused.
 void test_capture_delivers_frames_through_the_radio(void)
 {
-    static const uint8_t beacon[] = {0x80, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x02, 0x00,
-                                     0x00, 0x00, 0x00, 0x01, 0x02, 0x00, 0x00, 0x00, 0x00, 0x01, 0x10, 0x00};
+    static const embed_u8 beacon[] = {0x80, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x02, 0x00,
+                                      0x00, 0x00, 0x00, 0x01, 0x02, 0x00, 0x00, 0x00, 0x00, 0x01, 0x10, 0x00};
     g_seen_count = 0;
     embed_bool promisc_ok = Promisc.begin(protocore_promisc_span(), 6, capture_sink);
     TEST_ASSERT_TRUE(promisc_ok);
 
-    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(beacon, (uint16_t)sizeof(beacon), -42, 6));
+    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(beacon, (embed_u16)sizeof(beacon), -42, 6));
     TEST_ASSERT_EQUAL_UINT(1, g_seen_count);
     TEST_ASSERT_EQUAL_UINT16(sizeof(beacon), g_seen_len);
     TEST_ASSERT_EQUAL_INT8(-42, g_seen_rssi);
@@ -369,11 +369,11 @@ void test_capture_delivers_frames_through_the_radio(void)
 
     // A retune is what the next frame arrives on; 0 means "whatever the radio is tuned to".
     Promisc.set_channel(protocore_promisc_span(), 11);
-    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(beacon, (uint16_t)sizeof(beacon), -55, 0));
+    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(beacon, (embed_u16)sizeof(beacon), -55, 0));
     TEST_ASSERT_EQUAL_UINT(2, g_seen_count);
     TEST_ASSERT_EQUAL_UINT8(11, g_seen_channel);
 
     Promisc.end(protocore_promisc_span());
-    TEST_ASSERT_FALSE(protocore_phy_mock_deliver(beacon, (uint16_t)sizeof(beacon), -55, 11));
+    TEST_ASSERT_FALSE(protocore_phy_mock_deliver(beacon, (embed_u16)sizeof(beacon), -55, 11));
     TEST_ASSERT_EQUAL_UINT(2, g_seen_count); // nothing was delivered after the stop
 }

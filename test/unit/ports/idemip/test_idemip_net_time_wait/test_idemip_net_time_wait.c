@@ -42,7 +42,7 @@ static protocore_net_err on_recv(void *arg, protocore_pcb *pcb, protocore_pbuf *
     (void)arg;
     (void)pcb;
     (void)err;
-    if (b != NULL)
+    if (b != EMBED_NULL)
     {
         s_received += b->tot_len;
         protocore_net_recved(pcb, b->tot_len);
@@ -64,13 +64,13 @@ static protocore_net_err on_accept(void *arg, protocore_pcb *pcb, protocore_net_
 void setUp(void)
 {
     host_peer_begin();
-    s_accepted = NULL;
+    s_accepted = EMBED_NULL;
     s_accepts = 0u;
     s_errors = 0u;
     s_received = 0u;
     protocore_pcb *const pcb = protocore_net_new(PROTOCORE_NET_TYPE_V4);
     TEST_ASSERT_NOT_NULL(pcb);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_bind(pcb, PROTOCORE_NET_ADDR_ANY, (uint16_t)WAIT_PORT));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_bind(pcb, PROTOCORE_NET_ADDR_ANY, (embed_u16)WAIT_PORT));
     s_listener = protocore_net_listen(pcb, 4u);
     TEST_ASSERT_NOT_NULL(s_listener);
     protocore_net_on_accept(s_listener, on_accept);
@@ -85,7 +85,7 @@ void tearDown(void)
 static void close_from_stack(void)
 {
     protocore_net_close(s_accepted);
-    s_accepted = NULL;
+    s_accepted = EMBED_NULL;
     host_peer_pump();
 }
 
@@ -98,7 +98,7 @@ static void both_ways(int conn)
     TEST_ASSERT_EQUAL_UINT(len, s_received);
     tcp_capture_reset();
     // Explicit cast narrows the length of the text above
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(s_accepted, s_text, (uint16_t)len, 0u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(s_accepted, s_text, (embed_u16)len, 0u));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_output(s_accepted));
     host_peer_pump();
     TEST_ASSERT_EQUAL_UINT(len, tcp_captured_len());
@@ -108,7 +108,7 @@ static void both_ways(int conn)
 // has TCBs all work. Thus each round gives the TCB of the old connection back.
 void test_a_newer_syn_opens_a_new_connection(void)
 {
-    int conn = host_peer_connect((uint16_t)WAIT_PORT);
+    int conn = host_peer_connect((embed_u16)WAIT_PORT);
     for (unsigned round = 1u; round <= IDEMIP_TCP_PCBS + 2u; round++)
     {
         TEST_ASSERT_TRUE(conn >= 0);
@@ -125,7 +125,7 @@ void test_a_newer_syn_opens_a_new_connection(void)
 // RFC 6191 sec 2: an older SYN opens nothing, and the listener hears of none.
 void test_an_older_syn_opens_nothing(void)
 {
-    const int conn = host_peer_connect((uint16_t)WAIT_PORT);
+    const int conn = host_peer_connect((embed_u16)WAIT_PORT);
     TEST_ASSERT_TRUE(conn >= 0);
     close_from_stack();
     TEST_ASSERT_EQUAL_INT(-1, host_peer_connect_again(conn, WAIT_BEHIND, EMBED_FALSE));
@@ -136,7 +136,7 @@ void test_an_older_syn_opens_nothing(void)
 // hears of none. A later SYN still opens a connection there.
 void test_a_reset_goes_back_to_time_wait(void)
 {
-    int conn = host_peer_connect((uint16_t)WAIT_PORT);
+    int conn = host_peer_connect((embed_u16)WAIT_PORT);
     TEST_ASSERT_TRUE(conn >= 0);
     close_from_stack();
     TEST_ASSERT_EQUAL_INT(-1, host_peer_connect_again(conn, WAIT_AHEAD, EMBED_TRUE));

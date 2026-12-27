@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the lifeline watchdog (server/core/failsafe.h).
@@ -31,7 +31,7 @@ void tearDown(void)
 {
 }
 
-static int add(const char *name, uint32_t deadline_ms, uint32_t now)
+static int add(const char *name, embed_u32 deadline_ms, embed_u32 now)
 {
     FailsafeV.args.name = name;
     FailsafeV.args.deadline_ms = deadline_ms;
@@ -40,7 +40,7 @@ static int add(const char *name, uint32_t deadline_ms, uint32_t now)
     return FailsafeV.i32;
 }
 
-static embed_bool feed(int id, uint32_t now)
+static embed_bool feed(int id, embed_u32 now)
 {
     FailsafeV.args.id = id;
     FailsafeV.args.now = now;
@@ -48,7 +48,7 @@ static embed_bool feed(int id, uint32_t now)
     return FailsafeV.ok;
 }
 
-static uint32_t check(uint32_t now)
+static embed_u32 check(embed_u32 now)
 {
     FailsafeV.args.now = now;
     Failsafe.check(protocore_failsafe_span());
@@ -57,7 +57,7 @@ static uint32_t check(uint32_t now)
 
 static char g_json[512];
 
-static const char *report(uint32_t now)
+static const char *report(embed_u32 now)
 {
     FailsafeV.args.now = now;
     FailsafeV.out_args.out = g_json;
@@ -82,13 +82,13 @@ static void install(protocore_failsafe_cb cb)
 {
     g_fires = 0;
     g_last_id = -1;
-    g_last_name = NULL;
+    g_last_name = EMBED_NULL;
     FailsafeV.out_args.cb = cb;
-    FailsafeV.out_args.arg = NULL;
+    FailsafeV.out_args.arg = EMBED_NULL;
     Failsafe.on_breach(protocore_failsafe_span());
 }
 
-// overdue is (uint32_t)(now - last_feed) > deadline. Thus the gap is the modular difference.
+// overdue is (embed_u32)(now - last_feed) > deadline. Thus the gap is the modular difference.
 //
 //   last_feed = 0xFFFFFFF6 (2^32 - 10), now = 10
 //   now - last_feed = 10 - (2^32 - 10) = 20  (mod 2^32)
@@ -97,7 +97,7 @@ static void install(protocore_failsafe_cb cb)
 // comparison of the operands as signed values sees -4294967276 and reports neither.
 void test_overdue_is_a_wrap_safe_unsigned_delta(void)
 {
-    const uint32_t last = 0xFFFFFFF6u;
+    const embed_u32 last = 0xFFFFFFF6u;
     TEST_ASSERT_FALSE(protocore_lifeline_overdue(10u, last, 20u));
     TEST_ASSERT_TRUE(protocore_lifeline_overdue(10u, last, 19u));
 
@@ -148,7 +148,7 @@ void test_check_reports_one_bit_per_lifeline(void)
     TEST_ASSERT_EQUAL_INT(2, c);
 
     TEST_ASSERT_TRUE(feed(b, 200u));
-    const uint32_t mask = check(200u);
+    const embed_u32 mask = check(200u);
     TEST_ASSERT_EQUAL_HEX32((1u << 0), mask); // only a is past its 100 ms
     TEST_ASSERT_EQUAL_HEX32(0u, mask & (1u << 1));
     TEST_ASSERT_EQUAL_HEX32(0u, mask & (1u << 2));
@@ -215,7 +215,7 @@ void test_the_report_is_an_rfc8259_object(void)
 // A lifeline without a name reports an empty name.
 void test_a_lifeline_without_a_name_reports_an_empty_name(void)
 {
-    (void)add(NULL, 100u, 1000u);
+    (void)add(EMBED_NULL, 100u, 1000u);
     TEST_ASSERT_EQUAL_STRING("{\"lifelines\":[{\"name\":\"\",\"overdue\":false,\"age_ms\":0,\"deadline_ms\":100}]}",
                              report(1000u));
 }
@@ -235,7 +235,7 @@ void test_the_report_stays_inside_its_buffer(void)
         (void)add("a name long enough to overrun a small destination", 100u, 0u);
     }
     char small[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)('x'), .bytes = (sizeof(small)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('x'), .bytes = (sizeof(small)));
     FailsafeV.args.now = 500u;
     FailsafeV.out_args.out = small;
     FailsafeV.out_args.cap = sizeof(small);
@@ -252,7 +252,7 @@ void test_the_report_refuses_null_and_zero_capacity(void)
     char buf[64];
     buf[0] = 'x';
     FailsafeV.args.now = 0u;
-    FailsafeV.out_args.out = NULL;
+    FailsafeV.out_args.out = EMBED_NULL;
     FailsafeV.out_args.cap = sizeof(buf);
     Failsafe.json(protocore_failsafe_span());
     TEST_ASSERT_EQUAL_INT(0, FailsafeV.n);

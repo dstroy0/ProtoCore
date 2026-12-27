@@ -62,7 +62,7 @@ EMBED_BEGIN_DECLS
 #define C37118_MIN_FRAME 16 ///< header (14) + CHK (2), no payload
 
 /** @brief CRC-CCITT (0x1021, init 0xFFFF, no reflection, no final mask). */
-uint16_t protocore_c37118_crc(const uint8_t *data, embed_word len);
+embed_u16 protocore_c37118_crc(const embed_u8 *data, embed_word len);
 
 /**
  * @brief Build a frame: SYNC + FRAMESIZE + IDCODE + SOC + FRACSEC + payload + CHK.
@@ -78,23 +78,24 @@ uint16_t protocore_c37118_crc(const uint8_t *data, embed_word len);
  * @param payload_len the number of bytes in @p payload.
  * @return total octets written, or 0 on overflow / bad input.
  */
-embed_word protocore_c37118_build_frame(uint8_t *buf, embed_word cap, uint8_t type, uint8_t version, uint16_t idcode,
-                                        uint32_t soc, uint32_t fracsec, const uint8_t *payload, embed_word payload_len);
+embed_word protocore_c37118_build_frame(embed_u8 *buf, embed_word cap, embed_u8 type, embed_u8 version,
+                                        embed_u16 idcode, embed_u32 soc, embed_u32 fracsec, const embed_u8 *payload,
+                                        embed_word payload_len);
 
 /** @brief Build a Command frame (DATA = the 16-bit command word), version 2011. */
-embed_word protocore_c37118_build_command(uint8_t *buf, embed_word cap, uint16_t idcode, uint32_t soc, uint32_t fracsec,
-                                          uint16_t cmd);
+embed_word protocore_c37118_build_command(embed_u8 *buf, embed_word cap, embed_u16 idcode, embed_u32 soc,
+                                          embed_u32 fracsec, embed_u16 cmd);
 
 /** @brief A parsed frame; @ref data points INTO the source buffer (between FRACSEC and CHK). */
 typedef struct
 {
-    uint8_t type;    ///< frame type (bits 6-4 of SYNC byte 1)
-    uint8_t version; ///< version nibble (bits 3-0)
-    uint16_t framesize;
-    uint16_t idcode;
-    uint32_t soc;
-    uint32_t fracsec;
-    const uint8_t *data;
+    embed_u8 type;    ///< frame type (bits 6-4 of SYNC byte 1)
+    embed_u8 version; ///< version nibble (bits 3-0)
+    embed_u16 framesize;
+    embed_u16 idcode;
+    embed_u32 soc;
+    embed_u32 fracsec;
+    const embed_u8 *data;
     embed_word data_len;
 } C37118Frame;
 
@@ -103,10 +104,10 @@ typedef struct
  * @return true on a complete, CRC-valid frame; false on a bad SYNC, truncation, an
  *         out-of-range FRAMESIZE, or a CHK mismatch.
  */
-embed_bool protocore_c37118_parse_frame(const uint8_t *buf, embed_word len, C37118Frame *out);
+embed_bool protocore_c37118_parse_frame(const embed_u8 *buf, embed_word len, C37118Frame *out);
 
 /** @brief Read the command word from a parsed Command frame. */
-embed_bool protocore_c37118_parse_command(const C37118Frame *f, uint16_t *cmd);
+embed_bool protocore_c37118_parse_command(const C37118Frame *f, embed_u16 *cmd);
 
 // --- DATA frame STAT word (IEEE C37.118.2-2011 Table 6): the 16-bit status opening a data frame ---
 
@@ -127,7 +128,7 @@ embed_bool protocore_c37118_parse_command(const C37118Frame *f, uint16_t *cmd);
 /** @brief The decoded STAT word of a data frame. */
 typedef struct
 {
-    uint16_t raw;                 ///< the raw 16-bit STAT word
+    embed_u16 raw;                ///< the raw 16-bit STAT word
     embed_bool data_valid;        ///< data is valid (STAT bit 15 == 0)
     embed_bool pmu_error;         ///< PMU error, including configuration error (bit 14)
     embed_bool in_sync;           ///< PMU is in sync with UTC (bit 13 == 0)
@@ -135,9 +136,9 @@ typedef struct
     embed_bool trigger;           ///< PMU trigger detected (bit 11)
     embed_bool config_change;     ///< configuration change effective within 1 min (bit 10)
     embed_bool data_modified;     ///< data modified by post-processing (bit 9)
-    uint8_t time_quality;         ///< PMU time quality (bits 8-6, 0..7)
-    uint8_t unlocked_time;        ///< unlocked-time code (bits 5-4, @ref C37118_UNLOCKED_UNDER_10S etc.)
-    uint8_t trigger_reason;       ///< trigger reason (bits 3-0, @ref C37118_TRIGGER_MANUAL etc.)
+    embed_u8 time_quality;        ///< PMU time quality (bits 8-6, 0..7)
+    embed_u8 unlocked_time;       ///< unlocked-time code (bits 5-4, @ref C37118_UNLOCKED_UNDER_10S etc.)
+    embed_u8 trigger_reason;      ///< trigger reason (bits 3-0, @ref C37118_TRIGGER_MANUAL etc.)
 } C37118Stat;
 
 /**

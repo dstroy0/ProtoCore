@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Emit the two RSA host keys that the SSH and OIDC suites put in NVS. For Ed25519, the files
@@ -66,7 +66,7 @@ def fresh_der():
 
 def emit(name, blob, per=16):
     rows = [", ".join("0x%02x" % b for b in blob[i : i + per]) for i in range(0, len(blob), per)]
-    return "static const uint8_t %s[%d] = {\n    %s};\n" % (name, len(blob), ",\n    ".join(rows))
+    return "static const embed_u8 %s[%d] = {\n    %s};\n" % (name, len(blob), ",\n    ".join(rows))
 
 
 def key_block(prefix, der):

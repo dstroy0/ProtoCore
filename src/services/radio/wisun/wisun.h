@@ -42,9 +42,9 @@ EMBED_BEGIN_DECLS
 /** @brief One FAN mesh node behind the border router. */
 typedef struct
 {
-    protocore_ip addr;  ///< the node's IPv6 address on the mesh.
-    embed_bool joined;  ///< true once the node joined the FAN.
-    uint32_t last_seen; ///< tick of the last contact.
+    protocore_ip addr;   ///< the node's IPv6 address on the mesh.
+    embed_bool joined;   ///< true once the node joined the FAN.
+    embed_u32 last_seen; ///< tick of the last contact.
 } WisunNode;
 
 /** @brief The FAN connector state over a caller-owned node table. */
@@ -59,13 +59,13 @@ typedef struct
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_word (*build_coap)(const uint8_t *, uint8_t, uint8_t, uint16_t, const uint8_t *, uint8_t, const char *,
-                             const uint8_t *, embed_word, uint8_t *, embed_word);
-    void (*init)(const uint8_t *, WisunFan *, const protocore_ip *, WisunNode *, embed_word);
-    int (*node_register)(const uint8_t *, WisunFan *, const protocore_ip *, uint32_t);
-    embed_bool (*node_find)(const uint8_t *, const WisunFan *, const protocore_ip *, embed_word *);
-    embed_word (*joined_count)(const uint8_t *, const WisunFan *);
-    embed_word (*nodes_json)(const uint8_t *, const WisunFan *, char *, embed_word);
+    embed_word (*build_coap)(const embed_u8 *, embed_u8, embed_u8, embed_u16, const embed_u8 *, embed_u8, const char *,
+                             const embed_u8 *, embed_word, embed_u8 *, embed_word);
+    void (*init)(const embed_u8 *, WisunFan *, const protocore_ip *, WisunNode *, embed_word);
+    int (*node_register)(const embed_u8 *, WisunFan *, const protocore_ip *, embed_u32);
+    embed_bool (*node_find)(const embed_u8 *, const WisunFan *, const protocore_ip *, embed_word *);
+    embed_word (*joined_count)(const embed_u8 *, const WisunFan *);
+    embed_word (*nodes_json)(const embed_u8 *, const WisunFan *, char *, embed_word);
 } WisunNs;
 PROTOCORE_NS_LAYOUT(WisunNs, build_coap, init, node_register, node_find, joined_count, nodes_json);
 
@@ -84,9 +84,9 @@ PROTOCORE_NS_LAYOUT(WisunNs, build_coap, init, node_register, node_find, joined_
  * @param cap Cap
  * @return the PDU length, or 0 on overflow / bad args (tkl > 8).
  */
-embed_word protocore_wisun_build_coap(const uint8_t *work, uint8_t type, uint8_t code, uint16_t msg_id,
-                                      const uint8_t *token, uint8_t tkl, const char *uri_path, const uint8_t *payload,
-                                      embed_word plen, uint8_t *out, embed_word cap);
+embed_word protocore_wisun_build_coap(const embed_u8 *work, embed_u8 type, embed_u8 code, embed_u16 msg_id,
+                                      const embed_u8 *token, embed_u8 tkl, const char *uri_path,
+                                      const embed_u8 *payload, embed_word plen, embed_u8 *out, embed_word cap);
 /**
  * @brief Initialize the connector over caller storage.
  * @param work PROTOCORE_WISUN_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -95,7 +95,7 @@ embed_word protocore_wisun_build_coap(const uint8_t *work, uint8_t type, uint8_t
  * @param storage Storage
  * @param cap Cap
  */
-void protocore_wisun_init(const uint8_t *work, WisunFan *fan, const protocore_ip *border_router, WisunNode *storage,
+void protocore_wisun_init(const embed_u8 *work, WisunFan *fan, const protocore_ip *border_router, WisunNode *storage,
                           embed_word cap);
 /**
  * @brief Register (or refresh) a node by address; sets joined + last_seen.
@@ -105,7 +105,7 @@ void protocore_wisun_init(const uint8_t *work, WisunFan *fan, const protocore_ip
  * @param now Now
  * @return the node index, or -1 if the table is full / bad args.
  */
-int protocore_wisun_node_register(const uint8_t *work, WisunFan *fan, const protocore_ip *addr, uint32_t now);
+int protocore_wisun_node_register(const embed_u8 *work, WisunFan *fan, const protocore_ip *addr, embed_u32 now);
 /**
  * @brief Find a node by address. idx (may be null) receives the index. found.
  * @param work PROTOCORE_WISUN_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -114,7 +114,7 @@ int protocore_wisun_node_register(const uint8_t *work, WisunFan *fan, const prot
  * @param idx Idx
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_wisun_node_find(const uint8_t *work, const WisunFan *fan, const protocore_ip *addr,
+embed_bool protocore_wisun_node_find(const embed_u8 *work, const WisunFan *fan, const protocore_ip *addr,
                                      embed_word *idx);
 /**
  * @brief Number of joined nodes.
@@ -122,7 +122,7 @@ embed_bool protocore_wisun_node_find(const uint8_t *work, const WisunFan *fan, c
  * @param fan Fan
  * @return The embed_word.
  */
-embed_word protocore_wisun_joined_count(const uint8_t *work, const WisunFan *fan);
+embed_word protocore_wisun_joined_count(const embed_u8 *work, const WisunFan *fan);
 /**
  * @brief Serialize the node table as `[{"addr":"..","joined":bool},...]` for the web.
  * @param work PROTOCORE_WISUN_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -131,7 +131,7 @@ embed_word protocore_wisun_joined_count(const uint8_t *work, const WisunFan *fan
  * @param cap Cap
  * @return length written (excl NUL), or 0 on overflow / bad args.
  */
-embed_word protocore_wisun_nodes_json(const uint8_t *work, const WisunFan *fan, char *out, embed_word cap);
+embed_word protocore_wisun_nodes_json(const embed_u8 *work, const WisunFan *fan, char *out, embed_word cap);
 
 /** @brief Module namespace. */
 PROTOCORE_NS WisunNs Wisun PROTOCORE_UNUSED = {.build_coap = protocore_wisun_build_coap,

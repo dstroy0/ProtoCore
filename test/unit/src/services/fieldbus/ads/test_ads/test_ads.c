@@ -20,7 +20,7 @@
 
 #include <unity.h>
 
-static uint8_t ads_work[16]; // the borrow an entry takes; Ads never reads it
+static embed_u8 ads_work[16]; // the borrow an entry takes; Ads never reads it
 
 void setUp(void)
 {
@@ -34,8 +34,8 @@ void tearDown(void)
 static AdsRequest route(void)
 {
     AdsRequest r;
-    static const uint8_t TARGET[ADS_NET_ID_LEN] = {5, 18, 3, 4, 1, 1};
-    static const uint8_t SOURCE[ADS_NET_ID_LEN] = {192, 168, 1, 10, 1, 1};
+    static const embed_u8 TARGET[ADS_NET_ID_LEN] = {5, 18, 3, 4, 1, 1};
+    static const embed_u8 SOURCE[ADS_NET_ID_LEN] = {192, 168, 1, 10, 1, 1};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (r.target.net_id), .src = (TARGET), .bytes = (ADS_NET_ID_LEN));
     r.target.port = 851;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (r.source.net_id), .src = (SOURCE), .bytes = (ADS_NET_ID_LEN));
@@ -88,14 +88,14 @@ void test_published_constants(void)
 // ```
 void test_ams_header_octet_layout(void)
 {
-    static const uint8_t WANT[ADS_HDR_LEN] = {
+    static const embed_u8 WANT[ADS_HDR_LEN] = {
         0x00, 0x00, 0x20, 0x00, 0x00, 0x00, 0x05, 0x12, 0x03, 0x04, 0x01, 0x01, 0x53,
         0x03, 0xC0, 0xA8, 0x01, 0x0A, 0x01, 0x01, 0xE8, 0x80, 0x01, 0x00, 0x04, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x78, 0x56, 0x34, 0x12,
     };
     AdsRequest r = route();
-    uint8_t buf[64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(buf)));
+    embed_u8 buf[64];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xEE), .bytes = (sizeof(buf)));
     AdsV.build_read_device_info_args.buf = buf;
     AdsV.build_read_device_info_args.cap = sizeof(buf);
     AdsV.build_read_device_info_args.r = &r;
@@ -111,7 +111,7 @@ void test_ams_header_octet_layout(void)
 void test_read_request_length_and_payload(void)
 {
     AdsRequest r = route();
-    uint8_t buf[64];
+    embed_u8 buf[64];
     AdsV.build_read_args.buf = buf;
     AdsV.build_read_args.cap = sizeof(buf);
     AdsV.build_read_args.r = &r;
@@ -122,15 +122,15 @@ void test_read_request_length_and_payload(void)
     embed_word n = AdsV.n;
     TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + 12u, n);
 
-    static const uint8_t LEN_LE[4] = {0x2C, 0x00, 0x00, 0x00}; // 44
+    static const embed_u8 LEN_LE[4] = {0x2C, 0x00, 0x00, 0x00}; // 44
     TEST_ASSERT_EQUAL_HEX8_ARRAY(LEN_LE, buf + 2, 4);
     TEST_ASSERT_EQUAL_HEX8(0x02u, buf[22]); // cmd 2 = Read
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[23]);
-    static const uint8_t CBDATA_LE[4] = {0x0C, 0x00, 0x00, 0x00}; // 12
+    static const embed_u8 CBDATA_LE[4] = {0x0C, 0x00, 0x00, 0x00}; // 12
     TEST_ASSERT_EQUAL_HEX8_ARRAY(CBDATA_LE, buf + 26, 4);
 
     // payload: IndexGroup 0xF005, IndexOffset 0x00010001, Length 4, each 32-bit little-endian
-    static const uint8_t PAYLOAD[12] = {0x05, 0xF0, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x04, 0x00, 0x00, 0x00};
+    static const embed_u8 PAYLOAD[12] = {0x05, 0xF0, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x04, 0x00, 0x00, 0x00};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, buf + ADS_HDR_LEN, 12);
 }
 
@@ -138,7 +138,7 @@ void test_read_request_length_and_payload(void)
 void test_header_round_trip(void)
 {
     AdsRequest r = route();
-    uint8_t buf[64];
+    embed_u8 buf[64];
     AdsV.build_read_state_args.buf = buf;
     AdsV.build_read_state_args.cap = sizeof(buf);
     AdsV.build_read_state_args.r = &r;
@@ -168,8 +168,8 @@ void test_header_round_trip(void)
 void test_write_frames_the_data_after_the_length(void)
 {
     AdsRequest r = route();
-    static const uint8_t DATA[3] = {0xDE, 0xAD, 0xBE};
-    uint8_t buf[64];
+    static const embed_u8 DATA[3] = {0xDE, 0xAD, 0xBE};
+    embed_u8 buf[64];
     AdsV.build_write_args.buf = buf;
     AdsV.build_write_args.cap = sizeof(buf);
     AdsV.build_write_args.r = &r;
@@ -191,8 +191,8 @@ void test_write_frames_the_data_after_the_length(void)
     TEST_ASSERT_EQUAL_UINT32(15u, h.data_len); // 12 + 3
 
     // index group 0x4020 (%M flag memory), offset 0x20, length 3, then the data
-    static const uint8_t PAYLOAD[15] = {0x20, 0x40, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00,
-                                        0x03, 0x00, 0x00, 0x00, 0xDE, 0xAD, 0xBE};
+    static const embed_u8 PAYLOAD[15] = {0x20, 0x40, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00,
+                                         0x03, 0x00, 0x00, 0x00, 0xDE, 0xAD, 0xBE};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, h.data, 15);
 
     AdsV.build_write_args.buf = buf;
@@ -200,7 +200,7 @@ void test_write_frames_the_data_after_the_length(void)
     AdsV.build_write_args.r = &r;
     AdsV.build_write_args.index_group = 0;
     AdsV.build_write_args.index_offset = 0;
-    AdsV.build_write_args.data = NULL;
+    AdsV.build_write_args.data = EMBED_NULL;
     AdsV.build_write_args.len = 4;
     Ads.build_write(ads_work);
     TEST_ASSERT_EQUAL_size_t(0u, AdsV.n); // len without data
@@ -211,8 +211,8 @@ void test_write_frames_the_data_after_the_length(void)
 void test_read_write_symbol_by_name(void)
 {
     AdsRequest r = route();
-    static const uint8_t NAME[8] = {'M', 'A', 'I', 'N', '.', 'v', 'a', 'l'};
-    uint8_t buf[80];
+    static const embed_u8 NAME[8] = {'M', 'A', 'I', 'N', '.', 'v', 'a', 'l'};
+    embed_u8 buf[80];
     AdsV.build_read_write_args.buf = buf;
     AdsV.build_read_write_args.cap = sizeof(buf);
     AdsV.build_read_write_args.r = &r;
@@ -234,8 +234,8 @@ void test_read_write_symbol_by_name(void)
     TEST_ASSERT_EQUAL_INT(ADS_COMMAND_READ_WRITE, h.cmd);
     TEST_ASSERT_EQUAL_UINT32(24u, h.data_len);
 
-    static const uint8_t PAYLOAD[24] = {0x03, 0xF0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00,
-                                        0x08, 0x00, 0x00, 0x00, 'M',  'A',  'I',  'N',  '.',  'v',  'a',  'l'};
+    static const embed_u8 PAYLOAD[24] = {0x03, 0xF0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00,
+                                         0x08, 0x00, 0x00, 0x00, 'M',  'A',  'I',  'N',  '.',  'v',  'a',  'l'};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, h.data, 24);
 }
 
@@ -243,13 +243,13 @@ void test_read_write_symbol_by_name(void)
 void test_write_control_carries_the_state_pair(void)
 {
     AdsRequest r = route();
-    uint8_t buf[64];
+    embed_u8 buf[64];
     AdsV.build_write_control_args.buf = buf;
     AdsV.build_write_control_args.cap = sizeof(buf);
     AdsV.build_write_control_args.r = &r;
     AdsV.build_write_control_args.protocore_ads_state = ADS_STATE_RUN;
     AdsV.build_write_control_args.device_state = 0;
-    AdsV.build_write_control_args.data = NULL;
+    AdsV.build_write_control_args.data = EMBED_NULL;
     AdsV.build_write_control_args.len = 0;
     Ads.build_write_control(ads_work);
     embed_word n = AdsV.n;
@@ -263,7 +263,7 @@ void test_write_control_carries_the_state_pair(void)
     TEST_ASSERT_TRUE(AdsV.ok);
     TEST_ASSERT_EQUAL_INT(ADS_COMMAND_WRITE_CONTROL, h.cmd);
     // AdsState 5 = Run, DeviceState 0, Length 0, all little-endian
-    static const uint8_t PAYLOAD[8] = {0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+    static const embed_u8 PAYLOAD[8] = {0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, h.data, 8);
     TEST_ASSERT_EQUAL_INT(5, ADS_STATE_RUN);
 }
@@ -272,7 +272,7 @@ void test_write_control_carries_the_state_pair(void)
 void test_add_notification_payload_is_forty_octets(void)
 {
     AdsRequest r = route();
-    uint8_t buf[96];
+    embed_u8 buf[96];
     AdsV.build_add_notification_args.buf = buf;
     AdsV.build_add_notification_args.cap = sizeof(buf);
     AdsV.build_add_notification_args.r = &r;
@@ -297,7 +297,7 @@ void test_add_notification_payload_is_forty_octets(void)
 
     // 0xF005, offset 0x11, length 2, mode 4 (server on change), max delay 0,
     // cycle time 1000000 = 0x000F4240 -> 40 42 0F 00, then 16 reserved zeros.
-    static const uint8_t PAYLOAD[40] = {
+    static const embed_u8 PAYLOAD[40] = {
         0x05, 0xF0, 0x00, 0x00, 0x11, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x04, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x40, 0x42, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -318,14 +318,14 @@ void test_add_notification_payload_is_forty_octets(void)
     Ads.parse_ams_header(ads_work);
     TEST_ASSERT_TRUE(AdsV.ok);
     TEST_ASSERT_EQUAL_INT(ADS_COMMAND_DEL_NOTIFICATION, h.cmd);
-    static const uint8_t HANDLE[4] = {0x2A, 0x00, 0x00, 0x00};
+    static const embed_u8 HANDLE[4] = {0x2A, 0x00, 0x00, 0x00};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(HANDLE, h.data, 4);
 }
 
 // Read / ReadWrite response: Result(4) + Length(4) + Data(Length), all little-endian.
 void test_parse_read_response(void)
 {
-    static const uint8_t RESP[12] = {0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04};
+    static const embed_u8 RESP[12] = {0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04};
     AdsReadResult res;
     AdsV.parse_read_args.data = RESP;
     AdsV.parse_read_args.data_len = sizeof(RESP);
@@ -338,7 +338,7 @@ void test_parse_read_response(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(RESP + 8, res.data, 4);
 
     // An error result: ADS error 0x00000706 (invalid index group / symbol not found).
-    static const uint8_t ERR[8] = {0x06, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+    static const embed_u8 ERR[8] = {0x06, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
     AdsV.parse_read_args.data = ERR;
     AdsV.parse_read_args.data_len = sizeof(ERR);
     AdsV.parse_read_args.out = &res;
@@ -348,7 +348,7 @@ void test_parse_read_response(void)
     TEST_ASSERT_EQUAL_UINT32(0u, res.len);
 
     // The parse refuses a Length that runs past the buffer.
-    static const uint8_t LIES[10] = {0x00, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0xAA, 0xBB};
+    static const embed_u8 LIES[10] = {0x00, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0xAA, 0xBB};
     AdsV.parse_read_args.data = LIES;
     AdsV.parse_read_args.data_len = sizeof(LIES);
     AdsV.parse_read_args.out = &res;
@@ -364,7 +364,7 @@ void test_parse_read_response(void)
 // ReadState response: Result(4) + AdsState(2) + DeviceState(2).
 void test_parse_read_state_response(void)
 {
-    static const uint8_t RESP[8] = {0x00, 0x00, 0x00, 0x00, 0x05, 0x00, 0x01, 0x00};
+    static const embed_u8 RESP[8] = {0x00, 0x00, 0x00, 0x00, 0x05, 0x00, 0x01, 0x00};
     AdsReadStateResult st;
     AdsV.parse_read_state_args.data = RESP;
     AdsV.parse_read_state_args.data_len = sizeof(RESP);
@@ -380,7 +380,7 @@ void test_parse_read_state_response(void)
     Ads.parse_read_state(ads_work);
     TEST_ASSERT_FALSE(AdsV.ok);
 
-    uint32_t result = 0xFFFFFFFFu;
+    embed_u32 result = 0xFFFFFFFFu;
     AdsV.parse_result_args.data = RESP;
     AdsV.parse_result_args.data_len = sizeof(RESP);
     AdsV.parse_result_args.result = &result;
@@ -398,7 +398,7 @@ void test_parse_read_state_response(void)
 // 16 octets, and it can have no NUL. Thus the parser puts a NUL behind its own copy.
 void test_parse_device_info_terminates_a_full_name(void)
 {
-    static const uint8_t RESP[24] = {
+    static const embed_u8 RESP[24] = {
         0x00, 0x00, 0x00, 0x00,                     // result
         0x03, 0x01, 0x0F, 0x10,                     // 3.1 build 0x100F = 4111
         'T',  'w',  'i',  'n',  'C', 'A', 'T', '3', // name, all 16 octets used
@@ -428,8 +428,8 @@ void test_parse_device_info_terminates_a_full_name(void)
 // AddDeviceNotification response: Result(4) + NotificationHandle(4).
 void test_parse_add_notification_response(void)
 {
-    static const uint8_t RESP[8] = {0x00, 0x00, 0x00, 0x00, 0x21, 0x43, 0x65, 0x87};
-    uint32_t result = 1, handle = 0;
+    static const embed_u8 RESP[8] = {0x00, 0x00, 0x00, 0x00, 0x21, 0x43, 0x65, 0x87};
+    embed_u32 result = 1, handle = 0;
     AdsV.parse_add_notification_args.data = RESP;
     AdsV.parse_add_notification_args.data_len = sizeof(RESP);
     AdsV.parse_add_notification_args.result = &result;
@@ -457,12 +457,12 @@ void test_parse_add_notification_response(void)
 //                            = 134774 days
 //   134774 * 86400 = 11644473600 s, * 10^7 ticks/s = 116444736000000000 = 0x019DB1DED53E8000
 // ```
-static uint32_t g_calls;
-static uint32_t g_handles[4];
-static uint64_t g_stamp;
-static uint8_t g_first_sample;
+static embed_u32 g_calls;
+static embed_u32 g_handles[4];
+static embed_u64 g_stamp;
+static embed_u8 g_first_sample;
 
-static void on_sample(uint32_t handle, const uint8_t *sample, uint32_t sample_len, uint64_t timestamp, void *user)
+static void on_sample(embed_u32 handle, const embed_u8 *sample, embed_u32 sample_len, embed_u64 timestamp, void *user)
 {
     (void)user;
     if (g_calls < 4)
@@ -479,7 +479,7 @@ static void on_sample(uint32_t handle, const uint8_t *sample, uint32_t sample_le
 
 void test_walks_a_notification_stamp(void)
 {
-    static const uint8_t NOTE[] = {
+    static const embed_u8 NOTE[] = {
         0x24, 0x00, 0x00, 0x00,                                     // Length = 36 octets after this field
         0x01, 0x00, 0x00, 0x00,                                     // Stamps = 1
         0x00, 0x80, 0x3E, 0xD5, 0xDE, 0xB1, 0x9D, 0x01,             // FILETIME 0x019DB1DED53E8000, little-endian
@@ -493,7 +493,7 @@ void test_walks_a_notification_stamp(void)
     AdsV.parse_notification_args.data = NOTE;
     AdsV.parse_notification_args.data_len = sizeof(NOTE);
     AdsV.parse_notification_args.on_sample = on_sample;
-    AdsV.parse_notification_args.user = NULL;
+    AdsV.parse_notification_args.user = EMBED_NULL;
     Ads.parse_notification(ads_work);
     TEST_ASSERT_TRUE(AdsV.ok);
     TEST_ASSERT_EQUAL_UINT32(2u, g_calls);
@@ -503,7 +503,7 @@ void test_walks_a_notification_stamp(void)
     TEST_ASSERT_EQUAL_HEX64(0x019DB1DED53E8000ull, g_stamp);
 
     // A sample size that runs off the end aborts the walk instead of reading past the buffer.
-    static const uint8_t TRUNC[] = {
+    static const embed_u8 TRUNC[] = {
         0x19, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, // Length = 25, the octets that follow
         0x00, 0x80, 0x3E, 0xD5, 0xDE, 0xB1, 0x9D, 0x01, 0x01, 0x00, 0x00,
         0x00, 0x0A, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x11, // size 64, only 1 octet present
@@ -512,14 +512,14 @@ void test_walks_a_notification_stamp(void)
     AdsV.parse_notification_args.data = TRUNC;
     AdsV.parse_notification_args.data_len = sizeof(TRUNC);
     AdsV.parse_notification_args.on_sample = on_sample;
-    AdsV.parse_notification_args.user = NULL;
+    AdsV.parse_notification_args.user = EMBED_NULL;
     Ads.parse_notification(ads_work);
     TEST_ASSERT_FALSE(AdsV.ok);
     TEST_ASSERT_EQUAL_UINT32(0u, g_calls);
     AdsV.parse_notification_args.data = NOTE;
     AdsV.parse_notification_args.data_len = 7;
     AdsV.parse_notification_args.on_sample = on_sample;
-    AdsV.parse_notification_args.user = NULL;
+    AdsV.parse_notification_args.user = EMBED_NULL;
     Ads.parse_notification(ads_work);
     TEST_ASSERT_FALSE(AdsV.ok);
 }
@@ -529,7 +529,7 @@ void test_walks_a_notification_stamp(void)
 void test_malformed_framing_is_refused(void)
 {
     AdsRequest r = route();
-    uint8_t buf[64];
+    embed_u8 buf[64];
     AdsV.build_read_state_args.buf = buf;
     AdsV.build_read_state_args.cap = sizeof(buf);
     AdsV.build_read_state_args.r = &r;
@@ -537,7 +537,7 @@ void test_malformed_framing_is_refused(void)
     embed_word n = AdsV.n;
     AdsAmsHeader h;
 
-    uint8_t bad[64];
+    embed_u8 bad[64];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (n));
     bad[0] = 0x01; // reserved must be zero
     AdsV.parse_ams_header_args.buf = bad;
@@ -576,14 +576,14 @@ void test_malformed_framing_is_refused(void)
     AdsV.parse_ams_header_args.out = &h;
     Ads.parse_ams_header(ads_work);
     TEST_ASSERT_FALSE(AdsV.ok);
-    AdsV.parse_ams_header_args.buf = NULL;
+    AdsV.parse_ams_header_args.buf = EMBED_NULL;
     AdsV.parse_ams_header_args.len = n;
     AdsV.parse_ams_header_args.out = &h;
     Ads.parse_ams_header(ads_work);
     TEST_ASSERT_FALSE(AdsV.ok);
     AdsV.parse_ams_header_args.buf = buf;
     AdsV.parse_ams_header_args.len = n;
-    AdsV.parse_ams_header_args.out = NULL;
+    AdsV.parse_ams_header_args.out = EMBED_NULL;
     Ads.parse_ams_header(ads_work);
     TEST_ASSERT_FALSE(AdsV.ok);
 }
@@ -592,7 +592,7 @@ void test_malformed_framing_is_refused(void)
 void test_builders_refuse_a_short_buffer(void)
 {
     AdsRequest r = route();
-    uint8_t buf[64];
+    embed_u8 buf[64];
     AdsV.build_read_device_info_args.buf = buf;
     AdsV.build_read_device_info_args.cap = (embed_word)ADS_HDR_LEN - 1;
     AdsV.build_read_device_info_args.r = &r;
@@ -606,14 +606,14 @@ void test_builders_refuse_a_short_buffer(void)
     AdsV.build_read_args.read_len = 4;
     Ads.build_read(ads_work);
     TEST_ASSERT_EQUAL_size_t(0u, AdsV.n);
-    AdsV.build_read_device_info_args.buf = NULL;
+    AdsV.build_read_device_info_args.buf = EMBED_NULL;
     AdsV.build_read_device_info_args.cap = sizeof(buf);
     AdsV.build_read_device_info_args.r = &r;
     Ads.build_read_device_info(ads_work);
     TEST_ASSERT_EQUAL_size_t(0u, AdsV.n);
     AdsV.build_read_device_info_args.buf = buf;
     AdsV.build_read_device_info_args.cap = sizeof(buf);
-    AdsV.build_read_device_info_args.r = NULL;
+    AdsV.build_read_device_info_args.r = EMBED_NULL;
     Ads.build_read_device_info(ads_work);
     TEST_ASSERT_EQUAL_size_t(0u, AdsV.n);
 }
@@ -622,7 +622,7 @@ void test_builders_refuse_a_short_buffer(void)
 void test_a_length_near_two_to_the_32_is_refused(void)
 {
     AdsRequest r = route();
-    uint8_t buf[64];
+    embed_u8 buf[64];
     AdsV.build_read_state_args.buf = buf;
     AdsV.build_read_state_args.cap = sizeof(buf);
     AdsV.build_read_state_args.r = &r;
@@ -636,7 +636,7 @@ void test_a_length_near_two_to_the_32_is_refused(void)
     static const embed_word FIELD[2] = {2u, 26u};
     for (embed_word k = 0u; k < 2u; k++)
     {
-        uint8_t kept[4];
+        embed_u8 kept[4];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kept, .src = buf + FIELD[k], .bytes = sizeof(kept));
         EMBED_CALL(memor.set, MemoriaCfg, .dst = buf + FIELD[k], .val = 0xFF, .bytes = sizeof(kept));
         Ads.parse_ams_header(ads_work);
@@ -646,7 +646,7 @@ void test_a_length_near_two_to_the_32_is_refused(void)
         TEST_ASSERT_TRUE(AdsV.ok);
     }
 
-    static const uint8_t RESP[10] = {0x00, 0x00, 0x00, 0x00, 0xFC, 0xFF, 0xFF, 0xFF, 0xAA, 0xBB};
+    static const embed_u8 RESP[10] = {0x00, 0x00, 0x00, 0x00, 0xFC, 0xFF, 0xFF, 0xFF, 0xAA, 0xBB};
     AdsReadResult res;
     AdsV.parse_read_args.data = RESP;
     AdsV.parse_read_args.data_len = sizeof(RESP);
@@ -654,15 +654,15 @@ void test_a_length_near_two_to_the_32_is_refused(void)
     Ads.parse_read(ads_work);
     TEST_ASSERT_FALSE(AdsV.ok);
 
-    static const uint8_t LENGTH[8] = {0xFE, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00};
-    static const uint8_t SAMPLE[29] = {
+    static const embed_u8 LENGTH[8] = {0xFE, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00};
+    static const embed_u8 SAMPLE[29] = {
         0x19, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, // Length = 25, the octets that follow, and one stamp
         0x00, 0x80, 0x3E, 0xD5, 0xDE, 0xB1, 0x9D, 0x01, 0x01, 0x00, 0x00, 0x00, // one sample
         0x0A, 0x00, 0x00, 0x00, 0xF0, 0xFF, 0xFF, 0xFF, 0x11,                   // size 0xFFFFFFF0, one octet present
     };
     g_calls = 0;
     AdsV.parse_notification_args.on_sample = on_sample;
-    AdsV.parse_notification_args.user = NULL;
+    AdsV.parse_notification_args.user = EMBED_NULL;
     AdsV.parse_notification_args.data = LENGTH;
     AdsV.parse_notification_args.data_len = sizeof(LENGTH);
     Ads.parse_notification(ads_work);
@@ -675,7 +675,7 @@ void test_a_length_near_two_to_the_32_is_refused(void)
 }
 
 // Builds each request that carries data, with one buffer and one data length. Gives the octets that each one made.
-static void build_each_with_data(uint8_t *buf, embed_word cap, const uint8_t *data, uint32_t len, embed_word made[3])
+static void build_each_with_data(embed_u8 *buf, embed_word cap, const embed_u8 *data, embed_u32 len, embed_word made[3])
 {
     static AdsRequest r;
     r = route();
@@ -697,15 +697,15 @@ static void build_each_with_data(uint8_t *buf, embed_word cap, const uint8_t *da
 void test_requests_with_data_keep_their_bounds(void)
 {
     static const embed_word FIXED[3] = {12u, 16u, 8u};
-    static const uint8_t DATA[2] = {0xAAu, 0xBBu};
-    uint8_t buf[64];
+    static const embed_u8 DATA[2] = {0xAAu, 0xBBu};
+    embed_u8 buf[64];
     embed_word made[3];
-    build_each_with_data(buf, sizeof(buf), NULL, 0u, made);
+    build_each_with_data(buf, sizeof(buf), EMBED_NULL, 0u, made);
     for (embed_word k = 0u; k < 3u; k++)
     {
         TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + FIXED[k], made[k]);
     }
-    build_each_with_data(buf, sizeof(buf), NULL, 1u, made);
+    build_each_with_data(buf, sizeof(buf), EMBED_NULL, 1u, made);
     for (embed_word k = 0u; k < 3u; k++)
     {
         TEST_ASSERT_EQUAL_size_t(0u, made[k]);
@@ -719,7 +719,7 @@ void test_requests_with_data_keep_their_bounds(void)
         TEST_ASSERT_EQUAL_size_t(0u, made[k]);
     }
     // Each sum of a fixed length with one of these lengths wraps to a small number.
-    for (uint32_t len = 0xFFFFFFF0u; len != 0u; len++)
+    for (embed_u32 len = 0xFFFFFFF0u; len != 0u; len++)
     {
         build_each_with_data(buf, sizeof(buf), DATA, len, made);
         for (embed_word k = 0u; k < 3u; k++)
@@ -734,7 +734,7 @@ void test_notification_requests_keep_their_bounds(void)
 {
     static AdsRequest r;
     r = route();
-    uint8_t buf[80];
+    embed_u8 buf[80];
     AdsV.build_add_notification_args =
         (AdsBuildAddNotificationArgs){.buf = buf, .cap = (embed_word)ADS_HDR_LEN + 39u, .r = &r, .length = 4u};
     Ads.build_add_notification(ads_work);
@@ -750,7 +750,7 @@ void test_a_preamble_with_a_reserved_octet_set_is_refused(void)
 {
     AdsRequest r = route();
     AdsAmsHeader h;
-    uint8_t buf[64];
+    embed_u8 buf[64];
     AdsV.build_read_state_args = (AdsBuildReadStateArgs){.buf = buf, .cap = sizeof(buf), .r = &r};
     Ads.build_read_state(ads_work);
     AdsV.parse_ams_header_args = (AdsParseAmsHeaderArgs){.buf = buf, .len = AdsV.n, .out = &h};
@@ -763,7 +763,7 @@ void test_a_preamble_with_a_reserved_octet_set_is_refused(void)
     }
     Ads.parse_ams_header(ads_work);
     TEST_ASSERT_TRUE(AdsV.ok);
-    AdsV.parse_ams_header_args.buf = NULL;
+    AdsV.parse_ams_header_args.buf = EMBED_NULL;
     Ads.parse_ams_header(ads_work);
     TEST_ASSERT_FALSE(AdsV.ok);
 }
@@ -771,42 +771,42 @@ void test_a_preamble_with_a_reserved_octet_set_is_refused(void)
 // Each reader of a response refuses an absent operand and a payload one octet short.
 void test_the_readers_refuse_an_absent_operand(void)
 {
-    static const uint8_t DATA[ADS_DEVICE_NAME_LEN + 8] = {0};
+    static const embed_u8 DATA[ADS_DEVICE_NAME_LEN + 8] = {0};
     AdsReadResult read;
     AdsReadStateResult state;
     AdsDeviceInfo info;
-    uint32_t result = 0u;
-    uint32_t handle = 0u;
+    embed_u32 result = 0u;
+    embed_u32 handle = 0u;
     // One round is the whole call, and each of the others takes one operand away.
     for (int absent = 0; absent < 5; absent++)
     {
-        const uint8_t *data = absent == 1 ? NULL : DATA;
+        const embed_u8 *data = absent == 1 ? EMBED_NULL : DATA;
         const embed_word less = absent == 3 ? 1u : 0u;
         const embed_bool whole = absent == 0 || absent == 4;
         AdsV.parse_read_args =
-            (AdsParseReadArgs){.data = data, .data_len = 8u - less, .out = absent == 2 ? NULL : &read};
+            (AdsParseReadArgs){.data = data, .data_len = 8u - less, .out = absent == 2 ? EMBED_NULL : &read};
         Ads.parse_read(ads_work);
         TEST_ASSERT_EQUAL(whole, AdsV.ok);
         AdsV.parse_result_args =
-            (AdsParseResultArgs){.data = data, .data_len = 4u - less, .result = absent == 2 ? NULL : &result};
+            (AdsParseResultArgs){.data = data, .data_len = 4u - less, .result = absent == 2 ? EMBED_NULL : &result};
         Ads.parse_result(ads_work);
         TEST_ASSERT_EQUAL(whole, AdsV.ok);
         AdsV.parse_read_state_args =
-            (AdsParseReadStateArgs){.data = data, .data_len = 8u - less, .out = absent == 2 ? NULL : &state};
+            (AdsParseReadStateArgs){.data = data, .data_len = 8u - less, .out = absent == 2 ? EMBED_NULL : &state};
         Ads.parse_read_state(ads_work);
         TEST_ASSERT_EQUAL(whole, AdsV.ok);
         AdsV.parse_read_device_info_args = (AdsParseReadDeviceInfoArgs){
-            .data = data, .data_len = sizeof(DATA) - less, .out = absent == 2 ? NULL : &info};
+            .data = data, .data_len = sizeof(DATA) - less, .out = absent == 2 ? EMBED_NULL : &info};
         Ads.parse_read_device_info(ads_work);
         TEST_ASSERT_EQUAL(whole, AdsV.ok);
         AdsV.parse_add_notification_args = (AdsParseAddNotificationArgs){.data = data,
                                                                          .data_len = 8u - less,
-                                                                         .result = absent == 2 ? NULL : &result,
-                                                                         .handle = absent == 4 ? NULL : &handle};
+                                                                         .result = absent == 2 ? EMBED_NULL : &result,
+                                                                         .handle = absent == 4 ? EMBED_NULL : &handle};
         Ads.parse_add_notification(ads_work);
         TEST_ASSERT_EQUAL(absent == 0, AdsV.ok);
         AdsV.parse_notification_args = (AdsParseNotificationArgs){
-            .data = data, .data_len = 8u - less, .on_sample = absent == 2 ? NULL : on_sample};
+            .data = data, .data_len = 8u - less, .on_sample = absent == 2 ? EMBED_NULL : on_sample};
         Ads.parse_notification(ads_work);
         TEST_ASSERT_EQUAL(whole, AdsV.ok);
     }
@@ -815,16 +815,16 @@ void test_the_readers_refuse_an_absent_operand(void)
 // A notification that ends inside a stamp, or inside the head of a sample, is an error.
 void test_a_notification_that_ends_early_is_refused(void)
 {
-    static const uint8_t WHOLE[29] = {
+    static const embed_u8 WHOLE[29] = {
         0x19, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,                         // 25 octets follow, one stamp
         0x00, 0x80, 0x3E, 0xD5, 0xDE, 0xB1, 0x9D, 0x01, 0x01, 0x00, 0x00, 0x00, // one sample
         0x0A, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x11,                   // handle 10, one octet
     };
-    uint8_t cut[sizeof(WHOLE)];
+    embed_u8 cut[sizeof(WHOLE)];
     for (embed_word len = 8u; len <= sizeof(WHOLE); len++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cut, .src = WHOLE, .bytes = len);
-        cut[0] = (uint8_t)(len - 4u); // the length field agrees with the octets
+        cut[0] = (embed_u8)(len - 4u); // the length field agrees with the octets
         g_calls = 0;
         AdsV.parse_notification_args = (AdsParseNotificationArgs){.data = cut, .data_len = len, .on_sample = on_sample};
         Ads.parse_notification(ads_work);

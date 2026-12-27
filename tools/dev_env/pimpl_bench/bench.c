@@ -49,10 +49,10 @@ __attribute__((noinline)) static embed_word avail_pub(int iters)
     return acc;
 }
 
-__attribute__((noinline)) static embed_word drain_opq(const uint8_t *src, int rounds)
+__attribute__((noinline)) static embed_word drain_opq(const embed_u8 *src, int rounds)
 {
     embed_word acc = 0;
-    uint8_t b;
+    embed_u8 b;
     for (int r = 0; r < rounds; r++)
     {
         rt_produce(0, src, FILL);
@@ -67,10 +67,10 @@ __attribute__((noinline)) static embed_word drain_opq(const uint8_t *src, int ro
     return acc;
 }
 
-__attribute__((noinline)) static embed_word drain_pub(const uint8_t *src, int rounds)
+__attribute__((noinline)) static embed_word drain_pub(const embed_u8 *src, int rounds)
 {
     embed_word acc = 0;
-    uint8_t b;
+    embed_u8 b;
     for (int r = 0; r < rounds; r++)
     {
         pub_produce(0, src, FILL);
@@ -87,10 +87,10 @@ __attribute__((noinline)) static embed_word drain_pub(const uint8_t *src, int ro
 
 int main(void)
 {
-    uint8_t src[FILL];
+    embed_u8 src[FILL];
     for (int i = 0; i < FILL; i++)
     {
-        src[i] = (uint8_t)i;
+        src[i] = (embed_u8)i;
     }
 
     // Leave both rings holding the same bytes so available() reads the same value each way.
@@ -141,21 +141,21 @@ int main(void)
     const double bytes = (double)rounds * FILL;
     protocore_console_put(
         PROTOCORE_CONSOLE_OUT,
-        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("avail_opaque_ns ") - 1u), "avail_opaque_ns "},
-                             {MMGR_FK_FIX, 3u, 0u, NULL},
-                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" avail_inline_ns ") - 1u), " avail_inline_ns "},
-                             {MMGR_FK_FIX, 3u, 0u, NULL},
-                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" drain_opaque_ns ") - 1u), " drain_opaque_ns "},
-                             {MMGR_FK_FIX, 3u, 0u, NULL},
-                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" drain_inline_ns ") - 1u), " drain_inline_ns "},
-                             {MMGR_FK_FIX, 3u, 0u, NULL},
-                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" sink ") - 1u), " sink "},
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("avail_opaque_ns ") - 1u), "avail_opaque_ns "},
+                             {MMGR_FK_FIX, 3u, 0u, EMBED_NULL},
+                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" avail_inline_ns ") - 1u), " avail_inline_ns "},
+                             {MMGR_FK_FIX, 3u, 0u, EMBED_NULL},
+                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" drain_opaque_ns ") - 1u), " drain_opaque_ns "},
+                             {MMGR_FK_FIX, 3u, 0u, EMBED_NULL},
+                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" drain_inline_ns ") - 1u), " drain_inline_ns "},
+                             {MMGR_FK_FIX, 3u, 0u, EMBED_NULL},
+                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" sink ") - 1u), " sink "},
                              MMGR_U64,
-                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
                              MMGR_END},
         (const mmgr_fval[]){MMGR_VFIX((double)(best_ao / ITERS)), MMGR_VFIX((double)(best_ap / ITERS)),
                             MMGR_VFIX((double)(best_do / bytes)), MMGR_VFIX((double)(best_dp / bytes)),
-                            MMGR_VU64((uint64_t)(sink))},
+                            MMGR_VU64((embed_u64)(sink))},
         5u);
     return 0;
 }

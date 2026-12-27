@@ -18,7 +18,7 @@
 
 #include <unity.h>
 
-static uint8_t nats_work[16]; // the borrow an entry takes; Nats never reads it
+static embed_u8 nats_work[16]; // the borrow an entry takes; Nats never reads it
 
 void setUp(void)
 {
@@ -31,7 +31,7 @@ static char g_out[256];
 
 static void bind_out(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (uint8_t)(0), .bytes = (sizeof(g_out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0), .bytes = (sizeof(g_out)));
     NatsV.out.buf = g_out;
     NatsV.out.cap = sizeof(g_out);
 }
@@ -65,8 +65,8 @@ void test_published_pub_examples(void)
 {
     bind_out();
     NatsV.publish.subject = "FOO";
-    NatsV.publish.reply_to = NULL;
-    NatsV.publish.payload = (const uint8_t *)"Hello NATS!";
+    NatsV.publish.reply_to = EMBED_NULL;
+    NatsV.publish.payload = (const embed_u8 *)"Hello NATS!";
     NatsV.publish.payload_len = 11;
     Nats.pub(nats_work);
     expect("PUB FOO 11\r\nHello NATS!\r\n");
@@ -74,15 +74,15 @@ void test_published_pub_examples(void)
     bind_out();
     NatsV.publish.subject = "FRONT.DOOR";
     NatsV.publish.reply_to = "JOKE.22";
-    NatsV.publish.payload = (const uint8_t *)"Knock Knock";
+    NatsV.publish.payload = (const embed_u8 *)"Knock Knock";
     NatsV.publish.payload_len = 11;
     Nats.pub(nats_work);
     expect("PUB FRONT.DOOR JOKE.22 11\r\nKnock Knock\r\n");
 
     bind_out();
     NatsV.publish.subject = "NOTIFY";
-    NatsV.publish.reply_to = NULL;
-    NatsV.publish.payload = NULL;
+    NatsV.publish.reply_to = EMBED_NULL;
+    NatsV.publish.payload = EMBED_NULL;
     NatsV.publish.payload_len = 0;
     Nats.pub(nats_work);
     expect("PUB NOTIFY 0\r\n\r\n");
@@ -108,8 +108,8 @@ void test_published_hpub_examples(void)
 
     bind_out();
     NatsV.publish.subject = "FOO";
-    NatsV.publish.reply_to = NULL;
-    NatsV.publish.payload = (const uint8_t *)"Hello NATS!";
+    NatsV.publish.reply_to = EMBED_NULL;
+    NatsV.publish.payload = (const embed_u8 *)"Hello NATS!";
     NatsV.publish.payload_len = 11;
     NatsV.headers.block = H1;
     NatsV.headers.bytes = sizeof(H1) - 1;
@@ -119,7 +119,7 @@ void test_published_hpub_examples(void)
     bind_out();
     NatsV.publish.subject = "FRONT.DOOR";
     NatsV.publish.reply_to = "JOKE.22";
-    NatsV.publish.payload = (const uint8_t *)"Knock Knock";
+    NatsV.publish.payload = (const embed_u8 *)"Knock Knock";
     NatsV.publish.payload_len = 11;
     NatsV.headers.block = H2;
     NatsV.headers.bytes = sizeof(H2) - 1;
@@ -129,8 +129,8 @@ void test_published_hpub_examples(void)
     // A header-only message: #total bytes equals #header bytes.
     bind_out();
     NatsV.publish.subject = "NOTIFY";
-    NatsV.publish.reply_to = NULL;
-    NatsV.publish.payload = NULL;
+    NatsV.publish.reply_to = EMBED_NULL;
+    NatsV.publish.payload = EMBED_NULL;
     NatsV.publish.payload_len = 0;
     NatsV.headers.block = H1;
     NatsV.headers.bytes = sizeof(H1) - 1;
@@ -145,7 +145,7 @@ void test_published_sub_examples(void)
 {
     bind_out();
     NatsV.subscription.subject = "FOO";
-    NatsV.subscription.queue_group = NULL;
+    NatsV.subscription.queue_group = EMBED_NULL;
     NatsV.subscription.sid = "1";
     Nats.sub(nats_work);
     expect("SUB FOO 1\r\n");
@@ -332,7 +332,7 @@ void test_parse_waits_for_the_whole_operation(void)
     off += NatsV.consumed;
     TEST_ASSERT_EQUAL_UINT(sizeof(TWO) - 1, off);
 
-    TEST_ASSERT_FALSE(parse(NULL, 8));
+    TEST_ASSERT_FALSE(parse(EMBED_NULL, 8));
 }
 
 // The parse refuses a control line whose fields do not fit the grammar, and it gives no part of it.
@@ -362,48 +362,48 @@ void test_builders_fail_closed(void)
     NatsV.out.buf = small;
     NatsV.out.cap = sizeof(small);
     NatsV.publish.subject = "FOO";
-    NatsV.publish.reply_to = NULL;
-    NatsV.publish.payload = (const uint8_t *)"Hello NATS!";
+    NatsV.publish.reply_to = EMBED_NULL;
+    NatsV.publish.payload = (const embed_u8 *)"Hello NATS!";
     NatsV.publish.payload_len = 11;
     Nats.pub(nats_work);
     TEST_ASSERT_FALSE(NatsV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, NatsV.n);
 
     bind_out();
-    NatsV.publish.subject = NULL;
+    NatsV.publish.subject = EMBED_NULL;
     Nats.pub(nats_work);
     TEST_ASSERT_FALSE(NatsV.ok);
 
     bind_out();
     NatsV.publish.subject = "FOO";
-    NatsV.publish.payload = NULL;
+    NatsV.publish.payload = EMBED_NULL;
     NatsV.publish.payload_len = 4; // octets promised but not lent
     Nats.pub(nats_work);
     TEST_ASSERT_FALSE(NatsV.ok);
 
     bind_out();
-    NatsV.out.buf = NULL;
+    NatsV.out.buf = EMBED_NULL;
     Nats.ping(nats_work);
     TEST_ASSERT_FALSE(NatsV.ok);
 
     bind_out();
-    NatsV.client.options = NULL;
+    NatsV.client.options = EMBED_NULL;
     Nats.connect(nats_work);
     TEST_ASSERT_FALSE(NatsV.ok);
 
     bind_out();
     NatsV.subscription.subject = "FOO";
-    NatsV.subscription.queue_group = NULL;
-    NatsV.subscription.sid = NULL;
+    NatsV.subscription.queue_group = EMBED_NULL;
+    NatsV.subscription.sid = EMBED_NULL;
     Nats.sub(nats_work);
     TEST_ASSERT_FALSE(NatsV.ok);
 
     // An HPUB with no header section is not an HPUB.
     bind_out();
     NatsV.publish.subject = "FOO";
-    NatsV.publish.payload = NULL;
+    NatsV.publish.payload = EMBED_NULL;
     NatsV.publish.payload_len = 0;
-    NatsV.headers.block = NULL;
+    NatsV.headers.block = EMBED_NULL;
     NatsV.headers.bytes = 22;
     Nats.hpub(nats_work);
     TEST_ASSERT_FALSE(NatsV.ok);
@@ -417,17 +417,17 @@ void test_builders_fail_closed(void)
 // field the parser reads back as the same count.
 void test_byte_counts_render_and_read_as_decimal(void)
 {
-    static uint8_t payload[1234];
+    static embed_u8 payload[1234];
     static char wire[2048];
     for (embed_word i = 0; i < sizeof(payload); i++)
     {
-        payload[i] = (uint8_t)('a' + (i % 26));
+        payload[i] = (embed_u8)('a' + (i % 26));
     }
 
     NatsV.out.buf = wire;
     NatsV.out.cap = sizeof(wire);
     NatsV.publish.subject = "FOO";
-    NatsV.publish.reply_to = NULL;
+    NatsV.publish.reply_to = EMBED_NULL;
     NatsV.publish.payload = payload;
     NatsV.publish.payload_len = sizeof(payload);
     Nats.pub(nats_work);
@@ -502,7 +502,7 @@ static embed_bool build_one(embed_word which, const char *field, embed_word cap)
     NatsV.out.cap = cap;
     NatsV.client.options = "{}";
     NatsV.publish =
-        (NatsPublishArgs){.subject = "s", .reply_to = "r", .payload = (const uint8_t *)"p", .payload_len = 1u};
+        (NatsPublishArgs){.subject = "s", .reply_to = "r", .payload = (const embed_u8 *)"p", .payload_len = 1u};
     NatsV.headers = (NatsHeadersArgs){.block = "NATS/1.0\r\n\r\n", .bytes = 12u};
     NatsV.subscription =
         (NatsSubscriptionArgs){.subject = "s", .queue_group = "q", .sid = "1", .max_msgs = 5u, .with_max = EMBED_TRUE};
@@ -572,19 +572,19 @@ void test_builders_refuse_each_absent_operand(void)
     {
         // The optional fields of a PUB, an HPUB and a SUB can be absent.
         const embed_bool optional = which == 1u || which == 3u || which == 5u;
-        TEST_ASSERT_EQUAL(optional, build_one(which, NULL, sizeof(g_out)));
+        TEST_ASSERT_EQUAL(optional, build_one(which, EMBED_NULL, sizeof(g_out)));
     }
-    void (*const EACH[])(const uint8_t *) = {Nats.connect, Nats.pub,  Nats.hpub, Nats.sub,
-                                             Nats.unsub,   Nats.ping, Nats.pong};
+    void (*const EACH[])(const embed_u8 *) = {Nats.connect, Nats.pub,  Nats.hpub, Nats.sub,
+                                              Nats.unsub,   Nats.ping, Nats.pong};
     for (embed_word i = 0; i < sizeof(EACH) / sizeof(EACH[0]); i++)
     {
         TEST_ASSERT_TRUE(build_one(0u, "ok", sizeof(g_out)));
-        NatsV.out.buf = NULL;
+        NatsV.out.buf = EMBED_NULL;
         EACH[i](nats_work);
         TEST_ASSERT_FALSE(NatsV.ok);
     }
     TEST_ASSERT_TRUE(build_one(2u, "ok", sizeof(g_out)));
-    NatsV.publish.payload = NULL;
+    NatsV.publish.payload = EMBED_NULL;
     Nats.hpub(nats_work);
     TEST_ASSERT_FALSE(NatsV.ok);
 }

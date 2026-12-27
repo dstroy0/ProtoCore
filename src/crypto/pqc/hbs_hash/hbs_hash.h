@@ -42,7 +42,7 @@ EMBED_STATIC_ASSERT(PROTOCORE_HBS_HASH_REGION >= IDEMIP_SHA256_STREAM_BYTES &&
 #if PROTOCORE_ENABLE_XMSS
 
 /** @brief Start a hash of @p family in @p region. */
-static inline void hbs_hash_begin(uint8_t *region, uint8_t family)
+static inline void hbs_hash_begin(embed_u8 *region, embed_u8 family)
 {
     if (family == PROTOCORE_HBS_FAMILY_SHA256)
     {
@@ -53,7 +53,7 @@ static inline void hbs_hash_begin(uint8_t *region, uint8_t family)
 }
 
 /** @brief Add @p len octets at @p data to the hash in @p region. */
-static inline void hbs_hash_feed(uint8_t *region, uint8_t family, const uint8_t *data, embed_word len)
+static inline void hbs_hash_feed(embed_u8 *region, embed_u8 family, const embed_u8 *data, embed_word len)
 {
     if (family == PROTOCORE_HBS_FAMILY_SHA256)
     {
@@ -64,7 +64,7 @@ static inline void hbs_hash_feed(uint8_t *region, uint8_t family, const uint8_t 
 }
 
 /** @brief Write the first @p n octets of the hash in @p region to @p out. @p n is 24 or 32. */
-static inline void hbs_hash_end(uint8_t *region, uint8_t family, uint8_t *out, uint8_t n)
+static inline void hbs_hash_end(embed_u8 *region, embed_u8 family, embed_u8 *out, embed_u8 n)
 {
     if (family == PROTOCORE_HBS_FAMILY_SHA256)
     {
@@ -76,8 +76,8 @@ static inline void hbs_hash_end(uint8_t *region, uint8_t family, uint8_t *out, u
 }
 
 /** @brief The first @p n octets of the hash of one buffer. */
-static inline void hbs_hash_once(uint8_t *region, uint8_t family, const uint8_t *in, embed_word len, uint8_t *out,
-                                 uint8_t n)
+static inline void hbs_hash_once(embed_u8 *region, embed_u8 family, const embed_u8 *in, embed_word len, embed_u8 *out,
+                                 embed_u8 n)
 {
     hbs_hash_begin(region, family);
     hbs_hash_feed(region, family, in, len);

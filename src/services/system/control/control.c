@@ -23,9 +23,9 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_control_pid_reset(const uint8_t *work);
+void protocore_control_pid_reset(const embed_u8 *work);
 
-void protocore_control_pid_init(const uint8_t *work)
+void protocore_control_pid_init(const embed_u8 *work)
 {
     Pid *p = ControlV.pid_init_args.p;
     float kp = ControlV.pid_init_args.kp;
@@ -51,7 +51,7 @@ void protocore_control_pid_init(const uint8_t *work)
     protocore_control_pid_reset(work);
 }
 
-void protocore_control_pid_set_rate(const uint8_t *work)
+void protocore_control_pid_set_rate(const embed_u8 *work)
 {
     (void)work;
     Pid *p = ControlV.pid_set_rate_args.p;
@@ -64,7 +64,7 @@ void protocore_control_pid_set_rate(const uint8_t *work)
     }
 }
 
-void protocore_control_pid_set_output_limits(const uint8_t *work)
+void protocore_control_pid_set_output_limits(const embed_u8 *work)
 {
     (void)work;
     Pid *p = ControlV.pid_set_output_limits_args.p;
@@ -78,7 +78,7 @@ void protocore_control_pid_set_output_limits(const uint8_t *work)
     }
 }
 
-void protocore_control_pid_set_integral_limits(const uint8_t *work)
+void protocore_control_pid_set_integral_limits(const embed_u8 *work)
 {
     (void)work;
     Pid *p = ControlV.pid_set_integral_limits_args.p;
@@ -92,7 +92,7 @@ void protocore_control_pid_set_integral_limits(const uint8_t *work)
     }
 }
 
-void protocore_control_pid_set_derivative_filter(const uint8_t *work)
+void protocore_control_pid_set_derivative_filter(const embed_u8 *work)
 {
     (void)work;
     Pid *p = ControlV.pid_set_derivative_filter_args.p;
@@ -104,7 +104,7 @@ void protocore_control_pid_set_derivative_filter(const uint8_t *work)
     }
 }
 
-void protocore_control_pid_set_feedforward(const uint8_t *work)
+void protocore_control_pid_set_feedforward(const embed_u8 *work)
 {
     (void)work;
     Pid *p = ControlV.pid_set_feedforward_args.p;
@@ -116,7 +116,7 @@ void protocore_control_pid_set_feedforward(const uint8_t *work)
     }
 }
 
-void protocore_control_pid_reset(const uint8_t *work)
+void protocore_control_pid_reset(const embed_u8 *work)
 {
     (void)work;
     Pid *p = ControlV.pid_reset_args.p;
@@ -133,7 +133,7 @@ void protocore_control_pid_reset(const uint8_t *work)
 
 // pid_update() is defined inline in control.h (zero call overhead); this TU just uses it below.
 
-void protocore_control_pid_update_n(const uint8_t *work)
+void protocore_control_pid_update_n(const embed_u8 *work)
 {
     (void)work;
     Pid *p = ControlV.pid_update_n_args.p;
@@ -141,13 +141,13 @@ void protocore_control_pid_update_n(const uint8_t *work)
     const float *measurement = ControlV.pid_update_n_args.measurement;
     float dt = ControlV.pid_update_n_args.dt;
     float *out = ControlV.pid_update_n_args.out;
-    uint8_t n = ControlV.pid_update_n_args.n;
+    embed_u8 n = ControlV.pid_update_n_args.n;
 
     if (!p || !setpoint || !measurement || !out)
     {
         return;
     }
-    for (uint8_t i = 0; i < n; i++)
+    for (embed_u8 i = 0; i < n; i++)
     {
         out[i] = pid_update(&p[i], setpoint[i], measurement[i], dt);
     }
@@ -155,34 +155,34 @@ void protocore_control_pid_update_n(const uint8_t *work)
 
 // --- dense-binary log packers (little-endian; see the PID_LOG_* format in control.h) ---
 
-static embed_word put_u16le(uint8_t *p, uint16_t v)
+static embed_word put_u16le(embed_u8 *p, embed_u16 v)
 {
-    p[0] = (uint8_t)(v & 0xFF);
-    p[1] = (uint8_t)(v >> 8);
+    p[0] = (embed_u8)(v & 0xFF);
+    p[1] = (embed_u8)(v >> 8);
     return 2;
 }
 
-static embed_word put_u32le(uint8_t *p, uint32_t v)
+static embed_word put_u32le(embed_u8 *p, embed_u32 v)
 {
-    p[0] = (uint8_t)(v & 0xFF);
-    p[1] = (uint8_t)((v >> 8) & 0xFF);
-    p[2] = (uint8_t)((v >> 16) & 0xFF);
-    p[3] = (uint8_t)((v >> 24) & 0xFF);
+    p[0] = (embed_u8)(v & 0xFF);
+    p[1] = (embed_u8)((v >> 8) & 0xFF);
+    p[2] = (embed_u8)((v >> 16) & 0xFF);
+    p[3] = (embed_u8)((v >> 24) & 0xFF);
     return 4;
 }
 
-static embed_word put_f32le(uint8_t *p, float v)
+static embed_word put_f32le(embed_u8 *p, float v)
 {
-    uint32_t u;
+    embed_u32 u;
     // reinterpret the IEEE-754 bits, then emit little-endian
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &u, .src = &v, .bytes = 4);
     return put_u32le(p, u);
 }
 
-void protocore_control_pid_log_header(const uint8_t *work)
+void protocore_control_pid_log_header(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = ControlV.pid_log_header_args.buf;
+    embed_u8 *buf = ControlV.pid_log_header_args.buf;
     embed_word cap = ControlV.pid_log_header_args.cap;
     const Pid *p = ControlV.pid_log_header_args.p;
     float dt = ControlV.pid_log_header_args.dt;
@@ -208,10 +208,10 @@ void protocore_control_pid_log_header(const uint8_t *work)
     ControlV.n = o; // == PID_LOG_HEADER_LEN
 }
 
-void protocore_control_pid_log_record(const uint8_t *work)
+void protocore_control_pid_log_record(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = ControlV.pid_log_record_args.buf;
+    embed_u8 *buf = ControlV.pid_log_record_args.buf;
     embed_word cap = ControlV.pid_log_record_args.cap;
     float setpoint = ControlV.pid_log_record_args.setpoint;
     float measurement = ControlV.pid_log_record_args.measurement;

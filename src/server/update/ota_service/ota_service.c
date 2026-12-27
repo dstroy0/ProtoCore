@@ -13,7 +13,7 @@
 
 #if PROTOCORE_ENABLE_OTA && PROTOCORE_HAS_VENDOR_OTA
 
-static uint8_t base64_work[16]; // the borrow an entry takes; Base64 never reads it
+static embed_u8 base64_work[16]; // the borrow an entry takes; Base64 never reads it
 
 #include "network_drivers/presentation/codec/base64/base64.h"
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
@@ -46,7 +46,7 @@ static embed_bool ota_check_auth(HttpReq *req)
         return EMBED_FALSE;
     }
 
-    uint8_t decoded[MAX_AUTH_LEN * 2 + 2];
+    embed_u8 decoded[MAX_AUTH_LEN * 2 + 2];
     Base64V.decode_args.src = h + 6;
     Base64V.decode_args.dst = decoded;
     Base64V.decode_args.dst_cap = sizeof(decoded) - 1;
@@ -59,7 +59,7 @@ static embed_bool ota_check_auth(HttpReq *req)
     decoded[n] = '\0';
 
     const char *colon =
-        (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = decoded, .bytes = n, .val = (uint8_t)':');
+        (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = decoded, .bytes = n, .val = (embed_u8)':');
     if (!colon)
     {
         return EMBED_FALSE;
@@ -106,7 +106,7 @@ static embed_bool ota_stream_begin(HttpReq *req)
 }
 
 /// @brief Stream-data hook: write one chunk of the image.
-static void ota_stream_data(HttpReq *req, const uint8_t *data, embed_word len)
+static void ota_stream_data(HttpReq *req, const embed_u8 *data, embed_word len)
 {
     (void)req; // a single OTA image streams at a time
     if (s_ota.authed && s_ota.active && !s_ota.error)
@@ -119,7 +119,7 @@ static void ota_stream_data(HttpReq *req, const uint8_t *data, embed_word len)
 }
 
 /// @brief HttpRoute handler (runs at PARSE_COMPLETE): finalize and reply, then reboot.
-static void ota_handle(uint8_t slot_id, HttpReq *req)
+static void ota_handle(embed_u8 slot_id, HttpReq *req)
 {
     if (!req->body_streaming)
     {
@@ -146,7 +146,7 @@ static void ota_handle(uint8_t slot_id, HttpReq *req)
     protocore_platform_restart();
 }
 
-void protocore_ota_service_begin(uint8_t *work)
+void protocore_ota_service_begin(embed_u8 *work)
 {
     (void)work;
     const char *path = OtaServiceV.args.path;
@@ -159,7 +159,7 @@ void protocore_ota_service_begin(uint8_t *work)
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_ota.pass, .src = pass ? pass : "", .cap = sizeof(s_ota.pass));
     s_ota.pass[sizeof(s_ota.pass) - 1] = '\0';
 
-    HttpParser.set_stream_hooks(protocore_http_parser_span(), ota_stream_begin, ota_stream_data, NULL);
+    HttpParser.set_stream_hooks(protocore_http_parser_span(), ota_stream_begin, ota_stream_data, EMBED_NULL);
     on_http(path, HTTP_POST, ota_handle);
 }
 

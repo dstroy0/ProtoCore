@@ -17,7 +17,7 @@
 
 #include <unity.h>
 
-static uint8_t hostlink_work[16]; // the borrow an entry takes; Hostlink never reads it
+static embed_u8 hostlink_work[16]; // the borrow an entry takes; Hostlink never reads it
 
 void setUp(void)
 {
@@ -89,7 +89,7 @@ void test_read_command_frame(void)
 // ```
 void test_write_command_frame(void)
 {
-    static const uint16_t WORDS[1] = {0xABCD};
+    static const embed_u16 WORDS[1] = {0xABCD};
     char buf[32];
     HostlinkV.build_write_args.buf = buf;
     HostlinkV.build_write_args.cap = sizeof(buf);
@@ -114,7 +114,7 @@ void test_read_response_words(void)
 {
     static const char RESP[] = "@00RD00123456789ABC27*\r";
     HostlinkFrame f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
     HostlinkV.parse_args.buf = RESP;
     HostlinkV.parse_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RESP), .cap = MMGR_CARCER_MAX);
     HostlinkV.parse_args.out = &f;
@@ -124,14 +124,14 @@ void test_read_response_words(void)
     TEST_ASSERT_EQUAL_STRING("RD", f.header_code);
     TEST_ASSERT_EQUAL_size_t(14u, f.text_len); // "00" + three 4-character words
 
-    uint8_t code = 0xFF;
+    embed_u8 code = 0xFF;
     HostlinkV.end_code_args.f = &f;
     HostlinkV.end_code_args.code = &code;
     Hostlink.end_code(hostlink_work);
     TEST_ASSERT_TRUE(HostlinkV.ok);
     TEST_ASSERT_EQUAL_HEX8(0x00u, code); // 00 = normal completion
 
-    uint16_t w = 0;
+    embed_u16 w = 0;
     HostlinkV.read_word_args.f = &f;
     HostlinkV.read_word_args.index = 0;
     HostlinkV.read_word_args.out = &w;
@@ -158,10 +158,10 @@ void test_read_response_words(void)
     TEST_ASSERT_FALSE(HostlinkV.ok); // past the end of the text
     HostlinkV.read_word_args.f = &f;
     HostlinkV.read_word_args.index = 0;
-    HostlinkV.read_word_args.out = NULL;
+    HostlinkV.read_word_args.out = EMBED_NULL;
     Hostlink.read_word(hostlink_work);
     TEST_ASSERT_FALSE(HostlinkV.ok);
-    HostlinkV.read_word_args.f = NULL;
+    HostlinkV.read_word_args.f = EMBED_NULL;
     HostlinkV.read_word_args.index = 0;
     HostlinkV.read_word_args.out = &w;
     Hostlink.read_word(hostlink_work);
@@ -173,7 +173,7 @@ void test_read_response_words(void)
 void test_build_parse_round_trip(void)
 {
     static const char TEXT[] = "0012AB";
-    for (uint8_t node = 0; node <= 99; node++)
+    for (embed_u8 node = 0; node <= 99; node++)
     {
         char buf[32];
         HostlinkV.build_args.buf = buf;
@@ -189,7 +189,7 @@ void test_build_parse_round_trip(void)
         TEST_ASSERT_EQUAL_CHAR('0' + (node % 10), buf[2]);
 
         HostlinkFrame f;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
         HostlinkV.parse_args.buf = buf;
         HostlinkV.parse_args.len = n;
         HostlinkV.parse_args.out = &f;
@@ -299,14 +299,14 @@ void test_parse_rejects_bad_framing(void)
         Hostlink.parse(hostlink_work);
         TEST_ASSERT_FALSE_MESSAGE(HostlinkV.ok, BAD[i]);
     }
-    HostlinkV.parse_args.buf = NULL;
+    HostlinkV.parse_args.buf = EMBED_NULL;
     HostlinkV.parse_args.len = 17;
     HostlinkV.parse_args.out = &f;
     Hostlink.parse(hostlink_work);
     TEST_ASSERT_FALSE(HostlinkV.ok);
     HostlinkV.parse_args.buf = "@00RD0000001057*\r";
     HostlinkV.parse_args.len = 17;
-    HostlinkV.parse_args.out = NULL;
+    HostlinkV.parse_args.out = EMBED_NULL;
     Hostlink.parse(hostlink_work);
     TEST_ASSERT_FALSE(HostlinkV.ok);
 }
@@ -315,7 +315,7 @@ void test_parse_rejects_bad_framing(void)
 void test_end_code_guards(void)
 {
     HostlinkFrame f;
-    uint8_t code = 0;
+    embed_u8 code = 0;
 
     // "@00RD" alone: the response has no end code at all.
     static const char EMPTY[] = "@00RD56*\r";
@@ -342,7 +342,7 @@ void test_end_code_guards(void)
     Hostlink.end_code(hostlink_work);
     TEST_ASSERT_FALSE(HostlinkV.ok);
 
-    HostlinkV.end_code_args.f = NULL;
+    HostlinkV.end_code_args.f = EMBED_NULL;
     HostlinkV.end_code_args.code = &code;
     Hostlink.end_code(hostlink_work);
     TEST_ASSERT_FALSE(HostlinkV.ok);
@@ -373,7 +373,7 @@ void test_end_code_guards(void)
 void test_builders_refuse_a_short_buffer(void)
 {
     char buf[32];
-    static const uint16_t WORDS[2] = {0x0001, 0x0002};
+    static const embed_u16 WORDS[2] = {0x0001, 0x0002};
 
     HostlinkV.build_read_args.buf = buf;
     HostlinkV.build_read_args.cap = 17;
@@ -440,11 +440,11 @@ void test_builders_refuse_a_short_buffer(void)
     HostlinkV.build_write_args.cap = sizeof(buf);
     HostlinkV.build_write_args.node = 0;
     HostlinkV.build_write_args.address = 100;
-    HostlinkV.build_write_args.words = NULL;
+    HostlinkV.build_write_args.words = EMBED_NULL;
     HostlinkV.build_write_args.word_count = 1;
     Hostlink.build_write(hostlink_work);
     TEST_ASSERT_EQUAL_size_t(0u, HostlinkV.n);
-    HostlinkV.build_write_args.buf = NULL;
+    HostlinkV.build_write_args.buf = EMBED_NULL;
     HostlinkV.build_write_args.cap = sizeof(buf);
     HostlinkV.build_write_args.node = 0;
     HostlinkV.build_write_args.address = 100;
@@ -461,7 +461,7 @@ void test_builders_refuse_a_short_buffer(void)
     Hostlink.build_write(hostlink_work);
     TEST_ASSERT_EQUAL_size_t(0u, HostlinkV.n);
 
-    HostlinkV.build_args.buf = NULL;
+    HostlinkV.build_args.buf = EMBED_NULL;
     HostlinkV.build_args.cap = sizeof(buf);
     HostlinkV.build_args.node = 0;
     HostlinkV.build_args.header_code = "RD";
@@ -472,7 +472,7 @@ void test_builders_refuse_a_short_buffer(void)
     HostlinkV.build_args.buf = buf;
     HostlinkV.build_args.cap = sizeof(buf);
     HostlinkV.build_args.node = 0;
-    HostlinkV.build_args.header_code = NULL;
+    HostlinkV.build_args.header_code = EMBED_NULL;
     HostlinkV.build_args.text = "";
     HostlinkV.build_args.text_len = 0;
     Hostlink.build(hostlink_work);
@@ -489,7 +489,7 @@ void test_builders_refuse_a_short_buffer(void)
     HostlinkV.build_args.cap = sizeof(buf);
     HostlinkV.build_args.node = 0;
     HostlinkV.build_args.header_code = "RD";
-    HostlinkV.build_args.text = NULL;
+    HostlinkV.build_args.text = EMBED_NULL;
     HostlinkV.build_args.text_len = 4;
     Hostlink.build(hostlink_work);
     TEST_ASSERT_EQUAL_size_t(0u, HostlinkV.n);

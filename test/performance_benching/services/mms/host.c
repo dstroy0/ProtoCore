@@ -24,19 +24,19 @@ int main(void)
 {
     // A typical IEC 61850 Data Object reference (indication status value) - the item a client reads most.
     const char *item = "LD0/GGIO1$ST$Ind1$stVal";
-    uint8_t req[128];
+    embed_u8 req[128];
     embed_word req_len = protocore_mms_read_request(0x0102, item, req, sizeof(req));
 
     // A pre-encoded BER AccessResult data value (boolean-ish: 85 01 01) for the response builder.
-    const uint8_t data[] = {0x85, 0x01, 0x01};
-    uint8_t resp[128];
+    const embed_u8 data[] = {0x85, 0x01, 0x01};
+    embed_u8 resp[128];
     embed_word resp_len = protocore_mms_read_response(0x0102, data, sizeof(data), resp, sizeof(resp));
 
     hbench_header();
 
     // protocore_mms_read_request: BER-encode the confirmed-request Read PDU for one named variable (transmit op).
     {
-        uint8_t buf[128];
+        embed_u8 buf[128];
         volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(5000000, sink += protocore_mms_read_request(0x0102, item, buf, sizeof(buf)), ns);
@@ -46,7 +46,7 @@ int main(void)
 
     // protocore_mms_read_response: BER-encode the confirmed-response with one AccessResult data value.
     {
-        uint8_t buf[128];
+        embed_u8 buf[128];
         volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(5000000, sink += protocore_mms_read_response(0x0102, data, sizeof(data), buf, sizeof(buf)), ns);

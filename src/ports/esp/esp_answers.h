@@ -93,7 +93,7 @@ typedef TickType_t protocore_platform_ticks;
 #define PROTOCORE_UART_UNITS SOC_UART_NUM
 
 // 8N1, no flow control, on @p rx and @p tx; -1 on either leaves that pin at the unit's default.
-EMBED_INLINE int protocore_platform_uart_begin(uint8_t unit, uint32_t baud, int rx, int tx)
+EMBED_INLINE int protocore_platform_uart_begin(embed_u8 unit, embed_u32 baud, int rx, int tx)
 {
     if (unit >= PROTOCORE_UART_UNITS)
     {
@@ -127,17 +127,17 @@ EMBED_INLINE int protocore_platform_uart_begin(uint8_t unit, uint32_t baud, int 
     }
     if (!uart_is_driver_installed((uart_port_t)unit))
     {
-        return uart_driver_install((uart_port_t)unit, PROTOCORE_UART_RX_BUF, 0, 0, NULL, 0) == ESP_OK ? 1 : 0;
+        return uart_driver_install((uart_port_t)unit, PROTOCORE_UART_RX_BUF, 0, 0, EMBED_NULL, 0) == ESP_OK ? 1 : 0;
     }
     return 1;
 }
 #define protocore_platform_uart_write(unit, buf, len) uart_write_bytes((uart_port_t)(unit), (const char *)(buf), (len))
 #define protocore_platform_uart_read(unit, buf, len, ms)                                                               \
     uart_read_bytes((uart_port_t)(unit), (buf), (len), pdMS_TO_TICKS(ms))
-EMBED_INLINE uint32_t protocore_platform_uart_available(uint8_t unit)
+EMBED_INLINE embed_u32 protocore_platform_uart_available(embed_u8 unit)
 {
-    embed_word n = 0;
-    return (uart_get_buffered_data_len((uart_port_t)unit, &n) == ESP_OK) ? (uint32_t)n : 0u;
+    size_t n = 0;
+    return (uart_get_buffered_data_len((uart_port_t)unit, &n) == ESP_OK) ? (embed_u32)n : 0u;
 }
 
 /** @brief The console streams: the output of the program, and its errors. The part has one console for both. */
@@ -155,11 +155,11 @@ EMBED_INLINE uint32_t protocore_platform_uart_available(uint8_t unit)
 #else
 #define PROTOCORE_ROM_TX_ONE_CHAR esp_rom_uart_tx_one_char
 #endif
-EMBED_INLINE int protocore_platform_console_write(uint8_t stream, const void *buf, uint32_t len)
+EMBED_INLINE int protocore_platform_console_write(embed_u8 stream, const void *buf, embed_u32 len)
 {
     (void)stream;
-    const uint8_t *const octet = (const uint8_t *)buf;
-    for (uint32_t i = 0u; i < len; i++)
+    const embed_u8 *const octet = (const embed_u8 *)buf;
+    for (embed_u32 i = 0u; i < len; i++)
     {
         (void)PROTOCORE_ROM_TX_ONE_CHAR(octet[i]);
     }
@@ -178,17 +178,17 @@ EMBED_INLINE int protocore_platform_console_write(uint8_t stream, const void *bu
 // target names its own bus. Bring a host up once with the pins, then run transactions on it.
 // @p host selects the controller: 0 is the general-purpose one, 1 the second where the die has it.
 // @p quadwp and @p quadhd are the third and fourth data lines, -1 when the bus is single or dual.
-int protocore_platform_spi_begin(uint8_t host, int mosi, int miso, int sclk, int quadwp, int quadhd);
-int protocore_platform_spi_txn(uint8_t host, uint32_t hz, uint8_t bit_order, uint8_t mode, const uint8_t *tx,
-                               uint8_t *rx, uint32_t len);
+int protocore_platform_spi_begin(embed_u8 host, int mosi, int miso, int sclk, int quadwp, int quadhd);
+int protocore_platform_spi_txn(embed_u8 host, embed_u32 hz, embed_u8 bit_order, embed_u8 mode, const embed_u8 *tx,
+                               embed_u8 *rx, embed_u32 len);
 
 // A framed transfer: a @p cmd_bits command, an @p addr_bits address, @p dummy_bits idle clocks,
 // then the data phase at @p lanes bits per clock. The controller drives each phase. Thus the data
-// buffer holds data alone. A zero bit count omits that phase; @p tx or @p rx may be NULL for a
+// buffer holds data alone. A zero bit count omits that phase; @p tx or @p rx may be EMBED_NULL for a
 // one-way data phase, and @p len 0 sends the phases with no data phase at all.
-int protocore_platform_spi_txn_ext(uint8_t host, uint32_t hz, uint8_t bit_order, uint8_t mode, uint16_t cmd,
-                                   uint8_t cmd_bits, uint32_t addr, uint8_t addr_bits, uint8_t dummy_bits,
-                                   uint8_t lanes, const uint8_t *tx, uint8_t *rx, uint32_t len);
+int protocore_platform_spi_txn_ext(embed_u8 host, embed_u32 hz, embed_u8 bit_order, embed_u8 mode, embed_u16 cmd,
+                                   embed_u8 cmd_bits, embed_u32 addr, embed_u8 addr_bits, embed_u8 dummy_bits,
+                                   embed_u8 lanes, const embed_u8 *tx, embed_u8 *rx, embed_u32 len);
 
 // I2C, on the same terms: install the port once on the caller's pins, then address a device on it.
 // @p bus selects the controller. Each call carries its own timeout in milliseconds. Thus a wedged
@@ -203,27 +203,27 @@ int protocore_platform_spi_txn_ext(uint8_t host, uint32_t hz, uint8_t bit_order,
 #define PROTOCORE_I2C_ADDR_MASK 0x03FFu
 #define PROTOCORE_I2C_GENERAL_CALL 0x00u ///< the address every device on the bus answers
 
-int protocore_platform_i2c_begin(uint8_t bus, int sda, int scl, uint32_t hz);
-int protocore_platform_i2c_write(uint8_t bus, uint16_t addr, const uint8_t *buf, uint32_t len, uint32_t ms);
-int protocore_platform_i2c_read(uint8_t bus, uint16_t addr, uint8_t *buf, uint32_t len, uint32_t ms);
-int protocore_platform_i2c_write_read(uint8_t bus, uint16_t addr, const uint8_t *w, uint32_t wlen, uint8_t *r,
-                                      uint32_t rlen, uint32_t ms);
+int protocore_platform_i2c_begin(embed_u8 bus, int sda, int scl, embed_u32 hz);
+int protocore_platform_i2c_write(embed_u8 bus, embed_u16 addr, const embed_u8 *buf, embed_u32 len, embed_u32 ms);
+int protocore_platform_i2c_read(embed_u8 bus, embed_u16 addr, embed_u8 *buf, embed_u32 len, embed_u32 ms);
+int protocore_platform_i2c_write_read(embed_u8 bus, embed_u16 addr, const embed_u8 *w, embed_u32 wlen, embed_u8 *r,
+                                      embed_u32 rlen, embed_u32 ms);
 
 // Set @p bus to @p hz. Standard mode is 100 kHz, fast 400 kHz, fast-plus 1 MHz.
-int protocore_platform_i2c_set_clock(uint8_t bus, uint32_t hz);
+int protocore_platform_i2c_set_clock(embed_u8 bus, embed_u32 hz);
 
 // Address @p addr and stop, reporting whether anything drove ACK. This is the address-only cycle
 // the transfer calls refuse, and what a bus scan is built from.
-int protocore_platform_i2c_probe(uint8_t bus, uint16_t addr, uint32_t ms);
+int protocore_platform_i2c_probe(embed_u8 bus, embed_u16 addr, embed_u32 ms);
 
 // Clock SCL until the device holding SDA low releases it, then drive a stop. The port is
 // uninstalled for the duration and reinstalled on the same pins afterwards.
-int protocore_platform_i2c_recover(uint8_t bus, int sda, int scl);
+int protocore_platform_i2c_recover(embed_u8 bus, int sda, int scl);
 
 // Entropy. The ESP32 RNG is a true hardware source: it samples thermal / RF analog noise rather
 // than running a deterministic generator. Thus this is the one the key material is drawn from.
 // esp_random() is the IDF entry point Arduino random() is built over.
-#define protocore_platform_rand_u32() ((uint32_t)esp_random())
+#define protocore_platform_rand_u32() ((embed_u32)esp_random())
 #define protocore_platform_rand_fill(buf, len) esp_fill_random((buf), (len))
 
 // GPIO. The IDF driver is C and is what Arduino digitalWrite()/pinMode() sit on. Thus the core
@@ -235,7 +235,7 @@ int protocore_platform_i2c_recover(uint8_t bus, int sda, int scl);
 #define PROTOCORE_GPIO_LOW 0
 #define PROTOCORE_GPIO_HIGH 1
 
-EMBED_INLINE void protocore_platform_gpio_mode(uint8_t pin, uint8_t mode)
+EMBED_INLINE void protocore_platform_gpio_mode(embed_u8 pin, embed_u8 mode)
 {
     gpio_num_t g = (gpio_num_t)pin;
     gpio_set_direction(g, (mode == PROTOCORE_GPIO_OUT) ? GPIO_MODE_OUTPUT : GPIO_MODE_INPUT);
@@ -244,7 +244,7 @@ EMBED_INLINE void protocore_platform_gpio_mode(uint8_t pin, uint8_t mode)
                                                                  : GPIO_FLOATING);
 }
 #define protocore_platform_gpio_write(pin, level) gpio_set_level((gpio_num_t)(pin), (level) ? 1 : 0)
-#define protocore_platform_gpio_read(pin) ((uint8_t)gpio_get_level((gpio_num_t)(pin)))
+#define protocore_platform_gpio_read(pin) ((embed_u8)gpio_get_level((gpio_num_t)(pin)))
 
 // Time base. esp_timer/esp_cpu are the IDF primitives underneath Arduino millis()/micros(). Thus
 // these are the same counters by a name the core can call from C.
@@ -252,13 +252,13 @@ EMBED_INLINE void protocore_platform_gpio_mode(uint8_t pin, uint8_t mode)
 // a restart without naming a framework object. It does not return.
 #define protocore_platform_restart() esp_restart()
 
-#define protocore_platform_micros() ((uint32_t)esp_timer_get_time())
-#define protocore_platform_millis() ((uint32_t)(esp_timer_get_time() / 1000))
+#define protocore_platform_micros() ((embed_u32)esp_timer_get_time())
+#define protocore_platform_millis() ((embed_u32)(esp_timer_get_time() / 1000))
 // IDF 5 names the cycle counter esp_cpu_get_cycle_count; IDF 4 names the same one esp_cpu_get_ccount.
 #if ESP_IDF_VERSION_MAJOR >= 5
-#define protocore_platform_cycles() ((uint32_t)esp_cpu_get_cycle_count())
+#define protocore_platform_cycles() ((embed_u32)esp_cpu_get_cycle_count())
 #else
-#define protocore_platform_cycles() ((uint32_t)esp_cpu_get_ccount())
+#define protocore_platform_cycles() ((embed_u32)esp_cpu_get_ccount())
 #endif
 
 // A device serves HTTP through on_http(), and the route table is what on_http() fills.

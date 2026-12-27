@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OPC UA Robotics companion model (services/opcua/models/robotics). It times
@@ -15,7 +15,7 @@ static RoboticsMotionDeviceSystem g_mds;
 
 void dbench_run(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_mds), .val = (uint8_t)(0), .bytes = (sizeof(g_mds)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_mds), .val = (embed_u8)(0), .bytes = (sizeof(g_mds)));
     g_mds.name = "Robot-1";
     g_mds.device.manufacturer = "Acme Robotics";
     g_mds.device.model = "AR-6";

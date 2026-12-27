@@ -24,7 +24,7 @@
  *
  * The builders emit the members they are given and check nothing else. RFC 6120 sec 8.2.3 makes
  * 'id' and 'type' REQUIRED on an IQ, and sec 8.4 requires one extension element on a get or a set;
- * a caller that leaves those members NULL gets a stanza without them.
+ * a caller that leaves those members EMBED_NULL gets a stanza without them.
  *
  * A 'to' or 'from' value is a JID (RFC 7622 sec 3.1, which obsoletes RFC 6122). The text is copied
  * through escaped, without the PRECIS preparation or the 1023-octet part limits of RFC 7622 sec 3.2
@@ -65,11 +65,11 @@ typedef struct
 /** @brief RFC 6120 sec 4.7: the addresses the initial stream header carries (sec 4.2). */
 typedef struct
 {
-    const char *from; ///< 'from' (sec 4.7.1), the initiating entity's JID; NULL leaves it out
+    const char *from; ///< 'from' (sec 4.7.1), the initiating entity's JID; EMBED_NULL leaves it out
     const char *to;   ///< 'to' (sec 4.7.2), the domainpart the initiator expects the receiver to service
 } XmppStreamArgs;
 
-/** @brief RFC 6120 sec 8.1: the common attributes a stanza carries. A NULL member leaves one out. */
+/** @brief RFC 6120 sec 8.1: the common attributes a stanza carries. A EMBED_NULL member leaves one out. */
 typedef struct
 {
     const char *to;   ///< 'to' (sec 8.1.1), the intended recipient's JID
@@ -78,7 +78,7 @@ typedef struct
     const char *id;   ///< 'id' (sec 8.1.3), REQUIRED on an IQ; only the IQ builder emits it
 } XmppCommonArgs;
 
-/** @brief What a stanza carries below its start-tag. A NULL member leaves that child out. */
+/** @brief What a stanza carries below its start-tag. A EMBED_NULL member leaves that child out. */
 typedef struct
 {
     const char *body;      ///< the `<body/>` character data of a message (RFC 6121 sec 5.2.3), escaped on the way out
@@ -155,24 +155,24 @@ extern XmppVars XmppV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const escape)(const uint8_t *work);
-    void (*const stream_open)(const uint8_t *work);
-    void (*const message)(const uint8_t *work);
-    void (*const presence)(const uint8_t *work);
-    void (*const iq)(const uint8_t *work);
-    void (*const stanza_name)(const uint8_t *work);
-    void (*const attr)(const uint8_t *work);
+    void (*const escape)(const embed_u8 *work);
+    void (*const stream_open)(const embed_u8 *work);
+    void (*const message)(const embed_u8 *work);
+    void (*const presence)(const embed_u8 *work);
+    void (*const iq)(const embed_u8 *work);
+    void (*const stanza_name)(const embed_u8 *work);
+    void (*const attr)(const embed_u8 *work);
 } XmppNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in XmppV, or a region of the borrow at a fixed offset.
-void protocore_xmpp_escape(const uint8_t *work);
-void protocore_xmpp_stream_open(const uint8_t *work);
-void protocore_xmpp_message(const uint8_t *work);
-void protocore_xmpp_presence(const uint8_t *work);
-void protocore_xmpp_iq(const uint8_t *work);
-void protocore_xmpp_stanza_name(const uint8_t *work);
-void protocore_xmpp_attr(const uint8_t *work);
+void protocore_xmpp_escape(const embed_u8 *work);
+void protocore_xmpp_stream_open(const embed_u8 *work);
+void protocore_xmpp_message(const embed_u8 *work);
+void protocore_xmpp_presence(const embed_u8 *work);
+void protocore_xmpp_iq(const embed_u8 *work);
+void protocore_xmpp_stanza_name(const embed_u8 *work);
+void protocore_xmpp_attr(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Xmpp.escape(work)` resolves to a named function

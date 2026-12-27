@@ -67,7 +67,7 @@ embed_word protocore_gpib_command(char *buf, embed_word cap, const char *cmd);
  * @param sad optional secondary address (96-126); pass < 0 for none.
  * @return characters written (excluding NUL), or 0 on overflow / bad @p pad.
  */
-embed_word protocore_gpib_addr(char *buf, embed_word cap, uint8_t pad, int sad);
+embed_word protocore_gpib_addr(char *buf, embed_word cap, embed_u8 pad, int sad);
 
 /**
  * @brief Build a `++read` command in one of its three forms.
@@ -77,7 +77,7 @@ embed_word protocore_gpib_addr(char *buf, embed_word cap, uint8_t pad, int sad);
  * @param ch the read-until character (decimal), used only when @p mode is @ref UNTIL_CHAR.
  * @return characters written (excluding NUL), or 0 on overflow.
  */
-embed_word protocore_gpib_read(char *buf, embed_word cap, GpibRead mode, uint8_t ch);
+embed_word protocore_gpib_read(char *buf, embed_word cap, GpibRead mode, embed_u8 ch);
 
 /**
  * @brief Build `++spoll` (serial poll). With @p pad < 0, polls the currently-addressed instrument;
@@ -95,7 +95,7 @@ embed_word protocore_gpib_eos(char *buf, embed_word cap, GpibEos eos);
  *        line terminator is appended. (Data received FROM instruments is never escaped.)
  * @return total bytes written (NOT NUL-terminated - the payload may be binary), or 0 on overflow.
  */
-embed_word protocore_gpib_build_data(uint8_t *buf, embed_word cap, const uint8_t *src, embed_word len);
+embed_word protocore_gpib_build_data(embed_u8 *buf, embed_word cap, const embed_u8 *src, embed_word len);
 
 /** @brief True if @p line is a controller command (starts with an unescaped `++`), else it is data. */
 embed_bool protocore_gpib_is_command(const char *line, embed_word len);
@@ -105,7 +105,7 @@ embed_bool protocore_gpib_is_command(const char *line, embed_word len);
  *        status byte, the `++srq` 0/1, or a `++addr` primary address.
  * @return true on a clean decimal; false otherwise.
  */
-embed_bool protocore_gpib_parse_decimal(const char *s, embed_word len, uint32_t *out);
+embed_bool protocore_gpib_parse_decimal(const char *s, embed_word len, embed_u32 *out);
 
 /**
  * @brief Parse a `++addr` query response: a primary address, optionally a space + secondary.
@@ -115,7 +115,7 @@ embed_bool protocore_gpib_parse_decimal(const char *s, embed_word len, uint32_t 
  * @param sad receives the secondary address, or -1 if none was present.
  * @return true on a clean response; false otherwise.
  */
-embed_bool protocore_gpib_parse_addr(const char *s, embed_word len, uint8_t *pad, int *sad);
+embed_bool protocore_gpib_parse_addr(const char *s, embed_word len, embed_u8 *pad, int *sad);
 
 /**
  * @brief Parse a `++ver` response: locate the version token after `"version "`. @p ver points INTO

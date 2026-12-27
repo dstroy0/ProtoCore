@@ -16,7 +16,7 @@ static inline TaskHandle_t xTaskGetCurrentTaskHandle(void)
 
 // The task and tick surface the performance_benching device sketches name. Thus their sources compile
 // on the host. A tick is a millisecond, matching CONFIG_FREERTOS_HZ=1000 on the rig.
-typedef uint32_t TickType_t;
+typedef embed_u32 TickType_t;
 typedef int BaseType_t;
 typedef void (*TaskFunction_t)(void *);
 
@@ -30,7 +30,7 @@ static inline void vTaskDelay(TickType_t ticks)
 }
 
 /// Record nothing and run nothing; the task body is entered only on silicon.
-static inline BaseType_t xTaskCreatePinnedToCore(TaskFunction_t fn, const char *name, uint32_t stack_depth, void *arg,
+static inline BaseType_t xTaskCreatePinnedToCore(TaskFunction_t fn, const char *name, embed_u32 stack_depth, void *arg,
                                                  unsigned priority, TaskHandle_t *created, BaseType_t core_id)
 {
     (void)fn;

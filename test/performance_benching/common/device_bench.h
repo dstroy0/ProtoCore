@@ -58,9 +58,9 @@
     do                                                                                                                 \
     {                                                                                                                  \
         expr; /* warm */                                                                                               \
-        uint32_t _c0, _c1;                                                                                             \
+        embed_u32 _c0, _c1;                                                                                            \
         DBENCH_CYCLE_READ(_c0);                                                                                        \
-        for (uint32_t _i = 0; _i < (uint32_t)(N); _i++)                                                                \
+        for (embed_u32 _i = 0; _i < (embed_u32)(N); _i++)                                                              \
         {                                                                                                              \
             expr;                                                                                                      \
         }                                                                                                              \
@@ -71,7 +71,7 @@
 // One text and one number of a report line: the text, then the number in a cell of @p width octets with its
 // spaces on the right. A width of 0 is no cell.
 static inline embed_word dbench_cell(char *out, embed_word cap, embed_word at, const char *text, double value,
-                                     uint8_t decimals, embed_word width)
+                                     embed_u8 decimals, embed_word width)
 {
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = text);
     const embed_word start = at;
@@ -154,12 +154,12 @@ void dbench_run(void);
     protocore_console_put(                                                                                             \
         PROTOCORE_CONSOLE_OUT,                                                                                         \
         (const mmgr_field[]){{MMGR_FK_LIT, 0u,                                                                         \
-                              (uint16_t)(sizeof("DB ==== " label " microbench start (" DBENCH_COUNTER " @ ") - 1u),    \
+                              (embed_u16)(sizeof("DB ==== " label " microbench start (" DBENCH_COUNTER " @ ") - 1u),   \
                               "DB ==== " label " microbench start (" DBENCH_COUNTER " @ "},                            \
                              MMGR_U32,                                                                                 \
-                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" MHz) ====\n") - 1u), " MHz) ====\n"},               \
+                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" MHz) ====\n") - 1u), " MHz) ====\n"},              \
                              MMGR_END},                                                                                \
-        (const mmgr_fval[]){MMGR_VU32((uint32_t)DBENCH_CPU_MHZ)}, 1u)
+        (const mmgr_fval[]){MMGR_VU32((embed_u32)DBENCH_CPU_MHZ)}, 1u)
 
 /// End-of-cycle marker. On silicon it pauses and the caller's loop starts the next pass. On host it
 /// ends the process. Thus a runner gets only the one pass that it asked for.
@@ -170,8 +170,8 @@ void dbench_run(void);
         protocore_console_put(                                                                                         \
             PROTOCORE_CONSOLE_OUT,                                                                                     \
             (const mmgr_field[]){                                                                                      \
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("DB ==== DONE ====\n") - 1u), "DB ==== DONE ====\n"}, MMGR_END},   \
-            NULL, 0u);                                                                                                 \
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("DB ==== DONE ====\n") - 1u), "DB ==== DONE ====\n"}, MMGR_END},  \
+            EMBED_NULL, 0u);                                                                                           \
         vTaskDelay(5000 / portTICK_PERIOD_MS);                                                                         \
     } while (0)
 #else
@@ -181,8 +181,8 @@ void dbench_run(void);
         protocore_console_put(                                                                                         \
             PROTOCORE_CONSOLE_OUT,                                                                                     \
             (const mmgr_field[]){                                                                                      \
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("DB ==== DONE ====\n") - 1u), "DB ==== DONE ====\n"}, MMGR_END},   \
-            NULL, 0u);                                                                                                 \
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("DB ==== DONE ====\n") - 1u), "DB ==== DONE ====\n"}, MMGR_END},  \
+            EMBED_NULL, 0u);                                                                                           \
         protocore_platform_exit(0);                                                                                    \
     } while (0)
 #endif
@@ -204,7 +204,7 @@ void dbench_run(void);
     {                                                                                                                  \
         vTaskDelay(2500 / portTICK_PERIOD_MS);                                                                         \
         DBENCH_SAY("\nDB boot: " label " device microbench\n");                                                        \
-        xTaskCreatePinnedToCore(dbench_task, "dbench", 16384, NULL, 24, NULL, 1);                                      \
+        xTaskCreatePinnedToCore(dbench_task, "dbench", 16384, EMBED_NULL, 24, EMBED_NULL, 1);                          \
     }
 #else
 #define DBENCH_MAIN(label)                                                                                             \

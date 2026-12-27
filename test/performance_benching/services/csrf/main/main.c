@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the stateless HMAC-signed CSRF token (server/security/csrf):
@@ -25,15 +25,15 @@
 #include "server/security/csrf/csrf.h"
 #include "shared/hex/hex.h"
 
-static uint8_t hex_work[16]; // the borrow an entry takes; Hex never reads it
+static embed_u8 hex_work[16]; // the borrow an entry takes; Hex never reads it
 
 // Same fixed secret used by test/test_csrf/test_csrf.cpp - deterministic, known-good.
-static const uint8_t SECRET[32] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa,
-                                   0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x10, 0x32, 0x54, 0x76, 0x98, 0xba,
-                                   0xdc, 0xfe, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef};
+static const embed_u8 SECRET[32] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa,
+                                    0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x10, 0x32, 0x54, 0x76, 0x98, 0xba,
+                                    0xdc, 0xfe, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef};
 
 /** @brief Render @p raw as CSRF_NONCE_BYTES * 2 lowercase hex characters plus a NUL at @p out. */
-static void hex_encode_nonce(const uint8_t *raw, char *out)
+static void hex_encode_nonce(const embed_u8 *raw, char *out)
 {
     HexV.io.in = raw;
     HexV.io.n = CSRF_NONCE_BYTES;
@@ -43,7 +43,7 @@ static void hex_encode_nonce(const uint8_t *raw, char *out)
 }
 
 /** @brief Read CSRF_NONCE_BYTES * 2 hex characters at @p text back into @p out; bytes written. */
-static int32_t hex_decode_nonce(const char *text, uint8_t *out)
+static embed_i32 hex_decode_nonce(const char *text, embed_u8 *out)
 {
     HexV.io.text = text;
     HexV.io.n = CSRF_NONCE_BYTES * 2;
@@ -66,10 +66,10 @@ void dbench_run(void)
     int tlen = CsrfV.n;
     (void)tlen;
 
-    static const uint8_t raw6[CSRF_NONCE_BYTES] = {0xde, 0xad, 0xbe, 0xef, 0x01, 0x02};
+    static const embed_u8 raw6[CSRF_NONCE_BYTES] = {0xde, 0xad, 0xbe, 0xef, 0x01, 0x02};
     static char hex_out[CSRF_NONCE_BYTES * 2 + 1];
     hex_encode_nonce(raw6, hex_out);
-    static uint8_t bin_out[CSRF_NONCE_BYTES];
+    static embed_u8 bin_out[CSRF_NONCE_BYTES];
 
     for (;;)
     {

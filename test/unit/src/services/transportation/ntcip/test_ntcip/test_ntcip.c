@@ -26,9 +26,9 @@ void tearDown(void)
 }
 
 // 1.3.6.1.4.1 = enterprises, .1206 = NEMA, .4.2 = the transportation-device subtree.
-static const uint32_t NEMA_PREFIX[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2};
+static const embed_u32 NEMA_PREFIX[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2};
 
-static void assert_under_nema(const uint32_t *root, embed_word len, const char *what)
+static void assert_under_nema(const embed_u32 *root, embed_word len, const char *what)
 {
     TEST_ASSERT_TRUE_MESSAGE(len > sizeof(NEMA_PREFIX) / sizeof(NEMA_PREFIX[0]), what);
     for (embed_word i = 0; i < sizeof(NEMA_PREFIX) / sizeof(NEMA_PREFIX[0]); i++)
@@ -62,8 +62,8 @@ void test_device_class_arc_separates_1202_from_1203(void)
 // No two objects may share an OID: an SNMP agent keys its registry on exactly this.
 void test_every_root_is_distinct(void)
 {
-    const uint32_t *const ROOT[5] = {NTCIP_1202_MAX_PHASES, NTCIP_1202_PHASE_MIN_GREEN, NTCIP_1202_PHASE_STATUS,
-                                     NTCIP_1203_DMS_MAX_LENGTH, NTCIP_1203_DMS_MESSAGE_MULTI};
+    const embed_u32 *const ROOT[5] = {NTCIP_1202_MAX_PHASES, NTCIP_1202_PHASE_MIN_GREEN, NTCIP_1202_PHASE_STATUS,
+                                      NTCIP_1203_DMS_MAX_LENGTH, NTCIP_1203_DMS_MESSAGE_MULTI};
     const embed_word LEN[5] = {NTCIP_1202_MAX_PHASES_LEN, NTCIP_1202_PHASE_MIN_GREEN_LEN, NTCIP_1202_PHASE_STATUS_LEN,
                                NTCIP_1203_DMS_MAX_LENGTH_LEN, NTCIP_1203_DMS_MESSAGE_MULTI_LEN};
 
@@ -92,7 +92,7 @@ void test_every_root_is_distinct(void)
 // The builder copies the root and appends one instance arc. Thus the result is root_len + 1 arcs.
 void test_oid_builder_appends_the_instance(void)
 {
-    uint32_t out[24];
+    embed_u32 out[24];
     embed_word n = protocore_ntcip_oid(NTCIP_1202_PHASE_MIN_GREEN, NTCIP_1202_PHASE_MIN_GREEN_LEN, 4, out,
                                        sizeof(out) / sizeof(out[0]));
 
@@ -107,7 +107,7 @@ void test_oid_builder_appends_the_instance(void)
 // A scalar takes instance 0 - the .0 an SNMP scalar object is always read at.
 void test_oid_builder_scalar_takes_zero(void)
 {
-    uint32_t out[24];
+    embed_u32 out[24];
     embed_word n =
         protocore_ntcip_oid(NTCIP_1202_MAX_PHASES, NTCIP_1202_MAX_PHASES_LEN, 0, out, sizeof(out) / sizeof(out[0]));
 
@@ -115,7 +115,7 @@ void test_oid_builder_scalar_takes_zero(void)
     TEST_ASSERT_EQUAL_UINT32(0u, out[n - 1]);
 
     // the same root with a different index is a different OID
-    uint32_t other[24];
+    embed_u32 other[24];
     TEST_ASSERT_EQUAL_UINT(n, protocore_ntcip_oid(NTCIP_1202_MAX_PHASES, NTCIP_1202_MAX_PHASES_LEN, 1, other,
                                                   sizeof(other) / sizeof(other[0])));
     TEST_ASSERT_EQUAL_UINT32(1u, other[n - 1]);
@@ -125,7 +125,7 @@ void test_oid_builder_scalar_takes_zero(void)
 // A buffer that cannot hold root_len + 1 arcs reports 0 and is not written into.
 void test_oid_builder_refuses_a_short_buffer(void)
 {
-    uint32_t out[24];
+    embed_u32 out[24];
     const embed_word need = NTCIP_1203_DMS_MESSAGE_MULTI_LEN + 1u;
 
     out[0] = 0xDEADBEEFu;
@@ -140,9 +140,10 @@ void test_oid_builder_refuses_a_short_buffer(void)
 // Null pointers and an empty root are refused and not dereferenced.
 void test_oid_builder_null_guards(void)
 {
-    uint32_t out[24];
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_ntcip_oid(NULL, 4, 0, out, sizeof(out) / sizeof(out[0])));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_ntcip_oid(NTCIP_1202_MAX_PHASES, NTCIP_1202_MAX_PHASES_LEN, 0, NULL, 24));
+    embed_u32 out[24];
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_ntcip_oid(EMBED_NULL, 4, 0, out, sizeof(out) / sizeof(out[0])));
+    TEST_ASSERT_EQUAL_UINT(0u,
+                           protocore_ntcip_oid(NTCIP_1202_MAX_PHASES, NTCIP_1202_MAX_PHASES_LEN, 0, EMBED_NULL, 24));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_ntcip_oid(NTCIP_1202_MAX_PHASES, 0, 0, out, sizeof(out) / sizeof(out[0])));
 }
 

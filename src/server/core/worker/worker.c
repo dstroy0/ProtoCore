@@ -104,7 +104,7 @@ PROTOCORE_POOL_STORAGE(ghost_plain, PROTOCORE_ARENA_BYTES(PROTOCORE_PLAINTEXT_AR
 PROTOCORE_POOL_STORAGE(ghost_secure, PROTOCORE_ARENA_BYTES(PROTOCORE_SECURE_ARENA_SIZE));
 LocusCarcerum(ghost_site, MMGR_MINIMUM_SECURITY(ghost_plain), MMGR_MAXIMUM_SECURITY(ghost_secure));
 
-// What each worker slot borrows through. NULL is the ghost's.
+// What each worker slot borrows through. EMBED_NULL is the ghost's.
 static const MinimumSecurityGuard *s_plain[PROTOCORE_WORKER_COUNT];
 static const MaxSecurityGuard *s_secure[PROTOCORE_WORKER_COUNT];
 
@@ -121,7 +121,7 @@ void protocore_cellblocks_bind(int worker, const MinimumSecurityGuard *plain, co
 const MinimumSecurityGuard *protocore_plain_guard(void)
 {
     const int w = protocore_worker_self();
-    if (w >= 0 && w < PROTOCORE_WORKER_COUNT && s_plain[w] != NULL)
+    if (w >= 0 && w < PROTOCORE_WORKER_COUNT && s_plain[w] != EMBED_NULL)
     {
         return s_plain[w];
     }
@@ -131,7 +131,7 @@ const MinimumSecurityGuard *protocore_plain_guard(void)
 const MaxSecurityGuard *protocore_secure_guard(void)
 {
     const int w = protocore_worker_self();
-    if (w >= 0 && w < PROTOCORE_WORKER_COUNT && s_secure[w] != NULL)
+    if (w >= 0 && w < PROTOCORE_WORKER_COUNT && s_secure[w] != EMBED_NULL)
     {
         return s_secure[w];
     }
@@ -155,7 +155,7 @@ const CellOwner *protocore_secure_owner(void)
 void *protocore_plain_persist_from(const MinimumSecurityGuard *cellblock, embed_word n)
 {
     void *const p = cellblock->persistent_buf_alloc(n, protocore_plain_owner());
-    if (p != NULL)
+    if (p != EMBED_NULL)
     {
         mmgr_buf_zero(p, n);
     }
@@ -170,7 +170,7 @@ void *protocore_plain_body_alloc(embed_word n)
     const embed_word free_octets = guard->buf_available();
     if (free_octets < reserve || n > free_octets - reserve)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return guard->persistent_buf_alloc(n, protocore_plain_owner());
 }
@@ -178,7 +178,7 @@ void *protocore_plain_body_alloc(embed_word n)
 void *protocore_secure_persist_from(const MaxSecurityGuard *cellblock, embed_word n)
 {
     void *const p = cellblock->persistent_buf_alloc(n, protocore_secure_owner());
-    if (p != NULL)
+    if (p != EMBED_NULL)
     {
         mmgr_buf_zero(p, n);
     }
@@ -190,7 +190,7 @@ void *protocore_secure_persist_from(const MaxSecurityGuard *cellblock, embed_wor
 // ---------------------------------------------------------------------------
 
 // Called by defer above its definition.
-void protocore_workers_wake(const uint8_t *work);
+void protocore_workers_wake(const embed_u8 *work);
 
 // Per-worker deferred-callback queues: app code on any task hands a {fn, arg} to
 // the owning worker, which runs it in its own context (race-free push path).
@@ -210,9 +210,10 @@ struct WorkerStorage
     protocore_platform_task tasks[PROTOCORE_WORKER_COUNT];           ///< one task handle per worker
     protocore_platform_queue dq[PROTOCORE_WORKER_COUNT];             ///< the deferred-callback queue handles
     protocore_platform_queue_ctrl dq_struct[PROTOCORE_WORKER_COUNT]; ///< their descriptors
-    uint8_t dq_storage[PROTOCORE_WORKER_COUNT][PROTOCORE_DEFER_QUEUE_DEPTH * sizeof(DeferCmd)]; ///< their backing store
-    protocore_worker_pump_fn pump; ///< what each worker runs every iteration
-    embed_atomic_u32 run;          ///< cleared from another task to stop the loops
+    embed_u8 dq_storage[PROTOCORE_WORKER_COUNT]
+                       [PROTOCORE_DEFER_QUEUE_DEPTH * sizeof(DeferCmd)]; ///< their backing store
+    protocore_worker_pump_fn pump;                                       ///< what each worker runs every iteration
+    embed_atomic_u32 run; ///< cleared from another task to stop the loops
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
@@ -226,7 +227,7 @@ EMBED_STATIC_ASSERT(WORKER_OFF_CTX + sizeof(struct WorkerStorage) <= PROTOCORE_W
 // The region, at its offset in the caller's borrow.
 #define WORKER_CTX(w)                                                                                                  \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct WorkerStorage *)(const void *)((w) + WORKER_OFF_CTX),                           \
+        const embed_u8 *: (const struct WorkerStorage *)(const void *)((w) + WORKER_OFF_CTX),                          \
         default: (struct WorkerStorage *)(void *)((w) + WORKER_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -235,7 +236,7 @@ EMBED_STATIC_ASSERT(WORKER_OFF_CTX + sizeof(struct WorkerStorage) <= PROTOCORE_W
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_WORKER_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_WORKER_BORROW persistent bytes
 } WorkersOwnCtx;
 static WorkersOwnCtx s_own;
 
@@ -244,12 +245,12 @@ PROTOCORE_POOL_STORAGE(worker_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WO
 LocusCarcerum(worker_span_site, MMGR_MINIMUM_SECURITY(worker_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_worker_span(void)
+embed_u8 *protocore_worker_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&worker_span_site.worker_span_cells, PROTOCORE_WORKER_BORROW);
+            (embed_u8 *)protocore_plain_persist_from(&worker_span_site.worker_span_cells, PROTOCORE_WORKER_BORROW);
     }
     return s_own.span;
 }
@@ -276,11 +277,11 @@ static void worker_task(void *arg)
         protocore_platform_task_wait(PROTOCORE_PLATFORM_OK,
                                      PROTOCORE_WORKER_POLL_TICKS); // wake on event, else idle-sweep timeout
     }
-    WORKER_CTX(protocore_worker_span())->tasks[id] = NULL;
-    protocore_platform_task_stop(NULL);
+    WORKER_CTX(protocore_worker_span())->tasks[id] = EMBED_NULL;
+    protocore_platform_task_stop(EMBED_NULL);
 }
 
-void protocore_workers_start(uint8_t *work)
+void protocore_workers_start(embed_u8 *work)
 {
     if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &WORKER_CTX(work)->run))
     {
@@ -320,7 +321,7 @@ void protocore_workers_start(uint8_t *work)
     WorkersV.ok = started;
 }
 
-void protocore_workers_defer(uint8_t *work)
+void protocore_workers_defer(embed_u8 *work)
 {
     WorkersV.ok = EMBED_FALSE;
     if (!WorkersV.defer_args.fn)
@@ -354,13 +355,13 @@ void protocore_workers_wake_id(int worker_id)
     }
 }
 
-void protocore_workers_wake(const uint8_t *work)
+void protocore_workers_wake(const embed_u8 *work)
 {
     (void)work;
     protocore_workers_wake_id(WorkersV.worker_id);
 }
 
-void protocore_workers_run_deferred(uint8_t *work)
+void protocore_workers_run_deferred(embed_u8 *work)
 {
     if (WorkersV.worker_id < 0 || WorkersV.worker_id >= PROTOCORE_WORKER_COUNT ||
         !WORKER_CTX(work)->dq[WorkersV.worker_id])
@@ -377,7 +378,7 @@ void protocore_workers_run_deferred(uint8_t *work)
     }
 }
 
-void protocore_workers_stop(uint8_t *work)
+void protocore_workers_stop(embed_u8 *work)
 {
     if (!EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &WORKER_CTX(work)->run))
     {
@@ -390,7 +391,7 @@ void protocore_workers_stop(uint8_t *work)
     protocore_platform_task_delay(3);
 }
 
-void protocore_workers_running(uint8_t *work)
+void protocore_workers_running(embed_u8 *work)
 {
     WorkersV.ok = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &WORKER_CTX(work)->run);
 }

@@ -63,8 +63,8 @@ EMBED_ENUM_BYTE(
  * @return send: bytes written, which must equal @p len, or < 0 on error.
  * @return recv: bytes read (> 0), or <= 0 on close, error or timeout.
  */
-typedef int (*SmtpSendFn)(void *ctx, const uint8_t *data, embed_word len);
-typedef int (*SmtpRecvFn)(void *ctx, uint8_t *buf, embed_word cap);
+typedef int (*SmtpSendFn)(void *ctx, const embed_u8 *data, embed_word len);
+typedef int (*SmtpRecvFn)(void *ctx, embed_u8 *buf, embed_word cap);
 
 /**
  * @brief Upgrade the live channel to TLS in place, after the server's 220 to STARTTLS
@@ -80,7 +80,7 @@ typedef embed_bool (*SmtpStartTlsFn)(void *ctx);
 typedef struct
 {
     const char *host;        ///< the server it dials; also the TLS SNI name
-    uint16_t port;           ///< 25, submission 587 (RFC 6409 sec 3.1), submissions 465 (RFC 8314 sec 3.3)
+    embed_u16 port;          ///< 25, submission 587 (RFC 6409 sec 3.1), submissions 465 (RFC 8314 sec 3.3)
     SmtpSecurity security;   ///< how the channel is secured
     const char *client_name; ///< the Domain the EHLO argument carries (RFC 5321 sec 4.1.1.1)
 } SmtpSessionArgs;
@@ -159,7 +159,7 @@ typedef struct
     SmtpTransportArgs transport; ///< the seam the octets move through
     embed_bool ok;
     SmtpResult result;
-    int16_t code;
+    embed_i16 code;
 } SmtpVars;
 
 /** @brief The operands and the outcome. */
@@ -168,14 +168,14 @@ extern SmtpVars SmtpV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const run)(uint8_t *work);
-    void (*const send)(uint8_t *work);
+    void (*const run)(embed_u8 *work);
+    void (*const send)(embed_u8 *work);
 } SmtpNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SmtpV, or a region of the borrow at a fixed offset.
-void protocore_smtp_run(uint8_t *work);
-void protocore_smtp_send(uint8_t *work);
+void protocore_smtp_run(embed_u8 *work);
+void protocore_smtp_send(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Smtp.run(work)` resolves to a named function and
@@ -195,7 +195,7 @@ static const SmtpNs Smtp __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_smtp_span(void);
+embed_u8 *protocore_smtp_span(void);
 
 EMBED_END_DECLS
 

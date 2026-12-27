@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The start of the SHA and AES accelerators of an ESP die (ports/esp/esp_sha_hal.c, esp_aes_hal.c). A software restart
@@ -14,8 +14,8 @@
 #define IDEMIP_SHA_ENGINE 1
 #define IDEMIP_AES_ENGINE 1
 
-static uint32_t bus_read(uint32_t reg);
-static void bus_write(uint32_t reg, uint32_t value);
+static embed_u32 bus_read(embed_u32 reg);
+static void bus_write(embed_u32 reg, embed_u32 value);
 #define PROTOCORE_HW_RD(reg_) bus_read(reg_)
 #define PROTOCORE_HW_WR(reg_, value_) bus_write((reg_), (value_))
 
@@ -47,18 +47,18 @@ static void bus_write(uint32_t reg, uint32_t value);
 
 #include <unity.h>
 
-static uint32_t s_clock;
-static uint32_t s_reset;
-static uint32_t s_writes; // the writes to the two registers above
-static int s_locks;       // the lock of the accelerators
+static embed_u32 s_clock;
+static embed_u32 s_reset;
+static embed_u32 s_writes; // the writes to the two registers above
+static int s_locks;        // the lock of the accelerators
 static int s_register_locks;
 
-static uint32_t bus_read(uint32_t reg)
+static embed_u32 bus_read(embed_u32 reg)
 {
     return reg == REG_CLOCK ? s_clock : reg == REG_RESET ? s_reset : 0u;
 }
 
-static void bus_write(uint32_t reg, uint32_t value)
+static void bus_write(embed_u32 reg, embed_u32 value)
 {
     if (reg != REG_CLOCK && reg != REG_RESET)
     {
@@ -67,7 +67,7 @@ static void bus_write(uint32_t reg, uint32_t value)
     // Other blocks have bits in these registers. Thus each write is under the lock of the vendor.
     TEST_ASSERT_EQUAL_INT(1, s_register_locks);
     s_writes++;
-    uint32_t *const place = reg == REG_CLOCK ? &s_clock : &s_reset;
+    embed_u32 *const place = reg == REG_CLOCK ? &s_clock : &s_reset;
     TEST_ASSERT_EQUAL_HEX32(*place & OTHER_BITS, value & OTHER_BITS);
     *place = value;
 }
@@ -127,10 +127,10 @@ static void test_sha_runs_after_a_software_restart(void)
 
 static void test_each_state_gives_a_block_that_runs(void)
 {
-    for (uint32_t state = 0u; state < 512u; state++)
+    for (embed_u32 state = 0u; state < 512u; state++)
     {
-        const uint32_t clock = OTHER_BITS | ((state & 1u) != 0u ? PROTOCORE_SHA_CLK_BIT | PROTOCORE_AES_CLK_BIT : 0u);
-        const uint32_t reset = OTHER_BITS | (state >> 1u);
+        const embed_u32 clock = OTHER_BITS | ((state & 1u) != 0u ? PROTOCORE_SHA_CLK_BIT | PROTOCORE_AES_CLK_BIT : 0u);
+        const embed_u32 reset = OTHER_BITS | (state >> 1u);
         s_clock = clock;
         s_reset = reset;
         protocore_sha_hw_acquire();
@@ -157,7 +157,7 @@ static void test_a_block_that_runs_gets_no_second_start(void)
     protocore_sha_hw_release();
     protocore_aes_hw_acquire();
     protocore_aes_hw_release();
-    const uint32_t writes = s_writes;
+    const embed_u32 writes = s_writes;
     TEST_ASSERT_GREATER_THAN_UINT32(0u, writes);
     protocore_sha_hw_acquire();
     protocore_sha_hw_release();

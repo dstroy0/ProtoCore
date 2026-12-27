@@ -30,7 +30,7 @@
 
 // Build the spec-vector 5-field message (uint64 / string / fixed32 / double / sint64) into `buf`;
 // returns the encoded byte count (0 on overflow). Mirrors test_round_trip_reader.
-static embed_word pb_encode_sample(uint8_t *buf, embed_word cap)
+static embed_word pb_encode_sample(embed_u8 *buf, embed_word cap)
 {
     ProtobufV.slot = PB_WRITER_SLOT;
     ProtobufV.writer.buf = buf;
@@ -62,7 +62,7 @@ static embed_word pb_encode_sample(uint8_t *buf, embed_word cap)
 }
 
 // Cursor-read every field in `buf`; returns the field count (the reader stops at end-of-buffer).
-static embed_word pb_decode_all(const uint8_t *buf, embed_word len)
+static embed_word pb_decode_all(const embed_u8 *buf, embed_word len)
 {
     ProtobufV.slot = PB_READER_SLOT;
     ProtobufV.source.buf = buf;
@@ -83,7 +83,7 @@ static embed_word pb_decode_all(const uint8_t *buf, embed_word len)
 }
 
 // Encode a single raw varint into `buf`; returns the byte count.
-static embed_word pb_write_one_varint(uint8_t *buf, embed_word cap, uint64_t v)
+static embed_word pb_write_one_varint(embed_u8 *buf, embed_word cap, embed_u64 v)
 {
     ProtobufV.slot = PB_WRITER_SLOT;
     ProtobufV.writer.buf = buf;
@@ -96,7 +96,7 @@ static embed_word pb_write_one_varint(uint8_t *buf, embed_word cap, uint64_t v)
 }
 
 // Decode a single raw varint from `buf`; returns its value (0 on malformed).
-static uint64_t pb_read_one_varint(const uint8_t *buf, embed_word len)
+static embed_u64 pb_read_one_varint(const embed_u8 *buf, embed_word len)
 {
     ProtobufV.slot = PB_READER_SLOT;
     ProtobufV.source.buf = buf;
@@ -108,7 +108,7 @@ static uint64_t pb_read_one_varint(const uint8_t *buf, embed_word len)
 }
 
 // The sint64 the ZigZag varint `v` stands for.
-static int64_t pb_zigzag64(uint64_t v)
+static embed_i64 pb_zigzag64(embed_u64 v)
 {
     ProtobufV.value.u64 = v;
     Protobuf.zigzag64(protocore_protobuf_span());
@@ -117,10 +117,10 @@ static int64_t pb_zigzag64(uint64_t v)
 
 void dbench_run(void)
 {
-    static uint8_t enc[64]; // 5-field message encodes to ~25 bytes
-    static uint8_t vbuf[16];
+    static embed_u8 enc[64]; // 5-field message encodes to ~25 bytes
+    static embed_u8 vbuf[16];
     // 300 -> 0xAC 0x02 (test_varint_and_overflow), a known-good 2-byte varint on the wire.
-    static const uint8_t varint300[] = {0xAC, 0x02};
+    static const embed_u8 varint300[] = {0xAC, 0x02};
 
     // Warm build once so DBENCH_BULK can report ns/byte + MB/s against the real encoded length.
     const embed_word enc_len = pb_encode_sample(enc, sizeof(enc));
@@ -128,7 +128,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("protobuf");
-        volatile uint64_t sink = 0;
+        volatile embed_u64 sink = 0;
 
         // Encode the whole 5-field message (writer: tag + varint + ZigZag + fixed32 + fixed64 + LEN).
         DBENCH_BULK("Protobuf encode 5-field msg", 50000, enc_len, sink += pb_encode_sample(enc, sizeof(enc)));
@@ -137,7 +137,7 @@ void dbench_run(void)
         // Cheap primitives on their own.
         DBENCH_OP("Protobuf.write_varint", 200000, sink += pb_write_one_varint(vbuf, sizeof(vbuf), 300));
         DBENCH_OP("Protobuf.read_varint", 200000, sink += pb_read_one_varint(varint300, sizeof(varint300)));
-        DBENCH_OP("Protobuf.zigzag64", 200000, sink += (uint64_t)pb_zigzag64((uint64_t)sink | 1));
+        DBENCH_OP("Protobuf.zigzag64", 200000, sink += (embed_u64)pb_zigzag64((embed_u64)sink | 1));
 
         (void)sink;
         DBENCH_DONE();

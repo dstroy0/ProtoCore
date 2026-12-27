@@ -26,11 +26,11 @@ void tearDown(void)
 {
 }
 
-static embed_bool parse(const uint8_t *der, embed_word len)
+static embed_bool parse(const embed_u8 *der, embed_word len)
 {
     X509V.parse_args.der = der;
     X509V.parse_args.len = len;
-    X509.parse(NULL);
+    X509.parse(EMBED_NULL);
     return X509V.ok;
 }
 
@@ -39,7 +39,7 @@ static embed_bool matches(const char *host)
     X509V.match_args.cert = &X509V.cert;
     X509V.match_args.host = host;
     X509V.match_args.host_len = 0;
-    X509.name_match(NULL);
+    X509.name_match(EMBED_NULL);
     return X509V.ok;
 }
 
@@ -127,7 +127,7 @@ void test_a_leaf_is_not_a_ca(void)
 void test_the_leaf_issuer_is_the_ca_subject_byte_for_byte(void)
 {
     TEST_ASSERT_TRUE(parse(X509_ED25519_DER, sizeof(X509_ED25519_DER)));
-    static uint8_t issuer[256];
+    static embed_u8 issuer[256];
     const embed_word issuer_len = X509V.cert.issuer.len;
     TEST_ASSERT_TRUE(issuer_len <= sizeof(issuer));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (issuer), .src = (X509V.cert.issuer.p), .bytes = (issuer_len));
@@ -144,10 +144,10 @@ void test_the_leaf_issuer_is_the_ca_subject_byte_for_byte(void)
 
 void test_nothing_and_rubbish_are_refused(void)
 {
-    TEST_ASSERT_FALSE(parse(NULL, 10));
+    TEST_ASSERT_FALSE(parse(EMBED_NULL, 10));
     TEST_ASSERT_FALSE(parse(X509_ED25519_DER, 0));
 
-    const uint8_t junk[] = {0x01, 0x02, 0x03, 0x04};
+    const embed_u8 junk[] = {0x01, 0x02, 0x03, 0x04};
     TEST_ASSERT_FALSE(parse(junk, sizeof(junk)));
 }
 
@@ -166,7 +166,7 @@ void test_a_truncated_certificate_is_refused(void)
 // buffer - the parser is walked over every byte position and not the happy path only.
 void test_a_flipped_length_octet_does_not_run_off_the_buffer(void)
 {
-    static uint8_t buf[sizeof(X509_ED25519_DER)];
+    static embed_u8 buf[sizeof(X509_ED25519_DER)];
     for (embed_word i = 0; i < sizeof(buf); i += 7)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (X509_ED25519_DER), .bytes = (sizeof(buf)));
@@ -242,15 +242,15 @@ void test_a_match_needs_both_a_certificate_and_a_name(void)
 {
     TEST_ASSERT_TRUE(parse(X509_ED25519_DER, sizeof(X509_ED25519_DER)));
 
-    X509V.match_args.cert = NULL;
+    X509V.match_args.cert = EMBED_NULL;
     X509V.match_args.host = "leaf.example.com";
     X509V.match_args.host_len = 0;
-    X509.name_match(NULL);
+    X509.name_match(EMBED_NULL);
     TEST_ASSERT_FALSE(X509V.ok);
 
     X509V.match_args.cert = &X509V.cert;
-    X509V.match_args.host = NULL;
-    X509.name_match(NULL);
+    X509V.match_args.host = EMBED_NULL;
+    X509.name_match(EMBED_NULL);
     TEST_ASSERT_FALSE(X509V.ok);
 }
 
@@ -258,9 +258,9 @@ void test_a_match_needs_both_a_certificate_and_a_name(void)
 // One part at a time, over the builder of x509_build.h
 // ---------------------------------------------------------------------------
 
-static uint8_t g_der[X509_BUILD_MAX];
-static uint8_t g_tail[X509_BUILD_MAX];
-static uint8_t g_list[X509_BUILD_MAX];
+static embed_u8 g_der[X509_BUILD_MAX];
+static embed_u8 g_tail[X509_BUILD_MAX];
+static embed_u8 g_list[X509_BUILD_MAX];
 
 static embed_bool parse_parts(const X509Parts *parts)
 {
@@ -277,7 +277,7 @@ static embed_bool parse_list(embed_word len)
 }
 
 // A certificate with one extension.
-static embed_bool parse_extension(uint8_t leaf, embed_bool critical, const uint8_t *value, embed_word len)
+static embed_bool parse_extension(embed_u8 leaf, embed_bool critical, const embed_u8 *value, embed_word len)
 {
     return parse_list(x509_extension(g_list, leaf, critical, value, len));
 }
@@ -286,13 +286,13 @@ static embed_bool parse_extension(uint8_t leaf, embed_bool critical, const uint8
 typedef struct
 {
     embed_word part;
-    uint8_t len;
-    uint8_t octets[24];
+    embed_u8 len;
+    embed_u8 octets[24];
 } PartCase;
 
 void test_a_certificate_of_good_parts_parses(void)
 {
-    static const uint8_t ISSUER_ID[] = {0x81, 0x02, 0x00, 0x01};
+    static const embed_u8 ISSUER_ID[] = {0x81, 0x02, 0x00, 0x01};
     X509Parts parts = x509_parts();
     TEST_ASSERT_TRUE(parse_parts(&parts));
     TEST_ASSERT_EQUAL_UINT8(2u, X509V.cert.version);
@@ -339,7 +339,7 @@ void test_a_part_that_is_malformed_is_refused(void)
         {X509_PART_SIG, 2u, {0x05, 0x00}},
         {X509_PART_SIG, 6u, {0x03, 0x02, 0x00, 0xAA, 0x05, 0x00}},
     };
-    static const uint8_t CUT[] = {0x30, 0xFF};
+    static const embed_u8 CUT[] = {0x30, 0xFF};
     for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
     {
         X509Parts parts = x509_parts();
@@ -354,9 +354,9 @@ void test_a_part_that_is_malformed_is_refused(void)
         TEST_ASSERT_FALSE_MESSAGE(parse_parts(&parts), "a part with no whole value parsed");
     }
     // The TBSCertificate has another type, or the certificate holds nothing
-    static const uint8_t NO_TBS[] = {0x30, 0x02, 0x05, 0x00};
-    static const uint8_t NOTHING[] = {0x30, 0x00};
-    static const uint8_t EMPTY_TBS[] = {0x30, 0x02, 0x30, 0x00};
+    static const embed_u8 NO_TBS[] = {0x30, 0x02, 0x05, 0x00};
+    static const embed_u8 NOTHING[] = {0x30, 0x00};
+    static const embed_u8 EMPTY_TBS[] = {0x30, 0x02, 0x30, 0x00};
     TEST_ASSERT_FALSE(parse(NO_TBS, sizeof(NO_TBS)));
     TEST_ASSERT_FALSE(parse(NOTHING, sizeof(NOTHING)));
     TEST_ASSERT_FALSE(parse(EMPTY_TBS, sizeof(EMPTY_TBS)));
@@ -365,7 +365,7 @@ void test_a_part_that_is_malformed_is_refused(void)
 // A value ends inside the value that holds it. Here the key follows the SubjectPublicKeyInfo, and does not lie in it.
 void test_a_key_outside_its_structure_is_refused(void)
 {
-    static const uint8_t OUTSIDE[] = {0x30, 0x07, 0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x70, 0x03, 0x02, 0x00, 0x11};
+    static const embed_u8 OUTSIDE[] = {0x30, 0x07, 0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x70, 0x03, 0x02, 0x00, 0x11};
     X509Parts parts = x509_parts();
     parts.part[X509_PART_SPKI] = X509_BYTES(OUTSIDE);
     TEST_ASSERT_FALSE(parse_parts(&parts));
@@ -374,9 +374,9 @@ void test_a_key_outside_its_structure_is_refused(void)
 /** @brief One AlgorithmIdentifier, and what the parse reads from it. */
 typedef struct
 {
-    uint8_t len;
-    uint8_t octets[24];
-    uint8_t want;
+    embed_u8 len;
+    embed_u8 octets[24];
+    embed_u8 want;
 } AlgorithmCase;
 
 // sec 4.1.1.2: the two algorithm fields MUST be the same. The octets are those of the two that no profile here names,
@@ -446,8 +446,8 @@ void test_each_key_algorithm(void)
         {11u, {0x30, 0x09, 0x06, 0x07, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01}, PROTOCORE_X509_KEY_UNKNOWN},
         {7u, {0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x71}, PROTOCORE_X509_KEY_UNKNOWN},
     };
-    static const uint8_t KEY[] = {0x03, 0x02, 0x00, 0x11};
-    uint8_t spki[32];
+    static const embed_u8 KEY[] = {0x03, 0x02, 0x00, 0x11};
+    embed_u8 spki[32];
     for (embed_word k = 0u; k < sizeof(ALG) / sizeof(ALG[0]); k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = spki, .src = ALG[k].octets, .bytes = ALG[k].len);
@@ -475,12 +475,12 @@ void test_each_key_algorithm(void)
 // constraints of a CA are such an extension here, and a parse that steps over them gives that CA each name.
 void test_rfc5280_an_unknown_critical_extension_is_refused(void)
 {
-    static const uint8_t VALUE[] = {0x30, 0x00};
+    static const embed_u8 VALUE[] = {0x30, 0x00};
     TEST_ASSERT_FALSE(parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_TRUE, VALUE, sizeof(VALUE)));
     TEST_ASSERT_TRUE(parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_FALSE, VALUE, sizeof(VALUE)));
     // critical has the default FALSE. An encoder that writes it says no more than one that does not.
-    static const uint8_t WRITTEN[] = {0x30, 0x0C, 0x06, 0x03, 0x55, 0x1D, 0x1E,
-                                      0x01, 0x01, 0x00, 0x04, 0x02, 0x30, 0x00};
+    static const embed_u8 WRITTEN[] = {0x30, 0x0C, 0x06, 0x03, 0x55, 0x1D, 0x1E,
+                                       0x01, 0x01, 0x00, 0x04, 0x02, 0x30, 0x00};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_list, .src = WRITTEN, .bytes = sizeof(WRITTEN));
     TEST_ASSERT_TRUE(parse_list(sizeof(WRITTEN)));
 }
@@ -488,13 +488,13 @@ void test_rfc5280_an_unknown_critical_extension_is_refused(void)
 // sec 4.2: a certificate MUST NOT include more than one instance of a particular extension.
 void test_rfc5280_a_repeated_extension_is_refused(void)
 {
-    static const uint8_t CONSTRAINTS[] = {0x30, 0x03, 0x01, 0x01, 0xFF};
-    static const uint8_t USAGE[] = {0x03, 0x02, 0x07, 0x80};
-    static const uint8_t NAMES[] = {0x30, 0x03, 0x82, 0x01, 'a'};
-    static const uint8_t PURPOSE[] = {0x30, 0x06, 0x06, 0x04, 0x55, 0x1D, 0x25, 0x00};
+    static const embed_u8 CONSTRAINTS[] = {0x30, 0x03, 0x01, 0x01, 0xFF};
+    static const embed_u8 USAGE[] = {0x03, 0x02, 0x07, 0x80};
+    static const embed_u8 NAMES[] = {0x30, 0x03, 0x82, 0x01, 'a'};
+    static const embed_u8 PURPOSE[] = {0x30, 0x06, 0x06, 0x04, 0x55, 0x1D, 0x25, 0x00};
     static const X509Bytes VALUE[4] = {
         {CONSTRAINTS, sizeof(CONSTRAINTS)}, {USAGE, sizeof(USAGE)}, {NAMES, sizeof(NAMES)}, {PURPOSE, sizeof(PURPOSE)}};
-    static const uint8_t LEAF[4] = {LEAF_BASIC_CONSTRAINTS, LEAF_KEY_USAGE, LEAF_SUBJECT_ALT_NAME, LEAF_EXT_KEY_USAGE};
+    static const embed_u8 LEAF[4] = {LEAF_BASIC_CONSTRAINTS, LEAF_KEY_USAGE, LEAF_SUBJECT_ALT_NAME, LEAF_EXT_KEY_USAGE};
     for (embed_word k = 0u; k < 4u; k++)
     {
         embed_word used = x509_extension(g_list, LEAF[k], EMBED_TRUE, VALUE[k].p, VALUE[k].len);
@@ -507,9 +507,9 @@ void test_rfc5280_a_repeated_extension_is_refused(void)
 /** @brief One value of an extension. */
 typedef struct
 {
-    uint8_t leaf;
-    uint8_t len;
-    uint8_t octets[16];
+    embed_u8 leaf;
+    embed_u8 len;
+    embed_u8 octets[16];
 } ValueCase;
 
 void test_an_extension_value_that_is_malformed_is_refused(void)
@@ -565,9 +565,9 @@ void test_an_extension_that_is_malformed_is_refused(void)
 
 void test_each_extension_value_reads_as_it_is_written(void)
 {
-    static const uint8_t NO_CA[] = {0x30, 0x00};
-    static const uint8_t WRITTEN_NO_CA[] = {0x30, 0x03, 0x01, 0x01, 0x00};
-    static const uint8_t LENGTH_ONLY[] = {0x30, 0x03, 0x02, 0x01, 0x02};
+    static const embed_u8 NO_CA[] = {0x30, 0x00};
+    static const embed_u8 WRITTEN_NO_CA[] = {0x30, 0x03, 0x01, 0x01, 0x00};
+    static const embed_u8 LENGTH_ONLY[] = {0x30, 0x03, 0x02, 0x01, 0x02};
     TEST_ASSERT_TRUE(parse_extension(LEAF_BASIC_CONSTRAINTS, EMBED_TRUE, NO_CA, sizeof(NO_CA)));
     TEST_ASSERT_TRUE(X509V.cert.has_bc);
     TEST_ASSERT_FALSE(X509V.cert.is_ca);
@@ -578,17 +578,17 @@ void test_each_extension_value_reads_as_it_is_written(void)
     TEST_ASSERT_EQUAL_UINT32(2u, X509V.cert.path_len);
 
     // sec 4.2.1.3: bit 8, decipherOnly, is the first bit of the second octet. The bits past it name nothing.
-    static const uint8_t NINE_BITS[] = {0x03, 0x03, 0x07, 0x01, 0x80};
-    static const uint8_t MORE_BITS[] = {0x03, 0x04, 0x00, 0x80, 0x00, 0xFF};
+    static const embed_u8 NINE_BITS[] = {0x03, 0x03, 0x07, 0x01, 0x80};
+    static const embed_u8 MORE_BITS[] = {0x03, 0x04, 0x00, 0x80, 0x00, 0xFF};
     TEST_ASSERT_TRUE(parse_extension(LEAF_KEY_USAGE, EMBED_TRUE, NINE_BITS, sizeof(NINE_BITS)));
     TEST_ASSERT_EQUAL_HEX16(0x0180u, X509V.cert.key_usage);
     TEST_ASSERT_TRUE(parse_extension(LEAF_KEY_USAGE, EMBED_TRUE, MORE_BITS, sizeof(MORE_BITS)));
     TEST_ASSERT_EQUAL_HEX16(PROTOCORE_X509_KU_DIGITAL_SIGNATURE, X509V.cert.key_usage);
 
     // sec 4.2.1.12: clientAuth, then serverAuth, then anyExtendedKeyUsage
-    static const uint8_t PURPOSE[] = {0x30, 0x1A, 0x06, 0x08, 0x2B, 0x06, 0x01, 0x05, 0x05, 0x07,
-                                      0x03, 0x02, 0x06, 0x08, 0x2B, 0x06, 0x01, 0x05, 0x05, 0x07,
-                                      0x03, 0x01, 0x06, 0x04, 0x55, 0x1D, 0x25, 0x00};
+    static const embed_u8 PURPOSE[] = {0x30, 0x1A, 0x06, 0x08, 0x2B, 0x06, 0x01, 0x05, 0x05, 0x07,
+                                       0x03, 0x02, 0x06, 0x08, 0x2B, 0x06, 0x01, 0x05, 0x05, 0x07,
+                                       0x03, 0x01, 0x06, 0x04, 0x55, 0x1D, 0x25, 0x00};
     TEST_ASSERT_TRUE(parse_extension(LEAF_EXT_KEY_USAGE, EMBED_TRUE, PURPOSE, sizeof(PURPOSE)));
     TEST_ASSERT_TRUE(X509V.cert.has_eku);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_X509_EKU_SERVER_AUTH | PROTOCORE_X509_EKU_ANY, X509V.cert.ext_key_usage);
@@ -631,9 +631,9 @@ void test_rfc9525_a_wildcard_is_the_whole_first_label(void)
     };
     for (embed_word k = 0u; k < sizeof(CASES) / sizeof(CASES[0]); k++)
     {
-        uint8_t names[48];
+        embed_u8 names[48];
         // Explicit cast reads the text as octets
-        embed_word len = x509_put(names, 0x82u, (const uint8_t *)CASES[k].presented, CASES[k].len);
+        embed_word len = x509_put(names, 0x82u, (const embed_u8 *)CASES[k].presented, CASES[k].len);
         len = x509_put(names, 0x30u, names, len);
         TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, names, len));
         TEST_ASSERT_EQUAL_MESSAGE(CASES[k].want, matches(CASES[k].host), CASES[k].host);
@@ -643,16 +643,16 @@ void test_rfc9525_a_wildcard_is_the_whole_first_label(void)
 void test_a_name_list_with_another_form_matches_only_its_dns_names(void)
 {
     // rfc822Name "a.b", then dNSName "a.b"
-    static const uint8_t MIXED[] = {0x30, 0x0A, 0x81, 0x03, 'a', '.', 'b', 0x82, 0x03, 'a', '.', 'b'};
-    static const uint8_t MAIL[] = {0x30, 0x05, 0x81, 0x03, 'a', '.', 'b'};
-    static const uint8_t CUT[] = {0x30, 0x02, 0x82, 0xFF};
-    static const uint8_t NO_LIST[] = {0x82, 0x03, 'a', '.', 'b'};
+    static const embed_u8 MIXED[] = {0x30, 0x0A, 0x81, 0x03, 'a', '.', 'b', 0x82, 0x03, 'a', '.', 'b'};
+    static const embed_u8 MAIL[] = {0x30, 0x05, 0x81, 0x03, 'a', '.', 'b'};
+    static const embed_u8 CUT[] = {0x30, 0x02, 0x82, 0xFF};
+    static const embed_u8 NO_LIST[] = {0x82, 0x03, 'a', '.', 'b'};
     TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, MIXED, sizeof(MIXED)));
     TEST_ASSERT_TRUE(matches("a.b"));
     // A caller can give the length, and the name then needs no terminator
     X509V.match_args.host = "a.bcd";
     X509V.match_args.host_len = 3u;
-    X509.name_match(NULL);
+    X509.name_match(EMBED_NULL);
     TEST_ASSERT_TRUE(X509V.ok);
     TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, MAIL, sizeof(MAIL)));
     TEST_ASSERT_FALSE(matches("a.b"));

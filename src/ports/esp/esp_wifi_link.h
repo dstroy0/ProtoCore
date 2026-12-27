@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -24,8 +24,8 @@ EMBED_BEGIN_DECLS
  * @brief Start the station on @p ssid, and start the stack. The station joins the network when the radio runs, and
  *        joins it again when it leaves.
  *
- * The network has a pre-shared key with CCMP (WPA2). A NULL or empty @p password is a network with no encryption, and
- * the station then joins no other. The call makes the key from the password, which takes some tenths of a second.
+ * The network has a pre-shared key with CCMP (WPA2). A EMBED_NULL or empty @p password is a network with no encryption,
+ * and the station then joins no other. The call makes the key from the password, which takes some tenths of a second.
  *
  * @return EMBED_TRUE when the radio started
  */
@@ -37,7 +37,7 @@ embed_bool protocore_esp_wifi_link_start(const char *ssid, const char *password)
  *
  * @return EMBED_TRUE when the radio runs on the channel
  */
-embed_bool protocore_esp_wifi_radio_start(uint8_t channel);
+embed_bool protocore_esp_wifi_radio_start(embed_u8 channel);
 
 /** @brief EMBED_TRUE while the station has a join to its network. */
 embed_bool protocore_esp_wifi_link_up(void);

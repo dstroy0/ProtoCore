@@ -17,7 +17,7 @@
 #include "memoriam_praetereo/memoriam_praetereo.h"
 
 // The hooks of the port. They complete at once. Thus the time is the time of the module, with no peripheral.
-static volatile uint32_t g_bytes = 0;
+static volatile embed_u32 g_bytes = 0;
 
 embed_bool mmgr_praet_hw_open(const PraetCfg *args)
 {
@@ -43,7 +43,7 @@ void mmgr_praet_hw_poll(const PraetCfg *args)
 
 void dbench_run(void)
 {
-    static uint8_t payload[256];
+    static embed_u8 payload[256];
 
     for (;;)
     {
@@ -54,7 +54,7 @@ void dbench_run(void)
                    sink += EMBED_CALL(praet.open, PraetCfg, .channel = 0, .loopback = EMBED_TRUE)));
         DBENCH_BULK("praet.tx_submit", 30000, sizeof(payload),
                     sink += EMBED_CALL(praet.tx_submit, PraetTransferCfg, .channel = 0, .buf = payload,
-                                       .bytes = (uint16_t)sizeof(payload)));
+                                       .bytes = (embed_u16)sizeof(payload)));
         DBENCH_OP("praet.poll", 50000, EMBED_CALL(praet.poll, PraetCfg, .channel = 0));
         (void)sink;
         DBENCH_DONE();

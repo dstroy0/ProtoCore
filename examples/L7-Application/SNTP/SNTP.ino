@@ -25,13 +25,13 @@
 #include "network_drivers/application/ntp_service/ntp_service.h"
 #include "shared/http_date/http_date.h"
 
-static uint8_t http_date_work[16]; // the borrow an entry takes; HttpDate never reads it
+static embed_u8 http_date_work[16]; // the borrow an entry takes; HttpDate never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 
-void handle_time(uint8_t slot_id, HttpReq *req)
+void handle_time(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     char date[PROTOCORE_HTTP_DATE_MAX];
@@ -64,11 +64,11 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/time", HTTP_GET, handle_time);
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 
     NtpServiceV.begin_args.tz = "UTC0"; // POSIX TZ string; set your zone for local time
-    NtpServiceV.begin_args.server1 = NULL;
-    NtpServiceV.begin_args.server2 = NULL;
+    NtpServiceV.begin_args.server1 = EMBED_NULL;
+    NtpServiceV.begin_args.server2 = EMBED_NULL;
     NtpService.begin(protocore_ntp_service_span());
 }
 

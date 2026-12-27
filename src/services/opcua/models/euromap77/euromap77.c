@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -28,8 +28,8 @@ EMBED_BEGIN_DECLS
 // ---------------------------------------------------------------------------
 // The nodes are in namespace PROTOCORE_EM77_NS. The id of an Object ends in 0, and the ids of its variables count
 // up from it.
-enum : uint32_t // NOSONAR(cpp:S3642): the node ids are bare uint32_t values in arithmetic and in wire compares.
-                // An enum class would force a cast at each use.
+enum : embed_u32 // NOSONAR(cpp:S3642): the node ids are bare embed_u32 values in arithmetic and in wire compares.
+                 // An enum class would force a cast at each use.
 {
     IMM_MES_INTERFACE = 7000,
 
@@ -70,7 +70,7 @@ enum : uint32_t // NOSONAR(cpp:S3642): the node ids are bare uint32_t values in 
 
 // The two ObjectTypes the GeneralTypes NodeSet publishes for the job objects, at their ids in that
 // model's namespace (Opc.Ua.PlasticsRubber.GeneralTypes.NodeSet2.xml).
-enum : uint32_t // NOSONAR(cpp:S3642): as above, node ids used as bare uint32_t
+enum : embed_u32 // NOSONAR(cpp:S3642): as above, node ids used as bare embed_u32
 {
     GT_CYCLIC_JOB_INFORMATION_TYPE = 1024,
     GT_ACTIVE_CYCLIC_JOB_VALUES_TYPE = 1031,
@@ -82,8 +82,8 @@ enum : uint32_t // NOSONAR(cpp:S3642): as above, node ids used as bare uint32_t
 typedef struct
 {
     const EmImm *imm;
-    uint16_t ns;    // the index the server gave EUROMAP77_NS_URI: where this model's nodes live
-    uint16_t ns_gt; // and the one it gave EUROMAP83_NS_URI, which owns the two job types
+    embed_u16 ns;    // the index the server gave EUROMAP77_NS_URI: where this model's nodes live
+    embed_u16 ns_gt; // and the one it gave EUROMAP83_NS_URI, which owns the two job types
 } EuroMap77Ctx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -105,7 +105,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define EUROMAP77_CTX(w)                                                                                               \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const EuroMap77Ctx *)(const void *)((w) + EUROMAP77_OFF_CTX),                                \
+        const embed_u8 *: (const EuroMap77Ctx *)(const void *)((w) + EUROMAP77_OFF_CTX),                               \
         default: (EuroMap77Ctx *)(void *)((w) + EUROMAP77_OFF_CTX))
 
 // --- Variant fillers (leaf values) -----------------------------------------
@@ -113,20 +113,20 @@ static void set_str(OpcUaVariant *o, const char *s)
 {
     o->type = OPCUA_VAR_STRING;
     o->str = s ? s : "";
-    o->str_len = (int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = o->str,
-                                     .cap = 0xFFFF); // bound the scan: a model string is a caller-owned C string
+    o->str_len = (embed_i32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = o->str,
+                                       .cap = 0xFFFF); // bound the scan: a model string is a caller-owned C string
 }
-static void set_u32(OpcUaVariant *o, uint32_t v)
+static void set_u32(OpcUaVariant *o, embed_u32 v)
 {
     o->type = OPCUA_VAR_UINT32;
     o->u32 = v;
 }
-static void set_u64(OpcUaVariant *o, uint64_t v)
+static void set_u64(OpcUaVariant *o, embed_u64 v)
 {
     o->type = OPCUA_VAR_UINT64;
     o->u64 = v;
 }
-static void set_i32(OpcUaVariant *o, int32_t v)
+static void set_i32(OpcUaVariant *o, embed_i32 v)
 {
     o->type = OPCUA_VAR_INT32;
     o->i32 = v;
@@ -147,11 +147,12 @@ static void set_bool(OpcUaVariant *o, embed_bool v)
 // BrowseName and DisplayName share @p name. @p ref_type and @p type_def are the pair that the NodeSet publishes for the
 // link. Organizes goes to BaseObjectType for the link from Objects to the IMM. HasComponent goes to BaseObjectType or
 // BaseDataVariableType for a containment. HasProperty goes to PropertyType for a property.
-static int32_t add_ref(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t target_id,
-                       const char *name, uint32_t node_class, uint32_t ref_type, uint16_t type_ns, uint32_t type_def)
+static embed_i32 add_ref(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 target_id,
+                         const char *name, embed_u32 node_class, embed_u32 ref_type, embed_u16 type_ns,
+                         embed_u32 type_def)
 {
     // Explicit cast: the index of a reference is not negative
-    OpcUaReference *const r = protocore_opcua_browse_entry(window, (uint32_t)n);
+    OpcUaReference *const r = protocore_opcua_browse_entry(window, (embed_u32)n);
     if (!r)
     {
         return n + 1;
@@ -169,27 +170,29 @@ static int32_t add_ref(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window, i
     return n + 1;
 }
 // A container the NodeSet gives no type of its own: BaseObjectType in the core namespace.
-static int32_t add_obj(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name)
+static embed_i32 add_obj(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 id,
+                         const char *name)
 {
     return add_ref(c, window, n, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT, 0,
                    OPCUA_TYPEDEF_BASE_OBJECT);
 }
 // A container the GeneralTypes NodeSet types: the two job objects, whose types live in that model's
 // namespace and not the core one.
-static int32_t add_gt_obj(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id,
-                          const char *name, uint32_t type_id)
+static embed_i32 add_gt_obj(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 id,
+                            const char *name, embed_u32 type_id)
 {
     return add_ref(c, window, n, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT, c->ns_gt, type_id);
 }
 // A leaf the NodeSet reaches by HasComponent: the seven ActiveJobValues counters and cycle times.
-static int32_t add_var(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name)
+static embed_i32 add_var(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 id,
+                         const char *name)
 {
     return add_ref(c, window, n, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_COMPONENT, 0,
                    OPCUA_TYPEDEF_BASE_DATA_VARIABLE);
 }
 // A leaf the NodeSet reaches by HasProperty: the other nineteen.
-static int32_t add_prop(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id,
-                        const char *name)
+static embed_i32 add_prop(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 id,
+                          const char *name)
 {
     return add_ref(c, window, n, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_PROPERTY, 0,
                    OPCUA_TYPEDEF_PROPERTY);
@@ -206,7 +209,7 @@ static int32_t add_prop(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window, 
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_EUROMAP77_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_EUROMAP77_BORROW persistent bytes
 } Euromap77OwnCtx;
 static Euromap77OwnCtx s_own;
 
@@ -215,19 +218,19 @@ PROTOCORE_POOL_STORAGE(euromap77_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE
 LocusCarcerum(euromap77_span_site, MMGR_MINIMUM_SECURITY(euromap77_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_euromap77_span(void)
+embed_u8 *protocore_euromap77_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&euromap77_span_site.euromap77_span_cells,
-                                                             PROTOCORE_EUROMAP77_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&euromap77_span_site.euromap77_span_cells,
+                                                              PROTOCORE_EUROMAP77_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_euromap77_bind(uint8_t *work);
+void protocore_euromap77_bind(embed_u8 *work);
 
-void protocore_euromap77_bind(uint8_t *work)
+void protocore_euromap77_bind(embed_u8 *work)
 {
     const EmImm *imm = Euromap77V.bind_args.imm;
 
@@ -243,11 +246,11 @@ void protocore_euromap77_bind(uint8_t *work)
 
 // OPC UA Part 4 sec 5.11.2: Read is a Server service over the Server's AddressSpace. Thus this is the
 // server's OpcUaReadHandler contract and not an entry of this module's own.
-static embed_bool em77_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaVariant *out)
+static embed_bool em77_read(embed_u16 ns, embed_u32 id, embed_u32 attribute, OpcUaVariant *out)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_euromap77_span();
+    embed_u8 *work = protocore_euromap77_span();
 
     const EuroMap77Ctx *c = EUROMAP77_CTX(work);
     const EmImm *imm = c->imm;
@@ -287,7 +290,7 @@ static embed_bool em77_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaV
         set_bool(out, imm->status.is_present);
         return EMBED_TRUE;
     case MS_MACHINEMODE:
-        set_i32(out, (int32_t)imm->status.machine_mode);
+        set_i32(out, (embed_i32)imm->status.machine_mode);
         return EMBED_TRUE;
     // Jobs / ActiveJob
     case AJ_JOBNAME:
@@ -337,7 +340,7 @@ static embed_bool em77_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaV
         set_u64(out, imm->active_job_values.job_bad_parts_counter);
         return EMBED_TRUE;
     case AJV_JOBSTATUS:
-        set_i32(out, (int32_t)imm->active_job_values.job_status);
+        set_i32(out, (embed_i32)imm->active_job_values.job_status);
         return EMBED_TRUE;
     default:
         return EMBED_FALSE;
@@ -346,11 +349,11 @@ static embed_bool em77_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaV
 
 // OPC UA Part 4 sec 5.9.2: Browse is a Server service that discovers a Node's References. Thus this is
 // the server's OpcUaBrowseHandler contract and not an entry of this module's own.
-static int32_t em77_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
+static embed_i32 em77_browse(embed_u16 ns, embed_u32 id, const OpcUaBrowseWindow *window)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_euromap77_span();
+    embed_u8 *work = protocore_euromap77_span();
 
     const EuroMap77Ctx *c = EUROMAP77_CTX(work);
     const EmImm *imm = c->imm;
@@ -371,7 +374,7 @@ static int32_t em77_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *wi
         return -1;
     }
 
-    int32_t n = 0;
+    embed_i32 n = 0;
     switch (id)
     {
     case IMM_MES_INTERFACE:
@@ -422,7 +425,7 @@ static int32_t em77_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *wi
     }
 }
 
-void protocore_euromap77_install(uint8_t *work)
+void protocore_euromap77_install(embed_u8 *work)
 {
     const EmImm *imm = Euromap77V.install_args.imm;
 

@@ -48,12 +48,12 @@ void dbench_run(void)
         DBENCH_BANNER("atc");
         volatile embed_word sinkz = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
-        volatile uint8_t sink8 = 0;
+        volatile embed_u8 sink8 = 0;
 
         DBENCH_BULK("protocore_atc_snapshot_json", 20000, snap_len,
                     sinkz += protocore_atc_snapshot_json(&io, buf, sizeof(buf)));
         DBENCH_OP("protocore_atc_set_output", 100000, sinkb |= protocore_atc_set_output(&io, "phase.1.green", 1));
-        DBENCH_OP("protocore_atc_get", 100000, sink8 += protocore_atc_get(&io, "det.1", NULL));
+        DBENCH_OP("protocore_atc_get", 100000, sink8 += protocore_atc_get(&io, "det.1", EMBED_NULL));
 
         (void)sinkz;
         (void)sinkb;

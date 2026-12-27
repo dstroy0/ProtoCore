@@ -13,7 +13,7 @@
 
 #include <unity.h>
 
-static uint8_t devicenet_work[16]; // the borrow an entry takes; Devicenet never reads it
+static embed_u8 devicenet_work[16]; // the borrow an entry takes; Devicenet never reads it
 
 void setUp(void)
 {
@@ -62,9 +62,9 @@ void test_group_ranges_match_the_identifier_allocation(void)
     struct
     {
         DeviceNetGroup group;
-        uint8_t msg_id;
-        uint8_t mac_id;
-        uint32_t id;
+        embed_u8 msg_id;
+        embed_u8 mac_id;
+        embed_u32 id;
     } static const EDGES[] = {
         {DEVICENET_GROUP_1, 0, 0, 0x000u},  {DEVICENET_GROUP_1, 15, 63, 0x3FFu},  {DEVICENET_GROUP_2, 0, 0, 0x400u},
         {DEVICENET_GROUP_2, 7, 63, 0x5FFu}, {DEVICENET_GROUP_3, 0, 0, 0x600u},    {DEVICENET_GROUP_3, 6, 63, 0x7BFu},
@@ -72,7 +72,7 @@ void test_group_ranges_match_the_identifier_allocation(void)
     };
     for (embed_word i = 0; i < sizeof(EDGES) / sizeof(EDGES[0]); i++)
     {
-        uint32_t id = 0xFFFFFFFFu;
+        embed_u32 id = 0xFFFFFFFFu;
         DevicenetV.encode_id_args.id = &id;
         DevicenetV.encode_id_args.group = EDGES[i].group;
         DevicenetV.encode_id_args.msg_id = EDGES[i].msg_id;
@@ -100,7 +100,7 @@ void test_group_ranges_match_the_identifier_allocation(void)
 // range, where a Group 4 receiver would answer it.
 void test_group_three_message_id_seven_has_no_identifier(void)
 {
-    uint32_t id = 0;
+    embed_u32 id = 0;
     DevicenetV.encode_id_args.id = &id;
     DevicenetV.encode_id_args.group = DEVICENET_GROUP_3;
     DevicenetV.encode_id_args.msg_id = 6;
@@ -126,16 +126,16 @@ void test_group_three_message_id_seven_has_no_identifier(void)
 // Everything the encoder emits must decode back to the group, message id and MAC id it was given.
 void test_identifier_round_trip(void)
 {
-    for (uint32_t msg = 0; msg <= 15u; msg++)
+    for (embed_u32 msg = 0; msg <= 15u; msg++)
     {
-        for (uint32_t mac = 0; mac <= 63u; mac += 7u)
+        for (embed_u32 mac = 0; mac <= 63u; mac += 7u)
         {
-            uint32_t id;
+            embed_u32 id;
             DeviceNetId out;
             DevicenetV.encode_id_args.id = &id;
             DevicenetV.encode_id_args.group = DEVICENET_GROUP_1;
-            DevicenetV.encode_id_args.msg_id = (uint8_t)msg;
-            DevicenetV.encode_id_args.mac_id = (uint8_t)mac;
+            DevicenetV.encode_id_args.msg_id = (embed_u8)msg;
+            DevicenetV.encode_id_args.mac_id = (embed_u8)mac;
             Devicenet.encode_id(devicenet_work);
             TEST_ASSERT_TRUE(DevicenetV.ok);
             TEST_ASSERT_TRUE(id <= 0x3FFu);
@@ -144,20 +144,20 @@ void test_identifier_round_trip(void)
             Devicenet.decode_id(devicenet_work);
             TEST_ASSERT_TRUE(DevicenetV.ok);
             TEST_ASSERT_EQUAL_INT(DEVICENET_GROUP_1, out.group);
-            TEST_ASSERT_EQUAL_UINT8((uint8_t)msg, out.msg_id);
-            TEST_ASSERT_EQUAL_UINT8((uint8_t)mac, out.mac_id);
+            TEST_ASSERT_EQUAL_UINT8((embed_u8)msg, out.msg_id);
+            TEST_ASSERT_EQUAL_UINT8((embed_u8)mac, out.mac_id);
         }
     }
-    for (uint32_t msg = 0; msg <= 7u; msg++)
+    for (embed_u32 msg = 0; msg <= 7u; msg++)
     {
-        for (uint32_t mac = 0; mac <= 63u; mac += 7u)
+        for (embed_u32 mac = 0; mac <= 63u; mac += 7u)
         {
-            uint32_t id;
+            embed_u32 id;
             DeviceNetId out;
             DevicenetV.encode_id_args.id = &id;
             DevicenetV.encode_id_args.group = DEVICENET_GROUP_2;
-            DevicenetV.encode_id_args.msg_id = (uint8_t)msg;
-            DevicenetV.encode_id_args.mac_id = (uint8_t)mac;
+            DevicenetV.encode_id_args.msg_id = (embed_u8)msg;
+            DevicenetV.encode_id_args.mac_id = (embed_u8)mac;
             Devicenet.encode_id(devicenet_work);
             TEST_ASSERT_TRUE(DevicenetV.ok);
             TEST_ASSERT_TRUE(id >= 0x400u && id <= 0x5FFu);
@@ -166,20 +166,20 @@ void test_identifier_round_trip(void)
             Devicenet.decode_id(devicenet_work);
             TEST_ASSERT_TRUE(DevicenetV.ok);
             TEST_ASSERT_EQUAL_INT(DEVICENET_GROUP_2, out.group);
-            TEST_ASSERT_EQUAL_UINT8((uint8_t)msg, out.msg_id);
-            TEST_ASSERT_EQUAL_UINT8((uint8_t)mac, out.mac_id);
+            TEST_ASSERT_EQUAL_UINT8((embed_u8)msg, out.msg_id);
+            TEST_ASSERT_EQUAL_UINT8((embed_u8)mac, out.mac_id);
         }
     }
-    for (uint32_t msg = 0; msg <= 6u; msg++)
+    for (embed_u32 msg = 0; msg <= 6u; msg++)
     {
-        for (uint32_t mac = 0; mac <= 63u; mac += 7u)
+        for (embed_u32 mac = 0; mac <= 63u; mac += 7u)
         {
-            uint32_t id;
+            embed_u32 id;
             DeviceNetId out;
             DevicenetV.encode_id_args.id = &id;
             DevicenetV.encode_id_args.group = DEVICENET_GROUP_3;
-            DevicenetV.encode_id_args.msg_id = (uint8_t)msg;
-            DevicenetV.encode_id_args.mac_id = (uint8_t)mac;
+            DevicenetV.encode_id_args.msg_id = (embed_u8)msg;
+            DevicenetV.encode_id_args.mac_id = (embed_u8)mac;
             Devicenet.encode_id(devicenet_work);
             TEST_ASSERT_TRUE(DevicenetV.ok);
             TEST_ASSERT_TRUE(id >= 0x600u && id <= 0x7BFu);
@@ -188,17 +188,17 @@ void test_identifier_round_trip(void)
             Devicenet.decode_id(devicenet_work);
             TEST_ASSERT_TRUE(DevicenetV.ok);
             TEST_ASSERT_EQUAL_INT(DEVICENET_GROUP_3, out.group);
-            TEST_ASSERT_EQUAL_UINT8((uint8_t)msg, out.msg_id);
-            TEST_ASSERT_EQUAL_UINT8((uint8_t)mac, out.mac_id);
+            TEST_ASSERT_EQUAL_UINT8((embed_u8)msg, out.msg_id);
+            TEST_ASSERT_EQUAL_UINT8((embed_u8)mac, out.mac_id);
         }
     }
-    for (uint32_t msg = 0; msg <= 0x2Fu; msg++)
+    for (embed_u32 msg = 0; msg <= 0x2Fu; msg++)
     {
-        uint32_t id;
+        embed_u32 id;
         DeviceNetId out;
         DevicenetV.encode_id_args.id = &id;
         DevicenetV.encode_id_args.group = DEVICENET_GROUP_4;
-        DevicenetV.encode_id_args.msg_id = (uint8_t)msg;
+        DevicenetV.encode_id_args.msg_id = (embed_u8)msg;
         DevicenetV.encode_id_args.mac_id = 0;
         Devicenet.encode_id(devicenet_work);
         TEST_ASSERT_TRUE(DevicenetV.ok);
@@ -208,7 +208,7 @@ void test_identifier_round_trip(void)
         Devicenet.decode_id(devicenet_work);
         TEST_ASSERT_TRUE(DevicenetV.ok);
         TEST_ASSERT_EQUAL_INT(DEVICENET_GROUP_4, out.group);
-        TEST_ASSERT_EQUAL_UINT8((uint8_t)msg, out.msg_id);
+        TEST_ASSERT_EQUAL_UINT8((embed_u8)msg, out.msg_id);
     }
 }
 
@@ -216,7 +216,7 @@ void test_identifier_round_trip(void)
 // the node's own MAC id. MAC 63 lands on 0x400 | (63 << 3) | 7 = 0x5FF, the top of Group 2.
 void test_duplicate_mac_id_check_identifier(void)
 {
-    uint32_t id = 0;
+    embed_u32 id = 0;
     DevicenetV.encode_id_args.id = &id;
     DevicenetV.encode_id_args.group = DEVICENET_GROUP_2;
     DevicenetV.encode_id_args.msg_id = DEVICENET_G2_DUP_MAC_CHECK;
@@ -268,12 +268,12 @@ void test_invalid_identifiers_and_fields(void)
     Devicenet.decode_id(devicenet_work);
     TEST_ASSERT_FALSE(DevicenetV.ok);
     DevicenetV.decode_id_args.can_id = 0x600u;
-    DevicenetV.decode_id_args.out = NULL;
+    DevicenetV.decode_id_args.out = EMBED_NULL;
     Devicenet.decode_id(devicenet_work);
     TEST_ASSERT_FALSE(DevicenetV.ok);
 
-    uint32_t id;
-    DevicenetV.encode_id_args.id = NULL;
+    embed_u32 id;
+    DevicenetV.encode_id_args.id = EMBED_NULL;
     DevicenetV.encode_id_args.group = DEVICENET_GROUP_1;
     DevicenetV.encode_id_args.msg_id = 0;
     DevicenetV.encode_id_args.mac_id = 0;
@@ -392,7 +392,7 @@ void test_fragmentation_octet(void)
 // The body is a Get_Attribute_Single for the Identity Object's Vendor ID.
 void test_single_frame_explicit_message(void)
 {
-    static const uint8_t CIP[6] = {0x0E, 0x02, 0x20, 0x01, 0x24, 0x01};
+    static const embed_u8 CIP[6] = {0x0E, 0x02, 0x20, 0x01, 0x24, 0x01};
     CanFrame f;
     DevicenetV.build_explicit_args.out = &f;
     DevicenetV.build_explicit_args.group = DEVICENET_GROUP_2;
@@ -410,7 +410,7 @@ void test_single_frame_explicit_message(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(CIP, f.data + 1, 6);
 
     // The header octet plus the body must fit the 8-octet CAN payload.
-    static const uint8_t SEVEN[7] = {1, 2, 3, 4, 5, 6, 7};
+    static const embed_u8 SEVEN[7] = {1, 2, 3, 4, 5, 6, 7};
     DevicenetV.build_explicit_args.out = &f;
     DevicenetV.build_explicit_args.group = DEVICENET_GROUP_2;
     DevicenetV.build_explicit_args.msg_id = 4;
@@ -420,7 +420,7 @@ void test_single_frame_explicit_message(void)
     Devicenet.build_explicit(devicenet_work);
     TEST_ASSERT_TRUE(DevicenetV.ok);
     TEST_ASSERT_EQUAL_UINT8(8u, f.dlc);
-    static const uint8_t EIGHT[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    static const embed_u8 EIGHT[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     DevicenetV.build_explicit_args.out = &f;
     DevicenetV.build_explicit_args.group = DEVICENET_GROUP_2;
     DevicenetV.build_explicit_args.msg_id = 4;
@@ -434,12 +434,12 @@ void test_single_frame_explicit_message(void)
     DevicenetV.build_explicit_args.group = DEVICENET_GROUP_2;
     DevicenetV.build_explicit_args.msg_id = 4;
     DevicenetV.build_explicit_args.mac_id = 5;
-    DevicenetV.build_explicit_args.body = NULL;
+    DevicenetV.build_explicit_args.body = EMBED_NULL;
     DevicenetV.build_explicit_args.body_len = 0;
     Devicenet.build_explicit(devicenet_work);
     TEST_ASSERT_TRUE(DevicenetV.ok);
     TEST_ASSERT_EQUAL_UINT8(1u, f.dlc);
-    DevicenetV.build_explicit_args.out = NULL;
+    DevicenetV.build_explicit_args.out = EMBED_NULL;
     DevicenetV.build_explicit_args.group = DEVICENET_GROUP_2;
     DevicenetV.build_explicit_args.msg_id = 4;
     DevicenetV.build_explicit_args.mac_id = 5;
@@ -451,7 +451,7 @@ void test_single_frame_explicit_message(void)
     DevicenetV.build_explicit_args.group = DEVICENET_GROUP_2;
     DevicenetV.build_explicit_args.msg_id = 4;
     DevicenetV.build_explicit_args.mac_id = 5;
-    DevicenetV.build_explicit_args.body = NULL;
+    DevicenetV.build_explicit_args.body = EMBED_NULL;
     DevicenetV.build_explicit_args.body_len = 3;
     Devicenet.build_explicit(devicenet_work);
     TEST_ASSERT_FALSE(DevicenetV.ok);
@@ -469,7 +469,7 @@ void test_single_frame_explicit_message(void)
 // octets are what cap the payload at 6 and not 7.
 void test_fragment_frame_layout(void)
 {
-    static const uint8_t SIX[6] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+    static const embed_u8 SIX[6] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
     CanFrame f;
     DevicenetV.build_fragment_args.out = &f;
     DevicenetV.build_fragment_args.group = DEVICENET_GROUP_2;
@@ -503,7 +503,7 @@ void test_fragment_frame_layout(void)
     TEST_ASSERT_EQUAL_HEX8(0x85u, f.data[0]); // FRAG set, XID clear
     TEST_ASSERT_EQUAL_HEX8(0x83u, f.data[1]); // LAST, count 3
 
-    static const uint8_t SEVEN[7] = {1, 2, 3, 4, 5, 6, 7};
+    static const embed_u8 SEVEN[7] = {1, 2, 3, 4, 5, 6, 7};
     DevicenetV.build_fragment_args.out = &f;
     DevicenetV.build_fragment_args.group = DEVICENET_GROUP_2;
     DevicenetV.build_fragment_args.msg_id = 4;
@@ -544,11 +544,11 @@ void test_fragment_frame_layout(void)
     DevicenetV.build_fragment_args.xid = EMBED_FALSE;
     DevicenetV.build_fragment_args.frag_type = DEVICENET_FRAG_FIRST;
     DevicenetV.build_fragment_args.frag_count = 0;
-    DevicenetV.build_fragment_args.data = NULL;
+    DevicenetV.build_fragment_args.data = EMBED_NULL;
     DevicenetV.build_fragment_args.data_len = 4;
     Devicenet.build_fragment(devicenet_work);
     TEST_ASSERT_FALSE(DevicenetV.ok);
-    DevicenetV.build_fragment_args.out = NULL;
+    DevicenetV.build_fragment_args.out = EMBED_NULL;
     DevicenetV.build_fragment_args.group = DEVICENET_GROUP_2;
     DevicenetV.build_fragment_args.msg_id = 4;
     DevicenetV.build_fragment_args.mac_id = 5;
@@ -576,7 +576,7 @@ void test_fragment_frame_layout(void)
 // octet.
 void test_unfragmented_message_completes_immediately(void)
 {
-    static const uint8_t BODY[5] = {0x05, 0x0E, 0x02, 0x20, 0x01}; // header octet + 4 body octets
+    static const embed_u8 BODY[5] = {0x05, 0x0E, 0x02, 0x20, 0x01}; // header octet + 4 body octets
     DeviceNetFragRx rx;
     DevicenetV.frag_reset_args.rx = &rx;
     Devicenet.frag_reset(devicenet_work);
@@ -589,7 +589,7 @@ void test_unfragmented_message_completes_immediately(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(BODY + 1, rx.buf, 4);
 
     // A header octet alone is a complete, empty message.
-    static const uint8_t BARE[1] = {0x05};
+    static const embed_u8 BARE[1] = {0x05};
     DevicenetV.frag_feed_args.rx = &rx;
     DevicenetV.frag_feed_args.body = BARE;
     DevicenetV.frag_feed_args.body_len = 1;
@@ -603,16 +603,16 @@ void test_unfragmented_message_completes_immediately(void)
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_IGNORED, DevicenetV.frag);
     DevicenetV.frag_feed_args.rx = &rx;
-    DevicenetV.frag_feed_args.body = NULL;
+    DevicenetV.frag_feed_args.body = EMBED_NULL;
     DevicenetV.frag_feed_args.body_len = 5;
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_IGNORED, DevicenetV.frag);
-    DevicenetV.frag_feed_args.rx = NULL;
+    DevicenetV.frag_feed_args.rx = EMBED_NULL;
     DevicenetV.frag_feed_args.body = BODY;
     DevicenetV.frag_feed_args.body_len = 5;
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_IGNORED, DevicenetV.frag);
-    DevicenetV.frag_reset_args.rx = NULL;
+    DevicenetV.frag_reset_args.rx = EMBED_NULL;
     Devicenet.frag_reset(devicenet_work); // must not fault
 }
 
@@ -621,7 +621,8 @@ void test_unfragmented_message_completes_immediately(void)
 // reassembler must rejoin.
 void test_fragmented_message_reassembly(void)
 {
-    static const uint8_t SRC[14] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D};
+    static const embed_u8 SRC[14] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06,
+                                     0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D};
     CanFrame f;
     DeviceNetFragRx rx;
     DevicenetV.frag_reset_args.rx = &rx;
@@ -689,10 +690,10 @@ void test_fragmented_message_reassembly(void)
 // each handled without letting the wrong octets into the reassembled body.
 void test_reassembly_refusals(void)
 {
-    static const uint8_t FIRST[8] = {0x85, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
-    static const uint8_t MIDDLE_1[8] = {0x85, 0x41, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC};
-    static const uint8_t MIDDLE_2[4] = {0x85, 0x42, 0xDD, 0xEE};
-    static const uint8_t LAST_2[4] = {0x85, 0x82, 0xDD, 0xEE};
+    static const embed_u8 FIRST[8] = {0x85, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+    static const embed_u8 MIDDLE_1[8] = {0x85, 0x41, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC};
+    static const embed_u8 MIDDLE_2[4] = {0x85, 0x42, 0xDD, 0xEE};
+    static const embed_u8 LAST_2[4] = {0x85, 0x82, 0xDD, 0xEE};
     DeviceNetFragRx rx;
 
     // A middle fragment with no first one is an error.
@@ -731,7 +732,7 @@ void test_reassembly_refusals(void)
     TEST_ASSERT_EQUAL_UINT16(0u, rx.len);
 
     // FRAG set with no fragmentation octet at all.
-    static const uint8_t STUB[1] = {0x85};
+    static const embed_u8 STUB[1] = {0x85};
     DevicenetV.frag_reset_args.rx = &rx;
     Devicenet.frag_reset(devicenet_work);
     DevicenetV.frag_feed_args.rx = &rx;
@@ -741,7 +742,7 @@ void test_reassembly_refusals(void)
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_ERR, DevicenetV.frag);
 
     // An acknowledge fragment is flow control and contributes no data.
-    static const uint8_t ACK[2] = {0x85, 0xC1};
+    static const embed_u8 ACK[2] = {0x85, 0xC1};
     DevicenetV.frag_reset_args.rx = &rx;
     Devicenet.frag_reset(devicenet_work);
     DevicenetV.frag_feed_args.rx = &rx;
@@ -768,9 +769,9 @@ void test_reassembly_refusals(void)
 // is discarded and not prefixed onto the new body.
 void test_a_new_first_fragment_restarts_the_message(void)
 {
-    static const uint8_t FIRST[8] = {0x85, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
-    static const uint8_t FIRST_AGAIN[4] = {0x85, 0x00, 0xAA, 0xBB};
-    static const uint8_t LAST_1[4] = {0x85, 0x81, 0xCC, 0xDD};
+    static const embed_u8 FIRST[8] = {0x85, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+    static const embed_u8 FIRST_AGAIN[4] = {0x85, 0x00, 0xAA, 0xBB};
+    static const embed_u8 LAST_1[4] = {0x85, 0x81, 0xCC, 0xDD};
     DeviceNetFragRx rx;
 
     DevicenetV.frag_reset_args.rx = &rx;
@@ -795,7 +796,7 @@ void test_a_new_first_fragment_restarts_the_message(void)
     DevicenetV.frag_feed_args.body_len = sizeof(LAST_1);
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_COMPLETE, DevicenetV.frag);
-    static const uint8_t WANT[4] = {0xAA, 0xBB, 0xCC, 0xDD};
+    static const embed_u8 WANT[4] = {0xAA, 0xBB, 0xCC, 0xDD};
     TEST_ASSERT_EQUAL_UINT16(4u, rx.len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, rx.buf, 4);
 }
@@ -803,9 +804,9 @@ void test_a_new_first_fragment_restarts_the_message(void)
 // The count is modulo 64. Thus a long message wraps 63 -> 0 and not stalling.
 void test_fragment_count_wraps_at_sixty_four(void)
 {
-    static const uint8_t FIRST_63[4] = {0x85, 0x3F, 0x11, 0x22}; // FIRST with count 63
-    static const uint8_t MIDDLE_0[4] = {0x85, 0x40, 0x33, 0x44}; // MIDDLE with count 0
-    static const uint8_t LAST_1[4] = {0x85, 0x81, 0x55, 0x66};
+    static const embed_u8 FIRST_63[4] = {0x85, 0x3F, 0x11, 0x22}; // FIRST with count 63
+    static const embed_u8 MIDDLE_0[4] = {0x85, 0x40, 0x33, 0x44}; // MIDDLE with count 0
+    static const embed_u8 LAST_1[4] = {0x85, 0x81, 0x55, 0x66};
     DeviceNetFragRx rx;
     DevicenetV.frag_reset_args.rx = &rx;
     Devicenet.frag_reset(devicenet_work);
@@ -827,12 +828,12 @@ void test_fragment_count_wraps_at_sixty_four(void)
     DevicenetV.frag_feed_args.body_len = sizeof(LAST_1);
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_COMPLETE, DevicenetV.frag);
-    static const uint8_t WANT[6] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+    static const embed_u8 WANT[6] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
     TEST_ASSERT_EQUAL_UINT16(6u, rx.len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, rx.buf, 6);
 }
 
-static DeviceNetFragResult feed(DeviceNetFragRx *rx, const uint8_t *body, uint8_t len)
+static DeviceNetFragResult feed(DeviceNetFragRx *rx, const embed_u8 *body, embed_u8 len)
 {
     DevicenetV.frag_feed_args.rx = rx;
     DevicenetV.frag_feed_args.body = body;
@@ -844,8 +845,8 @@ static DeviceNetFragResult feed(DeviceNetFragRx *rx, const uint8_t *body, uint8_
 // A message that fills the buffer is whole. One more octet ends the reassembly, in a middle and in a last fragment.
 void test_a_message_past_the_buffer_is_refused(void)
 {
-    static const uint8_t TYPES[2] = {DEVICENET_FRAG_MIDDLE, DEVICENET_FRAG_LAST};
-    static uint8_t body[2u + UINT8_MAX - 2u];
+    static const embed_u8 TYPES[2] = {DEVICENET_FRAG_MIDDLE, DEVICENET_FRAG_LAST};
+    static embed_u8 body[2u + 0xFFu - 2u];
     for (embed_word i = 0u; i < 2u; i++)
     {
         for (embed_word extra = 0u; extra < 2u; extra++)
@@ -855,28 +856,28 @@ void test_a_message_past_the_buffer_is_refused(void)
             body[1] = DEVICENET_FRAG_FIRST;
             TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_STARTED, feed(&rx, body, 2u));
             embed_word left = PROTOCORE_DEVICENET_MSG_MAX;
-            uint8_t count = 1u;
+            embed_u8 count = 1u;
             while (left > 200u)
             {
-                body[1] = (uint8_t)(DEVICENET_FRAG_MIDDLE | (count++ & DEVICENET_FRAG_COUNT_MASK));
+                body[1] = (embed_u8)(DEVICENET_FRAG_MIDDLE | (count++ & DEVICENET_FRAG_COUNT_MASK));
                 TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_PROGRESS, feed(&rx, body, 102u));
                 left -= 100u;
             }
-            body[1] = (uint8_t)(TYPES[i] | (count & DEVICENET_FRAG_COUNT_MASK));
+            body[1] = (embed_u8)(TYPES[i] | (count & DEVICENET_FRAG_COUNT_MASK));
             const DeviceNetFragResult whole = i == 0u ? DEVICENET_FRAG_PROGRESS : DEVICENET_FRAG_COMPLETE;
             TEST_ASSERT_EQUAL_INT(extra == 0u ? whole : DEVICENET_FRAG_ERR,
-                                  feed(&rx, body, (uint8_t)(2u + left + extra)));
+                                  feed(&rx, body, (embed_u8)(2u + left + extra)));
             TEST_ASSERT_EQUAL_UINT16(extra == 0u ? PROTOCORE_DEVICENET_MSG_MAX : 0u, rx.len);
         }
     }
 }
 
-// A fragment can have no data. A last fragment out of sequence ends the reassembly, and a reset takes no NULL.
+// A fragment can have no data. A last fragment out of sequence ends the reassembly, and a reset takes no EMBED_NULL.
 void test_empty_fragments_and_a_last_one_out_of_sequence(void)
 {
-    static const uint8_t FIRST[2] = {DEVICENET_HDR_FRAG, DEVICENET_FRAG_FIRST};
-    static const uint8_t MIDDLE[2] = {DEVICENET_HDR_FRAG, DEVICENET_FRAG_MIDDLE | 1u};
-    static const uint8_t LAST[2] = {DEVICENET_HDR_FRAG, DEVICENET_FRAG_LAST | 2u};
+    static const embed_u8 FIRST[2] = {DEVICENET_HDR_FRAG, DEVICENET_FRAG_FIRST};
+    static const embed_u8 MIDDLE[2] = {DEVICENET_HDR_FRAG, DEVICENET_FRAG_MIDDLE | 1u};
+    static const embed_u8 LAST[2] = {DEVICENET_HDR_FRAG, DEVICENET_FRAG_LAST | 2u};
     DeviceNetFragRx rx = {0};
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_STARTED, feed(&rx, FIRST, sizeof(FIRST)));
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_PROGRESS, feed(&rx, MIDDLE, sizeof(MIDDLE)));
@@ -885,14 +886,14 @@ void test_empty_fragments_and_a_last_one_out_of_sequence(void)
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_STARTED, feed(&rx, FIRST, sizeof(FIRST)));
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_ERR, feed(&rx, LAST, sizeof(LAST)));
     TEST_ASSERT_FALSE(rx.active);
-    DevicenetV.frag_reset_args.rx = NULL;
+    DevicenetV.frag_reset_args.rx = EMBED_NULL;
     Devicenet.frag_reset(devicenet_work);
 }
 
 // Each operand of a fragment out of its range gives no frame.
 void test_each_operand_of_a_fragment_out_of_range(void)
 {
-    static const uint8_t DATA[7] = {0};
+    static const embed_u8 DATA[7] = {0};
     CanFrame f;
     DevicenetV.build_fragment_args.out = &f;
     DevicenetV.build_fragment_args.group = DEVICENET_GROUP_2;
@@ -901,7 +902,7 @@ void test_each_operand_of_a_fragment_out_of_range(void)
     DevicenetV.build_fragment_args.xid = EMBED_FALSE;
     DevicenetV.build_fragment_args.frag_type = DEVICENET_FRAG_FIRST;
     DevicenetV.build_fragment_args.frag_count = 0u;
-    DevicenetV.build_fragment_args.data = NULL;
+    DevicenetV.build_fragment_args.data = EMBED_NULL;
     DevicenetV.build_fragment_args.data_len = 0u;
     Devicenet.build_fragment(devicenet_work);
     TEST_ASSERT_TRUE(DevicenetV.ok);
@@ -925,7 +926,7 @@ void test_each_operand_of_a_fragment_out_of_range(void)
     DevicenetV.build_fragment_args.mac_id = 64u;
     Devicenet.build_fragment(devicenet_work);
     TEST_ASSERT_FALSE(DevicenetV.ok);
-    DevicenetV.build_fragment_args.out = NULL;
+    DevicenetV.build_fragment_args.out = EMBED_NULL;
     Devicenet.build_fragment(devicenet_work);
     TEST_ASSERT_FALSE(DevicenetV.ok);
 }

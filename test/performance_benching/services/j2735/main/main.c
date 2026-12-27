@@ -40,9 +40,9 @@ void dbench_run(void)
 
     // --- SPaT: the 3-state MovementState list from test_spat_roundtrip. ---
     J2735MovementState spat[3];
-    spat[0] = (J2735MovementState){1, (uint8_t)J2735_PHASE_PROTECTED_MOVEMENT_ALLOWED, 100, 250};
-    spat[1] = (J2735MovementState){2, (uint8_t)J2735_PHASE_STOP_AND_REMAIN, 0, 36000};
-    spat[2] = (J2735MovementState){17, (uint8_t)J2735_PHASE_PERMISSIVE_CLEARANCE, 300, 320};
+    spat[0] = (J2735MovementState){1, (embed_u8)J2735_PHASE_PROTECTED_MOVEMENT_ALLOWED, 100, 250};
+    spat[1] = (J2735MovementState){2, (embed_u8)J2735_PHASE_STOP_AND_REMAIN, 0, 36000};
+    spat[2] = (J2735MovementState){17, (embed_u8)J2735_PHASE_PERMISSIVE_CLEARANCE, 300, 320};
 
     // --- MAP: the 3-lane intersection from test_map_roundtrip. ---
     J2735MapIntersection isect = {12345, 40000, 55000};
@@ -52,14 +52,14 @@ void dbench_run(void)
     lanes[2] = (J2735Lane){9, EMBED_TRUE, 0, 0};
 
     // Pre-encode each block once so the decode benches read a real, spec-conformant octet stream.
-    static uint8_t bsm_buf[64];
-    static uint8_t spat_buf[64];
-    static uint8_t map_buf[64];
+    static embed_u8 bsm_buf[64];
+    static embed_u8 spat_buf[64];
+    static embed_u8 map_buf[64];
     embed_word bsm_n = protocore_j2735_bsm_core_encode(&bsm, bsm_buf, sizeof(bsm_buf));
     embed_word spat_n = protocore_j2735_spat_encode(spat, 3, spat_buf, sizeof(spat_buf));
     embed_word map_n = protocore_j2735_map_encode(&isect, lanes, 3, map_buf, sizeof(map_buf));
 
-    static uint8_t out[64];
+    static embed_u8 out[64];
 
     for (;;)
     {

@@ -33,8 +33,8 @@ EMBED_BEGIN_DECLS
 // ---------------------------------------------------------------------------
 
 // The SPIs go in first in header order, then the address octets, then the port big endian.
-static embed_word natd_input(uint8_t *buf, const uint8_t *init_spi, const uint8_t *resp_spi, const uint8_t *ip,
-                             embed_word ip_len, uint16_t port)
+static embed_word natd_input(embed_u8 *buf, const embed_u8 *init_spi, const embed_u8 *resp_spi, const embed_u8 *ip,
+                             embed_word ip_len, embed_u16 port)
 {
     if (!init_spi || !resp_spi || !ip || (ip_len != 4 && ip_len != 16))
     {
@@ -47,27 +47,27 @@ static embed_word natd_input(uint8_t *buf, const uint8_t *init_spi, const uint8_
     n += PROTOCORE_IKE_SPI_LEN;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + n, .src = ip, .bytes = ip_len);
     n += ip_len;
-    buf[n++] = (uint8_t)(port >> 8);
-    buf[n++] = (uint8_t)port;
+    buf[n++] = (embed_u8)(port >> 8);
+    buf[n++] = (embed_u8)port;
     return n;
 }
 
-static embed_word natd_hash(const uint8_t *init_spi, const uint8_t *resp_spi, const uint8_t *ip, embed_word ip_len,
-                            uint16_t port, uint8_t *out)
+static embed_word natd_hash(const embed_u8 *init_spi, const embed_u8 *resp_spi, const embed_u8 *ip, embed_word ip_len,
+                            embed_u16 port, embed_u8 *out)
 {
     if (!out)
     {
         return 0;
     }
-    uint8_t in[PROTOCORE_NATD_INPUT_MAX];
+    embed_u8 in[PROTOCORE_NATD_INPUT_MAX];
     embed_word n = natd_input(in, init_spi, resp_spi, ip, ip_len, port);
     if (n == 0)
     {
         return 0;
     }
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg,
-                             .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_SHA1_WORK_BYTES,
-                                                                                             protocore_secure_owner()),
+                             .buf = (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_SHA1_WORK_BYTES,
+                                                                                              protocore_secure_owner()),
                              .cap = IDEMIP_SHA1_WORK_BYTES);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = w))
     {
@@ -82,7 +82,7 @@ static embed_word natd_hash(const uint8_t *init_spi, const uint8_t *resp_spi, co
 }
 
 // A detection payload is a Notify with Protocol ID and SPI Size zero (RFC 7296 sec 3.10).
-static embed_word natd_notify_build(const uint8_t *work, uint16_t notify_type, const uint8_t *hash)
+static embed_word natd_notify_build(const embed_u8 *work, embed_u16 notify_type, const embed_u8 *hash)
 {
     IkeV.out.buf = IkeNattV.out.buf;
     IkeV.out.cap = IkeNattV.out.cap;
@@ -90,7 +90,7 @@ static embed_word natd_notify_build(const uint8_t *work, uint16_t notify_type, c
     IkeV.pl.data = hash;
     IkeV.pl.data_len = PROTOCORE_IKE_NATD_HASH_LEN;
     IkeV.prop.protocol_id = IKE_PROTO_NONE;
-    IkeV.prop.spi = NULL;
+    IkeV.prop.spi = EMBED_NULL;
     IkeV.prop.spi_size = 0;
     IkeV.notify.notify_type = notify_type;
     Ike.notify_build(work);
@@ -104,7 +104,7 @@ static embed_bool natd_match(void)
     {
         return EMBED_FALSE;
     }
-    uint8_t expect[PROTOCORE_IKE_NATD_HASH_LEN];
+    embed_u8 expect[PROTOCORE_IKE_NATD_HASH_LEN];
     if (natd_hash(IkeNattV.spi.init_spi, IkeNattV.spi.resp_spi, IkeNattV.addr.ip, IkeNattV.addr.ip_len,
                   IkeNattV.addr.port, expect) == 0)
     {
@@ -114,7 +114,7 @@ static embed_bool natd_match(void)
                       .bytes = PROTOCORE_IKE_NATD_HASH_LEN) == 0;
 }
 
-void protocore_ike_natt_hash(const uint8_t *work)
+void protocore_ike_natt_hash(const embed_u8 *work)
 {
     (void)work;
     IkeNattV.n = natd_hash(IkeNattV.spi.init_spi, IkeNattV.spi.resp_spi, IkeNattV.addr.ip, IkeNattV.addr.ip_len,
@@ -122,9 +122,9 @@ void protocore_ike_natt_hash(const uint8_t *work)
 }
 
 // The digest covers the address and port this packet was sent from (sec 2.23).
-void protocore_ike_natt_source_build(const uint8_t *work)
+void protocore_ike_natt_source_build(const embed_u8 *work)
 {
-    uint8_t h[PROTOCORE_IKE_NATD_HASH_LEN];
+    embed_u8 h[PROTOCORE_IKE_NATD_HASH_LEN];
     IkeNattV.n = 0;
     if (natd_hash(IkeNattV.spi.init_spi, IkeNattV.spi.resp_spi, IkeNattV.addr.ip, IkeNattV.addr.ip_len,
                   IkeNattV.addr.port, h) == 0)
@@ -135,9 +135,9 @@ void protocore_ike_natt_source_build(const uint8_t *work)
 }
 
 // The digest covers the address and port this packet was sent to (sec 2.23).
-void protocore_ike_natt_dest_build(const uint8_t *work)
+void protocore_ike_natt_dest_build(const embed_u8 *work)
 {
-    uint8_t h[PROTOCORE_IKE_NATD_HASH_LEN];
+    embed_u8 h[PROTOCORE_IKE_NATD_HASH_LEN];
     IkeNattV.n = 0;
     if (natd_hash(IkeNattV.spi.init_spi, IkeNattV.spi.resp_spi, IkeNattV.addr.ip, IkeNattV.addr.ip_len,
                   IkeNattV.addr.port, h) == 0)
@@ -147,21 +147,21 @@ void protocore_ike_natt_dest_build(const uint8_t *work)
     IkeNattV.n = natd_notify_build(work, PROTOCORE_IKE_N_NAT_DETECTION_DESTINATION_IP, h);
 }
 
-void protocore_ike_natt_match(const uint8_t *work)
+void protocore_ike_natt_match(const embed_u8 *work)
 {
     (void)work;
     IkeNattV.ok = natd_match();
 }
 
 // No match against the source the packet was observed to come from: someone on the route rewrote it.
-void protocore_ike_natt_peer_behind_nat(const uint8_t *work)
+void protocore_ike_natt_peer_behind_nat(const embed_u8 *work)
 {
     (void)work;
     IkeNattV.ok = !natd_match();
 }
 
 // No match against our own address: the peer sent to a translated destination.
-void protocore_ike_natt_self_behind_nat(const uint8_t *work)
+void protocore_ike_natt_self_behind_nat(const embed_u8 *work)
 {
     (void)work;
     IkeNattV.ok = !natd_match();
@@ -171,7 +171,7 @@ void protocore_ike_natt_self_behind_nat(const uint8_t *work)
 // UDP encapsulation demux on port 4500 (RFC 3948 sec 2)
 // ---------------------------------------------------------------------------
 
-void protocore_ike_natt_is_keepalive(const uint8_t *work)
+void protocore_ike_natt_is_keepalive(const embed_u8 *work)
 {
     (void)work;
     IkeNattV.ok = IkeNattV.pkt.p && IkeNattV.pkt.len == 1 && IkeNattV.pkt.p[0] == PROTOCORE_NATT_KEEPALIVE_BYTE;
@@ -179,10 +179,10 @@ void protocore_ike_natt_is_keepalive(const uint8_t *work)
 
 // The Non-ESP Marker is four zero octets aligned with the ESP SPI, and that SPI is never zero
 // (RFC 3948 sec 2.1, sec 2.2). Thus a leading zero word means the datagram carries IKE.
-void protocore_ike_natt_is_ike(const uint8_t *work)
+void protocore_ike_natt_is_ike(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *p = IkeNattV.pkt.p;
+    const embed_u8 *p = IkeNattV.pkt.p;
     IkeNattV.ok = EMBED_FALSE;
     if (!p || IkeNattV.pkt.len < PROTOCORE_NATT_NON_ESP_MARKER_LEN)
     {

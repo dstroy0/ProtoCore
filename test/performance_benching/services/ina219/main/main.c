@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the INA219 current/power codec (server/peripherals/ina219): decoding the
@@ -24,13 +24,13 @@
 void dbench_run(void)
 {
     // The bytes of the module, taken once. Every entry below gets them.
-    uint8_t *w = protocore_ina219_span();
+    embed_u8 *w = protocore_ina219_span();
 
     for (;;)
     {
         DBENCH_BANNER("ina219");
-        volatile int32_t sink32 = 0;
-        volatile uint16_t sink16 = 0;
+        volatile embed_i32 sink32 = 0;
+        volatile embed_u16 sink16 = 0;
 
         // The bench sets the arguments outside the timed expression and calls the entry inside it. Thus the time is the
         // time of one call, and not of the work before it.
@@ -39,18 +39,18 @@ void dbench_run(void)
         Ina219V.bus_mv_args.raw = 0x19C8;
         DBENCH_OP("Ina219.bus_mv", 200000, (Ina219.bus_mv(w), sink32 += Ina219V.value));
         // Shunt voltage: signed raw 320 -> 3200 uV (LSB 10 uV).
-        Ina219V.shunt_uv_args.raw = (int16_t)320;
+        Ina219V.shunt_uv_args.raw = (embed_i16)320;
         DBENCH_OP("Ina219.shunt_uv", 200000, (Ina219.shunt_uv(w), sink32 += Ina219V.value));
         // Calibration register: 100 uA/bit LSB, 100 mohm shunt -> 4096 (32-bit divide, clamped to 16 bits).
         Ina219V.calibration_args.current_lsb_ua = 100;
         Ina219V.calibration_args.shunt_mohm = 100;
         DBENCH_OP("Ina219.calibration", 200000, (Ina219.calibration(w), sink16 += Ina219V.cal));
         // Current scale: raw 1000 * 100 uA/bit -> 100000 uA (100 mA), 64-bit intermediate.
-        Ina219V.current_ua_args.raw = (int16_t)1000;
+        Ina219V.current_ua_args.raw = (embed_i16)1000;
         Ina219V.current_ua_args.current_lsb_ua = 100;
         DBENCH_OP("Ina219.current_ua", 200000, (Ina219.current_ua(w), sink32 += Ina219V.value));
         // Power scale: raw 500 * 20 * 100 uA/bit -> 1000000 uW (1 W), 64-bit intermediate.
-        Ina219V.power_uw_args.raw = (int16_t)500;
+        Ina219V.power_uw_args.raw = (embed_i16)500;
         Ina219V.power_uw_args.current_lsb_ua = 100;
         DBENCH_OP("Ina219.power_uw", 200000, (Ina219.power_uw(w), sink32 += Ina219V.value));
 

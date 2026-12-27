@@ -27,7 +27,7 @@
 
 // The dotted quad as protocore_net_*_ip() returns it: network byte order in a u32 (RFC 791 app. B),
 // first octet in the low byte. Assembled here so the expected value is the test's own.
-#define IP4(a, b, c, d) (((uint32_t)(d) << 24) | ((uint32_t)(c) << 16) | ((uint32_t)(b) << 8) | (uint32_t)(a))
+#define IP4(a, b, c, d) (((embed_u32)(d) << 24) | ((embed_u32)(c) << 16) | ((embed_u32)(b) << 8) | (embed_u32)(a))
 
 // RFC 5737 TEST-NET-1: the documentation range the backend answers from.
 #define STA_IP IP4(192, 0, 2, 10)
@@ -48,13 +48,13 @@ static protocore_if_kind egress(void)
     return PhysicalV.if_kind;
 }
 
-static uint32_t egress_ip(void)
+static embed_u32 egress_ip(void)
 {
     Physical.egress_ip(protocore_physical_span());
     return PhysicalV.u32;
 }
 
-static uint8_t channel(void)
+static embed_u8 channel(void)
 {
     Physical.wifi_channel(protocore_physical_span());
     return PhysicalV.u8;
@@ -109,8 +109,8 @@ void test_a_no_link_reports_no_route(void)
     TEST_ASSERT_EQUAL_UINT8(0, channel());
 
     // No route means no egress address, even before any interface has one of its own.
-    uint8_t mac[6];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (mac), .val = (uint8_t)(0xFF), .bytes = (sizeof(mac)));
+    embed_u8 mac[6];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (mac), .val = (embed_u8)(0xFF), .bytes = (sizeof(mac)));
     PhysicalV.read.mac = mac;
     Physical.egress_mac(protocore_physical_span());
     TEST_ASSERT_FALSE(PhysicalV.ok);
@@ -135,7 +135,7 @@ void test_b_station_bring_up_is_live(void)
     TEST_ASSERT_TRUE(PhysicalV.i8 < 0);
 
     // IEEE 802.11 channel numbering: an associated station sits on a valid channel, never 0.
-    uint8_t ch = channel();
+    embed_u8 ch = channel();
     TEST_ASSERT_TRUE(ch >= 1u && ch <= 14u);
 }
 
@@ -143,7 +143,7 @@ void test_b_station_bring_up_is_live(void)
 void test_c_ssid_reads_back(void)
 {
     char out[64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0x7F), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0x7F), .bytes = (sizeof(out)));
 
     embed_word n = read_ssid(out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("protocore-net"), .cap = MMGR_CARCER_MAX),
@@ -156,14 +156,14 @@ void test_c_ssid_reads_back(void)
 void test_d_ssid_truncates_to_the_callers_cap(void)
 {
     char small[6];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)(0x7F), .bytes = (sizeof(small)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)(0x7F), .bytes = (sizeof(small)));
 
     embed_word n = read_ssid(small, sizeof(small));
     TEST_ASSERT_EQUAL_size_t(sizeof(small) - 1u, n);
     TEST_ASSERT_EQUAL_CHAR('\0', small[n]);
     TEST_ASSERT_EQUAL_MEMORY("proto", small, 5);
 
-    TEST_ASSERT_EQUAL_size_t(0, read_ssid(NULL, sizeof(small)));
+    TEST_ASSERT_EQUAL_size_t(0, read_ssid(EMBED_NULL, sizeof(small)));
 
     char untouched[4];
     untouched[0] = 'y';
@@ -192,8 +192,8 @@ void test_e_ssid_is_capped_at_the_802_11_limit(void)
 // address that no IEEE OUI backs is locally administered unicast: U/L set, I/G clear.
 void test_f_station_mac_is_locally_administered_unicast(void)
 {
-    uint8_t mac[6];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (mac), .val = (uint8_t)(0), .bytes = (sizeof(mac)));
+    embed_u8 mac[6];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (mac), .val = (embed_u8)(0), .bytes = (sizeof(mac)));
 
     PhysicalV.read.mac = mac;
     Physical.wifi_mac(protocore_physical_span());
@@ -201,7 +201,7 @@ void test_f_station_mac_is_locally_administered_unicast(void)
     TEST_ASSERT_EQUAL_HEX8(0x02, mac[0] & 0x02u);
     TEST_ASSERT_EQUAL_HEX8(0x00, mac[0] & 0x01u);
 
-    PhysicalV.read.mac = NULL;
+    PhysicalV.read.mac = EMBED_NULL;
     Physical.wifi_mac(protocore_physical_span());
     TEST_ASSERT_FALSE(PhysicalV.ok);
 }
@@ -249,10 +249,10 @@ void test_h_wired_wins_the_route(void)
 // locally administered unicast (RFC 7042 sec 2.1).
 void test_i_egress_mac_tracks_the_route(void)
 {
-    uint8_t sta[6];
-    uint8_t out[6];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sta), .val = (uint8_t)(0), .bytes = (sizeof(sta)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof(out)));
+    embed_u8 sta[6];
+    embed_u8 out[6];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sta), .val = (embed_u8)(0), .bytes = (sizeof(sta)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
 
     PhysicalV.read.mac = sta;
     Physical.wifi_mac(protocore_physical_span());
@@ -274,7 +274,7 @@ void test_i_egress_mac_tracks_the_route(void)
 void test_j_ipv6_global_address(void)
 {
     protocore_ip addr;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&addr), .val = (uint8_t)(0), .bytes = (sizeof(addr)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&addr), .val = (embed_u8)(0), .bytes = (sizeof(addr)));
 
     Physical.ip6_ready(protocore_physical_span());
     TEST_ASSERT_FALSE(PhysicalV.ok); // ready() is not init()
@@ -298,7 +298,7 @@ void test_j_ipv6_global_address(void)
     // RFC 4291 sec 2.5.6 puts link-local in fe80::/10, which a global address must not be.
     TEST_ASSERT_FALSE(addr.bytes[0] == 0xFEu && (addr.bytes[1] & 0xC0u) == 0x80u);
 
-    PhysicalV.read.ip6 = NULL;
+    PhysicalV.read.ip6 = EMBED_NULL;
     Physical.ip6_global(protocore_physical_span());
     TEST_ASSERT_FALSE(PhysicalV.ok);
 }
@@ -341,12 +341,12 @@ void test_l_busy_hold_refcount_gates_doze(void)
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_PHY_PS_NONE, ps_mode());
 
     Radio.busy_release(protocore_radio_power_span());
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)PROTOCORE_RADIO_WIFI_PS, ps_mode());
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)PROTOCORE_RADIO_WIFI_PS, ps_mode());
 
     // An unbalanced release cannot drive the count negative or change the mode again.
     protocore_phy_ps before = ps_mode();
     Radio.busy_release(protocore_radio_power_span());
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)before, ps_mode());
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)before, ps_mode());
 }
 
 // power() applies the configured mode directly.
@@ -354,10 +354,10 @@ void test_m_power_applies_the_configured_mode(void)
 {
     TEST_ASSERT_TRUE(ps_set(PROTOCORE_PHY_PS_MIN_MODEM));
     Radio.power(protocore_radio_power_span());
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)PROTOCORE_RADIO_WIFI_PS, ps_mode());
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)PROTOCORE_RADIO_WIFI_PS, ps_mode());
 }
 
-static void on_frame(const uint8_t *frame, uint16_t len, int8_t rssi, uint8_t ch)
+static void on_frame(const embed_u8 *frame, embed_u16 len, embed_i8 rssi, embed_u8 ch)
 {
     (void)frame;
     (void)len;
@@ -369,7 +369,7 @@ static void on_frame(const uint8_t *frame, uint16_t len, int8_t rssi, uint8_t ch
 // deliver its frames.
 void test_n_monitor_mode_tunes_and_refuses_a_null_sink(void)
 {
-    TEST_ASSERT_FALSE(protocore_phy_monitor_begin(6, NULL));
+    TEST_ASSERT_FALSE(protocore_phy_monitor_begin(6, EMBED_NULL));
 
     TEST_ASSERT_TRUE(protocore_phy_monitor_begin(6, on_frame));
     TEST_ASSERT_EQUAL_UINT8(6, channel());

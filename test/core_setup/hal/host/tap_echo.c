@@ -61,28 +61,28 @@
  */
 typedef struct
 {
-    protocore_pcb *pcb; ///< the control block, NULL while the entry is free
+    protocore_pcb *pcb; ///< the control block, EMBED_NULL while the entry is free
     embed_bool fin;     ///< the peer sent its FIN, and the service closes when the ring is empty
     mmgr_ring ring;     ///< the octets on their way back
-    uint8_t octets[RX_BUF_SIZE];
+    embed_u8 octets[RX_BUF_SIZE];
 } TapEchoConn;
 
 // The connections. The program runs for its whole life, and so nothing else holds them.
 static TapEchoConn s_echo[TAP_ECHO_CONNS];
 
 // The octets of one write. The pass runs one callback at a time, and so one copy serves each connection.
-static uint8_t s_echo_chunk[TAP_ECHO_CHUNK];
+static embed_u8 s_echo_chunk[TAP_ECHO_CHUNK];
 
 // Writes @p text to the output of the program.
 static void tap_echo_say(const char *text)
 {
     const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     // Explicit cast narrows the length, which the cap of 256 holds within 32 bits
-    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (uint32_t)len);
+    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (embed_u32)len);
 }
 
 // The milliseconds of the monotonic clock of the host, modulo 2^32.
-static uint32_t tap_echo_now_ms(void)
+static embed_u32 tap_echo_now_ms(void)
 {
     return protocore_platform_monotonic_ms();
 }
@@ -97,7 +97,7 @@ static void tap_echo_gap(void)
 static void tap_echo_close(TapEchoConn *c)
 {
     protocore_net_close(c->pcb);
-    c->pcb = NULL;
+    c->pcb = EMBED_NULL;
 }
 
 // Writes the octets of the ring that the send storage takes, and opens the window by each octet that it wrote. After
@@ -107,7 +107,7 @@ static void tap_echo_flush(TapEchoConn *c)
     for (;;)
     {
         embed_word take = EMBED_CALL(anularis.available, AnularisCfg, .ring = &c->ring);
-        const uint16_t room = protocore_net_sndbuf(c->pcb);
+        const embed_u16 room = protocore_net_sndbuf(c->pcb);
         if (take > room)
         {
             take = room;
@@ -122,13 +122,13 @@ static void tap_echo_flush(TapEchoConn *c)
         }
         EMBED_CALL(anularis.peek, AnularisCfg, .ring = &c->ring, .dst = s_echo_chunk, .bytes = take);
         // Explicit cast narrows the count, which TAP_ECHO_CHUNK holds below 65536
-        if (protocore_net_write(c->pcb, s_echo_chunk, (uint16_t)take, PROTOCORE_NET_WRITE_COPY) != PROTOCORE_NET_OK)
+        if (protocore_net_write(c->pcb, s_echo_chunk, (embed_u16)take, PROTOCORE_NET_WRITE_COPY) != PROTOCORE_NET_OK)
         {
             break;
         }
         EMBED_CALL(anularis.consume, AnularisCfg, .ring = &c->ring, .bytes = take);
         // Explicit cast narrows the count, which TAP_ECHO_CHUNK holds below 65536
-        protocore_net_recved(c->pcb, (uint16_t)take);
+        protocore_net_recved(c->pcb, (embed_u16)take);
     }
     (void)protocore_net_output(c->pcb);
     if (c->fin && EMBED_CALL(anularis.available, AnularisCfg, .ring = &c->ring) == 0u)
@@ -144,16 +144,16 @@ static protocore_net_err tap_echo_recv(void *arg, protocore_pcb *pcb, protocore_
     (void)pcb;
     (void)err;
     TapEchoConn *const c = (TapEchoConn *)arg;
-    if (p == NULL)
+    if (p == EMBED_NULL)
     {
         c->fin = EMBED_TRUE;
         tap_echo_flush(c);
         return PROTOCORE_NET_OK;
     }
-    for (const protocore_pbuf *q = p; q != NULL; q = q->next)
+    for (const protocore_pbuf *q = p; q != EMBED_NULL; q = q->next)
     {
         // The window holds the octets in flight to what the ring takes. Thus each put fits.
-        (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &c->ring, .src = (const uint8_t *)q->payload,
+        (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &c->ring, .src = (const embed_u8 *)q->payload,
                          .bytes = q->len);
     }
     protocore_net_pbuf_free(p);
@@ -162,12 +162,12 @@ static protocore_net_err tap_echo_recv(void *arg, protocore_pcb *pcb, protocore_
 }
 
 // The peer acknowledged octets. Thus the send storage has room for more of the ring.
-static protocore_net_err tap_echo_sent(void *arg, protocore_pcb *pcb, uint16_t len)
+static protocore_net_err tap_echo_sent(void *arg, protocore_pcb *pcb, embed_u16 len)
 {
     (void)pcb;
     (void)len;
     TapEchoConn *const c = (TapEchoConn *)arg;
-    if (c != NULL && c->pcb != NULL)
+    if (c != EMBED_NULL && c->pcb != EMBED_NULL)
     {
         tap_echo_flush(c);
     }
@@ -179,9 +179,9 @@ static void tap_echo_err(void *arg, protocore_net_err err)
 {
     (void)err;
     TapEchoConn *const c = (TapEchoConn *)arg;
-    if (c != NULL)
+    if (c != EMBED_NULL)
     {
-        c->pcb = NULL;
+        c->pcb = EMBED_NULL;
     }
 }
 
@@ -190,10 +190,10 @@ static protocore_net_err tap_echo_accept(void *arg, protocore_pcb *pcb, protocor
 {
     (void)arg;
     (void)err;
-    for (uint32_t i = 0u; i < TAP_ECHO_CONNS; i++)
+    for (embed_u32 i = 0u; i < TAP_ECHO_CONNS; i++)
     {
         TapEchoConn *const c = &s_echo[i];
-        if (c->pcb == NULL)
+        if (c->pcb == EMBED_NULL)
         {
             c->pcb = pcb;
             c->fin = EMBED_FALSE;
@@ -222,10 +222,10 @@ int main(int argc, char **argv)
     (void)protocore_net_set_addr4(TAP_ECHO_ADDRESS, TAP_ECHO_MASK, 0u);
     protocore_pcb *const listen = protocore_net_new(PROTOCORE_NET_TYPE_V4);
     protocore_pcb *const listener =
-        (listen != NULL && protocore_net_bind(listen, PROTOCORE_NET_ADDR_ANY, TAP_ECHO_PORT) == PROTOCORE_NET_OK)
+        (listen != EMBED_NULL && protocore_net_bind(listen, PROTOCORE_NET_ADDR_ANY, TAP_ECHO_PORT) == PROTOCORE_NET_OK)
             ? protocore_net_listen(listen, 4u)
-            : NULL;
-    if (listener == NULL)
+            : EMBED_NULL;
+    if (listener == EMBED_NULL)
     {
         tap_echo_say("tap_echo: the listener did not open\n");
         return 1;

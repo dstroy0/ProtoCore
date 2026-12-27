@@ -25,17 +25,17 @@ static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 
-void handle_sensor(uint8_t slot_id, HttpReq *req)
+void handle_sensor(embed_u8 slot_id, HttpReq *req)
 {
     char body[96];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"path\":\"") - 1u), "{\"path\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"matched\":\"numeric sensor id\"}") - 1u), "\",\"matched\":\"numeric sensor id\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(req->path))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"path\":\"") - 1u), "{\"path\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\",\"matched\":\"numeric sensor id\"}") - 1u), "\",\"matched\":\"numeric sensor id\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(req->path))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
     send_text(slot_id, 200, "application/json", body);
 }
 
-void handle_png(uint8_t slot_id, HttpReq *req)
+void handle_png(embed_u8 slot_id, HttpReq *req)
 {
     char body[96];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"path\":\"") - 1u), "{\"path\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"matched\":\"png image\"}") - 1u), "\",\"matched\":\"png image\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(req->path))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"path\":\"") - 1u), "{\"path\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\",\"matched\":\"png image\"}") - 1u), "\",\"matched\":\"png image\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(req->path))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
     send_text(slot_id, 200, "application/json", body);
 }
 
@@ -58,7 +58,7 @@ void setup()
     on_regex("/sensor/[0-9]+", HTTP_GET, handle_sensor); // only numeric ids
     on_regex("/img/.+\\.png", HTTP_GET, handle_png);     // only *.png paths
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

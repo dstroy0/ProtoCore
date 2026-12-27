@@ -103,7 +103,7 @@
 // ── Shared: WiFi bring-up + the network egress link (both front ends) ─────────────────────
 
 static int g_analysis_cid = -1;
-static uint32_t g_windows_dropped_total = 0;
+static embed_u32 g_windows_dropped_total = 0;
 
 /** @brief Weak hook: wire this to your VGA's gain-set control (e.g. an AD8331/AD8332) if the
  *         analog front end has one. Fold the applied dB into Y_INCREMENT so the network
@@ -118,7 +118,7 @@ static void wifi_connect()
     WiFi.mode(WIFI_STA);
     WiFi.begin(WIFI_SSID, WIFI_PASS);
     Serial.print("[*] Connecting to WiFi");
-    uint32_t start = millis();
+    embed_u32 start = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - start < 20000)
     {
         delay(250);
@@ -155,8 +155,8 @@ static void wifi_connect()
 // wall_clock_anchor() with it, in place of protocore_ntp_epoch(). For the real precision gain, connect the PPS output
 // of the module to the SAME external GPIO trigger ISR of this firmware (on_trigger_isr). That timestamps the anchor at
 // a hardware edge, and not at a polled epoch tick. Several nodes on one PPS line then agree to within nanoseconds.
-static uint32_t g_wall_clock_anchor_epoch = 0;
-static uint32_t g_wall_clock_anchor_micros = 0;
+static embed_u32 g_wall_clock_anchor_epoch = 0;
+static embed_u32 g_wall_clock_anchor_micros = 0;
 
 static void wall_clock_maybe_anchor()
 {
@@ -164,7 +164,7 @@ static void wall_clock_maybe_anchor()
     {
         return;
     }
-    uint32_t epoch = (uint32_t)protocore_ntp_epoch();
+    embed_u32 epoch = (embed_u32)protocore_ntp_epoch();
     if (epoch != g_wall_clock_anchor_epoch)
     {
         g_wall_clock_anchor_epoch = epoch;
@@ -173,15 +173,15 @@ static void wall_clock_maybe_anchor()
 }
 
 /** @brief Current Unix epoch microseconds, or 0 if no time source is in sync yet. */
-static uint64_t wall_clock_us_now()
+static embed_u64 wall_clock_us_now()
 {
     wall_clock_maybe_anchor();
     if (g_wall_clock_anchor_epoch == 0)
     {
         return 0;
     }
-    uint32_t delta_us = protocore_micros() - g_wall_clock_anchor_micros; // wrap-safe unsigned delta
-    return (uint64_t)g_wall_clock_anchor_epoch * 1000000ULL + delta_us;
+    embed_u32 delta_us = protocore_micros() - g_wall_clock_anchor_micros; // wrap-safe unsigned delta
+    return (embed_u64)g_wall_clock_anchor_epoch * 1000000ULL + delta_us;
 }
 
 static bool ensure_analysis_link()
@@ -205,9 +205,10 @@ static bool ensure_analysis_link()
  *        rate of the front end. Thus the cost counts. Best-effort: a down link drops the window, counted in the
  *        windows_dropped of the next header, and does not block the capture.
  */
-static void send_window(uint8_t frontend, uint32_t trace_id, const uint8_t *samples, uint32_t n_samples,
-                        uint16_t pretrigger_samples, uint8_t sample_bytes, uint8_t channel_count, float x_increment_s,
-                        float sample_rate_hz, float y_increment, float y_origin, uint32_t assembly_ns)
+static void send_window(embed_u8 frontend, embed_u32 trace_id, const embed_u8 *samples, embed_u32 n_samples,
+                        embed_u16 pretrigger_samples, embed_u8 sample_bytes, embed_u8 channel_count,
+                        float x_increment_s, float sample_rate_hz, float y_increment, float y_origin,
+                        embed_u32 assembly_ns)
 {
     if (!ensure_analysis_link())
     {
@@ -216,7 +217,7 @@ static void send_window(uint8_t frontend, uint32_t trace_id, const uint8_t *samp
     }
 
     DaqPacketHeader hdr;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&hdr), .bytes = (sizeof(hdr)), .val = (uint8_t)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&hdr), .bytes = (sizeof(hdr)), .val = (embed_u8)(0));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (hdr.magic), .src = (DAQ_MAGIC), .bytes = (4));
     hdr.version = DAQ_PROTO_VERSION;
     hdr.msg_type = DAQ_MSG_WINDOW;
@@ -233,12 +234,12 @@ static void send_window(uint8_t frontend, uint32_t trace_id, const uint8_t *samp
     hdr.windows_dropped = g_windows_dropped_total;
     hdr.assembly_ns = assembly_ns;
     hdr.wall_clock_us = wall_clock_us_now();
-    hdr.payload_len = (uint16_t)((uint32_t)n_samples * sample_bytes * channel_count);
+    hdr.payload_len = (embed_u16)((embed_u32)n_samples * sample_bytes * channel_count);
     hdr.header_crc16 = 0;
-    hdr.header_crc16 = daq_crc16((const uint8_t *)&hdr, sizeof(hdr));
+    hdr.header_crc16 = daq_crc16((const embed_u8 *)&hdr, sizeof(hdr));
 
-    uint16_t payload_crc = daq_crc16(samples, hdr.payload_len);
-    uint8_t trailer[2] = {(uint8_t)(payload_crc & 0xFF), (uint8_t)(payload_crc >> 8)};
+    embed_u16 payload_crc = daq_crc16(samples, hdr.payload_len);
+    embed_u8 trailer[2] = {(embed_u8)(payload_crc & 0xFF), (embed_u8)(payload_crc >> 8)};
 
     protocore_client_send(g_analysis_cid, &hdr, sizeof(hdr));
     protocore_client_send(g_analysis_cid, samples, hdr.payload_len);
@@ -275,7 +276,7 @@ static void send_window(uint8_t frontend, uint32_t trace_id, const uint8_t *samp
 #define SCPI_ARM_SINGLE ":SINGle"
 
 static int g_scope_cid = -1;
-static uint32_t g_trace_id = 0;
+static embed_u32 g_trace_id = 0;
 
 static bool scope_link()
 {
@@ -304,10 +305,10 @@ static bool scpi_send(const char *header, const char *const *args, embed_word ar
 }
 
 /** @brief Read up to the next '\n' into buf (NUL-terminated). Bounded by timeout_ms. */
-static embed_word scpi_read_line(char *buf, embed_word cap, uint32_t timeout_ms)
+static embed_word scpi_read_line(char *buf, embed_word cap, embed_u32 timeout_ms)
 {
     embed_word total = 0;
-    uint32_t start = protocore_millis();
+    embed_u32 start = protocore_millis();
     while (protocore_millis() - start < timeout_ms && total + 1 < cap)
     {
         if (protocore_client_available(g_scope_cid) == 0)
@@ -315,7 +316,7 @@ static embed_word scpi_read_line(char *buf, embed_word cap, uint32_t timeout_ms)
             pcdelay(2);
             continue;
         }
-        embed_word n = protocore_client_read(g_scope_cid, (uint8_t *)buf + total, cap - 1 - total);
+        embed_word n = protocore_client_read(g_scope_cid, (embed_u8 *)buf + total, cap - 1 - total);
         total += n;
         if (n && buf[total - 1] == '\n')
         {
@@ -327,11 +328,11 @@ static embed_word scpi_read_line(char *buf, embed_word cap, uint32_t timeout_ms)
 }
 
 /** @brief Read an IEEE 488.2 arbitrary block (#<n><len><data>) into buf; *data points into buf. */
-static bool scpi_read_block(uint8_t *buf, embed_word cap, const uint8_t **data, embed_word *data_len,
-                            uint32_t timeout_ms)
+static bool scpi_read_block(embed_u8 *buf, embed_word cap, const embed_u8 **data, embed_word *data_len,
+                            embed_u32 timeout_ms)
 {
     embed_word total = 0;
-    uint32_t start = protocore_millis();
+    embed_u32 start = protocore_millis();
     while (protocore_millis() - start < timeout_ms && total < cap)
     {
         if (protocore_client_available(g_scope_cid) == 0)
@@ -361,10 +362,10 @@ static bool scpi_query_number(const char *header, double *out)
 }
 
 /** @brief Block up to timeout_ms, and poll *OPC? until the scope finishes an armed acquisition. */
-static bool scpi_wait_opc(uint32_t timeout_ms)
+static bool scpi_wait_opc(embed_u32 timeout_ms)
 {
     const char *opc = protocore_scpi_common(ScpiCommon::SCPI_OPC_Q);
-    uint32_t start = protocore_millis();
+    embed_u32 start = protocore_millis();
     while (protocore_millis() - start < timeout_ms)
     {
         if (!scpi_send(opc, nullptr, 0))
@@ -383,7 +384,7 @@ static bool scpi_wait_opc(uint32_t timeout_ms)
     return false;
 }
 
-static uint8_t g_wave_buf[16384]; // one pulled record (payload cap; grow if your scope's :WAV:POINts is larger)
+static embed_u8 g_wave_buf[16384]; // one pulled record (payload cap; grow if your scope's :WAV:POINts is larger)
 
 static void pull_one_record()
 {
@@ -411,7 +412,7 @@ static void pull_one_record()
     scpi_query_number(SCPI_WAVE_YORIGIN_Q, &y_or);
 
     scpi_send(SCPI_WAVE_DATA_Q, nullptr, 0);
-    const uint8_t *data = nullptr;
+    const embed_u8 *data = nullptr;
     embed_word data_len = 0;
     if (!scpi_read_block(g_wave_buf, sizeof(g_wave_buf), &data, &data_len, 8000))
     {
@@ -421,7 +422,7 @@ static void pull_one_record()
     // The scope already did its own pre/post-trigger acquisition. Report the whole record as post-trigger. Here
     // pretrigger_samples=0 means that the split already occurred upstream. It does not mean that no pre-roll exists.
     // The own :TIMebase:POSition of the scope puts the trigger in the record.
-    send_window(DAQ_FRONTEND_SCPI_SCOPE, g_trace_id++, data, (uint32_t)data_len,
+    send_window(DAQ_FRONTEND_SCPI_SCOPE, g_trace_id++, data, (embed_u32)data_len,
                 /*pretrigger_samples=*/0, /*sample_bytes=*/1, /*channel_count=*/1, (float)x_inc,
                 /*sample_rate_hz=*/0.0f, (float)y_inc, (float)y_or, /*assembly_ns=*/0);
 }
@@ -506,20 +507,20 @@ void loop()
 #ifndef FRONTEND_GAIN_LINEAR
 #define FRONTEND_GAIN_LINEAR 1.0f // fold your conditioning amp's fixed gain in here if it has no VGA control
 #endif
-#define DAQ_PRETRIGGER_SAMPLES ((uint32_t)(DAQ_PRETRIGGER_MS * 0.001f * DAQ_SAMPLE_RATE_HZ))
-#define DAQ_POSTTRIGGER_SAMPLES ((uint32_t)(DAQ_POSTTRIGGER_MS * 0.001f * DAQ_SAMPLE_RATE_HZ))
+#define DAQ_PRETRIGGER_SAMPLES ((embed_u32)(DAQ_PRETRIGGER_MS * 0.001f * DAQ_SAMPLE_RATE_HZ))
+#define DAQ_POSTTRIGGER_SAMPLES ((embed_u32)(DAQ_POSTTRIGGER_MS * 0.001f * DAQ_SAMPLE_RATE_HZ))
 static const float Y_INCREMENT =
     (DAQ_VREF_VOLTS / (float)DAQ_ADC_FULL_SCALE_CODES) / FRONTEND_GAIN_LINEAR; // volts/code
 
-static_assert((uint32_t)DAQ_PRETRIGGER_SAMPLES + (uint32_t)DAQ_POSTTRIGGER_SAMPLES <= PROTOCORE_TC_MAX_WINDOW_SAMPLES,
+static_assert((embed_u32)DAQ_PRETRIGGER_SAMPLES + (embed_u32)DAQ_POSTTRIGGER_SAMPLES <= PROTOCORE_TC_MAX_WINDOW_SAMPLES,
               "DAQ_PRETRIGGER_MS + DAQ_POSTTRIGGER_MS at DAQ_SAMPLE_RATE_HZ must fit PROTOCORE_TC_MAX_WINDOW_SAMPLES "
               "(raise PROTOCORE_TC_MAX_WINDOW_SAMPLES, or shrink the ms window / sample rate)");
 
 static void on_window(const protocore_tc_window *w, void *)
 {
-    uint32_t cpu_mhz = getCpuFrequencyMhz();
-    uint32_t ns = protocore_cycles_to_ns(w->assembly_cycles, cpu_mhz);
-    send_window(DAQ_FRONTEND_ADC_DMA, w->trace_id, (const uint8_t *)w->samples, w->n_samples, w->pretrigger_samples,
+    embed_u32 cpu_mhz = getCpuFrequencyMhz();
+    embed_u32 ns = protocore_cycles_to_ns(w->assembly_cycles, cpu_mhz);
+    send_window(DAQ_FRONTEND_ADC_DMA, w->trace_id, (const embed_u8 *)w->samples, w->n_samples, w->pretrigger_samples,
                 /*sample_bytes=*/2, /*channel_count=*/1, /*x_increment_s=*/0.0f, DAQ_SAMPLE_RATE_HZ, Y_INCREMENT,
                 /*y_origin=*/0.0f, ns);
 }
@@ -532,12 +533,12 @@ static void on_window(const protocore_tc_window *w, void *)
 // event. Thus this copy must occur in the ISR callback itself.
 struct dma_msg
 {
-    uint16_t len;
-    uint8_t bytes[PROTOCORE_DMA_BUF_SIZE];
+    embed_u16 len;
+    embed_u8 bytes[PROTOCORE_DMA_BUF_SIZE];
 };
 union pq_item {
     dma_msg msg;
-    uint8_t raw[PROTOCORE_PQ_ITEM_SIZE];
+    embed_u8 raw[PROTOCORE_PQ_ITEM_SIZE];
 };
 static_assert(sizeof(pq_item) <= PROTOCORE_PQ_ITEM_SIZE, "dma_msg must fit PROTOCORE_PQ_ITEM_SIZE");
 
@@ -548,11 +549,11 @@ static_assert(sizeof(pq_item) <= PROTOCORE_PQ_ITEM_SIZE, "dma_msg must fit PROTO
 static void on_dma_frame(const void *item, void *)
 {
     const dma_msg *m = &((const pq_item *)item)->msg;
-    uint16_t samples[PROTOCORE_DMA_BUF_SIZE / 2];
-    uint16_t n = m->len / 2;
-    for (uint16_t i = 0; i < n; i++)
+    embed_u16 samples[PROTOCORE_DMA_BUF_SIZE / 2];
+    embed_u16 n = m->len / 2;
+    for (embed_u16 i = 0; i < n; i++)
     {
-        samples[i] = (uint16_t)(m->bytes[2 * i] | (m->bytes[2 * i + 1] << 8)); // little-endian 12-bit-in-16 codes
+        samples[i] = (embed_u16)(m->bytes[2 * i] | (m->bytes[2 * i + 1] << 8)); // little-endian 12-bit-in-16 codes
     }
     protocore_tc_feed(samples, n);
 }
@@ -564,8 +565,8 @@ static void on_dma_complete(const protocore_dma_event *ev, void *)
         return;
     }
     pq_item item;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&item), .bytes = (sizeof(item)), .val = (uint8_t)(0));
-    uint16_t n = (ev->len < sizeof(item.msg.bytes)) ? ev->len : sizeof(item.msg.bytes);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&item), .bytes = (sizeof(item)), .val = (embed_u8)(0));
+    embed_u16 n = (ev->len < sizeof(item.msg.bytes)) ? ev->len : sizeof(item.msg.bytes);
     item.msg.len = n;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (item.msg.bytes), .src = (ev->data),
                .bytes = (n)); // must copy now - ev->data is only valid until the next completion
@@ -608,17 +609,17 @@ void IRAM_ATTR on_trigger_isr()
 static void audio_poll_task(void *)
 {
     pinMode(AUDIO_ADC_PIN, INPUT);
-    const uint32_t period_us = (uint32_t)(1000000.0f / DAQ_SAMPLE_RATE_HZ);
+    const embed_u32 period_us = (embed_u32)(1000000.0f / DAQ_SAMPLE_RATE_HZ);
 
     float rms_floor = 0.0f; // a slow estimate of the ambient noise floor
     float sq_accum = 0.0f;  // sum of squared deviations over the current moving window
-    uint16_t window_n = 0;
+    embed_u16 window_n = 0;
     bool floor_seeded = false;
 
-    uint32_t next_us = micros();
+    embed_u32 next_us = micros();
     for (;;)
     {
-        uint16_t code = (uint16_t)analogRead(AUDIO_ADC_PIN); // 0..4095 on the ESP32's 12-bit ADC
+        embed_u16 code = (embed_u16)analogRead(AUDIO_ADC_PIN); // 0..4095 on the ESP32's 12-bit ADC
         protocore_tc_feed(&code, 1);
 
 #if AUDIO_AUTO_TRIGGER
@@ -647,10 +648,10 @@ static void audio_poll_task(void *)
 #endif
 
         next_us += period_us;
-        int32_t remaining = (int32_t)(next_us - micros());
+        embed_i32 remaining = (embed_i32)(next_us - micros());
         if (remaining > 0)
         {
-            delayMicroseconds((uint32_t)remaining); // pace only - this is not a DMA-grade deterministic clock
+            delayMicroseconds((embed_u32)remaining); // pace only - this is not a DMA-grade deterministic clock
         }
     }
 }
@@ -669,12 +670,12 @@ static bool ad9238_bringup()
     digitalWrite(AD9238_CS_PIN, HIGH);
     SPISettings settings(1000000, MSBFIRST, SPI_MODE0); // config port only - well under any SCLK max
 
-    auto xfer = [&](const uint8_t *out, embed_word n, uint8_t *in) {
+    auto xfer = [&](const embed_u8 *out, embed_word n, embed_u8 *in) {
         SPI.beginTransaction(settings);
         digitalWrite(AD9238_CS_PIN, LOW);
         for (embed_word i = 0; i < n; i++)
         {
-            uint8_t rx = SPI.transfer(out[i]);
+            embed_u8 rx = SPI.transfer(out[i]);
             if (in)
             {
                 in[i] = rx;
@@ -684,23 +685,23 @@ static bool ad9238_bringup()
         SPI.endTransaction();
     };
 
-    uint8_t buf[3];
-    protocore_ad9238_build_write((uint16_t)Ad9238Reg::AD9238_REG_POWER_DOWN, 0x00, buf, sizeof(buf)); // 0 = powered up
+    embed_u8 buf[3];
+    protocore_ad9238_build_write((embed_u16)Ad9238Reg::AD9238_REG_POWER_DOWN, 0x00, buf, sizeof(buf)); // 0 = powered up
     xfer(buf, sizeof(buf), nullptr);
-    protocore_ad9238_build_write((uint16_t)Ad9238Reg::AD9238_REG_OUTPUT_MODE,
-                                 (uint8_t)Ad9238OutputFormat::AD9238_FORMAT_OFFSET_BINARY, buf, sizeof(buf));
+    protocore_ad9238_build_write((embed_u16)Ad9238Reg::AD9238_REG_OUTPUT_MODE,
+                                 (embed_u8)Ad9238OutputFormat::AD9238_FORMAT_OFFSET_BINARY, buf, sizeof(buf));
     xfer(buf, sizeof(buf), nullptr);
-    protocore_ad9238_build_write((uint16_t)Ad9238Reg::AD9238_REG_TEST_IO, (uint8_t)Ad9238TestPattern::AD9238_TEST_OFF,
+    protocore_ad9238_build_write((embed_u16)Ad9238Reg::AD9238_REG_TEST_IO, (embed_u8)Ad9238TestPattern::AD9238_TEST_OFF,
                                  buf, sizeof(buf));
     xfer(buf, sizeof(buf), nullptr);
-    uint8_t xfer_buf[3];
+    embed_u8 xfer_buf[3];
     protocore_ad9238_build_transfer(xfer_buf, sizeof(xfer_buf)); // latch the shadowed writes above
     xfer(xfer_buf, sizeof(xfer_buf), nullptr);
 
-    uint8_t rd[3] = {0, 0, 0};
-    uint8_t rd_hdr[2];
-    protocore_ad9238_build_read((uint16_t)Ad9238Reg::AD9238_REG_POWER_DOWN, rd_hdr, sizeof(rd_hdr));
-    uint8_t tx3[3] = {rd_hdr[0], rd_hdr[1], 0x00};
+    embed_u8 rd[3] = {0, 0, 0};
+    embed_u8 rd_hdr[2];
+    protocore_ad9238_build_read((embed_u16)Ad9238Reg::AD9238_REG_POWER_DOWN, rd_hdr, sizeof(rd_hdr));
+    embed_u8 tx3[3] = {rd_hdr[0], rd_hdr[1], 0x00};
     xfer(tx3, 3, rd);
     return rd[2] == 0x00; // read back what we wrote (powered up)
 }
@@ -794,7 +795,7 @@ void loop()
     protocore_dma_poll(); // no-op on real silicon (ISRs drive it there); steps the simulator otherwise
 #endif
 
-    static uint32_t last_stats = 0;
+    static embed_u32 last_stats = 0;
     if (protocore_millis() - last_stats > 5000)
     {
         last_stats = protocore_millis();

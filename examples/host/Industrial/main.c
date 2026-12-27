@@ -44,14 +44,14 @@
 #define INDUSTRIAL_MASK 0xFFFFFF00u
 
 /** @brief A literal field of a numer.build spec, with its length from the text. */
-#define INDUSTRIAL_LIT(text_) {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(text_) - 1u), (text_)}
+#define INDUSTRIAL_LIT(text_) {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(text_) - 1u), (text_)}
 
 // The addresses of the Modbus data model. The dashboard and SNMP show the same state.
 #define MB_UPTIME_INPUT_REG 0u  // the application publishes the uptime in seconds here, read-only
 #define MB_SETPOINT_HOLD_REG 0u // a setpoint that the client writes
 
 // The private enterprise subtree 1.3.6.1.4.1.49374: a read-only gauge of free heap.
-static const uint32_t OID_FREE_HEAP[] = {1u, 3u, 6u, 1u, 4u, 1u, 49374u, 10u, 0u};
+static const embed_u32 OID_FREE_HEAP[] = {1u, 3u, 6u, 1u, 4u, 1u, 49374u, 10u, 0u};
 
 // The page of the dashboard: uptime, free heap, the address of the holding register, and its value.
 static const mmgr_field DASHBOARD_PAGE[] = {
@@ -69,7 +69,7 @@ static const mmgr_field DASHBOARD_PAGE[] = {
 
 // The line of the console for each write of a Modbus client.
 static const mmgr_field MODBUS_WRITE_LINE[] = {INDUSTRIAL_LIT("modbus client write: fc=0x"),
-                                               {MMGR_FK_HEX, 2u, 0u, NULL},
+                                               {MMGR_FK_HEX, 2u, 0u, EMBED_NULL},
                                                INDUSTRIAL_LIT(" start="),
                                                MMGR_U64,
                                                INDUSTRIAL_LIT(" count="),
@@ -82,11 +82,11 @@ static void industrial_say(const char *text)
 {
     const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     // Explicit cast narrows the length, which the cap of 256 holds within 32 bits
-    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (uint32_t)len);
+    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (embed_u32)len);
 }
 
 // The milliseconds of the monotonic clock of the host, modulo 2^32.
-static uint32_t industrial_now_ms(void)
+static embed_u32 industrial_now_ms(void)
 {
     return protocore_platform_monotonic_ms();
 }
@@ -102,13 +102,13 @@ static void industrial_gap(void)
 // 4.2.2.1).
 static embed_bool get_free_heap(SnmpValue *out)
 {
-    out->type = (uint8_t)SNMP_TAG_SNMP_COUNTER64;
+    out->type = (embed_u8)SNMP_TAG_SNMP_COUNTER64;
     out->uval = protocore_platform_heap_free();
     return EMBED_TRUE;
 }
 
 // The note of each write of a Modbus client to a coil or a holding register.
-static void on_modbus_write(uint8_t fc, uint16_t start, uint16_t count)
+static void on_modbus_write(embed_u8 fc, embed_u16 start, embed_u16 count)
 {
     char line[96];
     const mmgr_fval values[] = {MMGR_VHEX(fc), MMGR_VU64(start), MMGR_VU64(count)};
@@ -118,7 +118,7 @@ static void on_modbus_write(uint8_t fc, uint16_t start, uint16_t count)
 }
 
 // The web dashboard: one status page that shows the state that the fieldbus and the NMS see.
-static void handle_root(uint8_t slot, HttpReq *request)
+static void handle_root(embed_u8 slot, HttpReq *request)
 {
     (void)request;
     ModbusV.get_holding_reg_args.addr = MB_SETPOINT_HOLD_REG;
@@ -170,7 +170,7 @@ int main(int argc, char **argv)
     SnmpAgent.set_system(protocore_snmp_agent_span());
     SnmpAgentV.object.oid = OID_FREE_HEAP;
     SnmpAgentV.object.oid_len = sizeof(OID_FREE_HEAP) / sizeof(OID_FREE_HEAP[0]);
-    SnmpAgentV.object.type = (uint8_t)SNMP_TAG_SNMP_COUNTER64;
+    SnmpAgentV.object.type = (embed_u8)SNMP_TAG_SNMP_COUNTER64;
     SnmpAgentV.object.getter = get_free_heap;
     SnmpAgent.add_dynamic(protocore_snmp_agent_span());
     SnmpAgentV.port = 161;
@@ -178,14 +178,14 @@ int main(int argc, char **argv)
 
     // --- The web dashboard, and the start of the TCP server: HTTP/80 and the Modbus listener ---
     on_http("/", HTTP_GET, handle_root);
-    if (begin_http(80, NULL) < 0)
+    if (begin_http(80, EMBED_NULL) < 0)
     {
         industrial_say("industrial: the server did not start\n");
         return 1;
     }
     industrial_say("industrial: gateway ready on 10.77.0.2: HTTP :80, Modbus TCP :502, SNMP UDP :161\n");
 
-    uint32_t published_ms = millis();
+    embed_u32 published_ms = millis();
     for (;;)
     {
         set_millis(industrial_now_ms());
@@ -198,7 +198,7 @@ int main(int argc, char **argv)
             published_ms = millis();
             ModbusV.set_input_reg_args.addr = MB_UPTIME_INPUT_REG;
             // Explicit cast keeps the low 16 bits of the uptime, the width of one register
-            ModbusV.set_input_reg_args.value = (uint16_t)(millis() / 1000u);
+            ModbusV.set_input_reg_args.value = (embed_u16)(millis() / 1000u);
             Modbus.set_input_reg(protocore_modbus_span());
         }
         industrial_gap();

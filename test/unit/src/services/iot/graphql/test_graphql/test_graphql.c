@@ -197,7 +197,7 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
                      .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_STR;
-        out->s = NULL;
+        out->s = EMBED_NULL;
         return EMBED_TRUE;
     }
     // Every other path fails to resolve. Thus the field completes as null.
@@ -344,7 +344,7 @@ static embed_bool probe_resolver(const char *path, const struct protocore_gql_ar
 // sec 3.5 scalar kind the accessor asks for.
 void test_argument_accessors_are_named_and_typed(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (uint8_t)(0), .bytes = (sizeof(g_probe)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (embed_u8)(0), .bytes = (sizeof(g_probe)));
     GraphQLV.request.document = "{ probe(count: 7, label: \"kw\", flag: true) }";
     GraphQLV.request.len =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
@@ -371,7 +371,7 @@ void test_no_resolver_completes_every_leaf_as_null(void)
     GraphQLV.request.document = "{ user(id: 4) { name } id }";
     GraphQLV.request.len =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
-    GraphQLV.request.resolver = NULL;
+    GraphQLV.request.resolver = EMBED_NULL;
     GraphQLV.response.out = g_out;
     GraphQLV.response.cap = sizeof(g_out);
     GraphQL.execute(protocore_graphql_span());
@@ -398,18 +398,18 @@ void test_string_values_are_json_escaped(void)
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"aString\":\"he said \\\"hi\\\"\\tand\\\\left\\n\"}}", run("{ aString }"));
 }
 
-// Execute @p doc with the probe resolver, and give the "label" String that it read. NULL when the request fails or the
-// argument is absent.
+// Execute @p doc with the probe resolver, and give the "label" String that it read. EMBED_NULL when the request fails
+// or the argument is absent.
 static const char *label_of(const char *doc)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (uint8_t)(0), .bytes = (sizeof(g_probe)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (embed_u8)(0), .bytes = (sizeof(g_probe)));
     GraphQLV.request.document = doc;
     GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = probe_resolver;
     GraphQLV.response.out = g_out;
     GraphQLV.response.cap = sizeof(g_out);
     GraphQL.execute(protocore_graphql_span());
-    return GraphQLV.ok && g_probe.str_ok ? g_probe.s : NULL;
+    return GraphQLV.ok && g_probe.str_ok ? g_probe.s : EMBED_NULL;
 }
 
 // Sec 2.9.4 gives each EscapedCharacter its code point in the table of the Semantics. An EscapedUnicode gives the
@@ -596,7 +596,7 @@ void test_short_buffer_reports_overflow(void)
 // The call refuses a null document or a null response buffer, and does not write through it.
 void test_null_inputs_are_refused(void)
 {
-    GraphQLV.request.document = NULL;
+    GraphQLV.request.document = EMBED_NULL;
     GraphQLV.request.len = 0;
     GraphQLV.request.resolver = resolver;
     GraphQLV.response.out = g_out;
@@ -607,7 +607,7 @@ void test_null_inputs_are_refused(void)
 
     GraphQLV.request.document = "{ id }";
     GraphQLV.request.len = 6;
-    GraphQLV.response.out = NULL;
+    GraphQLV.response.out = EMBED_NULL;
     GraphQLV.response.cap = sizeof(g_out);
     GraphQL.execute(protocore_graphql_span());
     TEST_ASSERT_FALSE(GraphQLV.ok);
@@ -621,7 +621,7 @@ void test_null_inputs_are_refused(void)
 // An accessor asked about arguments it was never handed reports absence with a zeroed result.
 void test_argument_accessor_without_values_reports_absence(void)
 {
-    GraphQLV.argument.values = NULL;
+    GraphQLV.argument.values = EMBED_NULL;
     GraphQLV.argument.name = "id";
     GraphQL.arg_int(protocore_graphql_span());
     TEST_ASSERT_FALSE(GraphQLV.ok);
@@ -639,7 +639,7 @@ void test_argument_accessor_without_values_reports_absence(void)
 // Execute @p doc with the probe resolver, and give the ok of the call.
 static embed_bool probe_run(const char *doc)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (uint8_t)(0), .bytes = (sizeof(g_probe)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (embed_u8)(0), .bytes = (sizeof(g_probe)));
     GraphQLV.request.document = doc;
     GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = probe_resolver;
@@ -667,7 +667,7 @@ static void doc_put(const char *text)
 static void doc_fill(char fill, embed_word count)
 {
     TEST_ASSERT_TRUE(g_doc_n + count < sizeof(g_doc));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_doc + g_doc_n), .val = (uint8_t)(fill), .bytes = (count));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_doc + g_doc_n), .val = (embed_u8)(fill), .bytes = (count));
     g_doc_n += count;
     g_doc[g_doc_n] = '\0';
 }

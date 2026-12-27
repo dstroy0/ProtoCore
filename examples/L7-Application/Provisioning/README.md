@@ -21,9 +21,9 @@ if (protocore_provisioning_load(ssid, sizeof(ssid), psk, sizeof(psk))) {
     PhysicalV.wifi.password = psk;
     Physical.wifi_init(protocore_physical_span());          // we have creds -> normal station
     on_http("/", HTTP_GET, handle_root);
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 } else {
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
     protocore_provisioning_begin(server, "PC-Setup"); // no creds -> captive portal
 }
 ```
@@ -71,7 +71,7 @@ The complete sketch ([`Provisioning.ino`](Provisioning.ino)), the same as the fi
 #include "server/core/provisioning_service/provisioning_service.h"
 
 
-void handle_root(uint8_t slot_id, HttpReq *req)
+void handle_root(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     send_text(slot_id, 200, "text/plain", "Provisioned - hello from station mode!");
@@ -99,13 +99,13 @@ void setup()
         Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
         on_http("/", HTTP_GET, handle_root);
-        begin_http(80, NULL);
+        begin_http(80, EMBED_NULL);
         Serial.println("Station mode; serving on port 80");
     }
     else
     {
         // No credentials: bring up the captive portal.
-        begin_http(80, NULL);
+        begin_http(80, EMBED_NULL);
         Prov.begin(protocore_provisioning_service_span(), "PC-Setup");
         Serial.println("Provisioning: join WiFi 'PC-Setup' and open any page");
     }

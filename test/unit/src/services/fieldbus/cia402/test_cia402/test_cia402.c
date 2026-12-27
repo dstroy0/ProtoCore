@@ -19,9 +19,9 @@
 
 #include <unity.h>
 
-static uint8_t cia402_work[16]; // the borrow an entry takes; Cia402 never reads it
+static embed_u8 cia402_work[16]; // the borrow an entry takes; Cia402 never reads it
 
-static uint8_t canopen_work[16]; // the borrow an entry takes; Canopen never reads it
+static embed_u8 canopen_work[16]; // the borrow an entry takes; Canopen never reads it
 
 void setUp(void)
 {
@@ -87,8 +87,8 @@ void test_statusword_mask_value_table(void)
 {
     struct
     {
-        uint16_t mask;
-        uint16_t value;
+        embed_u16 mask;
+        embed_u16 value;
         Cia402State state;
     } static const ROWS[] = {
         {0x4Fu, 0x00u, CIA402_STATE_NOT_READY_TO_SWITCH_ON}, // x0xx 0000
@@ -102,8 +102,8 @@ void test_statusword_mask_value_table(void)
     };
     for (embed_word i = 0; i < sizeof(ROWS) / sizeof(ROWS[0]); i++)
     {
-        uint16_t bare = ROWS[i].value;
-        uint16_t decorated = (uint16_t)(ROWS[i].value | (uint16_t)~ROWS[i].mask);
+        embed_u16 bare = ROWS[i].value;
+        embed_u16 decorated = (embed_u16)(ROWS[i].value | (embed_u16)~ROWS[i].mask);
         Cia402V.state_args.statusword = bare;
         Cia402.state(cia402_work);
         TEST_ASSERT_EQUAL_INT_MESSAGE(ROWS[i].state, Cia402V.value, "bare statusword");
@@ -153,17 +153,17 @@ void test_unmatched_statusword_is_unknown(void)
 void test_statusword_flag_accessors(void)
 {
     TEST_ASSERT_TRUE(protocore_cia402_target_reached(CIA402_SW_TARGET_REACHED));
-    TEST_ASSERT_FALSE(protocore_cia402_target_reached((uint16_t)~CIA402_SW_TARGET_REACHED));
+    TEST_ASSERT_FALSE(protocore_cia402_target_reached((embed_u16)~CIA402_SW_TARGET_REACHED));
     TEST_ASSERT_TRUE(protocore_cia402_has_fault(CIA402_SW_FAULT));
-    TEST_ASSERT_FALSE(protocore_cia402_has_fault((uint16_t)~CIA402_SW_FAULT));
+    TEST_ASSERT_FALSE(protocore_cia402_has_fault((embed_u16)~CIA402_SW_FAULT));
     TEST_ASSERT_TRUE(protocore_cia402_warning(CIA402_SW_WARNING));
-    TEST_ASSERT_FALSE(protocore_cia402_warning((uint16_t)~CIA402_SW_WARNING));
+    TEST_ASSERT_FALSE(protocore_cia402_warning((embed_u16)~CIA402_SW_WARNING));
     TEST_ASSERT_TRUE(protocore_cia402_voltage_enabled(CIA402_SW_VOLTAGE_ENABLED));
-    TEST_ASSERT_FALSE(protocore_cia402_voltage_enabled((uint16_t)~CIA402_SW_VOLTAGE_ENABLED));
+    TEST_ASSERT_FALSE(protocore_cia402_voltage_enabled((embed_u16)~CIA402_SW_VOLTAGE_ENABLED));
     TEST_ASSERT_TRUE(protocore_cia402_remote(CIA402_SW_REMOTE));
-    TEST_ASSERT_FALSE(protocore_cia402_remote((uint16_t)~CIA402_SW_REMOTE));
+    TEST_ASSERT_FALSE(protocore_cia402_remote((embed_u16)~CIA402_SW_REMOTE));
     TEST_ASSERT_TRUE(protocore_cia402_internal_limit(CIA402_SW_INTERNAL_LIMIT));
-    TEST_ASSERT_FALSE(protocore_cia402_internal_limit((uint16_t)~CIA402_SW_INTERNAL_LIMIT));
+    TEST_ASSERT_FALSE(protocore_cia402_internal_limit((embed_u16)~CIA402_SW_INTERNAL_LIMIT));
 }
 
 // The Controlword command table. Each value is the bit pattern that the standard prints, made from
@@ -259,8 +259,8 @@ void test_enable_sequence_walks_the_state_machine(void)
     TEST_ASSERT_EQUAL_HEX16(0x0000u, Cia402V.u16);
 
     // Walked as a loop over the statuswords the drive would report at each step.
-    static const uint16_t WALK[4] = {0x0040u, 0x0021u, 0x0023u, 0x0027u};
-    static const uint16_t WANT[4] = {0x0006u, 0x0007u, 0x000Fu, 0x000Fu};
+    static const embed_u16 WALK[4] = {0x0040u, 0x0021u, 0x0023u, 0x0027u};
+    static const embed_u16 WANT[4] = {0x0006u, 0x0007u, 0x000Fu, 0x000Fu};
     for (embed_word i = 0; i < 4; i++)
     {
         Cia402V.state_args.statusword = WALK[i];
@@ -283,7 +283,7 @@ void test_sdo_setters_target_the_right_objects(void)
     Cia402.sdo_set_controlword(cia402_work);
     TEST_ASSERT_TRUE(Cia402V.ok);
     TEST_ASSERT_EQUAL_HEX32(0x605u, f.id);
-    static const uint8_t CW[8] = {0x2B, 0x40, 0x60, 0x00, 0x0F, 0x00, 0x00, 0x00}; // 2 octets -> 0x2B
+    static const embed_u8 CW[8] = {0x2B, 0x40, 0x60, 0x00, 0x0F, 0x00, 0x00, 0x00}; // 2 octets -> 0x2B
     TEST_ASSERT_EQUAL_HEX8_ARRAY(CW, f.data, 8);
 
     Cia402V.sdo_set_mode_args.out = &f;
@@ -291,7 +291,7 @@ void test_sdo_setters_target_the_right_objects(void)
     Cia402V.sdo_set_mode_args.mode = CIA402_MODE_CYCLIC_SYNC_POSITION;
     Cia402.sdo_set_mode(cia402_work);
     TEST_ASSERT_TRUE(Cia402V.ok);
-    static const uint8_t MODE[8] = {0x2F, 0x60, 0x60, 0x00, 0x08, 0x00, 0x00, 0x00}; // 1 octet -> 0x2F
+    static const embed_u8 MODE[8] = {0x2F, 0x60, 0x60, 0x00, 0x08, 0x00, 0x00, 0x00}; // 1 octet -> 0x2F
     TEST_ASSERT_EQUAL_HEX8_ARRAY(MODE, f.data, 8);
 
     // -1000 as a 32-bit two's complement is 0x100000000 - 1000 = 0xFFFFFC18, little-endian.
@@ -300,7 +300,7 @@ void test_sdo_setters_target_the_right_objects(void)
     Cia402V.sdo_set_target_position_args.position = -1000;
     Cia402.sdo_set_target_position(cia402_work);
     TEST_ASSERT_TRUE(Cia402V.ok);
-    static const uint8_t POS[8] = {0x23, 0x7A, 0x60, 0x00, 0x18, 0xFC, 0xFF, 0xFF};
+    static const embed_u8 POS[8] = {0x23, 0x7A, 0x60, 0x00, 0x18, 0xFC, 0xFF, 0xFF};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(POS, f.data, 8);
 
     // 100000 = 0x000186A0
@@ -309,7 +309,7 @@ void test_sdo_setters_target_the_right_objects(void)
     Cia402V.sdo_set_target_velocity_args.velocity = 100000;
     Cia402.sdo_set_target_velocity(cia402_work);
     TEST_ASSERT_TRUE(Cia402V.ok);
-    static const uint8_t VEL[8] = {0x23, 0xFF, 0x60, 0x00, 0xA0, 0x86, 0x01, 0x00};
+    static const embed_u8 VEL[8] = {0x23, 0xFF, 0x60, 0x00, 0xA0, 0x86, 0x01, 0x00};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(VEL, f.data, 8);
 
     // -500 as a 16-bit two's complement is 0x10000 - 500 = 0xFE0C, little-endian.
@@ -318,7 +318,7 @@ void test_sdo_setters_target_the_right_objects(void)
     Cia402V.sdo_set_target_torque_args.torque = -500;
     Cia402.sdo_set_target_torque(cia402_work);
     TEST_ASSERT_TRUE(Cia402V.ok);
-    static const uint8_t TRQ[8] = {0x2B, 0x71, 0x60, 0x00, 0x0C, 0xFE, 0x00, 0x00};
+    static const embed_u8 TRQ[8] = {0x2B, 0x71, 0x60, 0x00, 0x0C, 0xFE, 0x00, 0x00};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(TRQ, f.data, 8);
 
     // The read wrapper is the CANopen upload initiate: command 0x40, index little-endian.
@@ -328,7 +328,7 @@ void test_sdo_setters_target_the_right_objects(void)
     Cia402V.sdo_read_args.sub = 0;
     Cia402.sdo_read(cia402_work);
     TEST_ASSERT_TRUE(Cia402V.ok);
-    static const uint8_t RD[8] = {0x40, 0x41, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00};
+    static const embed_u8 RD[8] = {0x40, 0x41, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(RD, f.data, 8);
 
     // The CANopen layer below refuses a node id outside 1..127.
@@ -351,17 +351,17 @@ void test_sdo_setters_target_the_right_objects(void)
 }
 
 // Helper: an expedited SDO upload response from @p node with @p n octets of @p index.
-static CanFrame upload_response(uint8_t node, uint16_t index, const uint8_t *value, uint8_t n)
+static CanFrame upload_response(embed_u8 node, embed_u16 index, const embed_u8 *value, embed_u8 n)
 {
     CanFrame f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
     f.id = 0x580u + node;
     f.extended = EMBED_FALSE;
     f.rtr = EMBED_FALSE;
     f.dlc = 8;
-    f.data[0] = (uint8_t)(0x40u | (((uint8_t)(4u - n)) << 2) | 0x03u); // scs 2, expedited, size indicated
-    f.data[1] = (uint8_t)index;
-    f.data[2] = (uint8_t)(index >> 8);
+    f.data[0] = (embed_u8)(0x40u | (((embed_u8)(4u - n)) << 2) | 0x03u); // scs 2, expedited, size indicated
+    f.data[1] = (embed_u8)index;
+    f.data[2] = (embed_u8)(index >> 8);
     f.data[3] = 0;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (f.data + 4), .src = (value), .bytes = (n));
     return f;
@@ -371,10 +371,10 @@ static CanFrame upload_response(uint8_t node, uint16_t index, const uint8_t *val
 // object never passes as the reply to the request.
 void test_sdo_get_u16_checks_the_index(void)
 {
-    static const uint8_t SW[2] = {0x37, 0x06}; // 0x0637: operation enabled, remote, target reached
+    static const embed_u8 SW[2] = {0x37, 0x06}; // 0x0637: operation enabled, remote, target reached
     CanFrame f = upload_response(5, CIA402_OD_STATUSWORD, SW, 2);
 
-    uint16_t value = 0;
+    embed_u16 value = 0;
     Cia402V.sdo_get_u16_args.f = &f;
     Cia402V.sdo_get_u16_args.want_index = CIA402_OD_STATUSWORD;
     Cia402V.sdo_get_u16_args.value = &value;
@@ -402,7 +402,7 @@ void test_sdo_get_u16_checks_the_index(void)
     TEST_ASSERT_FALSE(Cia402V.ok);
     Cia402V.sdo_get_u16_args.f = &f;
     Cia402V.sdo_get_u16_args.want_index = CIA402_OD_STATUSWORD;
-    Cia402V.sdo_get_u16_args.value = NULL;
+    Cia402V.sdo_get_u16_args.value = EMBED_NULL;
     Cia402.sdo_get_u16(cia402_work);
     TEST_ASSERT_FALSE(Cia402V.ok);
 
@@ -423,7 +423,7 @@ void test_sdo_get_u16_checks_the_index(void)
     TEST_ASSERT_FALSE(Cia402V.ok);
 
     // A one-octet reply cannot carry a 16-bit object.
-    static const uint8_t ONE[1] = {0x37};
+    static const embed_u8 ONE[1] = {0x37};
     CanFrame narrow = upload_response(5, CIA402_OD_STATUSWORD, ONE, 1);
     Cia402V.sdo_get_u16_args.f = &narrow;
     Cia402V.sdo_get_u16_args.want_index = CIA402_OD_STATUSWORD;
@@ -436,9 +436,9 @@ void test_sdo_get_u16_checks_the_index(void)
 // upload, and a segmented upload carries no value in the frame.
 void test_sdo_get_u16_needs_an_expedited_upload(void)
 {
-    static const uint8_t SW[2] = {0x37, 0x06};
-    uint16_t value = 0xEEEEu;
-    const uint8_t commands[2] = {0x60u, 0x41u}; // CiA 301 7.2.4.3: download response, then upload without expedite
+    static const embed_u8 SW[2] = {0x37, 0x06};
+    embed_u16 value = 0xEEEEu;
+    const embed_u8 commands[2] = {0x60u, 0x41u}; // CiA 301 7.2.4.3: download response, then upload without expedite
     for (embed_word command_index = 0u; command_index < 3u; command_index++)
     {
         CanFrame f = upload_response(5, CIA402_OD_STATUSWORD, SW, 2);
@@ -471,10 +471,10 @@ void test_controlword_of_an_unknown_command_is_zero(void)
 // Position Actual Value has a sign. Thus 0xFFFFFC18 little-endian is -1000, and not 4294966296.
 void test_sdo_get_i32_is_signed(void)
 {
-    static const uint8_t NEG[4] = {0x18, 0xFC, 0xFF, 0xFF};
+    static const embed_u8 NEG[4] = {0x18, 0xFC, 0xFF, 0xFF};
     CanFrame f = upload_response(9, CIA402_OD_POSITION_ACTUAL, NEG, 4);
 
-    int32_t value = 0;
+    embed_i32 value = 0;
     Cia402V.sdo_get_i32_args.f = &f;
     Cia402V.sdo_get_i32_args.want_index = CIA402_OD_POSITION_ACTUAL;
     Cia402V.sdo_get_i32_args.value = &value;
@@ -482,7 +482,7 @@ void test_sdo_get_i32_is_signed(void)
     TEST_ASSERT_TRUE(Cia402V.ok);
     TEST_ASSERT_EQUAL_INT32(-1000, value);
 
-    static const uint8_t MIN[4] = {0x00, 0x00, 0x00, 0x80}; // 0x80000000
+    static const embed_u8 MIN[4] = {0x00, 0x00, 0x00, 0x80}; // 0x80000000
     f = upload_response(9, CIA402_OD_VELOCITY_ACTUAL, MIN, 4);
     Cia402V.sdo_get_i32_args.f = &f;
     Cia402V.sdo_get_i32_args.want_index = CIA402_OD_VELOCITY_ACTUAL;
@@ -498,12 +498,12 @@ void test_sdo_get_i32_is_signed(void)
     TEST_ASSERT_FALSE(Cia402V.ok);
     Cia402V.sdo_get_i32_args.f = &f;
     Cia402V.sdo_get_i32_args.want_index = 0;
-    Cia402V.sdo_get_i32_args.value = NULL;
+    Cia402V.sdo_get_i32_args.value = EMBED_NULL;
     Cia402.sdo_get_i32(cia402_work);
     TEST_ASSERT_FALSE(Cia402V.ok);
 
     // A two-octet reply cannot carry a 32-bit object.
-    static const uint8_t TWO[2] = {0x18, 0xFC};
+    static const embed_u8 TWO[2] = {0x18, 0xFC};
     CanFrame narrow = upload_response(9, CIA402_OD_POSITION_ACTUAL, TWO, 2);
     Cia402V.sdo_get_i32_args.f = &narrow;
     Cia402V.sdo_get_i32_args.want_index = CIA402_OD_POSITION_ACTUAL;
@@ -516,8 +516,8 @@ void test_sdo_get_i32_is_signed(void)
 // six octets each way. A pack and then an unpack of the same octets give back the input.
 void test_pdo_pack_and_unpack_round_trip(void)
 {
-    uint8_t buf[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(buf)));
+    embed_u8 buf[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xEE), .bytes = (sizeof(buf)));
     Cia402V.pack_command_args.buf = buf;
     Cia402V.pack_command_args.cap = sizeof(buf);
     Cia402V.pack_command_args.controlword = 0x000Fu;
@@ -525,12 +525,12 @@ void test_pdo_pack_and_unpack_round_trip(void)
     Cia402.pack_command(cia402_work);
     embed_word n = Cia402V.n;
     TEST_ASSERT_EQUAL_size_t(6u, n);
-    static const uint8_t WANT[6] = {0x0F, 0x00, 0x18, 0xFC, 0xFF, 0xFF};
+    static const embed_u8 WANT[6] = {0x0F, 0x00, 0x18, 0xFC, 0xFF, 0xFF};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 6);
     TEST_ASSERT_EQUAL_HEX8(0xEEu, buf[6]);
 
-    uint16_t sw = 0;
-    int32_t actual = 0;
+    embed_u16 sw = 0;
+    embed_i32 actual = 0;
     Cia402V.unpack_status_args.buf = buf;
     Cia402V.unpack_status_args.len = n;
     Cia402V.unpack_status_args.statusword = &sw;
@@ -541,7 +541,7 @@ void test_pdo_pack_and_unpack_round_trip(void)
     TEST_ASSERT_EQUAL_INT32(-1000, actual);
 
     // A real cyclic exchange: Statusword 0x0637 with a position of 2147483647.
-    static const uint8_t TPDO[6] = {0x37, 0x06, 0xFF, 0xFF, 0xFF, 0x7F};
+    static const embed_u8 TPDO[6] = {0x37, 0x06, 0xFF, 0xFF, 0xFF, 0x7F};
     Cia402V.unpack_status_args.buf = TPDO;
     Cia402V.unpack_status_args.len = sizeof(TPDO);
     Cia402V.unpack_status_args.statusword = &sw;
@@ -561,7 +561,7 @@ void test_pdo_pack_and_unpack_round_trip(void)
     Cia402V.pack_command_args.target = 0;
     Cia402.pack_command(cia402_work);
     TEST_ASSERT_EQUAL_size_t(0u, Cia402V.n);
-    Cia402V.pack_command_args.buf = NULL;
+    Cia402V.pack_command_args.buf = EMBED_NULL;
     Cia402V.pack_command_args.cap = sizeof(buf);
     Cia402V.pack_command_args.controlword = 0x000Fu;
     Cia402V.pack_command_args.target = 0;
@@ -573,7 +573,7 @@ void test_pdo_pack_and_unpack_round_trip(void)
     Cia402V.unpack_status_args.actual = &actual;
     Cia402.unpack_status(cia402_work);
     TEST_ASSERT_FALSE(Cia402V.ok);
-    Cia402V.unpack_status_args.buf = NULL;
+    Cia402V.unpack_status_args.buf = EMBED_NULL;
     Cia402V.unpack_status_args.len = 6;
     Cia402V.unpack_status_args.statusword = &sw;
     Cia402V.unpack_status_args.actual = &actual;
@@ -581,14 +581,14 @@ void test_pdo_pack_and_unpack_round_trip(void)
     TEST_ASSERT_FALSE(Cia402V.ok);
     Cia402V.unpack_status_args.buf = TPDO;
     Cia402V.unpack_status_args.len = 6;
-    Cia402V.unpack_status_args.statusword = NULL;
+    Cia402V.unpack_status_args.statusword = EMBED_NULL;
     Cia402V.unpack_status_args.actual = &actual;
     Cia402.unpack_status(cia402_work);
     TEST_ASSERT_FALSE(Cia402V.ok);
     Cia402V.unpack_status_args.buf = TPDO;
     Cia402V.unpack_status_args.len = 6;
     Cia402V.unpack_status_args.statusword = &sw;
-    Cia402V.unpack_status_args.actual = NULL;
+    Cia402V.unpack_status_args.actual = EMBED_NULL;
     Cia402.unpack_status(cia402_work);
     TEST_ASSERT_FALSE(Cia402V.ok);
 }

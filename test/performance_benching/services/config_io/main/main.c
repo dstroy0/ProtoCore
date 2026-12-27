@@ -39,7 +39,7 @@ static const embed_word N_FIELDS = sizeof(SCHEMA) / sizeof(SCHEMA[0]);
 // spec-conformant "key=value" lines and not invented data.
 static const char IMPORT_BLOB[] = "ssid=abc\nport=1234\nname=x\n";
 
-static uint8_t config_io_work[16]; // the borrow an entry takes; ConfigIo never reads it
+static embed_u8 config_io_work[16]; // the borrow an entry takes; ConfigIo never reads it
 
 void dbench_run(void)
 {

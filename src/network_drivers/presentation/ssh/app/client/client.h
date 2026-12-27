@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -55,8 +55,8 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    const uint8_t *seed;
-    uint8_t *pub;
+    const embed_u8 *seed;
+    embed_u8 *pub;
     embed_bool ok;
     protocore_ssh_client_state state;
 } SshAppClientVars;
@@ -67,16 +67,16 @@ extern SshAppClientVars SshAppClientV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const state_get)(const uint8_t *work);
-    void (*const up)(const uint8_t *work);
-    void (*const pubkey)(const uint8_t *work);
+    void (*const state_get)(const embed_u8 *work);
+    void (*const up)(const embed_u8 *work);
+    void (*const pubkey)(const embed_u8 *work);
 } SshAppClientNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SshAppClientV, or a region of the borrow at a fixed offset.
-void protocore_ssh_app_client_state_get(const uint8_t *work);
-void protocore_ssh_app_client_up(const uint8_t *work);
-void protocore_ssh_app_client_pubkey(const uint8_t *work);
+void protocore_ssh_app_client_state_get(const embed_u8 *work);
+void protocore_ssh_app_client_up(const embed_u8 *work);
+void protocore_ssh_app_client_pubkey(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SshAppClient.state_get(work)` resolves to a named

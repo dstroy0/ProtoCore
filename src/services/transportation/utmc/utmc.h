@@ -47,7 +47,7 @@ embed_word protocore_utmc_request(const char *object_id, char *out, embed_word c
  * @param cap       the capacity of @p out, in bytes.
  * @return length written, or 0 on overflow.
  */
-embed_word protocore_utmc_response(const char *object_id, const char *value, uint8_t quality, const char *timestamp,
+embed_word protocore_utmc_response(const char *object_id, const char *value, embed_u8 quality, const char *timestamp,
                                    char *out, embed_word cap);
 
 /**

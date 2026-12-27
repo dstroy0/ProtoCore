@@ -13,7 +13,7 @@
 #include "device_bench.h"
 #include "network_drivers/application/webdav/webdav.h"
 
-static uint8_t webdav_work[16]; // the borrow an entry takes; Webdav never reads it
+static embed_u8 webdav_work[16]; // the borrow an entry takes; Webdav never reads it
 
 void dbench_run(void)
 {

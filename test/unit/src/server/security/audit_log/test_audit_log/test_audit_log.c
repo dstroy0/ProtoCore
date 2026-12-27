@@ -22,15 +22,15 @@
 
 #include <unity.h>
 
-// SHA-256 borrows its working set from the caller; the test owns one, aligned for uint32_t.
-EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t g_work[IDEMIP_SHA256_STREAM_BYTES];
+// SHA-256 borrows its working set from the caller; the test owns one, aligned for embed_u32.
+EMBED_ALIGN(IDEMIP_ALIGN) static embed_u8 g_work[IDEMIP_SHA256_STREAM_BYTES];
 
 void setUp(void)
 {
     set_millis(0);
     Clock.millis(Clock.internal); // refresh the stamp audit_log records with
     AuditLog.reset(protocore_audit_log_span());
-    AuditLogV.set_sink_args.sink = NULL;
+    AuditLogV.set_sink_args.sink = EMBED_NULL;
     AuditLog.set_sink(protocore_audit_log_span());
 }
 void tearDown(void)
@@ -38,38 +38,38 @@ void tearDown(void)
 }
 
 // The ring is the test's own storage. Thus a tamper case writes through the const view.
-static protocore_audit_entry *mutable_at(uint16_t i)
+static protocore_audit_entry *mutable_at(embed_u16 i)
 {
     AuditLogV.at_args.i = i;
     AuditLog.at(protocore_audit_log_span());
     return (protocore_audit_entry *)AuditLogV.ptr;
 }
 
-static void put_le32(uint8_t out[4], uint32_t v)
+static void put_le32(embed_u8 out[4], embed_u32 v)
 {
-    out[0] = (uint8_t)(v & 0xFFu);
-    out[1] = (uint8_t)((v >> 8) & 0xFFu);
-    out[2] = (uint8_t)((v >> 16) & 0xFFu);
-    out[3] = (uint8_t)((v >> 24) & 0xFFu);
+    out[0] = (embed_u8)(v & 0xFFu);
+    out[1] = (embed_u8)((v >> 8) & 0xFFu);
+    out[2] = (embed_u8)((v >> 16) & 0xFFu);
+    out[3] = (embed_u8)((v >> 24) & 0xFFu);
 }
 
 // SHA-256(prev || seq_le || ts_le || category || msg_len || msg), the chain hash's definition.
-static void chain_hash(const uint8_t prev[PROTOCORE_AUDIT_HASH_LEN], const protocore_audit_entry *e,
-                       uint8_t out[PROTOCORE_AUDIT_HASH_LEN])
+static void chain_hash(const embed_u8 prev[PROTOCORE_AUDIT_HASH_LEN], const protocore_audit_entry *e,
+                       embed_u8 out[PROTOCORE_AUDIT_HASH_LEN])
 {
-    uint8_t *const c = g_work;
-    uint8_t le[4];
+    embed_u8 *const c = g_work;
+    embed_u8 le[4];
     sha256.begin(c);
     sha256.take(c, prev, PROTOCORE_AUDIT_HASH_LEN);
     put_le32(le, e->seq);
     sha256.take(c, le, 4);
     put_le32(le, e->ts);
     sha256.take(c, le, 4);
-    const uint8_t cat = (uint8_t)e->category;
+    const embed_u8 cat = (embed_u8)e->category;
     sha256.take(c, &cat, 1);
-    const uint8_t mlen = (uint8_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (e->msg), .cap = MMGR_CARCER_MAX);
+    const embed_u8 mlen = (embed_u8)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (e->msg), .cap = MMGR_CARCER_MAX);
     sha256.take(c, &mlen, 1);
-    sha256.take(c, (const uint8_t *)e->msg, mlen);
+    sha256.take(c, (const embed_u8 *)e->msg, mlen);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = sha256.finish(c), .bytes = PROTOCORE_AUDIT_HASH_LEN);
 }
 
@@ -77,7 +77,7 @@ static void chain_hash(const uint8_t prev[PROTOCORE_AUDIT_HASH_LEN], const proto
 // anchor, then the own fields of the record in the documented order.
 void test_chain_hash_is_sha256_over_the_documented_fields(void)
 {
-    static const uint8_t GENESIS[PROTOCORE_AUDIT_HASH_LEN] = {0};
+    static const embed_u8 GENESIS[PROTOCORE_AUDIT_HASH_LEN] = {0};
 
     set_millis(0x11223344u);
     Clock.millis(Clock.internal); // refresh the stamp audit_log records with
@@ -94,7 +94,7 @@ void test_chain_hash_is_sha256_over_the_documented_fields(void)
     TEST_ASSERT_EQUAL_UINT32(0x11223344u, e->ts);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_AUDIT_AUTH, e->category);
 
-    uint8_t want[PROTOCORE_AUDIT_HASH_LEN];
+    embed_u8 want[PROTOCORE_AUDIT_HASH_LEN];
     chain_hash(GENESIS, e, want);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(want, e->hash, PROTOCORE_AUDIT_HASH_LEN);
 
@@ -153,12 +153,12 @@ void test_untouched_chain_verifies(void)
         AuditLog.append(protocore_audit_log_span());
         (void)AuditLogV.ms;
     }
-    uint32_t broken = 999u;
+    embed_u32 broken = 999u;
     AuditLogV.verify_args.first_broken_seq = &broken;
     AuditLog.verify(protocore_audit_log_span());
     TEST_ASSERT_TRUE(AuditLogV.ok);
     TEST_ASSERT_EQUAL_UINT32(999u, broken);
-    AuditLogV.verify_args.first_broken_seq = NULL;
+    AuditLogV.verify_args.first_broken_seq = EMBED_NULL;
     AuditLog.verify(protocore_audit_log_span());
     TEST_ASSERT_TRUE(AuditLogV.ok); // the out-parameter is optional
 }
@@ -168,7 +168,7 @@ void test_empty_log_verifies(void)
 {
     AuditLog.count(protocore_audit_log_span());
     TEST_ASSERT_EQUAL_UINT16(0u, AuditLogV.value);
-    AuditLogV.verify_args.first_broken_seq = NULL;
+    AuditLogV.verify_args.first_broken_seq = EMBED_NULL;
     AuditLog.verify(protocore_audit_log_span());
     TEST_ASSERT_TRUE(AuditLogV.ok);
 }
@@ -187,13 +187,13 @@ void test_every_covered_field_is_tamper_evident(void)
 
     // the message
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (mutable_at(3)->msg), .src = ("EVIL"), .cap = MMGR_CARCER_MAX);
-    uint32_t broken = 0;
+    embed_u32 broken = 0;
     AuditLogV.verify_args.first_broken_seq = &broken;
     AuditLog.verify(protocore_audit_log_span());
     TEST_ASSERT_FALSE(AuditLogV.ok);
     TEST_ASSERT_EQUAL_UINT32(4u, broken);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (mutable_at(3)->msg), .src = ("tick"), .cap = MMGR_CARCER_MAX);
-    AuditLogV.verify_args.first_broken_seq = NULL;
+    AuditLogV.verify_args.first_broken_seq = EMBED_NULL;
     AuditLog.verify(protocore_audit_log_span());
     TEST_ASSERT_TRUE(AuditLogV.ok); // A restore of it restores the chain.
 
@@ -217,7 +217,7 @@ void test_every_covered_field_is_tamper_evident(void)
 
     // the sequence number
     mutable_at(4)->seq += 1000u;
-    AuditLogV.verify_args.first_broken_seq = NULL;
+    AuditLogV.verify_args.first_broken_seq = EMBED_NULL;
     AuditLog.verify(protocore_audit_log_span());
     TEST_ASSERT_FALSE(AuditLogV.ok);
     mutable_at(4)->seq -= 1000u;
@@ -231,7 +231,7 @@ void test_every_covered_field_is_tamper_evident(void)
     TEST_ASSERT_EQUAL_UINT32(1u, broken);
     mutable_at(0)->hash[0] ^= 0xFFu;
 
-    AuditLogV.verify_args.first_broken_seq = NULL;
+    AuditLogV.verify_args.first_broken_seq = EMBED_NULL;
     AuditLog.verify(protocore_audit_log_span());
     TEST_ASSERT_TRUE(AuditLogV.ok);
 }
@@ -258,7 +258,7 @@ void test_reordering_breaks_the_chain(void)
     AuditLog.at(protocore_audit_log_span());
     *mutable_at(2) = *AuditLogV.ptr;
     *mutable_at(5) = tmp;
-    AuditLogV.verify_args.first_broken_seq = NULL;
+    AuditLogV.verify_args.first_broken_seq = EMBED_NULL;
     AuditLog.verify(protocore_audit_log_span());
     TEST_ASSERT_FALSE(AuditLogV.ok);
 }
@@ -299,15 +299,15 @@ void test_the_retained_window_verifies_after_the_ring_wraps(void)
         (void)AuditLogV.ms;
     }
     AuditLog.count(protocore_audit_log_span());
-    TEST_ASSERT_EQUAL_UINT16((uint16_t)PROTOCORE_AUDIT_LOG_ENTRIES, AuditLogV.value);
+    TEST_ASSERT_EQUAL_UINT16((embed_u16)PROTOCORE_AUDIT_LOG_ENTRIES, AuditLogV.value);
     AuditLogV.at_args.i = 0;
     AuditLog.at(protocore_audit_log_span());
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)(extra + 1), AuditLogV.ptr->seq);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)(extra + 1), AuditLogV.ptr->seq);
     AuditLog.count(protocore_audit_log_span());
-    AuditLogV.at_args.i = (uint16_t)(AuditLogV.value - 1);
+    AuditLogV.at_args.i = (embed_u16)(AuditLogV.value - 1);
     AuditLog.at(protocore_audit_log_span());
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)(PROTOCORE_AUDIT_LOG_ENTRIES + extra), AuditLogV.ptr->seq);
-    AuditLogV.verify_args.first_broken_seq = NULL;
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)(PROTOCORE_AUDIT_LOG_ENTRIES + extra), AuditLogV.ptr->seq);
+    AuditLogV.verify_args.first_broken_seq = EMBED_NULL;
     AuditLog.verify(protocore_audit_log_span());
     TEST_ASSERT_TRUE(AuditLogV.ok);
 }
@@ -324,9 +324,9 @@ void test_the_oldest_retained_record_is_still_anchored(void)
         (void)AuditLogV.ms;
     }
     protocore_audit_entry *oldest = mutable_at(0);
-    const uint32_t seq = oldest->seq;
+    const embed_u32 seq = oldest->seq;
     oldest->msg[0] = 'y';
-    uint32_t broken = 0;
+    embed_u32 broken = 0;
     AuditLogV.verify_args.first_broken_seq = &broken;
     AuditLog.verify(protocore_audit_log_span());
     TEST_ASSERT_FALSE(AuditLogV.ok);
@@ -337,7 +337,7 @@ void test_the_oldest_retained_record_is_still_anchored(void)
 void test_a_long_message_is_truncated(void)
 {
     char big[PROTOCORE_AUDIT_MSG_LEN * 2];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('A'), .bytes = (sizeof(big) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('A'), .bytes = (sizeof(big) - 1));
     big[sizeof(big) - 1] = '\0';
 
     AuditLogV.append_args.category = PROTOCORE_AUDIT_SYSTEM;
@@ -349,19 +349,19 @@ void test_a_long_message_is_truncated(void)
     const protocore_audit_entry *e = AuditLogV.ptr;
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_AUDIT_MSG_LEN - 1u,
                            (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (e->msg), .cap = MMGR_CARCER_MAX));
-    AuditLogV.verify_args.first_broken_seq = NULL;
+    AuditLogV.verify_args.first_broken_seq = EMBED_NULL;
     AuditLog.verify(protocore_audit_log_span());
     TEST_ASSERT_TRUE(AuditLogV.ok);
 
     AuditLogV.append_args.category = PROTOCORE_AUDIT_SYSTEM;
-    AuditLogV.append_args.msg = NULL;
+    AuditLogV.append_args.msg = EMBED_NULL;
     AuditLog.append(protocore_audit_log_span());
     // a null message is an empty one, not a dereference
     (void)AuditLogV.ms;
     AuditLogV.at_args.i = 1;
     AuditLog.at(protocore_audit_log_span());
     TEST_ASSERT_EQUAL_STRING("", AuditLogV.ptr->msg);
-    AuditLogV.verify_args.first_broken_seq = NULL;
+    AuditLogV.verify_args.first_broken_seq = EMBED_NULL;
     AuditLog.verify(protocore_audit_log_span());
     TEST_ASSERT_TRUE(AuditLogV.ok);
 }
@@ -376,7 +376,7 @@ void test_reset_returns_the_chain_to_genesis(void)
     AuditLogV.append_args.msg = "first";
     AuditLog.append(protocore_audit_log_span());
     (void)AuditLogV.ms;
-    uint8_t before[PROTOCORE_AUDIT_HASH_LEN];
+    embed_u8 before[PROTOCORE_AUDIT_HASH_LEN];
     AuditLogV.at_args.i = 0;
     AuditLog.at(protocore_audit_log_span());
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (before), .src = (AuditLogV.ptr->hash),
@@ -406,7 +406,7 @@ void test_reset_returns_the_chain_to_genesis(void)
 
 // The sink sees each record once, at append time, with the hash already set. Thus a durable store can hold the same
 // chain as the RAM window.
-static uint16_t g_sink_calls;
+static embed_u16 g_sink_calls;
 static protocore_audit_entry g_sink_last;
 
 static void capture(const protocore_audit_entry *e)
@@ -418,7 +418,7 @@ static void capture(const protocore_audit_entry *e)
 void test_the_sink_receives_the_complete_record(void)
 {
     g_sink_calls = 0;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_sink_last), .val = (uint8_t)(0), .bytes = (sizeof(g_sink_last)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_sink_last), .val = (embed_u8)(0), .bytes = (sizeof(g_sink_last)));
     AuditLogV.set_sink_args.sink = capture;
     AuditLog.set_sink(protocore_audit_log_span());
 
@@ -433,7 +433,7 @@ void test_the_sink_receives_the_complete_record(void)
     AuditLog.at(protocore_audit_log_span());
     TEST_ASSERT_EQUAL_HEX8_ARRAY(AuditLogV.ptr->hash, g_sink_last.hash, PROTOCORE_AUDIT_HASH_LEN);
 
-    AuditLogV.set_sink_args.sink = NULL;
+    AuditLogV.set_sink_args.sink = EMBED_NULL;
     AuditLog.set_sink(protocore_audit_log_span());
     AuditLogV.append_args.category = PROTOCORE_AUDIT_ADMIN;
     AuditLogV.append_args.msg = "again";
@@ -571,7 +571,7 @@ void test_format_fails_closed_at_every_short_capacity(void)
     char small[512];
     for (int cap = 0; cap <= need; cap++)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)('#'), .bytes = (sizeof(small)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('#'), .bytes = (sizeof(small)));
         AuditLogV.at_args.i = 0;
         AuditLog.at(protocore_audit_log_span());
         AuditLogV.format_args.entry = AuditLogV.ptr;
@@ -589,7 +589,7 @@ void test_format_fails_closed_at_every_short_capacity(void)
     // one octet more than the text is exactly enough, for the NUL
     TEST_ASSERT_EQUAL_INT(need, AuditLogV.n);
 
-    AuditLogV.format_args.entry = NULL;
+    AuditLogV.format_args.entry = EMBED_NULL;
     AuditLogV.format_args.out = full;
     AuditLogV.format_args.cap = sizeof(full);
     AuditLog.format(protocore_audit_log_span());
@@ -597,7 +597,7 @@ void test_format_fails_closed_at_every_short_capacity(void)
     AuditLogV.at_args.i = 0;
     AuditLog.at(protocore_audit_log_span());
     AuditLogV.format_args.entry = AuditLogV.ptr;
-    AuditLogV.format_args.out = NULL;
+    AuditLogV.format_args.out = EMBED_NULL;
     AuditLogV.format_args.cap = sizeof(full);
     AuditLog.format(protocore_audit_log_span());
     TEST_ASSERT_EQUAL_INT(0, AuditLogV.n);
@@ -674,7 +674,7 @@ void test_dump_fails_closed_at_every_short_capacity(void)
     AuditLogV.dump_json_args.cap = (embed_word)need + 1u;
     AuditLog.dump_json(protocore_audit_log_span());
     TEST_ASSERT_EQUAL_INT(need, AuditLogV.n);
-    AuditLogV.dump_json_args.out = NULL;
+    AuditLogV.dump_json_args.out = EMBED_NULL;
     AuditLogV.dump_json_args.cap = sizeof(full);
     AuditLog.dump_json(protocore_audit_log_span());
     TEST_ASSERT_EQUAL_INT(0, AuditLogV.n);

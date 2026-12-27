@@ -61,10 +61,10 @@
 /** @brief The hex digits of a 32-byte value. */
 #define TUNNEL_HEX_DIGITS 64u
 
-static uint8_t tunnel_borrow[16]; // The borrow that an entry of SshAppClient and of Hex takes. Neither entry reads it.
-static uint8_t tunnel_seed[32];   // The private ssh-ed25519 seed of the program.
-static uint8_t tunnel_pin[32];    // The SHA-256 of the host key blob of the server.
-static uint8_t tunnel_pub[32];    // the public ssh-ed25519 key of the program
+static embed_u8 tunnel_borrow[16]; // The borrow that an entry of SshAppClient and of Hex takes. Neither entry reads it.
+static embed_u8 tunnel_seed[32];   // The private ssh-ed25519 seed of the program.
+static embed_u8 tunnel_pin[32];    // The SHA-256 of the host key blob of the server.
+static embed_u8 tunnel_pub[32];    // the public ssh-ed25519 key of the program
 static char tunnel_pub_hex[TUNNEL_HEX_DIGITS + 1u];
 
 // Writes @p text to the output of the program.
@@ -72,11 +72,11 @@ static void tunnel_say(const char *text)
 {
     const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     // Explicit cast narrows the length, which the cap of 256 holds within 32 bits
-    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (uint32_t)len);
+    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (embed_u32)len);
 }
 
 // The milliseconds of the monotonic clock of the host, modulo 2^32.
-static uint32_t tunnel_now_ms(void)
+static embed_u32 tunnel_now_ms(void)
 {
     return protocore_platform_monotonic_ms();
 }
@@ -89,9 +89,9 @@ static void tunnel_gap(void)
 
 // Reads 64 hex digits into the 32 bytes at @p out. False when @p text is absent, has a different length, or holds a
 // character that is not a hex digit.
-static embed_bool tunnel_hex32(const char *text, uint8_t *out)
+static embed_bool tunnel_hex32(const char *text, embed_u8 *out)
 {
-    if (text == NULL ||
+    if (text == EMBED_NULL ||
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = TUNNEL_HEX_DIGITS + 1u) != TUNNEL_HEX_DIGITS)
     {
         return EMBED_FALSE;
@@ -105,7 +105,7 @@ static embed_bool tunnel_hex32(const char *text, uint8_t *out)
 }
 
 // The page that the OpenSSH server forwards back.
-static void tunnel_root(uint8_t slot, HttpReq *request)
+static void tunnel_root(embed_u8 slot, HttpReq *request)
 {
     (void)request;
     send_text(slot, 200, "text/plain", "hello from the device behind NAT, over the reverse SSH tunnel\n");
@@ -146,7 +146,7 @@ int main(int argc, char **argv)
     (void)protocore_net_set_addr4(TUNNEL_HOST_ADDRESS, TUNNEL_HOST_MASK, 0u);
 
     on_http("/", HTTP_GET, tunnel_root);
-    if (begin_http(TUNNEL_LOCAL_PORT, NULL) < 0)
+    if (begin_http(TUNNEL_LOCAL_PORT, EMBED_NULL) < 0)
     {
         tunnel_say("tunnel: the web server did not start\n");
         return 1;
@@ -166,13 +166,13 @@ int main(int argc, char **argv)
     SshClient.begin(protocore_ssh_client_span());
     // A begin that does not start, or a tunnel that fails, waits TUNNEL_RETRY_MS from this time, then dials again.
     embed_bool waiting = (embed_bool)!SshClient.ok;
-    uint32_t waited_from = tunnel_now_ms();
+    embed_u32 waited_from = tunnel_now_ms();
     embed_bool announced = EMBED_FALSE;
     tunnel_say("tunnel: dialing the relay at 10.77.0.1:2222\n");
 
     for (;;)
     {
-        const uint32_t now = tunnel_now_ms();
+        const embed_u32 now = tunnel_now_ms();
         set_millis(now);
         protocore_net_pass();
         handle();

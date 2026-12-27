@@ -26,20 +26,20 @@ void dbench_run(void)
     // Realistic status words (spec-conformant patterns lifted from test/test_mpr121): a low byte
     // touching electrodes 0/2/5/7, a high byte with electrodes 8/9 plus the proximity (bit 12)
     // and over-current (bit 15) flags set so the mask/flag paths all see live bits.
-    const uint8_t status_lo = 0xA5;
-    const uint8_t status_hi = 0x93;
+    const embed_u8 status_lo = 0xA5;
+    const embed_u8 status_hi = 0x93;
     // A 10-bit filtered-capacitance register pair (LSB, MSB).
-    const uint8_t filt_lsb = 0x2A;
-    const uint8_t filt_msb = 0x01;
-    static uint8_t initbuf[MPR121_INIT_MAX];
+    const embed_u8 filt_lsb = 0x2A;
+    const embed_u8 filt_msb = 0x01;
+    static embed_u8 initbuf[MPR121_INIT_MAX];
     // The bytes of the module, taken once. Every entry below gets them.
-    uint8_t *w = protocore_mpr121_span();
+    embed_u8 *w = protocore_mpr121_span();
 
     for (;;)
     {
         DBENCH_BANNER("mpr121");
-        volatile uint16_t sink16 = 0;
-        volatile uint32_t sinkb = 0;
+        volatile embed_u16 sink16 = 0;
+        volatile embed_u32 sinkb = 0;
         volatile embed_word sinksz = 0;
 
         // The bench sets the arguments outside the timed expression and calls the entry inside it. Thus the time is the
@@ -47,7 +47,7 @@ void dbench_run(void)
         Mpr121V.touched_args.status_lo = status_lo;
         Mpr121V.touched_args.status_hi = status_hi;
         DBENCH_OP("Mpr121.touched decode", 200000, (Mpr121.touched(w), sink16 += Mpr121V.value));
-        Mpr121V.is_touched_args.electrode_bits = (uint16_t)(status_lo | (status_hi << 8));
+        Mpr121V.is_touched_args.electrode_bits = (embed_u16)(status_lo | (status_hi << 8));
         Mpr121V.is_touched_args.e = 7;
         DBENCH_OP("Mpr121.is_touched e7", 200000, (Mpr121.is_touched(w), sinkb += Mpr121V.ok ? 1u : 0u));
         // Two entries in one timed expression. Thus this reads as the pair and not as either alone.

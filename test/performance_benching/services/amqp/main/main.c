@@ -20,16 +20,16 @@
 #include "device_bench.h"
 #include "services/iot/amqp/amqp.h"
 
-static uint8_t amqp_work[16]; // the borrow an entry takes; Amqp never reads it
+static embed_u8 amqp_work[16]; // the borrow an entry takes; Amqp never reads it
 
 void dbench_run(void)
 {
     // A Connection.Start-ish method (class 10, method 10) on channel 1 - mirrors
     // test/test_amqp/test_amqp.cpp::test_build_method_bytes.
-    static const uint8_t method_args[] = {0x00};
-    static uint8_t hdr_buf[8];
-    static uint8_t method_buf[32];
-    static uint8_t heartbeat_buf[8];
+    static const embed_u8 method_args[] = {0x00};
+    static embed_u8 hdr_buf[8];
+    static embed_u8 method_buf[32];
+    static embed_u8 heartbeat_buf[8];
 
     // Pre-build a method frame once so the parsers have a real, known-good frame to chew on.
     AmqpV.out.buf = method_buf;

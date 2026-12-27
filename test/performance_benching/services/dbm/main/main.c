@@ -31,11 +31,11 @@
 // block-device seam with a plain buffer instead of a real FS/SD transaction.
 typedef struct RamDisk
 {
-    uint8_t *buf;
-    uint64_t size;
+    embed_u8 *buf;
+    embed_u64 size;
 } RamDisk;
 
-static embed_word ram_read(void *ctx, uint64_t off, uint8_t *buf, embed_word len)
+static embed_word ram_read(void *ctx, embed_u64 off, embed_u8 *buf, embed_word len)
 {
     RamDisk *d = (RamDisk *)ctx;
     if (off + len > d->size)
@@ -45,7 +45,7 @@ static embed_word ram_read(void *ctx, uint64_t off, uint8_t *buf, embed_word len
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (d->buf + off), .bytes = (len));
     return len;
 }
-static embed_word ram_write(void *ctx, uint64_t off, const uint8_t *buf, embed_word len)
+static embed_word ram_write(void *ctx, embed_u64 off, const embed_u8 *buf, embed_word len)
 {
     RamDisk *d = (RamDisk *)ctx;
     if (off + len > d->size)
@@ -70,7 +70,7 @@ static WalDev dev_over(RamDisk *d)
     return v;
 }
 
-static uint8_t g_disk[131072]; // 128 KiB: comfortably covers one pass's put/fill/delete traffic below
+static embed_u8 g_disk[131072]; // 128 KiB: comfortably covers one pass's put/fill/delete traffic below
 static RamDisk g_ramdisk = {g_disk, sizeof(g_disk)};
 static WalDev g_dev;
 static WalStore g_wal;
@@ -79,8 +79,8 @@ static protocore_dbm g_db;
 static embed_bool put_s(const char *k, const char *v)
 {
     return protocore_dbm_put(
-        &g_db, k, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (k), .cap = MMGR_CARCER_MAX),
-        (const uint8_t *)v, (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (v), .cap = MMGR_CARCER_MAX));
+        &g_db, k, (embed_u16)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (k), .cap = MMGR_CARCER_MAX),
+        (const embed_u8 *)v, (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (v), .cap = MMGR_CARCER_MAX));
 }
 
 // Steps a shared counter through "s00000".."s00255" (PROTOCORE_DBM_SLOTS distinct keys, the same fill pattern
@@ -91,13 +91,13 @@ static embed_bool del_next(void)
 {
     char k[16];
     ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
-                      .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"},
-                                                   {MMGR_FK_DEC, 5u, 0u, NULL},
+                      .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("s") - 1u), "s"},
+                                                   {MMGR_FK_DEC, 5u, 0u, EMBED_NULL},
                                                    MMGR_END},
-                      .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(g_del_idx))}, .nvals = 1u));
+                      .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(g_del_idx))}, .nvals = 1u));
     g_del_idx++;
     return protocore_dbm_del(&g_db, k,
-                             (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (k), .cap = MMGR_CARCER_MAX));
+                             (embed_u16)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (k), .cap = MMGR_CARCER_MAX));
 }
 
 void dbench_run(void)
@@ -116,12 +116,12 @@ void dbench_run(void)
 
         volatile embed_bool sinkb = EMBED_FALSE;
         volatile long sinkl = 0;
-        static uint8_t getbuf[PROTOCORE_DBM_VAL_MAX];
+        static embed_u8 getbuf[PROTOCORE_DBM_VAL_MAX];
 
         // Overwrite an existing key: each call still appends one WAL record (write amplification is
         // real). Thus N is sized (with g_disk) to stay well inside one pass's capacity.
         DBENCH_OP("protocore_dbm_put (overwrite)", 1000,
-                  sinkb = protocore_dbm_put(&g_db, "alpha", 5, (const uint8_t *)"ONE-UPDATED", 11));
+                  sinkb = protocore_dbm_put(&g_db, "alpha", 5, (const embed_u8 *)"ONE-UPDATED", 11));
 
         // Read path: index lookup + a pread of the value back out of the WAL data region. Does not
         // append. Thus it is free to run at a much larger N.
@@ -137,10 +137,10 @@ void dbench_run(void)
         {
             char k[16];
             ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
-                              .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"},
-                                                           {MMGR_FK_DEC, 5u, 0u, NULL},
+                              .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("s") - 1u), "s"},
+                                                           {MMGR_FK_DEC, 5u, 0u, EMBED_NULL},
                                                            MMGR_END},
-                              .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(i))}, .nvals = 1u));
+                              .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(i))}, .nvals = 1u));
             put_s(k, "x");
         }
         // Delete path: tombstones one WAL record per call and drops the key from the index. 255 loop

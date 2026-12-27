@@ -19,7 +19,7 @@
 
 EMBED_BEGIN_DECLS
 
-static void enc_byte(BerEnc *e, uint8_t b)
+static void enc_byte(BerEnc *e, embed_u8 b)
 {
     if (!e->ok)
     {
@@ -33,7 +33,7 @@ static void enc_byte(BerEnc *e, uint8_t b)
     e->buf[e->len++] = b;
 }
 
-static void enc_bytes(BerEnc *e, const uint8_t *p, embed_word n)
+static void enc_bytes(BerEnc *e, const embed_u8 *p, embed_word n)
 {
     for (embed_word i = 0; i < n; i++)
     {
@@ -47,18 +47,18 @@ static void enc_len(BerEnc *e, embed_word length)
 {
     if (length < 0x80)
     {
-        enc_byte(e, (uint8_t)length);
+        enc_byte(e, (embed_u8)length);
         return;
     }
-    uint8_t tmp[4];
+    embed_u8 tmp[4];
     int k = 0;
     embed_word v = length;
     while (v)
     {
-        tmp[k++] = (uint8_t)(v & 0xFF);
+        tmp[k++] = (embed_u8)(v & 0xFF);
         v >>= 8;
     }
-    enc_byte(e, (uint8_t)(0x80 | k));
+    enc_byte(e, (embed_u8)(0x80 | k));
     for (int i = k - 1; i >= 0; i--)
     {
         enc_byte(e, tmp[i]);
@@ -66,7 +66,7 @@ static void enc_len(BerEnc *e, embed_word length)
 }
 
 // One primitive TLV: identifier octet, definite length, value.
-static void enc_tlv(BerEnc *e, uint8_t tag, const uint8_t *val, embed_word n)
+static void enc_tlv(BerEnc *e, embed_u8 tag, const embed_u8 *val, embed_word n)
 {
     enc_byte(e, tag);
     enc_len(e, n);
@@ -75,18 +75,18 @@ static void enc_tlv(BerEnc *e, uint8_t tag, const uint8_t *val, embed_word n)
 
 // One subidentifier in base 128, big-endian, the high bit set on every octet but the last, into
 // tmp[*t] bounded by cap. An overrun latches the cursor as full.
-static void oid_emit_arc(uint8_t *tmp, embed_word cap, embed_word *t, uint32_t v, BerEnc *e)
+static void oid_emit_arc(embed_u8 *tmp, embed_word cap, embed_word *t, embed_u32 v, BerEnc *e)
 {
-    uint8_t b[5];
+    embed_u8 b[5];
     int k = 0;
     do
     {
-        b[k++] = (uint8_t)(v & 0x7F);
+        b[k++] = (embed_u8)(v & 0x7F);
         v >>= 7;
     } while (v);
     for (int i = k - 1; i >= 0; i--)
     {
-        uint8_t byte = b[i];
+        embed_u8 byte = b[i];
         if (i != 0)
         {
             byte |= 0x80;
@@ -106,36 +106,36 @@ static void oid_emit_arc(uint8_t *tmp, embed_word cap, embed_word *t, uint32_t v
 // Encoder calls
 // ---------------------------------------------------------------------------
 
-void protocore_snmp_ber_enc_init(const uint8_t *work)
+void protocore_snmp_ber_enc_init(const embed_u8 *work)
 {
     (void)work;
     BerEnc *e = SnmpBerV.enc;
     e->buf = SnmpBerV.buf.out;
     e->cap = SnmpBerV.buf.cap;
     e->len = 0;
-    e->ok = (SnmpBerV.buf.out != NULL && SnmpBerV.buf.cap > 0);
+    e->ok = (SnmpBerV.buf.out != EMBED_NULL && SnmpBerV.buf.cap > 0);
     SnmpBerV.ok = e->ok;
 }
 
 // INTEGER in two's complement, minimal: drop leading 0x00 and 0xFF octets that the next octet's
 // sign bit already carries.
-void protocore_snmp_ber_put_integer(const uint8_t *work)
+void protocore_snmp_ber_put_integer(const embed_u8 *work)
 {
     (void)work;
     BerEnc *e = SnmpBerV.enc;
     // A long has 8 octets at most. Its eighth shift leaves 0 or -1 with the sign in tmp[7]. Thus the loop ends by the
     // eighth octet, and it does not need a test of k.
     EMBED_STATIC_ASSERT(sizeof(long) <= 8u, "put_integer keeps at most eight octets of a long");
-    uint8_t tmp[8];
+    embed_u8 tmp[8];
     int k = 0;
     long val = SnmpBerV.tlv.ival;
     do
     {
-        tmp[k++] = (uint8_t)(val & 0xFF);
+        tmp[k++] = (embed_u8)(val & 0xFF);
         val >>= 8;
     } while (!((val == 0 && !(tmp[k - 1] & 0x80)) || (val == -1 && (tmp[k - 1] & 0x80))));
 
-    enc_byte(e, (uint8_t)SNMP_TAG_BER_INTEGER);
+    enc_byte(e, (embed_u8)SNMP_TAG_BER_INTEGER);
     enc_len(e, (embed_word)k);
     for (int i = k - 1; i >= 0; i--)
     {
@@ -146,19 +146,19 @@ void protocore_snmp_ber_put_integer(const uint8_t *work)
 
 // A non-negative application-type value (RFC 2578 sec 7.1.6 through 7.1.10): big-endian, minimal,
 // with a leading 0x00 when the top bit would otherwise read as a sign.
-void protocore_snmp_ber_put_uint(const uint8_t *work)
+void protocore_snmp_ber_put_uint(const embed_u8 *work)
 {
     (void)work;
     BerEnc *e = SnmpBerV.enc;
     // val is 64 bits wide. Thus it reaches 0 by the eighth shift, and the loop writes at most eight octets. The ninth
     // octet holds the 0x00 that keeps the top bit from a sign.
     EMBED_STATIC_ASSERT(sizeof(embed_u64) == 8u, "put_uint keeps at most eight value octets");
-    uint8_t tmp[9];
+    embed_u8 tmp[9];
     int k = 0;
     embed_u64 val = SnmpBerV.tlv.uval;
     do
     {
-        tmp[k++] = (uint8_t)(val & 0xFFu);
+        tmp[k++] = (embed_u8)(val & 0xFFu);
         val >>= 8;
     } while (val);
     if (tmp[k - 1] & 0x80)
@@ -177,29 +177,29 @@ void protocore_snmp_ber_put_uint(const uint8_t *work)
 
 // One primitive TLV from tlv.tag and tlv.bytes. An OCTET STRING, an IpAddress, an Opaque and a
 // bare exception marker are all this same encoding. Thus both calls bind here.
-void protocore_snmp_ber_put_octet_string(const uint8_t *work)
+void protocore_snmp_ber_put_octet_string(const embed_u8 *work)
 {
     (void)work;
     enc_tlv(SnmpBerV.enc, SnmpBerV.tlv.tag, SnmpBerV.tlv.bytes, SnmpBerV.tlv.len);
     SnmpBerV.ok = SnmpBerV.enc->ok;
 }
 
-void protocore_snmp_ber_put_null(const uint8_t *work)
+void protocore_snmp_ber_put_null(const embed_u8 *work)
 {
     (void)work;
     BerEnc *e = SnmpBerV.enc;
-    enc_byte(e, (uint8_t)SNMP_TAG_BER_NULL);
+    enc_byte(e, (embed_u8)SNMP_TAG_BER_NULL);
     enc_byte(e, 0x00);
     SnmpBerV.ok = e->ok;
 }
 
 // OBJECT IDENTIFIER: the first two subidentifiers combine as 40 * arc0 + arc1, the rest follow
 // one base-128 group each.
-void protocore_snmp_ber_put_oid(const uint8_t *work)
+void protocore_snmp_ber_put_oid(const embed_u8 *work)
 {
     (void)work;
     BerEnc *e = SnmpBerV.enc;
-    const uint32_t *arcs = SnmpBerV.tlv.arcs;
+    const embed_u32 *arcs = SnmpBerV.tlv.arcs;
     const embed_word n = SnmpBerV.tlv.arc_count;
     if (n < 2)
     {
@@ -207,18 +207,18 @@ void protocore_snmp_ber_put_oid(const uint8_t *work)
         SnmpBerV.ok = EMBED_FALSE;
         return;
     }
-    uint8_t tmp[SNMP_MAX_OID_LEN * 5];
+    embed_u8 tmp[SNMP_MAX_OID_LEN * 5];
     embed_word t = 0;
     oid_emit_arc(tmp, sizeof(tmp), &t, 40u * arcs[0] + arcs[1], e);
     for (embed_word i = 2; i < n; i++)
     {
         oid_emit_arc(tmp, sizeof(tmp), &t, arcs[i], e);
     }
-    enc_tlv(e, (uint8_t)SNMP_TAG_BER_OID, tmp, t);
+    enc_tlv(e, (embed_u8)SNMP_TAG_BER_OID, tmp, t);
     SnmpBerV.ok = e->ok;
 }
 
-void protocore_snmp_ber_put_raw(const uint8_t *work)
+void protocore_snmp_ber_put_raw(const embed_u8 *work)
 {
     (void)work;
     enc_bytes(SnmpBerV.enc, SnmpBerV.tlv.bytes, SnmpBerV.tlv.len);
@@ -228,7 +228,7 @@ void protocore_snmp_ber_put_raw(const uint8_t *work)
 // Open a constructed type: identifier octet, then a definite-long length of two octets reserved at
 // tlv.token. RFC 3417 sec 8 item 1 permits more length octets than the minimum. Thus the reservation
 // is a valid encoding whatever the content turns out to measure.
-void protocore_snmp_ber_seq_begin(const uint8_t *work)
+void protocore_snmp_ber_seq_begin(const embed_u8 *work)
 {
     (void)work;
     BerEnc *e = SnmpBerV.enc;
@@ -240,7 +240,7 @@ void protocore_snmp_ber_seq_begin(const uint8_t *work)
     SnmpBerV.ok = e->ok;
 }
 
-void protocore_snmp_ber_seq_end(const uint8_t *work)
+void protocore_snmp_ber_seq_end(const embed_u8 *work)
 {
     (void)work;
     BerEnc *e = SnmpBerV.enc;
@@ -258,8 +258,8 @@ void protocore_snmp_ber_seq_end(const uint8_t *work)
         return;
     }
     e->buf[token] = 0x82;
-    e->buf[token + 1] = (uint8_t)((content >> 8) & 0xFF);
-    e->buf[token + 2] = (uint8_t)(content & 0xFF);
+    e->buf[token + 1] = (embed_u8)((content >> 8) & 0xFF);
+    e->buf[token + 2] = (embed_u8)(content & 0xFF);
     SnmpBerV.ok = EMBED_TRUE;
 }
 
@@ -267,20 +267,20 @@ void protocore_snmp_ber_seq_end(const uint8_t *work)
 // Decoder
 // ---------------------------------------------------------------------------
 
-void protocore_snmp_ber_dec_init(const uint8_t *work)
+void protocore_snmp_ber_dec_init(const embed_u8 *work)
 {
     (void)work;
     BerDec *d = SnmpBerV.dec;
     d->buf = SnmpBerV.buf.in;
     d->len = SnmpBerV.buf.cap;
     d->pos = 0;
-    d->ok = (SnmpBerV.buf.in != NULL);
+    d->ok = (SnmpBerV.buf.in != EMBED_NULL);
     SnmpBerV.ok = d->ok;
 }
 
 // Identifier octet then definite length. The cursor then stays at the value. Runs over the caller's
 // cursor and touches no module state. Thus the three reads below share it directly.
-static embed_bool dec_header(BerDec *d, uint8_t *tag, embed_word *length)
+static embed_bool dec_header(BerDec *d, embed_u8 *tag, embed_word *length)
 {
     if (!d->ok || d->pos >= d->len)
     {
@@ -294,7 +294,7 @@ static embed_bool dec_header(BerDec *d, uint8_t *tag, embed_word *length)
         d->ok = EMBED_FALSE;
         return EMBED_FALSE;
     }
-    uint8_t l0 = d->buf[d->pos++];
+    embed_u8 l0 = d->buf[d->pos++];
     embed_word length_val;
     if (l0 < 0x80)
     {
@@ -326,10 +326,10 @@ static embed_bool dec_header(BerDec *d, uint8_t *tag, embed_word *length)
     return EMBED_TRUE;
 }
 
-void protocore_snmp_ber_read_header(const uint8_t *work)
+void protocore_snmp_ber_read_header(const embed_u8 *work)
 {
     (void)work;
-    uint8_t tag = 0;
+    embed_u8 tag = 0;
     embed_word length = 0;
     SnmpBerV.ok = dec_header(SnmpBerV.dec, &tag, &length);
     SnmpBerV.tag = tag;
@@ -338,19 +338,19 @@ void protocore_snmp_ber_read_header(const uint8_t *work)
 
 // INTEGER, sign-extended from the first octet. The accumulator has an unsigned type, because C leaves
 // a left shift of a negative signed value undefined. The final cast gives the two's-complement value.
-void protocore_snmp_ber_read_integer(const uint8_t *work)
+void protocore_snmp_ber_read_integer(const embed_u8 *work)
 {
     (void)work;
     BerDec *d = SnmpBerV.dec;
-    uint8_t tag;
+    embed_u8 tag;
     embed_word len;
-    if (!dec_header(d, &tag, &len) || tag != (uint8_t)SNMP_TAG_BER_INTEGER || len == 0 || len > 8)
+    if (!dec_header(d, &tag, &len) || tag != (embed_u8)SNMP_TAG_BER_INTEGER || len == 0 || len > 8)
     {
         d->ok = EMBED_FALSE;
         SnmpBerV.ok = EMBED_FALSE;
         return;
     }
-    uint64_t uv = (d->buf[d->pos] & 0x80) ? ~(uint64_t)0 : 0;
+    embed_u64 uv = (d->buf[d->pos] & 0x80) ? ~(embed_u64)0 : 0;
     for (embed_word i = 0; i < len; i++)
     {
         uv = (uv << 8) | d->buf[d->pos + i];
@@ -363,34 +363,34 @@ void protocore_snmp_ber_read_integer(const uint8_t *work)
 // OBJECT IDENTIFIER: each subidentifier is base 128 with the high bit as a continuation flag. The
 // first subidentifier is itself multi-octet capable and encodes 40 * arc0 + arc1, where arc0 is
 // 0 through 2 and the remainder is arc1, which may exceed 39.
-void protocore_snmp_ber_read_oid(const uint8_t *work)
+void protocore_snmp_ber_read_oid(const embed_u8 *work)
 {
     (void)work;
     BerDec *d = SnmpBerV.dec;
-    uint32_t *arcs = SnmpBerV.read_args.arc_out;
+    embed_u32 *arcs = SnmpBerV.read_args.arc_out;
     const embed_word max = SnmpBerV.read_args.arc_cap;
-    uint8_t tag;
+    embed_u8 tag;
     embed_word len;
-    if (!dec_header(d, &tag, &len) || tag != (uint8_t)SNMP_TAG_BER_OID || len == 0 || max < 2)
+    if (!dec_header(d, &tag, &len) || tag != (embed_u8)SNMP_TAG_BER_OID || len == 0 || max < 2)
     {
         d->ok = EMBED_FALSE;
         SnmpBerV.ok = EMBED_FALSE;
         return;
     }
-    const uint8_t *p = d->buf + d->pos;
+    const embed_u8 *p = d->buf + d->pos;
     embed_word count = 0;
-    uint32_t acc = 0;
+    embed_u32 acc = 0;
     embed_bool first_done = EMBED_FALSE;
     for (embed_word i = 0; i < len; i++)
     {
-        acc = (acc << 7) | (uint32_t)(p[i] & 0x7F);
+        acc = (acc << 7) | (embed_u32)(p[i] & 0x7F);
         if (p[i] & 0x80)
         {
             continue;
         }
         if (!first_done)
         {
-            uint32_t arc0 = acc / 40u;
+            embed_u32 arc0 = acc / 40u;
             if (arc0 > 2u)
             {
                 arc0 = 2u;
@@ -416,7 +416,7 @@ void protocore_snmp_ber_read_oid(const uint8_t *work)
     SnmpBerV.ok = EMBED_TRUE;
 }
 
-void protocore_snmp_ber_skip(const uint8_t *work)
+void protocore_snmp_ber_skip(const embed_u8 *work)
 {
     (void)work;
     BerDec *d = SnmpBerV.dec;

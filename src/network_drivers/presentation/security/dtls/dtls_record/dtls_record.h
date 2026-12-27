@@ -79,55 +79,55 @@ EMBED_ENUM_BYTE(DtlsCipher, DTLS_CIPHER_AES_128_GCM_SHA256 = 0);
 typedef struct
 {
     DtlsCipher cipher; ///< negotiated AEAD (phase 1: AES-128-GCM)
-    uint16_t epoch;    ///< this epoch number; its low 2 bits appear in the unified header
+    embed_u16 epoch;   ///< this epoch number; its low 2 bits appear in the unified header
     EMBED_ALIGN(IDEMIP_ALIGN)
-    uint8_t gcm[IDEMIP_AES_GCM_WORK_BYTES]; ///< the working set of the record AEAD, with the key of this epoch
+    embed_u8 gcm[IDEMIP_AES_GCM_WORK_BYTES]; ///< the working set of the record AEAD, with the key of this epoch
     EMBED_ALIGN(IDEMIP_ALIGN)
-    uint8_t sequence_key[IDEMIP_AES128_WORK_BYTES]; ///< the expanded key that encrypts the sequence number (sec 4.2.3)
-    uint8_t iv[12];                                 ///< AEAD write IV (per-record nonce = iv XOR sequence_number)
+    embed_u8 sequence_key[IDEMIP_AES128_WORK_BYTES]; ///< the expanded key that encrypts the sequence number (sec 4.2.3)
+    embed_u8 iv[12];                                 ///< AEAD write IV (per-record nonce = iv XOR sequence_number)
 } DtlsRecordKeys;
 
 /** @brief Parsed view of a DTLSPlaintext record (fields point into the caller's buffer). */
 typedef struct
 {
-    uint8_t content_type;
-    uint16_t epoch;
-    uint64_t seq;            ///< 48-bit record sequence number
-    const uint8_t *fragment; ///< into the input buffer
+    embed_u8 content_type;
+    embed_u16 epoch;
+    embed_u64 seq;            ///< 48-bit record sequence number
+    const embed_u8 *fragment; ///< into the input buffer
     embed_word frag_len;
 } DtlsPlaintext;
 
 /** @brief Result of a successful @ref protocore_dtls_record_unprotect. */
 typedef struct
 {
-    uint8_t content_type; ///< recovered inner content type (last non-zero byte of the inner plaintext)
-    uint16_t epoch;       ///< epoch of @p keys (its low 2 bits matched the header)
-    uint64_t seq;         ///< reconstructed full sequence number
-    embed_word pt_len;    ///< plaintext bytes written to @p out
+    embed_u8 content_type; ///< recovered inner content type (last non-zero byte of the inner plaintext)
+    embed_u16 epoch;       ///< epoch of @p keys (its low 2 bits matched the header)
+    embed_u64 seq;         ///< reconstructed full sequence number
+    embed_word pt_len;     ///< plaintext bytes written to @p out
 } DtlsCiphertext;
 
 /** @brief 64-record sliding replay window over the highest sequence number accepted in an epoch. */
 typedef struct
 {
-    uint64_t highest;  ///< highest accepted sequence number (bit 0 of @ref bitmap)
-    uint64_t bitmap;   ///< bit i set => (highest - i) has been accepted
+    embed_u64 highest; ///< highest accepted sequence number (bit 0 of @ref bitmap)
+    embed_u64 bitmap;  ///< bit i set => (highest - i) has been accepted
     embed_bool seeded; ///< false until the first record is accepted
 } DtlsReplayWindow;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*keys_derive)(const uint8_t *, DtlsRecordKeys *, DtlsCipher, uint16_t, const uint8_t *);
-    embed_word (*plaintext_build)(const uint8_t *, uint8_t, uint16_t, uint64_t, const uint8_t *, embed_word, uint8_t *,
-                                  embed_word);
-    embed_word (*plaintext_parse)(const uint8_t *, const uint8_t *, embed_word, DtlsPlaintext *);
-    embed_word (*protect)(const uint8_t *, DtlsRecordKeys *, uint64_t, uint8_t, const uint8_t *, embed_word, uint8_t *,
-                          embed_word, const uint8_t *, embed_word);
-    embed_bool (*unprotect)(const uint8_t *, DtlsRecordKeys *, uint64_t, const uint8_t *, embed_word, uint8_t *,
-                            embed_word, DtlsCiphertext *, const uint8_t *, embed_word);
-    void (*replay_init)(const uint8_t *, DtlsReplayWindow *);
-    embed_bool (*replay_check)(const uint8_t *, const DtlsReplayWindow *, uint64_t);
-    void (*replay_mark)(const uint8_t *, DtlsReplayWindow *, uint64_t);
+    void (*keys_derive)(const embed_u8 *, DtlsRecordKeys *, DtlsCipher, embed_u16, const embed_u8 *);
+    embed_word (*plaintext_build)(const embed_u8 *, embed_u8, embed_u16, embed_u64, const embed_u8 *, embed_word,
+                                  embed_u8 *, embed_word);
+    embed_word (*plaintext_parse)(const embed_u8 *, const embed_u8 *, embed_word, DtlsPlaintext *);
+    embed_word (*protect)(const embed_u8 *, DtlsRecordKeys *, embed_u64, embed_u8, const embed_u8 *, embed_word,
+                          embed_u8 *, embed_word, const embed_u8 *, embed_word);
+    embed_bool (*unprotect)(const embed_u8 *, DtlsRecordKeys *, embed_u64, const embed_u8 *, embed_word, embed_u8 *,
+                            embed_word, DtlsCiphertext *, const embed_u8 *, embed_word);
+    void (*replay_init)(const embed_u8 *, DtlsReplayWindow *);
+    embed_bool (*replay_check)(const embed_u8 *, const DtlsReplayWindow *, embed_u64);
+    void (*replay_mark)(const embed_u8 *, DtlsReplayWindow *, embed_u64);
 } DtlsRecordNs;
 PROTOCORE_NS_LAYOUT(DtlsRecordNs, keys_derive, plaintext_build, plaintext_parse, protect, unprotect, replay_init,
                     replay_check, replay_mark);
@@ -140,8 +140,8 @@ PROTOCORE_NS_LAYOUT(DtlsRecordNs, keys_derive, plaintext_build, plaintext_parse,
  * @param epoch Epoch
  * @param secret 32 bytes
  */
-void protocore_dtls_record_keys_derive(const uint8_t *work, DtlsRecordKeys *out, DtlsCipher cipher, uint16_t epoch,
-                                       const uint8_t *secret);
+void protocore_dtls_record_keys_derive(const embed_u8 *work, DtlsRecordKeys *out, DtlsCipher cipher, embed_u16 epoch,
+                                       const embed_u8 *secret);
 /**
  * @brief A DTLSPlaintext record; bytes written (13 + frag_len), or 0 on .
  * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -154,9 +154,9 @@ void protocore_dtls_record_keys_derive(const uint8_t *work, DtlsRecordKeys *out,
  * @param out_cap Out cap
  * @return The embed_word.
  */
-embed_word protocore_dtls_record_plaintext_build(const uint8_t *work, uint8_t content_type, uint16_t epoch,
-                                                 uint64_t seq, const uint8_t *fragment, embed_word frag_len,
-                                                 uint8_t *out, embed_word out_cap);
+embed_word protocore_dtls_record_plaintext_build(const embed_u8 *work, embed_u8 content_type, embed_u16 epoch,
+                                                 embed_u64 seq, const embed_u8 *fragment, embed_word frag_len,
+                                                 embed_u8 *out, embed_word out_cap);
 /**
  * @brief The same record back, validating legacy_version and the length .
  * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -165,7 +165,7 @@ embed_word protocore_dtls_record_plaintext_build(const uint8_t *work, uint8_t co
  * @param out Out
  * @return The embed_word.
  */
-embed_word protocore_dtls_record_plaintext_parse(const uint8_t *work, const uint8_t *rec, embed_word rec_len,
+embed_word protocore_dtls_record_plaintext_parse(const embed_u8 *work, const embed_u8 *rec, embed_word rec_len,
                                                  DtlsPlaintext *out);
 /**
  * @brief Seal one record (RFC 9147 sec 4.2): the unified header, the .
@@ -181,9 +181,9 @@ embed_word protocore_dtls_record_plaintext_parse(const uint8_t *work, const uint
  * @param cid_len Cid len
  * @return The embed_word.
  */
-embed_word protocore_dtls_record_protect(const uint8_t *work, DtlsRecordKeys *keys, uint64_t seq, uint8_t content_type,
-                                         const uint8_t *plaintext, embed_word pt_len, uint8_t *out, embed_word out_cap,
-                                         const uint8_t *cid, embed_word cid_len);
+embed_word protocore_dtls_record_protect(const embed_u8 *work, DtlsRecordKeys *keys, embed_u64 seq,
+                                         embed_u8 content_type, const embed_u8 *plaintext, embed_word pt_len,
+                                         embed_u8 *out, embed_word out_cap, const embed_u8 *cid, embed_word cid_len);
 /**
  * @brief Open one received record: decrypt the sequence number, rebuild the .
  * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -198,16 +198,16 @@ embed_word protocore_dtls_record_protect(const uint8_t *work, DtlsRecordKeys *ke
  * @param expected_cid_len Expected cid len
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_dtls_record_unprotect(const uint8_t *work, DtlsRecordKeys *keys, uint64_t next_seq,
-                                           const uint8_t *rec, embed_word rec_len, uint8_t *out, embed_word out_cap,
-                                           DtlsCiphertext *info, const uint8_t *expected_cid,
+embed_bool protocore_dtls_record_unprotect(const embed_u8 *work, DtlsRecordKeys *keys, embed_u64 next_seq,
+                                           const embed_u8 *rec, embed_word rec_len, embed_u8 *out, embed_word out_cap,
+                                           DtlsCiphertext *info, const embed_u8 *expected_cid,
                                            embed_word expected_cid_len);
 /**
  * @brief Reset a replay window to empty.
  * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param w W
  */
-void protocore_dtls_record_replay_init(const uint8_t *work, DtlsReplayWindow *w);
+void protocore_dtls_record_replay_init(const embed_u8 *work, DtlsReplayWindow *w);
 /**
  * @brief Whether seq is new and inside the window, and not a replay or .
  * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -215,14 +215,14 @@ void protocore_dtls_record_replay_init(const uint8_t *work, DtlsReplayWindow *w)
  * @param seq Seq
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_dtls_record_replay_check(const uint8_t *work, const DtlsReplayWindow *w, uint64_t seq);
+embed_bool protocore_dtls_record_replay_check(const embed_u8 *work, const DtlsReplayWindow *w, embed_u64 seq);
 /**
  * @brief Record seq as accepted and advance the window; only after a .
  * @param work PROTOCORE_DTLS_RECORD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param w W
  * @param seq Seq
  */
-void protocore_dtls_record_replay_mark(const uint8_t *work, DtlsReplayWindow *w, uint64_t seq);
+void protocore_dtls_record_replay_mark(const embed_u8 *work, DtlsReplayWindow *w, embed_u64 seq);
 
 /** @brief Module namespace. */
 PROTOCORE_NS DtlsRecordNs DtlsRecord PROTOCORE_UNUSED = {.keys_derive = protocore_dtls_record_keys_derive,

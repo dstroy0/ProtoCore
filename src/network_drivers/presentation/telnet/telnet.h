@@ -19,7 +19,7 @@
  * Usage:
  * @code
  *   server.listen(23, ProtoConn::PROTO_TELNET);     // open the Telnet port
- *   protocore_telnet_on_command(my_cmd_handler);   // void(const char *line, uint8_t id)
+ *   protocore_telnet_on_command(my_cmd_handler);   // void(const char *line, embed_u8 id)
  * @endcode
  */
 
@@ -34,7 +34,7 @@ EMBED_BEGIN_DECLS
 #if PROTOCORE_ENABLE_TELNET
 
 /** @brief Called with each completed input line (NUL-terminated, no CR/LF) and its client id. */
-typedef void (*TelnetCommandCb)(const char *line, uint8_t conn_id);
+typedef void (*TelnetCommandCb)(const char *line, embed_u8 conn_id);
 
 struct ProtoHandler;
 
@@ -101,10 +101,10 @@ typedef struct
 
 typedef struct
 {
-    uint8_t slot;       ///< the NVT every call names
+    embed_u8 slot;      ///< the NVT every call names
     TelnetCommandCb cb; ///< the callback that gets a received command line
     TelnetOutArgs out;  ///< what a write puts on the NVT
-    uint8_t u8;
+    embed_u8 u8;
     const struct ProtoHandler *handler;
 } TelnetVars;
 
@@ -114,28 +114,28 @@ extern TelnetVars TelnetV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const on_command)(uint8_t *work);
-    void (*const print)(uint8_t *work);
-    void (*const println)(uint8_t *work);
-    void (*const frame)(uint8_t *work);
-    void (*const client_count)(uint8_t *work);
-    void (*const accept)(uint8_t *work);
-    void (*const rx)(uint8_t *work);
-    void (*const close)(uint8_t *work);
-    void (*const proto_handler)(const uint8_t *work);
+    void (*const on_command)(embed_u8 *work);
+    void (*const print)(embed_u8 *work);
+    void (*const println)(embed_u8 *work);
+    void (*const frame)(embed_u8 *work);
+    void (*const client_count)(embed_u8 *work);
+    void (*const accept)(embed_u8 *work);
+    void (*const rx)(embed_u8 *work);
+    void (*const close)(embed_u8 *work);
+    void (*const proto_handler)(const embed_u8 *work);
 } TelnetNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in TelnetV, or a region of the borrow at a fixed offset.
-void protocore_telnet_on_command(uint8_t *work);
-void protocore_telnet_print(uint8_t *work);
-void protocore_telnet_println(uint8_t *work);
-void protocore_telnet_frame(uint8_t *work);
-void protocore_telnet_client_count(uint8_t *work);
-void protocore_telnet_accept(uint8_t *work);
-void protocore_telnet_rx(uint8_t *work);
-void protocore_telnet_close(uint8_t *work);
-void protocore_telnet_proto_handler(const uint8_t *work);
+void protocore_telnet_on_command(embed_u8 *work);
+void protocore_telnet_print(embed_u8 *work);
+void protocore_telnet_println(embed_u8 *work);
+void protocore_telnet_frame(embed_u8 *work);
+void protocore_telnet_client_count(embed_u8 *work);
+void protocore_telnet_accept(embed_u8 *work);
+void protocore_telnet_rx(embed_u8 *work);
+void protocore_telnet_close(embed_u8 *work);
+void protocore_telnet_proto_handler(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Telnet.on_command(work)` resolves to a named
@@ -162,7 +162,7 @@ static const TelnetNs Telnet __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_telnet_span(void);
+embed_u8 *protocore_telnet_span(void);
 
 #endif // PROTOCORE_ENABLE_TELNET
 

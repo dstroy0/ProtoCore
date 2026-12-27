@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the congestion control of TCP in the idemIP adapter (src/ports/idemip/idemip_net.c). The peer of
@@ -30,7 +30,7 @@
 /** @brief The segments that the send storage holds. */
 #define CONGESTION_STORAGE_SEGMENTS (PROTOCORE_NET_SND_BYTES / CONGESTION_WRITE)
 
-static const uint8_t s_text[CONGESTION_WRITE];
+static const embed_u8 s_text[CONGESTION_WRITE];
 
 void setUp(void)
 {
@@ -47,7 +47,7 @@ static void fill(protocore_pcb *pcb)
     embed_bool written = EMBED_TRUE;
     while (written && protocore_net_sndbuf(pcb) >= CONGESTION_WRITE)
     {
-        written = (embed_bool)(protocore_net_write(pcb, s_text, (uint16_t)CONGESTION_WRITE, 0u) == PROTOCORE_NET_OK);
+        written = (embed_bool)(protocore_net_write(pcb, s_text, (embed_u16)CONGESTION_WRITE, 0u) == PROTOCORE_NET_OK);
     }
     (void)protocore_net_output(pcb);
 }
@@ -55,8 +55,8 @@ static void fill(protocore_pcb *pcb)
 // The peer sends one ACK for each segment of the stack that it holds, on connection @p conn.
 static void ack_each_segment(int conn)
 {
-    const uint32_t held = host_peer_held(conn);
-    for (uint32_t acked = 0u; acked < held; acked += CONGESTION_WRITE)
+    const embed_u32 held = host_peer_held(conn);
+    for (embed_u32 acked = 0u; acked < held; acked += CONGESTION_WRITE)
     {
         host_peer_ack(conn, CONGESTION_WRITE);
     }
@@ -72,16 +72,16 @@ void test_the_window_grows_past_the_flight_of_a_timeout(void)
     const int conn = host_peer_conn_of(pcb);
     host_peer_hold(conn, EMBED_TRUE);
     fill(pcb);
-    const uint32_t initial = host_peer_held(conn);
+    const embed_u32 initial = host_peer_held(conn);
     TEST_ASSERT_NOT_EQUAL_UINT32(0u, initial);
     host_peer_advance(CONGESTION_TIMEOUT_MS);
-    uint32_t most = 0u;
-    for (uint32_t round = 0u; round < CONGESTION_ROUNDS; round++)
+    embed_u32 most = 0u;
+    for (embed_u32 round = 0u; round < CONGESTION_ROUNDS; round++)
     {
         host_peer_ack(conn, host_peer_held(conn));
         fill(pcb);
         host_peer_advance(CONGESTION_ROUND_MS);
-        const uint32_t held = host_peer_held(conn);
+        const embed_u32 held = host_peer_held(conn);
         most = (held > most) ? held : most;
     }
     TEST_ASSERT_GREATER_THAN_UINT32(initial + (2u * CONGESTION_WRITE), most);
@@ -95,7 +95,7 @@ void test_slow_start_after_a_timeout_runs_to_0_7_of_its_flight(void)
     protocore_pcb *const pcb = host_peer_test_open();
     TEST_ASSERT_NOT_NULL(pcb);
     const int conn = host_peer_conn_of(pcb);
-    for (uint32_t round = 0u; round < CONGESTION_WARM_ROUNDS; round++)
+    for (embed_u32 round = 0u; round < CONGESTION_WARM_ROUNDS; round++)
     {
         fill(pcb);
         host_peer_advance(CONGESTION_ROUND_MS);

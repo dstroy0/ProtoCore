@@ -68,7 +68,7 @@ EMBED_ENUM_BYTE(DncEiaCode,
  *
  * @return the EIA byte, or 0xFF if @p c has no EIA representation (fail-closed).
  */
-uint8_t protocore_dnc_iso_to_eia(char c);
+embed_u8 protocore_dnc_iso_to_eia(char c);
 
 /**
  * @brief Translate one EIA RS-244 byte back to its ISO/ASCII character.
@@ -77,14 +77,14 @@ uint8_t protocore_dnc_iso_to_eia(char c);
  *
  * @return the ASCII character, or 0 if @p b is not a known EIA code (e.g. blank/runout).
  */
-char protocore_dnc_eia_to_iso(uint8_t b);
+char protocore_dnc_eia_to_iso(embed_u8 b);
 
 /**
  * @brief Set even parity in bit 7 of a 7-bit ASCII value (the ISO tape convention).
  * @param ascii7 a value in 0x00-0x7F (bit 7 is ignored on input).
  * @return @p ascii7 with bit 7 set so the byte has an even number of 1 bits.
  */
-uint8_t protocore_dnc_iso_add_parity(uint8_t ascii7);
+embed_u8 protocore_dnc_iso_add_parity(embed_u8 ascii7);
 
 /** @brief XON/XOFF software flow-control state for the send side. */
 typedef struct
@@ -100,7 +100,7 @@ void protocore_dnc_flow_init(DncFlow *f);
  * @return true if @p rx was a flow-control byte (XON/XOFF) and was consumed. False otherwise
  *         (the byte is ordinary inbound data the caller still owns).
  */
-embed_bool protocore_dnc_flow_feed(DncFlow *f, uint8_t rx);
+embed_bool protocore_dnc_flow_feed(DncFlow *f, embed_u8 rx);
 
 /** @brief Whether the send pump may transmit (i.e. not paused by an XOFF). */
 static inline embed_bool protocore_dnc_flow_can_send(const DncFlow *f)
@@ -114,7 +114,7 @@ typedef struct
     DncCode code;           ///< ISO or EIA.
     embed_bool even_parity; ///< ISO only: emit even parity in bit 7 (ignored for EIA, which is always odd).
     embed_bool crlf;        ///< ISO only: emit CR before the LF End-of-Block (some controllers want CR LF).
-    uint16_t leader_len;    ///< leader/trailer runout length in bytes (::protocore_dnc_encode_leader / _trailer).
+    embed_u16 leader_len;   ///< leader/trailer runout length in bytes (::protocore_dnc_encode_leader / _trailer).
 } DncCfg;
 
 /**
@@ -127,7 +127,7 @@ typedef struct
  * @return bytes written to @p out, or 0 on overflow or a character with no EIA
  *         representation (fail-closed - nothing partial is emitted as a complete block).
  */
-embed_word protocore_dnc_encode_block(const DncCfg *cfg, const char *line, embed_word line_len, uint8_t *out,
+embed_word protocore_dnc_encode_block(const DncCfg *cfg, const char *line, embed_word line_len, embed_u8 *out,
                                       embed_word out_cap);
 
 /**
@@ -138,13 +138,13 @@ embed_word protocore_dnc_encode_block(const DncCfg *cfg, const char *line, embed
  *
  * @return bytes written, or 0 on overflow.
  */
-embed_word protocore_dnc_encode_marker(const DncCfg *cfg, uint8_t *out, embed_word out_cap);
+embed_word protocore_dnc_encode_marker(const DncCfg *cfg, embed_u8 *out, embed_word out_cap);
 
 /**
  * @brief Emit @ref DncCfg::leader_len runout bytes (NUL - skipped by the reader until `%`).
  * @return bytes written (== leader_len), or 0 if @p out_cap is too small.
  */
-embed_word protocore_dnc_encode_leader(const DncCfg *cfg, uint8_t *out, embed_word out_cap);
+embed_word protocore_dnc_encode_leader(const DncCfg *cfg, embed_u8 *out, embed_word out_cap);
 
 /** @brief What ::protocore_dnc_decode_feed produced for the byte just fed. */
 EMBED_ENUM_BYTE(DncEvent,
@@ -160,7 +160,7 @@ typedef struct
 {
     DncCode code;                          ///< the tape code being decoded.
     char line[PROTOCORE_DNC_LINE_MAX + 1]; ///< the current block, NUL-terminated when DNC_EV_LINE fires.
-    uint16_t len;                          ///< bytes accumulated in @ref line so far (the line length on DNC_EV_LINE).
+    embed_u16 len;                         ///< bytes accumulated in @ref line so far (the line length on DNC_EV_LINE).
     embed_bool overflow;                   ///< the current block overran; drop until the next End-of-Block.
     embed_bool in_program;                 ///< a program-start `%` has been seen (so the next `%` is the end).
     embed_bool line_ready;                 ///< internal: the previous feed delivered a line; reset on the next feed.
@@ -181,7 +181,7 @@ void protocore_dnc_decode_init(DncDecoder *d, DncCode code);
  *
  * @return the event for this byte (see ::DncEvent).
  */
-DncEvent protocore_dnc_decode_feed(DncDecoder *d, uint8_t wire);
+DncEvent protocore_dnc_decode_feed(DncDecoder *d, embed_u8 wire);
 
 EMBED_END_DECLS
 

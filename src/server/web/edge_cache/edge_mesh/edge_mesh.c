@@ -20,46 +20,46 @@
 
 EMBED_BEGIN_DECLS
 
-static void put_u16(uint8_t *p, uint16_t v)
+static void put_u16(embed_u8 *p, embed_u16 v)
 {
-    p[0] = (uint8_t)(v & 0xFF);
-    p[1] = (uint8_t)(v >> 8);
+    p[0] = (embed_u8)(v & 0xFF);
+    p[1] = (embed_u8)(v >> 8);
 }
-static uint16_t get_u16(const uint8_t *p)
+static embed_u16 get_u16(const embed_u8 *p)
 {
-    return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
+    return (embed_u16)((embed_u16)p[0] | ((embed_u16)p[1] << 8));
 }
-static void put_u32(uint8_t *p, uint32_t v)
+static void put_u32(embed_u8 *p, embed_u32 v)
 {
-    p[0] = (uint8_t)v;
-    p[1] = (uint8_t)(v >> 8);
-    p[2] = (uint8_t)(v >> 16);
-    p[3] = (uint8_t)(v >> 24);
+    p[0] = (embed_u8)v;
+    p[1] = (embed_u8)(v >> 8);
+    p[2] = (embed_u8)(v >> 16);
+    p[3] = (embed_u8)(v >> 24);
 }
-static uint32_t get_u32(const uint8_t *p)
+static embed_u32 get_u32(const embed_u8 *p)
 {
-    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+    return (embed_u32)p[0] | ((embed_u32)p[1] << 8) | ((embed_u32)p[2] << 16) | ((embed_u32)p[3] << 24);
 }
-static void put_i64(uint8_t *p, int64_t v)
+static void put_i64(embed_u8 *p, embed_i64 v)
 {
-    uint64_t u = (uint64_t)v;
+    embed_u64 u = (embed_u64)v;
     for (int i = 0; i < 8; i++)
     {
-        p[i] = (uint8_t)(u >> (8 * i));
+        p[i] = (embed_u8)(u >> (8 * i));
     }
 }
-static int64_t get_i64(const uint8_t *p)
+static embed_i64 get_i64(const embed_u8 *p)
 {
-    uint64_t u = 0;
+    embed_u64 u = 0;
     for (int i = 0; i < 8; i++)
     {
-        u |= (uint64_t)p[i] << (8 * i);
+        u |= (embed_u64)p[i] << (8 * i);
     }
-    return (int64_t)u;
+    return (embed_i64)u;
 }
 
 // True (and stops) once buf[0..min(len,4)] diverges from the fixed request/response magic+version prefix.
-static embed_bool magic_bad(const uint8_t *buf, embed_word len)
+static embed_bool magic_bad(const embed_u8 *buf, embed_word len)
 {
     if (len >= 1 && buf[0] != PROTOCORE_EDGE_MESH_MAGIC0)
     {
@@ -84,15 +84,15 @@ static embed_bool magic_bad(const uint8_t *buf, embed_word len)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_edge_mesh_parse_response(const uint8_t *work);
+void protocore_edge_mesh_parse_response(const embed_u8 *work);
 
-void protocore_edge_mesh_build_request(const uint8_t *work)
+void protocore_edge_mesh_build_request(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *digest = EdgeMeshV.build_request_args.digest;
+    const embed_u8 *digest = EdgeMeshV.build_request_args.digest;
     const char *canon = EdgeMeshV.build_request_args.canon;
     const char *req_hdrs = EdgeMeshV.build_request_args.req_hdrs;
-    uint8_t *out = EdgeMeshV.build_request_args.out;
+    embed_u8 *out = EdgeMeshV.build_request_args.out;
     embed_word cap = EdgeMeshV.build_request_args.cap;
 
     if (!digest || !canon || !out)
@@ -125,23 +125,23 @@ void protocore_edge_mesh_build_request(const uint8_t *work)
     out[pos++] = PROTOCORE_EDGE_MESH_OP_GET;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + pos, .src = digest, .bytes = 32);
     pos += 32;
-    put_u16(out + pos, (uint16_t)kl);
+    put_u16(out + pos, (embed_u16)kl);
     pos += 2;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + pos, .src = canon, .bytes = kl);
     pos += kl;
-    put_u16(out + pos, (uint16_t)hl);
+    put_u16(out + pos, (embed_u16)hl);
     pos += 2;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + pos, .src = hdrs, .bytes = hl);
     pos += hl;
     EdgeMeshV.n = pos;
 }
 
-void protocore_edge_mesh_parse_request(const uint8_t *work)
+void protocore_edge_mesh_parse_request(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *buf = EdgeMeshV.parse_request_args.buf;
+    const embed_u8 *buf = EdgeMeshV.parse_request_args.buf;
     embed_word len = EdgeMeshV.parse_request_args.len;
-    uint8_t *digest_out = EdgeMeshV.parse_request_args.digest_out;
+    embed_u8 *digest_out = EdgeMeshV.parse_request_args.digest_out;
     char *canon_out = EdgeMeshV.parse_request_args.canon_out;
     embed_word canon_cap = EdgeMeshV.parse_request_args.canon_cap;
     char *hdrs_out = EdgeMeshV.parse_request_args.hdrs_out;
@@ -175,7 +175,7 @@ void protocore_edge_mesh_parse_request(const uint8_t *work)
         EdgeMeshV.parse = EDGE_MESH_PARSE_INCOMPLETE;
         return;
     }
-    uint16_t kl = get_u16(buf + pos);
+    embed_u16 kl = get_u16(buf + pos);
     pos += 2;
     if (kl >= canon_cap)
     {
@@ -194,7 +194,7 @@ void protocore_edge_mesh_parse_request(const uint8_t *work)
         EdgeMeshV.parse = EDGE_MESH_PARSE_INCOMPLETE;
         return;
     }
-    uint16_t hl = get_u16(buf + pos);
+    embed_u16 hl = get_u16(buf + pos);
     pos += 2;
     if (hl >= hdrs_cap)
     {
@@ -225,12 +225,12 @@ void protocore_edge_mesh_parse_request(const uint8_t *work)
     return; // a complete, valid request
 }
 
-void protocore_edge_mesh_serialize_entry(const uint8_t *work)
+void protocore_edge_mesh_serialize_entry(const embed_u8 *work)
 {
     (void)work;
     const EdgeEntry *e = EdgeMeshV.serialize_entry_args.e;
     long current_age = EdgeMeshV.serialize_entry_args.current_age;
-    uint8_t *out = EdgeMeshV.serialize_entry_args.out;
+    embed_u8 *out = EdgeMeshV.serialize_entry_args.out;
     embed_word cap = EdgeMeshV.serialize_entry_args.cap;
 
     if (!e || !out || cap < PROTOCORE_EDGE_MESH_TRAILER)
@@ -244,9 +244,9 @@ void protocore_edge_mesh_serialize_entry(const uint8_t *work)
     }
     put_i64(out + 0, e->date_epoch);
     put_i64(out + 8, e->expires_epoch);
-    put_u32(out + 16, (uint32_t)(e->lifetime_s < 0 ? 0 : e->lifetime_s));
-    put_u32(out + 20, (uint32_t)(e->age_hdr < 0 ? 0 : e->age_hdr));
-    put_u32(out + 24, (uint32_t)current_age);
+    put_u32(out + 16, (embed_u32)(e->lifetime_s < 0 ? 0 : e->lifetime_s));
+    put_u32(out + 20, (embed_u32)(e->age_hdr < 0 ? 0 : e->age_hdr));
+    put_u32(out + 24, (embed_u32)current_age);
     EdgeCacheSdV.serialize_args.e = e;
     EdgeCacheSdV.serialize_args.out = out + PROTOCORE_EDGE_MESH_TRAILER;
     EdgeCacheSdV.serialize_args.cap = cap - PROTOCORE_EDGE_MESH_TRAILER;
@@ -260,25 +260,25 @@ void protocore_edge_mesh_serialize_entry(const uint8_t *work)
     EdgeMeshV.n = PROTOCORE_EDGE_MESH_TRAILER + n;
 }
 
-void protocore_edge_mesh_deserialize_entry(const uint8_t *work)
+void protocore_edge_mesh_deserialize_entry(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *entry_buf = EdgeMeshV.deserialize_entry_args.entry_buf;
-    const uint8_t *buf = EdgeMeshV.deserialize_entry_args.buf;
+    embed_u8 *entry_buf = EdgeMeshV.deserialize_entry_args.entry_buf;
+    const embed_u8 *buf = EdgeMeshV.deserialize_entry_args.buf;
     embed_word len = EdgeMeshV.deserialize_entry_args.len;
     EdgeEntry *e = EdgeMeshV.deserialize_entry_args.e;
-    uint32_t now_ms = EdgeMeshV.deserialize_entry_args.now_ms;
+    embed_u32 now_ms = EdgeMeshV.deserialize_entry_args.now_ms;
 
     if (!buf || !e || len < PROTOCORE_EDGE_MESH_TRAILER)
     {
         EdgeMeshV.ok = EMBED_FALSE;
         return;
     }
-    int64_t date = get_i64(buf + 0);
-    int64_t expires = get_i64(buf + 8);
-    uint32_t lifetime = get_u32(buf + 16);
-    uint32_t age_hdr = get_u32(buf + 20);
-    uint32_t current_age = get_u32(buf + 24);
+    embed_i64 date = get_i64(buf + 0);
+    embed_i64 expires = get_i64(buf + 8);
+    embed_u32 lifetime = get_u32(buf + 16);
+    embed_u32 age_hdr = get_u32(buf + 20);
+    embed_u32 current_age = get_u32(buf + 24);
     EdgeCacheSdV.deserialize_args.entry_buf = entry_buf;
     EdgeCacheSdV.deserialize_args.buf = buf + PROTOCORE_EDGE_MESH_TRAILER;
     EdgeCacheSdV.deserialize_args.len = len - PROTOCORE_EDGE_MESH_TRAILER;
@@ -293,20 +293,20 @@ void protocore_edge_mesh_deserialize_entry(const uint8_t *work)
     e->expires_epoch = expires;
     e->lifetime_s = (long)lifetime;
     e->no_stale = EMBED_TRUE; // the frame carries no directive of the origin
-    e->age_hdr = (int32_t)age_hdr;
+    e->age_hdr = (embed_i32)age_hdr;
     e->initial_age = (long)current_age; // the sender's age at transfer -> receiver keeps propagating it
     e->insert_ms = now_ms;
     e->last_used_ms = now_ms;
     EdgeMeshV.ok = EMBED_TRUE;
 }
 
-void protocore_edge_mesh_build_response(const uint8_t *work)
+void protocore_edge_mesh_build_response(const embed_u8 *work)
 {
     (void)work;
     embed_bool hit = EdgeMeshV.build_response_args.hit;
-    const uint8_t *entry = EdgeMeshV.build_response_args.entry;
+    const embed_u8 *entry = EdgeMeshV.build_response_args.entry;
     embed_word entry_len = EdgeMeshV.build_response_args.entry_len;
-    uint8_t *out = EdgeMeshV.build_response_args.out;
+    embed_u8 *out = EdgeMeshV.build_response_args.out;
     embed_word cap = EdgeMeshV.build_response_args.cap;
 
     if (!out || cap < 4)
@@ -326,7 +326,7 @@ void protocore_edge_mesh_build_response(const uint8_t *work)
             EdgeMeshV.n = 0;
             return;
         }
-        put_u16(out + pos, (uint16_t)entry_len);
+        put_u16(out + pos, (embed_u16)entry_len);
         pos += 2;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + pos, .src = entry, .bytes = entry_len);
         pos += entry_len;
@@ -334,10 +334,10 @@ void protocore_edge_mesh_build_response(const uint8_t *work)
     EdgeMeshV.n = pos;
 }
 
-void protocore_edge_mesh_parse_response(const uint8_t *work)
+void protocore_edge_mesh_parse_response(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *buf = EdgeMeshV.parse_response_args.buf;
+    const embed_u8 *buf = EdgeMeshV.parse_response_args.buf;
     embed_word len = EdgeMeshV.parse_response_args.len;
     embed_word *entry_off = EdgeMeshV.parse_response_args.entry_off;
     embed_word *entry_len = EdgeMeshV.parse_response_args.entry_len;
@@ -352,7 +352,7 @@ void protocore_edge_mesh_parse_response(const uint8_t *work)
         EdgeMeshV.parse = EDGE_MESH_PARSE_INCOMPLETE;
         return;
     }
-    uint8_t status = buf[3];
+    embed_u8 status = buf[3];
     if (status == 0)
     {
         EdgeMeshV.parse = EDGE_MESH_PARSE_MISS;
@@ -368,7 +368,7 @@ void protocore_edge_mesh_parse_response(const uint8_t *work)
         EdgeMeshV.parse = EDGE_MESH_PARSE_INCOMPLETE;
         return;
     }
-    uint16_t el = get_u16(buf + 4);
+    embed_u16 el = get_u16(buf + 4);
     if (el == 0)
     {
         EdgeMeshV.parse = EDGE_MESH_PARSE_MALFORMED;
@@ -392,18 +392,18 @@ void protocore_edge_mesh_parse_response(const uint8_t *work)
 
 // --- async requester engine ----------------------------------------------------------------------
 
-void protocore_edge_mesh_fetch_begin(const uint8_t *work)
+void protocore_edge_mesh_fetch_begin(const embed_u8 *work)
 {
     (void)work;
     EdgeMeshFetch *m = EdgeMeshV.fetch_begin_args.m;
     const EdgeFetchTransport *t = EdgeMeshV.fetch_begin_args.t;
     const char *host = EdgeMeshV.fetch_begin_args.host;
-    uint16_t port = EdgeMeshV.fetch_begin_args.port;
-    const uint8_t *request = EdgeMeshV.fetch_begin_args.request;
+    embed_u16 port = EdgeMeshV.fetch_begin_args.port;
+    const embed_u8 *request = EdgeMeshV.fetch_begin_args.request;
     embed_word req_len = EdgeMeshV.fetch_begin_args.req_len;
-    uint8_t *buf = EdgeMeshV.fetch_begin_args.buf;
+    embed_u8 *buf = EdgeMeshV.fetch_begin_args.buf;
     embed_word cap = EdgeMeshV.fetch_begin_args.cap;
-    uint32_t now_ms = EdgeMeshV.fetch_begin_args.now_ms;
+    embed_u32 now_ms = EdgeMeshV.fetch_begin_args.now_ms;
 
     m->st = EDGE_MESH_STATUS_PENDING;
     m->cid = -1;
@@ -434,12 +434,12 @@ void protocore_edge_mesh_fetch_begin(const uint8_t *work)
     }
 }
 
-void protocore_edge_mesh_fetch_pump(const uint8_t *work)
+void protocore_edge_mesh_fetch_pump(const embed_u8 *work)
 {
     (void)work;
     EdgeMeshFetch *m = EdgeMeshV.fetch_pump_args.m;
     const EdgeFetchTransport *t = EdgeMeshV.fetch_pump_args.t;
-    uint32_t now_ms = EdgeMeshV.fetch_pump_args.now_ms;
+    embed_u32 now_ms = EdgeMeshV.fetch_pump_args.now_ms;
 
     if (m->st != EDGE_MESH_STATUS_PENDING)
     {
@@ -471,8 +471,8 @@ void protocore_edge_mesh_fetch_pump(const uint8_t *work)
     EdgeMeshV.parse_response_args.entry_off = &eoff;
     EdgeMeshV.parse_response_args.entry_len = &elen;
     protocore_edge_mesh_parse_response(work);
-    EdgeMeshV.parse_response_args.entry_len = NULL;
-    EdgeMeshV.parse_response_args.entry_off = NULL;
+    EdgeMeshV.parse_response_args.entry_len = EMBED_NULL;
+    EdgeMeshV.parse_response_args.entry_off = EMBED_NULL;
     EdgeMeshParse p = EdgeMeshV.parse;
     if (p == EDGE_MESH_PARSE_HIT)
     {
@@ -495,7 +495,7 @@ void protocore_edge_mesh_fetch_pump(const uint8_t *work)
     EdgeMeshV.status = m->st;
 }
 
-void protocore_edge_mesh_fetch_end(const uint8_t *work)
+void protocore_edge_mesh_fetch_end(const embed_u8 *work)
 {
     (void)work;
     EdgeMeshFetch *m = EdgeMeshV.fetch_end_args.m;

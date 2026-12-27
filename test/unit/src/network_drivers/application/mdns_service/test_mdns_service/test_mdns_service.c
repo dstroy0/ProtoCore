@@ -48,7 +48,7 @@ void tearDown(void)
 // --- this file's own label codec, independent of the one under test -----------------------------
 
 // Write "a.b.c" as length-prefixed labels ending in a root label (RFC 1035 sec 3.1).
-static embed_word put_name(uint8_t *o, embed_word n, const char *dotted)
+static embed_word put_name(embed_u8 *o, embed_word n, const char *dotted)
 {
     embed_word i = 0;
     while (dotted[i] != '\0')
@@ -58,10 +58,10 @@ static embed_word put_name(uint8_t *o, embed_word n, const char *dotted)
         {
             i++;
         }
-        o[n++] = (uint8_t)(i - s);
+        o[n++] = (embed_u8)(i - s);
         for (embed_word k = s; k < i; k++)
         {
-            o[n++] = (uint8_t)dotted[k];
+            o[n++] = (embed_u8)dotted[k];
         }
         if (dotted[i] == '.')
         {
@@ -74,13 +74,13 @@ static embed_word put_name(uint8_t *o, embed_word n, const char *dotted)
 
 // Read the name at @p off into @p out. A compression pointer leads to its target (RFC 1035 sec 4.1.4). Returns
 // the offset just past the name as it appeared in the message.
-static embed_word get_name(const uint8_t *p, embed_word off, char *out)
+static embed_word get_name(const embed_u8 *p, embed_word off, char *out)
 {
     embed_word n = 0;
     embed_word after = 0;
     for (;;)
     {
-        const uint8_t b = p[off];
+        const embed_u8 b = p[off];
         if ((b & 0xC0u) == 0xC0u)
         {
             if (after == 0)
@@ -103,7 +103,7 @@ static embed_word get_name(const uint8_t *p, embed_word off, char *out)
         {
             out[n++] = '.';
         }
-        for (uint8_t k = 0; k < b; k++)
+        for (embed_u8 k = 0; k < b; k++)
         {
             out[n++] = (char)p[off++];
         }
@@ -113,47 +113,47 @@ static embed_word get_name(const uint8_t *p, embed_word off, char *out)
 }
 
 // A one-question query: header, QNAME, QTYPE, QCLASS IN.
-static embed_word make_query(uint8_t *o, const char *name, uint16_t qtype)
+static embed_word make_query(embed_u8 *o, const char *name, embed_u16 qtype)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (o), .val = (uint8_t)(0), .bytes = (12));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (o), .val = (embed_u8)(0), .bytes = (12));
     o[5] = 1; // QDCOUNT
     embed_word n = put_name(o, 12, name);
-    o[n++] = (uint8_t)(qtype >> 8);
-    o[n++] = (uint8_t)qtype;
+    o[n++] = (embed_u8)(qtype >> 8);
+    o[n++] = (embed_u8)qtype;
     o[n++] = 0;
     o[n++] = 1; // CLASS IN
     return n;
 }
 
 // Put one datagram on the group and let the listener carry any answer to the wire.
-static void deliver(const void *p, uint16_t n)
+static void deliver(const void *p, embed_u16 n)
 {
     protocore_net_host_udp_reset();
     TEST_ASSERT_TRUE(protocore_net_host_udp_deliver(MDNS_PORT, "192.0.2.7", MDNS_PORT, (void *)p, n));
     UdpListener.poll(protocore_udp_listener_span());
 }
 
-static void ask(const char *name, uint16_t qtype)
+static void ask(const char *name, embed_u16 qtype)
 {
-    uint8_t q[256];
+    embed_u8 q[256];
     const embed_word n = make_query(q, name, qtype);
-    deliver(q, (uint16_t)n);
+    deliver(q, (embed_u16)n);
 }
 
 // One answer record, walked out of the response.
 typedef struct
 {
     char owner[256];
-    uint16_t type;
-    uint16_t cls;
-    uint32_t ttl;
-    const uint8_t *rdata;
-    uint16_t rdlen;
+    embed_u16 type;
+    embed_u16 cls;
+    embed_u32 ttl;
+    const embed_u8 *rdata;
+    embed_u16 rdlen;
 } Rec;
 
-static uint16_t answer_count(const protocore_net_host_dgram *d)
+static embed_u16 answer_count(const protocore_net_host_dgram *d)
 {
-    return (uint16_t)(((uint16_t)d->data[6] << 8) | d->data[7]);
+    return (embed_u16)(((embed_u16)d->data[6] << 8) | d->data[7]);
 }
 
 // Decode answer @p want of the captured response; false when there is no such record.
@@ -167,11 +167,11 @@ static embed_bool answer_at(const protocore_net_host_dgram *d, int want, Rec *r)
     for (int i = 0;; i++)
     {
         off = get_name(d->data, off, r->owner);
-        r->type = (uint16_t)(((uint16_t)d->data[off] << 8) | d->data[off + 1]);
-        r->cls = (uint16_t)(((uint16_t)d->data[off + 2] << 8) | d->data[off + 3]);
-        r->ttl = ((uint32_t)d->data[off + 4] << 24) | ((uint32_t)d->data[off + 5] << 16) |
-                 ((uint32_t)d->data[off + 6] << 8) | (uint32_t)d->data[off + 7];
-        r->rdlen = (uint16_t)(((uint16_t)d->data[off + 8] << 8) | d->data[off + 9]);
+        r->type = (embed_u16)(((embed_u16)d->data[off] << 8) | d->data[off + 1]);
+        r->cls = (embed_u16)(((embed_u16)d->data[off + 2] << 8) | d->data[off + 3]);
+        r->ttl = ((embed_u32)d->data[off + 4] << 24) | ((embed_u32)d->data[off + 5] << 16) |
+                 ((embed_u32)d->data[off + 6] << 8) | (embed_u32)d->data[off + 7];
+        r->rdlen = (embed_u16)(((embed_u16)d->data[off + 8] << 8) | d->data[off + 9]);
         r->rdata = &d->data[off + 10];
         if (i == want)
         {
@@ -324,9 +324,9 @@ void test_the_instance_srv_carries_the_port_and_the_target(void)
     TEST_ASSERT_TRUE(answer_at(response(), 0, &r));
     TEST_ASSERT_EQUAL_UINT16(T_SRV, r.type);
     TEST_ASSERT_EQUAL_HEX16(0x8001u, r.cls); // an instance's SRV is a unique record
-    TEST_ASSERT_EQUAL_UINT16(0u, (uint16_t)((r.rdata[0] << 8) | r.rdata[1]));
-    TEST_ASSERT_EQUAL_UINT16(0u, (uint16_t)((r.rdata[2] << 8) | r.rdata[3]));
-    TEST_ASSERT_EQUAL_UINT16(8080u, (uint16_t)((r.rdata[4] << 8) | r.rdata[5]));
+    TEST_ASSERT_EQUAL_UINT16(0u, (embed_u16)((r.rdata[0] << 8) | r.rdata[1]));
+    TEST_ASSERT_EQUAL_UINT16(0u, (embed_u16)((r.rdata[2] << 8) | r.rdata[3]));
+    TEST_ASSERT_EQUAL_UINT16(8080u, (embed_u16)((r.rdata[4] << 8) | r.rdata[5]));
     char target[256];
     get_name(r.rdata + 6, 0, target);
     TEST_ASSERT_EQUAL_STRING("myhost.local", target);
@@ -419,7 +419,7 @@ void test_an_added_service_is_advertised_beside_the_first(void)
 
     ask("myhost._https._tcp.local", T_SRV);
     TEST_ASSERT_TRUE(answer_at(response(), 0, &r));
-    TEST_ASSERT_EQUAL_UINT16(443u, (uint16_t)((r.rdata[4] << 8) | r.rdata[5]));
+    TEST_ASSERT_EQUAL_UINT16(443u, (embed_u16)((r.rdata[4] << 8) | r.rdata[5]));
 
     // The first type still answers.
     ask("_http._tcp.local", T_PTR);
@@ -457,10 +457,10 @@ void test_a_response_on_the_group_is_not_answered(void)
     MdnsService.begin(protocore_mdns_service_span());
     TEST_ASSERT_TRUE(MdnsServiceV.ok);
 
-    uint8_t q[256];
+    embed_u8 q[256];
     const embed_word n = make_query(q, "_http._tcp.local", T_PTR);
     q[2] = 0x84; // QR + AA
-    deliver(q, (uint16_t)n);
+    deliver(q, (embed_u16)n);
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
 }
 
@@ -473,13 +473,13 @@ void test_a_malformed_query_is_dropped(void)
     TEST_ASSERT_TRUE(MdnsServiceV.ok);
 
     // QDCOUNT 1, then a label of five octets that has three.
-    uint8_t q[16] = {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 5, 'l', 'o', 'c'};
-    deliver(q, (uint16_t)sizeof q);
+    embed_u8 q[16] = {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 5, 'l', 'o', 'c'};
+    deliver(q, (embed_u16)sizeof q);
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
 
     // A header with a question count and no question at all.
-    uint8_t hdr[12] = {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0};
-    deliver(hdr, (uint16_t)sizeof hdr);
+    embed_u8 hdr[12] = {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0};
+    deliver(hdr, (embed_u16)sizeof hdr);
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
 }
 
@@ -493,18 +493,18 @@ static void starts(void)
 
 // Asks the same question @p times in one message. Each question after the first one has a pointer to the first name
 // (RFC 1035 sec 4.1.4).
-static void ask_many(const char *name, uint16_t qtype, uint8_t times)
+static void ask_many(const char *name, embed_u16 qtype, embed_u8 times)
 {
-    uint8_t q[512];
+    embed_u8 q[512];
     embed_word n = make_query(q, name, qtype);
     q[5] = times;
-    for (uint8_t i = 1; i < times; i++)
+    for (embed_u8 i = 1; i < times; i++)
     {
-        const uint8_t again[6] = {0xC0, 12, (uint8_t)(qtype >> 8), (uint8_t)qtype, 0, 1};
+        const embed_u8 again[6] = {0xC0, 12, (embed_u8)(qtype >> 8), (embed_u8)qtype, 0, 1};
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = q + n, .src = again, .bytes = sizeof again);
         n += sizeof again;
     }
-    deliver(q, (uint16_t)n);
+    deliver(q, (embed_u16)n);
 }
 
 // The A record has the address of the interface that carries the traffic (RFC 1035 sec 3.4.1).
@@ -518,7 +518,7 @@ void test_the_host_name_gives_the_address(void)
     TEST_ASSERT_EQUAL_STRING("myhost.local", r.owner);
     TEST_ASSERT_EQUAL_UINT16(T_A, r.type);
     TEST_ASSERT_EQUAL_UINT16(4u, r.rdlen);
-    const uint8_t address[4] = {192, 0, 2, 10};
+    const embed_u8 address[4] = {192, 0, 2, 10};
     TEST_ASSERT_EQUAL_MEMORY(address, r.rdata, 4);
 }
 
@@ -530,8 +530,8 @@ void test_an_answer_ends_before_the_record_that_does_not_fit(void)
     static const struct
     {
         const char *name;
-        uint16_t type;
-        uint16_t octets; // one record: its owner, 10 fixed octets and its data
+        embed_u16 type;
+        embed_u16 octets; // one record: its owner, 10 fixed octets and its data
     } ROWS[] = {
         {"myhost.local", T_A, 14 + 10 + 4},
         {"myhost._http._tcp.local", T_SRV, 25 + 10 + 6 + 14},
@@ -543,7 +543,7 @@ void test_an_answer_ends_before_the_record_that_does_not_fit(void)
     {
         ask_many(ROWS[i].name, ROWS[i].type, 40);
         const protocore_net_host_dgram *const d = response();
-        const uint16_t whole = (uint16_t)((PROTOCORE_MDNS_TX_MAX - 12) / ROWS[i].octets);
+        const embed_u16 whole = (embed_u16)((PROTOCORE_MDNS_TX_MAX - 12) / ROWS[i].octets);
         TEST_ASSERT_EQUAL_UINT16_MESSAGE(whole, answer_count(d), ROWS[i].name);
         TEST_ASSERT_EQUAL_size_t(12u + (embed_word)whole * ROWS[i].octets, d->len);
     }
@@ -565,17 +565,17 @@ void test_the_class_of_a_question(void)
     starts();
     static const struct
     {
-        uint8_t high;
-        uint8_t low;
+        embed_u8 high;
+        embed_u8 low;
         embed_word answers;
     } ROWS[] = {{0x00, 1, 1}, {0x80, 1, 1}, {0x00, 255, 1}, {0x00, 3, 0}, {0x80, 4, 0}};
     for (embed_word i = 0; i < sizeof(ROWS) / sizeof(ROWS[0]); i++)
     {
-        uint8_t q[256];
+        embed_u8 q[256];
         const embed_word n = make_query(q, "_http._tcp.local", T_PTR);
         q[n - 2] = ROWS[i].high;
         q[n - 1] = ROWS[i].low;
-        deliver(q, (uint16_t)n);
+        deliver(q, (embed_u16)n);
         TEST_ASSERT_EQUAL_size_t(ROWS[i].answers, protocore_net_host_udp_count());
     }
 }
@@ -584,14 +584,14 @@ void test_the_class_of_a_question(void)
 void test_a_short_message_is_dropped(void)
 {
     starts();
-    uint8_t q[256];
+    embed_u8 q[256];
     const embed_word n = make_query(q, "_http._tcp.local", T_PTR);
     deliver(q, 11);
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_count());
-    deliver(q, (uint16_t)(n - 1u));
+    deliver(q, (embed_u16)(n - 1u));
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_count());
     q[5] = 0;
-    deliver(q, (uint16_t)n);
+    deliver(q, (embed_u16)n);
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_count());
 }
 
@@ -663,7 +663,7 @@ void test_the_service_table_fills_and_then_refuses(void)
     {
         MdnsServiceV.add_service_args.service_type = "_svc";
         MdnsServiceV.add_service_args.proto = "_tcp";
-        MdnsServiceV.add_service_args.port = (uint16_t)(1000u + i);
+        MdnsServiceV.add_service_args.port = (embed_u16)(1000u + i);
         MdnsService.add_service(protocore_mdns_service_span());
         TEST_ASSERT_TRUE(MdnsServiceV.ok);
     }
@@ -683,7 +683,7 @@ void test_the_service_table_fills_and_then_refuses(void)
 // A call with no name gets a refusal. A responder with an empty host name answers for the name .local itself.
 void test_a_missing_name_is_refused(void)
 {
-    MdnsServiceV.begin_args.hostname = NULL;
+    MdnsServiceV.begin_args.hostname = EMBED_NULL;
     MdnsServiceV.begin_args.http_port = 80;
     MdnsService.begin(protocore_mdns_service_span());
     TEST_ASSERT_FALSE(MdnsServiceV.ok);
@@ -696,21 +696,21 @@ void test_a_missing_name_is_refused(void)
     MdnsServiceV.begin_args.http_port = 80;
     MdnsService.begin(protocore_mdns_service_span());
     TEST_ASSERT_TRUE(MdnsServiceV.ok);
-    MdnsServiceV.txt_args.key = NULL;
+    MdnsServiceV.txt_args.key = EMBED_NULL;
     MdnsServiceV.txt_args.value = "v";
     MdnsService.txt(protocore_mdns_service_span());
     TEST_ASSERT_FALSE(MdnsServiceV.ok);
     MdnsServiceV.txt_args.key = "k";
-    MdnsServiceV.txt_args.value = NULL;
+    MdnsServiceV.txt_args.value = EMBED_NULL;
     MdnsService.txt(protocore_mdns_service_span());
     TEST_ASSERT_FALSE(MdnsServiceV.ok);
-    MdnsServiceV.add_service_args.service_type = NULL;
+    MdnsServiceV.add_service_args.service_type = EMBED_NULL;
     MdnsServiceV.add_service_args.proto = "_tcp";
     MdnsServiceV.add_service_args.port = 1;
     MdnsService.add_service(protocore_mdns_service_span());
     TEST_ASSERT_FALSE(MdnsServiceV.ok);
     MdnsServiceV.add_service_args.service_type = "_x";
-    MdnsServiceV.add_service_args.proto = NULL;
+    MdnsServiceV.add_service_args.proto = EMBED_NULL;
     MdnsServiceV.add_service_args.port = 1;
     MdnsService.add_service(protocore_mdns_service_span());
     TEST_ASSERT_FALSE(MdnsServiceV.ok);

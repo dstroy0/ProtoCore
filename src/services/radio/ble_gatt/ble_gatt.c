@@ -20,7 +20,7 @@
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-embed_word protocore_ble_gatt_att_read_req(const uint8_t *work, uint16_t handle, uint8_t *out, embed_word cap)
+embed_word protocore_ble_gatt_att_read_req(const embed_u8 *work, embed_u16 handle, embed_u8 *out, embed_word cap)
 {
     (void)work;
 
@@ -29,12 +29,12 @@ embed_word protocore_ble_gatt_att_read_req(const uint8_t *work, uint16_t handle,
         return 0;
     }
     out[0] = ATT_OP_READ_REQ;
-    out[1] = (uint8_t)handle;
-    out[2] = (uint8_t)(handle >> 8);
+    out[1] = (embed_u8)handle;
+    out[2] = (embed_u8)(handle >> 8);
     return 3;
 }
 
-embed_word protocore_ble_gatt_att_read_rsp(const uint8_t *work, const uint8_t *val, embed_word vlen, uint8_t *out,
+embed_word protocore_ble_gatt_att_read_rsp(const embed_u8 *work, const embed_u8 *val, embed_word vlen, embed_u8 *out,
                                            embed_word cap)
 {
     (void)work;
@@ -51,7 +51,7 @@ embed_word protocore_ble_gatt_att_read_rsp(const uint8_t *work, const uint8_t *v
     return 1 + vlen;
 }
 
-static embed_word att_handle_value(uint8_t op, uint16_t handle, const uint8_t *val, embed_word vlen, uint8_t *out,
+static embed_word att_handle_value(embed_u8 op, embed_u16 handle, const embed_u8 *val, embed_word vlen, embed_u8 *out,
                                    embed_word cap)
 {
     if (!out || (vlen && !val) || cap < 3 + vlen)
@@ -59,8 +59,8 @@ static embed_word att_handle_value(uint8_t op, uint16_t handle, const uint8_t *v
         return 0;
     }
     out[0] = op;
-    out[1] = (uint8_t)handle;
-    out[2] = (uint8_t)(handle >> 8);
+    out[1] = (embed_u8)handle;
+    out[2] = (embed_u8)(handle >> 8);
     if (vlen)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 3, .src = val, .bytes = vlen);
@@ -68,24 +68,24 @@ static embed_word att_handle_value(uint8_t op, uint16_t handle, const uint8_t *v
     return 3 + vlen;
 }
 
-embed_word protocore_ble_gatt_att_write_req(const uint8_t *work, uint16_t handle, const uint8_t *val, embed_word vlen,
-                                            uint8_t *out, embed_word cap)
+embed_word protocore_ble_gatt_att_write_req(const embed_u8 *work, embed_u16 handle, const embed_u8 *val,
+                                            embed_word vlen, embed_u8 *out, embed_word cap)
 {
     (void)work;
 
     return att_handle_value(ATT_OP_WRITE_REQ, handle, val, vlen, out, cap);
 }
 
-embed_word protocore_ble_gatt_att_notify(const uint8_t *work, uint16_t handle, const uint8_t *val, embed_word vlen,
-                                         uint8_t *out, embed_word cap)
+embed_word protocore_ble_gatt_att_notify(const embed_u8 *work, embed_u16 handle, const embed_u8 *val, embed_word vlen,
+                                         embed_u8 *out, embed_word cap)
 {
     (void)work;
 
     return att_handle_value(ATT_OP_HANDLE_VALUE_NTF, handle, val, vlen, out, cap);
 }
 
-embed_word protocore_ble_gatt_att_error_rsp(const uint8_t *work, uint8_t req_op, uint16_t handle, uint8_t error,
-                                            uint8_t *out, embed_word cap)
+embed_word protocore_ble_gatt_att_error_rsp(const embed_u8 *work, embed_u8 req_op, embed_u16 handle, embed_u8 error,
+                                            embed_u8 *out, embed_word cap)
 {
     (void)work;
 
@@ -95,13 +95,13 @@ embed_word protocore_ble_gatt_att_error_rsp(const uint8_t *work, uint8_t req_op,
     }
     out[0] = ATT_OP_ERROR_RSP;
     out[1] = req_op;
-    out[2] = (uint8_t)handle;
-    out[3] = (uint8_t)(handle >> 8);
+    out[2] = (embed_u8)handle;
+    out[3] = (embed_u8)(handle >> 8);
     out[4] = error;
     return 5;
 }
 
-embed_bool protocore_ble_gatt_att_parse(const uint8_t *work, const uint8_t *pdu, embed_word len, AttPdu *out)
+embed_bool protocore_ble_gatt_att_parse(const embed_u8 *work, const embed_u8 *pdu, embed_word len, AttPdu *out)
 {
     embed_bool ok = EMBED_FALSE;
     (void)work;
@@ -114,7 +114,7 @@ embed_bool protocore_ble_gatt_att_parse(const uint8_t *work, const uint8_t *pdu,
     out->handle = 0;
     out->req_op = 0;
     out->error = 0;
-    out->value = NULL;
+    out->value = EMBED_NULL;
     out->value_len = 0;
 
     switch (pdu[0])
@@ -125,7 +125,7 @@ embed_bool protocore_ble_gatt_att_parse(const uint8_t *work, const uint8_t *pdu,
             return EMBED_FALSE;
         }
         out->req_op = pdu[1];
-        out->handle = (uint16_t)(pdu[2] | (pdu[3] << 8));
+        out->handle = (embed_u16)(pdu[2] | (pdu[3] << 8));
         out->error = pdu[4];
         return EMBED_TRUE;
     case ATT_OP_READ_REQ:
@@ -133,7 +133,7 @@ embed_bool protocore_ble_gatt_att_parse(const uint8_t *work, const uint8_t *pdu,
         {
             return EMBED_FALSE;
         }
-        out->handle = (uint16_t)(pdu[1] | (pdu[2] << 8));
+        out->handle = (embed_u16)(pdu[1] | (pdu[2] << 8));
         return EMBED_TRUE;
     case ATT_OP_READ_RSP:
         if (len > 1)
@@ -148,7 +148,7 @@ embed_bool protocore_ble_gatt_att_parse(const uint8_t *work, const uint8_t *pdu,
         {
             return EMBED_FALSE;
         }
-        out->handle = (uint16_t)(pdu[1] | (pdu[2] << 8));
+        out->handle = (embed_u16)(pdu[1] | (pdu[2] << 8));
         if (len > 3)
         {
             out->value = pdu + 3;
@@ -164,7 +164,7 @@ embed_bool protocore_ble_gatt_att_parse(const uint8_t *work, const uint8_t *pdu,
     return ok;
 }
 
-static embed_word put_hex16(char *out, embed_word cap, embed_word at, uint16_t v)
+static embed_word put_hex16(char *out, embed_word cap, embed_word at, embed_u16 v)
 {
     char t[7] = "0x0000";
     for (int i = 0; i < 4; i++)
@@ -174,7 +174,7 @@ static embed_word put_hex16(char *out, embed_word cap, embed_word at, uint16_t v
     return EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = t);
 }
 
-embed_word protocore_ble_gatt_char_json(const uint8_t *work, const GattChar *chars, embed_word n, char *out,
+embed_word protocore_ble_gatt_char_json(const embed_u8 *work, const GattChar *chars, embed_word n, char *out,
                                         embed_word cap)
 {
     (void)work;

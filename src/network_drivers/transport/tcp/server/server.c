@@ -43,7 +43,7 @@ extern void lowlevel_err_cb(void *arg, protocore_net_err err);
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_TCP_LISTENER_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_TCP_LISTENER_BORROW persistent bytes
 } TcpListenerOwnCtx;
 static TcpListenerOwnCtx s_own;
 
@@ -52,19 +52,19 @@ PROTOCORE_POOL_STORAGE(tcp_listener_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOC
 LocusCarcerum(tcp_listener_span_site, MMGR_MINIMUM_SECURITY(tcp_listener_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_tcp_listener_span(void)
+embed_u8 *protocore_tcp_listener_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&tcp_listener_span_site.tcp_listener_span_cells,
-                                                             PROTOCORE_TCP_LISTENER_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&tcp_listener_span_site.tcp_listener_span_cells,
+                                                              PROTOCORE_TCP_LISTENER_BORROW);
     }
     return s_own.span;
 }
 
 // The add that replaces an active row calls both close steps, above their definitions.
-void protocore_tcp_listener_stop(const uint8_t *work);
-void protocore_tcp_listener_stop_dynamic(const uint8_t *work);
+void protocore_tcp_listener_stop(const embed_u8 *work);
+void protocore_tcp_listener_stop_dynamic(const embed_u8 *work);
 
 // ---------------------------------------------------------------------------
 // The state of the accept side: every bounded table, and the handle to it
@@ -74,16 +74,16 @@ void protocore_tcp_listener_stop_dynamic(const uint8_t *work);
 // start and the accept count in the current window. One named owner, unreachable cross-TU.
 typedef struct
 {
-    uint32_t window_start;
-    uint16_t count;
+    embed_u32 window_start;
+    embed_u16 count;
 } AcceptThrottleCtx;
 
 // One bucket of the per-source-IP throttle, keyed by the address it counts.
 typedef struct
 {
-    protocore_ip addr;     ///< source address (family PROTOCORE_IP_NONE marks an empty bucket).
-    uint32_t window_start; ///< millis() at the start of this bucket's current window.
-    uint16_t count;        ///< connections counted from this address in the window.
+    protocore_ip addr;      ///< source address (family PROTOCORE_IP_NONE marks an empty bucket).
+    embed_u32 window_start; ///< millis() at the start of this bucket's current window.
+    embed_u16 count;        ///< connections counted from this address in the window.
 } IpThrottleBucket;
 
 // Per-source-IP accept-throttle state, owned by one instance (internal linkage): the bounded
@@ -97,7 +97,7 @@ typedef struct
 typedef struct
 {
     protocore_ip network; ///< network address (family PROTOCORE_IP_V4 / V6; PROTOCORE_IP_NONE marks unused).
-    uint8_t prefix_len;   ///< CIDR prefix length: 0..32 for v4, 0..128 for v6.
+    embed_u8 prefix_len;  ///< CIDR prefix length: 0..32 for v4, 0..128 for v6.
 } IpAllowRule;
 
 // IP allowlist state, owned by one instance (internal linkage): the CIDR rule table and its
@@ -105,7 +105,7 @@ typedef struct
 typedef struct
 {
     IpAllowRule rules[PROTOCORE_IP_ALLOWLIST_SLOTS];
-    uint8_t count;
+    embed_u8 count;
 } IpAllowCtx;
 
 #if PROTOCORE_WORKER_COUNT > 1
@@ -117,7 +117,7 @@ typedef struct
 typedef struct
 {
     protocore_platform_queue_ctrl wq_struct[PROTOCORE_WORKER_COUNT];
-    uint8_t wq_storage[PROTOCORE_WORKER_COUNT][EVT_QUEUE_DEPTH * sizeof(TcpEvt)];
+    embed_u8 wq_storage[PROTOCORE_WORKER_COUNT][EVT_QUEUE_DEPTH * sizeof(TcpEvt)];
     protocore_platform_queue wq[PROTOCORE_WORKER_COUNT];
 } ListenerQueueCtx;
 #endif // PROTOCORE_WORKER_COUNT > 1
@@ -149,7 +149,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define TCP_LISTENER_CTX(w)                                                                                            \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct TcpListenerStorage *)(const void *)((w) + TCP_LISTENER_OFF_CTX),                \
+        const embed_u8 *: (const struct TcpListenerStorage *)(const void *)((w) + TCP_LISTENER_OFF_CTX),               \
         default: (struct TcpListenerStorage *)(void *)((w) + TCP_LISTENER_OFF_CTX))
 
 // ---------------------------------------------------------------------------
@@ -159,7 +159,7 @@ EMBED_STATIC_ASSERT(
 
 // EMBED_TRUE where the window of the accept at @p now_ms has budget left. The accept callback runs in the stack task
 // while the worker writes TcpListenerV. Thus the call takes the time as a parameter and gives its answer back.
-static embed_bool accept_throttle_admits(uint8_t *work, uint32_t now_ms)
+static embed_bool accept_throttle_admits(embed_u8 *work, embed_u32 now_ms)
 {
     // Unsigned subtraction wraps correctly across the millis() rollover.
     if ((now_ms - TCP_LISTENER_CTX(work)->accept.window_start) >= PROTOCORE_ACCEPT_THROTTLE_WINDOW_MS)
@@ -175,12 +175,12 @@ static embed_bool accept_throttle_admits(uint8_t *work, uint32_t now_ms)
     return EMBED_TRUE;
 }
 
-void protocore_tcp_listener_accept_allowed(uint8_t *work)
+void protocore_tcp_listener_accept_allowed(embed_u8 *work)
 {
     TcpListenerV.ok = accept_throttle_admits(work, TcpListenerV.gate.now_ms);
 }
 
-void protocore_tcp_listener_accept_throttle_reset(uint8_t *work)
+void protocore_tcp_listener_accept_throttle_reset(embed_u8 *work)
 {
     TCP_LISTENER_CTX(work)->accept.window_start = 0;
     TCP_LISTENER_CTX(work)->accept.count = 0;
@@ -195,7 +195,7 @@ void protocore_tcp_listener_accept_throttle_reset(uint8_t *work)
 // EMBED_TRUE where the source @p addr has budget left in its window at @p now_ms. The accept callback runs in the stack
 // task while the worker writes TcpListenerV and IpV. Thus the call takes its operands as parameters, and gives its
 // answer back.
-static embed_bool per_ip_admits(uint8_t *work, const protocore_ip *addr, uint32_t now_ms)
+static embed_bool per_ip_admits(embed_u8 *work, const protocore_ip *addr, embed_u32 now_ms)
 {
     if (protocore_ip_unspecified_at(addr))
     {
@@ -254,12 +254,12 @@ static embed_bool per_ip_admits(uint8_t *work, const protocore_ip *addr, uint32_
     return EMBED_TRUE; // first connection of a fresh window is always allowed
 }
 
-void protocore_tcp_listener_accept_allowed_ip(uint8_t *work)
+void protocore_tcp_listener_accept_allowed_ip(embed_u8 *work)
 {
     TcpListenerV.ok = per_ip_admits(work, TcpListenerV.gate.addr, TcpListenerV.gate.now_ms);
 }
 
-void protocore_tcp_listener_per_ip_throttle_reset(uint8_t *work)
+void protocore_tcp_listener_per_ip_throttle_reset(embed_u8 *work)
 {
     for (int i = 0; i < PROTOCORE_PER_IP_THROTTLE_SLOTS; i++)
     {
@@ -276,7 +276,7 @@ void protocore_tcp_listener_per_ip_throttle_reset(uint8_t *work)
 // feature, on before the first rule, cannot lock the device out.
 // ---------------------------------------------------------------------------
 
-void protocore_tcp_listener_ip_allow_add(uint8_t *work)
+void protocore_tcp_listener_ip_allow_add(embed_u8 *work)
 {
     TcpListenerV.ok = EMBED_FALSE;
     if (!TcpListenerV.gate.addr)
@@ -286,7 +286,7 @@ void protocore_tcp_listener_ip_allow_add(uint8_t *work)
     int bits = (TcpListenerV.gate.addr->family == PROTOCORE_IP_V4)
                    ? 32
                    : (TcpListenerV.gate.addr->family == PROTOCORE_IP_V6 ? 128 : -1);
-    if (bits < 0 || TcpListenerV.gate.prefix_len > (uint8_t)bits)
+    if (bits < 0 || TcpListenerV.gate.prefix_len > (embed_u8)bits)
     {
         return; // reject a malformed family or an over-long prefix
     }
@@ -300,7 +300,7 @@ void protocore_tcp_listener_ip_allow_add(uint8_t *work)
     TcpListenerV.ok = EMBED_TRUE;
 }
 
-void protocore_tcp_listener_ip_allow_add_cidr(uint8_t *work)
+void protocore_tcp_listener_ip_allow_add_cidr(embed_u8 *work)
 {
     TcpListenerV.ok = EMBED_FALSE;
     if (!TcpListenerV.gate.cidr)
@@ -311,7 +311,7 @@ void protocore_tcp_listener_ip_allow_add_cidr(uint8_t *work)
     // Split "address/prefix" at the slash. Copy the address half into a bounded buffer for the parser. A CIDR string is
     // never longer than an address plus "/128".
     char addr[PROTOCORE_IP_STR_MAX];
-    const char *slash = NULL;
+    const char *slash = EMBED_NULL;
     embed_word n = 0;
     for (const char *p = TcpListenerV.gate.cidr; *p; p++)
     {
@@ -338,12 +338,12 @@ void protocore_tcp_listener_ip_allow_add_cidr(uint8_t *work)
         return;
     }
 
-    uint8_t width = (net.family == PROTOCORE_IP_V4) ? 32 : 128;
-    uint8_t prefix = width; // bare address -> host route
+    embed_u8 width = (net.family == PROTOCORE_IP_V4) ? 32 : 128;
+    embed_u8 prefix = width; // bare address -> host route
     if (slash)
     {
         // Parse the decimal prefix by hand (no stdlib in src/); reject empty or non-digit.
-        uint32_t v = 0;
+        embed_u32 v = 0;
         const char *p = slash + 1;
         if (!*p)
         {
@@ -355,31 +355,31 @@ void protocore_tcp_listener_ip_allow_add_cidr(uint8_t *work)
             {
                 return;
             }
-            v = v * 10 + (uint32_t)(*p - '0');
+            v = v * 10 + (embed_u32)(*p - '0');
             if (v > width)
             {
                 return; // out of range for the family
             }
         }
-        prefix = (uint8_t)v;
+        prefix = (embed_u8)v;
     }
 
     TcpListenerV.gate.addr = &net;
     TcpListenerV.gate.prefix_len = prefix;
     protocore_tcp_listener_ip_allow_add(work);
-    TcpListenerV.gate.addr = NULL;
+    TcpListenerV.gate.addr = EMBED_NULL;
 }
 
 // EMBED_TRUE where a rule of the allowlist covers @p addr, or where the list holds no rule. The accept callback runs in
 // the stack task while the worker writes TcpListenerV and IpV. Thus the call takes the address as a parameter, and
 // gives its answer back.
-static embed_bool allowlist_admits(const uint8_t *work, const protocore_ip *addr)
+static embed_bool allowlist_admits(const embed_u8 *work, const protocore_ip *addr)
 {
     if (TCP_LISTENER_CTX(work)->allow.count == 0)
     {
         return EMBED_TRUE; // no rules configured -> allow all (fail-open by design)
     }
-    for (uint8_t i = 0; i < TCP_LISTENER_CTX(work)->allow.count; i++)
+    for (embed_u8 i = 0; i < TCP_LISTENER_CTX(work)->allow.count; i++)
     {
         // protocore_ip_prefix_match_at requires the same family. Thus a v4 peer never matches a v6 rule.
         if (protocore_ip_prefix_match_at(addr, &TCP_LISTENER_CTX(work)->allow.rules[i].network,
@@ -391,12 +391,12 @@ static embed_bool allowlist_admits(const uint8_t *work, const protocore_ip *addr
     return EMBED_FALSE;
 }
 
-void protocore_tcp_listener_ip_allowed(const uint8_t *work)
+void protocore_tcp_listener_ip_allowed(const embed_u8 *work)
 {
     TcpListenerV.ok = allowlist_admits(work, TcpListenerV.gate.addr);
 }
 
-void protocore_tcp_listener_ip_allowlist_reset(uint8_t *work)
+void protocore_tcp_listener_ip_allowlist_reset(embed_u8 *work)
 {
     for (int i = 0; i < PROTOCORE_IP_ALLOWLIST_SLOTS; i++)
     {
@@ -407,7 +407,7 @@ void protocore_tcp_listener_ip_allowlist_reset(uint8_t *work)
 
 #if PROTOCORE_WORKER_COUNT > 1
 
-void protocore_tcp_listener_worker_queues_init(uint8_t *work)
+void protocore_tcp_listener_worker_queues_init(embed_u8 *work)
 {
     for (int i = 0; i < PROTOCORE_WORKER_COUNT; i++)
     {
@@ -420,22 +420,22 @@ void protocore_tcp_listener_worker_queues_init(uint8_t *work)
     }
 }
 
-void protocore_tcp_listener_worker_queue(uint8_t *work)
+void protocore_tcp_listener_worker_queue(embed_u8 *work)
 {
     if (TcpListenerV.q.worker_id < 0 || TcpListenerV.q.worker_id >= PROTOCORE_WORKER_COUNT)
     {
-        TcpListenerV.queue = NULL;
+        TcpListenerV.queue = EMBED_NULL;
         return;
     }
     TcpListenerV.queue = TCP_LISTENER_CTX(work)->lq.wq[TcpListenerV.q.worker_id];
 }
 #else
-// The queue that listener ns->idx drains, or NULL when the row is inactive or out of range. One worker owns every
+// The queue that listener ns->idx drains, or EMBED_NULL when the row is inactive or out of range. One worker owns every
 // connection here. Thus the own queue of the listener is the only path of an event.
-void protocore_tcp_listener_listener_queue(const uint8_t *work)
+void protocore_tcp_listener_listener_queue(const embed_u8 *work)
 {
     (void)work;
-    TcpListenerV.queue = NULL;
+    TcpListenerV.queue = EMBED_NULL;
     if (TcpListenerV.idx >= MAX_LISTENERS)
     {
         return;
@@ -453,17 +453,17 @@ void protocore_tcp_listener_listener_queue(const uint8_t *work)
 // listener @p listener_idx. The stack task posts from its callbacks, while the worker writes the members of
 // TcpListenerV for its own calls. Thus this call takes its operands as parameters, and reads and writes no member of
 // TcpListenerV. EMBED_TRUE where the queue took the event.
-embed_bool protocore_tcp_listener_post(uint8_t listener_idx, const TcpEvt *evt)
+embed_bool protocore_tcp_listener_post(embed_u8 listener_idx, const TcpEvt *evt)
 {
-    if (evt == NULL || evt->slot_id >= CONN_POOL_SLOTS)
+    if (evt == EMBED_NULL || evt->slot_id >= CONN_POOL_SLOTS)
     {
         return EMBED_FALSE;
     }
 #if PROTOCORE_WORKER_COUNT > 1
     (void)listener_idx;
     // HttpRoute by the owner of the connection. Thus the worker that owns it is the only consumer.
-    const uint8_t owner = conn_pool[evt->slot_id].owner;
-    const uint8_t *const span = protocore_tcp_listener_span();
+    const embed_u8 owner = conn_pool[evt->slot_id].owner;
+    const embed_u8 *const span = protocore_tcp_listener_span();
     if (owner >= PROTOCORE_WORKER_COUNT || !TCP_LISTENER_CTX(span)->lq.wq[owner])
     {
         return EMBED_FALSE;
@@ -492,7 +492,7 @@ embed_bool protocore_tcp_listener_post(uint8_t listener_idx, const TcpEvt *evt)
     return EMBED_TRUE;
 }
 
-void protocore_tcp_listener_enqueue(const uint8_t *work)
+void protocore_tcp_listener_enqueue(const embed_u8 *work)
 {
     (void)work;
     TcpListenerV.ok = protocore_tcp_listener_post(TcpListenerV.idx, TcpListenerV.q.evt);
@@ -513,12 +513,12 @@ void protocore_tcp_listener_enqueue(const uint8_t *work)
  */
 protocore_net_err listener_accept_cb(void *arg, protocore_pcb *newpcb, protocore_net_err err)
 {
-    if (err != PROTOCORE_NET_OK || newpcb == NULL)
+    if (err != PROTOCORE_NET_OK || newpcb == EMBED_NULL)
     {
         return PROTOCORE_NET_ERR_VAL;
     }
 
-    uint8_t idx = (uint8_t)(embed_address)arg;
+    embed_u8 idx = (embed_u8)(embed_address)arg;
     if (idx >= MAX_LISTENERS)
     {
         return PROTOCORE_NET_ERR_VAL;
@@ -577,7 +577,7 @@ protocore_net_err listener_accept_cb(void *arg, protocore_pcb *newpcb, protocore
     // here. Thus the protocore_conn_set_state() below claims the found entry before another accept runs.
     // The accept runs in the stack task while the worker writes ConnPoolV and TcpLowerV for its own calls. Thus each
     // call below takes its operands as parameters, and writes no member of either.
-    const int32_t free_slot = protocore_conn_pool_free_slot();
+    const embed_i32 free_slot = protocore_conn_pool_free_slot();
     if (free_slot < 0)
     {
         protocore_net_abort(newpcb);
@@ -589,14 +589,14 @@ protocore_net_err listener_accept_cb(void *arg, protocore_pcb *newpcb, protocore
     // Round-robin the new connection across workers. Runs only in stack context. Thus the counter needs no lock. Set it
     // BEFORE the state release store. Thus a worker that sees CONN_ACTIVE also sees the owner, and the EVT_CONNECT
     // below goes to the queue of the owner.
-    static uint8_t s_next_owner = 0;
+    static embed_u8 s_next_owner = 0;
     slot->owner = s_next_owner;
-    s_next_owner = (uint8_t)((s_next_owner + 1) % PROTOCORE_WORKER_COUNT);
+    s_next_owner = (embed_u8)((s_next_owner + 1) % PROTOCORE_WORKER_COUNT);
 #else
     slot->owner = 0;
 #endif
     slot->serial++; // the count wraps, and only a change of it counts
-    protocore_conn_pool_set_state_at((uint8_t)free_slot, CONN_ACTIVE); // reserves the entry in the bitmask
+    protocore_conn_pool_set_state_at((embed_u8)free_slot, CONN_ACTIVE); // reserves the entry in the bitmask
     slot->pcb = newpcb;
     slot->last_activity_ms = Clock.ms;
     (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &slot->rx, .buf = slot->rx_buffer, .capacity = RX_BUF_SIZE,
@@ -610,7 +610,7 @@ protocore_net_err listener_accept_cb(void *arg, protocore_pcb *newpcb, protocore
     // Tag the ingress interface for per-route STA/AP filtering: the connection's local IP against
     // the configured softAP IP.
     {
-        uint32_t lip = protocore_net_ip4_u32(protocore_net_ip_as_v4(&newpcb->local_ip));
+        embed_u32 lip = protocore_net_ip4_u32(protocore_net_ip_as_v4(&newpcb->local_ip));
         slot->iface = PROTOCORE_IF_WIFI_STA;
         if (protocore_ap_ip != 0 && lip == protocore_ap_ip)
         {
@@ -638,7 +638,7 @@ protocore_net_err listener_accept_cb(void *arg, protocore_pcb *newpcb, protocore
     // default of 0. Set here, and not again: RFC 9293 sec 3.9.2 SHLD-23 says that an application should not change the
     // Diffserv field during a connection. Thus the code point applies per port, to the connections that it accepts.
     {
-        uint8_t dscp = (lst->dscp != PROTOCORE_DSCP_UNSET) ? lst->dscp : protocore_diffserv_default_dscp();
+        embed_u8 dscp = (lst->dscp != PROTOCORE_DSCP_UNSET) ? lst->dscp : protocore_diffserv_default_dscp();
         if (dscp)
         {
             newpcb->tos = protocore_tos_with_dscp(newpcb->tos, dscp);
@@ -657,20 +657,21 @@ protocore_net_err listener_accept_cb(void *arg, protocore_pcb *newpcb, protocore
     protocore_net_on_sent(newpcb, lowlevel_sent_cb);
     protocore_net_on_err(newpcb, lowlevel_err_cb);
 
-    PROTOCORE_OBS_TRANSITION((uint8_t)free_slot, CONN_FREE, CONN_ACTIVE, PROTOCORE_CONN_R_ACCEPT);
+    PROTOCORE_OBS_TRANSITION((embed_u8)free_slot, CONN_FREE, CONN_ACTIVE, PROTOCORE_CONN_R_ACCEPT);
 
-    const TcpEvt evt = {EVT_CONNECT, (uint8_t)free_slot, 0};
+    const TcpEvt evt = {EVT_CONNECT, (embed_u8)free_slot, 0};
     if (!protocore_tcp_listener_post(idx, &evt))
     {
-        PROTOCORE_OBS_NOTICE((uint8_t)free_slot, CONN_ACTIVE, PROTOCORE_CONN_R_DEFER_DROP);
+        PROTOCORE_OBS_NOTICE((embed_u8)free_slot, CONN_ACTIVE, PROTOCORE_CONN_R_DEFER_DROP);
     }
 
     return PROTOCORE_NET_OK;
 }
 
-static protocore_net_err listener_pcb_marshal(uint8_t idx, uint16_t port, const protocore_ip *addr, embed_bool create);
+static protocore_net_err listener_pcb_marshal(embed_u8 idx, embed_u16 port, const protocore_ip *addr,
+                                              embed_bool create);
 
-void protocore_tcp_listener_add(uint8_t *work) // NOSONAR(c:S995): the TcpListenerNs table fixes it
+void protocore_tcp_listener_add(embed_u8 *work) // NOSONAR(c:S995): the TcpListenerNs table fixes it
 {
     if (TcpListenerV.idx >= MAX_LISTENERS)
     {
@@ -705,11 +706,11 @@ void protocore_tcp_listener_add(uint8_t *work) // NOSONAR(c:S995): the TcpListen
     // Create the listen control block in stack context. A raw new/bind/listen from the app or worker task that calls
     // begin() trips the core-lock assert of the stack. Thus marshal it, on the same path as the dynamic listener. The
     // code above sets the fields that the accept callback reads (proto, queue), before the pcb can accept.
-    if (listener_pcb_marshal(TcpListenerV.idx, TcpListenerV.bind.port, NULL, EMBED_TRUE) != PROTOCORE_NET_OK)
+    if (listener_pcb_marshal(TcpListenerV.idx, TcpListenerV.bind.port, EMBED_NULL, EMBED_TRUE) != PROTOCORE_NET_OK)
     {
 #if PROTOCORE_WORKER_COUNT == 1
         protocore_platform_queue_delete(lst->queue);
-        lst->queue = NULL;
+        lst->queue = EMBED_NULL;
 #endif
         TcpListenerV.i32 = -1;
         return;
@@ -719,7 +720,7 @@ void protocore_tcp_listener_add(uint8_t *work) // NOSONAR(c:S995): the TcpListen
     TcpListenerV.i32 = 1;
 }
 
-void protocore_tcp_listener_stop(const uint8_t *work)
+void protocore_tcp_listener_stop(const embed_u8 *work)
 {
     (void)work;
     if (TcpListenerV.idx >= MAX_LISTENERS)
@@ -732,19 +733,19 @@ void protocore_tcp_listener_stop(const uint8_t *work)
         return;
     }
     lst->active = EMBED_FALSE;
-    (void)listener_pcb_marshal(TcpListenerV.idx, 0, NULL, EMBED_FALSE); // close the listen pcb in stack context
+    (void)listener_pcb_marshal(TcpListenerV.idx, 0, EMBED_NULL, EMBED_FALSE); // close the listen pcb in stack context
 #if PROTOCORE_WORKER_COUNT == 1
     if (lst->queue)
     {
         protocore_platform_queue_delete(lst->queue);
-        lst->queue = NULL;
+        lst->queue = EMBED_NULL;
     }
 #endif
 }
 
-void protocore_tcp_listener_stop_all(const uint8_t *work)
+void protocore_tcp_listener_stop_all(const embed_u8 *work)
 {
-    for (uint8_t i = 0; i < MAX_LISTENERS; i++)
+    for (embed_u8 i = 0; i < MAX_LISTENERS; i++)
     {
         TcpListenerV.idx = i;
         protocore_tcp_listener_stop(work);
@@ -762,9 +763,9 @@ void protocore_tcp_listener_stop_all(const uint8_t *work)
 typedef struct
 {
     protocore_net_call base;
-    uint8_t idx;
-    uint16_t port;
-    const protocore_ip *addr; // the one address to bind, or NULL for each address
+    embed_u8 idx;
+    embed_u16 port;
+    const protocore_ip *addr; // the one address to bind, or EMBED_NULL for each address
     embed_bool create;        // true = new+bind+listen+accept, false = close the listen pcb
     protocore_net_err result;
 } protocore_listener_call;
@@ -783,7 +784,8 @@ static protocore_net_err listener_pcb_do(protocore_net_call *c)
             k->result = PROTOCORE_NET_ERR_MEM;
             return PROTOCORE_NET_OK;
         }
-        if (protocore_net_bind(pcb, k->addr != NULL ? k->addr : PROTOCORE_NET_ADDR_ANY, k->port) != PROTOCORE_NET_OK)
+        if (protocore_net_bind(pcb, k->addr != EMBED_NULL ? k->addr : PROTOCORE_NET_ADDR_ANY, k->port) !=
+            PROTOCORE_NET_OK)
         {
             protocore_net_abort(pcb);
             k->result = PROTOCORE_NET_ERR_USE; // port already bound
@@ -803,12 +805,12 @@ static protocore_net_err listener_pcb_do(protocore_net_call *c)
     else if (lst->listen_pcb)
     {
         protocore_net_close(lst->listen_pcb);
-        lst->listen_pcb = NULL;
+        lst->listen_pcb = EMBED_NULL;
     }
     return PROTOCORE_NET_OK;
 }
 
-static protocore_net_err listener_pcb_marshal(uint8_t idx, uint16_t port, const protocore_ip *addr, embed_bool create)
+static protocore_net_err listener_pcb_marshal(embed_u8 idx, embed_u16 port, const protocore_ip *addr, embed_bool create)
 {
     protocore_listener_call k = {0};
     k.idx = idx;
@@ -822,10 +824,10 @@ static protocore_net_err listener_pcb_marshal(uint8_t idx, uint16_t port, const 
 // Install the code point every connection accepted on a port takes. The store is unconditional:
 // PROTOCORE_ENABLE_DIFFSERV decides whether the accept callback stamps it, not whether a caller can
 // name it.
-void protocore_tcp_listener_set_dscp(const uint8_t *work)
+void protocore_tcp_listener_set_dscp(const embed_u8 *work)
 {
     (void)work;
-    for (uint8_t i = 0; i < MAX_LISTENERS; i++)
+    for (embed_u8 i = 0; i < MAX_LISTENERS; i++)
     {
         Listener *lst = &listener_pool[i];
         if (lst->active && lst->port == TcpListenerV.bind.port)
@@ -835,7 +837,7 @@ void protocore_tcp_listener_set_dscp(const uint8_t *work)
             // handshake (SYN-ACK) stays best-effort, because the stack sends it before each app callback. It does not
             // take the DS field of the listen block. Thus the mark starts at the first data segment of the connection.
             lst->dscp = (TcpListenerV.bind.dscp == PROTOCORE_DSCP_UNSET) ? PROTOCORE_DSCP_UNSET
-                                                                         : (uint8_t)(TcpListenerV.bind.dscp & 0x3F);
+                                                                         : (embed_u8)(TcpListenerV.bind.dscp & 0x3F);
             TcpListenerV.ok = EMBED_TRUE;
             return;
         }
@@ -845,10 +847,10 @@ void protocore_tcp_listener_set_dscp(const uint8_t *work)
 
 // Install the idle limit every connection accepted on a port takes, from TcpListenerV.bind.port and bind.idle_ms. Zero
 // gives the port the idle limit of the pool again. The limit applies to connections accepted after this call.
-void protocore_tcp_listener_set_idle(const uint8_t *work)
+void protocore_tcp_listener_set_idle(const embed_u8 *work)
 {
     (void)work;
-    for (uint8_t i = 0; i < MAX_LISTENERS; i++)
+    for (embed_u8 i = 0; i < MAX_LISTENERS; i++)
     {
         Listener *lst = &listener_pool[i];
         if (lst->active && lst->port == TcpListenerV.bind.port)
@@ -861,7 +863,7 @@ void protocore_tcp_listener_set_idle(const uint8_t *work)
     TcpListenerV.ok = EMBED_FALSE;
 }
 
-void protocore_tcp_listener_add_dynamic(uint8_t *work) // NOSONAR(c:S995): the TcpListenerNs table fixes it
+void protocore_tcp_listener_add_dynamic(embed_u8 *work) // NOSONAR(c:S995): the TcpListenerNs table fixes it
 {
     if (TcpListenerV.idx >= MAX_LISTENERS)
     {
@@ -898,7 +900,7 @@ void protocore_tcp_listener_add_dynamic(uint8_t *work) // NOSONAR(c:S995): the T
     {
 #if PROTOCORE_WORKER_COUNT == 1
         protocore_platform_queue_delete(lst->queue);
-        lst->queue = NULL;
+        lst->queue = EMBED_NULL;
 #endif
         TcpListenerV.i32 = -1;
         return;
@@ -908,7 +910,7 @@ void protocore_tcp_listener_add_dynamic(uint8_t *work) // NOSONAR(c:S995): the T
     TcpListenerV.i32 = 1;
 }
 
-void protocore_tcp_listener_stop_dynamic(const uint8_t *work)
+void protocore_tcp_listener_stop_dynamic(const embed_u8 *work)
 {
     (void)work;
     if (TcpListenerV.idx >= MAX_LISTENERS)
@@ -921,12 +923,12 @@ void protocore_tcp_listener_stop_dynamic(const uint8_t *work)
         return;
     }
     lst->active = EMBED_FALSE;
-    (void)listener_pcb_marshal(TcpListenerV.idx, 0, NULL, EMBED_FALSE); // close the listen pcb in stack context
+    (void)listener_pcb_marshal(TcpListenerV.idx, 0, EMBED_NULL, EMBED_FALSE); // close the listen pcb in stack context
 #if PROTOCORE_WORKER_COUNT == 1
     if (lst->queue)
     {
         protocore_platform_queue_delete(lst->queue);
-        lst->queue = NULL;
+        lst->queue = EMBED_NULL;
     }
 #endif
 }

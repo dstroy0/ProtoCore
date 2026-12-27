@@ -193,22 +193,22 @@ extern SpaRouterVars SpaRouterV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const has_extension)(const uint8_t *work);
-    void (*const route)(const uint8_t *work);
-    void (*const route_ex)(const uint8_t *work);
-    void (*const ui_stream_begin)(const uint8_t *work);
-    void (*const ui_stream_next)(const uint8_t *work);
-    void (*const ui_stream_done)(const uint8_t *work);
+    void (*const has_extension)(const embed_u8 *work);
+    void (*const route)(const embed_u8 *work);
+    void (*const route_ex)(const embed_u8 *work);
+    void (*const ui_stream_begin)(const embed_u8 *work);
+    void (*const ui_stream_next)(const embed_u8 *work);
+    void (*const ui_stream_done)(const embed_u8 *work);
 } SpaRouterNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SpaRouterV, or a region of the borrow at a fixed offset.
-void protocore_spa_router_has_extension(const uint8_t *work);
-void protocore_spa_router_route(const uint8_t *work);
-void protocore_spa_router_route_ex(const uint8_t *work);
-void protocore_spa_router_ui_stream_begin(const uint8_t *work);
-void protocore_spa_router_ui_stream_next(const uint8_t *work);
-void protocore_spa_router_ui_stream_done(const uint8_t *work);
+void protocore_spa_router_has_extension(const embed_u8 *work);
+void protocore_spa_router_route(const embed_u8 *work);
+void protocore_spa_router_route_ex(const embed_u8 *work);
+void protocore_spa_router_ui_stream_begin(const embed_u8 *work);
+void protocore_spa_router_ui_stream_next(const embed_u8 *work);
+void protocore_spa_router_ui_stream_done(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SpaRouter.has_extension(work)` resolves to a named

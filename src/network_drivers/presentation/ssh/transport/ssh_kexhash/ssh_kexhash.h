@@ -37,14 +37,14 @@ typedef struct
 /** @brief The bytes absorbed. */
 typedef struct
 {
-    const uint8_t *data; ///< the bytes
-    embed_word len;      ///< how many
+    const embed_u8 *data; ///< the bytes
+    embed_word len;       ///< how many
 } SshKexHashUpdateArgs;
 
 /** @brief Where the digest lands. */
 typedef struct
 {
-    uint8_t *out; ///< SSH_KEXHASH_MAX_LEN bytes; the bound hash writes its own length
+    embed_u8 *out; ///< SSH_KEXHASH_MAX_LEN bytes; the bound hash writes its own length
 } SshKexHashFinalArgs;
 
 /**
@@ -107,16 +107,16 @@ extern SshKexHashVars SshKexHashV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(uint8_t *work);
-    void (*const update)(uint8_t *work);
-    void (*const final)(uint8_t *work);
+    void (*const init)(embed_u8 *work);
+    void (*const update)(embed_u8 *work);
+    void (*const final)(embed_u8 *work);
 } SshKexHashNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SshKexHashV, or a region of the borrow at a fixed offset.
-void protocore_ssh_kex_hash_init(uint8_t *work);
-void protocore_ssh_kex_hash_update(uint8_t *work);
-void protocore_ssh_kex_hash_final(uint8_t *work);
+void protocore_ssh_kex_hash_init(embed_u8 *work);
+void protocore_ssh_kex_hash_update(embed_u8 *work);
+void protocore_ssh_kex_hash_final(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SshKexHash.init(work)` resolves to a named

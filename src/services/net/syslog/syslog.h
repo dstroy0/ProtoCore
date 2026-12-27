@@ -77,14 +77,14 @@ EMBED_ENUM_BYTE(SyslogFacility,
 typedef struct
 {
     const char *addr; ///< the collector's address as text, v4 or v6, parsed once by an init
-    uint16_t port;    ///< its UDP port; 514 is the well-known one
+    embed_u16 port;   ///< its UDP port; 514 is the well-known one
 } SyslogCollectorArgs;
 
 /** @brief RFC 5424 sec 6.2: the HEADER fields a line carries, less the per-record Severity. */
 typedef struct
 {
-    const char *hostname;    ///< HOSTNAME (sec 6.2.4); NULL or "" emits the NILVALUE "-"
-    const char *app_name;    ///< APP-NAME (sec 6.2.5); NULL or "" emits the NILVALUE "-"
+    const char *hostname;    ///< HOSTNAME (sec 6.2.4); EMBED_NULL or "" emits the NILVALUE "-"
+    const char *app_name;    ///< APP-NAME (sec 6.2.5); EMBED_NULL or "" emits the NILVALUE "-"
     SyslogFacility facility; ///< the Facility half of PRIVAL (sec 6.2.1)
 } SyslogHeaderArgs;
 
@@ -92,7 +92,7 @@ typedef struct
 typedef struct
 {
     SyslogSeverity severity; ///< the Severity half of PRIVAL
-    const char *msg;         ///< MSG-ANY, free-form octets; NULL emits an empty MSG
+    const char *msg;         ///< MSG-ANY, free-form octets; EMBED_NULL emits an empty MSG
 } SyslogRecordArgs;
 
 /** @brief Where a formatted SYSLOG-MSG lands. */
@@ -146,16 +146,16 @@ extern SyslogVars SyslogV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(uint8_t *work);
-    void (*const format)(const uint8_t *work);
-    void (*const log)(uint8_t *work);
+    void (*const init)(embed_u8 *work);
+    void (*const format)(const embed_u8 *work);
+    void (*const log)(embed_u8 *work);
 } SyslogNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SyslogV, or a region of the borrow at a fixed offset.
-void protocore_syslog_init(uint8_t *work);
-void protocore_syslog_format(const uint8_t *work);
-void protocore_syslog_log(uint8_t *work);
+void protocore_syslog_init(embed_u8 *work);
+void protocore_syslog_format(const embed_u8 *work);
+void protocore_syslog_log(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Syslog.init(work)` resolves to a named function
@@ -176,7 +176,7 @@ static const SyslogNs Syslog __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_syslog_span(void);
+embed_u8 *protocore_syslog_span(void);
 
 EMBED_END_DECLS
 

@@ -39,7 +39,7 @@ void setup()
 
 void loop()
 {
-    int32_t temp_mc = 0, rh_mpct = 0; // milli-degrees C, milli-percent RH
+    embed_i32 temp_mc = 0, rh_mpct = 0; // milli-degrees C, milli-percent RH
     Sht3xV.read_args.temp_mc = &temp_mc;
     Sht3xV.read_args.rh_mpct = &rh_mpct;
     Sht3x.read(protocore_sht3x_span());

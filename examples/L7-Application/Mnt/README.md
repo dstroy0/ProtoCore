@@ -101,7 +101,7 @@ The complete sketch ([`Mnt.ino`](Mnt.ino)), the same as the file:
 #include "server/storage/mnt/mnt.h"
 #include <LittleFS.h>
 
-static uint8_t mnt_work[16]; // the borrow an entry takes; Mnt never reads it
+static embed_u8 mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -130,7 +130,7 @@ void setup()
     Fs.begin(protocore_filesystem_span());
     s_root = Fs.i32;
 
-    on_http("/save", HTTP_GET, [](uint8_t id, HttpReq *req) {
+    on_http("/save", HTTP_GET, [](embed_u8 id, HttpReq *req) {
         const char *name = HttpParser.get_query(protocore_http_parser_span(), req, "name");
         const char *data = HttpParser.get_query(protocore_http_parser_span(), req, "data");
         if (!name || !*name || !data)
@@ -148,7 +148,7 @@ void setup()
         send_text(id, ok ? 200 : 500, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
     });
 
-    on_http("/load", HTTP_GET, [](uint8_t id, HttpReq *req) {
+    on_http("/load", HTTP_GET, [](embed_u8 id, HttpReq *req) {
         const char *name = HttpParser.get_query(protocore_http_parser_span(), req, "name");
         if (!name || !*name)
         {
@@ -172,7 +172,7 @@ void setup()
         send_text(id, 200, "text/plain", buf);
     });
 
-    on_http("/size", HTTP_GET, [](uint8_t id, HttpReq *req) {
+    on_http("/size", HTTP_GET, [](embed_u8 id, HttpReq *req) {
         const char *name = HttpParser.get_query(protocore_http_parser_span(), req, "name");
         long n = -1;
         if (name && *name)
@@ -184,11 +184,11 @@ void setup()
             n = Fs.len;
         }
         char b[24];
-        ([&]() -> int { static const mmgr_field spec[] = {MMGR_I64, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_I64, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((embed_i64)(n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
         send_text(id, 200, "text/plain", b);
     });
 
-    on_http("/rm", HTTP_GET, [](uint8_t id, HttpReq *req) {
+    on_http("/rm", HTTP_GET, [](embed_u8 id, HttpReq *req) {
         const char *name = HttpParser.get_query(protocore_http_parser_span(), req, "name");
         bool ok = false;
         if (name && *name)
@@ -202,7 +202,7 @@ void setup()
         send_text(id, ok ? 200 : 404, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
     });
 
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

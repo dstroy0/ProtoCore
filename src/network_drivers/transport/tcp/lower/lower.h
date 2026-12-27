@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -95,7 +95,7 @@ EMBED_STATIC_ASSERT(sizeof(protocore_tcp_op) == 1, "protocore_tcp_op must stay o
 typedef struct
 {
     protocore_tcp_op op;
-    uint8_t slot;
+    embed_u8 slot;
     protocore_pcb *pcb;
     const void *data;
     embed_u16 len;
@@ -110,20 +110,20 @@ extern TcpLowerVars TcpLowerV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const marshal)(uint8_t *work);
-    void (*const detach)(uint8_t *work);
-    void (*const abort)(uint8_t *work);
-    void (*const set_ttl)(uint8_t *work);
-    void (*const apply_ttl)(uint8_t *work);
+    void (*const marshal)(embed_u8 *work);
+    void (*const detach)(embed_u8 *work);
+    void (*const abort)(embed_u8 *work);
+    void (*const set_ttl)(embed_u8 *work);
+    void (*const apply_ttl)(embed_u8 *work);
 } TcpLowerNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in TcpLowerV, or a region of the borrow at a fixed offset.
-void protocore_tcp_lower_marshal(uint8_t *work);
-void protocore_tcp_lower_detach(uint8_t *work);
-void protocore_tcp_lower_abort(uint8_t *work);
-void protocore_tcp_lower_set_ttl(uint8_t *work);
-void protocore_tcp_lower_apply_ttl(uint8_t *work);
+void protocore_tcp_lower_marshal(embed_u8 *work);
+void protocore_tcp_lower_detach(embed_u8 *work);
+void protocore_tcp_lower_abort(embed_u8 *work);
+void protocore_tcp_lower_set_ttl(embed_u8 *work);
+void protocore_tcp_lower_apply_ttl(embed_u8 *work);
 
 /**
  * @brief Stamp @p pcb with the configured TTL, from the stack task (RFC 9293 sec 3.9.2 MUST-49).
@@ -153,7 +153,7 @@ static const TcpLowerNs TcpLower __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_tcp_lower_span(void);
+embed_u8 *protocore_tcp_lower_span(void);
 
 EMBED_END_DECLS
 

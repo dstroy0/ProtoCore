@@ -16,18 +16,18 @@
 #include "server/core/worker/worker.h" // the per-call GCM context borrow
 #include "src/crypto/aead/aes_gcm.h"   // aes_gcm: the AEAD of the records
 
-static void put32be(uint8_t *p, uint32_t v)
+static void put32be(embed_u8 *p, embed_u32 v)
 {
-    p[0] = (uint8_t)(v >> 24);
-    p[1] = (uint8_t)(v >> 16);
-    p[2] = (uint8_t)(v >> 8);
-    p[3] = (uint8_t)v;
+    p[0] = (embed_u8)(v >> 24);
+    p[1] = (embed_u8)(v >> 16);
+    p[2] = (embed_u8)(v >> 8);
+    p[3] = (embed_u8)v;
 }
-static uint32_t get32be(const uint8_t *p)
+static embed_u32 get32be(const embed_u8 *p)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+    return ((embed_u32)p[0] << 24) | ((embed_u32)p[1] << 16) | ((embed_u32)p[2] << 8) | (embed_u32)p[3];
 }
-static void esp_nonce(uint8_t nonce[IDEMIP_AEAD_NONCE_LEN], const uint8_t *salt, const uint8_t *iv)
+static void esp_nonce(embed_u8 nonce[IDEMIP_AEAD_NONCE_LEN], const embed_u8 *salt, const embed_u8 *iv)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = nonce, .src = salt, .bytes = PROTOCORE_ESP_SALT_LEN);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = nonce + PROTOCORE_ESP_SALT_LEN, .src = iv, .bytes = PROTOCORE_ESP_IV_LEN);
@@ -40,9 +40,9 @@ static void esp_nonce(uint8_t nonce[IDEMIP_AEAD_NONCE_LEN], const uint8_t *salt,
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-embed_word protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint32_t seq, const uint8_t *key,
-                                         const uint8_t *salt, const uint8_t *iv, uint8_t next_header,
-                                         const uint8_t *payload, embed_word payload_len, uint8_t *out,
+embed_word protocore_esp_gcm_encapsulate(const embed_u8 *work, embed_u32 spi, embed_u32 seq, const embed_u8 *key,
+                                         const embed_u8 *salt, const embed_u8 *iv, embed_u8 next_header,
+                                         const embed_u8 *payload, embed_word payload_len, embed_u8 *out,
                                          embed_word out_cap)
 {
     (void)work;
@@ -66,29 +66,29 @@ embed_word protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint
     put32be(out + 4, seq);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + PROTOCORE_ESP_HDR_LEN, .src = iv, .bytes = PROTOCORE_ESP_IV_LEN);
 
-    uint8_t *pt = out + PROTOCORE_ESP_CT_OFF;
+    embed_u8 *pt = out + PROTOCORE_ESP_CT_OFF;
     if (payload_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pt, .src = payload, .bytes = payload_len);
     }
     for (embed_word i = 0; i < padn; i++)
     {
-        pt[payload_len + i] = (uint8_t)(i + 1); // RFC 4303 monotonic padding 1, 2, 3 ...
+        pt[payload_len + i] = (embed_u8)(i + 1); // RFC 4303 monotonic padding 1, 2, 3 ...
     }
-    pt[payload_len + padn] = (uint8_t)padn;   // Pad Length
+    pt[payload_len + padn] = (embed_u8)padn;  // Pad Length
     pt[payload_len + padn + 1] = next_header; // Next Header
 
     // Encrypt in place: AAD = SPI | Seq (the first 8 octets), plaintext -> ciphertext || ICV at PROTOCORE_ESP_CT_OFF.
-    uint8_t nonce[IDEMIP_AEAD_NONCE_LEN];
+    embed_u8 nonce[IDEMIP_AEAD_NONCE_LEN];
     esp_nonce(nonce, salt, iv);
     // The context comes from the secure pool for this one call. A full pool, a key that does not load or a seal that
     // fails gives 0, with no plaintext in @p out.
     embed_bool ok = EMBED_FALSE;
-    uint8_t *const gcm =
-        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_AES_GCM_WORK_BYTES, protocore_secure_owner());
-    if (gcm != NULL)
+    embed_u8 *const gcm =
+        (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_AES_GCM_WORK_BYTES, protocore_secure_owner());
+    if (gcm != EMBED_NULL)
     {
-        ok = (embed_bool)(key != NULL && aes_gcm.key(gcm, key, IDEMIP_AES256_KEY_LEN));
+        ok = (embed_bool)(key != EMBED_NULL && aes_gcm.key(gcm, key, IDEMIP_AES256_KEY_LEN));
         if (ok)
         {
             ok = aes_gcm.seal(gcm,
@@ -112,9 +112,10 @@ embed_word protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint
     return total;
 }
 
-embed_bool protocore_esp_gcm_decapsulate(const uint8_t *work, const uint8_t *key, const uint8_t *salt, uint8_t *packet,
-                                         embed_word len, uint32_t *spi_out, uint32_t *seq_out, uint8_t *next_header_out,
-                                         const uint8_t **payload_out, embed_word *payload_len_out)
+embed_bool protocore_esp_gcm_decapsulate(const embed_u8 *work, const embed_u8 *key, const embed_u8 *salt,
+                                         embed_u8 *packet, embed_word len, embed_u32 *spi_out, embed_u32 *seq_out,
+                                         embed_u8 *next_header_out, const embed_u8 **payload_out,
+                                         embed_word *payload_len_out)
 {
     (void)work;
 
@@ -128,21 +129,21 @@ embed_bool protocore_esp_gcm_decapsulate(const uint8_t *work, const uint8_t *key
         return EMBED_FALSE;
     }
 
-    const uint8_t *iv = packet + PROTOCORE_ESP_HDR_LEN;
-    uint8_t *ct = packet + PROTOCORE_ESP_CT_OFF;
+    const embed_u8 *iv = packet + PROTOCORE_ESP_HDR_LEN;
+    embed_u8 *ct = packet + PROTOCORE_ESP_CT_OFF;
     embed_word ct_len = len - PROTOCORE_ESP_CT_OFF - PROTOCORE_ESP_ICV_LEN;
-    const uint8_t *tag = ct + ct_len;
+    const embed_u8 *tag = ct + ct_len;
 
-    uint8_t nonce[IDEMIP_AEAD_NONCE_LEN];
+    embed_u8 nonce[IDEMIP_AEAD_NONCE_LEN];
     esp_nonce(nonce, salt, iv);
     // The context comes from the secure pool for this one call. A full pool, a key that does not load or a tag that
     // does not match leaves ok FALSE.
     embed_bool ok = EMBED_FALSE;
-    uint8_t *const gcm =
-        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_AES_GCM_WORK_BYTES, protocore_secure_owner());
-    if (gcm != NULL)
+    embed_u8 *const gcm =
+        (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_AES_GCM_WORK_BYTES, protocore_secure_owner());
+    if (gcm != EMBED_NULL)
     {
-        ok = (embed_bool)(key != NULL && aes_gcm.key(gcm, key, IDEMIP_AES256_KEY_LEN));
+        ok = (embed_bool)(key != EMBED_NULL && aes_gcm.key(gcm, key, IDEMIP_AES256_KEY_LEN));
         if (ok)
         {
             ok = aes_gcm.open(gcm,
@@ -164,8 +165,8 @@ embed_bool protocore_esp_gcm_decapsulate(const uint8_t *work, const uint8_t *key
     }
 
     // Trailer: the last octet is Next Header, the one before it is Pad Length.
-    uint8_t next_header = ct[ct_len - 1];
-    uint8_t pad_len = ct[ct_len - 2];
+    embed_u8 next_header = ct[ct_len - 1];
+    embed_u8 pad_len = ct[ct_len - 2];
     if ((embed_word)pad_len + 2 > ct_len) // padding + trailer cannot exceed the plaintext
     {
         return EMBED_FALSE;
@@ -190,7 +191,7 @@ embed_bool protocore_esp_gcm_decapsulate(const uint8_t *work, const uint8_t *key
 
 // ── ESP anti-replay window (RFC 4303 §3.4.3) ───────────────────────────────────────────────────
 
-void protocore_esp_replay_init(const uint8_t *work, EspReplay *r)
+void protocore_esp_replay_init(const embed_u8 *work, EspReplay *r)
 {
     (void)work;
 
@@ -203,7 +204,7 @@ void protocore_esp_replay_init(const uint8_t *work, EspReplay *r)
     r->seen_any = EMBED_FALSE;
 }
 
-embed_bool protocore_esp_replay_check(const uint8_t *work, EspReplay *r, uint32_t seq)
+embed_bool protocore_esp_replay_check(const embed_u8 *work, EspReplay *r, embed_u32 seq)
 {
     (void)work;
 
@@ -223,19 +224,19 @@ embed_bool protocore_esp_replay_check(const uint8_t *work, EspReplay *r, uint32_
     if (seq > r->highest)
     {
         // A new highest: slide the window up, then mark the new top bit. A jump >= the window clears it.
-        uint32_t shift = seq - r->highest;
+        embed_u32 shift = seq - r->highest;
         r->bitmap = (shift >= PROTOCORE_ESP_REPLAY_WINDOW) ? 0u : (r->bitmap << shift);
         r->bitmap |= 1u;
         r->highest = seq;
         return EMBED_TRUE;
     }
 
-    uint32_t offset = r->highest - seq;
+    embed_u32 offset = r->highest - seq;
     if (offset >= PROTOCORE_ESP_REPLAY_WINDOW) // left of the window -> too old
     {
         return EMBED_FALSE;
     }
-    uint64_t bit_mask = (uint64_t)1 << offset;
+    embed_u64 bit_mask = (embed_u64)1 << offset;
     if (r->bitmap & bit_mask) // already accepted -> replay
     {
         return EMBED_FALSE;

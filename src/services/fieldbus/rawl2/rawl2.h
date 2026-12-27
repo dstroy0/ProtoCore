@@ -44,47 +44,47 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed Ethernet frame (pointers into the input). */
 typedef struct
 {
-    const uint8_t *dst;
-    const uint8_t *src;
+    const embed_u8 *dst;
+    const embed_u8 *src;
     embed_bool vlan;
-    uint8_t pcp;
-    uint16_t vid;
-    uint16_t ethertype;
-    const uint8_t *payload;
+    embed_u8 pcp;
+    embed_u16 vid;
+    embed_u16 ethertype;
+    const embed_u8 *payload;
     embed_word payload_len;
 } EthFrame;
 
 /** @brief What build takes: dst, src, ethertype, payload, ... */
 typedef struct
 {
-    const uint8_t *dst;
-    const uint8_t *src;
-    uint16_t ethertype;
-    const uint8_t *payload;
+    const embed_u8 *dst;
+    const embed_u8 *src;
+    embed_u16 ethertype;
+    const embed_u8 *payload;
     embed_word payload_len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } Rawl2BuildArgs;
 
 /** @brief What build_vlan takes: dst, src, pcp, dei, vid, ethertype, ... */
 typedef struct
 {
-    const uint8_t *dst;
-    const uint8_t *src;
-    uint8_t pcp;    ///< priority code point (0..7)
+    const embed_u8 *dst;
+    const embed_u8 *src;
+    embed_u8 pcp;   ///< priority code point (0..7)
     embed_bool dei; ///< drop-eligible indicator
-    uint16_t vid;   ///< VLAN id (0..4095)
-    uint16_t ethertype;
-    const uint8_t *payload;
+    embed_u16 vid;  ///< VLAN id (0..4095)
+    embed_u16 ethertype;
+    const embed_u8 *payload;
     embed_word payload_len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } Rawl2BuildVlanArgs;
 
 /** @brief What parse takes: frame, len, out. */
 typedef struct
 {
-    const uint8_t *frame;
+    const embed_u8 *frame;
     embed_word len;
     EthFrame *out;
 } Rawl2ParseArgs;
@@ -92,7 +92,7 @@ typedef struct
 /** @brief What fcs takes: bytes, len. */
 typedef struct
 {
-    const uint8_t *bytes;
+    const embed_u8 *bytes;
     embed_word len;
 } Rawl2FcsArgs;
 
@@ -148,7 +148,7 @@ typedef struct
     Rawl2FcsArgs fcs_args;
     embed_bool ok;
     embed_word n;
-    uint32_t u32;
+    embed_u32 u32;
 } Rawl2Vars;
 
 /** @brief The operands and the outcome. */
@@ -157,18 +157,18 @@ extern Rawl2Vars Rawl2V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build)(const uint8_t *work);
-    void (*const build_vlan)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
-    void (*const fcs)(const uint8_t *work);
+    void (*const build)(const embed_u8 *work);
+    void (*const build_vlan)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
+    void (*const fcs)(const embed_u8 *work);
 } Rawl2Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Rawl2V, or a region of the borrow at a fixed offset.
-void protocore_rawl2_build(const uint8_t *work);
-void protocore_rawl2_build_vlan(const uint8_t *work);
-void protocore_rawl2_parse(const uint8_t *work);
-void protocore_rawl2_fcs(const uint8_t *work);
+void protocore_rawl2_build(const embed_u8 *work);
+void protocore_rawl2_build_vlan(const embed_u8 *work);
+void protocore_rawl2_parse(const embed_u8 *work);
+void protocore_rawl2_fcs(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Rawl2.build(work)` resolves to a named function

@@ -23,7 +23,7 @@
  *
  * A confidential client sets @c client.client_secret; a public client sets
  * @c code_grant.code_verifier, the PKCE verifier of RFC 7636 sec 4.1 that sec 4.5 sends to the token
- * endpoint. The other stays NULL. No heap, no stdlib.
+ * endpoint. The other stays EMBED_NULL. No heap, no stdlib.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -70,7 +70,7 @@ EMBED_ENUM_BYTE(Oauth2Result,
 typedef struct
 {
     const char *client_id;     ///< the client identifier, required when the client does not authenticate (sec 4.1.3)
-    const char *client_secret; ///< the confidential client's secret (sec 2.3.1), or NULL for a public client
+    const char *client_secret; ///< the confidential client's secret (sec 2.3.1), or EMBED_NULL for a public client
 } Oauth2ClientArgs;
 
 /** @brief RFC 6749 sec 4.1.3 authorization_code grant, plus the PKCE verifier RFC 7636 sec 4.5 sends. */
@@ -78,7 +78,7 @@ typedef struct
 {
     const char *code;          ///< the authorization code received from the authorization server
     const char *redirect_uri;  ///< the redirection URI of the sec 4.1.1 authorization request, identical to it
-    const char *code_verifier; ///< the PKCE code verifier (RFC 7636 sec 4.1), or NULL
+    const char *code_verifier; ///< the PKCE code verifier (RFC 7636 sec 4.1), or EMBED_NULL
 } Oauth2CodeGrantArgs;
 
 /** @brief RFC 6749 sec 6: what refreshing an access token presents. */
@@ -149,7 +149,7 @@ typedef struct
     Oauth2RequestArgs request;       ///< where the request goes and where its body is built
     Oauth2ResponseArgs response;     ///< the reply and the tokens read out of it
     embed_bool ok;
-    int32_t i32;
+    embed_i32 i32;
 #if PROTOCORE_ENABLE_HTTP_CLIENT
 #endif
 } Oauth2Vars;
@@ -160,20 +160,20 @@ extern Oauth2Vars Oauth2V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_code_request)(const uint8_t *work);
-    void (*const build_refresh_request)(const uint8_t *work);
-    void (*const parse_token_response)(const uint8_t *work);
-    void (*const exchange_code)(uint8_t *work);
-    void (*const refresh)(uint8_t *work);
+    void (*const build_code_request)(const embed_u8 *work);
+    void (*const build_refresh_request)(const embed_u8 *work);
+    void (*const parse_token_response)(const embed_u8 *work);
+    void (*const exchange_code)(embed_u8 *work);
+    void (*const refresh)(embed_u8 *work);
 } Oauth2Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Oauth2V, or a region of the borrow at a fixed offset.
-void protocore_oauth2_build_code_request(const uint8_t *work);
-void protocore_oauth2_build_refresh_request(const uint8_t *work);
-void protocore_oauth2_parse_token_response(const uint8_t *work);
-void protocore_oauth2_exchange_code(uint8_t *work);
-void protocore_oauth2_refresh(uint8_t *work);
+void protocore_oauth2_build_code_request(const embed_u8 *work);
+void protocore_oauth2_build_refresh_request(const embed_u8 *work);
+void protocore_oauth2_parse_token_response(const embed_u8 *work);
+void protocore_oauth2_exchange_code(embed_u8 *work);
+void protocore_oauth2_refresh(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Oauth2.build_code_request(work)` resolves to a
@@ -197,7 +197,7 @@ static const Oauth2Ns Oauth2 __attribute__((unused)) = {
  * @return the span.
  */
 #if PROTOCORE_ENABLE_HTTP_CLIENT
-uint8_t *protocore_oauth2_span(void);
+embed_u8 *protocore_oauth2_span(void);
 #endif // PROTOCORE_ENABLE_HTTP_CLIENT
 
 EMBED_END_DECLS

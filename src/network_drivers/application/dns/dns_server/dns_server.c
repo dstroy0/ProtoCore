@@ -34,9 +34,9 @@ EMBED_BEGIN_DECLS
 struct DnsServerStorage
 {
     char names[PROTOCORE_DNS_SERVER_MAX_RECORDS][PROTOCORE_DNS_NAME_MAX];
-    uint32_t ips[PROTOCORE_DNS_SERVER_MAX_RECORDS];
+    embed_u32 ips[PROTOCORE_DNS_SERVER_MAX_RECORDS];
     embed_word count;
-    uint8_t tx[PROTOCORE_DNS_NAME_MAX + 32];
+    embed_u8 tx[PROTOCORE_DNS_NAME_MAX + 32];
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
@@ -50,14 +50,14 @@ EMBED_STATIC_ASSERT(DNS_SERVER_OFF_CTX + sizeof(struct DnsServerStorage) <= PROT
 // The region, at its offset in the caller's borrow.
 #define DNS_SERVER_CTX(w)                                                                                              \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct DnsServerStorage *)(const void *)((w) + DNS_SERVER_OFF_CTX),                    \
+        const embed_u8 *: (const struct DnsServerStorage *)(const void *)((w) + DNS_SERVER_OFF_CTX),                   \
         default: (struct DnsServerStorage *)(void *)((w) + DNS_SERVER_OFF_CTX))
 
 // Parse the first question (RFC 1035 sec 4.1.2). Write QNAME into @p name as a dotted string. Set
 // *qtype to QTYPE, and *qend to the offset just past QTYPE and QCLASS. Return false on a malformed
 // or over-long question. The decode of the name refuses pointers, because a question carries the
 // first name in its message. Thus it has nothing earlier to point at (sec 4.1.4).
-static embed_bool parse_question(const uint8_t *q, embed_word qlen, char *name, embed_word name_cap, uint16_t *qtype,
+static embed_bool parse_question(const embed_u8 *q, embed_word qlen, char *name, embed_word name_cap, embed_u16 *qtype,
                                  embed_word *qend)
 {
     if (qlen < 12)
@@ -80,7 +80,7 @@ static embed_bool parse_question(const uint8_t *q, embed_word qlen, char *name, 
     {
         return EMBED_FALSE;
     }
-    *qtype = (uint16_t)((q[i] << 8) | q[i + 1]);
+    *qtype = (embed_u16)((q[i] << 8) | q[i + 1]);
     *qend = i + 4;
     return EMBED_TRUE;
 }
@@ -88,7 +88,7 @@ static embed_bool parse_question(const uint8_t *q, embed_word qlen, char *name, 
 // The ADDRESS of @p name, host order, 0 when the table has no such name. Names compare with no regard
 // to ASCII case (RFC 1035 sec 2.3.3) through DnsWire.eq. This reads the table, and sets no member of
 // DnsServer. Thus it serves the lookup call, and the resolver callback inside a response build.
-static uint32_t table_find(uint8_t *work, const char *name)
+static embed_u32 table_find(embed_u8 *work, const char *name)
 {
     if (!name)
     {
@@ -116,7 +116,7 @@ static uint32_t table_find(uint8_t *work, const char *name)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_DNS_SERVER_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_DNS_SERVER_BORROW persistent bytes
 } DnsServerOwnCtx;
 static DnsServerOwnCtx s_own;
 
@@ -125,22 +125,22 @@ PROTOCORE_POOL_STORAGE(dns_server_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCOR
 LocusCarcerum(dns_server_span_site, MMGR_MINIMUM_SECURITY(dns_server_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_dns_server_span(void)
+embed_u8 *protocore_dns_server_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&dns_server_span_site.dns_server_span_cells,
-                                                             PROTOCORE_DNS_SERVER_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&dns_server_span_site.dns_server_span_cells,
+                                                              PROTOCORE_DNS_SERVER_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_dns_server_build_response(const uint8_t *work)
+void protocore_dns_server_build_response(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *query = DnsServerV.msg.query;
+    const embed_u8 *query = DnsServerV.msg.query;
     const embed_word qlen = DnsServerV.msg.qlen;
-    uint8_t *out = DnsServerV.msg.out;
+    embed_u8 *out = DnsServerV.msg.out;
     const embed_word out_cap = DnsServerV.msg.out_cap;
 
     DnsServerV.n = 0;
@@ -151,7 +151,7 @@ void protocore_dns_server_build_response(const uint8_t *work)
 
     // A valid header with an OPCODE other than 0 QUERY (IQUERY, STATUS, ...): answer RCODE 4
     // Not Implemented, header only.
-    uint8_t opcode = (uint8_t)((query[2] >> 3) & 0xF);
+    embed_u8 opcode = (embed_u8)((query[2] >> 3) & 0xF);
     if (opcode != 0)
     {
         if (out_cap < 12)
@@ -159,9 +159,9 @@ void protocore_dns_server_build_response(const uint8_t *work)
             return;
         }
         EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = query, .size = 12);
-        out[2] = (uint8_t)(0x84 | (query[2] & 0x01)); // QR=1, AA=1, RD copied
-        out[3] = 0x04;                                // RCODE = 4 Not Implemented
-        out[6] = 0;                                   // ANCOUNT 0
+        out[2] = (embed_u8)(0x84 | (query[2] & 0x01)); // QR=1, AA=1, RD copied
+        out[3] = 0x04;                                 // RCODE = 4 Not Implemented
+        out[6] = 0;                                    // ANCOUNT 0
         out[7] = 0;
         out[8] = 0; // NSCOUNT / ARCOUNT 0
         out[9] = 0;
@@ -172,7 +172,7 @@ void protocore_dns_server_build_response(const uint8_t *work)
     }
 
     char name[PROTOCORE_DNS_NAME_MAX];
-    uint16_t qtype = 0;
+    embed_u16 qtype = 0;
     embed_word qend = 0;
     if (!parse_question(query, qlen, name, sizeof(name), &qtype, &qend))
     {
@@ -184,9 +184,9 @@ void protocore_dns_server_build_response(const uint8_t *work)
         return;
     }
     EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = query,
-               .size = qend);                     // header + question (preserves ID and the question octets)
-    out[2] = (uint8_t)(0x84 | (query[2] & 0x01)); // QR=1, OPCODE=0, AA=1, RD copied
-    out[3] = 0x00;                                // RA=0, RCODE=0 No Error
+               .size = qend);                      // header + question (preserves ID and the question octets)
+    out[2] = (embed_u8)(0x84 | (query[2] & 0x01)); // QR=1, OPCODE=0, AA=1, RD copied
+    out[3] = 0x00;                                 // RA=0, RCODE=0 No Error
     out[4] = 0x00;
     out[5] = 0x01; // QDCOUNT = 1
     out[8] = 0;    // NSCOUNT / ARCOUNT = 0
@@ -194,7 +194,7 @@ void protocore_dns_server_build_response(const uint8_t *work)
     out[10] = 0;
     out[11] = 0;
 
-    uint32_t ip = (qtype == 1) ? DnsServerV.ans.resolve(name) : 0; // QTYPE 1 = A (RFC 1035 sec 3.2.2)
+    embed_u32 ip = (qtype == 1) ? DnsServerV.ans.resolve(name) : 0; // QTYPE 1 = A (RFC 1035 sec 3.2.2)
     if (!ip)
     {
         out[6] = 0x00;
@@ -217,22 +217,22 @@ void protocore_dns_server_build_response(const uint8_t *work)
     out[n++] = 0x01; // TYPE = A
     out[n++] = 0x00;
     out[n++] = 0x01; // CLASS = IN
-    out[n++] = (uint8_t)(DnsServerV.ans.ttl >> 24);
-    out[n++] = (uint8_t)(DnsServerV.ans.ttl >> 16);
-    out[n++] = (uint8_t)(DnsServerV.ans.ttl >> 8);
-    out[n++] = (uint8_t)DnsServerV.ans.ttl;
+    out[n++] = (embed_u8)(DnsServerV.ans.ttl >> 24);
+    out[n++] = (embed_u8)(DnsServerV.ans.ttl >> 16);
+    out[n++] = (embed_u8)(DnsServerV.ans.ttl >> 8);
+    out[n++] = (embed_u8)DnsServerV.ans.ttl;
     out[n++] = 0x00;
     out[n++] = 0x04; // RDLENGTH = 4
-    out[n++] = (uint8_t)(ip >> 24);
-    out[n++] = (uint8_t)(ip >> 16);
-    out[n++] = (uint8_t)(ip >> 8);
-    out[n++] = (uint8_t)ip; // RDATA: the ADDRESS (RFC 1035 sec 3.4.1)
+    out[n++] = (embed_u8)(ip >> 24);
+    out[n++] = (embed_u8)(ip >> 16);
+    out[n++] = (embed_u8)(ip >> 8);
+    out[n++] = (embed_u8)ip; // RDATA: the ADDRESS (RFC 1035 sec 3.4.1)
     DnsServerV.n = n;
 }
 
 // Record rec.name with the ADDRESS rec.a.rec.b.rec.c.rec.d. The flag `ok` is false for an empty,
 // absent or over-long name, and for a full table.
-void protocore_dns_server_add(uint8_t *work)
+void protocore_dns_server_add(embed_u8 *work)
 {
     const char *name = DnsServerV.rec.name;
 
@@ -253,33 +253,33 @@ void protocore_dns_server_add(uint8_t *work)
     EMBED_CALL(proxim.read, ProximusCfg, .dst = DNS_SERVER_CTX(work)->names[DNS_SERVER_CTX(work)->count], .at = name,
                .size = nlen + 1);
     DNS_SERVER_CTX(work)->ips[DNS_SERVER_CTX(work)->count] =
-        ((uint32_t)DnsServerV.rec.a << 24) | ((uint32_t)DnsServerV.rec.b << 16) | ((uint32_t)DnsServerV.rec.c << 8) |
-        (uint32_t)DnsServerV.rec.d;
+        ((embed_u32)DnsServerV.rec.a << 24) | ((embed_u32)DnsServerV.rec.b << 16) | ((embed_u32)DnsServerV.rec.c << 8) |
+        (embed_u32)DnsServerV.rec.d;
     DNS_SERVER_CTX(work)->count++;
     DnsServerV.ok = EMBED_TRUE;
 }
 
-void protocore_dns_server_lookup(uint8_t *work)
+void protocore_dns_server_lookup(embed_u8 *work)
 {
     DnsServerV.ip = table_find(work, DnsServerV.rec.name);
 }
 
-void protocore_dns_server_clear(uint8_t *work)
+void protocore_dns_server_clear(embed_u8 *work)
 {
     DNS_SERVER_CTX(work)->count = 0;
 }
 
-uint32_t protocore_dns_server_resolve(const char *name)
+embed_u32 protocore_dns_server_resolve(const char *name)
 {
     return table_find(protocore_dns_server_span(), name);
 }
 
 // One received datagram: build the response on the stage, and give it back to the sender
 // (RFC 1035 sec 4.2.1). A build that reports 0 octets gets no answer.
-static void dns_udp_handler(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *arg)
+static void dns_udp_handler(const embed_u8 *data, embed_word len, const struct protocore_udp_peer *peer, void *arg)
 {
     (void)arg;
-    uint8_t *work = protocore_dns_server_span();
+    embed_u8 *work = protocore_dns_server_span();
 
     DnsServerV.msg.query = data;
     DnsServerV.msg.qlen = len;
@@ -299,12 +299,12 @@ static void dns_udp_handler(const uint8_t *data, embed_word len, const struct pr
 }
 
 // Bind UDP port 53, the port of a DNS message (RFC 1035 sec 4.2.1).
-void protocore_dns_server_begin(const uint8_t *work)
+void protocore_dns_server_begin(const embed_u8 *work)
 {
     (void)work;
     UdpListenerV.port = 53;
     UdpListenerV.bind.handler = dns_udp_handler;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
     DnsServerV.ok = UdpListenerV.ok;
 }

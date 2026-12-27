@@ -15,12 +15,12 @@ the manager, and does not wait for a poll.
 SnmpVarbind vb;
 memset(&vb, 0, sizeof(vb));
 vb.oid = HEAP_OID;
-vb.oid_len = sizeof(HEAP_OID) / sizeof(uint32_t);
+vb.oid_len = sizeof(HEAP_OID) / sizeof(embed_u32);
 vb.type = SnmpVbType::SNMP_VB_GAUGE32;
 vb.ival = (long)ESP.getFreeHeap();
 
 bool ok = protocore_snmp_trap_v2c(MANAGER, TRAP_PORT, "public",
-                        TRAP_OID, sizeof(TRAP_OID) / sizeof(uint32_t), &vb, 1);
+                        TRAP_OID, sizeof(TRAP_OID) / sizeof(embed_u32), &vb, 1);
 ```
 
 `protocore_snmp_trap_v2c(manager, port, community, trap_oid, trap_oid_len, varbinds, n)`
@@ -77,12 +77,12 @@ static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 static const char *MANAGER = "192.168.1.100"; // your trap receiver
-static const uint16_t TRAP_PORT = 162;
+static const embed_u16 TRAP_PORT = 162;
 
 // Enterprise trap OID under a private subtree (1.3.6.1.4.1.9999.x).
-static const uint32_t TRAP_OID[] = {1, 3, 6, 1, 4, 1, 9999, 1, 0, 1};
+static const embed_u32 TRAP_OID[] = {1, 3, 6, 1, 4, 1, 9999, 1, 0, 1};
 // The OID of the Gauge32 binding we attach (free-heap gauge).
-static const uint32_t HEAP_OID[] = {1, 3, 6, 1, 4, 1, 9999, 1, 1, 0};
+static const embed_u32 HEAP_OID[] = {1, 3, 6, 1, 4, 1, 9999, 1, 1, 0};
 
 void setup()
 {
@@ -103,23 +103,23 @@ void setup()
 
 void loop()
 {
-    static uint32_t last = 0;
+    static embed_u32 last = 0;
     if (millis() - last >= 5000)
     {
         last = millis();
 
         SnmpVarbind vb;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&vb), .bytes = (sizeof(vb)), .val = (uint8_t)(0));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&vb), .bytes = (sizeof(vb)), .val = (embed_u8)(0));
         vb.oid = HEAP_OID;
-        vb.oid_len = sizeof(HEAP_OID) / sizeof(uint32_t);
-        vb.type = (uint8_t)SNMP_VB_GAUGE32;
+        vb.oid_len = sizeof(HEAP_OID) / sizeof(embed_u32);
+        vb.type = (embed_u8)SNMP_VB_GAUGE32;
         vb.ival = (long)ESP.getFreeHeap();
 
         SnmpNotifyV.dst.dst_ip = MANAGER;
         SnmpNotifyV.dst.port = TRAP_PORT;
         SnmpNotifyV.dst.community = "public";
         SnmpNotifyV.pdu.trap_oid = TRAP_OID;
-        SnmpNotifyV.pdu.trap_oid_len = sizeof(TRAP_OID) / sizeof(uint32_t);
+        SnmpNotifyV.pdu.trap_oid_len = sizeof(TRAP_OID) / sizeof(embed_u32);
         SnmpNotifyV.pdu.vbs = &vb;
         SnmpNotifyV.pdu.vb_count = 1;
         SnmpNotify.trap_v2c(protocore_snmp_notify_span());

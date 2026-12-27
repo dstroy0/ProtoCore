@@ -81,13 +81,13 @@ EMBED_ENUM_BYTE(MqttType,
 );
 
 /** @brief The destination of the Topic Name and Payload of an inbound PUBLISH (MQTT 3.1.1 sec 3.3). */
-typedef void (*MqttMessageCb)(const char *topic_name, const uint8_t *payload, embed_word payload_len);
+typedef void (*MqttMessageCb)(const char *topic_name, const embed_u8 *payload, embed_word payload_len);
 
 /** @brief MQTT 3.1.1 sec 4.2: the Network Connection this Client opens to a Server. */
 typedef struct
 {
     const char *host;   ///< the Server's name; read on every connect step. Thus it outlives the call
-    uint16_t port;      ///< its TCP port
+    embed_u16 port;     ///< its TCP port
     embed_bool use_tls; ///< asks for TLS (`mqtts://`); the connect refuses it
 } MqttServerArgs;
 
@@ -103,7 +103,7 @@ typedef struct
     const char *client_id;    ///< Client Identifier (sec 3.1.3.1); "" asks the Server to assign one
     const char *user_name;    ///< User Name (sec 3.1.3.4), or null for none
     const char *password;     ///< Password (sec 3.1.3.5), or null for none
-    uint16_t keep_alive;      ///< Keep Alive seconds (sec 3.1.2.10); 0 turns the mechanism off
+    embed_u16 keep_alive;     ///< Keep Alive seconds (sec 3.1.2.10); 0 turns the mechanism off
     embed_bool clean_session; ///< Clean Session (sec 3.1.2.4)
 } MqttSessionArgs;
 
@@ -114,11 +114,11 @@ typedef struct
  */
 typedef struct
 {
-    const char *topic;      ///< Will Topic (sec 3.1.3.2), or null for no Will
-    const uint8_t *message; ///< Will Message (sec 3.1.3.3); may be null when @c message_len is 0
-    embed_word message_len; ///< its octet count
-    uint8_t qos;            ///< Will QoS, 0 to 2 (sec 3.1.2.6)
-    embed_bool retain;      ///< Will Retain (sec 3.1.2.7)
+    const char *topic;       ///< Will Topic (sec 3.1.3.2), or null for no Will
+    const embed_u8 *message; ///< Will Message (sec 3.1.3.3); may be null when @c message_len is 0
+    embed_word message_len;  ///< its octet count
+    embed_u8 qos;            ///< Will QoS, 0 to 2 (sec 3.1.2.6)
+    embed_bool retain;       ///< Will Retain (sec 3.1.2.7)
 } MqttWillArgs;
 
 /**
@@ -129,31 +129,31 @@ typedef struct
  */
 typedef struct
 {
-    const char *topic_name; ///< Topic Name a build writes (sec 3.3.2.1); no wildcards (MQTT-3.3.2-2)
-    char *topic_out;        ///< where a parse copies the Topic Name it read
-    embed_word topic_cap;   ///< its room, the NUL included
-    embed_word topic_len;   ///< the Topic Name octets a parse copied
-    const uint8_t *payload; ///< Payload a build writes, or where a parse found it inside @c in (sec 3.3.3)
-    embed_word payload_len; ///< its octet count
-    uint8_t qos;            ///< QoS level, 0 to 2 (sec 3.3.1.2)
-    embed_bool retain;      ///< RETAIN (sec 3.3.1.3)
-    embed_bool dup;         ///< DUP, set on a re-delivery (sec 3.3.1.1)
+    const char *topic_name;  ///< Topic Name a build writes (sec 3.3.2.1); no wildcards (MQTT-3.3.2-2)
+    char *topic_out;         ///< where a parse copies the Topic Name it read
+    embed_word topic_cap;    ///< its room, the NUL included
+    embed_word topic_len;    ///< the Topic Name octets a parse copied
+    const embed_u8 *payload; ///< Payload a build writes, or where a parse found it inside @c in (sec 3.3.3)
+    embed_word payload_len;  ///< its octet count
+    embed_u8 qos;            ///< QoS level, 0 to 2 (sec 3.3.1.2)
+    embed_bool retain;       ///< RETAIN (sec 3.3.1.3)
+    embed_bool dup;          ///< DUP, set on a re-delivery (sec 3.3.1.1)
 } MqttPublishArgs;
 
 /** @brief MQTT 3.1.1 sec 3.8.3, sec 3.10.3: the Topic Filter a SUBSCRIBE or UNSUBSCRIBE names. */
 typedef struct
 {
     const char *topic_filter; ///< Topic Filter (sec 4.7); a wildcard can occur here
-    uint8_t qos;              ///< Requested QoS, 0 to 2 (sec 3.8.3.1)
+    embed_u8 qos;             ///< Requested QoS, 0 to 2 (sec 3.8.3.1)
 } MqttFilterArgs;
 
 /** @brief MQTT 3.1.1 sec 2.2, sec 2.3.1: the fixed header a build stamps or a parse reads. */
 typedef struct
 {
-    MqttType type;             ///< MQTT Control Packet type (sec 2.2.1)
-    uint8_t flags;             ///< the type-specific flags, byte 1 bits 3-0 (sec 2.2.2)
-    uint32_t remaining_length; ///< `Remaining Length` (sec 2.2.3)
-    uint16_t packet_id;        ///< Packet Identifier (sec 2.3.1); never 0 on the wire
+    MqttType type;              ///< MQTT Control Packet type (sec 2.2.1)
+    embed_u8 flags;             ///< the type-specific flags, byte 1 bits 3-0 (sec 2.2.2)
+    embed_u32 remaining_length; ///< `Remaining Length` (sec 2.2.3)
+    embed_u16 packet_id;        ///< Packet Identifier (sec 2.3.1); never 0 on the wire
 } MqttPacketArgs;
 
 /**
@@ -166,11 +166,11 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t *out;        ///< where a build writes the whole Control Packet
+    embed_u8 *out;       ///< where a build writes the whole Control Packet
     embed_word cap;      ///< its room
-    uint8_t *body;       ///< scratch the variable header and payload assemble in
+    embed_u8 *body;      ///< scratch the variable header and payload assemble in
     embed_word body_cap; ///< its room
-    const uint8_t *in;   ///< the octets a parse reads
+    const embed_u8 *in;  ///< the octets a parse reads
     embed_word avail;    ///< how many are readable there
 } MqttBufArgs;
 
@@ -310,8 +310,8 @@ typedef struct
     MqttDeliveryArgs delivery; ///< the destination of an inbound Application Message
     embed_bool ok;
     embed_word n;
-    int32_t i32;
-    uint8_t u8;
+    embed_i32 i32;
+    embed_u8 u8;
     embed_bool session_present;
     embed_bool malformed;
 } MqttVars;
@@ -322,54 +322,54 @@ extern MqttVars MqttV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const encode_remaining_length)(const uint8_t *work);
-    void (*const decode_remaining_length)(const uint8_t *work);
-    void (*const build_connect)(const uint8_t *work);
-    void (*const build_publish)(const uint8_t *work);
-    void (*const build_subscribe)(const uint8_t *work);
-    void (*const build_unsubscribe)(const uint8_t *work);
-    void (*const build_ack)(const uint8_t *work);
-    void (*const build_pingreq)(const uint8_t *work);
-    void (*const build_disconnect)(const uint8_t *work);
-    void (*const parse_fixed_header)(const uint8_t *work);
-    void (*const parse_publish)(const uint8_t *work);
-    void (*const parse_ack)(const uint8_t *work);
-    void (*const parse_connack)(const uint8_t *work);
-    void (*const parse_suback)(const uint8_t *work);
-    void (*const on_message)(uint8_t *work);
-    void (*const connect)(uint8_t *work);
-    void (*const publish)(uint8_t *work);
-    void (*const subscribe)(uint8_t *work);
-    void (*const unsubscribe)(uint8_t *work);
-    void (*const loop)(uint8_t *work);
-    void (*const connected)(const uint8_t *work);
-    void (*const disconnect)(uint8_t *work);
+    void (*const encode_remaining_length)(const embed_u8 *work);
+    void (*const decode_remaining_length)(const embed_u8 *work);
+    void (*const build_connect)(const embed_u8 *work);
+    void (*const build_publish)(const embed_u8 *work);
+    void (*const build_subscribe)(const embed_u8 *work);
+    void (*const build_unsubscribe)(const embed_u8 *work);
+    void (*const build_ack)(const embed_u8 *work);
+    void (*const build_pingreq)(const embed_u8 *work);
+    void (*const build_disconnect)(const embed_u8 *work);
+    void (*const parse_fixed_header)(const embed_u8 *work);
+    void (*const parse_publish)(const embed_u8 *work);
+    void (*const parse_ack)(const embed_u8 *work);
+    void (*const parse_connack)(const embed_u8 *work);
+    void (*const parse_suback)(const embed_u8 *work);
+    void (*const on_message)(embed_u8 *work);
+    void (*const connect)(embed_u8 *work);
+    void (*const publish)(embed_u8 *work);
+    void (*const subscribe)(embed_u8 *work);
+    void (*const unsubscribe)(embed_u8 *work);
+    void (*const loop)(embed_u8 *work);
+    void (*const connected)(const embed_u8 *work);
+    void (*const disconnect)(embed_u8 *work);
 } MqttNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs is an
 // operand in MqttV, or a region of the borrow at a fixed offset.
-void protocore_mqtt_encode_remaining_length(const uint8_t *work);
-void protocore_mqtt_decode_remaining_length(const uint8_t *work);
-void protocore_mqtt_build_connect(const uint8_t *work);
-void protocore_mqtt_build_publish(const uint8_t *work);
-void protocore_mqtt_build_subscribe(const uint8_t *work);
-void protocore_mqtt_build_unsubscribe(const uint8_t *work);
-void protocore_mqtt_build_ack(const uint8_t *work);
-void protocore_mqtt_build_pingreq(const uint8_t *work);
-void protocore_mqtt_build_disconnect(const uint8_t *work);
-void protocore_mqtt_parse_fixed_header(const uint8_t *work);
-void protocore_mqtt_parse_publish(const uint8_t *work);
-void protocore_mqtt_parse_ack(const uint8_t *work);
-void protocore_mqtt_parse_connack(const uint8_t *work);
-void protocore_mqtt_parse_suback(const uint8_t *work);
-void protocore_mqtt_on_message(uint8_t *work);
-void protocore_mqtt_connect(uint8_t *work);
-void protocore_mqtt_publish(uint8_t *work);
-void protocore_mqtt_subscribe(uint8_t *work);
-void protocore_mqtt_unsubscribe(uint8_t *work);
-void protocore_mqtt_loop(uint8_t *work);
-void protocore_mqtt_connected(const uint8_t *work);
-void protocore_mqtt_disconnect(uint8_t *work);
+void protocore_mqtt_encode_remaining_length(const embed_u8 *work);
+void protocore_mqtt_decode_remaining_length(const embed_u8 *work);
+void protocore_mqtt_build_connect(const embed_u8 *work);
+void protocore_mqtt_build_publish(const embed_u8 *work);
+void protocore_mqtt_build_subscribe(const embed_u8 *work);
+void protocore_mqtt_build_unsubscribe(const embed_u8 *work);
+void protocore_mqtt_build_ack(const embed_u8 *work);
+void protocore_mqtt_build_pingreq(const embed_u8 *work);
+void protocore_mqtt_build_disconnect(const embed_u8 *work);
+void protocore_mqtt_parse_fixed_header(const embed_u8 *work);
+void protocore_mqtt_parse_publish(const embed_u8 *work);
+void protocore_mqtt_parse_ack(const embed_u8 *work);
+void protocore_mqtt_parse_connack(const embed_u8 *work);
+void protocore_mqtt_parse_suback(const embed_u8 *work);
+void protocore_mqtt_on_message(embed_u8 *work);
+void protocore_mqtt_connect(embed_u8 *work);
+void protocore_mqtt_publish(embed_u8 *work);
+void protocore_mqtt_subscribe(embed_u8 *work);
+void protocore_mqtt_unsubscribe(embed_u8 *work);
+void protocore_mqtt_loop(embed_u8 *work);
+void protocore_mqtt_connected(const embed_u8 *work);
+void protocore_mqtt_disconnect(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Mqtt.encode_remaining_length(work)` resolves to a
@@ -410,7 +410,7 @@ static const MqttNs Mqtt __attribute__((unused)) = {
  * @return the span.
  */
 #if PROTOCORE_HAS_NET_STACK
-uint8_t *protocore_mqtt_span(void);
+embed_u8 *protocore_mqtt_span(void);
 #endif // PROTOCORE_HAS_NET_STACK
 
 EMBED_END_DECLS

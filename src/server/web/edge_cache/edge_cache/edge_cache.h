@@ -37,7 +37,7 @@ typedef struct EdgeEntry
     embed_bool used;
     embed_bool no_stale;                            ///< no stale answer from this entry (RFC 9111 sec 4.2.4)
     char key[PROTOCORE_EDGE_KEY_MAX];               ///< canonical key (collision-safe exact compare)
-    uint8_t digest[32];                             ///< sha256.hash(key) - the L2 dbm key
+    embed_u8 digest[32];                            ///< sha256.hash(key) - the L2 dbm key
     char vary_names[PROTOCORE_EDGE_VARY_MAX];       ///< the response Vary header value (field-name list), "" if none
     char vary_vals[PROTOCORE_EDGE_VARY_MAX];        ///< serialized request Vary values at store time (secondary key)
     int status;                                     ///< stored response status (200)
@@ -46,37 +46,37 @@ typedef struct EdgeEntry
     char last_modified[PROTOCORE_EDGE_LASTMOD_MAX]; ///< Last-Modified (RFC 1123), "" if none
     char content_encoding[PROTOCORE_EDGE_CENC_MAX]; ///< Content-Encoding to replay (e.g. gzip), "" if none
     char cache_control[PROTOCORE_EDGE_CCTL_MAX];    ///< Cache-Control to replay, "" if none
-    int64_t date_epoch;                             ///< origin Date (-1 absent)
-    int64_t expires_epoch;                          ///< origin Expires (-1 absent)
-    int32_t age_hdr;                                ///< origin Age at store (>=0)
+    embed_i64 date_epoch;                           ///< origin Date (-1 absent)
+    embed_i64 expires_epoch;                        ///< origin Expires (-1 absent)
+    embed_i32 age_hdr;                              ///< origin Age at store (>=0)
     long lifetime_s;                                ///< resolved freshness lifetime (always >=0)
     long initial_age;                               ///< corrected initial age at store
-    uint32_t insert_ms;                             ///< monotonic store time (TTL/age base)
-    uint32_t last_used_ms;                          ///< recency
+    embed_u32 insert_ms;                            ///< monotonic store time (TTL/age base)
+    embed_u32 last_used_ms;                         ///< recency
     struct                                          ///< intrusive LRU node (PROTOCORE_EDGE_LRU_NONE = end)
     {
-        uint16_t prev;
-        uint16_t next;
+        embed_u16 prev;
+        embed_u16 next;
     } lru;
-    uint16_t body_len;
-    uint8_t body[PROTOCORE_EDGE_BODY_MAX];
+    embed_u16 body_len;
+    embed_u8 body[PROTOCORE_EDGE_BODY_MAX];
 } EdgeEntry;
 
 /** @brief Cache observability counters. */
 typedef struct EdgeCacheStats
 {
-    uint32_t hits;
-    uint32_t misses;
-    uint32_t revalidations_304;
-    uint32_t replaces_200;
-    uint32_t stores;
-    uint32_t evictions;
-    uint32_t purges;
-    uint32_t l2_spills;
-    uint32_t l2_promotes;
-    uint32_t mesh_hits;   ///< sibling pulls served (PROTOCORE_ENABLE_EDGE_MESH)
-    uint32_t mesh_misses; ///< peer queries that missed
-    uint64_t bytes_stored;
+    embed_u32 hits;
+    embed_u32 misses;
+    embed_u32 revalidations_304;
+    embed_u32 replaces_200;
+    embed_u32 stores;
+    embed_u32 evictions;
+    embed_u32 purges;
+    embed_u32 l2_spills;
+    embed_u32 l2_promotes;
+    embed_u32 mesh_hits;   ///< sibling pulls served (PROTOCORE_ENABLE_EDGE_MESH)
+    embed_u32 mesh_misses; ///< peer queries that missed
+    embed_u64 bytes_stored;
 } EdgeCacheStats;
 
 /**
@@ -92,14 +92,14 @@ typedef void (*EdgeEvictFn)(void *ctx, const EdgeEntry *victim);
 typedef struct
 {
     EdgeEntry entries[PROTOCORE_EDGE_CACHE_SLOTS];
-    uint16_t lru_head; ///< MRU end (PROTOCORE_EDGE_LRU_NONE when empty)
-    uint16_t lru_tail; ///< LRU end (PROTOCORE_EDGE_LRU_NONE when empty)
+    embed_u16 lru_head; ///< MRU end (PROTOCORE_EDGE_LRU_NONE when empty)
+    embed_u16 lru_tail; ///< LRU end (PROTOCORE_EDGE_LRU_NONE when empty)
     EdgeCacheStats stats;
     EdgeEvictFn on_evict;                     ///< nullptr = no L2 write-back; else called with each evicted victim
     void *evict_ctx;                          ///< opaque context passed to on_evict
     embed_bool (*in_use)(const EdgeEntry *e); ///< true while a fetch or a response reads e; nullptr = never
     // The bytes the key digest works out of. Live with the store. Thus hashing a key costs no borrow.
-    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t digest_work[IDEMIP_SHA256_STREAM_BYTES];
+    EMBED_ALIGN(IDEMIP_ALIGN) embed_u8 digest_work[IDEMIP_SHA256_STREAM_BYTES];
 } EdgeCacheStore;
 
 /** @brief protocore_cache_control, as the caller already knows it. */
@@ -135,31 +135,31 @@ typedef struct
 {
     const struct protocore_cache_control *cc;
     embed_bool shared;
-    int64_t date_epoch;
-    int64_t expires_epoch;
+    embed_i64 date_epoch;
+    embed_i64 expires_epoch;
 } EdgeCacheFreshnessLifetimeArgs;
 
 /** @brief What heuristic_lifetime takes: date_epoch, ... */
 typedef struct
 {
-    int64_t date_epoch;
-    int64_t last_modified_epoch;
+    embed_i64 date_epoch;
+    embed_i64 last_modified_epoch;
 } EdgeCacheHeuristicLifetimeArgs;
 
 /** @brief What initial_age takes: age_hdr, date_epoch, ... */
 typedef struct
 {
-    int32_t age_hdr;
-    int64_t date_epoch;
-    int64_t response_time_epoch;
+    embed_i32 age_hdr;
+    embed_i64 date_epoch;
+    embed_i64 response_time_epoch;
 } EdgeCacheInitialAgeArgs;
 
 /** @brief What current_age takes: initial_age, insert_ms, now_ms. */
 typedef struct
 {
     long initial_age;
-    uint32_t insert_ms;
-    uint32_t now_ms;
+    embed_u32 insert_ms;
+    embed_u32 now_ms;
 } EdgeCacheCurrentAgeArgs;
 
 /** @brief What is_fresh_at takes: lifetime, current_age. */
@@ -184,10 +184,10 @@ typedef struct
 /** @brief What key_digest takes: digest_work, canon, len, digest. */
 typedef struct
 {
-    uint8_t *digest_work;
+    embed_u8 *digest_work;
     const char *canon;
     embed_word len;
-    uint8_t *digest; ///< 32 bytes.
+    embed_u8 *digest; ///< 32 bytes.
 } EdgeCacheKeyDigestArgs;
 
 /** @brief What vary_serialize takes: vary_header, lookup, ctx, out, ... */
@@ -220,7 +220,7 @@ typedef struct
     EdgeCacheStore *s;
     const char *canon;
     const char *vary_key;
-    uint32_t now_ms;
+    embed_u32 now_ms;
 } EdgeCacheStoreLookupArgs;
 
 /** @brief What store_find takes: s, canon, lookup, ctx, now_ms. */
@@ -230,7 +230,7 @@ typedef struct
     const char *canon;
     EdgeHdrLookup lookup;
     void *ctx;
-    uint32_t now_ms;
+    embed_u32 now_ms;
 } EdgeCacheStoreFindArgs;
 
 /** @brief What entry_set_freshness takes: e, cc, shared, date_epoch, ... */
@@ -239,12 +239,12 @@ typedef struct
     EdgeEntry *e;
     const struct protocore_cache_control *cc;
     embed_bool shared;
-    int64_t date_epoch;
-    int64_t expires_epoch;
-    int64_t last_modified_epoch;
-    int32_t age_hdr;
-    int64_t response_time_epoch;
-    uint32_t now_ms;
+    embed_i64 date_epoch;
+    embed_i64 expires_epoch;
+    embed_i64 last_modified_epoch;
+    embed_i32 age_hdr;
+    embed_i64 response_time_epoch;
+    embed_u32 now_ms;
 } EdgeCacheEntrySetFreshnessArgs;
 
 /** @brief What entry_has_validator takes: e. */
@@ -257,14 +257,14 @@ typedef struct
 typedef struct
 {
     const EdgeEntry *e;
-    uint32_t now_ms;
+    embed_u32 now_ms;
 } EdgeCacheEntryFreshArgs;
 
 /** @brief What store_sweep takes: s, now_ms. */
 typedef struct
 {
     EdgeCacheStore *s;
-    uint32_t now_ms;
+    embed_u32 now_ms;
 } EdgeCacheStoreSweepArgs;
 
 /** @brief What store_purge takes: s, canon. */
@@ -312,8 +312,8 @@ typedef struct
     EdgeEntry *e;
     const char *new_hdrs;
     embed_word hdr_len;
-    int64_t response_time_epoch;
-    uint32_t now_ms;
+    embed_i64 response_time_epoch;
+    embed_u32 now_ms;
 } EdgeCacheApply304Args;
 
 /** @brief What age_seconds takes: s, cap. */
@@ -438,9 +438,9 @@ typedef struct
  *                                        resolve and store an entry's freshness (lifetime with heuristic / ...
  * @var EdgeCacheNs::entry_has_validator
  *                                        true if the entry carries a validator (ETag or Last-Modified) ...
- *                                        false for a NULL entry
+ *                                        false for a EMBED_NULL entry
  * @var EdgeCacheNs::entry_fresh
- *                                true if the entry is still fresh at now_ms; false for a NULL entry
+ *                                true if the entry is still fresh at now_ms; false for a EMBED_NULL entry
  * @var EdgeCacheNs::store_sweep
  *                                drop entries that are both stale AND unrevalidatable (no validator) ...
  * @var EdgeCacheNs::store_purge
@@ -457,7 +457,7 @@ typedef struct
  *                              apply an origin `304 Not Modified` to a stored entry: recompute its ...
  * @var EdgeCacheNs::age_seconds
  *                                the delta-seconds of an Age field in EdgeCacheV.secs, and EdgeCacheV.ok false when no
- *                                digit opens it. A value past INT32_MAX gives INT32_MAX (RFC 9111 sec 1.2.2).
+ *                                digit opens it. A value past 2147483647 gives 2147483647 (RFC 9111 sec 1.2.2).
  * @var EdgeCacheNs::header_list
  *                                join each line of a list field with commas into one text (RFC 9110 sec 5.3)
  * @var EdgeCacheNs::response_control
@@ -499,11 +499,11 @@ typedef struct
     EdgeCacheResponseExpiresArgs response_expires_args;
     embed_bool ok;
     embed_bool too_long;
-    int64_t epoch;
+    embed_i64 epoch;
     long secs;
     embed_word n;
     EdgeEntry *entry;
-    uint32_t count;
+    embed_u32 count;
 } EdgeCacheVars;
 
 /** @brief The operands and the outcome. */
@@ -512,64 +512,64 @@ extern EdgeCacheVars EdgeCacheV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const header_value)(const uint8_t *work);
-    void (*const freshness_lifetime)(const uint8_t *work);
-    void (*const heuristic_lifetime)(const uint8_t *work);
-    void (*const initial_age)(const uint8_t *work);
-    void (*const current_age)(const uint8_t *work);
-    void (*const is_fresh_at)(const uint8_t *work);
-    void (*const key_canon)(const uint8_t *work);
-    void (*const key_digest)(const uint8_t *work);
-    void (*const vary_serialize)(const uint8_t *work);
-    void (*const store_init)(const uint8_t *work);
-    void (*const store_alloc)(const uint8_t *work);
-    void (*const store_lookup)(const uint8_t *work);
-    void (*const store_find)(const uint8_t *work);
-    void (*const entry_set_freshness)(const uint8_t *work);
-    void (*const entry_has_validator)(const uint8_t *work);
-    void (*const entry_fresh)(const uint8_t *work);
-    void (*const store_sweep)(const uint8_t *work);
-    void (*const store_purge)(const uint8_t *work);
-    void (*const store_purge_prefix)(const uint8_t *work);
-    void (*const store_free_entry)(const uint8_t *work);
-    void (*const is_storeable)(const uint8_t *work);
-    void (*const build_conditional)(const uint8_t *work);
-    void (*const apply_304)(const uint8_t *work);
-    void (*const age_seconds)(const uint8_t *work);
-    void (*const header_list)(const uint8_t *work);
-    void (*const response_control)(const uint8_t *work);
-    void (*const response_expires)(const uint8_t *work);
+    void (*const header_value)(const embed_u8 *work);
+    void (*const freshness_lifetime)(const embed_u8 *work);
+    void (*const heuristic_lifetime)(const embed_u8 *work);
+    void (*const initial_age)(const embed_u8 *work);
+    void (*const current_age)(const embed_u8 *work);
+    void (*const is_fresh_at)(const embed_u8 *work);
+    void (*const key_canon)(const embed_u8 *work);
+    void (*const key_digest)(const embed_u8 *work);
+    void (*const vary_serialize)(const embed_u8 *work);
+    void (*const store_init)(const embed_u8 *work);
+    void (*const store_alloc)(const embed_u8 *work);
+    void (*const store_lookup)(const embed_u8 *work);
+    void (*const store_find)(const embed_u8 *work);
+    void (*const entry_set_freshness)(const embed_u8 *work);
+    void (*const entry_has_validator)(const embed_u8 *work);
+    void (*const entry_fresh)(const embed_u8 *work);
+    void (*const store_sweep)(const embed_u8 *work);
+    void (*const store_purge)(const embed_u8 *work);
+    void (*const store_purge_prefix)(const embed_u8 *work);
+    void (*const store_free_entry)(const embed_u8 *work);
+    void (*const is_storeable)(const embed_u8 *work);
+    void (*const build_conditional)(const embed_u8 *work);
+    void (*const apply_304)(const embed_u8 *work);
+    void (*const age_seconds)(const embed_u8 *work);
+    void (*const header_list)(const embed_u8 *work);
+    void (*const response_control)(const embed_u8 *work);
+    void (*const response_expires)(const embed_u8 *work);
 } EdgeCacheNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in EdgeCacheV, or a region of the borrow at a fixed offset.
-void protocore_edge_cache_header_value(const uint8_t *work);
-void protocore_edge_cache_freshness_lifetime(const uint8_t *work);
-void protocore_edge_cache_heuristic_lifetime(const uint8_t *work);
-void protocore_edge_cache_initial_age(const uint8_t *work);
-void protocore_edge_cache_current_age(const uint8_t *work);
-void protocore_edge_cache_is_fresh_at(const uint8_t *work);
-void protocore_edge_cache_key_canon(const uint8_t *work);
-void protocore_edge_cache_key_digest(const uint8_t *work);
-void protocore_edge_cache_vary_serialize(const uint8_t *work);
-void protocore_edge_cache_store_init(const uint8_t *work);
-void protocore_edge_cache_store_alloc(const uint8_t *work);
-void protocore_edge_cache_store_lookup(const uint8_t *work);
-void protocore_edge_cache_store_find(const uint8_t *work);
-void protocore_edge_cache_entry_set_freshness(const uint8_t *work);
-void protocore_edge_cache_entry_has_validator(const uint8_t *work);
-void protocore_edge_cache_entry_fresh(const uint8_t *work);
-void protocore_edge_cache_store_sweep(const uint8_t *work);
-void protocore_edge_cache_store_purge(const uint8_t *work);
-void protocore_edge_cache_store_purge_prefix(const uint8_t *work);
-void protocore_edge_cache_store_free_entry(const uint8_t *work);
-void protocore_edge_cache_is_storeable(const uint8_t *work);
-void protocore_edge_cache_build_conditional(const uint8_t *work);
-void protocore_edge_cache_apply_304(const uint8_t *work);
-void protocore_edge_cache_age_seconds(const uint8_t *work);
-void protocore_edge_cache_header_list(const uint8_t *work);
-void protocore_edge_cache_response_control(const uint8_t *work);
-void protocore_edge_cache_response_expires(const uint8_t *work);
+void protocore_edge_cache_header_value(const embed_u8 *work);
+void protocore_edge_cache_freshness_lifetime(const embed_u8 *work);
+void protocore_edge_cache_heuristic_lifetime(const embed_u8 *work);
+void protocore_edge_cache_initial_age(const embed_u8 *work);
+void protocore_edge_cache_current_age(const embed_u8 *work);
+void protocore_edge_cache_is_fresh_at(const embed_u8 *work);
+void protocore_edge_cache_key_canon(const embed_u8 *work);
+void protocore_edge_cache_key_digest(const embed_u8 *work);
+void protocore_edge_cache_vary_serialize(const embed_u8 *work);
+void protocore_edge_cache_store_init(const embed_u8 *work);
+void protocore_edge_cache_store_alloc(const embed_u8 *work);
+void protocore_edge_cache_store_lookup(const embed_u8 *work);
+void protocore_edge_cache_store_find(const embed_u8 *work);
+void protocore_edge_cache_entry_set_freshness(const embed_u8 *work);
+void protocore_edge_cache_entry_has_validator(const embed_u8 *work);
+void protocore_edge_cache_entry_fresh(const embed_u8 *work);
+void protocore_edge_cache_store_sweep(const embed_u8 *work);
+void protocore_edge_cache_store_purge(const embed_u8 *work);
+void protocore_edge_cache_store_purge_prefix(const embed_u8 *work);
+void protocore_edge_cache_store_free_entry(const embed_u8 *work);
+void protocore_edge_cache_is_storeable(const embed_u8 *work);
+void protocore_edge_cache_build_conditional(const embed_u8 *work);
+void protocore_edge_cache_apply_304(const embed_u8 *work);
+void protocore_edge_cache_age_seconds(const embed_u8 *work);
+void protocore_edge_cache_header_list(const embed_u8 *work);
+void protocore_edge_cache_response_control(const embed_u8 *work);
+void protocore_edge_cache_response_expires(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `EdgeCache.header_value(work)` resolves to a named

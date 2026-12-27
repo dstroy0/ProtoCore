@@ -56,7 +56,7 @@ void setup()
     FileServing.serve_static(protocore_file_serving_span());
     // Cache assets for an hour; browsers still revalidate cheaply via the ETag.
     set_cache_control("max-age=3600");
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

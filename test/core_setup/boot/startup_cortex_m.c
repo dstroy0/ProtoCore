@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -19,7 +19,7 @@
 
 #include "test/core_setup/boot/protocore_boot.h"
 
-extern uint32_t __protocore_stack_top[];
+extern embed_u32 __protocore_stack_top[];
 extern void protocore_boot_start(void);
 
 /** @brief Where an unhandled exception stops. */

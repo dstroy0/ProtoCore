@@ -29,14 +29,14 @@
 int main(void)
 {
     // A well-formed client request: LI 0, VN 4, mode 3 (client); a transmit timestamp in bytes 40..47.
-    uint8_t req[PROTOCORE_NTP_PACKET_LEN];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (req), .val = (uint8_t)(0), .bytes = (sizeof(req)));
+    embed_u8 req[PROTOCORE_NTP_PACKET_LEN];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (req), .val = (embed_u8)(0), .bytes = (sizeof(req)));
     req[0] = 0x23; // 00 100 011
     for (int i = 40; i < 48; i++)
     {
-        req[i] = (uint8_t)(i * 3 + 1);
+        req[i] = (embed_u8)(i * 3 + 1);
     }
-    uint8_t out[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 out[PROTOCORE_NTP_PACKET_LEN];
 
     hbench_header();
 

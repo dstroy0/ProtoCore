@@ -64,15 +64,15 @@ EMBED_ENUM_BYTE(SnmpErr, SNMP_ERR_NO_ERROR = 0, SNMP_ERR_TOO_BIG = 1, SNMP_ERR_N
  */
 typedef struct
 {
-    uint8_t type;        ///< the value's tag: an ASN.1 simple type, an SMIv2 application-wide type
-                         ///< (RFC 2578 sec 7.1), or a VarBind exception marker
-    long ival;           ///< the INTEGER value
-    embed_u64 uval;      ///< the TimeTicks, Counter32, Gauge32, IpAddress or Counter64 value. The four types of
-                         ///< 32 bits send the low 32 bits.
-    const char *str;     ///< the OCTET STRING octets, not owned
-    embed_word str_len;  ///< how many
-    const uint32_t *oid; ///< the OBJECT IDENTIFIER subidentifiers, not owned
-    embed_word oid_len;  ///< how many
+    embed_u8 type;        ///< the value's tag: an ASN.1 simple type, an SMIv2 application-wide type
+                          ///< (RFC 2578 sec 7.1), or a VarBind exception marker
+    long ival;            ///< the INTEGER value
+    embed_u64 uval;       ///< the TimeTicks, Counter32, Gauge32, IpAddress or Counter64 value. The four types of
+                          ///< 32 bits send the low 32 bits.
+    const char *str;      ///< the OCTET STRING octets, not owned
+    embed_word str_len;   ///< how many
+    const embed_u32 *oid; ///< the OBJECT IDENTIFIER subidentifiers, not owned
+    embed_word oid_len;   ///< how many
 } SnmpValue;
 
 /** @brief Read a dynamic object's value: fill @p out and return true, or false for noSuchInstance. */
@@ -83,20 +83,20 @@ typedef embed_bool (*SnmpSetFn)(const SnmpValue *in);
 /** @brief RFC 1157 sec 3.2.5: the communities a message is authenticated against. */
 typedef struct
 {
-    const char *ro; ///< the community that authorizes reads; NULL keeps the built-in default
-    const char *rw; ///< the community that authorizes a SetRequest-PDU; NULL or empty refuses every write
+    const char *ro; ///< the community that authorizes reads; EMBED_NULL keeps the built-in default
+    const char *rw; ///< the community that authorizes a SetRequest-PDU; EMBED_NULL or empty refuses every write
 } SnmpCommunityArgs;
 
 /** @brief RFC 2578 sec 7: one managed object instance and how its value is reached. */
 typedef struct
 {
-    const uint32_t *oid; ///< the instance name, as subidentifiers
-    embed_word oid_len;  ///< how many, at least 2
-    uint8_t type;        ///< a dynamic object's value tag (RFC 2578 sec 7.1)
-    const char *text;    ///< the OCTET STRING value a static registration takes, referenced not copied
-    long ival;           ///< the INTEGER value a static registration takes
-    SnmpGetFn getter;    ///< what a dynamic object's value is read through
-    SnmpSetFn setter;    ///< what a write reaches; NULL leaves the object read-only (RFC 2578 sec 7.3)
+    const embed_u32 *oid; ///< the instance name, as subidentifiers
+    embed_word oid_len;   ///< how many, at least 2
+    embed_u8 type;        ///< a dynamic object's value tag (RFC 2578 sec 7.1)
+    const char *text;     ///< the OCTET STRING value a static registration takes, referenced not copied
+    long ival;            ///< the INTEGER value a static registration takes
+    SnmpGetFn getter;     ///< what a dynamic object's value is read through
+    SnmpSetFn setter;     ///< what a write reaches; EMBED_NULL leaves the object read-only (RFC 2578 sec 7.3)
 } SnmpObjectArgs;
 
 /** @brief RFC 3418 sec 2: the system group under 1.3.6.1.2.1.1. */
@@ -112,18 +112,18 @@ typedef struct
 /** @brief RFC 3417 sec 3.1: the serialized message read, and the one written back. */
 typedef struct
 {
-    const uint8_t *req;  ///< the received message octets
+    const embed_u8 *req; ///< the received message octets
     embed_word req_len;  ///< how many
-    uint8_t *resp;       ///< where the response message is written
+    embed_u8 *resp;      ///< where the response message is written
     embed_word resp_cap; ///< how many octets that holds
 } SnmpMsgArgs;
 
 /** @brief RFC 3416 sec 4.2: the request PDU dispatched, and the Response-PDU written. */
 typedef struct
 {
-    const uint8_t *req;     ///< one complete request-PDU TLV
+    const embed_u8 *req;    ///< one complete request-PDU TLV
     embed_word req_len;     ///< its length in octets
-    uint8_t *out;           ///< where the Response-PDU TLV is written
+    embed_u8 *out;          ///< where the Response-PDU TLV is written
     embed_word out_cap;     ///< how many octets that holds
     embed_bool allow_write; ///< a SetRequest-PDU is authorized (RFC 3416 sec 4.2.5)
     embed_bool v2c;         ///< report per-binding exceptions and not v1 error-status
@@ -172,7 +172,7 @@ typedef struct
  */
 typedef struct
 {
-    uint16_t port;               ///< the UDP port a listen binds
+    embed_u16 port;              ///< the UDP port a listen binds
     SnmpCommunityArgs community; ///< what authenticates a message (RFC 1157 sec 3.2.5)
     SnmpObjectArgs object;       ///< what a registration binds (RFC 2578 sec 7)
     SnmpSystemArgs system;       ///< the system group values (RFC 3418 sec 2)
@@ -188,28 +188,28 @@ extern SnmpAgentVars SnmpAgentV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(uint8_t *work);
-    void (*const set_rw_community)(uint8_t *work);
-    void (*const set_system)(uint8_t *work);
-    void (*const add_string)(uint8_t *work);
-    void (*const add_integer)(uint8_t *work);
-    void (*const add_dynamic)(uint8_t *work);
-    void (*const dispatch_pdu)(uint8_t *work);
-    void (*const process)(uint8_t *work);
-    void (*const listen)(const uint8_t *work);
+    void (*const init)(embed_u8 *work);
+    void (*const set_rw_community)(embed_u8 *work);
+    void (*const set_system)(embed_u8 *work);
+    void (*const add_string)(embed_u8 *work);
+    void (*const add_integer)(embed_u8 *work);
+    void (*const add_dynamic)(embed_u8 *work);
+    void (*const dispatch_pdu)(embed_u8 *work);
+    void (*const process)(embed_u8 *work);
+    void (*const listen)(const embed_u8 *work);
 } SnmpAgentNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SnmpAgentV, or a region of the borrow at a fixed offset.
-void protocore_snmp_agent_init(uint8_t *work);
-void protocore_snmp_agent_set_rw_community(uint8_t *work);
-void protocore_snmp_agent_set_system(uint8_t *work);
-void protocore_snmp_agent_add_string(uint8_t *work);
-void protocore_snmp_agent_add_integer(uint8_t *work);
-void protocore_snmp_agent_add_dynamic(uint8_t *work);
-void protocore_snmp_agent_dispatch_pdu(uint8_t *work);
-void protocore_snmp_agent_process(uint8_t *work);
-void protocore_snmp_agent_listen(const uint8_t *work);
+void protocore_snmp_agent_init(embed_u8 *work);
+void protocore_snmp_agent_set_rw_community(embed_u8 *work);
+void protocore_snmp_agent_set_system(embed_u8 *work);
+void protocore_snmp_agent_add_string(embed_u8 *work);
+void protocore_snmp_agent_add_integer(embed_u8 *work);
+void protocore_snmp_agent_add_dynamic(embed_u8 *work);
+void protocore_snmp_agent_dispatch_pdu(embed_u8 *work);
+void protocore_snmp_agent_process(embed_u8 *work);
+void protocore_snmp_agent_listen(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SnmpAgent.init(work)` resolves to a named function
@@ -236,7 +236,7 @@ static const SnmpAgentNs SnmpAgent __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_snmp_agent_span(void);
+embed_u8 *protocore_snmp_agent_span(void);
 
 EMBED_END_DECLS
 

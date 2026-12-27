@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -37,10 +37,10 @@ EMBED_BEGIN_DECLS
 /** @brief Adaptive beacon state. */
 typedef struct
 {
-    uint32_t base_ms;   ///< nominal refresh cadence (e.g. TTL/2), and the backoff floor.
-    uint32_t max_ms;    ///< backoff ceiling under heavy contention.
-    uint32_t cur_ms;    ///< current adaptive interval.
-    uint16_t hi_thresh; ///< contention count at/above which the interval backs off.
+    embed_u32 base_ms;   ///< nominal refresh cadence (e.g. TTL/2), and the backoff floor.
+    embed_u32 max_ms;    ///< backoff ceiling under heavy contention.
+    embed_u32 cur_ms;    ///< current adaptive interval.
+    embed_u16 hi_thresh; ///< contention count at/above which the interval backs off.
 } MdnsBeacon;
 
 /**
@@ -53,78 +53,78 @@ typedef struct
  */
 typedef struct
 {
-    uint32_t last_count; ///< frame-counter value at the last emitted sample.
-    uint32_t last_ms;    ///< time of the last emitted sample.
-    uint32_t window_ms;  ///< how long a sampling window is.
+    embed_u32 last_count; ///< frame-counter value at the last emitted sample.
+    embed_u32 last_ms;    ///< time of the last emitted sample.
+    embed_u32 window_ms;  ///< how long a sampling window is.
 } MdnsContentionWindow;
 
 /** @brief What to advertise and how aggressively to adapt. */
 typedef struct
 {
-    const char *key;          ///< TXT key re-applied to re-announce (must already exist on the service).
-    const char *value;        ///< its value (re-applied unchanged; this is the no-bye refresh).
-    uint32_t ttl_s;           ///< record TTL; the base cadence is TTL/2.
-    uint32_t max_interval_ms; ///< requested backoff ceiling; capped at ~7/8 of the TTL so the most
-                              ///< backed-off refresh still beats cache eviction (a longer TTL buys range).
-    uint16_t hi_contention;   ///< frames-per-window at/above which the interval backs off.
-    uint32_t window_ms;       ///< contention sampling window (0 => a 1000 ms default).
+    const char *key;           ///< TXT key re-applied to re-announce (must already exist on the service).
+    const char *value;         ///< its value (re-applied unchanged; this is the no-bye refresh).
+    embed_u32 ttl_s;           ///< record TTL; the base cadence is TTL/2.
+    embed_u32 max_interval_ms; ///< requested backoff ceiling; capped at ~7/8 of the TTL so the most
+                               ///< backed-off refresh still beats cache eviction (a longer TTL buys range).
+    embed_u16 hi_contention;   ///< frames-per-window at/above which the interval backs off.
+    embed_u32 window_ms;       ///< contention sampling window (0 => a 1000 ms default).
 } MdnsAdaptiveCfg;
 
 /** @brief What refresh_interval takes: ttl_s. */
 typedef struct
 {
-    uint32_t ttl_s;
+    embed_u32 ttl_s;
 } MdnsAdaptiveRefreshIntervalArgs;
 
 /** @brief What beacon_init takes: b, base_ms, max_ms, hi_thresh. */
 typedef struct
 {
     MdnsBeacon *b;
-    uint32_t base_ms;
-    uint32_t max_ms;
-    uint16_t hi_thresh;
+    embed_u32 base_ms;
+    embed_u32 max_ms;
+    embed_u16 hi_thresh;
 } MdnsAdaptiveBeaconInitArgs;
 
 /** @brief What beacon_adapt takes: b, contention. */
 typedef struct
 {
     MdnsBeacon *b;
-    uint16_t contention;
+    embed_u16 contention;
 } MdnsAdaptiveBeaconAdaptArgs;
 
 /** @brief What beacon_due takes: b, last_ms, now_ms. */
 typedef struct
 {
     const MdnsBeacon *b;
-    uint32_t last_ms;
-    uint32_t now_ms;
+    embed_u32 last_ms;
+    embed_u32 now_ms;
 } MdnsAdaptiveBeaconDueArgs;
 
 /** @brief What beacon_presleep_due takes: b, last_ms, now_ms, sleep_ms. */
 typedef struct
 {
     const MdnsBeacon *b;
-    uint32_t last_ms;
-    uint32_t now_ms;
-    uint32_t sleep_ms;
+    embed_u32 last_ms;
+    embed_u32 now_ms;
+    embed_u32 sleep_ms;
 } MdnsAdaptiveBeaconPresleepDueArgs;
 
 /** @brief What contention_init takes: w, window_ms, frames_now, now_ms. */
 typedef struct
 {
     MdnsContentionWindow *w;
-    uint32_t window_ms;
-    uint32_t frames_now;
-    uint32_t now_ms;
+    embed_u32 window_ms;
+    embed_u32 frames_now;
+    embed_u32 now_ms;
 } MdnsAdaptiveContentionInitArgs;
 
 /** @brief What contention_sample takes: w, frames_now, now_ms, out. */
 typedef struct
 {
     MdnsContentionWindow *w;
-    uint32_t frames_now; ///< the current running frame total (monotonic; a wrap is handled)
-    uint32_t now_ms;
-    uint16_t *out; ///< receives the frame count for the window (saturated at 0xFFFF)
+    embed_u32 frames_now; ///< the current running frame total (monotonic; a wrap is handled)
+    embed_u32 now_ms;
+    embed_u16 *out; ///< receives the frame count for the window (saturated at 0xFFFF)
 } MdnsAdaptiveContentionSampleArgs;
 
 /** @brief What begin takes: cfg. */
@@ -209,8 +209,8 @@ typedef struct
     MdnsAdaptiveContentionSampleArgs contention_sample_args;
     MdnsAdaptiveBeginArgs begin_args;
     embed_bool ok;
-    uint32_t ms;
-    uint16_t value;
+    embed_u32 ms;
+    embed_u16 value;
 } MdnsAdaptiveVars;
 
 /** @brief The operands and the outcome. */
@@ -219,36 +219,36 @@ extern MdnsAdaptiveVars MdnsAdaptiveV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const refresh_interval)(const uint8_t *work);
-    void (*const beacon_init)(const uint8_t *work);
-    void (*const beacon_adapt)(const uint8_t *work);
-    void (*const beacon_due)(const uint8_t *work);
-    void (*const beacon_presleep_due)(const uint8_t *work);
-    void (*const contention_init)(const uint8_t *work);
-    void (*const contention_sample)(const uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const tick)(uint8_t *work);
-    void (*const end)(uint8_t *work);
-    void (*const interval_ms)(uint8_t *work);
-    void (*const contention)(uint8_t *work);
-    void (*const announces)(uint8_t *work);
+    void (*const refresh_interval)(const embed_u8 *work);
+    void (*const beacon_init)(const embed_u8 *work);
+    void (*const beacon_adapt)(const embed_u8 *work);
+    void (*const beacon_due)(const embed_u8 *work);
+    void (*const beacon_presleep_due)(const embed_u8 *work);
+    void (*const contention_init)(const embed_u8 *work);
+    void (*const contention_sample)(const embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const tick)(embed_u8 *work);
+    void (*const end)(embed_u8 *work);
+    void (*const interval_ms)(embed_u8 *work);
+    void (*const contention)(embed_u8 *work);
+    void (*const announces)(embed_u8 *work);
 } MdnsAdaptiveNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in MdnsAdaptiveV, or a region of the borrow at a fixed offset.
-void protocore_mdns_adaptive_refresh_interval(const uint8_t *work);
-void protocore_mdns_adaptive_beacon_init(const uint8_t *work);
-void protocore_mdns_adaptive_beacon_adapt(const uint8_t *work);
-void protocore_mdns_adaptive_beacon_due(const uint8_t *work);
-void protocore_mdns_adaptive_beacon_presleep_due(const uint8_t *work);
-void protocore_mdns_adaptive_contention_init(const uint8_t *work);
-void protocore_mdns_adaptive_contention_sample(const uint8_t *work);
-void protocore_mdns_adaptive_begin(uint8_t *work);
-void protocore_mdns_adaptive_tick(uint8_t *work);
-void protocore_mdns_adaptive_end(uint8_t *work);
-void protocore_mdns_adaptive_interval_ms(uint8_t *work);
-void protocore_mdns_adaptive_contention(uint8_t *work);
-void protocore_mdns_adaptive_announces(uint8_t *work);
+void protocore_mdns_adaptive_refresh_interval(const embed_u8 *work);
+void protocore_mdns_adaptive_beacon_init(const embed_u8 *work);
+void protocore_mdns_adaptive_beacon_adapt(const embed_u8 *work);
+void protocore_mdns_adaptive_beacon_due(const embed_u8 *work);
+void protocore_mdns_adaptive_beacon_presleep_due(const embed_u8 *work);
+void protocore_mdns_adaptive_contention_init(const embed_u8 *work);
+void protocore_mdns_adaptive_contention_sample(const embed_u8 *work);
+void protocore_mdns_adaptive_begin(embed_u8 *work);
+void protocore_mdns_adaptive_tick(embed_u8 *work);
+void protocore_mdns_adaptive_end(embed_u8 *work);
+void protocore_mdns_adaptive_interval_ms(embed_u8 *work);
+void protocore_mdns_adaptive_contention(embed_u8 *work);
+void protocore_mdns_adaptive_announces(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `MdnsAdaptive.refresh_interval(work)` resolves to a
@@ -279,7 +279,7 @@ static const MdnsAdaptiveNs MdnsAdaptive __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_mdns_adaptive_span(void);
+embed_u8 *protocore_mdns_adaptive_span(void);
 
 EMBED_END_DECLS
 

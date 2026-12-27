@@ -18,8 +18,8 @@
 
 struct Reading
 {
-    uint64_t t_us;  // when the ISR captured it
-    uint32_t value; // a fake sample (a real driver would read the sensor here)
+    embed_u64 t_us;  // when the ISR captured it
+    embed_u32 value; // a fake sample (a real driver would read the sensor here)
 };
 
 // Runs in the high-priority processing task, NOT the ISR - so it can do real work
@@ -31,7 +31,7 @@ static void on_reading(const void *item, void *)
 }
 
 static hw_timer_t *tmr = nullptr;
-static uint32_t g_seq = 0;
+static embed_u32 g_seq = 0;
 
 // Keep the ISR tiny: timestamp + post. protocore_pq_post_from_isr() is interrupt-safe
 // and asks the scheduler to switch to the high-priority task the moment we return.

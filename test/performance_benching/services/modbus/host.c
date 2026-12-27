@@ -26,7 +26,7 @@
 // benches with no transport.
 TcpConn conn_pool[CONN_POOL_SLOTS];
 
-embed_bool protocore_conn_send(uint8_t slot, const void *data, uint16_t len)
+embed_bool protocore_conn_send(embed_u8 slot, const void *data, embed_u16 len)
 {
     (void)slot;
     (void)data;
@@ -34,12 +34,12 @@ embed_bool protocore_conn_send(uint8_t slot, const void *data, uint16_t len)
     return EMBED_TRUE;
 }
 
-void protocore_conn_flush(uint8_t slot)
+void protocore_conn_flush(embed_u8 slot)
 {
     (void)slot;
 }
 
-void protocore_conn_close(uint8_t slot)
+void protocore_conn_close(embed_u8 slot)
 {
     (void)slot;
 }
@@ -49,18 +49,18 @@ int main(void)
     Modbus.server_init(protocore_modbus_span());
     for (int i = 0; i < 16; i++)
     {
-        ModbusV.set_holding_reg_args.addr = (uint16_t)i;
-        ModbusV.set_holding_reg_args.value = (uint16_t)(0x1000 + i);
+        ModbusV.set_holding_reg_args.addr = (embed_u16)i;
+        ModbusV.set_holding_reg_args.value = (embed_u16)(0x1000 + i);
         Modbus.set_holding_reg(protocore_modbus_span());
     }
 
     // Read Holding Registers (FC 0x03), 8 regs from addr 0: MBAP(txn,proto,len,unit) + PDU(fc,addr,qty).
-    const uint8_t rd8[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x08};
+    const embed_u8 rd8[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x08};
     // Write Multiple Registers (FC 0x10), 2 regs from addr 0.
-    const uint8_t wr2[] = {0x00, 0x02, 0x00, 0x00, 0x00, 0x0B, 0x01, 0x10, 0x00,
-                           0x00, 0x00, 0x02, 0x04, 0xAB, 0xCD, 0xEF, 0x01};
+    const embed_u8 wr2[] = {0x00, 0x02, 0x00, 0x00, 0x00, 0x0B, 0x01, 0x10, 0x00,
+                            0x00, 0x00, 0x02, 0x04, 0xAB, 0xCD, 0xEF, 0x01};
 
-    uint8_t resp[260];
+    embed_u8 resp[260];
 
     hbench_header();
 

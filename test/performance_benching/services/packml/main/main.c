@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the PackML / OMAC packaging-machine state model
@@ -37,23 +37,23 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("packml");
-        volatile uint32_t sink = 0;
+        volatile embed_u32 sink = 0;
 
         // Core transition table: a real production edge (Execute + Hold -> Holding).
         DBENCH_OP("protocore_packml_command Ex+Hold", 200000,
-                  sink += (uint32_t)protocore_packml_command(PACK_ML_STATE_EXECUTE, PACK_ML_COMMAND_HOLD));
+                  sink += (embed_u32)protocore_packml_command(PACK_ML_STATE_EXECUTE, PACK_ML_COMMAND_HOLD));
         // State-Complete edge: an acting state auto-advances (Starting -> Execute).
         DBENCH_OP("protocore_packml_state_complete", 200000,
-                  sink += (uint32_t)protocore_packml_state_complete(PACK_ML_STATE_STARTING));
+                  sink += (embed_u32)protocore_packml_state_complete(PACK_ML_STATE_STARTING));
         // Command validity: runs the transition table and compares (Execute + Hold is legal).
         DBENCH_OP("protocore_packml_command_valid", 200000,
                   sink += protocore_packml_command_valid(PACK_ML_STATE_EXECUTE, PACK_ML_COMMAND_HOLD) ? 1u : 0u);
         // Production-done edge: Execute -> Completing.
         DBENCH_OP("protocore_packml_execute_complete", 200000,
-                  sink += (uint32_t)protocore_packml_execute_complete(PACK_ML_STATE_EXECUTE));
+                  sink += (embed_u32)protocore_packml_execute_complete(PACK_ML_STATE_EXECUTE));
         // Full PackTags Status/Admin snapshot (reads the monotonic clock for the timer tags).
         DBENCH_OP("protocore_packml_svc_status", 100000,
-                  (protocore_packml_svc_status(&st), sink += (uint32_t)st.state_current));
+                  (protocore_packml_svc_status(&st), sink += (embed_u32)st.state_current));
 
         (void)sink;
         DBENCH_DONE();

@@ -13,8 +13,8 @@ epoch, and the source that gave it. It uses the SNTP client from [SNTP](../SNTP)
 **A source is a function that returns epoch seconds, or 0 if it has no time.**
 
 ```cpp
-static uint32_t src_ntp() { return protocore_ntp_synced() ? (uint32_t)protocore_ntp_epoch() : 0; }
-static uint32_t src_rtc() { return RTC_BASE + (uint32_t)(millis() / 1000); }
+static embed_u32 src_ntp() { return protocore_ntp_synced() ? (embed_u32)protocore_ntp_epoch() : 0; }
+static embed_u32 src_rtc() { return RTC_BASE + (embed_u32)(millis() / 1000); }
 ```
 
 **Register by priority, and the lowest value wins.** When NTP returns 0 (no sync yet), the library uses
@@ -81,7 +81,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 
 // Priority 0: NTP - valid only once SNTP has synced (else 0 -> fall through).
-static uint32_t src_ntp()
+static embed_u32 src_ntp()
 {
     NtpService.synced(protocore_ntp_service_span());
     if (!NtpServiceV.ok)
@@ -89,16 +89,16 @@ static uint32_t src_ntp()
         return 0;
     }
     NtpService.epoch(protocore_ntp_service_span());
-    return (uint32_t)NtpServiceV.value;
+    return (embed_u32)NtpServiceV.value;
 }
 
 // Priority 1: a coarse battery-RTC stand-in. A real device reads a DS3231/PCF8523
 // over I2C here; this simulation is seeded at build time and counts via millis(),
 // so the device always has a last-resort time.
-static const uint32_t RTC_BASE = 1750000000u; // ~2025-06; replace with a real RTC read
-static uint32_t src_rtc()
+static const embed_u32 RTC_BASE = 1750000000u; // ~2025-06; replace with a real RTC read
+static embed_u32 src_rtc()
 {
-    return RTC_BASE + (uint32_t)(millis() / 1000);
+    return RTC_BASE + (embed_u32)(millis() / 1000);
 }
 
 void setup()
@@ -116,21 +116,21 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    NtpServiceV.begin_args.tz = NULL;        // start SNTP (GMT, pool.ntp.org)
-    NtpServiceV.begin_args.server1 = NULL;
-    NtpServiceV.begin_args.server2 = NULL;
+    NtpServiceV.begin_args.tz = EMBED_NULL;        // start SNTP (GMT, pool.ntp.org)
+    NtpServiceV.begin_args.server1 = EMBED_NULL;
+    NtpServiceV.begin_args.server2 = EMBED_NULL;
     NtpService.begin(protocore_ntp_service_span());
     protocore_time_source_add("ntp", 0, src_ntp); // preferred
     protocore_time_source_add("rtc", 1, src_rtc); // fallback
 
-    on_http("/time", HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/time", HTTP_GET, [](embed_u8 id, HttpReq *) {
         char body[96];
-        uint32_t epoch = protocore_time_now();
+        embed_u32 epoch = protocore_time_now();
         const char *src = protocore_time_source_active();
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"epoch\":") - 1u), "{\"epoch\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"source\":\"") - 1u), ",\"source\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)epoch)), MMGR_VSTR((const char *)(src ? src : "none"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"epoch\":") - 1u), "{\"epoch\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"source\":\"") - 1u), ",\"source\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)epoch)), MMGR_VSTR((const char *)(src ? src : "none"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
         send_text(id, 200, "application/json", body);
     });
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

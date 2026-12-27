@@ -47,7 +47,7 @@ EMBED_BEGIN_DECLS
  * @var ProtocolsVars::h
  *                                          the handler an add binds to it
  * @var ProtocolsVars::handler
- *                                          the handler a lookup reports, or NULL when none is bound
+ *                                          the handler a lookup reports, or EMBED_NULL when none is bound
  * @var ProtoRegistryNs::register_builtins
  *                                          install every handler the build compiled in
  * @var ProtoRegistryNs::add
@@ -68,16 +68,16 @@ extern ProtocolsVars ProtocolsV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const register_builtins)(const uint8_t *work);
-    void (*const add)(uint8_t *work);
-    void (*const get)(uint8_t *work);
+    void (*const register_builtins)(const embed_u8 *work);
+    void (*const add)(embed_u8 *work);
+    void (*const get)(embed_u8 *work);
 } ProtoRegistryNs;
 
 // What the table binds, defined one time in the .c, with one parameter each. All other data of an entry is an operand
 // in ProtocolsV, or a region of the borrow at a fixed offset.
-void protocore_protocols_register_builtins(const uint8_t *work);
-void protocore_protocols_add(uint8_t *work);
-void protocore_protocols_get(uint8_t *work);
+void protocore_protocols_register_builtins(const embed_u8 *work);
+void protocore_protocols_add(embed_u8 *work);
+void protocore_protocols_get(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Protocols.register_builtins(work)` resolves to a
@@ -102,10 +102,10 @@ static const ProtoRegistryNs Protocols __attribute__((unused)) = {
  *                         defense) measures against this; unlike the transport's idle timer a
  *                         trickle byte cannot reset it.
  * @var http_resp_sink
- *                         the calls that take a response, per connection. NULL is a connection of HTTP/1.1, and its
- *                         responses go to the transport as they are.
+ *                         the calls that take a response, per connection. EMBED_NULL is a connection of HTTP/1.1, and
+ * its responses go to the transport as they are.
  */
-extern uint32_t http_req_start_ms[CONN_POOL_SLOTS];
+extern embed_u32 http_req_start_ms[CONN_POOL_SLOTS];
 
 /** @brief How a response ends. */
 EMBED_ENUM_BYTE(HttpRespEnd, HTTP_RESP_NONE,
@@ -123,14 +123,14 @@ EMBED_ENUM_BYTE(HttpRespEnd, HTTP_RESP_NONE,
 typedef struct
 {
     /** @brief Send the head. It is in the form of HTTP/1.1, up to the empty line. @p last: the response has no body. */
-    embed_bool (*head)(uint8_t slot, const char *text, embed_word len, embed_bool last);
+    embed_bool (*head)(embed_u8 slot, const char *text, embed_word len, embed_bool last);
     /** @brief The octets of the body that can go out now. FALSE: the client takes no more of this response. */
-    embed_bool (*room)(uint8_t slot, embed_word *octets);
+    embed_bool (*room)(embed_u8 slot, embed_word *octets);
     /** @brief Send octets of the body, and never more than the room. @p last: the body ends with them. */
-    embed_bool (*body)(uint8_t slot, const void *octets, embed_word len, embed_bool last);
+    embed_bool (*body)(embed_u8 slot, const void *octets, embed_word len, embed_bool last);
     /** @brief End the response. TRUE: the response belongs to the request of the connection, and that request is over.
      */
-    embed_bool (*end)(uint8_t slot, HttpRespEnd how);
+    embed_bool (*end)(embed_u8 slot, HttpRespEnd how);
 } HttpRespSink;
 
 extern const HttpRespSink *http_resp_sink[CONN_POOL_SLOTS];
@@ -144,16 +144,16 @@ extern const HttpRespSink *http_resp_sink[CONN_POOL_SLOTS];
  * HTTP/2 connection. The endpoint that starts a stream assigns its identifier. Thus the stream of an answer is a
  * property of the connection, and not of the request in the parse.
  */
-extern uint8_t http_h2[CONN_POOL_SLOTS];
-extern uint8_t http_h2_checked[CONN_POOL_SLOTS];
-extern uint32_t http_h2_stream[CONN_POOL_SLOTS];
+extern embed_u8 http_h2[CONN_POOL_SLOTS];
+extern embed_u8 http_h2_checked[CONN_POOL_SLOTS];
+extern embed_u32 http_h2_stream[CONN_POOL_SLOTS];
 #endif
 
 #if PROTOCORE_ENABLE_HTTP3
 /** @brief The reserved HTTP/3 dispatch entry, and the QUIC connection and stream of the response route. */
-extern uint8_t http_h3[CONN_POOL_SLOTS];
-extern uint32_t http_h3_conn_id[CONN_POOL_SLOTS];
-extern uint64_t http_h3_stream[CONN_POOL_SLOTS];
+extern embed_u8 http_h3[CONN_POOL_SLOTS];
+extern embed_u32 http_h3_conn_id[CONN_POOL_SLOTS];
+extern embed_u64 http_h3_stream[CONN_POOL_SLOTS];
 #endif
 
 #if PROTOCORE_ENABLE_FILE_SERVING
@@ -199,16 +199,16 @@ EMBED_ENUM_BYTE(ScpSt, PROTOCORE_NONE,
 typedef struct
 {
     embed_bool active;
-    uint8_t slot;
-    uint32_t channel;
+    embed_u8 slot;
+    embed_u32 channel;
     ScpSt st;
     char dest[PROTOCORE_FILESYSTEM_PATH_MAX]; ///< the -t target (a file, or a dir if it ends with '/')
     embed_bool dest_is_dir;
-    int fh;             ///< open file handle, or -1
-    uint64_t remaining; ///< the bytes of the file that still go over the channel
-    embed_bool err;     ///< a write of the open file failed
-    embed_bool lost;    ///< the source could not send a file. Thus the exit status is 1
-    uint16_t cl_len;    ///< control-line accumulator length
+    int fh;              ///< open file handle, or -1
+    embed_u64 remaining; ///< the bytes of the file that still go over the channel
+    embed_bool err;      ///< a write of the open file failed
+    embed_bool lost;     ///< the source could not send a file. Thus the exit status is 1
+    embed_u16 cl_len;    ///< control-line accumulator length
     char cl[PROTOCORE_FILESYSTEM_PATH_MAX + 64];
 } ScpConn;
 
@@ -230,28 +230,28 @@ typedef struct
     char req[PROTOCORE_FILESYSTEM_PATH_MAX]; ///< the request path of the open; FSTAT stats it
     embed_bool readdir_done;                 ///< the list of the directory is complete
     embed_bool has_pending;                  ///< a READDIR entry that did not fit last time, emitted first next time
-    uint16_t pend_len;
-    uint8_t pend[PROTOCORE_SFTP_ENTRY_MAX];
+    embed_u16 pend_len;
+    embed_u8 pend[PROTOCORE_SFTP_ENTRY_MAX];
 } SftpHandle;
 
 typedef struct
 {
     embed_bool active;
-    uint8_t slot;
-    uint32_t channel;
-    uint32_t version; ///< the protocol version of the session (draft-ietf-secsh-filexfer-02 sec 4)
+    embed_u8 slot;
+    embed_u32 channel;
+    embed_u32 version; ///< the protocol version of the session (draft-ietf-secsh-filexfer-02 sec 4)
     // The open handles, one bit each. The in-use state is a single bit. Thus the answer of the whole table fits in a
     // register. An allocation is one bit scan, and not a walk. A release of all of them touches only the open ones. A
     // reset of the table is one store, with no loop.
-    uint32_t open_mask;
-    uint16_t acc_len; ///< bytes accumulated toward the next request packet
-    uint8_t acc[PROTOCORE_SFTP_PKT_BUF];
+    embed_u32 open_mask;
+    embed_u16 acc_len; ///< bytes accumulated toward the next request packet
+    embed_u8 acc[PROTOCORE_SFTP_PKT_BUF];
     // streaming write: a WRITE whose data payload arrives across CHANNEL_DATA calls
     embed_bool writing;
     int wr_handle;
-    uint64_t wr_off;
-    uint32_t wr_remaining;
-    uint32_t wr_id;
+    embed_u64 wr_off;
+    embed_u32 wr_remaining;
+    embed_u32 wr_id;
     embed_bool wr_err;
     SftpHandle handles[PROTOCORE_SFTP_MAX_HANDLES];
 } SftpSession;
@@ -293,14 +293,14 @@ extern SessionVars SessionV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const tick)(const uint8_t *work);
-    void (*const stop)(const uint8_t *work);
+    void (*const tick)(const embed_u8 *work);
+    void (*const stop)(const embed_u8 *work);
 } SessionNs;
 
 // What the table binds, defined one time in the .c, with one parameter each. All other data of an entry is an operand
 // in SessionV, or a region of the borrow at a fixed offset.
-void protocore_session_tick(const uint8_t *work);
-void protocore_session_stop(const uint8_t *work);
+void protocore_session_tick(const embed_u8 *work);
+void protocore_session_stop(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Session.tick(work)` resolves to a named function
@@ -320,7 +320,7 @@ static const SessionNs Session __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_session_span(void);
+embed_u8 *protocore_session_span(void);
 
 EMBED_END_DECLS
 

@@ -21,22 +21,22 @@
 // Per-connection compression state (large buffers -> PSRAM; the flags are trivial).
 typedef struct
 {
-    SshDeflate z;                           ///< streaming compressor (bound to the buffers below).
-    uint8_t work[SSH_ZLIB_WORK_SIZE];       ///< history + input work buffer.
-    uint16_t head[SSH_ZLIB_HASH_SIZE];      ///< hash bucket heads.
-    uint16_t prev[SSH_ZLIB_WORK_SIZE];      ///< hash chain (absolute-position indexed).
-    uint16_t ll_code[288];                  ///< fixed lit/length Huffman codes.
-    uint8_t ll_len[288];                    ///< their bit lengths.
-    uint16_t d_code[30];                    ///< fixed distance Huffman codes.
-    uint8_t d_len[30];                      ///< their bit lengths.
-    SshInflate inf;                         ///< streaming decompressor (bound to inf_window below).
-    uint8_t inf_window[SSH_INFLATE_WINDOW]; ///< 32 KB context-takeover window for c2s inflate.
-    uint8_t inf_text[SSH_RFC_MAX_PAYLOAD];  ///< the last inbound payload after its decompression.
-    SshCompAlg s2c_alg;                     ///< negotiated server-to-client algorithm.
-    embed_bool s2c_active;                  ///< true once the s2c (deflate) stream started.
-    SshCompAlg c2s_alg;                     ///< negotiated client-to-server algorithm.
-    embed_bool c2s_active;                  ///< true once the c2s (inflate) stream started.
-    embed_bool authed;                      ///< true after SSH_MSG_USERAUTH_SUCCESS, which lets the delayed method run.
+    SshDeflate z;                            ///< streaming compressor (bound to the buffers below).
+    embed_u8 work[SSH_ZLIB_WORK_SIZE];       ///< history + input work buffer.
+    embed_u16 head[SSH_ZLIB_HASH_SIZE];      ///< hash bucket heads.
+    embed_u16 prev[SSH_ZLIB_WORK_SIZE];      ///< hash chain (absolute-position indexed).
+    embed_u16 ll_code[288];                  ///< fixed lit/length Huffman codes.
+    embed_u8 ll_len[288];                    ///< their bit lengths.
+    embed_u16 d_code[30];                    ///< fixed distance Huffman codes.
+    embed_u8 d_len[30];                      ///< their bit lengths.
+    SshInflate inf;                          ///< streaming decompressor (bound to inf_window below).
+    embed_u8 inf_window[SSH_INFLATE_WINDOW]; ///< 32 KB context-takeover window for c2s inflate.
+    embed_u8 inf_text[SSH_RFC_MAX_PAYLOAD];  ///< the last inbound payload after its decompression.
+    SshCompAlg s2c_alg;                      ///< negotiated server-to-client algorithm.
+    embed_bool s2c_active;                   ///< true once the s2c (deflate) stream started.
+    SshCompAlg c2s_alg;                      ///< negotiated client-to-server algorithm.
+    embed_bool c2s_active;                   ///< true once the c2s (inflate) stream started.
+    embed_bool authed; ///< true after SSH_MSG_USERAUTH_SUCCESS, which lets the delayed method run.
 } SshCompState;
 
 // All SSH compression state, owned by one instance (internal linkage): the per-connection
@@ -64,11 +64,11 @@ EMBED_STATIC_ASSERT(COMP_OFF_CTX % _Alignof(SshCompCtx) == 0,
 // The region, at its offset in the caller's borrow.
 #define COMP_CTX(w)                                                                                                    \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const SshCompCtx *)(const void *)((w) + COMP_OFF_CTX),                                       \
+        const embed_u8 *: (const SshCompCtx *)(const void *)((w) + COMP_OFF_CTX),                                      \
         default: (SshCompCtx *)(void *)((w) + COMP_OFF_CTX))
 
 // The one owned instance, private to this TU: the pointer to the bytes taken for the table.
-static uint8_t *s_span;
+static embed_u8 *s_span;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
 PROTOCORE_POOL_STORAGE_AT(PROTOCORE_SSH_ZLIB_IN_PSRAM, ssh_comp_span_cells,
@@ -78,12 +78,12 @@ LocusCarcerum(ssh_comp_span_site, MMGR_MINIMUM_SECURITY(ssh_comp_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow. The transport and the
 // server both drive one connection's compressor. Thus the bytes are the module's and not either caller's, and they are
 // persistent because the streams take context over from packet to packet. Plaintext: session data, no key material.
-uint8_t *protocore_ssh_comp_span(void)
+embed_u8 *protocore_ssh_comp_span(void)
 {
-    if (s_span == NULL)
+    if (s_span == EMBED_NULL)
     {
-        s_span =
-            (uint8_t *)protocore_plain_persist_from(&ssh_comp_span_site.ssh_comp_span_cells, PROTOCORE_SSH_COMP_BORROW);
+        s_span = (embed_u8 *)protocore_plain_persist_from(&ssh_comp_span_site.ssh_comp_span_cells,
+                                                          PROTOCORE_SSH_COMP_BORROW);
     }
     return s_span;
 }
@@ -113,7 +113,7 @@ static embed_bool runs_after_newkeys(const SshCompState *c, SshCompAlg alg)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_comp_reset(uint8_t *work, uint8_t i)
+void protocore_comp_reset(embed_u8 *work, embed_u8 i)
 {
 
     if (i >= MAX_SSH_CONNS)
@@ -132,7 +132,7 @@ void protocore_comp_reset(uint8_t *work, uint8_t i)
     mmgr_buf_zero(c->inf_text, sizeof(c->inf_text));
 }
 
-void protocore_comp_set_s2c(uint8_t *work, uint8_t i, SshCompAlg alg)
+void protocore_comp_set_s2c(embed_u8 *work, embed_u8 i, SshCompAlg alg)
 {
 
     if (i >= MAX_SSH_CONNS)
@@ -142,7 +142,7 @@ void protocore_comp_set_s2c(uint8_t *work, uint8_t i, SshCompAlg alg)
     COMP_CTX(work)->comp[i].s2c_alg = alg;
 }
 
-void protocore_comp_set_c2s(uint8_t *work, uint8_t i, SshCompAlg alg)
+void protocore_comp_set_c2s(embed_u8 *work, embed_u8 i, SshCompAlg alg)
 {
 
     if (i >= MAX_SSH_CONNS)
@@ -153,7 +153,7 @@ void protocore_comp_set_c2s(uint8_t *work, uint8_t i, SshCompAlg alg)
 }
 
 // "zlib" (non-delayed) starts both directions at NEWKEYS; "zlib@openssh.com" waits for auth success.
-void protocore_comp_newkeys_sent(uint8_t *work, uint8_t i)
+void protocore_comp_newkeys_sent(embed_u8 *work, embed_u8 i)
 {
 
     if (i >= MAX_SSH_CONNS)
@@ -170,7 +170,7 @@ void protocore_comp_newkeys_sent(uint8_t *work, uint8_t i)
     }
 }
 
-void protocore_comp_newkeys_received(uint8_t *work, uint8_t i)
+void protocore_comp_newkeys_received(embed_u8 *work, embed_u8 i)
 {
 
     if (i >= MAX_SSH_CONNS)
@@ -185,7 +185,7 @@ void protocore_comp_newkeys_received(uint8_t *work, uint8_t i)
     }
 }
 
-void protocore_comp_on_auth_success(uint8_t *work, uint8_t i)
+void protocore_comp_on_auth_success(embed_u8 *work, embed_u8 i)
 {
 
     if (i >= MAX_SSH_CONNS)
@@ -204,13 +204,13 @@ void protocore_comp_on_auth_success(uint8_t *work, uint8_t i)
     }
 }
 
-embed_bool protocore_comp_s2c_active(uint8_t *work, uint8_t i)
+embed_bool protocore_comp_s2c_active(embed_u8 *work, embed_u8 i)
 {
 
     return i < MAX_SSH_CONNS && COMP_CTX(work)->comp[i].s2c_active;
 }
 
-int protocore_comp_s2c(uint8_t *work, uint8_t i, const uint8_t *src, embed_word src_len, uint8_t *dst,
+int protocore_comp_s2c(embed_u8 *work, embed_u8 i, const embed_u8 *src, embed_word src_len, embed_u8 *dst,
                        embed_word dst_cap, embed_word *out_len)
 {
     if (i >= MAX_SSH_CONNS || !COMP_CTX(work)->comp[i].s2c_active)
@@ -221,13 +221,13 @@ int protocore_comp_s2c(uint8_t *work, uint8_t i, const uint8_t *src, embed_word 
     return zlib_n;
 }
 
-embed_bool protocore_comp_c2s_active(uint8_t *work, uint8_t i)
+embed_bool protocore_comp_c2s_active(embed_u8 *work, embed_u8 i)
 {
 
     return i < MAX_SSH_CONNS && COMP_CTX(work)->comp[i].c2s_active;
 }
 
-int protocore_comp_c2s(uint8_t *work, uint8_t i, const uint8_t *src, embed_word src_len, uint8_t **text,
+int protocore_comp_c2s(embed_u8 *work, embed_u8 i, const embed_u8 *src, embed_word src_len, embed_u8 **text,
                        embed_word *text_len)
 {
     if (i >= MAX_SSH_CONNS || !COMP_CTX(work)->comp[i].c2s_active)

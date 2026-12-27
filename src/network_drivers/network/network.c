@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -15,7 +15,7 @@
 
 #include "network.h"
 
-void protocore_network_init(const uint8_t *work)
+void protocore_network_init(const embed_u8 *work)
 {
     (void)work; // no work: the platform stack holds the route table and selects the path
 }

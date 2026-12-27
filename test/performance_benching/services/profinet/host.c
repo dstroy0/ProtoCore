@@ -22,9 +22,9 @@
 
 #include "host_bench.h"
 
-static uint8_t profinet_work[16]; // the borrow an entry takes; Profinet never reads it
+static embed_u8 profinet_work[16]; // the borrow an entry takes; Profinet never reads it
 
-static void walk_cb(uint8_t option, uint8_t suboption, const uint8_t *value, embed_word value_len, void *arg)
+static void walk_cb(embed_u8 option, embed_u8 suboption, const embed_u8 *value, embed_word value_len, void *arg)
 {
     (void)option;
     (void)suboption;
@@ -36,22 +36,22 @@ int main(void)
 {
     // A DCP Identify response naming the station "et200sp" (a NameOfStation block).
     const char *name = "et200sp";
-    uint8_t blocks[64];
+    embed_u8 blocks[64];
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_DEVICE;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_DEV_NAME_OF_STATION;
-    ProfinetV.dcp_block_args.value = (const uint8_t *)name;
+    ProfinetV.dcp_block_args.value = (const embed_u8 *)name;
     ProfinetV.dcp_block_args.value_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX);
     ProfinetV.dcp_block_args.out = blocks;
     ProfinetV.dcp_block_args.cap = sizeof(blocks);
     Profinet.dcp_block(profinet_work);
     embed_word blen = ProfinetV.n;
-    uint8_t hdr[16];
+    embed_u8 hdr[16];
     ProfinetV.dcp_header_args.frame_id = PN_FRAMEID_DCP_IDENT_RES;
     ProfinetV.dcp_header_args.service_id = PN_DCP_SERVICE_IDENTIFY;
     ProfinetV.dcp_header_args.service_type = PN_DCP_TYPE_RESPONSE_SUCCESS;
     ProfinetV.dcp_header_args.xid = 0x12345678u;
     ProfinetV.dcp_header_args.response_delay = 0;
-    ProfinetV.dcp_header_args.data_length = (uint16_t)blen;
+    ProfinetV.dcp_header_args.data_length = (embed_u16)blen;
     ProfinetV.dcp_header_args.out = hdr;
     ProfinetV.dcp_header_args.cap = sizeof(hdr);
     Profinet.dcp_header(profinet_work);
@@ -61,7 +61,7 @@ int main(void)
 
     // protocore_pn_dcp_header: build the DCP header (frameID / service / xid / delay / dataLength) - transmit op.
     {
-        uint8_t buf[16];
+        embed_u8 buf[16];
         volatile embed_word sink = 0;
         double ns = 0.0;
         ProfinetV.dcp_header_args.frame_id = PN_FRAMEID_DCP_IDENT_RES;
@@ -69,7 +69,7 @@ int main(void)
         ProfinetV.dcp_header_args.service_type = PN_DCP_TYPE_RESPONSE_SUCCESS;
         ProfinetV.dcp_header_args.xid = 0x12345678u;
         ProfinetV.dcp_header_args.response_delay = 0;
-        ProfinetV.dcp_header_args.data_length = (uint16_t)blen;
+        ProfinetV.dcp_header_args.data_length = (embed_u16)blen;
         ProfinetV.dcp_header_args.out = buf;
         ProfinetV.dcp_header_args.cap = sizeof(buf);
         Profinet.dcp_header(profinet_work);

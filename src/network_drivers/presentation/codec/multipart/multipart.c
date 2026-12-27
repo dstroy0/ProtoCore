@@ -23,7 +23,7 @@ static char *mem_find(char *hay, embed_word hlen, const char *needle, embed_word
 {
     if (nlen == 0 || nlen > hlen)
     {
-        return NULL; // a fixed literal (2) or a length derived from an already-checked nonzero blen
+        return EMBED_NULL; // a fixed literal (2) or a length derived from an already-checked nonzero blen
     }
     for (embed_word i = 0; i + nlen <= hlen; i++)
     {
@@ -32,12 +32,12 @@ static char *mem_find(char *hay, embed_word hlen, const char *needle, embed_word
             return hay + i;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // Extract parameter value: search for `key="<value>"` inside `src`.
 // If found, null-terminates in-place and returns pointer to the value.
-// Returns NULL if not found.
+// Returns EMBED_NULL if not found.
 static char *extract_quoted_param(const char *src, const char *key)
 {
     char *p = (char *)EMBED_CALL(
@@ -47,12 +47,12 @@ static char *extract_quoted_param(const char *src, const char *key)
         .ci = EMBED_FALSE);
     if (!p)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     p += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = MULTIPART_KEY_MAX);
     if (*p != '"')
     {
-        return NULL;
+        return EMBED_NULL;
     }
     p++; // skip opening quote
     char *end = (char *)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = p,
@@ -60,7 +60,7 @@ static char *extract_quoted_param(const char *src, const char *key)
                                    .other = "\"", .other_cap = sizeof("\""), .ci = EMBED_FALSE);
     if (!end)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     *end = '\0';
     return p;
@@ -71,7 +71,7 @@ static char *extract_quoted_param(const char *src, const char *key)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-embed_bool protocore_multipart_parse(const uint8_t *work, HttpReq *req, MultipartBody *mp)
+embed_bool protocore_multipart_parse(const embed_u8 *work, HttpReq *req, MultipartBody *mp)
 {
     (void)work;
 
@@ -153,10 +153,10 @@ embed_bool protocore_multipart_parse(const uint8_t *work, HttpReq *req, Multipar
         }
 
         MultipartPart *part = &mp->parts[mp->part_count];
-        part->name = NULL;
-        part->filename = NULL;
-        part->type = NULL;
-        part->data = NULL;
+        part->name = EMBED_NULL;
+        part->filename = EMBED_NULL;
+        part->type = EMBED_NULL;
+        part->data = EMBED_NULL;
         part->data_len = 0;
 
         // Parse the per-part headers (text) until the blank line.
@@ -225,7 +225,7 @@ embed_bool protocore_multipart_parse(const uint8_t *work, HttpReq *req, Multipar
     return mp->part_count > 0;
 }
 
-const char *protocore_multipart_get_field(const uint8_t *work, const MultipartBody *mp, const char *field)
+const char *protocore_multipart_get_field(const embed_u8 *work, const MultipartBody *mp, const char *field)
 {
     (void)work;
 
@@ -241,7 +241,7 @@ const char *protocore_multipart_get_field(const uint8_t *work, const MultipartBo
             return mp->parts[i].data;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 #endif // PROTOCORE_ENABLE_MULTIPART

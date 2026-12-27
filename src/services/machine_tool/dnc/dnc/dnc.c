@@ -22,7 +22,7 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     char ascii;
-    uint8_t eia;
+    embed_u8 eia;
 } DncEiaPair;
 
 static const DncEiaPair DNC_EIA_MAP[] = {
@@ -74,12 +74,12 @@ static const DncEiaPair DNC_EIA_MAP[] = {
     {'/', 0x31},
     {'\t', 0x3E},
     // the '%' rewind-stop is EIA End-of-Record
-    {'%', (uint8_t)DNC_EIA_EOR},
+    {'%', (embed_u8)DNC_EIA_EOR},
 };
 
 static const embed_word DNC_EIA_MAP_LEN = sizeof(DNC_EIA_MAP) / sizeof(DNC_EIA_MAP[0]);
 
-uint8_t protocore_dnc_iso_to_eia(char c)
+embed_u8 protocore_dnc_iso_to_eia(char c)
 {
     for (embed_word i = 0; i < DNC_EIA_MAP_LEN; i++)
     {
@@ -91,7 +91,7 @@ uint8_t protocore_dnc_iso_to_eia(char c)
     return 0xFF; // no EIA representation - fail closed
 }
 
-char protocore_dnc_eia_to_iso(uint8_t b)
+char protocore_dnc_eia_to_iso(embed_u8 b)
 {
     for (embed_word i = 0; i < DNC_EIA_MAP_LEN; i++)
     {
@@ -103,17 +103,17 @@ char protocore_dnc_eia_to_iso(uint8_t b)
     return 0; // unknown EIA code (e.g. blank / runout)
 }
 
-uint8_t protocore_dnc_iso_add_parity(uint8_t ascii7)
+embed_u8 protocore_dnc_iso_add_parity(embed_u8 ascii7)
 {
-    uint8_t v = ascii7 & 0x7F;
-    uint8_t x = v;
-    uint8_t p = 0;
+    embed_u8 v = ascii7 & 0x7F;
+    embed_u8 x = v;
+    embed_u8 p = 0;
     while (x) // p = 1 when v has an odd number of set bits
     {
         p ^= 1;
-        x &= (uint8_t)(x - 1);
+        x &= (embed_u8)(x - 1);
     }
-    return (uint8_t)(v | (p ? 0x80 : 0x00)); // even parity: set bit 7 to make the total even
+    return (embed_u8)(v | (p ? 0x80 : 0x00)); // even parity: set bit 7 to make the total even
 }
 
 void protocore_dnc_flow_init(DncFlow *f)
@@ -121,14 +121,14 @@ void protocore_dnc_flow_init(DncFlow *f)
     f->paused = EMBED_FALSE;
 }
 
-embed_bool protocore_dnc_flow_feed(DncFlow *f, uint8_t rx)
+embed_bool protocore_dnc_flow_feed(DncFlow *f, embed_u8 rx)
 {
-    if (rx == (uint8_t)DNC_XOFF)
+    if (rx == (embed_u8)DNC_XOFF)
     {
         f->paused = EMBED_TRUE;
         return EMBED_TRUE;
     }
-    if (rx == (uint8_t)DNC_XON)
+    if (rx == (embed_u8)DNC_XON)
     {
         f->paused = EMBED_FALSE;
         return EMBED_TRUE;
@@ -137,7 +137,7 @@ embed_bool protocore_dnc_flow_feed(DncFlow *f, uint8_t rx)
 }
 
 // Append one End-of-Block to out[n..]; returns the new count or 0 on overflow.
-static embed_word dnc_put_eob(const DncCfg *cfg, uint8_t *out, embed_word cap, embed_word n)
+static embed_word dnc_put_eob(const DncCfg *cfg, embed_u8 *out, embed_word cap, embed_word n)
 {
     if (cfg->code == DNC_CODE_EIA)
     {
@@ -145,19 +145,19 @@ static embed_word dnc_put_eob(const DncCfg *cfg, uint8_t *out, embed_word cap, e
         {
             return 0;
         }
-        out[n++] = (uint8_t)DNC_EIA_EOB;
+        out[n++] = (embed_u8)DNC_EIA_EOB;
         return n;
     }
     if (cfg->crlf)
     {
-        uint8_t cr = cfg->even_parity ? protocore_dnc_iso_add_parity(0x0D) : 0x0D;
+        embed_u8 cr = cfg->even_parity ? protocore_dnc_iso_add_parity(0x0D) : 0x0D;
         if (n >= cap)
         {
             return 0;
         }
         out[n++] = cr;
     }
-    uint8_t lf = cfg->even_parity ? protocore_dnc_iso_add_parity(0x0A) : 0x0A;
+    embed_u8 lf = cfg->even_parity ? protocore_dnc_iso_add_parity(0x0A) : 0x0A;
     if (n >= cap)
     {
         return 0;
@@ -166,16 +166,16 @@ static embed_word dnc_put_eob(const DncCfg *cfg, uint8_t *out, embed_word cap, e
     return n;
 }
 
-embed_word protocore_dnc_encode_block(const DncCfg *cfg, const char *line, embed_word line_len, uint8_t *out,
+embed_word protocore_dnc_encode_block(const DncCfg *cfg, const char *line, embed_word line_len, embed_u8 *out,
                                       embed_word out_cap)
 {
     embed_word n = 0;
     for (embed_word i = 0; i < line_len; i++)
     {
-        uint8_t b;
+        embed_u8 b;
         if (cfg->code == DNC_CODE_EIA)
         {
-            uint8_t e = protocore_dnc_iso_to_eia(line[i]);
+            embed_u8 e = protocore_dnc_iso_to_eia(line[i]);
             if (e == 0xFF)
             {
                 return 0; // non-representable character - fail closed
@@ -184,7 +184,7 @@ embed_word protocore_dnc_encode_block(const DncCfg *cfg, const char *line, embed
         }
         else
         {
-            b = (uint8_t)line[i] & 0x7F;
+            b = (embed_u8)line[i] & 0x7F;
             if (cfg->even_parity)
             {
                 b = protocore_dnc_iso_add_parity(b);
@@ -199,7 +199,7 @@ embed_word protocore_dnc_encode_block(const DncCfg *cfg, const char *line, embed
     return dnc_put_eob(cfg, out, out_cap, n);
 }
 
-embed_word protocore_dnc_encode_marker(const DncCfg *cfg, uint8_t *out, embed_word out_cap)
+embed_word protocore_dnc_encode_marker(const DncCfg *cfg, embed_u8 *out, embed_word out_cap)
 {
     embed_word n = 0;
     if (cfg->code == DNC_CODE_EIA)
@@ -208,11 +208,11 @@ embed_word protocore_dnc_encode_marker(const DncCfg *cfg, uint8_t *out, embed_wo
         {
             return 0;
         }
-        out[n++] = (uint8_t)DNC_EIA_EOR;
+        out[n++] = (embed_u8)DNC_EIA_EOR;
     }
     else
     {
-        uint8_t pct = cfg->even_parity ? protocore_dnc_iso_add_parity(0x25) : 0x25;
+        embed_u8 pct = cfg->even_parity ? protocore_dnc_iso_add_parity(0x25) : 0x25;
         if (n >= out_cap)
         {
             return 0;
@@ -222,14 +222,14 @@ embed_word protocore_dnc_encode_marker(const DncCfg *cfg, uint8_t *out, embed_wo
     return dnc_put_eob(cfg, out, out_cap, n);
 }
 
-embed_word protocore_dnc_encode_leader(const DncCfg *cfg, uint8_t *out, embed_word out_cap)
+embed_word protocore_dnc_encode_leader(const DncCfg *cfg, embed_u8 *out, embed_word out_cap)
 {
-    uint16_t n = cfg->leader_len;
+    embed_u16 n = cfg->leader_len;
     if ((embed_word)n > out_cap)
     {
         return 0;
     }
-    for (uint16_t i = 0; i < n; i++)
+    for (embed_u16 i = 0; i < n; i++)
     {
         out[i] = 0x00; // NUL runout - skipped by the reader until the first '%'
     }
@@ -246,7 +246,7 @@ void protocore_dnc_decode_init(DncDecoder *d, DncCode code)
     d->line[0] = 0;
 }
 
-DncEvent protocore_dnc_decode_feed(DncDecoder *d, uint8_t wire)
+DncEvent protocore_dnc_decode_feed(DncDecoder *d, embed_u8 wire)
 {
     // The line delivered by the previous call is now consumed; start fresh.
     if (d->line_ready)
@@ -261,26 +261,26 @@ DncEvent protocore_dnc_decode_feed(DncDecoder *d, uint8_t wire)
     // stream, where 0x13 is the EIA data character '3', not DC3.
     embed_bool is_eob = EMBED_FALSE;
     embed_bool is_marker = EMBED_FALSE;
-    uint8_t ascii = 0;
+    embed_u8 ascii = 0;
 
     if (d->code == DNC_CODE_EIA)
     {
-        if (wire == (uint8_t)DNC_EIA_EOB)
+        if (wire == (embed_u8)DNC_EIA_EOB)
         {
             is_eob = EMBED_TRUE;
         }
-        else if (wire == (uint8_t)DNC_EIA_EOR)
+        else if (wire == (embed_u8)DNC_EIA_EOR)
         {
             is_marker = EMBED_TRUE;
         }
         else
         {
-            ascii = (uint8_t)protocore_dnc_eia_to_iso(wire); // 0 for blank/runout/unknown -> ignored
+            ascii = (embed_u8)protocore_dnc_eia_to_iso(wire); // 0 for blank/runout/unknown -> ignored
         }
     }
     else
     {
-        uint8_t v = wire & 0x7F; // strip even parity
+        embed_u8 v = wire & 0x7F; // strip even parity
         if (v == '\n')
         {
             is_eob = EMBED_TRUE;
@@ -289,7 +289,7 @@ DncEvent protocore_dnc_decode_feed(DncDecoder *d, uint8_t wire)
         {
             is_marker = EMBED_TRUE;
         }
-        else if (v == '\r' || v == 0x00 || v == (uint8_t)DNC_EIA_DEL)
+        else if (v == '\r' || v == 0x00 || v == (embed_u8)DNC_EIA_DEL)
         {
             ascii = 0; // CR / NUL / DEL runout - ignored
         }

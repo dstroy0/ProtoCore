@@ -19,16 +19,16 @@ EMBED_BEGIN_DECLS
 #define ESP_WHOLE_FROM 4503599627370496.0
 
 // Exchanges the @p size octets at @p left and at @p right, a word at a time.
-static void sort_exchange(uint8_t *left, uint8_t *right, embed_word size)
+static void sort_exchange(embed_u8 *left, embed_u8 *right, embed_word size)
 {
     embed_word at = 0u;
 
     while (at < size)
     {
         const embed_word rest = size - at;
-        const embed_word part = rest < sizeof(uint32_t) ? rest : sizeof(uint32_t);
-        uint32_t left_word = 0u;
-        uint32_t right_word = 0u;
+        const embed_word part = rest < sizeof(embed_u32) ? rest : sizeof(embed_u32);
+        embed_u32 left_word = 0u;
+        embed_u32 right_word = 0u;
 
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &left_word, .src = left + at, .bytes = part);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &right_word, .src = right + at, .bytes = part);
@@ -39,7 +39,7 @@ static void sort_exchange(uint8_t *left, uint8_t *right, embed_word size)
 }
 
 // Moves the element @p root down the heap of @p count elements, until no child is larger.
-static void sort_sift(uint8_t *base, embed_word root, embed_word count, embed_word size, EspOrder order)
+static void sort_sift(embed_u8 *base, embed_word root, embed_word count, embed_word size, EspOrder order)
 {
     embed_word parent = root;
 
@@ -62,7 +62,7 @@ static void sort_sift(uint8_t *base, embed_word root, embed_word count, embed_wo
 
 void protocore_esp_sort(void *base, embed_word count, embed_word size, EspOrder order)
 {
-    uint8_t *const first = (uint8_t *)base;
+    embed_u8 *const first = (embed_u8 *)base;
 
     for (embed_word root = count / 2u; root > 0u; root--)
     {
@@ -75,31 +75,31 @@ void protocore_esp_sort(void *base, embed_word count, embed_word size, EspOrder 
     }
 }
 
-char *protocore_esp_digits(uint32_t value, embed_bool negative, char *out, int base)
+char *protocore_esp_digits(embed_u32 value, embed_bool negative, char *out, int base)
 {
     if (base < ESP_BASE_MIN || base > ESP_BASE_MAX)
     {
         out[0] = '\0';
-        return NULL;
+        return EMBED_NULL;
     }
     // Explicit cast: the test above holds the base from 2 to 36
-    const uint32_t radix = (uint32_t)base;
+    const embed_u32 radix = (embed_u32)base;
     embed_word len = negative ? 1u : 0u;
 
-    for (uint32_t rest = value; rest >= radix; rest /= radix)
+    for (embed_u32 rest = value; rest >= radix; rest /= radix)
     {
         len += 1u;
     }
     len += 1u;
     out[len] = '\0';
-    uint32_t rest = value;
+    embed_u32 rest = value;
 
     for (embed_word at = len; at > (negative ? 1u : 0u); at--)
     {
-        const uint32_t digit = rest % radix;
+        const embed_u32 digit = rest % radix;
 
         // Explicit cast: the digit is below 36, and each character is ASCII
-        out[at - 1u] = (char)(digit < 10u ? (uint32_t)'0' + digit : (uint32_t)'a' + digit - 10u);
+        out[at - 1u] = (char)(digit < 10u ? (embed_u32)'0' + digit : (embed_u32)'a' + digit - 10u);
         rest /= radix;
     }
     if (negative)
@@ -117,7 +117,7 @@ double protocore_esp_floor(double value)
         return value;
     }
     // Explicit casts: 64 bits hold each whole number below 2^52, and the first cast drops the fraction
-    const double whole = (double)(int64_t)value;
+    const double whole = (double)(embed_i64)value;
 
     if (whole == value)
     {

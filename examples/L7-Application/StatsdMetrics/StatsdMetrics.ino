@@ -30,7 +30,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 // Your StatsD collector (Telegraf / statsd / Datadog agent). 8125 is the standard port.
 static const char *STATSD_HOST = "192.168.1.50";
-static const uint16_t STATSD_PORT = 8125;
+static const embed_u16 STATSD_PORT = 8125;
 
 void setup()
 {
@@ -59,7 +59,7 @@ void setup()
 
 void loop()
 {
-    static uint32_t last = 0;
+    static embed_u32 last = 0;
     if (millis() - last >= 10000)
     {
         last = millis();
@@ -68,13 +68,13 @@ void loop()
         StatsdV.value.i64 = 1;
         Statsd.count(protocore_statsd_span());                              // a counter (rate over time)
         StatsdV.metric.name = "esp32.heap.free";
-        StatsdV.value.i64 = (int64_t)ESP.getFreeHeap();
+        StatsdV.value.i64 = (embed_i64)ESP.getFreeHeap();
         Statsd.gauge(protocore_statsd_span()); // a gauge (absolute level)
         StatsdV.metric.name = "esp32.uptime.s";
-        StatsdV.value.i64 = (int64_t)(millis() / 1000);
+        StatsdV.value.i64 = (embed_i64)(millis() / 1000);
         Statsd.gauge(protocore_statsd_span());
 
-        uint32_t t0 = millis();
+        embed_u32 t0 = millis();
         // ... do some work you want to measure here ...
         StatsdV.metric.name = "esp32.loop.work_ms";
         StatsdV.value.ms = millis() - t0;

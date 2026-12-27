@@ -31,10 +31,10 @@ EMBED_BEGIN_DECLS
 /** @brief One OpenADR interval payload point (a single value over a time interval). */
 typedef struct
 {
-    uint32_t start;    ///< interval start (epoch seconds).
-    uint32_t duration; ///< interval duration (seconds).
-    const char *type;  ///< payload type, e.g. "SIMPLE", "PRICE", "LOAD_CONTROL".
-    double value;      ///< the payload value (a level, price, or setpoint).
+    embed_u32 start;    ///< interval start (epoch seconds).
+    embed_u32 duration; ///< interval duration (seconds).
+    const char *type;   ///< payload type, e.g. "SIMPLE", "PRICE", "LOAD_CONTROL".
+    double value;       ///< the payload value (a level, price, or setpoint).
 } OpenAdrInterval;
 
 /**
@@ -62,7 +62,7 @@ embed_word protocore_openadr_event(const char *program_id, const char *event_nam
  * @return length written (excl NUL), or 0 on overflow.
  */
 embed_word protocore_openadr_report(const char *program_id, const char *event_id, const char *resource_name,
-                                    double value, uint32_t timestamp, char *out, embed_word cap);
+                                    double value, embed_u32 timestamp, char *out, embed_word cap);
 
 EMBED_END_DECLS
 

@@ -19,14 +19,14 @@
 
 #include <unity.h>
 
-static uint8_t tw[4096]; // the borrow every namespace call in this suite runs out of
+static embed_u8 tw[4096]; // the borrow every namespace call in this suite runs out of
 
 // RFC 4231's first test-case key, used here only as a fixed secret with no structure of its own.
-static const uint8_t SECRET[20] = {0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b,
-                                   0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b};
+static const embed_u8 SECRET[20] = {0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b,
+                                    0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b};
 
-// HMAC-SHA-256 borrows its working set from the caller; the test owns one, aligned for uint32_t.
-EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t g_work[IDEMIP_SHA256_STREAM_BYTES];
+// HMAC-SHA-256 borrows its working set from the caller; the test owns one, aligned for embed_u32.
+EMBED_ALIGN(IDEMIP_ALIGN) static embed_u8 g_work[IDEMIP_SHA256_STREAM_BYTES];
 
 void setUp(void)
 {
@@ -42,7 +42,7 @@ void tearDown(void)
 static const char HEX[] = "0123456789abcdef";
 
 // Lowercase hex of @p n bytes, plus a NUL.
-static void hex_of(const uint8_t *in, embed_word n, char *out)
+static void hex_of(const embed_u8 *in, embed_word n, char *out)
 {
     for (embed_word i = 0; i < n; i++)
     {
@@ -63,7 +63,7 @@ void test_token_is_the_documented_hmac_over_the_nonce(void)
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
 
-    uint8_t nonce[CSRF_NONCE_BYTES] = {1, 0, 0, 0, 0, 0};
+    embed_u8 nonce[CSRF_NONCE_BYTES] = {1, 0, 0, 0, 0, 0};
     char want_nonce[CSRF_NONCE_BYTES * 2 + 1];
     hex_of(nonce, sizeof(nonce), want_nonce);
     TEST_ASSERT_EQUAL_STRING_LEN(want_nonce, token, CSRF_NONCE_BYTES * 2);
@@ -71,7 +71,7 @@ void test_token_is_the_documented_hmac_over_the_nonce(void)
 
     sha256.hmac_begin(g_work, SECRET, sizeof(SECRET));
     sha256.take(g_work, nonce, sizeof(nonce));
-    const uint8_t *const mac = sha256.hmac_finish(g_work);
+    const embed_u8 *const mac = sha256.hmac_finish(g_work);
     char want_sig[CSRF_SIG_BYTES * 2 + 1];
     hex_of(mac, CSRF_SIG_BYTES, want_sig);
     TEST_ASSERT_EQUAL_STRING(want_sig, &token[CSRF_NONCE_BYTES * 2 + 1]);
@@ -88,7 +88,7 @@ void test_the_nonce_counter_advances_by_one(void)
     char t[CSRF_TOKEN_BUF];
     for (unsigned c = 1; c <= 3u; c++)
     {
-        uint8_t nonce[CSRF_NONCE_BYTES] = {(uint8_t)c, 0, 0, 0, 0, 0};
+        embed_u8 nonce[CSRF_NONCE_BYTES] = {(embed_u8)c, 0, 0, 0, 0, 0};
         char want[CSRF_NONCE_BYTES * 2 + 1];
         hex_of(nonce, sizeof(nonce), want);
         CsrfV.issue_args.out = t;
@@ -113,12 +113,12 @@ void test_the_token_shape_is_fixed(void)
     TEST_ASSERT_TRUE(n < CSRF_TOKEN_BUF);
 
     const char *dot = ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (t),
-                                                         .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
+                                                         .cap = MMGR_CARCER_MAX, .byte = (embed_u8)('.')));
     TEST_ASSERT_NOT_NULL(dot);
     TEST_ASSERT_EQUAL_UINT((unsigned)(CSRF_NONCE_BYTES * 2), (unsigned)(dot - t));
     TEST_ASSERT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (dot + 1), .cap = MMGR_CARCER_MAX,
-                                           .byte = (uint8_t)('.')))); // exactly one separator
+                                           .byte = (embed_u8)('.')))); // exactly one separator
 
     // both halves are lowercase hex
     for (int i = 0; i < n; i++)
@@ -228,8 +228,8 @@ void test_a_token_is_bound_to_its_secret(void)
     Csrf.verify(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.valid);
 
-    uint8_t other[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (other), .val = (uint8_t)(0xAB), .bytes = (sizeof(other)));
+    embed_u8 other[32];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (other), .val = (embed_u8)(0xAB), .bytes = (sizeof(other)));
     CsrfV.secret_args.secret = other;
     CsrfV.secret_args.len = sizeof(other);
     Csrf.set_secret(protocore_csrf_span());
@@ -260,10 +260,10 @@ void test_a_token_is_bound_to_its_secret(void)
 // changes a token.
 void test_the_secret_is_capped_at_thirty_two_octets(void)
 {
-    uint8_t long_key[64];
+    embed_u8 long_key[64];
     for (embed_word i = 0; i < sizeof(long_key); i++)
     {
-        long_key[i] = (uint8_t)i;
+        long_key[i] = (embed_u8)i;
     }
 
     Csrf.reset(protocore_csrf_span());
@@ -320,7 +320,7 @@ void test_no_secret_fails_closed(void)
     CsrfV.secret_args.len = sizeof(SECRET);
     Csrf.set_secret(protocore_csrf_span());
     // a null secret pointer clears the length and not leaving the previous secret installed
-    CsrfV.secret_args.secret = NULL;
+    CsrfV.secret_args.secret = EMBED_NULL;
     CsrfV.secret_args.len = 5;
     Csrf.set_secret(protocore_csrf_span());
     CsrfV.issue_args.out = t;
@@ -360,7 +360,7 @@ void test_reset_restarts_the_counter(void)
 void test_malformed_tokens_are_refused(void)
 {
     static const char *const BAD[] = {
-        NULL,
+        EMBED_NULL,
         "",
         ".",
         "notatoken",
@@ -398,7 +398,7 @@ void test_issue_refuses_a_short_buffer(void)
     char small[CSRF_TOKEN_BUF];
     for (embed_word cap = 0; cap < CSRF_TOKEN_BUF; cap++)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)('#'), .bytes = (sizeof(small)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('#'), .bytes = (sizeof(small)));
         CsrfV.issue_args.out = small;
         CsrfV.issue_args.cap = cap;
         Csrf.issue(protocore_csrf_span());
@@ -408,7 +408,7 @@ void test_issue_refuses_a_short_buffer(void)
     CsrfV.issue_args.cap = CSRF_TOKEN_BUF;
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
-    CsrfV.issue_args.out = NULL;
+    CsrfV.issue_args.out = EMBED_NULL;
     CsrfV.issue_args.cap = CSRF_TOKEN_BUF;
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_EQUAL_INT(0, CsrfV.n);

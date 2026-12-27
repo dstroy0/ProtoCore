@@ -40,8 +40,8 @@ static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 // --- CHANGE ME: the two ports the board serves ---
-static const uint16_t UART_PORT = 2323; // raw stream <-> UART1
-static const uint16_t SPI_PORT = 2324;  // write-then-read transactions <-> an SPI device
+static const embed_u16 UART_PORT = 2323; // raw stream <-> UART1
+static const embed_u16 SPI_PORT = 2324;  // write-then-read transactions <-> an SPI device
 
 
 void setup()
@@ -63,11 +63,11 @@ void setup()
     // (1) UART1 as a raw serial-device server (ser2net). unit=1 -> Serial1 @ 115200 baud.
     //     {bus, mode, unit, addr_cs, rate, spi_mode, bit_order}
     BridgeTarget uart = {BRIDGE_BUS_UART, BRIDGE_MODE_STREAM, 1, 0, 115200, 0, 0};
-    int32_t lu = listen(UART_PORT, PROTO_BRIDGE);
+    embed_i32 lu = listen(UART_PORT, PROTO_BRIDGE);
     bool uart_up = false;
     if (lu >= 0)
     {
-        IfaceBridgeHwV.publish_args.listener_id = (uint8_t)lu;
+        IfaceBridgeHwV.publish_args.listener_id = (embed_u8)lu;
         IfaceBridgeHwV.publish_args.port = UART_PORT;
         IfaceBridgeHwV.publish_args.proto = BRIDGE_PROTO_TCP;
         IfaceBridgeHwV.publish_args.target = &uart;
@@ -81,11 +81,11 @@ void setup()
 
     // (2) An SPI device on chip-select GPIO 5, mode 0, MSB-first, 1 MHz, as write-then-read transactions.
     BridgeTarget spi = {BRIDGE_BUS_SPI, BRIDGE_MODE_TRANSACTION, 0, 5 /*CS gpio*/, 1000000, 0, 0};
-    int32_t ls = listen(SPI_PORT, PROTO_BRIDGE);
+    embed_i32 ls = listen(SPI_PORT, PROTO_BRIDGE);
     bool spi_up = false;
     if (ls >= 0)
     {
-        IfaceBridgeHwV.publish_args.listener_id = (uint8_t)ls;
+        IfaceBridgeHwV.publish_args.listener_id = (embed_u8)ls;
         IfaceBridgeHwV.publish_args.port = SPI_PORT;
         IfaceBridgeHwV.publish_args.proto = BRIDGE_PROTO_TCP;
         IfaceBridgeHwV.publish_args.target = &spi;
@@ -97,7 +97,7 @@ void setup()
         Serial.println("SPI bridge publish failed");
     }
 
-    proto_begin(NULL);
+    proto_begin(EMBED_NULL);
     Serial.printf("UART stream : %u.%u.%u.%u:%u  <->  Serial1\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2],
                   PhysicalV.ip[3], UART_PORT);
     Serial.printf("SPI txn     : %u.%u.%u.%u:%u  <->  SPI CS=GPIO5\n", PhysicalV.ip[0], PhysicalV.ip[1],

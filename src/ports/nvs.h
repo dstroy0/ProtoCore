@@ -53,10 +53,10 @@ embed_word protocore_nvs_get_str(const char *ns, const char *key, char *out, emb
 embed_bool protocore_nvs_put_str(const char *ns, const char *key, const char *val);
 
 /** @brief Read the 32-bit value at @p ns / @p key, or @p def when the key is absent. */
-uint32_t protocore_nvs_get_u32(const char *ns, const char *key, uint32_t def);
+embed_u32 protocore_nvs_get_u32(const char *ns, const char *key, embed_u32 def);
 
 /** @brief Store @p val at @p ns / @p key. */
-embed_bool protocore_nvs_put_u32(const char *ns, const char *key, uint32_t val);
+embed_bool protocore_nvs_put_u32(const char *ns, const char *key, embed_u32 val);
 
 /** @brief Drop @p key from @p ns. False if it was not there. */
 embed_bool protocore_nvs_erase(const char *ns, const char *key);

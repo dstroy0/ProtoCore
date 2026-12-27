@@ -33,11 +33,11 @@
 // block-device seam with a plain buffer instead of a real FS/SD transaction.
 typedef struct RamDisk
 {
-    uint8_t *buf;
-    uint64_t size;
+    embed_u8 *buf;
+    embed_u64 size;
 } RamDisk;
 
-static embed_word ram_read(void *ctx, uint64_t off, uint8_t *buf, embed_word len)
+static embed_word ram_read(void *ctx, embed_u64 off, embed_u8 *buf, embed_word len)
 {
     RamDisk *d = (RamDisk *)ctx;
     if (off + len > d->size)
@@ -47,7 +47,7 @@ static embed_word ram_read(void *ctx, uint64_t off, uint8_t *buf, embed_word len
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (d->buf + off), .bytes = (len));
     return len;
 }
-static embed_word ram_write(void *ctx, uint64_t off, const uint8_t *buf, embed_word len)
+static embed_word ram_write(void *ctx, embed_u64 off, const embed_u8 *buf, embed_word len)
 {
     RamDisk *d = (RamDisk *)ctx;
     if (off + len > d->size)
@@ -72,7 +72,7 @@ static WalDev dev_over(RamDisk *d)
     return v;
 }
 
-static uint8_t g_disk[131072]; // 128 KiB: comfortably covers one pass's seed + put/find traffic below
+static embed_u8 g_disk[131072]; // 128 KiB: comfortably covers one pass's seed + put/find traffic below
 static RamDisk g_ramdisk = {g_disk, sizeof(g_disk)};
 static WalDev g_dev;
 static WalStore g_wal;
@@ -82,9 +82,9 @@ static protocore_doc_store g_ds;
 static embed_bool put_s(const char *id, const char *json)
 {
     return protocore_docstore_put(
-        &g_ds, id, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (id), .cap = MMGR_CARCER_MAX),
-        (const uint8_t *)json,
-        (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX));
+        &g_ds, id, (embed_u16)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (id), .cap = MMGR_CARCER_MAX),
+        (const embed_u8 *)json,
+        (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX));
 }
 
 // Field-query fill: NUM_DOCS documents split 2:1 paris/lyon, bodies lifted verbatim from
@@ -96,7 +96,7 @@ static const char *doc_lyon = "{\"name\":\"carol\",\"age\":25,\"city\":\"lyon\"}
 
 void dbench_run(void)
 {
-    static uint8_t getbuf[PROTOCORE_DBM_VAL_MAX + 1];
+    static embed_u8 getbuf[PROTOCORE_DBM_VAL_MAX + 1];
 
     for (;;)
     {
@@ -112,10 +112,10 @@ void dbench_run(void)
         {
             char id[8];
             ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(id), .cap = (embed_word)(sizeof(id)),
-                              .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("d") - 1u), "d"},
-                                                           {MMGR_FK_DEC, 3u, 0u, NULL},
+                              .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("d") - 1u), "d"},
+                                                           {MMGR_FK_DEC, 3u, 0u, EMBED_NULL},
                                                            MMGR_END},
-                              .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(i))}, .nvals = 1u));
+                              .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(i))}, .nvals = 1u));
             put_s(id, (i % 3 == 0) ? doc_lyon : doc_paris);
         }
         // Seed the put/get target (same id + literal body as test_put_get_del).
@@ -125,18 +125,18 @@ void dbench_run(void)
 
         volatile embed_bool sinkb = EMBED_FALSE;
         volatile long sinkl = 0;
-        volatile uint32_t sinku = 0;
+        volatile embed_u32 sinku = 0;
 
         // Replacement body for the overwrite bench below (test_put_get_del's "alice2" update) - length
         // computed once per pass, outside the timed expr.
         static const char *put_update_json = "{\"name\":\"alice2\",\"age\":31}";
-        const uint32_t put_update_len =
-            (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (put_update_json), .cap = MMGR_CARCER_MAX);
+        const embed_u32 put_update_len =
+            (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (put_update_json), .cap = MMGR_CARCER_MAX);
 
         // Overwrite an existing document: protocore_docstore_put is protocore_dbm_put underneath. Thus this still
         // appends one WAL record per call - N is sized to stay well inside one pass's g_disk capacity.
         DBENCH_OP("protocore_docstore_put (overwrite)", 1000,
-                  sinkb = protocore_docstore_put(&g_ds, "u1", 2, (const uint8_t *)put_update_json, put_update_len));
+                  sinkb = protocore_docstore_put(&g_ds, "u1", 2, (const embed_u8 *)put_update_json, put_update_len));
 
         // Read path: dbm index lookup + a pread of the JSON body back out of the WAL data region. Does
         // not append. Thus it is free to run at a much larger N.
@@ -147,11 +147,11 @@ void dbench_run(void)
         // json.h reader and comparing the top-level string field. Null callback = count-only (the same
         // shape as test_find_count_only_null_cb).
         DBENCH_OP("protocore_docstore_find_str (city==paris)", 2000,
-                  sinku = protocore_docstore_find_str(&g_ds, "city", "paris", NULL, NULL));
+                  sinku = protocore_docstore_find_str(&g_ds, "city", "paris", EMBED_NULL, EMBED_NULL));
 
         // Same scan, top-level integer field comparison.
         DBENCH_OP("protocore_docstore_find_int (age==30)", 2000,
-                  sinku = protocore_docstore_find_int(&g_ds, "age", 30, NULL, NULL));
+                  sinku = protocore_docstore_find_int(&g_ds, "age", 30, EMBED_NULL, EMBED_NULL));
 
         (void)sinkb;
         (void)sinkl;

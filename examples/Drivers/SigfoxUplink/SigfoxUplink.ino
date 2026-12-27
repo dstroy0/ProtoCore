@@ -17,16 +17,16 @@
 #include "protocore.h" // discovers the library (adds src/ to the include path)
 #include "services/radio/sigfox/sigfox.h"
 
-static uint8_t sigfox_work[16]; // the borrow an entry takes; Sigfox never reads it
+static embed_u8 sigfox_work[16]; // the borrow an entry takes; Sigfox never reads it
 
 static const int PIN_RX = 16, PIN_TX = 17; // UART2 to the Sigfox modem (9600 baud)
 
 // Read the modem reply for up to timeout_ms and classify it.
-static protocore_sigfox_result read_reply(uint32_t timeout_ms)
+static protocore_sigfox_result read_reply(embed_u32 timeout_ms)
 {
     char buf[64];
-    uint16_t n = 0;
-    uint32_t t0 = millis();
+    embed_u16 n = 0;
+    embed_u32 t0 = millis();
     while (millis() - t0 < timeout_ms && n < sizeof(buf) - 1)
     {
         while (Serial2.available() && n < sizeof(buf) - 1)
@@ -51,19 +51,19 @@ void setup()
     Serial.println("Sigfox uplink: reading -> AT$SF -> 0G network");
 }
 
-static uint16_t g_seq = 0;
+static embed_u16 g_seq = 0;
 
 void loop()
 {
     // A tiny 4-byte reading: a sequence + a fake sensor value.
-    uint16_t value = (uint16_t)(2000 + (g_seq % 500)); // e.g. millivolts
-    uint8_t payload[4] = {(uint8_t)(g_seq >> 8), (uint8_t)g_seq, (uint8_t)(value >> 8), (uint8_t)value};
+    embed_u16 value = (embed_u16)(2000 + (g_seq % 500)); // e.g. millivolts
+    embed_u8 payload[4] = {(embed_u8)(g_seq >> 8), (embed_u8)g_seq, (embed_u8)(value >> 8), (embed_u8)value};
 
     char cmd[32];
-    uint16_t n = Sigfox.build_uplink(sigfox_work, payload, sizeof(payload), cmd, sizeof(cmd));
+    embed_u16 n = Sigfox.build_uplink(sigfox_work, payload, sizeof(payload), cmd, sizeof(cmd));
     if (n > 0)
     {
-        Serial2.write((const uint8_t *)cmd, n); // "AT$SF=xxxxxxxx\r\n"
+        Serial2.write((const embed_u8 *)cmd, n); // "AT$SF=xxxxxxxx\r\n"
         protocore_sigfox_result r = read_reply(10000); // an uplink takes ~6 s
         Serial.printf("uplink #%u: %s\n", g_seq,
                       r == protocore_sigfox_result::SIGFOX_OK      ? "OK"

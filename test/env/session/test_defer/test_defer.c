@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "network_drivers/session/session.h"
@@ -20,7 +20,7 @@ void setUp()
     ConnPoolV.life.conn_timeout_ms = CONN_TIMEOUT_MS;
     ConnPool.init(protocore_conn_pool_span());
     g_ran = 0;
-    WorkersV.pump = NULL;
+    WorkersV.pump = EMBED_NULL;
     Workers.start(protocore_worker_span());
 }
 void tearDown()
@@ -73,8 +73,8 @@ void test_defer_null_fn_fails()
 {
 
     WorkersV.worker_id = 0;
-    WorkersV.defer_args.fn = NULL;
-    WorkersV.defer_args.arg = NULL;
+    WorkersV.defer_args.fn = EMBED_NULL;
+    WorkersV.defer_args.arg = EMBED_NULL;
     Workers.defer(protocore_worker_span());
     TEST_ASSERT_FALSE(WorkersV.ok);
     TEST_ASSERT_EQUAL_INT(0, g_ran);

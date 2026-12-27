@@ -21,11 +21,11 @@ EMBED_BEGIN_DECLS
 /** @brief RFC 4254 sec 5.4 CHANNEL_REQUEST: the type it names, and the body that follows. */
 typedef struct
 {
-    const uint8_t *rtype;   ///< the request type
-    uint32_t rtype_len;     ///< its length
-    const uint8_t *payload; ///< the request body
-    embed_word len;         ///< how many bytes it has
-    embed_word off;         ///< in/out: the request-specific argument, moved past what the call read
+    const embed_u8 *rtype;   ///< the request type
+    embed_u32 rtype_len;     ///< its length
+    const embed_u8 *payload; ///< the request body
+    embed_word len;          ///< how many bytes it has
+    embed_word off;          ///< in/out: the request-specific argument, moved past what the call read
 } SshChanReqArgs;
 
 /**
@@ -47,8 +47,8 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t slot;       ///< the SSH connection of the request
-    uint32_t channel;   ///< the channel it names
+    embed_u8 slot;      ///< the SSH connection of the request
+    embed_u32 channel;  ///< the channel it names
     embed_bool accept;  ///< in/out: set when an accepted SFTP subsystem flips acceptance
     SshChanReqArgs req; ///< what one channel request names and carries
 } SshAppServerVars;
@@ -59,12 +59,12 @@ extern SshAppServerVars SshAppServerV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const classify)(const uint8_t *work);
+    void (*const classify)(const embed_u8 *work);
 } SshAppServerNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SshAppServerV, or a region of the borrow at a fixed offset.
-void protocore_ssh_app_server_classify(const uint8_t *work);
+void protocore_ssh_app_server_classify(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SshAppServer.classify(work)` resolves to a named

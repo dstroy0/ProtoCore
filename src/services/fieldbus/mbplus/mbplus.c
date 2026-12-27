@@ -22,12 +22,12 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_mbplus_crc(const uint8_t *work);
+void protocore_mbplus_crc(const embed_u8 *work);
 
-void protocore_mbplus_crc(const uint8_t *work)
+void protocore_mbplus_crc(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *bytes = MbplusV.crc_args.bytes;
+    const embed_u8 *bytes = MbplusV.crc_args.bytes;
     embed_word len = MbplusV.crc_args.len;
 
     // CRC-16/X-25: poly 0x1021 reflected, init 0xFFFF, xorout 0xFFFF - cataloged as CRC-16/IBM-SDLC.
@@ -35,16 +35,16 @@ void protocore_mbplus_crc(const uint8_t *work)
     CrcV.args.data = bytes;
     CrcV.args.len = len;
     Crc.compute(work);
-    MbplusV.value = (uint16_t)CrcV.value;
+    MbplusV.value = (embed_u16)CrcV.value;
 }
 
-void protocore_mbplus_build(const uint8_t *work)
+void protocore_mbplus_build(const embed_u8 *work)
 {
-    uint8_t address = MbplusV.build_args.address;
-    uint8_t control = MbplusV.build_args.control;
-    const uint8_t *payload = MbplusV.build_args.payload;
+    embed_u8 address = MbplusV.build_args.address;
+    embed_u8 control = MbplusV.build_args.control;
+    const embed_u8 *payload = MbplusV.build_args.payload;
     embed_word payload_len = MbplusV.build_args.payload_len;
-    uint8_t *out = MbplusV.build_args.out;
+    embed_u8 *out = MbplusV.build_args.out;
     embed_word cap = MbplusV.build_args.cap;
 
     if (!out || (payload_len && !payload) || address < 1 || address > MBPLUS_MAX_STATION)
@@ -71,16 +71,16 @@ void protocore_mbplus_build(const uint8_t *work)
     MbplusV.crc_args.bytes = out + body;
     MbplusV.crc_args.len = (i - body);
     protocore_mbplus_crc(work);
-    uint16_t crc = MbplusV.value; // over addr..last payload
-    out[i++] = (uint8_t)crc;      // CRC low byte first
-    out[i++] = (uint8_t)(crc >> 8);
+    embed_u16 crc = MbplusV.value; // over addr..last payload
+    out[i++] = (embed_u8)crc;      // CRC low byte first
+    out[i++] = (embed_u8)(crc >> 8);
     out[i++] = MBPLUS_FLAG;
     MbplusV.n = i;
 }
 
-void protocore_mbplus_parse(const uint8_t *work)
+void protocore_mbplus_parse(const embed_u8 *work)
 {
-    const uint8_t *frame = MbplusV.parse_args.frame;
+    const embed_u8 *frame = MbplusV.parse_args.frame;
     embed_word len = MbplusV.parse_args.len;
     MbPlusFrame *out = MbplusV.parse_args.out;
 
@@ -102,8 +102,8 @@ void protocore_mbplus_parse(const uint8_t *work)
     MbplusV.crc_args.bytes = frame + 1;
     MbplusV.crc_args.len = covered;
     protocore_mbplus_crc(work);
-    uint16_t want = MbplusV.value;
-    uint16_t got = (uint16_t)(frame[crc_pos] | (frame[crc_pos + 1] << 8));
+    embed_u16 want = MbplusV.value;
+    embed_u16 got = (embed_u16)(frame[crc_pos] | (frame[crc_pos + 1] << 8));
     if (want != got)
     {
         MbplusV.ok = EMBED_FALSE;
@@ -111,23 +111,23 @@ void protocore_mbplus_parse(const uint8_t *work)
     }
     out->address = frame[1];
     out->control = frame[2];
-    out->payload = (covered > 2) ? (frame + 3) : NULL;
+    out->payload = (covered > 2) ? (frame + 3) : EMBED_NULL;
     out->payload_len = covered - 2; // minus addr + ctrl
     MbplusV.ok = EMBED_TRUE;
 }
 
-void protocore_mbplus_next_token(const uint8_t *work)
+void protocore_mbplus_next_token(const embed_u8 *work)
 {
     (void)work;
-    uint8_t current = MbplusV.next_token_args.current;
-    uint8_t max_station = MbplusV.next_token_args.max_station;
+    embed_u8 current = MbplusV.next_token_args.current;
+    embed_u8 max_station = MbplusV.next_token_args.max_station;
 
     if (max_station < 1)
     {
         MbplusV.value = 1;
         return;
     }
-    MbplusV.value = (current >= max_station) ? 1 : (uint8_t)(current + 1);
+    MbplusV.value = (current >= max_station) ? 1 : (embed_u8)(current + 1);
 }
 
 /** @brief The operands and the outcome. */

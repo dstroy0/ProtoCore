@@ -12,7 +12,7 @@
  * LittleFS/SPIFFS partition. Thus configuration survives a filesystem corruption
  * and credentials live in the storage area meant for them.
  *
- * Three value types: null-terminated strings, `uint32_t`, and raw blobs - each
+ * Three value types: null-terminated strings, `embed_u32`, and raw blobs - each
  * with a default returned when the key is absent. On ESP32 the backend is the
  * `nvs_*` calls of ESP-IDF. On host builds it is a fixed in-memory table
  * (`PROTOCORE_CONFIG_MAX_ENTRIES` x `PROTOCORE_CONFIG_VAL_MAX`) so the typed contract is
@@ -64,14 +64,14 @@ typedef struct
 typedef struct
 {
     const char *key;
-    uint32_t val;
+    embed_u32 val;
 } ConfigStoreSetU32Args;
 
 /** @brief What get_u32 takes. */
 typedef struct
 {
     const char *key;
-    uint32_t def;
+    embed_u32 def;
 } ConfigStoreGetU32Args;
 
 /** @brief What set_blob takes. */
@@ -107,7 +107,7 @@ typedef struct
     ConfigStoreEraseArgs erase_args;
     embed_bool ok;
     embed_word n;
-    uint32_t ms;
+    embed_u32 ms;
 } ConfigStoreVars;
 
 /** @brief The operands and the outcome. */
@@ -116,28 +116,28 @@ extern ConfigStoreVars ConfigStoreV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const begin)(uint8_t *work);
-    void (*const set_str)(uint8_t *work);
-    void (*const get_str)(uint8_t *work);
-    void (*const set_u32)(uint8_t *work);
-    void (*const get_u32)(uint8_t *work);
-    void (*const set_blob)(uint8_t *work);
-    void (*const get_blob)(uint8_t *work);
-    void (*const erase)(uint8_t *work);
-    void (*const clear)(uint8_t *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const set_str)(embed_u8 *work);
+    void (*const get_str)(embed_u8 *work);
+    void (*const set_u32)(embed_u8 *work);
+    void (*const get_u32)(embed_u8 *work);
+    void (*const set_blob)(embed_u8 *work);
+    void (*const get_blob)(embed_u8 *work);
+    void (*const erase)(embed_u8 *work);
+    void (*const clear)(embed_u8 *work);
 } ConfigStoreNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in ConfigStoreV, or a region of the borrow at a fixed offset.
-void protocore_config_store_begin(uint8_t *work);
-void protocore_config_store_set_str(uint8_t *work);
-void protocore_config_store_get_str(uint8_t *work);
-void protocore_config_store_set_u32(uint8_t *work);
-void protocore_config_store_get_u32(uint8_t *work);
-void protocore_config_store_set_blob(uint8_t *work);
-void protocore_config_store_get_blob(uint8_t *work);
-void protocore_config_store_erase(uint8_t *work);
-void protocore_config_store_clear(uint8_t *work);
+void protocore_config_store_begin(embed_u8 *work);
+void protocore_config_store_set_str(embed_u8 *work);
+void protocore_config_store_get_str(embed_u8 *work);
+void protocore_config_store_set_u32(embed_u8 *work);
+void protocore_config_store_get_u32(embed_u8 *work);
+void protocore_config_store_set_blob(embed_u8 *work);
+void protocore_config_store_get_blob(embed_u8 *work);
+void protocore_config_store_erase(embed_u8 *work);
+void protocore_config_store_clear(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `ConfigStore.begin(work)` resolves to a named
@@ -164,7 +164,7 @@ static const ConfigStoreNs ConfigStore __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_config_store_span(void);
+embed_u8 *protocore_config_store_span(void);
 
 EMBED_END_DECLS
 

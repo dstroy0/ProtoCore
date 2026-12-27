@@ -18,7 +18,7 @@
 
 #include <unity.h>
 
-static uint8_t qpack_work[16]; // the borrow an entry takes; Qpack never reads it
+static embed_u8 qpack_work[16]; // the borrow an entry takes; Qpack never reads it
 
 void setUp(void)
 {
@@ -42,7 +42,7 @@ typedef struct
     embed_word n;
 } Sink;
 
-static uint8_t g_out[256];
+static embed_u8 g_out[256];
 static char g_scratch[256];
 static Sink g_sink;
 
@@ -72,7 +72,7 @@ static embed_bool refuse(void *ctx, const char *name, embed_word name_len, const
     return EMBED_FALSE;
 }
 
-static embed_bool decode(const uint8_t *block, embed_word len)
+static embed_bool decode(const embed_u8 *block, embed_word len)
 {
     g_sink.n = 0;
     embed_bool qpack_ok = Qpack.decode(qpack_work, block, len, g_scratch, sizeof(g_scratch), collect, &g_sink);
@@ -101,7 +101,7 @@ static embed_word encode_one(const char *name, const char *value)
 // ```
 void test_rfc9204_b1_worked_example(void)
 {
-    static const uint8_t B1[15] = {0x00, 0x00, 0x51, 0x0b, '/', 'i', 'n', 'd', 'e', 'x', '.', 'h', 't', 'm', 'l'};
+    static const embed_u8 B1[15] = {0x00, 0x00, 0x51, 0x0b, '/', 'i', 'n', 'd', 'e', 'x', '.', 'h', 't', 'm', 'l'};
     TEST_ASSERT_TRUE(decode(B1, sizeof(B1)));
     TEST_ASSERT_EQUAL_UINT(1u, g_sink.n);
     TEST_ASSERT_EQUAL_STRING(":path", g_sink.f[0].name);
@@ -112,7 +112,7 @@ void test_rfc9204_b1_worked_example(void)
 // A non-zero Required Insert Count names an entry of a dynamic table this codec never populates.
 void test_rfc9204_field_section_prefix(void)
 {
-    static const uint8_t EMPTY_SECTION[2] = {0x00, 0x00};
+    static const embed_u8 EMPTY_SECTION[2] = {0x00, 0x00};
     embed_word qpack_n = Qpack.encode_prefix(qpack_work, g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_UINT(2u, qpack_n);
     TEST_ASSERT_EQUAL_MEMORY(EMPTY_SECTION, g_out, 2);
@@ -122,7 +122,7 @@ void test_rfc9204_field_section_prefix(void)
     TEST_ASSERT_TRUE(decode(EMPTY_SECTION, sizeof(EMPTY_SECTION)));
     TEST_ASSERT_EQUAL_UINT(0u, g_sink.n);
 
-    static const uint8_t NONZERO_RIC[3] = {0x01, 0x00, 0xD1};
+    static const embed_u8 NONZERO_RIC[3] = {0x01, 0x00, 0xD1};
     TEST_ASSERT_FALSE(decode(NONZERO_RIC, sizeof(NONZERO_RIC)));
 }
 
@@ -134,7 +134,7 @@ void test_rfc9204_indexed_field_line(void)
     {
         const char *name;
         const char *value;
-        uint8_t first;
+        embed_u8 first;
     } static const CASES[] = {
         {":authority", "", 0xC0},   // index 0
         {":path", "/", 0xC1},       // index 1
@@ -167,7 +167,7 @@ void test_rfc9204_indexed_field_line(void)
 // a continuation octet: 98 - 63 = 35.
 void test_rfc9204_appendix_a_static_table(void)
 {
-    static const uint8_t BLOCK[9] = {0x00, 0x00, 0xC0, 0xC1, 0xD1, 0xD7, 0xD9, 0xFF, 0x23};
+    static const embed_u8 BLOCK[9] = {0x00, 0x00, 0xC0, 0xC1, 0xD1, 0xD7, 0xD9, 0xFF, 0x23};
     TEST_ASSERT_TRUE(decode(BLOCK, sizeof(BLOCK)));
     TEST_ASSERT_EQUAL_UINT(6u, g_sink.n);
     TEST_ASSERT_EQUAL_STRING(":authority", g_sink.f[0].name);
@@ -218,7 +218,7 @@ void test_rfc9204_literal_with_name_reference(void)
 void test_rfc9204_literal_with_literal_name(void)
 {
     embed_word n = encode_one("x-protocore-trace", "abc123");
-    TEST_ASSERT_EQUAL_HEX8(0x20, (uint8_t)(g_out[2] & 0xE0));
+    TEST_ASSERT_EQUAL_HEX8(0x20, (embed_u8)(g_out[2] & 0xE0));
     TEST_ASSERT_TRUE(decode(g_out, n));
     TEST_ASSERT_EQUAL_UINT(1u, g_sink.n);
     TEST_ASSERT_EQUAL_STRING("x-protocore-trace", g_sink.f[0].name);
@@ -273,10 +273,10 @@ void test_field_section_round_trip(void)
 // post-base forms of sec 4.5.3 and sec 4.5.5, whose leading bits are 0001 and 0000.
 void test_dynamic_table_references_are_refused(void)
 {
-    static const uint8_t INDEXED_DYNAMIC[3] = {0x00, 0x00, 0x81};
-    static const uint8_t NAMEREF_DYNAMIC[5] = {0x00, 0x00, 0x41, 0x01, 'v'};
-    static const uint8_t INDEXED_POST_BASE[3] = {0x00, 0x00, 0x11};
-    static const uint8_t NAMEREF_POST_BASE[3] = {0x00, 0x00, 0x01};
+    static const embed_u8 INDEXED_DYNAMIC[3] = {0x00, 0x00, 0x81};
+    static const embed_u8 NAMEREF_DYNAMIC[5] = {0x00, 0x00, 0x41, 0x01, 'v'};
+    static const embed_u8 INDEXED_POST_BASE[3] = {0x00, 0x00, 0x11};
+    static const embed_u8 NAMEREF_POST_BASE[3] = {0x00, 0x00, 0x01};
     TEST_ASSERT_FALSE(decode(INDEXED_DYNAMIC, sizeof(INDEXED_DYNAMIC)));
     TEST_ASSERT_FALSE(decode(NAMEREF_DYNAMIC, sizeof(NAMEREF_DYNAMIC)));
     TEST_ASSERT_FALSE(decode(INDEXED_POST_BASE, sizeof(INDEXED_POST_BASE)));
@@ -287,9 +287,9 @@ void test_dynamic_table_references_are_refused(void)
 void test_static_index_out_of_range_is_refused(void)
 {
     // 6-bit prefix: 63 in the prefix plus 36 in the continuation octet
-    static const uint8_t INDEXED_99[4] = {0x00, 0x00, 0xFF, 0x24};
+    static const embed_u8 INDEXED_99[4] = {0x00, 0x00, 0xFF, 0x24};
     // 4-bit prefix: 15 in the prefix plus 84 in the continuation octet
-    static const uint8_t NAMEREF_99[6] = {0x00, 0x00, 0x5F, 0x54, 0x01, 'v'};
+    static const embed_u8 NAMEREF_99[6] = {0x00, 0x00, 0x5F, 0x54, 0x01, 'v'};
     TEST_ASSERT_FALSE(decode(INDEXED_99, sizeof(INDEXED_99)));
     TEST_ASSERT_FALSE(decode(NAMEREF_99, sizeof(NAMEREF_99)));
 }
@@ -297,7 +297,7 @@ void test_static_index_out_of_range_is_refused(void)
 // A block that ends inside a representation is refused and not emitting a half-read field.
 void test_truncated_block_is_refused(void)
 {
-    static const uint8_t B1[15] = {0x00, 0x00, 0x51, 0x0b, '/', 'i', 'n', 'd', 'e', 'x', '.', 'h', 't', 'm', 'l'};
+    static const embed_u8 B1[15] = {0x00, 0x00, 0x51, 0x0b, '/', 'i', 'n', 'd', 'e', 'x', '.', 'h', 't', 'm', 'l'};
     TEST_ASSERT_FALSE(decode(B1, 0));  // no prefix at all
     TEST_ASSERT_FALSE(decode(B1, 1));  // half a prefix
     TEST_ASSERT_FALSE(decode(B1, 4));  // a value length with no value
@@ -307,7 +307,7 @@ void test_truncated_block_is_refused(void)
 // A scratch buffer that cannot hold one field's name and value is a refusal, not an overrun.
 void test_scratch_bound_is_respected(void)
 {
-    static const uint8_t B1[15] = {0x00, 0x00, 0x51, 0x0b, '/', 'i', 'n', 'd', 'e', 'x', '.', 'h', 't', 'm', 'l'};
+    static const embed_u8 B1[15] = {0x00, 0x00, 0x51, 0x0b, '/', 'i', 'n', 'd', 'e', 'x', '.', 'h', 't', 'm', 'l'};
     char tiny[4];
     g_sink.n = 0;
     embed_bool qpack_ok = Qpack.decode(qpack_work, B1, sizeof(B1), tiny, sizeof(tiny), collect, &g_sink);
@@ -318,8 +318,8 @@ void test_scratch_bound_is_respected(void)
 // that runs out of room for headers is not told the section decoded cleanly.
 void test_emit_refusal_aborts_the_decode(void)
 {
-    static const uint8_t B1[15] = {0x00, 0x00, 0x51, 0x0b, '/', 'i', 'n', 'd', 'e', 'x', '.', 'h', 't', 'm', 'l'};
-    embed_bool qpack_ok = Qpack.decode(qpack_work, B1, sizeof(B1), g_scratch, sizeof(g_scratch), refuse, NULL);
+    static const embed_u8 B1[15] = {0x00, 0x00, 0x51, 0x0b, '/', 'i', 'n', 'd', 'e', 'x', '.', 'h', 't', 'm', 'l'};
+    embed_bool qpack_ok = Qpack.decode(qpack_work, B1, sizeof(B1), g_scratch, sizeof(g_scratch), refuse, EMBED_NULL);
     TEST_ASSERT_FALSE(qpack_ok);
 }
 
@@ -368,9 +368,9 @@ void test_encoder_refuses_each_short_destination(void)
 // H bit tells that the name is in Huffman, and the scratch then gives no bound on the input.
 void test_a_name_longer_than_the_block_is_refused(void)
 {
-    static const uint8_t HUGE_HUFFMAN[] = {0x00, 0x00, 0x2F, 0xF8, 0xFF, 0xFF, 0xFF, 0x0F, 'a'};
-    static const uint8_t HUGE_PLAIN[] = {0x00, 0x00, 0x27, 0xF8, 0xFF, 0xFF, 0xFF, 0x0F, 'a'};
-    static const uint8_t ONE_SHORT[] = {0x00, 0x00, 0x23, 'a', 'b'};
+    static const embed_u8 HUGE_HUFFMAN[] = {0x00, 0x00, 0x2F, 0xF8, 0xFF, 0xFF, 0xFF, 0x0F, 'a'};
+    static const embed_u8 HUGE_PLAIN[] = {0x00, 0x00, 0x27, 0xF8, 0xFF, 0xFF, 0xFF, 0x0F, 'a'};
+    static const embed_u8 ONE_SHORT[] = {0x00, 0x00, 0x23, 'a', 'b'};
     TEST_ASSERT_FALSE(decode(HUGE_HUFFMAN, sizeof(HUGE_HUFFMAN)));
     TEST_ASSERT_FALSE(decode(HUGE_PLAIN, sizeof(HUGE_PLAIN)));
     TEST_ASSERT_FALSE(decode(ONE_SHORT, sizeof(ONE_SHORT)));
@@ -379,10 +379,10 @@ void test_a_name_longer_than_the_block_is_refused(void)
 // An integer that ends early is no index and no length, in each representation.
 void test_a_cut_integer_is_refused(void)
 {
-    static const uint8_t FIRST[] = {0xFF, 0x5F, 0x27};
+    static const embed_u8 FIRST[] = {0xFF, 0x5F, 0x27};
     for (embed_word i = 0u; i < sizeof(FIRST); i++)
     {
-        const uint8_t block[3] = {0x00, 0x00, FIRST[i]};
+        const embed_u8 block[3] = {0x00, 0x00, FIRST[i]};
         TEST_ASSERT_FALSE(decode(block, sizeof(block)));
     }
 }
@@ -391,9 +391,9 @@ void test_a_cut_integer_is_refused(void)
 // content-security-policy of Appendix A. A literal needs the scratch, and it does not fit.
 void test_a_scratch_shorter_than_the_name(void)
 {
-    static const uint8_t INDEXED[] = {0x00, 0x00, 0xFF, 0x16};
-    static const uint8_t NAME_REFERENCE[] = {0x00, 0x00, 0x5F, 0x46, 0x01, 'v'};
-    static const uint8_t PLAIN_NAME[] = {0x00, 0x00, 0x25, 'a', 'b', 'c', 'd', 'e', 0x01, 'v'};
+    static const embed_u8 INDEXED[] = {0x00, 0x00, 0xFF, 0x16};
+    static const embed_u8 NAME_REFERENCE[] = {0x00, 0x00, 0x5F, 0x46, 0x01, 'v'};
+    static const embed_u8 PLAIN_NAME[] = {0x00, 0x00, 0x25, 'a', 'b', 'c', 'd', 'e', 0x01, 'v'};
     char tiny[4];
     g_sink.n = 0u;
     TEST_ASSERT_TRUE(Qpack.decode(qpack_work, INDEXED, sizeof(INDEXED), tiny, sizeof(tiny), collect, &g_sink));
@@ -408,11 +408,13 @@ void test_a_scratch_shorter_than_the_name(void)
 // indexed field and for a literal name.
 void test_a_literal_name_needs_its_value(void)
 {
-    static const uint8_t NO_VALUE[] = {0x00, 0x00, 0x21, 'a'};
-    static const uint8_t LITERAL[] = {0x00, 0x00, 0x21, 'a', 0x01, 'v'};
-    static const uint8_t INDEXED[] = {0x00, 0x00, 0xD9};
+    static const embed_u8 NO_VALUE[] = {0x00, 0x00, 0x21, 'a'};
+    static const embed_u8 LITERAL[] = {0x00, 0x00, 0x21, 'a', 0x01, 'v'};
+    static const embed_u8 INDEXED[] = {0x00, 0x00, 0xD9};
     TEST_ASSERT_FALSE(decode(NO_VALUE, sizeof(NO_VALUE)));
     TEST_ASSERT_TRUE(decode(LITERAL, sizeof(LITERAL)));
-    TEST_ASSERT_FALSE(Qpack.decode(qpack_work, LITERAL, sizeof(LITERAL), g_scratch, sizeof(g_scratch), refuse, NULL));
-    TEST_ASSERT_FALSE(Qpack.decode(qpack_work, INDEXED, sizeof(INDEXED), g_scratch, sizeof(g_scratch), refuse, NULL));
+    TEST_ASSERT_FALSE(
+        Qpack.decode(qpack_work, LITERAL, sizeof(LITERAL), g_scratch, sizeof(g_scratch), refuse, EMBED_NULL));
+    TEST_ASSERT_FALSE(
+        Qpack.decode(qpack_work, INDEXED, sizeof(INDEXED), g_scratch, sizeof(g_scratch), refuse, EMBED_NULL));
 }

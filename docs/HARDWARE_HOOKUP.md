@@ -975,35 +975,35 @@ link.
 
 | Module | Attaches via | Bring-up call | Feature flag |
 | ------ | ------------ | ------------- | ------------ |
-| `rtc` | caller-supplied link | `protocore_rtc_begin(const uint8_t *work)` | `PROTOCORE_ENABLE_RTC` |
+| `rtc` | caller-supplied link | `protocore_rtc_begin(const embed_u8 *work)` | `PROTOCORE_ENABLE_RTC` |
 
 ### Physical & Data Link (L1-L2)
 
 | Module | Attaches via | Bring-up call | Feature flag |
 | ------ | ------------ | ------------- | ------------ |
-| `ads1115` | caller-supplied link | `protocore_ads1115_begin(uint8_t *work)` | `PROTOCORE_ENABLE_ADS1115` |
+| `ads1115` | caller-supplied link | `protocore_ads1115_begin(embed_u8 *work)` | `PROTOCORE_ENABLE_ADS1115` |
 | `dshot` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_DSHOT` |
-| `fdc2214` | caller-supplied link | `protocore_fdc2214_begin(uint8_t *work)` | `PROTOCORE_ENABLE_FDC2214` |
-| `ina219` | caller-supplied link | `protocore_ina219_begin(uint8_t *work)` | `PROTOCORE_ENABLE_INA219` |
+| `fdc2214` | caller-supplied link | `protocore_fdc2214_begin(embed_u8 *work)` | `PROTOCORE_ENABLE_FDC2214` |
+| `ina219` | caller-supplied link | `protocore_ina219_begin(embed_u8 *work)` | `PROTOCORE_ENABLE_INA219` |
 | `ld2410` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_LD2410` |
-| `ldc1614` | caller-supplied link | `protocore_ldc1614_begin(uint8_t *work)` | `PROTOCORE_ENABLE_LDC1614` |
-| `mpr121` | caller-supplied link | `protocore_mpr121_begin(uint8_t *work)` | `PROTOCORE_ENABLE_MPR121` |
-| `pca9685` | caller-supplied link | `protocore_pca9685_begin(uint8_t *work)` | `PROTOCORE_ENABLE_PCA9685` |
+| `ldc1614` | caller-supplied link | `protocore_ldc1614_begin(embed_u8 *work)` | `PROTOCORE_ENABLE_LDC1614` |
+| `mpr121` | caller-supplied link | `protocore_mpr121_begin(embed_u8 *work)` | `PROTOCORE_ENABLE_MPR121` |
+| `pca9685` | caller-supplied link | `protocore_pca9685_begin(embed_u8 *work)` | `PROTOCORE_ENABLE_PCA9685` |
 | `pn532` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_PN532` |
-| `sht3x` | caller-supplied link | `protocore_sht3x_begin(uint8_t *work)` | `PROTOCORE_ENABLE_SHT3X` |
-| `tpm` | caller-supplied link | `protocore_tpm_begin(uint8_t *work, const TpmLink *link)` | `PROTOCORE_ENABLE_TPM` |
-| `vl53l0x` | caller-supplied link | `protocore_vl53l0x_begin(uint8_t *work)` | `PROTOCORE_ENABLE_VL53L0X` |
+| `sht3x` | caller-supplied link | `protocore_sht3x_begin(embed_u8 *work)` | `PROTOCORE_ENABLE_SHT3X` |
+| `tpm` | caller-supplied link | `protocore_tpm_begin(embed_u8 *work, const TpmLink *link)` | `PROTOCORE_ENABLE_TPM` |
+| `vl53l0x` | caller-supplied link | `protocore_vl53l0x_begin(embed_u8 *work)` | `PROTOCORE_ENABLE_VL53L0X` |
 | `ble_gatt` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_BLE_GATT` |
-| `cc1101` | SPI (caller-supplied bus) | `protocore_cc1101_init(const uint8_t *work, const protocore_cc1101_bus *bus, const protocore_cc1101_config *cfg)` | `PROTOCORE_ENABLE_CC1101` |
+| `cc1101` | SPI (caller-supplied bus) | `protocore_cc1101_init(const embed_u8 *work, const protocore_cc1101_bus *bus, const protocore_cc1101_config *cfg)` | `PROTOCORE_ENABLE_CC1101` |
 | `enocean` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_ENOCEAN` |
-| `espnow` | caller-supplied link | `protocore_espnow_begin(uint8_t *work)` | `PROTOCORE_ENABLE_ESPNOW` |
-| `lora` | SPI (caller-supplied bus) | `protocore_lora_init(const uint8_t *work, const protocore_lora_bus *bus, const protocore_lora_config *cfg)` | `PROTOCORE_ENABLE_LORA` |
-| `nrf24` | SPI (caller-supplied bus) | `protocore_nrf24_init(const uint8_t *work, const nrf_bus *bus, const nrf_config *cfg)` | `PROTOCORE_ENABLE_NRF24` |
+| `espnow` | caller-supplied link | `protocore_espnow_begin(embed_u8 *work)` | `PROTOCORE_ENABLE_ESPNOW` |
+| `lora` | SPI (caller-supplied bus) | `protocore_lora_init(const embed_u8 *work, const protocore_lora_bus *bus, const protocore_lora_config *cfg)` | `PROTOCORE_ENABLE_LORA` |
+| `nrf24` | SPI (caller-supplied bus) | `protocore_nrf24_init(const embed_u8 *work, const nrf_bus *bus, const nrf_config *cfg)` | `PROTOCORE_ENABLE_NRF24` |
 | `radio_sniff` | CAN | _none (pure codec)_ | `PROTOCORE_ENABLE_RADIO_SNIFF` |
 | `sigfox` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_SIGFOX` |
-| `thread` | caller-supplied link | `protocore_thread_spinel_reader_init(const uint8_t *work, SpinelReader *r, const uint8_t *value, uint16_t len)` | `PROTOCORE_ENABLE_THREAD` |
-| `wifi_sniffer` | caller-supplied link | `protocore_wifi_sniffer_scan_init(const uint8_t *work)` | `PROTOCORE_ENABLE_WIFI_SNIFFER` |
-| `wisun` | caller-supplied link | `protocore_wisun_init(const uint8_t *work, WisunFan *fan, const protocore_ip *border_router, WisunNode *storage, embed_word cap)` | `PROTOCORE_ENABLE_WISUN` |
+| `thread` | caller-supplied link | `protocore_thread_spinel_reader_init(const embed_u8 *work, SpinelReader *r, const embed_u8 *value, embed_u16 len)` | `PROTOCORE_ENABLE_THREAD` |
+| `wifi_sniffer` | caller-supplied link | `protocore_wifi_sniffer_scan_init(const embed_u8 *work)` | `PROTOCORE_ENABLE_WIFI_SNIFFER` |
+| `wisun` | caller-supplied link | `protocore_wisun_init(const embed_u8 *work, WisunFan *fan, const protocore_ip *border_router, WisunNode *storage, embed_word cap)` | `PROTOCORE_ENABLE_WISUN` |
 | `zigbee` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_ZIGBEE` |
 | `zwave` | CAN | _none (pure codec)_ | `PROTOCORE_ENABLE_ZWAVE` |
 | `rawl2` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_RAWL2` |
@@ -1016,7 +1016,7 @@ link.
 | `sdi12` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_SDI12` |
 | `ads` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_ADS` |
 | `bacnet` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_BACNET` |
-| `canopen` | CAN | `protocore_canopen_sdo_reasm_init(const uint8_t *work)` | `PROTOCORE_ENABLE_CANOPEN` |
+| `canopen` | CAN | `protocore_canopen_sdo_reasm_init(const embed_u8 *work)` | `PROTOCORE_ENABLE_CANOPEN` |
 | `cclink` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_CCLINK` |
 | `cia402` | CAN | _none (pure codec)_ | `PROTOCORE_ENABLE_CIA402` |
 | `cip` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_CIP` |
@@ -1062,9 +1062,9 @@ link.
 | `ad9238` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_AD9238` |
 | `hmmd` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_HMMD` |
 | `pmbus` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_PMBUS` |
-| `rcwl0516` | caller-supplied link | `protocore_rcwl0516_presence_init(const uint8_t *work, PresenceCore *c, uint32_t debounce_ms, uint32_t hold_ms, uint32_t now)` | `PROTOCORE_ENABLE_RCWL0516` |
-| `sen0192` | caller-supplied link | `protocore_sen0192_motion_init(const uint8_t *work, Sen0192Motion *m, uint32_t hold_ms, embed_bool active_high)` | `PROTOCORE_ENABLE_SEN0192` |
-| `smbus` | caller-supplied link | `protocore_smbus_begin(const uint8_t *work)` | `PROTOCORE_ENABLE_SMBUS` |
+| `rcwl0516` | caller-supplied link | `protocore_rcwl0516_presence_init(const embed_u8 *work, PresenceCore *c, embed_u32 debounce_ms, embed_u32 hold_ms, embed_u32 now)` | `PROTOCORE_ENABLE_RCWL0516` |
+| `sen0192` | caller-supplied link | `protocore_sen0192_motion_init(const embed_u8 *work, Sen0192Motion *m, embed_u32 hold_ms, embed_bool active_high)` | `PROTOCORE_ENABLE_SEN0192` |
+| `smbus` | caller-supplied link | `protocore_smbus_begin(const embed_u8 *work)` | `PROTOCORE_ENABLE_SMBUS` |
 | `gpib` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_GPIB` |
 | `hislip` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_HISLIP` |
 | `scpi` | caller-supplied link | `protocore_scpi_status_init(ScpiStatus *s)` | `PROTOCORE_ENABLE_SCPI` |

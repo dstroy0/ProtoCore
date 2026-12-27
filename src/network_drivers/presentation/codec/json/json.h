@@ -71,7 +71,7 @@ typedef struct
     embed_word len;
     embed_bool ok;
     embed_bool after_key;                  // a key is in front of the next value, which has no comma
-    uint8_t depth;                         // open containers
+    embed_u8 depth;                        // open containers
     embed_bool need_comma[JSON_MAX_DEPTH]; // for each open container: it has an item
 } protocore_json_writer;
 
@@ -406,56 +406,56 @@ extern JsonVars JsonV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(const uint8_t *work);
-    void (*const begin_object)(const uint8_t *work);
-    void (*const end_object)(const uint8_t *work);
-    void (*const begin_array)(const uint8_t *work);
-    void (*const end_array)(const uint8_t *work);
-    void (*const key)(const uint8_t *work);
-    void (*const put_str)(const uint8_t *work);
-    void (*const put_int)(const uint8_t *work);
-    void (*const put_uint)(const uint8_t *work);
-    void (*const put_bool)(const uint8_t *work);
-    void (*const put_null)(const uint8_t *work);
-    void (*const put_raw)(const uint8_t *work);
-    void (*const kv_str)(const uint8_t *work);
-    void (*const kv_int)(const uint8_t *work);
-    void (*const kv_uint)(const uint8_t *work);
-    void (*const kv_bool)(const uint8_t *work);
-    void (*const kv_null)(const uint8_t *work);
-    void (*const kv_raw)(const uint8_t *work);
-    void (*const get_str)(const uint8_t *work);
-    void (*const get_int)(const uint8_t *work);
-    void (*const get_bool)(const uint8_t *work);
-    void (*const get_double)(const uint8_t *work);
-    void (*const lacks)(const uint8_t *work);
+    void (*const init)(const embed_u8 *work);
+    void (*const begin_object)(const embed_u8 *work);
+    void (*const end_object)(const embed_u8 *work);
+    void (*const begin_array)(const embed_u8 *work);
+    void (*const end_array)(const embed_u8 *work);
+    void (*const key)(const embed_u8 *work);
+    void (*const put_str)(const embed_u8 *work);
+    void (*const put_int)(const embed_u8 *work);
+    void (*const put_uint)(const embed_u8 *work);
+    void (*const put_bool)(const embed_u8 *work);
+    void (*const put_null)(const embed_u8 *work);
+    void (*const put_raw)(const embed_u8 *work);
+    void (*const kv_str)(const embed_u8 *work);
+    void (*const kv_int)(const embed_u8 *work);
+    void (*const kv_uint)(const embed_u8 *work);
+    void (*const kv_bool)(const embed_u8 *work);
+    void (*const kv_null)(const embed_u8 *work);
+    void (*const kv_raw)(const embed_u8 *work);
+    void (*const get_str)(const embed_u8 *work);
+    void (*const get_int)(const embed_u8 *work);
+    void (*const get_bool)(const embed_u8 *work);
+    void (*const get_double)(const embed_u8 *work);
+    void (*const lacks)(const embed_u8 *work);
 } JsonNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in JsonV, or a region of the borrow at a fixed offset.
-void protocore_json_init(const uint8_t *work);
-void protocore_json_begin_object(const uint8_t *work);
-void protocore_json_end_object(const uint8_t *work);
-void protocore_json_begin_array(const uint8_t *work);
-void protocore_json_end_array(const uint8_t *work);
-void protocore_json_key(const uint8_t *work);
-void protocore_json_put_str(const uint8_t *work);
-void protocore_json_put_int(const uint8_t *work);
-void protocore_json_put_uint(const uint8_t *work);
-void protocore_json_put_bool(const uint8_t *work);
-void protocore_json_put_null(const uint8_t *work);
-void protocore_json_put_raw(const uint8_t *work);
-void protocore_json_kv_str(const uint8_t *work);
-void protocore_json_kv_int(const uint8_t *work);
-void protocore_json_kv_uint(const uint8_t *work);
-void protocore_json_kv_bool(const uint8_t *work);
-void protocore_json_kv_null(const uint8_t *work);
-void protocore_json_kv_raw(const uint8_t *work);
-void protocore_json_get_str(const uint8_t *work);
-void protocore_json_get_int(const uint8_t *work);
-void protocore_json_get_bool(const uint8_t *work);
-void protocore_json_get_double(const uint8_t *work);
-void protocore_json_lacks(const uint8_t *work);
+void protocore_json_init(const embed_u8 *work);
+void protocore_json_begin_object(const embed_u8 *work);
+void protocore_json_end_object(const embed_u8 *work);
+void protocore_json_begin_array(const embed_u8 *work);
+void protocore_json_end_array(const embed_u8 *work);
+void protocore_json_key(const embed_u8 *work);
+void protocore_json_put_str(const embed_u8 *work);
+void protocore_json_put_int(const embed_u8 *work);
+void protocore_json_put_uint(const embed_u8 *work);
+void protocore_json_put_bool(const embed_u8 *work);
+void protocore_json_put_null(const embed_u8 *work);
+void protocore_json_put_raw(const embed_u8 *work);
+void protocore_json_kv_str(const embed_u8 *work);
+void protocore_json_kv_int(const embed_u8 *work);
+void protocore_json_kv_uint(const embed_u8 *work);
+void protocore_json_kv_bool(const embed_u8 *work);
+void protocore_json_kv_null(const embed_u8 *work);
+void protocore_json_kv_raw(const embed_u8 *work);
+void protocore_json_get_str(const embed_u8 *work);
+void protocore_json_get_int(const embed_u8 *work);
+void protocore_json_get_bool(const embed_u8 *work);
+void protocore_json_get_double(const embed_u8 *work);
+void protocore_json_lacks(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Json.init(work)` resolves to a named function and

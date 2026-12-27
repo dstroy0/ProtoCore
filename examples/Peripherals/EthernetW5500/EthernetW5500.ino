@@ -22,17 +22,17 @@
 
 static unsigned long request_count = 0;
 
-void handle_root(uint8_t slot_id, HttpReq *)
+void handle_root(embed_u8 slot_id, HttpReq *)
 {
     request_count++;
     send_text(slot_id, 200, "text/plain", "Served over W5500 SPI Ethernet.");
 }
 
-void handle_status(uint8_t slot_id, HttpReq *)
+void handle_status(embed_u8 slot_id, HttpReq *)
 {
     request_count++;
     char body[128];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"link\":\"w5500\",\"count\":") - 1u), "{\"link\":\"w5500\",\"count\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"uptime_ms\":") - 1u), ",\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(request_count)), MMGR_VU64((uint64_t)(millis())), MMGR_VU64((uint64_t)(ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 3u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"link\":\"w5500\",\"count\":") - 1u), "{\"link\":\"w5500\",\"count\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"uptime_ms\":") - 1u), ",\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(request_count)), MMGR_VU64((embed_u64)(millis())), MMGR_VU64((embed_u64)(ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 3u); }());
     send_text(slot_id, 200, "application/json", body);
 }
 
@@ -68,7 +68,7 @@ void setup()
     on_http("/", HTTP_GET, handle_root);
     on_http("/api/status", HTTP_GET, handle_status);
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

@@ -50,8 +50,8 @@ typedef struct
     Ld2410Stream stream;
     Ld2410Report last;
     embed_bool have;
-    uint8_t rx[LD2410_RX_CHUNK];
-    uint8_t cmd[LD2410_CMD_MAX];
+    embed_u8 rx[LD2410_RX_CHUNK];
+    embed_u8 cmd[LD2410_CMD_MAX];
 } Ld2410Ctx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -72,25 +72,25 @@ EMBED_STATIC_ASSERT(LD2410_OFF_CTX % _Alignof(Ld2410Ctx) == 0,
 // The region, at its offset in the caller's borrow.
 #define LD2410_CTX(w)                                                                                                  \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const Ld2410Ctx *)(const void *)((w) + LD2410_OFF_CTX),                                      \
+        const embed_u8 *: (const Ld2410Ctx *)(const void *)((w) + LD2410_OFF_CTX),                                     \
         default: (Ld2410Ctx *)(void *)((w) + LD2410_OFF_CTX))
 
-static const uint8_t HDR[4] = {0xF4, 0xF3, 0xF2, 0xF1};
-static const uint8_t FTR[4] = {0xF8, 0xF7, 0xF6, 0xF5};
-static const uint8_t CMD_HDR[4] = {0xFD, 0xFC, 0xFB, 0xFA};
-static const uint8_t CMD_FTR[4] = {0x04, 0x03, 0x02, 0x01};
+static const embed_u8 HDR[4] = {0xF4, 0xF3, 0xF2, 0xF1};
+static const embed_u8 FTR[4] = {0xF8, 0xF7, 0xF6, 0xF5};
+static const embed_u8 CMD_HDR[4] = {0xFD, 0xFC, 0xFB, 0xFA};
+static const embed_u8 CMD_FTR[4] = {0x04, 0x03, 0x02, 0x01};
 
-static const uint16_t LEN_BASIC = 13;       // payload length for a basic target frame
-static const uint16_t LEN_ENGINEERING = 35; // ... and for an engineering-mode frame
+static const embed_u16 LEN_BASIC = 13;       // payload length for a basic target frame
+static const embed_u16 LEN_ENGINEERING = 35; // ... and for an engineering-mode frame
 
-static uint16_t rd16(const uint8_t *p)
+static embed_u16 rd16(const embed_u8 *p)
 {
     // Explicit cast narrows the sum of two octets, which holds 16 bits
-    return (uint16_t)((uint32_t)p[0] | ((uint32_t)p[1] << 8));
+    return (embed_u16)((embed_u32)p[0] | ((embed_u32)p[1] << 8));
 }
 
 // Build one command frame; returns its length or 0 if @p cap is too small.
-static embed_word cmd_frame(uint8_t *buf, embed_word cap, uint16_t word, const uint8_t *val, embed_word vlen)
+static embed_word cmd_frame(embed_u8 *buf, embed_word cap, embed_u16 word, const embed_u8 *val, embed_word vlen)
 {
     embed_word need = 4 + 2 + 2 + vlen + 4;
     if (!buf || cap < need)
@@ -98,11 +98,11 @@ static embed_word cmd_frame(uint8_t *buf, embed_word cap, uint16_t word, const u
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = CMD_HDR, .bytes = 4u);
-    uint16_t dl = (uint16_t)(2 + vlen);
-    buf[4] = (uint8_t)(dl & 0xFF);
-    buf[5] = (uint8_t)(dl >> 8);
-    buf[6] = (uint8_t)(word & 0xFF);
-    buf[7] = (uint8_t)(word >> 8);
+    embed_u16 dl = (embed_u16)(2 + vlen);
+    buf[4] = (embed_u8)(dl & 0xFF);
+    buf[5] = (embed_u8)(dl >> 8);
+    buf[6] = (embed_u8)(word & 0xFF);
+    buf[7] = (embed_u8)(word >> 8);
     if (vlen)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + 8, .src = val, .bytes = vlen);
@@ -117,7 +117,7 @@ static embed_word cmd_frame(uint8_t *buf, embed_word cap, uint16_t word, const u
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_LD2410_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_LD2410_BORROW persistent bytes
 } Ld2410OwnCtx;
 static Ld2410OwnCtx s_own;
 
@@ -126,29 +126,29 @@ PROTOCORE_POOL_STORAGE(ld2410_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_LD
 LocusCarcerum(ld2410_span_site, MMGR_MINIMUM_SECURITY(ld2410_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_ld2410_span(void)
+embed_u8 *protocore_ld2410_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&ld2410_span_site.ld2410_span_cells, PROTOCORE_LD2410_BORROW);
+            (embed_u8 *)protocore_plain_persist_from(&ld2410_span_site.ld2410_span_cells, PROTOCORE_LD2410_BORROW);
     }
     return s_own.span;
 }
 
 // The entries that this file calls before their definitions.
-static void ld2410_cmd_config_enable(const uint8_t *work);
-static void ld2410_cmd_config_end(const uint8_t *work);
-static void ld2410_cmd_engineering(const uint8_t *work);
-static void ld2410_cmd_restart(const uint8_t *work);
-static void ld2410_parse_report(const uint8_t *work);
-static void ld2410_stream_push(const uint8_t *work);
-static void ld2410_stream_reset(const uint8_t *work);
+static void ld2410_cmd_config_enable(const embed_u8 *work);
+static void ld2410_cmd_config_end(const embed_u8 *work);
+static void ld2410_cmd_engineering(const embed_u8 *work);
+static void ld2410_cmd_restart(const embed_u8 *work);
+static void ld2410_parse_report(const embed_u8 *work);
+static void ld2410_stream_push(const embed_u8 *work);
+static void ld2410_stream_reset(const embed_u8 *work);
 
-static void ld2410_parse_report(const uint8_t *work)
+static void ld2410_parse_report(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *f = Ld2410.parse_report_args.frame;
+    const embed_u8 *f = Ld2410.parse_report_args.frame;
     embed_word len = Ld2410.parse_report_args.len;
     Ld2410Report *out = Ld2410.parse_report_args.out;
 
@@ -162,7 +162,7 @@ static void ld2410_parse_report(const uint8_t *work)
         Ld2410.ok = EMBED_FALSE;
         return;
     }
-    uint16_t dl = rd16(f + 4);
+    embed_u16 dl = rd16(f + 4);
     if ((embed_word)(6 + dl + 4) != len)
     {
         Ld2410.ok = EMBED_FALSE;
@@ -174,7 +174,7 @@ static void ld2410_parse_report(const uint8_t *work)
         return;
     }
 
-    const uint8_t *p = f + 6;
+    const embed_u8 *p = f + 6;
     Ld2410Report r;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &r, .val = 0, .bytes = sizeof(r));
     if (p[0] == 0x02)
@@ -236,7 +236,7 @@ static void ld2410_parse_report(const uint8_t *work)
     Ld2410.ok = EMBED_TRUE;
 }
 
-static void ld2410_stream_reset(const uint8_t *work)
+static void ld2410_stream_reset(const embed_u8 *work)
 {
     (void)work;
     Ld2410Stream *s = Ld2410.stream_reset_args.s;
@@ -247,11 +247,11 @@ static void ld2410_stream_reset(const uint8_t *work)
     s->phase = 0;
 }
 
-static void ld2410_stream_push(const uint8_t *work)
+static void ld2410_stream_push(const embed_u8 *work)
 {
     (void)work;
     Ld2410Stream *s = Ld2410.stream_push_args.s;
-    uint8_t b = Ld2410.stream_push_args.byte;
+    embed_u8 b = Ld2410.stream_push_args.byte;
     Ld2410Report *out = Ld2410.stream_push_args.out;
 
     switch (s->phase)
@@ -268,7 +268,7 @@ static void ld2410_stream_push(const uint8_t *work)
         }
         else
         {
-            s->hdr_match = (uint8_t)(b == HDR[0]); // Explicit cast narrows the 0 or 1 of the compare to the count
+            s->hdr_match = (embed_u8)(b == HDR[0]); // Explicit cast narrows the 0 or 1 of the compare to the count
             if (s->hdr_match)
             {
                 s->buf[0] = b;
@@ -280,8 +280,8 @@ static void ld2410_stream_push(const uint8_t *work)
         s->buf[s->pos++] = b;
         if (s->pos == 6)
         {
-            // Widen before the compare: 6 + 0xFFFF + 4 wraps a uint16_t, and the guard then fails.
-            uint32_t total = 6u + (uint32_t)rd16(s->buf + 4) + 4u;
+            // Widen before the compare: 6 + 0xFFFF + 4 wraps a embed_u16, and the guard then fails.
+            embed_u32 total = 6u + (embed_u32)rd16(s->buf + 4) + 4u;
             if (total > LD2410_FRAME_MAX)
             {
                 Ld2410.stream_reset_args.s = s;
@@ -289,7 +289,7 @@ static void ld2410_stream_push(const uint8_t *work)
                 Ld2410.ok = EMBED_FALSE;
                 return;
             }
-            s->total = (uint16_t)total;
+            s->total = (embed_u16)total;
             s->phase = 2;
         }
         Ld2410.ok = EMBED_FALSE;
@@ -302,7 +302,7 @@ static void ld2410_stream_push(const uint8_t *work)
             Ld2410.parse_report_args.len = s->total;
             Ld2410.parse_report_args.out = out;
             ld2410_parse_report(work);
-            Ld2410.parse_report_args.out = NULL;
+            Ld2410.parse_report_args.out = EMBED_NULL;
             embed_bool ok = Ld2410.ok;
             Ld2410.stream_reset_args.s = s;
             ld2410_stream_reset(work);
@@ -314,7 +314,7 @@ static void ld2410_stream_push(const uint8_t *work)
     }
 }
 
-static void ld2410_present(const uint8_t *work)
+static void ld2410_present(const embed_u8 *work)
 {
     (void)work;
     const Ld2410Report *r = Ld2410.present_args.r;
@@ -322,7 +322,7 @@ static void ld2410_present(const uint8_t *work)
     Ld2410.ok = r && r->state != LD2410_STATE_NONE;
 }
 
-static void ld2410_distance_cm(const uint8_t *work)
+static void ld2410_distance_cm(const embed_u8 *work)
 {
     (void)work;
     const Ld2410Report *r = Ld2410.distance_cm_args.r;
@@ -345,57 +345,57 @@ static void ld2410_distance_cm(const uint8_t *work)
     Ld2410.cm = 0;
 }
 
-static void ld2410_cmd_config_enable(const uint8_t *work)
+static void ld2410_cmd_config_enable(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = Ld2410.cmd_config_enable_args.buf;
+    embed_u8 *buf = Ld2410.cmd_config_enable_args.buf;
     embed_word cap = Ld2410.cmd_config_enable_args.cap;
 
-    static const uint8_t v[2] = {0x01, 0x00}; // value 0x0001
+    static const embed_u8 v[2] = {0x01, 0x00}; // value 0x0001
     Ld2410.n = cmd_frame(buf, cap, 0x00FF, v, 2);
 }
-static void ld2410_cmd_config_end(const uint8_t *work)
+static void ld2410_cmd_config_end(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = Ld2410.cmd_config_end_args.buf;
+    embed_u8 *buf = Ld2410.cmd_config_end_args.buf;
     embed_word cap = Ld2410.cmd_config_end_args.cap;
 
-    Ld2410.n = cmd_frame(buf, cap, 0x00FE, NULL, 0);
+    Ld2410.n = cmd_frame(buf, cap, 0x00FE, EMBED_NULL, 0);
 }
-static void ld2410_cmd_engineering(const uint8_t *work)
+static void ld2410_cmd_engineering(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = Ld2410.cmd_engineering_args.buf;
+    embed_u8 *buf = Ld2410.cmd_engineering_args.buf;
     embed_word cap = Ld2410.cmd_engineering_args.cap;
     embed_bool on = Ld2410.cmd_engineering_args.on;
 
-    uint16_t word = 0x0063; // close engineering mode
+    embed_u16 word = 0x0063; // close engineering mode
     if (on)
     {
         word = 0x0062; // open engineering mode
     }
-    Ld2410.n = cmd_frame(buf, cap, word, NULL, 0);
+    Ld2410.n = cmd_frame(buf, cap, word, EMBED_NULL, 0);
 }
-static void ld2410_cmd_restart(const uint8_t *work)
+static void ld2410_cmd_restart(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = Ld2410.cmd_restart_args.buf;
+    embed_u8 *buf = Ld2410.cmd_restart_args.buf;
     embed_word cap = Ld2410.cmd_restart_args.cap;
 
-    Ld2410.n = cmd_frame(buf, cap, 0x00A3, NULL, 0);
+    Ld2410.n = cmd_frame(buf, cap, 0x00A3, EMBED_NULL, 0);
 }
 
 // --- LD2410B-only ----------------------------------------------------------
-static void ld2410_cmd_bluetooth(const uint8_t *work)
+static void ld2410_cmd_bluetooth(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = Ld2410.cmd_bluetooth_args.buf;
+    embed_u8 *buf = Ld2410.cmd_bluetooth_args.buf;
     embed_word cap = Ld2410.cmd_bluetooth_args.cap;
     embed_bool on = Ld2410.cmd_bluetooth_args.on;
 
-    static const uint8_t BT_ON[2] = {0x01, 0x00};  // value 0x0001: on
-    static const uint8_t BT_OFF[2] = {0x00, 0x00}; // value 0x0000: off
-    const uint8_t *value = BT_OFF;
+    static const embed_u8 BT_ON[2] = {0x01, 0x00};  // value 0x0001: on
+    static const embed_u8 BT_OFF[2] = {0x00, 0x00}; // value 0x0000: off
+    const embed_u8 *value = BT_OFF;
     if (on)
     {
         value = BT_ON;
@@ -403,20 +403,20 @@ static void ld2410_cmd_bluetooth(const uint8_t *work)
     Ld2410.n = cmd_frame(buf, cap, 0x00A4, value, 2);
 }
 
-static void ld2410_cmd_get_mac(const uint8_t *work)
+static void ld2410_cmd_get_mac(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = Ld2410.cmd_get_mac_args.buf;
+    embed_u8 *buf = Ld2410.cmd_get_mac_args.buf;
     embed_word cap = Ld2410.cmd_get_mac_args.cap;
 
-    static const uint8_t v[2] = {0x01, 0x00}; // value 0x0001
+    static const embed_u8 v[2] = {0x01, 0x00}; // value 0x0001
     Ld2410.n = cmd_frame(buf, cap, 0x00A5, v, 2);
 }
 
-static void ld2410_cmd_set_bt_password(const uint8_t *work)
+static void ld2410_cmd_set_bt_password(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = Ld2410.cmd_set_bt_password_args.buf;
+    embed_u8 *buf = Ld2410.cmd_set_bt_password_args.buf;
     embed_word cap = Ld2410.cmd_set_bt_password_args.cap;
     const char *password = Ld2410.cmd_set_bt_password_args.password;
 
@@ -427,14 +427,14 @@ static void ld2410_cmd_set_bt_password(const uint8_t *work)
     }
     // Exactly 6 octets, natural order - the spec's worked example sends "HiLink" as 48 69 4C 69 6E 6B.
     // Explicit cast reads the 6 chars of the password as the octets that go on the wire, with no change of width.
-    Ld2410.n = cmd_frame(buf, cap, 0x00A9, (const uint8_t *)password, 6);
+    Ld2410.n = cmd_frame(buf, cap, 0x00A9, (const embed_u8 *)password, 6);
 }
 
 // --- command-ACK decoding --------------------------------------------------
-static void ld2410_parse_ack(const uint8_t *work)
+static void ld2410_parse_ack(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *f = Ld2410.parse_ack_args.frame;
+    const embed_u8 *f = Ld2410.parse_ack_args.frame;
     embed_word len = Ld2410.parse_ack_args.len;
     Ld2410Ack *out = Ld2410.parse_ack_args.out;
 
@@ -461,10 +461,10 @@ static void ld2410_parse_ack(const uint8_t *work)
         Ld2410.ok = EMBED_FALSE;
         return;
     }
-    out->command = (uint16_t)((uint16_t)f[6] | ((uint16_t)f[7] << 8));
-    out->status = (uint16_t)((uint16_t)f[8] | ((uint16_t)f[9] << 8));
+    out->command = (embed_u16)((embed_u16)f[6] | ((embed_u16)f[7] << 8));
+    out->status = (embed_u16)((embed_u16)f[8] | ((embed_u16)f[9] << 8));
     out->payload_len = dl - 4;
-    out->payload = NULL; // an ACK with no data carries no payload
+    out->payload = EMBED_NULL; // an ACK with no data carries no payload
     if (out->payload_len)
     {
         out->payload = f + 10;
@@ -472,7 +472,7 @@ static void ld2410_parse_ack(const uint8_t *work)
     Ld2410.ok = EMBED_TRUE;
 }
 
-static void ld2410_ack_ok(const uint8_t *work)
+static void ld2410_ack_ok(const embed_u8 *work)
 {
     (void)work;
     const Ld2410Ack *ack = Ld2410.ack_ok_args.ack;
@@ -480,11 +480,11 @@ static void ld2410_ack_ok(const uint8_t *work)
     Ld2410.ok = ack && ack->status == 0;
 }
 
-static void ld2410_ack_mac(const uint8_t *work)
+static void ld2410_ack_mac(const embed_u8 *work)
 {
     (void)work;
     const Ld2410Ack *ack = Ld2410.ack_mac_args.ack;
-    uint8_t *mac = Ld2410.ack_mac_args.mac;
+    embed_u8 *mac = Ld2410.ack_mac_args.mac;
 
     if (!ack || !mac || ack->command != 0x01A5 || ack->status != 0 || ack->payload_len < 6 || !ack->payload)
     {
@@ -501,7 +501,7 @@ static void ld2410_ack_mac(const uint8_t *work)
 
 #if PROTOCORE_HAS_BUS
 
-static void ld2410_begin(uint8_t *work)
+static void ld2410_begin(embed_u8 *work)
 {
     int rx_pin = Ld2410.begin_args.rx_pin;
     int tx_pin = Ld2410.begin_args.tx_pin;
@@ -509,15 +509,15 @@ static void ld2410_begin(uint8_t *work)
     Ld2410.stream_reset_args.s = &LD2410_CTX(work)->stream;
     ld2410_stream_reset(work);
     LD2410_CTX(work)->have = EMBED_FALSE;
-    Ld2410.ok = protocore_uart_begin((uint8_t)PROTOCORE_LD2410_UART, PROTOCORE_LD2410_BAUD, rx_pin, tx_pin);
+    Ld2410.ok = protocore_uart_begin((embed_u8)PROTOCORE_LD2410_UART, PROTOCORE_LD2410_BAUD, rx_pin, tx_pin);
 }
 
-static void ld2410_poll(uint8_t *work)
+static void ld2410_poll(embed_u8 *work)
 {
 
     embed_bool fresh = EMBED_FALSE;
     embed_word n =
-        protocore_uart_read((uint8_t)PROTOCORE_LD2410_UART, LD2410_CTX(work)->rx, sizeof(LD2410_CTX(work)->rx), 0);
+        protocore_uart_read((embed_u8)PROTOCORE_LD2410_UART, LD2410_CTX(work)->rx, sizeof(LD2410_CTX(work)->rx), 0);
     for (embed_word i = 0; i < n; i++)
     {
         Ld2410Report r;
@@ -525,7 +525,7 @@ static void ld2410_poll(uint8_t *work)
         Ld2410.stream_push_args.byte = LD2410_CTX(work)->rx[i];
         Ld2410.stream_push_args.out = &r;
         ld2410_stream_push(work);
-        Ld2410.stream_push_args.out = NULL;
+        Ld2410.stream_push_args.out = EMBED_NULL;
         if (Ld2410.ok)
         {
             LD2410_CTX(work)->last = r;
@@ -536,9 +536,9 @@ static void ld2410_poll(uint8_t *work)
     Ld2410.ok = fresh;
 }
 
-static void ld2410_last(uint8_t *work)
+static void ld2410_last(embed_u8 *work)
 {
-    Ld2410.report = NULL; // no report yet
+    Ld2410.report = EMBED_NULL; // no report yet
     if (LD2410_CTX(work)->have)
     {
         Ld2410.report = &LD2410_CTX(work)->last;
@@ -550,12 +550,12 @@ static void ld2410_last(uint8_t *work)
 // The widest frame of these sequences is 14 octets: header 4, length 2, word 2, value 2 and footer 4. The assert
 // holds the buffer above that. Thus each build gives a length above 0.
 EMBED_STATIC_ASSERT(LD2410_CMD_MAX >= 14u, "the LD2410 command buffer must hold a frame with a 2-octet value");
-static embed_bool send_cmd(uint8_t *work, embed_word n)
+static embed_bool send_cmd(embed_u8 *work, embed_word n)
 {
-    return protocore_uart_write((uint8_t)PROTOCORE_LD2410_UART, LD2410_CTX(work)->cmd, n);
+    return protocore_uart_write((embed_u8)PROTOCORE_LD2410_UART, LD2410_CTX(work)->cmd, n);
 }
 
-static void ld2410_set_engineering(uint8_t *work)
+static void ld2410_set_engineering(embed_u8 *work)
 {
     embed_bool on = Ld2410.set_engineering_args.on;
 
@@ -575,7 +575,7 @@ static void ld2410_set_engineering(uint8_t *work)
     Ld2410.ok = ok;
 }
 
-static void ld2410_restart(uint8_t *work)
+static void ld2410_restart(embed_u8 *work)
 {
 
     Ld2410.cmd_config_enable_args.buf = LD2410_CTX(work)->cmd;
@@ -598,7 +598,7 @@ static void ld2410_restart(uint8_t *work)
 // These are the same five entries that the table binds, and not a second API beside it. A build with PROTOCORE_HAS_BUS
 // at 0 compiles this arm, and native_ld2410_nobus is that build.
 
-static void ld2410_begin(uint8_t *work)
+static void ld2410_begin(embed_u8 *work)
 {
     // The stream still resets: the reassembler is pure. Thus a caller that pushes captured bytes at
     // it after begin() gets the same answers here as it does with a radio wired up.
@@ -608,26 +608,26 @@ static void ld2410_begin(uint8_t *work)
     Ld2410.ok = EMBED_FALSE; // no UART is open, and no caller may act as though one is
 }
 
-static void ld2410_poll(uint8_t *work)
+static void ld2410_poll(embed_u8 *work)
 {
     (void)work;
     Ld2410.ok = EMBED_FALSE; // nothing to read from
 }
 
-static void ld2410_last(uint8_t *work)
+static void ld2410_last(embed_u8 *work)
 {
     // Only a poll of the UART keeps a report, and this arm has no UART. Thus there is never a last report.
     (void)work;
-    Ld2410.report = NULL;
+    Ld2410.report = EMBED_NULL;
 }
 
-static void ld2410_set_engineering(uint8_t *work)
+static void ld2410_set_engineering(embed_u8 *work)
 {
     (void)work;
     Ld2410.ok = EMBED_FALSE; // the three config frames build fine; there is nowhere to send them
 }
 
-static void ld2410_restart(uint8_t *work)
+static void ld2410_restart(embed_u8 *work)
 {
     (void)work;
     Ld2410.ok = EMBED_FALSE;

@@ -17,19 +17,19 @@
 
 EMBED_BEGIN_DECLS
 
-static embed_bool hexval(char c, uint8_t *v)
+static embed_bool hexval(char c, embed_u8 *v)
 {
     if (c >= '0' && c <= '9')
     {
-        *v = (uint8_t)(c - '0');
+        *v = (embed_u8)(c - '0');
     }
     else if (c >= 'a' && c <= 'f')
     {
-        *v = (uint8_t)(c - 'a' + 10);
+        *v = (embed_u8)(c - 'a' + 10);
     }
     else if (c >= 'A' && c <= 'F')
     {
-        *v = (uint8_t)(c - 'A' + 10);
+        *v = (embed_u8)(c - 'A' + 10);
     }
     else
     {
@@ -48,16 +48,16 @@ static const char *skip_ws(const char *p)
 }
 
 // Parse a "0x...." hex literal at p; on success write *out and return the char after the last digit.
-static const char *parse_hex(const char *p, uint32_t *out)
+static const char *parse_hex(const char *p, embed_u32 *out)
 {
     if (p[0] != '0' || (p[1] != 'x' && p[1] != 'X'))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     p += 2;
-    uint32_t v = 0;
+    embed_u32 v = 0;
     int n = 0;
-    uint8_t d = 0;
+    embed_u8 d = 0;
     while (hexval(*p, &d) && n < 8)
     {
         v = (v << 4) | d;
@@ -66,7 +66,7 @@ static const char *parse_hex(const char *p, uint32_t *out)
     }
     if (n == 0)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     *out = v;
     return p;
@@ -92,7 +92,7 @@ static embed_word put_json_str(char *out, embed_word cap, embed_word at, const c
 }
 
 // Emit a 32-bit value as a JSON string literal "0x........".
-static embed_word put_hex32(char *out, embed_word cap, embed_word at, uint32_t v)
+static embed_word put_hex32(char *out, embed_word cap, embed_word at, embed_u32 v)
 {
     char t[13] = "\"0x00000000\"";
     for (int i = 0; i < 8; i++)
@@ -197,7 +197,7 @@ static void parse_excvaddr(const char *text, ExcInfo *out)
     {
         return;
     }
-    uint32_t v = 0;
+    embed_u32 v = 0;
     if (parse_hex(skip_ws(colon + 1), &v))
     {
         out->excvaddr = v;
@@ -225,7 +225,7 @@ static void parse_pc(const char *text, ExcInfo *out)
     {
         return;
     }
-    uint32_t v = 0;
+    embed_u32 v = 0;
     if (parse_hex(skip_ws(colon + 1), &v))
     {
         out->pc = v;
@@ -246,11 +246,11 @@ static void parse_backtrace(const char *text, ExcInfo *out)
     while (out->frame_count < PROTOCORE_EXC_MAX_FRAMES)
     {
         p = skip_ws(p);
-        uint32_t pc = 0;
-        uint32_t sp = 0;
+        embed_u32 pc = 0;
+        embed_u32 sp = 0;
         // A frame is two hex words with a colon between them. The walk stops at the first text of another form.
         const char *q = parse_hex(p, &pc);
-        const char *r = (q && *q == ':') ? parse_hex(q + 1, &sp) : NULL;
+        const char *r = (q && *q == ':') ? parse_hex(q + 1, &sp) : EMBED_NULL;
         if (!r)
         {
             break;
@@ -262,7 +262,7 @@ static void parse_backtrace(const char *text, ExcInfo *out)
     }
 }
 
-void protocore_exc_parse(const uint8_t *work)
+void protocore_exc_parse(const embed_u8 *work)
 {
     (void)work;
     const char *text = ExcV.parse_args.text;
@@ -294,7 +294,7 @@ void protocore_exc_parse(const uint8_t *work)
     ExcV.ok = out->cause[0] != '\0' || out->pc != 0 || out->frame_count > 0;
 }
 
-void protocore_exc_json(const uint8_t *work)
+void protocore_exc_json(const embed_u8 *work)
 {
     (void)work;
     const ExcInfo *info = ExcV.parse_args.info;
@@ -351,11 +351,11 @@ void protocore_exc_json(const uint8_t *work)
 #if PROTOCORE_HAS_VENDOR_COREDUMP
 // The image half lives in exc_coredump.c, the arm that has one to read. It is bound here so the
 // whole surface is one initializer and not a runtime install with an order to get wrong.
-void protocore_exc_present(const uint8_t *work);
-void protocore_exc_summary(const uint8_t *work);
-void protocore_exc_read(const uint8_t *work);
-void protocore_exc_save(const uint8_t *work);
-void protocore_exc_erase(const uint8_t *work);
+void protocore_exc_present(const embed_u8 *work);
+void protocore_exc_summary(const embed_u8 *work);
+void protocore_exc_read(const embed_u8 *work);
+void protocore_exc_save(const embed_u8 *work);
+void protocore_exc_erase(const embed_u8 *work);
 #endif
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.

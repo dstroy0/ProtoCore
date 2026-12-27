@@ -10,7 +10,7 @@
 
 #include <unity.h>
 
-static uint8_t mnt_work[16]; // the borrow an entry takes; Mnt never reads it
+static embed_u8 mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
 static int s_root;
 
@@ -381,8 +381,8 @@ void test_file_full_is_bounded()
     Fs.open(protocore_filesystem_span());
     int h = Fs.i32;
     TEST_ASSERT_TRUE(h >= 0);
-    static uint8_t chunk[256];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk), .val = (uint8_t)('x'), .bytes = (sizeof(chunk)));
+    static embed_u8 chunk[256];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk), .val = (embed_u8)('x'), .bytes = (sizeof(chunk)));
     embed_word written = 0;
     for (int i = 0; i < 100; i++)
     {
@@ -405,7 +405,7 @@ void test_file_full_is_bounded()
     Fs.path.name = "";
     Fs.size(protocore_filesystem_span());
     TEST_ASSERT_EQUAL_INT32((long)PROTOCORE_MNT_RAM_FILE_SIZE, Fs.len);
-    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_MNT_RAM_FILE_SIZE, (uint32_t)written);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_MNT_RAM_FILE_SIZE, (embed_u32)written);
 }
 
 void test_file_pool_exhaustion()
@@ -415,8 +415,8 @@ void test_file_pool_exhaustion()
     {
         ((int)EMBED_CALL(
             numer.build, NumerosCfg, .out = (char *)(name), .cap = (embed_word)(sizeof(name)),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/f") - 1u), "/f"}, MMGR_I64, MMGR_END},
-            .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("/f") - 1u), "/f"}, MMGR_I64, MMGR_END},
+            .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
         Fs.path.root = s_root;
         Fs.path.dir = name;
         Fs.path.name = "";
@@ -472,7 +472,7 @@ void test_handle_pool_exhaustion()
 
 void test_unmounted_fails_closed()
 {
-    MntV.args.backend = NULL;
+    MntV.args.backend = EMBED_NULL;
     Mnt.mount(mnt_work);
     Fs.path.root = s_root;
     Fs.path.dir = "/a";
@@ -505,10 +505,10 @@ void test_ram_guard_subconditions()
     MntV.args.backend = mnt_ram_backend;
     Mnt.mount(mnt_work);
     MntRam.format(mnt_work);
-    uint8_t b[8] = {0};
+    embed_u8 b[8] = {0};
 
     Fs.path.root = s_root;
-    Fs.path.dir = NULL;
+    Fs.path.dir = EMBED_NULL;
     Fs.path.name = "";
     Fs.io.mode = PROTOCORE_MNT_WRITE;
     Fs.open(protocore_filesystem_span());
@@ -550,9 +550,9 @@ void test_ram_guard_subconditions()
 
 void test_unmounted_all_entry_points()
 {
-    MntV.args.backend = NULL;
+    MntV.args.backend = EMBED_NULL;
     Mnt.mount(mnt_work);
-    uint8_t b[8] = {0};
+    embed_u8 b[8] = {0};
     Fs.io.handle = 0;
     Fs.io.buf = b;
     Fs.io.n = sizeof(b);
@@ -598,7 +598,7 @@ void test_unmounted_all_entry_points()
 
 void test_handle_validity_edges()
 {
-    uint8_t b[8] = {0};
+    embed_u8 b[8] = {0};
     Fs.io.handle = -1;
     Fs.io.buf = b;
     Fs.io.n = sizeof(b);
@@ -687,10 +687,10 @@ void test_rename_argument_guards()
     Fs.write_file(protocore_filesystem_span());
     TEST_ASSERT_TRUE(Fs.ok);
     char longname[PROTOCORE_MNT_NAME_MAX + 8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longname), .val = (uint8_t)('a'), .bytes = (sizeof(longname) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longname), .val = (embed_u8)('a'), .bytes = (sizeof(longname) - 1));
     longname[sizeof(longname) - 1] = '\0';
     Fs.path.root = s_root;
-    Fs.path.dir = NULL;
+    Fs.path.dir = EMBED_NULL;
     Fs.path.name = "";
     Fs.dest.dir = "/r2";
     Fs.dest.name = "";
@@ -699,7 +699,7 @@ void test_rename_argument_guards()
     Fs.path.root = s_root;
     Fs.path.dir = "/r1";
     Fs.path.name = "";
-    Fs.dest.dir = NULL;
+    Fs.dest.dir = EMBED_NULL;
     Fs.dest.name = "";
     Fs.rename(protocore_filesystem_span());
     TEST_ASSERT_FALSE(Fs.ok);
@@ -817,8 +817,8 @@ void test_read_file_handle_exhaustion()
 
 void test_write_file_larger_than_capacity()
 {
-    static uint8_t big[PROTOCORE_MNT_RAM_FILE_SIZE + 16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('z'), .bytes = (sizeof(big)));
+    static embed_u8 big[PROTOCORE_MNT_RAM_FILE_SIZE + 16];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('z'), .bytes = (sizeof(big)));
     Fs.path.root = s_root;
     Fs.path.dir = "/cap";
     Fs.path.name = "";
@@ -873,7 +873,7 @@ static embed_bool stall_rename(const char *from, const char *to)
     (void)to;
     return EMBED_TRUE;
 }
-static embed_bool stall_seek(int handle, uint64_t off)
+static embed_bool stall_seek(int handle, embed_u64 off)
 {
     (void)handle;
     (void)off;
@@ -1244,7 +1244,7 @@ void test_unbound_root_fails_closed()
 
 void test_null_store_is_intentional_and_says_so()
 {
-    MntV.args.backend = NULL;
+    MntV.args.backend = EMBED_NULL;
     Mnt.mount(mnt_work);
     Fs.clear(protocore_filesystem_span());
 
@@ -1331,8 +1331,8 @@ void test_status_separates_the_reasons()
     TEST_ASSERT_EQUAL_UINT32(0u, Fs.bits & PROTOCORE_FS_BAD_ROOT);
 
     Fs.clear(protocore_filesystem_span());
-    static uint8_t big[PROTOCORE_MNT_RAM_FILE_SIZE + 16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('z'), .bytes = (sizeof(big)));
+    static embed_u8 big[PROTOCORE_MNT_RAM_FILE_SIZE + 16];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('z'), .bytes = (sizeof(big)));
     Fs.path.root = s_root;
     Fs.path.dir = "/toobig";
     Fs.path.name = "";
@@ -1436,8 +1436,8 @@ void test_a_directory_rename_past_the_name_bound_changes_nothing()
 
 // The RAM store, with one call that fails: the call number s_fault_at, counted from 1. 0 fails none.
 static const protocore_mnt_backend *s_ram;
-static uint32_t s_fault_at;
-static uint32_t s_calls;
+static embed_u32 s_fault_at;
+static embed_u32 s_calls;
 
 static embed_bool faults(void)
 {
@@ -1484,7 +1484,7 @@ static int faulty_opendir(const char *path)
 static protocore_mnt_backend s_faulty;
 
 // Mounts the store that fails at its call @p at, from now on.
-static void mount_faulty(uint32_t at)
+static void mount_faulty(embed_u32 at)
 {
     s_ram = MntRam.backend(mnt_work);
     s_faulty = *s_ram;
@@ -1549,10 +1549,10 @@ static void make_tree(void)
 // Each call of the store can fail. A tree remove, a tree copy and a whole write then report a failure, for each call.
 void test_each_fault_of_the_store_fails_the_operation(void)
 {
-    for (uint32_t operation = 0u; operation < 3u; operation++)
+    for (embed_u32 operation = 0u; operation < 3u; operation++)
     {
         embed_bool fired = EMBED_TRUE;
-        uint32_t at = 0u;
+        embed_u32 at = 0u;
         while (fired && at < 64u)
         {
             at++;
@@ -1599,7 +1599,7 @@ void test_a_read_whose_open_fails_gives_no_length(void)
     Fs.io.buf = out;
     Fs.io.n = sizeof(out);
     Fs.read_file(protocore_filesystem_span());
-    TEST_ASSERT_EQUAL_INT32(-1, (int32_t)Fs.len);
+    TEST_ASSERT_EQUAL_INT32(-1, (embed_i32)Fs.len);
     mount_ram();
 }
 
@@ -1721,12 +1721,12 @@ void test_a_tree_past_the_bounds_is_refused(void)
 // Each entry that takes a path refuses a traversal with a store, and a good path with no store.
 void test_each_path_entry_refuses_a_bad_path_and_no_store(void)
 {
-    void (*const ENTRY[])(uint8_t *) = {Fs.open, Fs.size,  Fs.exists, Fs.stat,    Fs.remove,    Fs.rename,
-                                        Fs.copy, Fs.mkdir, Fs.rmdir,  Fs.opendir, Fs.read_file, Fs.write_file};
+    void (*const ENTRY[])(embed_u8 *) = {Fs.open, Fs.size,  Fs.exists, Fs.stat,    Fs.remove,    Fs.rename,
+                                         Fs.copy, Fs.mkdir, Fs.rmdir,  Fs.opendir, Fs.read_file, Fs.write_file};
     make_tree();
     for (embed_word i = 0u; i < sizeof(ENTRY) / sizeof(ENTRY[0]); i++)
     {
-        for (uint32_t bad = 0u; bad < 3u; bad++)
+        for (embed_u32 bad = 0u; bad < 3u; bad++)
         {
             protocore_mnt_stat st;
             char out[8];
@@ -1742,7 +1742,7 @@ void test_each_path_entry_refuses_a_bad_path_and_no_store(void)
             {
                 continue; // only these two read the destination
             }
-            MntV.args.backend = (bad == 2u) ? NULL : MntRam.backend(mnt_work);
+            MntV.args.backend = (bad == 2u) ? EMBED_NULL : MntRam.backend(mnt_work);
             Mnt.mount(mnt_work);
             Fs.ok = EMBED_FALSE;
             Fs.i32 = -1;
@@ -1750,7 +1750,7 @@ void test_each_path_entry_refuses_a_bad_path_and_no_store(void)
             ENTRY[i](protocore_filesystem_span());
             TEST_ASSERT_FALSE(Fs.ok);
             TEST_ASSERT_EQUAL_INT(-1, Fs.i32);
-            TEST_ASSERT_EQUAL_INT32(-1, (int32_t)Fs.len);
+            TEST_ASSERT_EQUAL_INT32(-1, (embed_i32)Fs.len);
         }
     }
     mount_ram();
@@ -1761,8 +1761,8 @@ void test_a_path_with_no_root_or_no_text_is_refused(void)
 {
     static const FsPathArgs BAD[] = {{.root = -1, .dir = "/t", .name = ""},
                                      {.root = PROTOCORE_FS_MAX_ROOTS, .dir = "/t", .name = ""},
-                                     {.root = 0, .dir = NULL, .name = ""},
-                                     {.root = 0, .dir = "/t", .name = NULL}};
+                                     {.root = 0, .dir = EMBED_NULL, .name = ""},
+                                     {.root = 0, .dir = "/t", .name = EMBED_NULL}};
     for (embed_word i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         Fs.path = BAD[i];
@@ -1801,7 +1801,7 @@ static int second_write(int handle, const void *buf, embed_word n)
 {
     return MntRam.backend(mnt_work)->write(second_file(handle), buf, n);
 }
-static embed_bool second_seek(int handle, uint64_t off)
+static embed_bool second_seek(int handle, embed_u64 off)
 {
     return MntRam.backend(mnt_work)->seek(second_file(handle), off);
 }
@@ -1846,7 +1846,7 @@ void test_a_root_has_a_store_of_its_own(void)
     TEST_ASSERT_NOT_EQUAL(mounted, root);
     TEST_ASSERT_EQUAL_INT(root, second_root());
 
-    MntV.args.backend = NULL;
+    MntV.args.backend = EMBED_NULL;
     Mnt.mount(mnt_work);
     Fs.path = (FsPathArgs){.root = mounted, .dir = "/t/f", .name = ""};
     Fs.exists(protocore_filesystem_span());
@@ -1946,7 +1946,7 @@ void test_seek_moves_the_position_of_a_handle(void)
     Fs.io.off = PROTOCORE_MNT_RAM_FILE_SIZE + 1u; // past the end of each file of the store
     Fs.seek(protocore_filesystem_span());
     TEST_ASSERT_FALSE(Fs.ok);
-    MntV.args.backend = NULL;
+    MntV.args.backend = EMBED_NULL;
     Mnt.mount(mnt_work);
     Fs.seek(protocore_filesystem_span());
     TEST_ASSERT_FALSE(Fs.ok);
@@ -1973,7 +1973,7 @@ void test_a_directory_read_ends(void)
     TEST_ASSERT_EQUAL_STRING("g", name);
     Fs.readdir(protocore_filesystem_span());
     TEST_ASSERT_FALSE(Fs.ok);
-    MntV.args.backend = NULL;
+    MntV.args.backend = EMBED_NULL;
     Mnt.mount(mnt_work);
     Fs.readdir(protocore_filesystem_span());
     TEST_ASSERT_FALSE(Fs.ok);
@@ -1984,10 +1984,10 @@ void test_a_directory_read_ends(void)
 // The bind of a root, in a borrow with no root yet.
 void test_a_bind_makes_and_bounds_its_roots(void)
 {
-    static _Alignas(16) uint8_t work[PROTOCORE_FILESYSTEM_BORROW];
+    static _Alignas(16) embed_u8 work[PROTOCORE_FILESYSTEM_BORROW];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = work, .val = 0, .bytes = sizeof(work));
     make_tree();
-    Fs.mount = NULL;
+    Fs.mount = EMBED_NULL;
     Fs.begin(work);
     TEST_ASSERT_EQUAL_INT(0, Fs.i32);
     Fs.mount = "";
@@ -2008,7 +2008,7 @@ void test_a_bind_makes_and_bounds_its_roots(void)
     TEST_ASSERT_EQUAL_INT(-1, Fs.i32);
 
     // A bind with no store still takes a root
-    MntV.args.backend = NULL;
+    MntV.args.backend = EMBED_NULL;
     Mnt.mount(mnt_work);
     for (int root = 2; root < PROTOCORE_FS_MAX_ROOTS; root++)
     {

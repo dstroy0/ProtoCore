@@ -13,7 +13,7 @@
 
 #include <unity.h>
 
-static uint8_t utf8_work[16]; // the borrow an entry takes; Utf8 never reads it
+static embed_u8 utf8_work[16]; // the borrow an entry takes; Utf8 never reads it
 
 void setUp(void)
 {
@@ -24,7 +24,7 @@ void tearDown(void)
 
 static embed_bool ok_of(const void *p, embed_word n)
 {
-    Utf8V.args.s = (const uint8_t *)p;
+    Utf8V.args.s = (const embed_u8 *)p;
     Utf8V.args.n = n;
     Utf8.valid(utf8_work);
     return Utf8V.ok;
@@ -119,7 +119,7 @@ void test_empty_run_is_valid(void)
 }
 
 // The UTF-16LE form of @p text in @p out, with @p cap octets. The result is in Utf8V.
-static void utf16_of(const char *text, uint8_t *out, embed_word cap, embed_bool upper)
+static void utf16_of(const char *text, embed_u8 *out, embed_word cap, embed_bool upper)
 {
     Utf8V.utf16_args.text = text;
     Utf8V.utf16_args.out = out;
@@ -137,7 +137,7 @@ void test_utf16le_has_one_unit_or_a_pair(void)
     {
         const char *text;
         embed_word length;
-        uint8_t units[8];
+        embed_u8 units[8];
     } ROWS[] = {{"", 0u, {0u}},
                 {"Az", 4u, {0x41u, 0x00u, 0x7Au, 0x00u}},
                 {"\xC3\xBC", 2u, {0xFCu, 0x00u}},
@@ -148,17 +148,17 @@ void test_utf16le_has_one_unit_or_a_pair(void)
                 {"\xF4\x8F\xBF\xBF", 4u, {0xFFu, 0xDBu, 0xFFu, 0xDFu}}};
     for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
     {
-        uint8_t out[8] = {0u};
+        embed_u8 out[8] = {0u};
         utf16_of(ROWS[row].text, out, sizeof(out), EMBED_FALSE);
         TEST_ASSERT_TRUE(Utf8V.ok);
         TEST_ASSERT_EQUAL_size_t(ROWS[row].length, Utf8V.n);
         TEST_ASSERT_EQUAL_HEX8_ARRAY(ROWS[row].units, out, sizeof(out));
         // With no place for the result, the call gives the same length
-        utf16_of(ROWS[row].text, NULL, 0u, EMBED_FALSE);
+        utf16_of(ROWS[row].text, EMBED_NULL, 0u, EMBED_FALSE);
         TEST_ASSERT_TRUE(Utf8V.ok);
         TEST_ASSERT_EQUAL_size_t(ROWS[row].length, Utf8V.n);
     }
-    utf16_of(NULL, NULL, 0u, EMBED_FALSE);
+    utf16_of(EMBED_NULL, EMBED_NULL, 0u, EMBED_FALSE);
     TEST_ASSERT_TRUE(Utf8V.ok);
     TEST_ASSERT_EQUAL_size_t(0u, Utf8V.n);
 }
@@ -167,7 +167,7 @@ void test_utf16le_has_one_unit_or_a_pair(void)
 void test_utf16le_gives_the_whole_text_or_none(void)
 {
     static const char *const BAD[] = {"\xFC", "a\x80", "\xC0\xAF", "\xED\xA0\x80", "\xF4\x90\x80\x80", "\xE2\x82"};
-    uint8_t out[6];
+    embed_u8 out[6];
     for (embed_word row = 0u; row < sizeof(BAD) / sizeof(BAD[0]); row++)
     {
         utf16_of(BAD[row], out, sizeof(out), EMBED_FALSE);
@@ -187,13 +187,13 @@ void test_utf16le_gives_the_whole_text_or_none(void)
 // U+03C9 has U+03A9, and U+0451 has U+0401. The simple mapping has none for U+00DF, U+00F7 and U+0149.
 void test_utf16le_gives_capital_letters(void)
 {
-    static const uint8_t WANT[] = {0x41, 0x00, 0x5A, 0x00, 0x7B, 0x00, 0xDC, 0x00, 0x78, 0x01, 0x41, 0x01, 0xA9,
-                                   0x03, 0x01, 0x04, 0xDF, 0x00, 0xF7, 0x00, 0x49, 0x01, 0x41, 0x01, 0xDC, 0x00};
+    static const embed_u8 WANT[] = {0x41, 0x00, 0x5A, 0x00, 0x7B, 0x00, 0xDC, 0x00, 0x78, 0x01, 0x41, 0x01, 0xA9,
+                                    0x03, 0x01, 0x04, 0xDF, 0x00, 0xF7, 0x00, 0x49, 0x01, 0x41, 0x01, 0xDC, 0x00};
     static const char TEXT[] = "az{"
                                "\xC3\xBC\xC3\xBF\xC5\x82\xCF\x89\xD1\x91"
                                "\xC3\x9F\xC3\xB7\xC5\x89"
                                "\xC5\x81\xC3\x9C";
-    uint8_t out[sizeof(WANT)];
+    embed_u8 out[sizeof(WANT)];
     utf16_of(TEXT, out, sizeof(out), EMBED_TRUE);
     TEST_ASSERT_TRUE(Utf8V.ok);
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT), Utf8V.n);

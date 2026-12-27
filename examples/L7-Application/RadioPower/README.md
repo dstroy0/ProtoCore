@@ -89,15 +89,15 @@ void setup()
     Radio.ps_name(protocore_radio_power_span());
     Serial.printf("radio modem-sleep: %s\n", Radio.text);
 
-    on_http("/radio", HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/radio", HTTP_GET, [](embed_u8 id, HttpReq *) {
         char b[48];
         Radio.ps_mode(protocore_radio_power_span());
         Radio.ps.mode = Radio.mode;
         Radio.ps_name(protocore_radio_power_span());
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"modem_sleep\":\"") - 1u), "{\"modem_sleep\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(Radio.text))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"modem_sleep\":\"") - 1u), "{\"modem_sleep\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(Radio.text))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
         send_text(id, 200, "application/json", b);
     });
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

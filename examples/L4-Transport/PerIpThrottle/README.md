@@ -19,8 +19,8 @@ entry first, and not one slot for each possible IP. Thus the defense itself stay
 the flag starts the defense in the accept path:
 
 ```cpp
-on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "per-IP throttled"); });
-begin_http(80, NULL); // per-IP throttle is active automatically when the flag is built in
+on_http("/", HTTP_GET, [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "per-IP throttled"); });
+begin_http(80, EMBED_NULL); // per-IP throttle is active automatically when the flag is built in
 ```
 
 **Adjustment, and use with the global throttle.** Set the values as build flags (cap, window, table size).
@@ -97,8 +97,8 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/", HTTP_GET,
-              [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "per-IP throttled"); });
-    begin_http(80, NULL); // per-IP throttle is active automatically when the flag is built in
+              [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "per-IP throttled"); });
+    begin_http(80, EMBED_NULL); // per-IP throttle is active automatically when the flag is built in
 }
 
 void loop()

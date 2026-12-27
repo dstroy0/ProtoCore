@@ -34,7 +34,7 @@
 #endif
 
 #if PROTOCORE_ENABLE_KEEPALIVE
-uint16_t http_req_count[MAX_CONNS];
+embed_u16 http_req_count[MAX_CONNS];
 #endif
 
 // The own per-connection state of HTTP. All BSS, sized on the whole pool. Thus the HTTP/3 dispatch entry fits.
@@ -47,8 +47,8 @@ uint16_t http_req_count[MAX_CONNS];
  */
 struct HttpConnStorage
 {
-    uint8_t rx[PROTOCORE_HTTP_RX_CHUNK]; ///< one piece of the receive ring of a connection, for the parser
-    void (*poll)(uint8_t slot);          ///< the per-connection pump that the application installed
+    embed_u8 rx[PROTOCORE_HTTP_RX_CHUNK]; ///< one piece of the receive ring of a connection, for the parser
+    void (*poll)(embed_u8 slot);          ///< the per-connection pump that the application installed
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
@@ -62,7 +62,7 @@ EMBED_STATIC_ASSERT(HTTP_CONN_OFF_CTX + sizeof(struct HttpConnStorage) <= PROTOC
 // The region, at its offset in the caller's borrow.
 #define HTTP_CONN_CTX(w)                                                                                               \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct HttpConnStorage *)(const void *)((w) + HTTP_CONN_OFF_CTX),                      \
+        const embed_u8 *: (const struct HttpConnStorage *)(const void *)((w) + HTTP_CONN_OFF_CTX),                     \
         default: (struct HttpConnStorage *)(void *)((w) + HTTP_CONN_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -71,7 +71,7 @@ EMBED_STATIC_ASSERT(HTTP_CONN_OFF_CTX + sizeof(struct HttpConnStorage) <= PROTOC
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_HTTP_CONN_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_HTTP_CONN_BORROW persistent bytes
 } HttpConnOwnCtx;
 static HttpConnOwnCtx s_own;
 
@@ -80,17 +80,17 @@ PROTOCORE_POOL_STORAGE(http_conn_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE
 LocusCarcerum(http_conn_span_site, MMGR_MINIMUM_SECURITY(http_conn_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_http_conn_span(void)
+embed_u8 *protocore_http_conn_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&http_conn_span_site.http_conn_span_cells,
-                                                             PROTOCORE_HTTP_CONN_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&http_conn_span_site.http_conn_span_cells,
+                                                              PROTOCORE_HTTP_CONN_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_http_conn_reset(const uint8_t *work)
+void protocore_http_conn_reset(const embed_u8 *work)
 {
     (void)work;
     if (HttpConnV.slot >= MAX_CONNS)
@@ -109,7 +109,7 @@ void protocore_http_conn_reset(const uint8_t *work)
 // full), and no close event fires. Thus a pool entry that a new connection uses must not keep a stale binding. A stale
 // sse binding is the DoS. http_poll_slot() finds a stream on the entry, and skips HTTP dispatch. Each later connection
 // on that entry then stops.
-static inline void http_release_upgrade_bindings(uint8_t slot_id)
+static inline void http_release_upgrade_bindings(embed_u8 slot_id)
 {
 #if !PROTOCORE_ENABLE_WEBSOCKET && !PROTOCORE_ENABLE_SSE
     (void)slot_id; // a build with neither upgrade has no binding to release
@@ -126,7 +126,7 @@ static inline void http_release_upgrade_bindings(uint8_t slot_id)
 #endif
 }
 
-void protocore_http_conn_conn_open(const uint8_t *work)
+void protocore_http_conn_conn_open(const embed_u8 *work)
 {
     if (HttpConnV.slot >= MAX_CONNS)
     {
@@ -149,7 +149,7 @@ static embed_bool parse_ended(const HttpReq *req)
 // The parser walks the bytes that the ring has at the start, one piece at a time. Check the terminal state before the
 // parser takes a byte. Thus a pipelined next request stays where it is. The ack_consumed of the worker opens the window
 // again.
-void protocore_http_conn_parse(uint8_t *work)
+void protocore_http_conn_parse(embed_u8 *work)
 {
     if (HttpConnV.slot >= MAX_CONNS)
     {
@@ -169,7 +169,7 @@ void protocore_http_conn_parse(uint8_t *work)
     }
 #endif
 
-    const uint8_t slot = HttpConnV.slot;
+    const embed_u8 slot = HttpConnV.slot;
     HttpReq *const req = &http_pool[slot];
 
     // Peeked, and not read. A pipelined client sends the next request in the same segment as this one (RFC 9112 sec
@@ -219,7 +219,7 @@ void protocore_http_conn_parse(uint8_t *work)
 // End a TLS connection that failed. ConnPool.close owns the whole close: it sends the fatal alert (RFC 8446 sec 6.2),
 // frees the TLS context, sends the FIN and frees the pool entry. An RST lets the stack of the peer throw the alert
 // away.
-static void tls_end(uint8_t slot)
+static void tls_end(embed_u8 slot)
 {
     ConnPoolV.slot = slot;
     ConnPool.close(protocore_conn_pool_span());
@@ -230,7 +230,7 @@ static void tls_end(uint8_t slot)
 // Pump a TLS connection. Drive the handshake to its end, then decrypt each application data byte directly into the HTTP
 // parser. That is the same byte-by-byte feed as the plaintext path. The rx ring now holds ciphertext, and the BIO takes
 // it.
-static void tls_data(uint8_t slot)
+static void tls_data(embed_u8 slot)
 {
     if (!protocore_tls_established(slot))
     {
@@ -285,7 +285,7 @@ static void tls_data(uint8_t slot)
     }
 #endif
 
-    uint8_t buf[256];
+    embed_u8 buf[256];
     int n;
     while ((n = protocore_tls_read(slot, buf, sizeof(buf))) > 0)
     {
@@ -308,7 +308,7 @@ static void tls_data(uint8_t slot)
 
 // The data/close paths branch on TLS, because the rx ring of a TLS connection holds ciphertext, decrypted into the
 // parser. Accept maps directly.
-static void http_evt_accept(uint8_t slot)
+static void http_evt_accept(embed_u8 slot)
 {
     HttpConnV.slot = slot;
     protocore_http_conn_conn_open(
@@ -316,10 +316,10 @@ static void http_evt_accept(uint8_t slot)
 #if PROTOCORE_ENABLE_HTTP2
     http_h2[slot] = 0; // a new connection on an entry must run the post-handshake ALPN check again
     http_h2_checked[slot] = 0;
-    http_resp_sink[slot] = NULL; // back to the HTTP/1.1 builder until ALPN says otherwise
+    http_resp_sink[slot] = EMBED_NULL; // back to the HTTP/1.1 builder until ALPN says otherwise
 #endif
 }
-static void http_evt_data(uint8_t slot)
+static void http_evt_data(embed_u8 slot)
 {
 #if PROTOCORE_ENABLE_TLS
     ConnPoolV.slot = slot;
@@ -333,7 +333,7 @@ static void http_evt_data(uint8_t slot)
     HttpConnV.slot = slot;
     protocore_http_conn_parse(protocore_http_conn_span()); // a no-op after a WebSocket upgrade (see parse)
 }
-static void http_evt_close(uint8_t slot)
+static void http_evt_close(embed_u8 slot)
 {
 #if PROTOCORE_ENABLE_TLS
     ConnPoolV.slot = slot;
@@ -351,7 +351,7 @@ static void http_evt_close(uint8_t slot)
 // installs it through set_poll at begin(). The trampoline lets the ProtoHandler stay a plain static const, while the
 // real pump is in the application TU. It is the on_poll analog of the http_resp_sink TX seam. Before the install (for
 // example, the native harness before begin()), it is a no-op.
-static void http_evt_poll(uint8_t slot)
+static void http_evt_poll(embed_u8 slot)
 {
     if (HTTP_CONN_CTX(protocore_http_conn_span())->poll)
     {
@@ -359,7 +359,7 @@ static void http_evt_poll(uint8_t slot)
     }
 }
 
-void protocore_http_conn_set_poll(uint8_t *work)
+void protocore_http_conn_set_poll(embed_u8 *work)
 {
     HTTP_CONN_CTX(work)->poll = HttpConnV.poll;
 }
@@ -369,7 +369,7 @@ void protocore_http_conn_set_poll(uint8_t *work)
 static const ProtoHandler s_http_handler = {
     .on_accept = http_evt_accept, .on_data = http_evt_data, .on_close = http_evt_close, .on_poll = http_evt_poll};
 
-void protocore_http_conn_proto_handler(const uint8_t *work)
+void protocore_http_conn_proto_handler(const embed_u8 *work)
 {
     (void)work;
     HttpConnV.handler = &s_http_handler;
@@ -379,11 +379,11 @@ void protocore_http_conn_proto_handler(const uint8_t *work)
 // Case-insensitive search for @p token as a comma/space-delimited element of a
 // Connection header value (e.g. "keep-alive" in "Keep-Alive, Upgrade"). Shared by
 // keep-alive evaluation and the WebSocket Upgrade-token check.
-void protocore_http_conn_has_token(uint8_t *work)
+void protocore_http_conn_has_token(embed_u8 *work)
 {
     (void)work;
     HttpConnV.ok = EMBED_FALSE;
-    if (HttpConnV.hdr_args.hdr == NULL)
+    if (HttpConnV.hdr_args.hdr == EMBED_NULL)
     {
         return;
     }
@@ -424,7 +424,7 @@ void protocore_http_conn_has_token(uint8_t *work)
 #endif // PROTOCORE_ENABLE_KEEPALIVE || PROTOCORE_ENABLE_WEBSOCKET
 
 #if PROTOCORE_ENABLE_KEEPALIVE
-void protocore_http_conn_keepalive_eval(uint8_t *work)
+void protocore_http_conn_keepalive_eval(embed_u8 *work)
 {
     HttpConnV.ok = EMBED_FALSE;
     HttpReq *req = &http_pool[HttpConnV.slot];

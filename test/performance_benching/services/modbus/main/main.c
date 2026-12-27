@@ -21,22 +21,22 @@
 
 void dbench_run(void)
 {
-    uint8_t *w = protocore_modbus_span();
+    embed_u8 *w = protocore_modbus_span();
 
     Modbus.server_init(w);
     for (int i = 0; i < 16; i++)
     {
-        ModbusV.set_holding_reg_args.addr = (uint16_t)i;
-        ModbusV.set_holding_reg_args.value = (uint16_t)(0x1000 + i);
+        ModbusV.set_holding_reg_args.addr = (embed_u16)i;
+        ModbusV.set_holding_reg_args.value = (embed_u16)(0x1000 + i);
         Modbus.set_holding_reg(w);
     }
 
     // Read Holding Registers (FC 0x03), 8 regs from addr 0: MBAP(txn,proto,len,unit) + PDU(fc,addr,qty).
-    static const uint8_t rd8[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x08};
+    static const embed_u8 rd8[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x08};
     // Write Multiple Registers (FC 0x10), 2 regs from addr 0.
-    static const uint8_t wr2[] = {0x00, 0x02, 0x00, 0x00, 0x00, 0x0B, 0x01, 0x10, 0x00,
-                                  0x00, 0x00, 0x02, 0x04, 0xAB, 0xCD, 0xEF, 0x01};
-    static uint8_t resp[260];
+    static const embed_u8 wr2[] = {0x00, 0x02, 0x00, 0x00, 0x00, 0x0B, 0x01, 0x10, 0x00,
+                                   0x00, 0x00, 0x02, 0x04, 0xAB, 0xCD, 0xEF, 0x01};
+    static embed_u8 resp[260];
 
     for (;;)
     {

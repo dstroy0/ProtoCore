@@ -76,15 +76,15 @@ EMBED_BEGIN_DECLS
 /** @brief What the state machine needs out of a parsed ClientHello (pointers alias the input). */
 typedef struct
 {
-    const uint8_t *session_id; ///< legacy_session_id (echoed back in ServerHello)
-    uint8_t session_id_len;
-    uint8_t client_x25519[32]; ///< the client's X25519 key_share (valid iff has_key_share)
+    const embed_u8 *session_id; ///< legacy_session_id (echoed back in ServerHello)
+    embed_u8 session_id_len;
+    embed_u8 client_x25519[32]; ///< the client's X25519 key_share (valid iff has_key_share)
     embed_bool has_key_share;
 #if PROTOCORE_ENABLE_PQC_KEX
-    embed_bool offers_x25519mlkem768;    ///< supported_groups contains X25519MLKEM768
-    embed_bool has_hybrid_share;         ///< key_share carried an X25519MLKEM768 entry
-    const uint8_t *client_mlkem_ek;      ///< the client's ML-KEM-768 encapsulation key (1184 B, aliases input)
-    const uint8_t *client_hybrid_x25519; ///< the X25519 key after that key (32 B, aliases input)
+    embed_bool offers_x25519mlkem768;     ///< supported_groups contains X25519MLKEM768
+    embed_bool has_hybrid_share;          ///< key_share carried an X25519MLKEM768 entry
+    const embed_u8 *client_mlkem_ek;      ///< the client's ML-KEM-768 encapsulation key (1184 B, aliases input)
+    const embed_u8 *client_hybrid_x25519; ///< the X25519 key after that key (32 B, aliases input)
 #endif
     embed_bool offers_tls13;            ///< supported_versions contains 0x0304
     embed_bool offers_aes128gcm_sha256; ///< cipher_suites contains TLS_AES_128_GCM_SHA256
@@ -97,23 +97,23 @@ typedef struct
     embed_bool offers_rpk_server_cert; ///< server_certificate_type (RFC 7250) offered RawPublicKey(2)
 #endif
     embed_bool offers_h3_alpn; ///< ALPN contains "h3"
-    const uint8_t *alpn_list;  ///< the ProtocolNameList body (aliases input), or NULL when absent
+    const embed_u8 *alpn_list; ///< the ProtocolNameList body (aliases input), or EMBED_NULL when absent
     embed_word alpn_list_len;  ///< how many bytes of it there are
-    const uint8_t *quic_tp;    ///< raw quic_transport_parameters extension body (or NULL)
+    const embed_u8 *quic_tp;   ///< raw quic_transport_parameters extension body (or EMBED_NULL)
     embed_word quic_tp_len;
-    const uint8_t *sni; ///< first server_name host_name (or NULL), not NUL-terminated
+    const embed_u8 *sni; ///< first server_name host_name (or EMBED_NULL), not NUL-terminated
     embed_word sni_len;
-    const uint8_t *cookie; ///< cookie extension body echoed after a HelloRetryRequest (or NULL); DTLS §5.1
+    const embed_u8 *cookie; ///< cookie extension body echoed after a HelloRetryRequest (or EMBED_NULL); DTLS §5.1
     embed_word cookie_len;
-    embed_bool has_conn_id; ///< the connection_id extension was present (RFC 9146 / RFC 9147 §9)
-    const uint8_t *conn_id; ///< the CID the client wants the server to use in records sent to it (may be empty)
-    embed_word conn_id_len; ///< length of @c conn_id (0..255; 0 = the client wants a zero-length CID)
+    embed_bool has_conn_id;  ///< the connection_id extension was present (RFC 9146 / RFC 9147 §9)
+    const embed_u8 *conn_id; ///< the CID the client wants the server to use in records sent to it (may be empty)
+    embed_word conn_id_len;  ///< length of @c conn_id (0..255; 0 = the client wants a zero-length CID)
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     embed_bool offers_psk_dhe_ke;   ///< psk_key_exchange_modes (RFC 8446 sec 4.2.9) lists psk_dhe_ke
-    const uint8_t *psk_identity;    ///< the first PskIdentity identity of pre_shared_key, a view into the message
+    const embed_u8 *psk_identity;   ///< the first PskIdentity identity of pre_shared_key, a view into the message
     embed_word psk_identity_length; ///< its length, or 0 when the ClientHello offers no PSK
-    uint32_t psk_obfuscated_age;    ///< the obfuscated_ticket_age of that identity (RFC 8446 sec 4.2.11)
-    const uint8_t *psk_binder;      ///< the first PskBinderEntry, a view into the message
+    embed_u32 psk_obfuscated_age;   ///< the obfuscated_ticket_age of that identity (RFC 8446 sec 4.2.11)
+    const embed_u8 *psk_binder;     ///< the first PskBinderEntry, a view into the message
     embed_word psk_binder_length;   ///< its length
     embed_word psk_binders_offset;  ///< where the binders list starts in the message (RFC 8446 sec 4.2.11.2)
 #endif
@@ -122,24 +122,24 @@ typedef struct
 /** @brief A parsed ServerHello (RFC 8446 sec 4.1.3). Pointer fields alias the input, with no copy. */
 typedef struct
 {
-    const uint8_t *random;     ///< the 32-byte Random (aliases input)
-    const uint8_t *session_id; ///< legacy_session_id_echo (aliases input)
-    uint8_t session_id_len;
-    uint16_t cipher_suite;     ///< the suite the server selected
+    const embed_u8 *random;     ///< the 32-byte Random (aliases input)
+    const embed_u8 *session_id; ///< legacy_session_id_echo (aliases input)
+    embed_u8 session_id_len;
+    embed_u16 cipher_suite;    ///< the suite the server selected
     embed_bool selected_tls13; ///< supported_versions carried the 1.3 code point
     embed_bool is_hrr;         ///< the Random is the fixed HelloRetryRequest value (sec 4.1.3)
     embed_bool has_key_share;  ///< a key_share extension was present
-    uint16_t group;            ///< its NamedGroup: the server's share, or a HelloRetryRequest's selected_group
-    const uint8_t *share;      ///< the server's key_exchange (aliases input); NULL in a HelloRetryRequest
+    embed_u16 group;           ///< its NamedGroup: the server's share, or a HelloRetryRequest's selected_group
+    const embed_u8 *share;     ///< the server's key_exchange (aliases input); EMBED_NULL in a HelloRetryRequest
     embed_word share_len;
-    const uint8_t *cookie; ///< cookie to echo in the retried ClientHello (aliases input), or NULL
+    const embed_u8 *cookie; ///< cookie to echo in the retried ClientHello (aliases input), or EMBED_NULL
     embed_word cookie_len;
-    embed_bool has_conn_id; ///< a connection_id extension was present (RFC 9146 / RFC 9147 §9)
-    const uint8_t *conn_id; ///< the CID to place in records sent to the server (aliases input)
+    embed_bool has_conn_id;  ///< a connection_id extension was present (RFC 9146 / RFC 9147 §9)
+    const embed_u8 *conn_id; ///< the CID to place in records sent to the server (aliases input)
     embed_word conn_id_len;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
-    embed_bool has_psk;             ///< the server selected a PSK (pre_shared_key, RFC 8446 sec 4.2.11)
-    uint16_t psk_selected_identity; ///< the index of that PSK in the identities of the ClientHello
+    embed_bool has_psk;              ///< the server selected a PSK (pre_shared_key, RFC 8446 sec 4.2.11)
+    embed_u16 psk_selected_identity; ///< the index of that PSK in the identities of the ClientHello
 #endif
 } Tls13ServerHello;
 
@@ -166,19 +166,19 @@ typedef enum
 /** @brief A parsed EncryptedExtensions (RFC 8446 sec 4.3.1). The name aliases the input, with no copy. */
 typedef struct
 {
-    const uint8_t *alpn;       ///< the protocol that the server selected (RFC 7301 sec 3.1), or NULL
+    const embed_u8 *alpn;      ///< the protocol that the server selected (RFC 7301 sec 3.1), or EMBED_NULL
     embed_word alpn_len;       ///< its length
     embed_bool raw_public_key; ///< the server selected RawPublicKey for its certificate (RFC 7250)
 } Tls13EncryptedExtensions;
 
 /** @brief The fixed HelloRetryRequest random - SHA-256("HelloRetryRequest"), RFC 8446 §4.1.3. A
  *  ServerHello with this random _is_ a HelloRetryRequest. 32 bytes. */
-extern const uint8_t protocore_tls13_hrr_random[32];
+extern const embed_u8 protocore_tls13_hrr_random[32];
 
 /** @brief What parse_client_hello takes: msg, len, out, dtls. */
 typedef struct
 {
-    const uint8_t *msg;
+    const embed_u8 *msg;
     embed_word len;
     Tls13ClientHello *out;
     embed_bool dtls; ///< true for a DTLS ClientHello (RFC 9147 §5.3), which carries an extra legacy_cookie field ...
@@ -187,7 +187,7 @@ typedef struct
 /** @brief What parse_server_hello takes: msg, len, out, dtls. */
 typedef struct
 {
-    const uint8_t *msg;
+    const embed_u8 *msg;
     embed_word len;
     Tls13ServerHello *out;
     embed_bool dtls; ///< true for DTLS, whose supported_versions selection is 0xFEFC (RFC 9147 §5.3)
@@ -196,7 +196,7 @@ typedef struct
 /** @brief What parse_encrypted_extensions takes: msg, len, out. */
 typedef struct
 {
-    const uint8_t *msg;
+    const embed_u8 *msg;
     embed_word len;
     Tls13EncryptedExtensions *out;
 } Tls13MsgParseEncryptedExtensionsArgs;
@@ -204,29 +204,29 @@ typedef struct
 /** @brief What build_client_hello takes: out, cap, random, ... */
 typedef struct
 {
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
-    const uint8_t *random; ///< 32 bytes.
-    const uint8_t *session_id;
-    uint8_t session_id_len;
-    const uint8_t *share;
+    const embed_u8 *random; ///< 32 bytes.
+    const embed_u8 *session_id;
+    embed_u8 session_id_len;
+    const embed_u8 *share;
     embed_word share_len;
-    uint16_t group;
-    uint16_t suite; ///< the one cipher suite offered, as its IANA code point
+    embed_u16 group;
+    embed_u16 suite; ///< the one cipher suite offered, as its IANA code point
     const char *sni;
     const char *alpn;
-    const uint8_t *cookie;
+    const embed_u8 *cookie;
     embed_word cookie_len;
     embed_bool rpk_server_cert;
     embed_bool dtls;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     // A PSK to offer. When the caller gives one, the hello ends with psk_key_exchange_modes and
     // pre_shared_key (RFC 8446 sec 4.2.9, 4.2.11), and the binder is zero bytes that the caller fills. The
-    // build reads this member and then sets it to NULL. Thus a later build of another protocol does not offer
+    // build reads this member and then sets it to EMBED_NULL. Thus a later build of another protocol does not offer
     // the PSK.
-    const uint8_t *psk_identity;    ///< the ticket to offer, or NULL
+    const embed_u8 *psk_identity;   ///< the ticket to offer, or EMBED_NULL
     embed_word psk_identity_length; ///< its length
-    uint32_t psk_obfuscated_age;    ///< its obfuscated_ticket_age (RFC 8446 sec 4.2.11.1)
+    embed_u32 psk_obfuscated_age;   ///< its obfuscated_ticket_age (RFC 8446 sec 4.2.11.1)
     embed_word psk_binder_length;   ///< the binder length: the Hash.length of the suite
 #endif
 } Tls13MsgBuildClientHelloArgs;
@@ -234,61 +234,62 @@ typedef struct
 /** @brief What parse_certificate takes: msg, len, cert, cert_len. */
 typedef struct
 {
-    const uint8_t *msg;
+    const embed_u8 *msg;
     embed_word len;
-    const uint8_t **cert;
+    const embed_u8 **cert;
     embed_word *cert_len;
 } Tls13MsgParseCertificateArgs;
 
 /** @brief What parse_cert_verify takes: msg, len, scheme, sig, sig_len. */
 typedef struct
 {
-    const uint8_t *msg;
+    const embed_u8 *msg;
     embed_word len;
-    uint16_t *scheme;
-    const uint8_t **sig;
+    embed_u16 *scheme;
+    const embed_u8 **sig;
     embed_word *sig_len;
 } Tls13MsgParseCertVerifyArgs;
 
 /** @brief What parse_finished takes: msg, len, vd, verify_len. */
 typedef struct
 {
-    const uint8_t *msg;
+    const embed_u8 *msg;
     embed_word len;
-    const uint8_t **vd;
+    const embed_u8 **vd;
     embed_word verify_len; ///< the suite's Hash.length, which sec 4.4.4 makes the body's exact size
 } Tls13MsgParseFinishedArgs;
 
 /** @brief What build_server_hello takes: out, cap, random, ... */
 typedef struct
 {
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
-    const uint8_t *random;     ///< 32-byte server random 32 bytes.
-    const uint8_t *session_id; ///< legacy_session_id_echo (the client's, echoed verbatim; may be NULL if len 0)
-    uint8_t session_id_len;    ///< echoed session-id length (0..32)
-    const uint8_t
+    const embed_u8 *random;     ///< 32-byte server random 32 bytes.
+    const embed_u8 *session_id; ///< legacy_session_id_echo (the client's, echoed verbatim; may be EMBED_NULL if len 0)
+    embed_u8 session_id_len;    ///< echoed session-id length (0..32)
+    const embed_u8
         *share; ///< the server's key_share (X25519 pub for the classical group, or the ciphertext || X25519 ...
-    embed_word share_len;   ///< length of share (32 for X25519, 1120 for the hybrid)
-    uint16_t group;         ///< the selected named group (TLS_GROUP_X25519 or TLS_GROUP_X25519MLKEM768)
-    uint16_t suite;         ///< the selected cipher suite, as its IANA code point
-    embed_bool dtls;        ///< true to emit the DTLS 1.3 version codepoints (RFC 9147 §5.3), false for TLS 1.3
-    const uint8_t *conn_id; ///< when non-NULL, emit a connection_id extension (RFC 9146 / RFC 9147 §9) with this id
+    embed_word share_len; ///< length of share (32 for X25519, 1120 for the hybrid)
+    embed_u16 group;      ///< the selected named group (TLS_GROUP_X25519 or TLS_GROUP_X25519MLKEM768)
+    embed_u16 suite;      ///< the selected cipher suite, as its IANA code point
+    embed_bool dtls;      ///< true to emit the DTLS 1.3 version codepoints (RFC 9147 §5.3), false for TLS 1.3
+    const embed_u8
+        *conn_id; ///< when non-EMBED_NULL, emit a connection_id extension (RFC 9146 / RFC 9147 §9) with this id
     embed_word conn_id_len; ///< length of conn_id (0..255)
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     // The build reads this member and then sets it to EMBED_FALSE. Thus a later build of another protocol
     // does not carry a pre_shared_key extension that it did not ask for.
-    embed_bool psk_selected;        ///< emit pre_shared_key with @c psk_selected_identity (RFC 8446 sec 4.2.11)
-    uint16_t psk_selected_identity; ///< the index of the selected PSK in the identities of the ClientHello
+    embed_bool psk_selected;         ///< emit pre_shared_key with @c psk_selected_identity (RFC 8446 sec 4.2.11)
+    embed_u16 psk_selected_identity; ///< the index of the selected PSK in the identities of the ClientHello
 #endif
 } Tls13MsgBuildServerHelloArgs;
 
 /** @brief What build_encrypted_extensions takes: out, cap, quic_tp, ... */
 typedef struct
 {
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
-    const uint8_t *quic_tp;
+    const embed_u8 *quic_tp;
     embed_word quic_tp_len;
     embed_bool rpk_server_cert; ///< when true (PROTOCORE_ENABLE_TLS_RPK), also emit the negotiated
                                 ///< server_certificate_type = ...
@@ -297,38 +298,38 @@ typedef struct
 /** @brief What build_certificate takes: out, cap, cert_der, cert_len. */
 typedef struct
 {
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
-    const uint8_t *cert_der;
+    const embed_u8 *cert_der;
     embed_word cert_len;
 } Tls13MsgBuildCertificateArgs;
 
 /** @brief What build_cert_verify takes: sign_work, out, cap, ... */
 typedef struct
 {
-    uint8_t *sign_work;
-    uint8_t *out;
+    embed_u8 *sign_work;
+    embed_u8 *out;
     embed_word cap;
-    const uint8_t *transcript_hash; ///< Transcript-Hash through the Certificate message
-    embed_word hash_len;            ///< its length: the suite's Hash.length, at most PROTOCORE_TLS13_SECRET_MAX
-    const uint8_t *seed;            ///< 32-byte Ed25519 private seed 32 bytes.
+    const embed_u8 *transcript_hash; ///< Transcript-Hash through the Certificate message
+    embed_word hash_len;             ///< its length: the suite's Hash.length, at most PROTOCORE_TLS13_SECRET_MAX
+    const embed_u8 *seed;            ///< 32-byte Ed25519 private seed 32 bytes.
 } Tls13MsgBuildCertVerifyArgs;
 
 /** @brief What build_finished takes: out, cap, verify_data, verify_len. */
 typedef struct
 {
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
-    const uint8_t *verify_data;
+    const embed_u8 *verify_data;
     embed_word verify_len;
 } Tls13MsgBuildFinishedArgs;
 
 /** @brief What cert_verify_content takes: out, cap, transcript_hash, ... */
 typedef struct
 {
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
-    const uint8_t *transcript_hash;
+    const embed_u8 *transcript_hash;
     embed_word hash_len;
     embed_bool is_server;
 } Tls13MsgCertVerifyContentArgs;
@@ -336,13 +337,13 @@ typedef struct
 /** @brief What build_hello_retry_request takes: out, cap, session_id, ... */
 typedef struct
 {
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
-    const uint8_t *session_id; ///< legacy_session_id_echo (the client's, echoed verbatim; may be NULL if len 0)
-    uint8_t session_id_len;
-    uint16_t selected_group; ///< the NamedGroup the server wants the client's key_share for
-    uint16_t suite; ///< the selected cipher suite, as its IANA code point; §4.1.4 makes the retried ServerHello ...
-    const uint8_t *cookie; ///< the return-routability cookie the client must echo (may be NULL if len 0)
+    const embed_u8 *session_id; ///< legacy_session_id_echo (the client's, echoed verbatim; may be EMBED_NULL if len 0)
+    embed_u8 session_id_len;
+    embed_u16 selected_group; ///< the NamedGroup the server wants the client's key_share for
+    embed_u16 suite; ///< the selected cipher suite, as its IANA code point; §4.1.4 makes the retried ServerHello ...
+    const embed_u8 *cookie; ///< the return-routability cookie the client must echo (may be EMBED_NULL if len 0)
     embed_word cookie_len;
     embed_bool dtls; ///< true to emit the DTLS 1.3 version codepoints (0xFEFD / 0xFEFC, RFC 9147 §5.3); false for ...
 } Tls13MsgBuildHelloRetryRequestArgs;
@@ -350,7 +351,7 @@ typedef struct
 /** @brief What build_encrypted_extensions_empty takes: out, cap, ... */
 typedef struct
 {
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
     embed_bool rpk_server_cert;
     const char *alpn;
@@ -359,27 +360,27 @@ typedef struct
 /** @brief What build_message_hash takes: out, cap, ch1_hash. */
 typedef struct
 {
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
-    const uint8_t *ch1_hash; ///< 32 bytes.
+    const embed_u8 *ch1_hash; ///< 32 bytes.
 } Tls13MsgBuildMessageHashArgs;
 
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
 /** @brief A parsed NewSessionTicket (RFC 8446 sec 4.6.1). The pointer fields are views into the input. */
 typedef struct
 {
-    uint32_t lifetime_seconds; ///< ticket_lifetime
-    uint32_t age_add;          ///< ticket_age_add
-    const uint8_t *nonce;      ///< ticket_nonce, a view into the input
-    embed_word nonce_length;   ///< its length, 0 to 255
-    const uint8_t *ticket;     ///< the opaque ticket, a view into the input
-    embed_word ticket_length;  ///< its length, 1 to 65535
+    embed_u32 lifetime_seconds; ///< ticket_lifetime
+    embed_u32 age_add;          ///< ticket_age_add
+    const embed_u8 *nonce;      ///< ticket_nonce, a view into the input
+    embed_word nonce_length;    ///< its length, 0 to 255
+    const embed_u8 *ticket;     ///< the opaque ticket, a view into the input
+    embed_word ticket_length;   ///< its length, 1 to 65535
 } Tls13NewSessionTicket;
 
 /** @brief What parse_new_session_ticket takes: msg, len, out. */
 typedef struct
 {
-    const uint8_t *msg;         ///< the handshake message, header included
+    const embed_u8 *msg;        ///< the handshake message, header included
     embed_word len;             ///< its length
     Tls13NewSessionTicket *out; ///< where the fields go
 } Tls13MsgParseNewSessionTicketArgs;
@@ -387,14 +388,14 @@ typedef struct
 /** @brief What build_new_session_ticket takes: out, cap, and the fields of the ticket. */
 typedef struct
 {
-    uint8_t *out;              ///< where the message goes
-    embed_word cap;            ///< its capacity
-    uint32_t lifetime_seconds; ///< ticket_lifetime
-    uint32_t age_add;          ///< ticket_age_add
-    const uint8_t *nonce;      ///< ticket_nonce
-    embed_word nonce_length;   ///< its length, 0 to 255
-    const uint8_t *ticket;     ///< the opaque ticket
-    embed_word ticket_length;  ///< its length, 1 to 65535
+    embed_u8 *out;              ///< where the message goes
+    embed_word cap;             ///< its capacity
+    embed_u32 lifetime_seconds; ///< ticket_lifetime
+    embed_u32 age_add;          ///< ticket_age_add
+    const embed_u8 *nonce;      ///< ticket_nonce
+    embed_word nonce_length;    ///< its length, 0 to 255
+    const embed_u8 *ticket;     ///< the opaque ticket
+    embed_word ticket_length;   ///< its length, 1 to 65535
 } Tls13MsgBuildNewSessionTicketArgs;
 #endif
 
@@ -527,7 +528,7 @@ typedef struct
     Tls13MsgBuildNewSessionTicketArgs build_new_session_ticket_args;
 #endif
     embed_bool ok;
-    uint8_t alert;
+    embed_u8 alert;
     embed_word n;
 } Tls13MsgVars;
 
@@ -537,49 +538,49 @@ extern Tls13MsgVars Tls13MsgV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const parse_client_hello)(const uint8_t *work);
-    void (*const parse_server_hello)(const uint8_t *work);
-    void (*const parse_encrypted_extensions)(const uint8_t *work);
-    void (*const build_client_hello)(const uint8_t *work);
-    void (*const parse_certificate)(const uint8_t *work);
-    void (*const parse_cert_verify)(const uint8_t *work);
-    void (*const parse_finished)(const uint8_t *work);
-    void (*const build_server_hello)(const uint8_t *work);
-    void (*const build_encrypted_extensions)(const uint8_t *work);
-    void (*const build_certificate)(const uint8_t *work);
-    void (*const build_cert_verify)(const uint8_t *work);
-    void (*const build_finished)(const uint8_t *work);
-    void (*const cert_verify_content)(const uint8_t *work);
-    void (*const build_hello_retry_request)(const uint8_t *work);
-    void (*const build_encrypted_extensions_empty)(const uint8_t *work);
-    void (*const build_message_hash)(const uint8_t *work);
+    void (*const parse_client_hello)(const embed_u8 *work);
+    void (*const parse_server_hello)(const embed_u8 *work);
+    void (*const parse_encrypted_extensions)(const embed_u8 *work);
+    void (*const build_client_hello)(const embed_u8 *work);
+    void (*const parse_certificate)(const embed_u8 *work);
+    void (*const parse_cert_verify)(const embed_u8 *work);
+    void (*const parse_finished)(const embed_u8 *work);
+    void (*const build_server_hello)(const embed_u8 *work);
+    void (*const build_encrypted_extensions)(const embed_u8 *work);
+    void (*const build_certificate)(const embed_u8 *work);
+    void (*const build_cert_verify)(const embed_u8 *work);
+    void (*const build_finished)(const embed_u8 *work);
+    void (*const cert_verify_content)(const embed_u8 *work);
+    void (*const build_hello_retry_request)(const embed_u8 *work);
+    void (*const build_encrypted_extensions_empty)(const embed_u8 *work);
+    void (*const build_message_hash)(const embed_u8 *work);
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
-    void (*const parse_new_session_ticket)(const uint8_t *work);
-    void (*const build_new_session_ticket)(const uint8_t *work);
+    void (*const parse_new_session_ticket)(const embed_u8 *work);
+    void (*const build_new_session_ticket)(const embed_u8 *work);
 #endif
 } Tls13MsgNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Tls13MsgV, or a region of the borrow at a fixed offset.
-void protocore_tls13_msg_parse_client_hello(const uint8_t *work);
-void protocore_tls13_msg_parse_server_hello(const uint8_t *work);
-void protocore_tls13_msg_parse_encrypted_extensions(const uint8_t *work);
-void protocore_tls13_msg_build_client_hello(const uint8_t *work);
-void protocore_tls13_msg_parse_certificate(const uint8_t *work);
-void protocore_tls13_msg_parse_cert_verify(const uint8_t *work);
-void protocore_tls13_msg_parse_finished(const uint8_t *work);
-void protocore_tls13_msg_build_server_hello(const uint8_t *work);
-void protocore_tls13_msg_build_encrypted_extensions(const uint8_t *work);
-void protocore_tls13_msg_build_certificate(const uint8_t *work);
-void protocore_tls13_msg_build_cert_verify(const uint8_t *work);
-void protocore_tls13_msg_build_finished(const uint8_t *work);
-void protocore_tls13_msg_cert_verify_content(const uint8_t *work);
-void protocore_tls13_msg_build_hello_retry_request(const uint8_t *work);
-void protocore_tls13_msg_build_encrypted_extensions_empty(const uint8_t *work);
-void protocore_tls13_msg_build_message_hash(const uint8_t *work);
+void protocore_tls13_msg_parse_client_hello(const embed_u8 *work);
+void protocore_tls13_msg_parse_server_hello(const embed_u8 *work);
+void protocore_tls13_msg_parse_encrypted_extensions(const embed_u8 *work);
+void protocore_tls13_msg_build_client_hello(const embed_u8 *work);
+void protocore_tls13_msg_parse_certificate(const embed_u8 *work);
+void protocore_tls13_msg_parse_cert_verify(const embed_u8 *work);
+void protocore_tls13_msg_parse_finished(const embed_u8 *work);
+void protocore_tls13_msg_build_server_hello(const embed_u8 *work);
+void protocore_tls13_msg_build_encrypted_extensions(const embed_u8 *work);
+void protocore_tls13_msg_build_certificate(const embed_u8 *work);
+void protocore_tls13_msg_build_cert_verify(const embed_u8 *work);
+void protocore_tls13_msg_build_finished(const embed_u8 *work);
+void protocore_tls13_msg_cert_verify_content(const embed_u8 *work);
+void protocore_tls13_msg_build_hello_retry_request(const embed_u8 *work);
+void protocore_tls13_msg_build_encrypted_extensions_empty(const embed_u8 *work);
+void protocore_tls13_msg_build_message_hash(const embed_u8 *work);
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
-void protocore_tls13_msg_parse_new_session_ticket(const uint8_t *work);
-void protocore_tls13_msg_build_new_session_ticket(const uint8_t *work);
+void protocore_tls13_msg_parse_new_session_ticket(const embed_u8 *work);
+void protocore_tls13_msg_build_new_session_ticket(const embed_u8 *work);
 #endif
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit

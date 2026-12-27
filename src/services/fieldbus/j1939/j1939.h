@@ -68,18 +68,18 @@ EMBED_BEGIN_DECLS
 #define J1939_PGN_DM1 0x00FECAu  ///< Active Diagnostic Trouble Codes (65226): lamp status + DTC list
 
 /** @brief Sentinel percent-torque value meaning "not available". */
-#define J1939_TORQUE_NA ((int16_t)0x7FFF)
+#define J1939_TORQUE_NA ((embed_i16)0x7FFF)
 
 /** @brief A decoded J1939 identifier. */
 typedef struct
 {
-    uint8_t priority; ///< 0 (highest) .. 7
-    uint32_t pgn;     ///< 18-bit Parameter Group Number
-    uint8_t sa;       ///< source address
-    uint8_t da;       ///< destination address (PDU1), or J1939_ADDR_GLOBAL (PDU2)
-    uint8_t pf;       ///< PDU format
-    uint8_t ps;       ///< PDU specific (DA for PDU1, group extension for PDU2)
-    embed_bool pdu1;  ///< true => peer-to-peer (PF < 240); false => broadcast
+    embed_u8 priority; ///< 0 (highest) .. 7
+    embed_u32 pgn;     ///< 18-bit Parameter Group Number
+    embed_u8 sa;       ///< source address
+    embed_u8 da;       ///< destination address (PDU1), or J1939_ADDR_GLOBAL (PDU2)
+    embed_u8 pf;       ///< PDU format
+    embed_u8 ps;       ///< PDU specific (DA for PDU1, group extension for PDU2)
+    embed_bool pdu1;   ///< true => peer-to-peer (PF < 240); false => broadcast
 } J1939Id;
 
 /** @brief Result of feeding a frame to the TP reassembler. */
@@ -95,23 +95,23 @@ EMBED_ENUM_BYTE(J1939TpResult,
 typedef struct
 {
     embed_bool active;
-    uint8_t sa;          ///< source of the session
-    uint32_t pgn;        ///< the transported PGN
-    uint16_t total_size; ///< announced message size
-    uint8_t num_packets; ///< announced packet count
-    uint8_t next_seq;    ///< next expected sequence number (1-based)
-    uint16_t received;   ///< octets stored so far
-    uint8_t buf[PROTOCORE_J1939_TP_MAX];
+    embed_u8 sa;          ///< source of the session
+    embed_u32 pgn;        ///< the transported PGN
+    embed_u16 total_size; ///< announced message size
+    embed_u8 num_packets; ///< announced packet count
+    embed_u8 next_seq;    ///< next expected sequence number (1-based)
+    embed_u16 received;   ///< octets stored so far
+    embed_u8 buf[PROTOCORE_J1939_TP_MAX];
 } J1939TpRx;
 
 /** @brief Decoded EEC1 (PGN 61444). Percent-torque fields are @ref J1939_TORQUE_NA when not available. */
 typedef struct
 {
-    uint8_t torque_mode;               ///< engine torque mode (data[0] low nibble)
-    int16_t drivers_demand_torque_pct; ///< driver's demand percent torque (-125..125), or J1939_TORQUE_NA
-    int16_t actual_engine_torque_pct;  ///< actual engine percent torque (-125..125), or J1939_TORQUE_NA
-    embed_bool engine_speed_valid;     ///< false when the raw speed is in the not-available range
-    float engine_speed_rpm;            ///< engine speed (rpm, 0.125 rpm/bit)
+    embed_u8 torque_mode;                ///< engine torque mode (data[0] low nibble)
+    embed_i16 drivers_demand_torque_pct; ///< driver's demand percent torque (-125..125), or J1939_TORQUE_NA
+    embed_i16 actual_engine_torque_pct;  ///< actual engine percent torque (-125..125), or J1939_TORQUE_NA
+    embed_bool engine_speed_valid;       ///< false when the raw speed is in the not-available range
+    float engine_speed_rpm;              ///< engine speed (rpm, 0.125 rpm/bit)
 } J1939Eec1;
 
 /** @brief Decoded ET1 (PGN 65262). Each temperature has its own validity flag. */
@@ -192,43 +192,43 @@ typedef struct
 {
     embed_bool speed_valid; ///< false when the raw wheel-based speed is in the not-available range
     float wheel_speed_kmh;  ///< wheel-based vehicle speed (km/h, 1/256 km/h per bit) - SPN 84
-    uint8_t
+    embed_u8
         cruise_active; ///< cruise control active state, a 2-bit value (0 off / 1 active / 2 error / 3 n/a) - SPN 595
 } J1939Ccvs;
 
 /** @brief One decoded Diagnostic Trouble Code (J1939-73 SPN conversion method 4). */
 typedef struct
 {
-    uint32_t spn; ///< suspect parameter number (19-bit)
-    uint8_t fmi;  ///< failure mode identifier (5-bit)
-    uint8_t cm;   ///< SPN conversion method (1-bit)
-    uint8_t oc;   ///< occurrence count (7-bit)
+    embed_u32 spn; ///< suspect parameter number (19-bit)
+    embed_u8 fmi;  ///< failure mode identifier (5-bit)
+    embed_u8 cm;   ///< SPN conversion method (1-bit)
+    embed_u8 oc;   ///< occurrence count (7-bit)
 } J1939Dtc;
 
 /** @brief Decoded DM1 lamp status (each field 0 = off, 1 = on; 2/3 reserved / not available). */
 typedef struct
 {
-    uint8_t mil;           ///< malfunction indicator lamp
-    uint8_t red_stop;      ///< red stop lamp
-    uint8_t amber_warning; ///< amber warning lamp
-    uint8_t protect;       ///< protect lamp
-    uint8_t dtc_count;     ///< number of active DTCs decoded into the caller's array
+    embed_u8 mil;           ///< malfunction indicator lamp
+    embed_u8 red_stop;      ///< red stop lamp
+    embed_u8 amber_warning; ///< amber warning lamp
+    embed_u8 protect;       ///< protect lamp
+    embed_u8 dtc_count;     ///< number of active DTCs decoded into the caller's array
 } J1939Dm1;
 
 /** @brief What encode_id takes: id, priority, pgn, sa, da. */
 typedef struct
 {
-    uint32_t *id;
-    uint8_t priority;
-    uint32_t pgn;
-    uint8_t sa;
-    uint8_t da;
+    embed_u32 *id;
+    embed_u8 priority;
+    embed_u32 pgn;
+    embed_u8 sa;
+    embed_u8 da;
 } J1939EncodeIdArgs;
 
 /** @brief What decode_id takes: id, out. */
 typedef struct
 {
-    uint32_t id;
+    embed_u32 id;
     J1939Id *out;
 } J1939DecodeIdArgs;
 
@@ -236,69 +236,69 @@ typedef struct
 typedef struct
 {
     CanFrame *out;
-    uint8_t priority;
-    uint32_t pgn;
-    uint8_t sa;
-    uint8_t da;
-    const uint8_t *data;
-    uint8_t len;
+    embed_u8 priority;
+    embed_u32 pgn;
+    embed_u8 sa;
+    embed_u8 da;
+    const embed_u8 *data;
+    embed_u8 len;
 } J1939BuildMessageArgs;
 
 /** @brief What build_request takes: out, sa, da, requested_pgn. */
 typedef struct
 {
     CanFrame *out;
-    uint8_t sa;
-    uint8_t da;
-    uint32_t requested_pgn;
+    embed_u8 sa;
+    embed_u8 da;
+    embed_u32 requested_pgn;
 } J1939BuildRequestArgs;
 
 /** @brief What build_address_claim takes: out, sa, name. */
 typedef struct
 {
     CanFrame *out;
-    uint8_t sa;
-    uint64_t name;
+    embed_u8 sa;
+    embed_u64 name;
 } J1939BuildAddressClaimArgs;
 
 /** @brief What build_name takes: arbitrary_address_capable, ... */
 typedef struct
 {
     embed_bool arbitrary_address_capable;
-    uint8_t industry_group;
-    uint8_t vehicle_system_instance;
-    uint8_t vehicle_system;
-    uint8_t function;
-    uint8_t function_instance;
-    uint8_t ecu_instance;
-    uint16_t manufacturer_code;
-    uint32_t identity_number;
+    embed_u8 industry_group;
+    embed_u8 vehicle_system_instance;
+    embed_u8 vehicle_system;
+    embed_u8 function;
+    embed_u8 function_instance;
+    embed_u8 ecu_instance;
+    embed_u16 manufacturer_code;
+    embed_u32 identity_number;
 } J1939BuildNameArgs;
 
 /** @brief What tp_num_packets takes: total_size. */
 typedef struct
 {
-    uint16_t total_size;
+    embed_u16 total_size;
 } J1939TpNumPacketsArgs;
 
 /** @brief What build_bam_cm takes: out, sa, pgn, total_size. */
 typedef struct
 {
     CanFrame *out;
-    uint8_t sa;
-    uint32_t pgn;
-    uint16_t total_size;
+    embed_u8 sa;
+    embed_u32 pgn;
+    embed_u16 total_size;
 } J1939BuildBamCmArgs;
 
 /** @brief What build_tp_dt takes: out, sa, da, seq, chunk, chunk_len. */
 typedef struct
 {
     CanFrame *out;
-    uint8_t sa;
-    uint8_t da;
-    uint8_t seq;
-    const uint8_t *chunk;
-    uint8_t chunk_len;
+    embed_u8 sa;
+    embed_u8 da;
+    embed_u8 seq;
+    const embed_u8 *chunk;
+    embed_u8 chunk_len;
 } J1939BuildTpDtArgs;
 
 /** @brief What tp_reset takes: rx. */
@@ -366,7 +366,7 @@ typedef struct
 /** @brief What decode_dm1 takes: body, len, out, out_dtcs, max. */
 typedef struct
 {
-    const uint8_t *body;
+    const embed_u8 *body;
     embed_word len;
     J1939Dm1 *out;
     J1939Dtc *out_dtcs; ///< caller array receiving up to max decoded DTCs (may be null to only read the lamps)
@@ -500,8 +500,8 @@ typedef struct
     J1939DecodeCcvsArgs decode_ccvs_args;
     J1939DecodeDm1Args decode_dm1_args;
     embed_bool ok;
-    uint64_t value;
-    uint8_t u8;
+    embed_u64 value;
+    embed_u8 u8;
     J1939TpResult tp;
 } J1939Vars;
 
@@ -511,48 +511,48 @@ extern J1939Vars J1939V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const encode_id)(const uint8_t *work);
-    void (*const decode_id)(const uint8_t *work);
-    void (*const build_message)(uint8_t *work);
-    void (*const build_request)(uint8_t *work);
-    void (*const build_address_claim)(uint8_t *work);
-    void (*const build_name)(const uint8_t *work);
-    void (*const tp_num_packets)(const uint8_t *work);
-    void (*const build_bam_cm)(uint8_t *work);
-    void (*const build_tp_dt)(uint8_t *work);
-    void (*const tp_reset)(const uint8_t *work);
-    void (*const tp_feed)(const uint8_t *work);
-    void (*const decode_eec1)(const uint8_t *work);
-    void (*const decode_et1)(const uint8_t *work);
-    void (*const decode_lfe)(const uint8_t *work);
-    void (*const decode_amb)(const uint8_t *work);
-    void (*const decode_ic1)(const uint8_t *work);
-    void (*const decode_vd)(const uint8_t *work);
-    void (*const decode_ccvs)(const uint8_t *work);
-    void (*const decode_dm1)(const uint8_t *work);
+    void (*const encode_id)(const embed_u8 *work);
+    void (*const decode_id)(const embed_u8 *work);
+    void (*const build_message)(embed_u8 *work);
+    void (*const build_request)(embed_u8 *work);
+    void (*const build_address_claim)(embed_u8 *work);
+    void (*const build_name)(const embed_u8 *work);
+    void (*const tp_num_packets)(const embed_u8 *work);
+    void (*const build_bam_cm)(embed_u8 *work);
+    void (*const build_tp_dt)(embed_u8 *work);
+    void (*const tp_reset)(const embed_u8 *work);
+    void (*const tp_feed)(const embed_u8 *work);
+    void (*const decode_eec1)(const embed_u8 *work);
+    void (*const decode_et1)(const embed_u8 *work);
+    void (*const decode_lfe)(const embed_u8 *work);
+    void (*const decode_amb)(const embed_u8 *work);
+    void (*const decode_ic1)(const embed_u8 *work);
+    void (*const decode_vd)(const embed_u8 *work);
+    void (*const decode_ccvs)(const embed_u8 *work);
+    void (*const decode_dm1)(const embed_u8 *work);
 } J1939Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in J1939V, or a region of the borrow at a fixed offset.
-void protocore_j1939_encode_id(const uint8_t *work);
-void protocore_j1939_decode_id(const uint8_t *work);
-void protocore_j1939_build_message(uint8_t *work);
-void protocore_j1939_build_request(uint8_t *work);
-void protocore_j1939_build_address_claim(uint8_t *work);
-void protocore_j1939_build_name(const uint8_t *work);
-void protocore_j1939_tp_num_packets(const uint8_t *work);
-void protocore_j1939_build_bam_cm(uint8_t *work);
-void protocore_j1939_build_tp_dt(uint8_t *work);
-void protocore_j1939_tp_reset(const uint8_t *work);
-void protocore_j1939_tp_feed(const uint8_t *work);
-void protocore_j1939_decode_eec1(const uint8_t *work);
-void protocore_j1939_decode_et1(const uint8_t *work);
-void protocore_j1939_decode_lfe(const uint8_t *work);
-void protocore_j1939_decode_amb(const uint8_t *work);
-void protocore_j1939_decode_ic1(const uint8_t *work);
-void protocore_j1939_decode_vd(const uint8_t *work);
-void protocore_j1939_decode_ccvs(const uint8_t *work);
-void protocore_j1939_decode_dm1(const uint8_t *work);
+void protocore_j1939_encode_id(const embed_u8 *work);
+void protocore_j1939_decode_id(const embed_u8 *work);
+void protocore_j1939_build_message(embed_u8 *work);
+void protocore_j1939_build_request(embed_u8 *work);
+void protocore_j1939_build_address_claim(embed_u8 *work);
+void protocore_j1939_build_name(const embed_u8 *work);
+void protocore_j1939_tp_num_packets(const embed_u8 *work);
+void protocore_j1939_build_bam_cm(embed_u8 *work);
+void protocore_j1939_build_tp_dt(embed_u8 *work);
+void protocore_j1939_tp_reset(const embed_u8 *work);
+void protocore_j1939_tp_feed(const embed_u8 *work);
+void protocore_j1939_decode_eec1(const embed_u8 *work);
+void protocore_j1939_decode_et1(const embed_u8 *work);
+void protocore_j1939_decode_lfe(const embed_u8 *work);
+void protocore_j1939_decode_amb(const embed_u8 *work);
+void protocore_j1939_decode_ic1(const embed_u8 *work);
+void protocore_j1939_decode_vd(const embed_u8 *work);
+void protocore_j1939_decode_ccvs(const embed_u8 *work);
+void protocore_j1939_decode_dm1(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `J1939.encode_id(work)` resolves to a named
@@ -589,7 +589,7 @@ static const J1939Ns J1939 __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_j1939_span(void);
+embed_u8 *protocore_j1939_span(void);
 
 EMBED_END_DECLS
 

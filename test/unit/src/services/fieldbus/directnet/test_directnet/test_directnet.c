@@ -14,7 +14,7 @@
 
 #include <unity.h>
 
-static uint8_t directnet_work[16]; // the borrow an entry takes; Directnet never reads it
+static embed_u8 directnet_work[16]; // the borrow an entry takes; Directnet never reads it
 
 void setUp(void)
 {
@@ -35,16 +35,16 @@ void test_ascii_control_codes(void)
     TEST_ASSERT_EQUAL_HEX8(0x06u, DNET_ACK);
     TEST_ASSERT_EQUAL_HEX8(0x15u, DNET_NAK);
     TEST_ASSERT_EQUAL_HEX8(0x17u, DNET_ETB);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)'0', DNET_READ);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)'8', DNET_WRITE);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)'0', DNET_READ);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)'8', DNET_WRITE);
 }
 
 // A longitudinal XOR is its own inverse. Thus appending the LRC makes the whole block XOR to zero.
 // That property holds for any content and is what a receiver relies on.
 void test_lrc_block_xors_to_zero(void)
 {
-    static const uint8_t BODY[] = {0x31, 0x32, 0x33, 0x17};
-    uint8_t block[5];
+    static const embed_u8 BODY[] = {0x31, 0x32, 0x33, 0x17};
+    embed_u8 block[5];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (block), .src = (BODY), .bytes = (sizeof(BODY)));
     DirectnetV.lrc_args.bytes = BODY;
     DirectnetV.lrc_args.len = sizeof(BODY);
@@ -74,8 +74,8 @@ void test_lrc_block_xors_to_zero(void)
 // zero, leaving 0x31 ^ 0x34 ^ 0x32 ^ 0x17 = 0x05 ^ 0x32 ^ 0x17 = 0x37 ^ 0x17 = 0x20.
 void test_header_frame(void)
 {
-    static const uint8_t WANT[12] = {0x01, '0', '1', '0', '0', '0', '4', '0', '0', '2', 0x17, 0x20};
-    uint8_t out[16];
+    static const embed_u8 WANT[12] = {0x01, '0', '1', '0', '0', '0', '4', '0', '0', '2', 0x17, 0x20};
+    embed_u8 out[16];
     DirectnetV.header_args.slave = 1;
     DirectnetV.header_args.type = DNET_READ;
     DirectnetV.header_args.address = 0x0040;
@@ -91,7 +91,7 @@ void test_header_frame(void)
 // peer parses. Station 0xAB, write, address 0xCDEF, 0xFA blocks.
 void test_header_hex_digits_are_uppercase(void)
 {
-    uint8_t out[16];
+    embed_u8 out[16];
     DirectnetV.header_args.slave = 0xAB;
     DirectnetV.header_args.type = DNET_WRITE;
     DirectnetV.header_args.address = 0xCDEF;
@@ -100,7 +100,7 @@ void test_header_hex_digits_are_uppercase(void)
     DirectnetV.header_args.cap = sizeof(out);
     Directnet.header(directnet_work);
     TEST_ASSERT_EQUAL_size_t(12u, DirectnetV.n);
-    static const uint8_t BODY[10] = {'A', 'B', '8', 'C', 'D', 'E', 'F', 'F', 'A', 0x17};
+    static const embed_u8 BODY[10] = {'A', 'B', '8', 'C', 'D', 'E', 'F', 'F', 'A', 0x17};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(BODY, out + 1, sizeof(BODY));
     // The whole framed block, LRC included, folds to zero.
     DirectnetV.lrc_args.bytes = out + 1;
@@ -116,9 +116,9 @@ void test_header_hex_digits_are_uppercase(void)
 // ```
 void test_data_frame(void)
 {
-    static const uint8_t PAYLOAD[4] = {'A', 'B', 'C', 'D'};
-    static const uint8_t WANT[7] = {0x02, 'A', 'B', 'C', 'D', 0x03, 0x07};
-    uint8_t out[16];
+    static const embed_u8 PAYLOAD[4] = {'A', 'B', 'C', 'D'};
+    static const embed_u8 WANT[7] = {0x02, 'A', 'B', 'C', 'D', 0x03, 0x07};
+    embed_u8 out[16];
     DirectnetV.data_args.data = PAYLOAD;
     DirectnetV.data_args.data_len = sizeof(PAYLOAD);
     DirectnetV.data_args.out = out;
@@ -131,11 +131,11 @@ void test_data_frame(void)
 // Build then parse returns the payload unchanged, for every length from empty upward.
 void test_data_frame_round_trip(void)
 {
-    static const uint8_t PAYLOAD[8] = {0x00, 0x01, 0x7E, 0x7F, 0x80, 0xFE, 0xFF, 0x17};
+    static const embed_u8 PAYLOAD[8] = {0x00, 0x01, 0x7E, 0x7F, 0x80, 0xFE, 0xFF, 0x17};
     for (embed_word n = 0; n <= sizeof(PAYLOAD); n++)
     {
-        uint8_t frame[16];
-        DirectnetV.data_args.data = n ? PAYLOAD : NULL;
+        embed_u8 frame[16];
+        DirectnetV.data_args.data = n ? PAYLOAD : EMBED_NULL;
         DirectnetV.data_args.data_len = n;
         DirectnetV.data_args.out = frame;
         DirectnetV.data_args.cap = sizeof(frame);
@@ -143,7 +143,7 @@ void test_data_frame_round_trip(void)
         embed_word len = DirectnetV.n;
         TEST_ASSERT_EQUAL_size_t(n + 3u, len);
 
-        const uint8_t *data = NULL;
+        const embed_u8 *data = EMBED_NULL;
         embed_word data_len = 123;
         DirectnetV.data_parse_args.frame = frame;
         DirectnetV.data_parse_args.len = len;
@@ -166,8 +166,8 @@ void test_data_frame_round_trip(void)
 // The two out-parameters are independently optional.
 void test_data_parse_optional_outputs(void)
 {
-    static const uint8_t PAYLOAD[4] = {'A', 'B', 'C', 'D'};
-    uint8_t frame[16];
+    static const embed_u8 PAYLOAD[4] = {'A', 'B', 'C', 'D'};
+    embed_u8 frame[16];
     DirectnetV.data_args.data = PAYLOAD;
     DirectnetV.data_args.data_len = sizeof(PAYLOAD);
     DirectnetV.data_args.out = frame;
@@ -178,17 +178,17 @@ void test_data_parse_optional_outputs(void)
     embed_word data_len = 0;
     DirectnetV.data_parse_args.frame = frame;
     DirectnetV.data_parse_args.len = len;
-    DirectnetV.data_parse_args.data = NULL;
+    DirectnetV.data_parse_args.data = EMBED_NULL;
     DirectnetV.data_parse_args.data_len = &data_len;
     Directnet.data_parse(directnet_work);
     TEST_ASSERT_TRUE(DirectnetV.ok);
     TEST_ASSERT_EQUAL_size_t(4u, data_len);
 
-    const uint8_t *data = NULL;
+    const embed_u8 *data = EMBED_NULL;
     DirectnetV.data_parse_args.frame = frame;
     DirectnetV.data_parse_args.len = len;
     DirectnetV.data_parse_args.data = &data;
-    DirectnetV.data_parse_args.data_len = NULL;
+    DirectnetV.data_parse_args.data_len = EMBED_NULL;
     Directnet.data_parse(directnet_work);
     TEST_ASSERT_TRUE(DirectnetV.ok);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, data, 4);
@@ -198,8 +198,8 @@ void test_data_parse_optional_outputs(void)
 // it. This is the whole point of the check character.
 void test_single_octet_corruption_is_refused(void)
 {
-    static const uint8_t PAYLOAD[4] = {0x11, 0x22, 0x33, 0x44};
-    uint8_t frame[16];
+    static const embed_u8 PAYLOAD[4] = {0x11, 0x22, 0x33, 0x44};
+    embed_u8 frame[16];
     DirectnetV.data_args.data = PAYLOAD;
     DirectnetV.data_args.data_len = sizeof(PAYLOAD);
     DirectnetV.data_args.out = frame;
@@ -208,10 +208,10 @@ void test_single_octet_corruption_is_refused(void)
     embed_word len = DirectnetV.n;
     for (embed_word i = 0; i < len; i++)
     {
-        uint8_t bad[16];
+        embed_u8 bad[16];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (frame), .bytes = (len));
         bad[i] ^= 0x01;
-        const uint8_t *data;
+        const embed_u8 *data;
         embed_word data_len;
         DirectnetV.data_parse_args.frame = bad;
         DirectnetV.data_parse_args.len = len;
@@ -225,10 +225,10 @@ void test_single_octet_corruption_is_refused(void)
 // Framing faults: no STX, no ETX before the LRC, and a block shorter than STX+ETX+LRC.
 void test_data_parse_rejects_bad_framing(void)
 {
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word data_len;
 
-    static const uint8_t NO_STX[4] = {0x00, 0x11, 0x03, 0x11 ^ 0x03};
+    static const embed_u8 NO_STX[4] = {0x00, 0x11, 0x03, 0x11 ^ 0x03};
     DirectnetV.data_parse_args.frame = NO_STX;
     DirectnetV.data_parse_args.len = sizeof(NO_STX);
     DirectnetV.data_parse_args.data = &data;
@@ -236,7 +236,7 @@ void test_data_parse_rejects_bad_framing(void)
     Directnet.data_parse(directnet_work);
     TEST_ASSERT_FALSE(DirectnetV.ok);
 
-    static const uint8_t NO_ETX[4] = {0x02, 0x11, 0x22, 0x33};
+    static const embed_u8 NO_ETX[4] = {0x02, 0x11, 0x22, 0x33};
     DirectnetV.data_parse_args.frame = NO_ETX;
     DirectnetV.data_parse_args.len = sizeof(NO_ETX);
     DirectnetV.data_parse_args.data = &data;
@@ -244,7 +244,7 @@ void test_data_parse_rejects_bad_framing(void)
     Directnet.data_parse(directnet_work);
     TEST_ASSERT_FALSE(DirectnetV.ok);
 
-    static const uint8_t TOO_SHORT[2] = {0x02, 0x03};
+    static const embed_u8 TOO_SHORT[2] = {0x02, 0x03};
     DirectnetV.data_parse_args.frame = TOO_SHORT;
     DirectnetV.data_parse_args.len = sizeof(TOO_SHORT);
     DirectnetV.data_parse_args.data = &data;
@@ -252,7 +252,7 @@ void test_data_parse_rejects_bad_framing(void)
     Directnet.data_parse(directnet_work);
     TEST_ASSERT_FALSE(DirectnetV.ok);
 
-    DirectnetV.data_parse_args.frame = NULL;
+    DirectnetV.data_parse_args.frame = EMBED_NULL;
     DirectnetV.data_parse_args.len = 5;
     DirectnetV.data_parse_args.data = &data;
     DirectnetV.data_parse_args.data_len = &data_len;
@@ -264,8 +264,8 @@ void test_data_parse_rejects_bad_framing(void)
 // a different message, and a peer would accept it as one.
 void test_builders_refuse_a_short_buffer(void)
 {
-    uint8_t out[16];
-    static const uint8_t PAYLOAD[4] = {'A', 'B', 'C', 'D'};
+    embed_u8 out[16];
+    static const embed_u8 PAYLOAD[4] = {'A', 'B', 'C', 'D'};
 
     DirectnetV.header_args.slave = 1;
     DirectnetV.header_args.type = DNET_READ;
@@ -287,7 +287,7 @@ void test_builders_refuse_a_short_buffer(void)
     DirectnetV.header_args.type = DNET_READ;
     DirectnetV.header_args.address = 0x40;
     DirectnetV.header_args.blocks = 2;
-    DirectnetV.header_args.out = NULL;
+    DirectnetV.header_args.out = EMBED_NULL;
     DirectnetV.header_args.cap = sizeof(out);
     Directnet.header(directnet_work);
     TEST_ASSERT_EQUAL_size_t(0u, DirectnetV.n);
@@ -306,11 +306,11 @@ void test_builders_refuse_a_short_buffer(void)
     TEST_ASSERT_EQUAL_size_t(7u, DirectnetV.n);
     DirectnetV.data_args.data = PAYLOAD;
     DirectnetV.data_args.data_len = 4;
-    DirectnetV.data_args.out = NULL;
+    DirectnetV.data_args.out = EMBED_NULL;
     DirectnetV.data_args.cap = sizeof(out);
     Directnet.data(directnet_work);
     TEST_ASSERT_EQUAL_size_t(0u, DirectnetV.n);
-    DirectnetV.data_args.data = NULL;
+    DirectnetV.data_args.data = EMBED_NULL;
     DirectnetV.data_args.data_len = 4;
     DirectnetV.data_args.out = out;
     DirectnetV.data_args.cap = sizeof(out);

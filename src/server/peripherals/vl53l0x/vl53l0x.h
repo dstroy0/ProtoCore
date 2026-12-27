@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -48,38 +48,38 @@ EMBED_BEGIN_DECLS
 /** @brief What range_mm takes: hi, lo. */
 typedef struct
 {
-    uint8_t hi;
-    uint8_t lo;
+    embed_u8 hi;
+    embed_u8 lo;
 } Vl53l0xRangeMmArgs;
 
 /** @brief What data_ready takes: interrupt_status. */
 typedef struct
 {
-    uint8_t interrupt_status;
+    embed_u8 interrupt_status;
 } Vl53l0xDataReadyArgs;
 
 /** @brief What range_status takes: range_status_reg. */
 typedef struct
 {
-    uint8_t range_status_reg;
+    embed_u8 range_status_reg;
 } Vl53l0xRangeStatusArgs;
 
 /** @brief What range_valid takes: range_status_reg. */
 typedef struct
 {
-    uint8_t range_status_reg;
+    embed_u8 range_status_reg;
 } Vl53l0xRangeValidArgs;
 
 /** @brief What begin takes: addr. */
 typedef struct
 {
-    uint8_t addr;
+    embed_u8 addr;
 } Vl53l0xBeginArgs;
 
 /** @brief What read_mm takes: mm. */
 typedef struct
 {
-    uint16_t *mm;
+    embed_u16 *mm;
 } Vl53l0xReadMmArgs;
 
 /**
@@ -139,8 +139,8 @@ typedef struct
     Vl53l0xBeginArgs begin_args;
     Vl53l0xReadMmArgs read_mm_args;
     embed_bool ok;
-    uint16_t mm;
-    uint8_t status;
+    embed_u16 mm;
+    embed_u8 status;
 } Vl53l0xVars;
 
 /** @brief The operands and the outcome. */
@@ -149,22 +149,22 @@ extern Vl53l0xVars Vl53l0xV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const range_mm)(const uint8_t *work);
-    void (*const data_ready)(const uint8_t *work);
-    void (*const range_status)(const uint8_t *work);
-    void (*const range_valid)(const uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const read_mm)(uint8_t *work);
+    void (*const range_mm)(const embed_u8 *work);
+    void (*const data_ready)(const embed_u8 *work);
+    void (*const range_status)(const embed_u8 *work);
+    void (*const range_valid)(const embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const read_mm)(embed_u8 *work);
 } Vl53l0xNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Vl53l0xV, or a region of the borrow at a fixed offset.
-void protocore_vl53l0x_range_mm(const uint8_t *work);
-void protocore_vl53l0x_data_ready(const uint8_t *work);
-void protocore_vl53l0x_range_status(const uint8_t *work);
-void protocore_vl53l0x_range_valid(const uint8_t *work);
-void protocore_vl53l0x_begin(uint8_t *work);
-void protocore_vl53l0x_read_mm(uint8_t *work);
+void protocore_vl53l0x_range_mm(const embed_u8 *work);
+void protocore_vl53l0x_data_ready(const embed_u8 *work);
+void protocore_vl53l0x_range_status(const embed_u8 *work);
+void protocore_vl53l0x_range_valid(const embed_u8 *work);
+void protocore_vl53l0x_begin(embed_u8 *work);
+void protocore_vl53l0x_read_mm(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Vl53l0x.range_mm(work)` resolves to a named
@@ -188,7 +188,7 @@ static const Vl53l0xNs Vl53l0x __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_vl53l0x_span(void);
+embed_u8 *protocore_vl53l0x_span(void);
 
 EMBED_END_DECLS
 

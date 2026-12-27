@@ -25,8 +25,8 @@
 #include "server/core/power_mgmt/power_mgmt.h"
 
 /** @brief The clock plan for @p load_pct at @p temp_c under @p cfg. */
-static PowerPlan power_decide(const PowerCfg *cfg, uint8_t load_pct, int16_t temp_c, embed_bool brownout_boot,
-                              uint32_t since_boot_ms, embed_bool was_throttled)
+static PowerPlan power_decide(const PowerCfg *cfg, embed_u8 load_pct, embed_i16 temp_c, embed_bool brownout_boot,
+                              embed_u32 since_boot_ms, embed_bool was_throttled)
 {
     PowerV.plan_args.cfg = cfg;
     PowerV.plan_args.load_pct = load_pct;
@@ -39,7 +39,7 @@ static PowerPlan power_decide(const PowerCfg *cfg, uint8_t load_pct, int16_t tem
 }
 
 /** @brief Serialize @p plan and @p temp_c as JSON into @p out; the bytes written. */
-static embed_word power_json(const PowerPlan *plan, int16_t temp_c, char *out, embed_word cap)
+static embed_word power_json(const PowerPlan *plan, embed_i16 temp_c, char *out, embed_word cap)
 {
     PowerV.out_args.plan = plan;
     PowerV.out_args.temp_c = temp_c;
@@ -68,8 +68,8 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("power_mgmt");
-        volatile uint16_t sink_mhz = 0;
-        volatile uint32_t sink_flags = 0;
+        volatile embed_u16 sink_mhz = 0;
+        volatile embed_u32 sink_flags = 0;
         volatile embed_word sink_len = 0;
 
         // Idle at a cool die: the load path drops to the floor (240 -> 80).

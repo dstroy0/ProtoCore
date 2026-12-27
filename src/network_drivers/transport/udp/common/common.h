@@ -46,14 +46,14 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     protocore_ip addr; ///< peer address, network order
-    uint16_t port;     ///< peer port
-    uint16_t len;      ///< payload bytes after the header
+    embed_u16 port;    ///< peer port
+    embed_u16 len;     ///< payload bytes after the header
 } protocore_udp_dgram;
 
 /** @brief Write the header of @p d into @p w at its cursor. */
 EMBED_INLINE void protocore_udp_dgram_encode(mmgr_span *w, const protocore_udp_dgram *d)
 {
-    EMBED_CALL(byteio.put, OctetusCfg, .write_span = w, .byte = (uint8_t)d->addr.family);
+    EMBED_CALL(byteio.put, OctetusCfg, .write_span = w, .byte = (embed_u8)d->addr.family);
     EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = w, .value = d->port, .bytes = 2);
     EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = w, .value = d->len, .bytes = 2);
     EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = w,
@@ -72,11 +72,11 @@ EMBED_INLINE void protocore_udp_dgram_encode(mmgr_span *w, const protocore_udp_d
  */
 EMBED_INLINE embed_bool protocore_udp_dgram_decode(mmgr_cspan *r, protocore_udp_dgram *d)
 {
-    uint64_t family = 0;
-    uint64_t port = 0;
-    uint64_t len = 0;
-    uint64_t hi = 0;
-    uint64_t lo = 0;
+    embed_u64 family = 0;
+    embed_u64 port = 0;
+    embed_u64 len = 0;
+    embed_u64 hi = 0;
+    embed_u64 lo = 0;
     if (!EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = r, .out = &family, .bytes = 1) ||
         !EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = r, .out = &port, .bytes = 2) ||
         !EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = r, .out = &len, .bytes = 2) ||
@@ -86,18 +86,18 @@ EMBED_INLINE embed_bool protocore_udp_dgram_decode(mmgr_cspan *r, protocore_udp_
         return EMBED_FALSE;
     }
     d->addr.family = PROTOCORE_IP_NONE;
-    if (family == (uint64_t)PROTOCORE_IP_V4)
+    if (family == (embed_u64)PROTOCORE_IP_V4)
     {
         d->addr.family = PROTOCORE_IP_V4;
     }
-    else if (family == (uint64_t)PROTOCORE_IP_V6)
+    else if (family == (embed_u64)PROTOCORE_IP_V6)
     {
         d->addr.family = PROTOCORE_IP_V6;
     }
     (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = d->addr.bytes, .val = hi, .width = MMGR_ENDIAN_64);
     (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = d->addr.bytes + 8, .val = lo, .width = MMGR_ENDIAN_64);
-    d->port = (uint16_t)port;
-    d->len = (uint16_t)len;
+    d->port = (embed_u16)port;
+    d->len = (embed_u16)len;
     return EMBED_TRUE;
 }
 
@@ -108,8 +108,8 @@ EMBED_INLINE embed_bool protocore_udp_dgram_decode(mmgr_cspan *r, protocore_udp_
  * writes it. The call peeks the header, consumes it, then reads exactly its payload length. Thus the tail always lands
  * on the next entry boundary. Reports false when the ring holds no whole entry.
  */
-EMBED_INLINE embed_bool protocore_udp_dgram_take(mmgr_ring *ring, uint8_t *hdr, protocore_udp_dgram *d, uint8_t *stage,
-                                                 embed_word stage_cap)
+EMBED_INLINE embed_bool protocore_udp_dgram_take(mmgr_ring *ring, embed_u8 *hdr, protocore_udp_dgram *d,
+                                                 embed_u8 *stage, embed_word stage_cap)
 {
     if (EMBED_CALL(anularis.available, AnularisCfg, .ring = ring) < PROTOCORE_UDP_DGRAM_HDR)
     {

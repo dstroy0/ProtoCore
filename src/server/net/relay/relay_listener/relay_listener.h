@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_RELAY_LISTENER_H
@@ -20,8 +20,8 @@ EMBED_BEGIN_DECLS
  *
  * Usage (opt-in twice: compiled out by default, and inert until you publish a port):
  * @code
- * int32_t li = server.listen(8080, ProtoConn::PROTO_RELAY);   // front port 8080
- * protocore_relay_publish((uint8_t)li, "192.168.1.60", 80);  // -> internal 192.168.1.60:80
+ * embed_i32 li = server.listen(8080, ProtoConn::PROTO_RELAY);   // front port 8080
+ * protocore_relay_publish((embed_u8)li, "192.168.1.60", 80);  // -> internal 192.168.1.60:80
  * @endcode
  *
  * Security: this is an open forward to whatever origin you publish - only publish trusted internal
@@ -37,8 +37,8 @@ call. Thus nothing here aliases it. This module alone sets the layout of those b
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_bool (*publish)(uint8_t *, uint8_t, const char *, uint16_t);
-    void (*reset)(uint8_t *);
+    embed_bool (*publish)(embed_u8 *, embed_u8, const char *, embed_u16);
+    void (*reset)(embed_u8 *);
 } RelayListenerNs;
 PROTOCORE_NS_LAYOUT(RelayListenerNs, publish, reset);
 
@@ -50,13 +50,13 @@ PROTOCORE_NS_LAYOUT(RelayListenerNs, publish, reset);
  * @param origin_port the internal port
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_relay_listener_publish(uint8_t *work, uint8_t listener_id, const char *origin_host,
-                                            uint16_t origin_port);
+embed_bool protocore_relay_listener_publish(embed_u8 *work, embed_u8 listener_id, const char *origin_host,
+                                            embed_u16 origin_port);
 /**
  * @brief Clear all published binds and active bridges (start from empty).
  * @param work PROTOCORE_RELAY_LISTENER_BORROW bytes the caller took. The call does not keep it after it returns.
  */
-void protocore_relay_listener_reset(uint8_t *work);
+void protocore_relay_listener_reset(embed_u8 *work);
 
 /**
  * @brief The PROTOCORE_RELAY_LISTENER_BORROW bytes this module's state lives in.
@@ -67,7 +67,7 @@ void protocore_relay_listener_reset(uint8_t *work);
  *
  * @return the span.
  */
-uint8_t *protocore_relay_listener_span(void);
+embed_u8 *protocore_relay_listener_span(void);
 
 /** @brief Module namespace. */
 PROTOCORE_NS RelayListenerNs RelayListener PROTOCORE_UNUSED = {.publish = protocore_relay_listener_publish,

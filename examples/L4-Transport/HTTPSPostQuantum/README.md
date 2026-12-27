@@ -28,8 +28,8 @@ certificate in DER, in place of a raw public key. The key in the certificate is 
 engine derives the public key from the seed, and refuses a certificate whose key is not that key:
 
 ```cpp
-int32_t result =
-    begin_tls(443, SERVER_CERT_DER, sizeof(SERVER_CERT_DER), SERVER_SEED, sizeof(SERVER_SEED), NULL);
+embed_i32 result =
+    begin_tls(443, SERVER_CERT_DER, sizeof(SERVER_CERT_DER), SERVER_SEED, sizeof(SERVER_SEED), EMBED_NULL);
 if (result < 0)
     Serial.printf("begin_tls() failed (error %d) - check the certificate and the seed\n", result);
 ```
@@ -110,7 +110,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 // A self-signed certificate (CN=protocore-pq) for the key of RFC 8032 sec 7.1, TEST 1. OpenSSL made it:
 //   openssl req -x509 -new -key key.der -keyform DER -subj /CN=protocore-pq -days 7300 -outform DER -out cert.der
 // FOR THE EXAMPLE ONLY. The engine keeps a pointer to these bytes, and does not copy them.
-static const uint8_t SERVER_CERT_DER[358] = {
+static const embed_u8 SERVER_CERT_DER[358] = {
     0x30, 0x82, 0x01, 0x62, 0x30, 0x82, 0x01, 0x14, 0xa0, 0x03, 0x02, 0x01, 0x02, 0x02, 0x14, 0x18,
     0x89, 0xf9, 0x93, 0x31, 0xa0, 0xde, 0x37, 0x12, 0x7b, 0xf3, 0xb8, 0x9b, 0x00, 0xeb, 0xdd, 0xc7,
     0xcb, 0xfe, 0xac, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x30, 0x17, 0x31, 0x15, 0x30, 0x13,
@@ -137,12 +137,12 @@ static const uint8_t SERVER_CERT_DER[358] = {
 };
 
 // The 32-byte seed of the key in the certificate (RFC 8032 sec 7.1, TEST 1). FOR THE EXAMPLE ONLY.
-static const uint8_t SERVER_SEED[32] = {
+static const embed_u8 SERVER_SEED[32] = {
     0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a, 0xf4, 0x92, 0xec, 0x2c, 0xc4,
     0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60,
 };
 
-void handle_root(uint8_t slot_id, HttpReq *req)
+void handle_root(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     send_text(slot_id, 200, "text/plain", "hello over TLS 1.3, with the X25519MLKEM768 key exchange\n");
@@ -168,8 +168,8 @@ void setup()
 
     // Give the certificate and its seed to the TLS engine, and listen on 443. The engine refuses a certificate whose
     // key is not the key of the seed.
-    int32_t result =
-        begin_tls(443, SERVER_CERT_DER, sizeof(SERVER_CERT_DER), SERVER_SEED, sizeof(SERVER_SEED), NULL);
+    embed_i32 result =
+        begin_tls(443, SERVER_CERT_DER, sizeof(SERVER_CERT_DER), SERVER_SEED, sizeof(SERVER_SEED), EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin_tls() failed (error %d) - check the certificate and the seed\n", result);

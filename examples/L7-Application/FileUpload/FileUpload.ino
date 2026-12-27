@@ -37,7 +37,7 @@
 #include "network_drivers/application/file_serving/file_serving.h"
 #include <LittleFS.h>
 
-static uint8_t mnt_work[16]; // the borrow an entry takes; Mnt never reads it
+static embed_u8 mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -74,7 +74,7 @@ void setup()
     UploadService.begin(protocore_upload_service_span(), "/upload", DEST);
 
     // GET /file -> serve the stored file back.
-    on_http("/file", HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/file", HTTP_GET, [](embed_u8 id, HttpReq *) {
         FileServingV.serve_file_args.slot_id = id;
         FileServingV.serve_file_args.file_sys = protocore_mnt_fs(&LittleFS);
         FileServingV.serve_file_args.fs_path = DEST;
@@ -82,7 +82,7 @@ void setup()
         FileServing.serve_file(protocore_file_serving_span());
     });
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

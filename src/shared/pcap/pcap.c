@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -11,10 +11,10 @@
 
 #include "shared/pcap/pcap.h"
 
-void protocore_pcap_global_header(const uint8_t *work)
+void protocore_pcap_global_header(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *out = PcapV.args.out;
+    embed_u8 *out = PcapV.args.out;
 
     PcapV.n = 0;
     if (!out || PcapV.args.cap < PROTOCORE_PCAP_GLOBAL_HDR_LEN)
@@ -33,10 +33,10 @@ void protocore_pcap_global_header(const uint8_t *work)
     PcapV.n = PROTOCORE_PCAP_GLOBAL_HDR_LEN;
 }
 
-void protocore_pcap_record_header(const uint8_t *work)
+void protocore_pcap_record_header(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *out = PcapV.args.out;
+    embed_u8 *out = PcapV.args.out;
 
     PcapV.n = 0;
     if (!out || PcapV.args.cap < PROTOCORE_PCAP_REC_HDR_LEN)

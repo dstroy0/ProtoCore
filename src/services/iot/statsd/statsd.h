@@ -64,13 +64,13 @@ EMBED_ENUM_BYTE(StatsdType,
 typedef struct
 {
     const char *addr; ///< its address as text, v4 or v6, parsed once by an init
-    uint16_t port;    ///< its UDP port; 0 selects ::PROTOCORE_STATSD_PORT, the reference daemon's 8125
+    embed_u16 port;   ///< its UDP port; 0 selects ::PROTOCORE_STATSD_PORT, the reference daemon's 8125
 } StatsdServerArgs;
 
 /** @brief The DogStatsD tag lists, "k:v,k2:v2" with no leading `#`. */
 typedef struct
 {
-    const char *global; ///< the list an init stores and every metric carries; NULL or "" stores none
+    const char *global; ///< the list an init stores and every metric carries; EMBED_NULL or "" stores none
     const char *metric; ///< the list one format writes; a metric call stamps the stored one here
 } StatsdTagArgs;
 
@@ -86,9 +86,9 @@ typedef struct
 typedef struct
 {
     const char *text;   ///< the value already rendered, what a format reads
-    int64_t i64;        ///< a counter delta, a gauge's absolute value, or a signed gauge adjustment
-    uint32_t ms;        ///< a timing in milliseconds
-    const char *member; ///< the set member counted as one unique occurrence; NULL writes empty
+    embed_i64 i64;      ///< a counter delta, a gauge's absolute value, or a signed gauge adjustment
+    embed_u32 ms;       ///< a timing in milliseconds
+    const char *member; ///< the set member counted as one unique occurrence; EMBED_NULL writes empty
 } StatsdValueArgs;
 
 /** @brief Where a formatted metric line lands. */
@@ -157,24 +157,24 @@ extern StatsdVars StatsdV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(uint8_t *work);
-    void (*const format)(const uint8_t *work);
-    void (*const count)(uint8_t *work);
-    void (*const gauge)(uint8_t *work);
-    void (*const gauge_delta)(uint8_t *work);
-    void (*const timing)(uint8_t *work);
-    void (*const set)(uint8_t *work);
+    void (*const init)(embed_u8 *work);
+    void (*const format)(const embed_u8 *work);
+    void (*const count)(embed_u8 *work);
+    void (*const gauge)(embed_u8 *work);
+    void (*const gauge_delta)(embed_u8 *work);
+    void (*const timing)(embed_u8 *work);
+    void (*const set)(embed_u8 *work);
 } StatsdNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in StatsdV, or a region of the borrow at a fixed offset.
-void protocore_statsd_init(uint8_t *work);
-void protocore_statsd_format(const uint8_t *work);
-void protocore_statsd_count(uint8_t *work);
-void protocore_statsd_gauge(uint8_t *work);
-void protocore_statsd_gauge_delta(uint8_t *work);
-void protocore_statsd_timing(uint8_t *work);
-void protocore_statsd_set(uint8_t *work);
+void protocore_statsd_init(embed_u8 *work);
+void protocore_statsd_format(const embed_u8 *work);
+void protocore_statsd_count(embed_u8 *work);
+void protocore_statsd_gauge(embed_u8 *work);
+void protocore_statsd_gauge_delta(embed_u8 *work);
+void protocore_statsd_timing(embed_u8 *work);
+void protocore_statsd_set(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Statsd.init(work)` resolves to a named function
@@ -199,7 +199,7 @@ static const StatsdNs Statsd __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_statsd_span(void);
+embed_u8 *protocore_statsd_span(void);
 
 EMBED_END_DECLS
 

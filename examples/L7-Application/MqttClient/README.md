@@ -33,7 +33,7 @@ void loop() {
     Mqtt.connected(protocore_mqtt_span());
     if (MqttV.ok && /* once a second */) {
         MqttV.message.topic_name = TOPIC;
-        MqttV.message.payload = (const uint8_t *)msg;
+        MqttV.message.payload = (const embed_u8 *)msg;
         MqttV.message.payload_len = len;
         MqttV.message.qos = 1;
         Mqtt.publish(protocore_mqtt_span());
@@ -94,10 +94,10 @@ static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 static const char *BROKER = "broker.hivemq.com"; // public test broker
-static const uint16_t PORT = 1883;
+static const embed_u16 PORT = 1883;
 static const char *TOPIC = "pc/demo";
 
-void on_message(const char *topic, const uint8_t *payload, embed_word len)
+void on_message(const char *topic, const embed_u8 *payload, embed_word len)
 {
     Serial.printf("RX [%s]: %.*s\n", topic, (int)len, (const char *)payload);
 }
@@ -137,8 +137,8 @@ void loop()
 {
     Mqtt.loop(protocore_mqtt_span());
 
-    static uint32_t last = 0;
-    static uint32_t n = 0;
+    static embed_u32 last = 0;
+    static embed_u32 n = 0;
     static bool subscribed = false;
     Mqtt.connected(protocore_mqtt_span());
     if (MqttV.ok && !subscribed)
@@ -155,9 +155,9 @@ void loop()
     {
         last = millis();
         char msg[48];
-        int len = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("hello from esp32 #") - 1u), "hello from esp32 #"}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
+        int len = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("hello from esp32 #") - 1u), "hello from esp32 #"}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned long)n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         MqttV.message.topic_name = TOPIC;
-        MqttV.message.payload = (const uint8_t *)msg;
+        MqttV.message.payload = (const embed_u8 *)msg;
         MqttV.message.payload_len = (embed_word)len;
         MqttV.message.qos = 1;
         MqttV.message.retain = false;

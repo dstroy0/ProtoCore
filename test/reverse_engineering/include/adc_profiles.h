@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -90,6 +90,6 @@
 #define DAQ_ADC_INTERNAL_POLLED 0
 #endif
 
-#define DAQ_ADC_FULL_SCALE_CODES ((uint32_t)1 << DAQ_ADC_RESOLUTION_BITS)
+#define DAQ_ADC_FULL_SCALE_CODES ((embed_u32)1 << DAQ_ADC_RESOLUTION_BITS)
 
 #endif // REVERSE_ENGINEERING_ADC_PROFILES_H

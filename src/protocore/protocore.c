@@ -73,9 +73,9 @@
 #endif
 
 #if PROTOCORE_ENABLE_HTTP_DELIVERY
-static uint8_t http_delivery_work[16]; // the borrow an entry takes; HttpDelivery never reads it
+static embed_u8 http_delivery_work[16]; // the borrow an entry takes; HttpDelivery never reads it
 #endif
-static uint8_t mnt_work[16]; // the borrow an entry takes; Mnt never reads it
+static embed_u8 mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
 // No <string.h> and no <stdio.h>. Every scan, compare, copy and search on this layer goes through
 // cellularum_laboro/cellularum_laboro.h, and nothing here formats. The functions strnlen and the strcasecmp pair are
@@ -97,16 +97,16 @@ typedef struct
 {
     RequestLogCb log_cb; ///< Per-request access-log hook; may be null.
 
-    uint16_t listen_ports[MAX_LISTENERS];   ///< Ports registered via listen() / begin_http().
+    embed_u16 listen_ports[MAX_LISTENERS];  ///< Ports registered via listen() / begin_http().
     ProtoConn listen_protos[MAX_LISTENERS]; ///< Protocol for each registered listener.
     embed_bool listen_tls[MAX_LISTENERS];   ///< True for TLS listeners (listen_tls()).
-    uint8_t listener_count;                 ///< Registered listeners.
+    embed_u8 listener_count;                ///< Registered listeners.
 
 #if PROTOCORE_ENABLE_HTTP3
-    const uint8_t *h3_cert;
+    const embed_u8 *h3_cert;
     embed_word h3_cert_len;
-    uint8_t h3_seed[32];
-    uint16_t h3_port;
+    embed_u8 h3_seed[32];
+    embed_u16 h3_port;
     embed_bool h3_enabled;
 #endif
 } ServerCtx;
@@ -158,7 +158,7 @@ void on_request_log(RequestLogCb cb)
 // Record a completed response: bump stats counters and fire the access-log hook.
 // The request's method/path are still intact in http_pool[slot_id] (http_reset
 // has not run yet at the call sites).
-void note_response(uint8_t slot_id, int code, int body_len)
+void note_response(embed_u8 slot_id, int code, int body_len)
 {
     // Deposited, and not counted here. The loop knows the status at the instant that it goes out, and a reader finds it
     // in the `signaling` module. A count here is a second count, beside the one that every reader already uses.
@@ -171,11 +171,11 @@ void note_response(uint8_t slot_id, int code, int body_len)
     }
 }
 
-int32_t listen(uint16_t port, ProtoConn proto)
+embed_i32 listen(embed_u16 port, ProtoConn proto)
 {
     if (s_inst.listener_count >= MAX_LISTENERS)
     {
-        return (int32_t)PROTOCORE_ERR_LISTENER_FULL;
+        return (embed_i32)PROTOCORE_ERR_LISTENER_FULL;
     }
     s_inst.listen_ports[s_inst.listener_count] = port;
     s_inst.listen_protos[s_inst.listener_count] = proto;
@@ -184,7 +184,7 @@ int32_t listen(uint16_t port, ProtoConn proto)
     // Return the listener id (its index), and not PROTOCORE_OK. The call begin() binds listener_pool[i] from
     // s_inst.listen_ports[i], and the accept path stamps that same index onto the connection. Thus
     // protocore_relay_publish() / protocore_ssh_forward_begin() must match against this id. Errors are negative.
-    return (int32_t)(s_inst.listener_count - 1);
+    return (embed_i32)(s_inst.listener_count - 1);
 }
 
 #if PROTOCORE_HAS_SCHEDULER
@@ -204,13 +204,13 @@ static void protocore_pump_trampoline(int worker_id)
 // as every other protocol. The ProtoHandler seam takes a plain connection index, and http_poll_slot() needs only that.
 // The route table and the connection pools are single global owners. Thus there is no per-server context to pass
 // through.
-static void protocore_http_on_poll(uint8_t slot)
+static void protocore_http_on_poll(embed_u8 slot)
 {
     HttpV.slot = slot;
     Http.poll_slot(protocore_http_span());
 }
 
-int32_t proto_begin(const WebServerConfig *cfg)
+embed_i32 proto_begin(const WebServerConfig *cfg)
 {
     if (s_inst.listener_count == 0
 #if PROTOCORE_ENABLE_HTTP3
@@ -218,11 +218,11 @@ int32_t proto_begin(const WebServerConfig *cfg)
 #endif
     )
     {
-        return (int32_t)PROTOCORE_ERR_NO_LISTENERS;
+        return (embed_i32)PROTOCORE_ERR_NO_LISTENERS;
     }
     // The idle deadline of the connection is its lifetime, and this layer owns it. The pool gets the number, and not
     // the config to read it from.
-    SessionV.conn_timeout_ms = (cfg != NULL) ? cfg->conn_timeout_ms : CONN_TIMEOUT_MS;
+    SessionV.conn_timeout_ms = (cfg != EMBED_NULL) ? cfg->conn_timeout_ms : CONN_TIMEOUT_MS;
     ConnPoolV.life.conn_timeout_ms = SessionV.conn_timeout_ms;
     ConnPool.init(protocore_conn_pool_span());
 #if PROTOCORE_ENABLE_AUTH
@@ -234,7 +234,7 @@ int32_t proto_begin(const WebServerConfig *cfg)
     {
         // Seed the CSRF HMAC secret from the generator, which binds and seeds itself on first use
         // and redraws from the platform on its own schedule.
-        uint8_t sec[32];
+        embed_u8 sec[32];
         RngV.fill_args.out = sec;
         RngV.fill_args.len = sizeof(sec);
         Rng.fill(protocore_rng_span());
@@ -243,7 +243,7 @@ int32_t proto_begin(const WebServerConfig *cfg)
         Csrf.set_secret(protocore_csrf_span());
     }
 #endif
-    for (uint8_t i = 0; i < MAX_CONNS; i++)
+    for (embed_u8 i = 0; i < MAX_CONNS; i++)
     {
         HttpConnV.slot = i;
         HttpConn.reset(protocore_http_conn_span());
@@ -254,7 +254,7 @@ int32_t proto_begin(const WebServerConfig *cfg)
 #if PROTOCORE_ENABLE_SSE
     Sse.init(protocore_sse_span());
 #endif
-    for (uint8_t i = 0; i < s_inst.listener_count; i++)
+    for (embed_u8 i = 0; i < s_inst.listener_count; i++)
     {
         TcpListenerV.idx = i;
         TcpListenerV.bind.port = s_inst.listen_ports[i];
@@ -266,7 +266,7 @@ int32_t proto_begin(const WebServerConfig *cfg)
         TcpListener.add(protocore_tcp_listener_span());
         if (TcpListenerV.i32 < 0)
         {
-            return (int32_t)PROTOCORE_ERR_LISTEN_FAILED;
+            return (embed_i32)PROTOCORE_ERR_LISTEN_FAILED;
         }
     }
 #if PROTOCORE_ENABLE_HTTP3
@@ -287,7 +287,7 @@ int32_t proto_begin(const WebServerConfig *cfg)
         QuicServer.begin_args.on_field = protocore_h3_server_field;
         QuicServer.begin_args.on_request = protocore_h3_server_request;
         QuicServer.begin_args.ready = protocore_h3_server_ready;
-        QuicServer.begin_args.app = NULL;
+        QuicServer.begin_args.app = EMBED_NULL;
         QuicServer.begin(protocore_quic_server_span());
     }
 #endif
@@ -297,12 +297,12 @@ int32_t proto_begin(const WebServerConfig *cfg)
     WorkersV.pump = protocore_pump_trampoline;
     SessionV.workers->start(protocore_worker_span());
 #endif
-    return (int32_t)PROTOCORE_OK;
+    return (embed_i32)PROTOCORE_OK;
 }
 
-int32_t begin_http(uint16_t port, const WebServerConfig *cfg)
+embed_i32 begin_http(embed_u16 port, const WebServerConfig *cfg)
 {
-    int32_t rc = listen(port, PROTO_HTTP);
+    embed_i32 rc = listen(port, PROTO_HTTP);
     if (rc < 0)
     {
         return rc;
@@ -311,8 +311,8 @@ int32_t begin_http(uint16_t port, const WebServerConfig *cfg)
 }
 
 #if PROTOCORE_ENABLE_HTTP3
-embed_bool protocore_h3_cert(const uint8_t *cert_der, embed_word cert_len, const uint8_t ed25519_seed[32],
-                             uint16_t port)
+embed_bool protocore_h3_cert(const embed_u8 *cert_der, embed_word cert_len, const embed_u8 ed25519_seed[32],
+                             embed_u16 port)
 {
     if (!cert_der || cert_len == 0 || !ed25519_seed)
     {
@@ -329,32 +329,32 @@ embed_bool protocore_h3_cert(const uint8_t *cert_der, embed_word cert_len, const
 #endif // PROTOCORE_ENABLE_HTTP3
 
 #if PROTOCORE_ENABLE_TLS
-embed_bool tls_cert(const uint8_t *cert, embed_word cert_len, const uint8_t *key, embed_word key_len)
+embed_bool tls_cert(const embed_u8 *cert, embed_word cert_len, const embed_u8 *key, embed_word key_len)
 {
     return protocore_tls_global_init(cert, cert_len, key, key_len);
 }
 
-int32_t listen_tls(uint16_t port)
+embed_i32 listen_tls(embed_u16 port)
 {
     if (s_inst.listener_count >= MAX_LISTENERS)
     {
-        return (int32_t)PROTOCORE_ERR_LISTENER_FULL;
+        return (embed_i32)PROTOCORE_ERR_LISTENER_FULL;
     }
     s_inst.listen_ports[s_inst.listener_count] = port;
     s_inst.listen_protos[s_inst.listener_count] = PROTO_HTTP;
     s_inst.listen_tls[s_inst.listener_count] = EMBED_TRUE;
     s_inst.listener_count++;
-    return (int32_t)PROTOCORE_OK;
+    return (embed_i32)PROTOCORE_OK;
 }
 
-int32_t begin_tls(uint16_t port, const uint8_t *cert, embed_word cert_len, const uint8_t *key, embed_word key_len,
-                  const WebServerConfig *cfg)
+embed_i32 begin_tls(embed_u16 port, const embed_u8 *cert, embed_word cert_len, const embed_u8 *key, embed_word key_len,
+                    const WebServerConfig *cfg)
 {
     if (!tls_cert(cert, cert_len, key, key_len))
     {
-        return (int32_t)PROTOCORE_ERR_LISTEN_FAILED;
+        return (embed_i32)PROTOCORE_ERR_LISTEN_FAILED;
     }
-    int32_t rc = listen_tls(port);
+    embed_i32 rc = listen_tls(port);
     if (rc < 0)
     {
         return rc;
@@ -364,11 +364,11 @@ int32_t begin_tls(uint16_t port, const uint8_t *cert, embed_word cert_len, const
 
 #endif // PROTOCORE_ENABLE_TLS
 
-int32_t restart(const WebServerConfig *cfg)
+embed_i32 restart(const WebServerConfig *cfg)
 {
     if (s_inst.listener_count == 0)
     {
-        return (int32_t)PROTOCORE_ERR_NO_LISTENERS;
+        return (embed_i32)PROTOCORE_ERR_NO_LISTENERS;
     }
     stop();
     return proto_begin(cfg);
@@ -383,7 +383,7 @@ void stop(void)
     TcpListener.stop_all(protocore_tcp_listener_span());
     ConnPool.stop(protocore_conn_pool_span());
     Session.stop(protocore_session_span());
-    for (uint8_t i = 0; i < MAX_CONNS; i++)
+    for (embed_u8 i = 0; i < MAX_CONNS; i++)
     {
         HttpConnV.slot = i;
         HttpConn.reset(protocore_http_conn_span());
@@ -440,7 +440,7 @@ void on_http(const char *path, HttpMethod method, Handler callback)
 {
     HttpRoute *http_routes_ptr = HttpRoutes.add(protocore_http_route_span());
     HttpRoute *r = http_routes_ptr;
-    if (r == NULL)
+    if (r == EMBED_NULL)
     {
         return;
     }
@@ -455,7 +455,7 @@ void on_http_iface(const char *path, HttpMethod method, Handler callback, protoc
 {
     HttpRoute *http_routes_ptr = HttpRoutes.add(protocore_http_route_span());
     HttpRoute *r = http_routes_ptr;
-    if (r == NULL)
+    if (r == EMBED_NULL)
     {
         return;
     }
@@ -467,7 +467,7 @@ void on_http_iface(const char *path, HttpMethod method, Handler callback, protoc
     r->iface_filter = iface;
 }
 
-void set_ap_ip(uint32_t ap_ip)
+void set_ap_ip(embed_u32 ap_ip)
 {
     protocore_ap_ip = ap_ip;
 }
@@ -476,7 +476,7 @@ void on_regex(const char *pattern, HttpMethod method, Handler callback)
 {
     HttpRoute *http_routes_ptr = HttpRoutes.add(protocore_http_route_span());
     HttpRoute *r = http_routes_ptr;
-    if (r == NULL)
+    if (r == EMBED_NULL)
     {
         return;
     }
@@ -494,7 +494,7 @@ void on_http_auth(const char *path, HttpMethod method, Handler callback, const c
 {
     HttpRoute *http_routes_ptr = HttpRoutes.add(protocore_http_route_span());
     HttpRoute *r = http_routes_ptr;
-    if (r == NULL)
+    if (r == EMBED_NULL)
     {
         return;
     }
@@ -518,7 +518,7 @@ void on_ws(const char *path, WsConnectHandler on_connect, WsMessageHandler on_me
 {
     HttpRoute *http_routes_ptr = HttpRoutes.add(protocore_http_route_span());
     HttpRoute *r = http_routes_ptr;
-    if (r == NULL)
+    if (r == EMBED_NULL)
     {
         return;
     }
@@ -538,7 +538,7 @@ void on_sse(const char *path, SseConnectHandler on_connect)
 {
     HttpRoute *http_routes_ptr = HttpRoutes.add(protocore_http_route_span());
     HttpRoute *r = http_routes_ptr;
-    if (r == NULL)
+    if (r == EMBED_NULL)
     {
         return;
     }
@@ -560,7 +560,7 @@ void on_not_found(Handler callback)
 // set_cors() / set_cache_control() live in server/response.c, with the buffers they fill.
 
 #if PROTOCORE_ENABLE_HTTP_DELIVERY
-embed_bool set_cache_control_swr(uint32_t max_age_s, uint32_t swr_s)
+embed_bool set_cache_control_swr(embed_u32 max_age_s, embed_u32 swr_s)
 {
     // Build the directive with the RFC 5861 core so the header and the protocore_delivery_swr decision
     // can never drift apart.
@@ -584,7 +584,7 @@ void ws_dispatch_message(const WsConn *ws)
 {
     WsV.id = ws->route_id;
     Ws.route_message(protocore_ws_span());
-    if (WsV.message_handler != NULL)
+    if (WsV.message_handler != EMBED_NULL)
     {
         WsV.message_handler(ws->ws_id);
     }
@@ -594,7 +594,7 @@ void ws_dispatch_close(const WsConn *ws)
 {
     WsV.id = ws->route_id;
     Ws.route_close(protocore_ws_span());
-    if (WsV.close_handler != NULL)
+    if (WsV.close_handler != EMBED_NULL)
     {
         WsV.close_handler(ws->ws_id);
     }
@@ -645,12 +645,12 @@ void service_once(int worker_id)
     if (worker_id == 0)
     {
         QuicServer.now_ms = Clock.ms;
-        H3Server.poll(NULL);
+        H3Server.poll(EMBED_NULL);
         QuicServer.poll(protocore_quic_server_span());
     }
 #endif
 
-    for (uint8_t i = 0; i < MAX_CONNS; i++)
+    for (embed_u8 i = 0; i < MAX_CONNS; i++)
     {
         // This worker services only the connections that it owns (all of them at N=1).
         if (conn_pool[i].owner != worker_id)
@@ -681,7 +681,7 @@ void service_once(int worker_id)
     SessionV.workers->run_deferred(protocore_worker_span());
 }
 
-embed_bool defer(uint8_t slot, protocore_deferred_fn fn, void *arg)
+embed_bool defer(embed_u8 slot, protocore_deferred_fn fn, void *arg)
 {
     if (slot >= MAX_CONNS)
     {
@@ -816,16 +816,16 @@ static const mmgr_field DIAG_DOC[] = {
     MMGR_END,
 };
 
-// Worst case: every flag rendering as the longer "false", every size at a uint32_t's ten digits.
+// Worst case: every flag rendering as the longer "false", every size at a embed_u32's ten digits.
 #define PROTOCORE_DIAG_DOC_LEN 975u
 EMBED_STATIC_ASSERT(PROTOCORE_DIAG_DOC_LEN + PROTOCORE_CELL_COST <= PROTOCORE_PLAIN_WORK_DIAG,
                     "PROTOCORE_PLAIN_WORK_DIAG must cover the document of diag()");
 
-void diag(uint8_t slot_id)
+void diag(embed_u8 slot_id)
 {
     // Every exit releases the cell, because the document is transient.
     char *doc = (char *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_DIAG_DOC_LEN, protocore_plain_owner());
-    if (doc == NULL ||
+    if (doc == EMBED_NULL ||
         EMBED_CALL(numer.build, NumerosCfg, .out = doc, .cap = PROTOCORE_DIAG_DOC_LEN, .spec = DIAG_DOC,
                    .vals = (const mmgr_fval[]){MMGR_VSTR(PROTOCORE_DIAG_BOOL[!!PROTOCORE_ENABLE_WEBSOCKET]),
                                                MMGR_VSTR(PROTOCORE_DIAG_BOOL[!!PROTOCORE_ENABLE_SSE]),
@@ -861,21 +861,21 @@ void diag(uint8_t slot_id)
                                                MMGR_VSTR(PROTOCORE_DIAG_BOOL[!!PROTOCORE_ENABLE_ACCEPT_THROTTLE]),
                                                MMGR_VSTR(PROTOCORE_DIAG_BOOL[!!PROTOCORE_ENABLE_PER_IP_THROTTLE]),
                                                MMGR_VSTR(PROTOCORE_DIAG_BOOL[!!PROTOCORE_ENABLE_AUTH_LOCKOUT]),
-                                               MMGR_VU32((uint32_t)MAX_CONNS),
-                                               MMGR_VU32((uint32_t)RX_BUF_SIZE),
-                                               MMGR_VU32((uint32_t)BODY_BUF_SIZE),
-                                               MMGR_VU32((uint32_t)MAX_ROUTES),
-                                               MMGR_VU32((uint32_t)MAX_HEADERS),
-                                               MMGR_VU32((uint32_t)MAX_PATH_LEN),
-                                               MMGR_VU32((uint32_t)MAX_KEY_LEN),
-                                               MMGR_VU32((uint32_t)MAX_VAL_LEN),
-                                               MMGR_VU32((uint32_t)MAX_QUERY_LEN),
-                                               MMGR_VU32((uint32_t)MAX_QUERY_PARAMS),
-                                               MMGR_VU32((uint32_t)CONN_TIMEOUT_MS),
-                                               MMGR_VU32((uint32_t)RESP_HDR_BUF_SIZE),
-                                               MMGR_VU32((uint32_t)WS_HDR_BUF_SIZE),
-                                               MMGR_VU32((uint32_t)CORS_HDR_BUF_SIZE),
-                                               MMGR_VU32((uint32_t)EVT_QUEUE_DEPTH)},
+                                               MMGR_VU32((embed_u32)MAX_CONNS),
+                                               MMGR_VU32((embed_u32)RX_BUF_SIZE),
+                                               MMGR_VU32((embed_u32)BODY_BUF_SIZE),
+                                               MMGR_VU32((embed_u32)MAX_ROUTES),
+                                               MMGR_VU32((embed_u32)MAX_HEADERS),
+                                               MMGR_VU32((embed_u32)MAX_PATH_LEN),
+                                               MMGR_VU32((embed_u32)MAX_KEY_LEN),
+                                               MMGR_VU32((embed_u32)MAX_VAL_LEN),
+                                               MMGR_VU32((embed_u32)MAX_QUERY_LEN),
+                                               MMGR_VU32((embed_u32)MAX_QUERY_PARAMS),
+                                               MMGR_VU32((embed_u32)CONN_TIMEOUT_MS),
+                                               MMGR_VU32((embed_u32)RESP_HDR_BUF_SIZE),
+                                               MMGR_VU32((embed_u32)WS_HDR_BUF_SIZE),
+                                               MMGR_VU32((embed_u32)CORS_HDR_BUF_SIZE),
+                                               MMGR_VU32((embed_u32)EVT_QUEUE_DEPTH)},
                    .nvals = 49) == 0)
     {
         protocore_plain_guard()->buf_release(doc, protocore_plain_owner());

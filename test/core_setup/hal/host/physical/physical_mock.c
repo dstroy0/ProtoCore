@@ -32,7 +32,7 @@
 // target in the list is little-endian, where the first octet of a network-order word is the low byte. Thus this
 // reproduces the layout a real interface hands back.
 #define PROTOCORE_PHY_MOCK_IP4(a, b, c, d)                                                                             \
-    (((uint32_t)(d) << 24) | ((uint32_t)(c) << 16) | ((uint32_t)(b) << 8) | (uint32_t)(a))
+    (((embed_u32)(d) << 24) | ((embed_u32)(c) << 16) | ((embed_u32)(b) << 8) | (embed_u32)(a))
 
 // RFC 5737 TEST-NET-1 and RFC 3849 2001:db8::/32 are reserved for documentation. Thus a mock address
 // that escapes into a log or a test expectation can never be mistaken for a real one.
@@ -49,16 +49,16 @@ typedef struct
     embed_bool v6_up;                ///< IPv6 enabled and a global address configured.
     embed_bool radio_up;             ///< PHY started, with or without an association.
     embed_bool monitor_on;           ///< monitor mode active.
-    uint8_t channel;                 ///< current radio channel, 0 when the radio is down.
-    int8_t rssi;                     ///< station RSSI in dBm, reported only while associated.
-    int8_t tx_dbm;                   ///< transmit power cap last applied.
+    embed_u8 channel;                ///< current radio channel, 0 when the radio is down.
+    embed_i8 rssi;                   ///< station RSSI in dBm, reported only while associated.
+    embed_i8 tx_dbm;                 ///< transmit power cap last applied.
     protocore_phy_ps ps;             ///< power-save mode last applied.
-    protocore_phy_frame_fn on_frame; ///< monitor-mode sink, NULL when not capturing.
+    protocore_phy_frame_fn on_frame; ///< monitor-mode sink, EMBED_NULL when not capturing.
     embed_word ssid_len;             ///< bytes of ssid in use, excluding the terminator.
     char ssid[PROTOCORE_PHY_MOCK_SSID_MAX + 1];
-    uint8_t sta_mac[6]; ///< 802.11 station address.
-    uint8_t eth_mac[6]; ///< wired PHY address, distinct so egress_mac is checkable.
-    uint8_t v6[16];     ///< global IPv6 address, valid while v6_up.
+    embed_u8 sta_mac[6]; ///< 802.11 station address.
+    embed_u8 eth_mac[6]; ///< wired PHY address, distinct so egress_mac is checkable.
+    embed_u8 v6[16];     ///< global IPv6 address, valid while v6_up.
 } PhysicalMockCtx;
 
 // Locally administered MACs (bit 1 of the first octet), which is what an address that was never
@@ -74,7 +74,7 @@ static PhysicalMockCtx s_mock = {
     .rssi = 0,
     .tx_dbm = 0,
     .ps = PROTOCORE_PHY_PS_NONE,
-    .on_frame = NULL,
+    .on_frame = EMBED_NULL,
     .ssid_len = 0,
     .ssid = {0},
     .sta_mac = {0x02, 0x00, 0x5E, 0x10, 0x00, 0x01},
@@ -85,7 +85,7 @@ static PhysicalMockCtx s_mock = {
 // Copy an SSID in under the 802.11 cap, the same truncation protocore_net_ssid() applies on the way out.
 static void mock_set_ssid(const char *ssid)
 {
-    if (ssid == NULL)
+    if (ssid == EMBED_NULL)
     {
         s_mock.ssid[0] = '\0';
         s_mock.ssid_len = 0;
@@ -116,7 +116,7 @@ embed_bool wifi_ready(void)
     return s_mock.sta_up;
 }
 
-embed_bool init_wifi_radio_physical(uint8_t channel)
+embed_bool init_wifi_radio_physical(embed_u8 channel)
 {
     s_mock.radio_up = EMBED_TRUE;
     if (channel != 0)
@@ -167,7 +167,7 @@ embed_bool init_ipv6_physical(void)
 
 embed_bool net_global_ipv6(protocore_ip *out)
 {
-    if (out == NULL || !s_mock.v6_up)
+    if (out == EMBED_NULL || !s_mock.v6_up)
     {
         return EMBED_FALSE;
     }
@@ -198,7 +198,7 @@ embed_bool protocore_ipv6_ready(void)
 }
 #endif // PROTOCORE_ENABLE_IPV6
 
-uint32_t protocore_net_egress_ip(void)
+embed_u32 protocore_net_egress_ip(void)
 {
     // Wired wins over wireless, which is the order a stack picks a default route in when both are up.
     if (s_mock.eth_up)
@@ -218,29 +218,29 @@ uint32_t protocore_net_egress_ip(void)
 
 protocore_if_kind protocore_net_egress(void)
 {
-    uint32_t egress = protocore_net_egress_ip();
+    embed_u32 egress = protocore_net_egress_ip();
     if (egress == 0)
     {
         return PROTOCORE_IF_ANY;
     }
-    uint32_t sta = s_mock.sta_up ? PROTOCORE_PHY_MOCK_STA_IP : 0;
-    uint32_t ap = protocore_net_ap_ip();
+    embed_u32 sta = s_mock.sta_up ? PROTOCORE_PHY_MOCK_STA_IP : 0;
+    embed_u32 ap = protocore_net_ap_ip();
     return protocore_net_classify_ip(egress, sta, ap); // the shared classifier, same as the ESP backend
 }
 
-uint32_t protocore_net_ap_ip(void)
+embed_u32 protocore_net_ap_ip(void)
 {
     return s_mock.ap_up ? PROTOCORE_PHY_MOCK_AP_IP : 0;
 }
 
-int8_t protocore_net_rssi(void)
+embed_i8 protocore_net_rssi(void)
 {
     return s_mock.sta_up ? s_mock.rssi : 0;
 }
 
-embed_bool protocore_net_mac(uint8_t out[6])
+embed_bool protocore_net_mac(embed_u8 out[6])
 {
-    if (out == NULL)
+    if (out == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -248,10 +248,10 @@ embed_bool protocore_net_mac(uint8_t out[6])
     return EMBED_TRUE;
 }
 
-embed_bool protocore_net_egress_mac(uint8_t out[6])
+embed_bool protocore_net_egress_mac(embed_u8 out[6])
 {
     // The address of whichever interface carries traffic. Thus it tracks protocore_net_egress_ip()'s choice.
-    if (out == NULL || protocore_net_egress_ip() == 0)
+    if (out == EMBED_NULL || protocore_net_egress_ip() == 0)
     {
         return EMBED_FALSE;
     }
@@ -266,7 +266,7 @@ embed_bool protocore_net_egress_mac(uint8_t out[6])
 
 embed_word protocore_net_ssid(char *out, embed_word cap)
 {
-    if (out == NULL || cap == 0)
+    if (out == EMBED_NULL || cap == 0)
     {
         return 0;
     }
@@ -285,7 +285,7 @@ embed_word protocore_net_ssid(char *out, embed_word cap)
     return n;
 }
 
-uint8_t protocore_net_channel(void)
+embed_u8 protocore_net_channel(void)
 {
     return s_mock.channel;
 }
@@ -306,15 +306,15 @@ protocore_phy_ps protocore_phy_ps_get(void)
     return s_mock.ps;
 }
 
-embed_bool protocore_phy_tx_power_set(int8_t dbm)
+embed_bool protocore_phy_tx_power_set(embed_i8 dbm)
 {
     s_mock.tx_dbm = dbm;
     return EMBED_TRUE;
 }
 
-embed_bool protocore_phy_monitor_begin(uint8_t channel, protocore_phy_frame_fn cb)
+embed_bool protocore_phy_monitor_begin(embed_u8 channel, protocore_phy_frame_fn cb)
 {
-    if (cb == NULL)
+    if (cb == EMBED_NULL)
     {
         return EMBED_FALSE; // capture with nowhere to deliver is a caller bug, not a mode
     }
@@ -328,7 +328,7 @@ embed_bool protocore_phy_monitor_begin(uint8_t channel, protocore_phy_frame_fn c
     return EMBED_TRUE;
 }
 
-void protocore_phy_monitor_set_channel(uint8_t channel)
+void protocore_phy_monitor_set_channel(embed_u8 channel)
 {
     if (channel != 0)
     {
@@ -339,12 +339,12 @@ void protocore_phy_monitor_set_channel(uint8_t channel)
 void protocore_phy_monitor_end(void)
 {
     s_mock.monitor_on = EMBED_FALSE;
-    s_mock.on_frame = NULL;
+    s_mock.on_frame = EMBED_NULL;
 }
 
-embed_bool protocore_phy_mock_deliver(const uint8_t *frame, uint16_t len, int8_t rssi, uint8_t channel)
+embed_bool protocore_phy_mock_deliver(const embed_u8 *frame, embed_u16 len, embed_i8 rssi, embed_u8 channel)
 {
-    if (!s_mock.monitor_on || s_mock.on_frame == NULL || frame == NULL || len == 0)
+    if (!s_mock.monitor_on || s_mock.on_frame == EMBED_NULL || frame == EMBED_NULL || len == 0)
     {
         return EMBED_FALSE;
     }

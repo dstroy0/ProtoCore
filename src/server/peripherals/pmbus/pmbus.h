@@ -128,133 +128,133 @@ EMBED_BEGIN_DECLS
 
 #define PROTOCORE_PMBUS_MODE_IEEE 3u
 
-#define PROTOCORE_PMBUS_INVALID INT32_MIN
+#define PROTOCORE_PMBUS_INVALID (-2147483647 - 1)
 
 /** @brief What vout_mode_kind takes: vout_mode. */
 typedef struct
 {
-    uint8_t vout_mode;
+    embed_u8 vout_mode;
 } PmbusVoutModeKindArgs;
 
 /** @brief What vout_exponent takes: vout_mode. */
 typedef struct
 {
-    uint8_t vout_mode;
+    embed_u8 vout_mode;
 } PmbusVoutExponentArgs;
 
 /** @brief What l11_mantissa takes: word. */
 typedef struct
 {
-    uint16_t word;
+    embed_u16 word;
 } PmbusL11MantissaArgs;
 
 /** @brief What l11_exponent takes: word. */
 typedef struct
 {
-    uint16_t word;
+    embed_u16 word;
 } PmbusL11ExponentArgs;
 
 /** @brief What linear11_micro takes: word. */
 typedef struct
 {
-    uint16_t word;
+    embed_u16 word;
 } PmbusLinear11MicroArgs;
 
 /** @brief What linear11_encode takes: micro. */
 typedef struct
 {
-    int32_t micro;
+    embed_i32 micro;
 } PmbusLinear11EncodeArgs;
 
 /** @brief What linear16_micro takes: word, exponent. */
 typedef struct
 {
-    uint16_t word;
-    int8_t exponent;
+    embed_u16 word;
+    embed_i8 exponent;
 } PmbusLinear16MicroArgs;
 
 /** @brief What linear16_encode takes: micro, exponent. */
 typedef struct
 {
-    int32_t micro;
-    int8_t exponent;
+    embed_i32 micro;
+    embed_i8 exponent;
 } PmbusLinear16EncodeArgs;
 
 /** @brief What direct_micro takes: word, m, b, r. */
 typedef struct
 {
-    uint16_t word;
-    int16_t m;
-    int16_t b;
-    int8_t r;
+    embed_u16 word;
+    embed_i16 m;
+    embed_i16 b;
+    embed_i8 r;
 } PmbusDirectMicroArgs;
 
 /** @brief What set_page takes: addr, page. */
 typedef struct
 {
-    uint8_t addr;
-    uint8_t page;
+    embed_u8 addr;
+    embed_u8 page;
 } PmbusSetPageArgs;
 
 /** @brief What read_vout_mode takes: addr, out. */
 typedef struct
 {
-    uint8_t addr;
-    uint8_t *out;
+    embed_u8 addr;
+    embed_u8 *out;
 } PmbusReadVoutModeArgs;
 
 /** @brief What read_linear11 takes: addr, cmd, micro. */
 typedef struct
 {
-    uint8_t addr;
-    uint8_t cmd;
-    int32_t *micro;
+    embed_u8 addr;
+    embed_u8 cmd;
+    embed_i32 *micro;
 } PmbusReadLinear11Args;
 
 /** @brief What read_linear16 takes: addr, cmd, exponent, micro. */
 typedef struct
 {
-    uint8_t addr;
-    uint8_t cmd;
-    int8_t exponent;
-    int32_t *micro;
+    embed_u8 addr;
+    embed_u8 cmd;
+    embed_i8 exponent;
+    embed_i32 *micro;
 } PmbusReadLinear16Args;
 
 /** @brief What write_linear16 takes: addr, cmd, exponent, micro. */
 typedef struct
 {
-    uint8_t addr;
-    uint8_t cmd;
-    int8_t exponent;
-    int32_t micro;
+    embed_u8 addr;
+    embed_u8 cmd;
+    embed_i8 exponent;
+    embed_i32 micro;
 } PmbusWriteLinear16Args;
 
 /** @brief What status_byte takes: addr, out. */
 typedef struct
 {
-    uint8_t addr;
-    uint8_t *out;
+    embed_u8 addr;
+    embed_u8 *out;
 } PmbusStatusByteArgs;
 
 /** @brief What status_word takes: addr, out. */
 typedef struct
 {
-    uint8_t addr;
-    uint16_t *out;
+    embed_u8 addr;
+    embed_u16 *out;
 } PmbusStatusWordArgs;
 
 /** @brief What clear_faults takes: addr. */
 typedef struct
 {
-    uint8_t addr;
+    embed_u8 addr;
 } PmbusClearFaultsArgs;
 
 /** @brief What read_mfr_string takes: addr, cmd, out, cap, len. */
 typedef struct
 {
-    uint8_t addr;
-    uint8_t cmd;
-    uint8_t *out; ///< caller-owned, cap bytes; not terminated, the length comes back in len
+    embed_u8 addr;
+    embed_u8 cmd;
+    embed_u8 *out; ///< caller-owned, cap bytes; not terminated, the length comes back in len
     embed_word cap;
     embed_word *len;
 } PmbusReadMfrStringArgs;
@@ -383,31 +383,31 @@ typedef struct
     PmbusReadMfrStringArgs read_mfr_string_args;
 
     embed_bool ok;
-    uint8_t kind;
-    int8_t exp;
-    int16_t mantissa;
-    int32_t micro;
-    uint16_t word;
+    embed_u8 kind;
+    embed_i8 exp;
+    embed_i16 mantissa;
+    embed_i32 micro;
+    embed_u16 word;
 
-    void (*const vout_mode_kind)(const uint8_t *work);
-    void (*const vout_exponent)(const uint8_t *work);
-    void (*const l11_mantissa)(const uint8_t *work);
-    void (*const l11_exponent)(const uint8_t *work);
-    void (*const linear11_micro)(const uint8_t *work);
-    void (*const linear11_encode)(const uint8_t *work);
-    void (*const linear16_micro)(const uint8_t *work);
-    void (*const linear16_encode)(const uint8_t *work);
-    void (*const direct_micro)(const uint8_t *work);
-    void (*const begin)(const uint8_t *work);
-    void (*const set_page)(const uint8_t *work);
-    void (*const read_vout_mode)(const uint8_t *work);
-    void (*const read_linear11)(const uint8_t *work);
-    void (*const read_linear16)(const uint8_t *work);
-    void (*const write_linear16)(const uint8_t *work);
-    void (*const status_byte)(const uint8_t *work);
-    void (*const status_word)(const uint8_t *work);
-    void (*const clear_faults)(const uint8_t *work);
-    void (*const read_mfr_string)(const uint8_t *work);
+    void (*const vout_mode_kind)(const embed_u8 *work);
+    void (*const vout_exponent)(const embed_u8 *work);
+    void (*const l11_mantissa)(const embed_u8 *work);
+    void (*const l11_exponent)(const embed_u8 *work);
+    void (*const linear11_micro)(const embed_u8 *work);
+    void (*const linear11_encode)(const embed_u8 *work);
+    void (*const linear16_micro)(const embed_u8 *work);
+    void (*const linear16_encode)(const embed_u8 *work);
+    void (*const direct_micro)(const embed_u8 *work);
+    void (*const begin)(const embed_u8 *work);
+    void (*const set_page)(const embed_u8 *work);
+    void (*const read_vout_mode)(const embed_u8 *work);
+    void (*const read_linear11)(const embed_u8 *work);
+    void (*const read_linear16)(const embed_u8 *work);
+    void (*const write_linear16)(const embed_u8 *work);
+    void (*const status_byte)(const embed_u8 *work);
+    void (*const status_word)(const embed_u8 *work);
+    void (*const clear_faults)(const embed_u8 *work);
+    void (*const read_mfr_string)(const embed_u8 *work);
 } PmbusNs;
 
 /** @brief The one symbol this module exports. */

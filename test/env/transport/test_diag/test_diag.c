@@ -10,7 +10,7 @@
 #include "rx_feed.h"
 #include <unity.h>
 
-static void diag_handler(uint8_t slot, HttpReq *req)
+static void diag_handler(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     diag(slot);
@@ -22,7 +22,7 @@ void setUp()
     for (int i = 0; i < MAX_CONNS; i++)
     {
         conn_pool[i] = (TcpConn){0};
-        conn_pool[i].id = (uint8_t)i;
+        conn_pool[i].id = (embed_u8)i;
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_ACTIVE);
         conn_pool[i].proto = PROTO_HTTP;

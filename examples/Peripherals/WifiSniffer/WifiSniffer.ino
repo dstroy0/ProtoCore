@@ -24,10 +24,10 @@
 #include "services/radio/wifi_sniffer/wifi_sniffer.h"
 #include "server/clock/clock.h"
 
-static const uint8_t CHAN_FIRST = 1; // sweep 1..11 (the US 2.4 GHz plan)
-static const uint8_t CHAN_LAST = 11;
-static const uint16_t DWELL_MS = 250; // per-channel dwell; a beacon interval is ~102 ms
-static const uint8_t ROAM_HYSTERESIS_DB = 8;
+static const embed_u8 CHAN_FIRST = 1; // sweep 1..11 (the US 2.4 GHz plan)
+static const embed_u8 CHAN_LAST = 11;
+static const embed_u16 DWELL_MS = 250; // per-channel dwell; a beacon interval is ~102 ms
+static const embed_u8 ROAM_HYSTERESIS_DB = 8;
 
 void setup()
 {
@@ -54,7 +54,7 @@ void loop()
 {
     WifiSniffer.tick(protocore_wifi_sniffer_span()); // hops to the next channel when the dwell elapses
 
-    static uint32_t last_report = 0;
+    static embed_u32 last_report = 0;
     if (millis() - last_report < 5000)
     {
         return;
@@ -72,7 +72,7 @@ void loop()
                   (unsigned long)sc->sweeps, (unsigned long)st->total, (unsigned long)st->mgmt, (unsigned long)st->ctrl,
                   (unsigned long)st->data, (unsigned long)st->other);
 
-    for (uint8_t ch = CHAN_FIRST; ch <= CHAN_LAST; ch++)
+    for (embed_u8 ch = CHAN_FIRST; ch <= CHAN_LAST; ch++)
     {
         WifiSnifferV.survey_get_args.s = sv;
         WifiSnifferV.survey_get_args.channel = ch;
@@ -92,8 +92,8 @@ void loop()
     WifiSnifferV.survey_get_args.channel = sc->channel;
     WifiSniffer.survey_get(protocore_wifi_sniffer_span());
     const WifiChannelSurvey *cur = WifiSnifferV.ptr;
-    uint8_t cand_ch = 0;
-    int8_t cand_rssi = 0;
+    embed_u8 cand_ch = 0;
+    embed_i8 cand_rssi = 0;
     WifiSnifferV.survey_best_args.s = sv;
     WifiSnifferV.survey_best_args.exclude_channel = sc->channel;
     WifiSnifferV.survey_best_args.out_channel = &cand_ch;

@@ -17,7 +17,7 @@
 #include "protocore.h"
 #include "shared/mime/mime.h"
 
-static uint8_t http_delivery_work[16]; // the borrow an entry takes; HttpDelivery never reads it
+static embed_u8 http_delivery_work[16]; // the borrow an entry takes; HttpDelivery never reads it
 
 EMBED_BEGIN_DECLS
 
@@ -32,14 +32,14 @@ typedef struct
 } DeliveryRoutesCtx;
 static DeliveryRoutesCtx s_delr;
 
-static void sw_script_handler(uint8_t slot_id, HttpReq *req)
+static void sw_script_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     // No instance test: a handler only runs because this service registered the route.
     send_text(slot_id, 200, PROTOCORE_MIME_JAVASCRIPT, PROTOCORE_SERVICE_WORKER);
 }
 
-static void sw_manifest_handler(uint8_t slot_id, HttpReq *req)
+static void sw_manifest_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     char buf[PROTOCORE_DELIVERY_MANIFEST_BUF];
@@ -59,7 +59,7 @@ static void sw_manifest_handler(uint8_t slot_id, HttpReq *req)
     send_text(slot_id, 200, PROTOCORE_MIME_JSON, buf);
 }
 
-void protocore_http_delivery_serve_sw(const uint8_t *work)
+void protocore_http_delivery_serve_sw(const embed_u8 *work)
 {
     (void)work;
     const char *const *paths = HttpDeliveryV.serve_sw_args.paths;

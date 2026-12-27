@@ -26,12 +26,12 @@
 #include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/ads/ads.h"
 
-static uint8_t ads_work[16]; // the borrow an entry takes; Ads never reads it
+static embed_u8 ads_work[16]; // the borrow an entry takes; Ads never reads it
 
 // protocore_ads_parse_notification requires a real callback (it fails closed on a null one). This just
 // counts samples so the walk itself - not the callback body - is what gets timed.
-static volatile uint32_t g_notif_samples = 0;
-static void on_sample(uint32_t /*handle*/, const uint8_t * /*sample*/, uint32_t /*sample_len*/, uint64_t /*ts*/,
+static volatile embed_u32 g_notif_samples = 0;
+static void on_sample(embed_u32 /*handle*/, const embed_u8 * /*sample*/, embed_u32 /*sample_len*/, embed_u64 /*ts*/,
                       void * /*user*/)
 {
     g_notif_samples++;
@@ -42,8 +42,8 @@ static void on_sample(uint32_t /*handle*/, const uint8_t * /*sample*/, uint32_t 
 static AdsRequest make_req()
 {
     AdsRequest r;
-    const uint8_t tgt[ADS_NET_ID_LEN] = {5, 18, 30, 40, 1, 1};
-    const uint8_t src[ADS_NET_ID_LEN] = {192, 168, 1, 100, 1, 1};
+    const embed_u8 tgt[ADS_NET_ID_LEN] = {5, 18, 30, 40, 1, 1};
+    const embed_u8 src[ADS_NET_ID_LEN] = {192, 168, 1, 100, 1, 1};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (r.target.net_id), .src = (tgt), .bytes = (ADS_NET_ID_LEN));
     r.target.port = 851;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (r.source.net_id), .src = (src), .bytes = (ADS_NET_ID_LEN));
@@ -55,13 +55,13 @@ static AdsRequest make_req()
 void dbench_run(void)
 {
     AdsRequest r = make_req();
-    static uint8_t buf[128];
-    const uint8_t val[] = {0x01, 0x00, 0x00, 0x00};
+    static embed_u8 buf[128];
+    const embed_u8 val[] = {0x01, 0x00, 0x00, 0x00};
     const char *name = "MAIN.counter";
     embed_word name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX);
 
     // ADS Read response (Read of 4 octets): AMS/TCP + AMS header + Result(0) + Length(4) + Data.
-    static const uint8_t read_resp[] = {
+    static const embed_u8 read_resp[] = {
         0x00, 0x00, 0x2C, 0x00, 0x00, 0x00,             // AMS/TCP: len 44
         0xC0, 0xA8, 0x01, 0x64, 0x01, 0x01, 0x00, 0x80, // target (now the client)
         0x05, 0x12, 0x1E, 0x28, 0x01, 0x01, 0x53, 0x03, // source (the PLC)
@@ -76,7 +76,7 @@ void dbench_run(void)
     };
 
     // DeviceNotification (cmd 8) payload: one stamp, one sample (handle 0x1234, 2 octets).
-    static const uint8_t notif_payload[] = {
+    static const embed_u8 notif_payload[] = {
         0x1A, 0x00, 0x00, 0x00,                         // Length = 26 (octets after this field)
         0x01, 0x00, 0x00, 0x00,                         // Stamps = 1
         0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // Timestamp = 1
@@ -113,8 +113,8 @@ void dbench_run(void)
         AdsV.build_read_write_args.index_group = ADS_IGRP_SYM_HND_BY_NAME;
         AdsV.build_read_write_args.index_offset = 0;
         AdsV.build_read_write_args.read_len = 4;
-        AdsV.build_read_write_args.write_data = (const uint8_t *)name;
-        AdsV.build_read_write_args.write_len = (uint32_t)name_len;
+        AdsV.build_read_write_args.write_data = (const embed_u8 *)name;
+        AdsV.build_read_write_args.write_len = (embed_u32)name_len;
         DBENCH_OP("Ads.build_read_write", 50000, sink += (Ads.build_read_write(ads_work), AdsV.n));
 
         AdsAmsHeader h;
@@ -138,7 +138,7 @@ void dbench_run(void)
         AdsV.parse_notification_args.data = notif_payload;
         AdsV.parse_notification_args.data_len = sizeof(notif_payload);
         AdsV.parse_notification_args.on_sample = on_sample;
-        AdsV.parse_notification_args.user = NULL;
+        AdsV.parse_notification_args.user = EMBED_NULL;
         DBENCH_BULK("Ads.parse_notification", 50000, sizeof(notif_payload),
                     sinkb = (Ads.parse_notification(ads_work), AdsV.ok));
 

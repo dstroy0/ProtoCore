@@ -13,7 +13,7 @@ headers, and the server answers each preflight for you:
 
 ```cpp
 set_cors("*"); // allow any origin (tighten to your web app's origin in production)
-on_http("/api", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "application/json", "{\"ok\":true}"); });
+on_http("/api", HTTP_GET, [](embed_u8 id, HttpReq *) { send_text(id, 200, "application/json", "{\"ok\":true}"); });
 ```
 
 The code builds the header block once, into `CORS_HDR_BUF_SIZE`, and uses it again. Thus there is no cost
@@ -74,8 +74,8 @@ void setup()
 
     set_cors("*"); // allow any origin (tighten to your web app's origin in production)
     on_http("/api", HTTP_GET,
-              [](uint8_t id, HttpReq *) { send_text(id, 200, "application/json", "{\"ok\":true}"); });
-    begin_http(80, NULL);
+              [](embed_u8 id, HttpReq *) { send_text(id, 200, "application/json", "{\"ok\":true}"); });
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

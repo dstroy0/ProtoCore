@@ -27,7 +27,7 @@
 #include "device_bench.h"
 #include "services/file_transfer/http_delivery/http_delivery.h"
 
-static uint8_t http_delivery_work[16]; // the borrow an entry takes; HttpDelivery never reads it
+static embed_u8 http_delivery_work[16]; // the borrow an entry takes; HttpDelivery never reads it
 
 void dbench_run(void)
 {

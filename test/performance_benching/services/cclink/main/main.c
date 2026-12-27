@@ -21,14 +21,14 @@
 #include "device_bench.h"
 #include "services/fieldbus/cclink/cclink.h"
 
-static uint8_t cclink_work[16]; // the borrow an entry takes; Cclink never reads it
+static embed_u8 cclink_work[16]; // the borrow an entry takes; Cclink never reads it
 
 void dbench_run(void)
 {
     // Known-good sample data lifted from test/test_cclink/test_cclink.cpp.
-    static const uint8_t bits[2] = {0xA5, 0x00};
-    static const uint8_t words[4] = {0x34, 0x12, 0x78, 0x56}; // 0x1234, 0x5678
-    static uint8_t frame[16];
+    static const embed_u8 bits[2] = {0xA5, 0x00};
+    static const embed_u8 words[4] = {0x34, 0x12, 0x78, 0x56}; // 0x1234, 0x5678
+    static embed_u8 frame[16];
     CclinkV.build_args.station = 5;
     CclinkV.build_args.command = CCLINK_CMD_REFRESH;
     CclinkV.build_args.bits = bits;
@@ -44,8 +44,8 @@ void dbench_run(void)
     {
         DBENCH_BANNER("cclink");
         volatile embed_word sinkz = 0;
-        volatile uint8_t sink8 = 0;
-        volatile uint16_t sink16 = 0;
+        volatile embed_u8 sink8 = 0;
+        volatile embed_u16 sink16 = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
 
         CclinkV.sum_args.bytes = frame;

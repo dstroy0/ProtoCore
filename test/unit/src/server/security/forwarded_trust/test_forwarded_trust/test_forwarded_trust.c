@@ -19,7 +19,7 @@
 
 #include <unity.h>
 
-static uint8_t ip_work[16]; // the borrow an entry takes; Ip never reads it
+static embed_u8 ip_work[16]; // the borrow an entry takes; Ip never reads it
 
 void setUp(void)
 {
@@ -152,7 +152,7 @@ void test_a_zero_prefix_covers_the_family(void)
 void test_malformed_cidr_text_is_refused(void)
 {
     static const char *const BAD[] = {
-        NULL,
+        EMBED_NULL,
         "",
         "/8",
         "10.0.0.0/",
@@ -213,7 +213,7 @@ void test_the_prefix_width_bound_per_family(void)
     ForwardedTrustV.add_args.prefix_len = 0;
     ForwardedTrust.add(protocore_forwarded_trust_span());
     TEST_ASSERT_FALSE(ForwardedTrustV.ok);
-    ForwardedTrustV.add_args.network = NULL;
+    ForwardedTrustV.add_args.network = EMBED_NULL;
     ForwardedTrustV.add_args.prefix_len = 8;
     ForwardedTrust.add(protocore_forwarded_trust_span());
     TEST_ASSERT_FALSE(ForwardedTrustV.ok);
@@ -225,13 +225,13 @@ void test_the_table_is_bounded(void)
 {
     for (int i = 0; i < PROTOCORE_TRUSTED_PROXY_MAX; i++)
     {
-        const protocore_ip net = protocore_ip_from_v4_octets(10, (uint8_t)i, 0, 0);
+        const protocore_ip net = protocore_ip_from_v4_octets(10, (embed_u8)i, 0, 0);
         ForwardedTrustV.add_args.network = &net;
         ForwardedTrustV.add_args.prefix_len = 16;
         ForwardedTrust.add(protocore_forwarded_trust_span());
         TEST_ASSERT_TRUE(ForwardedTrustV.ok);
     }
-    const protocore_ip extra = protocore_ip_from_v4_octets(10, (uint8_t)PROTOCORE_TRUSTED_PROXY_MAX, 0, 0);
+    const protocore_ip extra = protocore_ip_from_v4_octets(10, (embed_u8)PROTOCORE_TRUSTED_PROXY_MAX, 0, 0);
     ForwardedTrustV.add_args.network = &extra;
     ForwardedTrustV.add_args.prefix_len = 16;
     ForwardedTrust.add(protocore_forwarded_trust_span());
@@ -332,7 +332,7 @@ void test_a_trusted_upstream_with_no_usable_client_falls_back(void)
     const protocore_ip proxy = parsed("10.0.0.1");
 
     static const char *const UNUSABLE[] = {
-        NULL,               // no header at all
+        EMBED_NULL,         // no header at all
         "",                 // an empty value
         "_hidden",          // RFC 7239 sec 6.3 obfuscated identifier
         "unknown",          // RFC 7239 sec 6.3 unknown identifier
@@ -384,7 +384,7 @@ void test_the_destination_is_always_written(void)
 
     // no peer at all leaves an address that names nothing, not a stale one
     out = direct;
-    ForwardedTrustV.effective_ip_args.peer = NULL;
+    ForwardedTrustV.effective_ip_args.peer = EMBED_NULL;
     ForwardedTrustV.effective_ip_args.fwd_ip_str = "198.51.100.4";
     ForwardedTrustV.effective_ip_args.out = &out;
     ForwardedTrust.effective_ip(protocore_forwarded_trust_span());
@@ -393,7 +393,7 @@ void test_the_destination_is_always_written(void)
 
     ForwardedTrustV.effective_ip_args.peer = &proxy;
     ForwardedTrustV.effective_ip_args.fwd_ip_str = "198.51.100.4";
-    ForwardedTrustV.effective_ip_args.out = NULL;
+    ForwardedTrustV.effective_ip_args.out = EMBED_NULL;
     ForwardedTrust.effective_ip(protocore_forwarded_trust_span());
     // the call refuses a null destination, and does not write through it
     TEST_ASSERT_FALSE(ForwardedTrustV.ok);
@@ -439,7 +439,7 @@ void test_a_null_peer_is_not_trusted(void)
     ForwardedTrustV.add_cidr_args.cidr = "0.0.0.0/0";
     ForwardedTrust.add_cidr(protocore_forwarded_trust_span());
     TEST_ASSERT_TRUE(ForwardedTrustV.ok);
-    ForwardedTrustV.contains_args.peer = NULL;
+    ForwardedTrustV.contains_args.peer = EMBED_NULL;
     ForwardedTrust.contains(protocore_forwarded_trust_span());
     TEST_ASSERT_FALSE(ForwardedTrustV.ok);
 }

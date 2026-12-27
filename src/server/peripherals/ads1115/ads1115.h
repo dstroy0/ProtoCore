@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -71,38 +71,38 @@ EMBED_BEGIN_DECLS
 /** @brief What config_single takes: channel, gain, dr. */
 typedef struct
 {
-    uint8_t channel;
-    uint8_t gain;
-    uint8_t dr;
+    embed_u8 channel;
+    embed_u8 gain;
+    embed_u8 dr;
 } Ads1115ConfigSingleArgs;
 
 /** @brief What raw_to_uv takes: raw, gain. */
 typedef struct
 {
-    int16_t raw;
-    uint8_t gain;
+    embed_i16 raw;
+    embed_u8 gain;
 } Ads1115RawToUvArgs;
 
 /** @brief What begin takes: addr. */
 typedef struct
 {
-    uint8_t addr;
+    embed_u8 addr;
 } Ads1115BeginArgs;
 
 /** @brief What read_raw takes: channel, gain, raw. */
 typedef struct
 {
-    uint8_t channel;
-    uint8_t gain;
-    int16_t *raw;
+    embed_u8 channel;
+    embed_u8 gain;
+    embed_i16 *raw;
 } Ads1115ReadRawArgs;
 
 /** @brief What read_uv takes: channel, gain, microvolts. */
 typedef struct
 {
-    uint8_t channel;
-    uint8_t gain;
-    int32_t *microvolts;
+    embed_u8 channel;
+    embed_u8 gain;
+    embed_i32 *microvolts;
 } Ads1115ReadUvArgs;
 
 /**
@@ -159,8 +159,8 @@ typedef struct
     Ads1115ReadRawArgs read_raw_args;
     Ads1115ReadUvArgs read_uv_args;
     embed_bool ok;
-    uint16_t word;
-    int32_t uv;
+    embed_u16 word;
+    embed_i32 uv;
 } Ads1115Vars;
 
 /** @brief The operands and the outcome. */
@@ -169,20 +169,20 @@ extern Ads1115Vars Ads1115V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const config_single)(const uint8_t *work);
-    void (*const raw_to_uv)(const uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const read_raw)(uint8_t *work);
-    void (*const read_uv)(uint8_t *work);
+    void (*const config_single)(const embed_u8 *work);
+    void (*const raw_to_uv)(const embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const read_raw)(embed_u8 *work);
+    void (*const read_uv)(embed_u8 *work);
 } Ads1115Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Ads1115V, or a region of the borrow at a fixed offset.
-void protocore_ads1115_config_single(const uint8_t *work);
-void protocore_ads1115_raw_to_uv(const uint8_t *work);
-void protocore_ads1115_begin(uint8_t *work);
-void protocore_ads1115_read_raw(uint8_t *work);
-void protocore_ads1115_read_uv(uint8_t *work);
+void protocore_ads1115_config_single(const embed_u8 *work);
+void protocore_ads1115_raw_to_uv(const embed_u8 *work);
+void protocore_ads1115_begin(embed_u8 *work);
+void protocore_ads1115_read_raw(embed_u8 *work);
+void protocore_ads1115_read_uv(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Ads1115.config_single(work)` resolves to a named
@@ -205,7 +205,7 @@ static const Ads1115Ns Ads1115 __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_ads1115_span(void);
+embed_u8 *protocore_ads1115_span(void);
 
 EMBED_END_DECLS
 

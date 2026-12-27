@@ -20,7 +20,7 @@
 #include "device_bench.h"
 #include "server/signaling/link_manager/link_manager.h"
 
-static uint8_t link_manager_work[16]; // the borrow an entry takes; Link never reads it
+static embed_u8 link_manager_work[16]; // the borrow an entry takes; Link never reads it
 
 /** @brief Bind the @p n interfaces at @p ifaces to @p m and seed its active egress. */
 static void link_init(LinkManager *m, LinkIface *ifaces, embed_word n)

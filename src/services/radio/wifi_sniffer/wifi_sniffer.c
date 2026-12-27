@@ -31,7 +31,7 @@ EMBED_BEGIN_DECLS
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_WIFI_SNIFFER_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_WIFI_SNIFFER_BORROW persistent bytes
 } WifiSnifferOwnCtx;
 static WifiSnifferOwnCtx s_own;
 
@@ -40,26 +40,26 @@ PROTOCORE_POOL_STORAGE(wifi_sniffer_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOC
 LocusCarcerum(wifi_sniffer_span_site, MMGR_MINIMUM_SECURITY(wifi_sniffer_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_wifi_sniffer_span(void)
+embed_u8 *protocore_wifi_sniffer_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&wifi_sniffer_span_site.wifi_sniffer_span_cells,
-                                                             PROTOCORE_WIFI_SNIFFER_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&wifi_sniffer_span_site.wifi_sniffer_span_cells,
+                                                              PROTOCORE_WIFI_SNIFFER_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_wifi_sniffer_scan_due(const uint8_t *work);
-void protocore_wifi_sniffer_scan_init(const uint8_t *work);
-void protocore_wifi_sniffer_scan_next(const uint8_t *work);
-void protocore_wifi_sniffer_stats_reset(const uint8_t *work);
-void protocore_wifi_sniffer_survey_reset(const uint8_t *work);
+void protocore_wifi_sniffer_scan_due(const embed_u8 *work);
+void protocore_wifi_sniffer_scan_init(const embed_u8 *work);
+void protocore_wifi_sniffer_scan_next(const embed_u8 *work);
+void protocore_wifi_sniffer_stats_reset(const embed_u8 *work);
+void protocore_wifi_sniffer_survey_reset(const embed_u8 *work);
 
-void protocore_wifi_sniffer_parse(const uint8_t *work)
+void protocore_wifi_sniffer_parse(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *frame = WifiSnifferV.parse_args.frame;
+    const embed_u8 *frame = WifiSnifferV.parse_args.frame;
     embed_word len = WifiSnifferV.parse_args.len;
     WifiFrame *out = WifiSnifferV.parse_args.out;
 
@@ -71,8 +71,8 @@ void protocore_wifi_sniffer_parse(const uint8_t *work)
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
 
-    uint8_t fc0 = frame[0];
-    uint8_t fc1 = frame[1];
+    embed_u8 fc0 = frame[0];
+    embed_u8 fc1 = frame[1];
     out->version = fc0 & 0x03;
     out->type = (fc0 >> 2) & 0x03;
     out->subtype = (fc0 >> 4) & 0x0F;
@@ -97,7 +97,7 @@ void protocore_wifi_sniffer_parse(const uint8_t *work)
     WifiSnifferV.ok = EMBED_TRUE;
 }
 
-void protocore_wifi_sniffer_stats_reset(const uint8_t *work)
+void protocore_wifi_sniffer_stats_reset(const embed_u8 *work)
 {
     (void)work;
     WifiStats *s = WifiSnifferV.stats_reset_args.s;
@@ -108,7 +108,7 @@ void protocore_wifi_sniffer_stats_reset(const uint8_t *work)
     }
 }
 
-void protocore_wifi_sniffer_stats_add(const uint8_t *work)
+void protocore_wifi_sniffer_stats_add(const embed_u8 *work)
 {
     (void)work;
     WifiStats *s = WifiSnifferV.stats_add_args.s;
@@ -136,22 +136,22 @@ void protocore_wifi_sniffer_stats_add(const uint8_t *work)
     s->total++;
 }
 
-void protocore_wifi_sniffer_should_roam(const uint8_t *work)
+void protocore_wifi_sniffer_should_roam(const embed_u8 *work)
 {
     (void)work;
-    int8_t cur_rssi = WifiSnifferV.should_roam_args.cur_rssi;
-    int8_t cand_rssi = WifiSnifferV.should_roam_args.cand_rssi;
-    uint8_t hysteresis_db = WifiSnifferV.should_roam_args.hysteresis_db;
+    embed_i8 cur_rssi = WifiSnifferV.should_roam_args.cur_rssi;
+    embed_i8 cand_rssi = WifiSnifferV.should_roam_args.cand_rssi;
+    embed_u8 hysteresis_db = WifiSnifferV.should_roam_args.hysteresis_db;
 
     // Both are negative dBm (stronger = closer to 0). Roam only if the candidate clears the current
     // by more than the hysteresis, computed in a wide signed type to avoid int8 overflow.
-    int32_t margin = (int32_t)cand_rssi - (int32_t)cur_rssi;
-    WifiSnifferV.ok = margin > (int32_t)hysteresis_db;
+    embed_i32 margin = (embed_i32)cand_rssi - (embed_i32)cur_rssi;
+    WifiSnifferV.ok = margin > (embed_i32)hysteresis_db;
 }
 
 // --- Channel-hop scan schedule ----------------------------------------------------------
 
-static uint8_t clamp_channel(uint8_t c)
+static embed_u8 clamp_channel(embed_u8 c)
 {
     if (c < 1)
     {
@@ -164,14 +164,14 @@ static uint8_t clamp_channel(uint8_t c)
     return c;
 }
 
-void protocore_wifi_sniffer_scan_init(const uint8_t *work)
+void protocore_wifi_sniffer_scan_init(const embed_u8 *work)
 {
     (void)work;
     WifiScan *s = WifiSnifferV.scan_init_args.s;
-    uint8_t first = WifiSnifferV.scan_init_args.first;
-    uint8_t last = WifiSnifferV.scan_init_args.last;
-    uint16_t dwell_ms = WifiSnifferV.scan_init_args.dwell_ms;
-    uint32_t now_ms = WifiSnifferV.scan_init_args.now_ms;
+    embed_u8 first = WifiSnifferV.scan_init_args.first;
+    embed_u8 last = WifiSnifferV.scan_init_args.last;
+    embed_u16 dwell_ms = WifiSnifferV.scan_init_args.dwell_ms;
+    embed_u32 now_ms = WifiSnifferV.scan_init_args.now_ms;
 
     if (!s)
     {
@@ -189,11 +189,11 @@ void protocore_wifi_sniffer_scan_init(const uint8_t *work)
     s->sweeps = 0;
 }
 
-void protocore_wifi_sniffer_scan_due(const uint8_t *work)
+void protocore_wifi_sniffer_scan_due(const embed_u8 *work)
 {
     (void)work;
     const WifiScan *s = WifiSnifferV.scan_due_args.s;
-    uint32_t now_ms = WifiSnifferV.scan_due_args.now_ms;
+    embed_u32 now_ms = WifiSnifferV.scan_due_args.now_ms;
 
     if (!s)
     {
@@ -204,11 +204,11 @@ void protocore_wifi_sniffer_scan_due(const uint8_t *work)
     WifiSnifferV.ok = (now_ms - s->last_hop_ms) >= s->dwell_ms;
 }
 
-void protocore_wifi_sniffer_scan_next(const uint8_t *work)
+void protocore_wifi_sniffer_scan_next(const embed_u8 *work)
 {
     (void)work;
     WifiScan *s = WifiSnifferV.scan_next_args.s;
-    uint32_t now_ms = WifiSnifferV.scan_next_args.now_ms;
+    embed_u32 now_ms = WifiSnifferV.scan_next_args.now_ms;
 
     if (!s)
     {
@@ -230,12 +230,12 @@ void protocore_wifi_sniffer_scan_next(const uint8_t *work)
 
 // --- Per-channel RSSI survey ------------------------------------------------------------
 
-void protocore_wifi_sniffer_survey_reset(const uint8_t *work)
+void protocore_wifi_sniffer_survey_reset(const embed_u8 *work)
 {
     (void)work;
     WifiSurvey *s = WifiSnifferV.survey_reset_args.s;
-    uint8_t first = WifiSnifferV.survey_reset_args.first;
-    uint8_t count = WifiSnifferV.survey_reset_args.count;
+    embed_u8 first = WifiSnifferV.survey_reset_args.first;
+    embed_u8 count = WifiSnifferV.survey_reset_args.count;
 
     if (!s)
     {
@@ -246,16 +246,16 @@ void protocore_wifi_sniffer_survey_reset(const uint8_t *work)
     s->count = count;
     if (count > PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS)
     {
-        s->count = (uint8_t)PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS; // the table holds no more channels
+        s->count = (embed_u8)PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS; // the table holds no more channels
     }
-    for (uint8_t i = 0; i < PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS; i++)
+    for (embed_u8 i = 0; i < PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS; i++)
     {
         s->ch[i].best_rssi = PROTOCORE_WIFI_RSSI_NONE;
     }
 }
 
 // Index of `channel` in the survey table, or -1 if outside the tracked range.
-static int survey_index(const WifiSurvey *s, uint8_t channel)
+static int survey_index(const WifiSurvey *s, embed_u8 channel)
 {
     if (!s || channel < s->first)
     {
@@ -269,12 +269,12 @@ static int survey_index(const WifiSurvey *s, uint8_t channel)
     return idx;
 }
 
-void protocore_wifi_sniffer_survey_add(const uint8_t *work)
+void protocore_wifi_sniffer_survey_add(const embed_u8 *work)
 {
     (void)work;
     WifiSurvey *s = WifiSnifferV.survey_add_args.s;
-    uint8_t channel = WifiSnifferV.survey_add_args.channel;
-    int8_t rssi = WifiSnifferV.survey_add_args.rssi;
+    embed_u8 channel = WifiSnifferV.survey_add_args.channel;
+    embed_i8 rssi = WifiSnifferV.survey_add_args.rssi;
     const WifiFrame *f = WifiSnifferV.survey_add_args.f;
 
     int idx = survey_index(s, channel);
@@ -295,27 +295,27 @@ void protocore_wifi_sniffer_survey_add(const uint8_t *work)
     }
 }
 
-void protocore_wifi_sniffer_survey_get(const uint8_t *work)
+void protocore_wifi_sniffer_survey_get(const embed_u8 *work)
 {
     (void)work;
     const WifiSurvey *s = WifiSnifferV.survey_get_args.s;
-    uint8_t channel = WifiSnifferV.survey_get_args.channel;
+    embed_u8 channel = WifiSnifferV.survey_get_args.channel;
 
     int idx = survey_index(s, channel);
-    WifiSnifferV.ptr = NULL;
+    WifiSnifferV.ptr = EMBED_NULL;
     if (idx >= 0)
     {
         WifiSnifferV.ptr = &s->ch[idx];
     }
 }
 
-void protocore_wifi_sniffer_survey_best(const uint8_t *work)
+void protocore_wifi_sniffer_survey_best(const embed_u8 *work)
 {
     (void)work;
     const WifiSurvey *s = WifiSnifferV.survey_best_args.s;
-    uint8_t exclude_channel = WifiSnifferV.survey_best_args.exclude_channel;
-    uint8_t *out_channel = WifiSnifferV.survey_best_args.out_channel;
-    int8_t *out_rssi = WifiSnifferV.survey_best_args.out_rssi;
+    embed_u8 exclude_channel = WifiSnifferV.survey_best_args.exclude_channel;
+    embed_u8 *out_channel = WifiSnifferV.survey_best_args.out_channel;
+    embed_i8 *out_rssi = WifiSnifferV.survey_best_args.out_rssi;
 
     if (!s)
     {
@@ -323,11 +323,11 @@ void protocore_wifi_sniffer_survey_best(const uint8_t *work)
         return;
     }
     embed_bool found = EMBED_FALSE;
-    uint8_t best_ch = 0;
-    int8_t best = PROTOCORE_WIFI_RSSI_NONE;
-    for (uint8_t i = 0; i < s->count; i++)
+    embed_u8 best_ch = 0;
+    embed_i8 best = PROTOCORE_WIFI_RSSI_NONE;
+    for (embed_u8 i = 0; i < s->count; i++)
     {
-        uint8_t ch = (uint8_t)(s->first + i);
+        embed_u8 ch = (embed_u8)(s->first + i);
         if (ch == exclude_channel || s->ch[i].best_rssi == PROTOCORE_WIFI_RSSI_NONE)
         {
             continue;
@@ -383,18 +383,18 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define WIFI_SNIFFER_CTX(w)                                                                                            \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const WifiSnifferCtx *)(const void *)((w) + WIFI_SNIFFER_OFF_CTX),                           \
+        const embed_u8 *: (const WifiSnifferCtx *)(const void *)((w) + WIFI_SNIFFER_OFF_CTX),                          \
         default: (WifiSnifferCtx *)(void *)((w) + WIFI_SNIFFER_OFF_CTX))
 
 #if PROTOCORE_ENABLE_PROMISC
 
 // The promisc sink: decode, tally, survey. Runs in the WiFi driver's callback context. Thus it only
 // touches the owned context - no allocation, no blocking.
-static void sniffer_sink(const uint8_t *frame, uint16_t len, int8_t rssi, uint8_t channel)
+static void sniffer_sink(const embed_u8 *frame, embed_u16 len, embed_i8 rssi, embed_u8 channel)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_wifi_sniffer_span();
+    embed_u8 *work = protocore_wifi_sniffer_span();
 
     WifiFrame f;
     WifiSnifferV.parse_args.frame = frame;
@@ -415,14 +415,14 @@ static void sniffer_sink(const uint8_t *frame, uint16_t len, int8_t rssi, uint8_
     WifiSniffer.survey_add(work);
 }
 
-void protocore_wifi_sniffer_begin(uint8_t *work)
+void protocore_wifi_sniffer_begin(embed_u8 *work)
 {
-    uint8_t first_chan = WifiSnifferV.begin_args.first_chan;
-    uint8_t last_chan = WifiSnifferV.begin_args.last_chan;
-    uint16_t dwell_ms = WifiSnifferV.begin_args.dwell_ms;
+    embed_u8 first_chan = WifiSnifferV.begin_args.first_chan;
+    embed_u8 last_chan = WifiSnifferV.begin_args.last_chan;
+    embed_u16 dwell_ms = WifiSnifferV.begin_args.dwell_ms;
 
     Clock.millis(Clock.internal);
-    uint32_t now = Clock.ms;
+    embed_u32 now = Clock.ms;
     WifiSnifferV.stats_reset_args.s = &WIFI_SNIFFER_CTX(work)->stats;
     protocore_wifi_sniffer_stats_reset(work);
     WifiSnifferV.scan_init_args.s = &WIFI_SNIFFER_CTX(work)->scan;
@@ -434,21 +434,21 @@ void protocore_wifi_sniffer_begin(uint8_t *work)
     WifiSnifferV.survey_reset_args.s = &WIFI_SNIFFER_CTX(work)->survey;
     WifiSnifferV.survey_reset_args.first = WIFI_SNIFFER_CTX(work)->scan.chan_first;
     WifiSnifferV.survey_reset_args.count =
-        (uint8_t)(WIFI_SNIFFER_CTX(work)->scan.chan_last - WIFI_SNIFFER_CTX(work)->scan.chan_first + 1);
+        (embed_u8)(WIFI_SNIFFER_CTX(work)->scan.chan_last - WIFI_SNIFFER_CTX(work)->scan.chan_first + 1);
     protocore_wifi_sniffer_survey_reset(work);
     embed_bool promisc_ok = Promisc.begin(protocore_promisc_span(), WIFI_SNIFFER_CTX(work)->scan.channel, sniffer_sink);
     WIFI_SNIFFER_CTX(work)->running = promisc_ok;
     WifiSnifferV.ok = WIFI_SNIFFER_CTX(work)->running;
 }
 
-void protocore_wifi_sniffer_tick(uint8_t *work)
+void protocore_wifi_sniffer_tick(embed_u8 *work)
 {
     if (!WIFI_SNIFFER_CTX(work)->running)
     {
         return;
     }
     Clock.millis(Clock.internal);
-    uint32_t now = Clock.ms;
+    embed_u32 now = Clock.ms;
     WifiSnifferV.scan_due_args.s = &WIFI_SNIFFER_CTX(work)->scan;
     WifiSnifferV.scan_due_args.now_ms = now;
     protocore_wifi_sniffer_scan_due(work);
@@ -462,7 +462,7 @@ void protocore_wifi_sniffer_tick(uint8_t *work)
     Promisc.set_channel(protocore_promisc_span(), WifiSnifferV.value);
 }
 
-void protocore_wifi_sniffer_end(uint8_t *work)
+void protocore_wifi_sniffer_end(embed_u8 *work)
 {
     if (!WIFI_SNIFFER_CTX(work)->running)
     {
@@ -472,17 +472,17 @@ void protocore_wifi_sniffer_end(uint8_t *work)
     WIFI_SNIFFER_CTX(work)->running = EMBED_FALSE;
 }
 
-void protocore_wifi_sniffer_stats(uint8_t *work)
+void protocore_wifi_sniffer_stats(embed_u8 *work)
 {
     WifiSnifferV.stats_out = &WIFI_SNIFFER_CTX(work)->stats;
 }
 
-void protocore_wifi_sniffer_survey(uint8_t *work)
+void protocore_wifi_sniffer_survey(embed_u8 *work)
 {
     WifiSnifferV.survey_out = &WIFI_SNIFFER_CTX(work)->survey;
 }
 
-void protocore_wifi_sniffer_scan(uint8_t *work)
+void protocore_wifi_sniffer_scan(embed_u8 *work)
 {
     WifiSnifferV.scan_out = &WIFI_SNIFFER_CTX(work)->scan;
 }
@@ -491,14 +491,14 @@ void protocore_wifi_sniffer_scan(uint8_t *work)
 
 // The schedule and the tables are set up the same way. Thus a caller reads the same shape either
 // way. There is no source to put in promiscuous mode. Thus the sniff does not start.
-void protocore_wifi_sniffer_begin(uint8_t *work)
+void protocore_wifi_sniffer_begin(embed_u8 *work)
 {
-    uint8_t first_chan = WifiSnifferV.begin_args.first_chan;
-    uint8_t last_chan = WifiSnifferV.begin_args.last_chan;
-    uint16_t dwell_ms = WifiSnifferV.begin_args.dwell_ms;
+    embed_u8 first_chan = WifiSnifferV.begin_args.first_chan;
+    embed_u8 last_chan = WifiSnifferV.begin_args.last_chan;
+    embed_u16 dwell_ms = WifiSnifferV.begin_args.dwell_ms;
 
     Clock.millis(Clock.internal);
-    const uint32_t now = Clock.ms;
+    const embed_u32 now = Clock.ms;
     WifiSnifferV.stats_reset_args.s = &WIFI_SNIFFER_CTX(work)->stats;
     protocore_wifi_sniffer_stats_reset(work);
     WifiSnifferV.scan_init_args.s = &WIFI_SNIFFER_CTX(work)->scan;
@@ -510,34 +510,34 @@ void protocore_wifi_sniffer_begin(uint8_t *work)
     WifiSnifferV.survey_reset_args.s = &WIFI_SNIFFER_CTX(work)->survey;
     WifiSnifferV.survey_reset_args.first = WIFI_SNIFFER_CTX(work)->scan.chan_first;
     WifiSnifferV.survey_reset_args.count =
-        (uint8_t)(WIFI_SNIFFER_CTX(work)->scan.chan_last - WIFI_SNIFFER_CTX(work)->scan.chan_first + 1);
+        (embed_u8)(WIFI_SNIFFER_CTX(work)->scan.chan_last - WIFI_SNIFFER_CTX(work)->scan.chan_first + 1);
     protocore_wifi_sniffer_survey_reset(work);
     WIFI_SNIFFER_CTX(work)->running = EMBED_FALSE;
     WifiSnifferV.ok = EMBED_FALSE;
 }
 
 // Hopping moves a capture that is not running. Thus the dwell schedule stands still.
-void protocore_wifi_sniffer_tick(uint8_t *work)
+void protocore_wifi_sniffer_tick(embed_u8 *work)
 {
     (void)work;
 }
 
-void protocore_wifi_sniffer_end(uint8_t *work)
+void protocore_wifi_sniffer_end(embed_u8 *work)
 {
     WIFI_SNIFFER_CTX(work)->running = EMBED_FALSE;
 }
 
-void protocore_wifi_sniffer_stats(uint8_t *work)
+void protocore_wifi_sniffer_stats(embed_u8 *work)
 {
     WifiSnifferV.stats_out = &WIFI_SNIFFER_CTX(work)->stats;
 }
 
-void protocore_wifi_sniffer_survey(uint8_t *work)
+void protocore_wifi_sniffer_survey(embed_u8 *work)
 {
     WifiSnifferV.survey_out = &WIFI_SNIFFER_CTX(work)->survey;
 }
 
-void protocore_wifi_sniffer_scan(uint8_t *work)
+void protocore_wifi_sniffer_scan(embed_u8 *work)
 {
     WifiSnifferV.scan_out = &WIFI_SNIFFER_CTX(work)->scan;
 }

@@ -45,16 +45,16 @@ EMBED_ENUM_BYTE(
 /** @brief What swr takes: age_s, max_age_s, swr_s. */
 typedef struct
 {
-    uint32_t age_s;     ///< seconds since the response was generated
-    uint32_t max_age_s; ///< the `max-age` window
-    uint32_t swr_s;     ///< the `stale-while-revalidate` window past max-age
+    embed_u32 age_s;     ///< seconds since the response was generated
+    embed_u32 max_age_s; ///< the `max-age` window
+    embed_u32 swr_s;     ///< the `stale-while-revalidate` window past max-age
 } HttpDeliverySwrArgs;
 
 /** @brief What cache_control takes: max_age_s, ... */
 typedef struct
 {
-    uint32_t max_age_s;
-    uint32_t swr_s;
+    embed_u32 max_age_s;
+    embed_u32 swr_s;
     char *out;
     embed_word cap;
 } HttpDeliveryCacheControlArgs;
@@ -137,18 +137,18 @@ extern HttpDeliveryVars HttpDeliveryV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const swr)(const uint8_t *work);
-    void (*const cache_control)(const uint8_t *work);
-    void (*const sw_manifest)(const uint8_t *work);
-    void (*const serve_sw)(const uint8_t *work);
+    void (*const swr)(const embed_u8 *work);
+    void (*const cache_control)(const embed_u8 *work);
+    void (*const sw_manifest)(const embed_u8 *work);
+    void (*const serve_sw)(const embed_u8 *work);
 } HttpDeliveryNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in HttpDeliveryV, or a region of the borrow at a fixed offset.
-void protocore_http_delivery_swr(const uint8_t *work);
-void protocore_http_delivery_cache_control(const uint8_t *work);
-void protocore_http_delivery_sw_manifest(const uint8_t *work);
-void protocore_http_delivery_serve_sw(const uint8_t *work);
+void protocore_http_delivery_swr(const embed_u8 *work);
+void protocore_http_delivery_cache_control(const embed_u8 *work);
+void protocore_http_delivery_sw_manifest(const embed_u8 *work);
+void protocore_http_delivery_serve_sw(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `HttpDelivery.swr(work)` resolves to a named

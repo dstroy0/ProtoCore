@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_ROBOTICS_H
@@ -134,7 +134,7 @@ typedef struct
     embed_bool on_path;                         ///< ParameterSet.OnPath.
     embed_bool in_control;                      ///< ParameterSet.InControl.
     double speed_override;                      ///< ParameterSet.SpeedOverride (%).
-    uint32_t axis_count;                        ///< number of Axes exposed (<= PROTOCORE_ROBOTICS_AXES).
+    embed_u32 axis_count;                       ///< number of Axes exposed (<= PROTOCORE_ROBOTICS_AXES).
     RoboticsAxis axes[PROTOCORE_ROBOTICS_AXES]; ///< the axes (axes[0..axis_count-1] are live).
 } RoboticsMotionDevice;
 
@@ -154,8 +154,8 @@ typedef struct
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*bind)(uint8_t *, const RoboticsMotionDeviceSystem *);
-    void (*install)(uint8_t *, const RoboticsMotionDeviceSystem *);
+    void (*bind)(embed_u8 *, const RoboticsMotionDeviceSystem *);
+    void (*install)(embed_u8 *, const RoboticsMotionDeviceSystem *);
 } RoboticsNs;
 PROTOCORE_NS_LAYOUT(RoboticsNs, bind, install);
 
@@ -164,13 +164,13 @@ PROTOCORE_NS_LAYOUT(RoboticsNs, bind, install);
  * @param work PROTOCORE_ROBOTICS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param mds Mds
  */
-void protocore_robotics_bind(uint8_t *work, const RoboticsMotionDeviceSystem *mds);
+void protocore_robotics_bind(embed_u8 *work, const RoboticsMotionDeviceSystem *mds);
 /**
  * @brief Convenience: bind mds and register both resolvers on the OPC UA .
  * @param work PROTOCORE_ROBOTICS_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param mds Mds
  */
-void protocore_robotics_install(uint8_t *work, const RoboticsMotionDeviceSystem *mds);
+void protocore_robotics_install(embed_u8 *work, const RoboticsMotionDeviceSystem *mds);
 
 /**
  * @brief The PROTOCORE_ROBOTICS_BORROW bytes this module's state lives in.
@@ -181,7 +181,7 @@ void protocore_robotics_install(uint8_t *work, const RoboticsMotionDeviceSystem 
  *
  * @return the span.
  */
-uint8_t *protocore_robotics_span(void);
+embed_u8 *protocore_robotics_span(void);
 
 /** @brief Module namespace. */
 PROTOCORE_NS RoboticsNs Robotics PROTOCORE_UNUSED = {.bind = protocore_robotics_bind,

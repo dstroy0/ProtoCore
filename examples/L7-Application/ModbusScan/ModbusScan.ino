@@ -26,7 +26,7 @@
 #include "services/fieldbus/modbus/modbus/modbus.h"
 #include "services/fieldbus/modbus/modbus_master/modbus_master.h"
 
-static uint8_t modbus_master_work[16]; // the borrow an entry takes; ModbusMaster never reads it
+static embed_u8 modbus_master_work[16]; // the borrow an entry takes; ModbusMaster never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -59,18 +59,18 @@ void setup()
     listen(502, PROTO_MODBUS); // real Modbus TCP slave on :502
 
     // /scan: read holding registers 0..3 via the master codec (self-scan).
-    on_http("/scan", HTTP_GET, [](uint8_t id, HttpReq *) {
-        uint8_t req[16], resp[MODBUS_ADU_MAX];
+    on_http("/scan", HTTP_GET, [](embed_u8 id, HttpReq *) {
+        embed_u8 req[16], resp[MODBUS_ADU_MAX];
         embed_word rn =
-            ModbusMaster.build_read(modbus_master_work, (uint8_t)MODBUS_FC_READ_HOLDING_REGS, 1, 1, 0, 3, req, sizeof(req));
+            ModbusMaster.build_read(modbus_master_work, (embed_u8)MODBUS_FC_READ_HOLDING_REGS, 1, 1, 0, 3, req, sizeof(req));
         ModbusV.process_adu_args.req = req;
         ModbusV.process_adu_args.req_len = rn;
         ModbusV.process_adu_args.resp = resp;
         ModbusV.process_adu_args.protocore_resp_cap = sizeof(resp);
         Modbus.process_adu(protocore_modbus_span());
         embed_word pn = ModbusV.n;
-        uint16_t regs[3];
-        uint8_t ex = 0;
+        embed_u16 regs[3];
+        embed_u8 ex = 0;
         int n = -1;
         if (ModbusMaster.response_matches(modbus_master_work, req, resp, pn)) // the answer to this request
         {
@@ -79,15 +79,15 @@ void setup()
         char b[96];
         if (n > 0)
         {
-            ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"regs\":[") - 1u), "{\"regs\":["}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",") - 1u), ","}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",") - 1u), ","}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("]}") - 1u), "]}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(regs[0])), MMGR_VU64((uint64_t)(regs[1])), MMGR_VU64((uint64_t)(regs[2]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 3u); }());
+            ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"regs\":[") - 1u), "{\"regs\":["}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",") - 1u), ","}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",") - 1u), ","}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("]}") - 1u), "]}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(regs[0])), MMGR_VU64((embed_u64)(regs[1])), MMGR_VU64((embed_u64)(regs[2]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 3u); }());
         }
         else
         {
-            ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"exception\":") - 1u), "{\"exception\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(ex))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
+            ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"exception\":") - 1u), "{\"exception\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(ex))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
         }
         send_text(id, 200, "application/json", b);
     });
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

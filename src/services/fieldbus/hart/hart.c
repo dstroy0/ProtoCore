@@ -21,15 +21,15 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_hart_checksum(const uint8_t *work);
+void protocore_hart_checksum(const embed_u8 *work);
 
-void protocore_hart_checksum(const uint8_t *work)
+void protocore_hart_checksum(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *bytes = HartV.checksum_args.bytes;
+    const embed_u8 *bytes = HartV.checksum_args.bytes;
     embed_word len = HartV.checksum_args.len;
 
-    uint8_t x = 0;
+    embed_u8 x = 0;
     for (embed_word i = 0; i < len; i++)
     {
         x ^= bytes[i];
@@ -37,15 +37,15 @@ void protocore_hart_checksum(const uint8_t *work)
     HartV.value = x;
 }
 
-void protocore_hart_build(const uint8_t *work)
+void protocore_hart_build(const embed_u8 *work)
 {
-    uint8_t delimiter = HartV.build_args.delimiter;
-    const uint8_t *addr = HartV.build_args.addr;
+    embed_u8 delimiter = HartV.build_args.delimiter;
+    const embed_u8 *addr = HartV.build_args.addr;
     embed_word addr_len = HartV.build_args.addr_len;
-    uint8_t command = HartV.build_args.command;
-    const uint8_t *data = HartV.build_args.data;
+    embed_u8 command = HartV.build_args.command;
+    const embed_u8 *data = HartV.build_args.data;
     embed_word data_len = HartV.build_args.data_len;
-    uint8_t *out = HartV.build_args.out;
+    embed_u8 *out = HartV.build_args.out;
     embed_word cap = HartV.build_args.cap;
 
     if (addr_len != 1 && addr_len != 5)
@@ -71,7 +71,7 @@ void protocore_hart_build(const uint8_t *work)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + i, .src = addr, .bytes = addr_len);
     i += addr_len;
     out[i++] = command;
-    out[i++] = (uint8_t)data_len; // byte count
+    out[i++] = (embed_u8)data_len; // byte count
     if (data_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + i, .src = data, .bytes = data_len);
@@ -85,9 +85,9 @@ void protocore_hart_build(const uint8_t *work)
     HartV.n = i;
 }
 
-void protocore_hart_parse(const uint8_t *work)
+void protocore_hart_parse(const embed_u8 *work)
 {
-    const uint8_t *frame = HartV.parse_args.frame;
+    const embed_u8 *frame = HartV.parse_args.frame;
     embed_word len = HartV.parse_args.len;
     HartFrame *out = HartV.parse_args.out;
 
@@ -106,7 +106,7 @@ void protocore_hart_parse(const uint8_t *work)
     }
 
     embed_word bc_idx = 1 + addr_len + 1; // index of the byte-count field
-    uint8_t byte_count = frame[bc_idx];
+    embed_u8 byte_count = frame[bc_idx];
     embed_word expect = 1 + addr_len + 1 + 1 + byte_count + 1; // full frame incl checksum
     if (len < expect)
     {
@@ -117,7 +117,7 @@ void protocore_hart_parse(const uint8_t *work)
     HartV.checksum_args.bytes = frame;
     HartV.checksum_args.len = expect - 1;
     protocore_hart_checksum(work);
-    uint8_t want = HartV.value;
+    embed_u8 want = HartV.value;
     if (want != frame[expect - 1])
     {
         HartV.ok = EMBED_FALSE;
@@ -129,20 +129,20 @@ void protocore_hart_parse(const uint8_t *work)
     out->addr_len = addr_len;
     out->command = frame[1 + addr_len];
     out->byte_count = byte_count;
-    out->data = byte_count ? (frame + bc_idx + 1) : NULL;
+    out->data = byte_count ? (frame + bc_idx + 1) : EMBED_NULL;
     out->data_len = byte_count;
     HartV.ok = EMBED_TRUE;
 }
 
-void protocore_hart_ip_build_header(const uint8_t *work)
+void protocore_hart_ip_build_header(const embed_u8 *work)
 {
     (void)work;
-    uint8_t msg_type = HartV.ip_build_header_args.msg_type;
-    uint8_t msg_id = HartV.ip_build_header_args.msg_id;
-    uint8_t status = HartV.ip_build_header_args.status;
-    uint16_t seq = HartV.ip_build_header_args.seq;
-    uint16_t total_len = HartV.ip_build_header_args.total_len;
-    uint8_t *out = HartV.ip_build_header_args.out;
+    embed_u8 msg_type = HartV.ip_build_header_args.msg_type;
+    embed_u8 msg_id = HartV.ip_build_header_args.msg_id;
+    embed_u8 status = HartV.ip_build_header_args.status;
+    embed_u16 seq = HartV.ip_build_header_args.seq;
+    embed_u16 total_len = HartV.ip_build_header_args.total_len;
+    embed_u8 *out = HartV.ip_build_header_args.out;
     embed_word cap = HartV.ip_build_header_args.cap;
 
     if (cap < HARTIP_HEADER_LEN || !out)
@@ -154,17 +154,17 @@ void protocore_hart_ip_build_header(const uint8_t *work)
     out[1] = msg_type;
     out[2] = msg_id;
     out[3] = status;
-    out[4] = (uint8_t)(seq >> 8);
-    out[5] = (uint8_t)seq;
-    out[6] = (uint8_t)(total_len >> 8);
-    out[7] = (uint8_t)total_len;
+    out[4] = (embed_u8)(seq >> 8);
+    out[5] = (embed_u8)seq;
+    out[6] = (embed_u8)(total_len >> 8);
+    out[7] = (embed_u8)total_len;
     HartV.n = HARTIP_HEADER_LEN;
 }
 
-void protocore_hart_ip_parse_header(const uint8_t *work)
+void protocore_hart_ip_parse_header(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *buf = HartV.ip_parse_header_args.buf;
+    const embed_u8 *buf = HartV.ip_parse_header_args.buf;
     embed_word len = HartV.ip_parse_header_args.len;
     HartIpHeader *out = HartV.ip_parse_header_args.out;
 
@@ -173,7 +173,7 @@ void protocore_hart_ip_parse_header(const uint8_t *work)
         HartV.ok = EMBED_FALSE;
         return;
     }
-    uint16_t total = (uint16_t)((buf[6] << 8) | buf[7]);
+    embed_u16 total = (embed_u16)((buf[6] << 8) | buf[7]);
     if (total < HARTIP_HEADER_LEN || total > len) // the byte count must include the header and be present
     {
         HartV.ok = EMBED_FALSE;
@@ -183,10 +183,10 @@ void protocore_hart_ip_parse_header(const uint8_t *work)
     out->msg_type = buf[1];
     out->msg_id = buf[2];
     out->status = buf[3];
-    out->seq = (uint16_t)((buf[4] << 8) | buf[5]);
+    out->seq = (embed_u16)((buf[4] << 8) | buf[5]);
     out->total_len = total;
     out->payload_len = (embed_word)(total - HARTIP_HEADER_LEN);
-    out->payload = out->payload_len ? buf + HARTIP_HEADER_LEN : NULL;
+    out->payload = out->payload_len ? buf + HARTIP_HEADER_LEN : EMBED_NULL;
     HartV.ok = EMBED_TRUE;
 }
 

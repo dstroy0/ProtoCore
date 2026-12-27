@@ -36,13 +36,13 @@ typedef embed_bool (*HpackEmitFn)(void *ctx, const char *name, embed_word name_l
 /** @brief RFC 7541 sec 4.2: the size a table is initialised to. */
 typedef struct
 {
-    uint32_t max_bytes; ///< the negotiated maximum, 0 = PROTOCORE_HPACK_TABLE_BYTES
+    embed_u32 max_bytes; ///< the negotiated maximum, 0 = PROTOCORE_HPACK_TABLE_BYTES
 } HpackInitArgs;
 
 /** @brief RFC 7541 sec 3: the block a decode walks, and where each field is handed on. */
 typedef struct
 {
-    const uint8_t *block;   ///< the header block
+    const embed_u8 *block;  ///< the header block
     embed_word len;         ///< how many bytes
     char *scratch;          ///< holds one header's name+value during each emit
     embed_word scratch_cap; ///< how much room it has
@@ -53,7 +53,7 @@ typedef struct
 /** @brief RFC 7541 sec 6: the field an encode emits. */
 typedef struct
 {
-    uint8_t *out;         ///< where the field is written
+    embed_u8 *out;        ///< where the field is written
     embed_word cap;       ///< how much room it has
     const char *name;     ///< the field name
     embed_word name_len;  ///< how many bytes
@@ -102,16 +102,16 @@ extern HpackVars HpackV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const dyn_init)(uint8_t *work);
-    void (*const decode)(uint8_t *work);
-    void (*const encode_header)(const uint8_t *work);
+    void (*const dyn_init)(embed_u8 *work);
+    void (*const decode)(embed_u8 *work);
+    void (*const encode_header)(const embed_u8 *work);
 } HpackNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in HpackV, or a region of the borrow at a fixed offset.
-void protocore_hpack_dyn_init(uint8_t *work);
-void protocore_hpack_decode(uint8_t *work);
-void protocore_hpack_encode_header(const uint8_t *work);
+void protocore_hpack_dyn_init(embed_u8 *work);
+void protocore_hpack_decode(embed_u8 *work);
+void protocore_hpack_encode_header(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Hpack.dyn_init(work)` resolves to a named function

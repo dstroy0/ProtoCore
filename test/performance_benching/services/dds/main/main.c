@@ -21,14 +21,14 @@
 #include "device_bench.h"
 #include "services/iot/dds/dds.h"
 
-static uint8_t dds_work[16]; // the borrow an entry takes; Rtps never reads it
+static embed_u8 dds_work[16]; // the borrow an entry takes; Rtps never reads it
 
 // Same fixtures as test/test_dds/test_dds.cpp (known-good, spec-conformant).
-static const uint8_t GUID[12] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
-static const uint8_t VENDOR[2] = {0x01, 0x03};
+static const embed_u8 GUID[12] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+static const embed_u8 VENDOR[2] = {0x01, 0x03};
 
-static volatile uint32_t g_submessages_seen = 0;
-static void count_submessage(uint8_t id, uint8_t flags, const uint8_t *body, embed_word body_len, void *arg)
+static volatile embed_u32 g_submessages_seen = 0;
+static void count_submessage(embed_u8 id, embed_u8 flags, const embed_u8 *body, embed_word body_len, void *arg)
 {
     (void)id;
     (void)flags;
@@ -40,12 +40,12 @@ static void count_submessage(uint8_t id, uint8_t flags, const uint8_t *body, emb
 
 void dbench_run(void)
 {
-    static uint8_t hdr_out[24];
-    static uint8_t sm_out[16];
-    static uint8_t sm_body[8] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88};
+    static embed_u8 hdr_out[24];
+    static embed_u8 sm_out[16];
+    static embed_u8 sm_body[8] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88};
 
     // A full RTPS message: header + INFO_TS (8B, LE) + DATA (4B, LE) - mirrors test_parse_message.
-    static uint8_t msg[64];
+    static embed_u8 msg[64];
     RtpsV.hdr.guid_prefix = GUID;
     RtpsV.hdr.vendor_id = VENDOR;
     RtpsV.out.buf = msg;
@@ -53,7 +53,7 @@ void dbench_run(void)
     Rtps.header(dds_work);
     embed_word msg_len = RtpsV.n;
 
-    uint8_t ts_body[8] = {0};
+    embed_u8 ts_body[8] = {0};
     RtpsV.sub.submessage_id = RTPS_SM_INFO_TS;
     RtpsV.sub.flags = RTPS_FLAG_ENDIAN;
     RtpsV.sub.contents = ts_body;
@@ -63,7 +63,7 @@ void dbench_run(void)
     Rtps.submessage(dds_work);
     msg_len += RtpsV.n;
 
-    uint8_t data_body[4] = {0xDE, 0xAD, 0xBE, 0xEF};
+    embed_u8 data_body[4] = {0xDE, 0xAD, 0xBE, 0xEF};
     RtpsV.sub.submessage_id = RTPS_SM_DATA;
     RtpsV.sub.flags = RTPS_FLAG_ENDIAN;
     RtpsV.sub.contents = data_body;
@@ -99,7 +99,7 @@ void dbench_run(void)
         RtpsV.msg.msg = msg;
         RtpsV.msg.len = msg_len;
         RtpsV.sink.on_submessage = count_submessage;
-        RtpsV.sink.arg = NULL;
+        RtpsV.sink.arg = EMBED_NULL;
         DBENCH_BULK("Rtps.parse", 50000, msg_len, Rtps.parse(dds_work); sink += RtpsV.ok ? 1 : 0);
 
         (void)sink;

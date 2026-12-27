@@ -23,7 +23,7 @@ usual. A client can poll the `/time` route again and again over the same socket,
 and see that the socket stays the same:
 
 ```cpp
-on_http("/time", HTTP_GET, [](uint8_t id, HttpReq *) {
+on_http("/time", HTTP_GET, [](embed_u8 id, HttpReq *) {
     char buf[32];
     snprintf(buf, sizeof(buf), "uptime_ms=%lu", (unsigned long)millis());
     send_text(id, 200, "text/plain", buf);
@@ -114,16 +114,16 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/html", PAGE); });
+    on_http("/", HTTP_GET, [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/html", PAGE); });
 
     // A tiny endpoint a client can poll repeatedly over the same socket.
-    on_http("/time", HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/time", HTTP_GET, [](embed_u8 id, HttpReq *) {
         char buf[32];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("uptime_ms=") - 1u), "uptime_ms="}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)millis()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("uptime_ms=") - 1u), "uptime_ms="}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned long)millis()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
         send_text(id, 200, "text/plain", buf);
     });
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

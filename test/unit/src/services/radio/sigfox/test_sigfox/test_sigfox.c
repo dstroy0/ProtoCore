@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Sigfox modem AT-command codec (services/radio/sigfox/sigfox.h).
@@ -19,7 +19,7 @@
 
 #include <unity.h>
 
-static uint8_t sigfox_work[16]; // the borrow an entry takes; Sigfox never reads it
+static embed_u8 sigfox_work[16]; // the borrow an entry takes; Sigfox never reads it
 
 void setUp(void)
 {
@@ -32,14 +32,14 @@ void tearDown(void)
 // E=0x45 g=0x67 g=0x67, which is the published 496F54456173746572456767.
 void test_sigfox_published_uplink_example(void)
 {
-    static const uint8_t PAYLOAD[12] = {'I', 'o', 'T', 'E', 'a', 's', 't', 'e', 'r', 'E', 'g', 'g'};
+    static const embed_u8 PAYLOAD[12] = {'I', 'o', 'T', 'E', 'a', 's', 't', 'e', 'r', 'E', 'g', 'g'};
     char out[64];
-    uint16_t sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, sizeof(PAYLOAD), out, sizeof(out));
-    const uint16_t n = sigfox_value;
+    embed_u16 sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, sizeof(PAYLOAD), out, sizeof(out));
+    const embed_u16 n = sigfox_value;
     TEST_ASSERT_EQUAL_STRING("AT$SF=496F54456173746572456767\r\n", out);
     // "AT$SF=" is 6, the hex is 2 per octet, and the command ends CR LF; the NUL is past the count.
     TEST_ASSERT_EQUAL_UINT16(6 + 24 + 2, n);
-    TEST_ASSERT_EQUAL_UINT16((uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX),
+    TEST_ASSERT_EQUAL_UINT16((embed_u16)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX),
                              n);
     TEST_ASSERT_EQUAL_CHAR('\0', out[n]);
 }
@@ -50,19 +50,19 @@ void test_hex_is_uppercase_and_msb_nibble_first(void)
     char out[64];
 
     // 0x0A and 0xB3 separate the two nibbles and cover both halves of the digit alphabet.
-    static const uint8_t NIBBLES[2] = {0x0A, 0xB3};
-    uint16_t sigfox_value = Sigfox.build_uplink(sigfox_work, NIBBLES, sizeof(NIBBLES), out, sizeof(out));
+    static const embed_u8 NIBBLES[2] = {0x0A, 0xB3};
+    embed_u16 sigfox_value = Sigfox.build_uplink(sigfox_work, NIBBLES, sizeof(NIBBLES), out, sizeof(out));
     (void)sigfox_value;
     TEST_ASSERT_EQUAL_STRING("AT$SF=0AB3\r\n", out);
 
     // Every hex digit, in order, from six octets.
-    static const uint8_t ALL[8] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF};
+    static const embed_u8 ALL[8] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF};
     sigfox_value = Sigfox.build_uplink(sigfox_work, ALL, sizeof(ALL), out, sizeof(out));
     (void)sigfox_value;
     TEST_ASSERT_EQUAL_STRING("AT$SF=0123456789ABCDEF\r\n", out);
 
     // The extremes of one octet.
-    static const uint8_t EDGES[2] = {0x00, 0xFF};
+    static const embed_u8 EDGES[2] = {0x00, 0xFF};
     sigfox_value = Sigfox.build_uplink(sigfox_work, EDGES, sizeof(EDGES), out, sizeof(out));
     (void)sigfox_value;
     TEST_ASSERT_EQUAL_STRING("AT$SF=00FF\r\n", out);
@@ -71,11 +71,11 @@ void test_hex_is_uppercase_and_msb_nibble_first(void)
 // Sigfox caps an uplink message at 12 octets. Thus 12 builds and 13 has no command at all.
 void test_payload_cap_is_twelve_octets(void)
 {
-    static const uint8_t PAYLOAD[13] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13};
+    static const embed_u8 PAYLOAD[13] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13};
     char out[64];
 
     TEST_ASSERT_EQUAL_INT(12, PROTOCORE_SIGFOX_MAX_PAYLOAD);
-    uint16_t sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 12, out, sizeof(out));
+    embed_u16 sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 12, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT16(6 + 24 + 2, sigfox_value);
     sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 13, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT16(0, sigfox_value);
@@ -89,18 +89,18 @@ void test_payload_cap_is_twelve_octets(void)
 // per octet, CR LF, and the terminator.
 void test_build_fails_closed(void)
 {
-    static const uint8_t PAYLOAD[4] = {0xDE, 0xAD, 0xBE, 0xEF};
+    static const embed_u8 PAYLOAD[4] = {0xDE, 0xAD, 0xBE, 0xEF};
     char out[32];
-    const uint16_t need = 6 + 2 * 4 + 2 + 1; // 17 octets including the NUL
+    const embed_u16 need = 6 + 2 * 4 + 2 + 1; // 17 octets including the NUL
 
-    uint16_t sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 4, out, need);
+    embed_u16 sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 4, out, need);
     TEST_ASSERT_EQUAL_UINT16(need - 1, sigfox_value);
     TEST_ASSERT_EQUAL_STRING("AT$SF=DEADBEEF\r\n", out);
-    sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 4, out, (uint16_t)(need - 1));
+    sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 4, out, (embed_u16)(need - 1));
     TEST_ASSERT_EQUAL_UINT16(0, sigfox_value);
-    sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 4, NULL, sizeof(out));
+    sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 4, EMBED_NULL, sizeof(out));
     TEST_ASSERT_EQUAL_UINT16(0, sigfox_value);
-    sigfox_value = Sigfox.build_uplink(sigfox_work, NULL, 4, out, sizeof(out));
+    sigfox_value = Sigfox.build_uplink(sigfox_work, EMBED_NULL, 4, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT16(0, sigfox_value);
 }
 
@@ -134,7 +134,7 @@ void test_response_classification(void)
 void test_response_respects_the_stated_length(void)
 {
     static const char *const BUF = "ERROR";
-    for (uint16_t len = 0; len < 5; len++)
+    for (embed_u16 len = 0; len < 5; len++)
     {
         protocore_sigfox_result sigfox_status = Sigfox.parse_response(sigfox_work, BUF, len);
         TEST_ASSERT_EQUAL_INT(SIGFOX_PENDING, sigfox_status);
@@ -148,7 +148,7 @@ void test_response_respects_the_stated_length(void)
     sigfox_status = Sigfox.parse_response(sigfox_work, OKBUF, 2);
     TEST_ASSERT_EQUAL_INT(SIGFOX_OK, sigfox_status);
 
-    sigfox_status = Sigfox.parse_response(sigfox_work, NULL, 10);
+    sigfox_status = Sigfox.parse_response(sigfox_work, EMBED_NULL, 10);
     TEST_ASSERT_EQUAL_INT(SIGFOX_PENDING, sigfox_status);
     sigfox_status = Sigfox.parse_response(sigfox_work, "OK", 0);
     TEST_ASSERT_EQUAL_INT(SIGFOX_PENDING, sigfox_status);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the mounted storage (server/storage/mnt) over the RAM backend
@@ -13,11 +13,11 @@
 
 void dbench_run(void)
 {
-    static uint8_t mnt_work[16]; // the borrow an entry takes; Mnt and MntRam never read it
-    static uint8_t data[256];
+    static embed_u8 mnt_work[16]; // the borrow an entry takes; Mnt and MntRam never read it
+    static embed_u8 data[256];
     for (int i = 0; i < 256; i++)
     {
-        data[i] = (uint8_t)(i * 13 + 7);
+        data[i] = (embed_u8)(i * 13 + 7);
     }
 
     for (;;)
@@ -42,7 +42,7 @@ void dbench_run(void)
         volatile long sink = 0;
         DBENCH_OP("Fs.write_file (256B)", 50000, Fs.write_file(protocore_filesystem_span()); sink += Fs.ok ? 1 : 0);
 
-        static uint8_t rd[256];
+        static embed_u8 rd[256];
         Fs.io.buf = rd;
         Fs.io.n = sizeof(rd);
         DBENCH_OP("Fs.read_file (256B)", 50000, Fs.read_file(protocore_filesystem_span()); sink += Fs.len);

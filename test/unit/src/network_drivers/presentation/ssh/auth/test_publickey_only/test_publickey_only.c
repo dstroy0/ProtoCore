@@ -23,7 +23,7 @@ static embed_bool accept_all_cb(const char *user, const char *password)
     return EMBED_TRUE;
 }
 
-static void change_cb(uint8_t slot, const char *user, const char *old_password, const char *new_password)
+static void change_cb(embed_u8 slot, const char *user, const char *old_password, const char *new_password)
 {
     (void)slot;
     (void)user;
@@ -47,19 +47,19 @@ void setUp(void)
 
 void tearDown(void)
 {
-    SshAuthV.cbs.password_cb = NULL;
+    SshAuthV.cbs.password_cb = EMBED_NULL;
     SshAuth.set_password_cb(protocore_ssh_auth_span());
-    SshAuthV.cbs.password_change_cb = NULL;
+    SshAuthV.cbs.password_change_cb = EMBED_NULL;
     SshAuth.set_password_change_cb(protocore_ssh_auth_span());
 }
 
 // The answer of connection 0 to the request @p request must be a FAILURE that names the "publickey" method only.
-static void fails_with_publickey_only(const uint8_t *request, embed_word len)
+static void fails_with_publickey_only(const embed_u8 *request, embed_word len)
 {
     // byte 51, string "publickey", boolean FALSE (RFC 4252 sec 5.1)
-    static const uint8_t WANT[] = {
+    static const embed_u8 WANT[] = {
         SSH_MSG_USERAUTH_FAILURE, 0, 0, 0, 9, 'p', 'u', 'b', 'l', 'i', 'c', 'k', 'e', 'y', 0};
-    uint8_t out[128];
+    embed_u8 out[128];
     SshAuthV.slot = 0;
     SshAuthV.msg.payload = request;
     SshAuthV.msg.len = len;
@@ -83,7 +83,7 @@ static void fails_with_publickey_only(const uint8_t *request, embed_word len)
 
 void test_sec8_no_password_opens_a_session(void)
 {
-    static const uint8_t REQUEST[] = {PASSWORD_HEAD, 0, 0, 0, 0, 3, 'a', 'n', 'y'};
+    static const embed_u8 REQUEST[] = {PASSWORD_HEAD, 0, 0, 0, 0, 3, 'a', 'n', 'y'};
     fails_with_publickey_only(REQUEST, sizeof(REQUEST));
 }
 
@@ -92,6 +92,6 @@ void test_sec8_no_password_change_starts(void)
 {
     set_millis(2u * PROTOCORE_SSH_PW_CHANGE_COOLDOWN_MS);
     Clock.millis(Clock.internal);
-    static const uint8_t REQUEST[] = {PASSWORD_HEAD, 1, 0, 0, 0, 3, 'o', 'l', 'd', 0, 0, 0, 3, 'n', 'e', 'w'};
+    static const embed_u8 REQUEST[] = {PASSWORD_HEAD, 1, 0, 0, 0, 3, 'o', 'l', 'd', 0, 0, 0, 3, 'n', 'e', 'w'};
     fails_with_publickey_only(REQUEST, sizeof(REQUEST));
 }

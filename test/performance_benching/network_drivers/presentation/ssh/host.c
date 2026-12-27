@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host microbenchmark of the crypto of the SSH server. The first part is the X25519 exchange: the ephemeral key and the
@@ -16,23 +16,23 @@
 
 #include "host_bench.h"
 
-EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t g_work[2048]; // the working set of each call, one at a time
+EMBED_ALIGN(IDEMIP_ALIGN) static embed_u8 g_work[2048]; // the working set of each call, one at a time
 EMBED_STATIC_ASSERT(IDEMIP_ED25519_WORK_BYTES <= sizeof(g_work), "the working set must hold an Ed25519 signature");
 EMBED_STATIC_ASSERT(IDEMIP_X25519_WORK_BYTES <= sizeof(g_work), "the working set must hold an X25519 ladder");
 EMBED_STATIC_ASSERT(IDEMIP_CHACHA20_POLY1305_SSH_WORK_BYTES <= sizeof(g_work), "the working set must hold a packet");
 
 int main(void)
 {
-    static const uint8_t SCALAR[IDEMIP_X25519_LEN] = {0x11, 0x22, 0x33};
-    static const uint8_t PEER_SCALAR[IDEMIP_X25519_LEN] = {0x44, 0x55, 0x66};
-    static const uint8_t SEED[IDEMIP_ED25519_KEY_LEN] = {0x33, 0x44, 0x55};
-    static const uint8_t HASH[32] = {0x44, 0x55, 0x66};
-    static const uint8_t KEY[IDEMIP_CHACHA20_POLY1305_SSH_KEY_LEN] = {0x55, 0x66, 0x77};
-    static uint8_t packet[4u + 1024u + 16u]; // the length, the payload and the tag
-    uint8_t share[IDEMIP_X25519_LEN];
-    uint8_t peer[IDEMIP_X25519_LEN];
-    uint8_t secret[IDEMIP_X25519_LEN];
-    uint8_t sig[IDEMIP_ED25519_SIG_LEN];
+    static const embed_u8 SCALAR[IDEMIP_X25519_LEN] = {0x11, 0x22, 0x33};
+    static const embed_u8 PEER_SCALAR[IDEMIP_X25519_LEN] = {0x44, 0x55, 0x66};
+    static const embed_u8 SEED[IDEMIP_ED25519_KEY_LEN] = {0x33, 0x44, 0x55};
+    static const embed_u8 HASH[32] = {0x44, 0x55, 0x66};
+    static const embed_u8 KEY[IDEMIP_CHACHA20_POLY1305_SSH_KEY_LEN] = {0x55, 0x66, 0x77};
+    static embed_u8 packet[4u + 1024u + 16u]; // the length, the payload and the tag
+    embed_u8 share[IDEMIP_X25519_LEN];
+    embed_u8 peer[IDEMIP_X25519_LEN];
+    embed_u8 secret[IDEMIP_X25519_LEN];
+    embed_u8 sig[IDEMIP_ED25519_SIG_LEN];
     double nanos = 0.0;
 
     hbench_header();

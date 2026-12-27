@@ -13,18 +13,18 @@
 EMBED_BEGIN_DECLS
 
 // Days from 1970-01-01 to the first of the given month, in a non-leap year.
-static const uint16_t MONTH_DAYS[12] = {0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
+static const embed_u16 MONTH_DAYS[12] = {0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
 
 // One value's identifier and length octets. Reports the content's offset and length, or false when
 // the encoding is not the definite short-or-long form DER allows (X.690 sec 10.1).
-static embed_bool tlv_at(const uint8_t *buf, embed_word len, embed_word pos, uint8_t *tag, embed_word *content,
+static embed_bool tlv_at(const embed_u8 *buf, embed_word len, embed_word pos, embed_u8 *tag, embed_word *content,
                          embed_word *clen)
 {
-    if (buf == NULL || pos >= len)
+    if (buf == EMBED_NULL || pos >= len)
     {
         return EMBED_FALSE;
     }
-    const uint8_t id = buf[pos];
+    const embed_u8 id = buf[pos];
     // X.690 sec 8.1.2.4: tag number 31 begins a multi-octet form. No field this profile reads uses
     // one. Thus it is refused and not skipped past.
     if ((id & 0x1Fu) == 0x1Fu)
@@ -73,12 +73,12 @@ static embed_bool tlv_at(const uint8_t *buf, embed_word len, embed_word pos, uin
     return EMBED_TRUE;
 }
 
-void protocore_der_read(const uint8_t *work)
+void protocore_der_read(const embed_u8 *work)
 {
     (void)work;
     embed_word content = 0;
     embed_word clen = 0;
-    uint8_t tag = 0;
+    embed_u8 tag = 0;
     DerV.ok = tlv_at(DerV.read_args.buf, DerV.read_args.len, DerV.read_args.pos, &tag, &content, &clen);
     if (!DerV.ok)
     {
@@ -90,7 +90,7 @@ void protocore_der_read(const uint8_t *work)
     DerV.tlv.next = content + clen;
 }
 
-void protocore_der_enter(const uint8_t *work)
+void protocore_der_enter(const embed_u8 *work)
 {
     protocore_der_read(work);
     if (!DerV.ok)
@@ -113,7 +113,7 @@ void protocore_der_enter(const uint8_t *work)
     protocore_der_read(work);
 }
 
-void protocore_der_uint(const uint8_t *work)
+void protocore_der_uint(const embed_u8 *work)
 {
     protocore_der_read(work);
     if (!DerV.ok)
@@ -125,7 +125,7 @@ void protocore_der_uint(const uint8_t *work)
         DerV.ok = EMBED_FALSE;
         return;
     }
-    const uint8_t *v = DerV.tlv.content;
+    const embed_u8 *v = DerV.tlv.content;
     embed_word n = DerV.tlv.len;
     // X.690 sec 8.3.3: two's complement, and the shortest form. A leading 0x00 is present only to
     // keep a value with the high bit set positive; any other leading 0x00 is a second encoding.
@@ -154,7 +154,7 @@ void protocore_der_uint(const uint8_t *work)
         DerV.ok = EMBED_FALSE; // wider than the value this reports
         return;
     }
-    uint64_t out = 0;
+    embed_u64 out = 0;
     for (embed_word i = 0; i < n; i++)
     {
         out = (out << 8) | v[i];
@@ -162,7 +162,7 @@ void protocore_der_uint(const uint8_t *work)
     DerV.u64 = out;
 }
 
-void protocore_der_bitstring(const uint8_t *work)
+void protocore_der_bitstring(const embed_u8 *work)
 {
     protocore_der_read(work);
     if (!DerV.ok)
@@ -185,14 +185,14 @@ void protocore_der_bitstring(const uint8_t *work)
     DerV.tlv.len--;
 }
 
-void protocore_der_oid_eq(const uint8_t *work)
+void protocore_der_oid_eq(const embed_u8 *work)
 {
     protocore_der_read(work);
     if (!DerV.ok)
     {
         return;
     }
-    if (DerV.tlv.tag != PROTOCORE_DER_OID || DerV.oid_args.oid == NULL)
+    if (DerV.tlv.tag != PROTOCORE_DER_OID || DerV.oid_args.oid == EMBED_NULL)
     {
         DerV.ok = EMBED_FALSE;
         return;
@@ -203,9 +203,9 @@ void protocore_der_oid_eq(const uint8_t *work)
 }
 
 // Four ASCII digits as a number, or -1 when any of them is not a digit.
-static int32_t digits(const uint8_t *p, embed_word n)
+static embed_i32 digits(const embed_u8 *p, embed_word n)
 {
-    int32_t out = 0;
+    embed_i32 out = 0;
     for (embed_word i = 0; i < n; i++)
     {
         if (p[i] < '0' || p[i] > '9')
@@ -218,13 +218,13 @@ static int32_t digits(const uint8_t *p, embed_word n)
 }
 
 // Whether @p y is a leap year of the proleptic Gregorian calendar.
-static embed_bool leap(int32_t y)
+static embed_bool leap(embed_i32 y)
 {
     return (embed_bool)((y % 4 == 0 && y % 100 != 0) || y % 400 == 0);
 }
 
 // The days of month @p mon, 1 to 12, of year @p y. MONTH_DAYS has the days ahead of each month.
-static int32_t days_of(int32_t y, int32_t mon)
+static embed_i32 days_of(embed_i32 y, embed_i32 mon)
 {
     if (mon == 2)
     {
@@ -235,10 +235,10 @@ static int32_t days_of(int32_t y, int32_t mon)
 
 // Seconds since 1970-01-01T00:00:00Z for a proleptic Gregorian date. The year is whole. Thus the leap
 // rule is applied to the years before it and not to a running count.
-static uint64_t epoch_of(int32_t y, int32_t mon, int32_t day, int32_t hh, int32_t mm, int32_t ss)
+static embed_u64 epoch_of(embed_i32 y, embed_i32 mon, embed_i32 day, embed_i32 hh, embed_i32 mm, embed_i32 ss)
 {
-    int64_t days = 0;
-    for (int32_t i = 1970; i < y; i++)
+    embed_i64 days = 0;
+    for (embed_i32 i = 1970; i < y; i++)
     {
         days += leap(i) ? 366 : 365;
     }
@@ -248,18 +248,18 @@ static uint64_t epoch_of(int32_t y, int32_t mon, int32_t day, int32_t hh, int32_
         days += 1; // this year's leap day is behind the walk position
     }
     days += day - 1;
-    return (uint64_t)(((days * 24 + hh) * 60 + mm) * 60 + ss);
+    return (embed_u64)(((days * 24 + hh) * 60 + mm) * 60 + ss);
 }
 
-void protocore_der_time(const uint8_t *work)
+void protocore_der_time(const embed_u8 *work)
 {
     protocore_der_read(work);
     if (!DerV.ok)
     {
         return;
     }
-    const uint8_t *v = DerV.tlv.content;
-    int32_t year = 0;
+    const embed_u8 *v = DerV.tlv.content;
+    embed_i32 year = 0;
     embed_word at = 0;
 
     if (DerV.tlv.tag == PROTOCORE_DER_UTC_TIME)
@@ -270,7 +270,7 @@ void protocore_der_time(const uint8_t *work)
             DerV.ok = EMBED_FALSE;
             return;
         }
-        const int32_t yy = digits(v, 2);
+        const embed_i32 yy = digits(v, 2);
         if (yy < 0)
         {
             DerV.ok = EMBED_FALSE;
@@ -301,11 +301,11 @@ void protocore_der_time(const uint8_t *work)
         return;
     }
 
-    const int32_t mon = digits(v + at, 2);
-    const int32_t day = digits(v + at + 2, 2);
-    const int32_t hh = digits(v + at + 4, 2);
-    const int32_t mm = digits(v + at + 6, 2);
-    const int32_t ss = digits(v + at + 8, 2);
+    const embed_i32 mon = digits(v + at, 2);
+    const embed_i32 day = digits(v + at + 2, 2);
+    const embed_i32 hh = digits(v + at + 4, 2);
+    const embed_i32 mm = digits(v + at + 6, 2);
+    const embed_i32 ss = digits(v + at + 8, 2);
     if (mon < 1 || mon > 12 || day < 1 || day > days_of(year, mon) || hh < 0 || hh > 23 || mm < 0 || mm > 59 ||
         ss < 0 || ss > 60 || year < 1970)
     {

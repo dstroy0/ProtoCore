@@ -527,7 +527,7 @@ RSA-PSS is a different scheme, which would need a separate algorithm identifier.
     0x30 0x31                   SEQUENCE (49 bytes)
     0x30 0x0d                   SEQUENCE (AlgorithmIdentifier, 13 bytes)
     0x06 0x09 60 86 48 01 65 03 04 02 01  OID 2.16.840.1.101.3.4.2.1 (SHA-256)
-    0x05 0x00                   NULL (parameters)
+    0x05 0x00                   EMBED_NULL (parameters)
     0x04 0x20                   OCTET STRING (32 bytes, digest follows)
     <digest[32]>
     ```
@@ -782,7 +782,7 @@ turn it on in production.
 If you turn it on during development, protect it with HTTP Basic Auth (`PROTOCORE_ENABLE_AUTH`):
 
 ```c
-void handle_diag(uint8_t slot_id, HttpReq *req)
+void handle_diag(embed_u8 slot_id, HttpReq *req)
 {
     diag(slot_id);
 }

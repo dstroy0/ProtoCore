@@ -65,33 +65,33 @@ EMBED_BEGIN_DECLS
 /** @brief A decoded HMMD target report. */
 typedef struct
 {
-    uint8_t detected;                           ///< 1 if a target is present.
-    uint16_t distance_cm;                       ///< target distance (cm); meaningless unless detected.
-    uint16_t gate_energy[PROTOCORE_HMMD_GATES]; ///< per-gate energy, gate 0..15.
+    embed_u8 detected;                           ///< 1 if a target is present.
+    embed_u16 distance_cm;                       ///< target distance (cm); meaningless unless detected.
+    embed_u16 gate_energy[PROTOCORE_HMMD_GATES]; ///< per-gate energy, gate 0..15.
 } HmmdReport;
 
 /** @brief Byte-by-byte report-frame reassembler (fixed buffer, resyncs on noise). */
 typedef struct
 {
-    uint8_t buf[PROTOCORE_HMMD_FRAME_MAX]; ///< frame under construction
-    uint16_t pos;                          ///< octets collected so far
-    uint16_t total;                        ///< expected full-frame length (known after the length field)
-    uint8_t hdr_match;                     ///< header octets matched while syncing
-    uint8_t phase;                         ///< 0 sync, 1 length, 2 body
+    embed_u8 buf[PROTOCORE_HMMD_FRAME_MAX]; ///< frame under construction
+    embed_u16 pos;                          ///< octets collected so far
+    embed_u16 total;                        ///< expected full-frame length (known after the length field)
+    embed_u8 hdr_match;                     ///< header octets matched while syncing
+    embed_u8 phase;                         ///< 0 sync, 1 length, 2 body
 } HmmdStream;
 
 /** @brief A decoded command-ACK frame. @ref payload points into the caller's frame (not copied). */
 typedef struct
 {
-    uint16_t command;       ///< the ACK's command word, as sent on the wire.
-    const uint8_t *payload; ///< octets following the command word (nullptr if none).
-    embed_word payload_len; ///< octets at @ref payload.
+    embed_u16 command;       ///< the ACK's command word, as sent on the wire.
+    const embed_u8 *payload; ///< octets following the command word (nullptr if none).
+    embed_word payload_len;  ///< octets at @ref payload.
 } HmmdAck;
 
 /** @brief What parse_report takes: frame, len, out. */
 typedef struct
 {
-    const uint8_t *frame;
+    const embed_u8 *frame;
     embed_word len;
     HmmdReport *out;
 } HmmdParseReportArgs;
@@ -106,7 +106,7 @@ typedef struct
 typedef struct
 {
     HmmdStream *s;
-    uint8_t byte;
+    embed_u8 byte;
     HmmdReport *out;
 } HmmdStreamPushArgs;
 
@@ -125,61 +125,61 @@ typedef struct
 /** @brief What cmd_build takes: buf, cap, word, value, vlen. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint16_t word;
-    const uint8_t *value;
+    embed_u16 word;
+    const embed_u8 *value;
     embed_word vlen;
 } HmmdCmdBuildArgs;
 
 /** @brief What cmd_open takes: buf, cap. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
 } HmmdCmdOpenArgs;
 
 /** @brief What cmd_close takes: buf, cap. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
 } HmmdCmdCloseArgs;
 
 /** @brief What cmd_read_firmware takes: buf, cap. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
 } HmmdCmdReadFirmwareArgs;
 
 /** @brief What cmd_read_serial takes: buf, cap. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
 } HmmdCmdReadSerialArgs;
 
 /** @brief What cmd_read_config takes: buf, cap. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
 } HmmdCmdReadConfigArgs;
 
 /** @brief What cmd_read_register takes: buf, cap, value, vlen. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    const uint8_t *value;
+    const embed_u8 *value;
     embed_word vlen;
 } HmmdCmdReadRegisterArgs;
 
 /** @brief What parse_ack takes: frame, len, out. */
 typedef struct
 {
-    const uint8_t *frame;
+    const embed_u8 *frame;
     embed_word len;
     HmmdAck *out;
 } HmmdParseAckArgs;
@@ -188,7 +188,7 @@ typedef struct
 typedef struct
 {
     const HmmdAck *ack;
-    uint16_t word;
+    embed_u16 word;
 } HmmdAckMatchesArgs;
 
 /** @brief What begin takes: rx_pin, tx_pin. */
@@ -283,7 +283,7 @@ typedef struct
  * @var HmmdNs::poll
  *                    pump the UART through the stream. true if a fresh report was decoded
  * @var HmmdNs::last
- *                    the most recently decoded report, or NULL before the first one ...
+ *                    the most recently decoded report, or EMBED_NULL before the first one ...
  *
  * @c work is PROTOCORE_HMMD_BORROW bytes the CALLER took, at an address it knows. It is not held past the call. Thus
  * nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
@@ -307,27 +307,27 @@ typedef struct
     HmmdBeginArgs begin_args;
 
     embed_bool ok;
-    uint16_t cm;
+    embed_u16 cm;
     embed_word n;
     const HmmdReport *report;
 
-    void (*const parse_report)(const uint8_t *work);
-    void (*const stream_reset)(const uint8_t *work);
-    void (*const stream_push)(const uint8_t *work);
-    void (*const present)(const uint8_t *work);
-    void (*const distance_cm)(const uint8_t *work);
-    void (*const cmd_build)(const uint8_t *work);
-    void (*const cmd_open)(const uint8_t *work);
-    void (*const cmd_close)(const uint8_t *work);
-    void (*const cmd_read_firmware)(const uint8_t *work);
-    void (*const cmd_read_serial)(const uint8_t *work);
-    void (*const cmd_read_config)(const uint8_t *work);
-    void (*const cmd_read_register)(const uint8_t *work);
-    void (*const parse_ack)(const uint8_t *work);
-    void (*const ack_matches)(const uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const poll)(uint8_t *work);
-    void (*const last)(uint8_t *work);
+    void (*const parse_report)(const embed_u8 *work);
+    void (*const stream_reset)(const embed_u8 *work);
+    void (*const stream_push)(const embed_u8 *work);
+    void (*const present)(const embed_u8 *work);
+    void (*const distance_cm)(const embed_u8 *work);
+    void (*const cmd_build)(const embed_u8 *work);
+    void (*const cmd_open)(const embed_u8 *work);
+    void (*const cmd_close)(const embed_u8 *work);
+    void (*const cmd_read_firmware)(const embed_u8 *work);
+    void (*const cmd_read_serial)(const embed_u8 *work);
+    void (*const cmd_read_config)(const embed_u8 *work);
+    void (*const cmd_read_register)(const embed_u8 *work);
+    void (*const parse_ack)(const embed_u8 *work);
+    void (*const ack_matches)(const embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const poll)(embed_u8 *work);
+    void (*const last)(embed_u8 *work);
 } HmmdNs;
 
 /** @brief The one symbol this module exports. */
@@ -342,7 +342,7 @@ extern HmmdNs Hmmd;
  *
  * @return the span.
  */
-uint8_t *protocore_hmmd_span(void);
+embed_u8 *protocore_hmmd_span(void);
 
 EMBED_END_DECLS
 

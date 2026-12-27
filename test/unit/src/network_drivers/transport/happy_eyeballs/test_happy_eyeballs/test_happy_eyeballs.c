@@ -17,7 +17,7 @@
 
 #include <unity.h>
 
-static uint8_t ip_work[16]; // the borrow an entry takes; Ip never reads it
+static embed_u8 ip_work[16]; // the borrow an entry takes; Ip never reads it
 
 void setUp(void)
 {
@@ -177,12 +177,12 @@ void test_preference_follows_the_scope_ladder(void)
 
     // An address that names nothing has no preference at all.
     protocore_ip none;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&none), .val = (uint8_t)(0), .bytes = (sizeof(none)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&none), .val = (embed_u8)(0), .bytes = (sizeof(none)));
     none.family = PROTOCORE_IP_NONE;
     HappyEyeballsV.pref_args.ip = &none;
     HappyEyeballs.pref(protocore_happy_eyeballs_span());
     TEST_ASSERT_EQUAL_INT(-1, HappyEyeballsV.n);
-    HappyEyeballsV.pref_args.ip = NULL;
+    HappyEyeballsV.pref_args.ip = EMBED_NULL;
     HappyEyeballs.pref(protocore_happy_eyeballs_span());
     TEST_ASSERT_EQUAL_INT(-1, HappyEyeballsV.n);
 }
@@ -258,7 +258,7 @@ void test_scope_beats_family(void)
 void test_rfc8305_5_attempt_delay_gate(void)
 {
     // sec 8: "Connection Attempt Delay ... Recommended to be 250 milliseconds."
-    TEST_ASSERT_EQUAL_UINT32(250u, (uint32_t)PROTOCORE_HE_ATTEMPT_DELAY_MS);
+    TEST_ASSERT_EQUAL_UINT32(250u, (embed_u32)PROTOCORE_HE_ATTEMPT_DELAY_MS);
 
     HappyEyeballsV.attempt_due_args.last_start_ms = 1000u;
     HappyEyeballsV.attempt_due_args.now_ms = 1000u;
@@ -329,7 +329,7 @@ void test_rfc8305_5_attempt_delay_gate(void)
 // and not waiting out another whole period.
 void test_attempt_gate_survives_the_millis_wrap(void)
 {
-    const uint32_t before = 0xFFFFFF00u; // 256 ms before the wrap
+    const embed_u32 before = 0xFFFFFF00u; // 256 ms before the wrap
     HappyEyeballsV.attempt_due_args.last_start_ms = before;
     HappyEyeballsV.attempt_due_args.now_ms = before + 249u;
     HappyEyeballsV.attempt_due_args.attempt_delay_ms = 250u;
@@ -342,7 +342,7 @@ void test_attempt_gate_survives_the_millis_wrap(void)
     TEST_ASSERT_TRUE(HappyEyeballsV.ok);
 
     // before + 300 wraps past zero to 0x2c; the difference is still 300.
-    TEST_ASSERT_EQUAL_UINT32(0x2cu, (uint32_t)(before + 300u));
+    TEST_ASSERT_EQUAL_UINT32(0x2cu, (embed_u32)(before + 300u));
     HappyEyeballsV.attempt_due_args.last_start_ms = before;
     HappyEyeballsV.attempt_due_args.now_ms = 0x2cu;
     HappyEyeballsV.attempt_due_args.attempt_delay_ms = 250u;
@@ -372,7 +372,7 @@ void test_short_and_null_lists_are_left_alone(void)
     TEST_ASSERT_EQUAL_INT(
         0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&saved), .other = (&one), .bytes = (sizeof(one)))));
 
-    HappyEyeballsV.order_args.list = NULL;
+    HappyEyeballsV.order_args.list = EMBED_NULL;
     HappyEyeballsV.order_args.n = 4;
     HappyEyeballs.order(protocore_happy_eyeballs_span()); // no list to read
 }

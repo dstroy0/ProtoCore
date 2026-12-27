@@ -49,14 +49,14 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // A couple of normal routes so the counters have something to report.
-    on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "hello"); });
+    on_http("/", HTTP_GET, [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "hello"); });
     on_http("/work", HTTP_GET,
-              [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "did work"); });
+              [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "did work"); });
 
     // The Prometheus scrape endpoint.
-    on_http("/metrics", HTTP_GET, [](uint8_t id, HttpReq *) { metrics(id); });
+    on_http("/metrics", HTTP_GET, [](embed_u8 id, HttpReq *) { metrics(id); });
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

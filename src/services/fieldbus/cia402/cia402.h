@@ -72,32 +72,32 @@ EMBED_BEGIN_DECLS
 #define CIA402_SW_INTERNAL_LIMIT 0x0800
 
 /// @return true if the Statusword's Target Reached flag (bit 10) is set.
-static inline embed_bool protocore_cia402_target_reached(uint16_t sw)
+static inline embed_bool protocore_cia402_target_reached(embed_u16 sw)
 {
     return (sw & CIA402_SW_TARGET_REACHED) != 0;
 }
 /// @return true if the drive reports a fault (bit 3).
-static inline embed_bool protocore_cia402_has_fault(uint16_t sw)
+static inline embed_bool protocore_cia402_has_fault(embed_u16 sw)
 {
     return (sw & CIA402_SW_FAULT) != 0;
 }
 /// @return true if a warning is present (bit 7).
-static inline embed_bool protocore_cia402_warning(uint16_t sw)
+static inline embed_bool protocore_cia402_warning(embed_u16 sw)
 {
     return (sw & CIA402_SW_WARNING) != 0;
 }
 /// @return true if the drive's power stage voltage is applied (bit 4).
-static inline embed_bool protocore_cia402_voltage_enabled(uint16_t sw)
+static inline embed_bool protocore_cia402_voltage_enabled(embed_u16 sw)
 {
     return (sw & CIA402_SW_VOLTAGE_ENABLED) != 0;
 }
 /// @return true if the drive follows the Controlword (bit 9 remote).
-static inline embed_bool protocore_cia402_remote(uint16_t sw)
+static inline embed_bool protocore_cia402_remote(embed_u16 sw)
 {
     return (sw & CIA402_SW_REMOTE) != 0;
 }
 /// @return true if a set-point was internally limited (bit 11).
-static inline embed_bool protocore_cia402_internal_limit(uint16_t sw)
+static inline embed_bool protocore_cia402_internal_limit(embed_u16 sw)
 {
     return (sw & CIA402_SW_INTERNAL_LIMIT) != 0;
 }
@@ -133,7 +133,7 @@ EMBED_ENUM_BYTE(Cia402Command,
 /** @brief What state takes: statusword. */
 typedef struct
 {
-    uint16_t statusword;
+    embed_u16 statusword;
 } Cia402StateArgs;
 
 /** @brief What controlword takes: cmd. */
@@ -152,15 +152,15 @@ typedef struct
 typedef struct
 {
     CanFrame *out;
-    uint8_t node;
-    uint16_t controlword;
+    embed_u8 node;
+    embed_u16 controlword;
 } Cia402SdoSetControlwordArgs;
 
 /** @brief What sdo_set_mode takes: out, node, mode. */
 typedef struct
 {
     CanFrame *out;
-    uint8_t node;
+    embed_u8 node;
     Cia402Mode mode;
 } Cia402SdoSetModeArgs;
 
@@ -168,67 +168,67 @@ typedef struct
 typedef struct
 {
     CanFrame *out;
-    uint8_t node;
-    int32_t position;
+    embed_u8 node;
+    embed_i32 position;
 } Cia402SdoSetTargetPositionArgs;
 
 /** @brief What sdo_set_target_velocity takes: out, node, velocity. */
 typedef struct
 {
     CanFrame *out;
-    uint8_t node;
-    int32_t velocity;
+    embed_u8 node;
+    embed_i32 velocity;
 } Cia402SdoSetTargetVelocityArgs;
 
 /** @brief What sdo_set_target_torque takes: out, node, torque. */
 typedef struct
 {
     CanFrame *out;
-    uint8_t node;
-    int16_t torque;
+    embed_u8 node;
+    embed_i16 torque;
 } Cia402SdoSetTargetTorqueArgs;
 
 /** @brief What sdo_read takes: out, node, index, sub. */
 typedef struct
 {
     CanFrame *out;
-    uint8_t node;
-    uint16_t index;
-    uint8_t sub;
+    embed_u8 node;
+    embed_u16 index;
+    embed_u8 sub;
 } Cia402SdoReadArgs;
 
 /** @brief What sdo_get_u16 takes: f, want_index, value. */
 typedef struct
 {
     const CanFrame *f;
-    uint16_t want_index;
-    uint16_t *value;
+    embed_u16 want_index;
+    embed_u16 *value;
 } Cia402SdoGetU16Args;
 
 /** @brief What sdo_get_i32 takes: f, want_index, value. */
 typedef struct
 {
     const CanFrame *f;
-    uint16_t want_index;
-    int32_t *value;
+    embed_u16 want_index;
+    embed_i32 *value;
 } Cia402SdoGetI32Args;
 
 /** @brief What pack_command takes: buf, cap, controlword, target. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint16_t controlword;
-    int32_t target;
+    embed_u16 controlword;
+    embed_i32 target;
 } Cia402PackCommandArgs;
 
 /** @brief What unpack_status takes: buf, len, statusword, actual. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
-    uint16_t *statusword;
-    int32_t *actual;
+    embed_u16 *statusword;
+    embed_i32 *actual;
 } Cia402UnpackStatusArgs;
 
 /**
@@ -324,7 +324,7 @@ typedef struct
     Cia402UnpackStatusArgs unpack_status_args;
     embed_bool ok;
     Cia402State value;
-    uint16_t u16;
+    embed_u16 u16;
     embed_word n;
 } Cia402Vars;
 
@@ -334,36 +334,36 @@ extern Cia402Vars Cia402V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const state)(const uint8_t *work);
-    void (*const controlword)(const uint8_t *work);
-    void (*const enable_sequence)(const uint8_t *work);
-    void (*const sdo_set_controlword)(const uint8_t *work);
-    void (*const sdo_set_mode)(const uint8_t *work);
-    void (*const sdo_set_target_position)(const uint8_t *work);
-    void (*const sdo_set_target_velocity)(const uint8_t *work);
-    void (*const sdo_set_target_torque)(const uint8_t *work);
-    void (*const sdo_read)(const uint8_t *work);
-    void (*const sdo_get_u16)(const uint8_t *work);
-    void (*const sdo_get_i32)(const uint8_t *work);
-    void (*const pack_command)(const uint8_t *work);
-    void (*const unpack_status)(const uint8_t *work);
+    void (*const state)(const embed_u8 *work);
+    void (*const controlword)(const embed_u8 *work);
+    void (*const enable_sequence)(const embed_u8 *work);
+    void (*const sdo_set_controlword)(const embed_u8 *work);
+    void (*const sdo_set_mode)(const embed_u8 *work);
+    void (*const sdo_set_target_position)(const embed_u8 *work);
+    void (*const sdo_set_target_velocity)(const embed_u8 *work);
+    void (*const sdo_set_target_torque)(const embed_u8 *work);
+    void (*const sdo_read)(const embed_u8 *work);
+    void (*const sdo_get_u16)(const embed_u8 *work);
+    void (*const sdo_get_i32)(const embed_u8 *work);
+    void (*const pack_command)(const embed_u8 *work);
+    void (*const unpack_status)(const embed_u8 *work);
 } Cia402Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Cia402V, or a region of the borrow at a fixed offset.
-void protocore_cia402_state(const uint8_t *work);
-void protocore_cia402_controlword(const uint8_t *work);
-void protocore_cia402_enable_sequence(const uint8_t *work);
-void protocore_cia402_sdo_set_controlword(const uint8_t *work);
-void protocore_cia402_sdo_set_mode(const uint8_t *work);
-void protocore_cia402_sdo_set_target_position(const uint8_t *work);
-void protocore_cia402_sdo_set_target_velocity(const uint8_t *work);
-void protocore_cia402_sdo_set_target_torque(const uint8_t *work);
-void protocore_cia402_sdo_read(const uint8_t *work);
-void protocore_cia402_sdo_get_u16(const uint8_t *work);
-void protocore_cia402_sdo_get_i32(const uint8_t *work);
-void protocore_cia402_pack_command(const uint8_t *work);
-void protocore_cia402_unpack_status(const uint8_t *work);
+void protocore_cia402_state(const embed_u8 *work);
+void protocore_cia402_controlword(const embed_u8 *work);
+void protocore_cia402_enable_sequence(const embed_u8 *work);
+void protocore_cia402_sdo_set_controlword(const embed_u8 *work);
+void protocore_cia402_sdo_set_mode(const embed_u8 *work);
+void protocore_cia402_sdo_set_target_position(const embed_u8 *work);
+void protocore_cia402_sdo_set_target_velocity(const embed_u8 *work);
+void protocore_cia402_sdo_set_target_torque(const embed_u8 *work);
+void protocore_cia402_sdo_read(const embed_u8 *work);
+void protocore_cia402_sdo_get_u16(const embed_u8 *work);
+void protocore_cia402_sdo_get_i32(const embed_u8 *work);
+void protocore_cia402_pack_command(const embed_u8 *work);
+void protocore_cia402_unpack_status(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Cia402.state(work)` resolves to a named function

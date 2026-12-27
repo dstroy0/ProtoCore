@@ -27,7 +27,7 @@ void tearDown(void)
 // The catalogued check value for CRC-16/DNP, the block check IEEE 1815 specifies.
 void test_crc16_dnp_published_check_value(void)
 {
-    static const uint8_t CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    static const embed_u8 CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
     TEST_ASSERT_EQUAL_HEX16(0xEA82u, protocore_dnp3_crc(CHECK, sizeof(CHECK)));
     // init 0x0000 with a final XOR of 0xFFFF. Thus the empty message is 0xFFFF.
     TEST_ASSERT_EQUAL_HEX16(0xFFFFu, protocore_dnp3_crc(CHECK, 0));
@@ -40,8 +40,8 @@ void test_crc16_dnp_published_check_value(void)
 // CRC written low octet first.
 void test_header_block_field_layout(void)
 {
-    uint8_t buf[64];
-    embed_word n = protocore_dnp3_build_frame(buf, sizeof(buf), 0xC4u, 0x0001u, 0x03E8u, NULL, 0);
+    embed_u8 buf[64];
+    embed_word n = protocore_dnp3_build_frame(buf, sizeof(buf), 0xC4u, 0x0001u, 0x03E8u, EMBED_NULL, 0);
 
     TEST_ASSERT_EQUAL_UINT(10u, n); // header block alone: no data blocks
     TEST_ASSERT_EQUAL_HEX8(0x05u, buf[0]);
@@ -53,34 +53,34 @@ void test_header_block_field_layout(void)
     TEST_ASSERT_EQUAL_HEX8(0xE8u, buf[6]); // SRC 0x03E8, little-endian
     TEST_ASSERT_EQUAL_HEX8(0x03u, buf[7]);
 
-    uint16_t crc = protocore_dnp3_crc(buf, DNP3_HEADER_LEN);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(crc & 0xFFu), buf[8]);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(crc >> 8), buf[9]);
+    embed_u16 crc = protocore_dnp3_crc(buf, DNP3_HEADER_LEN);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)(crc & 0xFFu), buf[8]);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)(crc >> 8), buf[9]);
 }
 
 // User data is cut into 16-octet blocks, each followed by its own CRC. 17 octets therefore make a
 // full block plus a one-octet block: 10 + (16 + 2) + (1 + 2) = 31.
 void test_user_data_is_carried_in_crc_protected_blocks(void)
 {
-    uint8_t data[17];
-    uint8_t buf[64];
+    embed_u8 data[17];
+    embed_u8 buf[64];
     for (embed_word i = 0; i < sizeof(data); i++)
     {
-        data[i] = (uint8_t)(0x10u + i);
+        data[i] = (embed_u8)(0x10u + i);
     }
     embed_word n = protocore_dnp3_build_frame(buf, sizeof(buf), 0x44u, 4u, 3u, data, sizeof(data));
     TEST_ASSERT_EQUAL_UINT(31u, n);
     TEST_ASSERT_EQUAL_HEX8(5u + 17u, buf[2]); // LEN counts the user data
 
     TEST_ASSERT_EQUAL_UINT8_ARRAY(data, buf + 10, 16);
-    uint16_t c0 = protocore_dnp3_crc(buf + 10, 16);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(c0 & 0xFFu), buf[26]);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(c0 >> 8), buf[27]);
+    embed_u16 c0 = protocore_dnp3_crc(buf + 10, 16);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)(c0 & 0xFFu), buf[26]);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)(c0 >> 8), buf[27]);
 
     TEST_ASSERT_EQUAL_HEX8(data[16], buf[28]);
-    uint16_t c1 = protocore_dnp3_crc(buf + 28, 1);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(c1 & 0xFFu), buf[29]);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(c1 >> 8), buf[30]);
+    embed_u16 c1 = protocore_dnp3_crc(buf + 28, 1);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)(c1 & 0xFFu), buf[29]);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)(c1 >> 8), buf[30]);
 }
 
 // Build then parse returns the header fields and the de-blocked user data unchanged, at every block
@@ -88,16 +88,16 @@ void test_user_data_is_carried_in_crc_protected_blocks(void)
 void test_frame_round_trip_across_block_boundaries(void)
 {
     static const embed_word LENS[] = {0, 1, 15, 16, 17, 32, 33, DNP3_MAX_USER_DATA};
-    uint8_t data[DNP3_MAX_USER_DATA];
+    embed_u8 data[DNP3_MAX_USER_DATA];
     for (embed_word i = 0; i < sizeof(data); i++)
     {
-        data[i] = (uint8_t)(i * 7u + 1u);
+        data[i] = (embed_u8)(i * 7u + 1u);
     }
 
     for (embed_word k = 0; k < sizeof(LENS) / sizeof(LENS[0]); k++)
     {
-        uint8_t buf[512];
-        uint8_t out[DNP3_MAX_USER_DATA];
+        embed_u8 buf[512];
+        embed_u8 out[DNP3_MAX_USER_DATA];
         Dnp3Frame f;
         embed_word got = 0;
         embed_word len = LENS[k];
@@ -121,9 +121,9 @@ void test_frame_round_trip_across_block_boundaries(void)
 // A flipped bit in the header block fails the header CRC; one in a data block fails that block's CRC.
 void test_parse_rejects_a_corrupted_block(void)
 {
-    static const uint8_t DATA[20] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20};
-    uint8_t buf[64];
-    uint8_t out[32];
+    static const embed_u8 DATA[20] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20};
+    embed_u8 buf[64];
+    embed_u8 out[32];
     Dnp3Frame f;
     embed_word got = 0;
     embed_word n = protocore_dnp3_build_frame(buf, sizeof(buf), 0x44u, 4u, 3u, DATA, sizeof(DATA));
@@ -131,12 +131,12 @@ void test_parse_rejects_a_corrupted_block(void)
 
     for (embed_word i = 0; i < n; i++)
     {
-        uint8_t saved = buf[i];
+        embed_u8 saved = buf[i];
         if (i == 2) // LEN is a length, not payload: a flip there is a truncation case, not a CRC one
         {
             continue;
         }
-        buf[i] = (uint8_t)(saved ^ 0x80u);
+        buf[i] = (embed_u8)(saved ^ 0x80u);
         TEST_ASSERT_FALSE_MESSAGE(protocore_dnp3_parse_frame(buf, n, &f, out, sizeof(out), &got),
                                   "flipped octet parsed as valid");
         buf[i] = saved;
@@ -148,20 +148,20 @@ void test_parse_rejects_a_corrupted_block(void)
 // CTRL + DEST + SRC, a frame that is not fully buffered, or user data with nowhere to land.
 void test_parse_rejects_malformed_framing(void)
 {
-    static const uint8_t DATA[4] = {9, 8, 7, 6};
-    uint8_t buf[64];
-    uint8_t out[32];
+    static const embed_u8 DATA[4] = {9, 8, 7, 6};
+    embed_u8 buf[64];
+    embed_u8 out[32];
     Dnp3Frame f;
     embed_word got = 0;
     embed_word n = protocore_dnp3_build_frame(buf, sizeof(buf), 0x44u, 4u, 3u, DATA, sizeof(DATA));
 
     TEST_ASSERT_FALSE(protocore_dnp3_parse_frame(buf, n - 1, &f, out, sizeof(out), &got));
     TEST_ASSERT_FALSE(protocore_dnp3_parse_frame(buf, DNP3_HEADER_BLOCK_LEN - 1, &f, out, sizeof(out), &got));
-    TEST_ASSERT_FALSE(protocore_dnp3_parse_frame(NULL, n, &f, out, sizeof(out), &got));
-    TEST_ASSERT_FALSE(protocore_dnp3_parse_frame(buf, n, NULL, out, sizeof(out), &got));
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_frame(EMBED_NULL, n, &f, out, sizeof(out), &got));
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_frame(buf, n, EMBED_NULL, out, sizeof(out), &got));
     TEST_ASSERT_FALSE(protocore_dnp3_parse_frame(buf, n, &f, out, 3u, &got)); // out_cap < user data
 
-    uint8_t saved = buf[0];
+    embed_u8 saved = buf[0];
     buf[0] = 0x06u;
     TEST_ASSERT_FALSE(protocore_dnp3_parse_frame(buf, n, &f, out, sizeof(out), &got));
     buf[0] = saved;
@@ -177,15 +177,15 @@ void test_parse_rejects_malformed_framing(void)
 // LEN is one octet and counts five overhead octets. Thus 250 user octets is the hard ceiling.
 void test_build_refuses_oversized_or_unbuffered_frames(void)
 {
-    uint8_t data[DNP3_MAX_USER_DATA + 1];
-    uint8_t buf[512];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (data), .val = (uint8_t)(0xA5), .bytes = (sizeof(data)));
+    embed_u8 data[DNP3_MAX_USER_DATA + 1];
+    embed_u8 buf[512];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (data), .val = (embed_u8)(0xA5), .bytes = (sizeof(data)));
 
     TEST_ASSERT_TRUE(protocore_dnp3_build_frame(buf, sizeof(buf), 0u, 0u, 0u, data, DNP3_MAX_USER_DATA) > 0);
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_frame(buf, sizeof(buf), 0u, 0u, 0u, data, DNP3_MAX_USER_DATA + 1));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_frame(buf, 9u, 0u, 0u, 0u, NULL, 0));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_frame(NULL, sizeof(buf), 0u, 0u, 0u, NULL, 0));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_frame(buf, sizeof(buf), 0u, 0u, 0u, NULL, 4));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_frame(buf, 9u, 0u, 0u, 0u, EMBED_NULL, 0));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_frame(EMBED_NULL, sizeof(buf), 0u, 0u, 0u, EMBED_NULL, 0));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_frame(buf, sizeof(buf), 0u, 0u, 0u, EMBED_NULL, 4));
 }
 
 // --- transport function (IEEE 1815 sec 8.2) -------------------------------------------------------
@@ -206,16 +206,16 @@ void test_transport_header_bit_layout(void)
 // A segment is the header octet followed by up to 249 application octets.
 void test_transport_segment_build(void)
 {
-    static const uint8_t APP[3] = {0xC0, 0x01, 0x3C};
-    uint8_t seg[8];
+    static const embed_u8 APP[3] = {0xC0, 0x01, 0x3C};
+    embed_u8 seg[8];
     TEST_ASSERT_EQUAL_UINT(
         4u, protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_TRUE, EMBED_TRUE, 7u, APP, sizeof(APP)));
     TEST_ASSERT_EQUAL_HEX8(0xC7u, seg[0]);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(APP, seg + 1, sizeof(APP));
 
-    uint8_t big[DNP3_TR_MAX_APP + 1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0x5A), .bytes = (sizeof(big)));
-    uint8_t out[DNP3_TR_MAX_APP + 2];
+    embed_u8 big[DNP3_TR_MAX_APP + 1];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x5A), .bytes = (sizeof(big)));
+    embed_u8 out[DNP3_TR_MAX_APP + 2];
     TEST_ASSERT_EQUAL_UINT(
         1u + DNP3_TR_MAX_APP,
         protocore_dnp3_build_transport_segment(out, sizeof(out), EMBED_TRUE, EMBED_TRUE, 0u, big, DNP3_TR_MAX_APP));
@@ -223,7 +223,7 @@ void test_transport_segment_build(void)
                                                                       DNP3_TR_MAX_APP + 1));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_transport_segment(seg, 3u, EMBED_TRUE, EMBED_TRUE, 0u, APP, 3));
     TEST_ASSERT_EQUAL_UINT(
-        0u, protocore_dnp3_build_transport_segment(NULL, sizeof(seg), EMBED_TRUE, EMBED_TRUE, 0u, APP, 3));
+        0u, protocore_dnp3_build_transport_segment(EMBED_NULL, sizeof(seg), EMBED_TRUE, EMBED_TRUE, 0u, APP, 3));
 }
 
 // A fragment opens with FIR, continues with sequence-incrementing segments, and closes with FIN;
@@ -231,19 +231,20 @@ void test_transport_segment_build(void)
 void test_transport_reassembles_a_multi_segment_fragment(void)
 {
     Dnp3TransportRx rx;
-    uint8_t frag[64];
-    uint8_t seg[16];
+    embed_u8 frag[64];
+    embed_u8 seg[16];
     protocore_dnp3_transport_rx_init(&rx, frag, sizeof(frag));
 
     embed_word n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_TRUE, EMBED_FALSE, 5u,
-                                                          (const uint8_t *)"ABCD", 4);
+                                                          (const embed_u8 *)"ABCD", 4);
     TEST_ASSERT_EQUAL_INT(DNP3_TR_PROGRESS, protocore_dnp3_transport_feed(&rx, seg, n));
 
-    n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_FALSE, EMBED_FALSE, 6u, (const uint8_t *)"EFGH",
+    n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_FALSE, EMBED_FALSE, 6u, (const embed_u8 *)"EFGH",
                                                4);
     TEST_ASSERT_EQUAL_INT(DNP3_TR_PROGRESS, protocore_dnp3_transport_feed(&rx, seg, n));
 
-    n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_FALSE, EMBED_TRUE, 7u, (const uint8_t *)"IJ", 2);
+    n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_FALSE, EMBED_TRUE, 7u, (const embed_u8 *)"IJ",
+                                               2);
     TEST_ASSERT_EQUAL_INT(DNP3_TR_COMPLETE, protocore_dnp3_transport_feed(&rx, seg, n));
 
     TEST_ASSERT_EQUAL_UINT(10u, rx.len);
@@ -252,7 +253,7 @@ void test_transport_reassembles_a_multi_segment_fragment(void)
 
     // A single-frame fragment sets both FIR and FIN and completes on its own.
     protocore_dnp3_transport_rx_init(&rx, frag, sizeof(frag));
-    n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_TRUE, EMBED_TRUE, 0u, (const uint8_t *)"X", 1);
+    n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_TRUE, EMBED_TRUE, 0u, (const embed_u8 *)"X", 1);
     TEST_ASSERT_EQUAL_INT(DNP3_TR_COMPLETE, protocore_dnp3_transport_feed(&rx, seg, n));
     TEST_ASSERT_EQUAL_UINT(1u, rx.len);
 }
@@ -261,14 +262,15 @@ void test_transport_reassembles_a_multi_segment_fragment(void)
 void test_transport_sequence_wraps_at_sixty_four(void)
 {
     Dnp3TransportRx rx;
-    uint8_t frag[32];
-    uint8_t seg[8];
+    embed_u8 frag[32];
+    embed_u8 seg[8];
     protocore_dnp3_transport_rx_init(&rx, frag, sizeof(frag));
 
     embed_word n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_TRUE, EMBED_FALSE, 63u,
-                                                          (const uint8_t *)"AB", 2);
+                                                          (const embed_u8 *)"AB", 2);
     TEST_ASSERT_EQUAL_INT(DNP3_TR_PROGRESS, protocore_dnp3_transport_feed(&rx, seg, n));
-    n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_FALSE, EMBED_TRUE, 0u, (const uint8_t *)"CD", 2);
+    n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_FALSE, EMBED_TRUE, 0u, (const embed_u8 *)"CD",
+                                               2);
     TEST_ASSERT_EQUAL_INT(DNP3_TR_COMPLETE, protocore_dnp3_transport_feed(&rx, seg, n));
     TEST_ASSERT_EQUAL_MEMORY("ABCD", rx.buf, 4);
 }
@@ -278,43 +280,45 @@ void test_transport_sequence_wraps_at_sixty_four(void)
 void test_transport_discards_out_of_sequence_segments(void)
 {
     Dnp3TransportRx rx;
-    uint8_t frag[32];
-    uint8_t seg[8];
+    embed_u8 frag[32];
+    embed_u8 seg[8];
     protocore_dnp3_transport_rx_init(&rx, frag, sizeof(frag));
 
     embed_word n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_FALSE, EMBED_FALSE, 1u,
-                                                          (const uint8_t *)"AB", 2);
+                                                          (const embed_u8 *)"AB", 2);
     TEST_ASSERT_EQUAL_INT(DNP3_TR_IGNORED, protocore_dnp3_transport_feed(&rx, seg, n)); // no FIR yet
 
-    n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_TRUE, EMBED_FALSE, 0u, (const uint8_t *)"AB", 2);
+    n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_TRUE, EMBED_FALSE, 0u, (const embed_u8 *)"AB",
+                                               2);
     TEST_ASSERT_EQUAL_INT(DNP3_TR_PROGRESS, protocore_dnp3_transport_feed(&rx, seg, n));
-    n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_FALSE, EMBED_TRUE, 2u, (const uint8_t *)"CD", 2);
+    n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_FALSE, EMBED_TRUE, 2u, (const embed_u8 *)"CD",
+                                               2);
     TEST_ASSERT_EQUAL_INT(DNP3_TR_IGNORED, protocore_dnp3_transport_feed(&rx, seg, n)); // expected 1
     TEST_ASSERT_FALSE(rx.active);
     TEST_ASSERT_FALSE(rx.done);
 
     // A fresh FIR restarts the fragment from zero and not appending to the abandoned one.
-    n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_TRUE, EMBED_TRUE, 9u, (const uint8_t *)"Z", 1);
+    n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_TRUE, EMBED_TRUE, 9u, (const embed_u8 *)"Z", 1);
     TEST_ASSERT_EQUAL_INT(DNP3_TR_COMPLETE, protocore_dnp3_transport_feed(&rx, seg, n));
     TEST_ASSERT_EQUAL_UINT(1u, rx.len);
     TEST_ASSERT_EQUAL_MEMORY("Z", rx.buf, 1);
 
     TEST_ASSERT_EQUAL_INT(DNP3_TR_IGNORED, protocore_dnp3_transport_feed(&rx, seg, 0)); // no header octet
-    TEST_ASSERT_EQUAL_INT(DNP3_TR_IGNORED, protocore_dnp3_transport_feed(&rx, NULL, 4));
+    TEST_ASSERT_EQUAL_INT(DNP3_TR_IGNORED, protocore_dnp3_transport_feed(&rx, EMBED_NULL, 4));
 }
 
 // A fragment larger than the caller's buffer is abandoned, never truncated into it.
 void test_transport_overflow_abandons_the_fragment(void)
 {
     Dnp3TransportRx rx;
-    uint8_t frag[6];
-    uint8_t seg[16];
+    embed_u8 frag[6];
+    embed_u8 seg[16];
     protocore_dnp3_transport_rx_init(&rx, frag, sizeof(frag));
 
     embed_word n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_TRUE, EMBED_FALSE, 0u,
-                                                          (const uint8_t *)"ABCD", 4);
+                                                          (const embed_u8 *)"ABCD", 4);
     TEST_ASSERT_EQUAL_INT(DNP3_TR_PROGRESS, protocore_dnp3_transport_feed(&rx, seg, n));
-    n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_FALSE, EMBED_TRUE, 1u, (const uint8_t *)"EFGH",
+    n = protocore_dnp3_build_transport_segment(seg, sizeof(seg), EMBED_FALSE, EMBED_TRUE, 1u, (const embed_u8 *)"EFGH",
                                                4);
     TEST_ASSERT_EQUAL_INT(DNP3_TR_ERROR, protocore_dnp3_transport_feed(&rx, seg, n));
     TEST_ASSERT_FALSE(rx.active);
@@ -339,11 +343,11 @@ void test_application_control_bit_layout(void)
 // A request fragment is AC + FC + object octets; the header parse hands back the objects that follow.
 void test_application_request_round_trip(void)
 {
-    static const uint8_t OBJECTS[3] = {60, 2, 0x06};
-    uint8_t frag[16];
+    static const embed_u8 OBJECTS[3] = {60, 2, 0x06};
+    embed_u8 frag[16];
     Dnp3AppHeader h;
 
-    uint8_t ac = protocore_dnp3_app_control(EMBED_TRUE, EMBED_TRUE, EMBED_FALSE, EMBED_FALSE, 3u);
+    embed_u8 ac = protocore_dnp3_app_control(EMBED_TRUE, EMBED_TRUE, EMBED_FALSE, EMBED_FALSE, 3u);
     embed_word n = protocore_dnp3_build_app_request(frag, sizeof(frag), ac, DNP3_FC_READ, OBJECTS, sizeof(OBJECTS));
     TEST_ASSERT_EQUAL_UINT(2u + sizeof(OBJECTS), n);
     TEST_ASSERT_EQUAL_HEX8(ac, frag[0]);
@@ -362,7 +366,8 @@ void test_application_request_round_trip(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(OBJECTS, h.objects, sizeof(OBJECTS));
 
     // A bare 2-octet fragment parses with no object data at all.
-    TEST_ASSERT_EQUAL_UINT(2u, protocore_dnp3_build_app_request(frag, sizeof(frag), ac, DNP3_FC_CONFIRM, NULL, 0));
+    TEST_ASSERT_EQUAL_UINT(2u,
+                           protocore_dnp3_build_app_request(frag, sizeof(frag), ac, DNP3_FC_CONFIRM, EMBED_NULL, 0));
     TEST_ASSERT_TRUE(protocore_dnp3_parse_app_header(frag, 2u, &h));
     TEST_ASSERT_EQUAL_UINT(0u, h.obj_len);
     TEST_ASSERT_NULL(h.objects);
@@ -372,12 +377,12 @@ void test_application_request_round_trip(void)
 // A response inserts the two IIN octets between the function code and the objects, IIN1 first.
 void test_application_response_carries_internal_indications(void)
 {
-    static const uint8_t OBJECTS[2] = {1, 2};
-    uint8_t frag[16];
+    static const embed_u8 OBJECTS[2] = {1, 2};
+    embed_u8 frag[16];
     Dnp3AppHeader h;
-    uint16_t iin = DNP3_IIN_DEVICE_RESTART | DNP3_IIN_CLASS1_EVENTS | DNP3_IIN_OBJECT_UNKNOWN;
+    embed_u16 iin = DNP3_IIN_DEVICE_RESTART | DNP3_IIN_CLASS1_EVENTS | DNP3_IIN_OBJECT_UNKNOWN;
 
-    uint8_t ac = protocore_dnp3_app_control(EMBED_TRUE, EMBED_TRUE, EMBED_FALSE, EMBED_FALSE, 1u);
+    embed_u8 ac = protocore_dnp3_app_control(EMBED_TRUE, EMBED_TRUE, EMBED_FALSE, EMBED_FALSE, 1u);
     embed_word n =
         protocore_dnp3_build_app_response(frag, sizeof(frag), ac, DNP3_FC_RESPONSE, iin, OBJECTS, sizeof(OBJECTS));
     TEST_ASSERT_EQUAL_UINT(4u + sizeof(OBJECTS), n);
@@ -390,7 +395,7 @@ void test_application_response_carries_internal_indications(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(OBJECTS), h.obj_len);
 
     // An unsolicited response is the other form that carries IIN.
-    n = protocore_dnp3_build_app_response(frag, sizeof(frag), ac, DNP3_FC_UNSOLICITED_RESPONSE, 0u, NULL, 0);
+    n = protocore_dnp3_build_app_response(frag, sizeof(frag), ac, DNP3_FC_UNSOLICITED_RESPONSE, 0u, EMBED_NULL, 0);
     TEST_ASSERT_EQUAL_UINT(4u, n);
     TEST_ASSERT_TRUE(protocore_dnp3_parse_app_header(frag, n, &h));
     TEST_ASSERT_TRUE(h.is_response);
@@ -404,7 +409,7 @@ void test_application_response_carries_internal_indications(void)
 // (0x01), or 4-octet (0x02) start/stop pairs, each little-endian.
 void test_object_header_range_picks_the_narrowest_form(void)
 {
-    uint8_t buf[16];
+    embed_u8 buf[16];
     Dnp3ObjectHeader h;
 
     TEST_ASSERT_EQUAL_UINT(5u, protocore_dnp3_build_object_header_range(buf, sizeof(buf), 1u, 2u, 0u, 9u));
@@ -437,14 +442,14 @@ void test_object_header_range_picks_the_narrowest_form(void)
     // A stop before the start names no objects, and a buffer too small writes nothing.
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_object_header_range(buf, sizeof(buf), 1u, 2u, 5u, 4u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_object_header_range(buf, 4u, 1u, 2u, 0u, 9u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_object_header_range(NULL, sizeof(buf), 1u, 2u, 0u, 9u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_object_header_range(EMBED_NULL, sizeof(buf), 1u, 2u, 0u, 9u));
 }
 
 // Qualifier 0x06 addresses every object of the group and carries no range field at all - the form a
 // Class-data poll of group 60 uses.
 void test_object_header_all_objects(void)
 {
-    uint8_t buf[8];
+    embed_u8 buf[8];
     Dnp3ObjectHeader h;
     TEST_ASSERT_EQUAL_UINT(3u, protocore_dnp3_build_object_header_all(buf, sizeof(buf), 60u, 2u));
     TEST_ASSERT_EQUAL_HEX8(60u, buf[0]);
@@ -460,7 +465,7 @@ void test_object_header_all_objects(void)
     TEST_ASSERT_EQUAL_UINT(0u, h.objects_len);
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_object_header_all(buf, 2u, 60u, 2u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_object_header_all(NULL, sizeof(buf), 60u, 2u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_object_header_all(EMBED_NULL, sizeof(buf), 60u, 2u));
 }
 
 // The count forms (qualifiers 0x07 / 0x08 / 0x09) carry an object count instead of a range, in 1, 2,
@@ -469,7 +474,7 @@ void test_object_header_count_forms_and_prefix_code(void)
 {
     Dnp3ObjectHeader h;
 
-    static const uint8_t C1[4] = {12, 1, 0x17, 3}; // g12v1, prefix code 1, count 3
+    static const embed_u8 C1[4] = {12, 1, 0x17, 3}; // g12v1, prefix code 1, count 3
     TEST_ASSERT_TRUE(protocore_dnp3_parse_object_header(C1, sizeof(C1), &h));
     TEST_ASSERT_TRUE(h.is_count);
     TEST_ASSERT_EQUAL_UINT32(3u, h.count);
@@ -478,26 +483,26 @@ void test_object_header_count_forms_and_prefix_code(void)
     TEST_ASSERT_NULL(h.objects);
 
     // The octets behind the header are the objects.
-    static const uint8_t WITH_OBJECT[6] = {1, 2, 0x07, 1, 0x81, 0x00};
+    static const embed_u8 WITH_OBJECT[6] = {1, 2, 0x07, 1, 0x81, 0x00};
     TEST_ASSERT_TRUE(protocore_dnp3_parse_object_header(WITH_OBJECT, sizeof(WITH_OBJECT), &h));
     TEST_ASSERT_EQUAL_PTR(WITH_OBJECT + 4, h.objects);
     TEST_ASSERT_EQUAL_UINT(2u, h.objects_len);
 
-    static const uint8_t C2[5] = {2, 2, 0x08, 0x34, 0x12};
+    static const embed_u8 C2[5] = {2, 2, 0x08, 0x34, 0x12};
     TEST_ASSERT_TRUE(protocore_dnp3_parse_object_header(C2, sizeof(C2), &h));
     TEST_ASSERT_EQUAL_UINT32(0x1234u, h.count);
 
-    static const uint8_t C4[7] = {2, 2, 0x09, 0x78, 0x56, 0x34, 0x12};
+    static const embed_u8 C4[7] = {2, 2, 0x09, 0x78, 0x56, 0x34, 0x12};
     TEST_ASSERT_TRUE(protocore_dnp3_parse_object_header(C4, sizeof(C4), &h));
     TEST_ASSERT_EQUAL_UINT32(0x12345678u, h.count);
 
     // A truncated range field, and a qualifier form this decoder does not accept, are both refused.
     TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(C2, 4u, &h));
     TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(C4, 6u, &h));
-    static const uint8_t BAD[4] = {2, 2, 0x0B, 0};
+    static const embed_u8 BAD[4] = {2, 2, 0x0B, 0};
     TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(BAD, sizeof(BAD), &h));
     TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(C1, 2u, &h));
-    TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(NULL, 4u, &h));
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(EMBED_NULL, 4u, &h));
 }
 
 // --- control objects ------------------------------------------------------------------------------
@@ -507,7 +512,7 @@ void test_object_header_count_forms_and_prefix_code(void)
 // and a status octet the request leaves at 0.
 void test_crob_field_layout(void)
 {
-    uint8_t buf[16];
+    embed_u8 buf[16];
     TEST_ASSERT_EQUAL_UINT(DNP3_CROB_LEN, protocore_dnp3_build_crob(buf, sizeof(buf), DNP3_CROB_OP_LATCH_ON,
                                                                     DNP3_CROB_TCC_CLOSE, EMBED_FALSE, 1u, 1000u, 0u));
     TEST_ASSERT_EQUAL_HEX8(0x43u, buf[0]); // (1 << 6) | 0x03
@@ -536,14 +541,14 @@ void test_crob_field_layout(void)
         0u, protocore_dnp3_build_crob(buf, DNP3_CROB_LEN - 1, DNP3_CROB_OP_NUL, 0u, EMBED_FALSE, 0u, 0u, 0u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_crob(buf, sizeof(buf), 0x10u, 0u, EMBED_FALSE, 0u, 0u, 0u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_crob(buf, sizeof(buf), 0u, 4u, EMBED_FALSE, 0u, 0u, 0u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_crob(NULL, sizeof(buf), 0u, 0u, EMBED_FALSE, 0u, 0u, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_crob(EMBED_NULL, sizeof(buf), 0u, 0u, EMBED_FALSE, 0u, 0u, 0u));
 }
 
 // A g41v1 Analog Output Block: a signed 32-bit setpoint in two's complement, little-endian, then the
 // status octet.
 void test_analog_output_block_int32(void)
 {
-    uint8_t buf[8];
+    embed_u8 buf[8];
     TEST_ASSERT_EQUAL_UINT(DNP3_AOB_LEN, protocore_dnp3_build_aob32(buf, sizeof(buf), 1000));
     TEST_ASSERT_EQUAL_HEX8(0xE8u, buf[0]); // 1000 = 0x000003E8
     TEST_ASSERT_EQUAL_HEX8(0x03u, buf[1]);
@@ -558,13 +563,13 @@ void test_analog_output_block_int32(void)
     TEST_ASSERT_EQUAL_HEX8(0xFFu, buf[3]);
 
     TEST_ASSERT_EQUAL_UINT(DNP3_AOB_LEN, protocore_dnp3_build_aob32(buf, sizeof(buf), -2147483647 - 1));
-    TEST_ASSERT_EQUAL_HEX8(0x00u, buf[0]); // INT32_MIN = 0x80000000
+    TEST_ASSERT_EQUAL_HEX8(0x00u, buf[0]); // (-2147483647 - 1) = 0x80000000
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[1]);
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[2]);
     TEST_ASSERT_EQUAL_HEX8(0x80u, buf[3]);
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_aob32(buf, DNP3_AOB_LEN - 1, 0));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_aob32(NULL, sizeof(buf), 0));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_aob32(EMBED_NULL, sizeof(buf), 0));
 }
 
 // A g41v3 Analog Output Block carries the IEEE 754 binary32 encoding little-endian. 1.0 is sign 0,
@@ -572,7 +577,7 @@ void test_analog_output_block_int32(void)
 // biased exponent 128 (0x80), zero significand: 1 10000000 0000... = 0xC0000000.
 void test_analog_output_block_float(void)
 {
-    uint8_t buf[8];
+    embed_u8 buf[8];
     TEST_ASSERT_EQUAL_UINT(DNP3_AOB_LEN, protocore_dnp3_build_aob_float(buf, sizeof(buf), 1.0f));
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[1]);
@@ -591,29 +596,30 @@ void test_analog_output_block_float(void)
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]);
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_aob_float(buf, DNP3_AOB_LEN - 1, 1.0f));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_aob_float(NULL, sizeof(buf), 1.0f));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_aob_float(EMBED_NULL, sizeof(buf), 1.0f));
 }
 
 // A length near the top of embed_word does not wrap the test of the buffer.
 void test_application_length_that_does_not_fit_is_refused(void)
 {
-    static const uint8_t OBJECTS[3] = {0x3C, 0x02, 0x06};
+    static const embed_u8 OBJECTS[3] = {0x3C, 0x02, 0x06};
     static const embed_word LENGTHS[] = {5u, PROTOCORE_WORD_MAX, PROTOCORE_WORD_MAX - 1u, PROTOCORE_WORD_MAX - 3u};
-    uint8_t out[8] = {0};
+    embed_u8 out[8] = {0};
     for (embed_word i = 0u; i < sizeof(LENGTHS) / sizeof(LENGTHS[0]); i++)
     {
         TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_request(out, 6u, 0xC0u, 0x01u, OBJECTS, LENGTHS[i]));
         TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_response(out, 8u, 0xC0u, 0x81u, 0u, OBJECTS, LENGTHS[i]));
     }
     TEST_ASSERT_EACH_EQUAL_HEX8(0x00, out, sizeof(out));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_request(out, 1u, 0xC0u, 0x01u, NULL, 0u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_response(out, 3u, 0xC0u, 0x81u, 0u, NULL, 0u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_request(out, sizeof(out), 0xC0u, 0x01u, NULL, 1u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_response(out, sizeof(out), 0xC0u, 0x81u, 0u, NULL, 1u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_request(NULL, sizeof(out), 0xC0u, 0x01u, NULL, 0u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_response(NULL, sizeof(out), 0xC0u, 0x81u, 0u, NULL, 0u));
-    TEST_ASSERT_EQUAL_UINT(2u, protocore_dnp3_build_app_request(out, 2u, 0xC0u, 0x01u, NULL, 0u));
-    TEST_ASSERT_EQUAL_UINT(4u, protocore_dnp3_build_app_response(out, 4u, 0xC0u, 0x81u, 0u, NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_request(out, 1u, 0xC0u, 0x01u, EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_response(out, 3u, 0xC0u, 0x81u, 0u, EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_request(out, sizeof(out), 0xC0u, 0x01u, EMBED_NULL, 1u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_response(out, sizeof(out), 0xC0u, 0x81u, 0u, EMBED_NULL, 1u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_request(EMBED_NULL, sizeof(out), 0xC0u, 0x01u, EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(
+        0u, protocore_dnp3_build_app_response(EMBED_NULL, sizeof(out), 0xC0u, 0x81u, 0u, EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(2u, protocore_dnp3_build_app_request(out, 2u, 0xC0u, 0x01u, EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(4u, protocore_dnp3_build_app_response(out, 4u, 0xC0u, 0x81u, 0u, EMBED_NULL, 0u));
 }
 
 // Each range form needs all its octets. A header that ends the fragment has no objects behind it.
@@ -621,10 +627,10 @@ void test_object_header_cut_short_is_refused(void)
 {
     static const struct
     {
-        uint8_t qualifier;
+        embed_u8 qualifier;
         embed_word whole;
     } EACH[] = {{0x00, 5u}, {0x01, 7u}, {0x02, 11u}, {0x06, 3u}, {0x07, 4u}, {0x08, 5u}, {0x09, 7u}};
-    uint8_t buf[11] = {30, 1};
+    embed_u8 buf[11] = {30, 1};
     Dnp3ObjectHeader h;
     for (embed_word i = 0u; i < sizeof(EACH) / sizeof(EACH[0]); i++)
     {
@@ -636,66 +642,69 @@ void test_object_header_cut_short_is_refused(void)
         TEST_ASSERT_NULL(h.objects);
         TEST_ASSERT_EQUAL_UINT(0u, h.objects_len);
     }
-    TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(NULL, sizeof(buf), &h));
-    TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(buf, sizeof(buf), NULL));
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(EMBED_NULL, sizeof(buf), &h));
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(buf, sizeof(buf), EMBED_NULL));
 }
 
 // A range that stops before its start has no object, in each of the three widths. The full range of 32 bits has 2^32
 // objects, and the count cannot give that number.
 void test_object_header_range_with_no_count_is_refused(void)
 {
-    static const uint8_t ONE[] = {30, 1, 0x00, 5, 4};
-    static const uint8_t TWO[] = {30, 1, 0x01, 0x00, 0x01, 0xFF, 0x00};
-    static const uint8_t FOUR[] = {30, 1, 0x02, 1, 0, 0, 0, 0, 0, 0, 0};
-    static const uint8_t FULL[] = {30, 1, 0x02, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF};
-    static const uint8_t LARGEST[] = {30, 1, 0x02, 1, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF};
+    static const embed_u8 ONE[] = {30, 1, 0x00, 5, 4};
+    static const embed_u8 TWO[] = {30, 1, 0x01, 0x00, 0x01, 0xFF, 0x00};
+    static const embed_u8 FOUR[] = {30, 1, 0x02, 1, 0, 0, 0, 0, 0, 0, 0};
+    static const embed_u8 FULL[] = {30, 1, 0x02, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF};
+    static const embed_u8 LARGEST[] = {30, 1, 0x02, 1, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF};
     Dnp3ObjectHeader h;
     TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(ONE, sizeof(ONE), &h));
     TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(TWO, sizeof(TWO), &h));
     TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(FOUR, sizeof(FOUR), &h));
     TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(FULL, sizeof(FULL), &h));
     TEST_ASSERT_TRUE(protocore_dnp3_parse_object_header(LARGEST, sizeof(LARGEST), &h));
-    TEST_ASSERT_EQUAL_UINT32(UINT32_MAX, h.count);
+    TEST_ASSERT_EQUAL_UINT32(0xFFFFFFFFu, h.count);
 }
 
 // A transport segment can have no application octets, and a call with an absent argument changes nothing.
 void test_transport_empty_segment_and_absent_arguments(void)
 {
-    static const uint8_t DATA[2] = {0xC0, 0x01};
-    uint8_t out[4];
-    uint8_t fragment[8];
+    static const embed_u8 DATA[2] = {0xC0, 0x01};
+    embed_u8 out[4];
+    embed_u8 fragment[8];
     Dnp3TransportRx rx;
-    TEST_ASSERT_EQUAL_UINT(1u, protocore_dnp3_build_transport_segment(out, 1u, EMBED_TRUE, EMBED_TRUE, 0u, NULL, 0u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_transport_segment(out, 4u, EMBED_TRUE, EMBED_TRUE, 0u, NULL, 1u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_transport_segment(NULL, 4u, EMBED_TRUE, EMBED_TRUE, 0u, DATA, 2u));
+    TEST_ASSERT_EQUAL_UINT(1u,
+                           protocore_dnp3_build_transport_segment(out, 1u, EMBED_TRUE, EMBED_TRUE, 0u, EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u,
+                           protocore_dnp3_build_transport_segment(out, 4u, EMBED_TRUE, EMBED_TRUE, 0u, EMBED_NULL, 1u));
+    TEST_ASSERT_EQUAL_UINT(
+        0u, protocore_dnp3_build_transport_segment(EMBED_NULL, 4u, EMBED_TRUE, EMBED_TRUE, 0u, DATA, 2u));
 
-    protocore_dnp3_transport_rx_init(NULL, fragment, sizeof(fragment));
+    protocore_dnp3_transport_rx_init(EMBED_NULL, fragment, sizeof(fragment));
     protocore_dnp3_transport_rx_init(&rx, fragment, sizeof(fragment));
-    TEST_ASSERT_EQUAL_INT(DNP3_TR_IGNORED, protocore_dnp3_transport_feed(NULL, out, 1u));
-    TEST_ASSERT_EQUAL_INT(DNP3_TR_IGNORED, protocore_dnp3_transport_feed(&rx, NULL, 1u));
+    TEST_ASSERT_EQUAL_INT(DNP3_TR_IGNORED, protocore_dnp3_transport_feed(EMBED_NULL, out, 1u));
+    TEST_ASSERT_EQUAL_INT(DNP3_TR_IGNORED, protocore_dnp3_transport_feed(&rx, EMBED_NULL, 1u));
     TEST_ASSERT_EQUAL_INT(DNP3_TR_IGNORED, protocore_dnp3_transport_feed(&rx, out, 0u));
     TEST_ASSERT_EQUAL_INT(DNP3_TR_COMPLETE, protocore_dnp3_transport_feed(&rx, out, 1u));
     TEST_ASSERT_EQUAL_UINT(0u, rx.len);
-    protocore_dnp3_transport_rx_init(&rx, NULL, sizeof(fragment));
+    protocore_dnp3_transport_rx_init(&rx, EMBED_NULL, sizeof(fragment));
     TEST_ASSERT_EQUAL_INT(DNP3_TR_IGNORED, protocore_dnp3_transport_feed(&rx, out, 1u));
 }
 
 // The length of the user data is an optional output of the frame parser. User data needs a buffer.
 void test_frame_and_application_header_absent_arguments(void)
 {
-    static const uint8_t DATA[3] = {0xC0, 0xC0, 0x01};
-    uint8_t frame[32];
-    uint8_t user[8];
+    static const embed_u8 DATA[3] = {0xC0, 0xC0, 0x01};
+    embed_u8 frame[32];
+    embed_u8 user[8];
     Dnp3Frame f;
     Dnp3AppHeader app;
     const embed_word n = protocore_dnp3_build_frame(frame, sizeof(frame), 0xC4u, 1u, 2u, DATA, sizeof(DATA));
     TEST_ASSERT_EQUAL_UINT(DNP3_HEADER_BLOCK_LEN + sizeof(DATA) + DNP3_CRC_LEN, n);
-    TEST_ASSERT_TRUE(protocore_dnp3_parse_frame(frame, n, &f, user, sizeof(user), NULL));
+    TEST_ASSERT_TRUE(protocore_dnp3_parse_frame(frame, n, &f, user, sizeof(user), EMBED_NULL));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, user, sizeof(DATA));
-    TEST_ASSERT_FALSE(protocore_dnp3_parse_frame(frame, n, &f, NULL, sizeof(user), NULL));
-    TEST_ASSERT_FALSE(protocore_dnp3_parse_frame(frame, n, &f, user, sizeof(DATA) - 1u, NULL));
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_frame(frame, n, &f, EMBED_NULL, sizeof(user), EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_frame(frame, n, &f, user, sizeof(DATA) - 1u, EMBED_NULL));
 
-    TEST_ASSERT_FALSE(protocore_dnp3_parse_app_header(NULL, 2u, &app));
-    TEST_ASSERT_FALSE(protocore_dnp3_parse_app_header(DATA, 2u, NULL));
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_app_header(EMBED_NULL, 2u, &app));
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_app_header(DATA, 2u, EMBED_NULL));
     TEST_ASSERT_FALSE(protocore_dnp3_parse_app_header(DATA, 1u, &app));
 }

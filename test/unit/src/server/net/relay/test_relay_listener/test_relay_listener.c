@@ -28,7 +28,7 @@
 
 #include <unity.h>
 
-static uint8_t *work; // the module's own span, the borrow every entry runs out of
+static embed_u8 *work; // the module's own span, the borrow every entry runs out of
 
 void setUp(void)
 {
@@ -46,7 +46,7 @@ void test_the_borrow_covers_the_context(void)
     TEST_ASSERT_NOT_NULL(work);
     TEST_ASSERT_EQUAL_PTR(work, protocore_relay_listener_span()); // taken once, same bytes after
     TEST_ASSERT_TRUE(sizeof(RelayListenerCtx) <= PROTOCORE_RELAY_LISTENER_BORROW);
-    TEST_ASSERT_EQUAL_PTR(work, (uint8_t *)RELAY_LISTENER_CTX(work));
+    TEST_ASSERT_EQUAL_PTR(work, (embed_u8 *)RELAY_LISTENER_CTX(work));
 }
 
 // Header: publish binds a listener id to an origin and returns true.
@@ -82,7 +82,7 @@ void test_a_bad_origin_host_is_refused_and_takes_no_slot(void)
     }
     toolong[sizeof(toolong) - 1] = '\0';
 
-    embed_bool relay_listener_ok = RelayListener.publish(work, 1, NULL, 80);
+    embed_bool relay_listener_ok = RelayListener.publish(work, 1, EMBED_NULL, 80);
     TEST_ASSERT_FALSE(relay_listener_ok);
 
     embed_bool relay_listener_ok2 = RelayListener.publish(work, 1, "", 80);
@@ -119,7 +119,7 @@ void test_the_table_fills_at_its_bound_and_then_refuses(void)
 {
     for (int i = 0; i < PROTOCORE_RELAY_MAX_PUBLISH; i++)
     {
-        embed_bool relay_listener_ok = RelayListener.publish(work, (uint8_t)i, "10.0.0.1", (uint16_t)(1000 + i));
+        embed_bool relay_listener_ok = RelayListener.publish(work, (embed_u8)i, "10.0.0.1", (embed_u16)(1000 + i));
         TEST_ASSERT_TRUE_MESSAGE(relay_listener_ok, "a bind inside the bound was refused");
     }
     embed_bool relay_listener_ok2 = RelayListener.publish(work, 99, "10.0.0.2", 9999);
@@ -128,7 +128,7 @@ void test_the_table_fills_at_its_bound_and_then_refuses(void)
     TEST_ASSERT_NULL(bind_by_listener(work, 99));
     for (int i = 0; i < PROTOCORE_RELAY_MAX_PUBLISH; i++)
     {
-        TEST_ASSERT_NOT_NULL(bind_by_listener(work, (uint8_t)i)); // the refusal disturbed none of them
+        TEST_ASSERT_NOT_NULL(bind_by_listener(work, (embed_u8)i)); // the refusal disturbed none of them
     }
 }
 
@@ -137,7 +137,7 @@ void test_reset_returns_the_table_to_empty(void)
 {
     for (int i = 0; i < PROTOCORE_RELAY_MAX_PUBLISH; i++)
     {
-        RelayListener.publish(work, (uint8_t)i, "10.0.0.1", 80);
+        RelayListener.publish(work, (embed_u8)i, "10.0.0.1", 80);
     }
     RELAY_LISTENER_CTX(work)->bridges[0].active = EMBED_TRUE;
 
@@ -145,7 +145,7 @@ void test_reset_returns_the_table_to_empty(void)
 
     for (int i = 0; i < PROTOCORE_RELAY_MAX_PUBLISH; i++)
     {
-        TEST_ASSERT_NULL(bind_by_listener(work, (uint8_t)i));
+        TEST_ASSERT_NULL(bind_by_listener(work, (embed_u8)i));
     }
     for (int i = 0; i < PROTOCORE_RELAY_MAX_CONNS; i++)
     {

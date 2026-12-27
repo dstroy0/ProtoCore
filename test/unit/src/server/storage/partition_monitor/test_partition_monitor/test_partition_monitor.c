@@ -20,7 +20,7 @@
 
 #include <unity.h>
 
-static uint8_t partition_monitor_work[16]; // the borrow an entry takes; PartitionMonitor never reads it
+static embed_u8 partition_monitor_work[16]; // the borrow an entry takes; PartitionMonitor never reads it
 
 void setUp(void)
 {
@@ -29,11 +29,11 @@ void tearDown(void)
 {
 }
 
-static protocore_partition_info part(const char *label, uint8_t type, uint8_t subtype, uint32_t addr, uint32_t size,
+static protocore_partition_info part(const char *label, embed_u8 type, embed_u8 subtype, embed_u32 addr, embed_u32 size,
                                      embed_bool running)
 {
     protocore_partition_info p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (p.label), .src = (label), .cap = (sizeof(p.label)));
     p.type = type;
     p.subtype = subtype;
@@ -154,7 +154,7 @@ void test_report_is_an_rfc8259_document(void)
     PartitionMonitorV.json_args.out = out;
     PartitionMonitorV.json_args.cap = sizeof(out);
     PartitionMonitor.json(partition_monitor_work);
-    int32_t n = PartitionMonitorV.n;
+    embed_i32 n = PartitionMonitorV.n;
     TEST_ASSERT_EQUAL_STRING("{\"partitions\":["
                              "{\"label\":\"app0\",\"kind\":\"ota\",\"type\":0,\"subtype\":16,"
                              "\"addr\":65536,\"size\":1310720,\"running\":true},"
@@ -162,7 +162,8 @@ void test_report_is_an_rfc8259_document(void)
                              "\"addr\":2686976,\"size\":1507328,\"running\":false}"
                              "]}",
                              out);
-    TEST_ASSERT_EQUAL_INT32((int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX),
+                            n);
 }
 
 // sec 5: an array with no elements is still an array. Thus a device whose table was not walked emits
@@ -178,9 +179,10 @@ void test_an_empty_table_is_still_an_array(void)
     PartitionMonitorV.json_args.out = out;
     PartitionMonitorV.json_args.cap = sizeof(out);
     PartitionMonitor.json(partition_monitor_work);
-    int32_t n = PartitionMonitorV.n;
+    embed_i32 n = PartitionMonitorV.n;
     TEST_ASSERT_EQUAL_STRING("{\"partitions\":[]}", out);
-    TEST_ASSERT_EQUAL_INT32((int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX),
+                            n);
 }
 
 // sec 6: numbers are decimal with no leading zeros. Thus a zero address is "0" and the 32-bit maximum
@@ -237,7 +239,7 @@ void test_a_short_buffer_fails_closed(void)
     PartitionMonitorV.json_args.out = full;
     PartitionMonitorV.json_args.cap = sizeof(full);
     PartitionMonitor.json(partition_monitor_work);
-    int32_t n = PartitionMonitorV.n;
+    embed_i32 n = PartitionMonitorV.n;
     TEST_ASSERT_TRUE(n > 0);
 
     // One byte short of the whole document, and short enough to fail on the opening frame.
@@ -245,7 +247,7 @@ void test_a_short_buffer_fails_closed(void)
     PartitionMonitorV.json_args.parts = parts;
     PartitionMonitorV.json_args.count = 2;
     PartitionMonitorV.json_args.out = tight;
-    PartitionMonitorV.json_args.cap = (uint32_t)n;
+    PartitionMonitorV.json_args.cap = (embed_u32)n;
     PartitionMonitor.json(partition_monitor_work);
     TEST_ASSERT_EQUAL_INT32(0, PartitionMonitorV.n);
     TEST_ASSERT_EQUAL_STRING("", tight);
@@ -269,11 +271,11 @@ void test_missing_arguments_are_refused(void)
     char out[128];
     PartitionMonitorV.json_args.parts = parts;
     PartitionMonitorV.json_args.count = 1;
-    PartitionMonitorV.json_args.out = NULL;
+    PartitionMonitorV.json_args.out = EMBED_NULL;
     PartitionMonitorV.json_args.cap = sizeof(out);
     PartitionMonitor.json(partition_monitor_work);
     TEST_ASSERT_EQUAL_INT32(0, PartitionMonitorV.n);
-    PartitionMonitorV.json_args.parts = NULL;
+    PartitionMonitorV.json_args.parts = EMBED_NULL;
     PartitionMonitorV.json_args.count = 1;
     PartitionMonitorV.json_args.out = out;
     PartitionMonitorV.json_args.cap = sizeof(out);
@@ -300,7 +302,7 @@ void test_the_flash_walk_reports_nothing_off_target(void)
     PartitionMonitorV.collect_args.max = 4;
     PartitionMonitor.collect(partition_monitor_work);
     TEST_ASSERT_EQUAL_UINT8(0, PartitionMonitorV.u8);
-    PartitionMonitorV.collect_args.out = NULL;
+    PartitionMonitorV.collect_args.out = EMBED_NULL;
     PartitionMonitorV.collect_args.max = 4;
     PartitionMonitor.collect(partition_monitor_work);
     TEST_ASSERT_EQUAL_UINT8(0, PartitionMonitorV.u8);

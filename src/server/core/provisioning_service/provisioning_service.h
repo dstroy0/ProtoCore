@@ -33,10 +33,10 @@ EMBED_BEGIN_DECLS
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_bool (*form_field)(const uint8_t *, const char *, const char *, char *, embed_word);
-    embed_bool (*load)(const uint8_t *, char *, embed_word, char *, embed_word);
-    void (*begin)(uint8_t *, const char *);
-    void (*clear)(const uint8_t *);
+    embed_bool (*form_field)(const embed_u8 *, const char *, const char *, char *, embed_word);
+    embed_bool (*load)(const embed_u8 *, char *, embed_word, char *, embed_word);
+    void (*begin)(embed_u8 *, const char *);
+    void (*clear)(const embed_u8 *);
 } ProvNs;
 PROTOCORE_NS_LAYOUT(ProvNs, form_field, load, begin, clear);
 
@@ -49,7 +49,8 @@ PROTOCORE_NS_LAYOUT(ProvNs, form_field, load, begin, clear);
  * @param cap Capacity of out (>= 1)
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, const char *key, char *out, embed_word cap);
+embed_bool protocore_prov_form_field(const embed_u8 *work, const char *body, const char *key, char *out,
+                                     embed_word cap);
 /**
  * @brief Load stored WiFi credentials from NVS.
  * @param work PROTOCORE_PROV_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -59,18 +60,18 @@ embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, cons
  * @param psk_cap Capacity of psk
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_prov_load(const uint8_t *work, char *ssid, embed_word ssid_cap, char *psk, embed_word psk_cap);
+embed_bool protocore_prov_load(const embed_u8 *work, char *ssid, embed_word ssid_cap, char *psk, embed_word psk_cap);
 /**
  * @brief Start the captive portal: softAP ap_ssid + catch-all DNS + form .
  * @param work PROTOCORE_PROV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param ap_ssid Ap ssid
  */
-void protocore_prov_begin(uint8_t *work, const char *ap_ssid);
+void protocore_prov_begin(embed_u8 *work, const char *ap_ssid);
 /**
  * @brief Erase stored credentials (forces re-provisioning on next boot).
  * @param work PROTOCORE_PROV_BORROW bytes the caller took. The call does not keep it after it returns.
  */
-void protocore_prov_clear(const uint8_t *work);
+void protocore_prov_clear(const embed_u8 *work);
 
 /**
  * @brief The PROTOCORE_PROVISIONING_BORROW bytes this module's state lives in.
@@ -81,7 +82,7 @@ void protocore_prov_clear(const uint8_t *work);
  *
  * @return the span.
  */
-uint8_t *protocore_provisioning_service_span(void);
+embed_u8 *protocore_provisioning_service_span(void);
 
 /** @brief Module namespace. */
 PROTOCORE_NS ProvNs Prov PROTOCORE_UNUSED = {.form_field = protocore_prov_form_field,

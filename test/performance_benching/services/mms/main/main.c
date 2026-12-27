@@ -27,12 +27,12 @@ void dbench_run(void)
     // A realistic Data Object reference (IEC 61850 ACSI object name), straight from test_mms.cpp.
     static const char item[] = "LD0/GGIO1$ST$Ind1$stVal";
     // A caller-encoded AccessResult Data value: [3] BOOLEAN true -> 83 01 FF (from test_mms.cpp).
-    static const uint8_t data[] = {0x83, 0x01, 0xFF};
-    static uint8_t out[256];
+    static const embed_u8 data[] = {0x83, 0x01, 0xFF};
+    static embed_u8 out[256];
 
     // Pre-build a confirmed-request Read PDU once (outside timing) so the parse bench has a known-good,
     // spec-conformant buffer to walk on every iteration.
-    static uint8_t reqbuf[256];
+    static embed_u8 reqbuf[256];
     embed_word reqlen = protocore_mms_read_request(42, item, reqbuf, sizeof(reqbuf));
 
     for (;;)

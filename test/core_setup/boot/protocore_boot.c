@@ -16,30 +16,30 @@ void protocore_boot_init_memory(const protocore_boot_regions *r)
     }
     if (r->data_load && r->data_run)
     {
-        for (uint32_t i = 0; i < r->data_words; ++i)
+        for (embed_u32 i = 0; i < r->data_words; ++i)
         {
             r->data_run[i] = r->data_load[i];
         }
     }
     if (r->bss)
     {
-        for (uint32_t i = 0; i < r->bss_words; ++i)
+        for (embed_u32 i = 0; i < r->bss_words; ++i)
         {
             r->bss[i] = 0u;
         }
     }
 }
 
-uint32_t protocore_boot_paint_stack(uint32_t *stack_low, uint32_t stack_words)
+embed_u32 protocore_boot_paint_stack(embed_u32 *stack_low, embed_u32 stack_words)
 {
-    uint32_t frame;
+    embed_u32 frame;
     const embed_address ceiling = (embed_address)&frame;
 
     if (!stack_low)
     {
         return 0u;
     }
-    uint32_t n = 0;
+    embed_u32 n = 0;
     while (n < stack_words && (embed_address)&stack_low[n] < ceiling)
     {
         stack_low[n] = PROTOCORE_BOOT_STACK_PAINT;
@@ -48,13 +48,13 @@ uint32_t protocore_boot_paint_stack(uint32_t *stack_low, uint32_t stack_words)
     return n;
 }
 
-uint32_t protocore_boot_stack_unused(const uint32_t *stack_low, uint32_t stack_words)
+embed_u32 protocore_boot_stack_unused(const embed_u32 *stack_low, embed_u32 stack_words)
 {
     if (!stack_low)
     {
         return 0u;
     }
-    uint32_t n = 0;
+    embed_u32 n = 0;
     while (n < stack_words && stack_low[n] == PROTOCORE_BOOT_STACK_PAINT)
     {
         ++n;

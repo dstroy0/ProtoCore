@@ -33,11 +33,11 @@ static void minimal_say(const char *text)
 {
     const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     // Explicit cast narrows the length, which the cap of 256 holds within 32 bits
-    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (uint32_t)len);
+    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (embed_u32)len);
 }
 
 // The milliseconds of the monotonic clock of the host, modulo 2^32.
-static uint32_t minimal_now_ms(void)
+static embed_u32 minimal_now_ms(void)
 {
     return protocore_platform_monotonic_ms();
 }
@@ -49,7 +49,7 @@ static void minimal_gap(void)
 }
 
 // GET /: one line of text.
-static void handle_root(uint8_t slot, HttpReq *request)
+static void handle_root(embed_u8 slot, HttpReq *request)
 {
     (void)request;
     send_text(slot, 200, "text/plain", "Hello from the host + ProtoCore\n");
@@ -67,7 +67,7 @@ int main(int argc, char **argv)
     (void)protocore_net_set_addr4(MINIMAL_ADDRESS, MINIMAL_MASK, 0u);
 
     on_http("/", HTTP_GET, handle_root);
-    if (begin_http(80, NULL) < 0)
+    if (begin_http(80, EMBED_NULL) < 0)
     {
         minimal_say("minimal: the server did not start\n");
         return 1;

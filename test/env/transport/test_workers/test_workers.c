@@ -26,7 +26,7 @@ void test_worker_count_is_two(void)
 }
 
 // How connection @p slot of worker @p worker_id ended, or 0.
-static uint8_t end_of(uint8_t slot, uint8_t worker_id)
+static embed_u8 end_of(embed_u8 slot, embed_u8 worker_id)
 {
     ConnPoolV.slot = slot;
     ConnPoolV.life.worker_id = worker_id;
@@ -36,10 +36,10 @@ static uint8_t end_of(uint8_t slot, uint8_t worker_id)
 
 // The sweep of a worker ends its own stale connections. The entry goes free when the session of that worker takes the
 // end, and the other worker does not see it.
-static void take_the_end(uint8_t slot)
+static void take_the_end(embed_u8 slot)
 {
     TEST_ASSERT_EQUAL_UINT8(EVT_ERROR, end_of(slot, slot));
-    TEST_ASSERT_EQUAL_UINT8(0u, end_of(slot, (uint8_t)(1u - slot)));
+    TEST_ASSERT_EQUAL_UINT8(0u, end_of(slot, (embed_u8)(1u - slot)));
     ConnPool.end(protocore_conn_pool_span());
 }
 
@@ -49,12 +49,12 @@ void test_check_timeouts_reaps_only_owned_slots(void)
 
     conn_pool[0].owner = 0;
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     conn_pool[0].last_activity_ms = 0;
 
     conn_pool[1].owner = 1;
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[1].state, .value = CONN_ACTIVE);
-    conn_pool[1].pcb = NULL;
+    conn_pool[1].pcb = EMBED_NULL;
     conn_pool[1].last_activity_ms = 0;
 
     ConnPoolV.life.worker_id = 0;
@@ -96,11 +96,11 @@ void test_worker_lifecycle_raises_and_lowers_the_run_flag(void)
 {
     Workers.running(protocore_worker_span());
     TEST_ASSERT_FALSE(WorkersV.ok);
-    WorkersV.pump = NULL;
+    WorkersV.pump = EMBED_NULL;
     Workers.start(protocore_worker_span());
     Workers.running(protocore_worker_span());
     TEST_ASSERT_TRUE(WorkersV.ok);
-    WorkersV.pump = NULL;
+    WorkersV.pump = EMBED_NULL;
     Workers.start(protocore_worker_span());
     Workers.running(protocore_worker_span());
     TEST_ASSERT_TRUE(WorkersV.ok);
@@ -126,12 +126,12 @@ static void set_flag_to_42(void *arg)
 void test_defer_queues_and_run_deferred_runs_it(void)
 {
     int flag = 0;
-    WorkersV.pump = NULL;
+    WorkersV.pump = EMBED_NULL;
     Workers.start(protocore_worker_span());
 
     WorkersV.worker_id = 0;
-    WorkersV.defer_args.fn = NULL;
-    WorkersV.defer_args.arg = NULL;
+    WorkersV.defer_args.fn = EMBED_NULL;
+    WorkersV.defer_args.arg = EMBED_NULL;
     Workers.defer(protocore_worker_span());
     TEST_ASSERT_FALSE(WorkersV.ok);
     WorkersV.worker_id = -1;

@@ -29,7 +29,7 @@
 
 #include "device_bench.h" // DBENCH_CYCLES
 
-static inline uint32_t cyc_now()
+static inline embed_u32 cyc_now()
 {
     return ESP.getCycleCount();
 }
@@ -94,7 +94,7 @@ static void bench_owns()
     protocore_span plain = protocore_plaintext_span(64, 16);
     SecureScope sscope;
     protocore_span sec = protocore_secure_span(64, 16);
-    static uint8_t foreign[16];
+    static embed_u8 foreign[16];
 
     if (!protocore_span_ok(plain) || !protocore_span_ok(sec))
     {
@@ -117,16 +117,16 @@ static void bench_release(embed_word n)
 
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("protocore_plaintext_release ") - 1u), "protocore_plaintext_release "},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("protocore_plaintext_release ") - 1u), "protocore_plaintext_release "},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("B") - 1u), "B"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("B") - 1u), "B"},
             MMGR_END};
-        const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)n))};
+        const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)n))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(label), .cap = (embed_word)(sizeof(label)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
-    uint32_t c0 = cyc_now();
-    for (uint32_t i = 0; i < BENCH_ITERS; i++)
+    embed_u32 c0 = cyc_now();
+    for (embed_u32 i = 0; i < BENCH_ITERS; i++)
     {
         embed_word mark = protocore_plaintext_mark();
         g_sink = protocore_span_ok(protocore_plaintext_span(n, 16));
@@ -138,16 +138,16 @@ static void bench_release(embed_word n)
 
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("secure_release ") - 1u), "secure_release "},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("secure_release ") - 1u), "secure_release "},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("B (wipes)") - 1u), "B (wipes)"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("B (wipes)") - 1u), "B (wipes)"},
             MMGR_END};
-        const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)n))};
+        const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)n))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(label), .cap = (embed_word)(sizeof(label)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
     c0 = cyc_now();
-    for (uint32_t i = 0; i < BENCH_ITERS; i++)
+    for (embed_u32 i = 0; i < BENCH_ITERS; i++)
     {
         embed_word mark = protocore_secure_mark();
         g_sink = protocore_span_ok(protocore_secure_span(n, 16));
@@ -165,13 +165,13 @@ static void bench_release(embed_word n)
 // Per-sample timing, reported as min/median/max. A mean would hide the property actually under test:
 // the pool claims a bounded, repeatable cost. Spread is the evidence.
 #define SPREAD_N 256
-static uint32_t g_spread[SPREAD_N];
-static uint32_t g_spread_scratch[SPREAD_N]; // the room that the merges of memor.sort write
+static embed_u32 g_spread[SPREAD_N];
+static embed_u32 g_spread_scratch[SPREAD_N]; // the room that the merges of memor.sort write
 
 static int cmp_u32(const void *a, const void *b)
 {
-    uint32_t x = *(const uint32_t *)a;
-    uint32_t y = *(const uint32_t *)b;
+    embed_u32 x = *(const embed_u32 *)a;
+    embed_u32 y = *(const embed_u32 *)b;
     return (x > y) - (x < y);
 }
 
@@ -181,7 +181,7 @@ static int cmp_u32(const void *a, const void *b)
         expr; /* warm */                                                                                               \
         for (int _i = 0; _i < SPREAD_N; _i++)                                                                          \
         {                                                                                                              \
-            uint32_t _a = cyc_now();                                                                                   \
+            embed_u32 _a = cyc_now();                                                                                  \
             expr;                                                                                                      \
             g_spread[_i] = cyc_now() - _a;                                                                             \
         }                                                                                                              \
@@ -200,7 +200,7 @@ static void bench_vs_traditional()
     // The baseline rule 19 took away: a stack local costs a stack-pointer adjustment and nothing else.
     // This is the honest cost of moving off the stack, and it should be stated plainly.
     BENCH_SPREAD("stack local (what r19 removed)", {
-        volatile uint8_t local[256];
+        volatile embed_u8 local[256];
         local[0] = 1;
         local[255] = 2;
         g_sink = (local[0] != local[255]);

@@ -31,12 +31,12 @@ EMBED_BEGIN_DECLS
 /** @brief One buffered observation (a value at a sequence number), stored in fixed fields. */
 typedef struct
 {
-    uint64_t seq;                         ///< the sequence assigned when it was recorded
+    embed_u64 seq;                        ///< the sequence assigned when it was recorded
     char type[PROTOCORE_MTC_STR_MAX + 1]; ///< DataItem type element name
     char data_id[PROTOCORE_MTC_STR_MAX + 1];
     char timestamp[PROTOCORE_MTC_TS_MAX + 1];
     char value[PROTOCORE_MTC_VAL_MAX + 1];
-    uint8_t cat; ///< its ::protocore_mtc_category
+    embed_u8 cat; ///< its ::protocore_mtc_category
 } MtConnectObs;
 
 /**
@@ -57,10 +57,10 @@ typedef struct
     embed_bool ok;
     embed_bool in_comp;
 
-    uint32_t count;     ///< observations the ring holds (<= PROTOCORE_MTC_SAMPLE_BUFFER)
-    uint32_t head;      ///< ring write index
-    uint64_t next_seq;  ///< the sequence the next add will assign
-    uint64_t first_seq; ///< the sequence of the oldest retained observation
+    embed_u32 count;     ///< observations the ring holds (<= PROTOCORE_MTC_SAMPLE_BUFFER)
+    embed_u32 head;      ///< ring write index
+    embed_u64 next_seq;  ///< the sequence the next add will assign
+    embed_u64 first_seq; ///< the sequence of the oldest retained observation
 } MtConnectCtx;
 
 // The caller's borrow, split: the running context, then the observation ring the sample replay reads.
@@ -85,27 +85,27 @@ EMBED_STATIC_ASSERT(MTC_OFF_RING % _Alignof(MtConnectObs) == 0,
 // The regions, at their offsets in the caller's borrow.
 #define MTC_CTX(w)                                                                                                     \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const MtConnectCtx *)(const void *)((w) + MTC_OFF_CTX),                                      \
+        const embed_u8 *: (const MtConnectCtx *)(const void *)((w) + MTC_OFF_CTX),                                     \
         default: (MtConnectCtx *)(void *)((w) + MTC_OFF_CTX))
 #define MTC_RING(w)                                                                                                    \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const MtConnectObs *)(const void *)((w) + MTC_OFF_RING),                                     \
+        const embed_u8 *: (const MtConnectObs *)(const void *)((w) + MTC_OFF_RING),                                    \
         default: (MtConnectObs *)(void *)((w) + MTC_OFF_RING))
 
 // The one owned instance, private to this TU: the pointer to the bytes this module took for itself.
-static uint8_t *s_span;
+static embed_u8 *s_span;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
 PROTOCORE_POOL_STORAGE(mtconnect_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MTCONNECT_BORROW));
 LocusCarcerum(mtconnect_span_site, MMGR_MINIMUM_SECURITY(mtconnect_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_mtconnect_span(void)
+embed_u8 *protocore_mtconnect_span(void)
 {
-    if (s_span == NULL)
+    if (s_span == EMBED_NULL)
     {
-        s_span = (uint8_t *)protocore_plain_persist_from(&mtconnect_span_site.mtconnect_span_cells,
-                                                         PROTOCORE_MTCONNECT_BORROW);
+        s_span = (embed_u8 *)protocore_plain_persist_from(&mtconnect_span_site.mtconnect_span_cells,
+                                                          PROTOCORE_MTCONNECT_BORROW);
     }
     return s_span;
 }
@@ -117,7 +117,7 @@ uint8_t *protocore_mtconnect_span(void)
     "\001\002\003\004\005\006\007\010\013\014\016\017\020\021\022\023\024\025\026\027\030\031\032\033\034\035\036\037"
 
 // Append the @p n octets at @p text to the document. A document always keeps room for its NUL.
-static void put_run(uint8_t *work, const char *text, embed_word n)
+static void put_run(embed_u8 *work, const char *text, embed_word n)
 {
     MtConnectCtx *c = MTC_CTX(work);
     if (!c->ok)
@@ -134,17 +134,17 @@ static void put_run(uint8_t *work, const char *text, embed_word n)
 }
 
 // Append @p text at the end of the document.
-static void put(uint8_t *work, const char *text)
+static void put(embed_u8 *work, const char *text)
 {
     put_run(work, text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MMGR_CARCER_MAX));
 }
 
 // Append @p text with an entity for each XML metacharacter (XML 1.0 sec 2.4). A control character ends the document
-// with an error, because a client cannot parse a document that has one. A NULL text is an empty one.
-static void put_escaped(uint8_t *work, const char *text)
+// with an error, because a client cannot parse a document that has one. A EMBED_NULL text is an empty one.
+static void put_escaped(embed_u8 *work, const char *text)
 {
     MtConnectCtx *c = MTC_CTX(work);
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return;
     }
@@ -180,7 +180,7 @@ static void put_escaped(uint8_t *work, const char *text)
 }
 
 // A minimal unsigned -> decimal directly into the document.
-static void put_u64(uint8_t *work, uint64_t v)
+static void put_u64(embed_u8 *work, embed_u64 v)
 {
     char tmp[20];
     int n = 0;
@@ -200,17 +200,17 @@ static void put_u64(uint8_t *work, uint64_t v)
 
 // Open a run of @p n bytes at @p at, moving what follows out of the way. The runs after it slide by
 // the same amount, which is what keeps the three stamps pointing at their own ends.
-static char *open_gap(uint8_t *work, embed_word at, embed_word n)
+static char *open_gap(embed_u8 *work, embed_word at, embed_word n)
 {
     MtConnectCtx *c = MTC_CTX(work);
     if (!c->ok)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (c->len + n >= c->cap)
     {
         c->ok = EMBED_FALSE;
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(memor.move_up, MemoriaCfg, .dst = c->out + at + n, .src = c->out + at, .bytes = c->len - at);
     c->len += n;
@@ -218,7 +218,7 @@ static char *open_gap(uint8_t *work, embed_word at, embed_word n)
 }
 
 // Put the literal @p text at @p at and not at the end.
-static void put_at(uint8_t *work, embed_word at, const char *text)
+static void put_at(embed_u8 *work, embed_word at, const char *text)
 {
     embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MTC_CTX(work)->cap + 1);
     char *gap = open_gap(work, at, n);
@@ -255,10 +255,10 @@ static const char *mtc_cat_str(protocore_mtc_category cat)
 // --- the Header every document opens with ----------------------------------
 
 // The time now in seconds since 1970, or 0 when no clock of this build knows it. The HTTP Date uses the same clocks.
-static int64_t wall_epoch(void)
+static embed_i64 wall_epoch(void)
 {
 #if PROTOCORE_ENABLE_TIME_SOURCE
-    return (int64_t)protocore_time_now(); // the epoch has 32 bits, and each value fits
+    return (embed_i64)protocore_time_now(); // the epoch has 32 bits, and each value fits
 #elif PROTOCORE_ENABLE_NTP
     NtpService.epoch(protocore_ntp_service_span());
     return NtpServiceV.value;
@@ -269,28 +269,28 @@ static int64_t wall_epoch(void)
 
 // creationTime as xs:dateTime. The schema requires it. Thus a device that does not know the time gives its time since
 // boot, counted from 1970.
-static void put_creation_time(uint8_t *work)
+static void put_creation_time(embed_u8 *work)
 {
-    int64_t epoch = wall_epoch();
+    embed_i64 epoch = wall_epoch();
     if (epoch == 0)
     {
         Clock.millis(Clock.internal);
-        epoch = (int64_t)(Clock.ms / 1000u); // the count has 32 bits, and each value fits
+        epoch = (embed_i64)(Clock.ms / 1000u); // the count has 32 bits, and each value fits
     }
     TimeCompatCivil tmv = {0};
     TimeCompatV.args.epoch = epoch;
     TimeCompatV.args.out = &tmv;
     TimeCompat.gmtime(work);
     put(work, "\" creationTime=\"");
-    const uint32_t f[6] = {(uint32_t)tmv.year, (uint32_t)tmv.month + 1u, (uint32_t)tmv.mday,
-                           (uint32_t)tmv.hour, (uint32_t)tmv.minute,     (uint32_t)tmv.second};
-    const uint8_t width[6] = {4, 2, 2, 2, 2, 2};
+    const embed_u32 f[6] = {(embed_u32)tmv.year, (embed_u32)tmv.month + 1u, (embed_u32)tmv.mday,
+                            (embed_u32)tmv.hour, (embed_u32)tmv.minute,     (embed_u32)tmv.second};
+    const embed_u8 width[6] = {4, 2, 2, 2, 2, 2};
     const char sep[6] = {'-', '-', 'T', ':', ':', 'Z'};
     char ts[21];
     embed_word k = 0;
     for (int i = 0; i < 6; i++)
     {
-        uint32_t v = f[i];
+        embed_u32 v = f[i];
         for (int d = width[i] - 1; d >= 0; d--)
         {
             ts[k + (embed_word)d] = (char)('0' + (v % 10u));
@@ -305,7 +305,7 @@ static void put_creation_time(uint8_t *work)
 
 // version, instanceId, creationTime and sender are required of every 1.4 Header. Thus they are written
 // from one place and a document cannot be short of one.
-static void put_header_common(uint8_t *work)
+static void put_header_common(embed_u8 *work)
 {
     put(work, "<Header instanceId=\"");
     put_u64(work, MtConnectV.doc.instance_id);
@@ -316,10 +316,10 @@ static void put_header_common(uint8_t *work)
 }
 
 // The retained observation window the stream and error Headers carry.
-static void put_window(uint8_t *work, uint64_t first, uint64_t last, uint32_t size)
+static void put_window(embed_u8 *work, embed_u64 first, embed_u64 last, embed_u32 size)
 {
     put(work, "\" bufferSize=\"");
-    put_u64(work, (uint64_t)size);
+    put_u64(work, (embed_u64)size);
     put(work, "\" firstSequence=\"");
     put_u64(work, first);
     put(work, "\" lastSequence=\"");
@@ -327,13 +327,13 @@ static void put_window(uint8_t *work, uint64_t first, uint64_t last, uint32_t si
 }
 
 // Seat the caller's buffer and open the XML declaration and root element.
-static void doc_open(uint8_t *work, const char *root)
+static void doc_open(embed_u8 *work, const char *root)
 {
     MtConnectCtx *c = MTC_CTX(work);
     c->out = MtConnectV.doc.out;
     c->cap = MtConnectV.doc.cap;
     c->len = 0;
-    c->ok = (c->out != NULL && c->cap > 0);
+    c->ok = (c->out != EMBED_NULL && c->cap > 0);
     c->in_comp = EMBED_FALSE;
     put(work, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
     put(work, "<");
@@ -344,7 +344,7 @@ static void doc_open(uint8_t *work, const char *root)
 }
 
 // Close the root element, terminate, and report the length.
-static void doc_close(uint8_t *work, const char *tail)
+static void doc_close(embed_u8 *work, const char *tail)
 {
     MtConnectCtx *c = MTC_CTX(work);
     put(work, tail);
@@ -362,7 +362,7 @@ static void doc_close(uint8_t *work, const char *tail)
 
 // Close the open component: the three runs sit end to end already. Thus the container tags go round
 // the non-empty ones, back to front so the stamps in front of each insertion stay put.
-static void close_component(uint8_t *work)
+static void close_component(embed_u8 *work)
 {
     MtConnectCtx *c = MTC_CTX(work);
     if (!c->in_comp)
@@ -385,7 +385,7 @@ static void close_component(uint8_t *work)
     put(work, "</ComponentStream>");
 }
 
-void protocore_mt_connect_streams_begin(uint8_t *work)
+void protocore_mt_connect_streams_begin(embed_u8 *work)
 {
     doc_open(work, "MTConnectStreams");
     put_header_common(work);
@@ -404,7 +404,7 @@ void protocore_mt_connect_streams_begin(uint8_t *work)
     MtConnectV.ok = MTC_CTX(work)->ok;
 }
 
-void protocore_mt_connect_streams_add(uint8_t *work)
+void protocore_mt_connect_streams_add(embed_u8 *work)
 {
     MtConnectCtx *c = MTC_CTX(work);
     MtConnectV.ok = EMBED_FALSE;
@@ -484,7 +484,7 @@ void protocore_mt_connect_streams_add(uint8_t *work)
     MtConnectV.ok = EMBED_TRUE;
 }
 
-void protocore_mt_connect_streams_end(uint8_t *work)
+void protocore_mt_connect_streams_end(embed_u8 *work)
 {
     close_component(work);
     doc_close(work, "</DeviceStream></Streams></MTConnectStreams>");
@@ -492,7 +492,7 @@ void protocore_mt_connect_streams_end(uint8_t *work)
 
 // --- error -----------------------------------------------------------------
 
-void protocore_mt_connect_error(uint8_t *work)
+void protocore_mt_connect_error(embed_u8 *work)
 {
     doc_open(work, "MTConnectError");
     put_header_common(work);
@@ -507,7 +507,7 @@ void protocore_mt_connect_error(uint8_t *work)
 
 // --- probe (MTConnectDevices) ----------------------------------------------
 
-void protocore_mt_connect_devices_begin(uint8_t *work)
+void protocore_mt_connect_devices_begin(embed_u8 *work)
 {
     doc_open(work, "MTConnectDevices");
     put_header_common(work);
@@ -515,9 +515,9 @@ void protocore_mt_connect_devices_begin(uint8_t *work)
     // DevicesType's Header adds the asset counters: the agent's capacity and how much is in use,
     // neither of which is a property of the device being described.
     put(work, "\" assetBufferSize=\"");
-    put_u64(work, (uint64_t)MtConnectV.assets.asset_buffer_size);
+    put_u64(work, (embed_u64)MtConnectV.assets.asset_buffer_size);
     put(work, "\" assetCount=\"");
-    put_u64(work, (uint64_t)MtConnectV.assets.asset_count);
+    put_u64(work, (embed_u64)MtConnectV.assets.asset_count);
     put(work, "\"/>");
     put(work, "<Devices><Device id=\"");
     put_escaped(work, MtConnectV.device.device_id);
@@ -529,7 +529,7 @@ void protocore_mt_connect_devices_begin(uint8_t *work)
     MtConnectV.ok = MTC_CTX(work)->ok;
 }
 
-void protocore_mt_connect_devices_add(uint8_t *work)
+void protocore_mt_connect_devices_add(embed_u8 *work)
 {
     put(work, "<DataItem category=\"");
     put(work, mtc_cat_str(MtConnectV.item.cat));
@@ -554,28 +554,28 @@ void protocore_mt_connect_devices_add(uint8_t *work)
     MtConnectV.ok = MTC_CTX(work)->ok;
 }
 
-void protocore_mt_connect_devices_end(uint8_t *work)
+void protocore_mt_connect_devices_end(embed_u8 *work)
 {
     doc_close(work, "</DataItems></Device></Devices></MTConnectDevices>");
 }
 
 // --- asset (MTConnectAssets) -----------------------------------------------
 
-void protocore_mt_connect_assets_begin(uint8_t *work)
+void protocore_mt_connect_assets_begin(embed_u8 *work)
 {
     doc_open(work, "MTConnectAssets");
     put_header_common(work);
     put(work, "\" assetBufferSize=\"");
-    put_u64(work, (uint64_t)MtConnectV.assets.asset_buffer_size);
+    put_u64(work, (embed_u64)MtConnectV.assets.asset_buffer_size);
     put(work, "\" assetCount=\"");
-    put_u64(work, (uint64_t)MtConnectV.assets.asset_count);
+    put_u64(work, (embed_u64)MtConnectV.assets.asset_count);
     put(work, "\"/>");
     put(work, "<Assets>");
     MtConnectV.ok = MTC_CTX(work)->ok;
 }
 
 // One optional attribute, written only when the caller supplied it.
-static void put_opt_attr(uint8_t *work, const char *name, const char *value)
+static void put_opt_attr(embed_u8 *work, const char *name, const char *value)
 {
     if (!value || !value[0])
     {
@@ -588,7 +588,7 @@ static void put_opt_attr(uint8_t *work, const char *name, const char *value)
     put(work, "\"");
 }
 
-void protocore_mt_connect_tool_begin(uint8_t *work)
+void protocore_mt_connect_tool_begin(embed_u8 *work)
 {
     put(work, "<CuttingTool assetId=\"");
     put_escaped(work, MtConnectV.tool.asset_id);
@@ -605,7 +605,7 @@ void protocore_mt_connect_tool_begin(uint8_t *work)
     MtConnectV.ok = MTC_CTX(work)->ok;
 }
 
-void protocore_mt_connect_tool_life(uint8_t *work)
+void protocore_mt_connect_tool_life(embed_u8 *work)
 {
     // LifeType marks type, countDirection, initial and limit required: without initial and limit the
     // count says neither where the life started nor where it ends.
@@ -623,13 +623,13 @@ void protocore_mt_connect_tool_life(uint8_t *work)
     MtConnectV.ok = MTC_CTX(work)->ok;
 }
 
-void protocore_mt_connect_tool_end(uint8_t *work)
+void protocore_mt_connect_tool_end(embed_u8 *work)
 {
     put(work, "</CuttingToolLifeCycle></CuttingTool>");
     MtConnectV.ok = MTC_CTX(work)->ok;
 }
 
-void protocore_mt_connect_assets_end(uint8_t *work)
+void protocore_mt_connect_assets_end(embed_u8 *work)
 {
     doc_close(work, "</Assets></MTConnectAssets>");
 }
@@ -657,7 +657,7 @@ static void copy_str(char *dst, embed_word cap, const char *src)
     dst[n] = '\0';
 }
 
-void protocore_mt_connect_ring_init(uint8_t *work)
+void protocore_mt_connect_ring_init(embed_u8 *work)
 {
     MtConnectCtx *c = MTC_CTX(work);
     c->count = 0;
@@ -667,7 +667,7 @@ void protocore_mt_connect_ring_init(uint8_t *work)
     MtConnectV.ok = EMBED_TRUE;
 }
 
-void protocore_mt_connect_ring_add(uint8_t *work)
+void protocore_mt_connect_ring_add(embed_u8 *work)
 {
     MtConnectCtx *c = MTC_CTX(work);
     MtConnectObs *o = &MTC_RING(work)[c->head];
@@ -679,7 +679,7 @@ void protocore_mt_connect_ring_add(uint8_t *work)
     {
         return;
     }
-    o->cat = (uint8_t)MtConnectV.obs.cat;
+    o->cat = (embed_u8)MtConnectV.obs.cat;
     o->seq = c->next_seq;
     copy_str(o->type, sizeof(o->type), MtConnectV.obs.type);
     copy_str(o->data_id, sizeof(o->data_id), MtConnectV.obs.data_id);
@@ -697,25 +697,25 @@ void protocore_mt_connect_ring_add(uint8_t *work)
     MtConnectV.seq = c->next_seq++;
 }
 
-void protocore_mt_connect_ring_query(uint8_t *work)
+void protocore_mt_connect_ring_query(embed_u8 *work)
 {
     const MtConnectCtx *c = MTC_CTX(work);
-    const uint64_t first = c->first_seq;
-    const uint64_t next = c->next_seq; // one past the newest retained observation
-    const uint64_t last = next - 1u;   // newest sequence; when empty this is first-1
-    const uint64_t from = MtConnectV.query.from;
-    const uint64_t start = from < first ? first : from; // a stale `from` catches up from the oldest
+    const embed_u64 first = c->first_seq;
+    const embed_u64 next = c->next_seq; // one past the newest retained observation
+    const embed_u64 last = next - 1u;   // newest sequence; when empty this is first-1
+    const embed_u64 from = MtConnectV.query.from;
+    const embed_u64 start = from < first ? first : from; // a stale `from` catches up from the oldest
 
-    const uint32_t avail = (start < next) ? (uint32_t)(next - start) : 0u;
-    const uint32_t to_emit = (MtConnectV.query.count < avail) ? MtConnectV.query.count : avail;
+    const embed_u32 avail = (start < next) ? (embed_u32)(next - start) : 0u;
+    const embed_u32 to_emit = (MtConnectV.query.count < avail) ? MtConnectV.query.count : avail;
     // Resume point: past the last one returned, or nextSequence when nothing was in range.
-    const uint64_t next_report = (start >= next) ? next : start + to_emit;
+    const embed_u64 next_report = (start >= next) ? next : start + to_emit;
 
     // The oldest retained observation sits `count` slots behind head; observation first+k is at
     // (oldest + k) around the ring. Read out before the document is opened, because opening it
     // rewrites the context these come from.
-    const uint32_t oldest = (c->head + PROTOCORE_MTC_SAMPLE_BUFFER - c->count) % PROTOCORE_MTC_SAMPLE_BUFFER;
-    const uint32_t base = (uint32_t)(start - first);
+    const embed_u32 oldest = (c->head + PROTOCORE_MTC_SAMPLE_BUFFER - c->count) % PROTOCORE_MTC_SAMPLE_BUFFER;
+    const embed_u32 base = (embed_u32)(start - first);
     const MtConnectObs *ring = MTC_RING(work);
 
     MtConnectV.streams.next_seq = next_report;
@@ -724,7 +724,7 @@ void protocore_mt_connect_ring_query(uint8_t *work)
     MtConnectV.window.buffer_size = PROTOCORE_MTC_SAMPLE_BUFFER;
     protocore_mt_connect_streams_begin(work);
 
-    for (uint32_t e = 0; e < to_emit; e++)
+    for (embed_u32 e = 0; e < to_emit; e++)
     {
         const MtConnectObs *o = &ring[(oldest + base + e) % PROTOCORE_MTC_SAMPLE_BUFFER];
         MtConnectV.obs.cat = (protocore_mtc_category)o->cat;

@@ -26,15 +26,15 @@
 #include "network_drivers/network/forward/forward.h"
 #include "server/signaling/bus_capture/bus_capture.h"
 
-static uint8_t pcap_work[16]; // the borrow an entry takes; Pcap never reads it
+static embed_u8 pcap_work[16]; // the borrow an entry takes; Pcap never reads it
 
 
 static const char *COLLECTOR_IP = "192.168.1.50";
 static protocore_ip g_collector; // COLLECTOR_IP, parsed once in setup()
-static const uint16_t COLLECTOR_PORT = 5556;
+static const embed_u16 COLLECTOR_PORT = 5556;
 static const int CAN_TX_PIN = 5;
 static const int CAN_RX_PIN = 4;
-static const uint32_t CAN_BITRATE = 500000;
+static const embed_u32 CAN_BITRATE = 500000;
 
 enum
 {
@@ -43,14 +43,14 @@ enum
 };
 
 // Ethernet egress: wrap the SocketCAN frame in a libpcap record and UDP it to the collector.
-static bool eth_send(uint8_t, const uint8_t *frame, uint16_t len, void *)
+static bool eth_send(embed_u8, const embed_u8 *frame, embed_u16 len, void *)
 {
-    uint8_t buf[PROTOCORE_PCAP_REC_HDR_LEN + PROTOCORE_SOCKETCAN_FRAME_LEN];
+    embed_u8 buf[PROTOCORE_PCAP_REC_HDR_LEN + PROTOCORE_SOCKETCAN_FRAME_LEN];
     if (len > PROTOCORE_SOCKETCAN_FRAME_LEN)
     {
         len = PROTOCORE_SOCKETCAN_FRAME_LEN;
     }
-    uint32_t us = (uint32_t)micros();
+    embed_u32 us = (embed_u32)micros();
     PcapV.args.out = buf;
     PcapV.args.cap = sizeof(buf);
     PcapV.rec.ts_sec = us / 1000000u;
@@ -68,7 +68,7 @@ static bool eth_send(uint8_t, const uint8_t *frame, uint16_t len, void *)
 }
 
 // CAN is a source only - no rule forwards *to* it. Thus this is never called.
-static bool can_send(uint8_t, const uint8_t *, uint16_t, void *)
+static bool can_send(embed_u8, const embed_u8 *, embed_u16, void *)
 {
     return false;
 }
@@ -76,7 +76,7 @@ static bool can_send(uint8_t, const uint8_t *, uint16_t, void *)
 // Capture sink: format the decoded CAN frame as SocketCAN and hand it to the forwarding plane.
 static void on_can(const CanFrame *f)
 {
-    uint8_t sc[PROTOCORE_SOCKETCAN_FRAME_LEN];
+    embed_u8 sc[PROTOCORE_SOCKETCAN_FRAME_LEN];
     BusCaptureV.can_to_socketcan_args.f = f;
     BusCaptureV.can_to_socketcan_args.out = sc;
     BusCaptureV.can_to_socketcan_args.cap = sizeof(sc);
@@ -144,7 +144,7 @@ void loop()
 {
     BusCapture.poll(protocore_bus_capture_span()); // drain received CAN frames into the forwarding plane
 
-    static uint32_t last = 0;
+    static embed_u32 last = 0;
     if (millis() - last > 5000)
     {
         last = millis();

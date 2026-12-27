@@ -24,7 +24,7 @@
 #include "device_bench.h"
 #include "server/core/provisioning_service/provisioning_service.h"
 
-static uint8_t prov_work[16]; // the borrow of an entry that has no state
+static embed_u8 prov_work[16]; // the borrow of an entry that has no state
 
 void dbench_run(void)
 {

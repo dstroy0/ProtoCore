@@ -26,8 +26,8 @@ void tearDown(void)
 // object-type 0x1234 and instance 0x00FF: neither is a palindrome. Thus a swapped octet pair shows.
 void test_message_layout_is_big_endian(void)
 {
-    static const uint8_t VAL[2] = {0xAB, 0xCD};
-    uint8_t out[16];
+    static const embed_u8 VAL[2] = {0xAB, 0xCD};
+    embed_u8 out[16];
 
     embed_word n =
         protocore_ocit_build(OCIT_MSG_SET, 0x1234, 0x00FF, OCIT_TYPE_UINT16, VAL, sizeof(VAL), out, sizeof(out));
@@ -46,8 +46,8 @@ void test_message_layout_is_big_endian(void)
 // The SET-a-uint16 convenience builds the same message, with the value big-endian too.
 void test_set_u16_builds_a_set_message(void)
 {
-    static const uint8_t WANT[8] = {OCIT_MSG_SET, 0x00, 0x0A, 0x00, 0x03, OCIT_TYPE_UINT16, 0x12, 0x34};
-    uint8_t out[16];
+    static const embed_u8 WANT[8] = {OCIT_MSG_SET, 0x00, 0x0A, 0x00, 0x03, OCIT_TYPE_UINT16, 0x12, 0x34};
+    embed_u8 out[16];
 
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), protocore_ocit_set_u16(0x000A, 0x0003, 0x1234, out, sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
@@ -56,8 +56,8 @@ void test_set_u16_builds_a_set_message(void)
 // Every header field and the value survive build then parse.
 void test_build_parse_round_trip(void)
 {
-    static const uint8_t VAL[4] = {0xDE, 0xAD, 0xBE, 0xEF};
-    uint8_t out[16];
+    static const embed_u8 VAL[4] = {0xDE, 0xAD, 0xBE, 0xEF};
+    embed_u8 out[16];
     OcitMsg m;
 
     embed_word n =
@@ -76,10 +76,11 @@ void test_build_parse_round_trip(void)
 // A GET carries no value. Thus the message is the bare six-octet header and there is no value pointer.
 void test_get_carries_no_value(void)
 {
-    uint8_t out[16];
+    embed_u8 out[16];
     OcitMsg m;
 
-    embed_word n = protocore_ocit_build(OCIT_MSG_GET, 0x0102, 0x0304, OCIT_TYPE_UINT16, NULL, 0, out, sizeof(out));
+    embed_word n =
+        protocore_ocit_build(OCIT_MSG_GET, 0x0102, 0x0304, OCIT_TYPE_UINT16, EMBED_NULL, 0, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(6u, n);
     TEST_ASSERT_TRUE(protocore_ocit_parse(out, n, &m));
     TEST_ASSERT_EQUAL_HEX8(OCIT_MSG_GET, m.msg_type);
@@ -90,26 +91,26 @@ void test_get_carries_no_value(void)
 // Fewer than the six header octets is not a message.
 void test_parse_refuses_a_short_message(void)
 {
-    uint8_t out[16];
+    embed_u8 out[16];
     OcitMsg m;
-    embed_word n = protocore_ocit_build(OCIT_MSG_GET, 1, 2, OCIT_TYPE_BOOL, NULL, 0, out, sizeof(out));
+    embed_word n = protocore_ocit_build(OCIT_MSG_GET, 1, 2, OCIT_TYPE_BOOL, EMBED_NULL, 0, out, sizeof(out));
 
     for (embed_word shorter = 0; shorter < 6; shorter++)
     {
         TEST_ASSERT_FALSE(protocore_ocit_parse(out, shorter, &m));
     }
     TEST_ASSERT_TRUE(protocore_ocit_parse(out, n, &m));
-    TEST_ASSERT_FALSE(protocore_ocit_parse(NULL, n, &m));
-    TEST_ASSERT_FALSE(protocore_ocit_parse(out, n, NULL));
+    TEST_ASSERT_FALSE(protocore_ocit_parse(EMBED_NULL, n, &m));
+    TEST_ASSERT_FALSE(protocore_ocit_parse(out, n, EMBED_NULL));
 }
 
 // The typed accessor reads a big-endian uint16. It refuses a value with a tag or a length of another
 // type. A byte read as a uint16 would be a different signal-group value.
 void test_value_u16_is_gated_on_the_data_type(void)
 {
-    static const uint8_t TWO[2] = {0x7F, 0xFF};
-    static const uint8_t ONE[1] = {0x7F};
-    uint8_t out[16];
+    static const embed_u8 TWO[2] = {0x7F, 0xFF};
+    static const embed_u8 ONE[1] = {0x7F};
+    embed_u8 out[16];
     OcitMsg m;
 
     TEST_ASSERT_TRUE(protocore_ocit_parse(
@@ -128,13 +129,13 @@ void test_value_u16_is_gated_on_the_data_type(void)
 
     // no value at all, and a null message
     TEST_ASSERT_TRUE(protocore_ocit_parse(
-        out, protocore_ocit_build(OCIT_MSG_GET, 1, 1, OCIT_TYPE_UINT16, NULL, 0, out, sizeof(out)), &m));
+        out, protocore_ocit_build(OCIT_MSG_GET, 1, 1, OCIT_TYPE_UINT16, EMBED_NULL, 0, out, sizeof(out)), &m));
     TEST_ASSERT_EQUAL_HEX16(0u, protocore_ocit_value_u16(&m));
-    TEST_ASSERT_EQUAL_HEX16(0u, protocore_ocit_value_u16(NULL));
+    TEST_ASSERT_EQUAL_HEX16(0u, protocore_ocit_value_u16(EMBED_NULL));
 
     // A message that states two octets and gives no value pointer reads as 0.
     m.data_type = OCIT_TYPE_UINT16;
-    m.value = NULL;
+    m.value = EMBED_NULL;
     m.value_len = 2u;
     TEST_ASSERT_EQUAL_HEX16(0u, protocore_ocit_value_u16(&m));
 }
@@ -142,18 +143,18 @@ void test_value_u16_is_gated_on_the_data_type(void)
 // A value of type OCTETS is all the octets after the header, of any length.
 void test_octet_string_value_takes_the_remainder(void)
 {
-    uint8_t val[64];
-    uint8_t out[128];
+    embed_u8 val[64];
+    embed_u8 out[128];
     OcitMsg m;
     for (embed_word i = 0; i < sizeof(val); i++)
     {
-        val[i] = (uint8_t)i;
+        val[i] = (embed_u8)i;
     }
 
     for (embed_word len = 0; len <= sizeof(val); len++)
     {
-        embed_word n =
-            protocore_ocit_build(OCIT_MSG_REPORT, 5, 6, OCIT_TYPE_OCTETS, len ? val : NULL, len, out, sizeof(out));
+        embed_word n = protocore_ocit_build(OCIT_MSG_REPORT, 5, 6, OCIT_TYPE_OCTETS, len ? val : EMBED_NULL, len, out,
+                                            sizeof(out));
         TEST_ASSERT_EQUAL_UINT(6u + len, n);
         TEST_ASSERT_TRUE(protocore_ocit_parse(out, n, &m));
         TEST_ASSERT_EQUAL_UINT(len, m.value_len);
@@ -168,13 +169,14 @@ void test_octet_string_value_takes_the_remainder(void)
 // only at length zero.
 void test_build_bounds(void)
 {
-    static const uint8_t VAL[4] = {1, 2, 3, 4};
-    uint8_t out[16];
+    static const embed_u8 VAL[4] = {1, 2, 3, 4};
+    embed_u8 out[16];
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_ocit_build(OCIT_MSG_SET, 1, 1, OCIT_TYPE_UINT32, VAL, 4, out, 9)); // needs 10
     TEST_ASSERT_EQUAL_UINT(10u, protocore_ocit_build(OCIT_MSG_SET, 1, 1, OCIT_TYPE_UINT32, VAL, 4, out, 10));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_ocit_build(OCIT_MSG_SET, 1, 1, OCIT_TYPE_UINT32, VAL, 4, NULL, 16));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_ocit_build(OCIT_MSG_SET, 1, 1, OCIT_TYPE_UINT32, NULL, 4, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_ocit_build(OCIT_MSG_SET, 1, 1, OCIT_TYPE_UINT32, VAL, 4, EMBED_NULL, 16));
+    TEST_ASSERT_EQUAL_UINT(0u,
+                           protocore_ocit_build(OCIT_MSG_SET, 1, 1, OCIT_TYPE_UINT32, EMBED_NULL, 4, out, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_ocit_set_u16(1, 1, 0, out, 7)); // needs 8
     TEST_ASSERT_EQUAL_UINT(0u, protocore_ocit_build(OCIT_MSG_SET, 1, 1, OCIT_TYPE_UINT32, VAL, 4, out, 0));
 }
@@ -183,8 +185,8 @@ void test_build_bounds(void)
 // or a bool from a byte.
 void test_codes_are_distinct(void)
 {
-    const uint8_t MSG[4] = {OCIT_MSG_GET, OCIT_MSG_SET, OCIT_MSG_REPORT, OCIT_MSG_ERROR};
-    const uint8_t TYPE[5] = {OCIT_TYPE_BOOL, OCIT_TYPE_BYTE, OCIT_TYPE_UINT16, OCIT_TYPE_UINT32, OCIT_TYPE_OCTETS};
+    const embed_u8 MSG[4] = {OCIT_MSG_GET, OCIT_MSG_SET, OCIT_MSG_REPORT, OCIT_MSG_ERROR};
+    const embed_u8 TYPE[5] = {OCIT_TYPE_BOOL, OCIT_TYPE_BYTE, OCIT_TYPE_UINT16, OCIT_TYPE_UINT32, OCIT_TYPE_OCTETS};
 
     for (embed_word a = 0; a < 4; a++)
     {

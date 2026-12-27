@@ -18,7 +18,7 @@
 
 #include <unity.h>
 
-static uint8_t cip_work[16]; // the borrow an entry takes; Cip never reads it
+static embed_u8 cip_work[16]; // the borrow an entry takes; Cip never reads it
 
 void setUp(void)
 {
@@ -65,9 +65,9 @@ void test_logical_segment_constants(void)
 // ```
 void test_identity_vendor_id_request(void)
 {
-    static const uint8_t WANT[8] = {0x0E, 0x03, 0x20, 0x01, 0x24, 0x01, 0x30, 0x01};
-    uint8_t buf[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(buf)));
+    static const embed_u8 WANT[8] = {0x0E, 0x03, 0x20, 0x01, 0x24, 0x01, 0x30, 0x01};
+    embed_u8 buf[16];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xEE), .bytes = (sizeof(buf)));
     CipV.build_get_attr_single_args.buf = buf;
     CipV.build_get_attr_single_args.cap = sizeof(buf);
     CipV.build_get_attr_single_args.class_id = 0x0001u;
@@ -83,8 +83,8 @@ void test_identity_vendor_id_request(void)
 // Get_Attributes_All over the same object drops the attribute segment. Thus the path is 2 words.
 void test_get_attributes_all_has_no_attribute_segment(void)
 {
-    static const uint8_t WANT[6] = {0x01, 0x02, 0x20, 0x01, 0x24, 0x01};
-    uint8_t buf[16];
+    static const embed_u8 WANT[6] = {0x01, 0x02, 0x20, 0x01, 0x24, 0x01};
+    embed_u8 buf[16];
     CipV.build_get_attr_all_args.buf = buf;
     CipV.build_get_attr_all_args.cap = sizeof(buf);
     CipV.build_get_attr_all_args.class_id = 0x0001u;
@@ -100,7 +100,7 @@ void test_get_attributes_all_has_no_attribute_segment(void)
 // little-endian. Class 0x0100 therefore encodes as 21 00 00 01.
 void test_wide_ids_use_the_sixteen_bit_segment_form(void)
 {
-    uint8_t epath[16];
+    embed_u8 epath[16];
     CipV.build_epath_args.buf = epath;
     CipV.build_epath_args.cap = sizeof(epath);
     CipV.build_epath_args.class_id = 0x0100u;
@@ -109,7 +109,7 @@ void test_wide_ids_use_the_sixteen_bit_segment_form(void)
     CipV.build_epath_args.with_attribute = EMBED_TRUE;
     Cip.build_epath(cip_work);
     embed_word n = CipV.n;
-    static const uint8_t WIDE_CLASS[8] = {0x21, 0x00, 0x00, 0x01, 0x24, 0x01, 0x30, 0x01};
+    static const embed_u8 WIDE_CLASS[8] = {0x21, 0x00, 0x00, 0x01, 0x24, 0x01, 0x30, 0x01};
     TEST_ASSERT_EQUAL_size_t(8u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WIDE_CLASS, epath, 8);
 
@@ -122,7 +122,7 @@ void test_wide_ids_use_the_sixteen_bit_segment_form(void)
     CipV.build_epath_args.with_attribute = EMBED_TRUE;
     Cip.build_epath(cip_work);
     n = CipV.n;
-    static const uint8_t ALL_WIDE[12] = {0x21, 0x00, 0x34, 0x12, 0x25, 0x00, 0xCD, 0xAB, 0x31, 0x00, 0x02, 0x01};
+    static const embed_u8 ALL_WIDE[12] = {0x21, 0x00, 0x34, 0x12, 0x25, 0x00, 0xCD, 0xAB, 0x31, 0x00, 0x02, 0x01};
     TEST_ASSERT_EQUAL_size_t(12u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(ALL_WIDE, epath, 12);
 
@@ -135,7 +135,7 @@ void test_wide_ids_use_the_sixteen_bit_segment_form(void)
     CipV.build_epath_args.with_attribute = EMBED_FALSE;
     Cip.build_epath(cip_work);
     n = CipV.n;
-    static const uint8_t BOUNDARY[6] = {0x20, 0xFF, 0x25, 0x00, 0x00, 0x01};
+    static const embed_u8 BOUNDARY[6] = {0x20, 0xFF, 0x25, 0x00, 0x00, 0x01};
     TEST_ASSERT_EQUAL_size_t(6u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(BOUNDARY, epath, 6);
 }
@@ -143,15 +143,15 @@ void test_wide_ids_use_the_sixteen_bit_segment_form(void)
 // The EPATH is always an even number of octets, because the request path size counts 16-bit words.
 void test_epath_is_always_word_aligned(void)
 {
-    uint8_t epath[16];
-    for (uint32_t class_id = 0x00FEu; class_id <= 0x0101u; class_id++)
+    embed_u8 epath[16];
+    for (embed_u32 class_id = 0x00FEu; class_id <= 0x0101u; class_id++)
     {
-        for (uint32_t instance = 0x00FEu; instance <= 0x0101u; instance++)
+        for (embed_u32 instance = 0x00FEu; instance <= 0x0101u; instance++)
         {
             CipV.build_epath_args.buf = epath;
             CipV.build_epath_args.cap = sizeof(epath);
-            CipV.build_epath_args.class_id = (uint16_t)class_id;
-            CipV.build_epath_args.instance_id = (uint16_t)instance;
+            CipV.build_epath_args.class_id = (embed_u16)class_id;
+            CipV.build_epath_args.instance_id = (embed_u16)instance;
             CipV.build_epath_args.attribute_id = 5;
             CipV.build_epath_args.with_attribute = EMBED_TRUE;
             Cip.build_epath(cip_work);
@@ -159,18 +159,18 @@ void test_epath_is_always_word_aligned(void)
             TEST_ASSERT_TRUE(n != 0u);
             TEST_ASSERT_EQUAL_size_t(0u, n % 2u);
 
-            uint8_t req[24];
+            embed_u8 req[24];
             CipV.build_request_args.buf = req;
             CipV.build_request_args.cap = sizeof(req);
             CipV.build_request_args.service = CIP_SC_GET_ATTR_SINGLE;
             CipV.build_request_args.epath = epath;
             CipV.build_request_args.epath_len = n;
-            CipV.build_request_args.data = NULL;
+            CipV.build_request_args.data = EMBED_NULL;
             CipV.build_request_args.data_len = 0;
             Cip.build_request(cip_work);
             embed_word r = CipV.n;
             TEST_ASSERT_EQUAL_size_t(2u + n, r);
-            TEST_ASSERT_EQUAL_UINT8((uint8_t)(n / 2u), req[1]); // path size is in words, not octets
+            TEST_ASSERT_EQUAL_UINT8((embed_u8)(n / 2u), req[1]); // path size is in words, not octets
         }
     }
 }
@@ -179,8 +179,8 @@ void test_epath_is_always_word_aligned(void)
 // Product Name, a SHORT_STRING: a one-octet length then that many characters.
 void test_set_attribute_single_appends_the_value(void)
 {
-    static const uint8_t VALUE[5] = {0x04, 'A', 'C', 'M', 'E'}; // SHORT_STRING "ACME"
-    uint8_t buf[24];
+    static const embed_u8 VALUE[5] = {0x04, 'A', 'C', 'M', 'E'}; // SHORT_STRING "ACME"
+    embed_u8 buf[24];
     CipV.build_set_attr_single_args.buf = buf;
     CipV.build_set_attr_single_args.cap = sizeof(buf);
     CipV.build_set_attr_single_args.class_id = 0x0001u;
@@ -190,7 +190,7 @@ void test_set_attribute_single_appends_the_value(void)
     CipV.build_set_attr_single_args.value_len = sizeof(VALUE);
     Cip.build_set_attr_single(cip_work);
     embed_word n = CipV.n;
-    static const uint8_t WANT[13] = {0x10, 0x03, 0x20, 0x01, 0x24, 0x01, 0x30, 0x07, 0x04, 'A', 'C', 'M', 'E'};
+    static const embed_u8 WANT[13] = {0x10, 0x03, 0x20, 0x01, 0x24, 0x01, 0x30, 0x07, 0x04, 'A', 'C', 'M', 'E'};
     TEST_ASSERT_EQUAL_size_t(13u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 13);
 
@@ -200,7 +200,7 @@ void test_set_attribute_single_appends_the_value(void)
     CipV.build_set_attr_single_args.class_id = 0x0001u;
     CipV.build_set_attr_single_args.instance_id = 0x0001u;
     CipV.build_set_attr_single_args.attribute_id = 0x0007u;
-    CipV.build_set_attr_single_args.value = NULL;
+    CipV.build_set_attr_single_args.value = EMBED_NULL;
     CipV.build_set_attr_single_args.value_len = 0;
     Cip.build_set_attr_single(cip_work);
     n = CipV.n;
@@ -212,7 +212,7 @@ void test_set_attribute_single_appends_the_value(void)
     CipV.build_set_attr_single_args.class_id = 1;
     CipV.build_set_attr_single_args.instance_id = 1;
     CipV.build_set_attr_single_args.attribute_id = 7;
-    CipV.build_set_attr_single_args.value = NULL;
+    CipV.build_set_attr_single_args.value = EMBED_NULL;
     CipV.build_set_attr_single_args.value_len = 4;
     Cip.build_set_attr_single(cip_work);
     TEST_ASSERT_EQUAL_size_t(0u, CipV.n);
@@ -223,7 +223,7 @@ void test_set_attribute_single_appends_the_value(void)
 void test_parse_successful_response(void)
 {
     // Vendor ID 0x004D returned as a UINT, little-endian.
-    static const uint8_t RESP[6] = {0x8E, 0x00, 0x00, 0x00, 0x4D, 0x00};
+    static const embed_u8 RESP[6] = {0x8E, 0x00, 0x00, 0x00, 0x4D, 0x00};
     CipResponse r;
     CipV.parse_response_args.buf = RESP;
     CipV.parse_response_args.len = sizeof(RESP);
@@ -235,10 +235,10 @@ void test_parse_successful_response(void)
     TEST_ASSERT_EQUAL_HEX8(CIP_STATUS_SUCCESS, r.general_status);
     TEST_ASSERT_EQUAL_size_t(2u, r.data_len);
     TEST_ASSERT_EQUAL_PTR(RESP + 4, r.data);
-    TEST_ASSERT_EQUAL_HEX16(0x004Du, (uint16_t)(r.data[0] | ((uint16_t)r.data[1] << 8)));
+    TEST_ASSERT_EQUAL_HEX16(0x004Du, (embed_u16)(r.data[0] | ((embed_u16)r.data[1] << 8)));
 
     // No service data at all: a Set reply.
-    static const uint8_t ACK[4] = {0x90, 0x00, 0x00, 0x00};
+    static const embed_u8 ACK[4] = {0x90, 0x00, 0x00, 0x00};
     CipV.parse_response_args.buf = ACK;
     CipV.parse_response_args.len = sizeof(ACK);
     CipV.parse_response_args.out = &r;
@@ -253,7 +253,7 @@ void test_parse_successful_response(void)
 void test_additional_status_is_counted_in_words(void)
 {
     // General status 0x1F (vendor specific error) with two words of additional status.
-    static const uint8_t RESP[10] = {0x8E, 0x00, 0x1F, 0x02, 0x11, 0x22, 0x33, 0x44, 0xAA, 0xBB};
+    static const embed_u8 RESP[10] = {0x8E, 0x00, 0x1F, 0x02, 0x11, 0x22, 0x33, 0x44, 0xAA, 0xBB};
     CipResponse r;
     CipV.parse_response_args.buf = RESP;
     CipV.parse_response_args.len = sizeof(RESP);
@@ -266,7 +266,7 @@ void test_additional_status_is_counted_in_words(void)
     TEST_ASSERT_EQUAL_HEX8(0xBBu, r.data[1]);
 
     // One word of additional status, no data left over.
-    static const uint8_t ONE[6] = {0x8E, 0x00, 0x05, 0x01, 0x00, 0x01}; // 0x05 = path destination unknown
+    static const embed_u8 ONE[6] = {0x8E, 0x00, 0x05, 0x01, 0x00, 0x01}; // 0x05 = path destination unknown
     CipV.parse_response_args.buf = ONE;
     CipV.parse_response_args.len = sizeof(ONE);
     CipV.parse_response_args.out = &r;
@@ -276,7 +276,7 @@ void test_additional_status_is_counted_in_words(void)
     TEST_ASSERT_EQUAL_size_t(0u, r.data_len);
 
     // An additional-status size that runs past the buffer is refused.
-    static const uint8_t LIES[6] = {0x8E, 0x00, 0x05, 0x08, 0x00, 0x01};
+    static const embed_u8 LIES[6] = {0x8E, 0x00, 0x05, 0x08, 0x00, 0x01};
     CipV.parse_response_args.buf = LIES;
     CipV.parse_response_args.len = sizeof(LIES);
     CipV.parse_response_args.out = &r;
@@ -287,7 +287,7 @@ void test_additional_status_is_counted_in_words(void)
 // A response shorter than its own fixed header is not a response.
 void test_response_refusals(void)
 {
-    static const uint8_t RESP[4] = {0x8E, 0x00, 0x00, 0x00};
+    static const embed_u8 RESP[4] = {0x8E, 0x00, 0x00, 0x00};
     CipResponse r;
     CipV.parse_response_args.buf = RESP;
     CipV.parse_response_args.len = 4;
@@ -304,14 +304,14 @@ void test_response_refusals(void)
     CipV.parse_response_args.out = &r;
     Cip.parse_response(cip_work);
     TEST_ASSERT_FALSE(CipV.ok);
-    CipV.parse_response_args.buf = NULL;
+    CipV.parse_response_args.buf = EMBED_NULL;
     CipV.parse_response_args.len = 4;
     CipV.parse_response_args.out = &r;
     Cip.parse_response(cip_work);
     TEST_ASSERT_FALSE(CipV.ok);
     CipV.parse_response_args.buf = RESP;
     CipV.parse_response_args.len = 4;
-    CipV.parse_response_args.out = NULL;
+    CipV.parse_response_args.out = EMBED_NULL;
     Cip.parse_response(cip_work);
     TEST_ASSERT_FALSE(CipV.ok);
 }
@@ -320,15 +320,15 @@ void test_response_refusals(void)
 // refused and not emitted with a rounded size.
 void test_request_refuses_a_misaligned_or_oversized_path(void)
 {
-    static const uint8_t EPATH[6] = {0x20, 0x01, 0x24, 0x01, 0x30, 0x01};
-    uint8_t buf[32];
+    static const embed_u8 EPATH[6] = {0x20, 0x01, 0x24, 0x01, 0x30, 0x01};
+    embed_u8 buf[32];
 
     CipV.build_request_args.buf = buf;
     CipV.build_request_args.cap = sizeof(buf);
     CipV.build_request_args.service = CIP_SC_GET_ATTR_SINGLE;
     CipV.build_request_args.epath = EPATH;
     CipV.build_request_args.epath_len = 6;
-    CipV.build_request_args.data = NULL;
+    CipV.build_request_args.data = EMBED_NULL;
     CipV.build_request_args.data_len = 0;
     Cip.build_request(cip_work);
     TEST_ASSERT_EQUAL_size_t(8u, CipV.n);
@@ -337,25 +337,25 @@ void test_request_refuses_a_misaligned_or_oversized_path(void)
     CipV.build_request_args.service = CIP_SC_GET_ATTR_SINGLE;
     CipV.build_request_args.epath = EPATH;
     CipV.build_request_args.epath_len = 5;
-    CipV.build_request_args.data = NULL;
+    CipV.build_request_args.data = EMBED_NULL;
     CipV.build_request_args.data_len = 0;
     Cip.build_request(cip_work);
     TEST_ASSERT_EQUAL_size_t(0u, CipV.n);
     CipV.build_request_args.buf = buf;
     CipV.build_request_args.cap = sizeof(buf);
     CipV.build_request_args.service = CIP_SC_GET_ATTR_SINGLE;
-    CipV.build_request_args.epath = NULL;
+    CipV.build_request_args.epath = EMBED_NULL;
     CipV.build_request_args.epath_len = 6;
-    CipV.build_request_args.data = NULL;
+    CipV.build_request_args.data = EMBED_NULL;
     CipV.build_request_args.data_len = 0;
     Cip.build_request(cip_work);
     TEST_ASSERT_EQUAL_size_t(0u, CipV.n);
-    CipV.build_request_args.buf = NULL;
+    CipV.build_request_args.buf = EMBED_NULL;
     CipV.build_request_args.cap = sizeof(buf);
     CipV.build_request_args.service = CIP_SC_GET_ATTR_SINGLE;
     CipV.build_request_args.epath = EPATH;
     CipV.build_request_args.epath_len = 6;
-    CipV.build_request_args.data = NULL;
+    CipV.build_request_args.data = EMBED_NULL;
     CipV.build_request_args.data_len = 0;
     Cip.build_request(cip_work);
     TEST_ASSERT_EQUAL_size_t(0u, CipV.n);
@@ -364,7 +364,7 @@ void test_request_refuses_a_misaligned_or_oversized_path(void)
     CipV.build_request_args.service = CIP_SC_GET_ATTR_SINGLE;
     CipV.build_request_args.epath = EPATH;
     CipV.build_request_args.epath_len = 6;
-    CipV.build_request_args.data = NULL;
+    CipV.build_request_args.data = EMBED_NULL;
     CipV.build_request_args.data_len = 4;
     Cip.build_request(cip_work);
     TEST_ASSERT_EQUAL_size_t(0u, CipV.n);
@@ -374,7 +374,7 @@ void test_request_refuses_a_misaligned_or_oversized_path(void)
     CipV.build_request_args.service = CIP_SC_GET_ATTR_SINGLE;
     CipV.build_request_args.epath = EPATH;
     CipV.build_request_args.epath_len = 6;
-    CipV.build_request_args.data = NULL;
+    CipV.build_request_args.data = EMBED_NULL;
     CipV.build_request_args.data_len = 0;
     Cip.build_request(cip_work);
     TEST_ASSERT_EQUAL_size_t(0u, CipV.n);
@@ -383,7 +383,7 @@ void test_request_refuses_a_misaligned_or_oversized_path(void)
 // A buffer too small for the segments being written yields 0 and not a half-formed path.
 void test_epath_refuses_a_short_buffer(void)
 {
-    uint8_t epath[16];
+    embed_u8 epath[16];
     CipV.build_epath_args.buf = epath;
     CipV.build_epath_args.cap = 1;
     CipV.build_epath_args.class_id = 1;
@@ -424,7 +424,7 @@ void test_epath_refuses_a_short_buffer(void)
     CipV.build_epath_args.with_attribute = EMBED_FALSE;
     Cip.build_epath(cip_work);
     TEST_ASSERT_EQUAL_size_t(0u, CipV.n); // wide needs 4
-    CipV.build_epath_args.buf = NULL;
+    CipV.build_epath_args.buf = EMBED_NULL;
     CipV.build_epath_args.cap = sizeof(epath);
     CipV.build_epath_args.class_id = 1;
     CipV.build_epath_args.instance_id = 1;
@@ -433,7 +433,7 @@ void test_epath_refuses_a_short_buffer(void)
     Cip.build_epath(cip_work);
     TEST_ASSERT_EQUAL_size_t(0u, CipV.n);
 
-    uint8_t out[8];
+    embed_u8 out[8];
     CipV.build_get_attr_single_args.buf = out;
     CipV.build_get_attr_single_args.cap = 7;
     CipV.build_get_attr_single_args.class_id = 1;
@@ -453,7 +453,7 @@ void test_epath_refuses_a_short_buffer(void)
 // difference: 0x0E out, 0x8E back.
 void test_service_and_reply_service_differ_only_by_the_reply_bit(void)
 {
-    uint8_t req[16];
+    embed_u8 req[16];
     CipV.build_get_attr_single_args.buf = req;
     CipV.build_get_attr_single_args.cap = sizeof(req);
     CipV.build_get_attr_single_args.class_id = 0x0001u;
@@ -463,8 +463,8 @@ void test_service_and_reply_service_differ_only_by_the_reply_bit(void)
     embed_word n = CipV.n;
     TEST_ASSERT_EQUAL_size_t(8u, n);
 
-    uint8_t resp[8];
-    resp[0] = (uint8_t)(req[0] | CIP_REPLY_FLAG);
+    embed_u8 resp[8];
+    resp[0] = (embed_u8)(req[0] | CIP_REPLY_FLAG);
     resp[1] = 0x00;
     resp[2] = CIP_STATUS_SUCCESS;
     resp[3] = 0x00;
@@ -477,6 +477,6 @@ void test_service_and_reply_service_differ_only_by_the_reply_bit(void)
     CipV.parse_response_args.out = &r;
     Cip.parse_response(cip_work);
     TEST_ASSERT_TRUE(CipV.ok);
-    TEST_ASSERT_EQUAL_HEX8(req[0], (uint8_t)(r.service & (uint8_t)~CIP_REPLY_FLAG));
-    TEST_ASSERT_EQUAL_HEX8(CIP_REPLY_FLAG, (uint8_t)(r.service & CIP_REPLY_FLAG));
+    TEST_ASSERT_EQUAL_HEX8(req[0], (embed_u8)(r.service & (embed_u8)~CIP_REPLY_FLAG));
+    TEST_ASSERT_EQUAL_HEX8(CIP_REPLY_FLAG, (embed_u8)(r.service & CIP_REPLY_FLAG));
 }

@@ -36,16 +36,16 @@ EMBED_STATIC_ASSERT(IDEMIP_AES128_WORK_BYTES <= PROTOCORE_SNMP_USM_WORK,
 
 // Ku = H( password repeated to 1,048,576 octets ), then Kul = H( Ku || snmpEngineID || Ku ), with
 // H = SHA-256. An empty password yields an all-zero key and reports false.
-void protocore_snmp_crypto_localize_key(const uint8_t *work)
+void protocore_snmp_crypto_localize_key(const embed_u8 *work)
 {
     (void)work;
     const char *password = SnmpCryptoV.key.password;
-    uint8_t *key_out = SnmpCryptoV.key.out;
+    embed_u8 *key_out = SnmpCryptoV.key.out;
     embed_word pwlen =
         password ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = password, .cap = PROTOCORE_SNMP_USM_PASS_MAX) : 0;
-    if (pwlen == 0 || key_out == NULL)
+    if (pwlen == 0 || key_out == EMBED_NULL)
     {
-        if (key_out != NULL)
+        if (key_out != EMBED_NULL)
         {
             EMBED_CALL(memor.set, MemoriaCfg, .dst = key_out, .val = 0, .bytes = SNMP_USM_KEY_LEN);
         }
@@ -53,22 +53,22 @@ void protocore_snmp_crypto_localize_key(const uint8_t *work)
         return;
     }
 
-    uint8_t *const sha = SnmpCryptoV.work;
+    embed_u8 *const sha = SnmpCryptoV.work;
     sha256.begin(sha);
-    uint8_t block[64];
+    embed_u8 block[64];
     embed_word pw_index = 0;
-    uint32_t count = 0;
+    embed_u32 count = 0;
     while (count < PROTOCORE_SNMP_USM_EXPAND_LEN)
     {
         for (int i = 0; i < 64; i++)
         {
-            block[i] = (uint8_t)password[pw_index];
+            block[i] = (embed_u8)password[pw_index];
             pw_index = (pw_index + 1) % pwlen;
         }
         sha256.take(sha, block, 64);
         count += 64;
     }
-    uint8_t ku[SNMP_USM_KEY_LEN];
+    embed_u8 ku[SNMP_USM_KEY_LEN];
     EMBED_CALL(proxim.read, ProximusCfg, .dst = ku, .at = sha256.finish(sha), .size = sizeof(ku));
 
     sha256.begin(sha);
@@ -90,25 +90,25 @@ void protocore_snmp_crypto_localize_key(const uint8_t *work)
 // CFB128: each block of input is XORed with the cipher applied to the feedback register, and the
 // ciphertext block becomes the next feedback. A trailing partial block takes as many keystream
 // octets as it has and ends the walk.
-void protocore_snmp_crypto_aes_cfb128(const uint8_t *work)
+void protocore_snmp_crypto_aes_cfb128(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *in = SnmpCryptoV.priv.in;
-    uint8_t *out = SnmpCryptoV.priv.out;
+    const embed_u8 *in = SnmpCryptoV.priv.in;
+    embed_u8 *out = SnmpCryptoV.priv.out;
     const embed_word len = SnmpCryptoV.priv.len;
     const embed_bool encrypt = SnmpCryptoV.priv.encrypt;
-    if (SnmpCryptoV.work == NULL || SnmpCryptoV.priv.key == NULL || SnmpCryptoV.priv.iv == NULL || in == NULL ||
-        out == NULL)
+    if (SnmpCryptoV.work == EMBED_NULL || SnmpCryptoV.priv.key == EMBED_NULL || SnmpCryptoV.priv.iv == EMBED_NULL ||
+        in == EMBED_NULL || out == EMBED_NULL)
     {
         SnmpCryptoV.ok = EMBED_FALSE;
         return;
     }
 
-    uint8_t *const cipher_work = SnmpCryptoV.work;
+    embed_u8 *const cipher_work = SnmpCryptoV.work;
     (void)aes.key(cipher_work, SnmpCryptoV.priv.key, IDEMIP_AES128_KEY_LEN); // the length is right
-    uint8_t fb[16];
+    embed_u8 fb[16];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fb, .src = SnmpCryptoV.priv.iv, .bytes = 16);
-    uint8_t ks[16];
+    embed_u8 ks[16];
 
     embed_word off = 0;
     while (off < len)
@@ -120,7 +120,7 @@ void protocore_snmp_crypto_aes_cfb128(const uint8_t *work)
             bl = 16;
         }
         // The ciphertext block is captured before the XOR writes over it. Thus out may be in.
-        uint8_t cipher[16];
+        embed_u8 cipher[16];
         if (encrypt)
         {
             for (embed_word j = 0; j < bl; j++)

@@ -2151,13 +2151,13 @@ const protocore_theme_blob PROTOCORE_THEME_BLOBS[] = {
 };
 const embed_word PROTOCORE_THEME_BLOB_COUNT = sizeof(PROTOCORE_THEME_BLOBS) / sizeof(PROTOCORE_THEME_BLOBS[0]);
 
-const char *protocore_binary_asset_blobs_css(const uint8_t *work, const char *name)
+const char *protocore_binary_asset_blobs_css(const embed_u8 *work, const char *name)
 {
     (void)work;
 
-    if (name == NULL)
+    if (name == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // cellul.eq reads cap bytes of both operands. Thus the loop compares the lengths first. Two
     // strings of length n each hold n + 1 readable bytes, with the terminator.
@@ -2171,7 +2171,7 @@ const char *protocore_binary_asset_blobs_css(const uint8_t *work, const char *na
             return PROTOCORE_THEME_BLOBS[i].css;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 EMBED_END_DECLS

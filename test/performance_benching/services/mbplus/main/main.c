@@ -19,16 +19,16 @@
 #include "device_bench.h"
 #include "services/fieldbus/mbplus/mbplus.h"
 
-static uint8_t mbplus_work[16]; // the borrow an entry takes; Mbplus never reads it
+static embed_u8 mbplus_work[16]; // the borrow an entry takes; Mbplus never reads it
 
 void dbench_run(void)
 {
     // CRC-16/X-25 check vector: CRC of "123456789" == 0x906E (from test/test_mbplus/test_mbplus.cpp).
-    static const uint8_t crc_vec[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    static const embed_u8 crc_vec[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
     // A realistic data-frame payload: Modbus Plus routing byte + a Modbus read PDU (from the test).
-    static const uint8_t payload[3] = {0x10, 0x03, 0x00};
+    static const embed_u8 payload[3] = {0x10, 0x03, 0x00};
     // A pre-built, known-good frame for the parse bench: station 5, data control, 3-byte payload.
-    static uint8_t frame[16];
+    static embed_u8 frame[16];
     static embed_word frame_len = 0;
     MbplusV.build_args.address = 5;
     MbplusV.build_args.control = MBPLUS_CTRL_DATA;
@@ -39,14 +39,14 @@ void dbench_run(void)
     Mbplus.build(mbplus_work);
     frame_len = MbplusV.n;
 
-    static uint8_t out[32];
+    static embed_u8 out[32];
 
     for (;;)
     {
         DBENCH_BANNER("mbplus");
         volatile embed_word sink = 0;
-        volatile uint16_t sink16 = 0;
-        volatile uint8_t sink8 = 0;
+        volatile embed_u16 sink16 = 0;
+        volatile embed_u8 sink8 = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
 
         // CRC-16/X-25 FCS over the 9-byte check vector - bulk op. Thus we also get ns/byte + MB/s.

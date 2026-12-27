@@ -19,7 +19,7 @@
 
 #include <unity.h>
 
-static uint8_t df1_work[16]; // the borrow an entry takes; Df1 never reads it
+static embed_u8 df1_work[16]; // the borrow an entry takes; Df1 never reads it
 
 void setUp(void)
 {
@@ -39,7 +39,7 @@ void test_control_characters(void)
 // The published check value of CRC-16/ARC: the CRC of the nine ASCII characters "123456789" is 0xBB3D.
 void test_crc_matches_the_published_check_value(void)
 {
-    static const uint8_t CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    static const embed_u8 CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
     Df1V.crc_args.data = CHECK;
     Df1V.crc_args.len = sizeof(CHECK);
     Df1.crc(df1_work);
@@ -50,7 +50,7 @@ void test_crc_matches_the_published_check_value(void)
     Df1V.crc_args.len = 0;
     Df1.crc(df1_work);
     TEST_ASSERT_EQUAL_HEX16(0x0000u, Df1V.u16);
-    static const uint8_t ZERO[1] = {0x00};
+    static const embed_u8 ZERO[1] = {0x00};
     Df1V.crc_args.data = ZERO;
     Df1V.crc_args.len = 1;
     Df1.crc(df1_work);
@@ -60,16 +60,16 @@ void test_crc_matches_the_published_check_value(void)
 // The BCC is the two's complement of the modulo-256 sum. Thus data and check always sum to zero.
 void test_bcc_and_data_sum_to_zero(void)
 {
-    static const uint8_t DATA[3] = {0x11, 0x22, 0x33}; // 0x11 + 0x22 + 0x33 = 0x66
+    static const embed_u8 DATA[3] = {0x11, 0x22, 0x33}; // 0x11 + 0x22 + 0x33 = 0x66
     Df1V.bcc_args.data = DATA;
     Df1V.bcc_args.len = sizeof(DATA);
     Df1.bcc(df1_work);
-    uint8_t bcc = Df1V.value;
+    embed_u8 bcc = Df1V.value;
     TEST_ASSERT_EQUAL_HEX8(0x9Au, bcc); // 0x100 - 0x66
-    TEST_ASSERT_EQUAL_HEX8(0x00u, (uint8_t)(0x66u + bcc));
+    TEST_ASSERT_EQUAL_HEX8(0x00u, (embed_u8)(0x66u + bcc));
 
     // A sum of zero gives a check of zero, and not 0x100.
-    static const uint8_t ZERO_SUM[2] = {0x80, 0x80};
+    static const embed_u8 ZERO_SUM[2] = {0x80, 0x80};
     Df1V.bcc_args.data = ZERO_SUM;
     Df1V.bcc_args.len = sizeof(ZERO_SUM);
     Df1.bcc(df1_work);
@@ -80,16 +80,16 @@ void test_bcc_and_data_sum_to_zero(void)
     TEST_ASSERT_EQUAL_HEX8(0x00u, Df1V.value);
 
     // The identity holds for any run: the sum plus the BCC is zero.
-    static const uint8_t LONG[8] = {0xFF, 0x01, 0x7F, 0x80, 0x00, 0xAB, 0xCD, 0xEF};
-    uint8_t sum = 0;
+    static const embed_u8 LONG[8] = {0xFF, 0x01, 0x7F, 0x80, 0x00, 0xAB, 0xCD, 0xEF};
+    embed_u8 sum = 0;
     for (embed_word i = 0; i < sizeof(LONG); i++)
     {
-        sum = (uint8_t)(sum + LONG[i]);
+        sum = (embed_u8)(sum + LONG[i]);
     }
     Df1V.bcc_args.data = LONG;
     Df1V.bcc_args.len = sizeof(LONG);
     Df1.bcc(df1_work);
-    TEST_ASSERT_EQUAL_HEX8(0x00u, (uint8_t)(sum + Df1V.value));
+    TEST_ASSERT_EQUAL_HEX8(0x00u, (embed_u8)(sum + Df1V.value));
 }
 
 // A full-duplex frame is DLE STX, the application data, DLE ETX, then the check octet.
@@ -103,11 +103,11 @@ void test_bcc_and_data_sum_to_zero(void)
 // ```
 void test_bcc_frame_layout(void)
 {
-    static const uint8_t DATA[12] = {0x00, 0x00, 0x0F, 0x00, 0x01, 0x00, 0xA2, 0x02, 0x07, 0x89, 0x00, 0x00};
-    static const uint8_t WANT[17] = {0x10, 0x02, 0x00, 0x00, 0x0F, 0x00, 0x01, 0x00, 0xA2,
-                                     0x02, 0x07, 0x89, 0x00, 0x00, 0x10, 0x03, 0xBC};
-    uint8_t buf[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(buf)));
+    static const embed_u8 DATA[12] = {0x00, 0x00, 0x0F, 0x00, 0x01, 0x00, 0xA2, 0x02, 0x07, 0x89, 0x00, 0x00};
+    static const embed_u8 WANT[17] = {0x10, 0x02, 0x00, 0x00, 0x0F, 0x00, 0x01, 0x00, 0xA2,
+                                      0x02, 0x07, 0x89, 0x00, 0x00, 0x10, 0x03, 0xBC};
+    embed_u8 buf[32];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xEE), .bytes = (sizeof(buf)));
     Df1V.build_frame_args.buf = buf;
     Df1V.build_frame_args.cap = sizeof(buf);
     Df1V.build_frame_args.data = DATA;
@@ -119,7 +119,7 @@ void test_bcc_frame_layout(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 17);
     TEST_ASSERT_EQUAL_HEX8(0xEEu, buf[17]);
 
-    uint8_t out[32];
+    embed_u8 out[32];
     embed_word out_len = 0;
     Df1V.parse_frame_args.buf = buf;
     Df1V.parse_frame_args.len = n;
@@ -137,9 +137,9 @@ void test_bcc_frame_layout(void)
 // octet. Thus it is the CRC of data || 0x03, and not the CRC of the data alone.
 void test_crc_frame_covers_the_data_and_the_etx(void)
 {
-    static const uint8_t DATA[3] = {0x11, 0x22, 0x33};
-    static const uint8_t DATA_PLUS_ETX[4] = {0x11, 0x22, 0x33, 0x03};
-    uint8_t buf[32];
+    static const embed_u8 DATA[3] = {0x11, 0x22, 0x33};
+    static const embed_u8 DATA_PLUS_ETX[4] = {0x11, 0x22, 0x33, 0x03};
+    embed_u8 buf[32];
     Df1V.build_frame_args.buf = buf;
     Df1V.build_frame_args.cap = sizeof(buf);
     Df1V.build_frame_args.data = DATA;
@@ -154,16 +154,16 @@ void test_crc_frame_covers_the_data_and_the_etx(void)
     Df1V.crc_args.data = DATA_PLUS_ETX;
     Df1V.crc_args.len = sizeof(DATA_PLUS_ETX);
     Df1.crc(df1_work);
-    uint16_t want = Df1V.u16;
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(want & 0xFFu), buf[7]); // low byte first
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(want >> 8), buf[8]);
+    embed_u16 want = Df1V.u16;
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)(want & 0xFFu), buf[7]); // low byte first
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)(want >> 8), buf[8]);
     // The CRC of the data alone is a different value. Thus a codec that omitted the ETX would differ.
     Df1V.crc_args.data = DATA;
     Df1V.crc_args.len = sizeof(DATA);
     Df1.crc(df1_work);
     TEST_ASSERT_TRUE(want != Df1V.u16);
 
-    uint8_t out[32];
+    embed_u8 out[32];
     embed_word out_len = 0;
     Df1V.parse_frame_args.buf = buf;
     Df1V.parse_frame_args.len = n;
@@ -181,10 +181,10 @@ void test_crc_frame_covers_the_data_and_the_etx(void)
 // a control sequence. The doubled pair un-stuffs back to one octet.
 void test_dle_bytes_are_doubled_on_the_wire(void)
 {
-    static const uint8_t DATA[3] = {0x10, 0x41, 0x10};
+    static const embed_u8 DATA[3] = {0x10, 0x41, 0x10};
     // sum = 0x10 + 0x41 + 0x10 = 0x61. Thus BCC = 0x100 - 0x61 = 0x9F
-    static const uint8_t WANT[10] = {0x10, 0x02, 0x10, 0x10, 0x41, 0x10, 0x10, 0x10, 0x03, 0x9F};
-    uint8_t buf[32];
+    static const embed_u8 WANT[10] = {0x10, 0x02, 0x10, 0x10, 0x41, 0x10, 0x10, 0x10, 0x03, 0x9F};
+    embed_u8 buf[32];
     Df1V.build_frame_args.buf = buf;
     Df1V.build_frame_args.cap = sizeof(buf);
     Df1V.build_frame_args.data = DATA;
@@ -195,7 +195,7 @@ void test_dle_bytes_are_doubled_on_the_wire(void)
     TEST_ASSERT_EQUAL_size_t(10u, n); // 2 + (3 data + 2 stuffing) + 2 + 1
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 10);
 
-    uint8_t out[32];
+    embed_u8 out[32];
     embed_word out_len = 0;
     Df1V.parse_frame_args.buf = buf;
     Df1V.parse_frame_args.len = n;
@@ -215,7 +215,7 @@ void test_dle_bytes_are_doubled_on_the_wire(void)
     TEST_ASSERT_EQUAL_HEX8(Df1V.value, buf[n - 1]);
 
     // An ETX inside the data needs no stuffing: only DLE is a lead-in.
-    static const uint8_t WITH_ETX[2] = {0x03, 0x02};
+    static const embed_u8 WITH_ETX[2] = {0x03, 0x02};
     Df1V.build_frame_args.buf = buf;
     Df1V.build_frame_args.cap = sizeof(buf);
     Df1V.build_frame_args.data = WITH_ETX;
@@ -240,13 +240,13 @@ void test_dle_bytes_are_doubled_on_the_wire(void)
 // the control characters are among them.
 void test_round_trip_over_every_octet_value(void)
 {
-    uint8_t data[256];
+    embed_u8 data[256];
     for (embed_word i = 0; i < sizeof(data); i++)
     {
-        data[i] = (uint8_t)i;
+        data[i] = (embed_u8)i;
     }
-    uint8_t buf[600];
-    uint8_t out[300];
+    embed_u8 buf[600];
+    embed_u8 out[300];
     embed_word out_len = 0;
 
     Df1V.build_frame_args.buf = buf;
@@ -291,19 +291,19 @@ void test_round_trip_over_every_octet_value(void)
 // A zero-length message is a legal frame: DLE STX DLE ETX plus the check.
 void test_empty_message(void)
 {
-    uint8_t buf[16];
+    embed_u8 buf[16];
     Df1V.build_frame_args.buf = buf;
     Df1V.build_frame_args.cap = sizeof(buf);
-    Df1V.build_frame_args.data = NULL;
+    Df1V.build_frame_args.data = EMBED_NULL;
     Df1V.build_frame_args.data_len = 0;
     Df1V.build_frame_args.check = DF1_CHECK_BCC;
     Df1.build_frame(df1_work);
     embed_word n = Df1V.n;
-    static const uint8_t WANT[5] = {0x10, 0x02, 0x10, 0x03, 0x00}; // empty sum -> BCC 0
+    static const embed_u8 WANT[5] = {0x10, 0x02, 0x10, 0x03, 0x00}; // empty sum -> BCC 0
     TEST_ASSERT_EQUAL_size_t(5u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 5);
 
-    uint8_t out[8];
+    embed_u8 out[8];
     embed_word out_len = 0xFFFF;
     Df1V.parse_frame_args.buf = buf;
     Df1V.parse_frame_args.len = n;
@@ -317,7 +317,7 @@ void test_empty_message(void)
 
     Df1V.build_frame_args.buf = buf;
     Df1V.build_frame_args.cap = sizeof(buf);
-    Df1V.build_frame_args.data = NULL;
+    Df1V.build_frame_args.data = EMBED_NULL;
     Df1V.build_frame_args.data_len = 0;
     Df1V.build_frame_args.check = DF1_CHECK_CRC;
     Df1.build_frame(df1_work);
@@ -338,8 +338,8 @@ void test_empty_message(void)
 // One flipped bit of the check octet also fails.
 void test_a_corrupted_frame_fails_its_check(void)
 {
-    static const uint8_t DATA[4] = {0x41, 0x42, 0x43, 0x44};
-    uint8_t buf[24];
+    static const embed_u8 DATA[4] = {0x41, 0x42, 0x43, 0x44};
+    embed_u8 buf[24];
     Df1V.build_frame_args.buf = buf;
     Df1V.build_frame_args.cap = sizeof(buf);
     Df1V.build_frame_args.data = DATA;
@@ -349,7 +349,7 @@ void test_a_corrupted_frame_fails_its_check(void)
     embed_word n = Df1V.n;
     TEST_ASSERT_EQUAL_size_t(9u, n);
 
-    uint8_t out[16];
+    embed_u8 out[16];
     embed_word out_len = 0;
     for (embed_word i = 2; i < n; i++)
     {
@@ -357,7 +357,7 @@ void test_a_corrupted_frame_fails_its_check(void)
         {
             continue;
         }
-        uint8_t bad[24];
+        embed_u8 bad[24];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (n));
         bad[i] ^= 0x01;
         Df1V.parse_frame_args.buf = bad;
@@ -384,7 +384,7 @@ void test_a_corrupted_frame_fails_its_check(void)
         {
             continue;
         }
-        uint8_t bad[24];
+        embed_u8 bad[24];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (n));
         bad[i] ^= 0x01;
         Df1V.parse_frame_args.buf = bad;
@@ -401,10 +401,10 @@ void test_a_corrupted_frame_fails_its_check(void)
 // The parse refuses a frame that does not start with DLE STX, or does not reach DLE ETX.
 void test_framing_refusals(void)
 {
-    uint8_t out[16];
+    embed_u8 out[16];
     embed_word out_len = 0;
 
-    static const uint8_t NO_STX[6] = {0x10, 0x05, 0x41, 0x10, 0x03, 0xBF};
+    static const embed_u8 NO_STX[6] = {0x10, 0x05, 0x41, 0x10, 0x03, 0xBF};
     Df1V.parse_frame_args.buf = NO_STX;
     Df1V.parse_frame_args.len = sizeof(NO_STX);
     Df1V.parse_frame_args.check = DF1_CHECK_BCC;
@@ -414,7 +414,7 @@ void test_framing_refusals(void)
     Df1.parse_frame(df1_work);
     TEST_ASSERT_FALSE(Df1V.ok);
 
-    static const uint8_t NO_DLE[6] = {0x00, 0x02, 0x41, 0x10, 0x03, 0xBF};
+    static const embed_u8 NO_DLE[6] = {0x00, 0x02, 0x41, 0x10, 0x03, 0xBF};
     Df1V.parse_frame_args.buf = NO_DLE;
     Df1V.parse_frame_args.len = sizeof(NO_DLE);
     Df1V.parse_frame_args.check = DF1_CHECK_BCC;
@@ -424,7 +424,7 @@ void test_framing_refusals(void)
     Df1.parse_frame(df1_work);
     TEST_ASSERT_FALSE(Df1V.ok);
 
-    static const uint8_t NO_ETX[5] = {0x10, 0x02, 0x41, 0x42, 0x43}; // no terminator at all
+    static const embed_u8 NO_ETX[5] = {0x10, 0x02, 0x41, 0x42, 0x43}; // no terminator at all
     Df1V.parse_frame_args.buf = NO_ETX;
     Df1V.parse_frame_args.len = sizeof(NO_ETX);
     Df1V.parse_frame_args.check = DF1_CHECK_BCC;
@@ -435,7 +435,7 @@ void test_framing_refusals(void)
     TEST_ASSERT_FALSE(Df1V.ok);
 
     // A DLE followed by something that is neither DLE nor ETX is an unexpected control symbol.
-    static const uint8_t BAD_ESCAPE[7] = {0x10, 0x02, 0x41, 0x10, 0x06, 0x10, 0x03};
+    static const embed_u8 BAD_ESCAPE[7] = {0x10, 0x02, 0x41, 0x10, 0x06, 0x10, 0x03};
     Df1V.parse_frame_args.buf = BAD_ESCAPE;
     Df1V.parse_frame_args.len = sizeof(BAD_ESCAPE);
     Df1V.parse_frame_args.check = DF1_CHECK_BCC;
@@ -446,7 +446,7 @@ void test_framing_refusals(void)
     TEST_ASSERT_FALSE(Df1V.ok);
 
     // A DLE as the very last octet has no partner.
-    static const uint8_t TRAILING_DLE[5] = {0x10, 0x02, 0x41, 0x42, 0x10};
+    static const embed_u8 TRAILING_DLE[5] = {0x10, 0x02, 0x41, 0x42, 0x10};
     Df1V.parse_frame_args.buf = TRAILING_DLE;
     Df1V.parse_frame_args.len = sizeof(TRAILING_DLE);
     Df1V.parse_frame_args.check = DF1_CHECK_BCC;
@@ -457,7 +457,7 @@ void test_framing_refusals(void)
     TEST_ASSERT_FALSE(Df1V.ok);
 
     // Shorter than DLE STX DLE ETX plus a check.
-    static const uint8_t STUB[4] = {0x10, 0x02, 0x10, 0x03};
+    static const embed_u8 STUB[4] = {0x10, 0x02, 0x10, 0x03};
     Df1V.parse_frame_args.buf = STUB;
     Df1V.parse_frame_args.len = sizeof(STUB);
     Df1V.parse_frame_args.check = DF1_CHECK_BCC;
@@ -474,7 +474,7 @@ void test_framing_refusals(void)
     Df1V.parse_frame_args.out_len = &out_len;
     Df1.parse_frame(df1_work);
     TEST_ASSERT_FALSE(Df1V.ok);
-    Df1V.parse_frame_args.buf = NULL;
+    Df1V.parse_frame_args.buf = EMBED_NULL;
     Df1V.parse_frame_args.len = 8;
     Df1V.parse_frame_args.check = DF1_CHECK_BCC;
     Df1V.parse_frame_args.out = out;
@@ -485,7 +485,7 @@ void test_framing_refusals(void)
     Df1V.parse_frame_args.buf = STUB;
     Df1V.parse_frame_args.len = sizeof(STUB);
     Df1V.parse_frame_args.check = DF1_CHECK_BCC;
-    Df1V.parse_frame_args.out = NULL;
+    Df1V.parse_frame_args.out = EMBED_NULL;
     Df1V.parse_frame_args.out_cap = sizeof(out);
     Df1V.parse_frame_args.out_len = &out_len;
     Df1.parse_frame(df1_work);
@@ -495,9 +495,9 @@ void test_framing_refusals(void)
 // A frame that ends at its DLE ETX has no room for its check octets. Thus the parse refuses it for each check.
 void test_a_frame_without_its_check_octets_is_refused(void)
 {
-    static const uint8_t NO_CRC[6] = {0x10, 0x02, 0x41, 0x42, 0x10, 0x03};
-    static const uint8_t NO_BCC[5] = {0x10, 0x02, 0x41, 0x10, 0x03};
-    uint8_t out[16];
+    static const embed_u8 NO_CRC[6] = {0x10, 0x02, 0x41, 0x42, 0x10, 0x03};
+    static const embed_u8 NO_BCC[5] = {0x10, 0x02, 0x41, 0x10, 0x03};
+    embed_u8 out[16];
     embed_word out_len = 0;
 
     Df1V.parse_frame_args.buf = NO_CRC;
@@ -523,8 +523,8 @@ void test_a_frame_without_its_check_octets_is_refused(void)
 // it. A build that does not fit reports 0, and not a part of a frame.
 void test_capacity_refusals(void)
 {
-    static const uint8_t DATA[4] = {0x41, 0x42, 0x43, 0x44};
-    uint8_t buf[24];
+    static const embed_u8 DATA[4] = {0x41, 0x42, 0x43, 0x44};
+    embed_u8 buf[24];
     Df1V.build_frame_args.buf = buf;
     Df1V.build_frame_args.cap = sizeof(buf);
     Df1V.build_frame_args.data = DATA;
@@ -534,7 +534,7 @@ void test_capacity_refusals(void)
     embed_word n = Df1V.n;
     TEST_ASSERT_EQUAL_size_t(9u, n);
 
-    uint8_t small[3];
+    embed_u8 small[3];
     embed_word out_len = 0;
     Df1V.parse_frame_args.buf = buf;
     Df1V.parse_frame_args.len = n;
@@ -544,7 +544,7 @@ void test_capacity_refusals(void)
     Df1V.parse_frame_args.out_len = &out_len;
     Df1.parse_frame(df1_work);
     TEST_ASSERT_FALSE(Df1V.ok);
-    uint8_t exact[4];
+    embed_u8 exact[4];
     Df1V.parse_frame_args.buf = buf;
     Df1V.parse_frame_args.len = n;
     Df1V.parse_frame_args.check = DF1_CHECK_BCC;
@@ -556,7 +556,7 @@ void test_capacity_refusals(void)
     TEST_ASSERT_EQUAL_size_t(4u, out_len);
 
     // A doubled DLE takes one octet of the destination, and not two octets.
-    static const uint8_t DLE_DATA[2] = {0x10, 0x10};
+    static const embed_u8 DLE_DATA[2] = {0x10, 0x10};
     Df1V.build_frame_args.buf = buf;
     Df1V.build_frame_args.cap = sizeof(buf);
     Df1V.build_frame_args.data = DLE_DATA;
@@ -565,7 +565,7 @@ void test_capacity_refusals(void)
     Df1.build_frame(df1_work);
     n = Df1V.n;
     TEST_ASSERT_EQUAL_size_t(9u, n); // 2 + 4 + 2 + 1
-    uint8_t two[2];
+    embed_u8 two[2];
     Df1V.parse_frame_args.buf = buf;
     Df1V.parse_frame_args.len = n;
     Df1V.parse_frame_args.check = DF1_CHECK_BCC;
@@ -575,7 +575,7 @@ void test_capacity_refusals(void)
     Df1.parse_frame(df1_work);
     TEST_ASSERT_TRUE(Df1V.ok);
     TEST_ASSERT_EQUAL_size_t(2u, out_len);
-    uint8_t one[1];
+    embed_u8 one[1];
     Df1V.parse_frame_args.buf = buf;
     Df1V.parse_frame_args.len = n;
     Df1V.parse_frame_args.check = DF1_CHECK_BCC;
@@ -607,7 +607,7 @@ void test_capacity_refusals(void)
     Df1V.build_frame_args.check = DF1_CHECK_CRC;
     Df1.build_frame(df1_work);
     TEST_ASSERT_EQUAL_size_t(0u, Df1V.n); // needs 10
-    Df1V.build_frame_args.buf = NULL;
+    Df1V.build_frame_args.buf = EMBED_NULL;
     Df1V.build_frame_args.cap = sizeof(buf);
     Df1V.build_frame_args.data = DATA;
     Df1V.build_frame_args.data_len = sizeof(DATA);
@@ -616,7 +616,7 @@ void test_capacity_refusals(void)
     TEST_ASSERT_EQUAL_size_t(0u, Df1V.n);
     Df1V.build_frame_args.buf = buf;
     Df1V.build_frame_args.cap = sizeof(buf);
-    Df1V.build_frame_args.data = NULL;
+    Df1V.build_frame_args.data = EMBED_NULL;
     Df1V.build_frame_args.data_len = 4;
     Df1V.build_frame_args.check = DF1_CHECK_BCC;
     Df1.build_frame(df1_work);
@@ -626,9 +626,9 @@ void test_capacity_refusals(void)
 // The out_len pointer is optional: a caller that only wants the check verified may omit it.
 void test_out_len_is_optional(void)
 {
-    static const uint8_t DATA[2] = {0x41, 0x42};
-    uint8_t buf[16];
-    uint8_t out[8];
+    static const embed_u8 DATA[2] = {0x41, 0x42};
+    embed_u8 buf[16];
+    embed_u8 out[8];
     Df1V.build_frame_args.buf = buf;
     Df1V.build_frame_args.cap = sizeof(buf);
     Df1V.build_frame_args.data = DATA;
@@ -641,7 +641,7 @@ void test_out_len_is_optional(void)
     Df1V.parse_frame_args.check = DF1_CHECK_CRC;
     Df1V.parse_frame_args.out = out;
     Df1V.parse_frame_args.out_cap = sizeof(out);
-    Df1V.parse_frame_args.out_len = NULL;
+    Df1V.parse_frame_args.out_len = EMBED_NULL;
     Df1.parse_frame(df1_work);
     TEST_ASSERT_TRUE(Df1V.ok);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, out, 2);

@@ -13,7 +13,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/modbus/modbus_master/modbus_master.h"
 
-static uint8_t modbus_master_work[16]; // the borrow an entry takes; ModbusMaster never reads it
+static embed_u8 modbus_master_work[16]; // the borrow an entry takes; ModbusMaster never reads it
 
 EMBED_BEGIN_DECLS
 
@@ -24,7 +24,7 @@ EMBED_BEGIN_DECLS
 // Send one request and take its reply into @p resp. A slave repeats the transaction id, the unit and the function of
 // the request. Thus a late reply to an earlier request is not the reply to this one, and the call refuses it. The
 // result is the length of the reply, the error of the transport, or SB_ERR_ARG.
-static int sb_modbus_exchange(protocore_sb_modbus_ctx *c, const uint8_t *req, embed_word req_len, uint8_t *resp,
+static int sb_modbus_exchange(protocore_sb_modbus_ctx *c, const embed_u8 *req, embed_word req_len, embed_u8 *resp,
                               embed_word cap)
 {
     const int pn = c->txn(c->io, req, req_len, resp, cap);
@@ -43,7 +43,7 @@ static int sb_modbus_exchange(protocore_sb_modbus_ctx *c, const uint8_t *req, em
 // Read @p n registers from @p first in one request, and put them into @p out. The single read and the block read use
 // it. The result is @p n or the error of the transport. It is PROTOCORE_SB_MODBUS_EXCEPTION for an exception reply. It
 // is SB_ERR_ARG for an argument or a reply that is not valid.
-static int sb_modbus_read_span(protocore_sb_modbus_ctx *c, uint32_t first, int32_t *out, embed_word n)
+static int sb_modbus_read_span(protocore_sb_modbus_ctx *c, embed_u32 first, embed_i32 *out, embed_word n)
 {
     // A register address has 16 bits, and one request reads 125 registers at most.
     if (n == 0 || n > 125 || first > 0xFFFFu || first + n > 0x10000u)
@@ -51,23 +51,23 @@ static int sb_modbus_read_span(protocore_sb_modbus_ctx *c, uint32_t first, int32
         return SB_ERR_ARG;
     }
 
-    uint8_t req[12];
-    const embed_word rn = ModbusMaster.build_read(modbus_master_work, (uint8_t)c->fc, c->txid++, c->unit,
-                                                  (uint16_t)first, (uint16_t)n, req, sizeof(req));
+    embed_u8 req[12];
+    const embed_word rn = ModbusMaster.build_read(modbus_master_work, (embed_u8)c->fc, c->txid++, c->unit,
+                                                  (embed_u16)first, (embed_u16)n, req, sizeof(req));
     if (rn == 0)
     {
         return SB_ERR_ARG;
     }
 
-    uint8_t resp[MODBUS_ADU_MAX];
+    embed_u8 resp[MODBUS_ADU_MAX];
     const int pn = sb_modbus_exchange(c, req, rn, resp, sizeof(resp));
     if (pn < 0)
     {
         return pn;
     }
 
-    uint16_t regs[125];
-    uint8_t ex = 0;
+    embed_u16 regs[125];
+    embed_u8 ex = 0;
     const int got = ModbusMaster.parse_response(modbus_master_work, resp, (embed_word)pn, regs, n, &ex);
     c->last_exception = ex;
     if (ex)
@@ -80,18 +80,18 @@ static int sb_modbus_read_span(protocore_sb_modbus_ctx *c, uint32_t first, int32
     }
     for (embed_word i = 0; i < n; i++)
     {
-        out[i] = (int32_t)regs[i];
+        out[i] = (embed_i32)regs[i];
     }
     return (int)n; // 125 at most
 }
 
-static int sb_modbus_read(void *vctx, uint32_t point, int32_t *value_out)
+static int sb_modbus_read(void *vctx, embed_u32 point, embed_i32 *value_out)
 {
     const int got = sb_modbus_read_span((protocore_sb_modbus_ctx *)vctx, point, value_out, 1);
     return got < 0 ? got : SB_OK;
 }
 
-static int sb_modbus_read_block(void *vctx, uint32_t first, int32_t *out, embed_word n)
+static int sb_modbus_read_block(void *vctx, embed_u32 first, embed_i32 *out, embed_word n)
 {
     return sb_modbus_read_span((protocore_sb_modbus_ctx *)vctx, first, out, n);
 }
@@ -99,16 +99,16 @@ static int sb_modbus_read_block(void *vctx, uint32_t first, int32_t *out, embed_
 // Send one write request and read its reply. The single write and the block write use it. The result is the count of
 // registers or the error of the transport. It is PROTOCORE_SB_MODBUS_EXCEPTION for an exception reply. It is
 // SB_ERR_ARG for a reply that is not valid.
-static int sb_modbus_write_txn(protocore_sb_modbus_ctx *c, const uint8_t *req, embed_word req_len)
+static int sb_modbus_write_txn(protocore_sb_modbus_ctx *c, const embed_u8 *req, embed_word req_len)
 {
-    uint8_t resp[MODBUS_ADU_MAX];
+    embed_u8 resp[MODBUS_ADU_MAX];
     const int pn = sb_modbus_exchange(c, req, req_len, resp, sizeof(resp));
     if (pn < 0)
     {
         return pn;
     }
-    uint8_t ex = 0;
-    const int w = ModbusMaster.parse_write_response(modbus_master_work, resp, (embed_word)pn, NULL, &ex);
+    embed_u8 ex = 0;
+    const int w = ModbusMaster.parse_write_response(modbus_master_work, resp, (embed_word)pn, EMBED_NULL, &ex);
     c->last_exception = ex;
     if (ex)
     {
@@ -123,21 +123,21 @@ static int sb_modbus_write_txn(protocore_sb_modbus_ctx *c, const uint8_t *req, e
     return w;
 }
 
-static int sb_modbus_write(void *vctx, uint32_t point, int32_t value)
+static int sb_modbus_write(void *vctx, embed_u32 point, embed_i32 value)
 {
     protocore_sb_modbus_ctx *c = (protocore_sb_modbus_ctx *)vctx;
     if (point > 0xFFFFu || value < 0 || value > 0xFFFF) // a Modbus register is a 16-bit address / value
     {
         return SB_ERR_ARG;
     }
-    uint8_t req[12]; // the length of each single write
-    const embed_word rn = ModbusMaster.build_write_single(modbus_master_work, c->txid++, c->unit, (uint16_t)point,
-                                                          (uint16_t)value, req, sizeof(req));
+    embed_u8 req[12]; // the length of each single write
+    const embed_word rn = ModbusMaster.build_write_single(modbus_master_work, c->txid++, c->unit, (embed_u16)point,
+                                                          (embed_u16)value, req, sizeof(req));
     const int w = sb_modbus_write_txn(c, req, rn);
     return w < 0 ? w : SB_OK;
 }
 
-static int sb_modbus_write_block(void *vctx, uint32_t first, const int32_t *in, embed_word n)
+static int sb_modbus_write_block(void *vctx, embed_u32 first, const embed_i32 *in, embed_word n)
 {
     protocore_sb_modbus_ctx *c = (protocore_sb_modbus_ctx *)vctx;
     // FC 0x10 writes 123 registers per request at most, and the addresses have 16 bits.
@@ -145,23 +145,23 @@ static int sb_modbus_write_block(void *vctx, uint32_t first, const int32_t *in, 
     {
         return SB_ERR_ARG;
     }
-    uint16_t vals[123];
+    embed_u16 vals[123];
     for (embed_word i = 0; i < n; i++)
     {
         if (in[i] < 0 || in[i] > 0xFFFF)
         {
             return SB_ERR_ARG;
         }
-        vals[i] = (uint16_t)in[i];
+        vals[i] = (embed_u16)in[i];
     }
-    uint8_t req[13 + 2 * 123]; // the length of the largest block write
-    const embed_word rn = ModbusMaster.build_write_multiple(modbus_master_work, c->txid++, c->unit, (uint16_t)first,
-                                                            vals, (uint16_t)n, req, sizeof(req));
+    embed_u8 req[13 + 2 * 123]; // the length of the largest block write
+    const embed_word rn = ModbusMaster.build_write_multiple(modbus_master_work, c->txid++, c->unit, (embed_u16)first,
+                                                            vals, (embed_u16)n, req, sizeof(req));
     return sb_modbus_write_txn(c, req, rn); // the count written, or a negative code
 }
 
 // Fill a caller-owned instance from the transport seam and the slave it addresses.
-void protocore_sb_modbus_init(const uint8_t *work)
+void protocore_sb_modbus_init(const embed_u8 *work)
 {
     (void)work;
     protocore_sb_modbus_ctx *c = SbModbusV.ctx;
@@ -185,7 +185,7 @@ void protocore_sb_modbus_init(const uint8_t *work)
 }
 
 // Bind the vtable the southbound registry dispatches through to one instance.
-void protocore_sb_modbus_driver(const uint8_t *work)
+void protocore_sb_modbus_driver(const embed_u8 *work)
 {
     (void)work;
     protocore_sb_modbus_ctx *c = SbModbusV.ctx;
@@ -200,9 +200,9 @@ void protocore_sb_modbus_driver(const uint8_t *work)
     embed_bool writable = (c->fc == MODBUS_FC_READ_HOLDING_REGS);
     drv_out->name = SbModbusV.name;
     drv_out->read = &sb_modbus_read;
-    drv_out->write = writable ? &sb_modbus_write : NULL;
+    drv_out->write = writable ? &sb_modbus_write : EMBED_NULL;
     drv_out->read_block = &sb_modbus_read_block;
-    drv_out->write_block = writable ? &sb_modbus_write_block : NULL;
+    drv_out->write_block = writable ? &sb_modbus_write_block : EMBED_NULL;
     drv_out->ctx = c;
     SbModbusV.i32 = SB_OK;
 }

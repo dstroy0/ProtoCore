@@ -50,17 +50,17 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define HAPPY_EYEBALLS_CTX(w)                                                                                          \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const HappyEyeballsCtx *)(const void *)((w) + HAPPY_EYEBALLS_OFF_CTX),                       \
+        const embed_u8 *: (const HappyEyeballsCtx *)(const void *)((w) + HAPPY_EYEBALLS_OFF_CTX),                      \
         default: (HappyEyeballsCtx *)(void *)((w) + HAPPY_EYEBALLS_OFF_CTX))
 
 // Effective family for interleave: an IPv4-mapped IPv6 address counts as IPv4.
-static embed_bool eff_is_v6(uint8_t *work)
+static embed_bool eff_is_v6(embed_u8 *work)
 {
     return HAPPY_EYEBALLS_CTX(work)->ip->family == PROTOCORE_IP_V6 &&
            !protocore_ip_is_v4_mapped(HAPPY_EYEBALLS_CTX(work)->ip);
 }
 
-static int scope_rank(uint8_t *work)
+static int scope_rank(embed_u8 *work)
 {
     IpV.args.ip = HAPPY_EYEBALLS_CTX(work)->ip;
     Ip.classify(work);
@@ -83,7 +83,7 @@ static int scope_rank(uint8_t *work)
 
 // The score of the address staged on the context. Scope dominates; within a scope a native IPv6
 // outranks IPv4 (RFC 6724 default policy).
-static int pref_of(uint8_t *work)
+static int pref_of(embed_u8 *work)
 {
     if (!HAPPY_EYEBALLS_CTX(work)->ip || HAPPY_EYEBALLS_CTX(work)->ip->family == PROTOCORE_IP_NONE)
     {
@@ -98,7 +98,7 @@ static int pref_of(uint8_t *work)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_HAPPY_EYEBALLS_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_HAPPY_EYEBALLS_BORROW persistent bytes
 } HappyEyeballsOwnCtx;
 static HappyEyeballsOwnCtx s_own;
 
@@ -107,17 +107,17 @@ PROTOCORE_POOL_STORAGE(happy_eyeballs_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROT
 LocusCarcerum(happy_eyeballs_span_site, MMGR_MINIMUM_SECURITY(happy_eyeballs_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_happy_eyeballs_span(void)
+embed_u8 *protocore_happy_eyeballs_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&happy_eyeballs_span_site.happy_eyeballs_span_cells,
-                                                             PROTOCORE_HAPPY_EYEBALLS_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&happy_eyeballs_span_site.happy_eyeballs_span_cells,
+                                                              PROTOCORE_HAPPY_EYEBALLS_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_happy_eyeballs_pref(uint8_t *work)
+void protocore_happy_eyeballs_pref(embed_u8 *work)
 {
     const protocore_ip *ip = HappyEyeballsV.pref_args.ip;
 
@@ -125,7 +125,7 @@ void protocore_happy_eyeballs_pref(uint8_t *work)
     HappyEyeballsV.n = pref_of(work);
 }
 
-void protocore_happy_eyeballs_order(uint8_t *work)
+void protocore_happy_eyeballs_order(embed_u8 *work)
 {
     protocore_ip *list = HappyEyeballsV.order_args.list;
     embed_word n = HappyEyeballsV.order_args.n;
@@ -212,14 +212,14 @@ void protocore_happy_eyeballs_order(uint8_t *work)
     }
 }
 
-void protocore_happy_eyeballs_attempt_due(const uint8_t *work)
+void protocore_happy_eyeballs_attempt_due(const embed_u8 *work)
 {
     (void)work;
-    uint32_t last_start_ms = HappyEyeballsV.attempt_due_args.last_start_ms;
-    uint32_t now_ms = HappyEyeballsV.attempt_due_args.now_ms;
-    uint32_t attempt_delay_ms = HappyEyeballsV.attempt_due_args.attempt_delay_ms;
+    embed_u32 last_start_ms = HappyEyeballsV.attempt_due_args.last_start_ms;
+    embed_u32 now_ms = HappyEyeballsV.attempt_due_args.now_ms;
+    embed_u32 attempt_delay_ms = HappyEyeballsV.attempt_due_args.attempt_delay_ms;
 
-    uint32_t elapsed = now_ms - last_start_ms; // wrap-safe modular subtraction
+    embed_u32 elapsed = now_ms - last_start_ms; // wrap-safe modular subtraction
     HappyEyeballsV.ok = elapsed >= attempt_delay_ms;
 }
 

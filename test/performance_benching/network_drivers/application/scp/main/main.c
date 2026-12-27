@@ -14,7 +14,7 @@
 #include "device_bench.h"
 #include "network_drivers/application/scp/scp/scp.h"
 
-static uint8_t scp_work[16]; // the borrow an entry takes; Scp never reads it
+static embed_u8 scp_work[16]; // the borrow an entry takes; Scp never reads it
 
 void dbench_run(void)
 {
@@ -24,8 +24,8 @@ void dbench_run(void)
     {
         DBENCH_BANNER("scp");
         volatile embed_word sink = 0;
-        uint32_t mode;
-        uint64_t size;
+        embed_u32 mode;
+        embed_u64 size;
         char name[64];
         DBENCH_OP("protocore_scp_parse_cline", 200000,
                   sink += Scp.parse_cline(scp_work, cline, sizeof(cline) - 1, &mode, &size, name, sizeof(name)));

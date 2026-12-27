@@ -35,9 +35,9 @@ void protocore_esp_sort(void *base, embed_word count, embed_word size, EspOrder 
  * @param negative EMBED_TRUE writes a minus sign first
  * @param out      room for 34 octets: a sign, 32 digits and the NUL
  * @param base     2 to 36. Each other base writes the empty text
- * @return         @p out, or NULL for a base out of the bounds
+ * @return         @p out, or EMBED_NULL for a base out of the bounds
  */
-char *protocore_esp_digits(uint32_t value, embed_bool negative, char *out, int base);
+char *protocore_esp_digits(embed_u32 value, embed_bool negative, char *out, int base);
 
 /** @brief The largest whole number that is not above @p value. A NaN and an infinity come back as they are. */
 double protocore_esp_floor(double value);

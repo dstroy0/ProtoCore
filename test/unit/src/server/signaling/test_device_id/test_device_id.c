@@ -22,12 +22,12 @@
 
 #include <unity.h>
 
-static uint8_t device_id_work[16]; // the borrow an entry takes; DeviceId never reads it
+static embed_u8 device_id_work[16]; // the borrow an entry takes; DeviceId never reads it
 
-EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t tw[4096]; // the borrow every namespace call in this suite runs out of
+EMBED_ALIGN(IDEMIP_ALIGN) static embed_u8 tw[4096]; // the borrow every namespace call in this suite runs out of
 
 // The SHA-1 digest of a whole message
-static void sha1_of(const uint8_t *msg, embed_word len, uint8_t *out)
+static void sha1_of(const embed_u8 *msg, embed_word len, embed_u8 *out)
 {
     sha1.begin(tw);
     sha1.take(tw, msg, len);
@@ -35,8 +35,8 @@ static void sha1_of(const uint8_t *msg, embed_word len, uint8_t *out)
 }
 
 // RFC 9562 Table 3: the DNS namespace ID, as its sixteen octets.
-static const uint8_t NS_DNS[16] = {0x6b, 0xa7, 0xb8, 0x10, 0x9d, 0xad, 0x11, 0xd1,
-                                   0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8};
+static const embed_u8 NS_DNS[16] = {0x6b, 0xa7, 0xb8, 0x10, 0x9d, 0xad, 0x11, 0xd1,
+                                    0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8};
 
 void setUp(void)
 {
@@ -49,17 +49,17 @@ static const char HEX[] = "0123456789abcdef";
 
 // RFC 9562 sec 5.5: hash the namespace octets followed by the name, keep the first 16 octets of the
 // digest, overwrite the version nibble with 5 and the variant bits with 0b10, then print 8-4-4-4-12.
-static void uuid5(const uint8_t ns[16], const char *name, embed_word name_len, char out[PROTOCORE_UUID_STR_LEN])
+static void uuid5(const embed_u8 ns[16], const char *name, embed_word name_len, char out[PROTOCORE_UUID_STR_LEN])
 {
-    uint8_t in[16 + 64];
+    embed_u8 in[16 + 64];
     TEST_ASSERT_TRUE(name_len <= sizeof(in) - 16u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in), .src = (ns), .bytes = (16));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in + 16), .src = (name), .bytes = (name_len));
 
-    uint8_t h[IDEMIP_SHA1_LEN];
+    embed_u8 h[IDEMIP_SHA1_LEN];
     sha1_of(in, 16 + name_len, h);
-    h[6] = (uint8_t)((h[6] & 0x0Fu) | 0x50u);
-    h[8] = (uint8_t)((h[8] & 0x3Fu) | 0x80u);
+    h[6] = (embed_u8)((h[6] & 0x0Fu) | 0x50u);
+    h[8] = (embed_u8)((h[8] & 0x3Fu) | 0x80u);
 
     static const int GROUP[5] = {4, 2, 2, 2, 6};
     int hi = 0;
@@ -81,16 +81,16 @@ static void uuid5(const uint8_t ns[16], const char *name, embed_word name_len, c
 }
 
 // The module's UUID for @p mac.
-static void uuid_of(const uint8_t mac[6], char out[PROTOCORE_UUID_STR_LEN])
+static void uuid_of(const embed_u8 mac[6], char out[PROTOCORE_UUID_STR_LEN])
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)('#'), .bytes = (PROTOCORE_UUID_STR_LEN));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)('#'), .bytes = (PROTOCORE_UUID_STR_LEN));
     DeviceIdV.args.mac = mac;
     DeviceIdV.args.out = out;
     DeviceId.from_mac(device_id_work);
 }
 
 // The twelve lowercase hex characters the module names a MAC by.
-static void mac_name(const uint8_t mac[6], char out[13])
+static void mac_name(const embed_u8 mac[6], char out[13])
 {
     for (int i = 0; i < 6; i++)
     {
@@ -104,12 +104,12 @@ static void mac_name(const uint8_t mac[6], char out[13])
 void test_rfc9562_published_uuidv5_vector(void)
 {
     // the published SHA-1, before the version and variant octets are overwritten
-    static const uint8_t WANT_SHA1[IDEMIP_SHA1_LEN] = {0x2e, 0xd6, 0x65, 0x7d, 0xe9, 0x27, 0x46, 0x8b, 0x55, 0xe1,
-                                                       0x26, 0x65, 0xa8, 0xae, 0xa6, 0xa2, 0x2d, 0xee, 0x3e, 0x35};
-    uint8_t in[16 + 15];
+    static const embed_u8 WANT_SHA1[IDEMIP_SHA1_LEN] = {0x2e, 0xd6, 0x65, 0x7d, 0xe9, 0x27, 0x46, 0x8b, 0x55, 0xe1,
+                                                        0x26, 0x65, 0xa8, 0xae, 0xa6, 0xa2, 0x2d, 0xee, 0x3e, 0x35};
+    embed_u8 in[16 + 15];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in), .src = (NS_DNS), .bytes = (16));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in + 16), .src = ("www.example.com"), .bytes = (15));
-    uint8_t got[IDEMIP_SHA1_LEN];
+    embed_u8 got[IDEMIP_SHA1_LEN];
     sha1_of(in, sizeof(in), got);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_SHA1, got, sizeof(WANT_SHA1));
 
@@ -121,7 +121,7 @@ void test_rfc9562_published_uuidv5_vector(void)
 // The module's UUID for a MAC is the UUIDv5 of that MAC's lowercase hex under the DNS namespace.
 void test_the_uuid_is_uuidv5_of_the_mac_hex(void)
 {
-    static const uint8_t MACS[4][6] = {
+    static const embed_u8 MACS[4][6] = {
         {0x24, 0x0a, 0xc4, 0x11, 0x22, 0x33},
         {0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
         {0xff, 0xff, 0xff, 0xff, 0xff, 0xff},
@@ -145,7 +145,7 @@ void test_the_version_and_variant_nibbles(void)
 {
     for (unsigned k = 0; k < 64u; k++)
     {
-        uint8_t mac[6] = {(uint8_t)k, (uint8_t)(k * 7u), (uint8_t)(k * 13u), 0x11, 0x22, 0x33};
+        embed_u8 mac[6] = {(embed_u8)k, (embed_u8)(k * 7u), (embed_u8)(k * 13u), 0x11, 0x22, 0x33};
         char out[PROTOCORE_UUID_STR_LEN];
         uuid_of(mac, out);
         TEST_ASSERT_EQUAL_CHAR_MESSAGE('5', out[14], out); // version 5
@@ -157,7 +157,7 @@ void test_the_version_and_variant_nibbles(void)
 // The text form is 8-4-4-4-12 lowercase hex with dashes, 36 characters plus the terminator.
 void test_the_text_form(void)
 {
-    static const uint8_t MAC[6] = {0x24, 0x0a, 0xc4, 0x11, 0x22, 0x33};
+    static const embed_u8 MAC[6] = {0x24, 0x0a, 0xc4, 0x11, 0x22, 0x33};
     char out[PROTOCORE_UUID_STR_LEN];
     uuid_of(MAC, out);
 
@@ -189,8 +189,8 @@ void test_the_text_form(void)
 // storage. Formatting a different one in between does not change it.
 void test_the_uuid_is_stable_for_a_mac(void)
 {
-    static const uint8_t A[6] = {0x24, 0x0a, 0xc4, 0x11, 0x22, 0x33};
-    static const uint8_t B[6] = {0x24, 0x0a, 0xc4, 0x11, 0x22, 0x34};
+    static const embed_u8 A[6] = {0x24, 0x0a, 0xc4, 0x11, 0x22, 0x33};
+    static const embed_u8 B[6] = {0x24, 0x0a, 0xc4, 0x11, 0x22, 0x34};
 
     char first[PROTOCORE_UUID_STR_LEN];
     char other[PROTOCORE_UUID_STR_LEN];
@@ -206,13 +206,13 @@ void test_the_uuid_is_stable_for_a_mac(void)
 // Every octet of the MAC reaches the name. Thus no two addresses that differ anywhere share a UUID.
 void test_every_mac_octet_changes_the_uuid(void)
 {
-    static const uint8_t BASE[6] = {0x24, 0x0a, 0xc4, 0x11, 0x22, 0x33};
+    static const embed_u8 BASE[6] = {0x24, 0x0a, 0xc4, 0x11, 0x22, 0x33};
     char base[PROTOCORE_UUID_STR_LEN];
     uuid_of(BASE, base);
 
     for (int i = 0; i < 6; i++)
     {
-        uint8_t mac[6];
+        embed_u8 mac[6];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (mac), .src = (BASE), .bytes = (sizeof(mac)));
         mac[i] ^= 0x01u;
         char out[PROTOCORE_UUID_STR_LEN];
@@ -223,7 +223,7 @@ void test_every_mac_octet_changes_the_uuid(void)
     }
 
     // and a single nibble is enough. Thus the hex name is not being truncated
-    uint8_t nib[6];
+    embed_u8 nib[6];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nib), .src = (BASE), .bytes = (sizeof(nib)));
     nib[5] ^= 0xF0u;
     char out[PROTOCORE_UUID_STR_LEN];
@@ -236,7 +236,7 @@ void test_every_mac_octet_changes_the_uuid(void)
 // yield a different UUID. This pins the case the module names an address in.
 void test_the_name_is_lowercase_hex(void)
 {
-    static const uint8_t MAC[6] = {0xab, 0xcd, 0xef, 0x01, 0x23, 0x45};
+    static const embed_u8 MAC[6] = {0xab, 0xcd, 0xef, 0x01, 0x23, 0x45};
     char lower[PROTOCORE_UUID_STR_LEN];
     char upper[PROTOCORE_UUID_STR_LEN];
     char got[PROTOCORE_UUID_STR_LEN];

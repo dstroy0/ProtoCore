@@ -36,7 +36,7 @@
 
 #include <unity.h>
 
-static uint8_t cclink_work[16]; // the borrow an entry takes; Cclink never reads it
+static embed_u8 cclink_work[16]; // the borrow an entry takes; Cclink never reads it
 
 void setUp(void)
 {
@@ -62,19 +62,19 @@ void tearDown(void)
 // ```
 void test_checksum_is_the_low_byte_of_the_sum(void)
 {
-    static const uint8_t WRAPS[3] = {0x01, 0x01, 0xFE};
+    static const embed_u8 WRAPS[3] = {0x01, 0x01, 0xFE};
     CclinkV.sum_args.bytes = WRAPS;
     CclinkV.sum_args.len = sizeof(WRAPS);
     Cclink.sum(cclink_work);
     TEST_ASSERT_EQUAL_HEX8(0x00u, CclinkV.value);
 
-    static const uint8_t PAIR[2] = {0xFF, 0x01};
+    static const embed_u8 PAIR[2] = {0xFF, 0x01};
     CclinkV.sum_args.bytes = PAIR;
     CclinkV.sum_args.len = sizeof(PAIR);
     Cclink.sum(cclink_work);
     TEST_ASSERT_EQUAL_HEX8(0x00u, CclinkV.value);
 
-    static const uint8_t TWO_MAX[2] = {0xFF, 0xFF};
+    static const embed_u8 TWO_MAX[2] = {0xFF, 0xFF};
     CclinkV.sum_args.bytes = TWO_MAX;
     CclinkV.sum_args.len = sizeof(TWO_MAX);
     Cclink.sum(cclink_work);
@@ -85,7 +85,7 @@ void test_checksum_is_the_low_byte_of_the_sum(void)
     Cclink.sum(cclink_work);
     TEST_ASSERT_EQUAL_HEX8(0x00u, CclinkV.value);
 
-    static const uint8_t BODY[8] = {0x05, 0x5A, 0xA5, 0x00, 0x34, 0x12, 0x78, 0x56};
+    static const embed_u8 BODY[8] = {0x05, 0x5A, 0xA5, 0x00, 0x34, 0x12, 0x78, 0x56};
     CclinkV.sum_args.bytes = BODY;
     CclinkV.sum_args.len = sizeof(BODY);
     Cclink.sum(cclink_work);
@@ -97,10 +97,10 @@ void test_checksum_is_the_low_byte_of_the_sum(void)
 // return value the header defines.
 void test_frame_is_the_arguments_in_order_plus_the_checksum(void)
 {
-    static const uint8_t BITS[2] = {0xA5, 0x00};
-    static const uint8_t WORDS[4] = {0x34, 0x12, 0x78, 0x56};
-    uint8_t buf[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xEE), .bytes = (sizeof(buf)));
+    static const embed_u8 BITS[2] = {0xA5, 0x00};
+    static const embed_u8 WORDS[4] = {0x34, 0x12, 0x78, 0x56};
+    embed_u8 buf[16];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xEE), .bytes = (sizeof(buf)));
 
     CclinkV.build_args.station = 5;
     CclinkV.build_args.command = CMD_A;
@@ -114,7 +114,7 @@ void test_frame_is_the_arguments_in_order_plus_the_checksum(void)
     embed_word n = CclinkV.n;
     TEST_ASSERT_EQUAL_size_t(2u + 2u + 4u + 1u, n);
 
-    static const uint8_t WANT[9] = {0x05, 0x5A, 0xA5, 0x00, 0x34, 0x12, 0x78, 0x56, 0x18};
+    static const embed_u8 WANT[9] = {0x05, 0x5A, 0xA5, 0x00, 0x34, 0x12, 0x78, 0x56, 0x18};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 9);
     TEST_ASSERT_EQUAL_HEX8(0xEEu, buf[9]);
 }
@@ -122,9 +122,9 @@ void test_frame_is_the_arguments_in_order_plus_the_checksum(void)
 // Round-trip identity: whatever goes in comes back out.
 void test_build_parse_round_trip(void)
 {
-    static const uint8_t BITS[2] = {0xA5, 0x5A};
-    static const uint8_t WORDS[4] = {0x34, 0x12, 0x78, 0x56};
-    uint8_t buf[16];
+    static const embed_u8 BITS[2] = {0xA5, 0x5A};
+    static const embed_u8 WORDS[4] = {0x34, 0x12, 0x78, 0x56};
+    embed_u8 buf[16];
     CclinkV.build_args.station = 63;
     CclinkV.build_args.command = CMD_B;
     CclinkV.build_args.bits = BITS;
@@ -169,15 +169,15 @@ void test_build_parse_round_trip(void)
 // so no value is special-cased and no unpublished constant is needed to state the property.
 void test_every_command_octet_survives_the_round_trip(void)
 {
-    uint8_t buf[8];
+    embed_u8 buf[8];
     CcLinkFrame f;
     for (unsigned cmd = 0; cmd < 256u; cmd++)
     {
         CclinkV.build_args.station = 1;
-        CclinkV.build_args.command = (uint8_t)cmd;
-        CclinkV.build_args.bits = NULL;
+        CclinkV.build_args.command = (embed_u8)cmd;
+        CclinkV.build_args.bits = EMBED_NULL;
         CclinkV.build_args.bit_len = 0;
-        CclinkV.build_args.words = NULL;
+        CclinkV.build_args.words = EMBED_NULL;
         CclinkV.build_args.word_len = 0;
         CclinkV.build_args.out = buf;
         CclinkV.build_args.cap = sizeof(buf);
@@ -189,7 +189,7 @@ void test_every_command_octet_survives_the_round_trip(void)
         CclinkV.parse_args.out = &f;
         Cclink.parse(cclink_work);
         TEST_ASSERT_TRUE(CclinkV.ok);
-        TEST_ASSERT_EQUAL_HEX8((uint8_t)cmd, f.command);
+        TEST_ASSERT_EQUAL_HEX8((embed_u8)cmd, f.command);
     }
 }
 
@@ -207,13 +207,13 @@ void test_command_macros_are_mutually_distinct(void)
 // never 0, and a change to the checksum octet itself makes it disagree with the unchanged body.
 void test_any_single_octet_change_fails_verification(void)
 {
-    static const uint8_t BITS[3] = {0x11, 0x22, 0x33};
-    uint8_t buf[16];
+    static const embed_u8 BITS[3] = {0x11, 0x22, 0x33};
+    embed_u8 buf[16];
     CclinkV.build_args.station = 7;
     CclinkV.build_args.command = CMD_A;
     CclinkV.build_args.bits = BITS;
     CclinkV.build_args.bit_len = sizeof(BITS);
-    CclinkV.build_args.words = NULL;
+    CclinkV.build_args.words = EMBED_NULL;
     CclinkV.build_args.word_len = 0;
     CclinkV.build_args.out = buf;
     CclinkV.build_args.cap = sizeof(buf);
@@ -230,7 +230,7 @@ void test_any_single_octet_change_fails_verification(void)
 
     for (embed_word i = 0; i < n; i++)
     {
-        uint8_t bad[16];
+        embed_u8 bad[16];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (n));
         bad[i] ^= 0x01;
         CclinkV.parse_args.frame = bad;
@@ -246,7 +246,7 @@ void test_any_single_octet_change_fails_verification(void)
 // is bit 7 of byte 1 (0x80). Clearing index 8 leaves 0x80 and byte 0 untouched.
 void test_bit_addressing_matches_the_documented_index_arithmetic(void)
 {
-    uint8_t bits[2] = {0xA5, 0x00};
+    embed_u8 bits[2] = {0xA5, 0x00};
     static const embed_bool WANT[8] = {EMBED_TRUE,  EMBED_FALSE, EMBED_TRUE,  EMBED_FALSE,
                                        EMBED_FALSE, EMBED_TRUE,  EMBED_FALSE, EMBED_TRUE};
     for (embed_word i = 0; i < 8; i++)
@@ -290,8 +290,8 @@ void test_bit_addressing_matches_the_documented_index_arithmetic(void)
 // index aliases another.
 void test_bit_accessors_round_trip_over_a_block(void)
 {
-    uint8_t bits[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bits), .val = (uint8_t)(0), .bytes = (sizeof(bits)));
+    embed_u8 bits[4];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bits), .val = (embed_u8)(0), .bytes = (sizeof(bits)));
     for (embed_word i = 0; i < 32; i++)
     {
         CclinkV.set_bit_args.bits = bits;
@@ -318,7 +318,7 @@ void test_bit_accessors_round_trip_over_a_block(void)
         CclinkV.set_bit_args.value = EMBED_FALSE;
         Cclink.set_bit(cclink_work);
     }
-    static const uint8_t ZERO[4] = {0, 0, 0, 0};
+    static const embed_u8 ZERO[4] = {0, 0, 0, 0};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(ZERO, bits, 4);
 }
 
@@ -334,7 +334,7 @@ void test_bit_accessors_round_trip_over_a_block(void)
 // not distinguish them and word 2 pins which octet carries the high bit.
 void test_word_accessor_is_little_endian(void)
 {
-    static const uint8_t WORDS[6] = {0x34, 0x12, 0xFF, 0xFF, 0x00, 0x80};
+    static const embed_u8 WORDS[6] = {0x34, 0x12, 0xFF, 0xFF, 0x00, 0x80};
     CclinkV.get_word_args.words = WORDS;
     CclinkV.get_word_args.word_len = sizeof(WORDS);
     CclinkV.get_word_args.index = 0;
@@ -356,7 +356,7 @@ void test_word_accessor_is_little_endian(void)
 // and a word that would straddle the end of a 3-byte block is out of range.
 void test_accessors_refuse_out_of_range(void)
 {
-    uint8_t bits[2] = {0xFF, 0xFF};
+    embed_u8 bits[2] = {0xFF, 0xFF};
     CclinkV.get_bit_args.bits = bits;
     CclinkV.get_bit_args.bit_len = 2;
     CclinkV.get_bit_args.index = 15;
@@ -372,7 +372,7 @@ void test_accessors_refuse_out_of_range(void)
     CclinkV.get_bit_args.index = 999;
     Cclink.get_bit(cclink_work);
     TEST_ASSERT_FALSE(CclinkV.ok);
-    CclinkV.get_bit_args.bits = NULL;
+    CclinkV.get_bit_args.bits = EMBED_NULL;
     CclinkV.get_bit_args.bit_len = 2;
     CclinkV.get_bit_args.index = 0;
     Cclink.get_bit(cclink_work);
@@ -385,13 +385,13 @@ void test_accessors_refuse_out_of_range(void)
     Cclink.set_bit(cclink_work);
     TEST_ASSERT_EQUAL_HEX8(0xFFu, bits[0]);
     TEST_ASSERT_EQUAL_HEX8(0xFFu, bits[1]);
-    CclinkV.set_bit_args.bits = NULL;
+    CclinkV.set_bit_args.bits = EMBED_NULL;
     CclinkV.set_bit_args.bit_len = 2;
     CclinkV.set_bit_args.index = 0;
     CclinkV.set_bit_args.value = EMBED_TRUE;
     Cclink.set_bit(cclink_work);
 
-    static const uint8_t WORDS[4] = {0x11, 0x22, 0x33, 0x44};
+    static const embed_u8 WORDS[4] = {0x11, 0x22, 0x33, 0x44};
     CclinkV.get_word_args.words = WORDS;
     CclinkV.get_word_args.word_len = 4;
     CclinkV.get_word_args.index = 1;
@@ -407,7 +407,7 @@ void test_accessors_refuse_out_of_range(void)
     CclinkV.get_word_args.index = 1;
     Cclink.get_word(cclink_work);
     TEST_ASSERT_EQUAL_HEX16(0u, CclinkV.u16);
-    CclinkV.get_word_args.words = NULL;
+    CclinkV.get_word_args.words = EMBED_NULL;
     CclinkV.get_word_args.word_len = 4;
     CclinkV.get_word_args.index = 0;
     Cclink.get_word(cclink_work);
@@ -419,14 +419,14 @@ void test_accessors_refuse_out_of_range(void)
 // and cap 11 fits exactly.
 void test_build_refusals(void)
 {
-    static const uint8_t DATA[4] = {1, 2, 3, 4};
-    uint8_t buf[16];
+    static const embed_u8 DATA[4] = {1, 2, 3, 4};
+    embed_u8 buf[16];
 
     CclinkV.build_args.station = 64;
     CclinkV.build_args.command = CMD_A;
-    CclinkV.build_args.bits = NULL;
+    CclinkV.build_args.bits = EMBED_NULL;
     CclinkV.build_args.bit_len = 0;
-    CclinkV.build_args.words = NULL;
+    CclinkV.build_args.words = EMBED_NULL;
     CclinkV.build_args.word_len = 0;
     CclinkV.build_args.out = buf;
     CclinkV.build_args.cap = sizeof(buf);
@@ -434,9 +434,9 @@ void test_build_refusals(void)
     TEST_ASSERT_EQUAL_size_t(0u, CclinkV.n);
     CclinkV.build_args.station = 255;
     CclinkV.build_args.command = CMD_A;
-    CclinkV.build_args.bits = NULL;
+    CclinkV.build_args.bits = EMBED_NULL;
     CclinkV.build_args.bit_len = 0;
-    CclinkV.build_args.words = NULL;
+    CclinkV.build_args.words = EMBED_NULL;
     CclinkV.build_args.word_len = 0;
     CclinkV.build_args.out = buf;
     CclinkV.build_args.cap = sizeof(buf);
@@ -444,9 +444,9 @@ void test_build_refusals(void)
     TEST_ASSERT_EQUAL_size_t(0u, CclinkV.n);
     CclinkV.build_args.station = 63;
     CclinkV.build_args.command = CMD_A;
-    CclinkV.build_args.bits = NULL;
+    CclinkV.build_args.bits = EMBED_NULL;
     CclinkV.build_args.bit_len = 0;
-    CclinkV.build_args.words = NULL;
+    CclinkV.build_args.words = EMBED_NULL;
     CclinkV.build_args.word_len = 0;
     CclinkV.build_args.out = buf;
     CclinkV.build_args.cap = sizeof(buf);
@@ -455,19 +455,19 @@ void test_build_refusals(void)
 
     CclinkV.build_args.station = 1;
     CclinkV.build_args.command = CMD_A;
-    CclinkV.build_args.bits = NULL;
+    CclinkV.build_args.bits = EMBED_NULL;
     CclinkV.build_args.bit_len = 0;
-    CclinkV.build_args.words = NULL;
+    CclinkV.build_args.words = EMBED_NULL;
     CclinkV.build_args.word_len = 0;
-    CclinkV.build_args.out = NULL;
+    CclinkV.build_args.out = EMBED_NULL;
     CclinkV.build_args.cap = sizeof(buf);
     Cclink.build(cclink_work);
     TEST_ASSERT_EQUAL_size_t(0u, CclinkV.n);
     CclinkV.build_args.station = 1;
     CclinkV.build_args.command = CMD_A;
-    CclinkV.build_args.bits = NULL;
+    CclinkV.build_args.bits = EMBED_NULL;
     CclinkV.build_args.bit_len = 3;
-    CclinkV.build_args.words = NULL;
+    CclinkV.build_args.words = EMBED_NULL;
     CclinkV.build_args.word_len = 0;
     CclinkV.build_args.out = buf;
     CclinkV.build_args.cap = sizeof(buf);
@@ -475,9 +475,9 @@ void test_build_refusals(void)
     TEST_ASSERT_EQUAL_size_t(0u, CclinkV.n);
     CclinkV.build_args.station = 1;
     CclinkV.build_args.command = CMD_A;
-    CclinkV.build_args.bits = NULL;
+    CclinkV.build_args.bits = EMBED_NULL;
     CclinkV.build_args.bit_len = 0;
-    CclinkV.build_args.words = NULL;
+    CclinkV.build_args.words = EMBED_NULL;
     CclinkV.build_args.word_len = 3;
     CclinkV.build_args.out = buf;
     CclinkV.build_args.cap = sizeof(buf);
@@ -510,12 +510,12 @@ void test_build_refusals(void)
 // a length of 0 with no payload pointer to dereference.
 void test_parse_refusals_and_the_empty_payload(void)
 {
-    uint8_t buf[8];
+    embed_u8 buf[8];
     CclinkV.build_args.station = 3;
     CclinkV.build_args.command = CMD_B;
-    CclinkV.build_args.bits = NULL;
+    CclinkV.build_args.bits = EMBED_NULL;
     CclinkV.build_args.bit_len = 0;
-    CclinkV.build_args.words = NULL;
+    CclinkV.build_args.words = EMBED_NULL;
     CclinkV.build_args.word_len = 0;
     CclinkV.build_args.out = buf;
     CclinkV.build_args.cap = sizeof(buf);
@@ -544,14 +544,14 @@ void test_parse_refusals_and_the_empty_payload(void)
     CclinkV.parse_args.out = &f;
     Cclink.parse(cclink_work);
     TEST_ASSERT_FALSE(CclinkV.ok);
-    CclinkV.parse_args.frame = NULL;
+    CclinkV.parse_args.frame = EMBED_NULL;
     CclinkV.parse_args.len = n;
     CclinkV.parse_args.out = &f;
     Cclink.parse(cclink_work);
     TEST_ASSERT_FALSE(CclinkV.ok);
     CclinkV.parse_args.frame = buf;
     CclinkV.parse_args.len = n;
-    CclinkV.parse_args.out = NULL;
+    CclinkV.parse_args.out = EMBED_NULL;
     Cclink.parse(cclink_work);
     TEST_ASSERT_FALSE(CclinkV.ok);
 }
@@ -560,12 +560,12 @@ void test_parse_refusals_and_the_empty_payload(void)
 // 2 + bit_len + word_len + 1 arithmetic in both cases.
 void test_bit_only_and_word_only_exchanges(void)
 {
-    static const uint8_t WORDS[4] = {0x01, 0x02, 0x03, 0x04};
-    uint8_t buf[16];
+    static const embed_u8 WORDS[4] = {0x01, 0x02, 0x03, 0x04};
+    embed_u8 buf[16];
 
     CclinkV.build_args.station = 2;
     CclinkV.build_args.command = CMD_A;
-    CclinkV.build_args.bits = NULL;
+    CclinkV.build_args.bits = EMBED_NULL;
     CclinkV.build_args.bit_len = 0;
     CclinkV.build_args.words = WORDS;
     CclinkV.build_args.word_len = sizeof(WORDS);
@@ -587,12 +587,12 @@ void test_bit_only_and_word_only_exchanges(void)
     Cclink.get_word(cclink_work);
     TEST_ASSERT_EQUAL_HEX16(0x0201u, CclinkV.u16);
 
-    static const uint8_t BITS[1] = {0x81};
+    static const embed_u8 BITS[1] = {0x81};
     CclinkV.build_args.station = 2;
     CclinkV.build_args.command = CMD_A;
     CclinkV.build_args.bits = BITS;
     CclinkV.build_args.bit_len = sizeof(BITS);
-    CclinkV.build_args.words = NULL;
+    CclinkV.build_args.words = EMBED_NULL;
     CclinkV.build_args.word_len = 0;
     CclinkV.build_args.out = buf;
     CclinkV.build_args.cap = sizeof(buf);

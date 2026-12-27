@@ -90,33 +90,33 @@ EMBED_ENUM_BYTE(Ad9238Channel, AD9238_CHAN_A = 0x01, AD9238_CHAN_B = 0x02, AD923
 /** @brief What build_instruction takes: read, reg_addr, nbytes, out2. */
 typedef struct
 {
-    embed_bool read;   ///< true for a read transaction, false for a write
-    uint16_t reg_addr; ///< 13-bit register address (Ad9238Reg or a raw value)
-    uint8_t nbytes; ///< number of data bytes to follow (1-4; encoded as W1:W0 = nbytes-1. Thus 4 means "streaming" ...
-    uint8_t *out2;  ///< receives the 2-byte instruction word
+    embed_bool read;    ///< true for a read transaction, false for a write
+    embed_u16 reg_addr; ///< 13-bit register address (Ad9238Reg or a raw value)
+    embed_u8 nbytes; ///< number of data bytes to follow (1-4; encoded as W1:W0 = nbytes-1. Thus 4 means "streaming" ...
+    embed_u8 *out2;  ///< receives the 2-byte instruction word
 } Ad9238BuildInstructionArgs;
 
 /** @brief What build_write takes: reg_addr, value, out, cap. */
 typedef struct
 {
-    uint16_t reg_addr;
-    uint8_t value;
-    uint8_t *out;
+    embed_u16 reg_addr;
+    embed_u8 value;
+    embed_u8 *out;
     embed_word cap;
 } Ad9238BuildWriteArgs;
 
 /** @brief What build_read takes: reg_addr, out, cap. */
 typedef struct
 {
-    uint16_t reg_addr;
-    uint8_t *out;
+    embed_u16 reg_addr;
+    embed_u8 *out;
     embed_word cap;
 } Ad9238BuildReadArgs;
 
 /** @brief What build_transfer takes: out, cap. */
 typedef struct
 {
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } Ad9238BuildTransferArgs;
 
@@ -175,18 +175,18 @@ extern Ad9238Vars Ad9238V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_instruction)(const uint8_t *work);
-    void (*const build_write)(const uint8_t *work);
-    void (*const build_read)(const uint8_t *work);
-    void (*const build_transfer)(const uint8_t *work);
+    void (*const build_instruction)(const embed_u8 *work);
+    void (*const build_write)(const embed_u8 *work);
+    void (*const build_read)(const embed_u8 *work);
+    void (*const build_transfer)(const embed_u8 *work);
 } Ad9238Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Ad9238V, or a region of the borrow at a fixed offset.
-void protocore_ad9238_build_instruction(const uint8_t *work);
-void protocore_ad9238_build_write(const uint8_t *work);
-void protocore_ad9238_build_read(const uint8_t *work);
-void protocore_ad9238_build_transfer(const uint8_t *work);
+void protocore_ad9238_build_instruction(const embed_u8 *work);
+void protocore_ad9238_build_write(const embed_u8 *work);
+void protocore_ad9238_build_read(const embed_u8 *work);
+void protocore_ad9238_build_transfer(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Ad9238.build_instruction(work)` resolves to a

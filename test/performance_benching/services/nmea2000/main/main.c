@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the NMEA 2000 codec (services/timing_position/nmea2000): the marine
@@ -27,22 +27,22 @@
 void dbench_run(void)
 {
     // A single-frame (<=8 octet) NMEA 2000 payload, a PDU2 PGN (from test_single_frame).
-    static const uint8_t single_payload[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    static const embed_u8 single_payload[8] = {1, 2, 3, 4, 5, 6, 7, 8};
 
     // A 20-octet Fast Packet message spanning 3 frames (from test_fastpacket_roundtrip).
-    static uint8_t fp_msg[20];
+    static embed_u8 fp_msg[20];
     for (int i = 0; i < 20; i++)
     {
-        fp_msg[i] = (uint8_t)(0x40 + i);
+        fp_msg[i] = (embed_u8)(0x40 + i);
     }
-    const uint32_t fp_pgn = 0x01F801; // e.g. position rapid update, a Fast Packet PGN
-    const uint8_t fp_sa = 0x15;
-    const uint8_t fp_seq = 3;
+    const embed_u32 fp_pgn = 0x01F801; // e.g. position rapid update, a Fast Packet PGN
+    const embed_u8 fp_sa = 0x15;
+    const embed_u8 fp_seq = 3;
 
     // Pre-build the 3 Fast Packet frames once so the feed/reassembly bench times only reassembly.
-    const uint8_t fp_frames = protocore_n2k_fastpacket_num_frames(sizeof(fp_msg)); // 3
+    const embed_u8 fp_frames = protocore_n2k_fastpacket_num_frames(sizeof(fp_msg)); // 3
     static CanFrame fp_built[3];
-    for (uint8_t i = 0; i < fp_frames; i++)
+    for (embed_u8 i = 0; i < fp_frames; i++)
     {
         protocore_n2k_fastpacket_build_frame(&fp_built[i], fp_seq, i, 6, fp_pgn, fp_sa, 0xFF, fp_msg, sizeof(fp_msg));
     }
@@ -51,7 +51,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("nmea2000");
 
-        volatile uint32_t sink = 0;
+        volatile embed_u32 sink = 0;
         CanFrame out;
         N2kFastPacketRx rx;
 
@@ -65,9 +65,9 @@ void dbench_run(void)
         DBENCH_OP(
             "protocore_n2k_fastpacket_feed x3 (reassy)", 20000, do {
                 protocore_n2k_fastpacket_reset(&rx);
-                for (uint8_t _f = 0; _f < fp_frames; _f++)
+                for (embed_u8 _f = 0; _f < fp_frames; _f++)
                 {
-                    sink += (uint32_t)protocore_n2k_fastpacket_feed(&rx, &fp_built[_f]);
+                    sink += (embed_u32)protocore_n2k_fastpacket_feed(&rx, &fp_built[_f]);
                 }
             } while (0));
 

@@ -9,14 +9,14 @@
 #include "device_bench.h"
 #include "network_drivers/application/sftp/sftp/sftp.h"
 
-static uint8_t sftp_work[16]; // the borrow an entry takes; Sftp never reads it
+static embed_u8 sftp_work[16]; // the borrow an entry takes; Sftp never reads it
 
 void dbench_run(void)
 {
     // A representative PROTOCORE_SSH_FXP_OPEN-ish payload: id(u32) + filename(string) + pflags(u32).
-    static const uint8_t payload[] = {0x00, 0x00, 0x00, 0x2A, // id = 42
-                                      0x00, 0x00, 0x00, 0x08, // string len = 8
-                                      '/',  'l',  'o',  'g',  '.', 't', 'x', 't', 0x00, 0x00, 0x00, 0x01}; // pflags
+    static const embed_u8 payload[] = {0x00, 0x00, 0x00, 0x2A, // id = 42
+                                       0x00, 0x00, 0x00, 0x08, // string len = 8
+                                       '/',  'l',  'o',  'g',  '.', 't', 'x', 't', 0x00, 0x00, 0x00, 0x01}; // pflags
 
     for (;;)
     {
@@ -30,16 +30,16 @@ void dbench_run(void)
             Sftp.rd_init(sftp_work);
             SftpV.rd_u32_args.r = &r;
             Sftp.rd_u32(sftp_work);
-            uint32_t id = SftpV.u32;
-            const uint8_t *nm;
-            uint32_t nl;
+            embed_u32 id = SftpV.u32;
+            const embed_u8 *nm;
+            embed_u32 nl;
             SftpV.rd_string_args.r = &r;
             SftpV.rd_string_args.out = &nm;
             SftpV.rd_string_args.out_len = &nl;
             Sftp.rd_string(sftp_work);
             sink += id + nl;
         });
-        static uint8_t out[64];
+        static embed_u8 out[64];
         DBENCH_OP("protocore_sftp writer (u32+string+finish)", 200000, {
             SftpWriter w;
             SftpV.wr_init_args.w = &w;

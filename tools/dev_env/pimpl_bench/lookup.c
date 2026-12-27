@@ -22,11 +22,11 @@
 typedef struct
 {
     void *pcb;
-    uint8_t pad[24]; // keep the stride realistic; the real entry is not just a pointer
+    embed_u8 pad[24]; // keep the stride realistic; the real entry is not just a pointer
 } Slot;
 
 static Slot pool[SLOTS];
-static uint32_t freemask;
+static embed_u32 freemask;
 
 static double now_ns(void)
 {
@@ -69,7 +69,7 @@ static void row(int live, const char *kind, double scan, double mask, double pla
     protocore_console_write(PROTOCORE_CONSOLE_OUT, line, at);
 }
 
-static inline uint32_t slot_all(unsigned n)
+static inline embed_u32 slot_all(unsigned n)
 {
     return (n >= 32u) ? 0xFFFFFFFFu : ((1u << n) - 1u);
 }
@@ -88,7 +88,7 @@ __attribute__((noinline)) static int scan_lookup(const void *pcb)
 
 __attribute__((noinline)) static int mask_lookup(const void *pcb)
 {
-    uint32_t m = ~__atomic_load_n(&freemask, __ATOMIC_ACQUIRE) & slot_all(SLOTS);
+    embed_u32 m = ~__atomic_load_n(&freemask, __ATOMIC_ACQUIRE) & slot_all(SLOTS);
     while (m != 0u)
     {
         int i = __builtin_ctz(m);
@@ -102,9 +102,9 @@ __attribute__((noinline)) static int mask_lookup(const void *pcb)
 }
 
 // Same walk without the atomic load, to price the acquire separately.
-__attribute__((noinline)) static int mask_lookup_plain(const void *pcb, uint32_t occupied)
+__attribute__((noinline)) static int mask_lookup_plain(const void *pcb, embed_u32 occupied)
 {
-    uint32_t m = occupied;
+    embed_u32 m = occupied;
     while (m != 0u)
     {
         int i = __builtin_ctz(m);
@@ -119,11 +119,11 @@ __attribute__((noinline)) static int mask_lookup_plain(const void *pcb, uint32_t
 
 static void occupy(int live)
 {
-    uint32_t f = slot_all(SLOTS);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pool), .val = (uint8_t)(0), .bytes = (sizeof(pool)));
+    embed_u32 f = slot_all(SLOTS);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pool), .val = (embed_u8)(0), .bytes = (sizeof(pool)));
     for (int i = 0; i < live; i++)
     {
-        pool[i].pcb = (void *)(uintptr_t)(0x1000 + i);
+        pool[i].pcb = (void *)(embed_address)(0x1000 + i);
         f &= ~(1u << i); // not free
     }
     __atomic_store_n(&freemask, f, __ATOMIC_RELEASE);
@@ -150,7 +150,7 @@ static double timeit(int (*fn)(const void *), const void *target)
     return best / ITERS;
 }
 
-static double timeit_plain(const void *target, uint32_t occupied)
+static double timeit_plain(const void *target, embed_u32 occupied)
 {
     double best = 1e30;
     volatile int sink = 0;
@@ -175,22 +175,22 @@ int main(void)
 {
     const int levels[] = {SLOTS, SLOTS / 2, 1};
     protocore_console_put(PROTOCORE_CONSOLE_OUT,
-                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("slots=") - 1u), "slots="},
+                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("slots=") - 1u), "slots="},
                                                MMGR_I64,
-                                               {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                               {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
                                                MMGR_END},
-                          (const mmgr_fval[]){MMGR_VI64((int64_t)(SLOTS))}, 1u);
+                          (const mmgr_fval[]){MMGR_VI64((embed_i64)(SLOTS))}, 1u);
     static const char head[] = "live   case  | scan ns    mask ns    mask-noat  | winner\n";
     protocore_console_write(PROTOCORE_CONSOLE_OUT, head, sizeof(head) - 1u);
     for (unsigned L = 0; L < sizeof(levels) / sizeof(levels[0]); L++)
     {
         int live = levels[L] > 0 ? levels[L] : 1;
         occupy(live);
-        uint32_t occupied = ~__atomic_load_n(&freemask, __ATOMIC_ACQUIRE) & slot_all(SLOTS);
+        embed_u32 occupied = ~__atomic_load_n(&freemask, __ATOMIC_ACQUIRE) & slot_all(SLOTS);
 
         // hit: the LAST live entry. Thus both do their full work before they answer
-        const void *hit = (const void *)(uintptr_t)(0x1000 + live - 1);
-        const void *miss = (const void *)(uintptr_t)0xDEAD;
+        const void *hit = (const void *)(embed_address)(0x1000 + live - 1);
+        const void *miss = (const void *)(embed_address)0xDEAD;
 
         double s_hit = timeit(scan_lookup, hit), m_hit = timeit(mask_lookup, hit);
         double p_hit = timeit_plain(hit, occupied);

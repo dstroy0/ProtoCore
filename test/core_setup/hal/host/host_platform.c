@@ -26,7 +26,7 @@
 typedef struct
 {
 #if PROTOCORE_HAS_VENDOR_MAC
-    uint8_t mac[6];
+    embed_u8 mac[6];
     int mac_ok;
 #endif
 #if PROTOCORE_HAS_VENDOR_HEAP_INFO
@@ -38,37 +38,37 @@ typedef struct
 #endif
 #if PROTOCORE_HAS_VENDOR_PM
     int brownout;
-    int16_t die_temp_c;
-    uint16_t cpu_mhz;
+    embed_i16 die_temp_c;
+    embed_u16 cpu_mhz;
 #endif
 #if PROTOCORE_HAS_VENDOR_BT
     int bt_released;
 #endif
 #if PROTOCORE_HAS_VENDOR_OTA
-    uint8_t img_state;
+    embed_u8 img_state;
     int img_committed;
     int img_rolled_back;
     int ota_open;            ///< an image write is open
-    uint32_t ota_bytes;      ///< bytes the open write took
+    embed_u32 ota_bytes;     ///< bytes the open write took
     int ota_ended;           ///< the last write closed and asked to boot the image
     int ota_fail_next_write; ///< a test sets it, and the next write fails
 #endif
 #if PROTOCORE_HAS_VENDOR_COREDUMP
-    uint8_t crash[PROTOCORE_HOST_CRASHDUMP_CAP];
-    uint32_t crash_len;
-    uint32_t crash_pc;
-    uint32_t crash_addr;
+    embed_u8 crash[PROTOCORE_HOST_CRASHDUMP_CAP];
+    embed_u32 crash_len;
+    embed_u32 crash_pc;
+    embed_u32 crash_addr;
     char crash_task[PROTOCORE_PLATFORM_CRASH_TASK_MAX];
-    uint32_t crash_frame_pc[PROTOCORE_PLATFORM_CRASH_FRAMES];
-    uint32_t crash_frames;
+    embed_u32 crash_frame_pc[PROTOCORE_PLATFORM_CRASH_FRAMES];
+    embed_u32 crash_frames;
     int crash_has_summary;
 #endif
 #if PROTOCORE_HAS_VENDOR_CAN
     protocore_can_frame can[PROTOCORE_HOST_CAN_DEPTH];
-    uint32_t can_head;
-    uint32_t can_tail;
+    embed_u32 can_head;
+    embed_u32 can_tail;
     int can_open;
-    uint32_t can_bitrate;
+    embed_u32 can_bitrate;
 #endif
     int nonempty; ///< every group above can be compiled out; C forbids an empty struct
 } HostPlatformCtx;
@@ -80,7 +80,7 @@ void protocore_host_platform_reset(void)
     HostPlatformCtx empty = {0};
     s_hp = empty;
 #if PROTOCORE_HAS_VENDOR_PM
-    s_hp.die_temp_c = INT16_MIN; // no sensor stated yet, which is what a part without one reports
+    s_hp.die_temp_c = (-32767 - 1); // no sensor stated yet, which is what a part without one reports
 #endif
 #if PROTOCORE_HAS_VENDOR_OTA
     s_hp.img_state = PROTOCORE_PLATFORM_IMG_UNDEFINED;
@@ -90,7 +90,7 @@ void protocore_host_platform_reset(void)
 // --- what a test states ----------------------------------------------------
 
 #if PROTOCORE_HAS_VENDOR_MAC
-void protocore_host_set_mac(const uint8_t mac[6])
+void protocore_host_set_mac(const embed_u8 mac[6])
 {
     for (int i = 0; i < 6; i++)
     {
@@ -121,19 +121,19 @@ void protocore_host_set_brownout(int on)
     s_hp.brownout = on;
 }
 
-void protocore_host_set_die_temp_c(int16_t c)
+void protocore_host_set_die_temp_c(embed_i16 c)
 {
     s_hp.die_temp_c = c;
 }
 
-void protocore_host_set_cpu_mhz(uint16_t mhz)
+void protocore_host_set_cpu_mhz(embed_u16 mhz)
 {
     s_hp.cpu_mhz = mhz;
 }
 #endif
 
 #if PROTOCORE_HAS_VENDOR_OTA
-void protocore_host_set_img_state(uint8_t state)
+void protocore_host_set_img_state(embed_u8 state)
 {
     s_hp.img_state = state;
 }
@@ -148,7 +148,7 @@ int protocore_host_img_rolled_back(void)
     return s_hp.img_rolled_back;
 }
 
-uint32_t protocore_host_ota_bytes(void)
+embed_u32 protocore_host_ota_bytes(void)
 {
     return s_hp.ota_bytes;
 }
@@ -172,20 +172,20 @@ int protocore_host_bt_released(void)
 #endif
 
 #if PROTOCORE_HAS_VENDOR_COREDUMP
-void protocore_host_set_crashdump(const uint8_t *image, uint32_t len)
+void protocore_host_set_crashdump(const embed_u8 *image, embed_u32 len)
 {
     s_hp.crash_len = len > PROTOCORE_HOST_CRASHDUMP_CAP ? PROTOCORE_HOST_CRASHDUMP_CAP : len;
-    for (uint32_t i = 0; i < s_hp.crash_len; i++)
+    for (embed_u32 i = 0; i < s_hp.crash_len; i++)
     {
         s_hp.crash[i] = image[i];
     }
 }
 
-void protocore_host_set_crash_summary(uint32_t pc, uint32_t addr, const char *task)
+void protocore_host_set_crash_summary(embed_u32 pc, embed_u32 addr, const char *task)
 {
     s_hp.crash_pc = pc;
     s_hp.crash_addr = addr;
-    uint32_t i = 0;
+    embed_u32 i = 0;
     while (task && task[i] != '\0' && i + 1 < PROTOCORE_PLATFORM_CRASH_TASK_MAX)
     {
         s_hp.crash_task[i] = task[i];
@@ -195,10 +195,10 @@ void protocore_host_set_crash_summary(uint32_t pc, uint32_t addr, const char *ta
     s_hp.crash_has_summary = 1;
 }
 
-void protocore_host_set_crash_frames(const uint32_t *pc, uint32_t count)
+void protocore_host_set_crash_frames(const embed_u32 *pc, embed_u32 count)
 {
     s_hp.crash_frames = count > PROTOCORE_PLATFORM_CRASH_FRAMES ? PROTOCORE_PLATFORM_CRASH_FRAMES : count;
-    for (uint32_t i = 0; i < s_hp.crash_frames; i++)
+    for (embed_u32 i = 0; i < s_hp.crash_frames; i++)
     {
         s_hp.crash_frame_pc[i] = pc[i];
     }
@@ -208,7 +208,7 @@ void protocore_host_set_crash_frames(const uint32_t *pc, uint32_t count)
 #if PROTOCORE_HAS_VENDOR_CAN
 void protocore_host_can_push(const protocore_can_frame *f)
 {
-    uint32_t next = (s_hp.can_head + 1u) % PROTOCORE_HOST_CAN_DEPTH;
+    embed_u32 next = (s_hp.can_head + 1u) % PROTOCORE_HOST_CAN_DEPTH;
     if (next == s_hp.can_tail)
     {
         return; // full: a dropped frame is what the driver queue does too
@@ -217,7 +217,7 @@ void protocore_host_can_push(const protocore_can_frame *f)
     s_hp.can_head = next;
 }
 
-uint32_t protocore_host_can_bitrate(void)
+embed_u32 protocore_host_can_bitrate(void)
 {
     return s_hp.can_bitrate;
 }
@@ -226,7 +226,7 @@ uint32_t protocore_host_can_bitrate(void)
 // --- the seams -------------------------------------------------------------
 
 #if PROTOCORE_HAS_VENDOR_MAC
-int protocore_platform_mac_read(uint8_t mac[6])
+int protocore_platform_mac_read(embed_u8 mac[6])
 {
     if (!s_hp.mac_ok)
     {
@@ -273,19 +273,19 @@ int protocore_platform_reset_was_brownout(void)
     return s_hp.brownout;
 }
 
-int16_t protocore_platform_die_temp_c(void)
+embed_i16 protocore_platform_die_temp_c(void)
 {
     return s_hp.die_temp_c;
 }
 
-uint16_t protocore_platform_cpu_mhz(void)
+embed_u16 protocore_platform_cpu_mhz(void)
 {
     return s_hp.cpu_mhz;
 }
 
-int protocore_platform_set_cpu_mhz(uint32_t mhz)
+int protocore_platform_set_cpu_mhz(embed_u32 mhz)
 {
-    s_hp.cpu_mhz = (uint16_t)mhz;
+    s_hp.cpu_mhz = (embed_u16)mhz;
     return 1;
 }
 #endif
@@ -303,7 +303,7 @@ int protocore_platform_bt_release(void)
 #endif
 
 #if PROTOCORE_HAS_VENDOR_OTA
-uint8_t protocore_platform_img_state(void)
+embed_u8 protocore_platform_img_state(void)
 {
     return s_hp.img_state;
 }
@@ -322,7 +322,7 @@ int protocore_platform_ota_begin(void)
     return 1;
 }
 
-int protocore_platform_ota_write(const uint8_t *data, embed_word len)
+int protocore_platform_ota_write(const embed_u8 *data, embed_word len)
 {
     (void)data;
     if (!s_hp.ota_open || s_hp.ota_fail_next_write)
@@ -331,7 +331,7 @@ int protocore_platform_ota_write(const uint8_t *data, embed_word len)
         return 0;
     }
     // Explicit cast narrows the length, which one HTTP body chunk holds far below 4 GB
-    s_hp.ota_bytes += (uint32_t)len;
+    s_hp.ota_bytes += (embed_u32)len;
     return 1;
 }
 
@@ -355,7 +355,7 @@ void protocore_platform_img_rollback(void)
     s_hp.img_state = PROTOCORE_PLATFORM_IMG_INVALID;
 }
 
-uint8_t protocore_platform_partition_walk(protocore_platform_partition *out, uint8_t max)
+embed_u8 protocore_platform_partition_walk(protocore_platform_partition *out, embed_u8 max)
 {
     // The host has no flash and no partition table. Thus the walk reports none and not inventing
     // entries a caller would then serve as though they described real storage.
@@ -366,18 +366,18 @@ uint8_t protocore_platform_partition_walk(protocore_platform_partition *out, uin
 #endif
 
 #if PROTOCORE_HAS_VENDOR_COREDUMP
-uint32_t protocore_platform_crashdump_size(void)
+embed_u32 protocore_platform_crashdump_size(void)
 {
     return s_hp.crash_len;
 }
 
-int protocore_platform_crashdump_read(uint32_t offset, uint8_t *buf, uint32_t len)
+int protocore_platform_crashdump_read(embed_u32 offset, embed_u8 *buf, embed_u32 len)
 {
     if (offset > s_hp.crash_len || len > s_hp.crash_len - offset)
     {
         return 0;
     }
-    for (uint32_t i = 0; i < len; i++)
+    for (embed_u32 i = 0; i < len; i++)
     {
         buf[i] = s_hp.crash[offset + i];
     }
@@ -400,24 +400,24 @@ int protocore_platform_crashdump_summary(protocore_crash_summary *out)
     out->pc = s_hp.crash_pc;
     out->fault_addr = s_hp.crash_addr;
     out->has_fault_addr = 1;
-    uint32_t i = 0;
+    embed_u32 i = 0;
     while (i + 1 < PROTOCORE_PLATFORM_CRASH_TASK_MAX && s_hp.crash_task[i] != '\0')
     {
         out->task[i] = s_hp.crash_task[i];
         i++;
     }
     out->task[i] = '\0';
-    for (uint32_t f = 0; f < s_hp.crash_frames; f++)
+    for (embed_u32 f = 0; f < s_hp.crash_frames; f++)
     {
         out->frame_pc[f] = s_hp.crash_frame_pc[f];
     }
-    out->frame_count = (uint8_t)s_hp.crash_frames;
+    out->frame_count = (embed_u8)s_hp.crash_frames;
     return 1;
 }
 #endif
 
 #if PROTOCORE_HAS_VENDOR_CAN
-int protocore_platform_can_open(int tx_pin, int rx_pin, uint32_t bitrate)
+int protocore_platform_can_open(int tx_pin, int rx_pin, embed_u32 bitrate)
 {
     (void)tx_pin;
     (void)rx_pin;

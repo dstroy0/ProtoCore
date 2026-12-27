@@ -16,7 +16,7 @@
 
 #include <unity.h>
 
-static uint8_t fins_work[16]; // the borrow an entry takes; Fins never reads it
+static embed_u8 fins_work[16]; // the borrow an entry takes; Fins never reads it
 
 void setUp(void)
 {
@@ -31,7 +31,7 @@ void tearDown(void)
 static FinsHeader master_header(void)
 {
     FinsHeader h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
     h.icf = FINS_ICF_COMMAND;
     h.rsv = 0x00;
     h.gct = 0x02;
@@ -53,7 +53,7 @@ void test_published_header_constants(void)
     // ICF bit 6 selects command(0) / response(1); bit 7 requests gateway use.
     TEST_ASSERT_EQUAL_HEX8(0x80u, FINS_ICF_COMMAND);
     TEST_ASSERT_EQUAL_HEX8(0xC0u, FINS_ICF_RESPONSE);
-    TEST_ASSERT_EQUAL_HEX8(0x40u, (uint8_t)(FINS_ICF_RESPONSE ^ FINS_ICF_COMMAND));
+    TEST_ASSERT_EQUAL_HEX8(0x40u, (embed_u8)(FINS_ICF_RESPONSE ^ FINS_ICF_COMMAND));
     // ICF bit 0 set means that the command needs no response.
     TEST_ASSERT_EQUAL_HEX8(0x01u, FINS_ICF_NO_RESPONSE);
 
@@ -63,8 +63,8 @@ void test_published_header_constants(void)
     TEST_ASSERT_EQUAL_HEX8(0x04u, FINS_MRC_OPERATING_MODE);
     TEST_ASSERT_EQUAL_HEX8(0x01u, FINS_SRC_RUN);
     TEST_ASSERT_EQUAL_HEX8(0x02u, FINS_SRC_STOP);
-    TEST_ASSERT_EQUAL_HEX8(0x02u, (uint8_t)FINS_RUN_MODE_MONITOR);
-    TEST_ASSERT_EQUAL_HEX8(0x04u, (uint8_t)FINS_RUN_MODE_RUN);
+    TEST_ASSERT_EQUAL_HEX8(0x02u, (embed_u8)FINS_RUN_MODE_MONITOR);
+    TEST_ASSERT_EQUAL_HEX8(0x04u, (embed_u8)FINS_RUN_MODE_RUN);
 }
 
 // MEMORY AREA READ of 10 words from D100:
@@ -79,13 +79,13 @@ void test_published_header_constants(void)
 // ```
 void test_memory_area_read_octets(void)
 {
-    static const uint8_t WANT[18] = {
+    static const embed_u8 WANT[18] = {
         0x80, 0x00, 0x02, 0x00, 0x01, 0x00, 0x00, 0x02, 0x00, 0x00, // routing header
         0x01, 0x01,                                                 // MRC, SRC
         0x82, 0x00, 0x64, 0x00, 0x00, 0x0A,                         // area, address, bit, count
     };
     FinsHeader h = master_header();
-    uint8_t buf[32];
+    embed_u8 buf[32];
     FinsV.build_memory_area_read_args.buf = buf;
     FinsV.build_memory_area_read_args.cap = sizeof(buf);
     FinsV.build_memory_area_read_args.h = &h;
@@ -103,15 +103,15 @@ void test_memory_area_read_octets(void)
 // big-endian octets per word item. Writing 0x1234 and 0x5678 to D100 is a count of 2 and 4 octets.
 void test_memory_area_write_octets(void)
 {
-    static const uint8_t DATA[4] = {0x12, 0x34, 0x56, 0x78};
-    static const uint8_t WANT[22] = {
+    static const embed_u8 DATA[4] = {0x12, 0x34, 0x56, 0x78};
+    static const embed_u8 WANT[22] = {
         0x80, 0x00, 0x02, 0x00, 0x01, 0x00, 0x00, 0x02, 0x00, 0x00, //
         0x01, 0x02,                                                 // MRC/SRC = 0102
         0x82, 0x00, 0x64, 0x00, 0x00, 0x02,                         // DM word, D100, bit 0, 2 items
         0x12, 0x34, 0x56, 0x78,                                     // the two words
     };
     FinsHeader h = master_header();
-    uint8_t buf[32];
+    embed_u8 buf[32];
     FinsV.build_memory_area_write_args.buf = buf;
     FinsV.build_memory_area_write_args.cap = sizeof(buf);
     FinsV.build_memory_area_write_args.h = &h;
@@ -132,7 +132,7 @@ void test_memory_area_write_octets(void)
 void test_operating_mode_commands(void)
 {
     FinsHeader h = master_header();
-    uint8_t buf[32];
+    embed_u8 buf[32];
 
     FinsV.build_run_args.buf = buf;
     FinsV.build_run_args.cap = sizeof(buf);
@@ -140,7 +140,7 @@ void test_operating_mode_commands(void)
     FinsV.build_run_args.mode = FINS_RUN_MODE_RUN;
     Fins.build_run(fins_work);
     TEST_ASSERT_EQUAL_size_t(15u, FinsV.n);
-    static const uint8_t RUN[5] = {0x04, 0x01, 0xFF, 0xFF, 0x04};
+    static const embed_u8 RUN[5] = {0x04, 0x01, 0xFF, 0xFF, 0x04};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(RUN, buf + FINS_HEADER_SIZE, sizeof(RUN));
 
     FinsV.build_run_args.buf = buf;
@@ -156,7 +156,7 @@ void test_operating_mode_commands(void)
     FinsV.build_stop_args.h = &h;
     Fins.build_stop(fins_work);
     TEST_ASSERT_EQUAL_size_t(12u, FinsV.n);
-    static const uint8_t STOP[2] = {0x04, 0x02};
+    static const embed_u8 STOP[2] = {0x04, 0x02};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(STOP, buf + FINS_HEADER_SIZE, sizeof(STOP));
 }
 
@@ -177,8 +177,8 @@ void test_header_round_trip(void)
     h.sa2 = 0x08;
     h.sid = 0x09;
 
-    static const uint8_t PARAMS[3] = {0xAA, 0xBB, 0xCC};
-    uint8_t buf[32];
+    static const embed_u8 PARAMS[3] = {0xAA, 0xBB, 0xCC};
+    embed_u8 buf[32];
     FinsV.build_command_args.buf = buf;
     FinsV.build_command_args.cap = sizeof(buf);
     FinsV.build_command_args.h = &h;
@@ -191,7 +191,7 @@ void test_header_round_trip(void)
     TEST_ASSERT_EQUAL_size_t(15u, n);
 
     FinsCommand c;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (uint8_t)(0), .bytes = (sizeof(c)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (embed_u8)(0), .bytes = (sizeof(c)));
     FinsV.parse_command_args.buf = buf;
     FinsV.parse_command_args.len = n;
     FinsV.parse_command_args.out = &c;
@@ -218,14 +218,14 @@ void test_header_round_trip(void)
 // verbatim and not folded into a single flag.
 void test_response_end_code(void)
 {
-    static const uint8_t OK[16] = {
+    static const embed_u8 OK[16] = {
         0xC0, 0x00, 0x02, 0x00, 0x02, 0x00, 0x00, 0x01, 0x00, 0x00, // response header, source/destination swapped
         0x01, 0x01,                                                 // echoed MRC/SRC
         0x00, 0x00,                                                 // MRES/SRES: normal completion
         0x12, 0x34,                                                 // one DM word
     };
     FinsResponse r;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (uint8_t)(0), .bytes = (sizeof(r)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (embed_u8)(0), .bytes = (sizeof(r)));
     FinsV.parse_response_args.buf = OK;
     FinsV.parse_response_args.len = sizeof(OK);
     FinsV.parse_response_args.out = &r;
@@ -240,7 +240,7 @@ void test_response_end_code(void)
     TEST_ASSERT_EQUAL_HEX8(0x12u, r.data[0]);
     TEST_ASSERT_EQUAL_HEX8(0x34u, r.data[1]);
 
-    uint8_t err[14];
+    embed_u8 err[14];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (err), .src = (OK), .bytes = (sizeof(err)));
     err[12] = 0x11;
     err[13] = 0x01; // a non-zero end code, surfaced as its two octets
@@ -259,8 +259,8 @@ void test_response_end_code(void)
 // past it.
 void test_parsers_refuse_short_frames(void)
 {
-    uint8_t buf[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
+    embed_u8 buf[32];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (sizeof(buf)));
 
     FinsCommand c;
     FinsV.parse_command_args.buf = buf;
@@ -274,14 +274,14 @@ void test_parsers_refuse_short_frames(void)
     Fins.parse_command(fins_work);
     TEST_ASSERT_TRUE(FinsV.ok);
     TEST_ASSERT_EQUAL_size_t(0u, c.params_len);
-    FinsV.parse_command_args.buf = NULL;
+    FinsV.parse_command_args.buf = EMBED_NULL;
     FinsV.parse_command_args.len = 12;
     FinsV.parse_command_args.out = &c;
     Fins.parse_command(fins_work);
     TEST_ASSERT_FALSE(FinsV.ok);
     FinsV.parse_command_args.buf = buf;
     FinsV.parse_command_args.len = 12;
-    FinsV.parse_command_args.out = NULL;
+    FinsV.parse_command_args.out = EMBED_NULL;
     Fins.parse_command(fins_work);
     TEST_ASSERT_FALSE(FinsV.ok);
 
@@ -297,14 +297,14 @@ void test_parsers_refuse_short_frames(void)
     Fins.parse_response(fins_work);
     TEST_ASSERT_TRUE(FinsV.ok);
     TEST_ASSERT_EQUAL_size_t(0u, r.data_len);
-    FinsV.parse_response_args.buf = NULL;
+    FinsV.parse_response_args.buf = EMBED_NULL;
     FinsV.parse_response_args.len = 14;
     FinsV.parse_response_args.out = &r;
     Fins.parse_response(fins_work);
     TEST_ASSERT_FALSE(FinsV.ok);
     FinsV.parse_response_args.buf = buf;
     FinsV.parse_response_args.len = 14;
-    FinsV.parse_response_args.out = NULL;
+    FinsV.parse_response_args.out = EMBED_NULL;
     Fins.parse_response(fins_work);
     TEST_ASSERT_FALSE(FinsV.ok);
 }
@@ -313,8 +313,8 @@ void test_parsers_refuse_short_frames(void)
 void test_builders_refuse_a_short_buffer(void)
 {
     FinsHeader h = master_header();
-    uint8_t buf[32];
-    static const uint8_t DATA[4] = {0x12, 0x34, 0x56, 0x78};
+    embed_u8 buf[32];
+    static const embed_u8 DATA[4] = {0x12, 0x34, 0x56, 0x78};
 
     FinsV.build_memory_area_read_args.buf = buf;
     FinsV.build_memory_area_read_args.cap = 17;
@@ -354,7 +354,7 @@ void test_builders_refuse_a_short_buffer(void)
     FinsV.build_memory_area_write_args.address = 100;
     FinsV.build_memory_area_write_args.bit = 0;
     FinsV.build_memory_area_write_args.count = 2;
-    FinsV.build_memory_area_write_args.data = NULL;
+    FinsV.build_memory_area_write_args.data = EMBED_NULL;
     FinsV.build_memory_area_write_args.data_len = 4;
     Fins.build_memory_area_write(fins_work);
     TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);
@@ -380,7 +380,7 @@ void test_builders_refuse_a_short_buffer(void)
     FinsV.build_memory_area_write_args.address = 100;
     FinsV.build_memory_area_write_args.bit = 0;
     FinsV.build_memory_area_write_args.count = 0;
-    FinsV.build_memory_area_write_args.data = NULL;
+    FinsV.build_memory_area_write_args.data = EMBED_NULL;
     FinsV.build_memory_area_write_args.data_len = 0;
     Fins.build_memory_area_write(fins_work);
     TEST_ASSERT_EQUAL_size_t(18u, FinsV.n);
@@ -396,21 +396,21 @@ void test_builders_refuse_a_short_buffer(void)
     FinsV.build_run_args.mode = FINS_RUN_MODE_RUN;
     Fins.build_run(fins_work);
     TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);
-    FinsV.build_command_args.buf = NULL;
+    FinsV.build_command_args.buf = EMBED_NULL;
     FinsV.build_command_args.cap = sizeof(buf);
     FinsV.build_command_args.h = &h;
     FinsV.build_command_args.mrc = 1;
     FinsV.build_command_args.src = 1;
-    FinsV.build_command_args.params = NULL;
+    FinsV.build_command_args.params = EMBED_NULL;
     FinsV.build_command_args.params_len = 0;
     Fins.build_command(fins_work);
     TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);
     FinsV.build_command_args.buf = buf;
     FinsV.build_command_args.cap = sizeof(buf);
-    FinsV.build_command_args.h = NULL;
+    FinsV.build_command_args.h = EMBED_NULL;
     FinsV.build_command_args.mrc = 1;
     FinsV.build_command_args.src = 1;
-    FinsV.build_command_args.params = NULL;
+    FinsV.build_command_args.params = EMBED_NULL;
     FinsV.build_command_args.params_len = 0;
     Fins.build_command(fins_work);
     TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);
@@ -419,7 +419,7 @@ void test_builders_refuse_a_short_buffer(void)
     FinsV.build_command_args.h = &h;
     FinsV.build_command_args.mrc = 1;
     FinsV.build_command_args.src = 1;
-    FinsV.build_command_args.params = NULL;
+    FinsV.build_command_args.params = EMBED_NULL;
     FinsV.build_command_args.params_len = 3;
     Fins.build_command(fins_work);
     TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);

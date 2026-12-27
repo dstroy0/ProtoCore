@@ -15,7 +15,7 @@ The instrument channel is on a **dynamic** port. Thus you first ask the portmapp
 embed_word n = protocore_vxi11_build_getport(req, sizeof(req), 1,
                                    PROTOCORE_VXI11_CORE_PROG, PROTOCORE_VXI11_CORE_VERS, PROTOCORE_RPC_PROTO_TCP);
 // ...send, read the reply...
-uint32_t core_port;
+embed_u32 core_port;
 protocore_vxi11_parse_getport_resp(resp, resp_len, &core_port);
 ```
 
@@ -25,7 +25,7 @@ record mark:
 ```cpp
 protocore_vxi11_build_create_link(req, sizeof(req), 2, clientId, /*lock=*/false, 0, "inst0");   // -> lid
 protocore_vxi11_build_device_write(req, sizeof(req), 3, lid, 10000, 0, PROTOCORE_VXI11_FLAG_END,
-                             (const uint8_t *)"*IDN?\n", 6);
+                             (const embed_u8 *)"*IDN?\n", 6);
 protocore_vxi11_build_device_read (req, sizeof(req), 4, lid, 1024, 10000, 0, 0, 0);             // -> data
 protocore_vxi11_build_destroy_link(req, sizeof(req), 5, lid);
 ```

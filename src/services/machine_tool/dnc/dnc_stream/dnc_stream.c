@@ -19,7 +19,7 @@ EMBED_BEGIN_DECLS
 // Drain the reverse-channel bytes into the flow state, without a wait. Give false on a recv error.
 static embed_bool flow_drain(DncFlow *flow, DncRecvFn recv, void *ctx)
 {
-    uint8_t tmp[16];
+    embed_u8 tmp[16];
     int r = recv(ctx, tmp, sizeof(tmp));
     if (r < 0)
     {
@@ -33,13 +33,13 @@ static embed_bool flow_drain(DncFlow *flow, DncRecvFn recv, void *ctx)
 }
 
 // Send @p n bytes after the XOFF check: update flow, and while paused poll recv for the XON.
-static embed_bool emit(DncFlow *flow, DncSendFn send, DncRecvFn recv, void *ctx, const uint8_t *data, embed_word n)
+static embed_bool emit(DncFlow *flow, DncSendFn send, DncRecvFn recv, void *ctx, const embed_u8 *data, embed_word n)
 {
     if (!flow_drain(flow, recv, ctx))
     {
         return EMBED_FALSE;
     }
-    uint32_t polls = 0;
+    embed_u32 polls = 0;
     while (!protocore_dnc_flow_can_send(flow))
     {
         if (++polls > PROTOCORE_DNC_XOFF_MAX_POLLS)
@@ -55,13 +55,13 @@ static embed_bool emit(DncFlow *flow, DncSendFn send, DncRecvFn recv, void *ctx,
 }
 
 // Emit @p count NUL runout bytes (the leader or the trailer) in chunks, under flow control.
-static embed_bool emit_runout(DncFlow *flow, DncSendFn send, DncRecvFn recv, void *ctx, uint16_t count)
+static embed_bool emit_runout(DncFlow *flow, DncSendFn send, DncRecvFn recv, void *ctx, embed_u16 count)
 {
-    uint8_t zeros[32];
+    embed_u8 zeros[32];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = zeros, .val = 0, .bytes = sizeof(zeros));
     while (count)
     {
-        uint16_t chunk = count < sizeof(zeros) ? count : (uint16_t)sizeof(zeros);
+        embed_u16 chunk = count < sizeof(zeros) ? count : (embed_u16)sizeof(zeros);
         if (!emit(flow, send, recv, ctx, zeros, chunk))
         {
             return EMBED_FALSE;
@@ -81,7 +81,7 @@ DncStreamResult dnc_stream(const DncCfg *cfg, const char *program, embed_word pr
 
     DncFlow flow;
     protocore_dnc_flow_init(&flow);
-    uint8_t buf[PROTOCORE_DNC_LINE_MAX + 8];
+    embed_u8 buf[PROTOCORE_DNC_LINE_MAX + 8];
 
     // leader runout
     if (cfg->leader_len && !emit_runout(&flow, send, recv, ctx, cfg->leader_len))

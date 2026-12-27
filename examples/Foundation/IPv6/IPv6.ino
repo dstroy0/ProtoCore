@@ -18,7 +18,7 @@
 #include "shared/ip/ip.h"
 #include "network_drivers/physical/physical/physical.h"
 
-static uint8_t ip_work[16]; // the borrow an entry takes; Ip never reads it
+static embed_u8 ip_work[16]; // the borrow an entry takes; Ip never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -43,7 +43,7 @@ static const char *scope_name(protocore_ip_scope s)
     }
 }
 
-void handle_root(uint8_t slot_id, HttpReq *)
+void handle_root(embed_u8 slot_id, HttpReq *)
 {
     protocore_ip v6;
     char buf[160];
@@ -57,11 +57,11 @@ void handle_root(uint8_t slot_id, HttpReq *)
         IpV.args.cap = sizeof(addr);
         Ip.format(ip_work);
         Ip.classify(ip_work);
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Served over IPv6. My global address is [") - 1u), "Served over IPv6. My global address is ["}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("] (") - 1u), "] ("}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(").") - 1u), ")."}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(addr)), MMGR_VSTR((const char *)(scope_name(IpV.scope)))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 2u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("Served over IPv6. My global address is [") - 1u), "Served over IPv6. My global address is ["}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("] (") - 1u), "] ("}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(").") - 1u), ")."}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(addr)), MMGR_VSTR((const char *)(scope_name(IpV.scope)))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 2u); }());
     }
     else
     {
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Served over IPv4 (no global IPv6 address yet).") - 1u), "Served over IPv4 (no global IPv6 address yet)."}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = nullptr, .nvals = 0u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("Served over IPv4 (no global IPv6 address yet).") - 1u), "Served over IPv4 (no global IPv6 address yet)."}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = nullptr, .nvals = 0u); }());
     }
     send_text(slot_id, 200, "text/plain", buf);
 }
@@ -113,7 +113,7 @@ void setup()
 
     on_http("/", HTTP_GET, handle_root);
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

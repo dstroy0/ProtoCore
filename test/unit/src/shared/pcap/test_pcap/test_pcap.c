@@ -17,7 +17,7 @@
 
 #include <unity.h>
 
-static uint8_t pcap_work[16]; // the borrow an entry takes; Pcap never reads it
+static embed_u8 pcap_work[16]; // the borrow an entry takes; Pcap never reads it
 
 void setUp(void)
 {
@@ -27,18 +27,18 @@ void tearDown(void)
 }
 
 // Read a little-endian field back out of the buffer, the way a savefile reader would.
-static uint32_t le32(const uint8_t *p)
+static embed_u32 le32(const embed_u8 *p)
 {
-    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+    return (embed_u32)p[0] | ((embed_u32)p[1] << 8) | ((embed_u32)p[2] << 16) | ((embed_u32)p[3] << 24);
 }
-static uint16_t le16(const uint8_t *p)
+static embed_u16 le16(const embed_u8 *p)
 {
-    return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
+    return (embed_u16)((embed_u16)p[0] | ((embed_u16)p[1] << 8));
 }
 
 void test_global_header_is_24_octets(void)
 {
-    uint8_t out[PROTOCORE_PCAP_GLOBAL_HDR_LEN];
+    embed_u8 out[PROTOCORE_PCAP_GLOBAL_HDR_LEN];
     PcapV.args.out = out;
     PcapV.args.cap = sizeof(out);
     PcapV.args.linktype = PROTOCORE_DLT_ETHERNET;
@@ -50,26 +50,26 @@ void test_global_header_is_24_octets(void)
 // Field by field, at the offsets the format fixes.
 void test_global_header_fields(void)
 {
-    uint8_t out[PROTOCORE_PCAP_GLOBAL_HDR_LEN];
+    embed_u8 out[PROTOCORE_PCAP_GLOBAL_HDR_LEN];
     PcapV.args.out = out;
     PcapV.args.cap = sizeof(out);
     PcapV.args.linktype = PROTOCORE_DLT_IEEE802_11;
     Pcap.global_header(pcap_work);
 
-    TEST_ASSERT_EQUAL_HEX32(0xa1b2c3d4u, le32(out + 0)); // usec timestamps, little-endian
-    TEST_ASSERT_EQUAL_UINT16(2u, le16(out + 4));         // version major
-    TEST_ASSERT_EQUAL_UINT16(4u, le16(out + 6));         // version minor
-    TEST_ASSERT_EQUAL_INT32(0, (int32_t)le32(out + 8));  // thiszone: GMT
-    TEST_ASSERT_EQUAL_UINT32(0u, le32(out + 12));        // sigfigs
-    TEST_ASSERT_EQUAL_UINT32(65535u, le32(out + 16));    // snaplen
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_DLT_IEEE802_11, le32(out + 20));
+    TEST_ASSERT_EQUAL_HEX32(0xa1b2c3d4u, le32(out + 0));  // usec timestamps, little-endian
+    TEST_ASSERT_EQUAL_UINT16(2u, le16(out + 4));          // version major
+    TEST_ASSERT_EQUAL_UINT16(4u, le16(out + 6));          // version minor
+    TEST_ASSERT_EQUAL_INT32(0, (embed_i32)le32(out + 8)); // thiszone: GMT
+    TEST_ASSERT_EQUAL_UINT32(0u, le32(out + 12));         // sigfigs
+    TEST_ASSERT_EQUAL_UINT32(65535u, le32(out + 16));     // snaplen
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)PROTOCORE_DLT_IEEE802_11, le32(out + 20));
 }
 
 // The magic must be written as octets D4 C3 B2 A1 in file order. A reader that sees A1 B2 C3 D4
 // concludes the file is the other endianness and byte-swaps every field it reads after it.
 void test_magic_octet_order_declares_little_endian(void)
 {
-    uint8_t out[PROTOCORE_PCAP_GLOBAL_HDR_LEN];
+    embed_u8 out[PROTOCORE_PCAP_GLOBAL_HDR_LEN];
     PcapV.args.out = out;
     PcapV.args.cap = sizeof(out);
     PcapV.args.linktype = PROTOCORE_DLT_RAW;
@@ -84,13 +84,13 @@ void test_magic_octet_order_declares_little_endian(void)
 // module names has to reach the file unchanged.
 void test_linktype_reaches_the_file(void)
 {
-    static const uint32_t DLT[] = {
+    static const embed_u32 DLT[] = {
         PROTOCORE_DLT_ETHERNET,           PROTOCORE_DLT_IEEE802_11,       PROTOCORE_DLT_CAN_SOCKETCAN,
         PROTOCORE_DLT_IEEE802_15_4_NOFCS, PROTOCORE_DLT_IEEE802_15_4_TAP, PROTOCORE_DLT_RAW,
     };
     for (embed_word i = 0; i < sizeof(DLT) / sizeof(DLT[0]); i++)
     {
-        uint8_t out[PROTOCORE_PCAP_GLOBAL_HDR_LEN];
+        embed_u8 out[PROTOCORE_PCAP_GLOBAL_HDR_LEN];
         PcapV.args.out = out;
         PcapV.args.cap = sizeof(out);
         PcapV.args.linktype = DLT[i];
@@ -101,7 +101,7 @@ void test_linktype_reaches_the_file(void)
 
 void test_record_header_is_16_octets(void)
 {
-    uint8_t out[PROTOCORE_PCAP_REC_HDR_LEN];
+    embed_u8 out[PROTOCORE_PCAP_REC_HDR_LEN];
     PcapV.args.out = out;
     PcapV.args.cap = sizeof(out);
     PcapV.rec.ts_sec = 1u;
@@ -117,7 +117,7 @@ void test_record_header_is_16_octets(void)
 // length stores caplen octets but reports the original size, and a dissector reads both.
 void test_record_header_fields(void)
 {
-    uint8_t out[PROTOCORE_PCAP_REC_HDR_LEN];
+    embed_u8 out[PROTOCORE_PCAP_REC_HDR_LEN];
     PcapV.args.out = out;
     PcapV.args.cap = sizeof(out);
     PcapV.rec.ts_sec = 0x5A5A5A5Au;
@@ -136,8 +136,8 @@ void test_record_header_fields(void)
 // never reaches a file a reader would then reject wholesale.
 void test_short_buffers_write_nothing(void)
 {
-    uint8_t small[PROTOCORE_PCAP_GLOBAL_HDR_LEN - 1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)(0xEE), .bytes = (sizeof(small)));
+    embed_u8 small[PROTOCORE_PCAP_GLOBAL_HDR_LEN - 1];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)(0xEE), .bytes = (sizeof(small)));
     PcapV.args.out = small;
     PcapV.args.cap = sizeof(small);
     PcapV.args.linktype = PROTOCORE_DLT_ETHERNET;
@@ -145,8 +145,8 @@ void test_short_buffers_write_nothing(void)
     TEST_ASSERT_EQUAL_UINT(0u, PcapV.n);
     TEST_ASSERT_EQUAL_HEX8(0xEEu, small[0]);
 
-    uint8_t rsmall[PROTOCORE_PCAP_REC_HDR_LEN - 1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (rsmall), .val = (uint8_t)(0xEE), .bytes = (sizeof(rsmall)));
+    embed_u8 rsmall[PROTOCORE_PCAP_REC_HDR_LEN - 1];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (rsmall), .val = (embed_u8)(0xEE), .bytes = (sizeof(rsmall)));
     PcapV.args.out = rsmall;
     PcapV.args.cap = sizeof(rsmall);
     PcapV.rec.ts_sec = 1u;

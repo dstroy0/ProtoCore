@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for services/web_terminal. NOTE: web_terminal is a thin *server
@@ -22,10 +22,10 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("web_terminal");
-        volatile uint32_t sink = 0;
+        volatile embed_u32 sink = 0;
         char line[64];
         DBENCH_OP("web terminal line (frame build)", 200000, {
-            sink += (uint32_t)EMBED_CALL(
+            sink += (embed_u32)EMBED_CALL(
                 numer.build, NumerosCfg, .out = line, .cap = sizeof(line), .spec = BENCH_LINE,
                 .vals = (const mmgr_fval[]){MMGR_VU32(214u), MMGR_VU32(48u), MMGR_VU32(131072u)}, .nvals = 3);
         });

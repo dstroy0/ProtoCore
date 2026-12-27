@@ -38,18 +38,18 @@ EMBED_BEGIN_DECLS
 /** @brief Where a header is written, and the link type the file declares. */
 typedef struct
 {
-    uint8_t *out;      ///< where the header lands
-    embed_word cap;    ///< how much room it has
-    uint32_t linktype; ///< the DLT_* link type of the frames that follow
+    embed_u8 *out;      ///< where the header lands
+    embed_word cap;     ///< how much room it has
+    embed_u32 linktype; ///< the DLT_* link type of the frames that follow
 } PcapArgs;
 
 /** @brief What one captured frame's record header states. */
 typedef struct
 {
-    uint32_t ts_sec;  ///< capture time, whole seconds
-    uint32_t ts_usec; ///< and microseconds within that second
-    uint32_t caplen;  ///< octets actually stored
-    uint32_t origlen; ///< octets the frame had on the wire
+    embed_u32 ts_sec;  ///< capture time, whole seconds
+    embed_u32 ts_usec; ///< and microseconds within that second
+    embed_u32 caplen;  ///< octets actually stored
+    embed_u32 origlen; ///< octets the frame had on the wire
 } PcapRecArgs;
 
 /**
@@ -81,14 +81,14 @@ extern PcapVars PcapV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const global_header)(const uint8_t *work);
-    void (*const record_header)(const uint8_t *work);
+    void (*const global_header)(const embed_u8 *work);
+    void (*const record_header)(const embed_u8 *work);
 } PcapNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in PcapV, or a region of the borrow at a fixed offset.
-void protocore_pcap_global_header(const uint8_t *work);
-void protocore_pcap_record_header(const uint8_t *work);
+void protocore_pcap_global_header(const embed_u8 *work);
+void protocore_pcap_record_header(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Pcap.global_header(work)` resolves to a named

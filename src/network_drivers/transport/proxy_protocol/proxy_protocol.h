@@ -43,18 +43,18 @@ EMBED_BEGIN_DECLS
 /** @brief The decoded proxied connection endpoints (IPv4, host byte order). */
 typedef struct
 {
-    uint8_t version;     ///< 1 or 2
+    embed_u8 version;    ///< 1 or 2
     embed_bool has_addr; ///< true when the parse decoded TCP/IPv4 addresses
-    uint32_t src_addr;   ///< real client IPv4 (host order)
-    uint32_t dst_addr;   ///< proxied destination IPv4
-    uint16_t src_port;
-    uint16_t dst_port;
+    embed_u32 src_addr;  ///< real client IPv4 (host order)
+    embed_u32 dst_addr;  ///< proxied destination IPv4
+    embed_u16 src_port;
+    embed_u16 dst_port;
 } ProxyInfo;
 
 /** @brief What parse takes: buf, len, out, consumed. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     ProxyInfo *out;
     embed_word *consumed; ///< receives the header length so the caller can skip it before the stream
@@ -65,21 +65,21 @@ typedef struct
 {
     char *buf;
     embed_word cap;
-    uint32_t src_addr;
-    uint32_t dst_addr;
-    uint16_t src_port;
-    uint16_t dst_port;
+    embed_u32 src_addr;
+    embed_u32 dst_addr;
+    embed_u16 src_port;
+    embed_u16 dst_port;
 } ProxyProtocolV1BuildArgs;
 
 /** @brief What v2_build takes: buf, cap, src_addr, dst_addr, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint32_t src_addr;
-    uint32_t dst_addr;
-    uint16_t src_port;
-    uint16_t dst_port;
+    embed_u32 src_addr;
+    embed_u32 dst_addr;
+    embed_u16 src_port;
+    embed_u16 dst_port;
 } ProxyProtocolV2BuildArgs;
 
 /**
@@ -135,16 +135,16 @@ extern ProxyProtocolVars ProxyProtocolV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const parse)(const uint8_t *work);
-    void (*const v1_build)(const uint8_t *work);
-    void (*const v2_build)(const uint8_t *work);
+    void (*const parse)(const embed_u8 *work);
+    void (*const v1_build)(const embed_u8 *work);
+    void (*const v2_build)(const embed_u8 *work);
 } ProxyProtocolNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in ProxyProtocolV, or a region of the borrow at a fixed offset.
-void protocore_proxy_protocol_parse(const uint8_t *work);
-void protocore_proxy_protocol_v1_build(const uint8_t *work);
-void protocore_proxy_protocol_v2_build(const uint8_t *work);
+void protocore_proxy_protocol_parse(const embed_u8 *work);
+void protocore_proxy_protocol_v1_build(const embed_u8 *work);
+void protocore_proxy_protocol_v2_build(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `ProxyProtocol.parse(work)` resolves to a named

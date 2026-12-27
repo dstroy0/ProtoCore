@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -37,9 +37,9 @@ EMBED_BEGIN_DECLS
 /** @brief What a dial names: the host, the port, and the time for the connect. */
 typedef struct
 {
-    const char *host;    ///< the name it dials, or a dotted quad. Each call reads it, until the name resolves
-    uint16_t port;       ///< the port it dials
-    uint32_t timeout_ms; ///< the time for the connect, after the name resolves
+    const char *host;     ///< the name it dials, or a dotted quad. Each call reads it, until the name resolves
+    embed_u16 port;       ///< the port it dials
+    embed_u32 timeout_ms; ///< the time for the connect, after the name resolves
 } DialArgs;
 
 /**
@@ -64,8 +64,8 @@ typedef struct
 {
     DialArgs dial;
     protocore_dns_state state;
-    uint32_t ipv4;
-    int32_t i32;
+    embed_u32 ipv4;
+    embed_i32 i32;
 } DialVars;
 
 /** @brief The operands and the outcome. */
@@ -74,12 +74,12 @@ extern DialVars DialV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const open)(uint8_t *work);
+    void (*const open)(embed_u8 *work);
 } DialNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs is an
 // operand in DialV.
-void protocore_dial_open(uint8_t *work);
+void protocore_dial_open(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Dial.open(work)` resolves to a named function and

@@ -28,23 +28,23 @@
 
 // Build one spec-conformant report frame in place (mirrors test/test_hmmd build_report): a target
 // detected at `dist` cm with gate energies gate0..gate0+15. len = 35 = detect(1)+dist(2)+16*2.
-static void hmmd_build_report(uint8_t *f, uint8_t detect, uint16_t dist, uint16_t gate0)
+static void hmmd_build_report(embed_u8 *f, embed_u8 detect, embed_u16 dist, embed_u16 gate0)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (f), .val = (uint8_t)(0), .bytes = (PROTOCORE_HMMD_FRAME_MAX));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (f), .val = (embed_u8)(0), .bytes = (PROTOCORE_HMMD_FRAME_MAX));
     f[0] = 0xF4;
     f[1] = 0xF3;
     f[2] = 0xF2;
     f[3] = 0xF1;
-    f[4] = (uint8_t)(PROTOCORE_HMMD_REPORT_LEN & 0xFF);
-    f[5] = (uint8_t)(PROTOCORE_HMMD_REPORT_LEN >> 8);
+    f[4] = (embed_u8)(PROTOCORE_HMMD_REPORT_LEN & 0xFF);
+    f[5] = (embed_u8)(PROTOCORE_HMMD_REPORT_LEN >> 8);
     f[6] = detect;
-    f[7] = (uint8_t)(dist & 0xFF);
-    f[8] = (uint8_t)(dist >> 8);
+    f[7] = (embed_u8)(dist & 0xFF);
+    f[8] = (embed_u8)(dist >> 8);
     for (int i = 0; i < PROTOCORE_HMMD_GATES; i++)
     {
-        uint16_t e = (uint16_t)(gate0 + i);
-        f[9 + 2 * i] = (uint8_t)(e & 0xFF);
-        f[10 + 2 * i] = (uint8_t)(e >> 8);
+        embed_u16 e = (embed_u16)(gate0 + i);
+        f[9 + 2 * i] = (embed_u8)(e & 0xFF);
+        f[10 + 2 * i] = (embed_u8)(e >> 8);
     }
     f[41] = 0xF8;
     f[42] = 0xF7;
@@ -53,7 +53,7 @@ static void hmmd_build_report(uint8_t *f, uint8_t detect, uint16_t dist, uint16_
 }
 
 // Drive one whole frame through the byte-by-byte reassembler; returns frames completed (0 or 1).
-static int hmmd_reassemble(const uint8_t *frame, HmmdReport *out)
+static int hmmd_reassemble(const embed_u8 *frame, HmmdReport *out)
 {
     HmmdStream s;
     Hmmd.stream_reset_args.s = &s;
@@ -76,13 +76,14 @@ static int hmmd_reassemble(const uint8_t *frame, HmmdReport *out)
 void dbench_run(void)
 {
     // A known-good report frame (target at 137 cm, gate energies 100..115), same as test_hmmd.
-    static uint8_t REPORT[PROTOCORE_HMMD_FRAME_MAX];
+    static embed_u8 REPORT[PROTOCORE_HMMD_FRAME_MAX];
     hmmd_build_report(REPORT, 0x01, 137, 100);
 
     // A known-good command-ACK frame (reply to read-config: word 0x0108, two data octets), from
     // test/test_hmmd/test_hmmd.cpp - already spec-conformant.
-    static const uint8_t ACK[14] = {0xFD, 0xFC, 0xFB, 0xFA, 0x04, 0x00, 0x08, 0x01, 0xAB, 0xCD, 0x04, 0x03, 0x02, 0x01};
-    static uint8_t cmd[32];
+    static const embed_u8 ACK[14] = {0xFD, 0xFC, 0xFB, 0xFA, 0x04, 0x00, 0x08,
+                                     0x01, 0xAB, 0xCD, 0x04, 0x03, 0x02, 0x01};
+    static embed_u8 cmd[32];
 
     HmmdReport r;
     HmmdAck a;

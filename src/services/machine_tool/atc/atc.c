@@ -34,7 +34,7 @@ static embed_word put_json_str(char *out, embed_word cap, embed_word at, const c
     return EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = "\"");
 }
 
-static embed_word put_u8(char *out, embed_word cap, embed_word at, uint8_t v)
+static embed_word put_u8(char *out, embed_word cap, embed_word at, embed_u8 v)
 {
     char t[4];
     int n = 0;
@@ -97,7 +97,7 @@ embed_word protocore_atc_snapshot_json(const AtcFieldIo *io, char *out, embed_wo
     return b;
 }
 
-embed_bool protocore_atc_set_output(AtcFieldIo *io, const char *name, uint8_t value)
+embed_bool protocore_atc_set_output(AtcFieldIo *io, const char *name, embed_u8 value)
 {
     if (!io || !name || !io->points)
     {
@@ -116,7 +116,7 @@ embed_bool protocore_atc_set_output(AtcFieldIo *io, const char *name, uint8_t va
     return EMBED_FALSE;
 }
 
-uint8_t protocore_atc_get(const AtcFieldIo *io, const char *name, embed_bool *found)
+embed_u8 protocore_atc_get(const AtcFieldIo *io, const char *name, embed_bool *found)
 {
     if (found)
     {

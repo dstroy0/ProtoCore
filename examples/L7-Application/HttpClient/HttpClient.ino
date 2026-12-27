@@ -53,7 +53,7 @@ void setup()
 
     HttpClientV.target.url = URL;
     HttpClient.get(protocore_http_client_span());
-    const int32_t status = HttpClientV.status;
+    const embed_i32 status = HttpClientV.status;
     if (status < 0)
     {
         Serial.printf("request failed (error %ld)\n", (long)status);

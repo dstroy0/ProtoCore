@@ -87,14 +87,14 @@ static const char *xml_ref(const char *p)
     {
         if (!xml_name_start(*p))
         {
-            return NULL;
+            return EMBED_NULL;
         }
         while (xml_name_char(*p))
         {
             p++;
         }
     }
-    return (*p == ';') ? p + 1 : NULL;
+    return (*p == ';') ? p + 1 : EMBED_NULL;
 }
 
 // One root element. Every end-tag matches its start-tag (sec 3 WFC Element Type Match). Attribute values hold no raw <
@@ -269,7 +269,7 @@ static const char *find_tag_from(const char *p, const char *name)
             return p;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static int count_tag(const char *doc, const char *name)
@@ -398,7 +398,7 @@ static void text_of(const char *doc, const char *name, char *out, embed_word cap
         return;
     }
     const char *v = ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (tag),
-                                                       .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('>')));
+                                                       .cap = MMGR_CARCER_MAX, .byte = (embed_u8)('>')));
     if (!v)
     {
         return;
@@ -1003,7 +1003,7 @@ void test_a_condition_is_one_of_the_four_published_states(void)
     MtConnectV.obs.data_id = "sys";
     MtConnectV.obs.seq = 5;
     MtConnectV.obs.timestamp = "2026-01-01T00:00:00Z";
-    MtConnectV.obs.value = NULL;
+    MtConnectV.obs.value = EMBED_NULL;
     MtConnect.streams_add(protocore_mtconnect_span());
     MtConnect.streams_end(protocore_mtconnect_span());
     TEST_ASSERT_TRUE(MtConnectV.n > 0);
@@ -1040,8 +1040,8 @@ void test_a_data_item_carries_its_required_attributes_and_a_published_category(v
     MtConnectV.item.cat = PROTOCORE_MTC_EVENT;
     MtConnectV.item.id = "exec";
     MtConnectV.item.type = "EXECUTION";
-    MtConnectV.item.name = NULL;
-    MtConnectV.item.units = NULL;
+    MtConnectV.item.name = EMBED_NULL;
+    MtConnectV.item.units = EMBED_NULL;
     MtConnect.devices_add(protocore_mtconnect_span());
     MtConnectV.item.cat = PROTOCORE_MTC_CONDITION;
     MtConnectV.item.id = "sys";
@@ -1247,7 +1247,7 @@ void test_overflow_reports_zero_length(void)
     MtConnectV.window.buffer_size = PROTOCORE_MTC_SAMPLE_BUFFER;
     MtConnectV.window.first_seq = 1u;
     MtConnectV.window.last_seq = 0u;
-    MtConnectV.doc.out = NULL;
+    MtConnectV.doc.out = EMBED_NULL;
     MtConnectV.doc.cap = 1024;
     MtConnectV.doc.instance_id = 1;
     MtConnectV.streams.next_seq = 1;
@@ -1269,7 +1269,7 @@ void test_overflow_reports_zero_length(void)
     MtConnectV.doc.instance_id = 42;
     MtConnectV.err.error_code = "OUT_OF_RANGE";
     MtConnectV.err.message = "x";
-    MtConnectV.doc.out = NULL;
+    MtConnectV.doc.out = EMBED_NULL;
     MtConnectV.doc.cap = sizeof(small);
     MtConnect.error(protocore_mtconnect_span());
     TEST_ASSERT_EQUAL_size_t(0u, MtConnectV.n);
@@ -1289,7 +1289,7 @@ void test_sample_buffer_assigns_monotonic_sequences(void)
     TEST_ASSERT_EQUAL_UINT64(1000u, MTC_CTX(protocore_mtconnect_span())->first_seq);
     TEST_ASSERT_EQUAL_UINT32(0u, MTC_CTX(protocore_mtconnect_span())->count);
 
-    for (uint32_t i = 0; i < 3; i++)
+    for (embed_u32 i = 0; i < 3; i++)
     {
         MtConnectV.obs.cat = PROTOCORE_MTC_SAMPLE;
         MtConnectV.obs.type = "Position";
@@ -1297,8 +1297,8 @@ void test_sample_buffer_assigns_monotonic_sequences(void)
         MtConnectV.obs.timestamp = "2026-01-01T00:00:00Z";
         MtConnectV.obs.value = "1.5";
         MtConnect.ring_add(protocore_mtconnect_span());
-        const uint64_t seq = MtConnectV.seq;
-        TEST_ASSERT_EQUAL_UINT64((uint64_t)(1000 + i), seq);
+        const embed_u64 seq = MtConnectV.seq;
+        TEST_ASSERT_EQUAL_UINT64((embed_u64)(1000 + i), seq);
     }
     TEST_ASSERT_EQUAL_UINT32(3u, MTC_CTX(protocore_mtconnect_span())->count);
     TEST_ASSERT_EQUAL_UINT64(1003u, MTC_CTX(protocore_mtconnect_span())->next_seq);
@@ -1317,7 +1317,7 @@ void test_sample_buffer_eviction_advances_the_window(void)
 {
     MtConnectV.streams.next_seq = 1000;
     MtConnect.ring_init(protocore_mtconnect_span());
-    for (uint32_t i = 0; i < PROTOCORE_MTC_SAMPLE_BUFFER + 1; i++)
+    for (embed_u32 i = 0; i < PROTOCORE_MTC_SAMPLE_BUFFER + 1; i++)
     {
         MtConnectV.obs.cat = PROTOCORE_MTC_SAMPLE;
         MtConnectV.obs.type = "Position";
@@ -1326,11 +1326,11 @@ void test_sample_buffer_eviction_advances_the_window(void)
         MtConnectV.obs.value = "1.5";
         MtConnect.ring_add(protocore_mtconnect_span());
     }
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_MTC_SAMPLE_BUFFER, MTC_CTX(protocore_mtconnect_span())->count);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)PROTOCORE_MTC_SAMPLE_BUFFER, MTC_CTX(protocore_mtconnect_span())->count);
     TEST_ASSERT_EQUAL_UINT64(1001u, MTC_CTX(protocore_mtconnect_span())->first_seq);
-    TEST_ASSERT_EQUAL_UINT64((uint64_t)(1000 + PROTOCORE_MTC_SAMPLE_BUFFER + 1),
+    TEST_ASSERT_EQUAL_UINT64((embed_u64)(1000 + PROTOCORE_MTC_SAMPLE_BUFFER + 1),
                              MTC_CTX(protocore_mtconnect_span())->next_seq);
-    TEST_ASSERT_EQUAL_UINT64((uint64_t)MTC_CTX(protocore_mtconnect_span())->count,
+    TEST_ASSERT_EQUAL_UINT64((embed_u64)MTC_CTX(protocore_mtconnect_span())->count,
                              MTC_CTX(protocore_mtconnect_span())->next_seq -
                                  MTC_CTX(protocore_mtconnect_span())->first_seq);
 }
@@ -1417,7 +1417,7 @@ void test_sample_query_clamps_a_stale_from(void)
     char v[64];
     MtConnectV.streams.next_seq = 1000;
     MtConnect.ring_init(protocore_mtconnect_span());
-    for (uint32_t i = 0; i < PROTOCORE_MTC_SAMPLE_BUFFER + 1; i++)
+    for (embed_u32 i = 0; i < PROTOCORE_MTC_SAMPLE_BUFFER + 1; i++)
     {
         MtConnectV.obs.cat = PROTOCORE_MTC_EVENT;
         MtConnectV.obs.type = "Execution";
@@ -1525,9 +1525,9 @@ void test_each_short_buffer_gives_no_document(void)
     }
 }
 
-static uint32_t g_epoch;
+static embed_u32 g_epoch;
 
-static uint32_t epoch_source(void)
+static embed_u32 epoch_source(void)
 {
     return g_epoch;
 }
@@ -1599,7 +1599,7 @@ void test_the_ring_refuses_a_text_that_does_not_fit(void)
     {
         MtConnectV.obs.type = "Position";
         MtConnectV.obs.data_id = "Xabs";
-        MtConnectV.obs.timestamp = NULL;
+        MtConnectV.obs.timestamp = EMBED_NULL;
         MtConnectV.obs.value = "1.5";
         MtConnect.ring_add(protocore_mtconnect_span());
         TEST_ASSERT_TRUE(MtConnectV.ok);
@@ -1616,7 +1616,7 @@ void test_the_ring_refuses_a_text_that_does_not_fit(void)
     // A text of the whole length of its field stays whole.
     field[PROTOCORE_MTC_VAL_MAX] = '\0';
     MtConnectV.obs.value = field;
-    MtConnectV.obs.timestamp = NULL;
+    MtConnectV.obs.timestamp = EMBED_NULL;
     MtConnect.ring_add(protocore_mtconnect_span());
     TEST_ASSERT_TRUE(MtConnectV.ok);
     TEST_ASSERT_EQUAL_STRING(field, MTC_RING(protocore_mtconnect_span())[4].value);
@@ -1627,12 +1627,12 @@ void test_the_ring_refuses_a_text_that_does_not_fit(void)
 void test_absent_texts(void)
 {
     (void)build_streams();
-    MtConnectV.doc.sender = NULL;
+    MtConnectV.doc.sender = EMBED_NULL;
     MtConnectV.window.buffer_size = 0u;
-    MtConnectV.streams.component = NULL;
+    MtConnectV.streams.component = EMBED_NULL;
     MtConnect.streams_begin(protocore_mtconnect_span());
     MtConnectV.obs.cat = PROTOCORE_MTC_CONDITION;
-    MtConnectV.obs.value = NULL;
+    MtConnectV.obs.value = EMBED_NULL;
     MtConnect.streams_add(protocore_mtconnect_span());
     MtConnect.streams_end(protocore_mtconnect_span());
     TEST_ASSERT_TRUE(MtConnectV.n > 0u);
@@ -1643,11 +1643,11 @@ void test_absent_texts(void)
 
     (void)build_devices();
     MtConnect.devices_begin(protocore_mtconnect_span());
-    MtConnectV.item.name = NULL;
+    MtConnectV.item.name = EMBED_NULL;
     MtConnectV.item.units = "";
     MtConnect.devices_add(protocore_mtconnect_span());
     MtConnectV.item.name = "";
-    MtConnectV.item.units = NULL;
+    MtConnectV.item.units = EMBED_NULL;
     MtConnect.devices_add(protocore_mtconnect_span());
     MtConnect.devices_end(protocore_mtconnect_span());
     TEST_ASSERT_TRUE(MtConnectV.n > 0u);
@@ -1656,7 +1656,7 @@ void test_absent_texts(void)
 
     (void)build_assets();
     MtConnect.assets_begin(protocore_mtconnect_span());
-    MtConnectV.tool.serial_number = NULL;
+    MtConnectV.tool.serial_number = EMBED_NULL;
     MtConnectV.tool.tool_id = "";
     MtConnect.tool_begin(protocore_mtconnect_span());
     MtConnect.tool_end(protocore_mtconnect_span());
@@ -1678,7 +1678,7 @@ void test_a_stream_with_no_observation(void)
 
     MtConnect.streams_begin(protocore_mtconnect_span());
     MtConnectV.obs.cat = PROTOCORE_MTC_EVENT;
-    MtConnectV.obs.type = NULL;
+    MtConnectV.obs.type = EMBED_NULL;
     MtConnect.streams_add(protocore_mtconnect_span());
     MtConnect.streams_end(protocore_mtconnect_span());
     TEST_ASSERT_FALSE(xml_wf(g_buf));

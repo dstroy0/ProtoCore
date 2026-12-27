@@ -57,14 +57,14 @@ typedef struct
 typedef struct
 {
     const X509Cert *cert; ///< the certificate being checked
-    uint64_t now;         ///< seconds since the POSIX epoch
+    embed_u64 now;        ///< seconds since the POSIX epoch
 } X509TimeArgs;
 
 /** @brief What an issuer check is given: the candidate, and how far down the chain it sits. */
 typedef struct
 {
     const X509Cert *issuer; ///< the candidate issuer
-    uint32_t depth;         ///< certificates below it in the path, 0 for the one that signs a leaf
+    embed_u32 depth;        ///< certificates below it in the path, 0 for the one that signs a leaf
 } X509IssuerArgs;
 
 /** @brief What a message check is given: whose key verifies it, and the bytes it covers. */
@@ -72,9 +72,9 @@ typedef struct
 {
     const X509Cert *signer;     ///< the certificate whose subjectPublicKey verifies
     protocore_x509_sig_alg alg; ///< the scheme the signature is in
-    const uint8_t *msg;         ///< the bytes signed
+    const embed_u8 *msg;        ///< the bytes signed
     embed_word msg_len;         ///< how many
-    const uint8_t *sig;         ///< the signature over them
+    const embed_u8 *sig;        ///< the signature over them
     embed_word sig_len;         ///< its length
 } X509MessageArgs;
 
@@ -131,22 +131,22 @@ extern X509VerifyVars X509VerifyV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const signature)(uint8_t *work);
-    void (*const validity)(const uint8_t *work);
-    void (*const may_sign)(const uint8_t *work);
-    void (*const link)(uint8_t *work);
-    void (*const message)(uint8_t *work);
-    void (*const tls_server)(const uint8_t *work);
+    void (*const signature)(embed_u8 *work);
+    void (*const validity)(const embed_u8 *work);
+    void (*const may_sign)(const embed_u8 *work);
+    void (*const link)(embed_u8 *work);
+    void (*const message)(embed_u8 *work);
+    void (*const tls_server)(const embed_u8 *work);
 } X509VerifyNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in X509VerifyV, or a region of the borrow at a fixed offset.
-void protocore_x509_verify_signature(uint8_t *work);
-void protocore_x509_verify_validity(const uint8_t *work);
-void protocore_x509_verify_may_sign(const uint8_t *work);
-void protocore_x509_verify_link(uint8_t *work);
-void protocore_x509_verify_message(uint8_t *work);
-void protocore_x509_verify_tls_server(const uint8_t *work);
+void protocore_x509_verify_signature(embed_u8 *work);
+void protocore_x509_verify_validity(const embed_u8 *work);
+void protocore_x509_verify_may_sign(const embed_u8 *work);
+void protocore_x509_verify_link(embed_u8 *work);
+void protocore_x509_verify_message(embed_u8 *work);
+void protocore_x509_verify_tls_server(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `X509Verify.signature(work)` resolves to a named
@@ -169,7 +169,7 @@ static const X509VerifyNs X509Verify __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_x509_verify_span(void);
+embed_u8 *protocore_x509_verify_span(void);
 
 EMBED_END_DECLS
 

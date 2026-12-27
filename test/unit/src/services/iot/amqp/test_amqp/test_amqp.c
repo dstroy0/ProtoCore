@@ -24,7 +24,7 @@
 
 #include <unity.h>
 
-static uint8_t amqp_work[16]; // the borrow an entry takes; Amqp never reads it
+static embed_u8 amqp_work[16]; // the borrow an entry takes; Amqp never reads it
 
 void setUp(void)
 {
@@ -36,8 +36,8 @@ void tearDown(void)
 // sec 4.2.2: "AMQP" %d0 %d0.9.1, which is 41 4D 51 50 00 00 09 01.
 void test_amqp091_protocol_header(void)
 {
-    static const uint8_t WANT[8] = {0x41, 0x4D, 0x51, 0x50, 0x00, 0x00, 0x09, 0x01};
-    uint8_t buf[16];
+    static const embed_u8 WANT[8] = {0x41, 0x4D, 0x51, 0x50, 0x00, 0x00, 0x09, 0x01};
+    embed_u8 buf[16];
     AmqpV.out.buf = buf;
     AmqpV.out.cap = sizeof(buf);
     Amqp.protocol_header(amqp_work);
@@ -55,7 +55,7 @@ void test_amqp091_protocol_header(void)
     TEST_ASSERT_FALSE(AmqpV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, AmqpV.n);
 
-    AmqpV.out.buf = NULL;
+    AmqpV.out.buf = EMBED_NULL;
     AmqpV.out.cap = 16;
     Amqp.protocol_header(amqp_work);
     TEST_ASSERT_FALSE(AmqpV.ok);
@@ -78,10 +78,10 @@ void test_amqp091_frame_constants(void)
 // integer in network byte order, and the size field counting the payload alone.
 void test_amqp091_frame_layout(void)
 {
-    static const uint8_t PAYLOAD[] = {0xAA, 0xBB, 0xCC};
-    static const uint8_t WANT[] = {AMQP_FRAME_BODY, 0x01, 0x02, 0x00, 0x00, 0x00, 0x03, 0xAA, 0xBB, 0xCC,
-                                   AMQP_FRAME_END};
-    uint8_t buf[32];
+    static const embed_u8 PAYLOAD[] = {0xAA, 0xBB, 0xCC};
+    static const embed_u8 WANT[] = {AMQP_FRAME_BODY, 0x01, 0x02, 0x00, 0x00, 0x00, 0x03, 0xAA, 0xBB, 0xCC,
+                                    AMQP_FRAME_END};
+    embed_u8 buf[32];
 
     AmqpV.out.buf = buf;
     AmqpV.out.cap = sizeof(buf);
@@ -95,13 +95,13 @@ void test_amqp091_frame_layout(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
 
     // an empty payload frames to the eight octets of overhead alone
-    AmqpV.payload.data = NULL;
+    AmqpV.payload.data = EMBED_NULL;
     AmqpV.payload.len = 0;
     AmqpV.frame.channel = 0;
     Amqp.build_frame(amqp_work);
     TEST_ASSERT_TRUE(AmqpV.ok);
     TEST_ASSERT_EQUAL_UINT(8u, AmqpV.n);
-    static const uint8_t EMPTY[8] = {AMQP_FRAME_BODY, 0, 0, 0, 0, 0, 0, AMQP_FRAME_END};
+    static const embed_u8 EMPTY[8] = {AMQP_FRAME_BODY, 0, 0, 0, 0, 0, 0, AMQP_FRAME_END};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(EMPTY, buf, 8);
 }
 
@@ -109,8 +109,8 @@ void test_amqp091_frame_layout(void)
 // final octet is not %xCE is refused and not half-decoded.
 void test_frame_end_is_checked_before_decoding(void)
 {
-    static const uint8_t PAYLOAD[] = {1, 2, 3, 4};
-    uint8_t buf[32];
+    static const embed_u8 PAYLOAD[] = {1, 2, 3, 4};
+    embed_u8 buf[32];
 
     AmqpV.out.buf = buf;
     AmqpV.out.cap = sizeof(buf);
@@ -132,7 +132,7 @@ void test_frame_end_is_checked_before_decoding(void)
         {
             continue;
         }
-        buf[n - 1] = (uint8_t)v;
+        buf[n - 1] = (embed_u8)v;
         AmqpV.in.buf = buf;
         AmqpV.in.len = n;
         Amqp.parse_frame(amqp_work);
@@ -145,8 +145,8 @@ void test_frame_end_is_checked_before_decoding(void)
 // the whole frame so the next one starts where it says.
 void test_frame_round_trip_and_consumed(void)
 {
-    static const uint8_t PAYLOAD[] = {0xDE, 0xAD, 0xBE, 0xEF};
-    uint8_t buf[64];
+    static const embed_u8 PAYLOAD[] = {0xDE, 0xAD, 0xBE, 0xEF};
+    embed_u8 buf[64];
 
     AmqpV.out.buf = buf;
     AmqpV.out.cap = sizeof(buf);
@@ -185,8 +185,8 @@ void test_frame_round_trip_and_consumed(void)
 // prefix short of the whole frame must report false without consuming anything.
 void test_partial_frame_is_not_parsed(void)
 {
-    static const uint8_t PAYLOAD[] = {1, 2, 3, 4, 5, 6, 7, 8};
-    uint8_t buf[32];
+    static const embed_u8 PAYLOAD[] = {1, 2, 3, 4, 5, 6, 7, 8};
+    embed_u8 buf[32];
     AmqpV.out.buf = buf;
     AmqpV.out.cap = sizeof(buf);
     AmqpV.frame.type = AMQP_FRAME_BODY;
@@ -208,7 +208,7 @@ void test_partial_frame_is_not_parsed(void)
     Amqp.parse_frame(amqp_work);
     TEST_ASSERT_TRUE(AmqpV.ok);
 
-    AmqpV.in.buf = NULL;
+    AmqpV.in.buf = EMBED_NULL;
     AmqpV.in.len = n;
     Amqp.parse_frame(amqp_work);
     TEST_ASSERT_FALSE(AmqpV.ok);
@@ -219,10 +219,10 @@ void test_partial_frame_is_not_parsed(void)
 // first method a broker ever sends.
 void test_amqp091_method_frame_layout(void)
 {
-    static const uint8_t ARGS[] = {0x00, 0x09}; // version-major 0, version-minor 9
-    static const uint8_t WANT[] = {
+    static const embed_u8 ARGS[] = {0x00, 0x09}; // version-major 0, version-minor 9
+    static const embed_u8 WANT[] = {
         AMQP_FRAME_METHOD, 0x00, 0x00, 0x00, 0x00, 0x00, 0x06, 0x00, 0x0A, 0x00, 0x0A, 0x00, 0x09, AMQP_FRAME_END};
-    uint8_t buf[32];
+    embed_u8 buf[32];
 
     AmqpV.out.buf = buf;
     AmqpV.out.cap = sizeof(buf);
@@ -243,9 +243,9 @@ void test_method_round_trip_over_the_class_table(void)
 {
     static const struct
     {
-        uint16_t class_id;
-        uint16_t method_id;
-        uint16_t channel;
+        embed_u16 class_id;
+        embed_u16 method_id;
+        embed_u16 channel;
     } CASES[] = {
         {10, 10, 0}, // connection.start
         {10, 11, 0}, // connection.start-ok
@@ -259,10 +259,10 @@ void test_method_round_trip_over_the_class_table(void)
         {60, 60, 1}, // basic.deliver
         {90, 10, 1}, // tx.select
     };
-    static const uint8_t ARGS[] = {0x11, 0x22, 0x33};
+    static const embed_u8 ARGS[] = {0x11, 0x22, 0x33};
     for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
-        uint8_t buf[32];
+        embed_u8 buf[32];
         AmqpV.out.buf = buf;
         AmqpV.out.cap = sizeof(buf);
         AmqpV.frame.channel = CASES[i].channel;
@@ -277,7 +277,7 @@ void test_method_round_trip_over_the_class_table(void)
         // scrub the handle. Thus a value that stays is a value that the parse wrote
         AmqpV.method.class_id = 0;
         AmqpV.method.method_id = 0;
-        AmqpV.method.args = NULL;
+        AmqpV.method.args = EMBED_NULL;
         AmqpV.method.args_len = 0;
 
         AmqpV.in.buf = buf;
@@ -299,14 +299,14 @@ void test_method_round_trip_over_the_class_table(void)
 // A method payload is at least the two indices. Thus a payload shorter than four octets is not one.
 void test_method_payload_shorter_than_its_indices(void)
 {
-    static const uint8_t SHORT[] = {0, 10, 0};
+    static const embed_u8 SHORT[] = {0, 10, 0};
     AmqpV.payload.data = SHORT;
     AmqpV.payload.len = sizeof(SHORT);
     Amqp.parse_method(amqp_work);
     TEST_ASSERT_FALSE(AmqpV.ok);
 
     // exactly four octets is a method with no arguments
-    static const uint8_t BARE[] = {0, 10, 0, 51}; // connection.close-ok
+    static const embed_u8 BARE[] = {0, 10, 0, 51}; // connection.close-ok
     AmqpV.payload.data = BARE;
     AmqpV.payload.len = sizeof(BARE);
     Amqp.parse_method(amqp_work);
@@ -315,7 +315,7 @@ void test_method_payload_shorter_than_its_indices(void)
     TEST_ASSERT_EQUAL_UINT16(51u, AmqpV.method.method_id);
     TEST_ASSERT_EQUAL_UINT(0u, AmqpV.method.args_len);
 
-    AmqpV.payload.data = NULL;
+    AmqpV.payload.data = EMBED_NULL;
     AmqpV.payload.len = 4;
     Amqp.parse_method(amqp_work);
     TEST_ASSERT_FALSE(AmqpV.ok);
@@ -327,8 +327,8 @@ void test_method_payload_shorter_than_its_indices(void)
 // content-type.
 void test_amqp091_content_header_layout(void)
 {
-    static const uint8_t PROPS[] = {0x0A, 't', 'e', 'x', 't', '/', 'p', 'l', 'a', 'i', 'n'};
-    uint8_t buf[64];
+    static const embed_u8 PROPS[] = {0x0A, 't', 'e', 'x', 't', '/', 'p', 'l', 'a', 'i', 'n'};
+    embed_u8 buf[64];
 
     AmqpV.out.buf = buf;
     AmqpV.out.cap = sizeof(buf);
@@ -343,13 +343,13 @@ void test_amqp091_content_header_layout(void)
     TEST_ASSERT_EQUAL_UINT(8u + 14u + sizeof(PROPS), AmqpV.n);
 
     TEST_ASSERT_EQUAL_HEX8(AMQP_FRAME_HEADER, buf[0]);
-    static const uint8_t HDR[7] = {AMQP_FRAME_HEADER, 0x00, 0x01, 0x00, 0x00, 0x00, 0x19}; // size 25
+    static const embed_u8 HDR[7] = {AMQP_FRAME_HEADER, 0x00, 0x01, 0x00, 0x00, 0x00, 0x19}; // size 25
     TEST_ASSERT_EQUAL_HEX8_ARRAY(HDR, buf, 7);
 
-    static const uint8_t PAYLOAD_HEAD[14] = {0x00, 0x3C,                                     // class-id 60
-                                             0x00, 0x00,                                     // weight, unused
-                                             0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, // body-size
-                                             0x80, 0x00};                                    // property-flags
+    static const embed_u8 PAYLOAD_HEAD[14] = {0x00, 0x3C,                                     // class-id 60
+                                              0x00, 0x00,                                     // weight, unused
+                                              0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, // body-size
+                                              0x80, 0x00};                                    // property-flags
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD_HEAD, buf + 7, 14);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PROPS, buf + 21, sizeof(PROPS));
     TEST_ASSERT_EQUAL_HEX8(AMQP_FRAME_END, buf[AmqpV.n - 1]);
@@ -369,8 +369,8 @@ void test_amqp091_content_header_layout(void)
 // payload. It is eight octets and it always looks the same.
 void test_amqp091_heartbeat(void)
 {
-    static const uint8_t WANT[8] = {8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, AMQP_FRAME_END};
-    uint8_t buf[16];
+    static const embed_u8 WANT[8] = {8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, AMQP_FRAME_END};
+    embed_u8 buf[16];
 
     AmqpV.out.buf = buf;
     AmqpV.out.cap = sizeof(buf);
@@ -400,8 +400,8 @@ void test_amqp091_heartbeat(void)
 // sec 4.2.3 tells a peer to treat as fatal.
 void test_builds_refuse_a_short_buffer(void)
 {
-    static const uint8_t P[] = {1, 2, 3, 4};
-    uint8_t buf[64];
+    static const embed_u8 P[] = {1, 2, 3, 4};
+    embed_u8 buf[64];
 
     AmqpV.out.buf = buf;
     AmqpV.frame.type = AMQP_FRAME_BODY;
@@ -418,12 +418,12 @@ void test_builds_refuse_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(0u, AmqpV.n);
 
     AmqpV.out.cap = sizeof(buf);
-    AmqpV.payload.data = NULL;
+    AmqpV.payload.data = EMBED_NULL;
     AmqpV.payload.len = 4;
     Amqp.build_frame(amqp_work);
     TEST_ASSERT_FALSE(AmqpV.ok);
 
-    AmqpV.out.buf = NULL;
+    AmqpV.out.buf = EMBED_NULL;
     AmqpV.payload.data = P;
     Amqp.build_frame(amqp_work);
     TEST_ASSERT_FALSE(AmqpV.ok);
@@ -438,7 +438,7 @@ void test_builds_refuse_a_short_buffer(void)
     Amqp.build_method(amqp_work);
     TEST_ASSERT_FALSE(AmqpV.ok);
     AmqpV.out.cap = sizeof(buf);
-    AmqpV.method.args = NULL;
+    AmqpV.method.args = EMBED_NULL;
     Amqp.build_method(amqp_work);
     TEST_ASSERT_FALSE(AmqpV.ok);
 
@@ -451,7 +451,7 @@ void test_builds_refuse_a_short_buffer(void)
     Amqp.build_content_header(amqp_work);
     TEST_ASSERT_FALSE(AmqpV.ok);
     AmqpV.out.cap = sizeof(buf);
-    AmqpV.content.property_list = NULL;
+    AmqpV.content.property_list = EMBED_NULL;
     Amqp.build_content_header(amqp_work);
     TEST_ASSERT_FALSE(AmqpV.ok);
 }
@@ -460,7 +460,7 @@ void test_builds_refuse_a_short_buffer(void)
 // including the largest value the 4-octet field can hold.
 void test_an_oversized_size_field_is_refused(void)
 {
-    uint8_t frame[16];
+    embed_u8 frame[16];
     frame[0] = AMQP_FRAME_BODY;
     frame[1] = 0;
     frame[2] = 1;

@@ -20,11 +20,11 @@ typedef struct Script
     embed_word count;
     embed_word idx;
 } Script;
-static int scr_send(void *, const uint8_t *, embed_word len)
+static int scr_send(void *, const embed_u8 *, embed_word len)
 {
     return (int)len;
 }
-static int scr_recv(void *ctx, uint8_t *buf, embed_word cap)
+static int scr_recv(void *ctx, embed_u8 *buf, embed_word cap)
 {
     Script *s = (Script *)ctx;
     if (s->idx >= s->count)
@@ -56,15 +56,15 @@ void dbench_run(void)
     SmtpV.session.port = 25;
     SmtpV.session.security = SMTP_PLAIN;
     SmtpV.session.client_name = "esp32";
-    SmtpV.auth.user = NULL;
-    SmtpV.auth.pass = NULL;
+    SmtpV.auth.user = EMBED_NULL;
+    SmtpV.auth.pass = EMBED_NULL;
     SmtpV.envelope.reverse_path = "rig@pc";
     SmtpV.envelope.forward_path = "ops@pc";
     SmtpV.content.subject = "pc rig alert";
     SmtpV.content.body = "temperature 84C over threshold\nheap low\n";
     SmtpV.transport.send = scr_send;
     SmtpV.transport.recv = scr_recv;
-    SmtpV.transport.starttls = NULL;
+    SmtpV.transport.starttls = EMBED_NULL;
 
     for (;;)
     {

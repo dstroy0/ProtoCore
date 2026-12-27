@@ -1,4 +1,4 @@
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Write the vectors of the ssh_rsa suite:
@@ -45,9 +45,9 @@ def run(*args, data=None):
 
 
 def c_array(name, data):
-    """A static const uint8_t array of @p data, twelve octets on each line."""
+    """A static const embed_u8 array of @p data, twelve octets on each line."""
     rows = [", ".join("0x%02x" % b for b in data[i : i + 12]) for i in range(0, len(data), 12)]
-    return "static const uint8_t %s[%d] = {\n    %s,\n};\n" % (name, len(data), ",\n    ".join(rows))
+    return "static const embed_u8 %s[%d] = {\n    %s,\n};\n" % (name, len(data), ",\n    ".join(rows))
 
 
 def main():

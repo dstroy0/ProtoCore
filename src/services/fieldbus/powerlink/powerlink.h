@@ -44,79 +44,79 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed EPL basic frame (payload points into the input). */
 typedef struct
 {
-    uint8_t msg_type;
-    uint8_t dest;
-    uint8_t source;
-    const uint8_t *payload;
+    embed_u8 msg_type;
+    embed_u8 dest;
+    embed_u8 source;
+    const embed_u8 *payload;
     embed_word payload_len;
 } EplFrame;
 
 /** @brief What build takes: msg_type, dest, source, payload, ... */
 typedef struct
 {
-    uint8_t msg_type;
-    uint8_t dest;
-    uint8_t source;
-    const uint8_t *payload;
+    embed_u8 msg_type;
+    embed_u8 dest;
+    embed_u8 source;
+    const embed_u8 *payload;
     embed_word payload_len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } PowerlinkBuildArgs;
 
 /** @brief What soc takes: source, out, cap. */
 typedef struct
 {
-    uint8_t source;
-    uint8_t *out;
+    embed_u8 source;
+    embed_u8 *out;
     embed_word cap;
 } PowerlinkSocArgs;
 
 /** @brief What preq takes: dest_cn, source, pdo, pdo_len, out, cap. */
 typedef struct
 {
-    uint8_t dest_cn;
-    uint8_t source;
-    const uint8_t *pdo;
+    embed_u8 dest_cn;
+    embed_u8 source;
+    const embed_u8 *pdo;
     embed_word pdo_len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } PowerlinkPreqArgs;
 
 /** @brief What pres takes: source_cn, pdo, pdo_len, out, cap. */
 typedef struct
 {
-    uint8_t source_cn;
-    const uint8_t *pdo;
+    embed_u8 source_cn;
+    const embed_u8 *pdo;
     embed_word pdo_len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } PowerlinkPresArgs;
 
 /** @brief What soa takes: source, payload, payload_len, out, cap. */
 typedef struct
 {
-    uint8_t source;
-    const uint8_t *payload;
+    embed_u8 source;
+    const embed_u8 *payload;
     embed_word payload_len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } PowerlinkSoaArgs;
 
 /** @brief What asnd takes: dest, source, payload, payload_len, out, ... */
 typedef struct
 {
-    uint8_t dest;
-    uint8_t source;
-    const uint8_t *payload;
+    embed_u8 dest;
+    embed_u8 source;
+    const embed_u8 *payload;
     embed_word payload_len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } PowerlinkAsndArgs;
 
 /** @brief What parse takes: frame, len, out. */
 typedef struct
 {
-    const uint8_t *frame;
+    const embed_u8 *frame;
     embed_word len;
     EplFrame *out;
 } PowerlinkParseArgs;
@@ -194,24 +194,24 @@ extern PowerlinkVars PowerlinkV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build)(const uint8_t *work);
-    void (*const soc)(const uint8_t *work);
-    void (*const preq)(const uint8_t *work);
-    void (*const pres)(const uint8_t *work);
-    void (*const soa)(const uint8_t *work);
-    void (*const asnd)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
+    void (*const build)(const embed_u8 *work);
+    void (*const soc)(const embed_u8 *work);
+    void (*const preq)(const embed_u8 *work);
+    void (*const pres)(const embed_u8 *work);
+    void (*const soa)(const embed_u8 *work);
+    void (*const asnd)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
 } PowerlinkNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in PowerlinkV, or a region of the borrow at a fixed offset.
-void protocore_powerlink_build(const uint8_t *work);
-void protocore_powerlink_soc(const uint8_t *work);
-void protocore_powerlink_preq(const uint8_t *work);
-void protocore_powerlink_pres(const uint8_t *work);
-void protocore_powerlink_soa(const uint8_t *work);
-void protocore_powerlink_asnd(const uint8_t *work);
-void protocore_powerlink_parse(const uint8_t *work);
+void protocore_powerlink_build(const embed_u8 *work);
+void protocore_powerlink_soc(const embed_u8 *work);
+void protocore_powerlink_preq(const embed_u8 *work);
+void protocore_powerlink_pres(const embed_u8 *work);
+void protocore_powerlink_soa(const embed_u8 *work);
+void protocore_powerlink_asnd(const embed_u8 *work);
+void protocore_powerlink_parse(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Powerlink.build(work)` resolves to a named

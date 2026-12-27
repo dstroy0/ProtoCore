@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -16,7 +16,7 @@
 #include "protocore.h"
 #include "shared/mime/mime.h"
 
-static uint8_t partition_monitor_work[16]; // the borrow an entry takes; PartitionMonitor never reads it
+static embed_u8 partition_monitor_work[16]; // the borrow an entry takes; PartitionMonitor never reads it
 
 EMBED_BEGIN_DECLS
 
@@ -29,14 +29,14 @@ static PartitionRoutesCtx s_partr;
 
 // External linkage: the entry that installs this route is in partition_monitor.c, with the rest of
 // the namespace. Thus the whole surface is one initializer.
-void partition_route_handler(uint8_t slot_id, HttpReq *req)
+void partition_route_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     protocore_partition_info parts[PROTOCORE_PARTITION_MAX];
     PartitionMonitorV.collect_args.out = parts;
     PartitionMonitorV.collect_args.max = PROTOCORE_PARTITION_MAX;
     PartitionMonitor.collect(partition_monitor_work);
-    uint8_t n = PartitionMonitorV.u8;
+    embed_u8 n = PartitionMonitorV.u8;
     char buf[PROTOCORE_PARTITION_JSON_BUF];
     PartitionMonitorV.json_args.parts = parts;
     PartitionMonitorV.json_args.count = n;

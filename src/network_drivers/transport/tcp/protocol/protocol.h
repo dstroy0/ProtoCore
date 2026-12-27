@@ -52,17 +52,17 @@ void lowlevel_err_cb(void *arg, protocore_net_err err);
  */
 typedef struct
 {
-    int (*const write)(uint8_t slot, const void *data,
+    int (*const write)(embed_u8 slot, const void *data,
                        embed_word len);        ///< At a send: seal the bytes. Below zero is a fail.
     embed_word (*const room)(embed_word wire); ///< At a read of the room: the bytes that go into the wire octets.
-    void (*const conn_end)(uint8_t slot);      ///< At a graceful close: send close_notify, and release the context.
-    void (*const conn_free)(uint8_t slot);     ///< At an abort: release the context, with no close_notify.
+    void (*const conn_end)(embed_u8 slot);     ///< At a graceful close: send close_notify, and release the context.
+    void (*const conn_free)(embed_u8 slot);    ///< At an abort: release the context, with no close_notify.
 } TcpSecureLayer;
 
 /**
  * @brief The security layer that ConnPool.secure_install put in. Defined in protocol.c.
  *
- * NULL until an install. Then a connection with tls set sends nothing, and no plaintext goes out in its place.
+ * EMBED_NULL until an install. Then a connection with tls set sends nothing, and no plaintext goes out in its place.
  */
 extern const TcpSecureLayer *protocore_tcp_secure_layer;
 
@@ -71,7 +71,7 @@ typedef struct
 {
     const void *data; ///< bytes for a send
     embed_u16 len;    ///< how many
-    uint8_t *buf;     ///< where a read or a peek lands
+    embed_u8 *buf;    ///< where a read or a peek lands
     embed_word cap;   ///< how much room it has
     embed_word off;   ///< a peek's offset from the tail
     embed_word count; ///< bytes a peek copies, or a consume drops
@@ -240,7 +240,7 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t slot;       ///< the connection every call names
+    embed_u8 slot;      ///< the connection every call names
     ConnState st;       ///< the state a write installs
     protocore_pcb *pcb; ///< the control block a raw call acts on, or the one pcb_of reports
     ConnIoArgs io;      ///< the bytes a send or a receive moves (RFC 9293 sec 3.9.1)
@@ -250,9 +250,9 @@ typedef struct
 #endif
     embed_bool ok;
     embed_u16 u16;
-    uint32_t u32;
-    uint8_t u8;
-    int32_t i32;
+    embed_u32 u32;
+    embed_u8 u8;
+    embed_i32 i32;
     embed_word n;
     protocore_if_kind if_kind;
     ProtoConn proto;
@@ -270,70 +270,70 @@ extern ConnPoolVars ConnPoolV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const set_state)(const uint8_t *work);
-    void (*const alloc_free)(const uint8_t *work);
-    void (*const timeout_ms)(uint8_t *work);
-    void (*const send)(const uint8_t *work);
-    void (*const send_flush)(const uint8_t *work);
-    void (*const sndbuf)(const uint8_t *work);
-    void (*const flush)(const uint8_t *work);
-    void (*const ack_consumed)(const uint8_t *work);
-    void (*const raw_send)(const uint8_t *work);
-    void (*const secure_install)(const uint8_t *work);
-    void (*const close)(const uint8_t *work);
-    void (*const hang_up)(const uint8_t *work);
-    void (*const ended)(const uint8_t *work);
-    void (*const end)(const uint8_t *work);
-    void (*const abort_slot)(const uint8_t *work);
-    void (*const begin_close)(const uint8_t *work);
-    void (*const begin_refuse)(const uint8_t *work);
-    void (*const init)(uint8_t *work);
-    void (*const stop)(const uint8_t *work);
-    void (*const active_count)(const uint8_t *work);
-    void (*const remote_ip)(const uint8_t *work);
-    void (*const remote_addr)(const uint8_t *work);
-    void (*const touch_active)(const uint8_t *work);
-    void (*const check_timeouts)(uint8_t *work);
-    void (*const on_event)(uint8_t *work);
-    void (*const counters_get)(uint8_t *work);
-    void (*const counters_reset)(uint8_t *work);
-    void (*const obs_bump)(uint8_t *work);
-    void (*const obs_transition)(uint8_t *work);
-    void (*const obs_notice)(uint8_t *work);
-    void (*const available)(const uint8_t *work);
-    void (*const read_byte)(const uint8_t *work);
-    void (*const peek)(const uint8_t *work);
-    void (*const consume)(const uint8_t *work);
-    void (*const read)(const uint8_t *work);
-    void (*const active)(const uint8_t *work);
-    void (*const iface)(const uint8_t *work);
-    void (*const listener_id)(const uint8_t *work);
-    void (*const tls)(const uint8_t *work);
-    void (*const owner)(const uint8_t *work);
-    void (*const proto_of)(const uint8_t *work);
-    void (*const pcb_of)(const uint8_t *work);
+    void (*const set_state)(const embed_u8 *work);
+    void (*const alloc_free)(const embed_u8 *work);
+    void (*const timeout_ms)(embed_u8 *work);
+    void (*const send)(const embed_u8 *work);
+    void (*const send_flush)(const embed_u8 *work);
+    void (*const sndbuf)(const embed_u8 *work);
+    void (*const flush)(const embed_u8 *work);
+    void (*const ack_consumed)(const embed_u8 *work);
+    void (*const raw_send)(const embed_u8 *work);
+    void (*const secure_install)(const embed_u8 *work);
+    void (*const close)(const embed_u8 *work);
+    void (*const hang_up)(const embed_u8 *work);
+    void (*const ended)(const embed_u8 *work);
+    void (*const end)(const embed_u8 *work);
+    void (*const abort_slot)(const embed_u8 *work);
+    void (*const begin_close)(const embed_u8 *work);
+    void (*const begin_refuse)(const embed_u8 *work);
+    void (*const init)(embed_u8 *work);
+    void (*const stop)(const embed_u8 *work);
+    void (*const active_count)(const embed_u8 *work);
+    void (*const remote_ip)(const embed_u8 *work);
+    void (*const remote_addr)(const embed_u8 *work);
+    void (*const touch_active)(const embed_u8 *work);
+    void (*const check_timeouts)(embed_u8 *work);
+    void (*const on_event)(embed_u8 *work);
+    void (*const counters_get)(embed_u8 *work);
+    void (*const counters_reset)(embed_u8 *work);
+    void (*const obs_bump)(embed_u8 *work);
+    void (*const obs_transition)(embed_u8 *work);
+    void (*const obs_notice)(embed_u8 *work);
+    void (*const available)(const embed_u8 *work);
+    void (*const read_byte)(const embed_u8 *work);
+    void (*const peek)(const embed_u8 *work);
+    void (*const consume)(const embed_u8 *work);
+    void (*const read)(const embed_u8 *work);
+    void (*const active)(const embed_u8 *work);
+    void (*const iface)(const embed_u8 *work);
+    void (*const listener_id)(const embed_u8 *work);
+    void (*const tls)(const embed_u8 *work);
+    void (*const owner)(const embed_u8 *work);
+    void (*const proto_of)(const embed_u8 *work);
+    void (*const pcb_of)(const embed_u8 *work);
 } ConnPoolNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in ConnPoolV, or a region of the borrow at a fixed offset.
-void protocore_conn_pool_set_state(const uint8_t *work);
-void protocore_conn_pool_alloc_free(const uint8_t *work);
-void protocore_conn_pool_timeout_ms(uint8_t *work);
-void protocore_conn_pool_send(const uint8_t *work);
-void protocore_conn_pool_send_flush(const uint8_t *work);
-void protocore_conn_pool_sndbuf(const uint8_t *work);
-void protocore_conn_pool_flush(const uint8_t *work);
-void protocore_conn_pool_ack_consumed(const uint8_t *work);
-void protocore_conn_pool_raw_send(const uint8_t *work);
-void protocore_conn_pool_secure_install(const uint8_t *work);
-void protocore_conn_pool_close(const uint8_t *work);
-void protocore_conn_pool_hang_up(const uint8_t *work);
-void protocore_conn_pool_ended(const uint8_t *work);
-void protocore_conn_pool_end(const uint8_t *work);
-void protocore_conn_pool_abort_slot(const uint8_t *work);
-void protocore_conn_pool_begin_close(const uint8_t *work);
-void protocore_conn_pool_begin_refuse(const uint8_t *work);
-void protocore_conn_pool_init(uint8_t *work);
+void protocore_conn_pool_set_state(const embed_u8 *work);
+void protocore_conn_pool_alloc_free(const embed_u8 *work);
+void protocore_conn_pool_timeout_ms(embed_u8 *work);
+void protocore_conn_pool_send(const embed_u8 *work);
+void protocore_conn_pool_send_flush(const embed_u8 *work);
+void protocore_conn_pool_sndbuf(const embed_u8 *work);
+void protocore_conn_pool_flush(const embed_u8 *work);
+void protocore_conn_pool_ack_consumed(const embed_u8 *work);
+void protocore_conn_pool_raw_send(const embed_u8 *work);
+void protocore_conn_pool_secure_install(const embed_u8 *work);
+void protocore_conn_pool_close(const embed_u8 *work);
+void protocore_conn_pool_hang_up(const embed_u8 *work);
+void protocore_conn_pool_ended(const embed_u8 *work);
+void protocore_conn_pool_end(const embed_u8 *work);
+void protocore_conn_pool_abort_slot(const embed_u8 *work);
+void protocore_conn_pool_begin_close(const embed_u8 *work);
+void protocore_conn_pool_begin_refuse(const embed_u8 *work);
+void protocore_conn_pool_init(embed_u8 *work);
 
 /**
  * @name The calls of the stack task
@@ -343,40 +343,40 @@ void protocore_conn_pool_init(uint8_t *work);
  * @{
  */
 /** @brief The first free entry of the accept pool, or -1 when the pool is full. */
-int32_t protocore_conn_pool_free_slot(void);
+embed_i32 protocore_conn_pool_free_slot(void);
 /** @brief Set entry @p slot to @p st, and claim or free its bit in the pool. */
-void protocore_conn_pool_set_state_at(uint8_t slot, ConnState st);
+void protocore_conn_pool_set_state_at(embed_u8 slot, ConnState st);
 /**
  * @brief Finalize entry @p slot, below MAX_CONNS, now if it is in the dwell and the transmit queue of @p pcb drained.
  */
-void protocore_conn_pool_closing_check_at(uint8_t slot, protocore_pcb *pcb);
+void protocore_conn_pool_closing_check_at(embed_u8 slot, protocore_pcb *pcb);
 /** @} */
-void protocore_conn_pool_stop(const uint8_t *work);
-void protocore_conn_pool_active_count(const uint8_t *work);
-void protocore_conn_pool_remote_ip(const uint8_t *work);
-void protocore_conn_pool_remote_addr(const uint8_t *work);
-void protocore_conn_pool_touch_active(const uint8_t *work);
-void protocore_conn_pool_check_timeouts(uint8_t *work);
+void protocore_conn_pool_stop(const embed_u8 *work);
+void protocore_conn_pool_active_count(const embed_u8 *work);
+void protocore_conn_pool_remote_ip(const embed_u8 *work);
+void protocore_conn_pool_remote_addr(const embed_u8 *work);
+void protocore_conn_pool_touch_active(const embed_u8 *work);
+void protocore_conn_pool_check_timeouts(embed_u8 *work);
 #if PROTOCORE_ENABLE_OBSERVABILITY
-void protocore_conn_pool_on_event(uint8_t *work);
-void protocore_conn_pool_counters_get(uint8_t *work);
-void protocore_conn_pool_counters_reset(uint8_t *work);
-void protocore_conn_pool_obs_bump(uint8_t *work);
-void protocore_conn_pool_obs_transition(uint8_t *work);
-void protocore_conn_pool_obs_notice(uint8_t *work);
+void protocore_conn_pool_on_event(embed_u8 *work);
+void protocore_conn_pool_counters_get(embed_u8 *work);
+void protocore_conn_pool_counters_reset(embed_u8 *work);
+void protocore_conn_pool_obs_bump(embed_u8 *work);
+void protocore_conn_pool_obs_transition(embed_u8 *work);
+void protocore_conn_pool_obs_notice(embed_u8 *work);
 #endif
-void protocore_conn_pool_available(const uint8_t *work);
-void protocore_conn_pool_read_byte(const uint8_t *work);
-void protocore_conn_pool_peek(const uint8_t *work);
-void protocore_conn_pool_consume(const uint8_t *work);
-void protocore_conn_pool_read(const uint8_t *work);
-void protocore_conn_pool_active(const uint8_t *work);
-void protocore_conn_pool_iface(const uint8_t *work);
-void protocore_conn_pool_listener_id(const uint8_t *work);
-void protocore_conn_pool_tls(const uint8_t *work);
-void protocore_conn_pool_owner(const uint8_t *work);
-void protocore_conn_pool_proto_of(const uint8_t *work);
-void protocore_conn_pool_pcb_of(const uint8_t *work);
+void protocore_conn_pool_available(const embed_u8 *work);
+void protocore_conn_pool_read_byte(const embed_u8 *work);
+void protocore_conn_pool_peek(const embed_u8 *work);
+void protocore_conn_pool_consume(const embed_u8 *work);
+void protocore_conn_pool_read(const embed_u8 *work);
+void protocore_conn_pool_active(const embed_u8 *work);
+void protocore_conn_pool_iface(const embed_u8 *work);
+void protocore_conn_pool_listener_id(const embed_u8 *work);
+void protocore_conn_pool_tls(const embed_u8 *work);
+void protocore_conn_pool_owner(const embed_u8 *work);
+void protocore_conn_pool_proto_of(const embed_u8 *work);
+void protocore_conn_pool_pcb_of(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `ConnPool.set_state(work)` resolves to a named
@@ -415,12 +415,12 @@ static const ConnPoolNs ConnPool __attribute__((unused)) = {
     .obs_transition = protocore_conn_pool_obs_transition,
     .obs_notice = protocore_conn_pool_obs_notice,
 #else
-    .on_event = NULL,
-    .counters_get = NULL,
-    .counters_reset = NULL,
-    .obs_bump = NULL,
-    .obs_transition = NULL,
-    .obs_notice = NULL,
+    .on_event = EMBED_NULL,
+    .counters_get = EMBED_NULL,
+    .counters_reset = EMBED_NULL,
+    .obs_bump = EMBED_NULL,
+    .obs_transition = EMBED_NULL,
+    .obs_notice = EMBED_NULL,
 #endif
     .available = protocore_conn_pool_available,
     .read_byte = protocore_conn_pool_read_byte,
@@ -445,7 +445,7 @@ static const ConnPoolNs ConnPool __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_conn_pool_span(void);
+embed_u8 *protocore_conn_pool_span(void);
 
 EMBED_END_DECLS
 

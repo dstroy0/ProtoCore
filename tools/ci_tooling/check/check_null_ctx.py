@@ -11,7 +11,7 @@ that does this aborts with no Unity output.
 
 What it checks: take each non-``static`` function in ``src/`` with a first parameter of
 ``struct <Something>Internal *``. The check reports each call to that name with an integer
-literal or ``NULL`` as its first argument. A ``&something``, a ``<Ns>.internal`` or a forwarded
+literal or ``EMBED_NULL`` as its first argument. A ``&something``, a ``<Ns>.internal`` or a forwarded
 ``ctx`` is a real pointer, and the check does not report it. Only a literal is surely wrong.
 
 Usage::
@@ -39,8 +39,8 @@ BASELINE = os.path.join(_ROOT, "tools", "ci_tooling", "check", "null_ctx_baselin
 # A non-static definition or declaration whose first parameter is a pimpl context pointer.
 DEF = re.compile(r"^(?!static)[A-Za-z_][\w \*]*?\b(\w+)\s*\(\s*struct\s+(\w+Internal)\s*\*", re.M)
 # An integer literal, decimal or hex, with an optional unsigned suffix and optional parentheses.
-# NULL and nullptr also match. A context parameter dereferences each of them.
-LITERAL = re.compile(r"\(?\s*(?:0[xX][0-9a-fA-F]+|\d+|NULL|nullptr)\s*[uU]?\)?")
+# EMBED_NULL and nullptr also match. A context parameter dereferences each of them.
+LITERAL = re.compile(r"\(?\s*(?:0[xX][0-9a-fA-F]+|\d+|(?:EMBED_)?NULL|nullptr)\s*[uU]?\)?")
 
 EXTS = {".c", ".h", ".cpp", ".hpp"}
 

@@ -14,10 +14,10 @@
 
 EMBED_BEGIN_DECLS
 
-void protocore_wearlevel_pick(const uint8_t *work)
+void protocore_wearlevel_pick(const embed_u8 *work)
 {
     (void)work;
-    const uint32_t *counts = WearlevelV.args.counts;
+    const embed_u32 *counts = WearlevelV.args.counts;
     const embed_word n = WearlevelV.args.n;
 
     WearlevelV.n_out = 0;
@@ -26,7 +26,7 @@ void protocore_wearlevel_pick(const uint8_t *work)
         return;
     }
     embed_word best = 0;
-    uint32_t lowest = counts[0];
+    embed_u32 lowest = counts[0];
     for (embed_word i = 1; i < n; i++)
     {
         if (counts[i] < lowest) // strict <. Thus ties keep the lowest index
@@ -38,10 +38,10 @@ void protocore_wearlevel_pick(const uint8_t *work)
     WearlevelV.n_out = best;
 }
 
-void protocore_wearlevel_mark(const uint8_t *work)
+void protocore_wearlevel_mark(const embed_u8 *work)
 {
     (void)work;
-    uint32_t *counts = WearlevelV.args.counts_rw;
+    embed_u32 *counts = WearlevelV.args.counts_rw;
     const embed_word idx = WearlevelV.args.idx;
 
     if (!counts || idx >= WearlevelV.args.n)
@@ -54,10 +54,10 @@ void protocore_wearlevel_mark(const uint8_t *work)
     }
 }
 
-void protocore_wearlevel_imbalance(const uint8_t *work)
+void protocore_wearlevel_imbalance(const embed_u8 *work)
 {
     (void)work;
-    const uint32_t *counts = WearlevelV.args.counts;
+    const embed_u32 *counts = WearlevelV.args.counts;
     const embed_word n = WearlevelV.args.n;
 
     WearlevelV.spread = 0;
@@ -65,8 +65,8 @@ void protocore_wearlevel_imbalance(const uint8_t *work)
     {
         return;
     }
-    uint32_t lo = counts[0];
-    uint32_t hi = counts[0];
+    embed_u32 lo = counts[0];
+    embed_u32 hi = counts[0];
     for (embed_word i = 1; i < n; i++)
     {
         if (counts[i] < lo)

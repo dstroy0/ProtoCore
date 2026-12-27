@@ -44,7 +44,7 @@ EMBED_STATIC_ASSERT(UDP_CLIENT_OFF_CTX + sizeof(struct UdpClientStorage) <= PROT
 // The region, at its offset in the caller's borrow.
 #define UDP_CLIENT_CTX(w)                                                                                              \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct UdpClientStorage *)(const void *)((w) + UDP_CLIENT_OFF_CTX),                    \
+        const embed_u8 *: (const struct UdpClientStorage *)(const void *)((w) + UDP_CLIENT_OFF_CTX),                   \
         default: (struct UdpClientStorage *)(void *)((w) + UDP_CLIENT_OFF_CTX))
 
 // The datagram, which goes to the stack thread by pointer. The buffer of the caller is the send buffer.
@@ -53,9 +53,9 @@ typedef struct
 {
     protocore_net_call base;
     const protocore_ip *dst;
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word len;
-    uint16_t port;
+    embed_u16 port;
     embed_bool ok;
 } protocore_udp_send_call;
 
@@ -64,8 +64,8 @@ typedef struct
 static void apply_dscp(const protocore_udp_pcb *pcb)
 {
 #if PROTOCORE_ENABLE_DIFFSERV
-    uint8_t dscp = protocore_diffserv_udp_dscp();
-    if (pcb != NULL && dscp != 0)
+    embed_u8 dscp = protocore_diffserv_udp_dscp();
+    if (pcb != EMBED_NULL && dscp != 0)
     {
         pcb->tos = protocore_tos_with_dscp(pcb->tos, dscp);
     }
@@ -75,7 +75,7 @@ static void apply_dscp(const protocore_udp_pcb *pcb)
 }
 
 // Take a pbuf, hand the bytes over, release it. Runs in the stack's thread only.
-static embed_bool wire_send(const protocore_udp_pcb *pcb, const protocore_ip *a, uint16_t port, const uint8_t *data,
+static embed_bool wire_send(const protocore_udp_pcb *pcb, const protocore_ip *a, embed_u16 port, const embed_u8 *data,
                             embed_word len)
 {
     protocore_net_ip dst;
@@ -84,11 +84,11 @@ static embed_bool wire_send(const protocore_udp_pcb *pcb, const protocore_ip *a,
         return EMBED_FALSE; // a family that this stack cannot send to; refuse it before the pbuf alloc
     }
     protocore_pbuf *p = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, (embed_u16)len, PROTOCORE_NET_PBUF_RAM);
-    if (p == NULL)
+    if (p == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = (uint8_t *)p->payload, .at = data, .size = len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = (embed_u8 *)p->payload, .at = data, .size = len);
     protocore_net_err e = protocore_net_udp_sendto(pcb, p, &dst, port);
     protocore_net_pbuf_free(p);
     return e == PROTOCORE_NET_OK;
@@ -100,13 +100,13 @@ static embed_bool wire_send(const protocore_udp_pcb *pcb, const protocore_ip *a,
 static protocore_net_err send_do(protocore_net_call *c)
 {
     protocore_udp_send_call *k = (protocore_udp_send_call *)c;
-    uint8_t *work = protocore_udp_client_span();
+    embed_u8 *work = protocore_udp_client_span();
     struct UdpClientStorage *st = UDP_CLIENT_CTX(work);
-    if (st->out == NULL)
+    if (st->out == EMBED_NULL)
     {
         st->out = protocore_net_udp_new();
     }
-    if (st->out == NULL)
+    if (st->out == EMBED_NULL)
     {
         return PROTOCORE_NET_OK; // no control block: k->ok stays false and the caller still holds its bytes
     }
@@ -125,7 +125,7 @@ static protocore_net_err send_do(protocore_net_call *c)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_UDP_CLIENT_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_UDP_CLIENT_BORROW persistent bytes
 } UdpClientOwnCtx;
 static UdpClientOwnCtx s_own;
 
@@ -134,21 +134,21 @@ PROTOCORE_POOL_STORAGE(udp_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCOR
 LocusCarcerum(udp_client_span_site, MMGR_MINIMUM_SECURITY(udp_client_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_udp_client_span(void)
+embed_u8 *protocore_udp_client_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&udp_client_span_site.udp_client_span_cells,
-                                                             PROTOCORE_UDP_CLIENT_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&udp_client_span_site.udp_client_span_cells,
+                                                              PROTOCORE_UDP_CLIENT_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_udp_client_sendto(const uint8_t *work)
+void protocore_udp_client_sendto(const embed_u8 *work)
 {
     (void)work;
-    if (UdpClientV.data == NULL || UdpClientV.len == 0 || UdpClientV.len > PROTOCORE_UDP_RX_BUF_SIZE ||
-        UdpClientV.dst == NULL || UdpClientV.dst->family == PROTOCORE_IP_NONE)
+    if (UdpClientV.data == EMBED_NULL || UdpClientV.len == 0 || UdpClientV.len > PROTOCORE_UDP_RX_BUF_SIZE ||
+        UdpClientV.dst == EMBED_NULL || UdpClientV.dst->family == PROTOCORE_IP_NONE)
     {
         UdpClientV.ok = EMBED_FALSE;
         return;

@@ -54,7 +54,7 @@
 #if defined(__has_include) && __has_include("host_key.h")
 #include "host_key.h"
 #else
-static const uint8_t HOST_KEY_SEED[] = {0x96, 0x77, 0x0d, 0xf4, 0x8f, 0x2c, 0x40, 0xb9, 0xf8, 0xb1, 0xb4,
+static const embed_u8 HOST_KEY_SEED[] = {0x96, 0x77, 0x0d, 0xf4, 0x8f, 0x2c, 0x40, 0xb9, 0xf8, 0xb1, 0xb4,
                                         0x60, 0xa0, 0xc0, 0x85, 0xb8, 0x16, 0x2d, 0xbe, 0xbb, 0x6d, 0xe1,
                                         0xd5, 0x86, 0x41, 0xc3, 0xb7, 0xc5, 0x8b, 0x07, 0x65, 0xeb};
 #endif
@@ -75,7 +75,7 @@ static bool ssh_password_auth(const char *user, const char *pass)
     return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (user), .cap = MMGR_CARCER_MAX, .other = ("admin"), .ci = EMBED_FALSE)) == 0 && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (pass), .cap = MMGR_CARCER_MAX, .other = ("s3cret"), .ci = EMBED_FALSE)) == 0; // demo only
 }
 
-static void ssh_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len)
+static void ssh_on_data(embed_u8 slot, embed_u32 channel, const embed_u8 *data, embed_word len)
 {
     SshConnectionV.chan.slot = slot; // echo
     SshConnectionV.chan.channel = channel;
@@ -142,7 +142,7 @@ void setup()
     SshConnection.set_data_cb(protocore_ssh_connection_span());
 
     listen(22, PROTO_SSH);
-    int32_t result = proto_begin(NULL);
+    embed_i32 result = proto_begin(EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

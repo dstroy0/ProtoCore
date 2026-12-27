@@ -14,7 +14,7 @@
 #include "device_bench.h"
 #include "services/fieldbus/s7comm/s7comm.h"
 
-static uint8_t s7comm_work[16]; // the borrow an entry takes; S7comm never reads it
+static embed_u8 s7comm_work[16]; // the borrow an entry takes; S7comm never reads it
 
 void dbench_run(void)
 {
@@ -24,7 +24,7 @@ void dbench_run(void)
         {S7_AREA_DB, 2, 4, S7_TS_WORD, 8},
         {S7_AREA_FLAGS, 0, 0, S7_TS_BIT, 1},
     };
-    static uint8_t req[256];
+    static embed_u8 req[256];
     S7commV.build_read_request_args.buf = req;
     S7commV.build_read_request_args.cap = sizeof(req);
     S7commV.build_read_request_args.pdu_ref = 0x0002;
@@ -37,7 +37,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("s7comm");
         volatile embed_word sink = 0;
-        static uint8_t buf[256];
+        static embed_u8 buf[256];
         S7commV.build_setup_args.buf = buf;
         S7commV.build_setup_args.cap = sizeof(buf);
         S7commV.build_setup_args.pdu_ref = 0x0001;

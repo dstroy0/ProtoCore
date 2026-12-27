@@ -48,7 +48,7 @@ PROTOCORE_POOL_STORAGE(update_check_cells, PROTOCORE_CELLBLOCK_BYTES(UPDATE_CHEC
 LocusCarcerum(update_check_site, MMGR_MINIMUM_SECURITY(update_check_cells));
 
 /** @brief The HSS key of RFC 8554 Appendix F, Test Case 1: u32str(L) || the LMS key of the top level. */
-static const uint8_t UPDATE_CHECK_HSS_KEY[60] = {
+static const embed_u8 UPDATE_CHECK_HSS_KEY[60] = {
     0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x04, 0x61, 0xa5, 0xd5,
     0x7d, 0x37, 0xf5, 0xe4, 0x6b, 0xfb, 0x75, 0x20, 0x80, 0x6b, 0x07, 0xa1, 0xb8, 0x50, 0x65,
     0x0e, 0x3b, 0x31, 0xfe, 0x4a, 0x77, 0x3e, 0xa2, 0x9a, 0x07, 0xf0, 0x9c, 0xf2, 0xea, 0x30,
@@ -56,7 +56,7 @@ static const uint8_t UPDATE_CHECK_HSS_KEY[60] = {
 };
 
 /** @brief The XMSS-SHA2_10_256 key of the KAT files: u32str(OID 1) || root || SEED. */
-static const uint8_t UPDATE_CHECK_XMSS_KEY[68] = {
+static const embed_u8 UPDATE_CHECK_XMSS_KEY[68] = {
     0x00, 0x00, 0x00, 0x01, 0x22, 0xb1, 0xfd, 0x3b, 0x23, 0xf1, 0x1b, 0x1a, 0x02, 0xf8, 0xe5, 0x2b, 0xeb,
     0x10, 0x65, 0xec, 0xf5, 0xed, 0x23, 0x22, 0x77, 0x28, 0x18, 0x39, 0x57, 0x1e, 0x77, 0x57, 0x37, 0x51,
     0x30, 0x8a, 0xd8, 0x54, 0x8c, 0xb5, 0x64, 0xc5, 0xbe, 0xda, 0x02, 0xf1, 0xe2, 0x38, 0xeb, 0xec, 0x88,
@@ -64,11 +64,11 @@ static const uint8_t UPDATE_CHECK_XMSS_KEY[68] = {
 };
 
 /** @brief A verifier of lms.h or xmss.h: work, key, image, then signature, each with its length. */
-typedef embed_bool (*UpdateCheckVerify)(uint8_t *, const uint8_t *, embed_word, const uint8_t *, embed_word,
-                                        const uint8_t *, embed_word);
+typedef embed_bool (*UpdateCheckVerify)(embed_u8 *, const embed_u8 *, embed_word, const embed_u8 *, embed_word,
+                                        const embed_u8 *, embed_word);
 
 // Checks the body of @p request under @p key with @p verify, and sends the answer.
-static void update_check_answer(uint8_t slot, const HttpReq *request, const uint8_t *key, embed_word key_len,
+static void update_check_answer(embed_u8 slot, const HttpReq *request, const embed_u8 *key, embed_word key_len,
                                 UpdateCheckVerify verify)
 {
     if (request->body_len < UPDATE_CHECK_LENGTH_BYTES)
@@ -76,23 +76,23 @@ static void update_check_answer(uint8_t slot, const HttpReq *request, const uint
         send_text(slot, 400, "text/plain", "the body is the length of the signature, the signature, then the image\n");
         return;
     }
-    const uint64_t sig_len = EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = request->body, .width = MMGR_ENDIAN_32);
+    const embed_u64 sig_len = EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = request->body, .width = MMGR_ENDIAN_32);
     if (sig_len > request->body_len - UPDATE_CHECK_LENGTH_BYTES)
     {
         send_text(slot, 400, "text/plain", "the body is shorter than the length of its signature\n");
         return;
     }
     const MinimumSecurityGuard *const cells = &update_check_site.update_check_cells;
-    uint8_t *const work = (uint8_t *)cells->temporary_buf_alloc(UPDATE_CHECK_WORK_BYTES, protocore_plain_owner());
-    if (work == NULL)
+    embed_u8 *const work = (embed_u8 *)cells->temporary_buf_alloc(UPDATE_CHECK_WORK_BYTES, protocore_plain_owner());
+    if (work == EMBED_NULL)
     {
         send_text(slot, 500, "text/plain", "the check has no room for this request\n");
         return;
     }
-    const uint8_t *const sig = request->body + UPDATE_CHECK_LENGTH_BYTES;
+    const embed_u8 *const sig = request->body + UPDATE_CHECK_LENGTH_BYTES;
     // Explicit cast narrows the length, which the test above holds below the body length
     const embed_word sig_bytes = (embed_word)sig_len;
-    const uint8_t *const image = sig + sig_bytes;
+    const embed_u8 *const image = sig + sig_bytes;
     const embed_word image_len = request->body_len - UPDATE_CHECK_LENGTH_BYTES - sig_bytes;
     const embed_bool valid = verify(work, key, key_len, image, image_len, sig, sig_bytes);
     cells->buf_release(work, protocore_plain_owner());
@@ -107,13 +107,13 @@ static void update_check_answer(uint8_t slot, const HttpReq *request, const uint
 }
 
 // POST /update/hss: the body under the HSS key of RFC 8554 Test Case 1.
-static void update_check_hss(uint8_t slot, HttpReq *request)
+static void update_check_hss(embed_u8 slot, HttpReq *request)
 {
     update_check_answer(slot, request, UPDATE_CHECK_HSS_KEY, sizeof(UPDATE_CHECK_HSS_KEY), lms.verify_hss);
 }
 
 // POST /update/xmss: the body under the XMSS-SHA2_10_256 key of the KAT files.
-static void update_check_xmss(uint8_t slot, HttpReq *request)
+static void update_check_xmss(embed_u8 slot, HttpReq *request)
 {
     update_check_answer(slot, request, UPDATE_CHECK_XMSS_KEY, sizeof(UPDATE_CHECK_XMSS_KEY), Xmss.xmss_verify);
 }

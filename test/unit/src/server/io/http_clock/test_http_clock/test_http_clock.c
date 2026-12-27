@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the HTTP Date header's clock (server/io/http_clock/http_clock.h).
@@ -28,9 +28,9 @@
 
 // What the mock source reports. Zero is "no valid time yet", which is what a source answers before
 // it synced.
-static uint32_t g_epoch;
+static embed_u32 g_epoch;
 
-static uint32_t src(void)
+static embed_u32 src(void)
 {
     return g_epoch;
 }
@@ -40,7 +40,7 @@ void setUp(void)
     protocore_time_source_reset();
     g_epoch = 0;
     HttpClockV.n = 0;
-    HttpClockV.imf = NULL;
+    HttpClockV.imf = EMBED_NULL;
 }
 
 void tearDown(void)
@@ -81,7 +81,7 @@ void test_no_date_with_no_source_registered(void)
 // where the caller was told to find it and not moving under a second call.
 void test_the_span_is_stable_across_calls(void)
 {
-    uint8_t *first = protocore_http_clock_span();
+    embed_u8 *first = protocore_http_clock_span();
     g_epoch = RFC9110_EPOCH;
     TEST_ASSERT_TRUE(protocore_time_source_add("gnss", 0, src));
 

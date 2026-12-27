@@ -37,10 +37,10 @@ typedef struct
 
 typedef struct HttpReq
 {
-    uint8_t slot_id;
+    embed_u8 slot_id;
     ParseState parse_state;
     HttpVersion version;
-    uint32_t _version_hash;
+    embed_u32 _version_hash;
 
     char method[PROTOCORE_METHOD_BUF_SIZE];
     char path[MAX_PATH_LEN];
@@ -49,10 +49,10 @@ typedef struct HttpReq
     char query[MAX_QUERY_LEN];
     embed_word query_idx;
     QueryParam query_params[MAX_QUERY_PARAMS];
-    uint8_t query_count;
+    embed_u8 query_count;
 
     QueryParam path_params[MAX_PATH_PARAMS];
-    uint8_t path_param_count;
+    embed_u8 path_param_count;
 
 #if PROTOCORE_CAPTURE_AUTH_HEADER
     char authorization[PROTOCORE_AUTH_HDR_CAP];
@@ -62,25 +62,25 @@ typedef struct HttpReq
     char if_header[PROTOCORE_DAV_IF_CAP];            ///< The whole If value (RFC 4918 sec 10.4).
 #endif
 #if PROTOCORE_CAPTURE_LONG_HEADERS
-    char *long_at;     ///< The buffer above that the current header value goes to, or NULL.
-    uint16_t long_cap; ///< The bytes of that buffer.
-    uint16_t long_idx; ///< The bytes of the value in it.
+    char *long_at;      ///< The buffer above that the current header value goes to, or EMBED_NULL.
+    embed_u16 long_cap; ///< The bytes of that buffer.
+    embed_u16 long_idx; ///< The bytes of the value in it.
 #endif
 
     Header headers[MAX_HEADERS];
-    uint8_t header_count;
+    embed_u8 header_count;
     embed_word current_token_idx;
 
     char cur_key[MAX_KEY_LEN];
     char cur_val[MAX_VAL_LEN];
 
     embed_word content_length;
-    uint8_t content_length_count;
-    uint8_t host_count;
+    embed_u8 content_length_count;
+    embed_u8 host_count;
     embed_bool target_host; ///< the target named the host, and header 0 has it (RFC 9112 sec 3.2.2)
     embed_word body_bytes_read;
 
-    uint8_t body[BODY_BUF_SIZE + 1];
+    embed_u8 body[BODY_BUF_SIZE + 1];
     embed_word body_len;
 
 #if PROTOCORE_ENABLE_STREAM_BODY
@@ -90,7 +90,7 @@ typedef struct HttpReq
 
 typedef embed_bool (*HttpStreamBeginCb)(HttpReq *req);
 
-typedef void (*HttpStreamDataCb)(HttpReq *req, const uint8_t *data, embed_word len);
+typedef void (*HttpStreamDataCb)(HttpReq *req, const embed_u8 *data, embed_word len);
 
 typedef void (*HttpStreamAbortCb)(HttpReq *req);
 
@@ -104,17 +104,17 @@ extern HttpReq http_pool[CONN_POOL_SLOTS];
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*set_stream_hooks)(uint8_t *, HttpStreamBeginCb, HttpStreamDataCb, HttpStreamAbortCb);
-    void (*reset)(const uint8_t *, HttpReq *);
-    void (*feed)(const uint8_t *, HttpReq *, uint8_t);
-    const char *(*get_header)(const uint8_t *, const HttpReq *, const char *);
-    embed_bool (*get_cookie)(const uint8_t *, const HttpReq *, const char *, char *, embed_word);
-    embed_bool (*forwarded_client)(const uint8_t *, const HttpReq *, char *, embed_word, embed_bool *);
-    const char *(*get_query)(const uint8_t *, const HttpReq *, const char *);
-    embed_bool (*get_form)(const uint8_t *, const HttpReq *, const char *, char *, embed_word);
-    const char *(*get_param)(const uint8_t *, const HttpReq *, const char *);
+    void (*set_stream_hooks)(embed_u8 *, HttpStreamBeginCb, HttpStreamDataCb, HttpStreamAbortCb);
+    void (*reset)(const embed_u8 *, HttpReq *);
+    void (*feed)(const embed_u8 *, HttpReq *, embed_u8);
+    const char *(*get_header)(const embed_u8 *, const HttpReq *, const char *);
+    embed_bool (*get_cookie)(const embed_u8 *, const HttpReq *, const char *, char *, embed_word);
+    embed_bool (*forwarded_client)(const embed_u8 *, const HttpReq *, char *, embed_word, embed_bool *);
+    const char *(*get_query)(const embed_u8 *, const HttpReq *, const char *);
+    embed_bool (*get_form)(const embed_u8 *, const HttpReq *, const char *, char *, embed_word);
+    const char *(*get_param)(const embed_u8 *, const HttpReq *, const char *);
 #if PROTOCORE_CAPTURE_LONG_HEADERS
-    embed_bool (*keep_header)(const uint8_t *, HttpReq *, const char *, embed_word, const char *, embed_word);
+    embed_bool (*keep_header)(const embed_u8 *, HttpReq *, const char *, embed_word, const char *, embed_word);
 #endif
 } HttpParserNs;
 #if PROTOCORE_CAPTURE_LONG_HEADERS
@@ -132,21 +132,21 @@ PROTOCORE_NS_LAYOUT(HttpParserNs, set_stream_hooks, reset, feed, get_header, get
  * @param data Data
  * @param abort Abort
  */
-void protocore_http_parser_set_stream_hooks(uint8_t *work, HttpStreamBeginCb begin, HttpStreamDataCb data,
+void protocore_http_parser_set_stream_hooks(embed_u8 *work, HttpStreamBeginCb begin, HttpStreamDataCb data,
                                             HttpStreamAbortCb abort);
 /**
  * @brief Makes a request ready for its first byte, and stops a streamed body that is not complete.
  * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param req Request. Each byte of it is zero before its first reset, because the call reads its state.
  */
-void protocore_http_parser_reset(const uint8_t *work, HttpReq *req);
+void protocore_http_parser_reset(const embed_u8 *work, HttpReq *req);
 /**
  * @brief Feed.
  * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param req Req
  * @param byte Byte
  */
-void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte);
+void protocore_http_parser_feed(const embed_u8 *work, HttpReq *req, embed_u8 byte);
 #if PROTOCORE_CAPTURE_LONG_HEADERS
 /**
  * @brief Keep the whole value of a header that has a buffer of its own in the request.
@@ -162,7 +162,7 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
  * @param value_len The length of the value.
  * @return EMBED_FALSE when the value does not fit, and the caller must refuse the request.
  */
-embed_bool protocore_http_parser_keep_header(const uint8_t *work, HttpReq *req, const char *name, embed_word name_len,
+embed_bool protocore_http_parser_keep_header(const embed_u8 *work, HttpReq *req, const char *name, embed_word name_len,
                                              const char *value, embed_word value_len);
 #endif
 /**
@@ -172,7 +172,7 @@ embed_bool protocore_http_parser_keep_header(const uint8_t *work, HttpReq *req, 
  * @param key Key
  * @return The const char *.
  */
-const char *protocore_http_parser_get_header(const uint8_t *work, const HttpReq *req, const char *key);
+const char *protocore_http_parser_get_header(const embed_u8 *work, const HttpReq *req, const char *key);
 /**
  * @brief Get_cookie.
  * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -182,7 +182,7 @@ const char *protocore_http_parser_get_header(const uint8_t *work, const HttpReq 
  * @param out_size Out size
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_http_parser_get_cookie(const uint8_t *work, const HttpReq *req, const char *name, char *out,
+embed_bool protocore_http_parser_get_cookie(const embed_u8 *work, const HttpReq *req, const char *name, char *out,
                                             embed_word out_size);
 /**
  * @brief Forwarded_client.
@@ -193,7 +193,7 @@ embed_bool protocore_http_parser_get_cookie(const uint8_t *work, const HttpReq *
  * @param is_https Is https
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_http_parser_forwarded_client(const uint8_t *work, const HttpReq *req, char *ip_out,
+embed_bool protocore_http_parser_forwarded_client(const embed_u8 *work, const HttpReq *req, char *ip_out,
                                                   embed_word ip_cap, embed_bool *is_https);
 /**
  * @brief Get_query.
@@ -202,7 +202,7 @@ embed_bool protocore_http_parser_forwarded_client(const uint8_t *work, const Htt
  * @param key Key
  * @return The const char *.
  */
-const char *protocore_http_parser_get_query(const uint8_t *work, const HttpReq *req, const char *key);
+const char *protocore_http_parser_get_query(const embed_u8 *work, const HttpReq *req, const char *key);
 /**
  * @brief Get_form.
  * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -212,7 +212,7 @@ const char *protocore_http_parser_get_query(const uint8_t *work, const HttpReq *
  * @param out_size Out size
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_http_parser_get_form(const uint8_t *work, const HttpReq *req, const char *key, char *out,
+embed_bool protocore_http_parser_get_form(const embed_u8 *work, const HttpReq *req, const char *key, char *out,
                                           embed_word out_size);
 /**
  * @brief Get_param.
@@ -221,10 +221,10 @@ embed_bool protocore_http_parser_get_form(const uint8_t *work, const HttpReq *re
  * @param key Key
  * @return The const char *.
  */
-const char *protocore_http_parser_get_param(const uint8_t *work, const HttpReq *req, const char *key);
+const char *protocore_http_parser_get_param(const embed_u8 *work, const HttpReq *req, const char *key);
 
 typedef embed_bool (*HttpStreamBeginCb)(HttpReq *req);
-typedef void (*HttpStreamDataCb)(HttpReq *req, const uint8_t *data, embed_word len);
+typedef void (*HttpStreamDataCb)(HttpReq *req, const embed_u8 *data, embed_word len);
 /**
  * @brief The PROTOCORE_HTTP_PARSER_BORROW bytes this module's state lives in.
  *
@@ -234,7 +234,7 @@ typedef void (*HttpStreamDataCb)(HttpReq *req, const uint8_t *data, embed_word l
  *
  * @return the span.
  */
-uint8_t *protocore_http_parser_span(void);
+embed_u8 *protocore_http_parser_span(void);
 
 /** @brief Module namespace. */
 PROTOCORE_NS HttpParserNs HttpParser PROTOCORE_UNUSED = {.set_stream_hooks = protocore_http_parser_set_stream_hooks,

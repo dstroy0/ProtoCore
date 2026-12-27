@@ -25,13 +25,13 @@
 #include "server/net/gateway/gateway.h"
 #include "services/radio/thread/thread.h"
 
-static uint8_t thread_work[16]; // the borrow an entry takes; Thread never reads it
+static embed_u8 thread_work[16]; // the borrow an entry takes; Thread never reads it
 
-static const uint8_t RADIO_PORT = 0;
+static const embed_u8 RADIO_PORT = 0;
 static const int PIN_RX = 16, PIN_TX = 17; // UART2 to the Thread RCP
 
-static uint8_t g_buf[1024];
-static uint16_t g_len = 0;
+static embed_u8 g_buf[1024];
+static embed_u16 g_len = 0;
 
 static bool northbound_publish(const protocore_gateway_msg *m, void *)
 {
@@ -41,20 +41,20 @@ static bool northbound_publish(const protocore_gateway_msg *m, void *)
     return true;
 }
 
-static void drop_front(uint16_t n)
+static void drop_front(embed_u16 n)
 {
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (g_buf), .src = (g_buf + n), .bytes = (g_len - n));
-    g_len = (uint16_t)(g_len - n);
+    g_len = (embed_u16)(g_len - n);
 }
 
 // Frame a spinel PROP_VALUE_GET(prop) and write it to the RCP.
-static void rcp_get(uint32_t prop)
+static void rcp_get(embed_u32 prop)
 {
-    uint8_t payload[16];
-    uint16_t plen = Thread.spinel_command_build(thread_work, protocore_spinel_header(0, 1), SPINEL_CMD_PROP_VALUE_GET, prop, nullptr,
+    embed_u8 payload[16];
+    embed_u16 plen = Thread.spinel_command_build(thread_work, protocore_spinel_header(0, 1), SPINEL_CMD_PROP_VALUE_GET, prop, nullptr,
                                             0, payload, sizeof(payload));
-    uint8_t frame[32];
-    uint16_t n = Thread.spinel_frame_encode(thread_work, payload, plen, frame, sizeof(frame));
+    embed_u8 frame[32];
+    embed_u16 n = Thread.spinel_frame_encode(thread_work, payload, plen, frame, sizeof(frame));
     if (n)
     {
         Serial2.write(frame, n);
@@ -62,12 +62,12 @@ static void rcp_get(uint32_t prop)
 }
 
 // Decode a spinel command payload by its registered property type and print it by name.
-static void print_property(const uint8_t *payload, uint16_t plen)
+static void print_property(const embed_u8 *payload, embed_u16 plen)
 {
-    uint8_t header = 0;
-    uint32_t cmd = 0, prop = 0;
-    const uint8_t *val = nullptr;
-    uint16_t vlen = 0;
+    embed_u8 header = 0;
+    embed_u32 cmd = 0, prop = 0;
+    const embed_u8 *val = nullptr;
+    embed_u16 vlen = 0;
     if (Thread.spinel_command_parse(thread_work, payload, plen, &header, &cmd, &prop, &val, &vlen) < 0)
     {
         return;
@@ -82,7 +82,7 @@ static void print_property(const uint8_t *payload, uint16_t plen)
     const char *name = Thread.spinel_prop_name(thread_work, prop);
     if (prop == SPINEL_PROP_LAST_STATUS)
     {
-        uint32_t status = 0;
+        embed_u32 status = 0;
         if (Thread.spinel_get_uint(thread_work, &r, &status))
         {
             Serial.printf("  %s = %s (%u)\n", name, Thread.spinel_status_name(thread_work, status), status);
@@ -91,7 +91,7 @@ static void print_property(const uint8_t *payload, uint16_t plen)
     else if (prop == SPINEL_PROP_NCP_VERSION || prop == SPINEL_PROP_NET_NETWORK_NAME)
     {
         const char *s = nullptr;
-        uint16_t slen = 0;
+        embed_u16 slen = 0;
         if (Thread.spinel_get_utf8(thread_work, &r, &s, &slen))
         {
             Serial.printf("  %s = %.*s\n", name, (int)slen, s);
@@ -99,7 +99,7 @@ static void print_property(const uint8_t *payload, uint16_t plen)
     }
     else if (prop == SPINEL_PROP_PROTOCOL_VERSION)
     {
-        uint32_t major = 0, minor = 0;
+        embed_u32 major = 0, minor = 0;
         if (Thread.spinel_get_uint(thread_work, &r, &major) && Thread.spinel_get_uint(thread_work, &r, &minor))
         {
             Serial.printf("  %s = %u.%u\n", name, major, minor);
@@ -107,7 +107,7 @@ static void print_property(const uint8_t *payload, uint16_t plen)
     }
     else if (prop == SPINEL_PROP_MAC_15_4_PANID || prop == SPINEL_PROP_MAC_15_4_SADDR)
     {
-        uint16_t v = 0;
+        embed_u16 v = 0;
         if (Thread.spinel_get_u16(thread_work, &r, &v))
         {
             Serial.printf("  %s = 0x%04X\n", name, v);
@@ -115,7 +115,7 @@ static void print_property(const uint8_t *payload, uint16_t plen)
     }
     else if (prop == SPINEL_PROP_HWADDR || prop == SPINEL_PROP_MAC_15_4_LADDR)
     {
-        const uint8_t *eui = nullptr;
+        const embed_u8 *eui = nullptr;
         if (Thread.spinel_get_eui64(thread_work, &r, &eui))
         {
             Serial.printf("  %s = %02X%02X%02X%02X%02X%02X%02X%02X\n", name, eui[0], eui[1], eui[2], eui[3], eui[4],
@@ -143,9 +143,9 @@ void setup()
     Gateway.set_topic_prefix(protocore_gateway_span(), "thread");
 
     // Reset the NCP: spinel RESET command (header | CMD_RESET), then query identity.
-    const uint8_t reset[2] = {protocore_spinel_header(0, 0), SPINEL_CMD_RESET};
-    uint8_t frame[8];
-    uint16_t n = Thread.spinel_frame_encode(thread_work, reset, 2, frame, sizeof(frame));
+    const embed_u8 reset[2] = {protocore_spinel_header(0, 0), SPINEL_CMD_RESET};
+    embed_u8 frame[8];
+    embed_u16 n = Thread.spinel_frame_encode(thread_work, reset, 2, frame, sizeof(frame));
     Serial2.write(frame, n);
     delay(200);
     rcp_get(SPINEL_PROP_PROTOCOL_VERSION);
@@ -158,7 +158,7 @@ void loop()
 {
     while (Serial2.available() && g_len < sizeof(g_buf))
     {
-        g_buf[g_len++] = (uint8_t)Serial2.read();
+        g_buf[g_len++] = (embed_u8)Serial2.read();
     }
 
     for (;;)
@@ -167,8 +167,8 @@ void loop()
         {
             break;
         }
-        uint8_t payload[PROTOCORE_THREAD_MAX_DATA];
-        uint16_t plen = 0;
+        embed_u8 payload[PROTOCORE_THREAD_MAX_DATA];
+        embed_u16 plen = 0;
         int n = Thread.spinel_frame_decode(thread_work, g_buf, g_len, payload, sizeof(payload), &plen);
         if (n == 0)
         {
@@ -184,9 +184,9 @@ void loop()
         if (plen > 0)
         {
             print_property(payload, plen);
-            uint16_t tid = payload[0] & 0x0F;
+            embed_u16 tid = payload[0] & 0x0F;
             Gateway.uplink(protocore_gateway_span(), RADIO_PORT, tid, payload, plen, 0);
         }
-        drop_front((uint16_t)n);
+        drop_front((embed_u16)n);
     }
 }

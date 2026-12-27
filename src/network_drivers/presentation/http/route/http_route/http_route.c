@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -25,7 +25,7 @@
 struct HttpRouteCtx
 {
     HttpRoute entry[MAX_ROUTES];
-    uint8_t count;
+    embed_u8 count;
 };
 
 // The caller's borrow, split: the table at its offset. One pointer arrives and every region is that
@@ -39,11 +39,11 @@ EMBED_STATIC_ASSERT(ROUTE_OFF_CTX + sizeof(struct HttpRouteCtx) <= PROTOCORE_HTT
 // The region, at its offset in the caller's borrow.
 #define ROUTE_CTX(w)                                                                                                   \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct HttpRouteCtx *)(const void *)((w) + ROUTE_OFF_CTX),                             \
+        const embed_u8 *: (const struct HttpRouteCtx *)(const void *)((w) + ROUTE_OFF_CTX),                            \
         default: (struct HttpRouteCtx *)(void *)((w) + ROUTE_OFF_CTX))
 
 // The one owned instance, private to this TU: the pointer to the bytes taken for the table.
-static uint8_t *s_span;
+static embed_u8 *s_span;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
 PROTOCORE_POOL_STORAGE(http_route_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_ROUTE_BORROW));
@@ -52,12 +52,12 @@ LocusCarcerum(http_route_span_site, MMGR_MINIMUM_SECURITY(http_route_span_cells)
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow. Every registrar and
 // every reader drives the same table. Thus the bytes are the module's and not any one caller's. Taken from the
 // persistent end, which no mark walks and no release reclaims, and it comes back zeroed.
-uint8_t *protocore_http_route_span(void)
+embed_u8 *protocore_http_route_span(void)
 {
-    if (s_span == NULL)
+    if (s_span == EMBED_NULL)
     {
-        s_span = (uint8_t *)protocore_plain_persist_from(&http_route_span_site.http_route_span_cells,
-                                                         PROTOCORE_HTTP_ROUTE_BORROW);
+        s_span = (embed_u8 *)protocore_plain_persist_from(&http_route_span_site.http_route_span_cells,
+                                                          PROTOCORE_HTTP_ROUTE_BORROW);
     }
     return s_span;
 }
@@ -66,12 +66,12 @@ uint8_t *protocore_http_route_span(void)
 
 // The table is the borrow: every entry reads it through ROUTE_CTX.
 
-HttpRoute *protocore_http_routes_add(uint8_t *work)
+HttpRoute *protocore_http_routes_add(embed_u8 *work)
 {
     struct HttpRouteCtx *t = ROUTE_CTX(work);
     if (t->count >= MAX_ROUTES)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     HttpRoute *r = &t->entry[t->count];
     t->count++;
@@ -84,21 +84,21 @@ HttpRoute *protocore_http_routes_add(uint8_t *work)
     return r;
 }
 
-uint8_t protocore_http_routes_count(uint8_t *work)
+embed_u8 protocore_http_routes_count(embed_u8 *work)
 {
     return ROUTE_CTX(work)->count;
 }
 
-HttpRoute *protocore_http_routes_at(uint8_t *work, uint8_t i)
+HttpRoute *protocore_http_routes_at(embed_u8 *work, embed_u8 i)
 {
     if (i >= ROUTE_CTX(work)->count)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return &ROUTE_CTX(work)->entry[i];
 }
 
-void protocore_http_routes_reset(uint8_t *work)
+void protocore_http_routes_reset(embed_u8 *work)
 {
     // The count is the table: add() zeroes an entry on hand-out. Thus nothing below the count can carry
     // a previous tenant's fields and there is nothing to wipe here.

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -55,7 +55,7 @@ void protocore_gnss_geodetic_to_ecef(const GnssGeodetic *g, GnssEcef *e);
 void protocore_gnss_ecef_to_geodetic(const GnssEcef *e, GnssGeodetic *g);
 
 /** @brief Round metres to RTCM's 0.1 mm integer units (half away from zero) for protocore_rtcm3_build_1005/1006. */
-int64_t protocore_gnss_ecef_m_to_01mm(double metres);
+embed_i64 protocore_gnss_ecef_m_to_01mm(double metres);
 
 /**
  * @brief Survey-in accumulator: a running mean ECEF and 3-D spread over the fixes fed to it.
@@ -76,7 +76,7 @@ typedef struct
     double sdx2; ///< sum of (x - origin)^2 over all fixes
     double sdy2;
     double sdz2;
-    uint32_t count; ///< number of fixes accumulated
+    embed_u32 count; ///< number of fixes accumulated
 } GnssSurvey;
 
 /** @brief Reset a survey to empty (no fixes). */
@@ -89,7 +89,7 @@ void protocore_gnss_survey_add_ecef(GnssSurvey *s, const GnssEcef *e);
 void protocore_gnss_survey_add_geodetic(GnssSurvey *s, const GnssGeodetic *g);
 
 /** @brief Number of fixes accumulated so far. */
-uint32_t protocore_gnss_survey_count(const GnssSurvey *s);
+embed_u32 protocore_gnss_survey_count(const GnssSurvey *s);
 
 /** @brief Mean ECEF position. @return false (and leaves @p out untouched) if no fixes yet. */
 embed_bool protocore_gnss_survey_mean(const GnssSurvey *s, GnssEcef *out);
@@ -104,7 +104,7 @@ double protocore_gnss_survey_accuracy_m(const GnssSurvey *s);
  * @brief Whether the survey converged: at least @p min_obs fixes and a 3-D spread within
  *        @p acc_limit_m metres. Mirrors a u-blox TMODE3 survey-in's min-observations / accuracy-limit gate.
  */
-embed_bool protocore_gnss_survey_complete(const GnssSurvey *s, uint32_t min_obs, double acc_limit_m);
+embed_bool protocore_gnss_survey_complete(const GnssSurvey *s, embed_u32 min_obs, double acc_limit_m);
 
 #if PROTOCORE_ENABLE_NMEA0183
 struct Nmea0183;

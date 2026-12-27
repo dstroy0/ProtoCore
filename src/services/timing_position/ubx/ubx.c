@@ -15,14 +15,14 @@
 
 EMBED_BEGIN_DECLS
 
-void protocore_ubx_checksum(const uint8_t *body, embed_word len, uint8_t *ck_a, uint8_t *ck_b)
+void protocore_ubx_checksum(const embed_u8 *body, embed_word len, embed_u8 *ck_a, embed_u8 *ck_b)
 {
-    uint8_t a = 0;
-    uint8_t b = 0;
+    embed_u8 a = 0;
+    embed_u8 b = 0;
     for (embed_word i = 0; i < len; i++)
     {
-        a = (uint8_t)(a + body[i]);
-        b = (uint8_t)(b + a);
+        a = (embed_u8)(a + body[i]);
+        b = (embed_u8)(b + a);
     }
     if (ck_a)
     {
@@ -34,8 +34,8 @@ void protocore_ubx_checksum(const uint8_t *body, embed_word len, uint8_t *ck_a, 
     }
 }
 
-embed_word protocore_ubx_build(uint8_t *buf, embed_word cap, uint8_t cls, uint8_t id, const uint8_t *payload,
-                               uint16_t len)
+embed_word protocore_ubx_build(embed_u8 *buf, embed_word cap, embed_u8 cls, embed_u8 id, const embed_u8 *payload,
+                               embed_u16 len)
 {
     if (!buf || (len && !payload))
     {
@@ -51,26 +51,26 @@ embed_word protocore_ubx_build(uint8_t *buf, embed_word cap, uint8_t cls, uint8_
     buf[p++] = PROTOCORE_UBX_SYNC2;
     buf[p++] = cls;
     buf[p++] = id;
-    buf[p++] = (uint8_t)(len & 0xFFu);
-    buf[p++] = (uint8_t)(len >> 8);
-    for (uint16_t i = 0; i < len; i++)
+    buf[p++] = (embed_u8)(len & 0xFFu);
+    buf[p++] = (embed_u8)(len >> 8);
+    for (embed_u16 i = 0; i < len; i++)
     {
         buf[p++] = payload[i];
     }
-    uint8_t a = 0;
-    uint8_t b = 0;
+    embed_u8 a = 0;
+    embed_u8 b = 0;
     protocore_ubx_checksum(buf + 2, (embed_word)len + 4u, &a, &b); // class..payload end
     buf[p++] = a;
     buf[p++] = b;
     return p;
 }
 
-embed_word protocore_ubx_build_poll(uint8_t *buf, embed_word cap, uint8_t cls, uint8_t id)
+embed_word protocore_ubx_build_poll(embed_u8 *buf, embed_word cap, embed_u8 cls, embed_u8 id)
 {
-    return protocore_ubx_build(buf, cap, cls, id, NULL, 0);
+    return protocore_ubx_build(buf, cap, cls, id, EMBED_NULL, 0);
 }
 
-embed_bool protocore_ubx_parse(const uint8_t *s, embed_word len, protocore_ubx *out)
+embed_bool protocore_ubx_parse(const embed_u8 *s, embed_word len, protocore_ubx *out)
 {
     if (!s || !out || len < 8)
     {
@@ -80,13 +80,13 @@ embed_bool protocore_ubx_parse(const uint8_t *s, embed_word len, protocore_ubx *
     {
         return EMBED_FALSE;
     }
-    uint16_t plen = (uint16_t)(s[4] | ((uint16_t)s[5] << 8));
+    embed_u16 plen = (embed_u16)(s[4] | ((embed_u16)s[5] << 8));
     if (len < 8u + (embed_word)plen)
     {
         return EMBED_FALSE;
     }
-    uint8_t a = 0;
-    uint8_t b = 0;
+    embed_u8 a = 0;
+    embed_u8 b = 0;
     protocore_ubx_checksum(s + 2, (embed_word)plen + 4u, &a, &b);
     if (a != s[6 + plen] || b != s[7 + plen])
     {
@@ -99,7 +99,7 @@ embed_bool protocore_ubx_parse(const uint8_t *s, embed_word len, protocore_ubx *
     return EMBED_TRUE;
 }
 
-int protocore_ubx_ack(const protocore_ubx *m, uint8_t *acked_cls, uint8_t *acked_id)
+int protocore_ubx_ack(const protocore_ubx *m, embed_u8 *acked_cls, embed_u8 *acked_id)
 {
     if (!m || m->cls != 0x05u || m->len < 2 || !m->payload)
     {
@@ -120,24 +120,25 @@ int protocore_ubx_ack(const protocore_ubx *m, uint8_t *acked_cls, uint8_t *acked
     return m->id == 0x01u ? 1 : 0; // ACK-ACK id 0x01, ACK-NAK id 0x00
 }
 
-uint16_t protocore_ubx_u16(const uint8_t *p, embed_word off)
+embed_u16 protocore_ubx_u16(const embed_u8 *p, embed_word off)
 {
-    return (uint16_t)(p[off] | ((uint16_t)p[off + 1] << 8));
+    return (embed_u16)(p[off] | ((embed_u16)p[off + 1] << 8));
 }
 
-uint32_t protocore_ubx_u32(const uint8_t *p, embed_word off)
+embed_u32 protocore_ubx_u32(const embed_u8 *p, embed_word off)
 {
-    return (uint32_t)p[off] | ((uint32_t)p[off + 1] << 8) | ((uint32_t)p[off + 2] << 16) | ((uint32_t)p[off + 3] << 24);
+    return (embed_u32)p[off] | ((embed_u32)p[off + 1] << 8) | ((embed_u32)p[off + 2] << 16) |
+           ((embed_u32)p[off + 3] << 24);
 }
 
-int16_t protocore_ubx_i16(const uint8_t *p, embed_word off)
+embed_i16 protocore_ubx_i16(const embed_u8 *p, embed_word off)
 {
-    return (int16_t)protocore_ubx_u16(p, off);
+    return (embed_i16)protocore_ubx_u16(p, off);
 }
 
-int32_t protocore_ubx_i32(const uint8_t *p, embed_word off)
+embed_i32 protocore_ubx_i32(const embed_u8 *p, embed_word off)
 {
-    return (int32_t)protocore_ubx_u32(p, off);
+    return (embed_i32)protocore_ubx_u32(p, off);
 }
 
 embed_bool protocore_ubx_parse_nav_pvt(const protocore_ubx *m, protocore_ubx_nav_pvt *out)
@@ -150,7 +151,7 @@ embed_bool protocore_ubx_parse_nav_pvt(const protocore_ubx *m, protocore_ubx_nav
     {
         return EMBED_FALSE;
     }
-    const uint8_t *p = m->payload;
+    const embed_u8 *p = m->payload;
     out->itow_ms = protocore_ubx_u32(p, 0);
     out->year = protocore_ubx_u16(p, 4);
     out->month = p[6];
@@ -182,7 +183,7 @@ embed_bool protocore_ubx_parse_nav_pvt(const protocore_ubx *m, protocore_ubx_nav
 }
 
 // True iff m is a NAV-SAT frame whose declared length holds the fixed header + numSvs blocks.
-static embed_bool ubx_nav_sat_ok(const protocore_ubx *m, uint8_t *num_svs_out)
+static embed_bool ubx_nav_sat_ok(const protocore_ubx *m, embed_u8 *num_svs_out)
 {
     if (!m || !m->payload || m->cls != PROTOCORE_UBX_CLASS_NAV || m->id != PROTOCORE_UBX_NAV_SAT)
     {
@@ -192,7 +193,7 @@ static embed_bool ubx_nav_sat_ok(const protocore_ubx *m, uint8_t *num_svs_out)
     {
         return EMBED_FALSE;
     }
-    uint8_t num = m->payload[5]; // numSvs
+    embed_u8 num = m->payload[5]; // numSvs
     if ((embed_word)m->len <
         (embed_word)PROTOCORE_UBX_NAV_SAT_HDR_LEN + (embed_word)num * PROTOCORE_UBX_NAV_SAT_ENTRY_LEN)
     {
@@ -204,7 +205,7 @@ static embed_bool ubx_nav_sat_ok(const protocore_ubx *m, uint8_t *num_svs_out)
 
 embed_bool protocore_ubx_parse_nav_sat(const protocore_ubx *m, protocore_ubx_nav_sat_hdr *out)
 {
-    uint8_t num = 0;
+    embed_u8 num = 0;
     if (!out || !ubx_nav_sat_ok(m, &num))
     {
         return EMBED_FALSE;
@@ -215,18 +216,19 @@ embed_bool protocore_ubx_parse_nav_sat(const protocore_ubx *m, protocore_ubx_nav
     return EMBED_TRUE;
 }
 
-embed_bool protocore_ubx_nav_sat_get(const protocore_ubx *m, uint8_t index, protocore_ubx_sat *out)
+embed_bool protocore_ubx_nav_sat_get(const protocore_ubx *m, embed_u8 index, protocore_ubx_sat *out)
 {
-    uint8_t num = 0;
+    embed_u8 num = 0;
     if (!out || !ubx_nav_sat_ok(m, &num) || index >= num)
     {
         return EMBED_FALSE;
     }
-    const uint8_t *p = m->payload + PROTOCORE_UBX_NAV_SAT_HDR_LEN + (embed_word)index * PROTOCORE_UBX_NAV_SAT_ENTRY_LEN;
+    const embed_u8 *p =
+        m->payload + PROTOCORE_UBX_NAV_SAT_HDR_LEN + (embed_word)index * PROTOCORE_UBX_NAV_SAT_ENTRY_LEN;
     out->gnss_id = p[0];
     out->sv_id = p[1];
     out->cno_dbhz = p[2];
-    out->elev_deg = (int8_t)p[3];
+    out->elev_deg = (embed_i8)p[3];
     out->azim_deg = protocore_ubx_i16(p, 4);
     out->pr_res_01m = protocore_ubx_i16(p, 6);
     out->flags = protocore_ubx_u32(p, 8);
@@ -244,7 +246,7 @@ embed_bool protocore_ubx_parse_nav_timeutc(const protocore_ubx *m, protocore_ubx
     {
         return EMBED_FALSE;
     }
-    const uint8_t *p = m->payload;
+    const embed_u8 *p = m->payload;
     out->itow_ms = protocore_ubx_u32(p, 0);
     out->time_acc_ns = protocore_ubx_u32(p, 4);
     out->nano = protocore_ubx_i32(p, 8);
@@ -259,19 +261,19 @@ embed_bool protocore_ubx_parse_nav_timeutc(const protocore_ubx *m, protocore_ubx
     return EMBED_TRUE;
 }
 
-embed_word protocore_ubx_build_cfg_msg(uint8_t *buf, embed_word cap, uint8_t cls, uint8_t id, uint8_t rate)
+embed_word protocore_ubx_build_cfg_msg(embed_u8 *buf, embed_word cap, embed_u8 cls, embed_u8 id, embed_u8 rate)
 {
-    const uint8_t pl[3] = {cls, id, rate}; // msgClass, msgID, rate (on the current port)
+    const embed_u8 pl[3] = {cls, id, rate}; // msgClass, msgID, rate (on the current port)
     return protocore_ubx_build(buf, cap, PROTOCORE_UBX_CLASS_CFG, PROTOCORE_UBX_CFG_MSG, pl, sizeof(pl));
 }
 
-embed_word protocore_ubx_build_cfg_rate(uint8_t *buf, embed_word cap, uint16_t meas_rate_ms, uint16_t nav_rate,
-                                        uint16_t time_ref)
+embed_word protocore_ubx_build_cfg_rate(embed_u8 *buf, embed_word cap, embed_u16 meas_rate_ms, embed_u16 nav_rate,
+                                        embed_u16 time_ref)
 {
     // measRate(U2) | navRate(U2) | timeRef(U2), all little-endian.
-    const uint8_t pl[6] = {(uint8_t)meas_rate_ms, (uint8_t)(meas_rate_ms >> 8),
-                           (uint8_t)nav_rate,     (uint8_t)(nav_rate >> 8),
-                           (uint8_t)time_ref,     (uint8_t)(time_ref >> 8)};
+    const embed_u8 pl[6] = {(embed_u8)meas_rate_ms, (embed_u8)(meas_rate_ms >> 8),
+                            (embed_u8)nav_rate,     (embed_u8)(nav_rate >> 8),
+                            (embed_u8)time_ref,     (embed_u8)(time_ref >> 8)};
     return protocore_ubx_build(buf, cap, PROTOCORE_UBX_CLASS_CFG, PROTOCORE_UBX_CFG_RATE, pl, sizeof(pl));
 }
 
@@ -299,15 +301,15 @@ void protocore_ubx_stream_init(protocore_ubx_stream *st)
     }
 }
 
-static void ck_add(protocore_ubx_stream *st, uint8_t b)
+static void ck_add(protocore_ubx_stream *st, embed_u8 b)
 {
-    st->ck_a = (uint8_t)(st->ck_a + b);
-    st->ck_b = (uint8_t)(st->ck_b + st->ck_a);
+    st->ck_a = (embed_u8)(st->ck_a + b);
+    st->ck_b = (embed_u8)(st->ck_b + st->ck_a);
 }
 
 // The search for a frame (S_SYNC1 / S_SYNC2). It finds the frame start 0xB5 0x62, and gives each other byte
 // to the caller with no change. Returns the result of the feed, and advances st->state on a match.
-static int ubx_feed_sync(protocore_ubx_stream *st, uint8_t b, uint8_t *passthrough)
+static int ubx_feed_sync(protocore_ubx_stream *st, embed_u8 b, embed_u8 *passthrough)
 {
     if (st->state == S_SYNC1)
     {
@@ -341,7 +343,7 @@ static int ubx_feed_sync(protocore_ubx_stream *st, uint8_t b, uint8_t *passthrou
     return PROTOCORE_UBX_PASSTHROUGH;
 }
 
-int protocore_ubx_stream_feed(protocore_ubx_stream *st, uint8_t b, protocore_ubx *out, uint8_t *passthrough)
+int protocore_ubx_stream_feed(protocore_ubx_stream *st, embed_u8 b, protocore_ubx *out, embed_u8 *passthrough)
 {
     if (!st)
     {
@@ -370,12 +372,12 @@ int protocore_ubx_stream_feed(protocore_ubx_stream *st, uint8_t b, protocore_ubx
         st->state = S_LEN_HI;
         return PROTOCORE_UBX_NONE;
     case S_LEN_HI:
-        st->len = (uint16_t)(st->len | ((uint16_t)b << 8));
+        st->len = (embed_u16)(st->len | ((embed_u16)b << 8));
         ck_add(st, b);
         st->idx = 0;
         if (st->len > PROTOCORE_UBX_MAX_PAYLOAD)
         {
-            st->skip = (uint32_t)st->len + 2u; // payload + 2 checksum octets to discard
+            st->skip = (embed_u32)st->len + 2u; // payload + 2 checksum octets to discard
             st->state = S_SKIP;
             return PROTOCORE_UBX_NONE;
         }

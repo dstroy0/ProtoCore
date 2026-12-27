@@ -68,19 +68,19 @@ typedef struct
 /** @brief The pairwise key: the two keys of the exchange, and the key of the frames. */
 typedef struct
 {
-    uint8_t confirm[PROTOCORE_RSN_KEY_LEN]; ///< the key of the integrity code
-    uint8_t encrypt[PROTOCORE_RSN_KEY_LEN]; ///< the key that wraps the key data
-    uint8_t frames[PROTOCORE_RSN_KEY_LEN];  ///< the CCMP key
+    embed_u8 confirm[PROTOCORE_RSN_KEY_LEN]; ///< the key of the integrity code
+    embed_u8 encrypt[PROTOCORE_RSN_KEY_LEN]; ///< the key that wraps the key data
+    embed_u8 frames[PROTOCORE_RSN_KEY_LEN];  ///< the CCMP key
 } RsnPairwise;
 
 /** @brief A group key. */
 typedef struct
 {
-    uint8_t key[PROTOCORE_RSN_KEY_LEN];           ///< the CCMP key
-    uint8_t sequence[PROTOCORE_RSN_SEQUENCE_LEN]; ///< the packet number of the last frame that the access point sent
-                                                  ///< with it
-    uint8_t index;                                ///< its key identifier, 1 to 3
-    embed_bool present;                           ///< the entry holds a key
+    embed_u8 key[PROTOCORE_RSN_KEY_LEN];           ///< the CCMP key
+    embed_u8 sequence[PROTOCORE_RSN_SEQUENCE_LEN]; ///< the packet number of the last frame that the access point sent
+                                                   ///< with it
+    embed_u8 index;                                ///< its key identifier, 1 to 3
+    embed_bool present;                            ///< the entry holds a key
 } RsnGroup;
 
 /**
@@ -90,42 +90,42 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t work[IDEMIP_SHA1_WORK_BYTES];             ///< the working set of the HMAC, first because it has words
-    uint64_t replay;                                  ///< the replay counter of the last genuine frame
-    RsnUnwrapWork unwrap;                             ///< the working set of the key unwrap
-    uint8_t round[IDEMIP_SHA1_LEN];                   ///< the last round of the password hash
-    uint8_t block[IDEMIP_SHA1_LEN];                   ///< a block of the password hash
-    RsnPairwise pairwise;                             ///< the pairwise key that the radio has, or gets next
-    RsnPairwise fresh;                                ///< the pairwise key of an exchange that is not at its end
-    RsnGroup group;                                   ///< the group key that the radio has, or gets next
-    RsnGroup fresh_group;                             ///< the group key of an answer that goes out next
-    uint8_t pmk[PROTOCORE_RSN_PMK_LEN];               ///< the pairwise master key
-    uint8_t station_nonce[PROTOCORE_RSN_NONCE_LEN];   ///< the nonce of this station
-    uint8_t point_nonce[PROTOCORE_RSN_NONCE_LEN];     ///< the nonce of the access point, from the first frame
-    uint8_t key_data[PROTOCORE_RSN_KEY_DATA_MAX];     ///< the key data of a frame, after the unwrap
-    uint8_t reply[PROTOCORE_RSN_FRAME_LEN];           ///< the answer, from its EAPOL header
-    uint8_t point_element[PROTOCORE_RSN_ELEMENT_MAX]; ///< the RSN element of the beacon
-    uint8_t station[PROTOCORE_RSN_MAC_LEN];           ///< the address of this station
-    uint8_t point[PROTOCORE_RSN_MAC_LEN];             ///< the address of the access point
-    uint8_t reply_len;                                ///< the octets of the answer
-    uint8_t point_element_len;                        ///< the octets of the RSN element of the beacon
-    embed_bool replay_known;                          ///< a genuine frame came, and thus the counter has a value
-    embed_bool begun;                                 ///< the caller started the link
-    embed_bool fresh_ready;                           ///< RsnLink::fresh holds a key
-    embed_bool pairwise_ready;                        ///< RsnLink::pairwise holds a key
-    embed_bool pairwise_waits;                        ///< the answer that goes out installs RsnLink::fresh
-    embed_bool ready;                                 ///< the link can carry data
+    embed_u8 work[IDEMIP_SHA1_WORK_BYTES];             ///< the working set of the HMAC, first because it has words
+    embed_u64 replay;                                  ///< the replay counter of the last genuine frame
+    RsnUnwrapWork unwrap;                              ///< the working set of the key unwrap
+    embed_u8 round[IDEMIP_SHA1_LEN];                   ///< the last round of the password hash
+    embed_u8 block[IDEMIP_SHA1_LEN];                   ///< a block of the password hash
+    RsnPairwise pairwise;                              ///< the pairwise key that the radio has, or gets next
+    RsnPairwise fresh;                                 ///< the pairwise key of an exchange that is not at its end
+    RsnGroup group;                                    ///< the group key that the radio has, or gets next
+    RsnGroup fresh_group;                              ///< the group key of an answer that goes out next
+    embed_u8 pmk[PROTOCORE_RSN_PMK_LEN];               ///< the pairwise master key
+    embed_u8 station_nonce[PROTOCORE_RSN_NONCE_LEN];   ///< the nonce of this station
+    embed_u8 point_nonce[PROTOCORE_RSN_NONCE_LEN];     ///< the nonce of the access point, from the first frame
+    embed_u8 key_data[PROTOCORE_RSN_KEY_DATA_MAX];     ///< the key data of a frame, after the unwrap
+    embed_u8 reply[PROTOCORE_RSN_FRAME_LEN];           ///< the answer, from its EAPOL header
+    embed_u8 point_element[PROTOCORE_RSN_ELEMENT_MAX]; ///< the RSN element of the beacon
+    embed_u8 station[PROTOCORE_RSN_MAC_LEN];           ///< the address of this station
+    embed_u8 point[PROTOCORE_RSN_MAC_LEN];             ///< the address of the access point
+    embed_u8 reply_len;                                ///< the octets of the answer
+    embed_u8 point_element_len;                        ///< the octets of the RSN element of the beacon
+    embed_bool replay_known;                           ///< a genuine frame came, and thus the counter has a value
+    embed_bool begun;                                  ///< the caller started the link
+    embed_bool fresh_ready;                            ///< RsnLink::fresh holds a key
+    embed_bool pairwise_ready;                         ///< RsnLink::pairwise holds a key
+    embed_bool pairwise_waits;                         ///< the answer that goes out installs RsnLink::fresh
+    embed_bool ready;                                  ///< the link can carry data
 } RsnLink;
 
 /** @brief The facts of a new link. */
 typedef struct
 {
-    const uint8_t *pmk;           ///< PROTOCORE_RSN_PMK_LEN octets
-    const uint8_t *station;       ///< the address of this station
-    const uint8_t *point;         ///< the address of the access point
-    const uint8_t *nonce;         ///< PROTOCORE_RSN_NONCE_LEN random octets
-    const uint8_t *point_element; ///< the RSN element of the beacon, from its element identifier
-    embed_word point_element_len; ///< its octets
+    const embed_u8 *pmk;           ///< PROTOCORE_RSN_PMK_LEN octets
+    const embed_u8 *station;       ///< the address of this station
+    const embed_u8 *point;         ///< the address of the access point
+    const embed_u8 *nonce;         ///< PROTOCORE_RSN_NONCE_LEN random octets
+    const embed_u8 *point_element; ///< the RSN element of the beacon, from its element identifier
+    embed_word point_element_len;  ///< its octets
 } RsnBegin;
 
 /**
@@ -133,7 +133,7 @@ typedef struct
  *
  * @var RsnNs::password make the pairwise master key from a password and the network name. The work is long: 8,192 HMACs
  * @var RsnNs::offer    read the RSN element of an access point. EMBED_FALSE for an element that has a fault
- * @var RsnNs::find     the element with the identifier @p id in a list of elements, or NULL
+ * @var RsnNs::find     the element with the identifier @p id in a list of elements, or EMBED_NULL
  * @var RsnNs::element  write the RSN element that this station sends, PROTOCORE_RSN_ELEMENT_LEN octets
  * @var RsnNs::begin    start a link. EMBED_FALSE for an access point that this module cannot join
  * @var RsnNs::take     take an EAPOL frame of the access point, from its EAPOL header. @p nonce is
@@ -143,12 +143,13 @@ typedef struct
  */
 typedef struct
 {
-    embed_bool (*password)(RsnLink *link, const char *password, const uint8_t *name, embed_word name_len, uint8_t *pmk);
-    embed_bool (*offer)(const uint8_t *element, embed_word len, RsnOffer *offer);
-    const uint8_t *(*find)(const uint8_t *elements, embed_word len, uint8_t id);
-    void (*element)(uint8_t *element);
+    embed_bool (*password)(RsnLink *link, const char *password, const embed_u8 *name, embed_word name_len,
+                           embed_u8 *pmk);
+    embed_bool (*offer)(const embed_u8 *element, embed_word len, RsnOffer *offer);
+    const embed_u8 *(*find)(const embed_u8 *elements, embed_word len, embed_u8 id);
+    void (*element)(embed_u8 *element);
     embed_bool (*begin)(RsnLink *link, const RsnBegin *facts);
-    RsnAction (*take)(RsnLink *link, const uint8_t *frame, embed_word len, const uint8_t *nonce);
+    RsnAction (*take)(RsnLink *link, const embed_u8 *frame, embed_word len, const embed_u8 *nonce);
     RsnAction (*sent)(RsnLink *link, embed_bool success);
     void (*end)(RsnLink *link);
 } RsnNs;
@@ -156,13 +157,13 @@ PROTOCORE_NS_LAYOUT(RsnNs, password, offer, find, element, begin, take, sent, en
 
 /** @name The entries the table points at.
  *  @{ */
-embed_bool protocore_rsn_password(RsnLink *link, const char *password, const uint8_t *name, embed_word name_len,
-                                  uint8_t *pmk);
-embed_bool protocore_rsn_offer(const uint8_t *element, embed_word len, RsnOffer *offer);
-const uint8_t *protocore_rsn_find(const uint8_t *elements, embed_word len, uint8_t id);
-void protocore_rsn_element(uint8_t *element);
+embed_bool protocore_rsn_password(RsnLink *link, const char *password, const embed_u8 *name, embed_word name_len,
+                                  embed_u8 *pmk);
+embed_bool protocore_rsn_offer(const embed_u8 *element, embed_word len, RsnOffer *offer);
+const embed_u8 *protocore_rsn_find(const embed_u8 *elements, embed_word len, embed_u8 id);
+void protocore_rsn_element(embed_u8 *element);
 embed_bool protocore_rsn_begin(RsnLink *link, const RsnBegin *facts);
-RsnAction protocore_rsn_take(RsnLink *link, const uint8_t *frame, embed_word len, const uint8_t *nonce);
+RsnAction protocore_rsn_take(RsnLink *link, const embed_u8 *frame, embed_word len, const embed_u8 *nonce);
 RsnAction protocore_rsn_sent(RsnLink *link, embed_bool success);
 void protocore_rsn_end(RsnLink *link);
 /** @} */

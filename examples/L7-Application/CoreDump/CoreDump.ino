@@ -43,7 +43,7 @@
 #include "shared/mime/mime.h"
 #include <SD_MMC.h>
 
-static uint8_t exc_work[16]; // the borrow an entry takes; Exc never reads it
+static embed_u8 exc_work[16]; // the borrow an entry takes; Exc never reads it
 
 static const char *WIFI_SSID = "your-ssid";
 static const char *WIFI_PASS = "your-password";
@@ -51,7 +51,7 @@ static const char *DUMP_PATH = "/crash.bin"; // raw image, not a bare ELF - see 
 
 // Where to ship the dump. Leave the host empty to skip the FTP offload and keep the SD copy only.
 static const char *FTP_HOST = "";
-static const uint16_t FTP_PORT = 0; // 0 = the default 21
+static const embed_u16 FTP_PORT = 0; // 0 = the default 21
 static const char *FTP_USER = "pc";
 static const char *FTP_PASS = "pc";
 
@@ -62,7 +62,7 @@ static bool g_uploaded = false;
 // Send the library's own log lines to the console. Build with -DPROTOCORE_LOG_LEVEL=PROTOCORE_LOG_LEVEL_DEBUG
 // to watch the FTP conversation step by step; at the default level these lines are not in the
 // binary at all. Thus leaving the sink registered costs nothing.
-static void serial_log_sink(uint8_t level, const char *line)
+static void serial_log_sink(embed_u8 level, const char *line)
 {
     static const char letters[] = "DIWE";
     Serial.printf("[%c] %s\n", level < sizeof(letters) - 1 ? letters[level] : '?', line);
@@ -70,7 +70,7 @@ static void serial_log_sink(uint8_t level, const char *line)
 
 // Pull the image straight out of the core-dump partition for the uploader. This is the whole
 // coupling between the two: no temp file, no buffer holding the dump.
-static embed_word coredump_source(void *ctx, embed_word offset, uint8_t *buf, embed_word cap)
+static embed_word coredump_source(void *ctx, embed_word offset, embed_u8 *buf, embed_word cap)
 {
     (void)ctx;
     ExcV.dump.offset = offset;
@@ -80,14 +80,14 @@ static embed_word coredump_source(void *ctx, embed_word offset, uint8_t *buf, em
     return ExcV.ok ? cap : 0;
 }
 
-static void exception_handler(uint8_t slot_id, HttpReq *req)
+static void exception_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     send_text(slot_id, 200, PROTOCORE_MIME_JSON, g_last_json);
 }
 
 // Deliberately crash so the cycle can be observed end to end.
-static void crash_handler(uint8_t slot_id, HttpReq *req)
+static void crash_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     send_text(slot_id, 200, PROTOCORE_MIME_TEXT_PLAIN, "crashing now - reconnect after the reboot\n");
@@ -189,7 +189,7 @@ void setup()
         FileServingV.serve_static_args.fs_root = "/";
         FileServing.serve_static(protocore_file_serving_span());
     }
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("http://%u.%u.%u.%u/exception  (sd=%s ftp=%s)\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2],

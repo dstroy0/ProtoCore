@@ -14,14 +14,14 @@
 #include "device_bench.h"
 #include "server/peripherals/sdi12/sdi12.h"
 
-static uint8_t sdi12_work[16]; // the borrow an entry takes; Sdi12 never reads it
+static embed_u8 sdi12_work[16]; // the borrow an entry takes; Sdi12 never reads it
 
 void dbench_run(void)
 {
     // aM! response: "0" + "012" (12 s) + "2" (2 values); aD0! values response (from test/test_sdi12).
     static const char measure_resp[] = "00122\r\n";
     static const char values_resp[] = "0+3.14-2.72\r\n";
-    static const uint8_t crcbuf[16] = {'0', '+', '3', '.', '1', '4', '-', '2', '.', '7', '2', 0, 0, 0, 0, 0};
+    static const embed_u8 crcbuf[16] = {'0', '+', '3', '.', '1', '4', '-', '2', '.', '7', '2', 0, 0, 0, 0, 0};
 
     for (;;)
     {
@@ -36,8 +36,8 @@ void dbench_run(void)
         Sdi12V.build_measure_args.with_crc = EMBED_TRUE;
         DBENCH_OP("Sdi12.build_measure (CRC)", 200000, (Sdi12.build_measure(sdi12_work), sink += Sdi12V.n));
         char addr;
-        uint16_t ready;
-        uint8_t nval;
+        embed_u16 ready;
+        embed_u8 nval;
         Sdi12V.parse_measure_args.resp = measure_resp;
         Sdi12V.parse_measure_args.len = sizeof(measure_resp) - 1;
         Sdi12V.parse_measure_args.addr = &addr;

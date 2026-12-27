@@ -33,7 +33,7 @@ EMBED_STATIC_ASSERT(GUARDRAILS_OFF_CTX + sizeof(struct GuardrailsStorage) <= PRO
 // The region, at its offset in the caller's borrow.
 #define GUARDRAILS_CTX(w)                                                                                              \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct GuardrailsStorage *)(const void *)((w) + GUARDRAILS_OFF_CTX),                   \
+        const embed_u8 *: (const struct GuardrailsStorage *)(const void *)((w) + GUARDRAILS_OFF_CTX),                  \
         default: (struct GuardrailsStorage *)(void *)((w) + GUARDRAILS_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -42,7 +42,7 @@ EMBED_STATIC_ASSERT(GUARDRAILS_OFF_CTX + sizeof(struct GuardrailsStorage) <= PRO
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_GUARDRAILS_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_GUARDRAILS_BORROW persistent bytes
 } GuardrailsOwnCtx;
 static GuardrailsOwnCtx s_own;
 
@@ -51,17 +51,17 @@ PROTOCORE_POOL_STORAGE(guardrails_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCOR
 LocusCarcerum(guardrails_span_site, MMGR_MINIMUM_SECURITY(guardrails_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_guardrails_span(void)
+embed_u8 *protocore_guardrails_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&guardrails_span_site.guardrails_span_cells,
-                                                             PROTOCORE_GUARDRAILS_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&guardrails_span_site.guardrails_span_cells,
+                                                              PROTOCORE_GUARDRAILS_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_guardrails_eval(const uint8_t *work)
+void protocore_guardrails_eval(const embed_u8 *work)
 {
     (void)work;
     const protocore_health *h = GuardrailsV.health;
@@ -69,7 +69,7 @@ void protocore_guardrails_eval(const uint8_t *work)
     const embed_word frag_min_block = GuardrailsV.floors.frag_min_block;
     const embed_word stack_min = GuardrailsV.floors.stack_min;
 
-    uint8_t b = PROTOCORE_BREACH_NONE;
+    embed_u8 b = PROTOCORE_BREACH_NONE;
     if (!h)
     {
         GuardrailsV.breaches = b;
@@ -90,7 +90,7 @@ void protocore_guardrails_eval(const uint8_t *work)
     GuardrailsV.breaches = b;
 }
 
-void protocore_guardrails_json(const uint8_t *work)
+void protocore_guardrails_json(const embed_u8 *work)
 {
     (void)work;
     const protocore_health *h = GuardrailsV.health;
@@ -134,7 +134,7 @@ void protocore_guardrails_json(const uint8_t *work)
     GuardrailsV.n = w;
 }
 
-void protocore_guardrails_sample(const uint8_t *work)
+void protocore_guardrails_sample(const embed_u8 *work)
 {
     (void)work;
     protocore_health *h = GuardrailsV.health;
@@ -153,12 +153,12 @@ void protocore_guardrails_sample(const uint8_t *work)
 #endif
 }
 
-void protocore_guardrails_begin(uint8_t *work)
+void protocore_guardrails_begin(embed_u8 *work)
 {
     GUARDRAILS_CTX(work)->cb = GuardrailsV.cb;
 }
 
-void protocore_guardrails_check(uint8_t *work)
+void protocore_guardrails_check(embed_u8 *work)
 {
     protocore_health h;
     GuardrailsV.health = &h;
@@ -172,7 +172,7 @@ void protocore_guardrails_check(uint8_t *work)
     {
         GUARDRAILS_CTX(work)->cb(GuardrailsV.breaches, &h);
     }
-    GuardrailsV.health = NULL;
+    GuardrailsV.health = EMBED_NULL;
 }
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.

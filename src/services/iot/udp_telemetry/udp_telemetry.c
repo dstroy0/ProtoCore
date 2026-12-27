@@ -44,7 +44,7 @@ struct UdpTelemetryStorage
 {
 #if PROTOCORE_HAS_NET_STACK
     protocore_ip collector;
-    uint16_t port;
+    embed_u16 port;
     embed_bool ready;
 #endif
     char *buf;
@@ -66,12 +66,12 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define UDP_TELEMETRY_CTX(w)                                                                                           \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct UdpTelemetryStorage *)(const void *)((w) + UDP_TELEMETRY_OFF_CTX),              \
+        const embed_u8 *: (const struct UdpTelemetryStorage *)(const void *)((w) + UDP_TELEMETRY_OFF_CTX),             \
         default: (struct UdpTelemetryStorage *)(void *)((w) + UDP_TELEMETRY_OFF_CTX))
 
 // Append s while the line still leaves room for a trailing NUL, latching overflow the first time it
 // does not. Thus every later append is a no-op.
-static void line_append(uint8_t *work, const char *s)
+static void line_append(embed_u8 *work, const char *s)
 {
     struct UdpTelemetryStorage *store = UDP_TELEMETRY_CTX(work);
     if (store->overflow)
@@ -90,8 +90,8 @@ static void line_append(uint8_t *work, const char *s)
 }
 
 // Append s with the tag set escaping ("Special characters"): comma, equals and space each take a
-// leading backslash. A NULL s appends nothing.
-static void line_append_escaped(uint8_t *work, const char *s)
+// leading backslash. A EMBED_NULL s appends nothing.
+static void line_append_escaped(embed_u8 *work, const char *s)
 {
     if (!s)
     {
@@ -113,7 +113,7 @@ static void line_append_escaped(uint8_t *work, const char *s)
 }
 
 // The separator before a field set entry: a space before the first, a comma before the rest.
-static void line_sep(uint8_t *work)
+static void line_sep(embed_u8 *work)
 {
     line_append(work, UDP_TELEMETRY_CTX(work)->have_field ? "," : " ");
     UDP_TELEMETRY_CTX(work)->have_field = EMBED_TRUE;
@@ -121,7 +121,7 @@ static void line_sep(uint8_t *work)
 
 // Publish the line's state on the handle: its octet count, its overflow latch, and whether it is a
 // complete point - nothing overflowed and the field set holds at least one entry.
-static void line_result(uint8_t *work)
+static void line_result(embed_u8 *work)
 {
     UdpTelemetryV.n = UDP_TELEMETRY_CTX(work)->pos;
     UdpTelemetryV.overflow = UDP_TELEMETRY_CTX(work)->overflow;
@@ -143,7 +143,7 @@ static void num_finish(char *num, embed_word cap, embed_word at)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_UDP_TELEMETRY_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_UDP_TELEMETRY_BORROW persistent bytes
 } UdpTelemetryOwnCtx;
 static UdpTelemetryOwnCtx s_own;
 
@@ -152,19 +152,19 @@ PROTOCORE_POOL_STORAGE(udp_telemetry_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTO
 LocusCarcerum(udp_telemetry_span_site, MMGR_MINIMUM_SECURITY(udp_telemetry_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_udp_telemetry_span(void)
+embed_u8 *protocore_udp_telemetry_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&udp_telemetry_span_site.udp_telemetry_span_cells,
-                                                             PROTOCORE_UDP_TELEMETRY_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&udp_telemetry_span_site.udp_telemetry_span_cells,
+                                                              PROTOCORE_UDP_TELEMETRY_BORROW);
     }
     return s_own.span;
 }
 
 // Parse the collector address and store it with its port. Without a network stack nothing parses and
 // every send refuses.
-void protocore_udp_telemetry_begin(uint8_t *work)
+void protocore_udp_telemetry_begin(embed_u8 *work)
 {
 #if PROTOCORE_HAS_NET_STACK
     IpV.args.text = UdpTelemetryV.collector.addr;
@@ -179,14 +179,14 @@ void protocore_udp_telemetry_begin(uint8_t *work)
 }
 
 // Bind the caller's buffer and open the line with the measurement (line protocol element 1).
-void protocore_udp_telemetry_measurement(uint8_t *work)
+void protocore_udp_telemetry_measurement(embed_u8 *work)
 {
     struct UdpTelemetryStorage *store = UDP_TELEMETRY_CTX(work);
     store->buf = UdpTelemetryV.line.buf;
     store->cap = UdpTelemetryV.line.cap;
     store->pos = 0;
     store->have_field = EMBED_FALSE;
-    store->overflow = (store->buf == NULL);
+    store->overflow = (store->buf == EMBED_NULL);
     if (!store->overflow && store->cap)
     {
         store->buf[0] = '\0';
@@ -196,7 +196,7 @@ void protocore_udp_telemetry_measurement(uint8_t *work)
 }
 
 // Append `,tag_key=tag_value` (line protocol element 2).
-void protocore_udp_telemetry_tag(uint8_t *work)
+void protocore_udp_telemetry_tag(embed_u8 *work)
 {
     // The tag set is comma separated and sits between the measurement and the space that opens the
     // field set. Thus an entry appended after a field would read as a field. The line latches
@@ -216,7 +216,7 @@ void protocore_udp_telemetry_tag(uint8_t *work)
 }
 
 // Append `field_key=<i64>i`, the signed integer field value (line protocol element 3).
-void protocore_udp_telemetry_field_int(uint8_t *work)
+void protocore_udp_telemetry_field_int(embed_u8 *work)
 {
     char num[24];
     embed_word b = 0;
@@ -232,7 +232,7 @@ void protocore_udp_telemetry_field_int(uint8_t *work)
 }
 
 // Append `field_key=<u64>u`, the unsigned integer field value.
-void protocore_udp_telemetry_field_uint(uint8_t *work)
+void protocore_udp_telemetry_field_uint(embed_u8 *work)
 {
     char num[24];
     embed_word b = 0;
@@ -248,7 +248,7 @@ void protocore_udp_telemetry_field_uint(uint8_t *work)
 }
 
 // Append `field_key=<f32>` to decimals places, the unsuffixed float field value.
-void protocore_udp_telemetry_field_float(uint8_t *work)
+void protocore_udp_telemetry_field_float(embed_u8 *work)
 {
     char num[32];
     embed_word b = 0;
@@ -263,7 +263,7 @@ void protocore_udp_telemetry_field_float(uint8_t *work)
 }
 
 // Append ` <timestamp>` (line protocol element 4), Unix nanoseconds.
-void protocore_udp_telemetry_timestamp(uint8_t *work)
+void protocore_udp_telemetry_timestamp(embed_u8 *work)
 {
     // The timestamp trails the field set, one space between them. Thus a line with no field has no
     // point to stamp. The line latches overflow instead.
@@ -287,7 +287,7 @@ void protocore_udp_telemetry_timestamp(uint8_t *work)
 // Send the payload to the collector as one datagram (RFC 768 "User Interface": the data, and the
 // destination port and address). Nothing is acknowledged (RFC 768 "Introduction": delivery and
 // duplicate protection are not guaranteed). Thus ok reports only that the stack took the octets.
-void protocore_udp_telemetry_send(uint8_t *work)
+void protocore_udp_telemetry_send(embed_u8 *work)
 {
     UdpTelemetryV.ok = EMBED_FALSE;
 #if PROTOCORE_HAS_NET_STACK
@@ -297,7 +297,7 @@ void protocore_udp_telemetry_send(uint8_t *work)
     }
     UdpClientV.dst = &UDP_TELEMETRY_CTX(work)->collector;
     UdpClientV.dst_port = UDP_TELEMETRY_CTX(work)->port;
-    UdpClientV.data = (const uint8_t *)UdpTelemetryV.payload.data;
+    UdpClientV.data = (const embed_u8 *)UdpTelemetryV.payload.data;
     UdpClientV.len = UdpTelemetryV.payload.len;
     UdpClient.sendto(protocore_udp_client_span());
     UdpTelemetryV.ok = UdpClientV.ok;
@@ -306,7 +306,7 @@ void protocore_udp_telemetry_send(uint8_t *work)
 
 // Send the built line as one datagram. A line that overflowed, or whose field set is empty, is not a
 // point, and nothing leaves.
-void protocore_udp_telemetry_write(uint8_t *work)
+void protocore_udp_telemetry_write(embed_u8 *work)
 {
     if (UDP_TELEMETRY_CTX(work)->overflow || !UDP_TELEMETRY_CTX(work)->have_field)
     {

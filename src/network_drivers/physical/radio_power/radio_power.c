@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -44,7 +44,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define RADIO_POWER_CTX(w)                                                                                             \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct RadioStorage *)(const void *)((w) + RADIO_POWER_OFF_CTX),                       \
+        const embed_u8 *: (const struct RadioStorage *)(const void *)((w) + RADIO_POWER_OFF_CTX),                      \
         default: (struct RadioStorage *)(void *)((w) + RADIO_POWER_OFF_CTX))
 
 // Renders an 802.11-2020 11.2.3.2 power management mode as text.
@@ -55,7 +55,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_RADIO_POWER_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_RADIO_POWER_BORROW persistent bytes
 } RadioOwnCtx;
 static RadioOwnCtx s_own;
 
@@ -64,17 +64,17 @@ PROTOCORE_POOL_STORAGE(radio_power_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCO
 LocusCarcerum(radio_power_span_site, MMGR_MINIMUM_SECURITY(radio_power_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_radio_power_span(void)
+embed_u8 *protocore_radio_power_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&radio_power_span_site.radio_power_span_cells,
-                                                             PROTOCORE_RADIO_POWER_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&radio_power_span_site.radio_power_span_cells,
+                                                              PROTOCORE_RADIO_POWER_BORROW);
     }
     return s_own.span;
 }
 
-static void radio_ps_name(const uint8_t *work)
+static void radio_ps_name(const embed_u8 *work)
 {
     (void)work;
     switch (Radio.ps.mode)
@@ -92,16 +92,16 @@ static void radio_ps_name(const uint8_t *work)
     }
 }
 
-static void radio_power(const uint8_t *work)
+static void radio_power(const embed_u8 *work)
 {
     (void)work;
     protocore_phy_ps_set((protocore_phy_ps)PROTOCORE_RADIO_WIFI_PS);
 #if PROTOCORE_RADIO_MAX_TX_DBM > 0
-    protocore_phy_tx_power_set((int8_t)PROTOCORE_RADIO_MAX_TX_DBM); // whole dBm; the backend owns the unit
+    protocore_phy_tx_power_set((embed_i8)PROTOCORE_RADIO_MAX_TX_DBM); // whole dBm; the backend owns the unit
 #endif
 }
 
-static void radio_busy_hold(uint8_t *work)
+static void radio_busy_hold(embed_u8 *work)
 {
     if (RADIO_POWER_CTX(work)->held == 0)
     {
@@ -110,7 +110,7 @@ static void radio_busy_hold(uint8_t *work)
     RADIO_POWER_CTX(work)->held++;
 }
 
-static void radio_busy_release(uint8_t *work)
+static void radio_busy_release(embed_u8 *work)
 {
     if (RADIO_POWER_CTX(work)->held > 0)
     {
@@ -123,20 +123,20 @@ static void radio_busy_release(uint8_t *work)
 }
 
 // 802.11-2020 6.3.2.2 MLME-POWERMGT.request: select active mode or PS mode.
-static void radio_ps_set(const uint8_t *work)
+static void radio_ps_set(const embed_u8 *work)
 {
     (void)work;
     Radio.ok = protocore_phy_ps_set(Radio.ps.mode);
 }
 
-static void radio_ps_mode(const uint8_t *work)
+static void radio_ps_mode(const embed_u8 *work)
 {
     (void)work;
     Radio.mode = protocore_phy_ps_get();
 }
 
 // 802.11-2020 11.7.6 transmit power selection, bounded by 11.7.5.
-static void radio_tx_power_set(const uint8_t *work)
+static void radio_tx_power_set(const embed_u8 *work)
 {
     (void)work;
     Radio.ok = protocore_phy_tx_power_set(Radio.tx.dbm);

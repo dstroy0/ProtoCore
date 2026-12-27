@@ -41,15 +41,15 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/", HTTP_GET,
-              [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "public page"); });
+              [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "public page"); });
 
     // Basic auth (digest defaults to false): realm, username, password.
     on_http_auth(
         "/secret", HTTP_GET,
-        [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "authenticated!"); }, "Restricted", "admin",
+        [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "authenticated!"); }, "Restricted", "admin",
         "s3cret", EMBED_FALSE);
 
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

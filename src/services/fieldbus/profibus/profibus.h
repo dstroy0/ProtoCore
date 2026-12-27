@@ -46,58 +46,58 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed PROFIBUS telegram (data points into the input, null for SD1). */
 typedef struct
 {
-    uint8_t sd; ///< the start delimiter (PB_SD1 / PB_SD2 / PB_SD3).
-    uint8_t da;
-    uint8_t sa;
-    uint8_t fc;
-    const uint8_t *data;
+    embed_u8 sd; ///< the start delimiter (PB_SD1 / PB_SD2 / PB_SD3).
+    embed_u8 da;
+    embed_u8 sa;
+    embed_u8 fc;
+    const embed_u8 *data;
     embed_word data_len;
 } PbTelegram;
 
 /** @brief What fcs takes: bytes, len. */
 typedef struct
 {
-    const uint8_t *bytes;
+    const embed_u8 *bytes;
     embed_word len;
 } ProfibusFcsArgs;
 
 /** @brief What build_sd1 takes: da, sa, fc, out, cap. */
 typedef struct
 {
-    uint8_t da;
-    uint8_t sa;
-    uint8_t fc;
-    uint8_t *out;
+    embed_u8 da;
+    embed_u8 sa;
+    embed_u8 fc;
+    embed_u8 *out;
     embed_word cap;
 } ProfibusBuildSd1Args;
 
 /** @brief What build_sd2 takes: da, sa, fc, data, data_len, out, cap. */
 typedef struct
 {
-    uint8_t da;
-    uint8_t sa;
-    uint8_t fc;
-    const uint8_t *data; ///< the data unit
-    embed_word data_len; ///< 1..246 (the DP process data); SD1 carries a telegram with no data field
-    uint8_t *out;
+    embed_u8 da;
+    embed_u8 sa;
+    embed_u8 fc;
+    const embed_u8 *data; ///< the data unit
+    embed_word data_len;  ///< 1..246 (the DP process data); SD1 carries a telegram with no data field
+    embed_u8 *out;
     embed_word cap;
 } ProfibusBuildSd2Args;
 
 /** @brief What build_sd3 takes: da, sa, fc, data, out, cap. */
 typedef struct
 {
-    uint8_t da;
-    uint8_t sa;
-    uint8_t fc;
-    const uint8_t *data;
-    uint8_t *out;
+    embed_u8 da;
+    embed_u8 sa;
+    embed_u8 fc;
+    const embed_u8 *data;
+    embed_u8 *out;
     embed_word cap;
 } ProfibusBuildSd3Args;
 
 /** @brief What parse takes: frame, len, out. */
 typedef struct
 {
-    const uint8_t *frame;
+    const embed_u8 *frame;
     embed_word len;
     PbTelegram *out;
 } ProfibusParseArgs;
@@ -153,7 +153,7 @@ typedef struct
     ProfibusBuildSd3Args build_sd3_args;
     ProfibusParseArgs parse_args;
     embed_bool ok;
-    uint8_t value;
+    embed_u8 value;
     embed_word n;
 } ProfibusVars;
 
@@ -163,20 +163,20 @@ extern ProfibusVars ProfibusV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const fcs)(const uint8_t *work);
-    void (*const build_sd1)(const uint8_t *work);
-    void (*const build_sd2)(const uint8_t *work);
-    void (*const build_sd3)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
+    void (*const fcs)(const embed_u8 *work);
+    void (*const build_sd1)(const embed_u8 *work);
+    void (*const build_sd2)(const embed_u8 *work);
+    void (*const build_sd3)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
 } ProfibusNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in ProfibusV, or a region of the borrow at a fixed offset.
-void protocore_profibus_fcs(const uint8_t *work);
-void protocore_profibus_build_sd1(const uint8_t *work);
-void protocore_profibus_build_sd2(const uint8_t *work);
-void protocore_profibus_build_sd3(const uint8_t *work);
-void protocore_profibus_parse(const uint8_t *work);
+void protocore_profibus_fcs(const embed_u8 *work);
+void protocore_profibus_build_sd1(const embed_u8 *work);
+void protocore_profibus_build_sd2(const embed_u8 *work);
+void protocore_profibus_build_sd3(const embed_u8 *work);
+void protocore_profibus_parse(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Profibus.fcs(work)` resolves to a named function

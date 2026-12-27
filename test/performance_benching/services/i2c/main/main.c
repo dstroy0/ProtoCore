@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for services/i2c - EXCEPT there is nothing pure to benchmark here,
@@ -46,12 +46,12 @@ void dbench_run(void)
             PROTOCORE_CONSOLE_OUT,
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof(
-                                "DB (no pure op to bench: server/peripherals/i2c.h is hardware bus bring-up only)\n") -
-                            1u),
+                 (embed_u16)(sizeof(
+                                 "DB (no pure op to bench: server/peripherals/i2c.h is hardware bus bring-up only)\n") -
+                             1u),
                  "DB (no pure op to bench: server/peripherals/i2c.h is hardware bus bring-up only)\n"},
                 MMGR_END},
-            NULL, 0u);
+            EMBED_NULL, 0u);
         DBENCH_DONE();
     }
 }

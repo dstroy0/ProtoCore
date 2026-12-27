@@ -22,13 +22,13 @@
 #include "network_drivers/physical/physical/physical.h"
 #include "server/update/ota_service/ota_service.h"
 
-static uint8_t ota_service_work[16]; // the borrow an entry takes; OtaService never reads it
+static embed_u8 ota_service_work[16]; // the borrow an entry takes; OtaService never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 
-void handle_root(uint8_t slot_id, HttpReq *req)
+void handle_root(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     send_text(slot_id, 200, "text/plain", "OTA demo - POST a firmware image to /update");
@@ -49,7 +49,7 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/", HTTP_GET, handle_root);
-    if (begin_http(80, NULL) < 0)
+    if (begin_http(80, EMBED_NULL) < 0)
     {
         Serial.println("begin() failed");
         return;

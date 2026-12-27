@@ -14,7 +14,7 @@
  */
 
 typedef __SIZE_TYPE__ embed_word;
-typedef __UINT32_TYPE__ uint32_t;
+typedef __UINT32_TYPE__ embed_u32;
 
 /**
  * @brief Counts matching 32 bit words, written so a vector target has something to widen.
@@ -26,7 +26,7 @@ typedef __UINT32_TYPE__ uint32_t;
  * @note No early exit and no branch inside the loop, which is what lets a compiler turn the body
  *       into a compare and a horizontal add instead of a scalar test per word.
  */
-embed_word lanes_matching(const uint32_t *left, const uint32_t *right, embed_word count)
+embed_word lanes_matching(const embed_u32 *left, const embed_u32 *right, embed_word count)
 {
     embed_word held = 0u;
     for (embed_word at = 0u; at < count; at++)
@@ -46,7 +46,7 @@ embed_word lanes_matching(const uint32_t *left, const uint32_t *right, embed_wor
  *       usually does. That is the substitution a hand written kernel does not want and cannot see
  *       from the source, which is why `forbid` exists.
  */
-void lanes_copy(uint32_t *into, const uint32_t *from, embed_word count)
+void lanes_copy(embed_u32 *into, const embed_u32 *from, embed_word count)
 {
     for (embed_word at = 0u; at < count; at++)
     {

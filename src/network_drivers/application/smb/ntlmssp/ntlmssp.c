@@ -16,10 +16,10 @@
 
 #include "endian/endian.h"
 
-static const uint8_t NTLMSSP_SIG[8] = {'N', 'T', 'L', 'M', 'S', 'S', 'P', 0};
+static const embed_u8 NTLMSSP_SIG[8] = {'N', 'T', 'L', 'M', 'S', 'S', 'P', 0};
 
 // Write a Len/MaxLen/BufferOffset field triplet at @p f.
-static void wr_field(uint8_t *f, uint16_t len, uint32_t off)
+static void wr_field(embed_u8 *f, embed_u16 len, embed_u32 off)
 {
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = f + 0, .val = len, .width = MMGR_ENDIAN_16);
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = f + 2, .val = len, .width = MMGR_ENDIAN_16); // MaxLen == Len
@@ -31,7 +31,7 @@ static void wr_field(uint8_t *f, uint16_t len, uint32_t off)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-embed_word protocore_ntlmssp_build_negotiate(const uint8_t *work, uint8_t *buf, embed_word cap, uint32_t flags)
+embed_word protocore_ntlmssp_build_negotiate(const embed_u8 *work, embed_u8 *buf, embed_word cap, embed_u32 flags)
 {
     (void)work;
 
@@ -50,7 +50,7 @@ embed_word protocore_ntlmssp_build_negotiate(const uint8_t *work, uint8_t *buf, 
     return 32;
 }
 
-embed_bool protocore_ntlmssp_parse_challenge(const uint8_t *work, const uint8_t *msg, embed_word len,
+embed_bool protocore_ntlmssp_parse_challenge(const embed_u8 *work, const embed_u8 *msg, embed_word len,
                                              NtlmChallenge *out)
 {
     (void)work;
@@ -60,17 +60,17 @@ embed_bool protocore_ntlmssp_parse_challenge(const uint8_t *work, const uint8_t 
         return EMBED_FALSE;
     }
     if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = msg, .other = NTLMSSP_SIG, .bytes = 8) != 0 ||
-        (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = msg + 8, .width = MMGR_ENDIAN_32) != 2)
+        (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = msg + 8, .width = MMGR_ENDIAN_32) != 2)
     {
         return EMBED_FALSE;
     }
-    out->flags = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = msg + 20, .width = MMGR_ENDIAN_32);
+    out->flags = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = msg + 20, .width = MMGR_ENDIAN_32);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->server_challenge, .src = msg + 24, .bytes = 8);
-    uint16_t ti_len = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = msg + 40, .width = MMGR_ENDIAN_16);
-    uint32_t ti_off = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = msg + 44, .width = MMGR_ENDIAN_32);
+    embed_u16 ti_len = (embed_u16)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = msg + 40, .width = MMGR_ENDIAN_16);
+    embed_u32 ti_off = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = msg + 44, .width = MMGR_ENDIAN_32);
     if (ti_len == 0)
     {
-        out->target_info = NULL;
+        out->target_info = EMBED_NULL;
         out->target_info_len = 0;
         return EMBED_TRUE;
     }
@@ -84,9 +84,9 @@ embed_bool protocore_ntlmssp_parse_challenge(const uint8_t *work, const uint8_t 
     return EMBED_TRUE;
 }
 
-// Give the UTF-16LE form of @p text to the @p cap octets at @p out, and its length to @p length. With NULL for @p out,
-// the call counts only. EMBED_FALSE when the text is not UTF-8.
-static embed_bool put_utf16le(const uint8_t *work, const char *text, uint8_t *out, embed_word cap, embed_word *length)
+// Give the UTF-16LE form of @p text to the @p cap octets at @p out, and its length to @p length. With EMBED_NULL for @p
+// out, the call counts only. EMBED_FALSE when the text is not UTF-8.
+static embed_bool put_utf16le(const embed_u8 *work, const char *text, embed_u8 *out, embed_word cap, embed_word *length)
 {
     Utf8V.utf16_args.text = text;
     Utf8V.utf16_args.out = out;
@@ -97,10 +97,10 @@ static embed_bool put_utf16le(const uint8_t *work, const char *text, uint8_t *ou
     return Utf8V.ok;
 }
 
-embed_word protocore_ntlmssp_build_authenticate(const uint8_t *work, uint8_t *buf, embed_word cap,
-                                                const uint8_t *lm_resp, embed_word lm_len, const uint8_t *nt_resp,
+embed_word protocore_ntlmssp_build_authenticate(const embed_u8 *work, embed_u8 *buf, embed_word cap,
+                                                const embed_u8 *lm_resp, embed_word lm_len, const embed_u8 *nt_resp,
                                                 embed_word nt_len, const char *domain, const char *user,
-                                                const char *workstation, uint32_t flags, embed_bool with_mic)
+                                                const char *workstation, embed_u32 flags, embed_bool with_mic)
 {
     // With a MIC, the fixed part carries an 8-byte Version and a 16-byte MIC before the payload (MS-NLMP
     // §2.2.1.3). The flags then include NTLMSSP_NEGOTIATE_VERSION. Thus the server knows of the Version.
@@ -112,8 +112,8 @@ embed_word protocore_ntlmssp_build_authenticate(const uint8_t *work, uint8_t *bu
     embed_word dlen = 0;
     embed_word ulen = 0;
     embed_word wlen = 0;
-    if (!put_utf16le(work, domain, NULL, 0, &dlen) || !put_utf16le(work, user, NULL, 0, &ulen) ||
-        !put_utf16le(work, workstation, NULL, 0, &wlen))
+    if (!put_utf16le(work, domain, EMBED_NULL, 0, &dlen) || !put_utf16le(work, user, EMBED_NULL, 0, &ulen) ||
+        !put_utf16le(work, workstation, EMBED_NULL, 0, &wlen))
     {
         return 0;
     }
@@ -165,12 +165,12 @@ embed_word protocore_ntlmssp_build_authenticate(const uint8_t *work, uint8_t *bu
     off += wlen;
     embed_word key_off = off; // EncryptedRandomSessionKey empty
 
-    wr_field(buf + 12, (uint16_t)lm_len, (uint32_t)lm_off); // LmChallengeResponseFields
-    wr_field(buf + 20, (uint16_t)nt_len, (uint32_t)nt_off); // NtChallengeResponseFields
-    wr_field(buf + 28, (uint16_t)dlen, (uint32_t)dom_off);  // DomainNameFields
-    wr_field(buf + 36, (uint16_t)ulen, (uint32_t)usr_off);  // UserNameFields
-    wr_field(buf + 44, (uint16_t)wlen, (uint32_t)wks_off);  // WorkstationFields
-    wr_field(buf + 52, 0, (uint32_t)key_off);               // EncryptedRandomSessionKeyFields
+    wr_field(buf + 12, (embed_u16)lm_len, (embed_u32)lm_off); // LmChallengeResponseFields
+    wr_field(buf + 20, (embed_u16)nt_len, (embed_u32)nt_off); // NtChallengeResponseFields
+    wr_field(buf + 28, (embed_u16)dlen, (embed_u32)dom_off);  // DomainNameFields
+    wr_field(buf + 36, (embed_u16)ulen, (embed_u32)usr_off);  // UserNameFields
+    wr_field(buf + 44, (embed_u16)wlen, (embed_u32)wks_off);  // WorkstationFields
+    wr_field(buf + 52, 0, (embed_u32)key_off);                // EncryptedRandomSessionKeyFields
     // NegotiateFlags
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf + 60, .val = flags, .width = MMGR_ENDIAN_32);
     return total;

@@ -37,36 +37,36 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed CC-Link frame (payload points into the input; caller knows the bit/word split). */
 typedef struct
 {
-    uint8_t station;
-    uint8_t command;
-    const uint8_t *payload; ///< the bit+word data region.
+    embed_u8 station;
+    embed_u8 command;
+    const embed_u8 *payload; ///< the bit+word data region.
     embed_word payload_len;
 } CcLinkFrame;
 
 /** @brief What sum takes: bytes, len. */
 typedef struct
 {
-    const uint8_t *bytes;
+    const embed_u8 *bytes;
     embed_word len;
 } CclinkSumArgs;
 
 /** @brief What build takes: station, command, bits, bit_len, words, ... */
 typedef struct
 {
-    uint8_t station;      ///< station number 0..63
-    uint8_t command;      ///< CCLINK_CMD_*
-    const uint8_t *bits;  ///< the RX/RY bit-device bytes (may be null if bit_len == 0)
-    embed_word bit_len;   ///< number of bit-device bytes
-    const uint8_t *words; ///< the RWr/RWw word-device bytes (little-endian words; may be null if word_len == 0)
-    embed_word word_len;  ///< number of word-device bytes
-    uint8_t *out;
+    embed_u8 station;      ///< station number 0..63
+    embed_u8 command;      ///< CCLINK_CMD_*
+    const embed_u8 *bits;  ///< the RX/RY bit-device bytes (may be null if bit_len == 0)
+    embed_word bit_len;    ///< number of bit-device bytes
+    const embed_u8 *words; ///< the RWr/RWw word-device bytes (little-endian words; may be null if word_len == 0)
+    embed_word word_len;   ///< number of word-device bytes
+    embed_u8 *out;
     embed_word cap;
 } CclinkBuildArgs;
 
 /** @brief What parse takes: frame, len, out. */
 typedef struct
 {
-    const uint8_t *frame;
+    const embed_u8 *frame;
     embed_word len;
     CcLinkFrame *out;
 } CclinkParseArgs;
@@ -74,7 +74,7 @@ typedef struct
 /** @brief What get_bit takes: bits, bit_len, index. */
 typedef struct
 {
-    const uint8_t *bits;
+    const embed_u8 *bits;
     embed_word bit_len;
     embed_word index;
 } CclinkGetBitArgs;
@@ -82,7 +82,7 @@ typedef struct
 /** @brief What set_bit takes: bits, bit_len, index, value. */
 typedef struct
 {
-    uint8_t *bits;
+    embed_u8 *bits;
     embed_word bit_len;
     embed_word index;
     embed_bool value;
@@ -91,7 +91,7 @@ typedef struct
 /** @brief What get_word takes: words, word_len, index. */
 typedef struct
 {
-    const uint8_t *words;
+    const embed_u8 *words;
     embed_word word_len;
     embed_word index;
 } CclinkGetWordArgs;
@@ -152,8 +152,8 @@ typedef struct
     CclinkSetBitArgs set_bit_args;
     CclinkGetWordArgs get_word_args;
     embed_bool ok;
-    uint8_t value; ///< the checksum a sum reports
-    uint16_t u16;  ///< the word a get_word reports: its own member, since value is an octet
+    embed_u8 value; ///< the checksum a sum reports
+    embed_u16 u16;  ///< the word a get_word reports: its own member, since value is an octet
     embed_word n;
 } CclinkVars;
 
@@ -163,22 +163,22 @@ extern CclinkVars CclinkV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const sum)(const uint8_t *work);
-    void (*const build)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
-    void (*const get_bit)(const uint8_t *work);
-    void (*const set_bit)(const uint8_t *work);
-    void (*const get_word)(const uint8_t *work);
+    void (*const sum)(const embed_u8 *work);
+    void (*const build)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
+    void (*const get_bit)(const embed_u8 *work);
+    void (*const set_bit)(const embed_u8 *work);
+    void (*const get_word)(const embed_u8 *work);
 } CclinkNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in CclinkV, or a region of the borrow at a fixed offset.
-void protocore_cclink_sum(const uint8_t *work);
-void protocore_cclink_build(const uint8_t *work);
-void protocore_cclink_parse(const uint8_t *work);
-void protocore_cclink_get_bit(const uint8_t *work);
-void protocore_cclink_set_bit(const uint8_t *work);
-void protocore_cclink_get_word(const uint8_t *work);
+void protocore_cclink_sum(const embed_u8 *work);
+void protocore_cclink_build(const embed_u8 *work);
+void protocore_cclink_parse(const embed_u8 *work);
+void protocore_cclink_get_bit(const embed_u8 *work);
+void protocore_cclink_set_bit(const embed_u8 *work);
+void protocore_cclink_get_word(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Cclink.sum(work)` resolves to a named function and

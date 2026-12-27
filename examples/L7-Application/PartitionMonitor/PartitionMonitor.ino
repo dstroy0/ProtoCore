@@ -24,7 +24,7 @@
 #include "network_drivers/physical/physical/physical.h"
 #include "server/storage/partition_monitor/partition_monitor.h"
 
-static uint8_t partition_monitor_work[16]; // the borrow an entry takes; PartitionMonitor never reads it
+static embed_u8 partition_monitor_work[16]; // the borrow an entry takes; PartitionMonitor never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -47,7 +47,7 @@ void setup()
 
     PartitionMonitorV.begin_args.path = "/partitions";
     PartitionMonitor.begin(partition_monitor_work);
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

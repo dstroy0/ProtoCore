@@ -16,7 +16,7 @@
 
 #include <unity.h>
 
-static uint8_t hw_health_work[16]; // the borrow an entry takes; HwHealth never reads it
+static embed_u8 hw_health_work[16]; // the borrow an entry takes; HwHealth never reads it
 
 void setUp(void)
 {
@@ -25,7 +25,7 @@ void tearDown(void)
 {
 }
 
-static void rail_init(HwRailMonitor *m, uint32_t nominal, uint32_t warn, uint32_t crit)
+static void rail_init(HwRailMonitor *m, embed_u32 nominal, embed_u32 warn, embed_u32 crit)
 {
     HwHealthV.rail.m = m;
     HwHealthV.rail.nominal_mv = nominal;
@@ -34,7 +34,7 @@ static void rail_init(HwRailMonitor *m, uint32_t nominal, uint32_t warn, uint32_
     HwHealth.rail_init(hw_health_work);
 }
 
-static HwRailVerdict rail_sample(HwRailMonitor *m, uint32_t mv)
+static HwRailVerdict rail_sample(HwRailMonitor *m, embed_u32 mv)
 {
     HwHealthV.rail.m = m;
     HwHealthV.rail.mv = mv;
@@ -51,7 +51,8 @@ static embed_word rail_json(const HwRailMonitor *m, char *out, embed_word cap)
     return HwHealthV.n;
 }
 
-static void spi_init(HwSpiBackoff *s, uint32_t start, uint32_t lo, uint32_t hi, uint16_t fail_trip, uint16_t ok_trip)
+static void spi_init(HwSpiBackoff *s, embed_u32 start, embed_u32 lo, embed_u32 hi, embed_u16 fail_trip,
+                     embed_u16 ok_trip)
 {
     HwHealthV.spi.s = s;
     HwHealthV.spi.start_hz = start;
@@ -62,7 +63,7 @@ static void spi_init(HwSpiBackoff *s, uint32_t start, uint32_t lo, uint32_t hi, 
     HwHealth.spi_init(hw_health_work);
 }
 
-static uint32_t spi_result(HwSpiBackoff *s, embed_bool crc_ok)
+static embed_u32 spi_result(HwSpiBackoff *s, embed_bool crc_ok)
 {
     HwHealthV.spi.s = s;
     HwHealthV.spi.crc_ok = crc_ok;
@@ -78,7 +79,7 @@ static HwGpioVerdict gpio_short(embed_bool driven_high, embed_bool read_high)
     return HwHealthV.gpio_verdict;
 }
 
-static HwCapVerdict cap_leak(uint32_t measured_ms, uint32_t expected_ms, uint8_t tol_pct)
+static HwCapVerdict cap_leak(embed_u32 measured_ms, embed_u32 expected_ms, embed_u8 tol_pct)
 {
     HwHealthV.probe.measured_ms = measured_ms;
     HwHealthV.probe.expected_ms = expected_ms;
@@ -158,8 +159,8 @@ void test_rail_json_fails_closed_on_a_short_buffer(void)
     char tiny[8];
     TEST_ASSERT_EQUAL_size_t(0u, rail_json(&m, tiny, sizeof(tiny)));
     TEST_ASSERT_EQUAL_size_t(0u, rail_json(&m, tiny, 0));
-    TEST_ASSERT_EQUAL_size_t(0u, rail_json(&m, NULL, sizeof(tiny)));
-    TEST_ASSERT_EQUAL_size_t(0u, rail_json(NULL, tiny, sizeof(tiny)));
+    TEST_ASSERT_EQUAL_size_t(0u, rail_json(&m, EMBED_NULL, sizeof(tiny)));
+    TEST_ASSERT_EQUAL_size_t(0u, rail_json(EMBED_NULL, tiny, sizeof(tiny)));
 }
 
 // fail_trip is the run length that halves the clock. Thus the first fail_trip-1 failures leave it
@@ -287,9 +288,9 @@ void test_cap_band_wider_than_expected_clamps_the_low_edge(void)
 // null pointer.
 void test_a_missing_monitor_is_refused(void)
 {
-    rail_init(NULL, 3300, 3100, 2900);
-    TEST_ASSERT_EQUAL_INT(HW_RAIL_OK, rail_sample(NULL, 1000));
+    rail_init(EMBED_NULL, 3300, 3100, 2900);
+    TEST_ASSERT_EQUAL_INT(HW_RAIL_OK, rail_sample(EMBED_NULL, 1000));
 
-    spi_init(NULL, 8000000u, 1000000u, 8000000u, 1, 1);
-    TEST_ASSERT_EQUAL_UINT32(0u, spi_result(NULL, EMBED_TRUE));
+    spi_init(EMBED_NULL, 8000000u, 1000000u, 8000000u, 1, 1);
+    TEST_ASSERT_EQUAL_UINT32(0u, spi_result(EMBED_NULL, EMBED_TRUE));
 }

@@ -1136,7 +1136,7 @@ EMBED_STATIC_ASSERT(sizeof(protocore_if_kind) == 1,
 #endif
 
 #if MAX_CONNS > 255
-#error "ProtoCore: MAX_CONNS must be <= 255 (slot IDs are uint8_t)"
+#error "ProtoCore: MAX_CONNS must be <= 255 (slot IDs are embed_u8)"
 #endif
 
 #if PROTOCORE_ENABLE_WEBSOCKET && PROTOCORE_ENABLE_SSE

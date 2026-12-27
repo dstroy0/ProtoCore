@@ -33,7 +33,7 @@
 EMBED_BEGIN_DECLS
 
 /** @brief Receives an emitted line, already formatted. @p level is a PROTOCORE_LOG_LEVEL_* value. */
-typedef void (*protocore_log_sink_fn)(uint8_t level, const char *line);
+typedef void (*protocore_log_sink_fn)(embed_u8 level, const char *line);
 
 /**
  * @brief Declared, never defined: only ever named inside `sizeof`. Thus no call is ever generated.
@@ -53,7 +53,7 @@ int protocore_log_discard_args(const mmgr_field *spec, const mmgr_fval *v, embed
 /** @brief One line to emit: its level, and the spec that shapes it. */
 typedef struct
 {
-    uint8_t level;          ///< the severity the line carries
+    embed_u8 level;         ///< the severity the line carries
     const mmgr_field *spec; ///< the shape of the message
     const mmgr_fval *v;     ///< the values that fill it
     embed_word nv;          ///< how many
@@ -68,7 +68,7 @@ typedef struct
  * @var LogVars::frame
  *                         one line to emit: its level, and the spec that shapes it
  * @var LogVars::sink
- *                         the sink an install registers; NULL clears it
+ *                         the sink an install registers; EMBED_NULL clears it
  * @var LogNs::emit
  *                       build the line and route it to the ring and/or the sink
  * @var LogNs::set_sink
@@ -91,14 +91,14 @@ extern LogVars LogV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const emit)(const uint8_t *work);
-    void (*const set_sink)(uint8_t *work);
+    void (*const emit)(const embed_u8 *work);
+    void (*const set_sink)(embed_u8 *work);
 } LogNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in LogV, or a region of the borrow at a fixed offset.
-void protocore_log_emit(const uint8_t *work);
-void protocore_log_set_sink(uint8_t *work);
+void protocore_log_emit(const embed_u8 *work);
+void protocore_log_set_sink(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Log.emit(work)` resolves to a named function and
@@ -118,7 +118,7 @@ static const LogNs Log __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_log_span(void);
+embed_u8 *protocore_log_span(void);
 
 /** @brief Set the frame members and emit, as one statement. */
 #define PROTOCORE_LOG_EMIT(lvl, spec_, v_, nv_)                                                                        \

@@ -53,7 +53,7 @@ void setUp(void)
     host_peer_begin();
     host_peer_syn_answer(SERVER_PORT, HOST_PEER_SYN_ACCEPT);
     tcp_capture_reset();
-    g_answers = NULL;
+    g_answers = EMBED_NULL;
     g_answer_count = 0u;
     g_next = 0u;
     g_seen = 0u;
@@ -66,14 +66,14 @@ void setUp(void)
 
 void tearDown(void)
 {
-    protocore_net_host_on_wait = NULL;
+    protocore_net_host_on_wait = EMBED_NULL;
     clients_close();
 }
 
-static int32_t sends(void)
+static embed_i32 sends(void)
 {
     Smtp.send(protocore_smtp_span());
-    return (int32_t)SmtpV.result;
+    return (embed_i32)SmtpV.result;
 }
 
 void test_a_message_goes_to_the_server(void)
@@ -89,7 +89,7 @@ void test_a_message_goes_to_the_server(void)
     };
     g_answers = ANSWERS;
     g_answer_count = sizeof(ANSWERS) / sizeof(ANSWERS[0]);
-    TEST_ASSERT_EQUAL_INT32((int32_t)SMTP_OK, sends());
+    TEST_ASSERT_EQUAL_INT32((embed_i32)SMTP_OK, sends());
     TEST_ASSERT_TRUE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = (const char *)tcp_captured(),
                                 .cap = tcp_captured_len(), .other = "RCPT TO:<b@example.com>\r\n",
                                 .other_cap = MMGR_CARCER_MAX));
@@ -98,7 +98,7 @@ void test_a_message_goes_to_the_server(void)
 // The server takes the connection and says nothing. The limit of the session ends the wait.
 void test_a_server_that_says_nothing_ends_in_time(void)
 {
-    TEST_ASSERT_TRUE(sends() != (int32_t)SMTP_OK);
+    TEST_ASSERT_TRUE(sends() != (embed_i32)SMTP_OK);
     TEST_ASSERT_UINT32_WITHIN(1000u, PROTOCORE_SMTP_TIMEOUT_MS, millis());
 }
 
@@ -107,30 +107,30 @@ void test_a_server_that_stops_in_the_middle_ends_in_time(void)
     static const char *const ANSWERS[] = {"220 mail.example.com\r\n", "250 mail.example.com\r\n"};
     g_answers = ANSWERS;
     g_answer_count = sizeof(ANSWERS) / sizeof(ANSWERS[0]);
-    TEST_ASSERT_TRUE(sends() != (int32_t)SMTP_OK);
+    TEST_ASSERT_TRUE(sends() != (embed_i32)SMTP_OK);
     TEST_ASSERT_UINT32_WITHIN(1000u, PROTOCORE_SMTP_TIMEOUT_MS, millis());
 }
 
 void test_a_server_that_does_not_open(void)
 {
     host_peer_syn_answer(SERVER_PORT, HOST_PEER_SYN_REFUSE);
-    TEST_ASSERT_EQUAL_INT32((int32_t)SMTP_ERR_CONNECT, sends());
+    TEST_ASSERT_EQUAL_INT32((embed_i32)SMTP_ERR_CONNECT, sends());
     host_peer_syn_answer(SERVER_PORT, HOST_PEER_SYN_DROP);
-    TEST_ASSERT_EQUAL_INT32((int32_t)SMTP_ERR_CONNECT, sends());
+    TEST_ASSERT_EQUAL_INT32((embed_i32)SMTP_ERR_CONNECT, sends());
 }
 
 // No DNS server is there. Thus the name does not resolve inside the limit.
 void test_a_name_that_does_not_resolve(void)
 {
     SmtpV.session.host = "mail.test";
-    TEST_ASSERT_EQUAL_INT32((int32_t)SMTP_ERR_CONNECT, sends());
+    TEST_ASSERT_EQUAL_INT32((embed_i32)SMTP_ERR_CONNECT, sends());
 }
 
 void test_a_session_that_cannot_start(void)
 {
-    SmtpV.session.host = NULL;
-    TEST_ASSERT_EQUAL_INT32((int32_t)SMTP_ERR_ARG, sends());
+    SmtpV.session.host = EMBED_NULL;
+    TEST_ASSERT_EQUAL_INT32((embed_i32)SMTP_ERR_ARG, sends());
     SmtpV.session.host = SERVER;
     SmtpV.session.security = SMTP_TLS;
-    TEST_ASSERT_EQUAL_INT32((int32_t)SMTP_ERR_TLS, sends());
+    TEST_ASSERT_EQUAL_INT32((embed_i32)SMTP_ERR_TLS, sends());
 }

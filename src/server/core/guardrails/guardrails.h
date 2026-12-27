@@ -45,7 +45,7 @@ typedef struct
 #define PROTOCORE_BREACH_STACK 4 ///< task stack remaining below PROTOCORE_GUARDRAIL_STACK_MIN.
 
 /** @brief Breach callback: @p breaches is a PROTOCORE_BREACH_* bitmask, @p h the snapshot. */
-typedef void (*protocore_breach_fn)(uint8_t breaches, const protocore_health *h);
+typedef void (*protocore_breach_fn)(embed_u8 breaches, const protocore_health *h);
 
 /** @brief The floors an evaluation judges a snapshot against. */
 typedef struct
@@ -97,7 +97,7 @@ typedef struct
     GuardrailFloorArgs floors;
     GuardrailOutArgs out;
     protocore_breach_fn cb;
-    uint8_t breaches;
+    embed_u8 breaches;
     int n;
 } GuardrailsVars;
 
@@ -107,20 +107,20 @@ extern GuardrailsVars GuardrailsV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const eval)(const uint8_t *work);
-    void (*const json)(const uint8_t *work);
-    void (*const sample)(const uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const check)(uint8_t *work);
+    void (*const eval)(const embed_u8 *work);
+    void (*const json)(const embed_u8 *work);
+    void (*const sample)(const embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const check)(embed_u8 *work);
 } GuardrailsNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in GuardrailsV, or a region of the borrow at a fixed offset.
-void protocore_guardrails_eval(const uint8_t *work);
-void protocore_guardrails_json(const uint8_t *work);
-void protocore_guardrails_sample(const uint8_t *work);
-void protocore_guardrails_begin(uint8_t *work);
-void protocore_guardrails_check(uint8_t *work);
+void protocore_guardrails_eval(const embed_u8 *work);
+void protocore_guardrails_json(const embed_u8 *work);
+void protocore_guardrails_sample(const embed_u8 *work);
+void protocore_guardrails_begin(embed_u8 *work);
+void protocore_guardrails_check(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Guardrails.eval(work)` resolves to a named
@@ -143,7 +143,7 @@ static const GuardrailsNs Guardrails __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_guardrails_span(void);
+embed_u8 *protocore_guardrails_span(void);
 
 EMBED_END_DECLS
 

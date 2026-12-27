@@ -18,24 +18,24 @@
 
 #include <unity.h>
 
-static uint8_t quic_tls_work[16]; // the borrow an entry takes; QuicTlsServer never reads it
+static embed_u8 quic_tls_work[16]; // the borrow an entry takes; QuicTlsServer never reads it
 
-static uint8_t quic_crypto_work[16]; // the borrow an entry takes; QuicCrypto never reads it
+static embed_u8 quic_crypto_work[16]; // the borrow an entry takes; QuicCrypto never reads it
 
-static uint8_t quic_packet_work[16]; // the borrow an entry takes; QuicPacket never reads it
+static embed_u8 quic_packet_work[16]; // the borrow an entry takes; QuicPacket never reads it
 
-static uint8_t quic_frame_work[16]; // the borrow an entry takes; QuicFrame never reads it
+static embed_u8 quic_frame_work[16]; // the borrow an entry takes; QuicFrame never reads it
 
-static uint8_t quic_tp_work[16]; // the borrow an entry takes; QuicTp never reads it
+static embed_u8 quic_tp_work[16]; // the borrow an entry takes; QuicTp never reads it
 
-static uint8_t quic_varint_work[16]; // the borrow an entry takes; QuicVarint never reads it
+static embed_u8 quic_varint_work[16]; // the borrow an entry takes; QuicVarint never reads it
 
 // Each connection of the suite takes two spans. One has the context, which is in secure storage on a device and in
 // plain storage here. The other has the bytes that it owes its streams.
-static uint8_t g_qc_ctx[PROTOCORE_QUIC_CONN_CTX_BORROW];
-static uint8_t g_qc_b[PROTOCORE_QUIC_CONN_BORROW];
-static uint8_t g_qc2_ctx[PROTOCORE_QUIC_CONN_CTX_BORROW];
-static uint8_t g_qc2_b[PROTOCORE_QUIC_CONN_BORROW];
+static embed_u8 g_qc_ctx[PROTOCORE_QUIC_CONN_CTX_BORROW];
+static embed_u8 g_qc_b[PROTOCORE_QUIC_CONN_BORROW];
+static embed_u8 g_qc2_ctx[PROTOCORE_QUIC_CONN_CTX_BORROW];
+static embed_u8 g_qc2_b[PROTOCORE_QUIC_CONN_BORROW];
 
 // The connection each span holds, named as the suite already names it.
 #define g_qc (*QUIC_CTX(g_qc_ctx))
@@ -45,22 +45,22 @@ static uint8_t g_qc2_b[PROTOCORE_QUIC_CONN_BORROW];
 static embed_bool g_aead_ok;
 
 // The byte span that goes with the context span of a connection. A helper gets the context, and it must bind both.
-static uint8_t *qc_span(const QuicConnCtx *qc)
+static embed_u8 *qc_span(const QuicConnCtx *qc)
 {
     return (qc == QUIC_CTX(g_qc2_ctx)) ? g_qc2_b : g_qc_b;
 }
 
-static uint8_t tw[4096];
-static uint8_t tw_t[4096];
-static uint8_t tw_tctx[4096];
+static embed_u8 tw[4096];
+static embed_u8 tw_t[4096];
+static embed_u8 tw_tctx[4096];
 
-static void assert_ctx_match(uint8_t *a, uint8_t *b)
+static void assert_ctx_match(embed_u8 *a, embed_u8 *b)
 {
-    uint8_t n12[12] = {0}, zpt[16] = {0}, c1[16], t1[16], c2[16], t2[16];
+    embed_u8 n12[12] = {0}, zpt[16] = {0}, c1[16], t1[16], c2[16], t2[16];
     g_aead_ok = aes_gcm.seal(a,
                              &(AeadRecord){.nonce = n12,
                                            .nonce_len = IDEMIP_AEAD_NONCE_LEN,
-                                           .aad = NULL,
+                                           .aad = EMBED_NULL,
                                            .aad_len = 0,
                                            .in = zpt,
                                            .len = sizeof zpt,
@@ -69,7 +69,7 @@ static void assert_ctx_match(uint8_t *a, uint8_t *b)
     g_aead_ok = aes_gcm.seal(b,
                              &(AeadRecord){.nonce = n12,
                                            .nonce_len = IDEMIP_AEAD_NONCE_LEN,
-                                           .aad = NULL,
+                                           .aad = EMBED_NULL,
                                            .aad_len = 0,
                                            .in = zpt,
                                            .len = sizeof zpt,
@@ -86,23 +86,23 @@ void tearDown()
 {
 }
 
-static const uint8_t CERT[48] = {0x30, 0x2e, 0x02, 0x01, 0x02};
-static uint8_t SERVER_PRIV[32], SERVER_SEED[32], SERVER_RANDOM[32], CLIENT_PRIV[32];
-static const uint8_t ODCID[8] = {0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8};
-static const uint8_t CLIENT_SCID[4] = {0xc1, 0xc2, 0xc3, 0xc4};
-static const uint8_t SERVER_SCID[4] = {0x51, 0x52, 0x53, 0x54};
+static const embed_u8 CERT[48] = {0x30, 0x2e, 0x02, 0x01, 0x02};
+static embed_u8 SERVER_PRIV[32], SERVER_SEED[32], SERVER_RANDOM[32], CLIENT_PRIV[32];
+static const embed_u8 ODCID[8] = {0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8};
+static const embed_u8 CLIENT_SCID[4] = {0xc1, 0xc2, 0xc3, 0xc4};
+static const embed_u8 SERVER_SCID[4] = {0x51, 0x52, 0x53, 0x54};
 
 static embed_bool g_hs_done;
-static uint8_t g_stream_data[256];
+static embed_u8 g_stream_data[256];
 static embed_word g_stream_len;
-static uint64_t g_stream_id;
+static embed_u64 g_stream_id;
 static embed_bool g_stream_fin;
 
-static void on_hs_done(void *, uint8_t *)
+static void on_hs_done(void *, embed_u8 *)
 {
     g_hs_done = EMBED_TRUE;
 }
-static void on_stream_data(void *, uint8_t *, uint64_t id, const uint8_t *data, embed_word len, embed_bool fin)
+static void on_stream_data(void *, embed_u8 *, embed_u64 id, const embed_u8 *data, embed_word len, embed_bool fin)
 {
     g_stream_id = id;
     if (len && g_stream_len + len <= sizeof(g_stream_data))
@@ -117,10 +117,10 @@ static void fill()
 {
     for (int i = 0; i < 32; i++)
     {
-        SERVER_PRIV[i] = (uint8_t)(0x40 + i);
-        SERVER_SEED[i] = (uint8_t)(0x80 + i);
-        SERVER_RANDOM[i] = (uint8_t)(0xA0 + i);
-        CLIENT_PRIV[i] = (uint8_t)(0x01 + i);
+        SERVER_PRIV[i] = (embed_u8)(0x40 + i);
+        SERVER_SEED[i] = (embed_u8)(0x80 + i);
+        SERVER_RANDOM[i] = (embed_u8)(0xA0 + i);
+        CLIENT_PRIV[i] = (embed_u8)(0x01 + i);
     }
     g_hs_done = EMBED_FALSE;
     g_stream_len = 0;
@@ -129,10 +129,10 @@ static void fill()
 }
 
 // The bits that own_scid changes in the first octet of the parameter.
-static uint8_t g_scid_fault;
+static embed_u8 g_scid_fault;
 
 // Put the Source Connection ID of the client into its parameters, as RFC 9000 sec 7.3 tells.
-static void own_scid(QuicTransportParams *tp, uint8_t len)
+static void own_scid(QuicTransportParams *tp, embed_u8 len)
 {
     tp->has_initial_scid = EMBED_TRUE;
     tp->initial_scid_len = len;
@@ -140,7 +140,8 @@ static void own_scid(QuicTransportParams *tp, uint8_t len)
     tp->initial_scid[0] ^= g_scid_fault;
 }
 
-static embed_word build_client_hello(uint8_t *out, const uint8_t client_pub[32], const uint8_t *tp, embed_word tp_len)
+static embed_word build_client_hello(embed_u8 *out, const embed_u8 client_pub[32], const embed_u8 *tp,
+                                     embed_word tp_len)
 {
     embed_word p = 0;
     out[p++] = TLS_HS_CLIENT_HELLO;
@@ -150,7 +151,7 @@ static embed_word build_client_hello(uint8_t *out, const uint8_t client_pub[32],
     out[p++] = 0x03;
     for (int i = 0; i < 32; i++)
     {
-        out[p++] = (uint8_t)i;
+        out[p++] = (embed_u8)i;
     }
     out[p++] = 0x00;
     out[p++] = 0x00;
@@ -161,11 +162,11 @@ static embed_word build_client_hello(uint8_t *out, const uint8_t client_pub[32],
     out[p++] = 0x00;
     embed_word ext_at = p;
     p += 2;
-    static const uint8_t sv[] = {0x00, 0x2b, 0x00, 0x03, 0x02, 0x03, 0x04};
-    static const uint8_t sg[] = {0x00, 0x0a, 0x00, 0x04, 0x00, 0x02, 0x00, 0x1d};
-    static const uint8_t sa[] = {0x00, 0x0d, 0x00, 0x04, 0x00, 0x02, 0x08, 0x07};
-    static const uint8_t ks[] = {0x00, 0x33, 0x00, 0x26, 0x00, 0x24, 0x00, 0x1d, 0x00, 0x20};
-    static const uint8_t al[] = {0x00, 0x10, 0x00, 0x05, 0x00, 0x03, 0x02, 'h', '3'};
+    static const embed_u8 sv[] = {0x00, 0x2b, 0x00, 0x03, 0x02, 0x03, 0x04};
+    static const embed_u8 sg[] = {0x00, 0x0a, 0x00, 0x04, 0x00, 0x02, 0x00, 0x1d};
+    static const embed_u8 sa[] = {0x00, 0x0d, 0x00, 0x04, 0x00, 0x02, 0x08, 0x07};
+    static const embed_u8 ks[] = {0x00, 0x33, 0x00, 0x26, 0x00, 0x24, 0x00, 0x1d, 0x00, 0x20};
+    static const embed_u8 al[] = {0x00, 0x10, 0x00, 0x05, 0x00, 0x03, 0x02, 'h', '3'};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sv), .bytes = (sizeof(sv)));
     p += sizeof(sv);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sg), .bytes = (sizeof(sg)));
@@ -180,34 +181,34 @@ static embed_word build_client_hello(uint8_t *out, const uint8_t client_pub[32],
     p += sizeof(al);
     out[p++] = 0x00;
     out[p++] = 0x39;
-    out[p++] = (uint8_t)(tp_len >> 8);
-    out[p++] = (uint8_t)tp_len;
+    out[p++] = (embed_u8)(tp_len >> 8);
+    out[p++] = (embed_u8)tp_len;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (tp), .bytes = (tp_len));
     p += tp_len;
-    uint16_t el = (uint16_t)(p - ext_at - 2);
-    out[ext_at] = (uint8_t)(el >> 8);
-    out[ext_at + 1] = (uint8_t)el;
-    uint32_t hl = (uint32_t)(p - hs_len_at - 3);
-    out[hs_len_at] = (uint8_t)(hl >> 16);
-    out[hs_len_at + 1] = (uint8_t)(hl >> 8);
-    out[hs_len_at + 2] = (uint8_t)hl;
+    embed_u16 el = (embed_u16)(p - ext_at - 2);
+    out[ext_at] = (embed_u8)(el >> 8);
+    out[ext_at + 1] = (embed_u8)el;
+    embed_u32 hl = (embed_u32)(p - hs_len_at - 3);
+    out[hs_len_at] = (embed_u8)(hl >> 16);
+    out[hs_len_at + 1] = (embed_u8)(hl >> 8);
+    out[hs_len_at + 2] = (embed_u8)hl;
     return p;
 }
 
-static void wr_pn(uint8_t *o, uint64_t pn, uint8_t pn_len)
+static void wr_pn(embed_u8 *o, embed_u64 pn, embed_u8 pn_len)
 {
-    for (uint8_t i = 0; i < pn_len; i++)
+    for (embed_u8 i = 0; i < pn_len; i++)
     {
-        o[i] = (uint8_t)(pn >> (8 * (pn_len - 1 - i)));
+        o[i] = (embed_u8)(pn >> (8 * (pn_len - 1 - i)));
     }
 }
 
-static embed_word build_long(uint8_t *out, embed_word cap, uint8_t type, const uint8_t *dcid, uint8_t dcl,
-                             const uint8_t *scid, uint8_t scl, uint64_t pn, QuicPacketKeys *keys, const uint8_t *frames,
-                             embed_word frame_len)
+static embed_word build_long(embed_u8 *out, embed_word cap, embed_u8 type, const embed_u8 *dcid, embed_u8 dcl,
+                             const embed_u8 *scid, embed_u8 scl, embed_u64 pn, QuicPacketKeys *keys,
+                             const embed_u8 *frames, embed_word frame_len)
 {
-    uint8_t quic_packet_u8 = QuicPacket.pn_length(quic_packet_work, pn, -1);
-    uint8_t pn_len = quic_packet_u8;
+    embed_u8 quic_packet_u8 = QuicPacket.pn_length(quic_packet_work, pn, -1);
+    embed_u8 pn_len = quic_packet_u8;
     embed_word quic_packet_n =
         QuicPacket.build_long_header(quic_packet_work, out, cap, type, QUIC_VERSION_1, dcid, dcl, scid, scl, pn_len);
     embed_word p = quic_packet_n;
@@ -216,7 +217,7 @@ static embed_word build_long(uint8_t *out, embed_word cap, uint8_t type, const u
         embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, out + p, cap - p, 0);
         p += quic_varint_n;
     }
-    uint64_t length = (uint64_t)pn_len + frame_len + 16;
+    embed_u64 length = (embed_u64)pn_len + frame_len + 16;
     embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, out + p, cap - p, length);
     p += quic_varint_n;
     embed_word pn_off = p;
@@ -228,12 +229,12 @@ static embed_word build_long(uint8_t *out, embed_word cap, uint8_t type, const u
     return quic_crypto_n;
 }
 
-static embed_word build_short(uint8_t *out, embed_word cap, const uint8_t *dcid, uint8_t dcl, uint64_t pn,
-                              QuicPacketKeys *keys, const uint8_t *frames, embed_word frame_len)
+static embed_word build_short(embed_u8 *out, embed_word cap, const embed_u8 *dcid, embed_u8 dcl, embed_u64 pn,
+                              QuicPacketKeys *keys, const embed_u8 *frames, embed_word frame_len)
 {
-    uint8_t quic_packet_u8 = QuicPacket.pn_length(quic_packet_work, pn, -1);
-    uint8_t pn_len = quic_packet_u8;
-    out[0] = (uint8_t)(0x40 | (pn_len - 1));
+    embed_u8 quic_packet_u8 = QuicPacket.pn_length(quic_packet_work, pn, -1);
+    embed_u8 pn_len = quic_packet_u8;
+    out[0] = (embed_u8)(0x40 | (pn_len - 1));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + 1), .src = (dcid), .bytes = (dcl));
     embed_word pn_off = 1 + dcl;
     wr_pn(out + pn_off, pn, pn_len);
@@ -243,8 +244,8 @@ static embed_word build_short(uint8_t *out, embed_word cap, const uint8_t *dcid,
     return quic_crypto_n;
 }
 
-static embed_word open_long(const uint8_t *dg, embed_word len, QuicPacketKeys *keys, uint8_t *plain,
-                            embed_word *wire_len, uint8_t *type_out)
+static embed_word open_long(const embed_u8 *dg, embed_word len, QuicPacketKeys *keys, embed_u8 *plain,
+                            embed_word *wire_len, embed_u8 *type_out)
 {
     QuicLongHeader h;
     embed_bool quic_packet_ok = QuicPacket.parse_long_header(quic_packet_work, dg, len, &h);
@@ -253,35 +254,35 @@ static embed_word open_long(const uint8_t *dg, embed_word len, QuicPacketKeys *k
     embed_word off = h.hdr_len;
     if (h.type == QUIC_LP_INITIAL)
     {
-        uint64_t tl = 0;
+        embed_u64 tl = 0;
         embed_word c = 0;
         QuicVarint.decode(quic_varint_work, dg + off, len - off, &tl, &c);
         off += c + (embed_word)tl;
     }
-    uint64_t length = 0;
+    embed_u64 length = 0;
     embed_word c = 0;
     QuicVarint.decode(quic_varint_work, dg + off, len - off, &length, &c);
     off += c;
     *wire_len = off + (embed_word)length;
-    static uint8_t work[2048];
+    static embed_u8 work[2048];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work), .src = (dg), .bytes = (*wire_len));
-    uint64_t pn = 0;
+    embed_u64 pn = 0;
     embed_word quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, work, off, (embed_word)length, 0, keys, EMBED_TRUE, plain, &pn);
     return quic_crypto_n;
 }
 
-static embed_word open_short(const uint8_t *dg, embed_word len, uint8_t dcl, QuicPacketKeys *keys, uint8_t *plain)
+static embed_word open_short(const embed_u8 *dg, embed_word len, embed_u8 dcl, QuicPacketKeys *keys, embed_u8 *plain)
 {
-    static uint8_t work[2048];
+    static embed_u8 work[2048];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work), .src = (dg), .bytes = (len));
-    uint64_t pn = 0;
+    embed_u64 pn = 0;
     embed_word quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, work, 1 + dcl, len - (1 + dcl), 0, keys, EMBED_FALSE, plain, &pn);
     return quic_crypto_n;
 }
 
-static embed_word extract_crypto(const uint8_t *p, embed_word len, uint8_t *out)
+static embed_word extract_crypto(const embed_u8 *p, embed_word len, embed_u8 *out)
 {
     embed_word off = 0, got = 0;
     while (off < len)
@@ -309,7 +310,7 @@ static embed_word extract_crypto(const uint8_t *p, embed_word len, uint8_t *out)
     return got;
 }
 
-static embed_bool has_frame(const uint8_t *p, embed_word len, uint64_t want)
+static embed_bool has_frame(const embed_u8 *p, embed_word len, embed_u64 want)
 {
     embed_word off = 0;
     while (off < len)
@@ -337,7 +338,7 @@ static embed_bool has_frame(const uint8_t *p, embed_word len, uint64_t want)
 
 static void make_cfg(QuicTlsConfig *cfg)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cfg), .val = (uint8_t)(0), .bytes = (sizeof(*cfg)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cfg), .val = (embed_u8)(0), .bytes = (sizeof(*cfg)));
     cfg->cert_der = CERT;
     cfg->cert_len = sizeof(CERT);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cfg->ed25519_seed), .src = (SERVER_SEED), .bytes = (32));
@@ -351,13 +352,13 @@ static void make_cfg(QuicTlsConfig *cfg)
 }
 
 static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicInitialSecrets *init,
-                               QuicPacketKeys *ap_client, QuicPacketKeys *ap_server, uint8_t peer_scid_len);
+                               QuicPacketKeys *ap_client, QuicPacketKeys *ap_server, embed_u8 peer_scid_len);
 
 // The streams that the engine reported as closed.
-static uint64_t g_closed_id;
+static embed_u64 g_closed_id;
 static embed_word g_closed_count;
 
-static void on_stream_end(void *, uint8_t *, uint64_t id)
+static void on_stream_end(void *, embed_u8 *, embed_u64 id)
 {
     g_closed_id = id;
     g_closed_count++;
@@ -370,19 +371,19 @@ static QuicPacketKeys g_apc, g_aps;
 static void open_app()
 {
     fill();
-    g_closed_id = UINT64_MAX;
+    g_closed_id = 0xFFFFFFFFFFFFFFFFull;
     g_closed_count = 0;
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL, on_stream_end};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL, on_stream_end};
     QuicInitialSecrets init;
     complete_handshake(&g_qc, &cb, &init, &g_apc, &g_aps, sizeof(CLIENT_SCID));
     TEST_ASSERT_TRUE(g_qc.established);
 }
 
 // Give the engine one 1-RTT packet of the client. The PADDING frames make it long enough for the header protection.
-static void recv_app(uint64_t pn, const uint8_t *frames, embed_word len)
+static void recv_app(embed_u64 pn, const embed_u8 *frames, embed_word len)
 {
-    static uint8_t padded[1200];
-    static uint8_t dg[1300];
+    static embed_u8 padded[1200];
+    static embed_u8 dg[1300];
     const embed_word total = len < 20u ? 20u : len;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = padded, .val = 0, .bytes = sizeof(padded));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = padded, .src = frames, .bytes = len);
@@ -393,31 +394,31 @@ static void recv_app(uint64_t pn, const uint8_t *frames, embed_word len)
 }
 
 // Give the engine one STREAM frame in a packet of its own.
-static void recv_stream(uint64_t pn, uint64_t id, uint64_t offset, const char *text, embed_word len, embed_bool fin)
+static void recv_stream(embed_u64 pn, embed_u64 id, embed_u64 offset, const char *text, embed_word len, embed_bool fin)
 {
-    uint8_t fr[128];
+    embed_u8 fr[128];
     const embed_word fl =
-        QuicFrame.build_stream(quic_frame_work, fr, sizeof fr, id, offset, (const uint8_t *)text, len, fin);
+        QuicFrame.build_stream(quic_frame_work, fr, sizeof fr, id, offset, (const embed_u8 *)text, len, fin);
     TEST_ASSERT_TRUE(fl > 0);
     recv_app(pn, fr, fl);
 }
 
 // Acknowledge the packets @p largest - @p run to @p largest.
-static void recv_ack(uint64_t pn, uint64_t largest, uint64_t run)
+static void recv_ack(embed_u64 pn, embed_u64 largest, embed_u64 run)
 {
-    uint8_t fr[32];
+    embed_u8 fr[32];
     const embed_word fl = QuicFrame.build_ack(quic_frame_work, fr, sizeof fr, largest, 0, run);
     recv_app(pn, fr, fl);
 }
 
 // The plaintext of the last packet that send_app took.
-static uint8_t g_plain[PROTOCORE_QUIC_MAX_DATAGRAM];
+static embed_u8 g_plain[PROTOCORE_QUIC_MAX_DATAGRAM];
 static embed_word g_plain_len;
 
 // Take one datagram from the engine and open it. Returns its length.
 static embed_word send_app()
 {
-    static uint8_t out[PROTOCORE_QUIC_MAX_DATAGRAM];
+    static embed_u8 out[PROTOCORE_QUIC_MAX_DATAGRAM];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = sizeof out;
@@ -434,7 +435,7 @@ static embed_word send_app()
 }
 
 // Find a frame in the packet of send_app. A STREAM frame matches with any of its flags.
-static embed_bool sent_frame(uint64_t want, QuicFrameHeader *f)
+static embed_bool sent_frame(embed_u64 want, QuicFrameHeader *f)
 {
     embed_word off = 0;
     while (off < g_plain_len)
@@ -450,18 +451,18 @@ static embed_bool sent_frame(uint64_t want, QuicFrameHeader *f)
     return EMBED_FALSE;
 }
 
-static embed_word queue_stream(uint64_t id, const char *text, embed_word len, embed_bool fin)
+static embed_word queue_stream(embed_u64 id, const char *text, embed_word len, embed_bool fin)
 {
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.stream_send_args.stream_id = id;
-    QuicConnV.stream_send_args.data = (const uint8_t *)text;
+    QuicConnV.stream_send_args.data = (const embed_u8 *)text;
     QuicConnV.stream_send_args.len = len;
     QuicConnV.stream_send_args.fin = fin;
     QuicConn.stream_send(g_qc_ctx);
     return QuicConnV.n;
 }
 
-static QuicStream *entry_of(uint64_t id)
+static QuicStream *entry_of(embed_u64 id)
 {
     for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
@@ -470,10 +471,10 @@ static QuicStream *entry_of(uint64_t id)
             return &g_qc.streams[i];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-static void assert_refused(uint64_t error)
+static void assert_refused(embed_u64 error)
 {
     TEST_ASSERT_TRUE(g_qc.close_queued);
     TEST_ASSERT_EQUAL_HEX64(error, g_qc.close_error);
@@ -484,15 +485,15 @@ void test_full_handshake_and_stream()
     fill();
     QuicTlsConfig cfg;
     make_cfg(&cfg);
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.init_args.cfg = &cfg;
     QuicConnV.init_args.odcid = ODCID;
-    QuicConnV.init_args.odcid_len = (uint8_t)(sizeof(ODCID));
+    QuicConnV.init_args.odcid_len = (embed_u8)(sizeof(ODCID));
     QuicConnV.init_args.peer_scid = CLIENT_SCID;
-    QuicConnV.init_args.peer_scid_len = (uint8_t)(sizeof(CLIENT_SCID));
+    QuicConnV.init_args.peer_scid_len = (embed_u8)(sizeof(CLIENT_SCID));
     QuicConnV.init_args.our_scid = SERVER_SCID;
-    QuicConnV.init_args.our_scid_len = (uint8_t)(sizeof(SERVER_SCID));
+    QuicConnV.init_args.our_scid_len = (embed_u8)(sizeof(SERVER_SCID));
     QuicConnV.cb = cb;
     QuicConn.init(g_qc_ctx);
 
@@ -505,20 +506,20 @@ void test_full_handshake_and_stream()
     ctp.initial_max_data = 524288;
     ctp.initial_max_sd_bidi_local = 131072;
     ctp.initial_max_sd_uni = 1024;
-    uint8_t ctp_enc[128];
+    embed_u8 ctp_enc[128];
     embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctp_enc, sizeof(ctp_enc));
     embed_word ctp_len = quic_tp_n;
-    uint8_t client_pub[32];
+    embed_u8 client_pub[32];
     x25519.public_key(tw, CLIENT_PRIV, client_pub);
-    uint8_t ch[512];
+    embed_u8 ch[512];
     embed_word ch_len = build_client_hello(ch, client_pub, ctp_enc, ctp_len);
 
-    uint8_t frames[1200];
+    embed_u8 frames[1200];
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, ch, ch_len);
     embed_word fl = quic_frame_n;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (uint8_t)(0), .bytes = (1100 - fl));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
     fl = 1100;
-    uint8_t dg[1500];
+    embed_u8 dg[1500];
     embed_word dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
                                0, &init.client, frames, fl);
     QuicConnV.bind.b = g_qc_b;
@@ -527,7 +528,7 @@ void test_full_handshake_and_stream()
     QuicConn.recv(g_qc_ctx);
     TEST_ASSERT_TRUE(QuicConnV.ok);
 
-    uint8_t sdg[1500];
+    embed_u8 sdg[1500];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = sdg;
     QuicConnV.send_args.cap = sizeof(sdg);
@@ -535,19 +536,19 @@ void test_full_handshake_and_stream()
     embed_word sl = QuicConnV.n;
     TEST_ASSERT_TRUE(sl > 0);
 
-    uint8_t plain[2048], sh[512], hsflight[1024];
+    embed_u8 plain[2048], sh[512], hsflight[1024];
     embed_word wire = 0;
-    uint8_t type = 0;
+    embed_u8 type = 0;
     embed_word pt = open_long(sdg, sl, &init.server, plain, &wire, &type);
     TEST_ASSERT_EQUAL_UINT8(QUIC_LP_INITIAL, type);
     embed_word sh_len = extract_crypto(plain, pt, sh);
     TEST_ASSERT_EQUAL_UINT8(TLS_HS_SERVER_HELLO, sh[0]);
 
-    uint8_t server_pub[32], ecdhe[32];
+    embed_u8 server_pub[32], ecdhe[32];
     x25519.public_key(tw, SERVER_PRIV, server_pub);
     (void)x25519.shared(tw, CLIENT_PRIV, server_pub, ecdhe);
-    uint8_t *t;
-    uint8_t ch_sh[32], ch_sf[32];
+    embed_u8 *t;
+    embed_u8 ch_sh[32], ch_sf[32];
     t = tw_t;
     sha256.begin(t);
     sha256.take(t, ch, ch_len);
@@ -557,22 +558,22 @@ void test_full_handshake_and_stream()
                    .size = (embed_word)IDEMIP_SHA256_LEN);
     }
     Tls13KeySchedule cks;
-    static uint8_t ks_store_340[PROTOCORE_TLS13_KS_BORROW];
+    static embed_u8 ks_store_340[PROTOCORE_TLS13_KS_BORROW];
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.bind.s = ks_store_340;
-    Tls13Ks.early(NULL);
+    Tls13Ks.early(EMBED_NULL);
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.step.ecdhe = ecdhe;
     Tls13KsV.step.ecdhe_len = sizeof(ecdhe);
     Tls13KsV.step.ch_sh_hash = ch_sh;
-    Tls13Ks.handshake(NULL);
+    Tls13Ks.handshake(EMBED_NULL);
     QuicPacketKeys hs_server_keys, hs_client_keys;
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_SERVER_HS, &hs_server_keys);
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_CLIENT_HS, &hs_client_keys);
 
     embed_word hswire = 0;
-    uint8_t hstype = 0;
+    embed_u8 hstype = 0;
     embed_word hpt = open_long(sdg + wire, sl - wire, &hs_server_keys, plain, &hswire, &hstype);
     TEST_ASSERT_EQUAL_UINT8(QUIC_LP_HANDSHAKE, hstype);
     embed_word hsflen = extract_crypto(plain, hpt, hsflight);
@@ -582,7 +583,7 @@ void test_full_handshake_and_stream()
     EMBED_CALL(proxim.read, ProximusCfg, .dst = ch_sf, .at = sha256.finish(t), .size = (embed_word)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.step.ch_sfin_hash = ch_sf;
-    Tls13Ks.master(NULL);
+    Tls13Ks.master(EMBED_NULL);
     QuicPacketKeys ap_server_keys, ap_client_keys;
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_SERVER_AP, &ap_server_keys);
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_CLIENT_AP, &ap_client_keys);
@@ -590,20 +591,20 @@ void test_full_handshake_and_stream()
     assert_ctx_match(g_qc.tls.hs_server.gcm, hs_server_keys.gcm);
     assert_ctx_match(g_qc.tls.ap_server.gcm, ap_server_keys.gcm);
 
-    uint8_t ifr[64];
+    embed_u8 ifr[64];
     quic_frame_n = QuicFrame.build_ack(quic_frame_work, ifr, sizeof(ifr), 0, 0, 0);
     embed_word ifl = quic_frame_n;
-    uint8_t idg[256];
+    embed_u8 idg[256];
     embed_word idl = build_long(idg, sizeof(idg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID,
                                 sizeof(CLIENT_SCID), 1, &init.client, ifr, ifl);
 
-    uint8_t cfin[36] = {TLS_HS_FINISHED, 0x00, 0x00, 0x20};
+    embed_u8 cfin[36] = {TLS_HS_FINISHED, 0x00, 0x00, 0x20};
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.finished_args.base_secret = cks.s + TLS13_KS_CLIENT_HS;
     Tls13KsV.finished_args.transcript_hash = ch_sf;
     Tls13KsV.finished_args.out = cfin + 4;
-    Tls13Ks.finished_mac(NULL);
-    uint8_t hfr[64];
+    Tls13Ks.finished_mac(EMBED_NULL);
+    embed_u8 hfr[64];
     quic_frame_n = QuicFrame.build_ack(quic_frame_work, hfr, sizeof(hfr), 0, 0, 0);
     embed_word hfl = quic_frame_n;
     quic_frame_n = QuicFrame.build_crypto(quic_frame_work, hfr + hfl, sizeof(hfr) - hfl, 0, cfin, sizeof(cfin));
@@ -634,7 +635,7 @@ void test_full_handshake_and_stream()
         if (quic_packet_ok)
         {
             embed_word w = 0;
-            uint8_t tp2 = 0;
+            embed_u8 tp2 = 0;
             open_long(sdg + off, sl - off, &hs_server_keys, plain, &w, &tp2);
             off += w;
         }
@@ -651,11 +652,11 @@ void test_full_handshake_and_stream()
     }
     TEST_ASSERT_TRUE(saw_hs_done);
 
-    uint8_t sfr[64];
+    embed_u8 sfr[64];
     quic_frame_n =
-        QuicFrame.build_stream(quic_frame_work, sfr, sizeof(sfr), 0, 0, (const uint8_t *)"GET", 3, EMBED_TRUE);
+        QuicFrame.build_stream(quic_frame_work, sfr, sizeof(sfr), 0, 0, (const embed_u8 *)"GET", 3, EMBED_TRUE);
     embed_word sfl = quic_frame_n;
-    uint8_t s1[256];
+    embed_u8 s1[256];
     embed_word s1l = build_short(s1, sizeof(s1), SERVER_SCID, sizeof(SERVER_SCID), 0, &ap_client_keys, sfr, sfl);
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.recv_args.datagram = s1;
@@ -669,7 +670,7 @@ void test_full_handshake_and_stream()
 
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.stream_send_args.stream_id = 0;
-    QuicConnV.stream_send_args.data = (const uint8_t *)"OK";
+    QuicConnV.stream_send_args.data = (const embed_u8 *)"OK";
     QuicConnV.stream_send_args.len = 2;
     QuicConnV.stream_send_args.fin = EMBED_TRUE;
     QuicConn.stream_send(g_qc_ctx);
@@ -688,7 +689,7 @@ void test_full_handshake_and_stream()
         if (quic_packet_ok)
         {
             embed_word w = 0;
-            uint8_t tp2 = 0;
+            embed_u8 tp2 = 0;
             open_long(sdg + off, sl - off, &hs_server_keys, plain, &w, &tp2);
             off += w;
             continue;
@@ -743,7 +744,7 @@ void test_full_handshake_and_stream()
         if (quic_packet_ok)
         {
             embed_word w = 0;
-            uint8_t tp2 = 0;
+            embed_u8 tp2 = 0;
             open_long(sdg + off, sl - off, &hs_server_keys, plain, &w, &tp2);
             off += w;
             continue;
@@ -782,15 +783,15 @@ void test_pto_retransmits_flight()
     fill();
     QuicTlsConfig cfg;
     make_cfg(&cfg);
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.init_args.cfg = &cfg;
     QuicConnV.init_args.odcid = ODCID;
-    QuicConnV.init_args.odcid_len = (uint8_t)(sizeof(ODCID));
+    QuicConnV.init_args.odcid_len = (embed_u8)(sizeof(ODCID));
     QuicConnV.init_args.peer_scid = CLIENT_SCID;
-    QuicConnV.init_args.peer_scid_len = (uint8_t)(sizeof(CLIENT_SCID));
+    QuicConnV.init_args.peer_scid_len = (embed_u8)(sizeof(CLIENT_SCID));
     QuicConnV.init_args.our_scid = SERVER_SCID;
-    QuicConnV.init_args.our_scid_len = (uint8_t)(sizeof(SERVER_SCID));
+    QuicConnV.init_args.our_scid_len = (embed_u8)(sizeof(SERVER_SCID));
     QuicConnV.cb = cb;
     QuicConn.init(g_qc_ctx);
 
@@ -800,19 +801,19 @@ void test_pto_retransmits_flight()
     QuicTransportParams ctp;
     QuicTp.defaults(quic_tp_work, &ctp);
     own_scid(&ctp, sizeof(CLIENT_SCID));
-    uint8_t ctp_enc[128];
+    embed_u8 ctp_enc[128];
     embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctp_enc, sizeof(ctp_enc));
     embed_word ctp_len = quic_tp_n;
-    uint8_t client_pub[32];
+    embed_u8 client_pub[32];
     x25519.public_key(tw, CLIENT_PRIV, client_pub);
-    uint8_t ch[512];
+    embed_u8 ch[512];
     embed_word ch_len = build_client_hello(ch, client_pub, ctp_enc, ctp_len);
-    uint8_t frames[1200];
+    embed_u8 frames[1200];
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, ch, ch_len);
     embed_word fl = quic_frame_n;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (uint8_t)(0), .bytes = (1100 - fl));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
     fl = 1100;
-    uint8_t dg[1500];
+    embed_u8 dg[1500];
     embed_word dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
                                0, &init.client, frames, fl);
     QuicConnV.bind.b = g_qc_b;
@@ -821,7 +822,7 @@ void test_pto_retransmits_flight()
     QuicConn.recv(g_qc_ctx);
     TEST_ASSERT_TRUE(QuicConnV.ok);
 
-    uint8_t sdg[1500];
+    embed_u8 sdg[1500];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = sdg;
     QuicConnV.send_args.cap = sizeof(sdg);
@@ -845,16 +846,16 @@ void test_pto_retransmits_flight()
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.timeout_args.now_ms = 1000 + PROTOCORE_QUIC_PTO_MS + 1;
     QuicConn.on_timeout(g_qc_ctx);
-    uint8_t sdg2[1500];
+    embed_u8 sdg2[1500];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = sdg2;
     QuicConnV.send_args.cap = sizeof(sdg2);
     QuicConn.send(g_qc_ctx);
     embed_word sl2 = QuicConnV.n;
     TEST_ASSERT_TRUE(sl2 > 0);
-    uint8_t plain[2048], sh[512];
+    embed_u8 plain[2048], sh[512];
     embed_word wire = 0;
-    uint8_t type = 0;
+    embed_u8 type = 0;
     embed_word pt = open_long(sdg2, sl2, &init.server, plain, &wire, &type);
     TEST_ASSERT_EQUAL_UINT8(QUIC_LP_INITIAL, type);
     embed_word sh_len = extract_crypto(plain, pt, sh);
@@ -874,7 +875,7 @@ void test_pto_retransmits_flight()
     TEST_ASSERT_EQUAL_UINT(0, QuicConnV.n);
 }
 
-static void feed_client_initial(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicInitialSecrets *init, uint8_t *ch,
+static void feed_client_initial(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicInitialSecrets *init, embed_u8 *ch,
                                 embed_word *ch_len)
 {
     QuicTlsConfig cfg;
@@ -882,39 +883,39 @@ static void feed_client_initial(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicInit
     QuicConnV.bind.b = qc_span(qc);
     QuicConnV.init_args.cfg = &cfg;
     QuicConnV.init_args.odcid = ODCID;
-    QuicConnV.init_args.odcid_len = (uint8_t)(sizeof(ODCID));
+    QuicConnV.init_args.odcid_len = (embed_u8)(sizeof(ODCID));
     QuicConnV.init_args.peer_scid = CLIENT_SCID;
-    QuicConnV.init_args.peer_scid_len = (uint8_t)(sizeof(CLIENT_SCID));
+    QuicConnV.init_args.peer_scid_len = (embed_u8)(sizeof(CLIENT_SCID));
     QuicConnV.init_args.our_scid = SERVER_SCID;
-    QuicConnV.init_args.our_scid_len = (uint8_t)(sizeof(SERVER_SCID));
+    QuicConnV.init_args.our_scid_len = (embed_u8)(sizeof(SERVER_SCID));
     if (cb)
     {
         QuicConnV.cb = *cb;
     }
     else
     {
-        QuicConnV.cb.on_stream_data = NULL;
-        QuicConnV.cb.on_handshake_done = NULL;
-        QuicConnV.cb.on_stream_closed = NULL;
-        QuicConnV.cb.app = NULL;
+        QuicConnV.cb.on_stream_data = EMBED_NULL;
+        QuicConnV.cb.on_handshake_done = EMBED_NULL;
+        QuicConnV.cb.on_stream_closed = EMBED_NULL;
+        QuicConnV.cb.app = EMBED_NULL;
     }
     QuicConn.init(QUIC_SPAN(qc));
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), init);
     QuicTransportParams ctp;
     QuicTp.defaults(quic_tp_work, &ctp);
     own_scid(&ctp, sizeof(CLIENT_SCID));
-    uint8_t ctp_enc[128];
+    embed_u8 ctp_enc[128];
     embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctp_enc, sizeof(ctp_enc));
     embed_word ctp_len = quic_tp_n;
-    uint8_t client_pub[32];
+    embed_u8 client_pub[32];
     x25519.public_key(tw, CLIENT_PRIV, client_pub);
     *ch_len = build_client_hello(ch, client_pub, ctp_enc, ctp_len);
-    uint8_t frames[1200];
+    embed_u8 frames[1200];
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, ch, *ch_len);
     embed_word fl = quic_frame_n;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (uint8_t)(0), .bytes = (1100 - fl));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
     fl = 1100;
-    uint8_t dg[1500];
+    embed_u8 dg[1500];
     embed_word dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
                                0, &init->client, frames, fl);
     QuicConnV.bind.b = qc_span(qc);
@@ -927,16 +928,16 @@ static void feed_client_initial(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicInit
 void test_connection_close_api()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
-    uint8_t ch[512];
+    embed_u8 ch[512];
     embed_word ch_len = 0;
     feed_client_initial(&g_qc, &cb, &init, ch, &ch_len);
 
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.close_args.error_code = QUIC_ERR_NO_ERROR;
     QuicConn.close(g_qc_ctx);
-    uint8_t cdg[512];
+    embed_u8 cdg[512];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = cdg;
     QuicConnV.send_args.cap = sizeof(cdg);
@@ -954,29 +955,29 @@ void test_connection_close_api()
 void test_connection_close_on_malformed_frame()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
-    uint8_t ch[512];
+    embed_u8 ch[512];
     embed_word ch_len = 0;
     feed_client_initial(&g_qc, &cb, &init, ch, &ch_len);
 
-    uint8_t sdg[1500];
+    embed_u8 sdg[1500];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = sdg;
     QuicConnV.send_args.cap = sizeof(sdg);
     QuicConn.send(g_qc_ctx);
     embed_word sl = QuicConnV.n;
     TEST_ASSERT_TRUE(sl > 0);
-    uint8_t plain[2048], sh[512];
+    embed_u8 plain[2048], sh[512];
     embed_word wire = 0;
-    uint8_t type = 0;
+    embed_u8 type = 0;
     embed_word pt = open_long(sdg, sl, &init.server, plain, &wire, &type);
     embed_word sh_len = extract_crypto(plain, pt, sh);
-    uint8_t server_pub[32], ecdhe[32];
+    embed_u8 server_pub[32], ecdhe[32];
     x25519.public_key(tw, SERVER_PRIV, server_pub);
     (void)x25519.shared(tw, CLIENT_PRIV, server_pub, ecdhe);
-    uint8_t *tctx;
-    uint8_t ch_sh[32];
+    embed_u8 *tctx;
+    embed_u8 ch_sh[32];
     tctx = tw_tctx;
     sha256.begin(tctx);
     sha256.take(tctx, ch, ch_len);
@@ -984,22 +985,22 @@ void test_connection_close_on_malformed_frame()
     EMBED_CALL(proxim.read, ProximusCfg, .dst = ch_sh, .at = sha256.finish(tctx),
                .size = (embed_word)IDEMIP_SHA256_LEN);
     Tls13KeySchedule cks;
-    static uint8_t ks_store_652[PROTOCORE_TLS13_KS_BORROW];
+    static embed_u8 ks_store_652[PROTOCORE_TLS13_KS_BORROW];
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.bind.s = ks_store_652;
-    Tls13Ks.early(NULL);
+    Tls13Ks.early(EMBED_NULL);
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.step.ecdhe = ecdhe;
     Tls13KsV.step.ecdhe_len = sizeof(ecdhe);
     Tls13KsV.step.ch_sh_hash = ch_sh;
-    Tls13Ks.handshake(NULL);
+    Tls13Ks.handshake(EMBED_NULL);
     QuicPacketKeys hs_server_keys, hs_client_keys;
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_SERVER_HS, &hs_server_keys);
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_CLIENT_HS, &hs_client_keys);
 
-    uint8_t bad[4] = {QUIC_FT_CRYPTO, 0x00, 0x7f, 0xff};
-    uint8_t bdg[256];
+    embed_u8 bad[4] = {QUIC_FT_CRYPTO, 0x00, 0x7f, 0xff};
+    embed_u8 bdg[256];
     embed_word bl = build_long(bdg, sizeof(bdg), QUIC_LP_HANDSHAKE, ODCID, sizeof(ODCID), CLIENT_SCID,
                                sizeof(CLIENT_SCID), 0, &hs_client_keys, bad, sizeof(bad));
     QuicConnV.bind.b = g_qc_b;
@@ -1007,7 +1008,7 @@ void test_connection_close_on_malformed_frame()
     QuicConnV.recv_args.len = bl;
     QuicConn.recv(g_qc_ctx);
 
-    uint8_t cdg[512];
+    embed_u8 cdg[512];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = cdg;
     QuicConnV.send_args.cap = sizeof(cdg);
@@ -1015,7 +1016,7 @@ void test_connection_close_on_malformed_frame()
     embed_word cl = QuicConnV.n;
     TEST_ASSERT_TRUE(cl > 0);
     embed_word cw = 0;
-    uint8_t ctype = 0;
+    embed_u8 ctype = 0;
     embed_word cpt = open_long(cdg, cl, &hs_server_keys, plain, &cw, &ctype);
     TEST_ASSERT_NOT_EQUAL(PROTOCORE_WORD_MAX, cpt);
     embed_bool saw = EMBED_FALSE;
@@ -1058,21 +1059,21 @@ static void init_conn(QuicConnCtx *qc, QuicConnCallbacks *cb)
     QuicConnV.bind.b = qc_span(qc);
     QuicConnV.init_args.cfg = &cfg;
     QuicConnV.init_args.odcid = ODCID;
-    QuicConnV.init_args.odcid_len = (uint8_t)(sizeof(ODCID));
+    QuicConnV.init_args.odcid_len = (embed_u8)(sizeof(ODCID));
     QuicConnV.init_args.peer_scid = CLIENT_SCID;
-    QuicConnV.init_args.peer_scid_len = (uint8_t)(sizeof(CLIENT_SCID));
+    QuicConnV.init_args.peer_scid_len = (embed_u8)(sizeof(CLIENT_SCID));
     QuicConnV.init_args.our_scid = SERVER_SCID;
-    QuicConnV.init_args.our_scid_len = (uint8_t)(sizeof(SERVER_SCID));
+    QuicConnV.init_args.our_scid_len = (embed_u8)(sizeof(SERVER_SCID));
     if (cb)
     {
         QuicConnV.cb = *cb;
     }
     else
     {
-        QuicConnV.cb.on_stream_data = NULL;
-        QuicConnV.cb.on_handshake_done = NULL;
-        QuicConnV.cb.on_stream_closed = NULL;
-        QuicConnV.cb.app = NULL;
+        QuicConnV.cb.on_stream_data = EMBED_NULL;
+        QuicConnV.cb.on_handshake_done = EMBED_NULL;
+        QuicConnV.cb.on_stream_closed = EMBED_NULL;
+        QuicConnV.cb.app = EMBED_NULL;
     }
     QuicConn.init(QUIC_SPAN(qc));
 }
@@ -1080,16 +1081,16 @@ static void init_conn(QuicConnCtx *qc, QuicConnCallbacks *cb)
 void test_quic_recv_connection_close()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
 
-    uint8_t fr[32];
-    embed_word quic_frame_n =
-        QuicFrame.build_connection_close(quic_frame_work, fr, sizeof(fr), EMBED_FALSE, QUIC_ERR_NO_ERROR, 0, NULL, 0);
+    embed_u8 fr[32];
+    embed_word quic_frame_n = QuicFrame.build_connection_close(quic_frame_work, fr, sizeof(fr), EMBED_FALSE,
+                                                               QUIC_ERR_NO_ERROR, 0, EMBED_NULL, 0);
     embed_word fl = quic_frame_n;
-    uint8_t dg[256];
+    embed_u8 dg[256];
     embed_word dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
                                0, &init.client, fr, fl);
     QuicConnV.bind.b = g_qc_b;
@@ -1109,7 +1110,7 @@ void test_quic_recv_connection_close()
 void test_quic_recv_ping_and_max_data()
 {
     open_app();
-    uint8_t fr[16];
+    embed_u8 fr[16];
     embed_word fl = QuicFrame.build_ping(quic_frame_work, fr, sizeof(fr));
     fl += QuicFrame.build_max_data(quic_frame_work, fr + fl, sizeof(fr) - fl, 1000000);
     recv_app(0, fr, fl);
@@ -1126,12 +1127,12 @@ void test_quic_recv_ping_and_max_data()
 void test_quic_recv_bad_version()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
-    uint8_t fr[8] = {QUIC_FT_PING};
-    uint8_t dg[256];
+    embed_u8 fr[8] = {QUIC_FT_PING};
+    embed_u8 dg[256];
     embed_word dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
                                0, &init.client, fr, 1);
     dg[1] = dg[2] = dg[3] = dg[4] = 0xAA;
@@ -1145,12 +1146,12 @@ void test_quic_recv_bad_version()
 void test_quic_recv_unsupported_long_type()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
-    uint8_t fr[8] = {QUIC_FT_PING};
-    uint8_t dg[256];
+    embed_u8 fr[8] = {QUIC_FT_PING};
+    embed_u8 dg[256];
     embed_word dl = build_long(dg, sizeof(dg), QUIC_LP_0RTT, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID), 0,
                                &init.client, fr, 1);
     QuicConnV.bind.b = g_qc_b;
@@ -1163,12 +1164,12 @@ void test_quic_recv_unsupported_long_type()
 void test_quic_recv_short_before_app_keys()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
-    uint8_t fr[8] = {QUIC_FT_PING};
-    uint8_t dg[256];
+    embed_u8 fr[8] = {QUIC_FT_PING};
+    embed_u8 dg[256];
     embed_word dl = build_short(dg, sizeof(dg), SERVER_SCID, sizeof(SERVER_SCID), 0, &init.client, fr, 1);
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.recv_args.datagram = dg;
@@ -1180,9 +1181,9 @@ void test_quic_recv_short_before_app_keys()
 void test_quic_recv_short_too_short()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
-    uint8_t dg[1] = {0x40};
+    embed_u8 dg[1] = {0x40};
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.recv_args.datagram = dg;
     QuicConnV.recv_args.len = sizeof(dg);
@@ -1193,12 +1194,12 @@ void test_quic_recv_short_too_short()
 void test_quic_recv_unprotect_failure()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
-    uint8_t fr[8] = {QUIC_FT_PING};
-    uint8_t dg[256];
+    embed_u8 fr[8] = {QUIC_FT_PING};
+    embed_u8 dg[256];
     embed_word dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
                                0, &init.client, fr, 1);
     dg[dl - 1] ^= 0xFF;
@@ -1215,9 +1216,9 @@ void test_quic_recv_unprotect_failure()
 void test_quic_recv_truncated_long_header()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
-    uint8_t dg[4] = {0xC0, 0x00, 0x00, 0x00};
+    embed_u8 dg[4] = {0xC0, 0x00, 0x00, 0x00};
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.recv_args.datagram = dg;
     QuicConnV.recv_args.len = sizeof(dg);
@@ -1228,9 +1229,9 @@ void test_quic_recv_truncated_long_header()
 void test_quic_send_amplification_limited()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
-    uint8_t out[256];
+    embed_u8 out[256];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = sizeof(out);
@@ -1241,12 +1242,12 @@ void test_quic_send_amplification_limited()
 void test_quic_crypto_out_of_order_and_dup()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
-    uint8_t data[4] = {0x01, 0x00, 0x00, 0xFF};
-    uint8_t fr[32], dg[256];
+    embed_u8 data[4] = {0x01, 0x00, 0x00, 0xFF};
+    embed_u8 fr[32], dg[256];
 
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, fr, sizeof(fr), 100, data, sizeof(data));
     embed_word fl = quic_frame_n;
@@ -1269,7 +1270,7 @@ void test_quic_crypto_out_of_order_and_dup()
     QuicConnV.recv_args.len = dl;
     QuicConn.recv(g_qc_ctx);
     TEST_ASSERT_TRUE(QuicConnV.ok);
-    uint8_t dg2[256];
+    embed_u8 dg2[256];
     embed_word dl2 = build_long(dg2, sizeof(dg2), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID,
                                 sizeof(CLIENT_SCID), 2, &init.client, fr, fl);
     QuicConnV.bind.b = g_qc_b;
@@ -1282,15 +1283,15 @@ void test_quic_crypto_out_of_order_and_dup()
 void test_quic_timeout_when_closed()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
-    uint8_t fr[32];
-    embed_word quic_frame_n =
-        QuicFrame.build_connection_close(quic_frame_work, fr, sizeof(fr), EMBED_FALSE, QUIC_ERR_NO_ERROR, 0, NULL, 0);
+    embed_u8 fr[32];
+    embed_word quic_frame_n = QuicFrame.build_connection_close(quic_frame_work, fr, sizeof(fr), EMBED_FALSE,
+                                                               QUIC_ERR_NO_ERROR, 0, EMBED_NULL, 0);
     embed_word fl = quic_frame_n;
-    uint8_t dg[256];
+    embed_u8 dg[256];
     embed_word dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
                                0, &init.client, fr, fl);
     QuicConnV.bind.b = g_qc_b;
@@ -1307,13 +1308,13 @@ void test_quic_timeout_when_closed()
 void test_quic_stream_send_table_full()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     for (int i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
         QuicConnV.bind.b = g_qc_b;
-        QuicConnV.stream_send_args.stream_id = (uint64_t)(i * 4);
-        QuicConnV.stream_send_args.data = (const uint8_t *)"hi";
+        QuicConnV.stream_send_args.stream_id = (embed_u64)(i * 4);
+        QuicConnV.stream_send_args.data = (const embed_u8 *)"hi";
         QuicConnV.stream_send_args.len = 2;
         QuicConnV.stream_send_args.fin = EMBED_FALSE;
         QuicConn.stream_send(g_qc_ctx);
@@ -1321,7 +1322,7 @@ void test_quic_stream_send_table_full()
     }
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.stream_send_args.stream_id = 999;
-    QuicConnV.stream_send_args.data = (const uint8_t *)"x";
+    QuicConnV.stream_send_args.data = (const embed_u8 *)"x";
     QuicConnV.stream_send_args.len = 1;
     QuicConnV.stream_send_args.fin = EMBED_FALSE;
     QuicConn.stream_send(g_qc_ctx);
@@ -1331,9 +1332,9 @@ void test_quic_stream_send_table_full()
 void test_quic_recv_malformed_initial_headers()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
-    uint8_t dg[1500];
+    embed_u8 dg[1500];
 
     embed_word quic_packet_n =
         QuicPacket.build_long_header(quic_packet_work, dg, sizeof dg, QUIC_LP_INITIAL, QUIC_VERSION_1, ODCID,
@@ -1374,7 +1375,7 @@ void test_quic_recv_malformed_initial_headers()
     dg[hn] = 0x00;
     embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, dg + hn + 1, sizeof(dg) - hn - 1, 1400);
     embed_word c = quic_varint_n;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (dg + hn + 1 + c), .val = (uint8_t)(0), .bytes = (1450 - (hn + 1 + c)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (dg + hn + 1 + c), .val = (embed_u8)(0), .bytes = (1450 - (hn + 1 + c)));
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.recv_args.datagram = dg;
     QuicConnV.recv_args.len = 1450;
@@ -1386,12 +1387,12 @@ void test_quic_recv_handshake_done_frame()
 {
     // Only a server sends HANDSHAKE_DONE and NEW_TOKEN (RFC 9000 sec 19.7, 19.20).
     open_app();
-    const uint8_t done[1] = {QUIC_FT_HANDSHAKE_DONE};
+    const embed_u8 done[1] = {QUIC_FT_HANDSHAKE_DONE};
     recv_app(0, done, sizeof done);
     assert_refused(QUIC_ERR_PROTOCOL_VIOLATION);
 
     open_app();
-    const uint8_t token[3] = {QUIC_FT_NEW_TOKEN, 0x01, 0xAA};
+    const embed_u8 token[3] = {QUIC_FT_NEW_TOKEN, 0x01, 0xAA};
     recv_app(0, token, sizeof token);
     assert_refused(QUIC_ERR_PROTOCOL_VIOLATION);
 }
@@ -1400,13 +1401,13 @@ void test_quic_conn_app_frame_in_initial()
 {
     // Sec 12.4: a STREAM frame in an Initial packet does not reach the application.
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
-    uint8_t fr[32], dg[256];
+    embed_u8 fr[32], dg[256];
     const embed_word fl =
-        QuicFrame.build_stream(quic_frame_work, fr, sizeof fr, 0, 0, (const uint8_t *)"GET", 3, EMBED_TRUE);
+        QuicFrame.build_stream(quic_frame_work, fr, sizeof fr, 0, 0, (const embed_u8 *)"GET", 3, EMBED_TRUE);
     const embed_word dl = build_long(dg, sizeof dg, QUIC_LP_INITIAL, ODCID, 8, CLIENT_SCID, 4, 0, &init.client, fr, fl);
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.recv_args.datagram = dg;
@@ -1441,18 +1442,18 @@ void test_quic_conn_stream_frames()
 void test_quic_conn_crypto_window_clamp()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
-    uint8_t dg[1500];
-    uint8_t chunk[1200];
+    embed_u8 dg[1500];
+    embed_u8 chunk[1200];
     chunk[0] = 0x01;
     chunk[1] = 0x00;
     chunk[2] = 0xFF;
     chunk[3] = 0xFF;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk + 4), .val = (uint8_t)(0), .bytes = (sizeof(chunk) - 4));
-    uint8_t fr[1300];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk + 4), .val = (embed_u8)(0), .bytes = (sizeof(chunk) - 4));
+    embed_u8 fr[1300];
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, fr, sizeof fr, 0, chunk, sizeof chunk);
     embed_word fl = quic_frame_n;
     embed_word dl = build_long(dg, sizeof dg, QUIC_LP_INITIAL, ODCID, 8, CLIENT_SCID, 4, 0, &init.client, fr, fl);
@@ -1477,15 +1478,15 @@ void test_quic_conn_crypto_window_clamp()
 void test_quic_conn_crypto_error_close()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
-    uint8_t bad_ch[6] = {0x01, 0x00, 0x00, 0x02, 0x03, 0x03};
-    uint8_t fr[32];
+    embed_u8 bad_ch[6] = {0x01, 0x00, 0x00, 0x02, 0x03, 0x03};
+    embed_u8 fr[32];
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, fr, sizeof fr, 0, bad_ch, sizeof bad_ch);
     embed_word fl = quic_frame_n;
-    uint8_t dg[256];
+    embed_u8 dg[256];
     embed_word dl = build_long(dg, sizeof dg, QUIC_LP_INITIAL, ODCID, 8, CLIENT_SCID, 4, 0, &init.client, fr, fl);
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.recv_args.datagram = dg;
@@ -1495,7 +1496,7 @@ void test_quic_conn_crypto_error_close()
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.close_args.error_code = 0;
     QuicConn.close(g_qc_ctx);
-    uint8_t out[256];
+    embed_u8 out[256];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = sizeof out;
@@ -1506,12 +1507,12 @@ void test_quic_conn_crypto_error_close()
 void test_quic_conn_no_keys_build()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
-    uint8_t fr[32] = {QUIC_FT_PING};
-    uint8_t dg[256];
+    embed_u8 fr[32] = {QUIC_FT_PING};
+    embed_u8 dg[256];
     embed_word dl =
         build_long(dg, sizeof dg, QUIC_LP_INITIAL, ODCID, 8, CLIENT_SCID, 4, 0, &init.client, fr, sizeof fr);
     QuicConnV.bind.b = g_qc_b;
@@ -1519,7 +1520,7 @@ void test_quic_conn_no_keys_build()
     QuicConnV.recv_args.len = dl;
     QuicConn.recv(g_qc_ctx);
     TEST_ASSERT_TRUE(QuicConnV.ok);
-    uint8_t out[256];
+    embed_u8 out[256];
 
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
@@ -1533,12 +1534,12 @@ void test_quic_conn_no_keys_build()
 void test_quic_conn_pto_not_yet()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
-    uint8_t ch[512];
+    embed_u8 ch[512];
     embed_word ch_len = 0;
     feed_client_initial(&g_qc, &cb, &init, ch, &ch_len);
-    uint8_t out[2048];
+    embed_u8 out[2048];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = sizeof out;
@@ -1559,12 +1560,12 @@ void test_quic_conn_send_tiny_cap()
     for (embed_word cap = 1; cap <= 40; cap++)
     {
         fill();
-        QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+        QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
         QuicInitialSecrets init;
-        uint8_t ch[512];
+        embed_u8 ch[512];
         embed_word ch_len = 0;
         feed_client_initial(&g_qc, &cb, &init, ch, &ch_len);
-        uint8_t out[64];
+        embed_u8 out[64];
         QuicConnV.bind.b = g_qc_b;
         QuicConnV.send_args.out = out;
         QuicConnV.send_args.cap = cap;
@@ -1574,28 +1575,28 @@ void test_quic_conn_send_tiny_cap()
 }
 
 static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicInitialSecrets *init,
-                               QuicPacketKeys *ap_client, QuicPacketKeys *ap_server, uint8_t peer_scid_len)
+                               QuicPacketKeys *ap_client, QuicPacketKeys *ap_server, embed_u8 peer_scid_len)
 {
     QuicTlsConfig cfg;
     make_cfg(&cfg);
     QuicConnV.bind.b = qc_span(qc);
     QuicConnV.init_args.cfg = &cfg;
     QuicConnV.init_args.odcid = ODCID;
-    QuicConnV.init_args.odcid_len = (uint8_t)(sizeof(ODCID));
+    QuicConnV.init_args.odcid_len = (embed_u8)(sizeof(ODCID));
     QuicConnV.init_args.peer_scid = CLIENT_SCID;
-    QuicConnV.init_args.peer_scid_len = (uint8_t)(peer_scid_len);
+    QuicConnV.init_args.peer_scid_len = (embed_u8)(peer_scid_len);
     QuicConnV.init_args.our_scid = SERVER_SCID;
-    QuicConnV.init_args.our_scid_len = (uint8_t)(sizeof(SERVER_SCID));
+    QuicConnV.init_args.our_scid_len = (embed_u8)(sizeof(SERVER_SCID));
     if (cb)
     {
         QuicConnV.cb = *cb;
     }
     else
     {
-        QuicConnV.cb.on_stream_data = NULL;
-        QuicConnV.cb.on_handshake_done = NULL;
-        QuicConnV.cb.on_stream_closed = NULL;
-        QuicConnV.cb.app = NULL;
+        QuicConnV.cb.on_stream_data = EMBED_NULL;
+        QuicConnV.cb.on_handshake_done = EMBED_NULL;
+        QuicConnV.cb.on_stream_closed = EMBED_NULL;
+        QuicConnV.cb.app = EMBED_NULL;
     }
     QuicConn.init(QUIC_SPAN(qc));
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), init);
@@ -1606,19 +1607,19 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
     ctp.initial_max_data = 524288;
     ctp.initial_max_sd_bidi_local = 131072;
     ctp.initial_max_sd_uni = 1024;
-    uint8_t ctp_enc[128];
+    embed_u8 ctp_enc[128];
     embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctp_enc, sizeof(ctp_enc));
     embed_word ctp_len = quic_tp_n;
-    uint8_t client_pub[32];
+    embed_u8 client_pub[32];
     x25519.public_key(tw, CLIENT_PRIV, client_pub);
-    uint8_t ch[512];
+    embed_u8 ch[512];
     embed_word ch_len = build_client_hello(ch, client_pub, ctp_enc, ctp_len);
-    uint8_t frames[1200];
+    embed_u8 frames[1200];
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, ch, ch_len);
     embed_word fl = quic_frame_n;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (uint8_t)(0), .bytes = (1100 - fl));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
     fl = 1100;
-    uint8_t dg[1500];
+    embed_u8 dg[1500];
     embed_word dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
                                0, &init->client, frames, fl);
     QuicConnV.bind.b = qc_span(qc);
@@ -1626,23 +1627,23 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
     QuicConnV.recv_args.len = dl;
     QuicConn.recv(QUIC_SPAN(qc));
 
-    uint8_t sdg[1500];
+    embed_u8 sdg[1500];
     QuicConnV.bind.b = qc_span(qc);
     QuicConnV.send_args.out = sdg;
     QuicConnV.send_args.cap = sizeof(sdg);
     QuicConn.send(QUIC_SPAN(qc));
     embed_word sl = QuicConnV.n;
-    uint8_t plain[2048], sh[512], hsflight[1024];
+    embed_u8 plain[2048], sh[512], hsflight[1024];
     embed_word wire = 0;
-    uint8_t type = 0;
+    embed_u8 type = 0;
     embed_word pt = open_long(sdg, sl, &init->server, plain, &wire, &type);
     embed_word sh_len = extract_crypto(plain, pt, sh);
 
-    uint8_t server_pub[32], ecdhe[32];
+    embed_u8 server_pub[32], ecdhe[32];
     x25519.public_key(tw, SERVER_PRIV, server_pub);
     (void)x25519.shared(tw, CLIENT_PRIV, server_pub, ecdhe);
-    uint8_t *t;
-    uint8_t ch_sh[32], ch_sf[32];
+    embed_u8 *t;
+    embed_u8 ch_sh[32], ch_sf[32];
     t = tw_t;
     sha256.begin(t);
     sha256.take(t, ch, ch_len);
@@ -1652,44 +1653,44 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
                    .size = (embed_word)IDEMIP_SHA256_LEN);
     }
     Tls13KeySchedule cks;
-    static uint8_t ks_store_1181[PROTOCORE_TLS13_KS_BORROW];
+    static embed_u8 ks_store_1181[PROTOCORE_TLS13_KS_BORROW];
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.bind.s = ks_store_1181;
-    Tls13Ks.early(NULL);
+    Tls13Ks.early(EMBED_NULL);
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.step.ecdhe = ecdhe;
     Tls13KsV.step.ecdhe_len = sizeof(ecdhe);
     Tls13KsV.step.ch_sh_hash = ch_sh;
-    Tls13Ks.handshake(NULL);
+    Tls13Ks.handshake(EMBED_NULL);
     QuicPacketKeys hs_server_keys, hs_client_keys;
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_SERVER_HS, &hs_server_keys);
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_CLIENT_HS, &hs_client_keys);
     embed_word hswire = 0;
-    uint8_t hstype = 0;
+    embed_u8 hstype = 0;
     embed_word hpt = open_long(sdg + wire, sl - wire, &hs_server_keys, plain, &hswire, &hstype);
     embed_word hsflen = extract_crypto(plain, hpt, hsflight);
     sha256.take(t, hsflight, hsflen);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = ch_sf, .at = sha256.finish(t), .size = (embed_word)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.step.ch_sfin_hash = ch_sf;
-    Tls13Ks.master(NULL);
+    Tls13Ks.master(EMBED_NULL);
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_CLIENT_AP, ap_client);
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_SERVER_AP, ap_server);
 
-    uint8_t ifr[64];
+    embed_u8 ifr[64];
     quic_frame_n = QuicFrame.build_ack(quic_frame_work, ifr, sizeof(ifr), 0, 0, 0);
     embed_word ifl = quic_frame_n;
-    uint8_t idg[256];
+    embed_u8 idg[256];
     embed_word idl = build_long(idg, sizeof(idg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID,
                                 sizeof(CLIENT_SCID), 1, &init->client, ifr, ifl);
-    uint8_t cfin[36] = {TLS_HS_FINISHED, 0x00, 0x00, 0x20};
+    embed_u8 cfin[36] = {TLS_HS_FINISHED, 0x00, 0x00, 0x20};
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.finished_args.base_secret = cks.s + TLS13_KS_CLIENT_HS;
     Tls13KsV.finished_args.transcript_hash = ch_sf;
     Tls13KsV.finished_args.out = cfin + 4;
-    Tls13Ks.finished_mac(NULL);
-    uint8_t hfr[64];
+    Tls13Ks.finished_mac(EMBED_NULL);
+    embed_u8 hfr[64];
     quic_frame_n = QuicFrame.build_ack(quic_frame_work, hfr, sizeof(hfr), 0, 0, 0);
     embed_word hfl = quic_frame_n;
     quic_frame_n = QuicFrame.build_crypto(quic_frame_work, hfr + hfl, sizeof(hfr) - hfl, 0, cfin, sizeof(cfin));
@@ -1709,14 +1710,14 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
 void test_quic_conn_stream_nothing_to_send()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
     QuicPacketKeys apc, aps;
     complete_handshake(&g_qc, &cb, &init, &apc, &aps, sizeof(CLIENT_SCID));
-    uint8_t out[512];
+    embed_u8 out[512];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.stream_send_args.stream_id = 0;
-    QuicConnV.stream_send_args.data = (const uint8_t *)"OK";
+    QuicConnV.stream_send_args.data = (const embed_u8 *)"OK";
     QuicConnV.stream_send_args.len = 2;
     QuicConnV.stream_send_args.fin = EMBED_TRUE;
     QuicConn.stream_send(g_qc_ctx);
@@ -1737,17 +1738,17 @@ void test_quic_conn_stream_nothing_to_send()
 void test_quic_conn_short_header_tiny_cap()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
     QuicPacketKeys apc, aps;
     complete_handshake(&g_qc, &cb, &init, &apc, &aps, sizeof(CLIENT_SCID));
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.stream_send_args.stream_id = 0;
-    QuicConnV.stream_send_args.data = (const uint8_t *)"DATA";
+    QuicConnV.stream_send_args.data = (const embed_u8 *)"DATA";
     QuicConnV.stream_send_args.len = 4;
     QuicConnV.stream_send_args.fin = EMBED_FALSE;
     QuicConn.stream_send(g_qc_ctx);
-    uint8_t out[8];
+    embed_u8 out[8];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = 4;
@@ -1760,20 +1761,20 @@ void test_quic_conn_short_header_tiny_cap()
 void test_quic_conn_late_initial_has_no_effect()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
     QuicPacketKeys apc, aps;
     complete_handshake(&g_qc, &cb, &init, &apc, &aps, sizeof(CLIENT_SCID));
 
-    uint8_t bad[20] = {0x06, 0x00, 0x44, 0x00};
-    uint8_t dg[256];
+    embed_u8 bad[20] = {0x06, 0x00, 0x44, 0x00};
+    embed_u8 dg[256];
     embed_word dl = build_long(dg, sizeof dg, QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
                                5, &init.client, bad, sizeof bad);
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.recv_args.datagram = dg;
     QuicConnV.recv_args.len = dl;
     QuicConn.recv(g_qc_ctx);
-    uint8_t out[256];
+    embed_u8 out[256];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = sizeof out;
@@ -1793,14 +1794,14 @@ void test_quic_conn_null_callbacks()
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.init_args.cfg = &cfg;
     QuicConnV.init_args.odcid = ODCID;
-    QuicConnV.init_args.odcid_len = (uint8_t)(sizeof(ODCID));
+    QuicConnV.init_args.odcid_len = (embed_u8)(sizeof(ODCID));
     QuicConnV.init_args.peer_scid = CLIENT_SCID;
-    QuicConnV.init_args.peer_scid_len = (uint8_t)(sizeof(CLIENT_SCID));
+    QuicConnV.init_args.peer_scid_len = (embed_u8)(sizeof(CLIENT_SCID));
     QuicConnV.init_args.our_scid = SERVER_SCID;
-    QuicConnV.init_args.our_scid_len = (uint8_t)(sizeof(SERVER_SCID));
-    QuicConnV.cb.on_stream_data = NULL; // this connection has no hooks
-    QuicConnV.cb.on_handshake_done = NULL;
-    QuicConnV.cb.app = NULL;
+    QuicConnV.init_args.our_scid_len = (embed_u8)(sizeof(SERVER_SCID));
+    QuicConnV.cb.on_stream_data = EMBED_NULL; // this connection has no hooks
+    QuicConnV.cb.on_handshake_done = EMBED_NULL;
+    QuicConnV.cb.app = EMBED_NULL;
     QuicConn.init(g_qc_ctx);
     TEST_ASSERT_NULL(g_qc.cb.on_stream_data);
     TEST_ASSERT_NULL(g_qc.cb.on_handshake_done);
@@ -1808,13 +1809,13 @@ void test_quic_conn_null_callbacks()
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
 
-    uint8_t d[3] = {1, 2, 3};
-    uint8_t fr[64];
+    embed_u8 d[3] = {1, 2, 3};
+    embed_u8 fr[64];
     embed_word quic_frame_n = QuicFrame.build_stream(quic_frame_work, fr, sizeof fr, 0, 0, d, 3, EMBED_FALSE);
     embed_word fl = quic_frame_n;
     quic_frame_n = QuicFrame.build_stream(quic_frame_work, fr + fl, sizeof(fr) - fl, 0, 3, d, 0, EMBED_TRUE);
     fl += quic_frame_n;
-    uint8_t dg[256];
+    embed_u8 dg[256];
     embed_word dl = build_long(dg, sizeof dg, QUIC_LP_INITIAL, ODCID, 8, CLIENT_SCID, 4, 0, &init.client, fr, fl);
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.recv_args.datagram = dg;
@@ -1827,7 +1828,7 @@ void test_quic_conn_null_callbacks()
 
     QuicPacketKeys apc, aps;
     QuicInitialSecrets init2;
-    complete_handshake(&g_qc2, NULL, &init2, &apc, &aps, sizeof(CLIENT_SCID));
+    complete_handshake(&g_qc2, EMBED_NULL, &init2, &apc, &aps, sizeof(CLIENT_SCID));
     QuicConn.is_established(g_qc2_ctx);
     TEST_ASSERT_TRUE(QuicConnV.established);
     TEST_ASSERT_FALSE(g_hs_done);
@@ -1879,7 +1880,7 @@ void test_quic_conn_final_size()
     recv_stream(1, 0, 0, "ab", 2, EMBED_TRUE); // a second, different end
     assert_refused(PROTOCORE_QUIC_ERR_FINAL_SIZE);
 
-    uint8_t fr[32];
+    embed_u8 fr[32];
     open_app();
     recv_stream(0, 0, 0, "abcd", 4, EMBED_FALSE);
     recv_app(1, fr, QuicFrame.build_reset_stream(quic_frame_work, fr, sizeof fr, 0, 1, 3));
@@ -1919,7 +1920,7 @@ void test_quic_conn_loss_from_server()
 {
     open_app();
     recv_stream(0, 0, 0, "GET", 3, EMBED_TRUE);
-    const uint64_t first = g_qc.space[QUIC_ENC_APP].next_pn;
+    const embed_u64 first = g_qc.space[QUIC_ENC_APP].next_pn;
     static const char *const part[4] = {"a", "b", "c", "d"};
     for (embed_word i = 0; i < 4; i++)
     {
@@ -1959,11 +1960,11 @@ void test_quic_conn_ack_of_unsent_packet()
 void test_quic_conn_many_requests()
 {
     open_app();
-    uint64_t pn = 0;
+    embed_u64 pn = 0;
     embed_bool raised = EMBED_FALSE;
-    for (uint64_t i = 0; i < 100; i++)
+    for (embed_u64 i = 0; i < 100; i++)
     {
-        const uint64_t id = i * 4u;
+        const embed_u64 id = i * 4u;
         g_stream_len = 0;
         recv_stream(pn++, id, 0, "GET", 3, EMBED_TRUE);
         TEST_ASSERT_FALSE(g_qc.close_queued);
@@ -2009,7 +2010,7 @@ void test_quic_conn_requests_end_out_of_order()
     TEST_ASSERT_EQUAL_UINT(0, g_stream_len);
     TEST_ASSERT_EQUAL_UINT(0, queue_stream(4, "C", 1, EMBED_TRUE));
     TEST_ASSERT_EQUAL_UINT(1, queue_stream(4u * 70u, "C", 1, EMBED_FALSE)); // a number past the window
-    entry_of(4u * 70u)->id = UINT64_MAX;
+    entry_of(4u * 70u)->id = 0xFFFFFFFFFFFFFFFFull;
     (void)queue_stream(0, "A", 1, EMBED_TRUE);
     TEST_ASSERT_TRUE(send_app() > 0);
     recv_ack(3, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0);
@@ -2021,7 +2022,7 @@ void test_quic_conn_requests_end_out_of_order()
 void test_quic_conn_client_resets_request()
 {
     open_app();
-    uint8_t fr[32];
+    embed_u8 fr[32];
     recv_stream(0, 0, 0, "GE", 2, EMBED_FALSE);
     recv_app(1, fr, QuicFrame.build_reset_stream(quic_frame_work, fr, sizeof fr, 0, 0x10c, 7));
     TEST_ASSERT_FALSE(g_qc.close_queued);
@@ -2046,7 +2047,7 @@ void test_quic_conn_client_resets_request()
 void test_quic_conn_client_stops_answer()
 {
     open_app();
-    uint8_t fr[32];
+    embed_u8 fr[32];
     recv_stream(0, 0, 0, "GET", 3, EMBED_TRUE);
     TEST_ASSERT_EQUAL_UINT(5, queue_stream(0, "HELLO", 5, EMBED_FALSE));
     TEST_ASSERT_TRUE(send_app() > 0);
@@ -2109,14 +2110,14 @@ void test_quic_conn_obeys_client_limits()
     TEST_ASSERT_FALSE(st->tx_fin_sent);
     TEST_ASSERT_EQUAL_UINT(0, send_app());
 
-    uint8_t fr[32];
+    embed_u8 fr[32];
     recv_app(1, fr, QuicFrame.build_max_data(quic_frame_work, fr, sizeof fr, 100));
     TEST_ASSERT_TRUE(send_app() > 0);
     TEST_ASSERT_EQUAL_UINT(5, st->tx_sent);
 
-    const uint8_t more[3] = {QUIC_FT_MAX_STREAM_DATA, 0x00, 0x14};
+    const embed_u8 more[3] = {QUIC_FT_MAX_STREAM_DATA, 0x00, 0x14};
     recv_app(2, more, sizeof more);
-    const uint8_t less[3] = {QUIC_FT_MAX_STREAM_DATA, 0x00, 0x01};
+    const embed_u8 less[3] = {QUIC_FT_MAX_STREAM_DATA, 0x00, 0x01};
     recv_app(3, less, sizeof less);
     TEST_ASSERT_EQUAL_UINT64(20, st->tx_limit);
     TEST_ASSERT_TRUE(send_app() > 0);
@@ -2153,7 +2154,7 @@ void test_quic_conn_holds_client_to_limits()
 
     open_app();
     g_qc.rx_limit = 4;
-    uint8_t fr[32];
+    embed_u8 fr[32];
     recv_app(0, fr, QuicFrame.build_reset_stream(quic_frame_work, fr, sizeof fr, 0, 1, 5));
     assert_refused(QUIC_ERR_FLOW_CONTROL);
 }
@@ -2161,7 +2162,7 @@ void test_quic_conn_holds_client_to_limits()
 void test_quic_conn_wrong_stream_kind()
 {
     // RFC 9000 sec 19.4 to 19.10: a frame for a stream that cannot take it.
-    uint8_t fr[32];
+    embed_u8 fr[32];
     open_app();
     recv_stream(0, 1, 0, "x", 1, EMBED_FALSE);
     assert_refused(PROTOCORE_QUIC_ERR_STREAM_STATE);
@@ -2183,14 +2184,14 @@ void test_quic_conn_server_control_streams()
 {
     open_app();
     const embed_word before = (embed_word)g_qc.bidi.limit;
-    for (uint64_t id = 3; id <= 11; id += 4)
+    for (embed_u64 id = 3; id <= 11; id += 4)
     {
         TEST_ASSERT_EQUAL_UINT(1, queue_stream(id, "\x02", 1, EMBED_FALSE));
     }
     TEST_ASSERT_TRUE(send_app() > 0);
 
     // The client must not end a control stream (RFC 9114 sec 6.2.1), and the server does not end it either.
-    uint8_t fr[32];
+    embed_u8 fr[32];
     recv_app(0, fr, QuicFrame.build_stop_sending(quic_frame_work, fr, sizeof fr, 3, 1));
     TEST_ASSERT_FALSE(entry_of(3)->tx_reset);
 
@@ -2222,7 +2223,7 @@ void test_quic_conn_client_ends_control_stream()
 void test_quic_conn_path_challenge()
 {
     open_app();
-    const uint8_t ask[9] = {QUIC_FT_PATH_CHALLENGE, 1, 2, 3, 4, 5, 6, 7, 8};
+    const embed_u8 ask[9] = {QUIC_FT_PATH_CHALLENGE, 1, 2, 3, 4, 5, 6, 7, 8};
     recv_app(0, ask, sizeof ask);
     TEST_ASSERT_TRUE(send_app() > 0);
     QuicFrameHeader f;
@@ -2243,7 +2244,7 @@ void test_quic_conn_packets_in_flight_are_bounded()
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_QUIC_INFLIGHT - 1u, sent); // the HANDSHAKE_DONE has one entry
 
     // An ACK that we owe goes out with a full table.
-    const uint8_t ping[1] = {QUIC_FT_PING};
+    const embed_u8 ping[1] = {QUIC_FT_PING};
     recv_app(0, ping, sizeof ping);
     TEST_ASSERT_TRUE(send_app() > 0);
     QuicFrameHeader f;
@@ -2264,7 +2265,7 @@ void test_quic_conn_frame_dispatch_variants()
     (void)queue_stream(0, "x", 1, EMBED_FALSE);
     TEST_ASSERT_TRUE(send_app() > 0);
     TEST_ASSERT_EQUAL_UINT64(2, g_qc.space[QUIC_ENC_APP].next_pn);
-    const uint8_t ack_ecn[8] = {QUIC_FT_ACK_ECN, 1, 0, 0, 0, 0, 0, 0};
+    const embed_u8 ack_ecn[8] = {QUIC_FT_ACK_ECN, 1, 0, 0, 0, 0, 0, 0};
     recv_app(0, ack_ecn, sizeof ack_ecn);
     TEST_ASSERT_TRUE(QuicConnV.ok);
     TEST_ASSERT_EQUAL_INT64(1, g_qc.space[QUIC_ENC_APP].largest_acked);
@@ -2273,7 +2274,7 @@ void test_quic_conn_frame_dispatch_variants()
     TEST_ASSERT_EQUAL_INT64(1, g_qc.space[QUIC_ENC_APP].largest_acked);
 
     open_app();
-    const uint8_t app_close[3] = {QUIC_FT_CONNECTION_CLOSE_APP, 0x05, 0x00};
+    const embed_u8 app_close[3] = {QUIC_FT_CONNECTION_CLOSE_APP, 0x05, 0x00};
     recv_app(0, app_close, sizeof app_close);
     QuicConn.is_closed(g_qc_ctx);
     TEST_ASSERT_TRUE(QuicConnV.closed);
@@ -2281,7 +2282,7 @@ void test_quic_conn_frame_dispatch_variants()
 
     // The server keeps no state for these.
     open_app();
-    const uint8_t misc[4] = {QUIC_FT_MAX_STREAMS_BIDI, 0x08, QUIC_FT_DATA_BLOCKED, 0x05};
+    const embed_u8 misc[4] = {QUIC_FT_MAX_STREAMS_BIDI, 0x08, QUIC_FT_DATA_BLOCKED, 0x05};
     recv_app(0, misc, sizeof misc);
     TEST_ASSERT_TRUE(QuicConnV.ok);
     TEST_ASSERT_FALSE(g_qc.close_queued);
@@ -2291,12 +2292,12 @@ void test_quic_conn_frame_dispatch_variants()
 void test_quic_recv_zero_version()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
-    uint8_t fr[8] = {QUIC_FT_PING};
-    uint8_t dg[256];
+    embed_u8 fr[8] = {QUIC_FT_PING};
+    embed_u8 dg[256];
     embed_word dl = build_long(dg, sizeof dg, QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
                                0, &init.client, fr, 1);
     dg[1] = dg[2] = dg[3] = dg[4] = 0x00;
@@ -2310,12 +2311,12 @@ void test_quic_recv_zero_version()
 void test_quic_recv_older_packet_number()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
-    uint8_t fr[24] = {QUIC_FT_PING};
-    uint8_t dg[256];
+    embed_u8 fr[24] = {QUIC_FT_PING};
+    embed_u8 dg[256];
 
     embed_word dl =
         build_long(dg, sizeof dg, QUIC_LP_INITIAL, ODCID, 8, CLIENT_SCID, 4, 5, &init.client, fr, sizeof fr);
@@ -2338,17 +2339,17 @@ void test_quic_recv_older_packet_number()
 void test_quic_recv_short_header_decrypt_failure()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
     QuicPacketKeys apc, aps;
     complete_handshake(&g_qc, &cb, &init, &apc, &aps, sizeof(CLIENT_SCID));
 
-    uint8_t fr[32];
+    embed_u8 fr[32];
     embed_word quic_frame_n = QuicFrame.build_ping(quic_frame_work, fr, sizeof fr);
     embed_word fl = quic_frame_n;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (fr + fl), .val = (uint8_t)(0), .bytes = (20));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (fr + fl), .val = (embed_u8)(0), .bytes = (20));
     fl += 20;
-    uint8_t dg[256];
+    embed_u8 dg[256];
     embed_word dl = build_short(dg, sizeof dg, SERVER_SCID, sizeof(SERVER_SCID), 0, &apc, fr, fl);
     dg[dl - 1] ^= 0xFF;
     QuicConnV.bind.b = g_qc_b;
@@ -2369,11 +2370,11 @@ void test_quic_conn_crypto_after_handshake_done()
     // RFC 9001 sec 4.9.2: a late Handshake packet has no effect after the end of the handshake.
     TEST_ASSERT_TRUE(g_qc.space[QUIC_ENC_HANDSHAKE].discarded);
     QuicPacketKeys keys = g_qc.tls.hs_client;
-    const uint64_t off = g_qc.space[QUIC_ENC_HANDSHAKE].crypto_rx_off;
-    const uint8_t frag[2] = {0xFE, 0xFF};
-    uint8_t fr[64] = {0};
+    const embed_u64 off = g_qc.space[QUIC_ENC_HANDSHAKE].crypto_rx_off;
+    const embed_u8 frag[2] = {0xFE, 0xFF};
+    embed_u8 fr[64] = {0};
     (void)QuicFrame.build_crypto(quic_frame_work, fr, sizeof fr, off, frag, sizeof frag);
-    uint8_t dg[256];
+    embed_u8 dg[256];
     const embed_word dl = build_long(dg, sizeof dg, QUIC_LP_HANDSHAKE, ODCID, sizeof(ODCID), CLIENT_SCID,
                                      sizeof(CLIENT_SCID), 7, &keys, fr, 40);
     QuicConnV.bind.b = g_qc_b;
@@ -2389,16 +2390,16 @@ void test_quic_conn_crypto_after_handshake_done()
 void test_quic_conn_close_after_peer_close()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
 
-    uint8_t fr[32];
-    embed_word quic_frame_n =
-        QuicFrame.build_connection_close(quic_frame_work, fr, sizeof fr, EMBED_FALSE, QUIC_ERR_NO_ERROR, 0, NULL, 0);
+    embed_u8 fr[32];
+    embed_word quic_frame_n = QuicFrame.build_connection_close(quic_frame_work, fr, sizeof fr, EMBED_FALSE,
+                                                               QUIC_ERR_NO_ERROR, 0, EMBED_NULL, 0);
     embed_word fl = quic_frame_n;
-    uint8_t dg[256];
+    embed_u8 dg[256];
     embed_word dl = build_long(dg, sizeof dg, QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
                                0, &init.client, fr, fl);
     QuicConnV.bind.b = g_qc_b;
@@ -2412,7 +2413,7 @@ void test_quic_conn_close_after_peer_close()
     QuicConnV.close_args.error_code = QUIC_ERR_FRAME_ENCODING;
     QuicConn.close(g_qc_ctx);
     TEST_ASSERT_FALSE(g_qc.close_queued);
-    uint8_t out[512];
+    embed_u8 out[512];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = sizeof out;
@@ -2423,14 +2424,14 @@ void test_quic_conn_close_after_peer_close()
 void test_quic_conn_close_queued_then_peer_close()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
-    uint8_t ch[512];
+    embed_u8 ch[512];
     embed_word ch_len = 0;
     feed_client_initial(&g_qc, &cb, &init, ch, &ch_len);
 
     g_qc.address_validated = EMBED_TRUE;
-    uint8_t out[PROTOCORE_QUIC_MAX_DATAGRAM];
+    embed_u8 out[PROTOCORE_QUIC_MAX_DATAGRAM];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = sizeof out;
@@ -2449,11 +2450,11 @@ void test_quic_conn_close_queued_then_peer_close()
     QuicConn.close(g_qc_ctx);
     TEST_ASSERT_TRUE(g_qc.close_queued);
 
-    uint8_t fr[32];
-    embed_word quic_frame_n =
-        QuicFrame.build_connection_close(quic_frame_work, fr, sizeof fr, EMBED_FALSE, QUIC_ERR_NO_ERROR, 0, NULL, 0);
+    embed_u8 fr[32];
+    embed_word quic_frame_n = QuicFrame.build_connection_close(quic_frame_work, fr, sizeof fr, EMBED_FALSE,
+                                                               QUIC_ERR_NO_ERROR, 0, EMBED_NULL, 0);
     embed_word fl = quic_frame_n;
-    uint8_t dg[256];
+    embed_u8 dg[256];
     embed_word dl = build_long(dg, sizeof dg, QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
                                1, &init.client, fr, fl);
     QuicConnV.bind.b = g_qc_b;
@@ -2479,16 +2480,16 @@ void test_quic_conn_close_queued_then_peer_close()
 void test_quic_conn_close_send_no_room()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
-    uint8_t ch[512];
+    embed_u8 ch[512];
     embed_word ch_len = 0;
     feed_client_initial(&g_qc, &cb, &init, ch, &ch_len);
 
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.close_args.error_code = QUIC_ERR_NO_ERROR;
     QuicConn.close(g_qc_ctx);
-    uint8_t tiny[8];
+    embed_u8 tiny[8];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = tiny;
     QuicConnV.send_args.cap = sizeof tiny;
@@ -2497,7 +2498,7 @@ void test_quic_conn_close_send_no_room()
     TEST_ASSERT_FALSE(g_qc.close_sent);
     TEST_ASSERT_FALSE(g_qc.closed);
 
-    uint8_t out[512];
+    embed_u8 out[512];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = sizeof out;
@@ -2509,9 +2510,9 @@ void test_quic_conn_close_send_no_room()
 void test_quic_conn_close_level_out_of_range()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
-    uint8_t ch[512];
+    embed_u8 ch[512];
     embed_word ch_len = 0;
     feed_client_initial(&g_qc, &cb, &init, ch, &ch_len);
 
@@ -2519,7 +2520,7 @@ void test_quic_conn_close_level_out_of_range()
     QuicConnV.close_args.error_code = QUIC_ERR_NO_ERROR;
     QuicConn.close(g_qc_ctx);
     g_qc.close_level = 200;
-    uint8_t out[512];
+    embed_u8 out[512];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = sizeof out;
@@ -2532,7 +2533,7 @@ void test_quic_conn_close_level_out_of_range()
 void test_quic_conn_highest_sealed_level_fallback()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     for (int l = QUIC_ENC_INITIAL; l <= QUIC_ENC_APP; l++)
     {
@@ -2549,22 +2550,22 @@ void test_quic_conn_highest_sealed_level_fallback()
 void test_quic_conn_crypto_flight_fragmented()
 {
     fill();
-    static uint8_t big_cert[1500];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big_cert), .val = (uint8_t)(0x30), .bytes = (sizeof(big_cert)));
+    static embed_u8 big_cert[1500];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big_cert), .val = (embed_u8)(0x30), .bytes = (sizeof(big_cert)));
     QuicTlsConfig cfg;
     make_cfg(&cfg);
     cfg.cert_der = big_cert;
     cfg.cert_len = sizeof(big_cert);
 
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.init_args.cfg = &cfg;
     QuicConnV.init_args.odcid = ODCID;
-    QuicConnV.init_args.odcid_len = (uint8_t)(sizeof(ODCID));
+    QuicConnV.init_args.odcid_len = (embed_u8)(sizeof(ODCID));
     QuicConnV.init_args.peer_scid = CLIENT_SCID;
-    QuicConnV.init_args.peer_scid_len = (uint8_t)(sizeof(CLIENT_SCID));
+    QuicConnV.init_args.peer_scid_len = (embed_u8)(sizeof(CLIENT_SCID));
     QuicConnV.init_args.our_scid = SERVER_SCID;
-    QuicConnV.init_args.our_scid_len = (uint8_t)(sizeof(SERVER_SCID));
+    QuicConnV.init_args.our_scid_len = (embed_u8)(sizeof(SERVER_SCID));
     QuicConnV.cb = cb;
     QuicConn.init(g_qc_ctx);
     QuicInitialSecrets init;
@@ -2573,19 +2574,19 @@ void test_quic_conn_crypto_flight_fragmented()
     QuicTransportParams ctp;
     QuicTp.defaults(quic_tp_work, &ctp);
     own_scid(&ctp, sizeof(CLIENT_SCID));
-    uint8_t ctp_enc[128];
+    embed_u8 ctp_enc[128];
     embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctp_enc, sizeof(ctp_enc));
     embed_word ctp_len = quic_tp_n;
-    uint8_t client_pub[32];
+    embed_u8 client_pub[32];
     x25519.public_key(tw, CLIENT_PRIV, client_pub);
-    uint8_t chb[512];
+    embed_u8 chb[512];
     embed_word ch_len = build_client_hello(chb, client_pub, ctp_enc, ctp_len);
-    uint8_t frames[1200];
+    embed_u8 frames[1200];
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, chb, ch_len);
     embed_word fl = quic_frame_n;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (uint8_t)(0), .bytes = (1100 - fl));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
     fl = 1100;
-    uint8_t dg[1500];
+    embed_u8 dg[1500];
     embed_word dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
                                0, &init.client, frames, fl);
     QuicConnV.bind.b = g_qc_b;
@@ -2603,14 +2604,14 @@ void test_quic_conn_crypto_flight_fragmented()
     (void)QuicTlsServerV.bytes;
     TEST_ASSERT_TRUE(hs_flight_len > PROTOCORE_QUIC_MAX_DATAGRAM);
 
-    uint8_t out[PROTOCORE_QUIC_MAX_DATAGRAM];
+    embed_u8 out[PROTOCORE_QUIC_MAX_DATAGRAM];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = sizeof out;
     QuicConn.send(g_qc_ctx);
     embed_word first = QuicConnV.n;
     TEST_ASSERT_TRUE(first > 0);
-    uint64_t sent_after_first = g_qc.space[QUIC_ENC_HANDSHAKE].crypto_tx_off;
+    embed_u64 sent_after_first = g_qc.space[QUIC_ENC_HANDSHAKE].crypto_tx_off;
     TEST_ASSERT_TRUE(sent_after_first > 0);
     TEST_ASSERT_TRUE(sent_after_first < hs_flight_len);
 
@@ -2631,31 +2632,31 @@ void test_quic_conn_crypto_flight_fragmented()
 void test_quic_conn_stream_tx_partitioning()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
     QuicPacketKeys apc, aps;
     complete_handshake(&g_qc, &cb, &init, &apc, &aps, sizeof(CLIENT_SCID));
 
-    uint8_t d[2] = {0x11, 0x22};
-    uint8_t fr[64];
+    embed_u8 d[2] = {0x11, 0x22};
+    embed_u8 fr[64];
     embed_word quic_frame_n = QuicFrame.build_stream(quic_frame_work, fr, sizeof fr, 0, 0, d, 2, EMBED_FALSE);
     embed_word fl = quic_frame_n;
-    uint8_t sdg[256];
+    embed_u8 sdg[256];
     embed_word sl = build_short(sdg, sizeof sdg, SERVER_SCID, sizeof(SERVER_SCID), 1, &apc, fr, fl);
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.recv_args.datagram = sdg;
     QuicConnV.recv_args.len = sl;
     QuicConn.recv(g_qc_ctx);
     TEST_ASSERT_TRUE(QuicConnV.ok);
-    uint8_t out[PROTOCORE_QUIC_MAX_DATAGRAM];
+    embed_u8 out[PROTOCORE_QUIC_MAX_DATAGRAM];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = sizeof out;
     QuicConn.send(g_qc_ctx);
     (void)QuicConnV.n;
 
-    static uint8_t big[PROTOCORE_QUIC_STREAM_TX - 64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0x5A), .bytes = (sizeof(big)));
+    static embed_u8 big[PROTOCORE_QUIC_STREAM_TX - 64];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x5A), .bytes = (sizeof(big)));
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.stream_send_args.stream_id = 0;
     QuicConnV.stream_send_args.data = big;
@@ -2664,7 +2665,7 @@ void test_quic_conn_stream_tx_partitioning()
     QuicConn.stream_send(g_qc_ctx);
     embed_word queued = QuicConnV.n;
     TEST_ASSERT_EQUAL_UINT(sizeof(big), queued);
-    QuicStream *st = NULL;
+    QuicStream *st = EMBED_NULL;
     for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
         if (g_qc.streams[i].id == 0)
@@ -2704,15 +2705,15 @@ void test_quic_conn_stream_tx_partitioning()
 void test_quic_conn_stream_fin_only()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
     QuicPacketKeys apc, aps;
     complete_handshake(&g_qc, &cb, &init, &apc, &aps, sizeof(CLIENT_SCID));
 
-    uint8_t out[PROTOCORE_QUIC_MAX_DATAGRAM];
+    embed_u8 out[PROTOCORE_QUIC_MAX_DATAGRAM];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.stream_send_args.stream_id = 0;
-    QuicConnV.stream_send_args.data = (const uint8_t *)"BODY";
+    QuicConnV.stream_send_args.data = (const embed_u8 *)"BODY";
     QuicConnV.stream_send_args.len = 4;
     QuicConnV.stream_send_args.fin = EMBED_FALSE;
     QuicConn.stream_send(g_qc_ctx);
@@ -2722,7 +2723,7 @@ void test_quic_conn_stream_fin_only()
     QuicConnV.send_args.cap = sizeof out;
     QuicConn.send(g_qc_ctx);
     TEST_ASSERT_TRUE(QuicConnV.n > 0);
-    QuicStream *st = NULL;
+    QuicStream *st = EMBED_NULL;
     for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
         if (g_qc.streams[i].id == 0)
@@ -2736,7 +2737,7 @@ void test_quic_conn_stream_fin_only()
 
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.stream_send_args.stream_id = 0;
-    QuicConnV.stream_send_args.data = (const uint8_t *)"";
+    QuicConnV.stream_send_args.data = (const embed_u8 *)"";
     QuicConnV.stream_send_args.len = 0;
     QuicConnV.stream_send_args.fin = EMBED_TRUE;
     QuicConn.stream_send(g_qc_ctx);
@@ -2750,7 +2751,7 @@ void test_quic_conn_stream_fin_only()
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_TRUE(st->tx_fin_sent);
 
-    uint8_t plain[PROTOCORE_QUIC_MAX_DATAGRAM];
+    embed_u8 plain[PROTOCORE_QUIC_MAX_DATAGRAM];
     embed_word pt = open_short(out, n, sizeof(CLIENT_SCID), &aps, plain);
     TEST_ASSERT_NOT_EQUAL(PROTOCORE_WORD_MAX, pt);
     QuicFrameHeader f;
@@ -2771,17 +2772,17 @@ void test_quic_conn_stream_fin_only()
 void test_quic_conn_stream_tx_datagram_full()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
     QuicPacketKeys apc, aps;
     complete_handshake(&g_qc, &cb, &init, &apc, &aps, sizeof(CLIENT_SCID));
 
-    static uint8_t payload[500];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0x77), .bytes = (sizeof(payload)));
-    uint64_t ids[PROTOCORE_QUIC_MAX_STREAMS];
+    static embed_u8 payload[500];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (embed_u8)(0x77), .bytes = (sizeof(payload)));
+    embed_u64 ids[PROTOCORE_QUIC_MAX_STREAMS];
     for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
-        ids[i] = 0x3F00000000000000ull + (uint64_t)(i * 4);
+        ids[i] = 0x3F00000000000000ull + (embed_u64)(i * 4);
         QuicConnV.bind.b = g_qc_b;
         QuicConnV.stream_send_args.stream_id = ids[i];
         QuicConnV.stream_send_args.data = payload;
@@ -2791,7 +2792,7 @@ void test_quic_conn_stream_tx_datagram_full()
         TEST_ASSERT_EQUAL_UINT(sizeof(payload), QuicConnV.n);
     }
 
-    uint8_t out[PROTOCORE_QUIC_MAX_DATAGRAM];
+    embed_u8 out[PROTOCORE_QUIC_MAX_DATAGRAM];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = sizeof out;
@@ -2848,11 +2849,11 @@ void test_quic_conn_stream_tx_datagram_full()
 void test_quic_conn_stream_send_clamped()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
 
-    static uint8_t huge[PROTOCORE_QUIC_STREAM_TX + 512];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (huge), .val = (uint8_t)(0x2B), .bytes = (sizeof(huge)));
+    static embed_u8 huge[PROTOCORE_QUIC_STREAM_TX + 512];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (huge), .val = (embed_u8)(0x2B), .bytes = (sizeof(huge)));
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.stream_send_args.stream_id = 0;
     QuicConnV.stream_send_args.data = huge;
@@ -2862,7 +2863,7 @@ void test_quic_conn_stream_send_clamped()
     embed_word took = QuicConnV.n;
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_QUIC_STREAM_TX, took);
 
-    QuicStream *st = NULL;
+    QuicStream *st = EMBED_NULL;
     for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
         if (g_qc.streams[i].id == 0)
@@ -2878,24 +2879,24 @@ void test_quic_conn_stream_send_clamped()
 void test_quic_conn_stream_send_sentinel_id()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
     QuicPacketKeys apc, aps;
     complete_handshake(&g_qc, &cb, &init, &apc, &aps, sizeof(CLIENT_SCID));
 
     QuicConnV.bind.b = g_qc_b;
-    QuicConnV.stream_send_args.stream_id = UINT64_MAX;
-    QuicConnV.stream_send_args.data = (const uint8_t *)"hi";
+    QuicConnV.stream_send_args.stream_id = 0xFFFFFFFFFFFFFFFFull;
+    QuicConnV.stream_send_args.data = (const embed_u8 *)"hi";
     QuicConnV.stream_send_args.len = 2;
     QuicConnV.stream_send_args.fin = EMBED_TRUE;
     QuicConn.stream_send(g_qc_ctx);
     TEST_ASSERT_EQUAL_UINT(2, QuicConnV.n);
     for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
-        TEST_ASSERT_EQUAL_UINT64(UINT64_MAX, g_qc.streams[i].id);
+        TEST_ASSERT_EQUAL_UINT64(0xFFFFFFFFFFFFFFFFull, g_qc.streams[i].id);
     }
 
-    uint8_t out[PROTOCORE_QUIC_MAX_DATAGRAM];
+    embed_u8 out[PROTOCORE_QUIC_MAX_DATAGRAM];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = sizeof out;
@@ -2906,19 +2907,19 @@ void test_quic_conn_stream_send_sentinel_id()
 void test_quic_conn_pto_backoff_ceiling()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
-    uint8_t ch[512];
+    embed_u8 ch[512];
     embed_word ch_len = 0;
     feed_client_initial(&g_qc, &cb, &init, ch, &ch_len);
-    uint8_t out[2048];
+    embed_u8 out[2048];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = sizeof out;
     QuicConn.send(g_qc_ctx);
     TEST_ASSERT_TRUE(QuicConnV.n > 0);
 
-    uint32_t now = 1000;
+    embed_u32 now = 1000;
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.timeout_args.now_ms = now;
     QuicConn.on_timeout(g_qc_ctx);
@@ -2950,11 +2951,11 @@ void test_quic_conn_pto_backoff_ceiling()
 void test_quic_conn_ack_owed_without_rx()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
     QuicPacketKeys apc, aps;
     complete_handshake(&g_qc, &cb, &init, &apc, &aps, sizeof(CLIENT_SCID));
-    uint8_t out[PROTOCORE_QUIC_MAX_DATAGRAM];
+    embed_u8 out[PROTOCORE_QUIC_MAX_DATAGRAM];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = sizeof out;
@@ -2973,13 +2974,13 @@ void test_quic_conn_ack_owed_without_rx()
 void test_quic_conn_close_level_without_keys()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
 
-    uint8_t fr[64] = {QUIC_FT_PING};
-    uint8_t dg[512];
+    embed_u8 fr[64] = {QUIC_FT_PING};
+    embed_u8 dg[512];
     embed_word dl = build_long(dg, sizeof dg, QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
                                0, &init.client, fr, sizeof fr);
     QuicConnV.bind.b = g_qc_b;
@@ -2996,7 +2997,7 @@ void test_quic_conn_close_level_without_keys()
     g_qc.close_level = QUIC_ENC_APP;
     TEST_ASSERT_FALSE(g_qc.space[QUIC_ENC_APP].discarded);
 
-    uint8_t out[512];
+    embed_u8 out[512];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = sizeof out;
@@ -3006,9 +3007,9 @@ void test_quic_conn_close_level_without_keys()
     QuicConn.is_closed(g_qc_ctx);
     TEST_ASSERT_TRUE(QuicConnV.closed);
 
-    uint8_t plain[512];
+    embed_u8 plain[512];
     embed_word wire = 0;
-    uint8_t type = 0;
+    embed_u8 type = 0;
     embed_word pt = open_long(out, n, &init.server, plain, &wire, &type);
     TEST_ASSERT_EQUAL_UINT8(QUIC_LP_INITIAL, type);
     TEST_ASSERT_NOT_EQUAL(PROTOCORE_WORD_MAX, pt);
@@ -3018,7 +3019,7 @@ void test_quic_conn_close_level_without_keys()
 void test_quic_conn_is_closed_draining_only()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     init_conn(&g_qc, &cb);
     QuicConn.is_closed(g_qc_ctx);
     TEST_ASSERT_FALSE(QuicConnV.closed);
@@ -3032,7 +3033,7 @@ void test_quic_conn_is_closed_draining_only()
 void test_quic_conn_pto_outstanding_per_space()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     static const int levels[3] = {QUIC_ENC_INITIAL, QUIC_ENC_HANDSHAKE, QUIC_ENC_APP};
 
     for (int i = 0; i < 3; i++)
@@ -3068,7 +3069,7 @@ void test_quic_conn_pto_outstanding_per_space()
 void test_quic_conn_pto_disarms_when_all_acked()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
     QuicPacketKeys apc, aps;
     complete_handshake(&g_qc, &cb, &init, &apc, &aps, sizeof(CLIENT_SCID));
@@ -3078,10 +3079,10 @@ void test_quic_conn_pto_disarms_when_all_acked()
     QuicConn.on_timeout(g_qc_ctx);
     TEST_ASSERT_TRUE(g_qc.pto_armed);
 
-    uint8_t fr[32];
+    embed_u8 fr[32];
     embed_word quic_frame_n = QuicFrame.build_ack(quic_frame_work, fr, sizeof fr, 0, 0, 0);
     embed_word fl = quic_frame_n;
-    uint8_t dg[256];
+    embed_u8 dg[256];
     embed_word dl = build_short(dg, sizeof dg, SERVER_SCID, sizeof(SERVER_SCID), 0, &apc, fr, fl);
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.recv_args.datagram = dg;
@@ -3103,7 +3104,7 @@ void test_quic_conn_pto_disarms_when_all_acked()
 void test_quic_conn_pto_requeues_handshake_done_once()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
     QuicPacketKeys apc, aps;
     complete_handshake(&g_qc, &cb, &init, &apc, &aps, sizeof(CLIENT_SCID));
@@ -3126,7 +3127,7 @@ void test_quic_conn_pto_requeues_handshake_done_once()
 // A send with @p cap octets of room. Returns the length of the datagram.
 static embed_word send_small(embed_word cap)
 {
-    static uint8_t out[PROTOCORE_QUIC_MAX_DATAGRAM];
+    static embed_u8 out[PROTOCORE_QUIC_MAX_DATAGRAM];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
     QuicConnV.send_args.cap = cap;
@@ -3140,45 +3141,45 @@ void test_quic_conn_entries_refuse_a_missing_operand()
     QuicTlsConfig cfg;
     fill();
     make_cfg(&cfg);
-    void (*const entries[])(uint8_t *) = {QuicConn.init,        QuicConn.callbacks,      QuicConn.recv,
-                                          QuicConn.send,        QuicConn.on_timeout,     QuicConn.stream_send,
-                                          QuicConn.stream_stop, QuicConn.owns,           QuicConn.close,
-                                          QuicConn.close_app,   QuicConn.is_established, QuicConn.is_closed};
+    void (*const entries[])(embed_u8 *) = {QuicConn.init,        QuicConn.callbacks,      QuicConn.recv,
+                                           QuicConn.send,        QuicConn.on_timeout,     QuicConn.stream_send,
+                                           QuicConn.stream_stop, QuicConn.owns,           QuicConn.close,
+                                           QuicConn.close_app,   QuicConn.is_established, QuicConn.is_closed};
     for (embed_word k = 0; k < sizeof(entries) / sizeof(entries[0]); k++)
     {
         QuicConnV.ok = EMBED_TRUE;
-        entries[k](NULL);
+        entries[k](EMBED_NULL);
         TEST_ASSERT_FALSE(QuicConnV.ok);
     }
     TEST_ASSERT_TRUE_MESSAGE(QuicConnV.closed, "a connection that does not exist counts as open");
 
-    QuicConnV.bind.b = NULL;
+    QuicConnV.bind.b = EMBED_NULL;
     QuicConnV.init_args.cfg = &cfg;
     QuicConnV.ok = EMBED_TRUE;
     QuicConn.init(g_qc_ctx);
     TEST_ASSERT_FALSE(QuicConnV.ok);
     QuicConnV.bind.b = g_qc_b;
-    QuicConnV.init_args.cfg = NULL;
+    QuicConnV.init_args.cfg = EMBED_NULL;
     QuicConn.init(g_qc_ctx);
     TEST_ASSERT_FALSE(QuicConnV.ok);
 
     open_app();
-    QuicConnV.recv_args.datagram = NULL;
+    QuicConnV.recv_args.datagram = EMBED_NULL;
     QuicConnV.recv_args.len = 4;
     QuicConn.recv(g_qc_ctx);
     TEST_ASSERT_FALSE(QuicConnV.ok);
-    QuicConnV.send_args.out = NULL;
+    QuicConnV.send_args.out = EMBED_NULL;
     QuicConnV.send_args.cap = 100;
     QuicConn.send(g_qc_ctx);
     TEST_ASSERT_EQUAL_UINT(0, QuicConnV.n);
-    QuicConnV.owns_args.dcid = NULL;
+    QuicConnV.owns_args.dcid = EMBED_NULL;
     QuicConn.owns(g_qc_ctx);
     TEST_ASSERT_FALSE(QuicConnV.ok);
 
     // A context that no init opened has no octets, and thus no stream.
     EMBED_CALL(memor.set, MemoriaCfg, .dst = g_qc2_ctx, .val = 0, .bytes = sizeof(g_qc2_ctx));
     QuicConnV.stream_send_args.stream_id = 0;
-    QuicConnV.stream_send_args.data = (const uint8_t *)"x";
+    QuicConnV.stream_send_args.data = (const embed_u8 *)"x";
     QuicConnV.stream_send_args.len = 1;
     QuicConn.stream_send(g_qc2_ctx);
     TEST_ASSERT_EQUAL_UINT(0, QuicConnV.n);
@@ -3188,8 +3189,8 @@ void test_quic_conn_entries_refuse_a_missing_operand()
 void test_quic_conn_streams_with_no_callbacks()
 {
     open_app();
-    g_qc.cb.on_stream_data = NULL;
-    g_qc.cb.on_stream_closed = NULL;
+    g_qc.cb.on_stream_data = EMBED_NULL;
+    g_qc.cb.on_stream_closed = EMBED_NULL;
     recv_stream(0, 0, 0, "GET", 3, EMBED_TRUE);
     TEST_ASSERT_EQUAL_UINT(0, g_stream_len);
     TEST_ASSERT_EQUAL_UINT(2, queue_stream(0, "OK", 2, EMBED_TRUE));
@@ -3204,12 +3205,12 @@ void test_quic_conn_streams_with_no_callbacks()
 void test_quic_conn_server_streams_fill_the_table()
 {
     open_app();
-    for (uint64_t i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
+    for (embed_u64 i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
         TEST_ASSERT_EQUAL_UINT(i == 1u ? 0u : 1u, queue_stream(3u + 4u * i, "x", i == 1u ? 0u : 1u, EMBED_FALSE));
     }
     TEST_ASSERT_EQUAL_UINT(0, queue_stream(400, "x", 1, EMBED_FALSE)); // no entry is free
-    const uint64_t limit = g_qc.bidi.limit;
+    const embed_u64 limit = g_qc.bidi.limit;
     TEST_ASSERT_TRUE(send_app() > 0);
     TEST_ASSERT_EQUAL_UINT(1, queue_stream(11, "y", 1, EMBED_FALSE));
     recv_ack(0, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0);
@@ -3238,7 +3239,7 @@ void test_quic_conn_final_size_copies()
 void test_quic_conn_reset_keeps_an_answer()
 {
     open_app();
-    uint8_t fr[32];
+    embed_u8 fr[32];
     recv_stream(0, 0, 0, "GE", 2, EMBED_FALSE);
     TEST_ASSERT_EQUAL_UINT(3, queue_stream(0, "404", 3, EMBED_TRUE));
     recv_app(1, fr, QuicFrame.build_reset_stream(quic_frame_work, fr, sizeof fr, 0, 0x10c, 2));
@@ -3259,11 +3260,11 @@ void test_quic_conn_reset_keeps_an_answer()
 void test_quic_conn_ack_ecn_in_initial()
 {
     fill();
-    init_conn(&g_qc, NULL);
+    init_conn(&g_qc, EMBED_NULL);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
-    const uint8_t fr[20] = {QUIC_FT_ACK_ECN};
-    uint8_t dg[256];
+    const embed_u8 fr[20] = {QUIC_FT_ACK_ECN};
+    embed_u8 dg[256];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.recv_args.len = build_long(dg, sizeof dg, QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID,
                                          sizeof(CLIENT_SCID), 0, &init.client, fr, sizeof fr);
@@ -3285,10 +3286,10 @@ void test_quic_conn_frames_after_our_close()
         QuicConn.close(g_qc_ctx);
         recv_stream(0, 0, 0, "GET", 3, EMBED_TRUE);
         TEST_ASSERT_EQUAL_UINT(0, g_stream_len);
-        uint8_t fr[32];
-        recv_app(
-            1, fr,
-            QuicFrame.build_connection_close(quic_frame_work, fr, sizeof fr, of_the_application[k], 0, 0, NULL, 0));
+        embed_u8 fr[32];
+        recv_app(1, fr,
+                 QuicFrame.build_connection_close(quic_frame_work, fr, sizeof fr, of_the_application[k], 0, 0,
+                                                  EMBED_NULL, 0));
         QuicConn.is_closed(g_qc_ctx);
         TEST_ASSERT_TRUE(QuicConnV.closed);
     }
@@ -3298,11 +3299,11 @@ void test_quic_conn_frames_after_our_close()
 void test_quic_conn_handshake_packet_before_its_keys()
 {
     fill();
-    init_conn(&g_qc, NULL);
+    init_conn(&g_qc, EMBED_NULL);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
-    const uint8_t fr[20] = {QUIC_FT_PING};
-    uint8_t dg[256];
+    const embed_u8 fr[20] = {QUIC_FT_PING};
+    embed_u8 dg[256];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.recv_args.len = build_long(dg, sizeof dg, QUIC_LP_HANDSHAKE, ODCID, sizeof(ODCID), CLIENT_SCID,
                                          sizeof(CLIENT_SCID), 0, &init.client, fr, sizeof fr);
@@ -3316,7 +3317,7 @@ void test_quic_conn_handshake_packet_before_its_keys()
 void test_quic_conn_reserved_bits()
 {
     open_app();
-    uint8_t dg[64] = {0};
+    embed_u8 dg[64] = {0};
     dg[0] = 0x40 | 0x08;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dg + 1, .src = SERVER_SCID, .bytes = sizeof(SERVER_SCID));
     const embed_word pn_off = 1u + sizeof(SERVER_SCID);
@@ -3333,7 +3334,7 @@ void test_quic_conn_reserved_bits()
 void test_quic_conn_frames_wait_for_room()
 {
     open_app();
-    uint8_t fr[32];
+    embed_u8 fr[32];
     QuicFrameHeader f;
     recv_stream(0, 0, 0, "GE", 2, EMBED_FALSE);
     TEST_ASSERT_TRUE(send_app() > 0);
@@ -3359,9 +3360,9 @@ void test_quic_conn_crypto_waits_for_room()
 {
     fill();
     QuicInitialSecrets init;
-    uint8_t ch[512];
+    embed_u8 ch[512];
     embed_word ch_len = 0;
-    feed_client_initial(&g_qc, NULL, &init, ch, &ch_len);
+    feed_client_initial(&g_qc, EMBED_NULL, &init, ch, &ch_len);
     g_qc.space[QUIC_ENC_INITIAL].ack_eliciting_rx = EMBED_FALSE;
     for (embed_word cap = 41; cap <= 60; cap++)
     {
@@ -3434,8 +3435,8 @@ void test_quic_conn_handshake_space_waits_for_its_ack()
 void test_quic_conn_crypto_in_a_1rtt_packet()
 {
     open_app();
-    uint8_t fr[32];
-    const uint8_t message[4] = {4, 0, 0, 0};
+    embed_u8 fr[32];
+    const embed_u8 message[4] = {4, 0, 0, 0};
     g_hs_done = EMBED_FALSE;
     recv_app(0, fr, QuicFrame.build_crypto(quic_frame_work, fr, sizeof fr, 0, message, 2));
     TEST_ASSERT_FALSE_MESSAGE(g_hs_done, "the handshake ended two times");
@@ -3458,7 +3459,7 @@ static void space_begin(void)
     g_tx = (QuicPnTx){.sent = {{.pn = 0u}}};
 }
 
-static QuicPnContent stream(uint32_t bit)
+static QuicPnContent stream(embed_u32 bit)
 {
     return (QuicPnContent){.streams = 1u << bit};
 }
@@ -3518,7 +3519,7 @@ void test_pn_window_edges()
 void test_pn_table_has_room_until_it_is_full()
 {
     space_begin();
-    for (uint64_t pn = 0u; pn < PROTOCORE_QUIC_INFLIGHT; pn++)
+    for (embed_u64 pn = 0u; pn < PROTOCORE_QUIC_INFLIGHT; pn++)
     {
         TEST_ASSERT_TRUE(pn_room(&g_tx));
         pn_sent(&g_tx, pn, stream(0u));
@@ -3549,12 +3550,12 @@ void test_pn_ack_removes_only_what_it_has()
 void test_pn_ack_ranges()
 {
     space_begin();
-    for (uint64_t pn = 0u; pn < 9u; pn++)
+    for (embed_u64 pn = 0u; pn < 9u; pn++)
     {
-        pn_sent(&g_tx, pn, stream((uint32_t)pn)); // Explicit cast: nine bits of the mask
+        pn_sent(&g_tx, pn, stream((embed_u32)pn)); // Explicit cast: nine bits of the mask
     }
     // 8 and 7, then 4, then 2 and 1. The packets 6, 5, 3 and 0 are not in a range.
-    static const uint8_t RANGES[4] = {1u, 0u, 0u, 1u};
+    static const embed_u8 RANGES[4] = {1u, 0u, 0u, 1u};
     const QuicAckFrame ack = {
         .largest = 8u, .range_count = 2u, .first_range = 1u, .ranges = RANGES, .ranges_len = sizeof(RANGES)};
     const QuicPnVerdict verdict = pn_acked(&g_tx, &ack);
@@ -3567,18 +3568,18 @@ void test_pn_ack_ranges()
 void test_pn_ranges_round_trip()
 {
     space_begin();
-    static const uint64_t CAME[6] = {3u, 4u, 7u, 9u, 10u, 11u};
+    static const embed_u64 CAME[6] = {3u, 4u, 7u, 9u, 10u, 11u};
     for (embed_word i = 0u; i < 6u; i++)
     {
         pn_came(&g_rx, CAME[i]);
     }
-    uint8_t frame[64];
+    embed_u8 frame[64];
     const embed_word n = QuicFrame.build_ack_ranges(quic_frame_work, frame, sizeof(frame), g_rx.largest, g_rx.seen);
     TEST_ASSERT_TRUE(n > 0u);
     QuicFrameHeader f;
     TEST_ASSERT_EQUAL_UINT(n, QuicFrame.parse(quic_frame_work, frame, n, &f));
     TEST_ASSERT_EQUAL_UINT64(2u, f.ack.range_count);
-    for (uint64_t pn = 0u; pn < 13u; pn++)
+    for (embed_u64 pn = 0u; pn < 13u; pn++)
     {
         space_begin();
         pn_sent(&g_tx, pn, stream(0u));
@@ -3616,7 +3617,7 @@ void test_pn_lose_and_forget()
 }
 
 // The bytes that the buffer of stream @p id takes now.
-static embed_word room_of(uint64_t id)
+static embed_word room_of(embed_u64 id)
 {
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.stream_send_args.stream_id = id;
@@ -3630,18 +3631,18 @@ static embed_word room_of(uint64_t id)
 void test_quic_conn_an_answer_larger_than_its_buffer(void)
 {
     static char part[PROTOCORE_QUIC_STREAM_TX];
-    uint64_t pn = 1;
-    uint64_t want = 0;
+    embed_u64 pn = 1;
+    embed_u64 want = 0;
     open_app();
     recv_stream(0, 0, 0, "GET", 3, EMBED_TRUE);
     QuicStream *const st = entry_of(0);
     TEST_ASSERT_NOT_NULL(st);
-    st->tx_limit = UINT32_MAX;
-    g_qc.tx_limit = UINT32_MAX;
+    st->tx_limit = 0xFFFFFFFFu;
+    g_qc.tx_limit = 0xFFFFFFFFu;
     for (unsigned round = 0u; round < 4u; round++)
     {
         TEST_ASSERT_EQUAL_UINT(PROTOCORE_QUIC_STREAM_TX, room_of(0));
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = part, .val = (uint8_t)('a' + round), .bytes = sizeof(part));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = part, .val = (embed_u8)('a' + round), .bytes = sizeof(part));
         TEST_ASSERT_EQUAL_UINT(sizeof(part), queue_stream(0, part, sizeof(part), (embed_bool)(round == 3u)));
         TEST_ASSERT_EQUAL_UINT(0, queue_stream(0, part, 1, EMBED_FALSE));
         embed_word got = 0u;
@@ -3738,7 +3739,7 @@ void test_quic_conn_an_ended_stream_has_no_room(void)
     open_app();
     recv_stream(0, 0, 0, "GET", 3, EMBED_TRUE);
     TEST_ASSERT_EQUAL_UINT(2, queue_stream(0, "OK", 2, EMBED_TRUE));
-    const uint64_t ids[2] = {0, 400};
+    const embed_u64 ids[2] = {0, 400};
     for (embed_word i = 0u; i < 2u; i++)
     {
         QuicConnV.bind.b = g_qc_b;
@@ -3755,9 +3756,9 @@ void test_quic_conn_an_ended_stream_has_no_room(void)
     QuicConnV.stream_send_args.stream_id = 4;
     QuicConn.stream_room(g_qc_ctx);
     TEST_ASSERT_FALSE(QuicConnV.ok);
-    QuicConn.stream_room(NULL);
+    QuicConn.stream_room(EMBED_NULL);
     TEST_ASSERT_FALSE(QuicConnV.ok);
-    QuicConn.stream_reset(NULL);
+    QuicConn.stream_reset(EMBED_NULL);
     TEST_ASSERT_FALSE(QuicConnV.ok);
 }
 
@@ -3766,9 +3767,9 @@ void test_quic_conn_an_ended_stream_has_no_room(void)
 void test_quic_conn_refuses_a_wrong_source_connection_id()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
-    uint8_t ch[512];
+    embed_u8 ch[512];
     embed_word ch_len = 0;
     g_scid_fault = 1u;
     feed_client_initial(&g_qc, &cb, &init, ch, &ch_len);
@@ -3787,7 +3788,7 @@ void test_quic_conn_close_of_the_application()
     QuicFrameHeader f;
     TEST_ASSERT_TRUE(sent_frame(QUIC_FT_CONNECTION_CLOSE_APP, &f));
     TEST_ASSERT_EQUAL_UINT64(0x0102, f.close.error_code);
-    QuicConn.close_app(NULL);
+    QuicConn.close_app(EMBED_NULL);
     TEST_ASSERT_FALSE(QuicConnV.ok);
 }
 
@@ -3796,7 +3797,7 @@ void test_quic_conn_close_of_the_application()
 void test_quic_conn_close_of_the_application_before_the_keys()
 {
     fill();
-    init_conn(&g_qc, NULL);
+    init_conn(&g_qc, EMBED_NULL);
     QuicConnV.close_args.error_code = 0x0102;
     QuicConn.close_app(g_qc_ctx);
     TEST_ASSERT_TRUE(QuicConnV.ok);
@@ -3809,10 +3810,10 @@ void test_quic_conn_close_of_the_application_before_the_keys()
 void test_quic_conn_owns_its_two_ids()
 {
     fill();
-    init_conn(&g_qc, NULL);
-    uint8_t other[sizeof(ODCID)] = {0};
-    const uint8_t *const ids[5] = {SERVER_SCID, ODCID, other, other, other};
-    static const uint8_t LENGTHS[5] = {sizeof(SERVER_SCID), sizeof(ODCID), sizeof(SERVER_SCID), sizeof(ODCID), 5};
+    init_conn(&g_qc, EMBED_NULL);
+    embed_u8 other[sizeof(ODCID)] = {0};
+    const embed_u8 *const ids[5] = {SERVER_SCID, ODCID, other, other, other};
+    static const embed_u8 LENGTHS[5] = {sizeof(SERVER_SCID), sizeof(ODCID), sizeof(SERVER_SCID), sizeof(ODCID), 5};
     for (embed_word i = 0; i < 5u; i++)
     {
         QuicConnV.owns_args.dcid = ids[i];

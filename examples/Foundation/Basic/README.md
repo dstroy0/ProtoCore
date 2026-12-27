@@ -17,7 +17,7 @@ the routes before it calls `begin_http()`. A `loop()` calls `handle()`, which dr
 state is in BSS, with no heap:
 
 ```cpp
-void setup() { /* connect WiFi, register routes */ begin_http(80, NULL); }
+void setup() { /* connect WiFi, register routes */ begin_http(80, EMBED_NULL); }
 void loop()  { handle(); } // the heartbeat: every request flows through here
 ```
 
@@ -29,7 +29,7 @@ The server does the work of each request only in this call. Thus `loop()` must n
 after the parse. It answers with `send_text()`:
 
 ```cpp
-void handle_root(uint8_t slot_id, HttpReq *req)
+void handle_root(embed_u8 slot_id, HttpReq *req)
 {
     send_text(slot_id, 200, "text/plain", "Welcome to ProtoCore!");
 }
@@ -52,7 +52,7 @@ failure (the listener pool is full, or a listen error). `-1` is "true" in C. Thu
 not `!result`:
 
 ```cpp
-int32_t result = begin_http(80, NULL);
+embed_i32 result = begin_http(80, EMBED_NULL);
 if (result < 0) { Serial.printf("begin() failed (error %d)\n", result); return; }
 ```
 
@@ -149,7 +149,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 // Every handler takes the connection's slot_id and the parsed request, and
 // replies through send_text(). Pass slot_id back so the reply reaches the
 // connection that asked.
-void handle_root(uint8_t slot_id, HttpReq *req)
+void handle_root(embed_u8 slot_id, HttpReq *req)
 {
     send_text(slot_id, 200, "text/plain", "Welcome to ProtoCore!");
 }
@@ -173,7 +173,7 @@ void setup()
 
     // begin() returns 1 on success and a negative value on failure (listener
     // pool full or a listen error). -1 is truthy. Thus test for "< 0", not "!result".
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

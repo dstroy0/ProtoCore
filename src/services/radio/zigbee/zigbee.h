@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_ZIGBEE_H
@@ -49,9 +49,10 @@ EMBED_BEGIN_DECLS
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    uint16_t (*ash_crc16)(const uint8_t *, const uint8_t *, uint16_t);
-    uint16_t (*ash_frame_encode)(const uint8_t *, uint8_t, const uint8_t *, uint16_t, uint8_t *, uint16_t);
-    int (*ash_frame_decode)(const uint8_t *, const uint8_t *, uint16_t, uint8_t *, uint8_t *, uint16_t, uint16_t *);
+    embed_u16 (*ash_crc16)(const embed_u8 *, const embed_u8 *, embed_u16);
+    embed_u16 (*ash_frame_encode)(const embed_u8 *, embed_u8, const embed_u8 *, embed_u16, embed_u8 *, embed_u16);
+    int (*ash_frame_decode)(const embed_u8 *, const embed_u8 *, embed_u16, embed_u8 *, embed_u8 *, embed_u16,
+                            embed_u16 *);
 } ZigbeeNs;
 PROTOCORE_NS_LAYOUT(ZigbeeNs, ash_crc16, ash_frame_encode, ash_frame_decode);
 
@@ -60,9 +61,9 @@ PROTOCORE_NS_LAYOUT(ZigbeeNs, ash_crc16, ash_frame_encode, ash_frame_decode);
  * @param work PROTOCORE_ZIGBEE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param len Len
- * @return The uint16_t.
+ * @return The embed_u16.
  */
-uint16_t protocore_zigbee_ash_crc16(const uint8_t *work, const uint8_t *buf, uint16_t len);
+embed_u16 protocore_zigbee_ash_crc16(const embed_u8 *work, const embed_u8 *buf, embed_u16 len);
 /**
  * @brief Encode an ASH frame: [control | payload] + CRC-16, byte-stuffed, .
  * @param work PROTOCORE_ZIGBEE_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -71,10 +72,10 @@ uint16_t protocore_zigbee_ash_crc16(const uint8_t *work, const uint8_t *buf, uin
  * @param len Len
  * @param out Out
  * @param cap Cap
- * @return The uint16_t.
+ * @return The embed_u16.
  */
-uint16_t protocore_zigbee_ash_frame_encode(const uint8_t *work, uint8_t control, const uint8_t *payload, uint16_t len,
-                                           uint8_t *out, uint16_t cap);
+embed_u16 protocore_zigbee_ash_frame_encode(const embed_u8 *work, embed_u8 control, const embed_u8 *payload,
+                                            embed_u16 len, embed_u8 *out, embed_u16 cap);
 /**
  * @brief Decode one ASH frame from the front of raw: find the flag, remove .
  * @param work PROTOCORE_ZIGBEE_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -86,8 +87,8 @@ uint16_t protocore_zigbee_ash_frame_encode(const uint8_t *work, uint8_t control,
  * @param pay_len Pay len
  * @return The int.
  */
-int protocore_zigbee_ash_frame_decode(const uint8_t *work, const uint8_t *raw, uint16_t len, uint8_t *control,
-                                      uint8_t *payload, uint16_t pay_cap, uint16_t *pay_len);
+int protocore_zigbee_ash_frame_decode(const embed_u8 *work, const embed_u8 *raw, embed_u16 len, embed_u8 *control,
+                                      embed_u8 *payload, embed_u16 pay_cap, embed_u16 *pay_len);
 
 /** @brief Module namespace. */
 PROTOCORE_NS ZigbeeNs Zigbee PROTOCORE_UNUSED = {.ash_crc16 = protocore_zigbee_ash_crc16,

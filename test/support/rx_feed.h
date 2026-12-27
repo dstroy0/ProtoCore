@@ -34,7 +34,7 @@ static inline void rx_ensure(TcpConn *c)
 }
 
 // Append the byte @p b to connection @p c's ring, the way the wire would.
-static inline void rx_put(TcpConn *c, uint8_t b)
+static inline void rx_put(TcpConn *c, embed_u8 b)
 {
     rx_ensure(c);
     (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &c->rx, .src = &b, .bytes = 1u);
@@ -65,16 +65,16 @@ static inline void rx_advance(TcpConn *c, embed_word n)
 }
 
 // Take the next byte from connection @p c's ring, or 0 when it is empty.
-static inline uint8_t rx_take(TcpConn *c)
+static inline embed_u8 rx_take(TcpConn *c)
 {
-    uint8_t b = 0u;
+    embed_u8 b = 0u;
     rx_ensure(c);
     (void)EMBED_CALL(anularis.read_byte, AnularisCfg, .ring = &c->rx, .dst = &b);
     return b;
 }
 
 // Append @p len bytes to slot @p slot's rx ring.
-static inline void push_bytes(uint8_t slot, const uint8_t *b, embed_word len)
+static inline void push_bytes(embed_u8 slot, const embed_u8 *b, embed_word len)
 {
     TcpConn *c = &conn_pool[slot];
     for (embed_word i = 0; i < len; i++)
@@ -84,14 +84,14 @@ static inline void push_bytes(uint8_t slot, const uint8_t *b, embed_word len)
 }
 
 // Append the NUL-terminated @p s to slot @p slot's rx ring.
-static inline void push_str(uint8_t slot, const char *s)
+static inline void push_str(embed_u8 slot, const char *s)
 {
     embed_word n = 0;
     while (s[n])
     {
         n++;
     }
-    push_bytes(slot, (const uint8_t *)s, n);
+    push_bytes(slot, (const embed_u8 *)s, n);
 }
 
 #endif

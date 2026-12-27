@@ -64,16 +64,16 @@ EMBED_ENUM_BYTE(IpsecAction,
  */
 typedef struct
 {
-    uint8_t addr_len;    ///< 4 (IPv4) or 16 (IPv6); also selects the family
-    uint8_t ip_protocol; ///< 0 = any
-    uint8_t src_lo[PROTOCORE_IPSEC_ADDR_MAX];
-    uint8_t src_hi[PROTOCORE_IPSEC_ADDR_MAX];
-    uint8_t dst_lo[PROTOCORE_IPSEC_ADDR_MAX];
-    uint8_t dst_hi[PROTOCORE_IPSEC_ADDR_MAX];
-    uint16_t src_port_lo;
-    uint16_t src_port_hi;
-    uint16_t dst_port_lo;
-    uint16_t dst_port_hi;
+    embed_u8 addr_len;    ///< 4 (IPv4) or 16 (IPv6); also selects the family
+    embed_u8 ip_protocol; ///< 0 = any
+    embed_u8 src_lo[PROTOCORE_IPSEC_ADDR_MAX];
+    embed_u8 src_hi[PROTOCORE_IPSEC_ADDR_MAX];
+    embed_u8 dst_lo[PROTOCORE_IPSEC_ADDR_MAX];
+    embed_u8 dst_hi[PROTOCORE_IPSEC_ADDR_MAX];
+    embed_u16 src_port_lo;
+    embed_u16 src_port_hi;
+    embed_u16 dst_port_lo;
+    embed_u16 dst_port_hi;
 } IpsecSelector;
 
 /** @brief One SPD policy: a selector, its action, and (for PROTECT) the outbound SA's SPI. */
@@ -81,7 +81,7 @@ typedef struct
 {
     IpsecSelector sel;
     IpsecAction action;
-    uint32_t sa_spi; ///< PROTECT: the SAD entry to encapsulate with (0 = not yet bound)
+    embed_u32 sa_spi; ///< PROTECT: the SAD entry to encapsulate with (0 = not yet bound)
 } IpsecPolicy;
 
 /** @brief An ordered Security Policy Database (first match wins). */
@@ -94,26 +94,26 @@ typedef struct
 /** @brief A concrete packet's 5-tuple, looked up against the SPD. Addresses point at big-endian octets. */
 typedef struct
 {
-    uint8_t addr_len; ///< 4 or 16 (must match the selector family)
-    uint8_t ip_protocol;
-    const uint8_t *src; ///< @ref addr_len octets
-    const uint8_t *dst; ///< @ref addr_len octets
-    uint16_t src_port;
-    uint16_t dst_port;
+    embed_u8 addr_len; ///< 4 or 16 (must match the selector family)
+    embed_u8 ip_protocol;
+    const embed_u8 *src; ///< @ref addr_len octets
+    const embed_u8 *dst; ///< @ref addr_len octets
+    embed_u16 src_port;
+    embed_u16 dst_port;
 } IpsecFlow;
 
 /** @brief One Security Association (RFC 4301 §4.4.2). */
 typedef struct
 {
-    uint32_t spi;                          ///< the SA's SPI (its SAD key)
-    uint8_t dst[PROTOCORE_IPSEC_ADDR_MAX]; ///< SA destination address
-    uint8_t addr_len;                      ///< 4 or 16
-    uint8_t key[PROTOCORE_ESP_KEY_LEN];    ///< AES-256 key (SK_ei / SK_er without salt)
-    uint8_t salt[PROTOCORE_ESP_SALT_LEN];  ///< AES-GCM salt (the key's tail)
-    uint32_t seq;                          ///< outbound: last sequence number issued (0 = none yet)
-    EspReplay replay;                      ///< inbound: anti-replay window
-    embed_bool inbound;                    ///< true = receive SA, false = send SA
-    embed_bool valid;                      ///< false = free slot
+    embed_u32 spi;                          ///< the SA's SPI (its SAD key)
+    embed_u8 dst[PROTOCORE_IPSEC_ADDR_MAX]; ///< SA destination address
+    embed_u8 addr_len;                      ///< 4 or 16
+    embed_u8 key[PROTOCORE_ESP_KEY_LEN];    ///< AES-256 key (SK_ei / SK_er without salt)
+    embed_u8 salt[PROTOCORE_ESP_SALT_LEN];  ///< AES-GCM salt (the key's tail)
+    embed_u32 seq;                          ///< outbound: last sequence number issued (0 = none yet)
+    EspReplay replay;                       ///< inbound: anti-replay window
+    embed_bool inbound;                     ///< true = receive SA, false = send SA
+    embed_bool valid;                       ///< false = free slot
 } IpsecSaEntry;
 
 /** @brief The active Security Association Database, keyed by SPI. */
@@ -135,7 +135,7 @@ typedef struct
     IpsecSpd *spd;
     const IpsecSelector *sel;
     IpsecAction action;
-    uint32_t sa_spi; ///< for a PROTECT action, the SAD SPI to bind (ignored otherwise)
+    embed_u32 sa_spi; ///< for a PROTECT action, the SAD SPI to bind (ignored otherwise)
 } IpsecDbProtocoreIpsecSpdAddArgs;
 
 /** @brief What protocore_ipsec_spd_lookup takes: spd, flow. */
@@ -170,11 +170,11 @@ typedef struct
 typedef struct
 {
     IpsecSad *sad;
-    uint32_t spi;
-    const uint8_t *dst;
-    uint8_t addr_len;
-    const uint8_t *key;  ///< PROTOCORE_ESP_KEY_LEN bytes.
-    const uint8_t *salt; ///< PROTOCORE_ESP_SALT_LEN bytes.
+    embed_u32 spi;
+    const embed_u8 *dst;
+    embed_u8 addr_len;
+    const embed_u8 *key;  ///< PROTOCORE_ESP_KEY_LEN bytes.
+    const embed_u8 *salt; ///< PROTOCORE_ESP_SALT_LEN bytes.
     embed_bool inbound;
 } IpsecDbProtocoreIpsecSadAddArgs;
 
@@ -182,21 +182,21 @@ typedef struct
 typedef struct
 {
     IpsecSad *sad;
-    uint32_t spi;
+    embed_u32 spi;
 } IpsecDbProtocoreIpsecSadFindArgs;
 
 /** @brief What protocore_ipsec_sad_remove takes: sad, spi. */
 typedef struct
 {
     IpsecSad *sad;
-    uint32_t spi;
+    embed_u32 spi;
 } IpsecDbProtocoreIpsecSadRemoveArgs;
 
 /** @brief What protocore_ipsec_sad_next_seq takes: sa, seq_out. */
 typedef struct
 {
     IpsecSaEntry *sa;
-    uint32_t *seq_out; ///< receives the sequence number to place in the packet
+    embed_u32 *seq_out; ///< receives the sequence number to place in the packet
 } IpsecDbProtocoreIpsecSadNextSeqArgs;
 
 /**
@@ -284,30 +284,30 @@ extern IpsecDbVars IpsecDbV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const protocore_ipsec_spd_init)(const uint8_t *work);
-    void (*const protocore_ipsec_spd_add)(const uint8_t *work);
-    void (*const protocore_ipsec_spd_lookup)(const uint8_t *work);
-    void (*const protocore_ipsec_selector_match)(const uint8_t *work);
-    void (*const protocore_ipsec_selector_from_ts)(const uint8_t *work);
-    void (*const protocore_ipsec_sad_init)(const uint8_t *work);
-    void (*const protocore_ipsec_sad_add)(const uint8_t *work);
-    void (*const protocore_ipsec_sad_find)(const uint8_t *work);
-    void (*const protocore_ipsec_sad_remove)(const uint8_t *work);
-    void (*const protocore_ipsec_sad_next_seq)(const uint8_t *work);
+    void (*const protocore_ipsec_spd_init)(const embed_u8 *work);
+    void (*const protocore_ipsec_spd_add)(const embed_u8 *work);
+    void (*const protocore_ipsec_spd_lookup)(const embed_u8 *work);
+    void (*const protocore_ipsec_selector_match)(const embed_u8 *work);
+    void (*const protocore_ipsec_selector_from_ts)(const embed_u8 *work);
+    void (*const protocore_ipsec_sad_init)(const embed_u8 *work);
+    void (*const protocore_ipsec_sad_add)(const embed_u8 *work);
+    void (*const protocore_ipsec_sad_find)(const embed_u8 *work);
+    void (*const protocore_ipsec_sad_remove)(const embed_u8 *work);
+    void (*const protocore_ipsec_sad_next_seq)(const embed_u8 *work);
 } IpsecDbNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in IpsecDbV, or a region of the borrow at a fixed offset.
-void protocore_ipsec_db_protocore_ipsec_spd_init(const uint8_t *work);
-void protocore_ipsec_db_protocore_ipsec_spd_add(const uint8_t *work);
-void protocore_ipsec_db_protocore_ipsec_spd_lookup(const uint8_t *work);
-void protocore_ipsec_db_protocore_ipsec_selector_match(const uint8_t *work);
-void protocore_ipsec_db_protocore_ipsec_selector_from_ts(const uint8_t *work);
-void protocore_ipsec_db_protocore_ipsec_sad_init(const uint8_t *work);
-void protocore_ipsec_db_protocore_ipsec_sad_add(const uint8_t *work);
-void protocore_ipsec_db_protocore_ipsec_sad_find(const uint8_t *work);
-void protocore_ipsec_db_protocore_ipsec_sad_remove(const uint8_t *work);
-void protocore_ipsec_db_protocore_ipsec_sad_next_seq(const uint8_t *work);
+void protocore_ipsec_db_protocore_ipsec_spd_init(const embed_u8 *work);
+void protocore_ipsec_db_protocore_ipsec_spd_add(const embed_u8 *work);
+void protocore_ipsec_db_protocore_ipsec_spd_lookup(const embed_u8 *work);
+void protocore_ipsec_db_protocore_ipsec_selector_match(const embed_u8 *work);
+void protocore_ipsec_db_protocore_ipsec_selector_from_ts(const embed_u8 *work);
+void protocore_ipsec_db_protocore_ipsec_sad_init(const embed_u8 *work);
+void protocore_ipsec_db_protocore_ipsec_sad_add(const embed_u8 *work);
+void protocore_ipsec_db_protocore_ipsec_sad_find(const embed_u8 *work);
+void protocore_ipsec_db_protocore_ipsec_sad_remove(const embed_u8 *work);
+void protocore_ipsec_db_protocore_ipsec_sad_next_seq(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `IpsecDb.protocore_ipsec_spd_init(work)` resolves

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -38,7 +38,7 @@ EMBED_BEGIN_DECLS
  * it for each response that it keeps alive. It lives here and not in TcpConn. Thus the transport layer stays free of
  * HTTP semantics. Defined in presentation.c.
  */
-extern uint16_t http_req_count[MAX_CONNS];
+extern embed_u16 http_req_count[MAX_CONNS];
 #endif
 
 /**
@@ -106,9 +106,9 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t slot;               ///< the connection every call names
-    void (*poll)(uint8_t slot); ///< what set_poll installs as the per-tick step
-    HttpHdrArgs hdr_args;       ///< the header a token scan reads
+    embed_u8 slot;               ///< the connection every call names
+    void (*poll)(embed_u8 slot); ///< what set_poll installs as the per-tick step
+    HttpHdrArgs hdr_args;        ///< the header a token scan reads
     embed_bool ok;
     const struct ProtoHandler *handler;
 #if PROTOCORE_ENABLE_KEEPALIVE
@@ -123,13 +123,13 @@ extern HttpConnVars HttpConnV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const reset)(const uint8_t *work);
-    void (*const conn_open)(const uint8_t *work);
-    void (*const parse)(uint8_t *work);
-    void (*const keepalive_eval)(uint8_t *work);
-    void (*const has_token)(uint8_t *work);
-    void (*const proto_handler)(const uint8_t *work);
-    void (*const set_poll)(uint8_t *work);
+    void (*const reset)(const embed_u8 *work);
+    void (*const conn_open)(const embed_u8 *work);
+    void (*const parse)(embed_u8 *work);
+    void (*const keepalive_eval)(embed_u8 *work);
+    void (*const has_token)(embed_u8 *work);
+    void (*const proto_handler)(const embed_u8 *work);
+    void (*const set_poll)(embed_u8 *work);
 } HttpConnNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
@@ -140,7 +140,7 @@ typedef struct
  * Delegates to http_parser_reset() for the request struct of the connection. Silently ignores out-of-range connection
  * IDs.
  */
-void protocore_http_conn_reset(const uint8_t *work);
+void protocore_http_conn_reset(const embed_u8 *work);
 /**
  * @brief Initialize the state of a newly accepted HTTP connection.
  *
@@ -148,7 +148,7 @@ void protocore_http_conn_reset(const uint8_t *work);
  * connection. The session layer calls this on EvtType::EVT_CONNECT. The lighter inter-request reset, which must not
  * clear the counter, is http_reset(). With keep-alive off this is identical to http_reset().
  */
-void protocore_http_conn_conn_open(const uint8_t *work);
+void protocore_http_conn_conn_open(const embed_u8 *work);
 /**
  * @brief Drain the transport ring buffer and advance the HTTP parser.
  *
@@ -159,7 +159,7 @@ void protocore_http_conn_conn_open(const uint8_t *work);
  *
  * Silently ignores out-of-range connection IDs.
  */
-void protocore_http_conn_parse(uint8_t *work);
+void protocore_http_conn_parse(embed_u8 *work);
 /**
  * @brief Whether the connection of the request of @p slot_id stays open for the next request.
  *
@@ -167,16 +167,16 @@ void protocore_http_conn_parse(uint8_t *work);
  * "close", and 1.0 is the reverse. A kept connection counts against PROTOCORE_KEEPALIVE_MAX_REQUESTS, and closes when
  * it reaches the bound.
  */
-void protocore_http_conn_keepalive_eval(uint8_t *work);
+void protocore_http_conn_keepalive_eval(embed_u8 *work);
 /**
  * @brief Whether @p token appears as an element of the Connection header value @p hdr.
  *
  * The value is a comma-delimited list ("Keep-Alive, Upgrade"). The match is case-insensitive, on whole elements. Thus a
  * longer token cannot match on its prefix.
  */
-void protocore_http_conn_has_token(uint8_t *work);
-void protocore_http_conn_proto_handler(const uint8_t *work);
-void protocore_http_conn_set_poll(uint8_t *work);
+void protocore_http_conn_has_token(embed_u8 *work);
+void protocore_http_conn_proto_handler(const embed_u8 *work);
+void protocore_http_conn_set_poll(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `HttpConn.reset(work)` resolves to a named function
@@ -201,7 +201,7 @@ static const HttpConnNs HttpConn __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_http_conn_span(void);
+embed_u8 *protocore_http_conn_span(void);
 
 EMBED_END_DECLS
 

@@ -22,12 +22,12 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_interbus_fcs(const uint8_t *work);
+void protocore_interbus_fcs(const embed_u8 *work);
 
-void protocore_interbus_fcs(const uint8_t *work)
+void protocore_interbus_fcs(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *bytes = InterbusV.fcs_args.bytes;
+    const embed_u8 *bytes = InterbusV.fcs_args.bytes;
     embed_word len = InterbusV.fcs_args.len;
 
     // CRC-16/CCITT-FALSE: poly 0x1021, init 0xFFFF, no reflection, xorout 0 - cataloged as CRC-16/IBM-3740.
@@ -35,14 +35,14 @@ void protocore_interbus_fcs(const uint8_t *work)
     CrcV.args.data = bytes;
     CrcV.args.len = len;
     Crc.compute(work);
-    InterbusV.value = (uint16_t)CrcV.value;
+    InterbusV.value = (embed_u16)CrcV.value;
 }
 
-void protocore_interbus_build(const uint8_t *work)
+void protocore_interbus_build(const embed_u8 *work)
 {
-    const uint16_t *words = InterbusV.build_args.words;
+    const embed_u16 *words = InterbusV.build_args.words;
     embed_word word_count = InterbusV.build_args.word_count;
-    uint8_t *out = InterbusV.build_args.out;
+    embed_u8 *out = InterbusV.build_args.out;
     embed_word cap = InterbusV.build_args.cap;
 
     if (!out || (word_count && !words))
@@ -57,27 +57,27 @@ void protocore_interbus_build(const uint8_t *work)
         return;
     }
     embed_word i = 0;
-    out[i++] = (uint8_t)(PROTOCORE_INTERBUS_LOOPBACK >> 8);
-    out[i++] = (uint8_t)PROTOCORE_INTERBUS_LOOPBACK;
+    out[i++] = (embed_u8)(PROTOCORE_INTERBUS_LOOPBACK >> 8);
+    out[i++] = (embed_u8)PROTOCORE_INTERBUS_LOOPBACK;
     for (embed_word w = 0; w < word_count; w++)
     {
-        out[i++] = (uint8_t)(words[w] >> 8); // big-endian
-        out[i++] = (uint8_t)words[w];
+        out[i++] = (embed_u8)(words[w] >> 8); // big-endian
+        out[i++] = (embed_u8)words[w];
     }
     InterbusV.fcs_args.bytes = out;
     InterbusV.fcs_args.len = i;
     protocore_interbus_fcs(work);
-    uint16_t crc = InterbusV.value; // FCS over loopback + words
-    out[i++] = (uint8_t)(crc >> 8);
-    out[i++] = (uint8_t)crc;
+    embed_u16 crc = InterbusV.value; // FCS over loopback + words
+    out[i++] = (embed_u8)(crc >> 8);
+    out[i++] = (embed_u8)crc;
     InterbusV.n = i;
 }
 
-void protocore_interbus_parse(const uint8_t *work)
+void protocore_interbus_parse(const embed_u8 *work)
 {
-    const uint8_t *frame = InterbusV.parse_args.frame;
+    const embed_u8 *frame = InterbusV.parse_args.frame;
     embed_word len = InterbusV.parse_args.len;
-    uint16_t *out_words = InterbusV.parse_args.out_words;
+    embed_u16 *out_words = InterbusV.parse_args.out_words;
     embed_word max_words = InterbusV.parse_args.max_words;
     embed_word *out_count = InterbusV.parse_args.out_count;
 
@@ -105,8 +105,8 @@ void protocore_interbus_parse(const uint8_t *work)
     InterbusV.fcs_args.bytes = frame;
     InterbusV.fcs_args.len = len - 2;
     protocore_interbus_fcs(work);
-    uint16_t want = InterbusV.value;
-    uint16_t got = (uint16_t)((frame[len - 2] << 8) | frame[len - 1]);
+    embed_u16 want = InterbusV.value;
+    embed_u16 got = (embed_u16)((frame[len - 2] << 8) | frame[len - 1]);
     if (want != got)
     {
         InterbusV.ok = EMBED_FALSE;
@@ -114,7 +114,7 @@ void protocore_interbus_parse(const uint8_t *work)
     }
     for (embed_word w = 0; w < word_count; w++)
     {
-        out_words[w] = (uint16_t)((frame[2 + w * 2] << 8) | frame[2 + w * 2 + 1]);
+        out_words[w] = (embed_u16)((frame[2 + w * 2] << 8) | frame[2 + w * 2 + 1]);
     }
     *out_count = word_count;
     InterbusV.ok = EMBED_TRUE;

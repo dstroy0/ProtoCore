@@ -23,15 +23,15 @@
 
 void dbench_run(void)
 {
-    static char cbuf[64];    // command-builder destination
-    static uint8_t dbuf[64]; // escaped-data destination
+    static char cbuf[64];     // command-builder destination
+    static embed_u8 dbuf[64]; // escaped-data destination
 
     // A worst-case data payload straight out of test/test_gpib (Prologix manual §8.1 example): every
     // one of CR/LF/ESC/'+' appears. Thus the escaper takes its escape branch on the maximum number of
     // bytes for this length - the honest throughput number for the escape hot path.
-    static const uint8_t esc_src[] = {0, 1, 2, 13, 3, 10, 4, 27, 5, 43, 6};
+    static const embed_u8 esc_src[] = {0, 1, 2, 13, 3, 10, 4, 27, 5, 43, 6};
     // A plain SCPI command (no special bytes) - the passthrough path the escaper takes most often.
-    static const uint8_t idn_src[] = {'*', 'I', 'D', 'N', '?'};
+    static const embed_u8 idn_src[] = {'*', 'I', 'D', 'N', '?'};
     // A real "++ver" response and a serial-poll status byte, verbatim from test/test_gpib.
     static const char ver_resp[] = "Prologix GPIB-ETHERNET Controller version 1.6.6.0\r\n";
     static const char addr_resp[] = "9 96\r\n";
@@ -57,11 +57,11 @@ void dbench_run(void)
         // ── classifier + response parsers ──
         DBENCH_OP("protocore_gpib_is_command", 200000, bsink ^= protocore_gpib_is_command("++mode 1", 8));
         DBENCH_OP("protocore_gpib_parse_decimal", 100000,
-                  bsink ^= protocore_gpib_parse_decimal(dec_resp, sizeof(dec_resp) - 1, NULL));
+                  bsink ^= protocore_gpib_parse_decimal(dec_resp, sizeof(dec_resp) - 1, EMBED_NULL));
         DBENCH_OP("protocore_gpib_parse_addr", 100000,
-                  bsink ^= protocore_gpib_parse_addr(addr_resp, sizeof(addr_resp) - 1, NULL, NULL));
+                  bsink ^= protocore_gpib_parse_addr(addr_resp, sizeof(addr_resp) - 1, EMBED_NULL, EMBED_NULL));
         DBENCH_OP("protocore_gpib_parse_version", 100000,
-                  bsink ^= protocore_gpib_parse_version(ver_resp, sizeof(ver_resp) - 1, NULL, NULL));
+                  bsink ^= protocore_gpib_parse_version(ver_resp, sizeof(ver_resp) - 1, EMBED_NULL, EMBED_NULL));
 
         (void)sink;
         (void)bsink;

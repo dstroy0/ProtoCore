@@ -51,9 +51,9 @@ EMBED_ENUM_BYTE(protocore_codec_type, PROTOCORE_CODEC_UINT = 0, PROTOCORE_CODEC_
 typedef struct
 {
     // --- encode into a caller-bound mmgr_span ---
-    void (*put_uint)(mmgr_span *w, uint64_t v);
-    void (*put_int)(mmgr_span *w, int64_t v);
-    void (*put_bytes)(mmgr_span *w, const uint8_t *data, embed_word len);
+    void (*put_uint)(mmgr_span *w, embed_u64 v);
+    void (*put_int)(mmgr_span *w, embed_i64 v);
+    void (*put_bytes)(mmgr_span *w, const embed_u8 *data, embed_word len);
     void (*put_str)(mmgr_span *w, const char *s);
     void (*put_str_n)(mmgr_span *w, const char *s, embed_word len);
     void (*put_bool)(mmgr_span *w, embed_bool b);
@@ -71,13 +71,13 @@ typedef struct
      * caller hands over both and the format picks the one it is specified to write. Without this the
      * difference leaks upward and every producer keeps one walk per encoding.
      */
-    void (*put_label)(mmgr_span *w, const char *name, int64_t num);
+    void (*put_label)(mmgr_span *w, const char *name, embed_i64 num);
 
     // --- decode from a caller-bound mmgr_cspan ---
     protocore_codec_type (*peek)(mmgr_cspan *r);
-    embed_bool (*get_uint)(mmgr_cspan *r, uint64_t *out);
-    embed_bool (*get_int)(mmgr_cspan *r, int64_t *out);
-    embed_bool (*get_bytes)(mmgr_cspan *r, const uint8_t **out, embed_word *len);
+    embed_bool (*get_uint)(mmgr_cspan *r, embed_u64 *out);
+    embed_bool (*get_int)(mmgr_cspan *r, embed_i64 *out);
+    embed_bool (*get_bytes)(mmgr_cspan *r, const embed_u8 **out, embed_word *len);
     embed_bool (*get_str)(mmgr_cspan *r, const char **out, embed_word *len);
     embed_bool (*get_array)(mmgr_cspan *r, embed_word *count);
     embed_bool (*get_map)(mmgr_cspan *r, embed_word *count);

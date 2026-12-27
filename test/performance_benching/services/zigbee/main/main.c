@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Zigbee ASH codec (services/radio/zigbee): the ASH CRC-16 and
@@ -8,29 +8,29 @@
 #include "device_bench.h"
 #include "services/radio/zigbee/zigbee.h"
 
-static uint8_t zigbee_work[16]; // the borrow an entry takes; Zigbee never reads it
+static embed_u8 zigbee_work[16]; // the borrow an entry takes; Zigbee never reads it
 
 void dbench_run(void)
 {
-    static const uint8_t payload[16] = {0x00, 0x00, 0x00, 0x02, 0x11, 0x22, 0x33, 0x44,
-                                        0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC};
-    static uint8_t frame[64];
-    uint16_t zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x25, payload, sizeof(payload), frame, sizeof(frame));
-    uint16_t flen = zigbee_value;
+    static const embed_u8 payload[16] = {0x00, 0x00, 0x00, 0x02, 0x11, 0x22, 0x33, 0x44,
+                                         0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC};
+    static embed_u8 frame[64];
+    embed_u16 zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x25, payload, sizeof(payload), frame, sizeof(frame));
+    embed_u16 flen = zigbee_value;
 
     for (;;)
     {
         DBENCH_BANNER("zigbee");
-        volatile uint32_t sink = 0;
+        volatile embed_u32 sink = 0;
         DBENCH_BULK("protocore_ash_crc16 (16B)", 200000, sizeof(payload),
                     sink += Zigbee.ash_crc16(zigbee_work, payload, sizeof(payload)));
-        static uint8_t out[64];
+        static embed_u8 out[64];
         DBENCH_OP("protocore_ash_frame_encode", 200000,
                   sink += Zigbee.ash_frame_encode(zigbee_work, 0x25, payload, sizeof(payload), out, sizeof(out)));
         DBENCH_OP("protocore_ash_frame_decode", 200000, {
-            uint8_t ctl;
-            uint8_t pay[64];
-            uint16_t plen = 0;
+            embed_u8 ctl;
+            embed_u8 pay[64];
+            embed_u16 plen = 0;
             int zigbee_n = Zigbee.ash_frame_decode(zigbee_work, frame, flen, &ctl, pay, sizeof(pay), &plen);
             sink += zigbee_n >= 0 ? plen : 0;
         });

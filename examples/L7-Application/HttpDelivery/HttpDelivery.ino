@@ -25,7 +25,7 @@
 #include "services/file_transfer/http_delivery/http_delivery.h"
 #include "shared/mime/mime.h" // PROTOCORE_MIME_TEXT_HTML
 
-static uint8_t http_delivery_work[16]; // the borrow an entry takes; HttpDelivery never reads it
+static embed_u8 http_delivery_work[16]; // the borrow an entry takes; HttpDelivery never reads it
 #include <SD_MMC.h>
 
 static const char *WIFI_SSID = "your-ssid";
@@ -37,7 +37,7 @@ static const char *const SHELL[] = {"/", "/index.html", "/app.css"};
 static const char *SHELL_VERSION = "1.0.0";
 
 
-static void root_handler(uint8_t slot_id, HttpReq *req)
+static void root_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     // Registers the worker, then shows what it cached.
@@ -87,7 +87,7 @@ void setup()
         Serial.println("service-worker routes failed to register");
     }
 
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("http://%u.%u.%u.%u/  (sw /sw.js, manifest /precache.json, files /files/...)\n", PhysicalV.ip[0],

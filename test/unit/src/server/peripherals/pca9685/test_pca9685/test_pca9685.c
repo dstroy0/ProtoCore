@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NXP PCA9685 PWM / servo codec (server/peripherals/pca9685/pca9685.h).
@@ -28,7 +28,7 @@ void setUp(void)
 {
     protocore_bus_host_reset();
     protocore_bus_host_detach_all();
-    protocore_pca9685_dev_place(&s_part, (uint16_t)PROTOCORE_PCA9685_I2C_ADDR);
+    protocore_pca9685_dev_place(&s_part, (embed_u16)PROTOCORE_PCA9685_I2C_ADDR);
 }
 void tearDown(void)
 {
@@ -181,7 +181,7 @@ void test_pulse_width_saturates_at_the_twelve_bit_maximum(void)
 // then 4 MSBs. Thus the write is the register address followed by those four bytes.
 void test_set_pwm_bytes_layout(void)
 {
-    uint8_t buf[8];
+    embed_u8 buf[8];
     // ON = 0, OFF = 0x0ABC: the 12-bit count splits into 0xBC low and 0x0A high.
     Pca9685V.set_pwm_bytes_args.buf = buf;
     Pca9685V.set_pwm_bytes_args.cap = sizeof(buf);
@@ -215,7 +215,7 @@ void test_set_pwm_bytes_layout(void)
 // 7:5 of both _H registers, and they are read-only. Thus the driver must write nothing above bit 4.
 void test_full_on_and_full_off_flags(void)
 {
-    uint8_t buf[8];
+    embed_u8 buf[8];
     TEST_ASSERT_EQUAL_HEX16(0x1000, PCA9685_FULL_ON);
     TEST_ASSERT_EQUAL_HEX16(0x1000, PCA9685_FULL_OFF);
 
@@ -255,9 +255,9 @@ void test_full_on_and_full_off_flags(void)
 // value of a different register.
 void test_set_pwm_bytes_refuses_bad_arguments(void)
 {
-    uint8_t buf[8];
+    embed_u8 buf[8];
     buf[0] = 0xAA;
-    Pca9685V.set_pwm_bytes_args.buf = NULL;
+    Pca9685V.set_pwm_bytes_args.buf = EMBED_NULL;
     Pca9685V.set_pwm_bytes_args.cap = 5;
     Pca9685V.set_pwm_bytes_args.channel = 0;
     Pca9685V.set_pwm_bytes_args.on = 0;
@@ -297,15 +297,18 @@ void test_set_pwm_bytes_refuses_bad_arguments(void)
 // at other values agrees with a wrong driver.
 void test_rev4_model_reset_values(void)
 {
-    uint8_t reg = 0x00u;
-    uint8_t r[2] = {0u, 0u};
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_PCA9685_I2C_ADDR, &reg, 1u, r, 1u, 10u));
+    embed_u8 reg = 0x00u;
+    embed_u8 r[2] = {0u, 0u};
+    TEST_ASSERT_TRUE(
+        protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_PCA9685_I2C_ADDR, &reg, 1u, r, 1u, 10u));
     TEST_ASSERT_EQUAL_HEX8(0x11u, r[0]); // MODE1: SLEEP and ALLCALL set at power-up
     reg = 0x01u;
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_PCA9685_I2C_ADDR, &reg, 1u, r, 1u, 10u));
+    TEST_ASSERT_TRUE(
+        protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_PCA9685_I2C_ADDR, &reg, 1u, r, 1u, 10u));
     TEST_ASSERT_EQUAL_HEX8(0x04u, r[0]); // MODE2: OUTDRV totem-pole
     reg = 0xFEu;
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_PCA9685_I2C_ADDR, &reg, 1u, r, 1u, 10u));
+    TEST_ASSERT_TRUE(
+        protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_PCA9685_I2C_ADDR, &reg, 1u, r, 1u, 10u));
     TEST_ASSERT_EQUAL_HEX8(0x1Eu, r[0]); // PRE_SCALE: 200 Hz
 }
 
@@ -313,15 +316,15 @@ void test_rev4_model_reset_values(void)
 // awake here. Thus the write drops, and the frequency does not change.
 void test_rev4_a_prescale_write_while_awake_is_dropped(void)
 {
-    uint8_t wake[2] = {0x00u, 0x00u}; // MODE1 = 0: SLEEP clear
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (uint16_t)PROTOCORE_PCA9685_I2C_ADDR, wake, 2u, 10u));
-    uint8_t pre[2] = {0xFEu, 0x79u}; // 50 Hz, if it took
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (uint16_t)PROTOCORE_PCA9685_I2C_ADDR, pre, 2u, 10u));
+    embed_u8 wake[2] = {0x00u, 0x00u}; // MODE1 = 0: SLEEP clear
+    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (embed_u16)PROTOCORE_PCA9685_I2C_ADDR, wake, 2u, 10u));
+    embed_u8 pre[2] = {0xFEu, 0x79u}; // 50 Hz, if it took
+    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (embed_u16)PROTOCORE_PCA9685_I2C_ADDR, pre, 2u, 10u));
     TEST_ASSERT_EQUAL_HEX8(0x1Eu, s_part.reg[0xFEu]); // still the reset value
     // asleep, the same write takes
-    uint8_t sleep[2] = {0x00u, 0x10u};
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (uint16_t)PROTOCORE_PCA9685_I2C_ADDR, sleep, 2u, 10u));
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (uint16_t)PROTOCORE_PCA9685_I2C_ADDR, pre, 2u, 10u));
+    embed_u8 sleep[2] = {0x00u, 0x10u};
+    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (embed_u16)PROTOCORE_PCA9685_I2C_ADDR, sleep, 2u, 10u));
+    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (embed_u16)PROTOCORE_PCA9685_I2C_ADDR, pre, 2u, 10u));
     TEST_ASSERT_EQUAL_HEX8(0x79u, s_part.reg[0xFEu]);
 }
 
@@ -329,7 +332,7 @@ void test_rev4_a_prescale_write_while_awake_is_dropped(void)
 // and 7.3.5 Eq 1 turns the programmed prescale back into the requested frequency.
 void test_rev4_begin_leaves_the_part_at_the_frequency_it_was_given(void)
 {
-    Pca9685V.begin_args.addr = (uint8_t)PROTOCORE_PCA9685_I2C_ADDR;
+    Pca9685V.begin_args.addr = (embed_u8)PROTOCORE_PCA9685_I2C_ADDR;
     Pca9685V.begin_args.freq_hz = 50u;
     Pca9685.begin(protocore_pca9685_span());
     TEST_ASSERT_TRUE(Pca9685V.ok);
@@ -337,19 +340,19 @@ void test_rev4_begin_leaves_the_part_at_the_frequency_it_was_given(void)
     TEST_ASSERT_EQUAL_HEX8(0x79u, s_part.reg[0xFEu]);
     TEST_ASSERT_EQUAL_UINT32(50u, protocore_pca9685_dev_freq_hz(&s_part));
     // The part stays awake, with auto-increment, and drives totem-pole outputs.
-    TEST_ASSERT_EQUAL_HEX8(0x00u, (uint8_t)(s_part.reg[0x00u] & 0x10u)); // SLEEP clear
-    TEST_ASSERT_EQUAL_HEX8(0x20u, (uint8_t)(s_part.reg[0x00u] & 0x20u)); // AI set
-    TEST_ASSERT_EQUAL_HEX8(0x04u, s_part.reg[0x01u]);                    // MODE2 OUTDRV
+    TEST_ASSERT_EQUAL_HEX8(0x00u, (embed_u8)(s_part.reg[0x00u] & 0x10u)); // SLEEP clear
+    TEST_ASSERT_EQUAL_HEX8(0x20u, (embed_u8)(s_part.reg[0x00u] & 0x20u)); // AI set
+    TEST_ASSERT_EQUAL_HEX8(0x04u, s_part.reg[0x01u]);                     // MODE2 OUTDRV
 }
 
 // An address of 0 and a frequency of 0 take the defaults. Thus the prescale is the prescale of the default frequency.
 void test_begin_with_zero_arguments_takes_the_defaults(void)
 {
-    Pca9685V.begin_args.addr = (uint8_t)PROTOCORE_PCA9685_I2C_ADDR;
-    Pca9685V.begin_args.freq_hz = (uint32_t)PROTOCORE_PCA9685_FREQ;
+    Pca9685V.begin_args.addr = (embed_u8)PROTOCORE_PCA9685_I2C_ADDR;
+    Pca9685V.begin_args.freq_hz = (embed_u32)PROTOCORE_PCA9685_FREQ;
     Pca9685.begin(protocore_pca9685_span());
     TEST_ASSERT_TRUE(Pca9685V.ok);
-    const uint8_t want = s_part.reg[0xFEu];
+    const embed_u8 want = s_part.reg[0xFEu];
 
     s_part.reg[0xFEu] = 0u;
     Pca9685V.begin_args.addr = 0u;
@@ -367,7 +370,7 @@ void test_begin_with_zero_arguments_takes_the_defaults(void)
 // back to the requested number.
 void test_rev4_the_200hz_example_programs_the_reset_prescale(void)
 {
-    Pca9685V.begin_args.addr = (uint8_t)PROTOCORE_PCA9685_I2C_ADDR;
+    Pca9685V.begin_args.addr = (embed_u8)PROTOCORE_PCA9685_I2C_ADDR;
     Pca9685V.begin_args.freq_hz = 200u;
     Pca9685.begin(protocore_pca9685_span());
     TEST_ASSERT_TRUE(Pca9685V.ok);
@@ -379,7 +382,7 @@ void test_rev4_the_200hz_example_programs_the_reset_prescale(void)
 // transfer, and the part holds the values that it got.
 void test_rev4_set_pwm_lands_in_the_channels_own_registers(void)
 {
-    Pca9685V.begin_args.addr = (uint8_t)PROTOCORE_PCA9685_I2C_ADDR;
+    Pca9685V.begin_args.addr = (embed_u8)PROTOCORE_PCA9685_I2C_ADDR;
     Pca9685V.begin_args.freq_hz = 50u;
     Pca9685.begin(protocore_pca9685_span());
 
@@ -398,21 +401,21 @@ void test_rev4_set_pwm_lands_in_the_channels_own_registers(void)
 // in its own block and a channel written last does not disturb the ones before it.
 void test_rev4_each_channel_has_its_own_registers(void)
 {
-    Pca9685V.begin_args.addr = (uint8_t)PROTOCORE_PCA9685_I2C_ADDR;
+    Pca9685V.begin_args.addr = (embed_u8)PROTOCORE_PCA9685_I2C_ADDR;
     Pca9685V.begin_args.freq_hz = 50u;
     Pca9685.begin(protocore_pca9685_span());
 
-    for (uint8_t ch = 0u; ch < PCA9685_CHANNELS; ch++)
+    for (embed_u8 ch = 0u; ch < PCA9685_CHANNELS; ch++)
     {
         Pca9685V.set_pwm_args.channel = ch;
         Pca9685V.set_pwm_args.on = 0u;
-        Pca9685V.set_pwm_args.off = (uint16_t)(100u + 11u * ch);
+        Pca9685V.set_pwm_args.off = (embed_u16)(100u + 11u * ch);
         Pca9685.set_pwm(protocore_pca9685_span());
         TEST_ASSERT_TRUE(Pca9685V.ok);
     }
-    for (uint8_t ch = 0u; ch < PCA9685_CHANNELS; ch++)
+    for (embed_u8 ch = 0u; ch < PCA9685_CHANNELS; ch++)
     {
-        TEST_ASSERT_EQUAL_UINT16((uint16_t)(100u + 11u * ch), protocore_pca9685_dev_off(&s_part, ch));
+        TEST_ASSERT_EQUAL_UINT16((embed_u16)(100u + 11u * ch), protocore_pca9685_dev_off(&s_part, ch));
     }
 }
 
@@ -420,7 +423,7 @@ void test_rev4_each_channel_has_its_own_registers(void)
 // period at 50 Hz is round(1500 * 4096 * 50 / 1e6) = 307 counts, and the part holds that.
 void test_rev4_a_servo_pulse_lands_as_its_fraction_of_the_period(void)
 {
-    Pca9685V.begin_args.addr = (uint8_t)PROTOCORE_PCA9685_I2C_ADDR;
+    Pca9685V.begin_args.addr = (embed_u8)PROTOCORE_PCA9685_I2C_ADDR;
     Pca9685V.begin_args.freq_hz = 50u;
     Pca9685.begin(protocore_pca9685_span());
 
@@ -445,7 +448,7 @@ void test_rev4_a_servo_pulse_lands_as_its_fraction_of_the_period(void)
 // of a 5 ms period at 200 Hz is four times its count at 50 Hz.
 void test_a_servo_pulse_follows_the_frequency_begin_programmed(void)
 {
-    Pca9685V.begin_args.addr = (uint8_t)PROTOCORE_PCA9685_I2C_ADDR;
+    Pca9685V.begin_args.addr = (embed_u8)PROTOCORE_PCA9685_I2C_ADDR;
     Pca9685V.begin_args.freq_hz = 200u;
     Pca9685.begin(protocore_pca9685_span());
     Pca9685V.set_servo_us_args.channel = 0u;
@@ -488,7 +491,7 @@ void test_set_pwm_refuses_an_out_of_range_channel(void)
 void test_a_refused_transfer_fails_begin(void)
 {
     protocore_bus_host_fail = 1u;
-    Pca9685V.begin_args.addr = (uint8_t)PROTOCORE_PCA9685_I2C_ADDR;
+    Pca9685V.begin_args.addr = (embed_u8)PROTOCORE_PCA9685_I2C_ADDR;
     Pca9685V.begin_args.freq_hz = 50u;
     Pca9685.begin(protocore_pca9685_span());
     TEST_ASSERT_FALSE(Pca9685V.ok);

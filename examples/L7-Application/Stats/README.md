@@ -12,7 +12,7 @@ a route, and you have a health and diagnostics endpoint with no more work. The P
 **One call renders the snapshot:**
 
 ```cpp
-on_http("/stats", HTTP_GET, [](uint8_t id, HttpReq *) { stats(id); });
+on_http("/stats", HTTP_GET, [](embed_u8 id, HttpReq *) { stats(id); });
 ```
 
 The code writes the JSON directly into the response buffer (no heap). Thus it is safe to poll it
@@ -80,8 +80,8 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    on_http("/stats", HTTP_GET, [](uint8_t id, HttpReq *) { stats(id); });
-    begin_http(80, NULL);
+    on_http("/stats", HTTP_GET, [](embed_u8 id, HttpReq *) { stats(id); });
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

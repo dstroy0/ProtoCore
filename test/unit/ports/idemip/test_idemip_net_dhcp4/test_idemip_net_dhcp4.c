@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DHCPv4 client of the idemIP adapter (src/ports/idemip/idemip_net.c). The peer of
@@ -25,10 +25,10 @@ void tearDown(void)
 }
 
 // The address that interface 0 holds, or 0 where it holds none.
-static uint32_t held_address(void)
+static embed_u32 held_address(void)
 {
-    uint32_t address = 0u;
-    if (!protocore_net_get_addr4(&address, NULL, NULL))
+    embed_u32 address = 0u;
+    if (!protocore_net_get_addr4(&address, EMBED_NULL, EMBED_NULL))
     {
         return 0u;
     }
@@ -36,9 +36,9 @@ static uint32_t held_address(void)
 }
 
 // The four octets at @p bytes as one word in host order.
-static uint32_t net_word(const uint8_t *bytes)
+static embed_u32 net_word(const embed_u8 *bytes)
 {
-    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | (uint32_t)bytes[3];
+    return ((embed_u32)bytes[0] << 24) | ((embed_u32)bytes[1] << 16) | ((embed_u32)bytes[2] << 8) | (embed_u32)bytes[3];
 }
 
 // RFC 5227 sec 2.1: the host sends PROBE_NUM ARP Probes before it uses the address. Sec 2.3 then announces it
@@ -57,7 +57,7 @@ void test_a_lease_is_probed_before_the_interface_takes_it(void)
 // the address. The peer answers for each address of the network but HOST_PEER_STACK_IP. Thus it answers the probes.
 void test_a_probe_conflict_declines_the_lease(void)
 {
-    const uint32_t taken = HOST_PEER_STACK_IP + 1u;
+    const embed_u32 taken = HOST_PEER_STACK_IP + 1u;
     TEST_ASSERT_FALSE(host_peer_dhcp_lease(taken, 0u));
     TEST_ASSERT_TRUE(host_peer_dhcp_declines() >= 1u);
     TEST_ASSERT_NOT_EQUAL_UINT32(taken, held_address());
@@ -104,7 +104,7 @@ void test_option_42_gives_the_time_server(void)
 // default gateway. The router is an address that the stack has not resolved. Thus the stack resolves it.
 void test_an_option_121_route_gives_the_next_hop(void)
 {
-    const uint32_t router = 0xC000024Du;
+    const embed_u32 router = 0xC000024Du;
     host_peer_dhcp_options(0u, 0xC6336400u, 24u, router);
     TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u));
     protocore_udp_pcb *const pcb = protocore_net_udp_new();
@@ -125,13 +125,13 @@ void test_an_option_121_route_gives_the_next_hop(void)
 void test_each_message_carries_the_rfc_4361_client_identifier(void)
 {
     TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u));
-    const uint8_t *const mac = protocore_host_link_mac();
-    uint8_t expected[1u + 4u + 4u + IDEMIP_MAC_LEN] = {IDEMIP_DHCP4_CLIENT_ID_TYPE_DUID};
+    const embed_u8 *const mac = protocore_host_link_mac();
+    embed_u8 expected[1u + 4u + 4u + IDEMIP_MAC_LEN] = {IDEMIP_DHCP4_CLIENT_ID_TYPE_DUID};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = expected + 1u, .src = mac + IDEMIP_MAC_LEN - 4u, .bytes = 4u);
     expected[6] = 3u;
     expected[8] = 1u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = expected + 9u, .src = mac, .bytes = IDEMIP_MAC_LEN);
-    uint8_t sent[255];
+    embed_u8 sent[255];
     TEST_ASSERT_EQUAL_UINT(sizeof(expected), host_peer_dhcp_client_id(sent, sizeof(sent)));
     TEST_ASSERT_EQUAL_MEMORY(expected, sent, sizeof(expected));
 }

@@ -16,8 +16,8 @@ as in [WebSocket](../WebSocket) / [ServerSentEvents](../ServerSentEvents). Only 
 ```cpp
 on_ws("/ws", ws_connect, ws_message, ws_close);
 on_sse("/events", protocore_sse_connect);
-int32_t result =
-    begin_tls(443, SERVER_PUBLIC_KEY, sizeof(SERVER_PUBLIC_KEY), SERVER_SEED, sizeof(SERVER_SEED), NULL);
+embed_i32 result =
+    begin_tls(443, SERVER_PUBLIC_KEY, sizeof(SERVER_PUBLIC_KEY), SERVER_SEED, sizeof(SERVER_SEED), EMBED_NULL);
 ```
 
 The TLS layer is in the transport. The `wss` receive path removes the encryption of each TLS record before
@@ -85,37 +85,37 @@ static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 // The Ed25519 public key (RFC 8032 sec 7.1, TEST 1). FOR THE EXAMPLE ONLY.
-static const uint8_t SERVER_PUBLIC_KEY[32] = {
+static const embed_u8 SERVER_PUBLIC_KEY[32] = {
     0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a, 0xb7, 0xd5, 0x4b, 0xfe, 0xd3, 0xc9, 0x64, 0x07, 0x3a,
     0x0e, 0xe1, 0x72, 0xf3, 0xda, 0xa6, 0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a,
 };
 
 // The 32-byte seed that matches it (RFC 8032 sec 7.1, TEST 1). FOR THE EXAMPLE ONLY.
-static const uint8_t SERVER_SEED[32] = {
+static const embed_u8 SERVER_SEED[32] = {
     0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a, 0xf4, 0x92, 0xec, 0x2c, 0xc4,
     0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60,
 };
 
-void ws_connect(uint8_t ws_id)
+void ws_connect(embed_u8 ws_id)
 {
     ws_send_text(ws_id, "secure channel up - type something");
 }
 
-void ws_message(uint8_t ws_id)
+void ws_message(embed_u8 ws_id)
 {
     char out[WS_FRAME_SIZE + 8];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("echo: ") - 1u), "echo: "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)((const char *)ws_pool[ws_id].buf))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (embed_word)(sizeof(out)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("echo: ") - 1u), "echo: "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)((const char *)ws_pool[ws_id].buf))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (embed_word)(sizeof(out)), .spec = spec, .vals = values, .nvals = 1u); }());
     ws_send_text(ws_id, out);
 }
 
-void ws_close(uint8_t ws_id)
+void ws_close(embed_u8 ws_id)
 {
     (void)ws_id;
 }
 
-void protocore_sse_connect(uint8_t protocore_sse_id)
+void protocore_sse_connect(embed_u8 protocore_sse_id)
 {
-    protocore_sse_send(protocore_sse_id, "subscribed", "tick", NULL);
+    protocore_sse_send(protocore_sse_id, "subscribed", "tick", EMBED_NULL);
 }
 
 void setup()
@@ -137,8 +137,8 @@ void setup()
     on_ws("/ws", ws_connect, ws_message, ws_close);
     on_sse("/events", protocore_sse_connect);
 
-    int32_t result =
-        begin_tls(443, SERVER_PUBLIC_KEY, sizeof(SERVER_PUBLIC_KEY), SERVER_SEED, sizeof(SERVER_SEED), NULL);
+    embed_i32 result =
+        begin_tls(443, SERVER_PUBLIC_KEY, sizeof(SERVER_PUBLIC_KEY), SERVER_SEED, sizeof(SERVER_SEED), EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin_tls() failed (error %d)\n", result);
@@ -154,14 +154,14 @@ void loop()
     handle();
 
     // Push an SSE counter once a second (encrypted over TLS to subscribers).
-    static uint32_t last = 0;
-    static uint32_t n = 0;
+    static embed_u32 last = 0;
+    static embed_u32 n = 0;
     if (millis() - last >= 1000)
     {
         last = millis();
         char buf[24];
-        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
-        protocore_sse_broadcast("/events", buf, "tick", NULL);
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned long)n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
+        protocore_sse_broadcast("/events", buf, "tick", EMBED_NULL);
     }
 }
 ```

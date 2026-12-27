@@ -34,9 +34,9 @@ static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 // --- CHANGE ME: the front port on the board, and the internal service to publish through it ---
-static const uint16_t FRONT_PORT = 8080;         // connect here on the ESP32
+static const embed_u16 FRONT_PORT = 8080;         // connect here on the ESP32
 static const char *ORIGIN_HOST = "192.168.1.60"; // the internal host the board relays to
-static const uint16_t ORIGIN_PORT = 80;          // ...and its port
+static const embed_u16 ORIGIN_PORT = 80;          // ...and its port
 
 
 void setup()
@@ -56,13 +56,13 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // Open the front port for the relay, then bind it to the origin.
-    int32_t li = listen(FRONT_PORT, PROTO_RELAY);
-    if (li < 0 || !RelayListener.publish(protocore_relay_listener_span(), (uint8_t)li, ORIGIN_HOST, ORIGIN_PORT))
+    embed_i32 li = listen(FRONT_PORT, PROTO_RELAY);
+    if (li < 0 || !RelayListener.publish(protocore_relay_listener_span(), (embed_u8)li, ORIGIN_HOST, ORIGIN_PORT))
     {
         Serial.println("relay publish failed - check the front port and origin");
         return;
     }
-    proto_begin(NULL);
+    proto_begin(EMBED_NULL);
     Serial.printf("relaying %u.%u.%u.%u:%u  ->  %s:%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2],
                   PhysicalV.ip[3], FRONT_PORT, ORIGIN_HOST, ORIGIN_PORT);
     Serial.printf("connect to this board on port %u and you reach the origin\n", FRONT_PORT);

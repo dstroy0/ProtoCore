@@ -72,7 +72,7 @@ void setup()
     }
 
     dav("/dav", protocore_mnt_fs(&LittleFS), "/dav");
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
     Serial.println("WebDAV share at http://<ip>/dav");
 }
 

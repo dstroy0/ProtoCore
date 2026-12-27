@@ -52,7 +52,7 @@ The sections below come from ROADMAP.md. Each item has the done mark that it got
       compile time, for the transient scratch of each feature. Each borrow lives in one dispatch, and the
       arena goes back to empty at the start of the next one. Thus a borrow cannot leak.
     - Only the loop task uses it, and a debug assert checks the single owner on each worker. A borrow that
-      is too large gets NULL, and each caller has a path that fails closed.
+      is too large gets EMBED_NULL, and each caller has a path that fails closed.
     - Its users include the SSH packet receive, the OIDC verifier and the permessage-deflate window. The
       host test `test_plaintext` covers it.
 - [x] **The transport owns the connection teardown** (M) - `Tcp.conn->close(slot)` (graceful) and
@@ -91,7 +91,7 @@ The sections below come from ROADMAP.md. Each item has the done mark that it got
       hardware verification.
 - [x] **Packet inspection on the forward path** (S, `PROTOCORE_FWD_INSPECT`) - a hook, off by default, that
       runs on each ingress frame after the ACL and before the route. `protocore_forward_set_inspector(fn, ctx)`
-      sets it, and NULL clears it. The callback gives `PROTOCORE_FWD_INSPECT_PASS` or `DROP`, and the
+      sets it, and EMBED_NULL clears it. The callback gives `PROTOCORE_FWD_INSPECT_PASS` or `DROP`, and the
       forwarder counts each drop. `native_forward` covers it.
 - [x] **DMA transfer for UART / I2C / SPI** (L, `PROTOCORE_ENABLE_DMA`) - the DMA hooks go through MMgr `praet`
       (`praet.open` / `tx_submit` / `poll`), with a fixed table of completions.
@@ -311,7 +311,7 @@ The sections below come from ROADMAP.md. Each item has the done mark that it got
 
 - [x] **SNMP agent v1 / v2c / v3** (L, `PROTOCORE_ENABLE_SNMP`, `services/net/snmp`) - an ASN.1 BER codec with no
       heap and a fixed MIB (OID table), over a UDP listener on :161, with GET / GETNEXT / GETBULK / SET.
-    - The BER codec does INTEGER, OCTET STRING, NULL, OID, SEQUENCE and the SNMP application types, with a KAT
+    - The BER codec does INTEGER, OCTET STRING, EMBED_NULL, OID, SEQUENCE and the SNMP application types, with a KAT
       test (`native_snmp`).
     - The v1/v2c agent (RFC 1157 / 3416) uses a community string. It gives the v2c exceptions for each
       varbind and the v1 error status and index. A separate read-write community gates SET.

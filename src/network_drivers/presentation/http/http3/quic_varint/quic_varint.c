@@ -18,7 +18,7 @@
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-embed_word protocore_quic_varint_len(const uint8_t *work, uint64_t value)
+embed_word protocore_quic_varint_len(const embed_u8 *work, embed_u64 value)
 {
     (void)work;
 
@@ -41,7 +41,7 @@ embed_word protocore_quic_varint_len(const uint8_t *work, uint64_t value)
     return 0;
 }
 
-embed_word protocore_quic_varint_encode(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t value)
+embed_word protocore_quic_varint_encode(const embed_u8 *work, embed_u8 *out, embed_word cap, embed_u64 value)
 {
     embed_word quic_varint_n = QuicVarint.len(work, value);
     embed_word n = quic_varint_n;
@@ -50,16 +50,16 @@ embed_word protocore_quic_varint_encode(const uint8_t *work, uint8_t *out, embed
         return 0;
     }
     // The 2-bit length prefix (log2 n) sits in the top bits of the first byte.
-    static const uint8_t prefix[9] = {0, 0x00, 0x40, 0, 0x80, 0, 0, 0, 0xC0};
+    static const embed_u8 prefix[9] = {0, 0x00, 0x40, 0, 0x80, 0, 0, 0, 0xC0};
     for (embed_word i = 0; i < n; i++)
     {
-        out[n - 1 - i] = (uint8_t)(value >> (8 * i));
+        out[n - 1 - i] = (embed_u8)(value >> (8 * i));
     }
     out[0] |= prefix[n];
     return n;
 }
 
-embed_bool protocore_quic_varint_decode(const uint8_t *work, const uint8_t *in, embed_word len, uint64_t *value,
+embed_bool protocore_quic_varint_decode(const embed_u8 *work, const embed_u8 *in, embed_word len, embed_u64 *value,
                                         embed_word *consumed)
 {
     (void)work;
@@ -73,7 +73,7 @@ embed_bool protocore_quic_varint_decode(const uint8_t *work, const uint8_t *in, 
     {
         return EMBED_FALSE;
     }
-    uint64_t v = (uint64_t)(in[0] & 0x3F);
+    embed_u64 v = (embed_u64)(in[0] & 0x3F);
     for (embed_word i = 1; i < n; i++)
     {
         v = (v << 8) | in[i];

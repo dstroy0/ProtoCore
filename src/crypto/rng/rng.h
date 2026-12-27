@@ -55,7 +55,7 @@ EMBED_BEGIN_DECLS
 /** @brief Where a draw lands. */
 typedef struct
 {
-    uint8_t *out;   ///< destination
+    embed_u8 *out;  ///< destination
     embed_word len; ///< how many; any length, the block counter carries across 64-byte boundaries
 } RngFillArgs;
 
@@ -111,14 +111,14 @@ extern RngVars RngV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const fill)(uint8_t *work);
-    void (*const reseed)(uint8_t *work);
+    void (*const fill)(embed_u8 *work);
+    void (*const reseed)(embed_u8 *work);
 } RngNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in RngV, or a region of the borrow at a fixed offset.
-void protocore_rng_fill(uint8_t *work);
-void protocore_rng_reseed(uint8_t *work);
+void protocore_rng_fill(embed_u8 *work);
+void protocore_rng_reseed(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Rng.fill(work)` resolves to a named function and
@@ -138,7 +138,7 @@ static const RngNs Rng __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_rng_span(void);
+embed_u8 *protocore_rng_span(void);
 
 /**
  * @brief Fill @p out with @p len octets of the shared generator, in the form that the algorithms of idemIP take.
@@ -146,7 +146,7 @@ uint8_t *protocore_rng_span(void);
  * @param len how many octets
  * @return EMBED_FALSE when the generator gave nothing.
  */
-embed_bool protocore_rng_octets(uint8_t *out, size_t len);
+embed_bool protocore_rng_octets(embed_u8 *out, size_t len);
 
 EMBED_END_DECLS
 

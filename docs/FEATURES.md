@@ -1125,7 +1125,7 @@ backtrace of 10 frames. `addr2line` resolves its PC values to the true crash pat
 as a stream to a live FTP server.
 
 Then `esp-coredump info_corefile -t raw` of Espressif read that file, and it reported these values:
-`exccause 0x1d (StoreProhibitedCause)`, `excvaddr 0x0`, `pc <crash_handler(uint8_t, HttpReq*)+33>` and
+`exccause 0x1d (StoreProhibitedCause)`, `excvaddr 0x0`, `pc <crash_handler(embed_u8, HttpReq*)+33>` and
 the task of the crash, `'protocore_worker'`. That is a separate check of both the image format and the task
 name that this decoder reports. Example: CoreDump. See `src/server/core/exc_decoder/exc_decoder.h`.
 
@@ -3478,7 +3478,7 @@ not get a higher clock only because it is busy, and neither must a hot board.
 - **Power gate.** `protocore_power_gate_bt()` turns off the power domain of the Bluetooth controller, and
   releases it, on a build that never uses BT. That domain uses current, also when no device has a connection.
 
-A part with no internal sensor that it can use (the classic ESP32) reports `INT16_MIN`, and the code reads
+A part with no internal sensor that it can use (the classic ESP32) reports `(-32767 - 1)`, and the code reads
 that as "no value". It is not a temperature. Thus it does not cause a throttle, and it does not release
 one with no signal.
 
@@ -4215,7 +4215,7 @@ a changed message, a wrong key and a short message.
 
 `smb_open` reads the SecurityMode of the server in the NEGOTIATE. When the server requires signatures, it
 derives the SMB 2.x session key (the NTLMv2 SessionBaseKey). It signs the SESSION_SETUP of the second
-round, and marks the `SmbHandle` as signed, unless the session is GUEST/NULL (MS-SMB2 §3.2.5.3.1).
+round, and marks the `SmbHandle` as signed, unless the session is GUEST/EMBED_NULL (MS-SMB2 §3.2.5.3.1).
 
 Each later request (TREE_CONNECT / CREATE / READ / WRITE / CLOSE) then has an HMAC-SHA256 signature, and
 the client verifies each response. It fails closed when a signature is not there or is wrong. A host test covers this

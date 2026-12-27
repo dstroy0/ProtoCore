@@ -26,18 +26,18 @@ static X509Cert g_ca;
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_leaf), .val = (uint8_t)(0), .bytes = (sizeof(g_leaf)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_ca), .val = (uint8_t)(0), .bytes = (sizeof(g_ca)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_leaf), .val = (embed_u8)(0), .bytes = (sizeof(g_leaf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_ca), .val = (embed_u8)(0), .bytes = (sizeof(g_ca)));
 }
 void tearDown(void)
 {
 }
 
-static embed_bool load(X509Cert *out, const uint8_t *der, embed_word len)
+static embed_bool load(X509Cert *out, const embed_u8 *der, embed_word len)
 {
     X509V.parse_args.der = der;
     X509V.parse_args.len = len;
-    X509.parse(NULL);
+    X509.parse(EMBED_NULL);
     if (X509V.ok)
     {
         *out = X509V.cert;
@@ -46,12 +46,12 @@ static embed_bool load(X509Cert *out, const uint8_t *der, embed_word len)
 }
 
 // A time inside every fixture certificate's validity: the leaves are issued now and last a year.
-static uint64_t inside(void)
+static embed_u64 inside(void)
 {
     return X509_ED25519_NOT_BEFORE + 60u;
 }
 
-static protocore_x509_status link_of(const X509Cert *cert, const X509Cert *issuer, uint64_t now)
+static protocore_x509_status link_of(const X509Cert *cert, const X509Cert *issuer, embed_u64 now)
 {
     X509VerifyV.link_args.cert = cert;
     X509VerifyV.link_args.issuer = issuer;
@@ -103,7 +103,7 @@ void test_an_rsa_link_verifies(void)
 // verifier that checks a prefix passes this at index 0 and fails everywhere else.
 void test_a_flipped_signature_bit_fails_wherever_it_is(void)
 {
-    static uint8_t der[sizeof(X509_ED25519_DER)];
+    static embed_u8 der[sizeof(X509_ED25519_DER)];
     TEST_ASSERT_TRUE(load(&g_ca, X509_CA_ED25519_DER, sizeof(X509_CA_ED25519_DER)));
 
     for (embed_word bit = 0; bit < 64u * 8u; bit += 37u)
@@ -111,8 +111,8 @@ void test_a_flipped_signature_bit_fails_wherever_it_is(void)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (der), .src = (X509_ED25519_DER), .bytes = (sizeof(der)));
         TEST_ASSERT_TRUE(load(&g_leaf, der, sizeof(der)));
         // The signature is a view into der. Thus the flip lands in the buffer the check reads.
-        uint8_t *sig = (uint8_t *)(embed_address)g_leaf.sig.p;
-        sig[bit / 8u] ^= (uint8_t)(1u << (bit % 8u));
+        embed_u8 *sig = (embed_u8 *)(embed_address)g_leaf.sig.p;
+        sig[bit / 8u] ^= (embed_u8)(1u << (bit % 8u));
         TEST_ASSERT_EQUAL_MESSAGE(PROTOCORE_X509_ERR_BAD_SIGNATURE, link_of(&g_leaf, &g_ca, inside()),
                                   "a corrupted signature verified");
     }
@@ -122,7 +122,7 @@ void test_a_flipped_signature_bit_fails_wherever_it_is(void)
 // hashes something other than the TBSCertificate's own octets.
 void test_a_flipped_body_bit_fails(void)
 {
-    static uint8_t der[sizeof(X509_ED25519_DER)];
+    static embed_u8 der[sizeof(X509_ED25519_DER)];
     TEST_ASSERT_TRUE(load(&g_ca, X509_CA_ED25519_DER, sizeof(X509_CA_ED25519_DER)));
 
     for (embed_word off = 8; off < 64u; off += 11u)
@@ -132,7 +132,7 @@ void test_a_flipped_body_bit_fails(void)
         {
             continue; // the flip broke the encoding instead, which is its own refusal
         }
-        uint8_t *tbs = (uint8_t *)(embed_address)g_leaf.tbs.p;
+        embed_u8 *tbs = (embed_u8 *)(embed_address)g_leaf.tbs.p;
         tbs[off] ^= 0x01u;
         // Re-parse so the view matches the mutated bytes, then check.
         if (!load(&g_leaf, der, sizeof(der)))
@@ -193,11 +193,11 @@ void test_a_certificate_is_valid_inside_its_window_and_at_both_ends(void)
     // sec 4.1.2.5 makes notBefore and notAfter the first and last instant it is valid. Thus both ends
     // are inside the window and not outside it.
     X509VerifyV.time_args.now = g_leaf.not_before;
-    X509Verify.validity(NULL);
+    X509Verify.validity(EMBED_NULL);
     TEST_ASSERT_TRUE(X509VerifyV.ok);
 
     X509VerifyV.time_args.now = g_leaf.not_after;
-    X509Verify.validity(NULL);
+    X509Verify.validity(EMBED_NULL);
     TEST_ASSERT_TRUE(X509VerifyV.ok);
 }
 
@@ -207,12 +207,12 @@ void test_a_certificate_before_its_window_and_after_it_are_told_apart(void)
     X509VerifyV.time_args.cert = &g_leaf;
 
     X509VerifyV.time_args.now = g_leaf.not_before - 1u;
-    X509Verify.validity(NULL);
+    X509Verify.validity(EMBED_NULL);
     TEST_ASSERT_FALSE(X509VerifyV.ok);
     TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_NOT_YET_VALID, X509VerifyV.status);
 
     X509VerifyV.time_args.now = g_leaf.not_after + 1u;
-    X509Verify.validity(NULL);
+    X509Verify.validity(EMBED_NULL);
     TEST_ASSERT_FALSE(X509VerifyV.ok);
     TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_EXPIRED, X509VerifyV.status);
 }
@@ -247,7 +247,7 @@ void test_a_leaf_may_not_sign(void)
     TEST_ASSERT_TRUE(load(&g_leaf, X509_ED25519_DER, sizeof(X509_ED25519_DER)));
     X509VerifyV.issuer_args.issuer = &g_leaf;
     X509VerifyV.issuer_args.depth = 0;
-    X509Verify.may_sign(NULL);
+    X509Verify.may_sign(EMBED_NULL);
     TEST_ASSERT_FALSE(X509VerifyV.ok);
     TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_NOT_A_CA, X509VerifyV.status);
 }
@@ -257,7 +257,7 @@ void test_a_ca_may_sign(void)
     TEST_ASSERT_TRUE(load(&g_ca, X509_CA_ED25519_DER, sizeof(X509_CA_ED25519_DER)));
     X509VerifyV.issuer_args.issuer = &g_ca;
     X509VerifyV.issuer_args.depth = 0;
-    X509Verify.may_sign(NULL);
+    X509Verify.may_sign(EMBED_NULL);
     TEST_ASSERT_TRUE(X509VerifyV.ok);
 }
 
@@ -271,11 +271,11 @@ void test_the_path_length_constraint_bounds_the_depth(void)
 
     X509VerifyV.issuer_args.issuer = &g_ca;
     X509VerifyV.issuer_args.depth = 1;
-    X509Verify.may_sign(NULL);
+    X509Verify.may_sign(EMBED_NULL);
     TEST_ASSERT_TRUE(X509VerifyV.ok);
 
     X509VerifyV.issuer_args.depth = 2;
-    X509Verify.may_sign(NULL);
+    X509Verify.may_sign(EMBED_NULL);
     TEST_ASSERT_FALSE(X509VerifyV.ok);
     TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_PATH_LEN, X509VerifyV.status);
 }
@@ -287,20 +287,20 @@ void test_the_path_length_constraint_bounds_the_depth(void)
 void test_a_link_needs_both_certificates(void)
 {
     TEST_ASSERT_TRUE(load(&g_leaf, X509_ED25519_DER, sizeof(X509_ED25519_DER)));
-    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_ARGS, link_of(&g_leaf, NULL, inside()));
-    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_ARGS, link_of(NULL, &g_leaf, inside()));
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_ARGS, link_of(&g_leaf, EMBED_NULL, inside()));
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_ARGS, link_of(EMBED_NULL, &g_leaf, inside()));
 }
 
 // ---------------------------------------------------------------------------
 // The purpose of a certificate, and what each check does with a part that is not there
 // ---------------------------------------------------------------------------
 
-static uint8_t g_work[PROTOCORE_X509_VERIFY_BORROW] __attribute__((aligned(16)));
+static embed_u8 g_work[PROTOCORE_X509_VERIFY_BORROW] __attribute__((aligned(16)));
 
 static protocore_x509_status serves(const X509Cert *cert)
 {
     X509VerifyV.link_args.cert = cert;
-    X509Verify.tls_server(NULL);
+    X509Verify.tls_server(EMBED_NULL);
     return X509VerifyV.status;
 }
 
@@ -323,7 +323,7 @@ void test_a_certificate_serves_only_its_purposes(void)
     TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_NO_DIGITAL_SIGNATURE, serves(&cert));
     cert.key_usage = PROTOCORE_X509_KU_DIGITAL_SIGNATURE;
     TEST_ASSERT_EQUAL(PROTOCORE_X509_OK, serves(&cert));
-    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_ARGS, serves(NULL));
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_ARGS, serves(EMBED_NULL));
 }
 
 // sec 6.1.4 (k) and (n): an issuer says that it is a CA, and its key usage has keyCertSign where it has one.
@@ -332,14 +332,14 @@ void test_an_issuer_with_no_right_to_sign_is_refused(void)
     X509Cert issuer = {.has_bc = EMBED_TRUE};
     X509VerifyV.issuer_args.issuer = &issuer;
     X509VerifyV.issuer_args.depth = 0u;
-    X509Verify.may_sign(NULL);
+    X509Verify.may_sign(EMBED_NULL);
     TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_NOT_A_CA, X509VerifyV.status);
     issuer.is_ca = EMBED_TRUE;
-    X509Verify.may_sign(NULL);
+    X509Verify.may_sign(EMBED_NULL);
     TEST_ASSERT_EQUAL(PROTOCORE_X509_OK, X509VerifyV.status);
     issuer.has_ku = EMBED_TRUE;
     issuer.key_usage = PROTOCORE_X509_KU_CRL_SIGN;
-    X509Verify.may_sign(NULL);
+    X509Verify.may_sign(EMBED_NULL);
     TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_NO_CERT_SIGN, X509VerifyV.status);
 
     // The same right in a whole link: the CA of the fixture without it
@@ -356,13 +356,13 @@ void test_an_issuer_with_no_right_to_sign_is_refused(void)
 
 void test_each_check_needs_its_operands(void)
 {
-    static const uint8_t OCTET[1] = {0u};
+    static const embed_u8 OCTET[1] = {0u};
     const X509Bytes one = {OCTET, 1u};
     const X509Cert empty = {0};
     const X509Cert body = {.tbs = one};
     const X509Cert whole = {.tbs = one, .sig = one, .key = one};
     const X509Cert *const pairs[5][2] = {
-        {NULL, &whole}, {&whole, NULL}, {&empty, &whole}, {&body, &whole}, {&whole, &empty}};
+        {EMBED_NULL, &whole}, {&whole, EMBED_NULL}, {&empty, &whole}, {&body, &whole}, {&whole, &empty}};
     for (embed_word k = 0u; k < 5u; k++)
     {
         X509VerifyV.link_args.cert = pairs[k][0];
@@ -373,23 +373,23 @@ void test_each_check_needs_its_operands(void)
     for (embed_word k = 0u; k < 4u; k++)
     {
         const X509Cert *const signer = (k == 1u) ? &empty : &whole;
-        X509VerifyV.message_args.signer = (k == 0u) ? NULL : signer;
-        X509VerifyV.message_args.msg = (k == 2u) ? NULL : OCTET;
-        X509VerifyV.message_args.sig = (k == 3u) ? NULL : OCTET;
+        X509VerifyV.message_args.signer = (k == 0u) ? EMBED_NULL : signer;
+        X509VerifyV.message_args.msg = (k == 2u) ? EMBED_NULL : OCTET;
+        X509VerifyV.message_args.sig = (k == 3u) ? EMBED_NULL : OCTET;
         X509Verify.message(g_work);
         TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_ARGS, X509VerifyV.status);
     }
-    X509VerifyV.time_args.cert = NULL;
-    X509Verify.validity(NULL);
+    X509VerifyV.time_args.cert = EMBED_NULL;
+    X509Verify.validity(EMBED_NULL);
     TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_ARGS, X509VerifyV.status);
-    X509VerifyV.issuer_args.issuer = NULL;
-    X509Verify.may_sign(NULL);
+    X509VerifyV.issuer_args.issuer = EMBED_NULL;
+    X509Verify.may_sign(EMBED_NULL);
     TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_ARGS, X509VerifyV.status);
 }
 
 // The verdict on the @p sig_len octets at @p sig, in the scheme @p alg, under the key @p key.
-static protocore_x509_status judged(protocore_x509_sig_alg alg, protocore_x509_key_alg key_alg, const uint8_t *key,
-                                    embed_word key_len, const uint8_t *sig, embed_word sig_len)
+static protocore_x509_status judged(protocore_x509_sig_alg alg, protocore_x509_key_alg key_alg, const embed_u8 *key,
+                                    embed_word key_len, const embed_u8 *sig, embed_word sig_len)
 {
     const X509Cert signer = {.key = {key, key_len}, .key_alg = key_alg};
     X509VerifyV.message_args.signer = &signer;
@@ -405,8 +405,8 @@ static protocore_x509_status judged(protocore_x509_sig_alg alg, protocore_x509_k
 /** @brief One DER text of a key or of a signature, and the verdict on it. */
 typedef struct
 {
-    uint8_t len;
-    uint8_t octets[48];
+    embed_u8 len;
+    embed_u8 octets[48];
 } DerCase;
 
 // RFC 3279 sec 2.2.3: SEQUENCE { r INTEGER, s INTEGER }, and each of the two has 32 octets at most.
@@ -421,7 +421,7 @@ void test_an_ecdsa_signature_that_is_malformed_is_refused(void)
         {8u, {0x30, 0x06, 0x02, 0x01, 0x00, 0x02, 0x01, 0x01}},
         {37u, {0x30, 0x23, 0x02, 0x21, 0x01}},
     };
-    uint8_t key[IDEMIP_ECDSA_P256_PUBLIC_LEN] = {0x04};
+    embed_u8 key[IDEMIP_ECDSA_P256_PUBLIC_LEN] = {0x04};
     for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
     {
         TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_SIG_MALFORMED,
@@ -429,7 +429,7 @@ void test_an_ecdsa_signature_that_is_malformed_is_refused(void)
                                  BAD[k].octets, BAD[k].len));
     }
     // A signature of the right form, and a key that is no point of the curve
-    static const uint8_t GOOD[8] = {0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01};
+    static const embed_u8 GOOD[8] = {0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01};
     TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_BAD_SIGNATURE,
                       judged(PROTOCORE_X509_SIG_ECDSA_SHA256, PROTOCORE_X509_KEY_EC_P256, key, sizeof(key), GOOD, 8u));
     TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_KEY_MALFORMED,
@@ -452,7 +452,7 @@ void test_an_rsa_key_or_signature_that_is_malformed_is_refused(void)
         {8u, {0x30, 0x06, 0x02, 0x01, 0x07, 0x02, 0x01, 0x00}},
         {12u, {0x30, 0x0A, 0x02, 0x01, 0x07, 0x02, 0x05, 0x01, 0x00, 0x00, 0x00, 0x01}},
     };
-    static uint8_t sig[IDEMIP_RSA_LEN_MIN];
+    static embed_u8 sig[IDEMIP_RSA_LEN_MIN];
     for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
     {
         TEST_ASSERT_EQUAL(
@@ -460,13 +460,13 @@ void test_an_rsa_key_or_signature_that_is_malformed_is_refused(void)
             judged(PROTOCORE_X509_SIG_RSA_SHA256, PROTOCORE_X509_KEY_RSA, BAD[k].octets, BAD[k].len, sig, sizeof(sig)));
     }
     // A modulus that is one octet wider than the verifier takes
-    static uint8_t wide[IDEMIP_RSA_LEN_MIN + 12u];
+    static embed_u8 wide[IDEMIP_RSA_LEN_MIN + 12u];
     const embed_word modulus = IDEMIP_RSA_LEN_MIN + 1u;
     // Explicit casts take the two lengths one octet at a time
-    const uint8_t head[9] = {0x30, 0x82, (uint8_t)((modulus + 7u) >> 8), (uint8_t)(modulus + 7u),
-                             0x02, 0x82, (uint8_t)(modulus >> 8),        (uint8_t)modulus,
-                             0x01};
-    static const uint8_t EXPONENT[3] = {0x02, 0x01, 0x03};
+    const embed_u8 head[9] = {0x30, 0x82, (embed_u8)((modulus + 7u) >> 8), (embed_u8)(modulus + 7u),
+                              0x02, 0x82, (embed_u8)(modulus >> 8),        (embed_u8)modulus,
+                              0x01};
+    static const embed_u8 EXPONENT[3] = {0x02, 0x01, 0x03};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = wide, .src = head, .bytes = sizeof(head));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = wide + 8u + modulus, .src = EXPONENT, .bytes = sizeof(EXPONENT));
     TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_KEY_MALFORMED, judged(PROTOCORE_X509_SIG_RSA_SHA256, PROTOCORE_X509_KEY_RSA,
@@ -488,7 +488,7 @@ void test_an_rsa_key_or_signature_that_is_malformed_is_refused(void)
 // RFC 8410 sec 6 fixes the two lengths of Ed25519. A scheme that this build does not verify gives no other verdict.
 void test_a_key_of_another_length_or_scheme_is_refused(void)
 {
-    static const uint8_t OCTETS[64] = {1u};
+    static const embed_u8 OCTETS[64] = {1u};
     TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_KEY_MALFORMED,
                       judged(PROTOCORE_X509_SIG_ED25519, PROTOCORE_X509_KEY_ED25519, OCTETS, 31u, OCTETS, 64u));
     TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_KEY_MALFORMED,

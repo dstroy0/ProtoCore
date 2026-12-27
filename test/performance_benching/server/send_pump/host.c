@@ -24,15 +24,15 @@
 
 // The current framing (mirrors response.c chunk_send_pump exactly): snprintf the size line just before the body, and
 // set the CRLF after it. `body` points CHUNK_HDR_RESERVE into a framing buffer.
-static embed_word frame_snprintf(uint8_t *framed, uint8_t *body, embed_word n)
+static embed_word frame_snprintf(embed_u8 *framed, embed_u8 *body, embed_word n)
 {
     char sz[8];
     int sn = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(sz), .cap = (embed_word)(sizeof(sz)),
-                              .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, NULL},
-                                                           {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n") - 1u), "\r\n"},
+                              .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, EMBED_NULL},
+                                                           {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n") - 1u), "\r\n"},
                                                            MMGR_END},
-                              .vals = (const mmgr_fval[]){MMGR_VHEX((uint64_t)((unsigned)n))}, .nvals = 1u));
-    uint8_t *start = body - sn;
+                              .vals = (const mmgr_fval[]){MMGR_VHEX((embed_u64)((unsigned)n))}, .nvals = 1u));
+    embed_u8 *start = body - sn;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (start), .src = (sz), .bytes = ((embed_word)sn));
     body[n] = '\r';
     body[n + 1] = '\n';
@@ -41,7 +41,7 @@ static embed_word frame_snprintf(uint8_t *framed, uint8_t *body, embed_word n)
 }
 
 // A hand-rolled hex size line: write the hex digits directly (no parse of a format string), then CRLF.
-static embed_word frame_handrolled(uint8_t *framed, uint8_t *body, embed_word n)
+static embed_word frame_handrolled(embed_u8 *framed, embed_u8 *body, embed_word n)
 {
     char tmp[6];
     int t = 0;
@@ -59,11 +59,11 @@ static embed_word frame_handrolled(uint8_t *framed, uint8_t *body, embed_word n)
         }
     }
     // Reverse the digits directly ahead of the body, then CRLF, matching the size line layout.
-    uint8_t *start = body - (t + 2);
+    embed_u8 *start = body - (t + 2);
     int len = 0;
     while (t)
     {
-        start[len++] = (uint8_t)tmp[--t];
+        start[len++] = (embed_u8)tmp[--t];
     }
     start[len++] = '\r';
     start[len++] = '\n';
@@ -77,9 +77,9 @@ int main(void)
 {
     hbench_header();
 
-    static uint8_t framed[RESERVE + CHUNK + 2];
-    uint8_t *body = framed + RESERVE;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (uint8_t)('x'), .bytes = (CHUNK));
+    static embed_u8 framed[RESERVE + CHUNK + 2];
+    embed_u8 *body = framed + RESERVE;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (embed_u8)('x'), .bytes = (CHUNK));
 
     volatile embed_word sink = 0;
     double ns = 0.0;

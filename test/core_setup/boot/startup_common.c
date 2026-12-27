@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,13 +18,13 @@
  * Declared as arrays: these are addresses the linker script places, not objects with values.
  * @{
  */
-extern uint32_t __protocore_data_load[];
-extern uint32_t __protocore_data_start[];
-extern uint32_t __protocore_data_end[];
-extern uint32_t __protocore_bss_start[];
-extern uint32_t __protocore_bss_end[];
-extern uint32_t __protocore_stack_low[];
-extern uint32_t __protocore_stack_top[];
+extern embed_u32 __protocore_data_load[];
+extern embed_u32 __protocore_data_start[];
+extern embed_u32 __protocore_data_end[];
+extern embed_u32 __protocore_bss_start[];
+extern embed_u32 __protocore_bss_end[];
+extern embed_u32 __protocore_stack_low[];
+extern embed_u32 __protocore_stack_top[];
 /** @} */
 
 extern int main(void);
@@ -53,15 +53,15 @@ void protocore_boot_start(void)
 {
     protocore_platform_early_init();
 
-    // Differencing uint32_t pointers gives words, which is what the loops count in.
+    // Differencing embed_u32 pointers gives words, which is what the loops count in.
     const protocore_boot_regions r = {
         .data_load = __protocore_data_load,
         .data_run = __protocore_data_start,
-        .data_words = (uint32_t)(__protocore_data_end - __protocore_data_start),
+        .data_words = (embed_u32)(__protocore_data_end - __protocore_data_start),
         .bss = __protocore_bss_start,
-        .bss_words = (uint32_t)(__protocore_bss_end - __protocore_bss_start),
+        .bss_words = (embed_u32)(__protocore_bss_end - __protocore_bss_start),
         .stack_low = __protocore_stack_low,
-        .stack_words = (uint32_t)(__protocore_stack_top - __protocore_stack_low),
+        .stack_words = (embed_u32)(__protocore_stack_top - __protocore_stack_low),
     };
 
     protocore_boot_init_memory(&r);

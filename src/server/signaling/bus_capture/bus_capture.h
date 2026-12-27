@@ -50,7 +50,7 @@ typedef void (*bus_capture_sink_fn)(const CanFrame *frame);
 typedef struct
 {
     const CanFrame *f;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } BusCaptureCanToSocketcanArgs;
 
@@ -59,7 +59,7 @@ typedef struct
 {
     int tx_pin;
     int rx_pin;
-    uint32_t bitrate; ///< bus bit rate (125000, 250000, 500000, or 1000000)
+    embed_u32 bitrate; ///< bus bit rate (125000, 250000, 500000, or 1000000)
     bus_capture_sink_fn sink;
 } BusCaptureBeginArgs;
 
@@ -112,18 +112,18 @@ extern BusCaptureVars BusCaptureV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const can_to_socketcan)(const uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const poll)(uint8_t *work);
-    void (*const end)(uint8_t *work);
+    void (*const can_to_socketcan)(const embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const poll)(embed_u8 *work);
+    void (*const end)(embed_u8 *work);
 } BusCaptureNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in BusCaptureV, or a region of the borrow at a fixed offset.
-void protocore_bus_capture_can_to_socketcan(const uint8_t *work);
-void protocore_bus_capture_begin(uint8_t *work);
-void protocore_bus_capture_poll(uint8_t *work);
-void protocore_bus_capture_end(uint8_t *work);
+void protocore_bus_capture_can_to_socketcan(const embed_u8 *work);
+void protocore_bus_capture_begin(embed_u8 *work);
+void protocore_bus_capture_poll(embed_u8 *work);
+void protocore_bus_capture_end(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `BusCapture.can_to_socketcan(work)` resolves to a
@@ -145,7 +145,7 @@ static const BusCaptureNs BusCapture __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_bus_capture_span(void);
+embed_u8 *protocore_bus_capture_span(void);
 
 EMBED_END_DECLS
 

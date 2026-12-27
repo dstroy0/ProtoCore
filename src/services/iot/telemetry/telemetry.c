@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -30,7 +30,7 @@ static double window_variance_of(const TelemetryWindow *w)
 }
 
 // Bind the caller's sample array to the window and empty it.
-void protocore_telemetry_window_init(const uint8_t *work)
+void protocore_telemetry_window_init(const embed_u8 *work)
 {
     (void)work;
     TelemetryWindow *w = TelemetryV.window.w;
@@ -50,7 +50,7 @@ void protocore_telemetry_window_init(const uint8_t *work)
 
 // Store the sample at head and move the sums by it, dropping the sample it overwrites once the
 // window is full.
-void protocore_telemetry_window_push(const uint8_t *work)
+void protocore_telemetry_window_push(const embed_u8 *work)
 {
     (void)work;
     TelemetryWindow *w = TelemetryV.window.w;
@@ -74,7 +74,7 @@ void protocore_telemetry_window_push(const uint8_t *work)
     w->sum += (double)sample;
     w->sum_sq += (double)sample * (double)sample;
     // Advance the write cursor and wrap it at capacity: a compare, not a divide.
-    w->head = (uint16_t)(w->head + 1);
+    w->head = (embed_u16)(w->head + 1);
     if (w->head >= w->cap)
     {
         w->head = 0;
@@ -83,7 +83,7 @@ void protocore_telemetry_window_push(const uint8_t *work)
 }
 
 // The samples the window holds.
-void protocore_telemetry_window_count(const uint8_t *work)
+void protocore_telemetry_window_count(const embed_u8 *work)
 {
     (void)work;
     const TelemetryWindow *w = TelemetryV.window.w;
@@ -98,7 +98,7 @@ void protocore_telemetry_window_count(const uint8_t *work)
 }
 
 // The sum over the count.
-void protocore_telemetry_window_mean(const uint8_t *work)
+void protocore_telemetry_window_mean(const embed_u8 *work)
 {
     (void)work;
     const TelemetryWindow *w = TelemetryV.window.w;
@@ -113,7 +113,7 @@ void protocore_telemetry_window_mean(const uint8_t *work)
 }
 
 // The mean of the squares less the square of the mean.
-void protocore_telemetry_window_variance(const uint8_t *work)
+void protocore_telemetry_window_variance(const embed_u8 *work)
 {
     (void)work;
     const TelemetryWindow *w = TelemetryV.window.w;
@@ -128,7 +128,7 @@ void protocore_telemetry_window_variance(const uint8_t *work)
 }
 
 // The square root of the variance.
-void protocore_telemetry_window_stddev(const uint8_t *work)
+void protocore_telemetry_window_stddev(const embed_u8 *work)
 {
     (void)work;
     const TelemetryWindow *w = TelemetryV.window.w;
@@ -144,7 +144,7 @@ void protocore_telemetry_window_stddev(const uint8_t *work)
 }
 
 // The smallest of the samples held.
-void protocore_telemetry_window_min(const uint8_t *work)
+void protocore_telemetry_window_min(const embed_u8 *work)
 {
     (void)work;
     const TelemetryWindow *w = TelemetryV.window.w;
@@ -155,7 +155,7 @@ void protocore_telemetry_window_min(const uint8_t *work)
         return;
     }
     float m = w->buf[0];
-    for (uint16_t i = 1; i < w->count; i++)
+    for (embed_u16 i = 1; i < w->count; i++)
     {
         if (w->buf[i] < m)
         {
@@ -167,7 +167,7 @@ void protocore_telemetry_window_min(const uint8_t *work)
 }
 
 // The largest of the samples held.
-void protocore_telemetry_window_max(const uint8_t *work)
+void protocore_telemetry_window_max(const embed_u8 *work)
 {
     (void)work;
     const TelemetryWindow *w = TelemetryV.window.w;
@@ -178,7 +178,7 @@ void protocore_telemetry_window_max(const uint8_t *work)
         return;
     }
     float m = w->buf[0];
-    for (uint16_t i = 1; i < w->count; i++)
+    for (embed_u16 i = 1; i < w->count; i++)
     {
         if (w->buf[i] > m)
         {
@@ -190,7 +190,7 @@ void protocore_telemetry_window_max(const uint8_t *work)
 }
 
 // Drop the prior sample. Thus the next update primes the tracker.
-void protocore_telemetry_rate_init(const uint8_t *work)
+void protocore_telemetry_rate_init(const embed_u8 *work)
 {
     (void)work;
     TelemetryRate *r = TelemetryV.rate.r;
@@ -207,7 +207,7 @@ void protocore_telemetry_rate_init(const uint8_t *work)
 
 // The change in value over the elapsed seconds since the previous sample. The first sample and a
 // zero elapsed time both report 0.
-void protocore_telemetry_rate_update(const uint8_t *work)
+void protocore_telemetry_rate_update(const embed_u8 *work)
 {
     (void)work;
     TelemetryRate *r = TelemetryV.rate.r;
@@ -219,7 +219,7 @@ void protocore_telemetry_rate_update(const uint8_t *work)
     }
     TelemetryV.ok = EMBED_TRUE;
     float value = TelemetryV.rate.value;
-    uint32_t now_ms = TelemetryV.rate.now_ms;
+    embed_u32 now_ms = TelemetryV.rate.now_ms;
     if (!r->primed)
     {
         r->last_value = value;
@@ -227,7 +227,7 @@ void protocore_telemetry_rate_update(const uint8_t *work)
         r->primed = EMBED_TRUE;
         return;
     }
-    uint32_t dt_ms = (now_ms - r->last_ms); // wraps correctly
+    embed_u32 dt_ms = (now_ms - r->last_ms); // wraps correctly
     if (dt_ms != 0)
     {
         TelemetryV.f32 = (value - r->last_value) * 1000.0f / (float)dt_ms;
@@ -237,7 +237,7 @@ void protocore_telemetry_rate_update(const uint8_t *work)
 }
 
 // Zero the total and drop the prior rate sample.
-void protocore_telemetry_totalizer_init(const uint8_t *work)
+void protocore_telemetry_totalizer_init(const embed_u8 *work)
 {
     (void)work;
     TelemetryTotalizer *t = TelemetryV.totalizer.t;
@@ -255,7 +255,7 @@ void protocore_telemetry_totalizer_init(const uint8_t *work)
 
 // Add the mean of the two rate endpoints multiplied by the elapsed seconds. The first sample only
 // seeds the endpoint.
-void protocore_telemetry_totalizer_add(const uint8_t *work)
+void protocore_telemetry_totalizer_add(const embed_u8 *work)
 {
     (void)work;
     TelemetryTotalizer *t = TelemetryV.totalizer.t;
@@ -267,7 +267,7 @@ void protocore_telemetry_totalizer_add(const uint8_t *work)
     }
     TelemetryV.ok = EMBED_TRUE;
     float rate = TelemetryV.totalizer.rate;
-    uint32_t now_ms = TelemetryV.totalizer.now_ms;
+    embed_u32 now_ms = TelemetryV.totalizer.now_ms;
     if (!t->primed)
     {
         t->last_rate = rate;
@@ -276,7 +276,7 @@ void protocore_telemetry_totalizer_add(const uint8_t *work)
         TelemetryV.f64 = t->total;
         return;
     }
-    uint32_t dt_ms = (now_ms - t->last_ms); // wraps correctly
+    embed_u32 dt_ms = (now_ms - t->last_ms); // wraps correctly
     double dt_s = (double)dt_ms / 1000.0;
     t->total += ((double)t->last_rate + (double)rate) * 0.5 * dt_s;
     t->last_rate = rate;
@@ -285,7 +285,7 @@ void protocore_telemetry_totalizer_add(const uint8_t *work)
 }
 
 // The running total, in rate units multiplied by seconds.
-void protocore_telemetry_totalizer_total(const uint8_t *work)
+void protocore_telemetry_totalizer_total(const embed_u8 *work)
 {
     (void)work;
     const TelemetryTotalizer *t = TelemetryV.totalizer.t;

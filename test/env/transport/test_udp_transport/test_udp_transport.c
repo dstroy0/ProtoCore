@@ -10,7 +10,7 @@
 
 #include <unity.h>
 
-static uint8_t ip_work[16]; // the borrow an entry takes; Ip never reads it
+static embed_u8 ip_work[16]; // the borrow an entry takes; Ip never reads it
 
 static const protocore_ip *addr(const char *s)
 {
@@ -27,10 +27,10 @@ static char g_last[64];
 static embed_word g_last_len = 0;
 static embed_word g_whole_len = 0; // the length of the datagram, also where g_last has a part of it
 static char g_src_ip[16];
-static uint16_t g_src_port = 0;
-static void *g_ctx_seen = NULL;
+static embed_u16 g_src_port = 0;
+static void *g_ctx_seen = EMBED_NULL;
 
-static void on_datagram(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
+static void on_datagram(const embed_u8 *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     g_calls++;
     g_ctx_seen = ctx;
@@ -45,9 +45,9 @@ static void on_datagram(const uint8_t *data, embed_word len, const struct protoc
     UdpListener.peer_addr(protocore_udp_listener_span());
 }
 
-static void inject(uint16_t port, const char *src_ip, uint16_t src_port, const uint8_t *data, embed_word len)
+static void inject(embed_u16 port, const char *src_ip, embed_u16 src_port, const embed_u8 *data, embed_word len)
 {
-    protocore_net_host_udp_deliver(port, src_ip, src_port, (void *)(embed_address)data, (uint16_t)len);
+    protocore_net_host_udp_deliver(port, src_ip, src_port, (void *)(embed_address)data, (embed_u16)len);
     UdpListener.poll(protocore_udp_listener_span());
 }
 
@@ -57,16 +57,16 @@ static embed_word sent_len(void)
     return n ? protocore_net_host_udp_at(n - 1)->len : 0;
 }
 
-static const uint8_t *sent_bytes(void)
+static const embed_u8 *sent_bytes(void)
 {
     embed_word n = protocore_net_host_udp_count();
-    return n ? protocore_net_host_udp_at(n - 1)->data : NULL;
+    return n ? protocore_net_host_udp_at(n - 1)->data : EMBED_NULL;
 }
 
 static void close_all_ports(void)
 {
-    static const uint16_t ports[] = {1111, 1900, 2222, 3333, 4000, 5000, 5353,
-                                     5683, 6000, 6100, 7000, 7001, 7002, 9999};
+    static const embed_u16 ports[] = {1111, 1900, 2222, 3333, 4000, 5000, 5353,
+                                      5683, 6000, 6100, 7000, 7001, 7002, 9999};
     for (embed_word i = 0; i < sizeof(ports) / sizeof(ports[0]); i++)
     {
         UdpListenerV.port = ports[i];
@@ -85,7 +85,7 @@ void setUp(void)
     g_last[0] = '\0';
     g_src_ip[0] = '\0';
     g_src_port = 0;
-    g_ctx_seen = NULL;
+    g_ctx_seen = EMBED_NULL;
 }
 void tearDown(void)
 {
@@ -98,7 +98,7 @@ static embed_word take_each_block(void)
 {
     embed_word count = 0u;
     s_block[count] = protocore_net_udp_new();
-    while (s_block[count] != NULL)
+    while (s_block[count] != EMBED_NULL)
     {
         count++;
         TEST_ASSERT_TRUE(count < BLOCKS_MAX);
@@ -119,26 +119,26 @@ static embed_bool client_send(const protocore_ip *dst)
 {
     UdpClientV.dst = dst;
     UdpClientV.dst_port = 99u;
-    UdpClientV.data = (const uint8_t *)"x";
+    UdpClientV.data = (const embed_u8 *)"x";
     UdpClientV.len = 1u;
     UdpClient.sendto(protocore_udp_client_span());
     return UdpClientV.ok;
 }
 
-static embed_bool listen_on(uint16_t port, protocore_udp_handler handler)
+static embed_bool listen_on(embed_u16 port, protocore_udp_handler handler)
 {
     UdpListenerV.port = port;
     UdpListenerV.bind.handler = handler;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
     return UdpListenerV.ok;
 }
 
-static embed_bool join_on(uint16_t port, const char *group)
+static embed_bool join_on(embed_u16 port, const char *group)
 {
     UdpListenerV.port = port;
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListenerV.bind.group_ip = group;
     UdpListener.listen_multicast(protocore_udp_listener_span());
     return UdpListenerV.ok;
@@ -163,7 +163,7 @@ void test_join_records_the_group()
     UdpListenerV.port = 5353;
     UdpListenerV.bind.group_ip = "224.0.0.251";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
@@ -188,7 +188,7 @@ void test_group_datagram_reaches_the_handler()
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
     const char *pkt = "\x00\x00\x84\x00mdns-announce";
-    inject(5353, "192.168.1.77", 5353, (const uint8_t *)pkt, 17);
+    inject(5353, "192.168.1.77", 5353, (const embed_u8 *)pkt, 17);
     TEST_ASSERT_EQUAL_INT(1, g_calls);
     TEST_ASSERT_EQUAL_UINT(17, (unsigned)g_last_len);
     TEST_ASSERT_EQUAL_PTR(&marker, g_ctx_seen);
@@ -201,13 +201,13 @@ void test_counts_repeated_announcements()
     UdpListenerV.port = 5353;
     UdpListenerV.bind.group_ip = "224.0.0.251";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
     for (int i = 0; i < 12; i++)
     {
-        inject(5353, "192.168.1.5", 5353, (const uint8_t *)"x", 1);
+        inject(5353, "192.168.1.5", 5353, (const embed_u8 *)"x", 1);
     }
     TEST_ASSERT_EQUAL_INT(12, g_calls);
 }
@@ -216,12 +216,12 @@ void test_counts_repeated_announcements()
 // reaches the handler. The group of Multicast DNS is ff02::fb (RFC 6762 sec 3).
 void test_an_ipv6_group_is_joined_and_its_datagram_reaches_the_handler()
 {
-    static const uint8_t group[16] = {0xFFu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0xFBu};
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    static const embed_u8 group[16] = {0xFFu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0xFBu};
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     UdpListenerV.port = 5353;
     UdpListenerV.bind.group_ip = "ff02::fb";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
     TEST_ASSERT_TRUE(UdpListenerV.ok);
     TEST_ASSERT_TRUE(host_peer_mld_reported(group));
@@ -241,21 +241,21 @@ void test_rejects_non_multicast_group()
     UdpListenerV.port = 5353;
     UdpListenerV.bind.group_ip = "192.168.1.10";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
     UdpListenerV.port = 5353;
     UdpListenerV.bind.group_ip = "223.255.255.255";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
     UdpListenerV.port = 5353;
     UdpListenerV.bind.group_ip = "240.0.0.1";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
@@ -270,7 +270,7 @@ void test_accepts_group_range_edges()
     UdpListenerV.port = 5000;
     UdpListenerV.bind.group_ip = "224.0.0.1";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
@@ -281,7 +281,7 @@ void test_accepts_group_range_edges()
     UdpListenerV.port = 1900;
     UdpListenerV.bind.group_ip = "239.255.255.250";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
@@ -294,58 +294,58 @@ void test_accepts_group_range_edges()
 void test_rejects_malformed_group()
 {
     UdpListenerV.port = 5353;
-    UdpListenerV.bind.group_ip = NULL;
+    UdpListenerV.bind.group_ip = EMBED_NULL;
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
     UdpListenerV.port = 5353;
     UdpListenerV.bind.group_ip = "";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
     UdpListenerV.port = 5353;
     UdpListenerV.bind.group_ip = "224.0.0";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
     UdpListenerV.port = 5353;
     UdpListenerV.bind.group_ip = "224.0.0.1.2";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
     UdpListenerV.port = 5353;
     UdpListenerV.bind.group_ip = "224.0.0.256";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
     UdpListenerV.port = 5353;
     UdpListenerV.bind.group_ip = "224.0.0.";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
     UdpListenerV.port = 5353;
     UdpListenerV.bind.group_ip = "224.0..1";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
     UdpListenerV.port = 5353;
     UdpListenerV.bind.group_ip = "224.0.0.abc";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
@@ -360,7 +360,7 @@ void test_leave_releases_the_slot()
     UdpListenerV.port = 5353;
     UdpListenerV.bind.group_ip = "224.0.0.251";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
@@ -381,7 +381,7 @@ void test_leave_releases_the_slot()
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
 
-    inject(5353, "192.168.1.5", 5353, (const uint8_t *)"x", 1);
+    inject(5353, "192.168.1.5", 5353, (const embed_u8 *)"x", 1);
     TEST_ASSERT_EQUAL_INT(0, g_calls);
 }
 
@@ -389,7 +389,7 @@ void test_leave_ignores_a_plain_listener()
 {
     UdpListenerV.port = 5353;
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
@@ -397,7 +397,7 @@ void test_leave_ignores_a_plain_listener()
     UdpListener.leave_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
-    inject(5353, "192.168.1.5", 5353, (const uint8_t *)"y", 1);
+    inject(5353, "192.168.1.5", 5353, (const embed_u8 *)"y", 1);
     TEST_ASSERT_EQUAL_INT(1, g_calls);
 }
 
@@ -416,12 +416,12 @@ void test_listen_rebinds_existing_port()
     UdpListener.listen(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
-    inject(5353, "10.0.0.1", 1234, (const uint8_t *)"z", 1);
+    inject(5353, "10.0.0.1", 1234, (const embed_u8 *)"z", 1);
     TEST_ASSERT_EQUAL_INT(1, g_calls);
     TEST_ASSERT_EQUAL_PTR(&marker2, g_ctx_seen);
     UdpListenerV.port = 9999;
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
@@ -431,27 +431,27 @@ void test_listen_refuses_a_third_port_when_the_pool_is_full()
 {
     UdpListenerV.port = 1111;
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
     UdpListenerV.port = 2222;
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
     UdpListenerV.port = 3333;
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
 
-    inject(1111, "10.0.0.1", 1, (const uint8_t *)"a", 1);
-    inject(2222, "10.0.0.1", 1, (const uint8_t *)"b", 1);
+    inject(1111, "10.0.0.1", 1, (const embed_u8 *)"a", 1);
+    inject(2222, "10.0.0.1", 1, (const embed_u8 *)"b", 1);
     TEST_ASSERT_EQUAL_INT(2, g_calls);
-    inject(3333, "10.0.0.1", 1, (const uint8_t *)"c", 1);
+    inject(3333, "10.0.0.1", 1, (const embed_u8 *)"c", 1);
     TEST_ASSERT_EQUAL_INT(2, g_calls);
 }
 
@@ -472,7 +472,7 @@ void test_multicast_group_too_long_for_buffer_rejected()
     UdpListenerV.port = 5353;
     UdpListenerV.bind.group_ip = group;
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
@@ -486,14 +486,14 @@ void test_multicast_join_finds_slot_past_an_unrelated_listener()
 {
     UdpListenerV.port = 4000;
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
     UdpListenerV.port = 1900;
     UdpListenerV.bind.group_ip = "239.255.255.250";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
@@ -508,14 +508,14 @@ void test_multicast_rejoin_scans_past_a_freed_lower_slot()
     UdpListenerV.port = 5353;
     UdpListenerV.bind.group_ip = "224.0.0.251";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
     UdpListenerV.port = 1900;
     UdpListenerV.bind.group_ip = "239.255.255.250";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
@@ -526,7 +526,7 @@ void test_multicast_rejoin_scans_past_a_freed_lower_slot()
     UdpListenerV.port = 1900;
     UdpListenerV.bind.group_ip = "239.255.255.250";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
@@ -539,8 +539,8 @@ void test_multicast_rejoin_scans_past_a_freed_lower_slot()
 void test_peer_addr_rejects_null_peer()
 {
     char ip[16];
-    uint16_t port = 0;
-    UdpListenerV.peer_args.peer = NULL;
+    embed_u16 port = 0;
+    UdpListenerV.peer_args.peer = EMBED_NULL;
     UdpListenerV.peer_args.ip_out = ip;
     UdpListenerV.peer_args.ip_cap = sizeof(ip);
     UdpListenerV.peer_args.port_out = &port;
@@ -558,19 +558,19 @@ void test_peer_addr_copies_and_tolerates_null_outparams()
     UdpListener.listen(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
-    inject(6000, "203.0.113.9", 4242, (const uint8_t *)"q", 1);
+    inject(6000, "203.0.113.9", 4242, (const embed_u8 *)"q", 1);
     TEST_ASSERT_EQUAL_STRING("203.0.113.9", g_src_ip);
     TEST_ASSERT_EQUAL_UINT16(4242, g_src_port);
 }
 
-static void reply_handler(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
+static void reply_handler(const embed_u8 *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     (void)data;
     (void)len;
     (void)ctx;
     g_calls++;
     UdpListenerV.peer_args.peer = peer;
-    UdpListenerV.send_args.data = (const uint8_t *)"reply";
+    UdpListenerV.send_args.data = (const embed_u8 *)"reply";
     UdpListenerV.send_args.len = 5;
     UdpListener.reply(protocore_udp_listener_span());
 }
@@ -579,11 +579,11 @@ void test_send_paths_are_captured()
 {
     UdpListenerV.port = 5683;
     UdpListenerV.bind.handler = reply_handler;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
-    inject(5683, "192.168.1.30", 5683, (const uint8_t *)"q", 1);
+    inject(5683, "192.168.1.30", 5683, (const embed_u8 *)"q", 1);
     TEST_ASSERT_EQUAL_INT(1, g_calls);
     TEST_ASSERT_EQUAL_UINT(5, (unsigned)sent_len());
     TEST_ASSERT_EQUAL_INT(
@@ -594,7 +594,7 @@ void test_send_paths_are_captured()
     protocore_net_host_udp_reset();
     UdpClientV.dst = addr("192.168.1.10");
     UdpClientV.dst_port = 514;
-    UdpClientV.data = (const uint8_t *)"syslog!";
+    UdpClientV.data = (const embed_u8 *)"syslog!";
     UdpClientV.len = 7;
     UdpClient.sendto(protocore_udp_client_span());
 
@@ -606,7 +606,7 @@ void test_send_paths_are_captured()
     UdpListenerV.port = 5683;
     UdpListenerV.send_args.dst = addr("192.168.1.20");
     UdpListenerV.send_args.dst_port = 5683;
-    UdpListenerV.send_args.data = (const uint8_t *)"notify";
+    UdpListenerV.send_args.data = (const embed_u8 *)"notify";
     UdpListenerV.send_args.len = 6;
     UdpListener.sendto(protocore_udp_listener_span());
 
@@ -620,7 +620,7 @@ void test_a_refused_send_reports_the_refusal()
 {
     UdpListenerV.port = 5683;
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
@@ -629,7 +629,7 @@ void test_a_refused_send_reports_the_refusal()
     UdpListenerV.port = 5683;
     UdpListenerV.send_args.dst = addr("192.168.1.20");
     UdpListenerV.send_args.dst_port = 5683;
-    UdpListenerV.send_args.data = (const uint8_t *)"x";
+    UdpListenerV.send_args.data = (const embed_u8 *)"x";
     UdpListenerV.send_args.len = 1;
     UdpListener.sendto(protocore_udp_listener_span());
 
@@ -640,7 +640,7 @@ void test_a_refused_send_reports_the_refusal()
     UdpListenerV.port = 5683;
     UdpListenerV.send_args.dst = addr("192.168.1.20");
     UdpListenerV.send_args.dst_port = 5683;
-    UdpListenerV.send_args.data = (const uint8_t *)"y";
+    UdpListenerV.send_args.data = (const embed_u8 *)"y";
     UdpListenerV.send_args.len = 1;
     UdpListener.sendto(protocore_udp_listener_span());
 
@@ -653,14 +653,14 @@ void test_send_rejects_null_zero_and_oversized_payload()
 {
     UdpListenerV.port = 6100;
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
     UdpListenerV.port = 6100;
     UdpListenerV.send_args.dst = addr("192.168.1.20");
     UdpListenerV.send_args.dst_port = 6100;
-    UdpListenerV.send_args.data = NULL;
+    UdpListenerV.send_args.data = EMBED_NULL;
     UdpListenerV.send_args.len = 5;
     UdpListener.sendto(protocore_udp_listener_span());
 
@@ -668,12 +668,12 @@ void test_send_rejects_null_zero_and_oversized_payload()
     UdpListenerV.port = 6100;
     UdpListenerV.send_args.dst = addr("192.168.1.20");
     UdpListenerV.send_args.dst_port = 6100;
-    UdpListenerV.send_args.data = (const uint8_t *)"x";
+    UdpListenerV.send_args.data = (const embed_u8 *)"x";
     UdpListenerV.send_args.len = 0;
     UdpListener.sendto(protocore_udp_listener_span());
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
-    static uint8_t big[3000] = {0};
+    static embed_u8 big[3000] = {0};
     UdpListenerV.port = 6100;
     UdpListenerV.send_args.dst = addr("192.168.1.20");
     UdpListenerV.send_args.dst_port = 6100;
@@ -682,8 +682,8 @@ void test_send_rejects_null_zero_and_oversized_payload()
     UdpListener.sendto(protocore_udp_listener_span());
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
-    UdpListenerV.peer_args.peer = NULL;
-    UdpListenerV.send_args.data = (const uint8_t *)"x";
+    UdpListenerV.peer_args.peer = EMBED_NULL;
+    UdpListenerV.send_args.data = (const embed_u8 *)"x";
     UdpListenerV.send_args.len = 1;
     UdpListener.reply(protocore_udp_listener_span());
 
@@ -694,26 +694,26 @@ void test_send_rejects_null_zero_and_oversized_payload()
 void test_inject_skips_a_listener_with_no_handler()
 {
     UdpListenerV.port = 7000;
-    UdpListenerV.bind.handler = NULL;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler = EMBED_NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
-    inject(7000, "10.0.0.1", 1, (const uint8_t *)"x", 1);
+    inject(7000, "10.0.0.1", 1, (const embed_u8 *)"x", 1);
     TEST_ASSERT_EQUAL_INT(0, g_calls);
 }
 
 // The text of an IPv6 source that fits the buffer of the caller is the source (RFC 5952 sec 4).
 void test_an_ipv6_source_address_is_its_text()
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     UdpListenerV.port = 7001;
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
-    inject(7001, "2001:db8::1", 1, (const uint8_t *)"x", 1);
+    inject(7001, "2001:db8::1", 1, (const embed_u8 *)"x", 1);
     TEST_ASSERT_EQUAL_INT(1, g_calls);
     TEST_ASSERT_EQUAL_STRING("2001:db8::1", g_src_ip);
 }
@@ -722,14 +722,14 @@ void test_an_ipv6_source_address_is_its_text()
 // the text is empty. The buffer here is 16 octets, and the text of this source is 17 characters.
 void test_a_source_longer_than_the_buffer_carries_no_address()
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     UdpListenerV.port = 7001;
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
-    inject(7001, "2001:db8::1:2:3:4", 1, (const uint8_t *)"x", 1);
+    inject(7001, "2001:db8::1:2:3:4", 1, (const embed_u8 *)"x", 1);
     TEST_ASSERT_EQUAL_INT(1, g_calls);
     TEST_ASSERT_EQUAL_STRING("", g_src_ip);
 }
@@ -739,14 +739,14 @@ void test_multicast_lookup_skips_a_different_multicast_group()
     UdpListenerV.port = 5353;
     UdpListenerV.bind.group_ip = "224.0.0.251";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
     UdpListenerV.port = 1900;
     UdpListenerV.bind.group_ip = "239.255.255.250";
     UdpListenerV.bind.handler = on_datagram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
@@ -772,11 +772,11 @@ static char g_edge_ip[16];
 static embed_bool g_edge_had_ip_out = EMBED_FALSE;
 static embed_bool g_edge_had_port_out = EMBED_FALSE;
 
-static void on_datagram_edge_cases(const uint8_t *, embed_word, const struct protocore_udp_peer *peer, void *)
+static void on_datagram_edge_cases(const embed_u8 *, embed_word, const struct protocore_udp_peer *peer, void *)
 {
-    uint16_t port_tmp = 0;
+    embed_u16 port_tmp = 0;
     UdpListenerV.peer_args.peer = peer;
-    UdpListenerV.peer_args.ip_out = NULL;
+    UdpListenerV.peer_args.ip_out = EMBED_NULL;
     UdpListenerV.peer_args.ip_cap = sizeof(g_edge_ip);
     UdpListenerV.peer_args.port_out = &port_tmp;
     UdpListener.peer_addr(protocore_udp_listener_span());
@@ -805,7 +805,7 @@ static void on_datagram_edge_cases(const uint8_t *, embed_word, const struct pro
     UdpListenerV.peer_args.peer = peer;
     UdpListenerV.peer_args.ip_out = g_edge_ip;
     UdpListenerV.peer_args.ip_cap = sizeof(g_edge_ip);
-    UdpListenerV.peer_args.port_out = NULL;
+    UdpListenerV.peer_args.port_out = EMBED_NULL;
     UdpListener.peer_addr(protocore_udp_listener_span());
     g_edge_had_port_out = UdpListenerV.ok;
 }
@@ -816,11 +816,11 @@ void test_peer_addr_refuses_a_buffer_it_cannot_fill_and_allows_a_null_port_out()
     g_edge_had_port_out = EMBED_FALSE;
     UdpListenerV.port = 7002;
     UdpListenerV.bind.handler = on_datagram_edge_cases;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
-    inject(7002, "198.51.100.5", 9, (const uint8_t *)"e", 1);
+    inject(7002, "198.51.100.5", 9, (const embed_u8 *)"e", 1);
     TEST_ASSERT_FALSE(g_edge_had_ip_out);
     TEST_ASSERT_TRUE(g_edge_had_port_out);
     TEST_ASSERT_EQUAL_STRING("198.51.100.5", g_edge_ip);
@@ -829,7 +829,7 @@ void test_peer_addr_refuses_a_buffer_it_cannot_fill_and_allows_a_null_port_out()
 // A handler gets a whole datagram. One octet more than the buffer of the port is a drop, and the port still works.
 void test_a_datagram_longer_than_the_buffer_is_dropped()
 {
-    static uint8_t data[PROTOCORE_UDP_RX_BUF_SIZE + 1];
+    static embed_u8 data[PROTOCORE_UDP_RX_BUF_SIZE + 1];
     TEST_ASSERT_TRUE(listen_on(4000, on_datagram));
     inject(4000, "10.0.0.1", 1, data, sizeof(data));
     TEST_ASSERT_EQUAL_INT(0, g_calls);
@@ -841,12 +841,12 @@ void test_a_datagram_longer_than_the_buffer_is_dropped()
 // A port that no poll drains keeps the datagrams that fit its ring, and drops each later one.
 void test_a_full_ring_drops_the_datagram()
 {
-    static uint8_t data[PROTOCORE_UDP_RX_BUF_SIZE];
+    static embed_u8 data[PROTOCORE_UDP_RX_BUF_SIZE];
     const int more = (int)(PROTOCORE_UDP_RX_RING / sizeof(data)) + 1;
     TEST_ASSERT_TRUE(listen_on(4000, on_datagram));
     for (int i = 0; i < more; i++)
     {
-        (void)protocore_net_host_udp_deliver(4000, "10.0.0.1", 1, data, (uint16_t)sizeof(data));
+        (void)protocore_net_host_udp_deliver(4000, "10.0.0.1", 1, data, (embed_u16)sizeof(data));
     }
     UdpListener.poll(protocore_udp_listener_span());
     TEST_ASSERT_TRUE(g_calls > 0 && g_calls < more);
@@ -881,7 +881,7 @@ void test_a_join_with_a_full_pool_is_refused()
 void test_a_join_that_the_stack_refuses_takes_no_port()
 {
     protocore_net_ip group = *addr("239.9.9.0");
-    uint8_t joined = 0u;
+    embed_u8 joined = 0u;
     group.bytes[3] = joined;
     while (protocore_net_igmp_join(PROTOCORE_NET_ADDR_ANY4_P, &group) == PROTOCORE_NET_OK)
     {
@@ -890,7 +890,7 @@ void test_a_join_that_the_stack_refuses_takes_no_port()
         group.bytes[3] = joined;
     }
     TEST_ASSERT_FALSE(join_on(5353, "239.7.7.7"));
-    for (uint8_t i = 0u; i < joined; i++)
+    for (embed_u8 i = 0u; i < joined; i++)
     {
         group.bytes[3] = i;
         (void)protocore_net_igmp_leave(PROTOCORE_NET_ADDR_ANY4_P, &group);
@@ -902,7 +902,7 @@ void test_a_join_that_the_stack_refuses_takes_no_port()
 void test_an_ipv6_join_that_the_stack_refuses_takes_no_port()
 {
     protocore_net_ip group = *addr("ff02::9:0");
-    uint8_t joined = 0u;
+    embed_u8 joined = 0u;
     while (protocore_net_mld6_join(PROTOCORE_NET_ADDR_ANY, &group) == PROTOCORE_NET_OK)
     {
         joined++;
@@ -910,7 +910,7 @@ void test_an_ipv6_join_that_the_stack_refuses_takes_no_port()
         group.bytes[15] = joined;
     }
     TEST_ASSERT_FALSE(join_on(5353, "ff02::7:7"));
-    for (uint8_t i = 0u; i < joined; i++)
+    for (embed_u8 i = 0u; i < joined; i++)
     {
         group.bytes[15] = i;
         (void)protocore_net_mld6_leave(PROTOCORE_NET_ADDR_ANY, &group);
@@ -920,13 +920,13 @@ void test_an_ipv6_join_that_the_stack_refuses_takes_no_port()
 static embed_bool g_replied;
 
 // Closes the port of the datagram, and then answers the peer of it.
-static void close_then_reply(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
+static void close_then_reply(const embed_u8 *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     on_datagram(data, len, peer, ctx);
     UdpListenerV.port = 6000;
     UdpListener.close(protocore_udp_listener_span());
     UdpListenerV.peer_args.peer = peer;
-    UdpListenerV.send_args.data = (const uint8_t *)"x";
+    UdpListenerV.send_args.data = (const embed_u8 *)"x";
     UdpListenerV.send_args.len = 1u;
     UdpListener.reply(protocore_udp_listener_span());
     g_replied = UdpListenerV.ok;
@@ -937,14 +937,14 @@ void test_an_answer_from_a_closed_port_is_refused()
 {
     TEST_ASSERT_TRUE(listen_on(6000, close_then_reply));
     g_replied = EMBED_TRUE;
-    inject(6000, "192.168.1.20", 1, (const uint8_t *)"x", 1);
+    inject(6000, "192.168.1.20", 1, (const embed_u8 *)"x", 1);
     TEST_ASSERT_EQUAL_INT(1, g_calls);
     TEST_ASSERT_FALSE(g_replied);
     TEST_ASSERT_EQUAL_size_t(0, protocore_net_host_udp_count());
 }
 
 // Polls again from inside the handler.
-static void poll_again(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
+static void poll_again(const embed_u8 *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     on_datagram(data, len, peer, ctx);
     if (g_calls == 1)
@@ -970,7 +970,7 @@ static embed_bool listener_send(const protocore_ip *dst)
     UdpListenerV.port = 6100;
     UdpListenerV.send_args.dst = dst;
     UdpListenerV.send_args.dst_port = 99u;
-    UdpListenerV.send_args.data = (const uint8_t *)"x";
+    UdpListenerV.send_args.data = (const embed_u8 *)"x";
     UdpListenerV.send_args.len = 1u;
     UdpListener.sendto(protocore_udp_listener_span());
     return UdpListenerV.ok;
@@ -984,7 +984,7 @@ void test_a_send_that_cannot_go_is_refused()
     protocore_ip strange = *addr("192.168.1.20");
     strange.family = 99;
     TEST_ASSERT_TRUE(listen_on(6100, on_datagram));
-    const protocore_ip *const BAD[] = {NULL, &none, &strange};
+    const protocore_ip *const BAD[] = {EMBED_NULL, &none, &strange};
     for (embed_word i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE(listener_send(BAD[i]));
@@ -1006,10 +1006,10 @@ void test_a_send_that_cannot_go_is_refused()
     }
     TEST_ASSERT_TRUE(listener_send(dst));
     TEST_ASSERT_TRUE(client_send(dst));
-    UdpClientV.data = NULL;
+    UdpClientV.data = EMBED_NULL;
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_FALSE(UdpClientV.ok);
-    UdpClientV.data = (const uint8_t *)"x";
+    UdpClientV.data = (const embed_u8 *)"x";
     UdpClientV.len = 0u;
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_FALSE(UdpClientV.ok);

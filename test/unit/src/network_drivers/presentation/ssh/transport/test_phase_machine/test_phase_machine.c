@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The file transport/phase_machine.c: the order of the RFC 4253 messages. It is the only location that decides what a
@@ -12,7 +12,7 @@
 
 #include <unity.h>
 
-static uint8_t phase_machine_work[16]; // the borrow an entry takes; PhaseMachine never reads it
+static embed_u8 phase_machine_work[16]; // the borrow an entry takes; PhaseMachine never reads it
 
 void setUp(void)
 {
@@ -405,14 +405,14 @@ void test_sec7_1_a_kexinit_that_was_a_reply_is_not_answered(void)
     TEST_ASSERT_FALSE(PhaseMachineV.ok);
 }
 
-static embed_bool window_is_open(uint8_t i)
+static embed_bool window_is_open(embed_u8 i)
 {
     PhaseMachineV.window_open_args.i = i;
     PhaseMachine.window_open(phase_machine_work);
     return PhaseMachineV.ok;
 }
 
-static embed_bool rekey_is_waiting(uint8_t i)
+static embed_bool rekey_is_waiting(embed_u8 i)
 {
     PhaseMachineV.rekey_waits_args.i = i;
     PhaseMachine.rekey_waits(phase_machine_work);
@@ -517,7 +517,7 @@ void test_reset_resumes_a_first_exchange_at_the_service_request(void)
 // Every query answers false for a connection index outside the pool, and does not read past the pool.
 void test_slot_past_the_pool_admits_nothing(void)
 {
-    const uint8_t bad = MAX_SSH_CONNS;
+    const embed_u8 bad = MAX_SSH_CONNS;
     PhaseMachineV.admits_ident_args.i = bad;
     PhaseMachine.admits_ident(phase_machine_work);
     TEST_ASSERT_FALSE(PhaseMachineV.ok);
@@ -558,7 +558,7 @@ void test_slot_past_the_pool_admits_nothing(void)
 void test_advancing_a_bad_slot_is_inert(void)
 {
     run_to_open();
-    const uint8_t bad = MAX_SSH_CONNS;
+    const embed_u8 bad = MAX_SSH_CONNS;
     PhaseMachineV.reset_args.i = bad;
     PhaseMachine.reset(phase_machine_work);
     PhaseMachineV.ident_done_args.i = bad;

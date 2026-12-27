@@ -22,7 +22,7 @@ typedef struct
 {
     char ns[PROTOCORE_CONFIG_KEY_MAX];
     char key[PROTOCORE_CONFIG_KEY_MAX];
-    uint8_t val[PROTOCORE_CONFIG_VAL_MAX];
+    embed_u8 val[PROTOCORE_CONFIG_VAL_MAX];
     embed_word len;
     embed_bool used;
 } HostNvsEntry;
@@ -58,7 +58,7 @@ static HostNvsEntry *find(HostNvsCtx *c, const char *ns, const char *key)
             return &c->tbl[i];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static HostNvsEntry *find_or_alloc(HostNvsCtx *c, const char *ns, const char *key)
@@ -83,7 +83,7 @@ static HostNvsEntry *find_or_alloc(HostNvsCtx *c, const char *ns, const char *ke
             return &c->tbl[i];
         }
     }
-    return NULL; // table full
+    return EMBED_NULL; // table full
 }
 
 static embed_bool store(const char *ns, const char *key, const void *data, embed_word len)
@@ -106,14 +106,14 @@ static HostNvsEntry *lookup(const char *ns, const char *key)
 {
     if (!name_ok(ns) || !name_ok(key))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return find(&s_nvs, ns, key);
 }
 
 embed_bool protocore_nvs_has(const char *ns, const char *key)
 {
-    return lookup(ns, key) != NULL;
+    return lookup(ns, key) != EMBED_NULL;
 }
 
 embed_word protocore_nvs_get_blob(const char *ns, const char *key, void *out, embed_word cap)
@@ -175,19 +175,19 @@ embed_bool protocore_nvs_put_str(const char *ns, const char *key, const char *va
 // The object, not a byte layout: this table never leaves the process. Thus the two halves below only
 // have to agree with each other. The device backend stores through NVS's own u32 and shares no
 // representation with this one either.
-uint32_t protocore_nvs_get_u32(const char *ns, const char *key, uint32_t def)
+embed_u32 protocore_nvs_get_u32(const char *ns, const char *key, embed_u32 def)
 {
     const HostNvsEntry *e = lookup(ns, key);
-    if (!e || e->len != sizeof(uint32_t))
+    if (!e || e->len != sizeof(embed_u32))
     {
         return def;
     }
-    uint32_t v = 0;
+    embed_u32 v = 0;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&v), .src = (e->val), .bytes = (sizeof(v)));
     return v;
 }
 
-embed_bool protocore_nvs_put_u32(const char *ns, const char *key, uint32_t val)
+embed_bool protocore_nvs_put_u32(const char *ns, const char *key, embed_u32 val)
 {
     return store(ns, key, &val, sizeof(val));
 }

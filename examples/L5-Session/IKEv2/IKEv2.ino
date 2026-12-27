@@ -31,7 +31,7 @@
 #include "network_drivers/transport/udp/udp.h"
 #include "services/security/ikev2/ikev2/ikev2.h"
 
-static uint8_t ike_work[16]; // the borrow an entry takes; neither Ike's codecs nor Ip read it
+static embed_u8 ike_work[16]; // the borrow an entry takes; neither Ike's codecs nor Ip read it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -39,16 +39,16 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 static const char *GATEWAY_IP = ""; // e.g. "192.168.1.1"; leave "" to only build + self-parse
 static protocore_ip g_gateway;                   // GATEWAY_IP, parsed once in setup()
 
-static uint8_t msg[512];
+static embed_u8 msg[512];
 
 // Build an IKE_SA_INIT initiator message: header + SA (AES-256-CBC / SHA2-256 PRF+INTEG / MODP2048) +
 // KE + Nonce. The KE data and nonce are placeholders (the DH math is a later tier).
-static embed_word build_sa_init(uint8_t *buf, embed_word cap)
+static embed_word build_sa_init(embed_u8 *buf, embed_word cap)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&IkeV.hdr), .bytes = (sizeof(IkeV.hdr)), .val = (uint8_t)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&IkeV.hdr), .bytes = (sizeof(IkeV.hdr)), .val = (embed_u8)(0));
     for (int i = 0; i < 8; i++)
     {
-        IkeV.hdr.init_spi[i] = (uint8_t)(0xA0 + i); // a fixed demo SPI (a real one is random)
+        IkeV.hdr.init_spi[i] = (embed_u8)(0xA0 + i); // a fixed demo SPI (a real one is random)
     }
     IkeV.hdr.next_payload = IKE_PL_SA;
     IkeV.hdr.version = PROTOCORE_IKE_VERSION;
@@ -80,11 +80,11 @@ static embed_word build_sa_init(uint8_t *buf, embed_word cap)
     off += IkeV.n;
 
     // placeholder DH public value + nonce (a real client fills these from the crypto tier)
-    uint8_t ke_data[32], nonce[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ke_data), .bytes = (sizeof(ke_data)), .val = (uint8_t)(0xAB));
+    embed_u8 ke_data[32], nonce[16];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ke_data), .bytes = (sizeof(ke_data)), .val = (embed_u8)(0xAB));
     for (embed_word i = 0; i < sizeof(nonce); i++)
     {
-        nonce[i] = (uint8_t)(0x5A ^ i);
+        nonce[i] = (embed_u8)(0x5A ^ i);
     }
     IkeV.out.buf = buf + off;
     IkeV.out.cap = cap - off;
@@ -104,12 +104,12 @@ static embed_word build_sa_init(uint8_t *buf, embed_word cap)
 
     IkeV.out.buf = buf;
     IkeV.out.cap = cap;
-    IkeV.msg.length = (uint32_t)off;
+    IkeV.msg.length = (embed_u32)off;
     Ike.set_length(ike_work);
     return off;
 }
 
-static void hexdump(const uint8_t *buf, embed_word len)
+static void hexdump(const embed_u8 *buf, embed_word len)
 {
     for (embed_word i = 0; i < len; i++)
     {
@@ -123,7 +123,7 @@ static void hexdump(const uint8_t *buf, embed_word len)
 }
 
 // Parse a whole IKEv2 message and print its header + each payload in the chain.
-static void parse_and_print(const uint8_t *buf, embed_word len, const char *what)
+static void parse_and_print(const embed_u8 *buf, embed_word len, const char *what)
 {
     IkeV.wire.msg = buf;
     IkeV.wire.len = len;
@@ -185,7 +185,7 @@ static void parse_and_print(const uint8_t *buf, embed_word len, const char *what
 }
 
 // UDP receive callback (stack task): the gateway's reply to our IKE_SA_INIT.
-static void on_ike_reply(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
+static void on_ike_reply(const embed_u8 *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     (void)peer;
     (void)ctx;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the sleep scheduler (server/sleep_sched): SleepSched.next
@@ -9,10 +9,10 @@
 #include "device_bench.h"
 #include "server/core/sleep_sched/sleep_sched.h"
 
-static uint8_t sleep_sched_work[16]; // the borrow an entry takes; SleepSched never reads it
+static embed_u8 sleep_sched_work[16]; // the borrow an entry takes; SleepSched never reads it
 
 /** @brief The next light-sleep window at @p now given @p last_active_ms, under @p cfg. */
-static uint32_t sleep_next(uint32_t now, uint32_t last_active_ms, const protocore_sleep_cfg *cfg)
+static embed_u32 sleep_next(embed_u32 now, embed_u32 last_active_ms, const protocore_sleep_cfg *cfg)
 {
     SleepSchedV.ask.now = now;
     SleepSchedV.ask.last_active_ms = last_active_ms;
@@ -28,8 +28,8 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("sleep_sched");
-        volatile uint32_t sink = 0;
-        uint32_t now = 100000;
+        volatile embed_u32 sink = 0;
+        embed_u32 now = 100000;
         // Sweep the idle streak so the ramp/clamp branches are all exercised.
         DBENCH_OP("SleepSched.next", 200000, {
             sink += sleep_next(now, now - (sink & 0xFFFF), &cfg);

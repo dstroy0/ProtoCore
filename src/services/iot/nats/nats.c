@@ -51,7 +51,7 @@ typedef struct
 } Buf;
 
 // Append n octets.
-static void put_bytes(Buf *b, const uint8_t *d, embed_word n)
+static void put_bytes(Buf *b, const embed_u8 *d, embed_word n)
 {
     // pos never passes cap. A sum with the length can wrap, and the difference cannot.
     if (!b->ok || n > b->cap - b->pos)
@@ -70,7 +70,7 @@ static void put_bytes(Buf *b, const uint8_t *d, embed_word n)
 static void put_str(Buf *b, const char *s)
 {
     const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = b->cap + 1);
-    put_bytes(b, (const uint8_t *)s, n);
+    put_bytes(b, (const embed_u8 *)s, n);
 }
 
 // Append a text of the caller that must have none of the octets in `banned`. An octet that ends the line puts a second
@@ -83,15 +83,15 @@ static void put_field(Buf *b, const char *s, const char *banned)
         b->ok = EMBED_FALSE;
         return;
     }
-    put_bytes(b, (const uint8_t *)s, n);
+    put_bytes(b, (const embed_u8 *)s, n);
 }
 
 // Append a count as decimal digits, most significant first. The digits come lowest first. Thus the call counts them,
 // and then fills their place in the output from its end.
-static void put_uint(Buf *b, uint64_t v)
+static void put_uint(Buf *b, embed_u64 v)
 {
     embed_word digits = 1u;
-    for (uint64_t rest = v / 10u; rest != 0u; rest /= 10u)
+    for (embed_u64 rest = v / 10u; rest != 0u; rest /= 10u)
     {
         digits++;
     }
@@ -100,11 +100,11 @@ static void put_uint(Buf *b, uint64_t v)
         b->ok = EMBED_FALSE;
         return;
     }
-    uint64_t rest = v;
+    embed_u64 rest = v;
     for (embed_word at = b->pos + digits; at > b->pos; at--)
     {
         // Explicit cast narrows one decimal digit, which is 9 at most
-        b->p[at - 1u] = (uint8_t)('0' + (rest % 10u));
+        b->p[at - 1u] = (embed_u8)('0' + (rest % 10u));
         rest /= 10u;
     }
     b->pos += digits;
@@ -112,7 +112,7 @@ static void put_uint(Buf *b, uint64_t v)
 
 // Report the octets that the cursor wrote, and put a NUL behind them when there is room. A stopped cursor
 // reports 0 octets and a false outcome.
-static void finish(const uint8_t *work, Buf *b)
+static void finish(const embed_u8 *work, Buf *b)
 {
     (void)work;
     if (!b->ok)
@@ -130,7 +130,7 @@ static void finish(const uint8_t *work, Buf *b)
 }
 
 // CONNECT {"option_name":option_value,...}
-void protocore_nats_connect(const uint8_t *work)
+void protocore_nats_connect(const embed_u8 *work)
 {
     NatsV.n = 0;
     NatsV.ok = EMBED_FALSE;
@@ -146,7 +146,7 @@ void protocore_nats_connect(const uint8_t *work)
 }
 
 // PUB <subject> [reply-to] <#bytes>CRLF[payload]CRLF
-void protocore_nats_pub(const uint8_t *work)
+void protocore_nats_pub(const embed_u8 *work)
 {
     NatsV.n = 0;
     NatsV.ok = EMBED_FALSE;
@@ -172,7 +172,7 @@ void protocore_nats_pub(const uint8_t *work)
 
 // HPUB <subject> [reply-to] <#header bytes> <#total bytes>CRLF[headers][payload]CRLF. The header section
 // ends in its own CR LF CR LF. The count of #total bytes has the header section and the payload.
-void protocore_nats_hpub(const uint8_t *work)
+void protocore_nats_hpub(const embed_u8 *work)
 {
     NatsV.n = 0;
     NatsV.ok = EMBED_FALSE;
@@ -194,14 +194,14 @@ void protocore_nats_hpub(const uint8_t *work)
     put_str(&b, " ");
     put_uint(&b, NatsV.headers.bytes + NatsV.publish.payload_len);
     put_str(&b, NATS_CRLF);
-    put_bytes(&b, (const uint8_t *)NatsV.headers.block, NatsV.headers.bytes);
+    put_bytes(&b, (const embed_u8 *)NatsV.headers.block, NatsV.headers.bytes);
     put_bytes(&b, NatsV.publish.payload, NatsV.publish.payload_len);
     put_str(&b, NATS_CRLF);
     finish(work, &b);
 }
 
 // SUB <subject> [queue group] <sid>
-void protocore_nats_sub(const uint8_t *work)
+void protocore_nats_sub(const embed_u8 *work)
 {
     NatsV.n = 0;
     NatsV.ok = EMBED_FALSE;
@@ -224,7 +224,7 @@ void protocore_nats_sub(const uint8_t *work)
 }
 
 // UNSUB <sid> [max_msgs]
-void protocore_nats_unsub(const uint8_t *work)
+void protocore_nats_unsub(const embed_u8 *work)
 {
     NatsV.n = 0;
     NatsV.ok = EMBED_FALSE;
@@ -245,7 +245,7 @@ void protocore_nats_unsub(const uint8_t *work)
 }
 
 // PING
-void protocore_nats_ping(const uint8_t *work)
+void protocore_nats_ping(const embed_u8 *work)
 {
     NatsV.n = 0;
     NatsV.ok = EMBED_FALSE;
@@ -259,7 +259,7 @@ void protocore_nats_ping(const uint8_t *work)
 }
 
 // PONG
-void protocore_nats_pong(const uint8_t *work)
+void protocore_nats_pong(const embed_u8 *work)
 {
     NatsV.n = 0;
     NatsV.ok = EMBED_FALSE;
@@ -341,7 +341,7 @@ static embed_bool ends_at(const char *buf, embed_word at)
 }
 
 // Decode the operation at the head of in.buf into msg, and report the octets it occupies.
-void protocore_nats_parse(const uint8_t *work)
+void protocore_nats_parse(const embed_u8 *work)
 {
     (void)work;
     NatsV.ok = EMBED_FALSE;
@@ -356,24 +356,24 @@ void protocore_nats_parse(const uint8_t *work)
     }
     const char *const crlf = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = buf, .cap = len, .other = NATS_CRLF,
                                         .other_cap = sizeof(NATS_CRLF), .other_len = NATS_CRLF_LEN);
-    if (crlf == NULL)
+    if (crlf == EMBED_NULL)
     {
         return; // control line not fully buffered
     }
     const embed_word line_len = (embed_word)(crlf - buf); // crlf is at buf or past it
     const embed_word after_line = line_len + NATS_CRLF_LEN;
 
-    out->subject = NULL;
-    out->sid = NULL;
-    out->reply_to = NULL;
-    out->arg = NULL;
+    out->subject = EMBED_NULL;
+    out->sid = EMBED_NULL;
+    out->reply_to = EMBED_NULL;
+    out->arg = EMBED_NULL;
     out->subject_len = 0;
     out->sid_len = 0;
     out->reply_to_len = 0;
     out->arg_len = 0;
-    out->payload = NULL;
+    out->payload = EMBED_NULL;
     out->payload_len = 0;
-    out->headers = NULL;
+    out->headers = EMBED_NULL;
     out->header_bytes = 0;
 
     if (verb_is(buf, line_len, "PING", 4u))
@@ -443,7 +443,7 @@ void protocore_nats_parse(const uint8_t *work)
             out->reply_to = tok[2];
             out->reply_to_len = tlen[2];
         }
-        out->payload = (const uint8_t *)(buf + after_line);
+        out->payload = (const embed_u8 *)(buf + after_line);
         out->payload_len = size;
         NatsV.consumed = after_line + size + NATS_CRLF_LEN;
         NatsV.ok = EMBED_TRUE;
@@ -491,7 +491,7 @@ void protocore_nats_parse(const uint8_t *work)
         }
         out->headers = buf + after_line;
         out->header_bytes = hdr_len;
-        out->payload = (const uint8_t *)(buf + after_line + hdr_len);
+        out->payload = (const embed_u8 *)(buf + after_line + hdr_len);
         out->payload_len = total_size - hdr_len;
         NatsV.consumed = after_line + total_size + NATS_CRLF_LEN;
         NatsV.ok = EMBED_TRUE;

@@ -17,7 +17,7 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     protocore_ip network; // network address (family V4/V6; PROTOCORE_NONE marks unused).
-    uint8_t prefix_len;   // CIDR prefix length: 0..32 for v4, 0..128 for v6.
+    embed_u8 prefix_len;  // CIDR prefix length: 0..32 for v4, 0..128 for v6.
 } protocore_forwarded_trust_rule;
 
 // The CIDR rule table and its count (empty = trust no forwarded header). Only what is not
@@ -26,7 +26,7 @@ typedef struct
 typedef struct
 {
     protocore_forwarded_trust_rule rules[PROTOCORE_TRUSTED_PROXY_MAX];
-    uint8_t count;
+    embed_u8 count;
 } protocore_forwarded_trust_ctx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -49,7 +49,7 @@ EMBED_STATIC_ASSERT(FORWARDED_TRUST_OFF_CTX % _Alignof(protocore_forwarded_trust
 // The region, at its offset in the caller's borrow.
 #define FORWARDED_TRUST_CTX(w)                                                                                         \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const protocore_forwarded_trust_ctx *)(const void *)((w) + FORWARDED_TRUST_OFF_CTX),         \
+        const embed_u8 *: (const protocore_forwarded_trust_ctx *)(const void *)((w) + FORWARDED_TRUST_OFF_CTX),        \
         default: (protocore_forwarded_trust_ctx *)(void *)((w) + FORWARDED_TRUST_OFF_CTX))
 
 // Read @p text as an address into @p out.
@@ -62,7 +62,7 @@ static embed_bool ip_parse(const char *text, protocore_ip *out)
 }
 
 // Whether @p addr falls inside @p net at @p prefix_len bits.
-static embed_bool ip_in_prefix(const protocore_ip *addr, const protocore_ip *net, uint8_t prefix_len)
+static embed_bool ip_in_prefix(const protocore_ip *addr, const protocore_ip *net, embed_u8 prefix_len)
 {
     IpV.args.ip = addr;
     IpV.args.b = net;
@@ -85,7 +85,7 @@ static embed_bool ip_none(const protocore_ip *ip)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_FORWARDED_TRUST_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_FORWARDED_TRUST_BORROW persistent bytes
 } ForwardedTrustOwnCtx;
 static ForwardedTrustOwnCtx s_own;
 
@@ -94,28 +94,28 @@ PROTOCORE_POOL_STORAGE(forwarded_trust_span_cells, PROTOCORE_CELLBLOCK_BYTES(PRO
 LocusCarcerum(forwarded_trust_span_site, MMGR_MAXIMUM_SECURITY(forwarded_trust_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_forwarded_trust_span(void)
+embed_u8 *protocore_forwarded_trust_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist_from(&forwarded_trust_span_site.forwarded_trust_span_cells,
-                                                              PROTOCORE_FORWARDED_TRUST_BORROW);
+        s_own.span = (embed_u8 *)protocore_secure_persist_from(&forwarded_trust_span_site.forwarded_trust_span_cells,
+                                                               PROTOCORE_FORWARDED_TRUST_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_forwarded_trust_reset(uint8_t *work)
+void protocore_forwarded_trust_reset(embed_u8 *work)
 {
     (void)work;
 
     FORWARDED_TRUST_CTX(work)->count = 0;
 }
 
-void protocore_forwarded_trust_add(uint8_t *work)
+void protocore_forwarded_trust_add(embed_u8 *work)
 {
     (void)work;
     const protocore_ip *network = ForwardedTrustV.add_args.network;
-    uint8_t prefix_len = ForwardedTrustV.add_args.prefix_len;
+    embed_u8 prefix_len = ForwardedTrustV.add_args.prefix_len;
 
     if (!network)
     {
@@ -131,7 +131,7 @@ void protocore_forwarded_trust_add(uint8_t *work)
     {
         bits = 128;
     }
-    if (bits < 0 || prefix_len > (uint8_t)bits)
+    if (bits < 0 || prefix_len > (embed_u8)bits)
     {
         ForwardedTrustV.ok = EMBED_FALSE;
         return; // reject a malformed family or an over-long prefix
@@ -148,7 +148,7 @@ void protocore_forwarded_trust_add(uint8_t *work)
     return;
 }
 
-void protocore_forwarded_trust_add_cidr(uint8_t *work)
+void protocore_forwarded_trust_add_cidr(embed_u8 *work)
 {
     (void)work;
     const char *cidr = ForwardedTrustV.add_cidr_args.cidr;
@@ -194,8 +194,8 @@ void protocore_forwarded_trust_add_cidr(uint8_t *work)
         return;
     }
 
-    uint8_t width = (net.family == PROTOCORE_IP_V4) ? 32 : 128;
-    uint8_t prefix = width; // bare address -> host route
+    embed_u8 width = (net.family == PROTOCORE_IP_V4) ? 32 : 128;
+    embed_u8 prefix = width; // bare address -> host route
     if (slash)
     {
         // The prefix is one or more decimal digits with no other byte, and its value is at most the width.
@@ -214,17 +214,17 @@ void protocore_forwarded_trust_add_cidr(uint8_t *work)
             ForwardedTrustV.ok = EMBED_FALSE;
             return; // out of range for the family
         }
-        prefix = (uint8_t)value; // Explicit cast: value is at most 128 here
+        prefix = (embed_u8)value; // Explicit cast: value is at most 128 here
     }
 
     ForwardedTrustV.add_args.network = &net;
     ForwardedTrustV.add_args.prefix_len = prefix;
     protocore_forwarded_trust_add(work);
-    ForwardedTrustV.add_args.network = NULL;
+    ForwardedTrustV.add_args.network = EMBED_NULL;
     return;
 }
 
-void protocore_forwarded_trust_contains(uint8_t *work)
+void protocore_forwarded_trust_contains(embed_u8 *work)
 {
     (void)work;
     const protocore_ip *peer = ForwardedTrustV.contains_args.peer;
@@ -234,7 +234,7 @@ void protocore_forwarded_trust_contains(uint8_t *work)
         ForwardedTrustV.ok = EMBED_FALSE;
         return;
     }
-    for (uint8_t i = 0; i < FORWARDED_TRUST_CTX(work)->count; i++)
+    for (embed_u8 i = 0; i < FORWARDED_TRUST_CTX(work)->count; i++)
     {
         if (ip_in_prefix(peer, &FORWARDED_TRUST_CTX(work)->rules[i].network,
                          FORWARDED_TRUST_CTX(work)->rules[i].prefix_len))
@@ -247,7 +247,7 @@ void protocore_forwarded_trust_contains(uint8_t *work)
     return;
 }
 
-void protocore_forwarded_trust_effective_ip(uint8_t *work)
+void protocore_forwarded_trust_effective_ip(embed_u8 *work)
 {
     (void)work;
     const protocore_ip *peer = ForwardedTrustV.effective_ip_args.peer;

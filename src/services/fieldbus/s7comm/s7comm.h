@@ -84,66 +84,66 @@ EMBED_BEGIN_DECLS
 /** @brief One Read Var item (an S7-ANY pointer). */
 typedef struct
 {
-    uint8_t area;           ///< S7_AREA_*
-    uint16_t db_number;     ///< DB number (0 for non-DB areas)
-    uint32_t byte_address;  ///< starting byte address
-    uint8_t transport_size; ///< S7_TS_* (element type)
-    uint16_t count;         ///< number of elements
+    embed_u8 area;           ///< S7_AREA_*
+    embed_u16 db_number;     ///< DB number (0 for non-DB areas)
+    embed_u32 byte_address;  ///< starting byte address
+    embed_u8 transport_size; ///< S7_TS_* (element type)
+    embed_u16 count;         ///< number of elements
 } S7ReadItem;
 
 /** @brief One Write Var item: an S7-ANY pointer (as for a read) plus the value bytes to write. */
 typedef struct
 {
-    uint8_t area;                ///< S7_AREA_*
-    uint16_t db_number;          ///< DB number (0 for non-DB areas)
-    uint32_t byte_address;       ///< starting byte address
-    uint8_t transport_size;      ///< S7_TS_* (parameter-spec element type)
-    uint16_t count;              ///< number of elements (parameter spec)
-    uint8_t data_transport_size; ///< S7_DTS_* (data item; sets the bit/byte length rule)
-    const uint8_t *data;         ///< value bytes to write
-    uint16_t data_len;           ///< value length in BYTES
+    embed_u8 area;                ///< S7_AREA_*
+    embed_u16 db_number;          ///< DB number (0 for non-DB areas)
+    embed_u32 byte_address;       ///< starting byte address
+    embed_u8 transport_size;      ///< S7_TS_* (parameter-spec element type)
+    embed_u16 count;              ///< number of elements (parameter spec)
+    embed_u8 data_transport_size; ///< S7_DTS_* (data item; sets the bit/byte length rule)
+    const embed_u8 *data;         ///< value bytes to write
+    embed_u16 data_len;           ///< value length in BYTES
 } S7WriteItem;
 
 /** @brief A parsed S7comm header. @ref param / @ref data point INTO the source buffer. */
 typedef struct
 {
-    uint8_t rosctr;
-    uint16_t pdu_ref;
-    uint16_t param_len;
-    uint16_t data_len;
-    uint8_t error_class;   ///< Ack / Ack_Data only
-    uint8_t error_code;    ///< Ack / Ack_Data only
+    embed_u8 rosctr;
+    embed_u16 pdu_ref;
+    embed_u16 param_len;
+    embed_u16 data_len;
+    embed_u8 error_class;  ///< Ack / Ack_Data only
+    embed_u8 error_code;   ///< Ack / Ack_Data only
     embed_word header_len; ///< 10 or 12
-    const uint8_t *param;
-    const uint8_t *data;
+    const embed_u8 *param;
+    const embed_u8 *data;
 } S7Header;
 
 /** @brief One Read Var response data item. @ref data points INTO the source buffer. */
 typedef struct
 {
-    uint8_t return_code;    ///< S7_RET_OK on success
-    uint8_t transport_size; ///< S7_DTS_*
-    const uint8_t *data;    ///< value bytes
-    embed_word data_len;    ///< value length in BYTES (the bit length is converted)
+    embed_u8 return_code;    ///< S7_RET_OK on success
+    embed_u8 transport_size; ///< S7_DTS_*
+    const embed_u8 *data;    ///< value bytes
+    embed_word data_len;     ///< value length in BYTES (the bit length is converted)
 } S7DataItem;
 
 /** @brief What build_setup takes: buf, cap, pdu_ref, max_amq_calling, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint16_t pdu_ref;
-    uint16_t max_amq_calling;
-    uint16_t max_amq_called;
-    uint16_t pdu_size;
+    embed_u16 pdu_ref;
+    embed_u16 max_amq_calling;
+    embed_u16 max_amq_called;
+    embed_u16 pdu_size;
 } S7commBuildSetupArgs;
 
 /** @brief What build_read_request takes: buf, cap, pdu_ref, items, n. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint16_t pdu_ref;
+    embed_u16 pdu_ref;
     const S7ReadItem *items;
     embed_word n;
 } S7commBuildReadRequestArgs;
@@ -151,9 +151,9 @@ typedef struct
 /** @brief What build_write_request takes: buf, cap, pdu_ref, items, n. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint16_t pdu_ref;
+    embed_u16 pdu_ref;
     const S7WriteItem *items;
     embed_word n;
 } S7commBuildWriteRequestArgs;
@@ -161,7 +161,7 @@ typedef struct
 /** @brief What parse_header takes: buf, len, out. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     S7Header *out;
 } S7commParseHeaderArgs;
@@ -169,7 +169,7 @@ typedef struct
 /** @brief What read_next_item takes: data, data_len, offset, out. */
 typedef struct
 {
-    const uint8_t *data; ///< the S7Header data pointer; data_len its data_len
+    const embed_u8 *data; ///< the S7Header data pointer; data_len its data_len
     embed_word data_len;
     embed_word *offset; ///< in/out cursor, start at 0; advanced past the item (and its even-pad)
     S7DataItem *out;
@@ -238,20 +238,20 @@ extern S7commVars S7commV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_setup)(const uint8_t *work);
-    void (*const build_read_request)(const uint8_t *work);
-    void (*const build_write_request)(const uint8_t *work);
-    void (*const parse_header)(const uint8_t *work);
-    void (*const read_next_item)(const uint8_t *work);
+    void (*const build_setup)(const embed_u8 *work);
+    void (*const build_read_request)(const embed_u8 *work);
+    void (*const build_write_request)(const embed_u8 *work);
+    void (*const parse_header)(const embed_u8 *work);
+    void (*const read_next_item)(const embed_u8 *work);
 } S7commNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in S7commV, or a region of the borrow at a fixed offset.
-void protocore_s7comm_build_setup(const uint8_t *work);
-void protocore_s7comm_build_read_request(const uint8_t *work);
-void protocore_s7comm_build_write_request(const uint8_t *work);
-void protocore_s7comm_parse_header(const uint8_t *work);
-void protocore_s7comm_read_next_item(const uint8_t *work);
+void protocore_s7comm_build_setup(const embed_u8 *work);
+void protocore_s7comm_build_read_request(const embed_u8 *work);
+void protocore_s7comm_build_write_request(const embed_u8 *work);
+void protocore_s7comm_parse_header(const embed_u8 *work);
+void protocore_s7comm_read_next_item(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `S7comm.build_setup(work)` resolves to a named

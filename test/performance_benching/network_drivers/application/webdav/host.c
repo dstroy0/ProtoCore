@@ -21,7 +21,7 @@
 
 #include "host_bench.h"
 
-static uint8_t webdav_work[16]; // the borrow an entry takes; Webdav never reads it
+static embed_u8 webdav_work[16]; // the borrow an entry takes; Webdav never reads it
 
 int main(void)
 {

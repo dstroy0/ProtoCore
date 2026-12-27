@@ -19,9 +19,9 @@
 
 #include "host_bench.h"
 
-static uint8_t nts_work[16]; // the borrow an entry takes; Nts never reads it
+static embed_u8 nts_work[16]; // the borrow an entry takes; Nts never reads it
 
-static void ke_count_cb(embed_bool critical, uint16_t type, const uint8_t *body, embed_word body_len, void *arg)
+static void ke_count_cb(embed_bool critical, embed_u16 type, const embed_u8 *body, embed_word body_len, void *arg)
 {
     (void)critical;
     (void)type;
@@ -32,18 +32,18 @@ static void ke_count_cb(embed_bool critical, uint16_t type, const uint8_t *body,
 
 int main(void)
 {
-    uint8_t out[512];
+    embed_u8 out[512];
 
     // A realistic NTS-KE server response: next-protocol NTPv4, the AES-SIV-CMAC-256 AEAD, one 32-byte cookie, and the
     // end-of-message record. The client parses this stream on every key establishment.
-    uint8_t resp[512];
+    embed_u8 resp[512];
     embed_word rl = 0;
-    const uint8_t next_proto[2] = {0x00, NTS_NEXT_PROTO_NTPV4};
-    const uint8_t aead[2] = {0x00, (uint8_t)NTS_AEAD_AES_SIV_CMAC_256};
-    uint8_t cookie[32];
+    const embed_u8 next_proto[2] = {0x00, NTS_NEXT_PROTO_NTPV4};
+    const embed_u8 aead[2] = {0x00, (embed_u8)NTS_AEAD_AES_SIV_CMAC_256};
+    embed_u8 cookie[32];
     for (int i = 0; i < 32; i++)
     {
-        cookie[i] = (uint8_t)(i * 7 + 3);
+        cookie[i] = (embed_u8)(i * 7 + 3);
     }
     NtsV.ke_record_args.critical = EMBED_TRUE;
     NtsV.ke_record_args.type = NTS_KE_NEXT_PROTOCOL;
@@ -71,17 +71,17 @@ int main(void)
     rl += NtsV.n;
     NtsV.ke_record_args.critical = EMBED_TRUE;
     NtsV.ke_record_args.type = NTS_KE_END_OF_MESSAGE;
-    NtsV.ke_record_args.body = NULL;
+    NtsV.ke_record_args.body = EMBED_NULL;
     NtsV.ke_record_args.body_len = 0;
     NtsV.ke_record_args.out = resp + rl;
     NtsV.ke_record_args.cap = sizeof(resp) - rl;
     Nts.ke_record(nts_work);
     rl += NtsV.n;
 
-    uint8_t nonce[16];
+    embed_u8 nonce[16];
     for (int i = 0; i < 16; i++)
     {
-        nonce[i] = (uint8_t)(i * 11 + 1);
+        nonce[i] = (embed_u8)(i * 11 + 1);
     }
 
     hbench_header();

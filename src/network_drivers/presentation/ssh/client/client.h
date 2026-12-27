@@ -26,15 +26,15 @@ EMBED_ENUM_BYTE(protocore_ssh_client_state,
 /** @brief How to reach the SSH server, who to log in as, and what to forward back. */
 typedef struct
 {
-    uint32_t ipv4;            ///< the IPv4 address of the SSH server, in host order. The caller resolves a name first.
-    uint16_t port;            ///< the SSH port of the server (0 => 22).
-    const char *user;         ///< SSH username on the server.
-    const uint8_t *auth_seed; ///< 32-byte ssh-ed25519 private seed that the device authenticates with.
-    const uint8_t *host_pin;  ///< 32-byte SHA-256 of the host-key blob (K_S). The handshake stops on a mismatch.
-    const char *bind_addr;    ///< address where the server binds the forward ("" / null => "" = all, "localhost", ...).
-    uint16_t bind_port;  ///< remote port of the server listener (tcpip-forward). Its connections come back through the
-                         ///< forward.
-    uint16_t local_port; ///< local TCP port of the bridge of a forwarded connection (e.g. 80).
+    embed_u32 ipv4;            ///< the IPv4 address of the SSH server, in host order. The caller resolves a name first.
+    embed_u16 port;            ///< the SSH port of the server (0 => 22).
+    const char *user;          ///< SSH username on the server.
+    const embed_u8 *auth_seed; ///< 32-byte ssh-ed25519 private seed that the device authenticates with.
+    const embed_u8 *host_pin;  ///< 32-byte SHA-256 of the host-key blob (K_S). The handshake stops on a mismatch.
+    const char *bind_addr; ///< address where the server binds the forward ("" / null => "" = all, "localhost", ...).
+    embed_u16 bind_port;  ///< remote port of the server listener (tcpip-forward). Its connections come back through the
+                          ///< forward.
+    embed_u16 local_port; ///< local TCP port of the bridge of a forwarded connection (e.g. 80).
 } protocore_ssh_client_cfg;
 
 /**
@@ -70,8 +70,8 @@ typedef struct
 /** @brief The message bytes one send frames as a binary packet. */
 typedef struct
 {
-    const uint8_t *payload; ///< the message bytes a send carries
-    embed_word len;         ///< how many
+    const embed_u8 *payload; ///< the message bytes a send carries
+    embed_word len;          ///< how many
 } SshClientMsgArgs;
 
 typedef struct
@@ -81,15 +81,15 @@ typedef struct
     SshClientMsgArgs msg; ///< the message bytes a send carries
 
     embed_bool ok;                       ///< a call's true/false outcome
-    uint8_t *work;                       ///< the crypto scratch a lookup reports
+    embed_u8 *work;                      ///< the crypto scratch a lookup reports
     protocore_ssh_client_state state_of; ///< the phase a lookup reports
 
-    void (*const send)(const uint8_t *work);
-    void (*const crypto_work)(const uint8_t *work);
-    void (*const state)(const uint8_t *work);
-    void (*const begin)(const uint8_t *work);
-    void (*const poll)(const uint8_t *work);
-    void (*const end)(const uint8_t *work);
+    void (*const send)(const embed_u8 *work);
+    void (*const crypto_work)(const embed_u8 *work);
+    void (*const state)(const embed_u8 *work);
+    void (*const begin)(const embed_u8 *work);
+    void (*const poll)(const embed_u8 *work);
+    void (*const end)(const embed_u8 *work);
 } SshClientNs;
 
 /** @brief The one instance, defined in client.c. */
@@ -104,7 +104,7 @@ extern SshClientNs SshClient;
  *
  * @return the span.
  */
-uint8_t *protocore_ssh_client_span(void);
+embed_u8 *protocore_ssh_client_span(void);
 
 #endif // PROTOCORE_ENABLE_SSH_CLIENT
 

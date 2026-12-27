@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_RCWL0516_H
@@ -68,27 +68,27 @@ Thus nothing here aliases it. This module alone sets the layout of those bytes, 
 /** @brief Debounced, hold-extended state of one active-high presence pin. Pure: it decides. */
 typedef struct
 {
-    uint32_t debounce_ms;  ///< a level must hold this long before it is believed.
-    uint32_t hold_ms;      ///< presence persists this long past the last believed-HIGH sample.
-    uint32_t raw_since_ms; ///< when the raw pin level last changed.
-    uint32_t last_high_ms; ///< when the believed level was last HIGH.
-    uint8_t raw;           ///< last raw pin level as sampled (0/1).
-    uint8_t stable;        ///< believed level, after debouncing (0/1).
-    uint8_t present;       ///< presence output (0/1) - @ref stable, extended by @ref hold_ms.
-    uint8_t changed;       ///< set when @ref present flipped; cleared by @ref protocore_rcwl0516_presence_take_event.
+    embed_u32 debounce_ms;  ///< a level must hold this long before it is believed.
+    embed_u32 hold_ms;      ///< presence persists this long past the last believed-HIGH sample.
+    embed_u32 raw_since_ms; ///< when the raw pin level last changed.
+    embed_u32 last_high_ms; ///< when the believed level was last HIGH.
+    embed_u8 raw;           ///< last raw pin level as sampled (0/1).
+    embed_u8 stable;        ///< believed level, after debouncing (0/1).
+    embed_u8 present;       ///< presence output (0/1) - @ref stable, extended by @ref hold_ms.
+    embed_u8 changed;       ///< set when @ref present flipped; cleared by @ref protocore_rcwl0516_presence_take_event.
 } PresenceCore;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*presence_init)(const uint8_t *, PresenceCore *, uint32_t, uint32_t, uint32_t);
-    embed_bool (*presence_update)(const uint8_t *, PresenceCore *, embed_bool, uint32_t);
-    embed_bool (*presence_get)(const uint8_t *, const PresenceCore *);
-    embed_bool (*presence_take_event)(const uint8_t *, PresenceCore *);
-    void (*core_init)(const uint8_t *, PresenceCore *, uint32_t);
-    embed_bool (*begin)(uint8_t *, int);
-    embed_bool (*poll)(uint8_t *);
-    embed_bool (*present)(uint8_t *);
+    void (*presence_init)(const embed_u8 *, PresenceCore *, embed_u32, embed_u32, embed_u32);
+    embed_bool (*presence_update)(const embed_u8 *, PresenceCore *, embed_bool, embed_u32);
+    embed_bool (*presence_get)(const embed_u8 *, const PresenceCore *);
+    embed_bool (*presence_take_event)(const embed_u8 *, PresenceCore *);
+    void (*core_init)(const embed_u8 *, PresenceCore *, embed_u32);
+    embed_bool (*begin)(embed_u8 *, int);
+    embed_bool (*poll)(embed_u8 *);
+    embed_bool (*present)(embed_u8 *);
 } Rcwl0516Ns;
 PROTOCORE_NS_LAYOUT(Rcwl0516Ns, presence_init, presence_update, presence_get, presence_take_event, core_init, begin,
                     poll, present);
@@ -101,8 +101,8 @@ PROTOCORE_NS_LAYOUT(Rcwl0516Ns, presence_init, presence_update, presence_get, pr
  * @param hold_ms 0 disables the hold (presence follows the debounced level exactly)
  * @param now Now
  */
-void protocore_rcwl0516_presence_init(const uint8_t *work, PresenceCore *c, uint32_t debounce_ms, uint32_t hold_ms,
-                                      uint32_t now);
+void protocore_rcwl0516_presence_init(const embed_u8 *work, PresenceCore *c, embed_u32 debounce_ms, embed_u32 hold_ms,
+                                      embed_u32 now);
 /**
  * @brief Feed one sample of the presence pin. Call it as often as .
  * @param work PROTOCORE_RCWL0516_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -111,46 +111,47 @@ void protocore_rcwl0516_presence_init(const uint8_t *work, PresenceCore *c, uint
  * @param now Now
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_rcwl0516_presence_update(const uint8_t *work, PresenceCore *c, embed_bool pin_high, uint32_t now);
+embed_bool protocore_rcwl0516_presence_update(const embed_u8 *work, PresenceCore *c, embed_bool pin_high,
+                                              embed_u32 now);
 /**
  * @brief Current presence, without sampling.
  * @param work PROTOCORE_RCWL0516_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param c C
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_rcwl0516_presence_get(const uint8_t *work, const PresenceCore *c);
+embed_bool protocore_rcwl0516_presence_get(const embed_u8 *work, const PresenceCore *c);
 /**
  * @brief Consume the presence-changed event.
  * @param work PROTOCORE_RCWL0516_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param c C
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_rcwl0516_presence_take_event(const uint8_t *work, PresenceCore *c);
+embed_bool protocore_rcwl0516_presence_take_event(const embed_u8 *work, PresenceCore *c);
 /**
  * @brief Initialize c with the RCWL-0516 defaults .
  * @param work PROTOCORE_RCWL0516_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param c C
  * @param now Now
  */
-void protocore_rcwl0516_core_init(const uint8_t *work, PresenceCore *c, uint32_t now);
+void protocore_rcwl0516_core_init(const embed_u8 *work, PresenceCore *c, embed_u32 now);
 /**
  * @brief Make @p out_pin an input, and start the presence core.
  * @param work PROTOCORE_RCWL0516_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out_pin the pin of the OUT line of the module
  * @return EMBED_TRUE on success. A negative pin gives false and changes nothing.
  */
-embed_bool protocore_rcwl0516_begin(uint8_t *work, int out_pin);
+embed_bool protocore_rcwl0516_begin(embed_u8 *work, int out_pin);
 /**
  * @brief Read the pin and the clock, and update the presence.
  * @param work PROTOCORE_RCWL0516_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return EMBED_TRUE when this sample starts or ends a presence. Before begin() it is false.
  */
-embed_bool protocore_rcwl0516_poll(uint8_t *work);
+embed_bool protocore_rcwl0516_poll(embed_u8 *work);
 /**
  * @brief Latest debounced, hold-extended presence.
  * @param work PROTOCORE_RCWL0516_BORROW bytes the caller took. The call does not keep it after it returns.
  */
-embed_bool protocore_rcwl0516_present(uint8_t *work);
+embed_bool protocore_rcwl0516_present(embed_u8 *work);
 
 /**
  * @brief The PROTOCORE_RCWL0516_BORROW bytes this module's state lives in.
@@ -161,7 +162,7 @@ embed_bool protocore_rcwl0516_present(uint8_t *work);
  *
  * @return the span.
  */
-uint8_t *protocore_rcwl0516_span(void);
+embed_u8 *protocore_rcwl0516_span(void);
 
 /** @brief Module namespace. */
 PROTOCORE_NS Rcwl0516Ns Rcwl0516 PROTOCORE_UNUSED = {.presence_init = protocore_rcwl0516_presence_init,

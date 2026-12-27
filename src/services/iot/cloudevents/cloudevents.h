@@ -77,14 +77,14 @@ typedef struct
     const char *id;              ///< REQUIRED `id`: non-empty, unique within the producer's scope
     const char *source;          ///< REQUIRED `source`: non-empty URI-reference naming the producer context
     const char *type;            ///< REQUIRED `type`: non-empty, reverse-DNS prefixed by convention
-    const char *subject;         ///< OPTIONAL `subject`: non-empty when present; NULL or "" omits it
-    const char *datacontenttype; ///< OPTIONAL `datacontenttype`: an RFC 2046 media type; NULL or "" omits it
+    const char *subject;         ///< OPTIONAL `subject`: non-empty when present; EMBED_NULL or "" omits it
+    const char *datacontenttype; ///< OPTIONAL `datacontenttype`: an RFC 2046 media type; EMBED_NULL or "" omits it
 } CloudEventAttrArgs;
 
 /**
  * @brief The payload, in the two shapes a JSON serializer takes it in (JSON Event Format 1.0.2 sec 3.1.1).
  *
- * At most one is read, @c json first. Both NULL is an event with no `data` (CloudEvents 1.0.2
+ * At most one is read, @c json first. Both EMBED_NULL is an event with no `data` (CloudEvents 1.0.2
  * section "Event Data": OPTIONAL).
  */
 typedef struct
@@ -163,14 +163,14 @@ extern CloudEventsVars CloudEventsV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_structured)(const uint8_t *work);
-    void (*const read_binary)(const uint8_t *work);
+    void (*const build_structured)(const embed_u8 *work);
+    void (*const read_binary)(const embed_u8 *work);
 } CloudEventsNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in CloudEventsV, or a region of the borrow at a fixed offset.
-void protocore_cloud_events_build_structured(const uint8_t *work);
-void protocore_cloud_events_read_binary(const uint8_t *work);
+void protocore_cloud_events_build_structured(const embed_u8 *work);
+void protocore_cloud_events_read_binary(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `CloudEvents.build_structured(work)` resolves to a

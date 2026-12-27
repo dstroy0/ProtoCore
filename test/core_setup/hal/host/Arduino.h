@@ -22,13 +22,13 @@
 #endif
 #endif
 
-PROTOCORE_HOST_SHARED uint32_t g_protocore_mock_millis = 0;
+PROTOCORE_HOST_SHARED embed_u32 g_protocore_mock_millis = 0;
 
-static inline uint32_t millis(void)
+static inline embed_u32 millis(void)
 {
     return g_protocore_mock_millis;
 }
-static inline void set_millis(uint32_t v)
+static inline void set_millis(embed_u32 v)
 {
     g_protocore_mock_millis = v;
 }
@@ -42,11 +42,11 @@ static inline void set_millis(uint32_t v)
 // lets the SSH crypto unit tests run the protocol logic on the host, and a run that fails repeats exactly. Never use
 // the native build output as a real SSH server.
 // ---------------------------------------------------------------------------
-PROTOCORE_HOST_SHARED uint32_t g_protocore_mock_random = 0x9E3779B9u;
+PROTOCORE_HOST_SHARED embed_u32 g_protocore_mock_random = 0x9E3779B9u;
 
-static inline uint32_t esp_random(void)
+static inline embed_u32 esp_random(void)
 {
-    uint32_t x = g_protocore_mock_random;
+    embed_u32 x = g_protocore_mock_random;
     x ^= x << 13;
     x ^= x >> 17;
     x ^= x << 5;
@@ -56,10 +56,10 @@ static inline uint32_t esp_random(void)
 
 static inline void esp_fill_random(void *buf, embed_word len)
 {
-    uint8_t *p = (uint8_t *)buf;
+    embed_u8 *p = (embed_u8 *)buf;
     for (embed_word i = 0; i < len; i += 4)
     {
-        uint32_t r = esp_random();
+        embed_u32 r = esp_random();
         embed_word n = (i + 4 <= len) ? 4 : (len - i);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = p + i, .src = &r, .bytes = n);
     }

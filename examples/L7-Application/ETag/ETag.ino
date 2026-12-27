@@ -58,7 +58,7 @@ void setup()
     FileServingV.serve_static_args.file_sys = protocore_mnt_fs(&LittleFS);
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

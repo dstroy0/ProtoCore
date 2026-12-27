@@ -108,7 +108,7 @@ static const char *SSID     = "YOUR_SSID";        // your WiFi name
 static const char *PASSWORD = "YOUR_PASSWORD";    // your WiFi password
 
 static const char *MAIL_SERVER = "192.168.1.50";  // the IP from Part 1, step 6
-static const uint16_t MAIL_PORT = 25;             // leave as 25
+static const embed_u16 MAIL_PORT = 25;             // leave as 25
 static const char *MAIL_FROM = "esp32@rpi5.local";     // any address; who it is "from"
 static const char *MAIL_TO   = "pi@raspberrypi.local"; // your mailbox from step 6
 ```

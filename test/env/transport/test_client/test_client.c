@@ -15,7 +15,7 @@
 
 // Moves the virtual clock and takes the reading the library compares against: Clock.ms is a stamp
 // Clock.millis leaves behind, not a read of the source.
-static void advance_ms(uint32_t by)
+static void advance_ms(embed_u32 by)
 {
     set_millis(millis() + by);
     Clock.millis(Clock.internal);
@@ -31,9 +31,9 @@ void tearDown()
 {
 }
 
-// The block of the stack for the connection that the client dialed to @p port of the peer, or NULL. The pump lets
+// The block of the stack for the connection that the client dialed to @p port of the peer, or EMBED_NULL. The pump lets
 // the handshake finish first.
-static protocore_pcb *dialed(uint16_t port)
+static protocore_pcb *dialed(embed_u16 port)
 {
     host_peer_pump();
     return host_peer_stack_pcb(host_peer_conn_to(port));
@@ -101,7 +101,7 @@ void test_the_dial_opens_a_literal_in_one_call()
 // resolver ends the query.
 void test_the_dial_takes_no_slot_until_a_name_resolves()
 {
-    DialV.dial.host = NULL;
+    DialV.dial.host = EMBED_NULL;
     Dial.open(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_FAILED, DialV.state);
     TEST_ASSERT_TRUE(DialV.i32 < 0);
@@ -178,7 +178,7 @@ void test_send_reaches_the_wire()
     TcpClient.send(protocore_tcp_client_span());
     TEST_ASSERT_TRUE(TcpClientV.ok);
     embed_word n = 0;
-    const uint8_t *sent = protocore_net_host_sent(&n);
+    const embed_u8 *sent = protocore_net_host_sent(&n);
     TEST_ASSERT_EQUAL_size_t(16, n);
     TEST_ASSERT_EQUAL_INT(
         0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ("GET / HTTP/1.1\r\n"), .other = (sent), .bytes = (16))));
@@ -189,7 +189,7 @@ void test_send_reaches_the_wire()
     TcpClient.send(protocore_tcp_client_span());
     TEST_ASSERT_FALSE(TcpClientV.ok);
     TcpClientV.cid = cid;
-    TcpClientV.io.data = NULL;
+    TcpClientV.io.data = EMBED_NULL;
     TcpClientV.io.len = 4;
     TcpClient.send(protocore_tcp_client_span());
     TEST_ASSERT_FALSE(TcpClientV.ok);
@@ -215,12 +215,12 @@ void test_received_bytes_buffer_and_drain()
     protocore_pcb *p = dialed(80);
     TEST_ASSERT_NOT_NULL(p);
     char body[] = "HTTP/1.1 200 OK";
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_host_deliver(p, body, (uint16_t)(sizeof(body) - 1)));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_host_deliver(p, body, (embed_u16)(sizeof(body) - 1)));
     TcpClientV.cid = cid;
     TcpClient.available(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_size_t(sizeof(body) - 1, TcpClientV.n);
 
-    uint8_t buf[32];
+    embed_u8 buf[32];
     TcpClientV.cid = cid;
     TcpClientV.io.buf = buf;
     TcpClientV.io.cap = sizeof(buf);
@@ -276,14 +276,14 @@ void test_guards_reject_ids_outside_the_pool()
     TcpClientV.cid = -1;
     TcpClient.available(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_size_t(0, TcpClientV.n);
-    uint8_t buf[8];
+    embed_u8 buf[8];
     TcpClientV.cid = -1;
     TcpClientV.io.buf = buf;
     TcpClientV.io.cap = sizeof(buf);
     TcpClient.read(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_size_t(0, TcpClientV.n);
     TcpClientV.cid = 0;
-    TcpClientV.io.buf = NULL;
+    TcpClientV.io.buf = EMBED_NULL;
     TcpClientV.io.cap = 0;
     TcpClient.read(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_size_t(0, TcpClientV.n);
@@ -299,7 +299,7 @@ void test_pool_exhaustion_refuses_a_further_open()
     for (int i = 0; i < PROTOCORE_CLIENT_CONNS; i++)
     {
         TcpClientV.dial.ipv4 = HOST_IPV4;
-        TcpClientV.dial.port = (uint16_t)(9000 + i);
+        TcpClientV.dial.port = (embed_u16)(9000 + i);
         TcpClientV.dial.timeout_ms = 1000;
         TcpClient.open(protocore_tcp_client_span());
         open_ids[i] = TcpClientV.i32;

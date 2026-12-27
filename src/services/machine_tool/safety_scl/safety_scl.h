@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -77,14 +77,14 @@ EMBED_ENUM_BYTE(SclFault,
  */
 typedef struct
 {
-    SclState state;       ///< current state.
-    SclFault fault;       ///< why it went fail-safe (PROTOCORE_NONE unless FAILSAFE).
-    uint32_t expected;    ///< consecutive counter value that the next frame must carry.
-    uint32_t counter_mod; ///< counter wrap modulus (0 = full 32-bit range).
-    uint32_t watchdog_ms; ///< maximum gap between accepted frames (0 disables the watchdog).
-    uint32_t last_ok_ms;  ///< when the layer accepted the last frame.
-    uint32_t accepted;    ///< frames accepted since init.
-    uint32_t rejected;    ///< frames rejected since init.
+    SclState state;        ///< current state.
+    SclFault fault;        ///< why it went fail-safe (PROTOCORE_NONE unless FAILSAFE).
+    embed_u32 expected;    ///< consecutive counter value that the next frame must carry.
+    embed_u32 counter_mod; ///< counter wrap modulus (0 = full 32-bit range).
+    embed_u32 watchdog_ms; ///< maximum gap between accepted frames (0 disables the watchdog).
+    embed_u32 last_ok_ms;  ///< when the layer accepted the last frame.
+    embed_u32 accepted;    ///< frames accepted since init.
+    embed_u32 rejected;    ///< frames rejected since init.
 } SclConn;
 
 /**
@@ -96,7 +96,8 @@ typedef struct
  * @param watchdog_ms   maximum gap between accepted frames; 0 disables the watchdog.
  * @param now           the current time, in milliseconds.
  */
-void protocore_scl_init(SclConn *c, uint32_t first_counter, uint32_t counter_mod, uint32_t watchdog_ms, uint32_t now);
+void protocore_scl_init(SclConn *c, embed_u32 first_counter, embed_u32 counter_mod, embed_u32 watchdog_ms,
+                        embed_u32 now);
 
 /**
  * @brief Offer one received frame to the connection.
@@ -119,7 +120,7 @@ void protocore_scl_init(SclConn *c, uint32_t first_counter, uint32_t counter_mod
  *
  * @return true if the layer accepted the frame (the caller can use its safety payload).
  */
-embed_bool protocore_scl_on_frame(SclConn *c, embed_bool signature_ok, uint32_t counter, uint32_t now);
+embed_bool protocore_scl_on_frame(SclConn *c, embed_bool signature_ok, embed_u32 counter, embed_u32 now);
 
 /**
  * @brief Check the receive watchdog at @p now. Call it every cycle, also on cycles with no frame, because it detects a
@@ -130,7 +131,7 @@ embed_bool protocore_scl_on_frame(SclConn *c, embed_bool signature_ok, uint32_t 
  *
  * @return true if the connection is still usable (not fail-safe).
  */
-embed_bool protocore_scl_poll(SclConn *c, uint32_t now);
+embed_bool protocore_scl_poll(SclConn *c, embed_u32 now);
 
 /**
  * @brief Re-establish a fail-safe connection, and arm it for @p first_counter at @p now.
@@ -138,7 +139,7 @@ embed_bool protocore_scl_poll(SclConn *c, uint32_t now);
  * This call is explicit, and the file comment tells why the layer never recovers by itself. The counters stay. Thus the
  * accepted/rejected counts cover the whole session.
  */
-void protocore_scl_reset(SclConn *c, uint32_t first_counter, uint32_t now);
+void protocore_scl_reset(SclConn *c, embed_u32 first_counter, embed_u32 now);
 
 /** @brief True while the connection is usable (not fail-safe). */
 embed_bool protocore_scl_ok(const SclConn *c);
@@ -157,7 +158,7 @@ SclFault protocore_scl_fault(const SclConn *c);
  *
  * @return the next counter value to put on the wire.
  */
-uint32_t protocore_scl_next_counter(uint32_t counter, uint32_t counter_mod);
+embed_u32 protocore_scl_next_counter(embed_u32 counter, embed_u32 counter_mod);
 
 EMBED_END_DECLS
 

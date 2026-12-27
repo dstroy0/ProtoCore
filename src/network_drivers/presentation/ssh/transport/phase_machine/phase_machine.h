@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -41,152 +41,152 @@ EMBED_ENUM_BYTE(SshPhase,
 /** @brief What get takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineGetArgs;
 
 /** @brief What is takes: i, p. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
     SshPhase p;
 } PhaseMachineIsArgs;
 
 /** @brief What reset takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineResetArgs;
 
 /** @brief What ident_done takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineIdentDoneArgs;
 
 /** @brief What kexinit_done takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineKexinitDoneArgs;
 
 /** @brief What kex_done takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineKexDoneArgs;
 
 /** @brief What newkeys_done takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineNewkeysDoneArgs;
 
 /** @brief What service_done takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineServiceDoneArgs;
 
 /** @brief What auth_done takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineAuthDoneArgs;
 
 /** @brief What rekey_begin takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineRekeyBeginArgs;
 
 /** @brief What kexinit_out takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineKexinitOutArgs;
 
 /** @brief What newkeys_out takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineNewkeysOutArgs;
 
 /** @brief What window_open takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineWindowOpenArgs;
 
 /** @brief What rekey_wait takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineRekeyWaitArgs;
 
 /** @brief What rekey_waits takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineRekeyWaitsArgs;
 
 /** @brief What admits_ident takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineAdmitsIdentArgs;
 
 /** @brief What admits_kexinit takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineAdmitsKexinitArgs;
 
 /** @brief What kexinit_needs_reply takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineKexinitNeedsReplyArgs;
 
 /** @brief What admits_kexdh_init takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineAdmitsKexdhInitArgs;
 
 /** @brief What admits_newkeys takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineAdmitsNewkeysArgs;
 
 /** @brief What admits_service_request takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineAdmitsServiceRequestArgs;
 
 /** @brief What admits_userauth takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineAdmitsUserauthArgs;
 
 /** @brief What auth_complete takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineAuthCompleteArgs;
 
 /** @brief What admits_rekey takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineAdmitsRekeyArgs;
 
 /** @brief What is_open takes: i. */
 typedef struct
 {
-    uint8_t i;
+    embed_u8 i;
 } PhaseMachineIsOpenArgs;
 
 /**
@@ -348,60 +348,60 @@ extern PhaseMachineVars PhaseMachineV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const get)(const uint8_t *work);
-    void (*const is)(const uint8_t *work);
-    void (*const reset)(const uint8_t *work);
-    void (*const ident_done)(const uint8_t *work);
-    void (*const kexinit_done)(const uint8_t *work);
-    void (*const kex_done)(const uint8_t *work);
-    void (*const newkeys_done)(const uint8_t *work);
-    void (*const service_done)(const uint8_t *work);
-    void (*const auth_done)(const uint8_t *work);
-    void (*const rekey_begin)(const uint8_t *work);
-    void (*const kexinit_out)(const uint8_t *work);
-    void (*const newkeys_out)(const uint8_t *work);
-    void (*const window_open)(const uint8_t *work);
-    void (*const rekey_wait)(const uint8_t *work);
-    void (*const rekey_waits)(const uint8_t *work);
-    void (*const admits_ident)(const uint8_t *work);
-    void (*const admits_kexinit)(const uint8_t *work);
-    void (*const kexinit_needs_reply)(const uint8_t *work);
-    void (*const admits_kexdh_init)(const uint8_t *work);
-    void (*const admits_newkeys)(const uint8_t *work);
-    void (*const admits_service_request)(const uint8_t *work);
-    void (*const admits_userauth)(const uint8_t *work);
-    void (*const auth_complete)(const uint8_t *work);
-    void (*const admits_rekey)(const uint8_t *work);
-    void (*const is_open)(const uint8_t *work);
+    void (*const get)(const embed_u8 *work);
+    void (*const is)(const embed_u8 *work);
+    void (*const reset)(const embed_u8 *work);
+    void (*const ident_done)(const embed_u8 *work);
+    void (*const kexinit_done)(const embed_u8 *work);
+    void (*const kex_done)(const embed_u8 *work);
+    void (*const newkeys_done)(const embed_u8 *work);
+    void (*const service_done)(const embed_u8 *work);
+    void (*const auth_done)(const embed_u8 *work);
+    void (*const rekey_begin)(const embed_u8 *work);
+    void (*const kexinit_out)(const embed_u8 *work);
+    void (*const newkeys_out)(const embed_u8 *work);
+    void (*const window_open)(const embed_u8 *work);
+    void (*const rekey_wait)(const embed_u8 *work);
+    void (*const rekey_waits)(const embed_u8 *work);
+    void (*const admits_ident)(const embed_u8 *work);
+    void (*const admits_kexinit)(const embed_u8 *work);
+    void (*const kexinit_needs_reply)(const embed_u8 *work);
+    void (*const admits_kexdh_init)(const embed_u8 *work);
+    void (*const admits_newkeys)(const embed_u8 *work);
+    void (*const admits_service_request)(const embed_u8 *work);
+    void (*const admits_userauth)(const embed_u8 *work);
+    void (*const auth_complete)(const embed_u8 *work);
+    void (*const admits_rekey)(const embed_u8 *work);
+    void (*const is_open)(const embed_u8 *work);
 } PhaseMachineNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in PhaseMachineV, or a region of the borrow at a fixed offset.
-void protocore_phase_machine_get(const uint8_t *work);
-void protocore_phase_machine_is(const uint8_t *work);
-void protocore_phase_machine_reset(const uint8_t *work);
-void protocore_phase_machine_ident_done(const uint8_t *work);
-void protocore_phase_machine_kexinit_done(const uint8_t *work);
-void protocore_phase_machine_kex_done(const uint8_t *work);
-void protocore_phase_machine_newkeys_done(const uint8_t *work);
-void protocore_phase_machine_service_done(const uint8_t *work);
-void protocore_phase_machine_auth_done(const uint8_t *work);
-void protocore_phase_machine_rekey_begin(const uint8_t *work);
-void protocore_phase_machine_kexinit_out(const uint8_t *work);
-void protocore_phase_machine_newkeys_out(const uint8_t *work);
-void protocore_phase_machine_window_open(const uint8_t *work);
-void protocore_phase_machine_rekey_wait(const uint8_t *work);
-void protocore_phase_machine_rekey_waits(const uint8_t *work);
-void protocore_phase_machine_admits_ident(const uint8_t *work);
-void protocore_phase_machine_admits_kexinit(const uint8_t *work);
-void protocore_phase_machine_kexinit_needs_reply(const uint8_t *work);
-void protocore_phase_machine_admits_kexdh_init(const uint8_t *work);
-void protocore_phase_machine_admits_newkeys(const uint8_t *work);
-void protocore_phase_machine_admits_service_request(const uint8_t *work);
-void protocore_phase_machine_admits_userauth(const uint8_t *work);
-void protocore_phase_machine_auth_complete(const uint8_t *work);
-void protocore_phase_machine_admits_rekey(const uint8_t *work);
-void protocore_phase_machine_is_open(const uint8_t *work);
+void protocore_phase_machine_get(const embed_u8 *work);
+void protocore_phase_machine_is(const embed_u8 *work);
+void protocore_phase_machine_reset(const embed_u8 *work);
+void protocore_phase_machine_ident_done(const embed_u8 *work);
+void protocore_phase_machine_kexinit_done(const embed_u8 *work);
+void protocore_phase_machine_kex_done(const embed_u8 *work);
+void protocore_phase_machine_newkeys_done(const embed_u8 *work);
+void protocore_phase_machine_service_done(const embed_u8 *work);
+void protocore_phase_machine_auth_done(const embed_u8 *work);
+void protocore_phase_machine_rekey_begin(const embed_u8 *work);
+void protocore_phase_machine_kexinit_out(const embed_u8 *work);
+void protocore_phase_machine_newkeys_out(const embed_u8 *work);
+void protocore_phase_machine_window_open(const embed_u8 *work);
+void protocore_phase_machine_rekey_wait(const embed_u8 *work);
+void protocore_phase_machine_rekey_waits(const embed_u8 *work);
+void protocore_phase_machine_admits_ident(const embed_u8 *work);
+void protocore_phase_machine_admits_kexinit(const embed_u8 *work);
+void protocore_phase_machine_kexinit_needs_reply(const embed_u8 *work);
+void protocore_phase_machine_admits_kexdh_init(const embed_u8 *work);
+void protocore_phase_machine_admits_newkeys(const embed_u8 *work);
+void protocore_phase_machine_admits_service_request(const embed_u8 *work);
+void protocore_phase_machine_admits_userauth(const embed_u8 *work);
+void protocore_phase_machine_auth_complete(const embed_u8 *work);
+void protocore_phase_machine_admits_rekey(const embed_u8 *work);
+void protocore_phase_machine_is_open(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `PhaseMachine.get(work)` resolves to a named

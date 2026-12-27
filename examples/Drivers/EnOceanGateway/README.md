@@ -27,7 +27,7 @@ finds the frame start again after bad bytes:
 protocore_esp3_packet pkt;
 int n = protocore_esp3_parse(buf, len, &pkt);   // >0 = a telegram, 0 = need more, -1 = drop a byte
 if (n > 0 && pkt.type == protocore_esp3_type::ESP3_RADIO_ERP1) {
-    const uint8_t *sender = pkt.data + pkt.data_len - 5;  // 4-byte id + status
+    const embed_u8 *sender = pkt.data + pkt.data_len - 5;  // 4-byte id + status
     protocore_gateway_uplink(0, (sender[2] << 8) | sender[3], pkt.data, pkt.data_len - 5, 0);
 }
 ```

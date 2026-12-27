@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the network-adaptation decision core (server/net/netadapt):
@@ -22,13 +22,13 @@
 
 void dbench_run(void)
 {
-    static uint8_t netadapt_work[16]; // the borrow an entry takes; Netadapt never reads it
+    static embed_u8 netadapt_work[16]; // the borrow an entry takes; Netadapt never reads it
 
     for (;;)
     {
         DBENCH_BANNER("netadapt");
-        volatile uint32_t sink32 = 0;
-        volatile uint32_t sinkb = 0;
+        volatile embed_u32 sink32 = 0;
+        volatile embed_u32 sinkb = 0;
 
         // The entry call stays inside DBENCH_OP so the timed loop measures the decision, not the
         // read that follows it. The args are staged once: they do not change across iterations.

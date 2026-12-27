@@ -40,7 +40,7 @@ static const char *WIFI_SSID = "your-ssid";
 static const char *WIFI_PASS = "your-password";
 
 
-static void mdns_handler(uint8_t slot_id, HttpReq *req)
+static void mdns_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     char json[128];
@@ -50,7 +50,7 @@ static void mdns_handler(uint8_t slot_id, HttpReq *req)
     const unsigned contention = MdnsAdaptiveV.value;
     MdnsAdaptive.announces(protocore_mdns_adaptive_span());
     const unsigned long announces = MdnsAdaptiveV.ms;
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"interval_ms\":") - 1u), "{\"interval_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"contention\":") - 1u), ",\"contention\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"announces\":") - 1u), ",\"announces\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"channel\":") - 1u), ",\"channel\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(interval_ms)), MMGR_VU64((uint64_t)(contention)), MMGR_VU64((uint64_t)(announces)), MMGR_VU64((uint64_t)((unsigned)protocore_physical_channel()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(json), .cap = (embed_word)(sizeof(json)), .spec = spec, .vals = values, .nvals = 4u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"interval_ms\":") - 1u), "{\"interval_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"contention\":") - 1u), ",\"contention\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"announces\":") - 1u), ",\"announces\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"channel\":") - 1u), ",\"channel\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(interval_ms)), MMGR_VU64((embed_u64)(contention)), MMGR_VU64((embed_u64)(announces)), MMGR_VU64((embed_u64)((unsigned)protocore_physical_channel()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(json), .cap = (embed_word)(sizeof(json)), .spec = spec, .vals = values, .nvals = 4u); }());
     send_text(slot_id, 200, PROTOCORE_MIME_JSON, json);
 }
 
@@ -68,7 +68,7 @@ void setup()
     }
 
     on_http("/mdns", HTTP_GET, mdns_handler);
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 
     // Bring up the responder and seed the TXT record the refresher re-applies.
     MdnsServiceV.begin_args.hostname = "adaptive";
@@ -114,7 +114,7 @@ void loop()
     handle();
     MdnsAdaptive.tick(protocore_mdns_adaptive_span()); // samples, adapts, re-announces when due - rate-limited internally
 
-    static uint32_t next = 0;
+    static embed_u32 next = 0;
     if (millis() >= next)
     {
         next = millis() + 5000;

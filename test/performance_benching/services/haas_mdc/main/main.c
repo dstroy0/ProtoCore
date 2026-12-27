@@ -67,14 +67,14 @@ void dbench_run(void)
         HaasMdcStatus st;
         DBENCH_OP("protocore_haas_mdc_parse_status", 50000,
                   sink += protocore_haas_mdc_parse_status(&r_status, &st) ? 1 : 0);
-        uint32_t var = 0;
-        const char *val = NULL;
+        embed_u32 var = 0;
+        const char *val = EMBED_NULL;
         embed_word vl = 0;
         DBENCH_OP("protocore_haas_mdc_parse_macro", 50000,
                   sink += protocore_haas_mdc_parse_macro(&r_macro, &var, &val, &vl) ? 1 : 0);
 
         // Unframed DPRNT push strip/de-mux.
-        const char *txt = NULL;
+        const char *txt = EMBED_NULL;
         embed_word txt_len = 0;
         DBENCH_OP("protocore_haas_mdc_dprnt_line", 50000,
                   sink += protocore_haas_mdc_dprnt_line(dprnt, sizeof(dprnt) - 1, &txt, &txt_len) ? 1 : 0);

@@ -24,7 +24,7 @@
 #include "server/storage/config_io/config_io.h"
 #include "server/storage/config_store/config_store.h"
 
-static uint8_t config_io_work[16]; // the borrow an entry takes; ConfigIo never reads it
+static embed_u8 config_io_work[16]; // the borrow an entry takes; ConfigIo never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -64,7 +64,7 @@ void setup()
     ConfigStoreV.set_str_args.val = "lab";
     ConfigStore.set_str(protocore_config_store_span());
 
-    on_http("/config", HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/config", HTTP_GET, [](embed_u8 id, HttpReq *) {
         char buf[512];
         ConfigIoV.export_args.ns = "app";
         ConfigIoV.export_args.fields = SCHEMA;
@@ -74,7 +74,7 @@ void setup()
         ConfigIo.export_lines(config_io_work);
         send_text(id, 200, "text/plain", buf);
     });
-    on_http("/config", HTTP_POST, [](uint8_t id, HttpReq *req) {
+    on_http("/config", HTTP_POST, [](embed_u8 id, HttpReq *req) {
         ConfigIoV.import_args.ns = "app";
         ConfigIoV.import_args.fields = SCHEMA;
         ConfigIoV.import_args.n = SCHEMA_N;
@@ -83,10 +83,10 @@ void setup()
         ConfigIo.import_lines(config_io_work);
         int n = ConfigIoV.n;
         char msg[48];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("imported ") - 1u), "imported "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" field(s)\n") - 1u), " field(s)\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("imported ") - 1u), "imported "}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" field(s)\n") - 1u), " field(s)\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((embed_i64)(n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         send_text(id, 200, "text/plain", msg);
     });
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

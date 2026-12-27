@@ -29,8 +29,8 @@ keyed by a MessageID:
 
 ```cpp
 protocore_hislip_build_async_initialize(buf, sizeof(buf), ir.session_id);        // bind async channel
-uint32_t id = PROTOCORE_HISLIP_MESSAGE_ID_INIT;                                  // 0xFFFFFF00
-protocore_hislip_build_data(buf, sizeof(buf), /*is_end=*/true, 0, id, (const uint8_t *)"*IDN?\n", 6);
+embed_u32 id = PROTOCORE_HISLIP_MESSAGE_ID_INIT;                                  // 0xFFFFFF00
+protocore_hislip_build_data(buf, sizeof(buf), /*is_end=*/true, 0, id, (const embed_u8 *)"*IDN?\n", 6);
 id = protocore_hislip_next_message_id(id);                                       // += 2
 ```
 

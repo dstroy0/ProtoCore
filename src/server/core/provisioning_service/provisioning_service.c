@@ -40,7 +40,7 @@
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_PROVISIONING_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_PROVISIONING_BORROW persistent bytes
 } ProvOwnCtx;
 static ProvOwnCtx s_own;
 
@@ -49,17 +49,17 @@ PROTOCORE_POOL_STORAGE(provisioning_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOC
 LocusCarcerum(provisioning_span_site, MMGR_MAXIMUM_SECURITY(provisioning_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_provisioning_service_span(void)
+embed_u8 *protocore_provisioning_service_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist_from(&provisioning_span_site.provisioning_span_cells,
-                                                              PROTOCORE_PROVISIONING_BORROW);
+        s_own.span = (embed_u8 *)protocore_secure_persist_from(&provisioning_span_site.provisioning_span_cells,
+                                                               PROTOCORE_PROVISIONING_BORROW);
     }
     return s_own.span;
 }
 
-embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, const char *key, char *out, embed_word cap)
+embed_bool protocore_prov_form_field(const embed_u8 *work, const char *body, const char *key, char *out, embed_word cap)
 {
     if (out && cap)
     {
@@ -77,9 +77,9 @@ embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, cons
 
     // The key matches only as a whole field name: at the start, or after a '&'. The walk jumps from one '&' to the
     // next.
-    const char *val = NULL;
+    const char *val = EMBED_NULL;
     const char *p = body;
-    while (val == NULL && p != NULL)
+    while (val == EMBED_NULL && p != EMBED_NULL)
     {
         if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = p, .other = key, .cap = klen, .ci = EMBED_FALSE) &&
             p[klen] == '=')
@@ -88,8 +88,8 @@ embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, cons
         }
         else
         {
-            p = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = p, .cap = (embed_word)(end - p), .byte = (uint8_t)'&');
-            if (p != NULL)
+            p = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = p, .cap = (embed_word)(end - p), .byte = (embed_u8)'&');
+            if (p != EMBED_NULL)
             {
                 p++;
             }
@@ -159,8 +159,8 @@ embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, cons
 // the secure end. Thus the credentials do not sit on the stack.
 typedef struct
 {
-    uint8_t ap_ip[4];
-    uint8_t dns_reply[PROV_DNS_REPLY_MAX];
+    embed_u8 ap_ip[4];
+    embed_u8 dns_reply[PROV_DNS_REPLY_MAX];
     char ssid[33]; ///< 32 octets of SSID (IEEE 802.11 sec 9.4.2.2) and a terminator
     char psk[64];  ///< 63 characters of WPA2 passphrase and a terminator
 } ProvCtx;
@@ -186,25 +186,25 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define PROVISIONING_SERVICE_CTX(w)                                                                                    \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const ProvCtx *)(const void *)((w) + PROVISIONING_SERVICE_OFF_CTX),                          \
+        const embed_u8 *: (const ProvCtx *)(const void *)((w) + PROVISIONING_SERVICE_OFF_CTX),                         \
         default: (ProvCtx *)(void *)((w) + PROVISIONING_SERVICE_OFF_CTX))
 
 // The address a softAP comes up on. The catch-all DNS answers with it until begin() stamps the address of the
 // interface. This table holds it, and the context has no initializer. Thus the context can live in a borrow that
 // arrives zeroed.
-static const uint8_t SOFTAP_DEFAULT[4] = {192, 168, 4, 1};
+static const embed_u8 SOFTAP_DEFAULT[4] = {192, 168, 4, 1};
 
 // The answer record that follows the question (RFC 1035 sec 4.1.3): a pointer to the name at offset 0x0C, TYPE A,
 // CLASS IN, TTL 60 s and RDLENGTH 4. The four octets of the address come after it.
-static const uint8_t DNS_ANSWER[12] = {0xC0, 0x0C, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3C, 0x00, 0x04};
+static const embed_u8 DNS_ANSWER[12] = {0xC0, 0x0C, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3C, 0x00, 0x04};
 
 // The four counts of the reply header (RFC 1035 sec 4.1.1): one question, one answer, no authority and no additional.
-static const uint8_t DNS_COUNTS[8] = {0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00};
+static const embed_u8 DNS_COUNTS[8] = {0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00};
 
 // The softAP address that the catch-all DNS answers with. All-zero is "begin() has not stamped one yet".
-static const uint8_t *ap_address(const uint8_t *work)
+static const embed_u8 *ap_address(const embed_u8 *work)
 {
-    const uint8_t *ip = PROVISIONING_SERVICE_CTX(work)->ap_ip;
+    const embed_u8 *ip = PROVISIONING_SERVICE_CTX(work)->ap_ip;
     if ((ip[0] | ip[1] | ip[2] | ip[3]) == 0u)
     {
         ip = SOFTAP_DEFAULT;
@@ -217,11 +217,11 @@ static const uint8_t *ap_address(const uint8_t *work)
 // save paths use them, and the SSID and PSK keys are also the field names of the HTML form.
 
 // Catch-all DNS: answer every query with our softAP IP (captive-portal hijack).
-static void prov_dns_recv(const uint8_t *req, embed_word qlen, const struct protocore_udp_peer *peer, void *ctx)
+static void prov_dns_recv(const embed_u8 *req, embed_word qlen, const struct protocore_udp_peer *peer, void *ctx)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_provisioning_service_span();
+    embed_u8 *work = protocore_provisioning_service_span();
 
     (void)ctx;
     if (qlen < 12)
@@ -247,14 +247,14 @@ static void prov_dns_recv(const uint8_t *req, embed_word qlen, const struct prot
         return;
     }
 
-    uint8_t *const resp = PROVISIONING_SERVICE_CTX(work)->dns_reply;
+    embed_u8 *const resp = PROVISIONING_SERVICE_CTX(work)->dns_reply;
     if (qend + sizeof(DNS_ANSWER) + 4u > PROV_DNS_REPLY_MAX)
     {
         return;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp, .src = req, .bytes = qend);
-    resp[2] = (uint8_t)(0x80u | (req[2] & 0x01u)); // QR=1, opcode 0, RD copied (RFC 1035 sec 4.1.1)
-    resp[3] = 0x80;                                // RA=1, RCODE 0
+    resp[2] = (embed_u8)(0x80u | (req[2] & 0x01u)); // QR=1, opcode 0, RD copied (RFC 1035 sec 4.1.1)
+    resp[3] = 0x80;                                 // RA=1, RCODE 0
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp + 4, .src = DNS_COUNTS, .bytes = sizeof(DNS_COUNTS));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp + qend, .src = DNS_ANSWER, .bytes = sizeof(DNS_ANSWER));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp + qend + sizeof(DNS_ANSWER), .src = ap_address(work), .bytes = 4u);
@@ -265,7 +265,7 @@ static void prov_dns_recv(const uint8_t *req, embed_word qlen, const struct prot
     UdpListener.reply(protocore_udp_listener_span());
 }
 
-embed_bool protocore_prov_load(const uint8_t *work, char *ssid, embed_word ssid_cap, char *psk, embed_word psk_cap)
+embed_bool protocore_prov_load(const embed_u8 *work, char *ssid, embed_word ssid_cap, char *psk, embed_word psk_cap)
 {
     (void)work;
 
@@ -290,24 +290,24 @@ embed_bool protocore_prov_load(const uint8_t *work, char *ssid, embed_word ssid_
     return EMBED_TRUE;
 }
 
-void protocore_prov_clear(const uint8_t *work)
+void protocore_prov_clear(const embed_u8 *work)
 {
     (void)work;
 
     (void)protocore_nvs_clear(PROTOCORE_PROV_NVS_NAMESPACE);
 }
 
-static void prov_form_handler(uint8_t slot_id, HttpReq *req)
+static void prov_form_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     send_text(slot_id, 200, PROTOCORE_MIME_TEXT_HTML, PROTOCORE_PROV_FORM);
 }
 
-static void prov_save_handler(uint8_t slot_id, HttpReq *req)
+static void prov_save_handler(embed_u8 slot_id, HttpReq *req)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *const work = protocore_provisioning_service_span();
+    embed_u8 *const work = protocore_provisioning_service_span();
 
     char *const ssid = PROVISIONING_SERVICE_CTX(work)->ssid;
     char *const psk = PROVISIONING_SERVICE_CTX(work)->psk;
@@ -328,11 +328,11 @@ static void prov_save_handler(uint8_t slot_id, HttpReq *req)
     protocore_platform_restart();
 }
 
-void protocore_prov_begin(uint8_t *work, const char *ap_ssid)
+void protocore_prov_begin(embed_u8 *work, const char *ap_ssid)
 {
 
     PhysicalV.wifi.ssid = ap_ssid;
-    PhysicalV.wifi.password = NULL;
+    PhysicalV.wifi.password = EMBED_NULL;
     Physical.wifi_ap_init(protocore_physical_span()); // The call that starts the radio sets AP mode
     Physical.wifi_ap_ip(protocore_physical_span());
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = PROVISIONING_SERVICE_CTX(work)->ap_ip, .src = PhysicalV.ip, .bytes = 4u);
@@ -340,8 +340,8 @@ void protocore_prov_begin(uint8_t *work, const char *ap_ssid)
     // Catch-all DNS on UDP/53 via the transport-layer UDP service (callback-driven).
     UdpListenerV.port = 53;
     UdpListenerV.bind.handler = prov_dns_recv;
-    UdpListenerV.bind.handler_ctx = NULL;
-    UdpListenerV.bind.group_ip = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
+    UdpListenerV.bind.group_ip = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
 
     on_http("/save", HTTP_POST, prov_save_handler);

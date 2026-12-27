@@ -12,7 +12,7 @@
 
 static embed_bool g_called;
 
-static void h_ok(uint8_t slot, HttpReq *req)
+static void h_ok(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     g_called = EMBED_TRUE;
@@ -21,13 +21,13 @@ static void h_ok(uint8_t slot, HttpReq *req)
 
 static embed_bool g_ap_hit;
 static embed_bool g_sta_hit;
-static void h_ap(uint8_t slot, HttpReq *req)
+static void h_ap(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     g_ap_hit = EMBED_TRUE;
     send_text(slot, 200, "text/plain", "ap");
 }
-static void h_sta(uint8_t slot, HttpReq *req)
+static void h_sta(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     g_sta_hit = EMBED_TRUE;
@@ -40,7 +40,7 @@ void setUp()
     for (int i = 0; i < MAX_CONNS; i++)
     {
         conn_pool[i] = (TcpConn){0};
-        conn_pool[i].id = (uint8_t)i;
+        conn_pool[i].id = (embed_u8)i;
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_ACTIVE);
         conn_pool[i].proto = PROTO_HTTP;

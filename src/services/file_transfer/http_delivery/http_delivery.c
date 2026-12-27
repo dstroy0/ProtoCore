@@ -20,20 +20,20 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_http_delivery_swr(const uint8_t *work)
+void protocore_http_delivery_swr(const embed_u8 *work)
 {
     (void)work;
-    uint32_t age_s = HttpDeliveryV.swr_args.age_s;
-    uint32_t max_age_s = HttpDeliveryV.swr_args.max_age_s;
-    uint32_t swr_s = HttpDeliveryV.swr_args.swr_s;
+    embed_u32 age_s = HttpDeliveryV.swr_args.age_s;
+    embed_u32 max_age_s = HttpDeliveryV.swr_args.max_age_s;
+    embed_u32 swr_s = HttpDeliveryV.swr_args.swr_s;
 
     if (age_s <= max_age_s)
     {
         HttpDeliveryV.value = DELIVERY_FRESH;
         return;
     }
-    uint64_t window = (uint64_t)max_age_s + swr_s;
-    if ((uint64_t)age_s <= window)
+    embed_u64 window = (embed_u64)max_age_s + swr_s;
+    if ((embed_u64)age_s <= window)
     {
         HttpDeliveryV.value = DELIVERY_STALE_REVALIDATE;
         return;
@@ -41,11 +41,11 @@ void protocore_http_delivery_swr(const uint8_t *work)
     HttpDeliveryV.value = DELIVERY_EXPIRED;
 }
 
-void protocore_http_delivery_cache_control(const uint8_t *work)
+void protocore_http_delivery_cache_control(const embed_u8 *work)
 {
     (void)work;
-    uint32_t max_age_s = HttpDeliveryV.cache_control_args.max_age_s;
-    uint32_t swr_s = HttpDeliveryV.cache_control_args.swr_s;
+    embed_u32 max_age_s = HttpDeliveryV.cache_control_args.max_age_s;
+    embed_u32 swr_s = HttpDeliveryV.cache_control_args.swr_s;
     char *out = HttpDeliveryV.cache_control_args.out;
     embed_word cap = HttpDeliveryV.cache_control_args.cap;
 
@@ -72,7 +72,7 @@ void protocore_http_delivery_cache_control(const uint8_t *work)
     HttpDeliveryV.n = b;
 }
 
-void protocore_http_delivery_sw_manifest(const uint8_t *work)
+void protocore_http_delivery_sw_manifest(const embed_u8 *work)
 {
     (void)work;
     const char *const *paths = HttpDeliveryV.sw_manifest_args.paths;
@@ -114,7 +114,7 @@ void protocore_http_delivery_sw_manifest(const uint8_t *work)
 // so the three pure cores link on their own - the freshness verdict, the Cache-Control builder and
 // the manifest serializer are host-tested without the server - and http_delivery_routes.c overrides
 // this the moment it is in the build. Nothing is registered without it, which is what ok reports.
-__attribute__((weak)) void protocore_http_delivery_serve_sw(const uint8_t *work)
+__attribute__((weak)) void protocore_http_delivery_serve_sw(const embed_u8 *work)
 {
     (void)work;
     HttpDeliveryV.ok = EMBED_FALSE;

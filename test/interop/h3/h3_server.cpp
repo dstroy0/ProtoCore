@@ -24,19 +24,19 @@
 #include <unistd.h>
 
 // Monotonic milliseconds for the server's idle clock (quic_server stays platform-agnostic).
-static uint32_t monotonic_ms(void)
+static embed_u32 monotonic_ms(void)
 {
     // Explicit cast narrows the milliseconds to the 32-bit clock of the server, which wraps by design
-    return (uint32_t)(uint64_t)(protocore_platform_monotonic_ns() / 1e6);
+    return (embed_u32)(embed_u64)(protocore_platform_monotonic_ns() / 1e6);
 }
 
 static int g_sock;
 
 // quic_server hands each outbound datagram here with the peer to reply to; send it on the socket.
-static void out_sink(void *, const uint8_t *dg, embed_word len, const char *ip, uint16_t port)
+static void out_sink(void *, const embed_u8 *dg, embed_word len, const char *ip, embed_u16 port)
 {
     struct sockaddr_in d;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&d), .bytes = (sizeof d), .val = (uint8_t)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&d), .bytes = (sizeof d), .val = (embed_u8)(0));
     d.sin_family = AF_INET;
     d.sin_port = htons(port);
     inet_pton(AF_INET, ip, &d.sin_addr);
@@ -45,31 +45,31 @@ static void out_sink(void *, const uint8_t *dg, embed_word len, const char *ip, 
 
 // A completed HTTP/3 request: answer 200 (HEAD would need the body suppressed, which the real
 // PC path does; this bare harness always sends a body).
-static void on_request(void *, uint32_t cid, uint64_t sid, const char *method, const char *path, const char *authority,
-                       const uint8_t *, embed_word body_len)
+static void on_request(void *, embed_u32 cid, embed_u64 sid, const char *method, const char *path,
+                       const char *authority, const embed_u8 *, embed_word body_len)
 {
     ([&]() -> embed_word {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[h3] ") - 1u), "[h3] "},
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("[h3] ") - 1u), "[h3] "},
                                           MMGR_STR,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" ") - 1u), " "},
                                           MMGR_STR,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" authority=") - 1u), " authority="},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" authority=") - 1u), " authority="},
                                           MMGR_STR,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" body=") - 1u), " body="},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" body=") - 1u), " body="},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
                                           MMGR_END};
         const mmgr_fval values[] = {MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path)),
                                     MMGR_VSTR((const char *)(authority ? authority : "")),
-                                    MMGR_VU64((uint64_t)(body_len))};
+                                    MMGR_VU64((embed_u64)(body_len))};
         return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 4u);
     }());
     const char *b = "hello from ProtoCore quic_server\n";
-    quic_server_respond(cid, sid, 200, "text/plain", (const uint8_t *)b,
+    quic_server_respond(cid, sid, 200, "text/plain", (const embed_u8 *)b,
                         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (b), .cap = MMGR_CARCER_MAX));
 }
 
-static void rng(uint8_t *out, embed_word n)
+static void rng(embed_u8 *out, embed_word n)
 {
     static int fd = -1;
     if (fd < 0)
@@ -81,7 +81,7 @@ static void rng(uint8_t *out, embed_word n)
     }
 }
 
-static embed_word load(const char *path, uint8_t *buf, embed_word cap)
+static embed_word load(const char *path, embed_u8 *buf, embed_word cap)
 {
     const intptr_t f = protocore_platform_file_open(path, PROTOCORE_FILE_READ);
     if (f == -1)
@@ -93,7 +93,7 @@ static embed_word load(const char *path, uint8_t *buf, embed_word cap)
     embed_word n = 0u;
     while (n < cap)
     {
-        const int32_t got = protocore_platform_file_read(f, buf + n, (uint32_t)(cap - n));
+        const embed_i32 got = protocore_platform_file_read(f, buf + n, (embed_u32)(cap - n));
         if (got <= 0)
         {
             break;
@@ -106,17 +106,17 @@ static embed_word load(const char *path, uint8_t *buf, embed_word cap)
 
 int main(int argc, char **argv)
 {
-    uint16_t port = argc > 1 ? (uint16_t)((int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = (argv[1]))) : 4433;
+    embed_u16 port = argc > 1 ? (embed_u16)((int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = (argv[1]))) : 4433;
     const char *cert_path = argc > 2 ? argv[2] : "cert.der";
     const char *seed_path = argc > 3 ? argv[3] : "seed.bin";
 
-    static uint8_t cert[4096];
+    static embed_u8 cert[4096];
     embed_word clen = load(cert_path, cert, sizeof cert);
-    uint8_t seed[32];
+    embed_u8 seed[32];
     load(seed_path, seed, sizeof seed);
 
     QuicServerConfig cfg;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .bytes = (sizeof cfg), .val = (uint8_t)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .bytes = (sizeof cfg), .val = (embed_u8)(0));
     cfg.cert_der = cert;
     cfg.cert_len = clen;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cfg.ed25519_seed), .src = (seed), .bytes = (sizeof cfg.ed25519_seed));
@@ -124,7 +124,7 @@ int main(int argc, char **argv)
 
     g_sock = socket(AF_INET, SOCK_DGRAM, 0);
     struct sockaddr_in a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .bytes = (sizeof a), .val = (uint8_t)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .bytes = (sizeof a), .val = (embed_u8)(0));
     a.sin_family = AF_INET;
     a.sin_addr.s_addr = htonl(INADDR_ANY);
     a.sin_port = htons(port);
@@ -138,12 +138,12 @@ int main(int argc, char **argv)
     struct timeval rcv = {0, 50000}; // 50 ms
     setsockopt(g_sock, SOL_SOCKET, SO_RCVTIMEO, &rcv, sizeof rcv);
 
-    quic_server_set_out_sink(out_sink, NULL);
-    if (!quic_server_begin(port, &cfg, on_request, NULL))
+    quic_server_set_out_sink(out_sink, EMBED_NULL);
+    if (!quic_server_begin(port, &cfg, on_request, EMBED_NULL))
     {
         ([&]() -> embed_word {
             static const mmgr_field spec[] = {
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("quic_server_begin failed\n") - 1u), "quic_server_begin failed\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("quic_server_begin failed\n") - 1u), "quic_server_begin failed\n"},
                 MMGR_END};
             return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, nullptr, 0u);
         }());
@@ -151,18 +151,18 @@ int main(int argc, char **argv)
     }
     ([&]() -> embed_word {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[h3] HTTP/3 listening on UDP ") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("[h3] HTTP/3 listening on UDP ") - 1u),
              "[h3] HTTP/3 listening on UDP "},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" (Ed25519 cert ") - 1u), " (Ed25519 cert "},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" (Ed25519 cert ") - 1u), " (Ed25519 cert "},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("B)\n") - 1u), "B)\n"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("B)\n") - 1u), "B)\n"},
             MMGR_END};
-        const mmgr_fval values[] = {MMGR_VU64((uint64_t)(port)), MMGR_VU64((uint64_t)(clen))};
+        const mmgr_fval values[] = {MMGR_VU64((embed_u64)(port)), MMGR_VU64((embed_u64)(clen))};
         return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 2u);
     }());
 
-    uint8_t buf[2048];
+    embed_u8 buf[2048];
     for (;;)
     {
         struct sockaddr_in src;

@@ -22,7 +22,7 @@
 
 #include "host_bench.h"
 
-static uint8_t json_work[16]; // the borrow an entry takes; Json never reads it
+static embed_u8 json_work[16]; // the borrow an entry takes; Json never reads it
 
 // A realistic browser GET (request line + 6 headers, no body).
 static const char *GET_REQ = "GET /api/v1/status?verbose=1 HTTP/1.1\r\n"
@@ -48,7 +48,7 @@ static ParseState parse_all(HttpReq *req, const char *s, embed_word n)
     HttpParser.reset(protocore_http_parser_span(), req);
     for (embed_word i = 0; i < n; i++)
     {
-        HttpParser.feed(protocore_http_parser_span(), req, (uint8_t)s[i]);
+        HttpParser.feed(protocore_http_parser_span(), req, (embed_u8)s[i]);
     }
     return req->parse_state;
 }

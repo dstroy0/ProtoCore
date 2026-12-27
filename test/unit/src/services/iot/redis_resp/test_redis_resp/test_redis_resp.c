@@ -17,7 +17,7 @@
 
 #include <unity.h>
 
-static uint8_t redis_resp_work[16]; // the borrow an entry takes; Resp never reads it
+static embed_u8 redis_resp_work[16]; // the borrow an entry takes; Resp never reads it
 
 void setUp(void)
 {
@@ -37,7 +37,7 @@ static char g_out[256];
 
 static embed_word encode(const char *const *argv, embed_word argc, const embed_word *argv_len)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (uint8_t)(0), .bytes = (sizeof(g_out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0), .bytes = (sizeof(g_out)));
     RespV.command.argv = argv;
     RespV.command.argv_len = argv_len;
     RespV.command.argc = argc;
@@ -49,7 +49,7 @@ static embed_word encode(const char *const *argv, embed_word argc, const embed_w
 
 static embed_bool parse(const char *wire, embed_word len)
 {
-    RespV.wire.buf = (const uint8_t *)wire;
+    RespV.wire.buf = (const embed_u8 *)wire;
     RespV.wire.len = len;
     Resp.parse_reply(redis_resp_work);
     return RespV.ok;
@@ -66,7 +66,7 @@ void test_sending_commands_to_a_redis_server(void)
 {
     static const char *const ARGV[2] = {"LLEN", "mylist"};
     static const char WANT[] = "*2\r\n$4\r\nLLEN\r\n$6\r\nmylist\r\n";
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1, encode(ARGV, 2, NULL));
+    TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1, encode(ARGV, 2, EMBED_NULL));
     TEST_ASSERT_TRUE(RespV.ok);
     TEST_ASSERT_EQUAL_STRING(WANT, g_out);
 
@@ -91,7 +91,7 @@ void test_binary_safe_arguments(void)
 
     // A zero-length argument is `$0\r\n\r\n`, the empty bulk string of the specification.
     static const char *const EMPTY[2] = {"ECHO", ""};
-    TEST_ASSERT_EQUAL_UINT(20u, encode(EMPTY, 2, NULL));
+    TEST_ASSERT_EQUAL_UINT(20u, encode(EMPTY, 2, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("*2\r\n$4\r\nECHO\r\n$0\r\n\r\n", g_out);
 }
 
@@ -131,13 +131,13 @@ void test_integers(void)
     struct
     {
         const char *wire;
-        int64_t value;
+        embed_i64 value;
     } static const CASES[] = {
         {":0\r\n", 0},
         {":1000\r\n", 1000},
         {":-1\r\n", -1},
-        {":9223372036854775807\r\n", INT64_MAX},
-        {":-9223372036854775808\r\n", INT64_MIN},
+        {":9223372036854775807\r\n", 9223372036854775807ll},
+        {":-9223372036854775808\r\n", (-9223372036854775807ll - 1)},
     };
     for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
@@ -221,7 +221,7 @@ void test_arrays_walk_element_by_element(void)
     TEST_ASSERT_TRUE(parse(THREE, sizeof(THREE) - 1));
     TEST_ASSERT_EQUAL_INT64(3, RespV.reply.count);
     off += RespV.n;
-    for (int64_t want = 1; want <= 3; want++)
+    for (embed_i64 want = 1; want <= 3; want++)
     {
         TEST_ASSERT_TRUE(parse(THREE + off, sizeof(THREE) - 1 - off));
         TEST_ASSERT_EQUAL_INT(RESP_INTEGER, RespV.reply.type);
@@ -447,7 +447,7 @@ void test_parse_waits_for_the_whole_value(void)
 
     // A header line with no CRLF yet is not a value either.
     TEST_ASSERT_FALSE(parse_z("+PARTIAL"));
-    TEST_ASSERT_FALSE(parse(NULL, 8));
+    TEST_ASSERT_FALSE(parse(EMBED_NULL, 8));
 }
 
 // An encode that cannot fit the whole command reports 0 octets and not a truncated array, which
@@ -457,7 +457,7 @@ void test_encode_fails_closed(void)
     static const char *const ARGV[2] = {"LLEN", "mylist"};
     char small[16];
     RespV.command.argv = ARGV;
-    RespV.command.argv_len = NULL;
+    RespV.command.argv_len = EMBED_NULL;
     RespV.command.argc = 2;
     RespV.out.buf = small;
     RespV.out.cap = sizeof(small); // the command needs 26 plus a NUL
@@ -466,19 +466,19 @@ void test_encode_fails_closed(void)
     TEST_ASSERT_EQUAL_UINT(0u, RespV.n);
 
     // The encoder refuses an argument array with a hole in it.
-    static const char *const HOLE[2] = {"LLEN", NULL};
-    TEST_ASSERT_EQUAL_UINT(0u, encode(HOLE, 2, NULL));
+    static const char *const HOLE[2] = {"LLEN", EMBED_NULL};
+    TEST_ASSERT_EQUAL_UINT(0u, encode(HOLE, 2, EMBED_NULL));
     TEST_ASSERT_FALSE(RespV.ok);
 
     // No arguments at all is not a command.
-    TEST_ASSERT_EQUAL_UINT(0u, encode(ARGV, 0, NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, encode(ARGV, 0, EMBED_NULL));
     TEST_ASSERT_FALSE(RespV.ok);
-    TEST_ASSERT_EQUAL_UINT(0u, encode(NULL, 2, NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, encode(EMBED_NULL, 2, EMBED_NULL));
     TEST_ASSERT_FALSE(RespV.ok);
 
     RespV.command.argv = ARGV;
     RespV.command.argc = 2;
-    RespV.out.buf = NULL;
+    RespV.out.buf = EMBED_NULL;
     RespV.out.cap = sizeof(g_out);
     Resp.encode_command(redis_resp_work);
     TEST_ASSERT_FALSE(RespV.ok);
@@ -494,7 +494,7 @@ void test_multi_argument_command(void)
 {
     static const char *const ARGV[5] = {"HSET", "myhash", "field1", "value1", "x"};
     static const char WANT[] = "*5\r\n$4\r\nHSET\r\n$6\r\nmyhash\r\n$6\r\nfield1\r\n$6\r\nvalue1\r\n$1\r\nx\r\n";
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1, encode(ARGV, 5, NULL));
+    TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1, encode(ARGV, 5, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(WANT, g_out);
 
     // The encoded command reads back as an Array header of five bulk strings.
@@ -556,7 +556,7 @@ void test_a_length_that_is_no_length_is_refused(void)
         TEST_ASSERT_EQUAL_UINT(0u, RespV.n);
     }
     TEST_ASSERT_TRUE(parse_z("%4611686018427387903\r\n"));
-    TEST_ASSERT_EQUAL_INT64(INT64_MAX - 1, RespV.reply.count);
+    TEST_ASSERT_EQUAL_INT64(9223372036854775807ll - 1, RespV.reply.count);
 }
 
 // "Verbatim strings": exactly three octets of encoding and a colon come first.
@@ -605,7 +605,7 @@ void test_encode_refuses_each_short_buffer(void)
     static const char WANT[] = "*2\r\n$4\r\nLLEN\r\n$6\r\nmylist\r\n";
     char out[sizeof(WANT)];
     RespV.command.argv = ARGV;
-    RespV.command.argv_len = NULL;
+    RespV.command.argv_len = EMBED_NULL;
     RespV.command.argc = 2;
     RespV.out.buf = out;
     for (embed_word cap = 1u; cap <= sizeof(out); cap++)

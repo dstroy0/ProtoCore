@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -23,7 +23,7 @@
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_LOG_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_LOG_BORROW persistent bytes
 } LogOwnCtx;
 static LogOwnCtx s_own;
 
@@ -32,11 +32,11 @@ PROTOCORE_POOL_STORAGE(log_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_LOG_B
 LocusCarcerum(log_span_site, MMGR_MINIMUM_SECURITY(log_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_log_span(void)
+embed_u8 *protocore_log_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&log_span_site.log_span_cells, PROTOCORE_LOG_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&log_span_site.log_span_cells, PROTOCORE_LOG_BORROW);
     }
     return s_own.span;
 }
@@ -62,17 +62,17 @@ EMBED_STATIC_ASSERT(LOG_OFF_CTX + sizeof(struct LogStorage) <= PROTOCORE_LOG_BOR
 // The region, at its offset in the caller's borrow.
 #define LOG_CTX(w)                                                                                                     \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct LogStorage *)(const void *)((w) + LOG_OFF_CTX),                                 \
+        const embed_u8 *: (const struct LogStorage *)(const void *)((w) + LOG_OFF_CTX),                                \
         default: (struct LogStorage *)(void *)((w) + LOG_OFF_CTX))
 
-void protocore_log_set_sink(uint8_t *work)
+void protocore_log_set_sink(embed_u8 *work)
 {
     LOG_CTX(work)->sink = LogV.sink;
 }
 
-void protocore_log_emit(const uint8_t *work)
+void protocore_log_emit(const embed_u8 *work)
 {
-    const uint8_t level = LogV.frame.level;
+    const embed_u8 level = LogV.frame.level;
     const mmgr_field *spec = LogV.frame.spec;
 
     if (!spec)
@@ -105,12 +105,12 @@ LogVars LogV;
 
 #else // every level compiled out: the handle stays so a caller still compiles
 
-void protocore_log_emit(const uint8_t *work)
+void protocore_log_emit(const embed_u8 *work)
 {
     (void)work;
 }
 
-void protocore_log_set_sink(uint8_t *work) // NOSONAR(c:S995): the LogNs table fixes it
+void protocore_log_set_sink(embed_u8 *work) // NOSONAR(c:S995): the LogNs table fixes it
 {
     (void)work;
 }

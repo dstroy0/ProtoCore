@@ -18,8 +18,8 @@ client thinks that it talks to the board, but it really talks to the origin behi
 Wiring is two calls:
 
 ```cpp
-int32_t li = listen(8080, PROTO_RELAY);   // open the front port
-protocore_relay_publish((uint8_t)li, "192.168.1.60", 80); // bind it to the origin
+embed_i32 li = listen(8080, PROTO_RELAY);   // open the front port
+protocore_relay_publish((embed_u8)li, "192.168.1.60", 80); // bind it to the origin
 ```
 
 The usual `handle()` loop of the server drives the relay, with no extra task.

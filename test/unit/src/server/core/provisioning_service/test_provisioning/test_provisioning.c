@@ -148,12 +148,13 @@ void test_null_arguments_and_zero_capacity_are_refused(void)
 {
     char v[8];
     v[0] = 'x';
-    embed_bool prov_ok = Prov.form_field(protocore_provisioning_service_span(), NULL, "ssid", v, sizeof(v));
+    embed_bool prov_ok = Prov.form_field(protocore_provisioning_service_span(), EMBED_NULL, "ssid", v, sizeof(v));
     TEST_ASSERT_FALSE(prov_ok);
     TEST_ASSERT_EQUAL_STRING("", v);
-    embed_bool prov_ok2 = Prov.form_field(protocore_provisioning_service_span(), "ssid=x", NULL, v, sizeof(v));
+    embed_bool prov_ok2 = Prov.form_field(protocore_provisioning_service_span(), "ssid=x", EMBED_NULL, v, sizeof(v));
     TEST_ASSERT_FALSE(prov_ok2);
-    embed_bool prov_ok3 = Prov.form_field(protocore_provisioning_service_span(), "ssid=x", "ssid", NULL, sizeof(v));
+    embed_bool prov_ok3 =
+        Prov.form_field(protocore_provisioning_service_span(), "ssid=x", "ssid", EMBED_NULL, sizeof(v));
     TEST_ASSERT_FALSE(prov_ok3);
     v[0] = 'x';
     embed_bool prov_ok4 = Prov.form_field(protocore_provisioning_service_span(), "ssid=x", "ssid", v, 0);
@@ -179,12 +180,12 @@ void test_an_empty_credential_store_reports_nothing(void)
 void test_load_writes_only_the_destinations_it_was_given(void)
 {
     char psk[8] = "y";
-    embed_bool prov_ok = Prov.load(protocore_provisioning_service_span(), NULL, 8, psk, 0);
+    embed_bool prov_ok = Prov.load(protocore_provisioning_service_span(), EMBED_NULL, 8, psk, 0);
     TEST_ASSERT_FALSE(prov_ok);
     TEST_ASSERT_EQUAL_STRING("y", psk);
 
     char ssid[8] = "z";
-    embed_bool prov_ok2 = Prov.load(protocore_provisioning_service_span(), ssid, 0, NULL, 8);
+    embed_bool prov_ok2 = Prov.load(protocore_provisioning_service_span(), ssid, 0, EMBED_NULL, 8);
     TEST_ASSERT_FALSE(prov_ok2);
     TEST_ASSERT_EQUAL_STRING("z", ssid);
 }
@@ -214,7 +215,7 @@ void test_saved_credentials_load_back(void)
 
     // A caller that gives no passphrase place still gets the SSID.
     char ssid_only[33] = {0};
-    TEST_ASSERT_TRUE(Prov.load(protocore_provisioning_service_span(), ssid_only, sizeof(ssid_only), NULL, 0));
+    TEST_ASSERT_TRUE(Prov.load(protocore_provisioning_service_span(), ssid_only, sizeof(ssid_only), EMBED_NULL, 0));
     TEST_ASSERT_EQUAL_STRING("some-network", ssid_only);
 
     // A passphrase place of capacity 0 stays as it is.
@@ -244,11 +245,11 @@ void test_clear_takes_the_credentials_away(void)
 {
     TEST_ASSERT_TRUE(protocore_nvs_put_str(PROTOCORE_PROV_NVS_NAMESPACE, PROTOCORE_PROV_KEY_SSID, "some-network"));
     char ssid[33] = {0};
-    embed_bool prov_ok = Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), NULL, 0);
+    embed_bool prov_ok = Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), EMBED_NULL, 0);
     TEST_ASSERT_TRUE(prov_ok);
 
     Prov.clear(protocore_provisioning_service_span());
-    embed_bool prov_ok2 = Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), NULL, 0);
+    embed_bool prov_ok2 = Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), EMBED_NULL, 0);
     TEST_ASSERT_FALSE(prov_ok2);
     TEST_ASSERT_EQUAL_STRING("", ssid);
 }
@@ -279,12 +280,12 @@ void test_begin_binds_the_catch_all_dns_on_port_53(void)
 #define PROV_CLIENT_PORT 40000u
 
 // A query of one question for @p name, QTYPE A, QCLASS IN. @p rd sets RD.
-static embed_word dns_query(uint8_t *buf, uint16_t id, const char *name, embed_bool rd)
+static embed_word dns_query(embed_u8 *buf, embed_u16 id, const char *name, embed_bool rd)
 {
-    static const uint8_t HEAD[12] = {0, 0, 0, 0, 0x00, 0x01, 0, 0, 0, 0, 0, 0};
+    static const embed_u8 HEAD[12] = {0, 0, 0, 0, 0x00, 0x01, 0, 0, 0, 0, 0, 0};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = HEAD, .bytes = sizeof(HEAD));
-    buf[0] = (uint8_t)(id >> 8);
-    buf[1] = (uint8_t)id;
+    buf[0] = (embed_u8)(id >> 8);
+    buf[1] = (embed_u8)id;
     if (rd)
     {
         buf[2] = 0x01;
@@ -294,13 +295,13 @@ static embed_word dns_query(uint8_t *buf, uint16_t id, const char *name, embed_b
     while (*p)
     {
         const char *dot =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = p, .cap = MMGR_CARCER_MAX, .byte = (uint8_t)'.');
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = p, .cap = MMGR_CARCER_MAX, .byte = (embed_u8)'.');
         embed_word label = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = MMGR_CARCER_MAX);
         if (dot)
         {
             label = (embed_word)(dot - p);
         }
-        buf[n++] = (uint8_t)label;
+        buf[n++] = (embed_u8)label;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + n, .src = p, .bytes = label);
         n += label;
         p += label;
@@ -310,16 +311,16 @@ static embed_word dns_query(uint8_t *buf, uint16_t id, const char *name, embed_b
         }
     }
     buf[n++] = 0x00;
-    static const uint8_t TYPE_CLASS[4] = {0x00, 0x01, 0x00, 0x01};
+    static const embed_u8 TYPE_CLASS[4] = {0x00, 0x01, 0x00, 0x01};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + n, .src = TYPE_CLASS, .bytes = sizeof(TYPE_CLASS));
     return n + sizeof(TYPE_CLASS);
 }
 
 // The datagrams that the stack sent in reply to one query to port 53.
-static embed_word dns_ask(const uint8_t *q, embed_word qn)
+static embed_word dns_ask(const embed_u8 *q, embed_word qn)
 {
     protocore_net_host_udp_reset();
-    protocore_net_host_udp_deliver(53u, "192.168.4.2", PROV_CLIENT_PORT, q, (uint16_t)qn);
+    protocore_net_host_udp_deliver(53u, "192.168.4.2", PROV_CLIENT_PORT, q, (embed_u16)qn);
     UdpListener.poll(protocore_udp_listener_span());
     return protocore_net_host_udp_count();
 }
@@ -336,12 +337,12 @@ static void portal_up(void)
 // four octets.
 void test_the_catch_all_dns_answers_every_name_with_the_softap_address(void)
 {
-    static const uint8_t ANSWER[12] = {0xC0, 0x0C, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3C, 0x00, 0x04};
+    static const embed_u8 ANSWER[12] = {0xC0, 0x0C, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3C, 0x00, 0x04};
     portal_up();
-    uint8_t ap[4];
+    embed_u8 ap[4];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ap, .src = PhysicalV.ip, .bytes = 4u);
 
-    uint8_t q[128];
+    embed_u8 q[128];
     const embed_word qn = dns_query(q, 0xBEEFu, "connectivitycheck.example", EMBED_TRUE);
     TEST_ASSERT_EQUAL_size_t(1u, dns_ask(q, qn));
     const protocore_net_host_dgram *d = protocore_net_host_udp_at(0);
@@ -352,7 +353,7 @@ void test_the_catch_all_dns_answers_every_name_with_the_softap_address(void)
     TEST_ASSERT_EQUAL_HEX8(0xEF, d->data[1]);
     TEST_ASSERT_EQUAL_HEX8(0x81, d->data[2]); // QR, opcode 0, RD
     TEST_ASSERT_EQUAL_HEX8(0x80, d->data[3]); // RA, RCODE 0
-    static const uint8_t COUNTS[8] = {0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00};
+    static const embed_u8 COUNTS[8] = {0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(COUNTS, d->data + 4, sizeof(COUNTS));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(q + 12, d->data + 12, qn - 12u);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(ANSWER, d->data + qn, sizeof(ANSWER));
@@ -368,10 +369,10 @@ void test_the_catch_all_dns_answers_every_name_with_the_softap_address(void)
 // address sits at the head of the borrow, and a borrow arrives zeroed.
 void test_an_unstamped_portal_answers_with_the_softap_default(void)
 {
-    static const uint8_t DEFAULT_AP[4] = {192, 168, 4, 1};
+    static const embed_u8 DEFAULT_AP[4] = {192, 168, 4, 1};
     portal_up();
     EMBED_CALL(memor.set, MemoriaCfg, .dst = protocore_provisioning_service_span(), .val = 0u, .bytes = 4u);
-    uint8_t q[64];
+    embed_u8 q[64];
     const embed_word qn = dns_query(q, 1u, "x.y", EMBED_TRUE);
     TEST_ASSERT_EQUAL_size_t(1u, dns_ask(q, qn));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(DEFAULT_AP, protocore_net_host_udp_at(0)->data + qn + 12u, 4u);
@@ -382,7 +383,7 @@ void test_an_unstamped_portal_answers_with_the_softap_default(void)
 void test_a_query_the_portal_cannot_answer_gets_no_reply(void)
 {
     portal_up();
-    uint8_t q[512];
+    embed_u8 q[512];
 
     const embed_word short_n = dns_query(q, 1u, "x.y", EMBED_TRUE);
     TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, 11u));
@@ -398,7 +399,7 @@ void test_a_query_the_portal_cannot_answer_gets_no_reply(void)
 
     // A question of five labels of 55 octets has 285 octets. With the answer, the reply would pass 300 octets.
     static char long_name[5u * 56u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_name, .val = (uint8_t)'a', .bytes = sizeof(long_name) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_name, .val = (embed_u8)'a', .bytes = sizeof(long_name) - 1u);
     for (embed_word i = 1u; i < 5u; i++)
     {
         long_name[i * 56u - 1u] = '.';
@@ -410,7 +411,7 @@ void test_a_query_the_portal_cannot_answer_gets_no_reply(void)
 
     // Four labels of 63 octets fit, and get the reply.
     static char fit_name[4u * 64u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = fit_name, .val = (uint8_t)'b', .bytes = sizeof(fit_name) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = fit_name, .val = (embed_u8)'b', .bytes = sizeof(fit_name) - 1u);
     for (embed_word i = 1u; i < 4u; i++)
     {
         fit_name[i * 64u - 1u] = '.';
@@ -464,7 +465,7 @@ void test_save_stores_the_credentials_and_restarts(void)
     protocore_server_reset();
     Prov.clear(protocore_provisioning_service_span());
     portal_up();
-    const uint32_t restarts = protocore_host_restart_count();
+    const embed_u32 restarts = protocore_host_restart_count();
     const char *r = http_request("POST /save HTTP/1.1\r\nHost: x\r\nContent-Type: application/x-www-form-urlencoded\r\n"
                                  "Content-Length: 28\r\n\r\nssid=Home+Net&psk=p%40ss+w0r");
     TEST_ASSERT_NOT_NULL(found(r, "200 OK"));
@@ -485,7 +486,7 @@ void test_save_without_an_ssid_is_refused(void)
     protocore_server_reset();
     Prov.clear(protocore_provisioning_service_span());
     portal_up();
-    const uint32_t restarts = protocore_host_restart_count();
+    const embed_u32 restarts = protocore_host_restart_count();
     const char *r = http_request("POST /save HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\npsk=x");
     TEST_ASSERT_NOT_NULL(found(r, "400"));
     TEST_ASSERT_NOT_NULL(found(r, "SSID required"));
@@ -493,5 +494,5 @@ void test_save_without_an_ssid_is_refused(void)
     TEST_ASSERT_NOT_NULL(found(r, "400"));
     TEST_ASSERT_EQUAL_UINT32(restarts, protocore_host_restart_count());
     char ssid[33] = {0};
-    TEST_ASSERT_FALSE(Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), NULL, 0));
+    TEST_ASSERT_FALSE(Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), EMBED_NULL, 0));
 }

@@ -14,9 +14,9 @@
 
 #include <unity.h>
 
-static uint8_t multipart_work[16]; // the borrow an entry takes; Multipart never reads it
+static embed_u8 multipart_work[16]; // the borrow an entry takes; Multipart never reads it
 
-static void reset_slot(uint8_t slot)
+static void reset_slot(embed_u8 slot)
 {
     conn_pool[slot] = (TcpConn){0};
     conn_pool[slot].id = slot;
@@ -32,11 +32,11 @@ static void push_rx(TcpConn *c, const char *s, embed_word n)
 {
     for (embed_word i = 0; i < n; i++)
     {
-        rx_put(c, (uint8_t)((uint8_t)s[i]));
+        rx_put(c, (embed_u8)((embed_u8)s[i]));
     }
 }
 
-static HttpReq *build_multipart_req(uint8_t slot, const char *boundary, const char *body, char *body_buf,
+static HttpReq *build_multipart_req(embed_u8 slot, const char *boundary, const char *body, char *body_buf,
                                     embed_word body_buf_size)
 {
     reset_slot(slot);
@@ -52,14 +52,14 @@ static HttpReq *build_multipart_req(uint8_t slot, const char *boundary, const ch
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("POST /upload HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=") - 1u),
+                 (embed_u16)(sizeof("POST /upload HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=") - 1u),
                  "POST /upload HTTP/1.1\r\nContent-Type: multipart/form-data; boundary="},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\nContent-Length: ") - 1u), "\r\nContent-Length: "},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\nContent-Length: ") - 1u), "\r\nContent-Length: "},
                 MMGR_U64,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
                 MMGR_END},
-        .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(boundary)), MMGR_VU64((uint64_t)((unsigned)blen))},
+        .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(boundary)), MMGR_VU64((embed_u64)((unsigned)blen))},
         .nvals = 2u));
 
     TcpConn *c = &conn_pool[slot];
@@ -71,7 +71,7 @@ static HttpReq *build_multipart_req(uint8_t slot, const char *boundary, const ch
     return &http_pool[slot];
 }
 
-static HttpReq *build_multipart_req_bin(uint8_t slot, const char *boundary, const char *body, embed_word blen)
+static HttpReq *build_multipart_req_bin(embed_u8 slot, const char *boundary, const char *body, embed_word blen)
 {
     reset_slot(slot);
     char hdr[256];
@@ -80,14 +80,14 @@ static HttpReq *build_multipart_req_bin(uint8_t slot, const char *boundary, cons
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("POST /upload HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=") - 1u),
+                 (embed_u16)(sizeof("POST /upload HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=") - 1u),
                  "POST /upload HTTP/1.1\r\nContent-Type: multipart/form-data; boundary="},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\nContent-Length: ") - 1u), "\r\nContent-Length: "},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\nContent-Length: ") - 1u), "\r\nContent-Length: "},
                 MMGR_U64,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
                 MMGR_END},
-        .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(boundary)), MMGR_VU64((uint64_t)((unsigned)blen))},
+        .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(boundary)), MMGR_VU64((embed_u64)((unsigned)blen))},
         .nvals = 2u));
     TcpConn *c = &conn_pool[slot];
     push_rx(c, hdr, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (hdr), .cap = MMGR_CARCER_MAX));
@@ -101,7 +101,7 @@ void setUp()
 {
     for (int i = 0; i < MAX_CONNS; i++)
     {
-        reset_slot((uint8_t)i);
+        reset_slot((embed_u8)i);
     }
 }
 
@@ -120,7 +120,7 @@ void test_no_content_type_returns_false()
     TcpConn *c = &conn_pool[0];
     for (const char *p = raw; *p; p++)
     {
-        rx_put(c, (uint8_t)((uint8_t)*p));
+        rx_put(c, (embed_u8)((embed_u8)*p));
     }
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
@@ -142,7 +142,7 @@ void test_no_boundary_in_content_type_returns_false()
     TcpConn *c = &conn_pool[0];
     for (const char *p = raw; *p; p++)
     {
-        rx_put(c, (uint8_t)((uint8_t)*p));
+        rx_put(c, (embed_u8)((embed_u8)*p));
     }
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
@@ -362,10 +362,10 @@ void test_data_len_is_correct()
         numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)),
         .spec =
             (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                  (uint16_t)(sizeof("--B\r\nContent-Disposition: form-data; name=\"d\"\r\n\r\n") - 1u),
+                                  (embed_u16)(sizeof("--B\r\nContent-Disposition: form-data; name=\"d\"\r\n\r\n") - 1u),
                                   "--B\r\nContent-Disposition: form-data; name=\"d\"\r\n\r\n"},
                                  MMGR_STR,
-                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n--B--\r\n") - 1u), "\r\n--B--\r\n"},
+                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n--B--\r\n") - 1u), "\r\n--B--\r\n"},
                                  MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(data_str))}, .nvals = 1u));
 
@@ -384,19 +384,19 @@ void test_max_parts_captured()
     char *p = body;
     for (int i = 0; i <= MAX_MULTIPART_PARTS; i++)
     {
-        static const mmgr_field part[] = {{MMGR_FK_LIT, 0u,
-                                           (uint16_t)(sizeof("--BND\r\nContent-Disposition: form-data; name=\"f") - 1u),
-                                           "--BND\r\nContent-Disposition: form-data; name=\"f"},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"\r\n\r\nv") - 1u), "\"\r\n\r\nv"},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, 2u, "\r\n"},
-                                          MMGR_END};
+        static const mmgr_field part[] = {
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("--BND\r\nContent-Disposition: form-data; name=\"f") - 1u),
+             "--BND\r\nContent-Disposition: form-data; name=\"f"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"\r\n\r\nv") - 1u), "\"\r\n\r\nv"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, 2u, "\r\n"},
+            MMGR_END};
         p += EMBED_CALL(numer.build, NumerosCfg, .out = p, .cap = sizeof(body) - (embed_word)(p - body), .spec = part,
-                        .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)i), MMGR_VI64((int64_t)i)}, .nvals = 2u);
+                        .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)i), MMGR_VI64((embed_i64)i)}, .nvals = 2u);
     }
     p += EMBED_CALL(numer.build, NumerosCfg, .out = p, .cap = sizeof(body) - (embed_word)(p - body),
-                    .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, 9u, "--BND--\r\n"}, MMGR_END}, .vals = NULL,
+                    .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, 9u, "--BND--\r\n"}, MMGR_END}, .vals = EMBED_NULL,
                     .nvals = 0u);
 
     char buf[2048];
@@ -462,7 +462,7 @@ void test_long_boundary_string()
     char delim[24];
     ((int)EMBED_CALL(
         numer.build, NumerosCfg, .out = (char *)(delim), .cap = (embed_word)(sizeof(delim)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("--") - 1u), "--"}, MMGR_STR, MMGR_END},
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("--") - 1u), "--"}, MMGR_STR, MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(boundary))}, .nvals = 1u));
     ((int)EMBED_CALL(
         numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)),
@@ -470,11 +470,11 @@ void test_long_boundary_string()
             (const mmgr_field[]){
                 MMGR_STR,
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\nlong_boundary_test\r\n") -
-                            1u),
+                 (embed_u16)(sizeof("\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\nlong_boundary_test\r\n") -
+                             1u),
                  "\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\nlong_boundary_test\r\n"},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("--\r\n") - 1u), "--\r\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("--\r\n") - 1u), "--\r\n"},
                 MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(delim)), MMGR_VSTR((const char *)(delim))}, .nvals = 2u));
 
@@ -490,22 +490,22 @@ void stress_parse_100_requests()
 {
     for (int i = 0; i < 100; i++)
     {
-        uint8_t slot = (uint8_t)(i % MAX_CONNS);
+        embed_u8 slot = (embed_u8)(i % MAX_CONNS);
         char val[16];
         ((int)EMBED_CALL(
             numer.build, NumerosCfg, .out = (char *)(val), .cap = (embed_word)(sizeof(val)),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("val") - 1u), "val"}, MMGR_I64, MMGR_END},
-            .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("val") - 1u), "val"}, MMGR_I64, MMGR_END},
+            .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
 
         char body[256];
         ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)),
                          .spec =
                              (const mmgr_field[]){
                                  {MMGR_FK_LIT, 0u,
-                                  (uint16_t)(sizeof("--B\r\nContent-Disposition: form-data; name=\"k\"\r\n\r\n") - 1u),
+                                  (embed_u16)(sizeof("--B\r\nContent-Disposition: form-data; name=\"k\"\r\n\r\n") - 1u),
                                   "--B\r\nContent-Disposition: form-data; name=\"k\"\r\n\r\n"},
                                  MMGR_STR,
-                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n--B--\r\n") - 1u), "\r\n--B--\r\n"},
+                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n--B--\r\n") - 1u), "\r\n--B--\r\n"},
                                  MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(val))}, .nvals = 1u));
 

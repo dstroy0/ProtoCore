@@ -33,28 +33,28 @@ static const char *WIFI_SSID = "YOUR_SSID";
 static const char *WIFI_PASS = "YOUR_PASSWORD";
 
 // Modbus data-model addresses (shared with the dashboard + SNMP so the three faces show one state).
-static constexpr uint16_t MB_UPTIME_INPUT_REG = 0;  // application-published: uptime seconds (read-only)
-static constexpr uint16_t MB_SETPOINT_HOLD_REG = 0; // client-writable: a setpoint the PLC pokes
+static constexpr embed_u16 MB_UPTIME_INPUT_REG = 0;  // application-published: uptime seconds (read-only)
+static constexpr embed_u16 MB_SETPOINT_HOLD_REG = 0; // client-writable: a setpoint the PLC pokes
 
 // Private enterprise SNMP subtree 1.3.6.1.4.1.49374 - a read-only free-heap gauge.
-static const uint32_t OID_FREE_HEAP[] = {1, 3, 6, 1, 4, 1, 49374, 10, 0};
+static const embed_u32 OID_FREE_HEAP[] = {1, 3, 6, 1, 4, 1, 49374, 10, 0};
 
 // SNMP dynamic read: report the current free heap as a Gauge32.
 static bool get_free_heap(SnmpValue *out)
 {
-    out->type = (uint8_t)SNMP_TAG_SNMP_GAUGE32;
-    out->uval = (uint32_t)ESP.getFreeHeap();
+    out->type = (embed_u8)SNMP_TAG_SNMP_GAUGE32;
+    out->uval = (embed_u32)ESP.getFreeHeap();
     return true;
 }
 
 // Notified whenever a Modbus client writes a coil or holding register.
-static void on_modbus_write(uint8_t fc, uint16_t start, uint16_t count)
+static void on_modbus_write(embed_u8 fc, embed_u16 start, embed_u16 count)
 {
     Serial.printf("modbus client write: fc=0x%02X start=%u count=%u\n", fc, start, count);
 }
 
 // Web dashboard: one status page that reflects the same state the fieldbus + NMS see.
-static void handle_root(uint8_t slot, HttpReq *)
+static void handle_root(embed_u8 slot, HttpReq *)
 {
     ModbusV.get_holding_reg_args.addr = MB_SETPOINT_HOLD_REG;
     Modbus.get_holding_reg(protocore_modbus_span());
@@ -62,28 +62,29 @@ static void handle_root(uint8_t slot, HttpReq *)
     int n = ([&]() -> int {
         static const mmgr_field spec[] = {
             {MMGR_FK_LIT, 0u,
-             (uint16_t)(sizeof(
-                            "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>PC "
-                            "Industrial Gateway</title><h1>Industrial edge gateway</h1><ul><li>uptime: ") -
-                        1u),
+             (embed_u16)(sizeof("<!doctype html><meta name=viewport "
+                                "content='width=device-width,initial-scale=1'><title>PC "
+                                "Industrial Gateway</title><h1>Industrial edge gateway</h1><ul><li>uptime: ") -
+                         1u),
              "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>PC Industrial "
              "Gateway</title><h1>Industrial edge gateway</h1><ul><li>uptime: "},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" s</li><li>free heap: ") - 1u), " s</li><li>free heap: "},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" s</li><li>free heap: ") - 1u), " s</li><li>free heap: "},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes</li><li>Modbus setpoint (holding reg ") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" bytes</li><li>Modbus setpoint (holding reg ") - 1u),
              " bytes</li><li>Modbus setpoint (holding reg "},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("): ") - 1u), "): "},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("): ") - 1u), "): "},
             MMGR_U64,
             {MMGR_FK_LIT, 0u,
-             (uint16_t)(sizeof("</li></ul><p>Modbus TCP on :502 &middot; SNMP on UDP:161 &middot; HTTP on :80</p>") -
-                        1u),
+             (embed_u16)(sizeof("</li></ul><p>Modbus TCP on :502 &middot; SNMP on UDP:161 &middot; HTTP on :80</p>") -
+                         1u),
              "</li></ul><p>Modbus TCP on :502 &middot; SNMP on UDP:161 &middot; HTTP on :80</p>"},
             MMGR_END};
-        const mmgr_fval values[] = {
-            MMGR_VU64((uint64_t)((unsigned long)(millis() / 1000))), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap())),
-            MMGR_VU64((uint64_t)((unsigned)MB_SETPOINT_HOLD_REG)), MMGR_VU64((uint64_t)((unsigned)ModbusV.value))};
+        const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned long)(millis() / 1000))),
+                                    MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap())),
+                                    MMGR_VU64((embed_u64)((unsigned)MB_SETPOINT_HOLD_REG)),
+                                    MMGR_VU64((embed_u64)((unsigned)ModbusV.value))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)),
                                .spec = spec, .vals = values, .nvals = 4u);
     }());
@@ -103,7 +104,7 @@ void setup()
     PhysicalV.wifi.password = WIFI_PASS;
     Physical.wifi_init(protocore_physical_span());
     Serial.print("WiFi connecting");
-    uint32_t t0 = millis();
+    embed_u32 t0 = millis();
     while (!protocore_physical_wifi_up() && millis() - t0 < 20000)
     {
         delay(250);
@@ -140,7 +141,7 @@ void setup()
     SnmpAgent.set_system(protocore_snmp_agent_span());
     SnmpAgentV.object.oid = OID_FREE_HEAP;
     SnmpAgentV.object.oid_len = 9;
-    SnmpAgentV.object.type = (uint8_t)SNMP_TAG_SNMP_GAUGE32;
+    SnmpAgentV.object.type = (embed_u8)SNMP_TAG_SNMP_GAUGE32;
     SnmpAgentV.object.getter = get_free_heap;
     SnmpAgent.add_dynamic(protocore_snmp_agent_span());
     SnmpAgentV.port = 161;
@@ -148,7 +149,7 @@ void setup()
 
     // --- Web dashboard + start the TCP server (HTTP/80 + the Modbus listener) ---
     on_http("/", HTTP_GET, handle_root);
-    int32_t rc = begin_http(80, NULL);
+    embed_i32 rc = begin_http(80, EMBED_NULL);
     if (rc < 0)
     {
         Serial.printf("begin_http() failed (error %ld)\n", (long)rc);
@@ -162,12 +163,12 @@ void loop()
     handle(); // drives HTTP + Modbus; UDP callbacks serve SNMP
 
     // Publish a live value the PLC can poll and the dashboard/SNMP reflect: uptime seconds.
-    static uint32_t last = 0;
+    static embed_u32 last = 0;
     if (millis() - last >= 1000)
     {
         last = millis();
         ModbusV.set_input_reg_args.addr = MB_UPTIME_INPUT_REG;
-        ModbusV.set_input_reg_args.value = (uint16_t)(millis() / 1000);
+        ModbusV.set_input_reg_args.value = (embed_u16)(millis() / 1000);
         Modbus.set_input_reg(protocore_modbus_span());
     }
 }

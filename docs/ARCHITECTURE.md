@@ -175,7 +175,7 @@ the _other_ axis: how each application protocol connects to that data path. The 
 same: one interface for each protocol. Item 5 below gives the one exception.
 
 **The interface: `ProtoHandler` (`server/core/proto_handler.h`).** A connection-oriented (TCP)
-protocol is a table of four callback functions, each of which can be `NULL`, with `ProtoConn`
+protocol is a table of four callback functions, each of which can be `EMBED_NULL`, with `ProtoConn`
 as the key:
 
 ```c
@@ -326,7 +326,7 @@ The **persistent** end is a free list with first fit. A block goes free in each 
 free blocks side by side join, the top block shrinks, and the bytes come back zeroed. The
 **scratch** end is a bump with O(1) reset and mark/release save points, aligned up to
 `MMGR_CARCER_ALIGN` (the machine word). The side that needs room takes it, and both ends fail
-closed (NULL) before they can cross.
+closed (EMBED_NULL) before they can cross.
 
 `protocore_arena_set` chains a DRAM base and a PSRAM extension. A borrow takes the first region
 that fits, and a free goes to the owner region by its address. It uses no heap and no stdlib,
@@ -600,13 +600,13 @@ the harder problems of one core for many architectures, and the decisions on the
 
 ### The problems
 
-#### 1. `uint8_t` is not an octet
+#### 1. `embed_u8` is not an octet
 
 This is the deepest portability problem in the library, and it is not a problem of names. TI C28x
-has no 8-bit addressable memory: `CHAR_BIT == 16`, and thus `uint8_t` is 16 bits wide and
+has no 8-bit addressable memory: `CHAR_BIT == 16`, and thus `embed_u8` is 16 bits wide and
 `sizeof` counts 16-bit words. ProtoCore is mostly one large byte machine for wire protocols. Each
-`uint8_t buf[]`, each `memcpy` into a frame, each wire length, each crypto block and each `sizeof`
-that gives a wire length depend on the octet. There, an array of 100 `uint8_t` is 100 words of 16
+`embed_u8 buf[]`, each `memcpy` into a frame, each wire length, each crypto block and each `sizeof`
+that gives a wire length depend on the octet. There, an array of 100 `embed_u8` is 100 words of 16
 bits, and a 1500-byte frame does not have the layout that the code assumes. Next to this, the
 choice of C or C++ is not important.
 
@@ -635,7 +635,7 @@ naming law and the designs that we did not use. `src/` has no `.cpp` file.
 **One octet abstraction, packed everywhere.**
 
 ```
-protocore_octet_ptr   // byte-addressable targets: a plain uint8_t*, the macros compile to nothing
+protocore_octet_ptr   // byte-addressable targets: a plain embed_u8*, the macros compile to nothing
                // C28x:                     word address + lane selector, asm accessors
 ```
 

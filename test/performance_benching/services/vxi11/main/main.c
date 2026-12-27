@@ -15,10 +15,10 @@ void dbench_run(void)
     {
         DBENCH_BANNER("vxi11");
         volatile embed_word sink = 0;
-        static uint8_t buf[128];
+        static embed_u8 buf[128];
         DBENCH_OP("protocore_rpc_record_mark", 200000, sink += protocore_rpc_record_mark(buf, sizeof(buf), 64));
         embed_bool last;
-        uint32_t frag;
+        embed_u32 frag;
         DBENCH_OP("protocore_rpc_parse_record_mark", 200000,
                   sink += protocore_rpc_parse_record_mark(buf, 4, &last, &frag));
         DBENCH_OP("protocore_vxi11_build_getport", 200000,

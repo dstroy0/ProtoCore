@@ -31,7 +31,7 @@ EMBED_BEGIN_DECLS
 /** @brief A UPER bit writer over a caller buffer (MSB-first within each octet). */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     embed_word bit_pos; ///< bits written so far.
     embed_bool ok;      ///< cleared on overflow.
@@ -40,44 +40,44 @@ typedef struct
 /** @brief A UPER bit reader over a caller buffer. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word nbits; ///< total bits available.
     embed_word bit_pos;
     embed_bool ok; ///< cleared on read past the end.
 } UperReader;
 
-void protocore_uper_writer_init(UperWriter *w, uint8_t *buf, embed_word cap);
+void protocore_uper_writer_init(UperWriter *w, embed_u8 *buf, embed_word cap);
 /** @return the number of whole octets produced (rounds the bit length up), or 0 if the writer overflowed. */
 embed_word protocore_uper_writer_finish(const UperWriter *w);
 
 /** @brief Write @p nbits low bits of @p value, MSB-first. */
-void protocore_uper_put_bits(UperWriter *w, uint32_t value, unsigned nbits);
+void protocore_uper_put_bits(UperWriter *w, embed_u32 value, unsigned nbits);
 /** @brief Write a BOOLEAN (1 bit). */
 void protocore_uper_put_bool(UperWriter *w, embed_bool v);
 /** @brief Write a constrained INTEGER in [lo, hi] as (value-lo) in ceil(log2(hi-lo+1)) bits. */
-void protocore_uper_put_cint(UperWriter *w, int64_t value, int64_t lo, int64_t hi);
+void protocore_uper_put_cint(UperWriter *w, embed_i64 value, embed_i64 lo, embed_i64 hi);
 
-void protocore_uper_reader_init(UperReader *r, const uint8_t *buf, embed_word nbits);
+void protocore_uper_reader_init(UperReader *r, const embed_u8 *buf, embed_word nbits);
 /** @brief Read @p nbits bits, MSB-first, into the low bits of the result. */
-uint32_t protocore_uper_get_bits(UperReader *r, unsigned nbits);
+embed_u32 protocore_uper_get_bits(UperReader *r, unsigned nbits);
 embed_bool protocore_uper_get_bool(UperReader *r);
 /** @brief Read a constrained INTEGER in [lo, hi]. */
-int64_t protocore_uper_get_cint(UperReader *r, int64_t lo, int64_t hi);
+embed_i64 protocore_uper_get_cint(UperReader *r, embed_i64 lo, embed_i64 hi);
 
 /** @brief Number of bits a constrained INTEGER in [lo, hi] occupies (0 when lo == hi). */
-unsigned protocore_uper_cint_bits(int64_t lo, int64_t hi);
+unsigned protocore_uper_cint_bits(embed_i64 lo, embed_i64 hi);
 
 /** @brief The J2735 BSMcoreData safety kernel (values in J2735 units; see the SAE ranges). */
 typedef struct
 {
-    uint8_t msg_count; ///< MsgCount 0..127.
-    uint32_t id;       ///< TemporaryID (4 octets).
-    uint16_t sec_mark; ///< DSecond 0..65535 (ms of the minute; 65535 = unavailable).
-    int32_t lat;       ///< Latitude 1/10 microdegree, -900000000..900000001.
-    int32_t lon;       ///< Longitude 1/10 microdegree, -1799999999..1800000001.
-    int32_t elev;      ///< Elevation, -4096..61439 (decimeters).
-    uint16_t speed;    ///< Speed 0..8191 (0.02 m/s; 8191 = unavailable).
-    uint16_t heading;  ///< Heading 0..28800 (0.0125 deg; 28800 = unavailable).
+    embed_u8 msg_count; ///< MsgCount 0..127.
+    embed_u32 id;       ///< TemporaryID (4 octets).
+    embed_u16 sec_mark; ///< DSecond 0..65535 (ms of the minute; 65535 = unavailable).
+    embed_i32 lat;      ///< Latitude 1/10 microdegree, -900000000..900000001.
+    embed_i32 lon;      ///< Longitude 1/10 microdegree, -1799999999..1800000001.
+    embed_i32 elev;     ///< Elevation, -4096..61439 (decimeters).
+    embed_u16 speed;    ///< Speed 0..8191 (0.02 m/s; 8191 = unavailable).
+    embed_u16 heading;  ///< Heading 0..28800 (0.0125 deg; 28800 = unavailable).
 } J2735BsmCore;
 
 /**
@@ -86,10 +86,10 @@ typedef struct
  * Encodes, in order: msgCnt [0..127], id (32 bits), secMark [0..65535], lat [-900000000..900000001],
  * long [-1799999999..1800000001], elev [-4096..61439], speed [0..8191], heading [0..28800].
  */
-embed_word protocore_j2735_bsm_core_encode(const J2735BsmCore *c, uint8_t *out, embed_word cap);
+embed_word protocore_j2735_bsm_core_encode(const J2735BsmCore *c, embed_u8 *out, embed_word cap);
 
 /** @brief UPER-decode a BSMcore block. @return true on success. */
-embed_bool protocore_j2735_bsm_core_decode(const uint8_t *in, embed_word len, J2735BsmCore *c);
+embed_bool protocore_j2735_bsm_core_decode(const embed_u8 *in, embed_word len, J2735BsmCore *c);
 
 /** @brief J2735 MovementPhaseState (the signal-group state in a SPaT MovementState). */
 EMBED_ENUM_BYTE(J2735PhaseState,
@@ -108,10 +108,10 @@ EMBED_ENUM_BYTE(J2735PhaseState,
 /** @brief One SPaT MovementState: a signal group, its current phase, and the min/max end times. */
 typedef struct
 {
-    uint8_t signal_group;  ///< SignalGroupID 0..255.
-    uint8_t phase;         ///< J2735PhaseState (eventState 0..9).
-    uint16_t min_end_time; ///< TimeMark 0..36000 (tenths of a second in the hour; 36001 = undefined here).
-    uint16_t max_end_time; ///< TimeMark 0..36000.
+    embed_u8 signal_group;  ///< SignalGroupID 0..255.
+    embed_u8 phase;         ///< J2735PhaseState (eventState 0..9).
+    embed_u16 min_end_time; ///< TimeMark 0..36000 (tenths of a second in the hour; 36001 = undefined here).
+    embed_u16 max_end_time; ///< TimeMark 0..36000.
 } J2735MovementState;
 
 /**
@@ -125,7 +125,7 @@ typedef struct
  * Encodes count [0..31] then, per state: signalGroup [0..255], eventState [0..9], minEndTime [0..36000],
  * maxEndTime [0..36000] - the timing core a vehicle uses for a countdown.
  */
-embed_word protocore_j2735_spat_encode(const J2735MovementState *states, embed_word count, uint8_t *out,
+embed_word protocore_j2735_spat_encode(const J2735MovementState *states, embed_word count, embed_u8 *out,
                                        embed_word cap);
 
 /**
@@ -137,24 +137,24 @@ embed_word protocore_j2735_spat_encode(const J2735MovementState *states, embed_w
  * @param out_count   set to the number decoded.
  * @return true on success (and the encoded count fit in @p max_states).
  */
-embed_bool protocore_j2735_spat_decode(const uint8_t *in, embed_word len, J2735MovementState *out_states,
+embed_bool protocore_j2735_spat_decode(const embed_u8 *in, embed_word len, J2735MovementState *out_states,
                                        embed_word max_states, embed_word *out_count);
 
 /** @brief One MAP lane: an id and an approach/egress flag (the minimal LaneID + directionalUse bit). */
 typedef struct
 {
-    uint8_t lane_id;       ///< LaneID 0..255.
+    embed_u8 lane_id;      ///< LaneID 0..255.
     embed_bool is_ingress; ///< true = an approach (ingress) lane, false = egress.
-    int16_t node_x;        ///< first node offset X, -2048..2047 (cm, node-XY offset).
-    int16_t node_y;        ///< first node offset Y, -2048..2047 (cm).
+    embed_i16 node_x;      ///< first node offset X, -2048..2047 (cm, node-XY offset).
+    embed_i16 node_y;      ///< first node offset Y, -2048..2047 (cm).
 } J2735Lane;
 
 /** @brief The MAP intersection-geometry core: an intersection id + a list of lanes. */
 typedef struct
 {
-    uint16_t intersection_id; ///< IntersectionID 0..65535.
-    uint16_t ref_lat;         ///< reference point offset lat surrogate (0..65535 here for the codec).
-    uint16_t ref_lon;         ///< reference point offset lon surrogate (0..65535 here).
+    embed_u16 intersection_id; ///< IntersectionID 0..65535.
+    embed_u16 ref_lat;         ///< reference point offset lat surrogate (0..65535 here for the codec).
+    embed_u16 ref_lon;         ///< reference point offset lon surrogate (0..65535 here).
 } J2735MapIntersection;
 
 /**
@@ -168,12 +168,12 @@ typedef struct
  * @return octets written, or 0 on overflow.
  */
 embed_word protocore_j2735_map_encode(const J2735MapIntersection *isect, const J2735Lane *lanes, embed_word count,
-                                      uint8_t *out, embed_word cap);
+                                      embed_u8 *out, embed_word cap);
 
 /**
  * @brief UPER-decode a MAP intersection. @return true on success (and the lane count fit @p max_lanes).
  */
-embed_bool protocore_j2735_map_decode(const uint8_t *in, embed_word len, J2735MapIntersection *isect,
+embed_bool protocore_j2735_map_decode(const embed_u8 *in, embed_word len, J2735MapIntersection *isect,
                                       J2735Lane *out_lanes, embed_word max_lanes, embed_word *out_count);
 
 EMBED_END_DECLS

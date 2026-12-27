@@ -26,8 +26,8 @@ void dbench_run(void)
     Espnow.peers_reset(protocore_espnow_span());
 
     // Small envelope, mirrors test_espnow.cpp's roundtrip fixture.
-    static const uint8_t payload_small[] = {1, 2, 3, 4, 5};
-    static uint8_t frame_small[PROTOCORE_ESPNOW_HDR + sizeof(payload_small)];
+    static const embed_u8 payload_small[] = {1, 2, 3, 4, 5};
+    static embed_u8 frame_small[PROTOCORE_ESPNOW_HDR + sizeof(payload_small)];
     EspnowV.encode_args.type = 42;
     EspnowV.encode_args.payload = payload_small;
     EspnowV.encode_args.len = sizeof(payload_small);
@@ -37,12 +37,12 @@ void dbench_run(void)
     embed_word n_small = EspnowV.n;
 
     // Max-size envelope (radio MTU minus header) for the bulk/throughput numbers.
-    static uint8_t payload_max[PROTOCORE_ESPNOW_MAX_PAYLOAD];
+    static embed_u8 payload_max[PROTOCORE_ESPNOW_MAX_PAYLOAD];
     for (embed_word i = 0; i < sizeof(payload_max); i++)
     {
-        payload_max[i] = (uint8_t)i;
+        payload_max[i] = (embed_u8)i;
     }
-    static uint8_t frame_max[PROTOCORE_ESPNOW_HDR + PROTOCORE_ESPNOW_MAX_PAYLOAD];
+    static embed_u8 frame_max[PROTOCORE_ESPNOW_HDR + PROTOCORE_ESPNOW_MAX_PAYLOAD];
     EspnowV.encode_args.type = 7;
     EspnowV.encode_args.payload = payload_max;
     EspnowV.encode_args.len = sizeof(payload_max);
@@ -52,12 +52,12 @@ void dbench_run(void)
     embed_word n_max = EspnowV.n;
 
     // One registered peer to exercise the registry's lookup/add-idempotent paths.
-    static const uint8_t mac_a[6] = {0x01, 0x00, 0x00, 0x00, 0x00, 0xAA};
+    static const embed_u8 mac_a[6] = {0x01, 0x00, 0x00, 0x00, 0x00, 0xAA};
     EspnowV.peer_add_args.mac = mac_a;
     Espnow.peer_add(protocore_espnow_span());
 
-    static uint8_t g_type_out = 0;
-    static const uint8_t *g_payload_out = NULL;
+    static embed_u8 g_type_out = 0;
+    static const embed_u8 *g_payload_out = EMBED_NULL;
     static embed_word g_plen_out = 0;
 
     for (;;)

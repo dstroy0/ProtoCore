@@ -48,7 +48,7 @@ typedef struct
     char mountpoint[PROTOCORE_NTRIP_MOUNT_MAX]; ///< requested mountpoint (empty = source-table request, "GET /")
     embed_bool want_sourcetable;                ///< the request targets "/" (list the source table)
     const char *auth_b64;                       ///< base64 of user:pass from an "Authorization: Basic" header, or null
-    uint16_t auth_b64_len;                      ///< length of @c auth_b64 (0 if none)
+    embed_u16 auth_b64_len;                     ///< length of @c auth_b64 (0 if none)
 } NtripRequest;
 
 /**

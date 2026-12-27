@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_MNT_RAM_H
@@ -46,8 +46,8 @@ EMBED_BEGIN_DECLS
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    const protocore_mnt_backend *(*backend)(const uint8_t *);
-    void (*format)(const uint8_t *);
+    const protocore_mnt_backend *(*backend)(const embed_u8 *);
+    void (*format)(const embed_u8 *);
 } MntRamNs;
 PROTOCORE_NS_LAYOUT(MntRamNs, backend, format);
 
@@ -56,12 +56,12 @@ PROTOCORE_NS_LAYOUT(MntRamNs, backend, format);
  * @param work PROTOCORE_MNT_RAM_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return The const protocore_mnt_backend *.
  */
-const protocore_mnt_backend *protocore_mnt_ram_backend(const uint8_t *work);
+const protocore_mnt_backend *protocore_mnt_ram_backend(const embed_u8 *work);
 /**
  * @brief Empty the pool and close every handle.
  * @param work PROTOCORE_MNT_RAM_BORROW bytes the caller took. The call does not keep it after it returns.
  */
-void protocore_mnt_ram_format(const uint8_t *work);
+void protocore_mnt_ram_format(const embed_u8 *work);
 
 /** @brief Module namespace. */
 PROTOCORE_NS MntRamNs MntRam PROTOCORE_UNUSED = {.backend = protocore_mnt_ram_backend,

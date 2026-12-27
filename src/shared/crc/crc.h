@@ -44,20 +44,20 @@ EMBED_BEGIN_DECLS
 /** @brief One CRC's full definition (Rocksoft model). See the file comment. */
 typedef struct
 {
-    uint8_t width;     ///< register width in bits, 8..32.
-    uint32_t poly;     ///< generator polynomial, normal form (implicit top bit dropped).
-    uint32_t init;     ///< initial register value.
+    embed_u8 width;    ///< register width in bits, 8..32.
+    embed_u32 poly;    ///< generator polynomial, normal form (implicit top bit dropped).
+    embed_u32 init;    ///< initial register value.
     embed_bool refin;  ///< reflect each input octet before feeding it in.
     embed_bool refout; ///< reflect the final register before the XOR.
-    uint32_t xorout;   ///< XORed into the final register.
+    embed_u32 xorout;  ///< XORed into the final register.
 } protocore_crc_params;
 
 /** @brief What one CRC step runs over: the definition, the running register, and the octets. */
 typedef struct
 {
     const protocore_crc_params *params; ///< the CRC's full definition
-    uint32_t crc;                       ///< the running register a fold or a finish carries in
-    const uint8_t *data;                ///< the octets a fold takes
+    embed_u32 crc;                      ///< the running register a fold or a finish carries in
+    const embed_u8 *data;               ///< the octets a fold takes
     embed_word len;                     ///< how many
 } CrcArgs;
 
@@ -91,7 +91,7 @@ typedef struct
 typedef struct
 {
     CrcArgs args;
-    uint32_t value;
+    embed_u32 value;
 } CrcVars;
 
 /** @brief The operands and the outcome. */
@@ -100,18 +100,18 @@ extern CrcVars CrcV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const begin)(const uint8_t *work);
-    void (*const update)(const uint8_t *work);
-    void (*const final)(const uint8_t *work);
-    void (*const compute)(const uint8_t *work);
+    void (*const begin)(const embed_u8 *work);
+    void (*const update)(const embed_u8 *work);
+    void (*const final)(const embed_u8 *work);
+    void (*const compute)(const embed_u8 *work);
 } CrcNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in CrcV, or a region of the borrow at a fixed offset.
-void protocore_crc_begin(const uint8_t *work);
-void protocore_crc_update(const uint8_t *work);
-void protocore_crc_final(const uint8_t *work);
-void protocore_crc_compute(const uint8_t *work);
+void protocore_crc_begin(const embed_u8 *work);
+void protocore_crc_update(const embed_u8 *work);
+void protocore_crc_final(const embed_u8 *work);
+void protocore_crc_compute(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Crc.begin(work)` resolves to a named function and

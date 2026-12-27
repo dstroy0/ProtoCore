@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Tests for gen_rsn_vectors and gen_tls_record_kat: the generators of the vectors of the Wi-Fi key exchange, and of the
@@ -99,7 +99,7 @@ class TheTlsRecordVector(unittest.TestCase):
     def test_an_array_takes_twelve_octets_on_a_line(self):
         text = gen_tls_record_kat.emit_array("v", bytes(13))
         self.assertEqual(4, len(text.splitlines()))
-        self.assertTrue(text.startswith("static const uint8_t v[13] = {"))
+        self.assertTrue(text.startswith("static const embed_u8 v[13] = {"))
 
     def test_the_file_and_its_check(self):
         the_file_and_its_check(self, gen_tls_record_kat, os.path.join(WORK, "tls_record_kat.inc"))

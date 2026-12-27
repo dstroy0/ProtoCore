@@ -30,7 +30,7 @@ EMBED_BEGIN_DECLS
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_HOTSWAP_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_HOTSWAP_BORROW persistent bytes
 } HotswapOwnCtx;
 static HotswapOwnCtx s_own;
 
@@ -39,29 +39,29 @@ PROTOCORE_POOL_STORAGE(hotswap_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_H
 LocusCarcerum(hotswap_span_site, MMGR_MINIMUM_SECURITY(hotswap_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_hotswap_span(void)
+embed_u8 *protocore_hotswap_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&hotswap_span_site.hotswap_span_cells, PROTOCORE_HOTSWAP_BORROW);
+            (embed_u8 *)protocore_plain_persist_from(&hotswap_span_site.hotswap_span_cells, PROTOCORE_HOTSWAP_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_hotswap_core_init(const uint8_t *work);
-void protocore_hotswap_core_io(const uint8_t *work);
-void protocore_hotswap_core_probe(const uint8_t *work);
-void protocore_hotswap_poll_at(uint8_t *work);
-void protocore_hotswap_state_name(const uint8_t *work);
+void protocore_hotswap_core_init(const embed_u8 *work);
+void protocore_hotswap_core_io(const embed_u8 *work);
+void protocore_hotswap_core_probe(const embed_u8 *work);
+void protocore_hotswap_poll_at(embed_u8 *work);
+void protocore_hotswap_state_name(const embed_u8 *work);
 
-void protocore_hotswap_core_init(const uint8_t *work)
+void protocore_hotswap_core_init(const embed_u8 *work)
 {
     (void)work;
     HotswapCore *c = HotswapV.core_init_args.c;
-    uint8_t fail_threshold = HotswapV.core_init_args.fail_threshold;
-    uint32_t probe_interval_ms = HotswapV.core_init_args.probe_interval_ms;
-    uint32_t now = HotswapV.core_init_args.now;
+    embed_u8 fail_threshold = HotswapV.core_init_args.fail_threshold;
+    embed_u32 probe_interval_ms = HotswapV.core_init_args.probe_interval_ms;
+    embed_u32 now = HotswapV.core_init_args.now;
 
     if (!c)
     {
@@ -78,7 +78,7 @@ void protocore_hotswap_core_init(const uint8_t *work)
     c->faults = 0;
 }
 
-void protocore_hotswap_core_io(const uint8_t *work)
+void protocore_hotswap_core_io(const embed_u8 *work)
 {
     (void)work;
     HotswapCore *c = HotswapV.core_io_args.c;
@@ -101,7 +101,7 @@ void protocore_hotswap_core_io(const uint8_t *work)
     }
     // Zero is "not initialized yet", and it acts as 1. core_init applies the same clamp. A core that arrives
     // zeroed thus does not fault the volume before the first failure.
-    const uint8_t threshold = c->fail_threshold ? c->fail_threshold : 1u;
+    const embed_u8 threshold = c->fail_threshold ? c->fail_threshold : 1u;
     if (c->fail_run < threshold)
     {
         HotswapV.ok = EMBED_FALSE;
@@ -112,11 +112,11 @@ void protocore_hotswap_core_io(const uint8_t *work)
     HotswapV.ok = EMBED_TRUE;
 }
 
-void protocore_hotswap_core_due(const uint8_t *work)
+void protocore_hotswap_core_due(const embed_u8 *work)
 {
     (void)work;
     const HotswapCore *c = HotswapV.core_due_args.c;
-    uint32_t now = HotswapV.core_due_args.now;
+    embed_u32 now = HotswapV.core_due_args.now;
 
     if (!c || c->state == STORAGE_STATE_READY)
     {
@@ -127,13 +127,13 @@ void protocore_hotswap_core_due(const uint8_t *work)
     HotswapV.ok = (now - c->last_probe_ms) >= c->probe_interval_ms;
 }
 
-void protocore_hotswap_core_probe(const uint8_t *work)
+void protocore_hotswap_core_probe(const embed_u8 *work)
 {
     (void)work;
     HotswapCore *c = HotswapV.core_probe_args.c;
     embed_bool present = HotswapV.core_probe_args.present;
     embed_bool mounted = HotswapV.core_probe_args.mounted;
-    uint32_t now = HotswapV.core_probe_args.now;
+    embed_u32 now = HotswapV.core_probe_args.now;
 
     if (!c)
     {
@@ -195,10 +195,10 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define HOTSWAP_CTX(w)                                                                                                 \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const HotswapCtx *)(const void *)((w) + HOTSWAP_OFF_CTX),                                    \
+        const embed_u8 *: (const HotswapCtx *)(const void *)((w) + HOTSWAP_OFF_CTX),                                   \
         default: (HotswapCtx *)(void *)((w) + HOTSWAP_OFF_CTX))
 
-static void hs_notify(uint8_t *work, StorageState from, StorageState to)
+static void hs_notify(embed_u8 *work, StorageState from, StorageState to)
 {
     // Both callers, poll_at and io, call this only after protocore_hotswap_core_probe or
     // protocore_hotswap_core_io reports a change of state. Thus from and to always differ here.
@@ -208,7 +208,7 @@ static void hs_notify(uint8_t *work, StorageState from, StorageState to)
     }
 }
 
-void protocore_hotswap_begin(uint8_t *work)
+void protocore_hotswap_begin(embed_u8 *work)
 {
     protocore_hotswap_mount mount = HotswapV.begin_args.mount;
     protocore_hotswap_unmount unmount = HotswapV.begin_args.unmount;
@@ -228,16 +228,16 @@ void protocore_hotswap_begin(uint8_t *work)
     protocore_hotswap_core_init(work);
 }
 
-void protocore_hotswap_set_event_cb(uint8_t *work)
+void protocore_hotswap_set_event_cb(embed_u8 *work)
 {
     protocore_hotswap_event cb = HotswapV.set_event_cb_args.cb;
 
     HOTSWAP_CTX(work)->event = cb;
 }
 
-void protocore_hotswap_poll_at(uint8_t *work)
+void protocore_hotswap_poll_at(embed_u8 *work)
 {
-    uint32_t now = HotswapV.poll_at_args.now;
+    embed_u32 now = HotswapV.poll_at_args.now;
 
     // The two tests stay separate: staged above the flag, the due check would run on a core that
     // begin() has not initialized yet.
@@ -279,20 +279,20 @@ void protocore_hotswap_poll_at(uint8_t *work)
     }
 }
 
-void protocore_hotswap_poll(uint8_t *work)
+void protocore_hotswap_poll(embed_u8 *work)
 {
     Clock.millis(Clock.internal);
     HotswapV.poll_at_args.now = Clock.ms;
     protocore_hotswap_poll_at(work);
 }
 
-void protocore_hotswap_ready(uint8_t *work)
+void protocore_hotswap_ready(embed_u8 *work)
 {
 
     HotswapV.ok = HOTSWAP_CTX(work)->core.state == STORAGE_STATE_READY;
 }
 
-void protocore_hotswap_io(uint8_t *work)
+void protocore_hotswap_io(embed_u8 *work)
 {
     embed_bool ok = HotswapV.io_args.ok;
 
@@ -313,13 +313,13 @@ void protocore_hotswap_io(uint8_t *work)
     hs_notify(work, was, HOTSWAP_CTX(work)->core.state);
 }
 
-void protocore_hotswap_state(uint8_t *work)
+void protocore_hotswap_state(embed_u8 *work)
 {
 
     HotswapV.value = HOTSWAP_CTX(work)->core.state;
 }
 
-void protocore_hotswap_state_name(const uint8_t *work)
+void protocore_hotswap_state_name(const embed_u8 *work)
 {
     (void)work;
     StorageState s = HotswapV.state_name_args.s;
@@ -339,7 +339,7 @@ void protocore_hotswap_state_name(const uint8_t *work)
     }
 }
 
-void protocore_hotswap_json(uint8_t *work)
+void protocore_hotswap_json(embed_u8 *work)
 {
     char *out = HotswapV.json_args.out;
     embed_word cap = HotswapV.json_args.cap;
@@ -358,10 +358,10 @@ void protocore_hotswap_json(uint8_t *work)
     sb_out =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = "\",\"mounts\":");
     sb_out = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
-                        .val = (uint32_t)((unsigned)HOTSWAP_CTX(work)->core.mounts));
+                        .val = (embed_u32)((unsigned)HOTSWAP_CTX(work)->core.mounts));
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = ",\"faults\":");
     sb_out = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
-                        .val = (uint32_t)((unsigned)HOTSWAP_CTX(work)->core.faults));
+                        .val = (embed_u32)((unsigned)HOTSWAP_CTX(work)->core.faults));
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = "}");
     int n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);
     // The writer stops at cap. Thus the only failure here is an object that does not fit.

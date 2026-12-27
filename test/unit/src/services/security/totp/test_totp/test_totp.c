@@ -16,7 +16,7 @@
 
 #include <unity.h>
 
-static uint8_t totp_work[16]; // the borrow an entry takes; Totp never reads it
+static embed_u8 totp_work[16]; // the borrow an entry takes; Totp never reads it
 
 void setUp(void)
 {
@@ -27,10 +27,10 @@ void tearDown(void)
 
 // RFC 4226 Appendix D: "The following test data uses the ASCII string "12345678901234567890" for
 // the secret: Secret = 0x3132333435363738393031323334353637383930".
-static const uint8_t RFC_SECRET[20] = {0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x30,
-                                       0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x30};
+static const embed_u8 RFC_SECRET[20] = {0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x30,
+                                        0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x30};
 
-static uint32_t hotp_of(uint64_t counter, uint8_t digit)
+static embed_u32 hotp_of(embed_u64 counter, embed_u8 digit)
 {
     TotpV.k = RFC_SECRET;
     TotpV.keylen = sizeof(RFC_SECRET);
@@ -40,7 +40,7 @@ static uint32_t hotp_of(uint64_t counter, uint8_t digit)
     return TotpV.u32;
 }
 
-static uint32_t totp_of(uint64_t unix_time, uint64_t t0, uint32_t x, uint8_t digit)
+static embed_u32 totp_of(embed_u64 unix_time, embed_u64 t0, embed_u32 x, embed_u8 digit)
 {
     TotpV.k = RFC_SECRET;
     TotpV.keylen = sizeof(RFC_SECRET);
@@ -55,8 +55,8 @@ static uint32_t totp_of(uint64_t unix_time, uint64_t t0, uint32_t x, uint8_t dig
 // The main case: RFC 4226 Appendix D Table 2, the HOTP column for counts 0 through 9.
 void test_rfc4226_hotp_test_values(void)
 {
-    static const uint32_t HOTP[10] = {755224, 287082, 359152, 969429, 338314, 254676, 287922, 162583, 399871, 520489};
-    for (uint64_t c = 0; c < 10; c++)
+    static const embed_u32 HOTP[10] = {755224, 287082, 359152, 969429, 338314, 254676, 287922, 162583, 399871, 520489};
+    for (embed_u64 c = 0; c < 10; c++)
     {
         TEST_ASSERT_EQUAL_UINT32(HOTP[c], hotp_of(c, 6));
     }
@@ -75,9 +75,9 @@ void test_rfc4226_hotp_test_values(void)
 // ```
 void test_rfc4226_truncated_values_at_eight_digits(void)
 {
-    static const uint32_t EIGHT[10] = {84755224, 94287082, 37359152, 26969429, 40338314,
-                                       68254676, 18287922, 82162583, 73399871, 45520489};
-    for (uint64_t c = 0; c < 10; c++)
+    static const embed_u32 EIGHT[10] = {84755224, 94287082, 37359152, 26969429, 40338314,
+                                        68254676, 18287922, 82162583, 73399871, 45520489};
+    for (embed_u64 c = 0; c < 10; c++)
     {
         TEST_ASSERT_EQUAL_UINT32(EIGHT[c], hotp_of(c, 8));
     }
@@ -87,7 +87,7 @@ void test_rfc4226_truncated_values_at_eight_digits(void)
 // different power of ten (RFC 4226 sec 5.3). Thus no separate truncation path can be hiding here.
 void test_digit_reduction_is_one_truncation(void)
 {
-    for (uint64_t c = 0; c < 10; c++)
+    for (embed_u64 c = 0; c < 10; c++)
     {
         TEST_ASSERT_EQUAL_UINT32(hotp_of(c, 8) % 1000000u, hotp_of(c, 6));
         TEST_ASSERT_EQUAL_UINT32(hotp_of(c, 8) % 10000u, hotp_of(c, 4));
@@ -107,8 +107,8 @@ void test_rfc6238_totp_test_vectors(void)
 {
     static const struct
     {
-        uint64_t seconds;
-        uint32_t totp;
+        embed_u64 seconds;
+        embed_u32 totp;
     } CASES[] = {
         {59ull, 94287082u},         {1111111109ull, 7081804u},  {1111111111ull, 14050471u},
         {1234567890ull, 89005924u}, {2000000000ull, 69279037u}, {20000000000ull, 65353130u},
@@ -126,8 +126,8 @@ void test_rfc6238_time_step_matches_the_published_t(void)
 {
     static const struct
     {
-        uint64_t seconds;
-        uint64_t t;
+        embed_u64 seconds;
+        embed_u64 t;
     } CASES[] = {
         {59ull, 0x0000000000000001ull},         {1111111109ull, 0x0000000023523ECull},
         {1111111111ull, 0x0000000023523EDull},  {1234567890ull, 0x00000000273EF07ull},
@@ -149,8 +149,8 @@ void test_time_step_default_x(void)
 // one step gives the same OTP, and the next second past the boundary gives the next step's.
 void test_time_step_floors_within_a_step(void)
 {
-    uint32_t step_a = totp_of(1111111110ull, 0, 30, 8); // T = 37037037
-    for (uint64_t s = 1111111110ull; s < 1111111140ull; s += 7)
+    embed_u32 step_a = totp_of(1111111110ull, 0, 30, 8); // T = 37037037
+    for (embed_u64 s = 1111111110ull; s < 1111111140ull; s += 7)
     {
         TEST_ASSERT_EQUAL_UINT32(step_a, totp_of(s, 0, 30, 8));
     }
@@ -171,7 +171,7 @@ void test_time_step_honors_x(void)
     TEST_ASSERT_EQUAL_UINT32(hotp_of(1111111109ull / 60ull, 8), totp_of(1111111109ull, 0, 60, 8));
 }
 
-static embed_bool verify_at(uint64_t unix_time, uint32_t otp, int32_t drift)
+static embed_bool verify_at(embed_u64 unix_time, embed_u32 otp, embed_i32 drift)
 {
     TotpV.k = RFC_SECRET;
     TotpV.keylen = sizeof(RFC_SECRET);
@@ -217,7 +217,7 @@ void test_verify_window_clamps_at_the_epoch(void)
     TEST_ASSERT_TRUE(verify_at(59ull, 94287082u, 5));
 }
 
-static int32_t b32(const char *text, uint8_t *out, embed_word cap)
+static embed_i32 b32(const char *text, embed_u8 *out, embed_word cap)
 {
     TotpV.secret.b32 = text;
     TotpV.secret.out = out;
@@ -234,7 +234,7 @@ void test_rfc4648_base32_test_vectors(void)
     {
         const char *b32;
         const char *plain;
-        int32_t n;
+        embed_i32 n;
     } CASES[] = {
         {"", "", 0},
         {"MY======", "f", 1},
@@ -246,7 +246,7 @@ void test_rfc4648_base32_test_vectors(void)
     };
     for (unsigned i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
-        uint8_t out[16] = {0};
+        embed_u8 out[16] = {0};
         TEST_ASSERT_EQUAL_INT32_MESSAGE(CASES[i].n, b32(CASES[i].b32, out, sizeof(out)), CASES[i].b32);
         if (CASES[i].n > 0)
         {
@@ -259,9 +259,9 @@ void test_rfc4648_base32_test_vectors(void)
 // dashes of a provisioning URI, and accepts the text.
 void test_base32_accepts_the_provisioning_spellings(void)
 {
-    uint8_t upper[8] = {0};
-    uint8_t lower[8] = {0};
-    uint8_t spaced[8] = {0};
+    embed_u8 upper[8] = {0};
+    embed_u8 lower[8] = {0};
+    embed_u8 spaced[8] = {0};
     TEST_ASSERT_EQUAL_INT32(6, b32("MZXW6YTBOI======", upper, sizeof(upper)));
     TEST_ASSERT_EQUAL_INT32(6, b32("mzxw6ytboi", lower, sizeof(lower)));
     TEST_ASSERT_EQUAL_INT32(6, b32("MZXW-6YTB OI", spaced, sizeof(spaced)));
@@ -273,13 +273,13 @@ void test_base32_accepts_the_provisioning_spellings(void)
 // reported as -1 and not a short decode.
 void test_base32_refuses_bad_input(void)
 {
-    uint8_t out[8] = {0};
+    embed_u8 out[8] = {0};
     TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YT!", out, sizeof(out)));  // '!' is not in the alphabet
     TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YT1", out, sizeof(out)));  // '1' is not in base32
     TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YTB0", out, sizeof(out))); // '0' likewise
     TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YT~", out, sizeof(out)));  // '~' is past 'z'
-    TEST_ASSERT_EQUAL_INT32(-1, b32(NULL, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YTBOI======", NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT32(-1, b32(EMBED_NULL, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YTBOI======", EMBED_NULL, sizeof(out)));
     TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YTBOI======", out, 3)); // 6 bytes into 3
 }
 
@@ -287,22 +287,22 @@ void test_base32_refuses_bad_input(void)
 // key and the 20-byte SHA-1 of that key must key the same OTP.
 void test_long_key_is_hashed_to_the_block(void)
 {
-    uint8_t longk[65];
+    embed_u8 longk[65];
     for (unsigned i = 0; i < sizeof(longk); i++)
     {
-        longk[i] = (uint8_t)i;
+        longk[i] = (embed_u8)i;
     }
     TotpV.k = longk;
     TotpV.keylen = sizeof(longk);
     TotpV.digit = 6;
     TotpV.step.counter = 1;
     Totp.hotp(totp_work);
-    uint32_t from_long = TotpV.u32;
+    embed_u32 from_long = TotpV.u32;
 
-    uint8_t exact[64];
+    embed_u8 exact[64];
     for (unsigned i = 0; i < sizeof(exact); i++)
     {
-        exact[i] = (uint8_t)i;
+        exact[i] = (embed_u8)i;
     }
     TotpV.k = exact;
     TotpV.keylen = sizeof(exact);
@@ -339,7 +339,7 @@ static embed_word secure_room(void)
         const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = protocore_secure_guard()->temporary_buf_alloc(mid, protocore_secure_owner());
         protocore_secure_guard()->buf_release(p, protocore_secure_owner());
-        if (p != NULL)
+        if (p != EMBED_NULL)
         {
             lo = mid;
         }
@@ -355,16 +355,16 @@ static embed_word secure_room(void)
 // verify accepts no code, the true code included.
 void test_a_full_secure_pool_fails_each_otp_closed(void)
 {
-    const uint32_t code = hotp_of(0, 8);
+    const embed_u32 code = hotp_of(0, 8);
     TEST_ASSERT_TRUE(TotpV.ok);
     const embed_bool accepted = verify_at(0ull, code, 0);
     TEST_ASSERT_TRUE(accepted);
 
     void *const hog = protocore_secure_guard()->temporary_buf_alloc(secure_room(), protocore_secure_owner());
     TEST_ASSERT_NOT_NULL(hog);
-    const uint32_t hotp = hotp_of(0, 8);
+    const embed_u32 hotp = hotp_of(0, 8);
     const embed_bool hotp_ok = TotpV.ok;
-    const uint32_t totp = totp_of(59ull, 0ull, 30u, 8);
+    const embed_u32 totp = totp_of(59ull, 0ull, 30u, 8);
     const embed_bool totp_ok = TotpV.ok;
     const embed_bool full_verify = verify_at(0ull, code, 0);
     protocore_secure_guard()->buf_release(hog, protocore_secure_owner());

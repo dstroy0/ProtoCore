@@ -15,10 +15,10 @@
 #include "rx_feed.h"
 #include <unity.h>
 
-static uint8_t tw[4096];
+static embed_u8 tw[4096];
 
-static uint32_t g_fake_ms = 0;
-static uint32_t fake_clock()
+static embed_u32 g_fake_ms = 0;
+static embed_u32 fake_clock()
 {
     return g_fake_ms;
 }
@@ -29,7 +29,7 @@ static const char *kUser = "admin";
 static const char *kRealm = "secure area";
 static const char *kPass = "s3cret";
 
-static void h_secure(uint8_t slot, HttpReq *req)
+static void h_secure(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     g_called = EMBED_TRUE;
@@ -38,9 +38,9 @@ static void h_secure(uint8_t slot, HttpReq *req)
 
 static void sha256_hex(const char *s, char out[65])
 {
-    uint8_t d[IDEMIP_SHA256_LEN];
+    embed_u8 d[IDEMIP_SHA256_LEN];
     sha256.begin(tw);
-    sha256.take(tw, (const uint8_t *)s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX));
+    sha256.take(tw, (const embed_u8 *)s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX));
     EMBED_CALL(proxim.read, ProximusCfg, .dst = d, .at = sha256.finish(tw), .size = (embed_word)IDEMIP_SHA256_LEN);
     static const char *hx = "0123456789abcdef";
     for (int i = 0; i < IDEMIP_SHA256_LEN; i++)
@@ -62,7 +62,7 @@ static embed_bool extract_nonce(const char *resp, char *out, embed_word n)
     }
     p += 7;
     const char *e = ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX,
-                                                       .byte = (uint8_t)('"')));
+                                                       .byte = (embed_u8)('"')));
     if (!e)
     {
         return EMBED_FALSE;
@@ -83,9 +83,9 @@ static void compute_response(const char *user, const char *realm, const char *pa
     char buf[256], ha1[65], ha2[65];
     ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
                      .spec = (const mmgr_field[]){MMGR_STR,
-                                                  {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":") - 1u), ":"},
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(":") - 1u), ":"},
                                                   MMGR_STR,
-                                                  {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":") - 1u), ":"},
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(":") - 1u), ":"},
                                                   MMGR_STR,
                                                   MMGR_END},
                      .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(user)), MMGR_VSTR((const char *)(realm)),
@@ -95,20 +95,20 @@ static void compute_response(const char *user, const char *realm, const char *pa
     ((int)EMBED_CALL(
         numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
         .spec =
-            (const mmgr_field[]){MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":") - 1u), ":"}, MMGR_STR, MMGR_END},
+            (const mmgr_field[]){MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(":") - 1u), ":"}, MMGR_STR, MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(uri))}, .nvals = 2u));
     sha256_hex(buf, ha2);
     ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
                      .spec = (const mmgr_field[]){MMGR_STR,
-                                                  {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":") - 1u), ":"},
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(":") - 1u), ":"},
                                                   MMGR_STR,
-                                                  {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":") - 1u), ":"},
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(":") - 1u), ":"},
                                                   MMGR_STR,
-                                                  {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":") - 1u), ":"},
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(":") - 1u), ":"},
                                                   MMGR_STR,
-                                                  {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":") - 1u), ":"},
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(":") - 1u), ":"},
                                                   MMGR_STR,
-                                                  {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":") - 1u), ":"},
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(":") - 1u), ":"},
                                                   MMGR_STR,
                                                   MMGR_END},
                      .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(ha1)), MMGR_VSTR((const char *)(nonce)),
@@ -126,7 +126,7 @@ void setUp()
     for (int i = 0; i < MAX_CONNS; i++)
     {
         conn_pool[i] = (TcpConn){0};
-        conn_pool[i].id = (uint8_t)i;
+        conn_pool[i].id = (embed_u8)i;
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_ACTIVE);
         conn_pool[i].proto = PROTO_HTTP;
@@ -142,12 +142,12 @@ void setUp()
 void tearDown()
 {
     tcp_capture_disable();
-    Clock.src.fn = NULL;
+    Clock.src.fn = EMBED_NULL;
     Clock.src.ticks_per_second = 0;
     Clock.set_ms(Clock.internal);
 }
 
-static void rearm_slot(uint8_t slot)
+static void rearm_slot(embed_u8 slot)
 {
     conn_pool[slot] = (TcpConn){0};
     conn_pool[slot].id = slot;
@@ -160,7 +160,7 @@ static void rearm_slot(uint8_t slot)
     tcp_capture_reset();
 }
 
-static void feed_and_handle(uint8_t slot, const char *req_str)
+static void feed_and_handle(embed_u8 slot, const char *req_str)
 {
     push_str(slot, req_str);
     HttpConnV.slot = slot;
@@ -208,18 +208,18 @@ void test_valid_digest_authenticates()
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"") - 1u),
+                 (embed_u16)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"") - 1u),
                  "GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\", realm=\"") - 1u), "\", realm=\""},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\", realm=\"") - 1u), "\", realm=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\", nonce=\"") - 1u), "\", nonce=\""},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\", nonce=\"") - 1u), "\", nonce=\""},
                 MMGR_STR,
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\", response=\"") - 1u),
+                 (embed_u16)(sizeof("\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\", response=\"") - 1u),
                  "\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\", response=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"\r\n\r\n") - 1u), "\"\r\n\r\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"\r\n\r\n") - 1u), "\"\r\n\r\n"},
                 MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(kUser)), MMGR_VSTR((const char *)(kRealm)),
                                     MMGR_VSTR((const char *)(nonce)), MMGR_VSTR((const char *)(resp))},
@@ -253,18 +253,18 @@ void test_wrong_password_rejected()
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"") - 1u),
+                 (embed_u16)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"") - 1u),
                  "GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\", realm=\"") - 1u), "\", realm=\""},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\", realm=\"") - 1u), "\", realm=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\", nonce=\"") - 1u), "\", nonce=\""},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\", nonce=\"") - 1u), "\", nonce=\""},
                 MMGR_STR,
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\", response=\"") - 1u),
+                 (embed_u16)(sizeof("\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\", response=\"") - 1u),
                  "\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\", response=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"\r\n\r\n") - 1u), "\"\r\n\r\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"\r\n\r\n") - 1u), "\"\r\n\r\n"},
                 MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(kUser)), MMGR_VSTR((const char *)(kRealm)),
                                     MMGR_VSTR((const char *)(nonce)), MMGR_VSTR((const char *)(resp))},
@@ -294,19 +294,19 @@ void test_bad_nonce_rejected()
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"") - 1u),
+                 (embed_u16)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"") - 1u),
                  "GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\", realm=\"") - 1u), "\", realm=\""},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\", realm=\"") - 1u), "\", realm=\""},
                 MMGR_STR,
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("\", nonce=\"deadbeefdeadbeefdeadbeefdeadbeef\", uri=\"/secure\", qop=auth, "
-                                   "nc=00000001, cnonce=\"abc\", response=\"") -
-                            1u),
+                 (embed_u16)(sizeof("\", nonce=\"deadbeefdeadbeefdeadbeefdeadbeef\", uri=\"/secure\", qop=auth, "
+                                    "nc=00000001, cnonce=\"abc\", response=\"") -
+                             1u),
                  "\", nonce=\"deadbeefdeadbeefdeadbeefdeadbeef\", uri=\"/secure\", qop=auth, nc=00000001, "
                  "cnonce=\"abc\", response=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"\r\n\r\n") - 1u), "\"\r\n\r\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"\r\n\r\n") - 1u), "\"\r\n\r\n"},
                 MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(kUser)), MMGR_VSTR((const char *)(kRealm)),
                                     MMGR_VSTR((const char *)(resp))},
@@ -335,18 +335,18 @@ void test_wrong_username_rejected()
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"attacker\", "
-                                   "realm=\"") -
-                            1u),
+                 (embed_u16)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"attacker\", "
+                                    "realm=\"") -
+                             1u),
                  "GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"attacker\", realm=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\", nonce=\"") - 1u), "\", nonce=\""},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\", nonce=\"") - 1u), "\", nonce=\""},
                 MMGR_STR,
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\", response=\"") - 1u),
+                 (embed_u16)(sizeof("\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\", response=\"") - 1u),
                  "\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\", response=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"\r\n\r\n") - 1u), "\"\r\n\r\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"\r\n\r\n") - 1u), "\"\r\n\r\n"},
                 MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(kRealm)), MMGR_VSTR((const char *)(nonce)),
                                     MMGR_VSTR((const char *)(resp))},
@@ -374,18 +374,19 @@ void test_wrong_qop_rejected()
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"") - 1u),
+                 (embed_u16)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"") - 1u),
                  "GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\", realm=\"") - 1u), "\", realm=\""},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\", realm=\"") - 1u), "\", realm=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\", nonce=\"") - 1u), "\", nonce=\""},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\", nonce=\"") - 1u), "\", nonce=\""},
                 MMGR_STR,
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("\", uri=\"/secure\", qop=auth-int, nc=00000001, cnonce=\"abc\", response=\"") - 1u),
+                 (embed_u16)(sizeof("\", uri=\"/secure\", qop=auth-int, nc=00000001, cnonce=\"abc\", response=\"") -
+                             1u),
                  "\", uri=\"/secure\", qop=auth-int, nc=00000001, cnonce=\"abc\", response=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"\r\n\r\n") - 1u), "\"\r\n\r\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"\r\n\r\n") - 1u), "\"\r\n\r\n"},
                 MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(kUser)), MMGR_VSTR((const char *)(kRealm)),
                                     MMGR_VSTR((const char *)(nonce)), MMGR_VSTR((const char *)(resp))},
@@ -411,15 +412,15 @@ void test_missing_response_field_rejected()
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"") - 1u),
+                 (embed_u16)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"") - 1u),
                  "GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\", realm=\"") - 1u), "\", realm=\""},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\", realm=\"") - 1u), "\", realm=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\", nonce=\"") - 1u), "\", nonce=\""},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\", nonce=\"") - 1u), "\", nonce=\""},
                 MMGR_STR,
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\"\r\n\r\n") - 1u),
+                 (embed_u16)(sizeof("\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\"\r\n\r\n") - 1u),
                  "\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\"\r\n\r\n"},
                 MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(kUser)), MMGR_VSTR((const char *)(kRealm)),
@@ -443,11 +444,12 @@ void test_basic_scheme_on_digest_route_rejected()
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Basic YWRtaW46czNjcmV0\r\n\r\n") -
-                            1u),
+                 (embed_u16)(sizeof(
+                                 "GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Basic YWRtaW46czNjcmV0\r\n\r\n") -
+                             1u),
                  "GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Basic YWRtaW46czNjcmV0\r\n\r\n"},
                 MMGR_END},
-        .vals = NULL, .nvals = 0u));
+        .vals = EMBED_NULL, .nvals = 0u));
     feed_and_handle(0, authreq);
     TEST_ASSERT_FALSE(g_called);
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
@@ -470,18 +472,18 @@ void test_uri_mismatch_rejected()
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"") - 1u),
+                 (embed_u16)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"") - 1u),
                  "GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\", realm=\"") - 1u), "\", realm=\""},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\", realm=\"") - 1u), "\", realm=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\", nonce=\"") - 1u), "\", nonce=\""},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\", nonce=\"") - 1u), "\", nonce=\""},
                 MMGR_STR,
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("\", uri=\"/other\", qop=auth, nc=00000001, cnonce=\"abc\", response=\"") - 1u),
+                 (embed_u16)(sizeof("\", uri=\"/other\", qop=auth, nc=00000001, cnonce=\"abc\", response=\"") - 1u),
                  "\", uri=\"/other\", qop=auth, nc=00000001, cnonce=\"abc\", response=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"\r\n\r\n") - 1u), "\"\r\n\r\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"\r\n\r\n") - 1u), "\"\r\n\r\n"},
                 MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(kUser)), MMGR_VSTR((const char *)(kRealm)),
                                     MMGR_VSTR((const char *)(nonce)), MMGR_VSTR((const char *)(resp))},
@@ -537,18 +539,18 @@ void test_stale_nonce_triggers_transparent_retry()
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"") - 1u),
+                 (embed_u16)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"") - 1u),
                  "GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\", realm=\"") - 1u), "\", realm=\""},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\", realm=\"") - 1u), "\", realm=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\", nonce=\"") - 1u), "\", nonce=\""},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\", nonce=\"") - 1u), "\", nonce=\""},
                 MMGR_STR,
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\", response=\"") - 1u),
+                 (embed_u16)(sizeof("\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\", response=\"") - 1u),
                  "\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\", response=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"\r\n\r\n") - 1u), "\"\r\n\r\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"\r\n\r\n") - 1u), "\"\r\n\r\n"},
                 MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(kUser)), MMGR_VSTR((const char *)(kRealm)),
                                     MMGR_VSTR((const char *)(nonce)), MMGR_VSTR((const char *)(resp))},
@@ -573,18 +575,18 @@ void test_stale_nonce_triggers_transparent_retry()
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"") - 1u),
+                 (embed_u16)(sizeof("GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"") - 1u),
                  "GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\", realm=\"") - 1u), "\", realm=\""},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\", realm=\"") - 1u), "\", realm=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\", nonce=\"") - 1u), "\", nonce=\""},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\", nonce=\"") - 1u), "\", nonce=\""},
                 MMGR_STR,
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\", response=\"") - 1u),
+                 (embed_u16)(sizeof("\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\", response=\"") - 1u),
                  "\", uri=\"/secure\", qop=auth, nc=00000001, cnonce=\"abc\", response=\""},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"\r\n\r\n") - 1u), "\"\r\n\r\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"\r\n\r\n") - 1u), "\"\r\n\r\n"},
                 MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(kUser)), MMGR_VSTR((const char *)(kRealm)),
                                     MMGR_VSTR((const char *)(nonce2)), MMGR_VSTR((const char *)(resp))},

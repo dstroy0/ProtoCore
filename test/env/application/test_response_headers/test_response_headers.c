@@ -12,14 +12,14 @@
 #include "rx_feed.h"
 #include <unity.h>
 
-static void h_one_header(uint8_t slot, HttpReq *req)
+static void h_one_header(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     proto_add_response_header(slot, "X-Custom", "hello");
     send_text(slot, 200, "text/plain", "ok");
 }
 
-static void h_two_headers(uint8_t slot, HttpReq *req)
+static void h_two_headers(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     proto_add_response_header(slot, "X-One", "1");
@@ -27,41 +27,41 @@ static void h_two_headers(uint8_t slot, HttpReq *req)
     send_text(slot, 200, "text/plain", "ok");
 }
 
-static void h_cookie(uint8_t slot, HttpReq *req)
+static void h_cookie(embed_u8 slot, HttpReq *req)
 {
     (void)req;
-    set_cookie(slot, "session", "abc123", NULL);
+    set_cookie(slot, "session", "abc123", EMBED_NULL);
     send_text(slot, 200, "text/plain", "ok");
 }
 
-static void h_cookie_attrs(uint8_t slot, HttpReq *req)
+static void h_cookie_attrs(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     set_cookie(slot, "session", "abc123", "Path=/; HttpOnly; Max-Age=3600");
     send_text(slot, 200, "text/plain", "ok");
 }
 
-static void h_header_empty(uint8_t slot, HttpReq *req)
+static void h_header_empty(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     proto_add_response_header(slot, "X-Empty", "yes");
     send_empty(slot, 204);
 }
 
-static void h_header_redirect(uint8_t slot, HttpReq *req)
+static void h_header_redirect(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     proto_add_response_header(slot, "X-Redir", "yes");
     redirect(slot, 302, "/elsewhere");
 }
 
-static void h_plain(uint8_t slot, HttpReq *req)
+static void h_plain(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     send_text(slot, 200, "text/plain", "ok");
 }
 
-static void h_clear(uint8_t slot, HttpReq *req)
+static void h_clear(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     proto_add_response_header(slot, "X-Gone", "1");
@@ -69,11 +69,11 @@ static void h_clear(uint8_t slot, HttpReq *req)
     send_text(slot, 200, "text/plain", "ok");
 }
 
-static void h_oversized(uint8_t slot, HttpReq *req)
+static void h_oversized(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     static char big[EXTRA_HDR_BUF_SIZE + 64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('A'), .bytes = (sizeof(big) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('A'), .bytes = (sizeof(big) - 1));
     big[sizeof(big) - 1] = '\0';
     proto_add_response_header(slot, "X-Big", big);
     proto_add_response_header(slot, "X-Small", "ok");
@@ -86,7 +86,7 @@ void setUp()
     for (int i = 0; i < MAX_CONNS; i++)
     {
         conn_pool[i] = (TcpConn){0};
-        conn_pool[i].id = (uint8_t)i;
+        conn_pool[i].id = (embed_u8)i;
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_ACTIVE);
         conn_pool[i].proto = PROTO_HTTP;
@@ -108,7 +108,7 @@ void tearDown()
     NtpService.set_test_epoch(protocore_ntp_service_span());
 }
 
-static void feed_and_handle(uint8_t slot, const char *req_str)
+static void feed_and_handle(embed_u8 slot, const char *req_str)
 {
     push_str(slot, req_str);
     HttpConnV.slot = slot;

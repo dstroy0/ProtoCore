@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,13 +18,13 @@
 #include "services/radio/zigbee/zigbee.h"
 #include "shared/crc/crc.h" // PROTOCORE_CRC16_IBM_3740
 
-static embed_bool is_reserved(uint8_t b)
+static embed_bool is_reserved(embed_u8 b)
 {
     return b == 0x7E || b == 0x7D || b == 0x11 || b == 0x13 || b == 0x18 || b == 0x1A;
 }
 
 // Append a byte to out with ASH stuffing; return false if it would overflow cap.
-static embed_bool put_stuffed(uint8_t *out, uint16_t *p, uint16_t cap, uint8_t b)
+static embed_bool put_stuffed(embed_u8 *out, embed_u16 *p, embed_u16 cap, embed_u8 b)
 {
     if (is_reserved(b))
     {
@@ -33,7 +33,7 @@ static embed_bool put_stuffed(uint8_t *out, uint16_t *p, uint16_t cap, uint8_t b
             return EMBED_FALSE;
         }
         out[(*p)++] = ASH_ESCAPE;
-        out[(*p)++] = (uint8_t)(b ^ 0x20);
+        out[(*p)++] = (embed_u8)(b ^ 0x20);
     }
     else
     {
@@ -52,20 +52,20 @@ static embed_bool put_stuffed(uint8_t *out, uint16_t *p, uint16_t cap, uint8_t b
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-uint16_t protocore_zigbee_ash_crc16(const uint8_t *work, const uint8_t *buf, uint16_t len)
+embed_u16 protocore_zigbee_ash_crc16(const embed_u8 *work, const embed_u8 *buf, embed_u16 len)
 {
     // ASH uses CRC-CCITT (poly 0x1021, init 0xFFFF, unreflected), cataloged as CRC-16/IBM-3740.
     CrcV.args.params = &PROTOCORE_CRC16_IBM_3740;
     CrcV.args.data = buf;
     CrcV.args.len = len;
     Crc.compute(work);
-    return (uint16_t)CrcV.value;
+    return (embed_u16)CrcV.value;
 }
 
-uint16_t protocore_zigbee_ash_frame_encode(const uint8_t *work, uint8_t control, const uint8_t *payload, uint16_t len,
-                                           uint8_t *out, uint16_t cap)
+embed_u16 protocore_zigbee_ash_frame_encode(const embed_u8 *work, embed_u8 control, const embed_u8 *payload,
+                                            embed_u16 len, embed_u8 *out, embed_u16 cap)
 {
-    if (!out || len > PROTOCORE_ZIGBEE_MAX_DATA || (payload == NULL && len > 0))
+    if (!out || len > PROTOCORE_ZIGBEE_MAX_DATA || (payload == EMBED_NULL && len > 0))
     {
         return 0;
     }
@@ -83,21 +83,21 @@ uint16_t protocore_zigbee_ash_frame_encode(const uint8_t *work, uint8_t control,
     Crc.update(work);
     CrcV.args.crc = CrcV.value;
     Crc.final(work);
-    const uint16_t crc = (uint16_t)CrcV.value;
+    const embed_u16 crc = (embed_u16)CrcV.value;
 
-    uint16_t p = 0;
+    embed_u16 p = 0;
     if (!put_stuffed(out, &p, cap, control))
     {
         return 0;
     }
-    for (uint16_t i = 0; i < len; i++)
+    for (embed_u16 i = 0; i < len; i++)
     {
         if (!put_stuffed(out, &p, cap, payload[i]))
         {
             return 0;
         }
     }
-    if (!put_stuffed(out, &p, cap, (uint8_t)(crc >> 8)) || !put_stuffed(out, &p, cap, (uint8_t)(crc & 0xFF)))
+    if (!put_stuffed(out, &p, cap, (embed_u8)(crc >> 8)) || !put_stuffed(out, &p, cap, (embed_u8)(crc & 0xFF)))
     {
         return 0;
     }
@@ -109,8 +109,8 @@ uint16_t protocore_zigbee_ash_frame_encode(const uint8_t *work, uint8_t control,
     return p;
 }
 
-int protocore_zigbee_ash_frame_decode(const uint8_t *work, const uint8_t *raw, uint16_t len, uint8_t *control,
-                                      uint8_t *payload, uint16_t pay_cap, uint16_t *pay_len)
+int protocore_zigbee_ash_frame_decode(const embed_u8 *work, const embed_u8 *raw, embed_u16 len, embed_u8 *control,
+                                      embed_u8 *payload, embed_u16 pay_cap, embed_u16 *pay_len)
 {
     int n_result = 0;
     if (!raw)
@@ -118,7 +118,7 @@ int protocore_zigbee_ash_frame_decode(const uint8_t *work, const uint8_t *raw, u
         return 0;
     }
     // Find the frame delimiter.
-    uint16_t flag = 0;
+    embed_u16 flag = 0;
     while (flag < len && raw[flag] != ASH_FLAG)
     {
         flag++;
@@ -130,12 +130,12 @@ int protocore_zigbee_ash_frame_decode(const uint8_t *work, const uint8_t *raw, u
     }
 
     // Remove the byte-stuffing from raw[0, flag) into a fixed scratch: control + payload + CRC(2).
-    uint8_t un[PROTOCORE_ZIGBEE_MAX_DATA + 3];
-    uint16_t n = 0;
-    uint16_t i = 0;
+    embed_u8 un[PROTOCORE_ZIGBEE_MAX_DATA + 3];
+    embed_u16 n = 0;
+    embed_u16 i = 0;
     while (i < flag)
     {
-        uint8_t b = raw[i];
+        embed_u8 b = raw[i];
         if (b == ASH_ESCAPE)
         {
             if (++i >= flag)
@@ -143,7 +143,7 @@ int protocore_zigbee_ash_frame_decode(const uint8_t *work, const uint8_t *raw, u
                 n_result = -1; // dangling escape
                 return n_result;
             }
-            b = (uint8_t)(raw[i] ^ 0x20);
+            b = (embed_u8)(raw[i] ^ 0x20);
         }
         if (n >= sizeof(un))
         {
@@ -158,16 +158,16 @@ int protocore_zigbee_ash_frame_decode(const uint8_t *work, const uint8_t *raw, u
         n_result = -1; // need at least control + CRC(2)
         return n_result;
     }
-    uint16_t body = (uint16_t)(n - 2);
-    uint16_t zigbee_value = Zigbee.ash_crc16(work, un, body);
-    uint16_t crc = zigbee_value;
-    if ((uint16_t)((un[n - 2] << 8) | un[n - 1]) != crc)
+    embed_u16 body = (embed_u16)(n - 2);
+    embed_u16 zigbee_value = Zigbee.ash_crc16(work, un, body);
+    embed_u16 crc = zigbee_value;
+    if ((embed_u16)((un[n - 2] << 8) | un[n - 1]) != crc)
     {
         n_result = -1; // CRC mismatch
         return n_result;
     }
 
-    uint16_t plen = (uint16_t)(body - 1); // minus the control byte
+    embed_u16 plen = (embed_u16)(body - 1); // minus the control byte
     if (plen > pay_cap)
     {
         n_result = -1; // caller buffer too small

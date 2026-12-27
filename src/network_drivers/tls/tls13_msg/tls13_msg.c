@@ -41,13 +41,13 @@ EMBED_BEGIN_DECLS
 // ---------------------------------------------------------------------------
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     embed_word pos;
     embed_bool ok;
 } Writer;
 
-static void w_u8(Writer *w, uint8_t v)
+static void w_u8(Writer *w, embed_u8 v)
 {
     // pos <= cap is an invariant, because every write moves pos by exactly the checked amount. Thus
     // the comparison has no embed_word addition that can wrap (cpp:S3519).
@@ -58,18 +58,18 @@ static void w_u8(Writer *w, uint8_t v)
     }
     w->buf[w->pos++] = v;
 }
-static void w_u16(Writer *w, uint16_t v)
+static void w_u16(Writer *w, embed_u16 v)
 {
-    w_u8(w, (uint8_t)(v >> 8));
-    w_u8(w, (uint8_t)v);
+    w_u8(w, (embed_u8)(v >> 8));
+    w_u8(w, (embed_u8)v);
 }
-static void w_u24(Writer *w, uint32_t v)
+static void w_u24(Writer *w, embed_u32 v)
 {
-    w_u8(w, (uint8_t)(v >> 16));
-    w_u8(w, (uint8_t)(v >> 8));
-    w_u8(w, (uint8_t)v);
+    w_u8(w, (embed_u8)(v >> 16));
+    w_u8(w, (embed_u8)(v >> 8));
+    w_u8(w, (embed_u8)v);
 }
-static void w_bytes(Writer *w, const uint8_t *b, embed_word n)
+static void w_bytes(Writer *w, const embed_u8 *b, embed_word n)
 {
     if (n == 0)
     {
@@ -100,9 +100,9 @@ static void w_patch16(Writer *w, embed_word at)
     {
         return;
     }
-    uint16_t len = (uint16_t)(w->pos - at - 2);
-    w->buf[at] = (uint8_t)(len >> 8);
-    w->buf[at + 1] = (uint8_t)len;
+    embed_u16 len = (embed_u16)(w->pos - at - 2);
+    w->buf[at] = (embed_u8)(len >> 8);
+    w->buf[at + 1] = (embed_u8)len;
 }
 static void w_patch24(Writer *w, embed_word at)
 {
@@ -110,20 +110,20 @@ static void w_patch24(Writer *w, embed_word at)
     {
         return;
     }
-    uint32_t len = (uint32_t)(w->pos - at - 3);
-    w->buf[at] = (uint8_t)(len >> 16);
-    w->buf[at + 1] = (uint8_t)(len >> 8);
-    w->buf[at + 2] = (uint8_t)len;
+    embed_u32 len = (embed_u32)(w->pos - at - 3);
+    w->buf[at] = (embed_u8)(len >> 16);
+    w->buf[at + 1] = (embed_u8)(len >> 8);
+    w->buf[at + 2] = (embed_u8)len;
 }
 
 // A bounds-checked reader.
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     embed_word pos;
 } Reader;
-static embed_bool r_u8(Reader *r, uint8_t *v)
+static embed_bool r_u8(Reader *r, embed_u8 *v)
 {
     if (r->pos + 1 > r->len)
     {
@@ -132,28 +132,28 @@ static embed_bool r_u8(Reader *r, uint8_t *v)
     *v = r->buf[r->pos++];
     return EMBED_TRUE;
 }
-static embed_bool r_u16(Reader *r, uint16_t *v)
+static embed_bool r_u16(Reader *r, embed_u16 *v)
 {
     if (r->pos + 2 > r->len)
     {
         return EMBED_FALSE;
     }
-    *v = (uint16_t)((r->buf[r->pos] << 8) | r->buf[r->pos + 1]);
+    *v = (embed_u16)((r->buf[r->pos] << 8) | r->buf[r->pos + 1]);
     r->pos += 2;
     return EMBED_TRUE;
 }
-static embed_bool r_u24(Reader *r, uint32_t *v)
+static embed_bool r_u24(Reader *r, embed_u32 *v)
 {
     if (r->pos + 3 > r->len)
     {
         return EMBED_FALSE;
     }
-    *v = (uint32_t)((r->buf[r->pos] << 16) | (r->buf[r->pos + 1] << 8) | r->buf[r->pos + 2]);
+    *v = (embed_u32)((r->buf[r->pos] << 16) | (r->buf[r->pos + 1] << 8) | r->buf[r->pos + 2]);
     r->pos += 3;
     return EMBED_TRUE;
 }
 // Take a view of the next n bytes.
-static embed_bool r_take(Reader *r, embed_word n, const uint8_t **out)
+static embed_bool r_take(Reader *r, embed_word n, const embed_u8 **out)
 {
     if (r->pos + n > r->len)
     {
@@ -169,7 +169,7 @@ static embed_bool r_take(Reader *r, embed_word n, const uint8_t **out)
 //
 // RFC 8446 sec 4.2: "There MUST NOT be more than one extension of the same type in a given extension block." The mask
 // @p seen has one bit for each type below 64, and each type that this module reads is one of them.
-static embed_bool r_extension(Reader *r, uint64_t *seen, uint16_t *type, uint16_t *len, const uint8_t **body)
+static embed_bool r_extension(Reader *r, embed_u64 *seen, embed_u16 *type, embed_u16 *len, const embed_u8 **body)
 {
     if (!r_u16(r, type) || !r_u16(r, len) || !r_take(r, *len, body))
     {
@@ -179,7 +179,7 @@ static embed_bool r_extension(Reader *r, uint64_t *seen, uint16_t *type, uint16_
     {
         return EMBED_TRUE;
     }
-    const uint64_t bit = 1ULL << *type;
+    const embed_u64 bit = 1ULL << *type;
     const embed_bool first = (embed_bool)((*seen & bit) == 0u);
     *seen |= bit;
     return first;
@@ -188,9 +188,9 @@ static embed_bool r_extension(Reader *r, uint64_t *seen, uint16_t *type, uint16_
 // The alert for an extension that has no place in a message of the server. RFC 8446 sec 4.2: a type that this module
 // reads, in a message that does not have it, is an illegal_parameter. A type that the client did not offer is an
 // unsupported_extension.
-static uint8_t extension_refusal(uint16_t type)
+static embed_u8 extension_refusal(embed_u16 type)
 {
-    const uint64_t read_here =
+    const embed_u64 read_here =
         (1ULL << TLS_EXT_SERVER_NAME) | (1ULL << TLS_EXT_SUPPORTED_GROUPS) | (1ULL << TLS_EXT_SIGNATURE_ALGORITHMS) |
         (1ULL << TLS_EXT_ALPN) | (1ULL << TLS_EXT_CLIENT_CERTIFICATE_TYPE) | (1ULL << TLS_EXT_SERVER_CERTIFICATE_TYPE) |
         (1ULL << PROTOCORE_TLS_EXT_PSK) | (1ULL << TLS_EXT_SUPPORTED_VERSIONS) | (1ULL << TLS_EXT_COOKIE) |
@@ -206,7 +206,7 @@ static uint8_t extension_refusal(uint16_t type)
 // ClientHello parsing
 // ---------------------------------------------------------------------------
 // Scan a list of 2-byte values for a target (used for versions/groups/sig algs).
-static embed_bool list16_contains(const uint8_t *body, embed_word body_len, embed_word list_len, uint16_t target)
+static embed_bool list16_contains(const embed_u8 *body, embed_word body_len, embed_word list_len, embed_u16 target)
 {
     if (list_len > body_len || (list_len % 2) != 0)
     {
@@ -223,7 +223,7 @@ static embed_bool list16_contains(const uint8_t *body, embed_word body_len, embe
 }
 
 // KEY_SHARE (RFC 8446 §4.2.8): 2-byte client_shares length, then KeyShareEntry { group(2), key_exchange<2> }.
-static void parse_key_share(const uint8_t *body, embed_word blen, Tls13ClientHello *out)
+static void parse_key_share(const embed_u8 *body, embed_word blen, Tls13ClientHello *out)
 {
     if (blen < 2)
     {
@@ -238,8 +238,8 @@ static void parse_key_share(const uint8_t *body, embed_word blen, Tls13ClientHel
     embed_word end = 2 + ll;
     while (i + 4 <= end)
     {
-        uint16_t group = (uint16_t)((body[i] << 8) | body[i + 1]);
-        uint16_t klen = (uint16_t)((body[i + 2] << 8) | body[i + 3]);
+        embed_u16 group = (embed_u16)((body[i] << 8) | body[i + 1]);
+        embed_u16 klen = (embed_u16)((body[i + 2] << 8) | body[i + 3]);
         i += 4;
         if (i + klen > end)
         {
@@ -265,7 +265,7 @@ static void parse_key_share(const uint8_t *body, embed_word blen, Tls13ClientHel
 }
 
 // ALPN (RFC 7301): 2-byte list length, then entries of 1-byte name length + name. Flags an "h3" offer.
-static void parse_alpn(const uint8_t *body, embed_word blen, Tls13ClientHello *out)
+static void parse_alpn(const embed_u8 *body, embed_word blen, Tls13ClientHello *out)
 {
     if (blen < 2)
     {
@@ -297,7 +297,7 @@ static void parse_alpn(const uint8_t *body, embed_word blen, Tls13ClientHello *o
 }
 
 // SNI (RFC 6066 §3): ServerNameList of 2-byte length, then entries type(1), name<2>. Take the first host_name.
-static void parse_server_name(const uint8_t *body, embed_word blen, Tls13ClientHello *out)
+static void parse_server_name(const embed_u8 *body, embed_word blen, Tls13ClientHello *out)
 {
     if (blen < 2)
     {
@@ -314,7 +314,7 @@ static void parse_server_name(const uint8_t *body, embed_word blen, Tls13ClientH
     {
         return;
     }
-    uint8_t nt = body[i++];
+    embed_u8 nt = body[i++];
     embed_word nl = (body[i] << 8) | body[i + 1];
     i += 2;
     if (nt == 0 && i + nl <= end)
@@ -329,11 +329,11 @@ static void parse_server_name(const uint8_t *body, embed_word blen, Tls13ClientH
 // The parser keeps the first identity and the first binder. The two lists must have the same count
 // of entries, or the extension is malformed. The offset of the binders list stays too, because the
 // binder covers the hello up to that offset (sec 4.2.11.2).
-static embed_bool parse_pre_shared_key(const uint8_t *body, embed_word body_length, const uint8_t *message,
+static embed_bool parse_pre_shared_key(const embed_u8 *body, embed_word body_length, const embed_u8 *message,
                                        Tls13ClientHello *out)
 {
     Reader reader = {body, body_length, 0u};
-    uint16_t identities_length = 0u;
+    embed_u16 identities_length = 0u;
     if (!r_u16(&reader, &identities_length) || reader.pos + identities_length > reader.len)
     {
         return EMBED_FALSE;
@@ -342,10 +342,10 @@ static embed_bool parse_pre_shared_key(const uint8_t *body, embed_word body_leng
     embed_word identity_count = 0u;
     while (reader.pos < identities_end)
     {
-        uint16_t identity_length = 0u;
-        const uint8_t *identity = NULL;
-        uint16_t age_high = 0u;
-        uint16_t age_low = 0u;
+        embed_u16 identity_length = 0u;
+        const embed_u8 *identity = EMBED_NULL;
+        embed_u16 age_high = 0u;
+        embed_u16 age_low = 0u;
         if (!r_u16(&reader, &identity_length) || identity_length == 0u ||
             !r_take(&reader, identity_length, &identity) || !r_u16(&reader, &age_high) || !r_u16(&reader, &age_low) ||
             reader.pos > identities_end)
@@ -357,14 +357,14 @@ static embed_bool parse_pre_shared_key(const uint8_t *body, embed_word body_leng
             out->psk_identity = identity;
             out->psk_identity_length = identity_length;
             // Each 16-bit half widens to 32 bits before the shift, because the age is a 32-bit field.
-            out->psk_obfuscated_age = ((uint32_t)age_high << 16u) | (uint32_t)age_low;
+            out->psk_obfuscated_age = ((embed_u32)age_high << 16u) | (embed_u32)age_low;
         }
         identity_count++;
     }
     // The body is a view into the message. Thus the difference is the offset of the binders list in the
     // message, and it is not negative.
     out->psk_binders_offset = (embed_word)(body + reader.pos - message);
-    uint16_t binders_length = 0u;
+    embed_u16 binders_length = 0u;
     if (!r_u16(&reader, &binders_length) || reader.pos + binders_length != reader.len)
     {
         return EMBED_FALSE;
@@ -372,8 +372,8 @@ static embed_bool parse_pre_shared_key(const uint8_t *body, embed_word body_leng
     embed_word binder_count = 0u;
     while (reader.pos < reader.len)
     {
-        uint8_t binder_length = 0u;
-        const uint8_t *binder = NULL;
+        embed_u8 binder_length = 0u;
+        const embed_u8 *binder = EMBED_NULL;
         (void)r_u8(&reader, &binder_length); // the loop has one octet or more
         if (binder_length < 32u || !r_take(&reader, binder_length, &binder))
         {
@@ -390,7 +390,8 @@ static embed_bool parse_pre_shared_key(const uint8_t *body, embed_word body_leng
 }
 #endif
 
-static void parse_extension(uint16_t type, const uint8_t *body, embed_word blen, Tls13ClientHello *out, embed_bool dtls)
+static void parse_extension(embed_u16 type, const embed_u8 *body, embed_word blen, Tls13ClientHello *out,
+                            embed_bool dtls)
 {
     switch (type)
     {
@@ -528,12 +529,12 @@ static void parse_extension(uint16_t type, const uint8_t *body, embed_word blen,
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_tls13_msg_cert_verify_content(const uint8_t *work);
+void protocore_tls13_msg_cert_verify_content(const embed_u8 *work);
 
-void protocore_tls13_msg_parse_client_hello(const uint8_t *work)
+void protocore_tls13_msg_parse_client_hello(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *msg = Tls13MsgV.parse_client_hello_args.msg;
+    const embed_u8 *msg = Tls13MsgV.parse_client_hello_args.msg;
     embed_word len = Tls13MsgV.parse_client_hello_args.len;
     Tls13ClientHello *out = Tls13MsgV.parse_client_hello_args.out;
     embed_bool dtls = Tls13MsgV.parse_client_hello_args.dtls;
@@ -541,8 +542,8 @@ void protocore_tls13_msg_parse_client_hello(const uint8_t *work)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
 
     Reader r = {msg, len, 0};
-    uint8_t type = 0;
-    uint32_t body_len = 0;
+    embed_u8 type = 0;
+    embed_u32 body_len = 0;
     if (!r_u8(&r, &type) || type != TLS_HS_CLIENT_HELLO || !r_u24(&r, &body_len))
     {
         Tls13MsgV.ok = EMBED_FALSE;
@@ -556,15 +557,15 @@ void protocore_tls13_msg_parse_client_hello(const uint8_t *work)
     }
     r.len = r.pos + body_len;
 
-    uint16_t legacy_version = 0;
-    const uint8_t *random = NULL;
+    embed_u16 legacy_version = 0;
+    const embed_u8 *random = EMBED_NULL;
     if (!r_u16(&r, &legacy_version) || !r_take(&r, 32, &random))
     {
         Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
 
-    uint8_t sid_len = 0;
+    embed_u8 sid_len = 0;
     if (!r_u8(&r, &sid_len) || sid_len > 32)
     {
         Tls13MsgV.ok = EMBED_FALSE;
@@ -581,8 +582,8 @@ void protocore_tls13_msg_parse_client_hello(const uint8_t *work)
     // it is zero-length in DTLS 1.3 but the field is always present. TLS/QUIC ClientHellos omit it.
     if (dtls)
     {
-        uint8_t cookie_len = 0;
-        const uint8_t *cookie = NULL;
+        embed_u8 cookie_len = 0;
+        const embed_u8 *cookie = EMBED_NULL;
         if (!r_u8(&r, &cookie_len) || !r_take(&r, cookie_len, &cookie))
         {
             Tls13MsgV.ok = EMBED_FALSE;
@@ -598,8 +599,8 @@ void protocore_tls13_msg_parse_client_hello(const uint8_t *work)
         }
     }
 
-    uint16_t cs_len = 0;
-    const uint8_t *cs = NULL;
+    embed_u16 cs_len = 0;
+    const embed_u8 *cs = EMBED_NULL;
     if (!r_u16(&r, &cs_len) || (cs_len % 2) != 0 || !r_take(&r, cs_len, &cs))
     {
         Tls13MsgV.ok = EMBED_FALSE;
@@ -610,8 +611,8 @@ void protocore_tls13_msg_parse_client_hello(const uint8_t *work)
     out->offers_aes128gcm_sha256 = list16_contains(cs, cs_len, cs_len, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
     out->offers_aes256gcm_sha384 = list16_contains(cs, cs_len, cs_len, PROTOCORE_TLS_SUITE_AES_256_GCM_SHA384);
 
-    uint8_t comp_len = 0;
-    const uint8_t *comp = NULL;
+    embed_u8 comp_len = 0;
+    const embed_u8 *comp = EMBED_NULL;
     if (!r_u8(&r, &comp_len) || !r_take(&r, comp_len, &comp))
     {
         Tls13MsgV.ok = EMBED_FALSE;
@@ -626,7 +627,7 @@ void protocore_tls13_msg_parse_client_hello(const uint8_t *work)
     }
 
     // Extensions (a ClientHello for TLS 1.3 always has them).
-    uint16_t ext_total = 0;
+    embed_u16 ext_total = 0;
     if (!r_u16(&r, &ext_total))
     {
         Tls13MsgV.ok = EMBED_FALSE;
@@ -640,12 +641,12 @@ void protocore_tls13_msg_parse_client_hello(const uint8_t *work)
         Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
-    uint64_t seen = 0u;
+    embed_u64 seen = 0u;
     while (r.pos < ext_end)
     {
-        uint16_t etype = 0;
-        uint16_t elen = 0;
-        const uint8_t *ebody = NULL;
+        embed_u16 etype = 0;
+        embed_u16 elen = 0;
+        const embed_u8 *ebody = EMBED_NULL;
         if (!r_extension(&r, &seen, &etype, &elen, &ebody))
         {
             Tls13MsgV.ok = EMBED_FALSE;
@@ -672,20 +673,20 @@ void protocore_tls13_msg_parse_client_hello(const uint8_t *work)
 // ---------------------------------------------------------------------------
 // Builders
 // ---------------------------------------------------------------------------
-void protocore_tls13_msg_build_server_hello(const uint8_t *work)
+void protocore_tls13_msg_build_server_hello(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *out = Tls13MsgV.build_server_hello_args.out;
+    embed_u8 *out = Tls13MsgV.build_server_hello_args.out;
     embed_word cap = Tls13MsgV.build_server_hello_args.cap;
-    const uint8_t *random = Tls13MsgV.build_server_hello_args.random;
-    const uint8_t *session_id = Tls13MsgV.build_server_hello_args.session_id;
-    uint8_t session_id_len = Tls13MsgV.build_server_hello_args.session_id_len;
-    const uint8_t *share = Tls13MsgV.build_server_hello_args.share;
+    const embed_u8 *random = Tls13MsgV.build_server_hello_args.random;
+    const embed_u8 *session_id = Tls13MsgV.build_server_hello_args.session_id;
+    embed_u8 session_id_len = Tls13MsgV.build_server_hello_args.session_id_len;
+    const embed_u8 *share = Tls13MsgV.build_server_hello_args.share;
     embed_word share_len = Tls13MsgV.build_server_hello_args.share_len;
-    uint16_t group = Tls13MsgV.build_server_hello_args.group;
-    uint16_t suite = Tls13MsgV.build_server_hello_args.suite;
+    embed_u16 group = Tls13MsgV.build_server_hello_args.group;
+    embed_u16 suite = Tls13MsgV.build_server_hello_args.suite;
     embed_bool dtls = Tls13MsgV.build_server_hello_args.dtls;
-    const uint8_t *conn_id = Tls13MsgV.build_server_hello_args.conn_id;
+    const embed_u8 *conn_id = Tls13MsgV.build_server_hello_args.conn_id;
     embed_word conn_id_len = Tls13MsgV.build_server_hello_args.conn_id_len;
 
     Writer w = {out, cap, 0, EMBED_TRUE};
@@ -693,7 +694,7 @@ void protocore_tls13_msg_build_server_hello(const uint8_t *work)
     embed_word hs_len = w_mark(&w, 3);
 
     // legacy_version is 0x0303 (TLS 1.2) for TLS/QUIC, 0xFEFD (DTLS 1.2) for DTLS (RFC 9147 §5.3).
-    w_u16(&w, dtls ? PROTOCORE_TLS_LEGACY_VERSION_DTLS : (uint16_t)0x0303);
+    w_u16(&w, dtls ? PROTOCORE_TLS_LEGACY_VERSION_DTLS : (embed_u16)0x0303);
     w_bytes(&w, random, 32);
     w_u8(&w, session_id_len);
     w_bytes(&w, session_id, session_id_len);
@@ -715,9 +716,9 @@ void protocore_tls13_msg_build_server_hello(const uint8_t *work)
 #endif
     // key_share -> server KeyShareEntry { group, key_exchange }.
     w_u16(&w, TLS_EXT_KEY_SHARE);
-    w_u16(&w, (uint16_t)(4 + share_len));
+    w_u16(&w, (embed_u16)(4 + share_len));
     w_u16(&w, group);
-    w_u16(&w, (uint16_t)share_len);
+    w_u16(&w, (embed_u16)share_len);
     w_bytes(&w, share, share_len);
     // supported_versions -> selected version (DTLS 1.3 = 0xFEFC, TLS 1.3 = 0x0304).
     w_u16(&w, TLS_EXT_SUPPORTED_VERSIONS);
@@ -728,8 +729,8 @@ void protocore_tls13_msg_build_server_hello(const uint8_t *work)
     if (conn_id)
     {
         w_u16(&w, TLS_EXT_CONNECTION_ID);
-        w_u16(&w, (uint16_t)(1 + conn_id_len));
-        w_u8(&w, (uint8_t)conn_id_len);
+        w_u16(&w, (embed_u16)(1 + conn_id_len));
+        w_u8(&w, (embed_u8)conn_id_len);
         w_bytes(&w, conn_id, conn_id_len);
     }
     w_patch16(&w, ext_len);
@@ -741,21 +742,21 @@ void protocore_tls13_msg_build_server_hello(const uint8_t *work)
 // The octets of the longest host_name and of the longest ProtocolName that a hello offers.
 #define TLS_NAME_MAX 255u
 
-void protocore_tls13_msg_build_client_hello(const uint8_t *work)
+void protocore_tls13_msg_build_client_hello(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *out = Tls13MsgV.build_client_hello_args.out;
+    embed_u8 *out = Tls13MsgV.build_client_hello_args.out;
     embed_word cap = Tls13MsgV.build_client_hello_args.cap;
-    const uint8_t *random = Tls13MsgV.build_client_hello_args.random;
-    const uint8_t *session_id = Tls13MsgV.build_client_hello_args.session_id;
-    uint8_t session_id_len = Tls13MsgV.build_client_hello_args.session_id_len;
-    const uint8_t *share = Tls13MsgV.build_client_hello_args.share;
+    const embed_u8 *random = Tls13MsgV.build_client_hello_args.random;
+    const embed_u8 *session_id = Tls13MsgV.build_client_hello_args.session_id;
+    embed_u8 session_id_len = Tls13MsgV.build_client_hello_args.session_id_len;
+    const embed_u8 *share = Tls13MsgV.build_client_hello_args.share;
     embed_word share_len = Tls13MsgV.build_client_hello_args.share_len;
-    uint16_t group = Tls13MsgV.build_client_hello_args.group;
-    uint16_t suite = Tls13MsgV.build_client_hello_args.suite;
+    embed_u16 group = Tls13MsgV.build_client_hello_args.group;
+    embed_u16 suite = Tls13MsgV.build_client_hello_args.suite;
     const char *sni = Tls13MsgV.build_client_hello_args.sni;
     const char *alpn = Tls13MsgV.build_client_hello_args.alpn;
-    const uint8_t *cookie = Tls13MsgV.build_client_hello_args.cookie;
+    const embed_u8 *cookie = Tls13MsgV.build_client_hello_args.cookie;
     embed_word cookie_len = Tls13MsgV.build_client_hello_args.cookie_len;
     embed_bool rpk_server_cert = Tls13MsgV.build_client_hello_args.rpk_server_cert;
     embed_bool dtls = Tls13MsgV.build_client_hello_args.dtls;
@@ -766,7 +767,7 @@ void protocore_tls13_msg_build_client_hello(const uint8_t *work)
 
     // RFC 8446 sec 4.1.2: legacy_version "MUST be set to 0x0303". DTLS writes the same field as 0xFEFD
     // (RFC 9147 sec 5.3).
-    w_u16(&w, dtls ? PROTOCORE_TLS_LEGACY_VERSION_DTLS : (uint16_t)0x0303);
+    w_u16(&w, dtls ? PROTOCORE_TLS_LEGACY_VERSION_DTLS : (embed_u16)0x0303);
     w_bytes(&w, random, 32);
     w_u8(&w, session_id_len);
     w_bytes(&w, session_id, session_id_len);
@@ -798,10 +799,10 @@ void protocore_tls13_msg_build_client_hello(const uint8_t *work)
     w_u16(&w, TLS_SIG_ED25519);
     // key_share: KeyShareEntry client_shares<0..2^16-1>, one entry (sec 4.2.8).
     w_u16(&w, TLS_EXT_KEY_SHARE);
-    w_u16(&w, (uint16_t)(share_len + 6));
-    w_u16(&w, (uint16_t)(share_len + 4));
+    w_u16(&w, (embed_u16)(share_len + 6));
+    w_u16(&w, (embed_u16)(share_len + 4));
     w_u16(&w, group);
-    w_u16(&w, (uint16_t)share_len);
+    w_u16(&w, (embed_u16)share_len);
     w_bytes(&w, share, share_len);
     // server_name: one host_name in a ServerNameList (RFC 6066 sec 3). A name in the DNS has 255 octets at most. A cut
     // name is the name of another server. Thus a longer name, or an empty one, gives no hello.
@@ -810,11 +811,11 @@ void protocore_tls13_msg_build_client_hello(const uint8_t *work)
         const embed_word nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sni, .cap = TLS_NAME_MAX + 1u);
         w.ok = (embed_bool)(w.ok && nl != 0u && nl <= TLS_NAME_MAX);
         w_u16(&w, TLS_EXT_SERVER_NAME);
-        w_u16(&w, (uint16_t)(nl + 5));
-        w_u16(&w, (uint16_t)(nl + 3));
+        w_u16(&w, (embed_u16)(nl + 5));
+        w_u16(&w, (embed_u16)(nl + 3));
         w_u8(&w, 0); // NameType host_name
-        w_u16(&w, (uint16_t)nl);
-        w_bytes(&w, (const uint8_t *)sni, nl);
+        w_u16(&w, (embed_u16)nl);
+        w_bytes(&w, (const embed_u8 *)sni, nl);
     }
     // ALPN: one ProtocolName<1..2^8-1> in the list (RFC 7301 sec 3.1).
     if (alpn)
@@ -822,17 +823,17 @@ void protocore_tls13_msg_build_client_hello(const uint8_t *work)
         const embed_word nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = alpn, .cap = TLS_NAME_MAX + 1u);
         w.ok = (embed_bool)(w.ok && nl != 0u && nl <= TLS_NAME_MAX);
         w_u16(&w, TLS_EXT_ALPN);
-        w_u16(&w, (uint16_t)(nl + 3));
-        w_u16(&w, (uint16_t)(nl + 1));
-        w_u8(&w, (uint8_t)nl);
-        w_bytes(&w, (const uint8_t *)alpn, nl);
+        w_u16(&w, (embed_u16)(nl + 3));
+        w_u16(&w, (embed_u16)(nl + 1));
+        w_u8(&w, (embed_u8)nl);
+        w_bytes(&w, (const embed_u8 *)alpn, nl);
     }
     // cookie: echoed from the HelloRetryRequest that asked for it (sec 4.2.2).
     if (cookie && cookie_len)
     {
         w_u16(&w, TLS_EXT_COOKIE);
-        w_u16(&w, (uint16_t)(cookie_len + 2));
-        w_u16(&w, (uint16_t)cookie_len);
+        w_u16(&w, (embed_u16)(cookie_len + 2));
+        w_u16(&w, (embed_u16)cookie_len);
         w_bytes(&w, cookie, cookie_len);
     }
     // server_certificate_type: a 1-byte list of CertificateType (RFC 7250 sec 4.2), the form the
@@ -847,12 +848,12 @@ void protocore_tls13_msg_build_client_hello(const uint8_t *work)
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     // psk_key_exchange_modes and pre_shared_key (RFC 8446 sec 4.2.9, 4.2.11), with pre_shared_key as
     // the last extension. The binder is zero bytes here, and the caller writes the binder over them.
-    const uint8_t *psk_identity = Tls13MsgV.build_client_hello_args.psk_identity;
-    Tls13MsgV.build_client_hello_args.psk_identity = NULL;
+    const embed_u8 *psk_identity = Tls13MsgV.build_client_hello_args.psk_identity;
+    Tls13MsgV.build_client_hello_args.psk_identity = EMBED_NULL;
     if (psk_identity)
     {
         const embed_word binder_length = Tls13MsgV.build_client_hello_args.psk_binder_length;
-        const uint32_t obfuscated_age = Tls13MsgV.build_client_hello_args.psk_obfuscated_age;
+        const embed_u32 obfuscated_age = Tls13MsgV.build_client_hello_args.psk_obfuscated_age;
         w_u16(&w, PROTOCORE_TLS_EXT_PSK_MODES);
         w_u16(&w, 2u);
         w_u8(&w, 1u);
@@ -864,12 +865,12 @@ void protocore_tls13_msg_build_client_hello(const uint8_t *work)
         w_bytes(&w, psk_identity, Tls13MsgV.build_client_hello_args.psk_identity_length);
         w_patch16(&w, identity_at);
         // The age is a 32-bit field, and the writer takes it as two 16-bit halves.
-        w_u16(&w, (uint16_t)(obfuscated_age >> 16u));
-        w_u16(&w, (uint16_t)(obfuscated_age & 0xFFFFu));
+        w_u16(&w, (embed_u16)(obfuscated_age >> 16u));
+        w_u16(&w, (embed_u16)(obfuscated_age & 0xFFFFu));
         w_patch16(&w, identities_at);
         const embed_word binders_at = w_mark(&w, 2u);
         // The binder is the Hash.length of the suite, 32 or 48 bytes, and thus it fits its 1-byte length.
-        w_u8(&w, (uint8_t)binder_length);
+        w_u8(&w, (embed_u8)binder_length);
         (void)w_mark(&w, binder_length);
         w_patch16(&w, binders_at);
         w_patch16(&w, extension_at);
@@ -883,10 +884,10 @@ void protocore_tls13_msg_build_client_hello(const uint8_t *work)
 
 // The handshake header of a message of the expected type, with the body framed exactly. Every
 // parser below starts here. Thus one place refuses a length that does not frame its own message.
-static embed_bool hs_body(const uint8_t *msg, embed_word len, uint8_t want, Reader *r)
+static embed_bool hs_body(const embed_u8 *msg, embed_word len, embed_u8 want, Reader *r)
 {
-    uint8_t type = 0;
-    uint32_t body_len = 0;
+    embed_u8 type = 0;
+    embed_u32 body_len = 0;
     r->buf = msg;
     r->len = len;
     r->pos = 0;
@@ -901,12 +902,12 @@ static embed_bool hs_body(const uint8_t *msg, embed_word len, uint8_t want, Read
     return EMBED_TRUE;
 }
 
-void protocore_tls13_msg_parse_certificate(const uint8_t *work)
+void protocore_tls13_msg_parse_certificate(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *msg = Tls13MsgV.parse_certificate_args.msg;
+    const embed_u8 *msg = Tls13MsgV.parse_certificate_args.msg;
     embed_word len = Tls13MsgV.parse_certificate_args.len;
-    const uint8_t **cert = Tls13MsgV.parse_certificate_args.cert;
+    const embed_u8 **cert = Tls13MsgV.parse_certificate_args.cert;
     embed_word *cert_len = Tls13MsgV.parse_certificate_args.cert_len;
 
     Reader r;
@@ -915,29 +916,29 @@ void protocore_tls13_msg_parse_certificate(const uint8_t *work)
         Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
-    uint8_t ctx_len = 0;
-    const uint8_t *ctx = NULL;
+    embed_u8 ctx_len = 0;
+    const embed_u8 *ctx = EMBED_NULL;
     if (!r_u8(&r, &ctx_len) || !r_take(&r, ctx_len, &ctx))
     {
         Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
-    uint32_t list_len = 0;
+    embed_u32 list_len = 0;
     if (!r_u24(&r, &list_len) || r.pos + list_len != r.len)
     {
         Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
     // The end-entity certificate is the first CertificateEntry (sec 4.4.2).
-    uint32_t entry_len = 0;
+    embed_u32 entry_len = 0;
     if (!r_u24(&r, &entry_len) || entry_len == 0 || !r_take(&r, entry_len, cert))
     {
         Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
     *cert_len = entry_len;
-    uint16_t ext_len = 0;
-    const uint8_t *ext = NULL;
+    embed_u16 ext_len = 0;
+    const embed_u8 *ext = EMBED_NULL;
     if (!r_u16(&r, &ext_len) || !r_take(&r, ext_len, &ext))
     {
         Tls13MsgV.ok = EMBED_FALSE;
@@ -946,13 +947,13 @@ void protocore_tls13_msg_parse_certificate(const uint8_t *work)
     Tls13MsgV.ok = EMBED_TRUE;
 }
 
-void protocore_tls13_msg_parse_cert_verify(const uint8_t *work)
+void protocore_tls13_msg_parse_cert_verify(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *msg = Tls13MsgV.parse_cert_verify_args.msg;
+    const embed_u8 *msg = Tls13MsgV.parse_cert_verify_args.msg;
     embed_word len = Tls13MsgV.parse_cert_verify_args.len;
-    uint16_t *scheme = Tls13MsgV.parse_cert_verify_args.scheme;
-    const uint8_t **sig = Tls13MsgV.parse_cert_verify_args.sig;
+    embed_u16 *scheme = Tls13MsgV.parse_cert_verify_args.scheme;
+    const embed_u8 **sig = Tls13MsgV.parse_cert_verify_args.sig;
     embed_word *sig_len = Tls13MsgV.parse_cert_verify_args.sig_len;
 
     Reader r;
@@ -961,7 +962,7 @@ void protocore_tls13_msg_parse_cert_verify(const uint8_t *work)
         Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
-    uint16_t slen = 0;
+    embed_u16 slen = 0;
     if (!r_u16(&r, scheme) || !r_u16(&r, &slen) || !r_take(&r, slen, sig) || r.pos != r.len)
     {
         Tls13MsgV.ok = EMBED_FALSE;
@@ -971,12 +972,12 @@ void protocore_tls13_msg_parse_cert_verify(const uint8_t *work)
     Tls13MsgV.ok = EMBED_TRUE;
 }
 
-void protocore_tls13_msg_parse_finished(const uint8_t *work)
+void protocore_tls13_msg_parse_finished(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *msg = Tls13MsgV.parse_finished_args.msg;
+    const embed_u8 *msg = Tls13MsgV.parse_finished_args.msg;
     embed_word len = Tls13MsgV.parse_finished_args.len;
-    const uint8_t **vd = Tls13MsgV.parse_finished_args.vd;
+    const embed_u8 **vd = Tls13MsgV.parse_finished_args.vd;
     embed_word verify_len = Tls13MsgV.parse_finished_args.verify_len;
 
     Reader r;
@@ -991,11 +992,11 @@ void protocore_tls13_msg_parse_finished(const uint8_t *work)
 
 // The one protocol name of an ALPN answer: a list of the 2-byte length, with one entry of a 1-byte length and the name.
 // RFC 7301 sec 3.2: the list MUST contain exactly one name, and sec 3.1 has no empty name.
-static embed_bool parse_alpn_answer(const uint8_t *body, embed_word blen, Tls13EncryptedExtensions *out)
+static embed_bool parse_alpn_answer(const embed_u8 *body, embed_word blen, Tls13EncryptedExtensions *out)
 {
     Reader list = {body, blen, 0u};
-    uint16_t list_len = 0u;
-    uint8_t name_len = 0u;
+    embed_u16 list_len = 0u;
+    embed_u8 name_len = 0u;
     if (!r_u16(&list, &list_len) || list.pos + list_len != blen || !r_u8(&list, &name_len) || name_len == 0u ||
         !r_take(&list, name_len, &out->alpn))
     {
@@ -1005,7 +1006,7 @@ static embed_bool parse_alpn_answer(const uint8_t *body, embed_word blen, Tls13E
     return (embed_bool)(list.pos == blen);
 }
 
-void protocore_tls13_msg_parse_encrypted_extensions(const uint8_t *work)
+void protocore_tls13_msg_parse_encrypted_extensions(const embed_u8 *work)
 {
     (void)work;
     Tls13EncryptedExtensions *const out = Tls13MsgV.parse_encrypted_extensions_args.out;
@@ -1014,19 +1015,19 @@ void protocore_tls13_msg_parse_encrypted_extensions(const uint8_t *work)
     Tls13MsgV.ok = EMBED_FALSE;
 
     Reader r;
-    uint16_t exts_len = 0u;
+    embed_u16 exts_len = 0u;
     if (!hs_body(Tls13MsgV.parse_encrypted_extensions_args.msg, Tls13MsgV.parse_encrypted_extensions_args.len,
                  TLS_HS_ENCRYPTED_EXTENSIONS, &r) ||
         !r_u16(&r, &exts_len) || r.pos + exts_len != r.len)
     {
         return;
     }
-    uint64_t seen = 0u;
+    embed_u64 seen = 0u;
     while (r.pos < r.len)
     {
-        uint16_t ext = 0u;
-        uint16_t blen = 0u;
-        const uint8_t *body = NULL;
+        embed_u16 ext = 0u;
+        embed_u16 blen = 0u;
+        const embed_u8 *body = EMBED_NULL;
         embed_bool whole = r_extension(&r, &seen, &ext, &blen, &body);
         switch (ext)
         {
@@ -1064,11 +1065,11 @@ void protocore_tls13_msg_parse_encrypted_extensions(const uint8_t *work)
     Tls13MsgV.ok = EMBED_TRUE;
 }
 
-void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
+void protocore_tls13_msg_parse_server_hello(const embed_u8 *work)
 {
     (void)work;
     Tls13MsgV.alert = TLS_ALERT_DECODE_ERROR;
-    const uint8_t *msg = Tls13MsgV.parse_server_hello_args.msg;
+    const embed_u8 *msg = Tls13MsgV.parse_server_hello_args.msg;
     embed_word len = Tls13MsgV.parse_server_hello_args.len;
     Tls13ServerHello *out = Tls13MsgV.parse_server_hello_args.out;
     embed_bool dtls = Tls13MsgV.parse_server_hello_args.dtls;
@@ -1076,8 +1077,8 @@ void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
 
     Reader r = {msg, len, 0};
-    uint8_t type = 0;
-    uint32_t body_len = 0;
+    embed_u8 type = 0;
+    embed_u32 body_len = 0;
     if (!r_u8(&r, &type) || type != TLS_HS_SERVER_HELLO || !r_u24(&r, &body_len))
     {
         Tls13MsgV.ok = EMBED_FALSE;
@@ -1090,7 +1091,7 @@ void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
     }
     r.len = r.pos + body_len;
 
-    uint16_t legacy_version = 0;
+    embed_u16 legacy_version = 0;
     if (!r_u16(&r, &legacy_version) || !r_take(&r, 32, &out->random))
     {
         Tls13MsgV.ok = EMBED_FALSE;
@@ -1100,7 +1101,7 @@ void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
     out->is_hrr =
         EMBED_CALL(memor.cmp, MemoriaCfg, .src = out->random, .other = protocore_tls13_hrr_random, .bytes = 32) == 0;
 
-    uint8_t sid_len = 0;
+    embed_u8 sid_len = 0;
     if (!r_u8(&r, &sid_len) || sid_len > 32 || !r_take(&r, sid_len, &out->session_id))
     {
         Tls13MsgV.ok = EMBED_FALSE;
@@ -1108,7 +1109,7 @@ void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
     }
     out->session_id_len = sid_len;
 
-    uint8_t comp = 0;
+    embed_u8 comp = 0;
     if (!r_u16(&r, &out->cipher_suite) || !r_u8(&r, &comp))
     {
         Tls13MsgV.ok = EMBED_FALSE;
@@ -1122,19 +1123,19 @@ void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
     }
 
     // The extensions are the last field. Thus the block ends at the end of the body (sec 4.1.3).
-    uint16_t exts_len = 0;
+    embed_u16 exts_len = 0;
     if (!r_u16(&r, &exts_len) || r.pos + exts_len != r.len)
     {
         Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
-    const uint16_t want_version = dtls ? PROTOCORE_TLS_VERSION_DTLS_1_3 : TLS_VERSION_1_3;
-    uint64_t seen = 0u;
+    const embed_u16 want_version = dtls ? PROTOCORE_TLS_VERSION_DTLS_1_3 : TLS_VERSION_1_3;
+    embed_u64 seen = 0u;
     while (r.pos < r.len)
     {
-        uint16_t ext = 0u;
-        uint16_t blen = 0u;
-        const uint8_t *body = NULL;
+        embed_u16 ext = 0u;
+        embed_u16 blen = 0u;
+        const embed_u8 *body = EMBED_NULL;
         if (!r_extension(&r, &seen, &ext, &blen, &body))
         {
             Tls13MsgV.ok = EMBED_FALSE;
@@ -1159,7 +1160,7 @@ void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
             }
             if (out->is_hrr)
             {
-                out->group = (uint16_t)((body[0] << 8) | body[1]);
+                out->group = (embed_u16)((body[0] << 8) | body[1]);
                 break;
             }
             if (blen < 4)
@@ -1167,7 +1168,7 @@ void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
                 Tls13MsgV.ok = EMBED_FALSE;
                 return;
             }
-            out->group = (uint16_t)((body[0] << 8) | body[1]);
+            out->group = (embed_u16)((body[0] << 8) | body[1]);
             out->share_len = (embed_word)((body[2] << 8) | body[3]);
             if (4 + out->share_len != blen)
             {
@@ -1231,7 +1232,7 @@ void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
             }
             out->has_psk = EMBED_TRUE;
             // Two big-endian bytes make the 16-bit index, and thus the value fits 16 bits.
-            out->psk_selected_identity = (uint16_t)(((unsigned)body[0] << 8u) | (unsigned)body[1]);
+            out->psk_selected_identity = (embed_u16)(((unsigned)body[0] << 8u) | (unsigned)body[1]);
             break;
 #endif
         default:
@@ -1245,20 +1246,20 @@ void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
 }
 
 // SHA-256("HelloRetryRequest") - RFC 8446 §4.1.3. A ServerHello with this random is a HelloRetryRequest.
-const uint8_t protocore_tls13_hrr_random[32] = {0xCF, 0x21, 0xAD, 0x74, 0xE5, 0x9A, 0x61, 0x11, 0xBE, 0x1D, 0x8C,
-                                                0x02, 0x1E, 0x65, 0xB8, 0x91, 0xC2, 0xA2, 0x11, 0x16, 0x7A, 0xBB,
-                                                0x8C, 0x5E, 0x07, 0x9E, 0x09, 0xE2, 0xC8, 0xA8, 0x33, 0x9C};
+const embed_u8 protocore_tls13_hrr_random[32] = {0xCF, 0x21, 0xAD, 0x74, 0xE5, 0x9A, 0x61, 0x11, 0xBE, 0x1D, 0x8C,
+                                                 0x02, 0x1E, 0x65, 0xB8, 0x91, 0xC2, 0xA2, 0x11, 0x16, 0x7A, 0xBB,
+                                                 0x8C, 0x5E, 0x07, 0x9E, 0x09, 0xE2, 0xC8, 0xA8, 0x33, 0x9C};
 
-void protocore_tls13_msg_build_hello_retry_request(const uint8_t *work)
+void protocore_tls13_msg_build_hello_retry_request(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *out = Tls13MsgV.build_hello_retry_request_args.out;
+    embed_u8 *out = Tls13MsgV.build_hello_retry_request_args.out;
     embed_word cap = Tls13MsgV.build_hello_retry_request_args.cap;
-    const uint8_t *session_id = Tls13MsgV.build_hello_retry_request_args.session_id;
-    uint8_t session_id_len = Tls13MsgV.build_hello_retry_request_args.session_id_len;
-    uint16_t selected_group = Tls13MsgV.build_hello_retry_request_args.selected_group;
-    uint16_t suite = Tls13MsgV.build_hello_retry_request_args.suite;
-    const uint8_t *cookie = Tls13MsgV.build_hello_retry_request_args.cookie;
+    const embed_u8 *session_id = Tls13MsgV.build_hello_retry_request_args.session_id;
+    embed_u8 session_id_len = Tls13MsgV.build_hello_retry_request_args.session_id_len;
+    embed_u16 selected_group = Tls13MsgV.build_hello_retry_request_args.selected_group;
+    embed_u16 suite = Tls13MsgV.build_hello_retry_request_args.suite;
+    const embed_u8 *cookie = Tls13MsgV.build_hello_retry_request_args.cookie;
     embed_word cookie_len = Tls13MsgV.build_hello_retry_request_args.cookie_len;
     embed_bool dtls = Tls13MsgV.build_hello_retry_request_args.dtls;
 
@@ -1274,7 +1275,7 @@ void protocore_tls13_msg_build_hello_retry_request(const uint8_t *work)
     // legacy_version and the supported_versions selection use the DTLS codepoints for DTLS 1.3
     // (0xFEFD / 0xFEFC, RFC 9147 §5.3), the TLS ones (0x0303 / 0x0304) otherwise - a HelloRetryRequest
     // is a ServerHello. Thus it carries the same version fields.
-    w_u16(&w, dtls ? PROTOCORE_TLS_LEGACY_VERSION_DTLS : (uint16_t)0x0303); // legacy_version
+    w_u16(&w, dtls ? PROTOCORE_TLS_LEGACY_VERSION_DTLS : (embed_u16)0x0303); // legacy_version
     w_bytes(&w, protocore_tls13_hrr_random, 32);
     w_u8(&w, session_id_len);
     w_bytes(&w, session_id, session_id_len);
@@ -1294,8 +1295,8 @@ void protocore_tls13_msg_build_hello_retry_request(const uint8_t *work)
     if (cookie_len)
     {
         w_u16(&w, TLS_EXT_COOKIE);
-        w_u16(&w, (uint16_t)(cookie_len + 2));
-        w_u16(&w, (uint16_t)cookie_len);
+        w_u16(&w, (embed_u16)(cookie_len + 2));
+        w_u16(&w, (embed_u16)cookie_len);
         w_bytes(&w, cookie, cookie_len);
     }
     w_patch16(&w, ext_len);
@@ -1314,10 +1315,10 @@ static void w_server_cert_type_rpk(Writer *w)
 }
 #endif
 
-void protocore_tls13_msg_build_encrypted_extensions_empty(const uint8_t *work)
+void protocore_tls13_msg_build_encrypted_extensions_empty(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *out = Tls13MsgV.build_encrypted_extensions_empty_args.out;
+    embed_u8 *out = Tls13MsgV.build_encrypted_extensions_empty_args.out;
     embed_word cap = Tls13MsgV.build_encrypted_extensions_empty_args.cap;
     embed_bool rpk_server_cert = Tls13MsgV.build_encrypted_extensions_empty_args.rpk_server_cert;
     const char *alpn = Tls13MsgV.build_encrypted_extensions_empty_args.alpn;
@@ -1334,10 +1335,10 @@ void protocore_tls13_msg_build_encrypted_extensions_empty(const uint8_t *work)
         const embed_word nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = alpn,
                                          .cap = 255); // ProtocolName is 1..255 octets (RFC 7301 sec 3.1)
         w_u16(&w, TLS_EXT_ALPN);
-        w_u16(&w, (uint16_t)(nl + 3)); // 2 list length + 1 name length + the name
-        w_u16(&w, (uint16_t)(nl + 1));
-        w_u8(&w, (uint8_t)nl);
-        w_bytes(&w, (const uint8_t *)alpn, nl);
+        w_u16(&w, (embed_u16)(nl + 3)); // 2 list length + 1 name length + the name
+        w_u16(&w, (embed_u16)(nl + 1));
+        w_u8(&w, (embed_u8)nl);
+        w_bytes(&w, (const embed_u8 *)alpn, nl);
     }
 #if PROTOCORE_ENABLE_TLS_RPK
     if (rpk_server_cert)
@@ -1352,12 +1353,12 @@ void protocore_tls13_msg_build_encrypted_extensions_empty(const uint8_t *work)
     Tls13MsgV.n = w.ok ? w.pos : 0;
 }
 
-void protocore_tls13_msg_build_message_hash(const uint8_t *work)
+void protocore_tls13_msg_build_message_hash(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *out = Tls13MsgV.build_message_hash_args.out;
+    embed_u8 *out = Tls13MsgV.build_message_hash_args.out;
     embed_word cap = Tls13MsgV.build_message_hash_args.cap;
-    const uint8_t *ch1_hash = Tls13MsgV.build_message_hash_args.ch1_hash;
+    const embed_u8 *ch1_hash = Tls13MsgV.build_message_hash_args.ch1_hash;
 
     Writer w = {out, cap, 0, EMBED_TRUE};
     w_u8(&w, 254); // message_hash synthetic handshake type (RFC 8446 §4.4.1)
@@ -1366,12 +1367,12 @@ void protocore_tls13_msg_build_message_hash(const uint8_t *work)
     Tls13MsgV.n = w.ok ? w.pos : 0;
 }
 
-void protocore_tls13_msg_build_encrypted_extensions(const uint8_t *work)
+void protocore_tls13_msg_build_encrypted_extensions(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *out = Tls13MsgV.build_encrypted_extensions_args.out;
+    embed_u8 *out = Tls13MsgV.build_encrypted_extensions_args.out;
     embed_word cap = Tls13MsgV.build_encrypted_extensions_args.cap;
-    const uint8_t *quic_tp = Tls13MsgV.build_encrypted_extensions_args.quic_tp;
+    const embed_u8 *quic_tp = Tls13MsgV.build_encrypted_extensions_args.quic_tp;
     embed_word quic_tp_len = Tls13MsgV.build_encrypted_extensions_args.quic_tp_len;
     embed_bool rpk_server_cert = Tls13MsgV.build_encrypted_extensions_args.rpk_server_cert;
 
@@ -1385,10 +1386,10 @@ void protocore_tls13_msg_build_encrypted_extensions(const uint8_t *work)
     w_u16(&w, 5); // ext body length: 2 (list len) + 1 + 2
     w_u16(&w, 3); // ProtocolNameList length
     w_u8(&w, 2);  // name length
-    w_bytes(&w, (const uint8_t *)"h3", 2);
+    w_bytes(&w, (const embed_u8 *)"h3", 2);
     // quic_transport_parameters.
     w_u16(&w, TLS_EXT_QUIC_TRANSPORT_PARAMS);
-    w_u16(&w, (uint16_t)quic_tp_len);
+    w_u16(&w, (embed_u16)quic_tp_len);
     w_bytes(&w, quic_tp, quic_tp_len);
 #if PROTOCORE_ENABLE_TLS_RPK
     // negotiated server_certificate_type = RawPublicKey (RFC 7250), when selected.
@@ -1405,12 +1406,12 @@ void protocore_tls13_msg_build_encrypted_extensions(const uint8_t *work)
     Tls13MsgV.n = w.ok ? w.pos : 0;
 }
 
-void protocore_tls13_msg_build_certificate(const uint8_t *work)
+void protocore_tls13_msg_build_certificate(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *out = Tls13MsgV.build_certificate_args.out;
+    embed_u8 *out = Tls13MsgV.build_certificate_args.out;
     embed_word cap = Tls13MsgV.build_certificate_args.cap;
-    const uint8_t *cert_der = Tls13MsgV.build_certificate_args.cert_der;
+    const embed_u8 *cert_der = Tls13MsgV.build_certificate_args.cert_der;
     embed_word cert_len = Tls13MsgV.build_certificate_args.cert_len;
 
     Writer w = {out, cap, 0, EMBED_TRUE};
@@ -1419,7 +1420,7 @@ void protocore_tls13_msg_build_certificate(const uint8_t *work)
 
     w_u8(&w, 0); // certificate_request_context: empty
     embed_word list_len = w_mark(&w, 3);
-    w_u24(&w, (uint32_t)cert_len); // CertificateEntry cert_data length
+    w_u24(&w, (embed_u32)cert_len); // CertificateEntry cert_data length
     w_bytes(&w, cert_der, cert_len);
     w_u16(&w, 0); // entry extensions: empty
     w_patch24(&w, list_len);
@@ -1428,12 +1429,12 @@ void protocore_tls13_msg_build_certificate(const uint8_t *work)
     Tls13MsgV.n = w.ok ? w.pos : 0;
 }
 
-void protocore_tls13_msg_cert_verify_content(const uint8_t *work)
+void protocore_tls13_msg_cert_verify_content(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *out = Tls13MsgV.cert_verify_content_args.out;
+    embed_u8 *out = Tls13MsgV.cert_verify_content_args.out;
     embed_word cap = Tls13MsgV.cert_verify_content_args.cap;
-    const uint8_t *transcript_hash = Tls13MsgV.cert_verify_content_args.transcript_hash;
+    const embed_u8 *transcript_hash = Tls13MsgV.cert_verify_content_args.transcript_hash;
     embed_word hash_len = Tls13MsgV.cert_verify_content_args.hash_len;
     embed_bool is_server = Tls13MsgV.cert_verify_content_args.is_server;
 
@@ -1460,30 +1461,30 @@ void protocore_tls13_msg_cert_verify_content(const uint8_t *work)
     Tls13MsgV.n = total;
 }
 
-void protocore_tls13_msg_build_cert_verify(const uint8_t *work)
+void protocore_tls13_msg_build_cert_verify(const embed_u8 *work)
 {
-    uint8_t *sign_work = Tls13MsgV.build_cert_verify_args.sign_work;
-    uint8_t *out = Tls13MsgV.build_cert_verify_args.out;
+    embed_u8 *sign_work = Tls13MsgV.build_cert_verify_args.sign_work;
+    embed_u8 *out = Tls13MsgV.build_cert_verify_args.out;
     embed_word cap = Tls13MsgV.build_cert_verify_args.cap;
-    const uint8_t *transcript_hash = Tls13MsgV.build_cert_verify_args.transcript_hash;
+    const embed_u8 *transcript_hash = Tls13MsgV.build_cert_verify_args.transcript_hash;
     embed_word hash_len = Tls13MsgV.build_cert_verify_args.hash_len;
-    const uint8_t *seed = Tls13MsgV.build_cert_verify_args.seed;
+    const embed_u8 *seed = Tls13MsgV.build_cert_verify_args.seed;
 
-    uint8_t content[64 + 33 + 1 + PROTOCORE_TLS13_SECRET_MAX];
+    embed_u8 content[64 + 33 + 1 + PROTOCORE_TLS13_SECRET_MAX];
     Tls13MsgV.cert_verify_content_args.out = content;
     Tls13MsgV.cert_verify_content_args.cap = sizeof(content);
     Tls13MsgV.cert_verify_content_args.transcript_hash = transcript_hash;
     Tls13MsgV.cert_verify_content_args.hash_len = hash_len;
     Tls13MsgV.cert_verify_content_args.is_server = EMBED_TRUE;
     protocore_tls13_msg_cert_verify_content(work);
-    Tls13MsgV.cert_verify_content_args.out = NULL;
+    Tls13MsgV.cert_verify_content_args.out = EMBED_NULL;
     embed_word clen = Tls13MsgV.n;
     if (!clen)
     {
         Tls13MsgV.n = 0;
         return;
     }
-    uint8_t sig[IDEMIP_ED25519_SIG_LEN];
+    embed_u8 sig[IDEMIP_ED25519_SIG_LEN];
     ed25519.sign(sign_work, seed, content, clen, sig);
     // The region holds the hash of the seed after the call
     mmgr_buf_zero(sign_work, IDEMIP_ED25519_WORK_BYTES);
@@ -1498,12 +1499,12 @@ void protocore_tls13_msg_build_cert_verify(const uint8_t *work)
     Tls13MsgV.n = w.ok ? w.pos : 0;
 }
 
-void protocore_tls13_msg_build_finished(const uint8_t *work)
+void protocore_tls13_msg_build_finished(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *out = Tls13MsgV.build_finished_args.out;
+    embed_u8 *out = Tls13MsgV.build_finished_args.out;
     embed_word cap = Tls13MsgV.build_finished_args.cap;
-    const uint8_t *verify_data = Tls13MsgV.build_finished_args.verify_data;
+    const embed_u8 *verify_data = Tls13MsgV.build_finished_args.verify_data;
     embed_word verify_len = Tls13MsgV.build_finished_args.verify_len;
 
     Writer w = {out, cap, 0, EMBED_TRUE};
@@ -1515,7 +1516,7 @@ void protocore_tls13_msg_build_finished(const uint8_t *work)
 }
 
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
-void protocore_tls13_msg_build_new_session_ticket(const uint8_t *work)
+void protocore_tls13_msg_build_new_session_ticket(const embed_u8 *work)
 {
     (void)work;
     const Tls13MsgBuildNewSessionTicketArgs *const args = &Tls13MsgV.build_new_session_ticket_args;
@@ -1529,35 +1530,35 @@ void protocore_tls13_msg_build_new_session_ticket(const uint8_t *work)
     w_u8(&writer, PROTOCORE_TLS_HS_NEW_TICKET);
     const embed_word body_length_at = w_mark(&writer, 3u);
     // Each 32-bit field goes out as two 16-bit halves, high half first.
-    w_u16(&writer, (uint16_t)(args->lifetime_seconds >> 16u));
-    w_u16(&writer, (uint16_t)(args->lifetime_seconds & 0xFFFFu));
-    w_u16(&writer, (uint16_t)(args->age_add >> 16u));
-    w_u16(&writer, (uint16_t)(args->age_add & 0xFFFFu));
+    w_u16(&writer, (embed_u16)(args->lifetime_seconds >> 16u));
+    w_u16(&writer, (embed_u16)(args->lifetime_seconds & 0xFFFFu));
+    w_u16(&writer, (embed_u16)(args->age_add >> 16u));
+    w_u16(&writer, (embed_u16)(args->age_add & 0xFFFFu));
     // The check above bounds both lengths, and thus each fits its length field.
-    w_u8(&writer, (uint8_t)args->nonce_length);
+    w_u8(&writer, (embed_u8)args->nonce_length);
     w_bytes(&writer, args->nonce, args->nonce_length);
-    w_u16(&writer, (uint16_t)args->ticket_length);
+    w_u16(&writer, (embed_u16)args->ticket_length);
     w_bytes(&writer, args->ticket, args->ticket_length);
     w_u16(&writer, 0u);
     w_patch24(&writer, body_length_at);
     Tls13MsgV.n = writer.ok ? writer.pos : 0u;
 }
 
-void protocore_tls13_msg_parse_new_session_ticket(const uint8_t *work)
+void protocore_tls13_msg_parse_new_session_ticket(const embed_u8 *work)
 {
     (void)work;
     const Tls13MsgParseNewSessionTicketArgs *const args = &Tls13MsgV.parse_new_session_ticket_args;
     Reader reader;
-    uint16_t lifetime_high = 0u;
-    uint16_t lifetime_low = 0u;
-    uint16_t age_add_high = 0u;
-    uint16_t age_add_low = 0u;
-    uint8_t nonce_length = 0u;
-    const uint8_t *nonce = NULL;
-    uint16_t ticket_length = 0u;
-    const uint8_t *ticket = NULL;
-    uint16_t extensions_length = 0u;
-    const uint8_t *extensions = NULL;
+    embed_u16 lifetime_high = 0u;
+    embed_u16 lifetime_low = 0u;
+    embed_u16 age_add_high = 0u;
+    embed_u16 age_add_low = 0u;
+    embed_u8 nonce_length = 0u;
+    const embed_u8 *nonce = EMBED_NULL;
+    embed_u16 ticket_length = 0u;
+    const embed_u8 *ticket = EMBED_NULL;
+    embed_u16 extensions_length = 0u;
+    const embed_u8 *extensions = EMBED_NULL;
     // RFC 8446 sec 4.6.1: the ticket is at least 1 byte, and the extensions end the body exactly.
     Tls13MsgV.ok = hs_body(args->msg, args->len, PROTOCORE_TLS_HS_NEW_TICKET, &reader) &&
                    r_u16(&reader, &lifetime_high) && r_u16(&reader, &lifetime_low) && r_u16(&reader, &age_add_high) &&
@@ -1572,8 +1573,8 @@ void protocore_tls13_msg_parse_new_session_ticket(const uint8_t *work)
     }
     Tls13NewSessionTicket *const out = args->out;
     // Each 16-bit half widens to 32 bits before the shift, because both fields are 32-bit.
-    out->lifetime_seconds = ((uint32_t)lifetime_high << 16u) | (uint32_t)lifetime_low;
-    out->age_add = ((uint32_t)age_add_high << 16u) | (uint32_t)age_add_low;
+    out->lifetime_seconds = ((embed_u32)lifetime_high << 16u) | (embed_u32)lifetime_low;
+    out->age_add = ((embed_u32)age_add_high << 16u) | (embed_u32)age_add_low;
     out->nonce = nonce;
     out->nonce_length = nonce_length;
     out->ticket = ticket;

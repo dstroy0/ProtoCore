@@ -27,7 +27,7 @@ release the handle, `Write` it back to `0xF006`:
 
 ```cpp
 protocore_ads_build_read_write(c_req, sizeof(c_req), &r, ADS_IGRP_SYM_HND_BY_NAME,
-                     0, 4, (const uint8_t *)"MAIN.nCounter", 13); // name -> handle
+                     0, 4, (const embed_u8 *)"MAIN.nCounter", 13); // name -> handle
 protocore_ads_build_read(c_req, sizeof(c_req), &r, ADS_IGRP_SYM_VAL_BY_HANDLE, handle, 4);
 ```
 

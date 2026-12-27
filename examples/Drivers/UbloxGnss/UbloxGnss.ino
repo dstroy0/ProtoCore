@@ -31,7 +31,7 @@
 static const int GNSS_RX = 16; // ESP32 RX <- module TX
 static const int GNSS_TX = 17; // ESP32 TX -> module RX
 static const int GNSS_PPS = 4; // 1 Hz pulse-per-second (optional)
-static const uint32_t GNSS_BAUD = 9600;
+static const embed_u32 GNSS_BAUD = 9600;
 
 static HardwareSerial GNSS(1);
 static protocore_ubx_stream ubx;
@@ -39,7 +39,7 @@ static protocore_ubx_stream ubx;
 static char line[128]; // NMEA line assembler, fed the demux passthrough bytes
 static embed_word ln = 0;
 
-static volatile uint32_t pps = 0;
+static volatile embed_u32 pps = 0;
 static void IRAM_ATTR on_pps()
 {
     pps++;
@@ -49,7 +49,7 @@ static void IRAM_ATTR on_pps()
 
 static void poll_mon_ver()
 {
-    uint8_t f[8];
+    embed_u8 f[8];
     embed_word n = protocore_ubx_build_poll(f, sizeof(f), 0x0A, 0x04); // UBX-MON-VER
     GNSS.write(f, n);
 }
@@ -57,8 +57,8 @@ static void poll_mon_ver()
 static void enable_nav_pvt()
 {
     // UBX-CFG-MSG: set UBX-NAV-PVT (class 0x01 id 0x07) rate to 1 (every nav solution).
-    const uint8_t pay[] = {0x01, 0x07, 0x01};
-    uint8_t f[16];
+    const embed_u8 pay[] = {0x01, 0x07, 0x01};
+    embed_u8 f[16];
     embed_word n = protocore_ubx_build(f, sizeof(f), 0x06, 0x01, pay, sizeof(pay));
     GNSS.write(f, n);
 }
@@ -89,7 +89,7 @@ static void handle_nmea(const char *s, embed_word n)
 
 static void handle_ubx(const protocore_ubx *u)
 {
-    uint8_t ac = 0, ai = 0;
+    embed_u8 ac = 0, ai = 0;
     int ack = protocore_ubx_ack(u, &ac, &ai);
     if (ack >= 0)
     {
@@ -110,11 +110,11 @@ static void handle_ubx(const protocore_ubx *u)
     }
     if (u->cls == 0x01 && u->id == 0x07 && u->len >= 40) // NAV-PVT (fields used are within 40 B)
     {
-        uint8_t fix = u->payload[20];
-        uint8_t sats = u->payload[23];
-        int32_t lon = protocore_ubx_i32(u->payload, 24);  // 1e-7 deg
-        int32_t lat = protocore_ubx_i32(u->payload, 28);  // 1e-7 deg
-        int32_t hmsl = protocore_ubx_i32(u->payload, 36); // mm
+        embed_u8 fix = u->payload[20];
+        embed_u8 sats = u->payload[23];
+        embed_i32 lon = protocore_ubx_i32(u->payload, 24);  // 1e-7 deg
+        embed_i32 lat = protocore_ubx_i32(u->payload, 28);  // 1e-7 deg
+        embed_i32 hmsl = protocore_ubx_i32(u->payload, 36); // mm
         Serial.printf("UBX NAV-PVT fix=%u sats=%u lat=%.7f lon=%.7f alt=%.2fm pps=%lu\n", fix, sats, lat * 1e-7,
                       lon * 1e-7, hmsl / 1000.0, (unsigned long)pps);
         return;
@@ -142,9 +142,9 @@ void loop()
 {
     while (GNSS.available())
     {
-        uint8_t b = (uint8_t)GNSS.read();
+        embed_u8 b = (embed_u8)GNSS.read();
         protocore_ubx u;
-        uint8_t pass = 0;
+        embed_u8 pass = 0;
         int r = protocore_ubx_stream_feed(&ubx, b, &u, &pass);
         if (r == PROTOCORE_UBX_FRAME)
         {

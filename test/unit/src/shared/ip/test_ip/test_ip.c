@@ -14,7 +14,7 @@
 
 #include <unity.h>
 
-static uint8_t ip_work[16]; // the borrow an entry takes; Ip never reads it
+static embed_u8 ip_work[16]; // the borrow an entry takes; Ip never reads it
 
 void setUp(void)
 {
@@ -201,11 +201,12 @@ void test_a_refused_text_leaves_the_address(void)
         TEST_ASSERT_TRUE_MESSAGE(protocore_ip_equal_at(&before, &ip), BAD[i]);
     }
     protocore_ip ip = before;
-    TEST_ASSERT_FALSE(parse(NULL, &ip));
-    TEST_ASSERT_FALSE(parse("1.2.3.4", NULL));
+    TEST_ASSERT_FALSE(parse(EMBED_NULL, &ip));
+    TEST_ASSERT_FALSE(parse("1.2.3.4", EMBED_NULL));
 }
 
-// An address with no family has no text, no scope above "unspecified" and no block. A NULL address gives the same.
+// An address with no family has no text, no scope above "unspecified" and no block. A EMBED_NULL address gives the
+// same.
 void test_an_empty_address(void)
 {
     const protocore_ip none = {PROTOCORE_IP_NONE, {0}};
@@ -213,27 +214,27 @@ void test_an_empty_address(void)
     char out[PROTOCORE_IP_STR_MAX] = "x";
     (void)format(&none, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(0u, IpV.n);
-    (void)format(NULL, out, sizeof(out));
+    (void)format(EMBED_NULL, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(0u, IpV.n);
-    (void)format(&four, NULL, sizeof(out));
+    (void)format(&four, EMBED_NULL, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(0u, IpV.n);
     (void)format(&four, out, 0u);
     TEST_ASSERT_EQUAL_UINT(0u, IpV.n);
     IpV.args.ip = &none;
     Ip.classify(ip_work);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_UNSPECIFIED, IpV.scope);
-    IpV.args.ip = NULL;
+    IpV.args.ip = EMBED_NULL;
     Ip.classify(ip_work);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_UNSPECIFIED, IpV.scope);
     TEST_ASSERT_TRUE(protocore_ip_equal_at(&none, &none));
-    TEST_ASSERT_FALSE(protocore_ip_equal_at(NULL, &none));
-    TEST_ASSERT_FALSE(protocore_ip_equal_at(&none, NULL));
+    TEST_ASSERT_FALSE(protocore_ip_equal_at(EMBED_NULL, &none));
+    TEST_ASSERT_FALSE(protocore_ip_equal_at(&none, EMBED_NULL));
     TEST_ASSERT_TRUE(protocore_ip_unspecified_at(&none));
-    TEST_ASSERT_TRUE(protocore_ip_unspecified_at(NULL));
-    TEST_ASSERT_FALSE(protocore_ip_is_v4_mapped(NULL));
-    TEST_ASSERT_EQUAL_HEX32(0u, protocore_ip_to_v4_be(NULL));
-    TEST_ASSERT_FALSE(protocore_ip_prefix_match_at(NULL, &four, 0u));
-    TEST_ASSERT_FALSE(protocore_ip_prefix_match_at(&four, NULL, 0u));
+    TEST_ASSERT_TRUE(protocore_ip_unspecified_at(EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_ip_is_v4_mapped(EMBED_NULL));
+    TEST_ASSERT_EQUAL_HEX32(0u, protocore_ip_to_v4_be(EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_ip_prefix_match_at(EMBED_NULL, &four, 0u));
+    TEST_ASSERT_FALSE(protocore_ip_prefix_match_at(&four, EMBED_NULL, 0u));
     TEST_ASSERT_FALSE(protocore_ip_prefix_match_at(&four, &none, 0u));
     TEST_ASSERT_FALSE(protocore_ip_prefix_match_at(&none, &none, 0u));
 }
@@ -251,7 +252,7 @@ void test_constructors_match_the_parser(void)
     Ip.equal(ip_work);
     TEST_ASSERT_TRUE(IpV.ok);
 
-    static const uint8_t SIX[16] = {0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01};
+    static const embed_u8 SIX[16] = {0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01};
     protocore_ip v6 = protocore_ip_from_v6_bytes(SIX);
     protocore_ip p6;
     TEST_ASSERT_TRUE(parse("2001:db8::1", &p6));
@@ -389,7 +390,7 @@ void test_a_prefix_ends_inside_an_octet(void)
     {
         const char *address;
         const char *block;
-        uint8_t length;
+        embed_u8 length;
         embed_bool inside;
     } ROWS[] = {{"172.31.255.255", "172.16.0.0", 12u, EMBED_TRUE}, {"172.32.0.0", "172.16.0.0", 12u, EMBED_FALSE},
                 {"10.1.2.3", "10.1.2.3", 32u, EMBED_TRUE},         {"10.1.2.3", "10.1.2.2", 32u, EMBED_FALSE},

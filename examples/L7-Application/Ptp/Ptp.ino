@@ -33,7 +33,7 @@
 #include "server/clock/clock.h"
 #include "network_drivers/application/ptp/ptp.h"
 
-static uint8_t ptp_work[16]; // the borrow an entry takes; Ptp never reads it
+static embed_u8 ptp_work[16]; // the borrow an entry takes; Ptp never reads it
 
 
 static const char *SSID = "YOUR_SSID";
@@ -42,31 +42,31 @@ static const char *PTP_GROUP = "224.0.1.129"; // PTP default (primary) domain mu
 static protocore_ip g_group;                   // PTP_GROUP, parsed once in setup()
 
 // This clock's port identity (a locally-administered EUI-64 clockIdentity + port 1).
-static uint8_t my_clock_id[8] = {0x02, 0x00, 0x00, 0xFF, 0xFE, 0x00, 0x00, 0x01};
-static const uint16_t MY_PORT = 1;
+static embed_u8 my_clock_id[8] = {0x02, 0x00, 0x00, 0xFF, 0xFE, 0x00, 0x00, 0x01};
+static const embed_u16 MY_PORT = 1;
 
-static int64_t now_ns()
+static embed_i64 now_ns()
 {
-    return (int64_t)micros() * 1000;
+    return (embed_i64)micros() * 1000;
 } // local monotonic software timestamp
 
 // ------- accurate time source (grandmaster) -------
 // Wire this to your reference: a GPS fix (UbloxGnss), a DS3231 RTC, protocore_ntp_epoch(), or the Time
 // Source feature. Standalone, it advances a base epoch with the monotonic clock. Set s_base_ns from
 // your source (e.g. on each GPS fix: s_base_ns = gps_epoch_ns - now_ns();).
-static int64_t s_base_ns = 0;
-static int64_t master_time_ns()
+static embed_i64 s_base_ns = 0;
+static embed_i64 master_time_ns()
 {
     return s_base_ns + now_ns();
 }
 
 // %lld is not always available in newlib-nano; format int64 by hand.
-static char *i64(int64_t v, char *buf)
+static char *i64(embed_i64 v, char *buf)
 {
     char tmp[24];
     int i = 0;
     bool neg = v < 0;
-    uint64_t u = neg ? ~(uint64_t)v + 1u : (uint64_t)v;
+    embed_u64 u = neg ? ~(embed_u64)v + 1u : (embed_u64)v;
     if (u == 0)
     {
         tmp[i++] = '0';
@@ -91,20 +91,20 @@ static char *i64(int64_t v, char *buf)
 
 #if PTP_MASTER
 
-static uint16_t m_seq = 0;
+static embed_u16 m_seq = 0;
 
 static void master_tick()
 {
     protocore_ptp_header h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .bytes = (sizeof(h)), .val = (uint8_t)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .bytes = (sizeof(h)), .val = (embed_u8)(0));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h.clock_identity), .src = (my_clock_id), .bytes = (8));
     h.port_number = MY_PORT;
     h.sequence_id = m_seq;
-    uint8_t buf[80];
+    embed_u8 buf[80];
 
     // Announce: advertise this grandmaster's quality + identity.
     protocore_ptp_announce a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .bytes = (sizeof(a)), .val = (uint8_t)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .bytes = (sizeof(a)), .val = (embed_u8)(0));
     a.utc_offset = 37;    // TAI - UTC as of 2017+
     a.gm_priority1 = 128; // default selectable priority
     a.gm_priority2 = 128;
@@ -139,7 +139,7 @@ static void master_tick()
     PtpV.build_sync_args.origin = &zero;
     Ptp.build_sync(ptp_work);
     n = PtpV.n;
-    int64_t t1 = master_time_ns(); // precise egress instant
+    embed_i64 t1 = master_time_ns(); // precise egress instant
     UdpListenerV.port = PROTOCORE_PTP_EVENT_PORT;
     UdpListenerV.send_args.dst = &g_group;
     UdpListenerV.send_args.dst_port = PROTOCORE_PTP_EVENT_PORT;
@@ -172,9 +172,9 @@ static void master_tick()
 // Answer a slave's Delay_Req with a Delay_Resp (t4 = when we received it).
 static void master_on_delay_req(const protocore_ptp_header *req)
 {
-    int64_t t4 = master_time_ns();
+    embed_i64 t4 = master_time_ns();
     protocore_ptp_header h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .bytes = (sizeof(h)), .val = (uint8_t)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .bytes = (sizeof(h)), .val = (embed_u8)(0));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h.clock_identity), .src = (my_clock_id), .bytes = (8));
     h.port_number = MY_PORT;
     h.sequence_id = req->sequence_id; // echo the requester's sequenceId
@@ -182,7 +182,7 @@ static void master_on_delay_req(const protocore_ptp_header *req)
     PtpV.ts_from_ns_args.ns = t4;
     PtpV.ts_from_ns_args.ts = &t4ts;
     Ptp.ts_from_ns(ptp_work);
-    uint8_t buf[64];
+    embed_u8 buf[64];
     PtpV.build_delay_resp_args.buf = buf;
     PtpV.build_delay_resp_args.cap = sizeof(buf);
     PtpV.build_delay_resp_args.h = &h;
@@ -199,7 +199,7 @@ static void master_on_delay_req(const protocore_ptp_header *req)
     UdpListener.sendto(protocore_udp_listener_span());
 }
 
-static void on_event(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
+static void on_event(const embed_u8 *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     (void)peer;
     (void)ctx;
@@ -213,27 +213,27 @@ static void on_event(const uint8_t *data, embed_word len, const struct protocore
         master_on_delay_req(&h);
     }
 }
-static void on_general(const uint8_t *, embed_word, const struct protocore_udp_peer *, void *)
+static void on_general(const embed_u8 *, embed_word, const struct protocore_udp_peer *, void *)
 {
 }
 
 #else // ---------------- slave ----------------
 
-static uint16_t dreq_seq = 0;
-static uint16_t sync_seq = 0;
-static int64_t t1 = 0, t2 = 0, t3 = 0, t4 = 0;
+static embed_u16 dreq_seq = 0;
+static embed_u16 sync_seq = 0;
+static embed_i64 t1 = 0, t2 = 0, t3 = 0, t4 = 0;
 static bool awaiting_t1 = false;
 
 static void send_delay_req()
 {
     protocore_ptp_header h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .bytes = (sizeof(h)), .val = (uint8_t)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .bytes = (sizeof(h)), .val = (embed_u8)(0));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h.clock_identity), .src = (my_clock_id), .bytes = (8));
     h.port_number = MY_PORT;
     h.sequence_id = ++dreq_seq;
     h.log_interval = 0x7F;
     protocore_ptp_timestamp zero = {0, 0};
-    uint8_t buf[PROTOCORE_PTP_HEADER_LEN + PROTOCORE_PTP_TS_LEN];
+    embed_u8 buf[PROTOCORE_PTP_HEADER_LEN + PROTOCORE_PTP_TS_LEN];
     PtpV.build_delay_req_args.buf = buf;
     PtpV.build_delay_req_args.cap = sizeof(buf);
     PtpV.build_delay_req_args.h = &h;
@@ -249,7 +249,7 @@ static void send_delay_req()
     UdpListener.sendto(protocore_udp_listener_span());
 }
 
-static void on_event(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
+static void on_event(const embed_u8 *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     (void)peer;
     (void)ctx;
@@ -287,7 +287,7 @@ static void on_event(const uint8_t *data, embed_word len, const struct protocore
     }
 }
 
-static void on_general(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
+static void on_general(const embed_u8 *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     (void)peer;
     (void)ctx;
@@ -401,7 +401,7 @@ void loop()
 {
     handle(); // the service step of the library: it gives each datagram to its handler
 #if PTP_MASTER
-    static uint32_t last = 0;
+    static embed_u32 last = 0;
     if (millis() - last >= 1000)
     {
         last = millis();

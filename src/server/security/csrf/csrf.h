@@ -42,8 +42,8 @@ EMBED_BEGIN_DECLS
 /** @brief The secret an issuer signs with. */
 typedef struct
 {
-    const uint8_t *secret; ///< key bytes; NULL clears the secret
-    embed_word len;        ///< how many; past 32 the key is truncated
+    const embed_u8 *secret; ///< key bytes; EMBED_NULL clears the secret
+    embed_word len;         ///< how many; past 32 the key is truncated
 } CsrfSecretArgs;
 
 /** @brief Where a fresh token lands. */
@@ -120,18 +120,18 @@ extern CsrfVars CsrfV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const set_secret)(uint8_t *work);
-    void (*const issue)(uint8_t *work);
-    void (*const verify)(uint8_t *work);
-    void (*const reset)(uint8_t *work);
+    void (*const set_secret)(embed_u8 *work);
+    void (*const issue)(embed_u8 *work);
+    void (*const verify)(embed_u8 *work);
+    void (*const reset)(embed_u8 *work);
 } CsrfNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in CsrfV, or a region of the borrow at a fixed offset.
-void protocore_csrf_set_secret(uint8_t *work);
-void protocore_csrf_issue(uint8_t *work);
-void protocore_csrf_verify(uint8_t *work);
-void protocore_csrf_reset(uint8_t *work);
+void protocore_csrf_set_secret(embed_u8 *work);
+void protocore_csrf_issue(embed_u8 *work);
+void protocore_csrf_verify(embed_u8 *work);
+void protocore_csrf_reset(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Csrf.set_secret(work)` resolves to a named
@@ -153,7 +153,7 @@ static const CsrfNs Csrf __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_csrf_span(void);
+embed_u8 *protocore_csrf_span(void);
 
 EMBED_END_DECLS
 

@@ -126,7 +126,7 @@ void test_common_commands(void)
 void test_command_line_form(void)
 {
     char buf[64];
-    TEST_ASSERT_EQUAL_UINT(5u, protocore_scpi_build(buf, sizeof(buf), "*RST", NULL, 0));
+    TEST_ASSERT_EQUAL_UINT(5u, protocore_scpi_build(buf, sizeof(buf), "*RST", EMBED_NULL, 0));
     TEST_ASSERT_EQUAL_STRING("*RST\n", buf);
 
     static const char *const ONE[] = {"1.5"};
@@ -142,15 +142,15 @@ void test_command_line_form(void)
 void test_build_refuses_bad_arguments(void)
 {
     static const char *const ONE[] = {"1.5"};
-    static const char *const NULLARG[] = {NULL};
+    static const char *const NULLARG[] = {EMBED_NULL};
     char buf[64];
 
-    TEST_ASSERT_EQUAL_UINT(5u, protocore_scpi_build(buf, 6, "*RST", NULL, 0));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, 5, "*RST", NULL, 0));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(NULL, 64, "*RST", NULL, 0));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, 64, NULL, NULL, 0));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, 64, "", NULL, 0));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, 64, "*RST", NULL, 1));
+    TEST_ASSERT_EQUAL_UINT(5u, protocore_scpi_build(buf, 6, "*RST", EMBED_NULL, 0));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, 5, "*RST", EMBED_NULL, 0));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(EMBED_NULL, 64, "*RST", EMBED_NULL, 0));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, 64, EMBED_NULL, EMBED_NULL, 0));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, 64, "", EMBED_NULL, 0));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, 64, "*RST", EMBED_NULL, 1));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, 64, "SOUR", NULLARG, 1));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, 9, "SOUR:VOLT", ONE, 1));
 }
@@ -212,8 +212,8 @@ void test_malformed_numbers_are_refused(void)
             BAD[i]);
     }
     double v = 0.0;
-    TEST_ASSERT_FALSE(protocore_scpi_parse_number(NULL, 3, &v));
-    TEST_ASSERT_FALSE(protocore_scpi_parse_number("1", 1, NULL));
+    TEST_ASSERT_FALSE(protocore_scpi_parse_number(EMBED_NULL, 3, &v));
+    TEST_ASSERT_FALSE(protocore_scpi_parse_number("1", 1, EMBED_NULL));
 }
 
 // The formatter and the parser agree: a value formatted as a SCPI parameter parses back to itself.
@@ -231,7 +231,7 @@ void test_real_format_round_trips(void)
         TEST_ASSERT_DOUBLE_WITHIN_MESSAGE(tol + 1e-12, VALUES[i], back, buf);
     }
     char tiny[4];
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_fmt_real(NULL, 32, 1.0));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_fmt_real(EMBED_NULL, 32, 1.0));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_fmt_real(tiny, 0, 1.0));
 }
 
@@ -259,8 +259,8 @@ void test_boolean_responses(void)
                 BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &b),
             BAD[i]);
     }
-    TEST_ASSERT_FALSE(protocore_scpi_parse_bool(NULL, 1, &b));
-    TEST_ASSERT_FALSE(protocore_scpi_parse_bool("1", 1, NULL));
+    TEST_ASSERT_FALSE(protocore_scpi_parse_bool(EMBED_NULL, 1, &b));
+    TEST_ASSERT_FALSE(protocore_scpi_parse_bool("1", 1, EMBED_NULL));
 }
 
 // IEEE 488.2 sec 7.7.5 / SCPI-99 Vol 1 sec 7.7.1: a string response has quotes around it, and a quote inside it occurs
@@ -303,8 +303,8 @@ void test_string_responses(void)
     // a destination too small refuses and not truncating the reading
     char small[3];
     TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string("\"HELLO\"", 7, small, sizeof(small)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string(NULL, 7, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string("\"A\"", 3, NULL, 4));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string(EMBED_NULL, 7, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string("\"A\"", 3, EMBED_NULL, 4));
 }
 
 // IEEE 488.2 sec 8.7.9: an arbitrary block is '#', then one non-zero digit that gives the count of length digits. Then
@@ -312,8 +312,8 @@ void test_string_responses(void)
 // 00000010.
 void test_ieee4882_definite_length_block(void)
 {
-    static const uint8_t BLOCK[] = "#210ABCDEFGHIJ";
-    const uint8_t *data = NULL;
+    static const embed_u8 BLOCK[] = "#210ABCDEFGHIJ";
+    const embed_u8 *data = EMBED_NULL;
     embed_word dlen = 0;
     embed_word consumed = 0;
     TEST_ASSERT_TRUE(protocore_scpi_parse_block(BLOCK, sizeof(BLOCK) - 1, &data, &dlen, &consumed));
@@ -321,21 +321,21 @@ void test_ieee4882_definite_length_block(void)
     TEST_ASSERT_EQUAL_UINT(14u, consumed); // '#' + '2' + "10" + 10 data octets
     TEST_ASSERT_EQUAL_MEMORY("ABCDEFGHIJ", data, 10);
 
-    static const uint8_t WIDE[] = "#800000010ABCDEFGHIJ";
+    static const embed_u8 WIDE[] = "#800000010ABCDEFGHIJ";
     TEST_ASSERT_TRUE(protocore_scpi_parse_block(WIDE, sizeof(WIDE) - 1, &data, &dlen, &consumed));
     TEST_ASSERT_EQUAL_UINT(10u, dlen);
     TEST_ASSERT_EQUAL_UINT(20u, consumed);
     TEST_ASSERT_EQUAL_MEMORY("ABCDEFGHIJ", data, 10);
 
     // a block with binary octets, because the form exists for binary data
-    static const uint8_t BIN[] = {'#', '1', '4', 0x00, 0xFF, '\n', 0x1B};
+    static const embed_u8 BIN[] = {'#', '1', '4', 0x00, 0xFF, '\n', 0x1B};
     TEST_ASSERT_TRUE(protocore_scpi_parse_block(BIN, sizeof(BIN), &data, &dlen, &consumed));
     TEST_ASSERT_EQUAL_UINT(4u, dlen);
     TEST_ASSERT_EQUAL_HEX8(0x00, data[0]);
     TEST_ASSERT_EQUAL_HEX8(0xFF, data[1]);
 
     // Octets past the counted data are the next response, and not part of this block.
-    static const uint8_t TRAIL[] = "#12AB\n";
+    static const embed_u8 TRAIL[] = "#12AB\n";
     TEST_ASSERT_TRUE(protocore_scpi_parse_block(TRAIL, sizeof(TRAIL) - 1, &data, &dlen, &consumed));
     TEST_ASSERT_EQUAL_UINT(2u, dlen);
     TEST_ASSERT_EQUAL_UINT(5u, consumed);
@@ -344,8 +344,8 @@ void test_ieee4882_definite_length_block(void)
 // IEEE 488.2 sec 8.7.9: the indefinite form is "#0", then the data, then NL with END as the terminator.
 void test_ieee4882_indefinite_length_block(void)
 {
-    static const uint8_t BLOCK[] = "#0ABCDE\n";
-    const uint8_t *data = NULL;
+    static const embed_u8 BLOCK[] = "#0ABCDE\n";
+    const embed_u8 *data = EMBED_NULL;
     embed_word dlen = 0;
     embed_word consumed = 0;
     TEST_ASSERT_TRUE(protocore_scpi_parse_block(BLOCK, sizeof(BLOCK) - 1, &data, &dlen, &consumed));
@@ -361,30 +361,30 @@ void test_ieee4882_indefinite_length_block(void)
 // must not go up as a shorter waveform.
 void test_block_refuses_malformed_and_truncated(void)
 {
-    const uint8_t *data = NULL;
+    const embed_u8 *data = EMBED_NULL;
     embed_word dlen = 0;
     embed_word consumed = 0;
 
-    static const uint8_t GOOD[] = "#210ABCDEFGHIJ";
+    static const embed_u8 GOOD[] = "#210ABCDEFGHIJ";
     for (embed_word shorter = 0; shorter < sizeof(GOOD) - 1; shorter++)
     {
         TEST_ASSERT_FALSE(protocore_scpi_parse_block(GOOD, shorter, &data, &dlen, &consumed));
     }
 
-    static const uint8_t *const BAD[] = {
-        (const uint8_t *)"210ABCDEFGHIJ",  // no '#'
-        (const uint8_t *)"#X10AB",         // the width digit is not a digit
-        (const uint8_t *)"#2XYABCDEFGHIJ", // the length digits are not digits
+    static const embed_u8 *const BAD[] = {
+        (const embed_u8 *)"210ABCDEFGHIJ",  // no '#'
+        (const embed_u8 *)"#X10AB",         // the width digit is not a digit
+        (const embed_u8 *)"#2XYABCDEFGHIJ", // the length digits are not digits
     };
     static const embed_word BAD_LEN[] = {13, 6, 14};
     for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE(protocore_scpi_parse_block(BAD[i], BAD_LEN[i], &data, &dlen, &consumed));
     }
-    TEST_ASSERT_FALSE(protocore_scpi_parse_block(NULL, 4, &data, &dlen, &consumed));
-    TEST_ASSERT_FALSE(protocore_scpi_parse_block(GOOD, 14, NULL, &dlen, &consumed));
-    TEST_ASSERT_FALSE(protocore_scpi_parse_block(GOOD, 14, &data, NULL, &consumed));
-    TEST_ASSERT_FALSE(protocore_scpi_parse_block(GOOD, 14, &data, &dlen, NULL));
+    TEST_ASSERT_FALSE(protocore_scpi_parse_block(EMBED_NULL, 4, &data, &dlen, &consumed));
+    TEST_ASSERT_FALSE(protocore_scpi_parse_block(GOOD, 14, EMBED_NULL, &dlen, &consumed));
+    TEST_ASSERT_FALSE(protocore_scpi_parse_block(GOOD, 14, &data, EMBED_NULL, &consumed));
+    TEST_ASSERT_FALSE(protocore_scpi_parse_block(GOOD, 14, &data, &dlen, EMBED_NULL));
 }
 
 // IEEE 488.2 sec 11.5.1: the Standard Event Status Register bit positions.
@@ -417,8 +417,8 @@ void test_scpi99_error_class_sets_its_esr_bit(void)
 {
     static const struct
     {
-        int16_t number;
-        uint8_t bit;
+        embed_i16 number;
+        embed_u8 bit;
     } CASES[] = {
         {-100, SCPI_ESR_CME}, {-113, SCPI_ESR_CME}, {-199, SCPI_ESR_CME}, {-200, SCPI_ESR_EXE},  {-222, SCPI_ESR_EXE},
         {-299, SCPI_ESR_EXE}, {-300, SCPI_ESR_DDE}, {-350, SCPI_ESR_DDE}, {-399, SCPI_ESR_DDE},  {-400, SCPI_ESR_QYE},
@@ -428,7 +428,7 @@ void test_scpi99_error_class_sets_its_esr_bit(void)
     {
         ScpiStatus s;
         protocore_scpi_status_init(&s);
-        protocore_scpi_push_error(&s, CASES[i].number, NULL);
+        protocore_scpi_push_error(&s, CASES[i].number, EMBED_NULL);
         TEST_ASSERT_EQUAL_HEX8(CASES[i].bit, s.esr);
     }
 
@@ -452,8 +452,8 @@ void test_scpi99_error_queue_is_fifo_and_empties_to_no_error(void)
     TEST_ASSERT_EQUAL_INT16(0, e.number);
     TEST_ASSERT_EQUAL_STRING("No error", e.msg);
 
-    protocore_scpi_push_error(&s, -113, NULL);
-    protocore_scpi_push_error(&s, -222, NULL);
+    protocore_scpi_push_error(&s, -113, EMBED_NULL);
+    protocore_scpi_push_error(&s, -222, EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT8(2, s.count);
 
     TEST_ASSERT_TRUE(protocore_scpi_pop_error(&s, &e));
@@ -475,18 +475,18 @@ void test_scpi99_queue_overflow_rule(void)
 
     for (int i = 0; i < PROTOCORE_SCPI_ERR_QUEUE; i++)
     {
-        protocore_scpi_push_error(&s, (int16_t)(-100 - i), NULL);
+        protocore_scpi_push_error(&s, (embed_i16)(-100 - i), EMBED_NULL);
     }
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SCPI_ERR_QUEUE, s.count);
 
-    protocore_scpi_push_error(&s, -222, NULL); // one past the end
+    protocore_scpi_push_error(&s, -222, EMBED_NULL); // one past the end
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SCPI_ERR_QUEUE, s.count);
 
     // the least recent entries survive in order
     for (int i = 0; i < PROTOCORE_SCPI_ERR_QUEUE - 1; i++)
     {
         TEST_ASSERT_TRUE(protocore_scpi_pop_error(&s, &e));
-        TEST_ASSERT_EQUAL_INT16((int16_t)(-100 - i), e.number);
+        TEST_ASSERT_EQUAL_INT16((embed_i16)(-100 - i), e.number);
     }
     // and the last one has become the overflow marker, the discarded -222 nowhere in the queue
     TEST_ASSERT_TRUE(protocore_scpi_pop_error(&s, &e));
@@ -526,7 +526,7 @@ void test_status_byte_summary_bits(void)
     TEST_ASSERT_EQUAL_HEX8(0, protocore_scpi_stb(&s));
 
     // A queued error raises EAV, and a pop of it lowers it again.
-    protocore_scpi_push_error(&s, -113, NULL);
+    protocore_scpi_push_error(&s, -113, EMBED_NULL);
     TEST_ASSERT_EQUAL_HEX8(SCPI_STB_EAV, protocore_scpi_stb(&s));
     protocore_scpi_pop_error(&s, &e);
     TEST_ASSERT_EQUAL_HEX8(0, protocore_scpi_stb(&s));
@@ -553,7 +553,7 @@ void test_status_byte_summary_bits(void)
     s.summary = 0xFF;
     TEST_ASSERT_EQUAL_HEX8(SCPI_STB_QSB | SCPI_STB_MAV | SCPI_STB_OSB, protocore_scpi_stb(&s));
 
-    TEST_ASSERT_EQUAL_HEX8(0, protocore_scpi_stb(NULL));
+    TEST_ASSERT_EQUAL_HEX8(0, protocore_scpi_stb(EMBED_NULL));
 }
 
 // IEEE 488.2 sec 11.4.3.4 / SCPI-99 Vol 2 sec 21.8.1: *CLS clears the ESR and empties the queue,
@@ -566,7 +566,7 @@ void test_cls_clears_events_not_enables(void)
     s.ese = 0xFF;
     s.sre = 0xFF;
     protocore_scpi_event(&s, SCPI_ESR_PON);
-    protocore_scpi_push_error(&s, -113, NULL);
+    protocore_scpi_push_error(&s, -113, EMBED_NULL);
 
     protocore_scpi_cls(&s);
     TEST_ASSERT_EQUAL_HEX8(0, s.esr);
@@ -594,16 +594,16 @@ void test_status_calls_tolerate_null(void)
     TEST_ASSERT_TRUE(protocore_scpi_pop_error(&s, &e));
     TEST_ASSERT_EQUAL_STRING("my own text", e.msg);
 
-    protocore_scpi_status_init(NULL);
-    protocore_scpi_event(NULL, SCPI_ESR_OPC);
-    protocore_scpi_push_error(NULL, -100, NULL);
-    protocore_scpi_cls(NULL);
-    TEST_ASSERT_FALSE(protocore_scpi_pop_error(NULL, &e));
+    protocore_scpi_status_init(EMBED_NULL);
+    protocore_scpi_event(EMBED_NULL, SCPI_ESR_OPC);
+    protocore_scpi_push_error(EMBED_NULL, -100, EMBED_NULL);
+    protocore_scpi_cls(EMBED_NULL);
+    TEST_ASSERT_FALSE(protocore_scpi_pop_error(EMBED_NULL, &e));
     TEST_ASSERT_EQUAL_INT16(0, e.number);
-    TEST_ASSERT_FALSE(protocore_scpi_pop_error(&s, NULL));
+    TEST_ASSERT_FALSE(protocore_scpi_pop_error(&s, EMBED_NULL));
 
-    TEST_ASSERT_FALSE(protocore_scpi_match(NULL, 4, "*IDN?"));
-    TEST_ASSERT_FALSE(protocore_scpi_match("*IDN?", 5, NULL));
+    TEST_ASSERT_FALSE(protocore_scpi_match(EMBED_NULL, 4, "*IDN?"));
+    TEST_ASSERT_FALSE(protocore_scpi_match("*IDN?", 5, EMBED_NULL));
 }
 
 static embed_bool number_of(const char *text, double *out)
@@ -647,7 +647,7 @@ void test_a_number_past_the_mantissa_and_the_exponent(void)
 void test_build_refuses_each_short_buffer(void)
 {
     static const char *const ARGS[2] = {"1.5", "MAX"};
-    static const char *const HOLE[2] = {"1.5", NULL};
+    static const char *const HOLE[2] = {"1.5", EMBED_NULL};
     static const char WANT[] = "VOLT 1.5,MAX\n";
     char buf[sizeof(WANT)];
     for (embed_word cap = 0u; cap <= sizeof(buf); cap++)
@@ -657,9 +657,10 @@ void test_build_refuses_each_short_buffer(void)
     }
     TEST_ASSERT_EQUAL_STRING(WANT, buf);
     TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, sizeof(buf), "VOLT", HOLE, 2u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, sizeof(buf), "VOLT", NULL, 1u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(NULL, sizeof(buf), "VOLT", NULL, 0u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, 5u, "VOLT", NULL, 0u)); // no room for the newline and the NUL
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, sizeof(buf), "VOLT", EMBED_NULL, 1u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(EMBED_NULL, sizeof(buf), "VOLT", EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(
+        0u, protocore_scpi_build(buf, 5u, "VOLT", EMBED_NULL, 0u)); // no room for the newline and the NUL
 }
 
 // A quote inside a string is two quotes. One alone ends the string too early.
@@ -674,8 +675,8 @@ void test_a_single_quote_inside_a_string_is_refused(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string("xax", 3u, out, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string("\"abc\"", 5u, out, 3u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string("\"abc\"", 5u, out, 0u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string("\"abc\"", 5u, NULL, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string(NULL, 5u, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string("\"abc\"", 5u, EMBED_NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string(EMBED_NULL, 5u, out, sizeof(out)));
 }
 
 // Text of the length of each boolean form that is none of them.
@@ -698,8 +699,8 @@ void test_scpi99_event_classes_set_their_esr_bits(void)
 {
     static const struct
     {
-        int16_t number;
-        uint8_t bit;
+        embed_i16 number;
+        embed_u8 bit;
     } CASES[] = {
         {-500, SCPI_ESR_PON}, {-599, SCPI_ESR_PON}, {-600, SCPI_ESR_URQ}, {-699, SCPI_ESR_URQ}, {-700, SCPI_ESR_RQC},
         {-799, SCPI_ESR_RQC}, {-800, SCPI_ESR_OPC}, {-899, SCPI_ESR_OPC}, {-900, 0u},           {-32768, 0u},
@@ -708,7 +709,7 @@ void test_scpi99_event_classes_set_their_esr_bits(void)
     {
         ScpiStatus s;
         protocore_scpi_status_init(&s);
-        protocore_scpi_push_error(&s, CASES[i].number, NULL);
+        protocore_scpi_push_error(&s, CASES[i].number, EMBED_NULL);
         TEST_ASSERT_EQUAL_HEX8(CASES[i].bit, s.esr);
         TEST_ASSERT_EQUAL_UINT8(1u, s.count);
     }
@@ -742,8 +743,8 @@ void test_a_node_that_is_no_mnemonic_matches_nothing(void)
     TEST_ASSERT_FALSE(matches("OUTP", ""));
     TEST_ASSERT_FALSE(matches("OUTP", "OUTPut99999999999"));
     TEST_ASSERT_FALSE(matches("*RS", "*RST"));
-    TEST_ASSERT_FALSE(protocore_scpi_match(NULL, 0u, "OUTPut"));
-    TEST_ASSERT_FALSE(protocore_scpi_match("OUTP", 4u, NULL));
+    TEST_ASSERT_FALSE(protocore_scpi_match(EMBED_NULL, 0u, "OUTPut"));
+    TEST_ASSERT_FALSE(protocore_scpi_match("OUTP", 4u, EMBED_NULL));
 }
 
 // A command that the enumeration does not have gives an empty text.
@@ -768,13 +769,13 @@ void test_an_exponent_with_another_octet_is_refused(void)
 void test_a_block_with_a_wrong_second_octet_is_refused(void)
 {
     static const char *const BAD[] = {"#0", "#/1a", "#:1a", "#A1a"};
-    const uint8_t *data = NULL;
+    const embed_u8 *data = EMBED_NULL;
     embed_word dlen = 0u;
     embed_word consumed = 0u;
     for (embed_word i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[i], .cap = 16u);
-        TEST_ASSERT_FALSE_MESSAGE(protocore_scpi_parse_block((const uint8_t *)BAD[i], len, &data, &dlen, &consumed),
+        TEST_ASSERT_FALSE_MESSAGE(protocore_scpi_parse_block((const embed_u8 *)BAD[i], len, &data, &dlen, &consumed),
                                   BAD[i]);
     }
 }

@@ -157,7 +157,7 @@ The server offers `publickey` and password, and `keyboard-interactive` when that
 application sets each callback function:
 
 ```cpp
-protocore_ssh_auth_set_pubkey_cb([](const char *user, const uint8_t *blob, embed_word len) {
+protocore_ssh_auth_set_pubkey_cb([](const char *user, const embed_u8 *blob, embed_word len) {
     return is_authorized_key(user, blob, len); // compare against your authorized_keys
 });
 protocore_ssh_auth_set_password_cb([](const char *user, const char *pass) {
@@ -201,7 +201,7 @@ PKCS#1/PKCS#8 blob in DER encoding. Make it and store it once for each device:
 
     ```cpp
     #include <Preferences.h>
-    extern const uint8_t der[] /* = { ...contents of ssh_host.der... } */;
+    extern const embed_u8 der[] /* = { ...contents of ssh_host.der... } */;
     extern const embed_word der_len;
 
     Preferences p;

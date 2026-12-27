@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -76,8 +76,8 @@ EMBED_ENUM_BYTE(DeviceNetGroup, DEVICENET_GROUP_1 = 1, DEVICENET_GROUP_2 = 2, DE
 typedef struct
 {
     DeviceNetGroup group;
-    uint8_t msg_id; ///< message id within the group
-    uint8_t mac_id; ///< source / node MAC id (0..63; not present for Group 4)
+    embed_u8 msg_id; ///< message id within the group
+    embed_u8 mac_id; ///< source / node MAC id (0..63; not present for Group 4)
 } DeviceNetId;
 
 /** @brief Result of feeding a frame to the fragmentation reassembler. */
@@ -88,24 +88,24 @@ EMBED_ENUM_BYTE(DeviceNetFragResult, DEVICENET_FRAG_IGNORED = 0, DEVICENET_FRAG_
 typedef struct
 {
     embed_bool active;
-    uint8_t next_count;                       ///< next expected modulo-64 fragment count
-    uint16_t len;                             ///< octets stored so far
-    uint8_t buf[PROTOCORE_DEVICENET_MSG_MAX]; ///< reassembled body (excludes the fragmentation octets)
+    embed_u8 next_count;                       ///< next expected modulo-64 fragment count
+    embed_u16 len;                             ///< octets stored so far
+    embed_u8 buf[PROTOCORE_DEVICENET_MSG_MAX]; ///< reassembled body (excludes the fragmentation octets)
 } DeviceNetFragRx;
 
 /** @brief What encode_id takes: id, group, msg_id, mac_id. */
 typedef struct
 {
-    uint32_t *id;
+    embed_u32 *id;
     DeviceNetGroup group;
-    uint8_t msg_id;
-    uint8_t mac_id;
+    embed_u8 msg_id;
+    embed_u8 mac_id;
 } DevicenetEncodeIdArgs;
 
 /** @brief What decode_id takes: can_id, out. */
 typedef struct
 {
-    uint32_t can_id;
+    embed_u32 can_id;
     DeviceNetId *out;
 } DevicenetDecodeIdArgs;
 
@@ -114,14 +114,14 @@ typedef struct
 {
     embed_bool frag;
     embed_bool xid;
-    uint8_t mac_id;
+    embed_u8 mac_id;
 } DevicenetMsgHeaderArgs;
 
 /** @brief What frag_octet takes: type, count. */
 typedef struct
 {
-    uint8_t type;
-    uint8_t count;
+    embed_u8 type;
+    embed_u8 count;
 } DevicenetFragOctetArgs;
 
 /** @brief What build_explicit takes: out, group, msg_id, mac_id, ... */
@@ -129,10 +129,10 @@ typedef struct
 {
     CanFrame *out;
     DeviceNetGroup group;
-    uint8_t msg_id;
-    uint8_t mac_id;
-    const uint8_t *body;
-    uint8_t body_len;
+    embed_u8 msg_id;
+    embed_u8 mac_id;
+    const embed_u8 *body;
+    embed_u8 body_len;
 } DevicenetBuildExplicitArgs;
 
 /** @brief What build_fragment takes: out, group, msg_id, mac_id, xid, ... */
@@ -140,13 +140,13 @@ typedef struct
 {
     CanFrame *out;
     DeviceNetGroup group;
-    uint8_t msg_id;
-    uint8_t mac_id;
+    embed_u8 msg_id;
+    embed_u8 mac_id;
     embed_bool xid;
-    uint8_t frag_type;
-    uint8_t frag_count;
-    const uint8_t *data;
-    uint8_t data_len;
+    embed_u8 frag_type;
+    embed_u8 frag_count;
+    const embed_u8 *data;
+    embed_u8 data_len;
 } DevicenetBuildFragmentArgs;
 
 /** @brief What frag_reset takes: rx. */
@@ -159,8 +159,8 @@ typedef struct
 typedef struct
 {
     DeviceNetFragRx *rx;
-    const uint8_t *body;
-    uint8_t body_len;
+    const embed_u8 *body;
+    embed_u8 body_len;
 } DevicenetFragFeedArgs;
 
 /**
@@ -232,7 +232,7 @@ typedef struct
     DevicenetFragResetArgs frag_reset_args;
     DevicenetFragFeedArgs frag_feed_args;
     embed_bool ok;
-    uint8_t value;
+    embed_u8 value;
     DeviceNetFragResult frag;
 } DevicenetVars;
 
@@ -242,26 +242,26 @@ extern DevicenetVars DevicenetV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const encode_id)(const uint8_t *work);
-    void (*const decode_id)(const uint8_t *work);
-    void (*const msg_header)(const uint8_t *work);
-    void (*const frag_octet)(const uint8_t *work);
-    void (*const build_explicit)(const uint8_t *work);
-    void (*const build_fragment)(const uint8_t *work);
-    void (*const frag_reset)(const uint8_t *work);
-    void (*const frag_feed)(const uint8_t *work);
+    void (*const encode_id)(const embed_u8 *work);
+    void (*const decode_id)(const embed_u8 *work);
+    void (*const msg_header)(const embed_u8 *work);
+    void (*const frag_octet)(const embed_u8 *work);
+    void (*const build_explicit)(const embed_u8 *work);
+    void (*const build_fragment)(const embed_u8 *work);
+    void (*const frag_reset)(const embed_u8 *work);
+    void (*const frag_feed)(const embed_u8 *work);
 } DevicenetNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in DevicenetV, or a region of the borrow at a fixed offset.
-void protocore_devicenet_encode_id(const uint8_t *work);
-void protocore_devicenet_decode_id(const uint8_t *work);
-void protocore_devicenet_msg_header(const uint8_t *work);
-void protocore_devicenet_frag_octet(const uint8_t *work);
-void protocore_devicenet_build_explicit(const uint8_t *work);
-void protocore_devicenet_build_fragment(const uint8_t *work);
-void protocore_devicenet_frag_reset(const uint8_t *work);
-void protocore_devicenet_frag_feed(const uint8_t *work);
+void protocore_devicenet_encode_id(const embed_u8 *work);
+void protocore_devicenet_decode_id(const embed_u8 *work);
+void protocore_devicenet_msg_header(const embed_u8 *work);
+void protocore_devicenet_frag_octet(const embed_u8 *work);
+void protocore_devicenet_build_explicit(const embed_u8 *work);
+void protocore_devicenet_build_fragment(const embed_u8 *work);
+void protocore_devicenet_frag_reset(const embed_u8 *work);
+void protocore_devicenet_frag_feed(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Devicenet.encode_id(work)` resolves to a named

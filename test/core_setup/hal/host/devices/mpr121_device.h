@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host device model: NXP / Freescale MPR121 12-channel capacitive touch controller.
@@ -55,21 +55,21 @@
 
 typedef struct
 {
-    uint16_t touch;                                     /**< which channels are being touched, ELEPROX at bit 12 */
-    uint16_t filtered[PROTOCORE_MPR121_DEV_ELECTRODES]; /**< the 10-bit reading on each channel */
-    uint8_t reg[256];                                   /**< the register file, addressed as the part addresses it */
-    uint8_t ptr;                                        /**< the register the last transfer named */
+    embed_u16 touch;                                     /**< which channels are being touched, ELEPROX at bit 12 */
+    embed_u16 filtered[PROTOCORE_MPR121_DEV_ELECTRODES]; /**< the 10-bit reading on each channel */
+    embed_u8 reg[256];                                   /**< the register file, addressed as the part addresses it */
+    embed_u8 ptr;                                        /**< the register the last transfer named */
 } protocore_mpr121_dev;
 
 /** @brief Power-up state: 5.11 puts the ECR at 00h, which is Stop Mode, and everything else at 0. */
 static inline void protocore_mpr121_dev_init(protocore_mpr121_dev *d)
 {
     d->touch = 0;
-    for (uint32_t i = 0; i < PROTOCORE_MPR121_DEV_ELECTRODES; i++)
+    for (embed_u32 i = 0; i < PROTOCORE_MPR121_DEV_ELECTRODES; i++)
     {
         d->filtered[i] = 0;
     }
-    for (uint32_t i = 0; i < 256u; i++)
+    for (embed_u32 i = 0; i < 256u; i++)
     {
         d->reg[i] = 0;
     }
@@ -83,9 +83,9 @@ static inline int protocore_mpr121_dev_running(const protocore_mpr121_dev *d)
 }
 
 /** @brief 5.11 ELE_EN: how many electrodes the ECR enabled, 12 for any value past it. */
-static inline uint8_t protocore_mpr121_dev_enabled(const protocore_mpr121_dev *d)
+static inline embed_u8 protocore_mpr121_dev_enabled(const protocore_mpr121_dev *d)
 {
-    const uint8_t n = (uint8_t)(d->reg[PROTOCORE_MPR121_DEV_ECR] & 0x0Fu);
+    const embed_u8 n = (embed_u8)(d->reg[PROTOCORE_MPR121_DEV_ECR] & 0x0Fu);
     return n > 12u ? 12u : n;
 }
 
@@ -94,28 +94,28 @@ static inline uint8_t protocore_mpr121_dev_enabled(const protocore_mpr121_dev *d
 // measured at all.
 static inline void protocore_mpr121_dev_measure(protocore_mpr121_dev *d)
 {
-    const uint16_t live = protocore_mpr121_dev_running(d) ? d->touch : 0u;
-    d->reg[PROTOCORE_MPR121_DEV_TOUCH_LO] = (uint8_t)(live & 0xFFu);
+    const embed_u16 live = protocore_mpr121_dev_running(d) ? d->touch : 0u;
+    d->reg[PROTOCORE_MPR121_DEV_TOUCH_LO] = (embed_u8)(live & 0xFFu);
     d->reg[PROTOCORE_MPR121_DEV_TOUCH_HI] =
-        (uint8_t)(((live >> 8) & 0x0Fu) | (live & PROTOCORE_MPR121_DEV_ELEPROX ? 0x10u : 0u) |
-                  (d->reg[PROTOCORE_MPR121_DEV_TOUCH_HI] & PROTOCORE_MPR121_DEV_OVCF));
-    for (uint32_t e = 0; e < PROTOCORE_MPR121_DEV_ELECTRODES; e++)
+        (embed_u8)(((live >> 8) & 0x0Fu) | (live & PROTOCORE_MPR121_DEV_ELEPROX ? 0x10u : 0u) |
+                   (d->reg[PROTOCORE_MPR121_DEV_TOUCH_HI] & PROTOCORE_MPR121_DEV_OVCF));
+    for (embed_u32 e = 0; e < PROTOCORE_MPR121_DEV_ELECTRODES; e++)
     {
-        const uint16_t v = protocore_mpr121_dev_running(d) ? (uint16_t)(d->filtered[e] & 0x03FFu) : 0u;
-        d->reg[PROTOCORE_MPR121_DEV_FILTERED0 + 2u * e] = (uint8_t)(v & 0xFFu);
-        d->reg[PROTOCORE_MPR121_DEV_FILTERED0 + 2u * e + 1u] = (uint8_t)(v >> 8);
+        const embed_u16 v = protocore_mpr121_dev_running(d) ? (embed_u16)(d->filtered[e] & 0x03FFu) : 0u;
+        d->reg[PROTOCORE_MPR121_DEV_FILTERED0 + 2u * e] = (embed_u8)(v & 0xFFu);
+        d->reg[PROTOCORE_MPR121_DEV_FILTERED0 + 2u * e + 1u] = (embed_u8)(v >> 8);
     }
 }
 
 // One byte into the register the pointer names, subject to 5.1's Stop Mode rule.
-static inline void protocore_mpr121_dev_store(protocore_mpr121_dev *d, uint8_t v)
+static inline void protocore_mpr121_dev_store(protocore_mpr121_dev *d, embed_u8 v)
 {
     if (d->ptr == PROTOCORE_MPR121_DEV_SOFT_RESET)
     {
         // 5.13: 63h resets everything but the I2C module. What is on the pads is not a register.
         if (v == PROTOCORE_MPR121_DEV_SOFT_RESET_KEY)
         {
-            const uint16_t touch = d->touch;
+            const embed_u16 touch = d->touch;
             protocore_mpr121_dev_init(d);
             d->touch = touch;
         }
@@ -126,7 +126,7 @@ static inline void protocore_mpr121_dev_store(protocore_mpr121_dev *d, uint8_t v
         // 5.2: the status bytes are read only except that writing 1 to OVCF clears it.
         if (v & PROTOCORE_MPR121_DEV_OVCF)
         {
-            d->reg[PROTOCORE_MPR121_DEV_TOUCH_HI] &= (uint8_t)~PROTOCORE_MPR121_DEV_OVCF;
+            d->reg[PROTOCORE_MPR121_DEV_TOUCH_HI] &= (embed_u8)~PROTOCORE_MPR121_DEV_OVCF;
         }
         return;
     }
@@ -148,13 +148,14 @@ static inline void protocore_mpr121_dev_store(protocore_mpr121_dev *d, uint8_t v
 // One transfer. The first byte written is the register; the bytes after it land there and the
 // pointer advances past each one. A read returns from the register the pointer names, walking on
 // so a multibyte read takes a low byte and the high byte above it (5.3).
-static inline uint32_t protocore_mpr121_dev_txn(void *ctx, const uint8_t *w, uint32_t wlen, uint8_t *r, uint32_t rlen)
+static inline embed_u32 protocore_mpr121_dev_txn(void *ctx, const embed_u8 *w, embed_u32 wlen, embed_u8 *r,
+                                                 embed_u32 rlen)
 {
     protocore_mpr121_dev *d = (protocore_mpr121_dev *)ctx;
     if (w && wlen)
     {
         d->ptr = w[0];
-        for (uint32_t i = 1; i < wlen; i++)
+        for (embed_u32 i = 1; i < wlen; i++)
         {
             protocore_mpr121_dev_store(d, w[i]);
             d->ptr++;
@@ -165,7 +166,7 @@ static inline uint32_t protocore_mpr121_dev_txn(void *ctx, const uint8_t *w, uin
         return 0u;
     }
     protocore_mpr121_dev_measure(d);
-    uint32_t n = 0;
+    embed_u32 n = 0;
     while (n < rlen)
     {
         r[n++] = d->reg[d->ptr++];
@@ -174,7 +175,7 @@ static inline uint32_t protocore_mpr121_dev_txn(void *ctx, const uint8_t *w, uin
 }
 
 /** @brief Reset the model and put it on the I2C bus at one address. 0 when the table is full. */
-static inline int protocore_mpr121_dev_place(protocore_mpr121_dev *d, uint16_t addr)
+static inline int protocore_mpr121_dev_place(protocore_mpr121_dev *d, embed_u16 addr)
 {
     protocore_mpr121_dev_init(d);
     return protocore_bus_host_attach(PROTOCORE_BUS_HOST_I2C, addr, d, protocore_mpr121_dev_txn);

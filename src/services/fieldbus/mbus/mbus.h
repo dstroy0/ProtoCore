@@ -87,11 +87,11 @@ EMBED_ENUM_BYTE(MbusFrameType, MBUS_FRAME_NONE = 0,
 typedef struct
 {
     MbusFrameType type;
-    uint8_t c;           ///< control field (short / long)
-    uint8_t a;           ///< address field (short / long)
-    uint8_t ci;          ///< control-information field (long only)
-    const uint8_t *data; ///< user data (long only), or nullptr
-    uint8_t data_len;    ///< user-data length (long only)
+    embed_u8 c;           ///< control field (short / long)
+    embed_u8 a;           ///< address field (short / long)
+    embed_u8 ci;          ///< control-information field (long only)
+    const embed_u8 *data; ///< user data (long only), or nullptr
+    embed_u8 data_len;    ///< user-data length (long only)
 } MbusFrame;
 
 EMBED_ENUM_BYTE(MbusDifCoding,
@@ -116,11 +116,11 @@ EMBED_ENUM_BYTE(MbusDifCoding,
 /** @brief One decoded EN 13757-3 data record. */
 typedef struct
 {
-    uint8_t dif;         ///< first data-information octet
-    uint8_t coding;      ///< DIF low nibble (see MbusDifCoding)
-    uint8_t vif;         ///< first value-information octet (0 if none)
-    const uint8_t *data; ///< value octets (points into the caller buffer)
-    uint8_t data_len;    ///< value length in octets
+    embed_u8 dif;         ///< first data-information octet
+    embed_u8 coding;      ///< DIF low nibble (see MbusDifCoding)
+    embed_u8 vif;         ///< first value-information octet (0 if none)
+    const embed_u8 *data; ///< value octets (points into the caller buffer)
+    embed_u8 data_len;    ///< value length in octets
 } MbusRecord;
 
 /** @brief Physical unit a VIF decodes to (the common EN 13757-3 measurement ranges). */
@@ -140,74 +140,74 @@ EMBED_ENUM_BYTE(MbusUnit, MBUS_UNIT_UNKNOWN = 0,
 /** @brief The decoded EN 13757-3 variable-data-structure fixed header. */
 typedef struct
 {
-    uint32_t id;               ///< identification number (secondary-address serial), decoded from the 4-octet BCD
-    char manufacturer[4];      ///< 3-letter manufacturer code + NUL (decoded from the 2-octet field)
-    uint16_t manufacturer_raw; ///< the raw 2-octet manufacturer value (FLAG code)
-    uint8_t version;           ///< device generation / version
-    uint8_t medium;            ///< medium / device type (MBUS_MEDIUM_*)
-    uint8_t access_no;         ///< access number (increments each readout)
-    uint8_t status;            ///< status octet (error / alarm bits)
-    uint16_t signature;        ///< signature word (usually 0)
+    embed_u32 id;               ///< identification number (secondary-address serial), decoded from the 4-octet BCD
+    char manufacturer[4];       ///< 3-letter manufacturer code + NUL (decoded from the 2-octet field)
+    embed_u16 manufacturer_raw; ///< the raw 2-octet manufacturer value (FLAG code)
+    embed_u8 version;           ///< device generation / version
+    embed_u8 medium;            ///< medium / device type (MBUS_MEDIUM_*)
+    embed_u8 access_no;         ///< access number (increments each readout)
+    embed_u8 status;            ///< status octet (error / alarm bits)
+    embed_u16 signature;        ///< signature word (usually 0)
 } MbusVarHeader;
 
 /** @brief What build_ack takes: buf, cap. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
 } MbusBuildAckArgs;
 
 /** @brief What build_short takes: buf, cap, c, a. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint8_t c;
-    uint8_t a;
+    embed_u8 c;
+    embed_u8 a;
 } MbusBuildShortArgs;
 
 /** @brief What build_long takes: buf, cap, c, a, ci, data, data_len. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint8_t c;
-    uint8_t a;
-    uint8_t ci;
-    const uint8_t *data;
-    uint8_t data_len;
+    embed_u8 c;
+    embed_u8 a;
+    embed_u8 ci;
+    const embed_u8 *data;
+    embed_u8 data_len;
 } MbusBuildLongArgs;
 
 /** @brief What build_snd_nke takes: buf, cap, a. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint8_t a;
+    embed_u8 a;
 } MbusBuildSndNkeArgs;
 
 /** @brief What build_req_ud2 takes: buf, cap, a, fcb. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint8_t a;
+    embed_u8 a;
     embed_bool fcb;
 } MbusBuildReqUd2Args;
 
 /** @brief What build_req_ud1 takes: buf, cap, a, fcb. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint8_t a;
+    embed_u8 a;
     embed_bool fcb;
 } MbusBuildReqUd1Args;
 
 /** @brief What parse takes: buf, len, out, consumed. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     MbusFrame *out;
     embed_word *consumed;
@@ -216,13 +216,13 @@ typedef struct
 /** @brief What dif_data_len takes: coding. */
 typedef struct
 {
-    uint8_t coding;
+    embed_u8 coding;
 } MbusDifDataLenArgs;
 
 /** @brief What record_next takes: body, len, pos, out. */
 typedef struct
 {
-    const uint8_t *body;
+    const embed_u8 *body;
     embed_word len;
     embed_word *pos;
     MbusRecord *out;
@@ -232,7 +232,7 @@ typedef struct
 typedef struct
 {
     const MbusRecord *r;
-    int64_t *out;
+    embed_i64 *out;
 } MbusRecordValueIntArgs;
 
 /** @brief What record_value_real takes: r, out. */
@@ -245,15 +245,15 @@ typedef struct
 /** @brief What vif_decode takes: vif, unit, exp10. */
 typedef struct
 {
-    uint8_t vif;
+    embed_u8 vif;
     MbusUnit *unit;
-    int8_t *exp10;
+    embed_i8 *exp10;
 } MbusVifDecodeArgs;
 
 /** @brief What parse_var_header takes: body, len, out. */
 typedef struct
 {
-    const uint8_t *body;
+    const embed_u8 *body;
     embed_word len;
     MbusVarHeader *out;
 } MbusParseVarHeaderArgs;
@@ -350,7 +350,7 @@ typedef struct
     MbusParseVarHeaderArgs parse_var_header_args;
     embed_bool ok;
     embed_word n;
-    uint8_t value;
+    embed_u8 value;
 } MbusVars;
 
 /** @brief The operands and the outcome. */
@@ -359,36 +359,36 @@ extern MbusVars MbusV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_ack)(const uint8_t *work);
-    void (*const build_short)(const uint8_t *work);
-    void (*const build_long)(const uint8_t *work);
-    void (*const build_snd_nke)(const uint8_t *work);
-    void (*const build_req_ud2)(const uint8_t *work);
-    void (*const build_req_ud1)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
-    void (*const dif_data_len)(const uint8_t *work);
-    void (*const record_next)(const uint8_t *work);
-    void (*const record_value_int)(const uint8_t *work);
-    void (*const record_value_real)(const uint8_t *work);
-    void (*const vif_decode)(const uint8_t *work);
-    void (*const parse_var_header)(const uint8_t *work);
+    void (*const build_ack)(const embed_u8 *work);
+    void (*const build_short)(const embed_u8 *work);
+    void (*const build_long)(const embed_u8 *work);
+    void (*const build_snd_nke)(const embed_u8 *work);
+    void (*const build_req_ud2)(const embed_u8 *work);
+    void (*const build_req_ud1)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
+    void (*const dif_data_len)(const embed_u8 *work);
+    void (*const record_next)(const embed_u8 *work);
+    void (*const record_value_int)(const embed_u8 *work);
+    void (*const record_value_real)(const embed_u8 *work);
+    void (*const vif_decode)(const embed_u8 *work);
+    void (*const parse_var_header)(const embed_u8 *work);
 } MbusNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in MbusV, or a region of the borrow at a fixed offset.
-void protocore_mbus_build_ack(const uint8_t *work);
-void protocore_mbus_build_short(const uint8_t *work);
-void protocore_mbus_build_long(const uint8_t *work);
-void protocore_mbus_build_snd_nke(const uint8_t *work);
-void protocore_mbus_build_req_ud2(const uint8_t *work);
-void protocore_mbus_build_req_ud1(const uint8_t *work);
-void protocore_mbus_parse(const uint8_t *work);
-void protocore_mbus_dif_data_len(const uint8_t *work);
-void protocore_mbus_record_next(const uint8_t *work);
-void protocore_mbus_record_value_int(const uint8_t *work);
-void protocore_mbus_record_value_real(const uint8_t *work);
-void protocore_mbus_vif_decode(const uint8_t *work);
-void protocore_mbus_parse_var_header(const uint8_t *work);
+void protocore_mbus_build_ack(const embed_u8 *work);
+void protocore_mbus_build_short(const embed_u8 *work);
+void protocore_mbus_build_long(const embed_u8 *work);
+void protocore_mbus_build_snd_nke(const embed_u8 *work);
+void protocore_mbus_build_req_ud2(const embed_u8 *work);
+void protocore_mbus_build_req_ud1(const embed_u8 *work);
+void protocore_mbus_parse(const embed_u8 *work);
+void protocore_mbus_dif_data_len(const embed_u8 *work);
+void protocore_mbus_record_next(const embed_u8 *work);
+void protocore_mbus_record_value_int(const embed_u8 *work);
+void protocore_mbus_record_value_real(const embed_u8 *work);
+void protocore_mbus_vif_decode(const embed_u8 *work);
+void protocore_mbus_parse_var_header(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Mbus.build_ack(work)` resolves to a named function

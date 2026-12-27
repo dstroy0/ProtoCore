@@ -26,26 +26,26 @@ void tearDown(void)
 
 // Lay a report frame down from the fields, per the layout the header states. Little-endian
 // throughout; @p out must hold PROTOCORE_HMMD_FRAME_MAX octets.
-static void build_report(uint8_t *out, uint8_t detected, uint16_t distance_cm, const uint16_t *gates)
+static void build_report(embed_u8 *out, embed_u8 detected, embed_u16 distance_cm, const embed_u16 *gates)
 {
-    static const uint8_t HDR[4] = {0xF4, 0xF3, 0xF2, 0xF1};
-    static const uint8_t FTR[4] = {0xF8, 0xF7, 0xF6, 0xF5};
+    static const embed_u8 HDR[4] = {0xF4, 0xF3, 0xF2, 0xF1};
+    static const embed_u8 FTR[4] = {0xF8, 0xF7, 0xF6, 0xF5};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (HDR), .bytes = (4u));
-    out[4] = (uint8_t)(PROTOCORE_HMMD_REPORT_LEN & 0xFFu);
-    out[5] = (uint8_t)(PROTOCORE_HMMD_REPORT_LEN >> 8);
+    out[4] = (embed_u8)(PROTOCORE_HMMD_REPORT_LEN & 0xFFu);
+    out[5] = (embed_u8)(PROTOCORE_HMMD_REPORT_LEN >> 8);
     out[6] = detected;
-    out[7] = (uint8_t)(distance_cm & 0xFFu);
-    out[8] = (uint8_t)(distance_cm >> 8);
+    out[7] = (embed_u8)(distance_cm & 0xFFu);
+    out[8] = (embed_u8)(distance_cm >> 8);
     for (int i = 0; i < PROTOCORE_HMMD_GATES; i++)
     {
-        out[9 + 2 * i] = (uint8_t)(gates[i] & 0xFFu);
-        out[10 + 2 * i] = (uint8_t)(gates[i] >> 8);
+        out[9 + 2 * i] = (embed_u8)(gates[i] & 0xFFu);
+        out[10 + 2 * i] = (embed_u8)(gates[i] >> 8);
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + 41), .src = (FTR), .bytes = (4u));
 }
 
-static const uint16_t GATES[PROTOCORE_HMMD_GATES] = {0x0000, 0x0001, 0x0102, 0x00FF, 0x0100, 0x1234, 0xFFFF, 0x00AA,
-                                                     0x5500, 0x0007, 0x0008, 0x0009, 0x000A, 0x000B, 0x000C, 0xBEEF};
+static const embed_u16 GATES[PROTOCORE_HMMD_GATES] = {0x0000, 0x0001, 0x0102, 0x00FF, 0x0100, 0x1234, 0xFFFF, 0x00AA,
+                                                      0x5500, 0x0007, 0x0008, 0x0009, 0x000A, 0x000B, 0x000C, 0xBEEF};
 
 // The stated payload is 1 + 2 + 16*2 = 35 octets, and the whole frame is 4 + 2 + 35 + 4 = 45.
 void test_declared_frame_geometry(void)
@@ -59,11 +59,11 @@ void test_declared_frame_geometry(void)
 // little-endian gate energies. The two octets of some energies are different.
 void test_report_fields_round_trip(void)
 {
-    uint8_t frame[PROTOCORE_HMMD_FRAME_MAX];
+    embed_u8 frame[PROTOCORE_HMMD_FRAME_MAX];
     build_report(frame, 0x01u, 0x0123u, GATES);
 
     HmmdReport r;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (uint8_t)(0xEE), .bytes = (sizeof(r)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (embed_u8)(0xEE), .bytes = (sizeof(r)));
     Hmmd.parse_report_args.frame = frame;
     Hmmd.parse_report_args.len = sizeof(frame);
     Hmmd.parse_report_args.out = &r;
@@ -77,7 +77,7 @@ void test_report_fields_round_trip(void)
     }
 
     // The distance is little-endian: swapping its two octets reads a different distance.
-    uint8_t swapped[PROTOCORE_HMMD_FRAME_MAX];
+    embed_u8 swapped[PROTOCORE_HMMD_FRAME_MAX];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (swapped), .src = (frame), .bytes = (sizeof(frame)));
     swapped[7] = frame[8];
     swapped[8] = frame[7];
@@ -93,7 +93,7 @@ void test_report_fields_round_trip(void)
 // "no target" and not a truthy count.
 void test_detection_flag_is_exactly_one(void)
 {
-    uint8_t frame[PROTOCORE_HMMD_FRAME_MAX];
+    embed_u8 frame[PROTOCORE_HMMD_FRAME_MAX];
     HmmdReport r;
 
     build_report(frame, 0x01u, 250u, GATES);
@@ -136,10 +136,10 @@ void test_detection_flag_is_exactly_one(void)
     Hmmd.present(protocore_hmmd_span());
     TEST_ASSERT_FALSE(Hmmd.ok);
 
-    Hmmd.present_args.r = NULL;
+    Hmmd.present_args.r = EMBED_NULL;
     Hmmd.present(protocore_hmmd_span());
     TEST_ASSERT_FALSE(Hmmd.ok);
-    Hmmd.distance_cm_args.r = NULL;
+    Hmmd.distance_cm_args.r = EMBED_NULL;
     Hmmd.distance_cm(protocore_hmmd_span());
     TEST_ASSERT_EQUAL_UINT16(0u, Hmmd.cm);
 }
@@ -148,8 +148,8 @@ void test_detection_flag_is_exactly_one(void)
 // must refuse each frame.
 void test_malformed_report_frames_are_refused(void)
 {
-    uint8_t good[PROTOCORE_HMMD_FRAME_MAX];
-    uint8_t bad[PROTOCORE_HMMD_FRAME_MAX];
+    embed_u8 good[PROTOCORE_HMMD_FRAME_MAX];
+    embed_u8 bad[PROTOCORE_HMMD_FRAME_MAX];
     HmmdReport r;
     build_report(good, 1u, 100u, GATES);
     Hmmd.parse_report_args.frame = good;
@@ -158,14 +158,14 @@ void test_malformed_report_frames_are_refused(void)
     Hmmd.parse_report(protocore_hmmd_span());
     TEST_ASSERT_TRUE(Hmmd.ok);
 
-    Hmmd.parse_report_args.frame = NULL;
+    Hmmd.parse_report_args.frame = EMBED_NULL;
     Hmmd.parse_report_args.len = sizeof(good);
     Hmmd.parse_report_args.out = &r;
     Hmmd.parse_report(protocore_hmmd_span());
     TEST_ASSERT_FALSE(Hmmd.ok);
     Hmmd.parse_report_args.frame = good;
     Hmmd.parse_report_args.len = sizeof(good);
-    Hmmd.parse_report_args.out = NULL;
+    Hmmd.parse_report_args.out = EMBED_NULL;
     Hmmd.parse_report(protocore_hmmd_span());
     TEST_ASSERT_FALSE(Hmmd.ok);
     // this module emits exactly one report length. Thus a shorter or longer buffer is not one
@@ -220,8 +220,8 @@ void test_malformed_report_frames_are_refused(void)
 // must then be ready for the next frame.
 void test_stream_resyncs_past_noise_and_reports_once(void)
 {
-    static const uint8_t NOISE[] = {0x00, 0xF4, 0xF3, 0x11, 0xFF, 0xF4, 0x00, 0x5A};
-    uint8_t frame[PROTOCORE_HMMD_FRAME_MAX];
+    static const embed_u8 NOISE[] = {0x00, 0xF4, 0xF3, 0x11, 0xFF, 0xF4, 0x00, 0x5A};
+    embed_u8 frame[PROTOCORE_HMMD_FRAME_MAX];
     HmmdStream s;
     HmmdReport r;
     build_report(frame, 1u, 0x0321u, GATES);
@@ -260,8 +260,8 @@ void test_stream_resyncs_past_noise_and_reports_once(void)
 // and the real frame right behind it is still found.
 void test_stream_handles_a_partial_header_before_the_real_one(void)
 {
-    static const uint8_t PARTIAL[] = {0xF4, 0xF3, 0xF2, 0xF4, 0xF4, 0xF3};
-    uint8_t frame[PROTOCORE_HMMD_FRAME_MAX];
+    static const embed_u8 PARTIAL[] = {0xF4, 0xF3, 0xF2, 0xF4, 0xF4, 0xF3};
+    embed_u8 frame[PROTOCORE_HMMD_FRAME_MAX];
     HmmdStream s;
     HmmdReport r;
     build_report(frame, 1u, 77u, GATES);
@@ -296,8 +296,8 @@ void test_stream_handles_a_partial_header_before_the_real_one(void)
 // next good frame.
 void test_stream_drops_an_absurd_length_and_recovers(void)
 {
-    static const uint8_t OVERSIZE[6] = {0xF4, 0xF3, 0xF2, 0xF1, 0xFF, 0xFF};
-    uint8_t frame[PROTOCORE_HMMD_FRAME_MAX];
+    static const embed_u8 OVERSIZE[6] = {0xF4, 0xF3, 0xF2, 0xF1, 0xFF, 0xFF};
+    embed_u8 frame[PROTOCORE_HMMD_FRAME_MAX];
     HmmdStream s;
     HmmdReport r;
     build_report(frame, 1u, 42u, GATES);
@@ -334,8 +334,8 @@ void test_stream_drops_an_absurd_length_and_recovers(void)
 // The stream drops a frame with a bad body. The reassembler then finds the next good frame.
 void test_stream_drops_a_bad_frame_and_keeps_going(void)
 {
-    uint8_t good[PROTOCORE_HMMD_FRAME_MAX];
-    uint8_t bad[PROTOCORE_HMMD_FRAME_MAX];
+    embed_u8 good[PROTOCORE_HMMD_FRAME_MAX];
+    embed_u8 bad[PROTOCORE_HMMD_FRAME_MAX];
     HmmdStream s;
     HmmdReport r;
     build_report(good, 1u, 55u, GATES);
@@ -374,17 +374,17 @@ void test_stream_null_arguments_are_refused(void)
     HmmdReport r;
     Hmmd.stream_reset_args.s = &s;
     Hmmd.stream_reset(protocore_hmmd_span());
-    Hmmd.stream_push_args.s = NULL;
+    Hmmd.stream_push_args.s = EMBED_NULL;
     Hmmd.stream_push_args.byte = 0xF4u;
     Hmmd.stream_push_args.out = &r;
     Hmmd.stream_push(protocore_hmmd_span());
     TEST_ASSERT_FALSE(Hmmd.ok);
     Hmmd.stream_push_args.s = &s;
     Hmmd.stream_push_args.byte = 0xF4u;
-    Hmmd.stream_push_args.out = NULL;
+    Hmmd.stream_push_args.out = EMBED_NULL;
     Hmmd.stream_push(protocore_hmmd_span());
     TEST_ASSERT_FALSE(Hmmd.ok);
-    Hmmd.stream_reset_args.s = NULL;
+    Hmmd.stream_reset_args.s = EMBED_NULL;
     Hmmd.stream_reset(protocore_hmmd_span()); // must not fault
 }
 
@@ -394,11 +394,11 @@ void test_stream_null_arguments_are_refused(void)
 // command, and sec 2.2.2 the one of the close command.
 void test_ld2410_v102_published_command_envelope(void)
 {
-    uint8_t buf[32];
+    embed_u8 buf[32];
 
     // 2.2.1: word 0x00FF, value 0x0001. Thus the frame data length is 4
-    static const uint8_t OPEN[14] = {0xFD, 0xFC, 0xFB, 0xFA, 0x04, 0x00, 0xFF,
-                                     0x00, 0x01, 0x00, 0x04, 0x03, 0x02, 0x01};
+    static const embed_u8 OPEN[14] = {0xFD, 0xFC, 0xFB, 0xFA, 0x04, 0x00, 0xFF,
+                                      0x00, 0x01, 0x00, 0x04, 0x03, 0x02, 0x01};
     Hmmd.cmd_open_args.buf = buf;
     Hmmd.cmd_open_args.cap = sizeof(buf);
     Hmmd.cmd_open(protocore_hmmd_span());
@@ -406,7 +406,7 @@ void test_ld2410_v102_published_command_envelope(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(OPEN, buf, 14u);
 
     // 2.2.2: word 0x00FE, no value. Thus the frame data length is 2
-    static const uint8_t CLOSE[12] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0xFE, 0x00, 0x04, 0x03, 0x02, 0x01};
+    static const embed_u8 CLOSE[12] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0xFE, 0x00, 0x04, 0x03, 0x02, 0x01};
     Hmmd.cmd_close_args.buf = buf;
     Hmmd.cmd_close_args.cap = sizeof(buf);
     Hmmd.cmd_close(protocore_hmmd_span());
@@ -418,23 +418,23 @@ void test_ld2410_v102_published_command_envelope(void)
 // serial 0x0011, config 0x0008, register 0x0002.
 void test_named_command_words(void)
 {
-    uint8_t buf[32];
+    embed_u8 buf[32];
 
-    static const uint8_t FIRMWARE[12] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0x00, 0x00, 0x04, 0x03, 0x02, 0x01};
+    static const embed_u8 FIRMWARE[12] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0x00, 0x00, 0x04, 0x03, 0x02, 0x01};
     Hmmd.cmd_read_firmware_args.buf = buf;
     Hmmd.cmd_read_firmware_args.cap = sizeof(buf);
     Hmmd.cmd_read_firmware(protocore_hmmd_span());
     TEST_ASSERT_EQUAL_size_t(12u, Hmmd.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(FIRMWARE, buf, 12u);
 
-    static const uint8_t SERIAL[12] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0x11, 0x00, 0x04, 0x03, 0x02, 0x01};
+    static const embed_u8 SERIAL[12] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0x11, 0x00, 0x04, 0x03, 0x02, 0x01};
     Hmmd.cmd_read_serial_args.buf = buf;
     Hmmd.cmd_read_serial_args.cap = sizeof(buf);
     Hmmd.cmd_read_serial(protocore_hmmd_span());
     TEST_ASSERT_EQUAL_size_t(12u, Hmmd.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SERIAL, buf, 12u);
 
-    static const uint8_t CONFIG[12] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0x08, 0x00, 0x04, 0x03, 0x02, 0x01};
+    static const embed_u8 CONFIG[12] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0x08, 0x00, 0x04, 0x03, 0x02, 0x01};
     Hmmd.cmd_read_config_args.buf = buf;
     Hmmd.cmd_read_config_args.cap = sizeof(buf);
     Hmmd.cmd_read_config(protocore_hmmd_span());
@@ -442,9 +442,9 @@ void test_named_command_words(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(CONFIG, buf, 12u);
 
     // The register selector goes out with no change, and the length of the frame data counts it.
-    static const uint8_t SEL[3] = {0xAA, 0xBB, 0xCC};
-    static const uint8_t REGISTER[15] = {0xFD, 0xFC, 0xFB, 0xFA, 0x05, 0x00, 0x02, 0x00,
-                                         0xAA, 0xBB, 0xCC, 0x04, 0x03, 0x02, 0x01};
+    static const embed_u8 SEL[3] = {0xAA, 0xBB, 0xCC};
+    static const embed_u8 REGISTER[15] = {0xFD, 0xFC, 0xFB, 0xFA, 0x05, 0x00, 0x02, 0x00,
+                                          0xAA, 0xBB, 0xCC, 0x04, 0x03, 0x02, 0x01};
     Hmmd.cmd_read_register_args.buf = buf;
     Hmmd.cmd_read_register_args.cap = sizeof(buf);
     Hmmd.cmd_read_register_args.value = SEL;
@@ -458,37 +458,37 @@ void test_named_command_words(void)
 // octets more. The case uses each length of a value that the encoder accepts.
 void test_command_length_field_tracks_the_value(void)
 {
-    static const uint8_t VALUE[16] = {0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
-                                      0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F};
-    uint8_t buf[32];
+    static const embed_u8 VALUE[16] = {0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
+                                       0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F};
+    embed_u8 buf[32];
     for (embed_word vlen = 0u; vlen <= sizeof(VALUE); vlen++)
     {
         Hmmd.cmd_build_args.buf = buf;
         Hmmd.cmd_build_args.cap = sizeof(buf);
         Hmmd.cmd_build_args.word = 0x1234u;
-        Hmmd.cmd_build_args.value = vlen ? VALUE : NULL;
+        Hmmd.cmd_build_args.value = vlen ? VALUE : EMBED_NULL;
         Hmmd.cmd_build_args.vlen = vlen;
         Hmmd.cmd_build(protocore_hmmd_span());
         embed_word n = Hmmd.n;
         TEST_ASSERT_EQUAL_size_t(12u + vlen, n);
-        TEST_ASSERT_EQUAL_HEX8((uint8_t)((2u + vlen) & 0xFFu), buf[4]);
-        TEST_ASSERT_EQUAL_HEX8((uint8_t)((2u + vlen) >> 8), buf[5]);
+        TEST_ASSERT_EQUAL_HEX8((embed_u8)((2u + vlen) & 0xFFu), buf[4]);
+        TEST_ASSERT_EQUAL_HEX8((embed_u8)((2u + vlen) >> 8), buf[5]);
         TEST_ASSERT_EQUAL_HEX8(0x34u, buf[6]); // command word, little-endian
         TEST_ASSERT_EQUAL_HEX8(0x12u, buf[7]);
         if (vlen)
         {
             TEST_ASSERT_EQUAL_HEX8_ARRAY(VALUE, buf + 8, vlen);
         }
-        static const uint8_t MFR[4] = {0x04, 0x03, 0x02, 0x01};
+        static const embed_u8 MFR[4] = {0x04, 0x03, 0x02, 0x01};
         TEST_ASSERT_EQUAL_HEX8_ARRAY(MFR, buf + 8 + vlen, 4u);
     }
 }
 
 void test_command_builder_fails_closed(void)
 {
-    uint8_t buf[32];
-    static const uint8_t VALUE[2] = {0x01, 0x00};
-    Hmmd.cmd_build_args.buf = NULL;
+    embed_u8 buf[32];
+    static const embed_u8 VALUE[2] = {0x01, 0x00};
+    Hmmd.cmd_build_args.buf = EMBED_NULL;
     Hmmd.cmd_build_args.cap = sizeof(buf);
     Hmmd.cmd_build_args.word = 0x00FFu;
     Hmmd.cmd_build_args.value = VALUE;
@@ -512,7 +512,7 @@ void test_command_builder_fails_closed(void)
     Hmmd.cmd_build_args.buf = buf;
     Hmmd.cmd_build_args.cap = sizeof(buf);
     Hmmd.cmd_build_args.word = 0x00FFu;
-    Hmmd.cmd_build_args.value = NULL;
+    Hmmd.cmd_build_args.value = EMBED_NULL;
     Hmmd.cmd_build_args.vlen = 2u;
     Hmmd.cmd_build(protocore_hmmd_span());
     TEST_ASSERT_EQUAL_size_t(0u, Hmmd.n); // no value to copy
@@ -538,7 +538,7 @@ void test_command_builder_fails_closed(void)
     TEST_ASSERT_EQUAL_size_t(0u, Hmmd.n);
     Hmmd.cmd_read_register_args.buf = buf;
     Hmmd.cmd_read_register_args.cap = 11u;
-    Hmmd.cmd_read_register_args.value = NULL;
+    Hmmd.cmd_read_register_args.value = EMBED_NULL;
     Hmmd.cmd_read_register_args.vlen = 0u;
     Hmmd.cmd_read_register(protocore_hmmd_span());
     TEST_ASSERT_EQUAL_size_t(0u, Hmmd.n);
@@ -548,7 +548,7 @@ void test_command_builder_fails_closed(void)
 // command word comes back and everything after it is the payload.
 void test_ack_decodes_the_command_word_and_payload(void)
 {
-    uint8_t buf[32];
+    embed_u8 buf[32];
     HmmdAck a;
 
     // The open command as its own echo: word 0x00FF, two payload octets.
@@ -594,7 +594,7 @@ void test_ack_decodes_the_command_word_and_payload(void)
     Hmmd.ack_matches_args.word = 0x00FFu;
     Hmmd.ack_matches(protocore_hmmd_span());
     TEST_ASSERT_FALSE(Hmmd.ok);
-    Hmmd.ack_matches_args.ack = NULL;
+    Hmmd.ack_matches_args.ack = EMBED_NULL;
     Hmmd.ack_matches_args.word = 0x00FEu;
     Hmmd.ack_matches(protocore_hmmd_span());
     TEST_ASSERT_FALSE(Hmmd.ok);
@@ -604,8 +604,8 @@ void test_ack_decodes_the_command_word_and_payload(void)
 // footer, and a length that at least covers the command word.
 void test_malformed_ack_frames_are_refused(void)
 {
-    uint8_t good[14];
-    uint8_t bad[14];
+    embed_u8 good[14];
+    embed_u8 bad[14];
     HmmdAck a;
     Hmmd.cmd_open_args.buf = good;
     Hmmd.cmd_open_args.cap = sizeof(good);
@@ -617,14 +617,14 @@ void test_malformed_ack_frames_are_refused(void)
     Hmmd.parse_ack(protocore_hmmd_span());
     TEST_ASSERT_TRUE(Hmmd.ok);
 
-    Hmmd.parse_ack_args.frame = NULL;
+    Hmmd.parse_ack_args.frame = EMBED_NULL;
     Hmmd.parse_ack_args.len = sizeof(good);
     Hmmd.parse_ack_args.out = &a;
     Hmmd.parse_ack(protocore_hmmd_span());
     TEST_ASSERT_FALSE(Hmmd.ok);
     Hmmd.parse_ack_args.frame = good;
     Hmmd.parse_ack_args.len = sizeof(good);
-    Hmmd.parse_ack_args.out = NULL;
+    Hmmd.parse_ack_args.out = EMBED_NULL;
     Hmmd.parse_ack(protocore_hmmd_span());
     TEST_ASSERT_FALSE(Hmmd.ok);
     Hmmd.parse_ack_args.frame = good;
@@ -674,7 +674,7 @@ void test_malformed_ack_frames_are_refused(void)
     TEST_ASSERT_FALSE(Hmmd.ok);
 
     // The report and command envelopes never accept each other's frames.
-    uint8_t report[PROTOCORE_HMMD_FRAME_MAX];
+    embed_u8 report[PROTOCORE_HMMD_FRAME_MAX];
     build_report(report, 1u, 10u, GATES);
     Hmmd.parse_ack_args.frame = report;
     Hmmd.parse_ack_args.len = sizeof(report);
@@ -713,7 +713,7 @@ void test_poll_takes_report_frames_off_the_uart(void)
     Hmmd.begin_args.tx_pin = -1;
     Hmmd.begin(protocore_hmmd_span());
 #if PROTOCORE_HAS_BUS
-    uint8_t frame[PROTOCORE_HMMD_FRAME_MAX];
+    embed_u8 frame[PROTOCORE_HMMD_FRAME_MAX];
     protocore_bus_host_reset();
     TEST_ASSERT_TRUE(Hmmd.ok);
     TEST_ASSERT_NULL(uart_last());

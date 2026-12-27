@@ -27,8 +27,8 @@
 // ---------------------------------------------------------------------------
 // The nodes are in namespace PROTOCORE_ROBOTICS_NS. The id of an Object ends in 0, and the ids of its variables count
 // up from it.
-enum : uint32_t // NOSONAR(cpp:S3642): the node ids are bare uint32_t values in arithmetic and in wire compares.
-                // An enum class would force a cast at each use.
+enum : embed_u32 // NOSONAR(cpp:S3642): the node ids are bare embed_u32 values in arithmetic and in wire compares.
+                 // An enum class would force a cast at each use.
 {
     MOTIONDEVICESYSTEM = 6000,
 
@@ -69,8 +69,8 @@ enum : uint32_t // NOSONAR(cpp:S3642): the node ids are bare uint32_t values in 
 };
 
 // Axis variable sub-ids (offset from the Axis_k object id).
-enum : uint32_t // NOSONAR(cpp:S3642): anonymous table of OPC-UA sub-ids used as bare uint32_t offsets; enum
-                // class would force a cast at every use
+enum : embed_u32 // NOSONAR(cpp:S3642): anonymous table of OPC-UA sub-ids used as bare embed_u32 offsets; enum
+                 // class would force a cast at every use
 {
     AXVAR_POSITION = 1,
     AXVAR_SPEED = 2,
@@ -86,7 +86,7 @@ typedef struct
 {
     const RoboticsMotionDeviceSystem *mds;
     char axis_name[PROTOCORE_ROBOTICS_AXES][12]; // "Axis_" + up to 2 digits + null
-    uint16_t ns;                                 // the index the server gave ROBOTICS_NS_URI
+    embed_u16 ns;                                // the index the server gave ROBOTICS_NS_URI
 } RoboticsCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -108,16 +108,16 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define ROBOTICS_CTX(w)                                                                                                \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const RoboticsCtx *)(const void *)((w) + ROBOTICS_OFF_CTX),                                  \
+        const embed_u8 *: (const RoboticsCtx *)(const void *)((w) + ROBOTICS_OFF_CTX),                                 \
         default: (RoboticsCtx *)(void *)((w) + ROBOTICS_OFF_CTX))
 
 // Fill "Axis_k" (k = 1..PROTOCORE_ROBOTICS_AXES) into the owned name table (no snprintf: a tiny fixed render).
 static void build_axis_names(RoboticsCtx *c)
 {
-    for (uint32_t k = 0; k < PROTOCORE_ROBOTICS_AXES; k++)
+    for (embed_u32 k = 0; k < PROTOCORE_ROBOTICS_AXES; k++)
     {
         char *b = c->axis_name[k];
-        uint32_t idx = k + 1; // 1-based BrowseName index
+        embed_u32 idx = k + 1; // 1-based BrowseName index
         b[0] = 'A';
         b[1] = 'x';
         b[2] = 'i';
@@ -136,15 +136,15 @@ static void build_axis_names(RoboticsCtx *c)
 // Decode an axis node id: ids AXIS_BASE + k*10 + sub, k = 1.., sub = 0 (the Axis object) / 1..4 (a var).
 // Returns true (with k 1-based + sub) only when k is within the bound axis_count. Sub is the caller's to
 // range-check (0 for a Browse of the Axis object, 1..4 for a Read of an axis variable).
-static embed_bool decode_axis(uint32_t id, uint32_t axis_count, uint32_t *k_out, uint32_t *sub_out)
+static embed_bool decode_axis(embed_u32 id, embed_u32 axis_count, embed_u32 *k_out, embed_u32 *sub_out)
 {
     if (id <= AXIS_BASE)
     {
         return EMBED_FALSE;
     }
-    uint32_t rel = id - AXIS_BASE;
-    uint32_t k = rel / 10;
-    uint32_t sub = rel % 10;
+    embed_u32 rel = id - AXIS_BASE;
+    embed_u32 k = rel / 10;
+    embed_u32 sub = rel % 10;
     if (k < 1 || k > axis_count)
     {
         return EMBED_FALSE;
@@ -159,10 +159,10 @@ static void set_str(OpcUaVariant *o, const char *s)
 {
     o->type = OPCUA_VAR_STRING;
     o->str = s ? s : "";
-    o->str_len = (int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = o->str,
-                                     .cap = 0xFFFF); // bound the scan: a model string is a caller-owned C string
+    o->str_len = (embed_i32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = o->str,
+                                       .cap = 0xFFFF); // bound the scan: a model string is a caller-owned C string
 }
-static void set_i32(OpcUaVariant *o, int32_t v)
+static void set_i32(OpcUaVariant *o, embed_i32 v)
 {
     o->type = OPCUA_VAR_INT32;
     o->i32 = v;
@@ -184,11 +184,11 @@ static void set_bool(OpcUaVariant *o, embed_bool v)
 // publishes for the link. Organizes goes to a folder member, and HasComponent goes to BaseObjectType or
 // BaseDataVariableType. HasComponent goes to FolderType for the containers. HasProperty goes to PropertyType for each
 // nameplate of MotionDeviceType and ControllerType.
-static int32_t add_ref(const RoboticsCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t target_id,
-                       const char *name, uint32_t node_class, uint32_t ref_type, uint32_t type_def)
+static embed_i32 add_ref(const RoboticsCtx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 target_id,
+                         const char *name, embed_u32 node_class, embed_u32 ref_type, embed_u32 type_def)
 {
     // Explicit cast: the index of a reference is not negative
-    OpcUaReference *const r = protocore_opcua_browse_entry(window, (uint32_t)n);
+    OpcUaReference *const r = protocore_opcua_browse_entry(window, (embed_u32)n);
     if (!r)
     {
         return n + 1;
@@ -205,30 +205,33 @@ static int32_t add_ref(const RoboticsCtx *c, const OpcUaBrowseWindow *window, in
     r->type_def_id = type_def;
     return n + 1;
 }
-static int32_t add_obj(const RoboticsCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name)
+static embed_i32 add_obj(const RoboticsCtx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 id,
+                         const char *name)
 {
     return add_ref(c, window, n, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT,
                    OPCUA_TYPEDEF_BASE_OBJECT);
 }
 // A container the NodeSet types FolderType: MotionDevices, Controllers, SafetyStates, Axes, Software.
-static int32_t add_folder(const RoboticsCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id,
-                          const char *name)
+static embed_i32 add_folder(const RoboticsCtx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 id,
+                            const char *name)
 {
     return add_ref(c, window, n, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT, OPCUA_TYPEDEF_FOLDER);
 }
-static int32_t add_folder_member(const RoboticsCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id,
-                                 const char *name)
+static embed_i32 add_folder_member(const RoboticsCtx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 id,
+                                   const char *name)
 {
     return add_ref(c, window, n, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_ORGANIZES, OPCUA_TYPEDEF_BASE_OBJECT);
 }
 // A nameplate leaf: MotionDeviceType and ControllerType reach every one of theirs by HasProperty.
-static int32_t add_prop(const RoboticsCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name)
+static embed_i32 add_prop(const RoboticsCtx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 id,
+                          const char *name)
 {
     return add_ref(c, window, n, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_PROPERTY,
                    OPCUA_TYPEDEF_PROPERTY);
 }
 // A ParameterSet leaf: those the NodeSet does reach by HasComponent.
-static int32_t add_var(const RoboticsCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name)
+static embed_i32 add_var(const RoboticsCtx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 id,
+                         const char *name)
 {
     return add_ref(c, window, n, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_COMPONENT,
                    OPCUA_TYPEDEF_BASE_DATA_VARIABLE);
@@ -245,7 +248,7 @@ static int32_t add_var(const RoboticsCtx *c, const OpcUaBrowseWindow *window, in
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_ROBOTICS_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_ROBOTICS_BORROW persistent bytes
 } RoboticsOwnCtx;
 static RoboticsOwnCtx s_own;
 
@@ -254,17 +257,17 @@ PROTOCORE_POOL_STORAGE(robotics_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_
 LocusCarcerum(robotics_span_site, MMGR_MINIMUM_SECURITY(robotics_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_robotics_span(void)
+embed_u8 *protocore_robotics_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&robotics_span_site.robotics_span_cells, PROTOCORE_ROBOTICS_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&robotics_span_site.robotics_span_cells,
+                                                              PROTOCORE_ROBOTICS_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_robotics_bind(uint8_t *work, const RoboticsMotionDeviceSystem *mds)
+void protocore_robotics_bind(embed_u8 *work, const RoboticsMotionDeviceSystem *mds)
 {
 
     ROBOTICS_CTX(work)->mds = mds;
@@ -276,11 +279,11 @@ void protocore_robotics_bind(uint8_t *work, const RoboticsMotionDeviceSystem *md
 
 // OPC UA Part 4 sec 5.11.2: Read is a Server service over the Server's AddressSpace. Thus this is the
 // server's OpcUaReadHandler contract and not an entry of this module's own.
-static embed_bool robotics_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaVariant *out)
+static embed_bool robotics_read(embed_u16 ns, embed_u32 id, embed_u32 attribute, OpcUaVariant *out)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the accessor
     // and not a parameter.
-    uint8_t *work = protocore_robotics_span();
+    embed_u8 *work = protocore_robotics_span();
     const RoboticsMotionDeviceSystem *mds = ROBOTICS_CTX(work)->mds;
     if (!mds || ns != ROBOTICS_CTX(work)->ns || attribute != OPCUA_ATTR_VALUE)
     {
@@ -288,8 +291,8 @@ static embed_bool robotics_read(uint16_t ns, uint32_t id, uint32_t attribute, Op
     }
 
     // Axis variables (parametric): AXIS_BASE + k*10 + {1..4}.
-    uint32_t k = 0;
-    uint32_t sub = 0;
+    embed_u32 k = 0;
+    embed_u32 sub = 0;
     if (decode_axis(id, mds->device.axis_count, &k, &sub) && sub >= AXVAR_POSITION && sub <= AXVAR_PROFILE)
     {
         const RoboticsAxis *ax = &mds->device.axes[k - 1];
@@ -307,7 +310,7 @@ static embed_bool robotics_read(uint16_t ns, uint32_t id, uint32_t attribute, Op
             set_f64(out, ax->actual_acceleration);
             return EMBED_TRUE;
         case AXVAR_PROFILE:
-            set_i32(out, (int32_t)ax->motion_profile);
+            set_i32(out, (embed_i32)ax->motion_profile);
             return EMBED_TRUE;
         default:
             return EMBED_FALSE;
@@ -330,7 +333,7 @@ static embed_bool robotics_read(uint16_t ns, uint32_t id, uint32_t attribute, Op
         set_str(out, mds->device.serial_number);
         return EMBED_TRUE;
     case MD_CATEGORY:
-        set_i32(out, (int32_t)mds->device.category);
+        set_i32(out, (embed_i32)mds->device.category);
         return EMBED_TRUE;
     // MotionDevice ParameterSet
     case MDP_ONPATH:
@@ -366,7 +369,7 @@ static embed_bool robotics_read(uint16_t ns, uint32_t id, uint32_t attribute, Op
         return EMBED_TRUE;
     // SafetyState ParameterSet
     case SSP_OPMODE:
-        set_i32(out, (int32_t)mds->safety.operational_mode);
+        set_i32(out, (embed_i32)mds->safety.operational_mode);
         return EMBED_TRUE;
     case SSP_ESTOP:
         set_bool(out, mds->safety.emergency_stop);
@@ -381,11 +384,11 @@ static embed_bool robotics_read(uint16_t ns, uint32_t id, uint32_t attribute, Op
 
 // OPC UA Part 4 sec 5.9.2: Browse is a Server service that discovers a Node's References. Thus this is
 // the server's OpcUaBrowseHandler contract and not an entry of this module's own.
-static int32_t robotics_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
+static embed_i32 robotics_browse(embed_u16 ns, embed_u32 id, const OpcUaBrowseWindow *window)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the accessor
     // and not a parameter.
-    uint8_t *work = protocore_robotics_span();
+    embed_u8 *work = protocore_robotics_span();
     const RoboticsCtx *c = ROBOTICS_CTX(work);
     const RoboticsMotionDeviceSystem *mds = c->mds;
     if (!mds)
@@ -405,12 +408,12 @@ static int32_t robotics_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow
     }
 
     // An Axis_k object: browse its four variables (before the switch, since ids are parametric).
-    uint32_t k = 0;
-    uint32_t sub = 0;
+    embed_u32 k = 0;
+    embed_u32 sub = 0;
     if (decode_axis(id, mds->device.axis_count, &k, &sub) && sub == 0)
     {
-        uint32_t base = AXIS_BASE + k * 10;
-        int32_t n = 0;
+        embed_u32 base = AXIS_BASE + k * 10;
+        embed_i32 n = 0;
         n = add_var(c, window, n, base + AXVAR_POSITION, "ActualPosition");
         n = add_var(c, window, n, base + AXVAR_SPEED, "ActualSpeed");
         n = add_var(c, window, n, base + AXVAR_ACCEL, "ActualAcceleration");
@@ -418,7 +421,7 @@ static int32_t robotics_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow
         return n;
     }
 
-    int32_t n = 0;
+    embed_i32 n = 0;
     switch (id)
     {
     case MOTIONDEVICESYSTEM:
@@ -443,7 +446,7 @@ static int32_t robotics_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow
         n = add_var(c, window, n, MDP_SPEEDOVERRIDE, "SpeedOverride");
         return n;
     case MD_AXES:
-        for (uint32_t a = 1; a <= mds->device.axis_count && a <= PROTOCORE_ROBOTICS_AXES; a++)
+        for (embed_u32 a = 1; a <= mds->device.axis_count && a <= PROTOCORE_ROBOTICS_AXES; a++)
         {
             n = add_folder_member(c, window, n, AXIS_BASE + a * 10, ROBOTICS_CTX(work)->axis_name[a - 1]);
         }
@@ -476,7 +479,7 @@ static int32_t robotics_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow
     }
 }
 
-void protocore_robotics_install(uint8_t *work, const RoboticsMotionDeviceSystem *mds)
+void protocore_robotics_install(embed_u8 *work, const RoboticsMotionDeviceSystem *mds)
 {
 
     Robotics.bind(work, mds);

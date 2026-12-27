@@ -25,8 +25,8 @@
 
 typedef struct
 {
-    uint32_t steps;
-    uint32_t max_steps;
+    embed_u32 steps;
+    embed_u32 max_steps;
 } ReCtx;
 
 // Byte length of the atom at p: an escape (\x), a class ([...]), or one char.

@@ -26,7 +26,7 @@ EMBED_BEGIN_DECLS
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_BUS_CAPTURE_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_BUS_CAPTURE_BORROW persistent bytes
 } BusCaptureOwnCtx;
 static BusCaptureOwnCtx s_own;
 
@@ -35,21 +35,21 @@ PROTOCORE_POOL_STORAGE(bus_capture_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCO
 LocusCarcerum(bus_capture_span_site, MMGR_MINIMUM_SECURITY(bus_capture_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_bus_capture_span(void)
+embed_u8 *protocore_bus_capture_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&bus_capture_span_site.bus_capture_span_cells,
-                                                             PROTOCORE_BUS_CAPTURE_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&bus_capture_span_site.bus_capture_span_cells,
+                                                              PROTOCORE_BUS_CAPTURE_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_bus_capture_can_to_socketcan(const uint8_t *work)
+void protocore_bus_capture_can_to_socketcan(const embed_u8 *work)
 {
     (void)work;
     const CanFrame *f = BusCaptureV.can_to_socketcan_args.f;
-    uint8_t *out = BusCaptureV.can_to_socketcan_args.out;
+    embed_u8 *out = BusCaptureV.can_to_socketcan_args.out;
     embed_word cap = BusCaptureV.can_to_socketcan_args.cap;
 
     if (!f || !out || cap < PROTOCORE_SOCKETCAN_FRAME_LEN)
@@ -58,7 +58,7 @@ void protocore_bus_capture_can_to_socketcan(const uint8_t *work)
         return;
     }
 
-    uint32_t id = f->id & (f->extended ? PROTOCORE_CAN_EXT_ID_MASK : PROTOCORE_CAN_STD_ID_MASK);
+    embed_u32 id = f->id & (f->extended ? PROTOCORE_CAN_EXT_ID_MASK : PROTOCORE_CAN_STD_ID_MASK);
     if (f->extended)
     {
         id |= PROTOCORE_CAN_EFF_FLAG;
@@ -68,12 +68,12 @@ void protocore_bus_capture_can_to_socketcan(const uint8_t *work)
         id |= PROTOCORE_CAN_RTR_FLAG;
     }
 
-    out[0] = (uint8_t)(id >> 24); // can_id, big-endian
-    out[1] = (uint8_t)(id >> 16);
-    out[2] = (uint8_t)(id >> 8);
-    out[3] = (uint8_t)id;
+    out[0] = (embed_u8)(id >> 24); // can_id, big-endian
+    out[1] = (embed_u8)(id >> 16);
+    out[2] = (embed_u8)(id >> 8);
+    out[3] = (embed_u8)id;
 
-    uint8_t dlc = f->dlc > PROTOCORE_CAN_MAX_DLC ? PROTOCORE_CAN_MAX_DLC : f->dlc;
+    embed_u8 dlc = f->dlc > PROTOCORE_CAN_MAX_DLC ? PROTOCORE_CAN_MAX_DLC : f->dlc;
     out[4] = dlc; // length
     out[5] = 0;   // __pad
     out[6] = 0;   // __res0
@@ -119,7 +119,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define BUS_CAPTURE_CTX(w)                                                                                             \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const BusCaptureCtx *)(const void *)((w) + BUS_CAPTURE_OFF_CTX),                             \
+        const embed_u8 *: (const BusCaptureCtx *)(const void *)((w) + BUS_CAPTURE_OFF_CTX),                            \
         default: (BusCaptureCtx *)(void *)((w) + BUS_CAPTURE_OFF_CTX))
 
 #if PROTOCORE_HAS_VENDOR_CAN
@@ -127,11 +127,11 @@ EMBED_STATIC_ASSERT(
 // All bus-capture bind state, owned by one instance (internal linkage): the frame sink and
 // the running flag, grouped so it is one named owner, unreachable from any other TU.
 
-void protocore_bus_capture_begin(uint8_t *work)
+void protocore_bus_capture_begin(embed_u8 *work)
 {
     int tx_pin = BusCaptureV.begin_args.tx_pin;
     int rx_pin = BusCaptureV.begin_args.rx_pin;
-    uint32_t bitrate = BusCaptureV.begin_args.bitrate;
+    embed_u32 bitrate = BusCaptureV.begin_args.bitrate;
     bus_capture_sink_fn sink = BusCaptureV.begin_args.sink;
 
     if (!sink || !protocore_platform_can_open(tx_pin, rx_pin, bitrate))
@@ -144,7 +144,7 @@ void protocore_bus_capture_begin(uint8_t *work)
     BusCaptureV.ok = EMBED_TRUE;
 }
 
-void protocore_bus_capture_poll(uint8_t *work)
+void protocore_bus_capture_poll(embed_u8 *work)
 {
 
     if (!BUS_CAPTURE_CTX(work)->running || !BUS_CAPTURE_CTX(work)->sink)
@@ -167,7 +167,7 @@ void protocore_bus_capture_poll(uint8_t *work)
     }
 }
 
-void protocore_bus_capture_end(uint8_t *work)
+void protocore_bus_capture_end(embed_u8 *work)
 {
 
     if (!BUS_CAPTURE_CTX(work)->running)
@@ -176,33 +176,33 @@ void protocore_bus_capture_end(uint8_t *work)
     }
     protocore_platform_can_close();
     BUS_CAPTURE_CTX(work)->running = EMBED_FALSE;
-    BUS_CAPTURE_CTX(work)->sink = NULL;
+    BUS_CAPTURE_CTX(work)->sink = EMBED_NULL;
 }
 
 #else // no controller seam to open: the three entries answer, and capture never starts
 
 // The SAME THREE ENTRIES the header declares, not a second API beside them. This arm used to define
-// protocore_bus_capture_begin(int, int, uint32_t, bus_capture_sink_fn) - the pre-namespace flat
+// protocore_bus_capture_begin(int, int, embed_u32, bus_capture_sink_fn) - the pre-namespace flat
 // shape - under the name bus_capture.h declares as an entry taking the borrow. Not a stale
 // duplicate sitting quietly next to the table: the same symbol with two signatures. Thus the arm
 // failed on `conflicting types` before reaching anything else. Nothing reported it, because no env
 // states PROTOCORE_HAS_VENDOR_CAN=0 and this half has never been compiled.
 
-void protocore_bus_capture_begin(uint8_t *work)
+void protocore_bus_capture_begin(embed_u8 *work)
 {
     // The context is still cleared. Thus a later poll or end reads a stopped capture and not
     // whatever the borrow held before.
-    BUS_CAPTURE_CTX(work)->sink = NULL;
+    BUS_CAPTURE_CTX(work)->sink = EMBED_NULL;
     BUS_CAPTURE_CTX(work)->running = EMBED_FALSE;
     BusCaptureV.ok = EMBED_FALSE; // no controller was opened
 }
 
-void protocore_bus_capture_poll(uint8_t *work)
+void protocore_bus_capture_poll(embed_u8 *work)
 {
     (void)work; // no controller. Thus nothing to drain
 }
 
-void protocore_bus_capture_end(uint8_t *work)
+void protocore_bus_capture_end(embed_u8 *work)
 {
     (void)work; // no controller. Thus nothing to stop
 }

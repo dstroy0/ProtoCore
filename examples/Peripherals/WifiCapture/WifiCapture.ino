@@ -24,14 +24,14 @@
 #include "network_drivers/network/forward/forward.h"
 #include "network_drivers/datalink/promisc/promisc.h"
 
-static uint8_t pcap_work[16]; // the borrow an entry takes; Pcap never reads it
+static embed_u8 pcap_work[16]; // the borrow an entry takes; Pcap never reads it
 
 
 // Where to stream the captured frames on the wired side.
 static const char *COLLECTOR_IP = "192.168.1.50";
 static protocore_ip g_collector; // COLLECTOR_IP, parsed once in setup()
-static const uint16_t COLLECTOR_PORT = 5555;
-static const uint8_t CAPTURE_CHANNEL = 6;
+static const embed_u16 COLLECTOR_PORT = 5555;
+static const embed_u8 CAPTURE_CHANNEL = 6;
 
 // Forwarding-plane interface ids.
 enum
@@ -42,14 +42,14 @@ enum
 
 // Ethernet egress: wrap the frame in a libpcap record (DLT_IEEE802_11) and UDP it to the
 // collector. Udp.client->sendto() routes over the default interface, which is the wired uplink.
-static bool eth_send(uint8_t, const uint8_t *frame, uint16_t len, void *)
+static bool eth_send(embed_u8, const embed_u8 *frame, embed_u16 len, void *)
 {
-    static uint8_t buf[PROTOCORE_PCAP_REC_HDR_LEN + 2048];
+    static embed_u8 buf[PROTOCORE_PCAP_REC_HDR_LEN + 2048];
     if (len > 2048)
     {
         len = 2048;
     }
-    uint32_t us = (uint32_t)micros();
+    embed_u32 us = (embed_u32)micros();
     PcapV.args.out = buf;
     PcapV.args.cap = sizeof(buf);
     PcapV.rec.ts_sec = us / 1000000u;
@@ -67,14 +67,14 @@ static bool eth_send(uint8_t, const uint8_t *frame, uint16_t len, void *)
 }
 
 // Wi-Fi is a source only - no rule forwards *to* it. Thus this is never called.
-static bool wifi_send(uint8_t, const uint8_t *, uint16_t, void *)
+static bool wifi_send(embed_u8, const embed_u8 *, embed_u16, void *)
 {
     return false;
 }
 
 // Capture sink: hand each frame to the forwarding plane. For high capture rates, post to the
 // FORWARD lane of the preempting queue instead of calling ingress in the radio callback.
-static void on_frame(const uint8_t *frame, uint16_t len, int8_t, uint8_t)
+static void on_frame(const embed_u8 *frame, embed_u16 len, embed_i8, embed_u8)
 {
     ForwardV.src_if = IF_WIFI;
     ForwardV.frame.data = frame;
@@ -129,7 +129,7 @@ void setup()
 
 void loop()
 {
-    static uint32_t last = 0;
+    static embed_u32 last = 0;
     if (millis() - last > 5000)
     {
         last = millis();

@@ -117,13 +117,13 @@ typedef struct
 {
     const char *name; ///< name, field 1; omit on a DATA metric addressed by alias
     embed_bool has_alias;
-    uint64_t alias; ///< alias, field 2
+    embed_u64 alias; ///< alias, field 2
     embed_bool has_timestamp;
-    uint64_t timestamp;       ///< timestamp, field 3, milliseconds since epoch in UTC
-    uint32_t datatype;        ///< datatype, field 4, an SPB_DT_* code
+    embed_u64 timestamp;      ///< timestamp, field 3, milliseconds since epoch in UTC
+    embed_u32 datatype;       ///< datatype, field 4, an SPB_DT_* code
     SpbMetricKind kind;       ///< which value oneof member below is written
-    uint32_t int_value;       ///< int_value, field 10
-    uint64_t long_value;      ///< long_value, field 11
+    embed_u32 int_value;      ///< int_value, field 10
+    embed_u64 long_value;     ///< long_value, field 11
     float float_value;        ///< float_value, field 12
     double double_value;      ///< double_value, field 13
     embed_bool bool_value;    ///< boolean_value, field 14
@@ -134,9 +134,9 @@ typedef struct
 typedef struct
 {
     embed_bool has_timestamp;
-    uint64_t timestamp; ///< timestamp, field 1, milliseconds since epoch in UTC
+    embed_u64 timestamp; ///< timestamp, field 1, milliseconds since epoch in UTC
     embed_bool has_seq;
-    uint64_t seq; ///< seq, field 3
+    embed_u64 seq; ///< seq, field 3
 } SpbPayloadHeader;
 
 /** @brief A decoded Metric (Sparkplug 3.0.0 sec 6.4.6). name and string_value point INTO the source, un-terminated. */
@@ -145,14 +145,14 @@ typedef struct
     const char *name; ///< name, field 1, or nullptr when the metric is addressed by alias
     embed_word name_len;
     embed_bool has_alias;
-    uint64_t alias; ///< alias, field 2
+    embed_u64 alias; ///< alias, field 2
     embed_bool has_timestamp;
-    uint64_t timestamp;       ///< timestamp, field 3
-    uint32_t datatype;        ///< datatype, field 4, an SPB_DT_* code
+    embed_u64 timestamp;      ///< timestamp, field 3
+    embed_u32 datatype;       ///< datatype, field 4, an SPB_DT_* code
     embed_bool has_value;     ///< false when no value oneof member was present
     SpbMetricKind kind;       ///< which value member is set, valid when @ref has_value
-    uint32_t int_value;       ///< int_value, field 10
-    uint64_t long_value;      ///< long_value, field 11
+    embed_u32 int_value;      ///< int_value, field 10
+    embed_u64 long_value;     ///< long_value, field 11
     float float_value;        ///< float_value, field 12
     double double_value;      ///< double_value, field 13
     embed_bool bool_value;    ///< boolean_value, field 14
@@ -166,7 +166,7 @@ typedef struct
     const char *group_id;     ///< group_id (sec 4.1.2)
     const char *message_type; ///< message_type (sec 4.1.3), one of the SPB_MSG_* constants
     const char *edge_node_id; ///< edge_node_id (sec 4.1.4)
-    const char *device_id;    ///< device_id (sec 4.1.5); NULL for an Edge Node topic
+    const char *device_id;    ///< device_id (sec 4.1.5); EMBED_NULL for an Edge Node topic
 } SpbTopicArgs;
 
 /** @brief Where a built topic string lands. */
@@ -179,15 +179,15 @@ typedef struct
 /** @brief Where encoded Protocol Buffers octets land. */
 typedef struct
 {
-    uint8_t *buf;   ///< the buffer a Payload or Metric build writes into
+    embed_u8 *buf;  ///< the buffer a Payload or Metric build writes into
     embed_word cap; ///< how many octets it holds
 } SpbOutArgs;
 
 /** @brief The Payload header fields a build stamps (Sparkplug 3.0.0 sec 6.4.5). */
 typedef struct
 {
-    uint64_t timestamp; ///< timestamp, field 1, milliseconds since epoch; MUST be UTC
-    uint64_t seq;       ///< seq, field 3; 0..255, incrementing by one and wrapping to zero
+    embed_u64 timestamp; ///< timestamp, field 1, milliseconds since epoch; MUST be UTC
+    embed_u64 seq;       ///< seq, field 3; 0..255, incrementing by one and wrapping to zero
 } SpbPayloadArgs;
 
 /** @brief The Metrics a build serializes (Sparkplug 3.0.0 sec 6.4.6). */
@@ -200,9 +200,9 @@ typedef struct
 /** @brief The octets a decode reads, and the cursor an iteration carries across calls. */
 typedef struct
 {
-    const uint8_t *buf; ///< the encoded Payload or Metric being read
-    embed_word len;     ///< how many octets it holds
-    embed_word cursor;  ///< the metrics iteration position; set 0 to start, advanced by each call
+    const embed_u8 *buf; ///< the encoded Payload or Metric being read
+    embed_word len;      ///< how many octets it holds
+    embed_word cursor;   ///< the metrics iteration position; set 0 to start, advanced by each call
 } SpbSourceArgs;
 
 /**
@@ -262,7 +262,7 @@ typedef struct
     embed_word n;
     SpbPayloadHeader header;
     SpbMetricDecoded metric;
-    const uint8_t *metric_bytes;
+    const embed_u8 *metric_bytes;
     embed_word metric_len;
 } SparkplugVars;
 
@@ -272,22 +272,22 @@ extern SparkplugVars SparkplugV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_topic)(const uint8_t *work);
-    void (*const build_metric)(const uint8_t *work);
-    void (*const build_payload)(uint8_t *work);
-    void (*const parse_payload)(const uint8_t *work);
-    void (*const next_metric)(const uint8_t *work);
-    void (*const parse_metric)(const uint8_t *work);
+    void (*const build_topic)(const embed_u8 *work);
+    void (*const build_metric)(const embed_u8 *work);
+    void (*const build_payload)(embed_u8 *work);
+    void (*const parse_payload)(const embed_u8 *work);
+    void (*const next_metric)(const embed_u8 *work);
+    void (*const parse_metric)(const embed_u8 *work);
 } SparkplugNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SparkplugV, or a region of the borrow at a fixed offset.
-void protocore_sparkplug_build_topic(const uint8_t *work);
-void protocore_sparkplug_build_metric(const uint8_t *work);
-void protocore_sparkplug_build_payload(uint8_t *work);
-void protocore_sparkplug_parse_payload(const uint8_t *work);
-void protocore_sparkplug_next_metric(const uint8_t *work);
-void protocore_sparkplug_parse_metric(const uint8_t *work);
+void protocore_sparkplug_build_topic(const embed_u8 *work);
+void protocore_sparkplug_build_metric(const embed_u8 *work);
+void protocore_sparkplug_build_payload(embed_u8 *work);
+void protocore_sparkplug_parse_payload(const embed_u8 *work);
+void protocore_sparkplug_next_metric(const embed_u8 *work);
+void protocore_sparkplug_parse_metric(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Sparkplug.build_topic(work)` resolves to a named
@@ -311,7 +311,7 @@ static const SparkplugNs Sparkplug __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_sparkplug_span(void);
+embed_u8 *protocore_sparkplug_span(void);
 
 EMBED_END_DECLS
 

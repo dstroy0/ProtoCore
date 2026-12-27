@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -57,10 +57,10 @@ const IdemIpPhyDriver *protocore_net_link_driver(void);
  * The link driver writes each received frame into a free one of these and gives it out through rx_claim. Dma
  * finds the descriptor of a frame by its buffer.
  */
-uint8_t *protocore_net_rx_frames(void);
+embed_u8 *protocore_net_rx_frames(void);
 
 /** @brief The transmit frames of interface 0: IDEMIP_TX_DESCRIPTORS buffers of IDEMIP_DMA_BUF_STRIDE octets. */
-uint8_t *protocore_net_tx_frames(void);
+embed_u8 *protocore_net_tx_frames(void);
 
 /**
  * @brief Take the cells of idemIP, clear and bind each unit, and start the stack task.
@@ -93,10 +93,10 @@ void protocore_net_link_notify(void);
  *
  * @return EMBED_FALSE where the stack did not start, or where the interface must not hold the address
  */
-embed_bool protocore_net_set_addr4(uint32_t address, uint32_t netmask, uint32_t gateway);
+embed_bool protocore_net_set_addr4(embed_u32 address, embed_u32 netmask, embed_u32 gateway);
 
 /** @brief The IPv4 address, mask and gateway of interface 0, in host order. False when it has no address. */
-embed_bool protocore_net_get_addr4(uint32_t *address, uint32_t *netmask, uint32_t *gateway);
+embed_bool protocore_net_get_addr4(embed_u32 *address, embed_u32 *netmask, embed_u32 *gateway);
 
 /** @brief The RFC 4862 sec 2 states of an IPv6 address, as ::protocore_net_get_addr6 reports them. */
 #define PROTOCORE_NET_ADDR6_TENTATIVE 1u
@@ -109,18 +109,18 @@ embed_bool protocore_net_get_addr4(uint32_t *address, uint32_t *netmask, uint32_
  *
  * @return EMBED_TRUE where the entry holds an address
  */
-embed_bool protocore_net_get_addr6(uint8_t slot, protocore_net_ip *address, uint8_t *state);
+embed_bool protocore_net_get_addr6(embed_u8 slot, protocore_net_ip *address, embed_u8 *state);
 
 /**
- * @brief The block of the TCP connection from @p local_port to @p remote_port. NULL where no connection holds the
+ * @brief The block of the TCP connection from @p local_port to @p remote_port. EMBED_NULL where no connection holds the
  *        pair.
  */
-protocore_pcb *protocore_net_tcp_find(uint16_t local_port, uint16_t remote_port);
+protocore_pcb *protocore_net_tcp_find(embed_u16 local_port, embed_u16 remote_port);
 
 /**
- * @brief The first UDP binding of @p local_port. NULL where no binding holds the port.
+ * @brief The first UDP binding of @p local_port. EMBED_NULL where no binding holds the port.
  */
-protocore_udp_pcb *protocore_net_udp_find(uint16_t local_port);
+protocore_udp_pcb *protocore_net_udp_find(embed_u16 local_port);
 
 EMBED_END_DECLS
 

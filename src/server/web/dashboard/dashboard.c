@@ -37,7 +37,7 @@ EMBED_STATIC_ASSERT(DASHBOARD_CONTROL_KEY_LEN + PROTOCORE_DASHBOARD_JSON_BUF + M
 typedef struct
 {
     const protocore_widget *widgets;
-    uint8_t count;
+    embed_u8 count;
     float values[PROTOCORE_DASHBOARD_MAX_WIDGETS];
     protocore_control_cb control_cb;
     // True after begin() registers the routes. A route handler cannot run before that, because begin() registers it.
@@ -68,7 +68,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define DASHBOARD_CTX(w)                                                                                               \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const DashboardCtx *)(const void *)((w) + DASHBOARD_OFF_CTX),                                \
+        const embed_u8 *: (const DashboardCtx *)(const void *)((w) + DASHBOARD_OFF_CTX),                               \
         default: (DashboardCtx *)(void *)((w) + DASHBOARD_OFF_CTX))
 
 static const char *widget_type_name(protocore_widget_type t)
@@ -102,7 +102,7 @@ static const char *widget_type_name(protocore_widget_type t)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_DASHBOARD_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_DASHBOARD_BORROW persistent bytes
 } DashboardOwnCtx;
 static DashboardOwnCtx s_own;
 
@@ -111,24 +111,24 @@ PROTOCORE_POOL_STORAGE(dashboard_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE
 LocusCarcerum(dashboard_span_site, MMGR_MINIMUM_SECURITY(dashboard_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_dashboard_span(void)
+embed_u8 *protocore_dashboard_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&dashboard_span_site.dashboard_span_cells,
-                                                             PROTOCORE_DASHBOARD_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&dashboard_span_site.dashboard_span_cells,
+                                                              PROTOCORE_DASHBOARD_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_dashboard_configure(uint8_t *work);
-void protocore_dashboard_parse_control(const uint8_t *work);
-void protocore_dashboard_values_json(uint8_t *work);
+void protocore_dashboard_configure(embed_u8 *work);
+void protocore_dashboard_parse_control(const embed_u8 *work);
+void protocore_dashboard_values_json(embed_u8 *work);
 
-void protocore_dashboard_configure(uint8_t *work)
+void protocore_dashboard_configure(embed_u8 *work)
 {
     const protocore_widget *widgets = DashboardV.configure_args.widgets;
-    uint8_t count = DashboardV.configure_args.count;
+    embed_u8 count = DashboardV.configure_args.count;
 
     DASHBOARD_CTX(work)->widgets = widgets;
     DASHBOARD_CTX(work)->count = count;
@@ -141,7 +141,7 @@ void protocore_dashboard_configure(uint8_t *work)
                .bytes = sizeof(DASHBOARD_CTX(work)->values));
 }
 
-void protocore_dashboard_set(uint8_t *work)
+void protocore_dashboard_set(embed_u8 *work)
 {
     const char *key = DashboardV.set_args.key;
     float value = DashboardV.set_args.value;
@@ -151,7 +151,7 @@ void protocore_dashboard_set(uint8_t *work)
         DashboardV.ok = EMBED_FALSE;
         return;
     }
-    for (uint8_t i = 0; i < DASHBOARD_CTX(work)->count; i++)
+    for (embed_u8 i = 0; i < DASHBOARD_CTX(work)->count; i++)
     {
         if (DASHBOARD_CTX(work)->widgets[i].key &&
             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = DASHBOARD_CTX(work)->widgets[i].key, .other = key,
@@ -181,9 +181,9 @@ static const mmgr_field DASH_WIDGET[] = {
     {MMGR_FK_LIT, 0, 7, ",\"key\":"},   //
     MMGR_JSON,                          //
     {MMGR_FK_LIT, 0, 7, ",\"min\":"},   //
-    {MMGR_FK_G, 0, 0, NULL},            // width 0 == 6 significant digits, the %g default
+    {MMGR_FK_G, 0, 0, EMBED_NULL},      // width 0 == 6 significant digits, the %g default
     {MMGR_FK_LIT, 0, 7, ",\"max\":"},   //
-    {MMGR_FK_G, 0, 0, NULL},            //
+    {MMGR_FK_G, 0, 0, EMBED_NULL},      //
     {MMGR_FK_LIT, 0, 8, ",\"unit\":"},  //
     MMGR_JSON,                          //
     {MMGR_FK_LIT, 0, 1, "}"},           //
@@ -193,17 +193,17 @@ static const mmgr_field DASH_WIDGET[] = {
 static const mmgr_field DASH_OBJECT_OPEN[] = {{MMGR_FK_LIT, 0, 1, "{"}, MMGR_END};
 static const mmgr_field DASH_OBJECT_CLOSE[] = {{MMGR_FK_LIT, 0, 1, "}"}, MMGR_END};
 static const mmgr_field DASH_VALUE[] = {
-    MMGR_STR,                 // "," from the second pair on
-    MMGR_JSON,                // key
-    {MMGR_FK_LIT, 0, 1, ":"}, //
-    {MMGR_FK_G, 0, 0, NULL},  // the reading
+    MMGR_STR,                      // "," from the second pair on
+    MMGR_JSON,                     // key
+    {MMGR_FK_LIT, 0, 1, ":"},      //
+    {MMGR_FK_G, 0, 0, EMBED_NULL}, // the reading
     MMGR_END,
 };
 
-void protocore_dashboard_layout_json(uint8_t *work)
+void protocore_dashboard_layout_json(embed_u8 *work)
 {
     char *out = DashboardV.layout_json_args.out;
-    uint32_t cap = DashboardV.layout_json_args.cap;
+    embed_u32 cap = DashboardV.layout_json_args.cap;
 
     if (!out || cap == 0)
     {
@@ -218,14 +218,14 @@ void protocore_dashboard_layout_json(uint8_t *work)
     }
     // Each arm empties the buffer before it reports 0. A frame that did not fit leaves the document open. A caller
     // that measures the buffer and does not read the count then sends the fragment.
-    if (EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = DASH_ARRAY_OPEN, .vals = NULL,
+    if (EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = DASH_ARRAY_OPEN, .vals = EMBED_NULL,
                    .nvals = 0) == 0)
     {
         out[0] = '\0';
         DashboardV.value = 0;
         return;
     }
-    for (uint8_t i = 0; i < DASHBOARD_CTX(work)->count; i++)
+    for (embed_u8 i = 0; i < DASHBOARD_CTX(work)->count; i++)
     {
         const protocore_widget *w = &DASHBOARD_CTX(work)->widgets[i];
         if (EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = DASH_WIDGET,
@@ -240,19 +240,19 @@ void protocore_dashboard_layout_json(uint8_t *work)
             return;
         }
     }
-    embed_word n = EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = DASH_ARRAY_CLOSE, .vals = NULL,
-                              .nvals = 0);
+    embed_word n = EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = DASH_ARRAY_CLOSE,
+                              .vals = EMBED_NULL, .nvals = 0);
     if (n == 0)
     {
         out[0] = '\0';
     }
-    DashboardV.value = (int32_t)n;
+    DashboardV.value = (embed_i32)n;
 }
 
-void protocore_dashboard_values_json(uint8_t *work)
+void protocore_dashboard_values_json(embed_u8 *work)
 {
     char *out = DashboardV.values_json_args.out;
-    uint32_t cap = DashboardV.values_json_args.cap;
+    embed_u32 cap = DashboardV.values_json_args.cap;
 
     if (!out || cap == 0)
     {
@@ -265,14 +265,14 @@ void protocore_dashboard_values_json(uint8_t *work)
         DashboardV.value = 0;
         return;
     }
-    if (EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = DASH_OBJECT_OPEN, .vals = NULL,
+    if (EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = DASH_OBJECT_OPEN, .vals = EMBED_NULL,
                    .nvals = 0) == 0)
     {
         out[0] = '\0';
         DashboardV.value = 0;
         return;
     }
-    for (uint8_t i = 0; i < DASHBOARD_CTX(work)->count; i++)
+    for (embed_u8 i = 0; i < DASHBOARD_CTX(work)->count; i++)
     {
         if (EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = DASH_VALUE,
                        .vals = (const mmgr_fval[]){MMGR_VSTR(PROTOCORE_JSON_SEP[!!i]),
@@ -285,20 +285,20 @@ void protocore_dashboard_values_json(uint8_t *work)
             return;
         }
     }
-    embed_word n = EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = DASH_OBJECT_CLOSE, .vals = NULL,
-                              .nvals = 0);
+    embed_word n = EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = DASH_OBJECT_CLOSE,
+                              .vals = EMBED_NULL, .nvals = 0);
     if (n == 0)
     {
         out[0] = '\0';
     }
-    DashboardV.value = (int32_t)n;
+    DashboardV.value = (embed_i32)n;
 }
 
 // ---------------------------------------------------------------------------
 // Controls (inbound WebSocket messages)
 // ---------------------------------------------------------------------------
 
-void protocore_dashboard_on_control(uint8_t *work)
+void protocore_dashboard_on_control(embed_u8 *work)
 {
     protocore_control_cb cb = DashboardV.on_control_args.cb;
 
@@ -308,7 +308,7 @@ void protocore_dashboard_on_control(uint8_t *work)
 // A control message is a JSON object with the key of a widget in the member k, and its new value in the member v. The
 // JSON reader takes only the members of that object. The call refuses a key that does not fit, and a value that no
 // float has. The value moves an output of the device. Thus a message with an error gives no value.
-void protocore_dashboard_parse_control(const uint8_t *work)
+void protocore_dashboard_parse_control(const embed_u8 *work)
 {
     const char *msg = DashboardV.parse_control_args.msg;
     char *key_out = DashboardV.parse_control_args.key_out;
@@ -340,7 +340,7 @@ void protocore_dashboard_parse_control(const uint8_t *work)
     DashboardV.ok = EMBED_TRUE;
 }
 
-void protocore_dashboard_dispatch_control(uint8_t *work)
+void protocore_dashboard_dispatch_control(embed_u8 *work)
 {
     const char *msg = DashboardV.dispatch_control_args.msg;
 
@@ -359,13 +359,13 @@ void protocore_dashboard_dispatch_control(uint8_t *work)
     DashboardV.parse_control_args.key_cap = DASHBOARD_CONTROL_KEY_LEN;
     DashboardV.parse_control_args.value_out = &value;
     protocore_dashboard_parse_control(work);
-    DashboardV.parse_control_args.value_out = NULL;
-    DashboardV.parse_control_args.key_out = NULL;
+    DashboardV.parse_control_args.value_out = EMBED_NULL;
+    DashboardV.parse_control_args.key_out = EMBED_NULL;
     if (DashboardV.ok && DASHBOARD_CTX(work)->control_cb)
     {
         DASHBOARD_CTX(work)->control_cb(key, value);
     }
-    DashboardV.ok = DashboardV.ok && DASHBOARD_CTX(work)->control_cb != NULL;
+    DashboardV.ok = DashboardV.ok && DASHBOARD_CTX(work)->control_cb != EMBED_NULL;
     protocore_plain_guard()->buf_release(key, protocore_plain_owner());
 }
 
@@ -377,13 +377,13 @@ void protocore_dashboard_dispatch_control(uint8_t *work)
 // dashboard_routes.c holds only the route callbacks that the entries register. The dispatcher sets their signatures.
 // Thus this file declares them, and the header does not.
 
-void dash_page_handler(uint8_t slot_id, HttpReq *req);
-void dash_layout_handler(uint8_t slot_id, HttpReq *req);
-void dash_sse_connect(uint8_t protocore_sse_id);
+void dash_page_handler(embed_u8 slot_id, HttpReq *req);
+void dash_layout_handler(embed_u8 slot_id, HttpReq *req);
+void dash_sse_connect(embed_u8 protocore_sse_id);
 #if PROTOCORE_ENABLE_WEBSOCKET
-void dash_ws_connect(uint8_t ws_id);
-void dash_ws_message(uint8_t ws_id);
-void dash_ws_close(uint8_t ws_id);
+void dash_ws_connect(embed_u8 ws_id);
+void dash_ws_message(embed_u8 ws_id);
+void dash_ws_close(embed_u8 ws_id);
 #endif
 
 // Write @p base and then @p suffix into the MAX_PATH_LEN octets of @p out, with the terminator. Give false when the
@@ -400,7 +400,7 @@ static embed_bool route_path(char *out, const char *base, const char *suffix)
 // temporary cell, because on_http() copies each path. The stream and socket paths stay in the context, because a
 // publish names the stream later. A path that does not fit, or a pool with no room, registers no route. Then the
 // dashboard stays not started.
-void protocore_dashboard_begin(uint8_t *work)
+void protocore_dashboard_begin(embed_u8 *work)
 {
     const char *path = DashboardV.begin_args.path;
 
@@ -438,7 +438,7 @@ void protocore_dashboard_begin(uint8_t *work)
 
 // Send the readings of each widget to the subscribers of the stream. The JSON goes into a temporary cell, and the call
 // gives the cell back before it returns. Before begin(), or with a pool that has no room, the call sends nothing.
-void protocore_dashboard_publish(uint8_t *work)
+void protocore_dashboard_publish(embed_u8 *work)
 {
     if (!DASHBOARD_CTX(work)->started)
     {
@@ -453,10 +453,10 @@ void protocore_dashboard_publish(uint8_t *work)
     DashboardV.values_json_args.out = buf;
     DashboardV.values_json_args.cap = PROTOCORE_DASHBOARD_JSON_BUF;
     protocore_dashboard_values_json(work);
-    DashboardV.values_json_args.out = NULL;
+    DashboardV.values_json_args.out = EMBED_NULL;
     if (DashboardV.value > 0)
     {
-        protocore_sse_broadcast(DASHBOARD_CTX(work)->stream_path, buf, NULL, NULL);
+        protocore_sse_broadcast(DASHBOARD_CTX(work)->stream_path, buf, EMBED_NULL, EMBED_NULL);
     }
     protocore_plain_guard()->buf_release(buf, protocore_plain_owner());
 }

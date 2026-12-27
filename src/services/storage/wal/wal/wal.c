@@ -20,7 +20,7 @@ EMBED_BEGIN_DECLS
 // CRC-32 (IEEE 802.3, reflected, poly 0xEDB88320) byte lookup table. A table-driven step is several times
 // faster than the bit-by-bit form on the ESP32-S3, where the WAL write path is CRC-bound (~4.4 MB/s ->
 // table; see docs/FEATURE_PERFORMANCE.md section 4). 1 KiB of rodata.
-static const uint32_t CRC32_TABLE[256] = {
+static const embed_u32 CRC32_TABLE[256] = {
     0x00000000u, 0x77073096u, 0xee0e612cu, 0x990951bau, 0x076dc419u, 0x706af48fu, 0xe963a535u, 0x9e6495a3u, 0x0edb8832u,
     0x79dcb8a4u, 0xe0d5e91eu, 0x97d2d988u, 0x09b64c2bu, 0x7eb17cbdu, 0xe7b82d07u, 0x90bf1d91u, 0x1db71064u, 0x6ab020f2u,
     0xf3b97148u, 0x84be41deu, 0x1adad47du, 0x6ddde4ebu, 0xf4d4b551u, 0x83d385c7u, 0x136c9856u, 0x646ba8c0u, 0xfd62f97au,
@@ -53,7 +53,7 @@ static const uint32_t CRC32_TABLE[256] = {
 };
 
 // CRC-32 core with no init/final xor. Thus it composes across a header + payload in two steps.
-static uint32_t crc32_step(uint32_t crc, const uint8_t *d, embed_word n)
+static embed_u32 crc32_step(embed_u32 crc, const embed_u8 *d, embed_word n)
 {
     for (embed_word i = 0; i < n; i++)
     {
@@ -62,27 +62,28 @@ static uint32_t crc32_step(uint32_t crc, const uint8_t *d, embed_word n)
     return crc;
 }
 
-uint32_t protocore_wal_crc32(const uint8_t *data, embed_word len)
+embed_u32 protocore_wal_crc32(const embed_u8 *data, embed_word len)
 {
     return crc32_step(0xFFFFFFFFu, data, len) ^ 0xFFFFFFFFu;
 }
 
-uint32_t protocore_wal_crc32_init(void)
+embed_u32 protocore_wal_crc32_init(void)
 {
     return 0xFFFFFFFFu;
 }
-uint32_t protocore_wal_crc32_update(uint32_t crc, const uint8_t *d, embed_word n)
+embed_u32 protocore_wal_crc32_update(embed_u32 crc, const embed_u8 *d, embed_word n)
 {
     return crc32_step(crc, d, n);
 }
-uint32_t protocore_wal_crc32_final(uint32_t crc)
+embed_u32 protocore_wal_crc32_final(embed_u32 crc)
 {
     return crc ^ 0xFFFFFFFFu;
 }
 
-embed_word protocore_wal_record_encode(uint8_t *out, embed_word cap, uint64_t seq, const uint8_t *payload, uint32_t len)
+embed_word protocore_wal_record_encode(embed_u8 *out, embed_word cap, embed_u64 seq, const embed_u8 *payload,
+                                       embed_u32 len)
 {
-    if (out == NULL || cap < WAL_RECORD_HEADER || len > cap - WAL_RECORD_HEADER)
+    if (out == EMBED_NULL || cap < WAL_RECORD_HEADER || len > cap - WAL_RECORD_HEADER)
     {
         return 0;
     }
@@ -91,7 +92,7 @@ embed_word protocore_wal_record_encode(uint8_t *out, embed_word cap, uint64_t se
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = out + 4, .val = seq, .width = MMGR_ENDIAN_64);
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = out + 12, .val = len, .width = MMGR_ENDIAN_32);
     // crc over the 16 header bytes (magic+seq+len) then the payload
-    uint32_t crc = crc32_step(0xFFFFFFFFu, out, 16);
+    embed_u32 crc = crc32_step(0xFFFFFFFFu, out, 16);
     crc = crc32_step(crc, payload, len) ^ 0xFFFFFFFFu;
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = out + 16, .val = crc, .width = MMGR_ENDIAN_32);
     if (len)
@@ -103,32 +104,32 @@ embed_word protocore_wal_record_encode(uint8_t *out, embed_word cap, uint64_t se
 
 // Checks the record at off: its magic, its length inside the image, and its CRC. It gives the sequence number and
 // the payload length. False at the durable end of the log: the end, a truncated tail, or a torn or corrupt record.
-static embed_bool record_intact(const uint8_t *img, embed_word len, embed_word off, uint64_t *seq, uint32_t *plen)
+static embed_bool record_intact(const embed_u8 *img, embed_word len, embed_word off, embed_u64 *seq, embed_u32 *plen)
 {
-    const uint8_t *r = img + off;
-    if ((uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r, .width = MMGR_ENDIAN_32) != WAL_MAGIC)
+    const embed_u8 *r = img + off;
+    if ((embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r, .width = MMGR_ENDIAN_32) != WAL_MAGIC)
     {
         return EMBED_FALSE;
     }
     *seq = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r + 4, .width = MMGR_ENDIAN_64);
-    *plen = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r + 12, .width = MMGR_ENDIAN_32);
-    const uint32_t crc_stored =
-        (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r + 16, .width = MMGR_ENDIAN_32);
+    *plen = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r + 12, .width = MMGR_ENDIAN_32);
+    const embed_u32 crc_stored =
+        (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r + 16, .width = MMGR_ENDIAN_32);
     // The caller found the header inside the image. A sum with the length of the record can wrap in 32 bits.
     if (*plen > len - off - (embed_word)WAL_RECORD_HEADER)
     {
         return EMBED_FALSE; // a truncated tail, from a power loss in the middle of a record
     }
-    uint32_t crc = crc32_step(0xFFFFFFFFu, r, 16);
+    embed_u32 crc = crc32_step(0xFFFFFFFFu, r, 16);
     crc = crc32_step(crc, r + WAL_RECORD_HEADER, *plen) ^ 0xFFFFFFFFu;
     return crc == crc_stored;
 }
 
-embed_word protocore_wal_replay(const uint8_t *img, embed_word len, WalRecordCb cb, void *ctx)
+embed_word protocore_wal_replay(const embed_u8 *img, embed_word len, WalRecordCb cb, void *ctx)
 {
     embed_word off = 0;
-    uint64_t seq = 0;
-    uint32_t plen = 0;
+    embed_u64 seq = 0;
+    embed_u32 plen = 0;
     while (off + WAL_RECORD_HEADER <= len && record_intact(img, len, off, &seq, &plen))
     {
         if (cb)

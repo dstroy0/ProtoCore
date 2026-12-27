@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the reset handler's loops (test/core_setup/boot/protocore_boot.h).
@@ -29,17 +29,17 @@ void tearDown(void)
 
 // A region with a guard word on each side. Thus a loop that overruns either end is caught.
 #define REGION_WORDS 8u
-static uint32_t s_src[REGION_WORDS];
-static uint32_t s_dst[REGION_WORDS + 2u];
-static uint32_t s_bss[REGION_WORDS + 2u];
+static embed_u32 s_src[REGION_WORDS];
+static embed_u32 s_dst[REGION_WORDS + 2u];
+static embed_u32 s_bss[REGION_WORDS + 2u];
 
 static void arm_regions(void)
 {
-    for (uint32_t i = 0; i < REGION_WORDS; ++i)
+    for (embed_u32 i = 0; i < REGION_WORDS; ++i)
     {
         s_src[i] = 0x11110000u + i;
     }
-    for (uint32_t i = 0; i < REGION_WORDS + 2u; ++i)
+    for (embed_u32 i = 0; i < REGION_WORDS + 2u; ++i)
     {
         s_dst[i] = GUARD;
         s_bss[i] = 0xDEADBEEFu;
@@ -50,7 +50,7 @@ static void arm_regions(void)
 
 // The regions as a linker script would hand them over: payload starting one word in. Thus index 0 and
 // the last index are the guards.
-static protocore_boot_regions armed(uint32_t data_words, uint32_t bss_words)
+static protocore_boot_regions armed(embed_u32 data_words, embed_u32 bss_words)
 {
     const protocore_boot_regions r = {
         .data_load = s_src,
@@ -58,7 +58,7 @@ static protocore_boot_regions armed(uint32_t data_words, uint32_t bss_words)
         .data_words = data_words,
         .bss = &s_bss[1],
         .bss_words = bss_words,
-        .stack_low = NULL,
+        .stack_low = EMBED_NULL,
         .stack_words = 0,
     };
     return r;
@@ -71,7 +71,7 @@ void test_data_is_copied_word_for_word(void)
     const protocore_boot_regions r = armed(REGION_WORDS, 0);
     protocore_boot_init_memory(&r);
 
-    for (uint32_t i = 0; i < REGION_WORDS; ++i)
+    for (embed_u32 i = 0; i < REGION_WORDS; ++i)
     {
         TEST_ASSERT_EQUAL_HEX32(0x11110000u + i, s_dst[1u + i]);
     }
@@ -86,7 +86,7 @@ void test_bss_is_zeroed_and_nothing_else(void)
     const protocore_boot_regions r = armed(0, REGION_WORDS);
     protocore_boot_init_memory(&r);
 
-    for (uint32_t i = 0; i < REGION_WORDS; ++i)
+    for (embed_u32 i = 0; i < REGION_WORDS; ++i)
     {
         TEST_ASSERT_EQUAL_HEX32(0u, s_bss[1u + i]);
     }
@@ -115,7 +115,7 @@ void test_empty_regions_write_nothing(void)
     const protocore_boot_regions r = armed(0, 0);
     protocore_boot_init_memory(&r);
 
-    for (uint32_t i = 0; i < REGION_WORDS + 2u; ++i)
+    for (embed_u32 i = 0; i < REGION_WORDS + 2u; ++i)
     {
         TEST_ASSERT_EQUAL_HEX32(GUARD, s_dst[i]);
     }
@@ -127,18 +127,18 @@ void test_empty_regions_write_nothing(void)
 void test_null_regions_are_skipped(void)
 {
     arm_regions();
-    protocore_boot_init_memory(NULL);
+    protocore_boot_init_memory(EMBED_NULL);
     TEST_ASSERT_EQUAL_HEX32(GUARD, s_dst[1]);
 
     protocore_boot_regions r = armed(REGION_WORDS, REGION_WORDS);
-    r.data_run = NULL;
+    r.data_run = EMBED_NULL;
     protocore_boot_init_memory(&r);
     TEST_ASSERT_EQUAL_HEX32(0u, s_bss[1]);    // .bss still zeroed
     TEST_ASSERT_EQUAL_HEX32(GUARD, s_dst[1]); // .data skipped
 
     arm_regions();
     r = armed(REGION_WORDS, REGION_WORDS);
-    r.bss = NULL;
+    r.bss = EMBED_NULL;
     protocore_boot_init_memory(&r);
     TEST_ASSERT_EQUAL_HEX32(0x11110000u, s_dst[1]); // .data still copied
     TEST_ASSERT_EQUAL_HEX32(0xDEADBEEFu, s_bss[1]); // .bss skipped
@@ -147,24 +147,24 @@ void test_null_regions_are_skipped(void)
 // The stack. Static. Thus it is not the frame this test runs on and the paint's own ceiling does not
 // land in the middle of it.
 #define STACK_WORDS 64u
-static uint32_t s_stack[STACK_WORDS];
+static embed_u32 s_stack[STACK_WORDS];
 
 // The paint stops at the calling frame. Thus it reports how far it got and every word it claims is
 // painted, with the rest untouched.
 void test_paint_covers_the_region_below_the_frame(void)
 {
-    for (uint32_t i = 0; i < STACK_WORDS; ++i)
+    for (embed_u32 i = 0; i < STACK_WORDS; ++i)
     {
         s_stack[i] = GUARD;
     }
-    const uint32_t painted = protocore_boot_paint_stack(s_stack, STACK_WORDS);
+    const embed_u32 painted = protocore_boot_paint_stack(s_stack, STACK_WORDS);
     TEST_ASSERT_LESS_OR_EQUAL_UINT32(STACK_WORDS, painted);
 
-    for (uint32_t i = 0; i < painted; ++i)
+    for (embed_u32 i = 0; i < painted; ++i)
     {
         TEST_ASSERT_EQUAL_HEX32(PROTOCORE_BOOT_STACK_PAINT, s_stack[i]);
     }
-    for (uint32_t i = painted; i < STACK_WORDS; ++i)
+    for (embed_u32 i = painted; i < STACK_WORDS; ++i)
     {
         TEST_ASSERT_EQUAL_HEX32(GUARD, s_stack[i]);
     }
@@ -174,7 +174,7 @@ void test_paint_covers_the_region_below_the_frame(void)
 // down to. That word is the high-water mark.
 void test_unused_counts_the_paint_from_the_low_end(void)
 {
-    for (uint32_t i = 0; i < STACK_WORDS; ++i)
+    for (embed_u32 i = 0; i < STACK_WORDS; ++i)
     {
         s_stack[i] = PROTOCORE_BOOT_STACK_PAINT;
     }
@@ -191,7 +191,7 @@ void test_unused_counts_the_paint_from_the_low_end(void)
 // under-reports headroom instead of claiming headroom it cannot prove.
 void test_an_unpainted_stack_reports_nothing_free(void)
 {
-    for (uint32_t i = 0; i < STACK_WORDS; ++i)
+    for (embed_u32 i = 0; i < STACK_WORDS; ++i)
     {
         s_stack[i] = 0u;
     }
@@ -202,17 +202,17 @@ void test_an_unpainted_stack_reports_nothing_free(void)
 // count reports back.
 void test_paint_and_measure_agree(void)
 {
-    for (uint32_t i = 0; i < STACK_WORDS; ++i)
+    for (embed_u32 i = 0; i < STACK_WORDS; ++i)
     {
         s_stack[i] = 0u;
     }
-    const uint32_t painted = protocore_boot_paint_stack(s_stack, STACK_WORDS);
+    const embed_u32 painted = protocore_boot_paint_stack(s_stack, STACK_WORDS);
     TEST_ASSERT_EQUAL_UINT32(painted << 2, protocore_boot_stack_unused(s_stack, STACK_WORDS));
 }
 
 // A null stack is not a region to paint or to measure.
 void test_a_null_stack_is_not_a_fault(void)
 {
-    TEST_ASSERT_EQUAL_UINT32(0u, protocore_boot_paint_stack(NULL, STACK_WORDS));
-    TEST_ASSERT_EQUAL_UINT32(0u, protocore_boot_stack_unused(NULL, STACK_WORDS));
+    TEST_ASSERT_EQUAL_UINT32(0u, protocore_boot_paint_stack(EMBED_NULL, STACK_WORDS));
+    TEST_ASSERT_EQUAL_UINT32(0u, protocore_boot_stack_unused(EMBED_NULL, STACK_WORDS));
 }

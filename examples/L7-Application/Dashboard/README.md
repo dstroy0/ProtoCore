@@ -152,7 +152,7 @@ void setup()
     DashboardV.begin_args.widgets = WIDGETS;
     DashboardV.begin_args.count = sizeof(WIDGETS) / sizeof(WIDGETS[0]);
     Dashboard.begin(protocore_dashboard_span());
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()
@@ -160,8 +160,8 @@ void loop()
     handle();
 
     // Push a telemetry frame once a second.
-    static uint32_t last_ms = 0;
-    uint32_t now = millis();
+    static embed_u32 last_ms = 0;
+    embed_u32 now = millis();
     if (now - last_ms >= 1000)
     {
         last_ms = now;

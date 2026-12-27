@@ -67,7 +67,7 @@ typedef struct
     embed_word host_cap; ///< how much room it has
     char *path;          ///< where the origin-form request target goes (RFC 9112 sec 3.2.1)
     embed_word path_cap; ///< how much room it has
-    uint16_t port;       ///< the authority's port; 80 for http, 443 for https when the URI omits it
+    embed_u16 port;      ///< the authority's port; 80 for http, 443 for https when the URI omits it
     embed_bool https;    ///< the scheme is "https". Thus the exchange runs over TLS (RFC 9112 sec 9.7)
 } HttpTargetArgs;
 
@@ -76,7 +76,7 @@ typedef struct
 {
     const char *method;       ///< the method token (RFC 9112 sec 3.1), "GET" or "POST" here
     const char *content_type; ///< the Content-Type field value (RFC 9110 sec 8.3); null takes application/octet-stream
-    const uint8_t *body;      ///< the content the message encloses, or null
+    const embed_u8 *body;     ///< the content the message encloses, or null
     embed_word body_len;      ///< its octet count, sent as Content-Length (RFC 9110 sec 8.6)
     char *out;                ///< where the request message is written
     embed_word cap;           ///< how much room it has
@@ -85,7 +85,7 @@ typedef struct
 /** @brief RFC 9112 sec 2.1: the received message a parse frames. Chunked decoding rewrites it. */
 typedef struct
 {
-    uint8_t *buf;   ///< the octets received, start-line first
+    embed_u8 *buf;  ///< the octets received, start-line first
     embed_word len; ///< how many
 } HttpMessageArgs;
 
@@ -134,11 +134,11 @@ typedef struct
     HttpRequestArgs request; ///< what a request-line and its field lines carry (RFC 9112 sec 3)
     HttpMessageArgs message; ///< the received message a parse frames (RFC 9112 sec 2.1)
     embed_bool ok;
-    int32_t status;
+    embed_i32 status;
     embed_word n;
     embed_word body_off;
     embed_word body_len;
-    const uint8_t *body;
+    const embed_u8 *body;
 } HttpClientVars;
 
 /** @brief The operands and the outcome. */
@@ -147,20 +147,20 @@ extern HttpClientVars HttpClientV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const parse_target_uri)(const uint8_t *work);
-    void (*const build_request)(const uint8_t *work);
-    void (*const parse_response)(const uint8_t *work);
-    void (*const get)(uint8_t *work);
-    void (*const post)(uint8_t *work);
+    void (*const parse_target_uri)(const embed_u8 *work);
+    void (*const build_request)(const embed_u8 *work);
+    void (*const parse_response)(const embed_u8 *work);
+    void (*const get)(embed_u8 *work);
+    void (*const post)(embed_u8 *work);
 } HttpClientNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in HttpClientV, or a region of the borrow at a fixed offset.
-void protocore_http_client_parse_target_uri(const uint8_t *work);
-void protocore_http_client_build_request(const uint8_t *work);
-void protocore_http_client_parse_response(const uint8_t *work);
-void protocore_http_client_get(uint8_t *work);
-void protocore_http_client_post(uint8_t *work);
+void protocore_http_client_parse_target_uri(const embed_u8 *work);
+void protocore_http_client_build_request(const embed_u8 *work);
+void protocore_http_client_parse_response(const embed_u8 *work);
+void protocore_http_client_get(embed_u8 *work);
+void protocore_http_client_post(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `HttpClient.parse_target_uri(work)` resolves to a
@@ -187,7 +187,7 @@ static const HttpClientNs HttpClient __attribute__((unused)) = {
 // no stack, and http_client.c defines this above its own capability gate for that reason. Guarding
 // the declaration while the definition is unconditional hid a symbol that exists. Thus a caller
 // asking a stackless build for its borrow saw no declaration. Only the entries take the capability.
-uint8_t *protocore_http_client_span(void);
+embed_u8 *protocore_http_client_span(void);
 
 EMBED_END_DECLS
 

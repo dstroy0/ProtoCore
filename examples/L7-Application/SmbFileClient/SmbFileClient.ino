@@ -39,7 +39,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 // --- CHANGE ME: your SMB server + credentials (see the README to set up Samba on a Raspberry Pi) ---
 static const char *SMB_HOST = "192.168.1.50"; // the file server's IP address
-static const uint16_t SMB_PORT = 445;         // SMB over Direct TCP
+static const embed_u16 SMB_PORT = 445;         // SMB over Direct TCP
 static const char *SMB_USER = "cnc";
 static const char *SMB_PASS = "secretpassword";
 static const char *SMB_DOMAIN = "";                          // empty for a local Samba account
@@ -50,10 +50,10 @@ static const char *SMB_PATH = "PART001.NC";                  // the file on the 
 struct SmbXport
 {
     int cid;
-    uint32_t deadline;
+    embed_u32 deadline;
 };
 
-static int cl_send(void *ctx, const uint8_t *data, embed_word len)
+static int cl_send(void *ctx, const embed_u8 *data, embed_word len)
 {
     SmbXport *x = (SmbXport *)ctx;
     embed_word sent = 0;
@@ -77,10 +77,10 @@ static int cl_send(void *ctx, const uint8_t *data, embed_word len)
     return (int)len;
 }
 
-static int cl_recv(void *ctx, uint8_t *buf, embed_word cap)
+static int cl_recv(void *ctx, embed_u8 *buf, embed_word cap)
 {
     SmbXport *x = (SmbXport *)ctx;
-    while ((int32_t)(x->deadline - millis()) > 0)
+    while ((embed_i32)(x->deadline - millis()) > 0)
     {
         TcpClientV.cid = x->cid;
         TcpClientV.io.buf = buf;
@@ -127,7 +127,7 @@ void read_program()
     SmbXport x = {cid, 0};
 
     SmbConfig cfg;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .bytes = (sizeof(cfg)), .val = (uint8_t)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .bytes = (sizeof(cfg)), .val = (embed_u8)(0));
     cfg.user = SMB_USER;
     cfg.pass = SMB_PASS;
     cfg.domain = SMB_DOMAIN;
@@ -149,7 +149,7 @@ void read_program()
     }
     Serial.printf("opened %s (%llu bytes)\n", SMB_PATH, (unsigned long long)h.file_size);
 
-    uint8_t buf[1024];
+    embed_u8 buf[1024];
     embed_word got = 0;
     x.deadline = millis() + 8000;
     rc = SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, cl_send, cl_recv, &x);

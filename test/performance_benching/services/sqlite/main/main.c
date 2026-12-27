@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SQLite file-format reader primitives (services/storage/sqlite):
@@ -12,19 +12,19 @@
 
 void dbench_run(void)
 {
-    static const uint8_t vi1[] = {0x7F};                                                 // 1-byte varint (127)
-    static const uint8_t vi2[] = {0x83, 0x5E};                                           // 2-byte varint (0x35E)
-    static const uint8_t vi9[] = {0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0x7F}; // 9-byte varint
+    static const embed_u8 vi1[] = {0x7F};                                                 // 1-byte varint (127)
+    static const embed_u8 vi2[] = {0x83, 0x5E};                                           // 2-byte varint (0x35E)
+    static const embed_u8 vi9[] = {0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0x7F}; // 9-byte varint
 
     for (;;)
     {
         DBENCH_BANNER("sqlite");
-        volatile uint64_t sink = 0;
-        uint64_t v;
+        volatile embed_u64 sink = 0;
+        embed_u64 v;
         DBENCH_OP("protocore_sqlite_varint_decode (1B)", 200000, sink += protocore_sqlite_varint_decode(vi1, 1, &v));
         DBENCH_OP("protocore_sqlite_varint_decode (2B)", 200000, sink += protocore_sqlite_varint_decode(vi2, 2, &v));
         DBENCH_OP("protocore_sqlite_varint_decode (9B)", 200000, sink += protocore_sqlite_varint_decode(vi9, 9, &v));
-        static uint8_t out[9];
+        static embed_u8 out[9];
         DBENCH_OP("protocore_sqlite_varint_encode", 200000,
                   sink += protocore_sqlite_varint_encode(0x123456789ull, out, sizeof(out)));
         DBENCH_OP("protocore_sqlite_serial_type_size", 200000, sink += protocore_sqlite_serial_type_size(6));

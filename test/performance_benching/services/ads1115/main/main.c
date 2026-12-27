@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the ADS1115 ADC codec (server/peripherals/ads1115): building the
@@ -19,13 +19,13 @@
 void dbench_run(void)
 {
     // The bytes of the module, taken once. Every entry below gets them.
-    uint8_t *w = protocore_ads1115_span();
+    embed_u8 *w = protocore_ads1115_span();
 
     for (;;)
     {
         DBENCH_BANNER("ads1115");
-        volatile uint16_t sink16 = 0;
-        volatile int32_t sink32 = 0;
+        volatile embed_u16 sink16 = 0;
+        volatile embed_i32 sink32 = 0;
 
         // The bench sets the arguments outside the timed expression and calls the entry inside it. Thus the time is the
         // time of one call, and not of the work before it.

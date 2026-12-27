@@ -20,10 +20,10 @@ EMBED_BEGIN_DECLS
 /** @brief One channel's flow-control state (RFC 4254 sec 5.2). */
 typedef struct
 {
-    uint32_t local_window; ///< Bytes the peer may still send us before we WINDOW_ADJUST.
-    uint32_t local_max;    ///< The window we advertised, and replenish back up to.
-    uint32_t peer_window;  ///< Bytes we may still send the peer.
-    uint32_t peer_max_pkt; ///< Peer's maximum packet size; caps a single send independently of the window.
+    embed_u32 local_window; ///< Bytes the peer may still send us before we WINDOW_ADJUST.
+    embed_u32 local_max;    ///< The window we advertised, and replenish back up to.
+    embed_u32 peer_window;  ///< Bytes we may still send the peer.
+    embed_u32 peer_max_pkt; ///< Peer's maximum packet size; caps a single send independently of the window.
 } SshFlow;
 
 // ---------------------------------------------------------------------------
@@ -42,12 +42,12 @@ typedef struct
 // related). They sit with the builders below, which are what write them onto the wire.
 
 /** @brief CHANNEL_OPEN_FAILURE. @p reason: 1 admin-prohibited, 2 connect-failed, 3 unknown-type, 4 resource. */
-int32_t protocore_ssh_sig_build_open_failure(uint8_t *out, embed_word cap, uint32_t peer_id, uint32_t reason,
-                                             embed_word *out_len);
+embed_i32 protocore_ssh_sig_build_open_failure(embed_u8 *out, embed_word cap, embed_u32 peer_id, embed_u32 reason,
+                                               embed_word *out_len);
 
 /** @brief CHANNEL_OPEN_CONFIRMATION, with the current window and maximum packet size of this end. */
-int32_t protocore_ssh_sig_build_open_confirm(const SshFlow *f, uint32_t peer_id, uint32_t local_id, uint8_t *out,
-                                             embed_word cap, embed_word *out_len);
+embed_i32 protocore_ssh_sig_build_open_confirm(const SshFlow *f, embed_u32 peer_id, embed_u32 local_id, embed_u8 *out,
+                                               embed_word cap, embed_word *out_len);
 
 /**
  * @brief CHANNEL_DATA with @p len bytes, and count them against the window of the peer.
@@ -55,18 +55,18 @@ int32_t protocore_ssh_sig_build_open_confirm(const SshFlow *f, uint32_t peer_id,
  * Refuses when the send goes past the window or the maximum packet size of the peer. Thus no caller can break the RFC
  * 4254 sec 5.2 limit, because the check and the debit are one step here.
  */
-int32_t protocore_ssh_sig_build_data(SshFlow *f, uint32_t peer_id, const uint8_t *data, embed_word len, uint8_t *out,
-                                     embed_word cap, embed_word *out_len);
+embed_i32 protocore_ssh_sig_build_data(SshFlow *f, embed_u32 peer_id, const embed_u8 *data, embed_word len,
+                                       embed_u8 *out, embed_word cap, embed_word *out_len);
 
 /** @brief CHANNEL_WINDOW_ADJUST that gives @p add more bytes. Credit the window only after the send. */
-int32_t protocore_ssh_sig_build_window_adjust(uint32_t peer_id, uint32_t add, uint8_t *out, embed_word cap,
-                                              embed_word *out_len);
+embed_i32 protocore_ssh_sig_build_window_adjust(embed_u32 peer_id, embed_u32 add, embed_u8 *out, embed_word cap,
+                                                embed_word *out_len);
 
 /** @brief CHANNEL_EOF, as one 5-byte message. */
-int32_t protocore_ssh_sig_build_eof(uint32_t peer_id, uint8_t *out, embed_word cap, embed_word *out_len);
+embed_i32 protocore_ssh_sig_build_eof(embed_u32 peer_id, embed_u8 *out, embed_word cap, embed_word *out_len);
 
 /** @brief CHANNEL_CLOSE, as one 5-byte message. */
-int32_t protocore_ssh_sig_build_close(uint32_t peer_id, uint8_t *out, embed_word cap, embed_word *out_len);
+embed_i32 protocore_ssh_sig_build_close(embed_u32 peer_id, embed_u8 *out, embed_word cap, embed_word *out_len);
 
 // ---------------------------------------------------------------------------
 // RFC 4254 sec 5 - channel multiplex
@@ -100,8 +100,8 @@ typedef struct
     embed_bool opening; ///< True for a tunnel that the peer opens, until its socket connects and the answer goes out.
     SshChanType type;   ///< session, direct-tcpip, or forwarded-tcpip.
     SshChanService service; ///< What a sec 6 request bound over a session channel, if anything.
-    uint32_t local_id;      ///< The channel id of this end (== entry index).
-    uint32_t peer_id;       ///< Client's channel id.
+    embed_u32 local_id;     ///< The channel id of this end (== entry index).
+    embed_u32 peer_id;      ///< Client's channel id.
     SshFlow flow;           ///< RFC 4254 sec 5.2 window pair (owner: ssh_flow_control.*).
     embed_bool eof_sent;    ///< We sent CHANNEL_EOF (RFC 4254 sec 5.3).
     embed_bool relay_eof;   ///< The peer sent CHANNEL_EOF.
@@ -110,14 +110,14 @@ typedef struct
     // again while the CLOSE of the peer is still in flight.
     embed_bool close_sent;     ///< We sent CHANNEL_CLOSE.
     embed_bool close_received; ///< The peer sent CHANNEL_CLOSE.
-    uint32_t failures_due;     ///< Requests that found no room in an exchange. Each one gets a CHANNEL_FAILURE.
+    embed_u32 failures_due;    ///< Requests that found no room in an exchange. Each one gets a CHANNEL_FAILURE.
     // sec 6.2: a terminal allocated for this session, and the dimensions sec 6.7 updates. The
     // dimensions are "only informational". Thus this layer carries them, and does not act on them.
-    embed_bool pty;       ///< The codec accepted a "pty-req" on this channel.
-    uint32_t width_chars; ///< terminal width, characters
-    uint32_t height_rows; ///< terminal height, rows
-    uint32_t width_px;    ///< terminal width, pixels
-    uint32_t height_px;   ///< terminal height, pixels
+    embed_bool pty;        ///< The codec accepted a "pty-req" on this channel.
+    embed_u32 width_chars; ///< terminal width, characters
+    embed_u32 height_rows; ///< terminal height, rows
+    embed_u32 width_px;    ///< terminal width, pixels
+    embed_u32 height_px;   ///< terminal height, pixels
 } SshChannel;
 
 /** @brief Channel pool: PROTOCORE_SSH_MAX_CHANNELS channels per SSH connection (BSS).
@@ -127,7 +127,7 @@ extern SshChannel ssh_chan[MAX_SSH_CONNS][PROTOCORE_SSH_MAX_CHANNELS];
 
 /** @brief Application callback for inbound channel data (raw bytes), tagged with
  *  the channel id it arrived on. */
-typedef void (*SshChannelDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len);
+typedef void (*SshChannelDataCb)(embed_u8 slot, embed_u32 channel, const embed_u8 *data, embed_word len);
 
 /**
  * @brief "direct-tcpip" forward request: a client asks the server to open a TCP connection to @p host : @p port (ssh
@@ -141,17 +141,18 @@ typedef void (*SshChannelDataCb)(uint8_t slot, uint32_t channel, const uint8_t *
  * With no installed callback, the codec refuses all forward requests. Thus the forward is opt-in, and by default the
  * device is not an open forward.
  */
-typedef int (*SshForwardOpenCb)(uint8_t slot, uint32_t channel, const char *host, embed_word host_len, uint16_t port);
+typedef int (*SshForwardOpenCb)(embed_u8 slot, embed_u32 channel, const char *host, embed_word host_len,
+                                embed_u16 port);
 /**
  * @brief One step of an open that answered PROTOCORE_SSH_FORWARD_OPENING and has no socket yet. The name of its host
  * resolves.
  * @return PROTOCORE_SSH_FORWARD_OPENING while the name resolves, and after chan_adopt gave the channel its socket. To
  * refuse, the negative of a reason code, as SshForwardOpenCb does it.
  */
-typedef int (*SshForwardPollCb)(uint8_t slot, uint32_t channel);
+typedef int (*SshForwardPollCb)(embed_u8 slot, embed_u32 channel);
 /** @brief Inbound data on a direct-tcpip channel (the owner writes it to the
  *  forwarded TCP socket). Kept separate from the session data callback. */
-typedef void (*SshForwardDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len);
+typedef void (*SshForwardDataCb)(embed_u8 slot, embed_u32 channel, const embed_u8 *data, embed_word len);
 
 /**
  * @brief "tcpip-forward" remote-forward request (ssh -R). The client asks the server to listen on @p bind_addr : @p
@@ -162,10 +163,10 @@ typedef void (*SshForwardDataCb)(uint8_t slot, uint32_t channel, const uint8_t *
  *         Or < 0 to refuse. With no installed callback, the codec refuses every request. Thus the remote forward is
  *         opt-in, and no listener opens.
  */
-typedef int (*SshRemoteForwardOpenCb)(uint8_t slot, const char *bind_addr, embed_word addr_len, uint16_t bind_port);
+typedef int (*SshRemoteForwardOpenCb)(embed_u8 slot, const char *bind_addr, embed_word addr_len, embed_u16 bind_port);
 /** @brief "cancel-tcpip-forward" request (RFC 4254 §7.1): drop a remote forward.
  * @return 0 if a matching forward stopped, < 0 if none / unsupported. */
-typedef int (*SshRemoteForwardCancelCb)(uint8_t slot, const char *bind_addr, embed_word addr_len, uint16_t bind_port);
+typedef int (*SshRemoteForwardCancelCb)(embed_u8 slot, const char *bind_addr, embed_word addr_len, embed_u16 bind_port);
 
 /**
  * @brief Result of the reply of the client to a server-initiated forwarded-tcpip channel.
@@ -173,14 +174,14 @@ typedef int (*SshRemoteForwardCancelCb)(uint8_t slot, const char *bind_addr, emb
  *        @p ok = true on CHANNEL_OPEN_CONFIRMATION, and the bridge can start. It is false on CHANNEL_OPEN_FAILURE, and
  * the owner then removes the bridge. @p channel is the local id from protocore_ssh_channel_open_forwarded().
  */
-typedef void (*SshForwardConfirmCb)(uint8_t slot, uint32_t channel, embed_bool ok);
+typedef void (*SshForwardConfirmCb)(embed_u8 slot, embed_u32 channel, embed_bool ok);
 
 /** @brief The codec accepted a `subsystem "sftp"` request on @p channel, and the binding starts an SFTP session. */
-typedef void (*SshSftpOpenCb)(uint8_t slot, uint32_t channel);
+typedef void (*SshSftpOpenCb)(embed_u8 slot, embed_u32 channel);
 /** @brief Inbound bytes on an SFTP channel (the raw SSH_FXP_* stream) - kept out of the session data cb. */
-typedef void (*SshSftpDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len);
+typedef void (*SshSftpDataCb)(embed_u8 slot, embed_u32 channel, const embed_u8 *data, embed_word len);
 /** @brief The SSH connection at @p slot closes. The SFTP session closes each file that it holds open. */
-typedef void (*SshSftpCloseCb)(uint8_t slot);
+typedef void (*SshSftpCloseCb)(embed_u8 slot);
 
 #if PROTOCORE_ENABLE_SSH_SFTP
 /** @brief The registered sftp-open callback, or null; fired when sec 6.5 names the subsystem. */
@@ -191,13 +192,13 @@ SshSftpCloseCb protocore_ssh_channel_sftp_close_cb(void);
 
 /** @brief The codec accepted an `exec "scp …"` request on @p channel. @p cmd is @p cmd_len bytes, with no NUL at its
  *        end. */
-typedef void (*SshScpOpenCb)(uint8_t slot, uint32_t channel, const char *cmd, embed_word cmd_len);
+typedef void (*SshScpOpenCb)(embed_u8 slot, embed_u32 channel, const char *cmd, embed_word cmd_len);
 /** @brief Inbound bytes on an SCP channel (the RCP protocol stream). */
-typedef void (*SshScpDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len);
+typedef void (*SshScpDataCb)(embed_u8 slot, embed_u32 channel, const embed_u8 *data, embed_word len);
 /** @brief The SSH connection at @p slot closes. The SCP transfer closes the file that it writes. */
-typedef void (*SshScpCloseCb)(uint8_t slot);
+typedef void (*SshScpCloseCb)(embed_u8 slot);
 /** @brief Each poll of the SSH connection at @p slot. A download sends the part of its file that the window takes. */
-typedef void (*SshScpPollCb)(uint8_t slot);
+typedef void (*SshScpPollCb)(embed_u8 slot);
 
 #if PROTOCORE_ENABLE_SSH_SCP
 /** @brief The registered scp-open callback, or null; fired when sec 6.5 names an scp command. */
@@ -225,20 +226,20 @@ SshScpPollCb protocore_ssh_channel_scp_poll_cb(void);
 typedef struct
 {
     char term[PROTOCORE_SSH_PTY_TERM_MAX]; ///< TERM value, null-terminated, truncated to fit.
-    uint32_t width_chars;                  ///< terminal width, characters
-    uint32_t height_rows;                  ///< terminal height, rows
-    uint32_t width_px;                     ///< terminal width, pixels
-    uint32_t height_px;                    ///< terminal height, pixels
-    const uint8_t *modes;                  ///< encoded terminal modes, which point into the request
-    uint32_t modes_len;                    ///< length of modes
+    embed_u32 width_chars;                 ///< terminal width, characters
+    embed_u32 height_rows;                 ///< terminal height, rows
+    embed_u32 width_px;                    ///< terminal width, pixels
+    embed_u32 height_px;                   ///< terminal height, pixels
+    const embed_u8 *modes;                 ///< encoded terminal modes, which point into the request
+    embed_u32 modes_len;                   ///< length of modes
 } SshPtyRequest;
 
 /** @brief An accepted "pty-req" on channel @p channel. Return false to refuse the terminal. */
-typedef embed_bool (*SshPtyReqCb)(uint8_t i, uint32_t channel, const SshPtyRequest *pty);
+typedef embed_bool (*SshPtyReqCb)(embed_u8 i, embed_u32 channel, const SshPtyRequest *pty);
 
 /** @brief A "window-change" (sec 6.7) on a channel that already has a terminal. */
-typedef void (*SshWindowChangeCb)(uint8_t i, uint32_t channel, uint32_t width_chars, uint32_t height_rows,
-                                  uint32_t width_px, uint32_t height_px);
+typedef void (*SshWindowChangeCb)(embed_u8 i, embed_u32 channel, embed_u32 width_chars, embed_u32 height_rows,
+                                  embed_u32 width_px, embed_u32 height_px);
 
 // ---------------------------------------------------------------------------
 // RFC 4254 sec 6.10 - return the exit status
@@ -281,7 +282,7 @@ typedef void (*SshWindowChangeCb)(uint8_t i, uint32_t channel, uint32_t width_ch
  * @p host has a NUL at its end. With no installed policy, the codec permits every post-authentication forward, and the
  * device is then an open proxy for authenticated users. Install one to limit the reachable host:port set.
  */
-typedef embed_bool (*SshForwardPolicyCb)(const char *host, uint16_t port);
+typedef embed_bool (*SshForwardPolicyCb)(const char *host, embed_u16 port);
 
 /**
  * @brief RFC 4254 sec 7.1: decide if the user of connection @p slot can forward the privileged port @p port (ssh -R).
@@ -289,7 +290,7 @@ typedef embed_bool (*SshForwardPolicyCb)(const char *host, uint16_t port);
  * The port is below 1024. SshAuth.user_of gives the user of the connection. Return true only for a privileged user.
  * With no callback, the server refuses each privileged port.
  */
-typedef embed_bool (*SshPrivilegedPortCb)(uint8_t slot, uint16_t port);
+typedef embed_bool (*SshPrivilegedPortCb)(embed_u8 slot, embed_u16 port);
 
 #if PROTOCORE_SSH_PORT_FORWARD
 /** @brief The installed forward-target policy, or null; the direct-tcpip open asks it before it dials. */
@@ -302,71 +303,71 @@ SshForwardPolicyCb protocore_ssh_channel_forward_policy_cb(void);
 /** @brief RFC 4254 sec 5.2 window: what a flow-control call reads and writes. */
 typedef struct
 {
-    SshFlow *f;            ///< the window a call acts on
-    uint32_t local_window; ///< our initial window
-    uint32_t peer_window;  ///< the peer's
-    uint32_t peer_max_pkt; ///< the largest packet it will take
-    uint32_t n;            ///< bytes a take accounts for
-    uint32_t add;          ///< in: credit to add; out: what a replenish owes
-    uint32_t want;         ///< bytes a send would like to put out
-    embed_word len;        ///< the length a send test measures
+    SshFlow *f;             ///< the window a call acts on
+    embed_u32 local_window; ///< our initial window
+    embed_u32 peer_window;  ///< the peer's
+    embed_u32 peer_max_pkt; ///< the largest packet it will take
+    embed_u32 n;            ///< bytes a take accounts for
+    embed_u32 add;          ///< in: credit to add; out: what a replenish owes
+    embed_u32 want;         ///< bytes a send would like to put out
+    embed_word len;         ///< the length a send test measures
 } SshFlowArgs;
 
 /** @brief RFC 4254 sec 5 channels: what a channel call acts on. */
 typedef struct
 {
-    uint8_t slot;            ///< the SSH connection
-    uint32_t channel;        ///< the channel number on it
-    uint32_t id;             ///< the channel a lookup names
+    embed_u8 slot;           ///< the SSH connection
+    embed_u32 channel;       ///< the channel number on it
+    embed_u32 id;            ///< the channel a lookup names
     SshChanService service;  ///< the service a bind attaches
-    const uint8_t *payload;  ///< the message body
+    const embed_u8 *payload; ///< the message body
     embed_word len;          ///< how many bytes it has
-    const uint8_t *data;     ///< payload bytes a send carries
-    uint32_t taken;          ///< bytes of the data that a service took; the rest waits for the wire
-    uint32_t left;           ///< bytes at the end of a CHANNEL_DATA that a service did not take
-    uint8_t *out;            ///< where the codec writes a reply
+    const embed_u8 *data;    ///< payload bytes a send carries
+    embed_u32 taken;         ///< bytes of the data that a service took; the rest waits for the wire
+    embed_u32 left;          ///< bytes at the end of a CHANNEL_DATA that a service did not take
+    embed_u8 *out;           ///< where the codec writes a reply
     embed_word out_len;      ///< what the codec wrote
     embed_word cap;          ///< how much room it has
-    uint32_t exit_status;    ///< sec 6.10 exit-status
+    embed_u32 exit_status;   ///< sec 6.10 exit-status
     const char *signal_name; ///< sec 6.10 exit-signal
     embed_bool core_dumped;  ///< whether it dumped core
     const char *err_msg;     ///< the message that accompanies it
-    const uint8_t *rtype;    ///< sec 5.4 request type
-    uint32_t rtype_len;      ///< its length
+    const embed_u8 *rtype;   ///< sec 5.4 request type
+    embed_u32 rtype_len;     ///< its length
 } SshChanArgs;
 
 /** @brief RFC 4254 sec 6.2 pty-req and sec 6.7 window-change: what a terminal call parses. */
 typedef struct
 {
-    const uint8_t *p;     ///< the request bytes
-    embed_word len;       ///< how many
-    embed_word off;       ///< where the fields start
-    uint8_t n;            ///< strings a presence check counts
-    const uint8_t *modes; ///< the encoded terminal modes
-    uint32_t modes_len;   ///< their length
-    uint32_t consumed;    ///< what a mode walk consumed
-    SshPtyRequest *req;   ///< where a parse lands
-    uint32_t width_chars; ///< the reported terminal width
-    uint32_t height_rows; ///< its height
-    uint32_t width_px;    ///< the same in pixels
-    uint32_t height_px;   ///<
+    const embed_u8 *p;     ///< the request bytes
+    embed_word len;        ///< how many
+    embed_word off;        ///< where the fields start
+    embed_u8 n;            ///< strings a presence check counts
+    const embed_u8 *modes; ///< the encoded terminal modes
+    embed_u32 modes_len;   ///< their length
+    embed_u32 consumed;    ///< what a mode walk consumed
+    SshPtyRequest *req;    ///< where a parse lands
+    embed_u32 width_chars; ///< the reported terminal width
+    embed_u32 height_rows; ///< its height
+    embed_u32 width_px;    ///< the same in pixels
+    embed_u32 height_px;   ///<
 } SshPtyArgs;
 
 /** @brief RFC 4254 sec 7 TCP/IP forwarding: what a forwarding call names. */
 typedef struct
 {
-    uint8_t slot;          ///< the SSH connection a forward belongs to
+    embed_u8 slot;         ///< the SSH connection a forward belongs to
     const char *conn_addr; ///< the address connected to
-    uint16_t conn_port;    ///< its port
+    embed_u16 conn_port;   ///< its port
     const char *orig_addr; ///< where the connection came from
-    uint16_t orig_port;    ///< its port
-    uint8_t listener_idx;  ///< the listener row a binding lookup names
-    uint8_t out_slot;      ///< the connection of that binding
-    uint16_t bind_port;    ///< the port it bound
+    embed_u16 orig_port;   ///< its port
+    embed_u8 listener_idx; ///< the listener row a binding lookup names
+    embed_u8 out_slot;     ///< the connection of that binding
+    embed_u16 bind_port;   ///< the port it bound
     const char *bind_addr; ///< the address it bound
-    uint8_t conn_slot;     ///< the accepted socket of a remote-forward bridge
-    uint32_t channel;      ///< the forwarded-tcpip channel of that bridge
-    uint32_t window;       ///< the window that a forwarded-tcpip open offers, or 0 for SSH_CHAN_WINDOW
+    embed_u8 conn_slot;    ///< the accepted socket of a remote-forward bridge
+    embed_u32 channel;     ///< the forwarded-tcpip channel of that bridge
+    embed_u32 window;      ///< the window that a forwarded-tcpip open offers, or 0 for SSH_CHAN_WINDOW
 } SshFwdArgs;
 
 /**
@@ -393,7 +394,7 @@ typedef struct
  * @var SshConnectionVars::u32
  *                                   a call's 32-bit outcome
  * @var SshConnectionVars::found
- *                                   the channel a lookup reports, or NULL
+ *                                   the channel a lookup reports, or EMBED_NULL
  */
 typedef struct
 {
@@ -401,10 +402,10 @@ typedef struct
     SshChanArgs chan;
     SshPtyArgs pty;
     SshFwdArgs fwd;
-    uint8_t msg_type;
+    embed_u8 msg_type;
     embed_bool ok;
     int i32;
-    uint32_t u32;
+    embed_u32 u32;
     SshChannel *found;
     // The application handlers that this layer calls back into, by RFC 4254 section. These are sec 5.2 window,
     // sec 5 channels, sec 6.2 / 6.7 terminal, and sec 7 forward. Each setter installs its handler, and reads it back.
@@ -435,73 +436,73 @@ extern SshConnectionVars SshConnectionV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const flow_init)(const uint8_t *work);
-    void (*const flow_recv_take)(const uint8_t *work);
-    void (*const flow_replenish_due)(const uint8_t *work);
-    void (*const flow_local_credit)(const uint8_t *work);
-    void (*const flow_send_allows)(const uint8_t *work);
-    void (*const flow_send_cap)(const uint8_t *work);
-    void (*const flow_send_take)(const uint8_t *work);
-    void (*const flow_peer_add)(const uint8_t *work);
-    void (*const channel_init)(const uint8_t *work);
-    void (*const chan_alloc)(const uint8_t *work);
-    void (*const chan_by_id)(const uint8_t *work);
-    void (*const channel_bind_service)(const uint8_t *work);
-    void (*const channel_handle_open)(const uint8_t *work);
-    void (*const channel_handle_open_confirm)(const uint8_t *work);
-    void (*const channel_handle_open_failure)(const uint8_t *work);
-    void (*const channel_handle_request)(const uint8_t *work);
-    void (*const channel_handle_data)(const uint8_t *work);
-    void (*const channel_handle_extended_data)(const uint8_t *work);
-    void (*const channel_handle_window_adjust)(const uint8_t *work);
-    void (*const channel_handle_eof)(const uint8_t *work);
-    void (*const channel_handle_close)(const uint8_t *work);
-    void (*const channel_build_data)(const uint8_t *work);
-    void (*const channel_build_eof)(const uint8_t *work);
-    void (*const channel_build_close)(const uint8_t *work);
-    void (*const channel_send_data)(const uint8_t *work);
-    void (*const channel_send_eof)(const uint8_t *work);
-    void (*const channel_send_close)(const uint8_t *work);
-    void (*const channel_send_exit_status)(const uint8_t *work);
-    void (*const channel_send_exit_signal)(const uint8_t *work);
-    void (*const channel_open_forwarded)(const uint8_t *work);
-    void (*const channel_send_open_forwarded)(const uint8_t *work);
-    void (*const channel_pty)(const uint8_t *work);
-    void (*const req_strings_present)(const uint8_t *work);
-    void (*const pty_req_fields_present)(const uint8_t *work);
-    void (*const pty_modes_valid)(const uint8_t *work);
-    void (*const pty_req_parse)(const uint8_t *work);
-    void (*const window_change_parse)(const uint8_t *work);
-    void (*const forward_begin)(const uint8_t *work);
-    void (*const forward_pump)(const uint8_t *work);
-    void (*const resume)(const uint8_t *work);
-    void (*const forward_binding)(const uint8_t *work);
-    void (*const forward_reset)(const uint8_t *work);
-    void (*const rfwd_bridge_open)(const uint8_t *work);
-    void (*const rfwd_bridge_data)(const uint8_t *work);
-    void (*const rfwd_bridge_close)(const uint8_t *work);
-    void (*const rfwd_bridge_poll)(const uint8_t *work);
-    void (*const global_request_handle)(const uint8_t *work);
-    void (*const dispatch)(const uint8_t *work);
-    void (*const set_data_cb)(const uint8_t *work);
-    void (*const set_pty_req_cb)(const uint8_t *work);
-    void (*const set_window_change_cb)(const uint8_t *work);
-    void (*const set_forward_open_cb)(const uint8_t *work);
-    void (*const set_forwarded_open_cb)(const uint8_t *work);
-    void (*const set_forward_poll_cb)(const uint8_t *work);
-    void (*const set_forward_data_cb)(const uint8_t *work);
-    void (*const set_forward_confirm_cb)(const uint8_t *work);
-    void (*const set_forward_policy_cb)(const uint8_t *work);
-    void (*const set_privileged_port_cb)(const uint8_t *work);
-    void (*const set_rforward_open_cb)(const uint8_t *work);
-    void (*const set_rforward_cancel_cb)(const uint8_t *work);
-    void (*const set_sftp_open_cb)(const uint8_t *work);
-    void (*const set_sftp_data_cb)(const uint8_t *work);
-    void (*const set_sftp_close_cb)(const uint8_t *work);
-    void (*const set_scp_open_cb)(const uint8_t *work);
-    void (*const set_scp_data_cb)(const uint8_t *work);
-    void (*const set_scp_close_cb)(const uint8_t *work);
-    void (*const set_scp_poll_cb)(const uint8_t *work);
+    void (*const flow_init)(const embed_u8 *work);
+    void (*const flow_recv_take)(const embed_u8 *work);
+    void (*const flow_replenish_due)(const embed_u8 *work);
+    void (*const flow_local_credit)(const embed_u8 *work);
+    void (*const flow_send_allows)(const embed_u8 *work);
+    void (*const flow_send_cap)(const embed_u8 *work);
+    void (*const flow_send_take)(const embed_u8 *work);
+    void (*const flow_peer_add)(const embed_u8 *work);
+    void (*const channel_init)(const embed_u8 *work);
+    void (*const chan_alloc)(const embed_u8 *work);
+    void (*const chan_by_id)(const embed_u8 *work);
+    void (*const channel_bind_service)(const embed_u8 *work);
+    void (*const channel_handle_open)(const embed_u8 *work);
+    void (*const channel_handle_open_confirm)(const embed_u8 *work);
+    void (*const channel_handle_open_failure)(const embed_u8 *work);
+    void (*const channel_handle_request)(const embed_u8 *work);
+    void (*const channel_handle_data)(const embed_u8 *work);
+    void (*const channel_handle_extended_data)(const embed_u8 *work);
+    void (*const channel_handle_window_adjust)(const embed_u8 *work);
+    void (*const channel_handle_eof)(const embed_u8 *work);
+    void (*const channel_handle_close)(const embed_u8 *work);
+    void (*const channel_build_data)(const embed_u8 *work);
+    void (*const channel_build_eof)(const embed_u8 *work);
+    void (*const channel_build_close)(const embed_u8 *work);
+    void (*const channel_send_data)(const embed_u8 *work);
+    void (*const channel_send_eof)(const embed_u8 *work);
+    void (*const channel_send_close)(const embed_u8 *work);
+    void (*const channel_send_exit_status)(const embed_u8 *work);
+    void (*const channel_send_exit_signal)(const embed_u8 *work);
+    void (*const channel_open_forwarded)(const embed_u8 *work);
+    void (*const channel_send_open_forwarded)(const embed_u8 *work);
+    void (*const channel_pty)(const embed_u8 *work);
+    void (*const req_strings_present)(const embed_u8 *work);
+    void (*const pty_req_fields_present)(const embed_u8 *work);
+    void (*const pty_modes_valid)(const embed_u8 *work);
+    void (*const pty_req_parse)(const embed_u8 *work);
+    void (*const window_change_parse)(const embed_u8 *work);
+    void (*const forward_begin)(const embed_u8 *work);
+    void (*const forward_pump)(const embed_u8 *work);
+    void (*const resume)(const embed_u8 *work);
+    void (*const forward_binding)(const embed_u8 *work);
+    void (*const forward_reset)(const embed_u8 *work);
+    void (*const rfwd_bridge_open)(const embed_u8 *work);
+    void (*const rfwd_bridge_data)(const embed_u8 *work);
+    void (*const rfwd_bridge_close)(const embed_u8 *work);
+    void (*const rfwd_bridge_poll)(const embed_u8 *work);
+    void (*const global_request_handle)(const embed_u8 *work);
+    void (*const dispatch)(const embed_u8 *work);
+    void (*const set_data_cb)(const embed_u8 *work);
+    void (*const set_pty_req_cb)(const embed_u8 *work);
+    void (*const set_window_change_cb)(const embed_u8 *work);
+    void (*const set_forward_open_cb)(const embed_u8 *work);
+    void (*const set_forwarded_open_cb)(const embed_u8 *work);
+    void (*const set_forward_poll_cb)(const embed_u8 *work);
+    void (*const set_forward_data_cb)(const embed_u8 *work);
+    void (*const set_forward_confirm_cb)(const embed_u8 *work);
+    void (*const set_forward_policy_cb)(const embed_u8 *work);
+    void (*const set_privileged_port_cb)(const embed_u8 *work);
+    void (*const set_rforward_open_cb)(const embed_u8 *work);
+    void (*const set_rforward_cancel_cb)(const embed_u8 *work);
+    void (*const set_sftp_open_cb)(const embed_u8 *work);
+    void (*const set_sftp_data_cb)(const embed_u8 *work);
+    void (*const set_sftp_close_cb)(const embed_u8 *work);
+    void (*const set_scp_open_cb)(const embed_u8 *work);
+    void (*const set_scp_data_cb)(const embed_u8 *work);
+    void (*const set_scp_close_cb)(const embed_u8 *work);
+    void (*const set_scp_poll_cb)(const embed_u8 *work);
 } SshConnectionNs;
 
 // What the table binds. The .c defines each one time, and each takes one parameter. All else that an entry needs is an
@@ -513,14 +514,14 @@ typedef struct
  * sizes. The value of the refill must be the value that this end told the peer. A pass of it here keeps the two the
  * same.
  */
-void protocore_ssh_connection_flow_init(const uint8_t *work);
+void protocore_ssh_connection_flow_init(const embed_u8 *work);
 /**
  * @brief Account @p n inbound bytes against our window.
  *
  * @post SshConnectionV.ok: false if @p n is more than this end advertised. The peer then overran the window
  *       (RFC 4254 sec 5.2), and the caller must fail the channel. On failure, the window does not change.
  */
-void protocore_ssh_connection_flow_recv_take(const uint8_t *work);
+void protocore_ssh_connection_flow_recv_take(const embed_u8 *work);
 /**
  * @brief Decide whether a WINDOW_ADJUST is due, and for how much. Does not mutate.
  *
@@ -533,11 +534,11 @@ void protocore_ssh_connection_flow_recv_take(const uint8_t *work);
  *
  * @post SshConnectionV.ok: true if a WINDOW_ADJUST is due; @p *add receives the delta to advertise.
  */
-void protocore_ssh_connection_flow_replenish_due(const uint8_t *work);
+void protocore_ssh_connection_flow_replenish_due(const embed_u8 *work);
 /** @brief Credit the window of this end by @p add, after the send of that WINDOW_ADJUST. */
-void protocore_ssh_connection_flow_local_credit(const uint8_t *work);
+void protocore_ssh_connection_flow_local_credit(const embed_u8 *work);
 /** @brief True if @p len bytes fit both the rest of the window of the peer, and its maximum packet size. */
-void protocore_ssh_connection_flow_send_allows(const uint8_t *work);
+void protocore_ssh_connection_flow_send_allows(const embed_u8 *work);
 /**
  * @brief Clamp a would-be send to what the peer currently permits.
  *
@@ -547,25 +548,25 @@ void protocore_ssh_connection_flow_send_allows(const uint8_t *work);
  *
  * @post SshConnectionV.u32: min(@p want, peer window, peer maximum packet size).
  */
-void protocore_ssh_connection_flow_send_cap(const uint8_t *work);
+void protocore_ssh_connection_flow_send_cap(const embed_u8 *work);
 /** @brief Account @p n outbound bytes against the peer's window (call only after send_allows()). */
-void protocore_ssh_connection_flow_send_take(const uint8_t *work);
+void protocore_ssh_connection_flow_send_take(const embed_u8 *work);
 /**
  * @brief Credit the peer's window from an inbound WINDOW_ADJUST.
  *
- * Saturates at UINT32_MAX, and does not wrap. A peer that advertises a total past 2^32 is out of spec. A wrap gives a
+ * Saturates at 0xFFFFFFFFu, and does not wrap. A peer that advertises a total past 2^32 is out of spec. A wrap gives a
  * tiny window, and stalls the transfer.
  */
-void protocore_ssh_connection_flow_peer_add(const uint8_t *work);
+void protocore_ssh_connection_flow_peer_add(const embed_u8 *work);
 /** @brief Reset the channel state of connection @p i. */
-void protocore_ssh_connection_channel_init(const uint8_t *work);
+void protocore_ssh_connection_channel_init(const embed_u8 *work);
 /**
  * @brief First free channel entry on connection @p i, or -1 if the pool is full. A pending channel, open but with no
  *        confirmation, is in use, as an open one is.
  */
-void protocore_ssh_connection_chan_alloc(const uint8_t *work);
+void protocore_ssh_connection_chan_alloc(const embed_u8 *work);
 /** @brief The open channel @p id on connection @p i, or null. Local id == entry index. */
-void protocore_ssh_connection_chan_by_id(const uint8_t *work);
+void protocore_ssh_connection_chan_by_id(const embed_u8 *work);
 /**
  * @brief Bind a sec 6.5 file-transfer service to an open channel.
  *
@@ -575,14 +576,14 @@ void protocore_ssh_connection_chan_by_id(const uint8_t *work);
  *
  * @post SshConnectionV.i32: 0 on success, -1 when the channel is not open, or the codec does not know it.
  */
-void protocore_ssh_connection_channel_bind_service(const uint8_t *work);
+void protocore_ssh_connection_channel_bind_service(const embed_u8 *work);
 /**
  * @brief Handle SSH_MSG_CHANNEL_OPEN and emit CHANNEL_OPEN_CONFIRMATION.
  *
  * Accepts a "session" channel; any other type yields CHANNEL_OPEN_FAILURE.
  * @post SshConnectionV.i32: 0 if there is a response, -1 if malformed.
  */
-void protocore_ssh_connection_channel_handle_open(const uint8_t *work);
+void protocore_ssh_connection_channel_handle_open(const embed_u8 *work);
 /**
  * @brief Handle SSH_MSG_CHANNEL_OPEN_CONFIRMATION for a channel we opened (ssh -R).
  *
@@ -590,14 +591,14 @@ void protocore_ssh_connection_channel_handle_open(const uint8_t *work);
  * window / max-packet, and marks it open. Fires the confirm callback (@p ok = true).
  * @post SshConnectionV.i32: 0 on success, -1 if malformed or no matching pending channel.
  */
-void protocore_ssh_connection_channel_handle_open_confirm(const uint8_t *work);
+void protocore_ssh_connection_channel_handle_open_confirm(const embed_u8 *work);
 /**
  * @brief Handle SSH_MSG_CHANNEL_OPEN_FAILURE for a channel we opened (ssh -R).
  *
  * Frees the pending channel and fires the confirm callback (@p ok = false).
  * @post SshConnectionV.i32: 0 on success, -1 if malformed or no matching pending channel.
  */
-void protocore_ssh_connection_channel_handle_open_failure(const uint8_t *work);
+void protocore_ssh_connection_channel_handle_open_failure(const embed_u8 *work);
 /**
  * @brief Handle SSH_MSG_CHANNEL_REQUEST.
  *
@@ -610,13 +611,13 @@ void protocore_ssh_connection_channel_handle_open_failure(const uint8_t *work);
  * *@p out_len is 0.
  * @post SshConnectionV.i32: 0 on success, -1 if malformed.
  */
-void protocore_ssh_connection_channel_handle_request(const uint8_t *work);
+void protocore_ssh_connection_channel_handle_request(const embed_u8 *work);
 /**
  * @brief Handle SSH_MSG_CHANNEL_DATA: bounds-check, update the window, and call the data callback. If the local window
  *        has no space left, the codec writes a CHANNEL_WINDOW_ADJUST to @p out (*@p out_len > 0).
  * @post SshConnectionV.i32: 0 on success, -1 if malformed or channel not open.
  */
-void protocore_ssh_connection_channel_handle_data(const uint8_t *work);
+void protocore_ssh_connection_channel_handle_data(const embed_u8 *work);
 /**
  * @brief Handle SSH_MSG_CHANNEL_EXTENDED_DATA (RFC 4254 §5.2): bounds-check, update the window, and discard the
  *        payload. The data_type_code selects a stream that this end does not show. Thus the codec counts the bytes, and
@@ -624,67 +625,67 @@ void protocore_ssh_connection_channel_handle_data(const uint8_t *work);
  *        out_len > 0).
  * @post SshConnectionV.i32: 0 on success, -1 if malformed or channel not open.
  */
-void protocore_ssh_connection_channel_handle_extended_data(const uint8_t *work);
+void protocore_ssh_connection_channel_handle_extended_data(const embed_u8 *work);
 /**
  * @brief Handle SSH_MSG_CHANNEL_WINDOW_ADJUST (grows the peer window).
  * @post SshConnectionV.i32: 0 on success, -1 if malformed.
  */
-void protocore_ssh_connection_channel_handle_window_adjust(const uint8_t *work);
+void protocore_ssh_connection_channel_handle_window_adjust(const embed_u8 *work);
 /**
  * @brief Handle an inbound SSH_MSG_CHANNEL_EOF: mark that the peer sends no more on the recipient channel. Sends
  *        nothing, and leaves the channel open. Thus the other direction continues to carry data (RFC 4254 sec 5.3).
  * @post SshConnectionV.i32: 0 on success, -1 if malformed or the channel is unknown.
  */
-void protocore_ssh_connection_channel_handle_eof(const uint8_t *work);
+void protocore_ssh_connection_channel_handle_eof(const embed_u8 *work);
 /**
  * @brief Handle an inbound SSH_MSG_CHANNEL_CLOSE: route to the recipient channel,
  *        reply with EOF + CLOSE, and mark it closed.
  * @post SshConnectionV.i32: 0 if there is a response, -1 if malformed, or the codec does not know the channel.
  */
-void protocore_ssh_connection_channel_handle_close(const uint8_t *work);
+void protocore_ssh_connection_channel_handle_close(const embed_u8 *work);
 /**
  * @brief Build an SSH_MSG_CHANNEL_DATA message with @p data, to the client on channel @p channel (a local channel id
  *        from an earlier open).
  * @post SshConnectionV.i32: 0 on success. -1 if the channel is not open or not known, or if the peer
  *         window or @p out is too small.
  */
-void protocore_ssh_connection_channel_build_data(const uint8_t *work);
+void protocore_ssh_connection_channel_build_data(const embed_u8 *work);
 /**
  * @brief Build SSH_MSG_CHANNEL_EOF for channel @p channel and latch that we sent it.
  *        The channel stays open (RFC 4254 sec 5.3).
  * @post SshConnectionV.i32: 0 on success, -1 if the channel is not open or not known to the codec, or @p out is too
  *       small.
  */
-void protocore_ssh_connection_channel_build_eof(const uint8_t *work);
+void protocore_ssh_connection_channel_build_eof(const embed_u8 *work);
 /**
  * @brief Build SSH_MSG_CHANNEL_CLOSE for channel @p channel and mark it closed.
  * @post SshConnectionV.i32: 0 on success, -1 if the channel is not open or not known to the codec, or @p out is too
  *       small.
  */
-void protocore_ssh_connection_channel_build_close(const uint8_t *work);
+void protocore_ssh_connection_channel_build_close(const embed_u8 *work);
 /**
  * @brief Build SSH_MSG_CHANNEL_DATA for @p channel, and put it on the stream of the connection (sec 5.2).
  * @post SshConnectionV.i32: the bytes accepted from @p data, -1 when the stream is not there or the build failed.
  */
-void protocore_ssh_connection_channel_send_data(const uint8_t *work);
+void protocore_ssh_connection_channel_send_data(const embed_u8 *work);
 /**
  * @brief Build SSH_MSG_CHANNEL_EOF for @p channel, and put it on the stream of the connection (sec 5.3).
  * @post SshConnectionV.i32: 0 on success, -1 otherwise.
  */
-void protocore_ssh_connection_channel_send_eof(const uint8_t *work);
+void protocore_ssh_connection_channel_send_eof(const embed_u8 *work);
 /**
  * @brief Build SSH_MSG_CHANNEL_CLOSE for @p channel, and put it on the stream of the connection (sec 5.3).
  * @post SshConnectionV.i32: 0 on success, -1 otherwise.
  */
-void protocore_ssh_connection_channel_send_close(const uint8_t *work);
-void protocore_ssh_connection_channel_send_exit_status(const uint8_t *work);
+void protocore_ssh_connection_channel_send_close(const embed_u8 *work);
+void protocore_ssh_connection_channel_send_exit_status(const embed_u8 *work);
 /**
  * @brief Send "exit-signal" for a command killed by a signal (RFC 4254 sec 6.10).
  *
  * @post SshConnectionV.i32: 0 on success, -1 when the channel is not open, the stream is not there, or the names do not
  *       fit.
  */
-void protocore_ssh_connection_channel_send_exit_signal(const uint8_t *work);
+void protocore_ssh_connection_channel_send_exit_signal(const embed_u8 *work);
 /**
  * @brief Open a server-initiated "forwarded-tcpip" channel (RFC 4254 §7.2, ssh -R).
  *
@@ -696,18 +697,18 @@ void protocore_ssh_connection_channel_send_exit_signal(const uint8_t *work);
  *         small). On success the caller emits @p out and, on the eventual confirm,
  *         bridges bytes on the returned channel.
  */
-void protocore_ssh_connection_channel_open_forwarded(const uint8_t *work);
+void protocore_ssh_connection_channel_open_forwarded(const embed_u8 *work);
 /**
  * @brief Open a "forwarded-tcpip" channel to the peer, and put it on the stream of the connection (sec 7.2).
  * @post SshConnectionV.i32: the local channel number on success, -1 when the pool is full, or the stream is not there.
  */
-void protocore_ssh_connection_channel_send_open_forwarded(const uint8_t *work);
+void protocore_ssh_connection_channel_send_open_forwarded(const embed_u8 *work);
 /** @brief The terminal dimensions channel @p channel carries, or false when it has no pty. */
-void protocore_ssh_connection_channel_pty(const uint8_t *work);
+void protocore_ssh_connection_channel_pty(const embed_u8 *work);
 /** @brief Read @p n consecutive strings from @p off: true when every one is present and whole. */
-void protocore_ssh_connection_req_strings_present(const uint8_t *work);
+void protocore_ssh_connection_req_strings_present(const embed_u8 *work);
 /** @brief RFC 4254 sec 6.2: string TERM, four uint32 dimensions, string encoded terminal modes. */
-void protocore_ssh_connection_pty_req_fields_present(const uint8_t *work);
+void protocore_ssh_connection_pty_req_fields_present(const embed_u8 *work);
 /**
  * @brief Walk an encoded terminal-mode stream (RFC 4254 sec 8) and report whether it is well formed.
  *
@@ -716,29 +717,29 @@ void protocore_ssh_connection_pty_req_fields_present(const uint8_t *work);
  * codec accepts a stream that stops before its terminator, for the modes that it did carry. An empty stream is well
  * formed, and sets no modes.
  */
-void protocore_ssh_connection_pty_modes_valid(const uint8_t *work);
+void protocore_ssh_connection_pty_modes_valid(const embed_u8 *work);
 /**
  * @brief Parse a "pty-req" body (sec 6.2), from @p off.
  * @post SshConnectionV.ok: true when every field is present and whole and the mode stream parses.
  */
-void protocore_ssh_connection_pty_req_parse(const uint8_t *work);
+void protocore_ssh_connection_pty_req_parse(const embed_u8 *work);
 /**
  * @brief Parse a "window-change" body (sec 6.7): four uint32 dimensions, no reply.
  * @post SshConnectionV.ok: true when all four are present.
  */
-void protocore_ssh_connection_window_change_parse(const uint8_t *work);
+void protocore_ssh_connection_window_change_parse(const embed_u8 *work);
 /**
  * @brief Enable direct-tcpip forwarding: install the channel forward callbacks.
  *
  * Call one time after protocore_ssh_conn_setup(). Until then, or if PROTOCORE_SSH_PORT_FORWARD is 0, the channel codec
  * refuses every direct-tcpip open. Thus the device is not an open forward.
  */
-void protocore_ssh_connection_forward_begin(const uint8_t *work);
+void protocore_ssh_connection_forward_begin(const embed_u8 *work);
 /**
  * @brief Pump every forward on SSH connection @p ssh_slot. Move buffered target bytes to the client, within the peer
  *        window of the channel. Propagate a close from each side. The SSH connection poll calls it on each loop.
  */
-void protocore_ssh_connection_forward_pump(const uint8_t *work);
+void protocore_ssh_connection_forward_pump(const embed_u8 *work);
 /**
  * @brief Do the work of one SSH connection that waited for the end of a key exchange (RFC 4253 sec 7.1).
  *
@@ -747,31 +748,31 @@ void protocore_ssh_connection_forward_pump(const uint8_t *work);
  *
  * @post SshConnectionV.i32: 0, or -1 when one of these messages ends the connection.
  */
-void protocore_ssh_connection_resume(const uint8_t *work);
+void protocore_ssh_connection_resume(const embed_u8 *work);
 /**
  * @brief RFC 4254 sec 7.2: the sec 7.1 binding that owns @p listener_idx.
  *
  * For a connection on a forwarded listener, the codec sends a "forwarded-tcpip" CHANNEL_OPEN. It carries the connected
  * address and port, which are the ones that the binding requested. False when no active binding owns the listener.
  */
-void protocore_ssh_connection_forward_binding(const uint8_t *work);
+void protocore_ssh_connection_forward_binding(const embed_u8 *work);
 /** @brief Tear down all forwards on @p ssh_slot (its SSH connection is closing). */
-void protocore_ssh_connection_forward_reset(const uint8_t *work);
+void protocore_ssh_connection_forward_reset(const embed_u8 *work);
 /**
  * @brief RFC 4254 sec 7.2: bridge the accepted socket `fwd.conn_slot` to the forwarded-tcpip channel `fwd.channel` of
  *        the SSH connection `fwd.slot`. No octet moves until the client confirms the channel.
  * @post ok: false where the bridge table is full.
  */
-void protocore_ssh_connection_rfwd_bridge_open(const uint8_t *work);
+void protocore_ssh_connection_rfwd_bridge_open(const embed_u8 *work);
 /** @brief Octets arrived on the accepted socket fwd.conn_slot. A confirmed bridge moves them to the client. */
-void protocore_ssh_connection_rfwd_bridge_data(const uint8_t *work);
+void protocore_ssh_connection_rfwd_bridge_data(const embed_u8 *work);
 /** @brief The accepted socket fwd.conn_slot closed. Its channel gets EOF and CLOSE (RFC 4254 sec 5.3). */
-void protocore_ssh_connection_rfwd_bridge_close(const uint8_t *work);
+void protocore_ssh_connection_rfwd_bridge_close(const embed_u8 *work);
 /**
  * @brief Each poll of the accepted socket fwd.conn_slot. A confirmed bridge whose channel the client closed closes the
  *        socket. Otherwise it moves the octets that the peer window kept back.
  */
-void protocore_ssh_connection_rfwd_bridge_poll(const uint8_t *work);
+void protocore_ssh_connection_rfwd_bridge_poll(const embed_u8 *work);
 /**
  * @brief Handle SSH_MSG_GLOBAL_REQUEST (RFC 4254 §4).
  *
@@ -786,17 +787,17 @@ void protocore_ssh_connection_rfwd_bridge_poll(const uint8_t *work);
  * @post SshConnectionV.i32: 0 on success, -1 if the message is malformed. On success, a reply is in @p out
  *         with *@p out_len bytes, or *@p out_len is 0 when no reply is due.
  */
-void protocore_ssh_connection_global_request_handle(const uint8_t *work);
+void protocore_ssh_connection_global_request_handle(const embed_u8 *work);
 /** @brief Dispatch messages 80 to 127 (RFC 4254). */
-void protocore_ssh_connection_dispatch(const uint8_t *work);
+void protocore_ssh_connection_dispatch(const embed_u8 *work);
 /** @brief Install the inbound-data callback (session channels). */
-void protocore_ssh_connection_set_data_cb(const uint8_t *work);
+void protocore_ssh_connection_set_data_cb(const embed_u8 *work);
 /** @brief Install the sec 6.2 handler. Without one, the codec refuses a "pty-req", because no terminal exists. */
-void protocore_ssh_connection_set_pty_req_cb(const uint8_t *work);
+void protocore_ssh_connection_set_pty_req_cb(const embed_u8 *work);
 /** @brief Install the sec 6.7 handler. */
-void protocore_ssh_connection_set_window_change_cb(const uint8_t *work);
+void protocore_ssh_connection_set_window_change_cb(const embed_u8 *work);
 /** @brief Install the direct-tcpip forward open-policy callback (opt-in). */
-void protocore_ssh_connection_set_forward_open_cb(const uint8_t *work);
+void protocore_ssh_connection_set_forward_open_cb(const embed_u8 *work);
 /**
  * @brief Install the forwarded-tcpip open of the end that asked for a remote forward (RFC 4254 sec 7.2).
  *
@@ -804,28 +805,29 @@ void protocore_ssh_connection_set_forward_open_cb(const uint8_t *work);
  * Else it binds a connection to the channel, and the bytes of the channel then take the direct-tcpip bridge. Without a
  * hook, or without PROTOCORE_SSH_PORT_FORWARD, the codec refuses each forwarded-tcpip open.
  */
-void protocore_ssh_connection_set_forwarded_open_cb(const uint8_t *work);
+void protocore_ssh_connection_set_forwarded_open_cb(const embed_u8 *work);
 
-/** @brief Install the step of an open that waits for its host: SshConnectionV.forward_poll_cb, or NULL. */
-void protocore_ssh_connection_set_forward_poll_cb(const uint8_t *work);
+/** @brief Install the step of an open that waits for its host: SshConnectionV.forward_poll_cb, or EMBED_NULL. */
+void protocore_ssh_connection_set_forward_poll_cb(const embed_u8 *work);
 /** @brief Install the direct-tcpip forward inbound-data callback. */
-void protocore_ssh_connection_set_forward_data_cb(const uint8_t *work);
+void protocore_ssh_connection_set_forward_data_cb(const embed_u8 *work);
 /** @brief Install the forwarded-tcpip open-confirmation callback (opt-in, ssh -R). */
-void protocore_ssh_connection_set_forward_confirm_cb(const uint8_t *work);
-void protocore_ssh_connection_set_forward_policy_cb(const uint8_t *work);
-/** @brief Install the rule for privileged ports: SshConnectionV.privileged_port_cb, or NULL to refuse each one. */
-void protocore_ssh_connection_set_privileged_port_cb(const uint8_t *work);
+void protocore_ssh_connection_set_forward_confirm_cb(const embed_u8 *work);
+void protocore_ssh_connection_set_forward_policy_cb(const embed_u8 *work);
+/** @brief Install the rule for privileged ports: SshConnectionV.privileged_port_cb, or EMBED_NULL to refuse each one.
+ */
+void protocore_ssh_connection_set_privileged_port_cb(const embed_u8 *work);
 /** @brief Install the remote-forward (ssh -R) open-policy callback (opt-in). */
-void protocore_ssh_connection_set_rforward_open_cb(const uint8_t *work);
+void protocore_ssh_connection_set_rforward_open_cb(const embed_u8 *work);
 /** @brief Install the remote-forward (ssh -R) cancel callback (opt-in). */
-void protocore_ssh_connection_set_rforward_cancel_cb(const uint8_t *work);
-void protocore_ssh_connection_set_sftp_open_cb(const uint8_t *work);
-void protocore_ssh_connection_set_sftp_data_cb(const uint8_t *work);
-void protocore_ssh_connection_set_sftp_close_cb(const uint8_t *work);
-void protocore_ssh_connection_set_scp_open_cb(const uint8_t *work);
-void protocore_ssh_connection_set_scp_data_cb(const uint8_t *work);
-void protocore_ssh_connection_set_scp_close_cb(const uint8_t *work);
-void protocore_ssh_connection_set_scp_poll_cb(const uint8_t *work);
+void protocore_ssh_connection_set_rforward_cancel_cb(const embed_u8 *work);
+void protocore_ssh_connection_set_sftp_open_cb(const embed_u8 *work);
+void protocore_ssh_connection_set_sftp_data_cb(const embed_u8 *work);
+void protocore_ssh_connection_set_sftp_close_cb(const embed_u8 *work);
+void protocore_ssh_connection_set_scp_open_cb(const embed_u8 *work);
+void protocore_ssh_connection_set_scp_data_cb(const embed_u8 *work);
+void protocore_ssh_connection_set_scp_close_cb(const embed_u8 *work);
+void protocore_ssh_connection_set_scp_poll_cb(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SshConnection.flow_init(work)` resolves to a named
@@ -910,7 +912,7 @@ static const SshConnectionNs SshConnection __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_ssh_connection_span(void);
+embed_u8 *protocore_ssh_connection_span(void);
 
 EMBED_END_DECLS
 

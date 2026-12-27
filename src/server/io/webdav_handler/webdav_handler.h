@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -32,7 +32,7 @@ struct HttpReq;
 /** @brief What try_serve_dav takes: slot_id, req. */
 typedef struct
 {
-    uint8_t slot_id;
+    embed_u8 slot_id;
     struct HttpReq *req;
 } DavTryServeDavArgs;
 
@@ -73,14 +73,14 @@ extern DavVars DavV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const try_serve_dav)(uint8_t *work);
-    void (*const reset)(uint8_t *work);
+    void (*const try_serve_dav)(embed_u8 *work);
+    void (*const reset)(embed_u8 *work);
 } DavNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in DavV, or a region of the borrow at a fixed offset.
-void protocore_dav_try_serve_dav(uint8_t *work);
-void protocore_dav_reset(uint8_t *work);
+void protocore_dav_try_serve_dav(embed_u8 *work);
+void protocore_dav_reset(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Dav.try_serve_dav(work)` resolves to a named
@@ -100,7 +100,7 @@ static const DavNs Dav __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_webdav_handler_span(void);
+embed_u8 *protocore_webdav_handler_span(void);
 
 EMBED_END_DECLS
 

@@ -38,7 +38,7 @@ typedef struct
 typedef struct
 {
     protocore_platform_queue_ctrl q_struct[(embed_word)PROTOCORE_PQ_LANE_COUNT];
-    uint8_t q_storage[(embed_word)PROTOCORE_PQ_LANE_COUNT][PROTOCORE_PQ_DEPTH * PROTOCORE_PQ_ITEM_SIZE];
+    embed_u8 q_storage[(embed_word)PROTOCORE_PQ_LANE_COUNT][PROTOCORE_PQ_DEPTH * PROTOCORE_PQ_ITEM_SIZE];
     protocore_platform_queue q[(embed_word)PROTOCORE_PQ_LANE_COUNT];
     protocore_platform_task task[(embed_word)PROTOCORE_PQ_LANE_COUNT];
     volatile embed_bool run[(embed_word)PROTOCORE_PQ_LANE_COUNT];
@@ -62,7 +62,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define PREEMPT_QUEUE_CTX(w)                                                                                           \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct PreemptQueueStorage *)(const void *)((w) + PREEMPT_QUEUE_OFF_CTX),              \
+        const embed_u8 *: (const struct PreemptQueueStorage *)(const void *)((w) + PREEMPT_QUEUE_OFF_CTX),             \
         default: (struct PreemptQueueStorage *)(void *)((w) + PREEMPT_QUEUE_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -71,8 +71,8 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span;                          ///< PROTOCORE_PREEMPT_QUEUE_BORROW persistent bytes
-    uint8_t *item[PROTOCORE_PQ_LANE_COUNT]; ///< the receive item of each lane, taken once by its first task
+    embed_u8 *span;                          ///< PROTOCORE_PREEMPT_QUEUE_BORROW persistent bytes
+    embed_u8 *item[PROTOCORE_PQ_LANE_COUNT]; ///< the receive item of each lane, taken once by its first task
 } PreemptQueueOwnCtx;
 static PreemptQueueOwnCtx s_own;
 
@@ -86,12 +86,12 @@ PROTOCORE_POOL_STORAGE(preempt_queue_text_cells,
 LocusCarcerum(preempt_queue_text_site, MMGR_MAXIMUM_SECURITY(preempt_queue_text_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_preempt_queue_span(void)
+embed_u8 *protocore_preempt_queue_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&preempt_queue_span_site.preempt_queue_span_cells,
-                                                             PROTOCORE_PREEMPT_QUEUE_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&preempt_queue_span_site.preempt_queue_span_cells,
+                                                              PROTOCORE_PREEMPT_QUEUE_BORROW);
     }
     return s_own.span;
 }
@@ -118,23 +118,23 @@ static embed_bool lane_ok(protocore_pq_lane queue_lane)
 
 // Default task priority per lane: internal lanes rank above the user lane (DMA highest),
 // staying below the network stack's own tasks so networking is never starved.
-static uint8_t lane_priority(protocore_pq_lane queue_lane)
+static embed_u8 lane_priority(protocore_pq_lane queue_lane)
 {
     switch (queue_lane)
     {
     case PROTOCORE_PQ_LANE_DMA:
-        return (uint8_t)(PROTOCORE_PQ_INTERNAL_PRIORITY + 2);
+        return (embed_u8)(PROTOCORE_PQ_INTERNAL_PRIORITY + 2);
     case PROTOCORE_PQ_LANE_FORWARD:
-        return (uint8_t)(PROTOCORE_PQ_INTERNAL_PRIORITY + 1);
+        return (embed_u8)(PROTOCORE_PQ_INTERNAL_PRIORITY + 1);
     case PROTOCORE_PQ_LANE_DEVICE:
-        return (uint8_t)(PROTOCORE_PQ_INTERNAL_PRIORITY);
+        return (embed_u8)(PROTOCORE_PQ_INTERNAL_PRIORITY);
     case PROTOCORE_PQ_LANE_USER:
     default:
         return 5; // used only when a config passes priority 0; kept below the internal lanes
     }
 }
 
-static void note_depth(uint8_t *work, protocore_pq_lane queue_lane, embed_word waiting)
+static void note_depth(embed_u8 *work, protocore_pq_lane queue_lane, embed_word waiting)
 {
     if (waiting > PREEMPT_QUEUE_CTX(work)->pq.high_water[(embed_word)queue_lane])
     {
@@ -151,13 +151,13 @@ static void pq_task(void *arg)
     // The entry never returns. Thus this item is permanent: it comes from the persistent end, which no
     // reset or release walks. Each lane takes its item once, and a later task of the same lane uses it again. A
     // lane that cannot get one has nowhere to receive into and stops.
-    if (s_own.item[(embed_word)queue_lane] == NULL)
+    if (s_own.item[(embed_word)queue_lane] == EMBED_NULL)
     {
-        s_own.item[(embed_word)queue_lane] = (uint8_t *)protocore_secure_persist_from(
+        s_own.item[(embed_word)queue_lane] = (embed_u8 *)protocore_secure_persist_from(
             &preempt_queue_text_site.preempt_queue_text_cells, PROTOCORE_PQ_ITEM_SIZE);
     }
-    uint8_t *const item = s_own.item[(embed_word)queue_lane];
-    if (item == NULL)
+    embed_u8 *const item = s_own.item[(embed_word)queue_lane];
+    if (item == EMBED_NULL)
     {
         return;
     }
@@ -175,7 +175,7 @@ static void pq_task(void *arg)
     }
 }
 
-void protocore_preempt_queue_start(uint8_t *work)
+void protocore_preempt_queue_start(embed_u8 *work)
 {
     const protocore_pq_lane queue_lane = PreemptQueueV.queue_lane;
     const protocore_pq_config *cfg = PreemptQueueV.cfg;
@@ -199,7 +199,7 @@ void protocore_preempt_queue_start(uint8_t *work)
         return;
     }
     PREEMPT_QUEUE_CTX(work)->qq.run[(embed_word)queue_lane] = EMBED_TRUE;
-    uint8_t prio = cfg->priority ? cfg->priority : lane_priority(queue_lane);
+    embed_u8 prio = cfg->priority ? cfg->priority : lane_priority(queue_lane);
     int core = cfg->core % PROTOCORE_PLATFORM_CORES;
     if (protocore_platform_task_start(pq_task, cfg->name ? cfg->name : lane_name(queue_lane), PROTOCORE_PQ_STACK,
                                       (void *)(embed_address)queue_lane, prio,
@@ -212,7 +212,7 @@ void protocore_preempt_queue_start(uint8_t *work)
     PreemptQueueV.ok = EMBED_TRUE;
 }
 
-void protocore_preempt_queue_post(uint8_t *work)
+void protocore_preempt_queue_post(embed_u8 *work)
 {
     const protocore_pq_lane queue_lane = PreemptQueueV.queue_lane;
 
@@ -232,7 +232,7 @@ void protocore_preempt_queue_post(uint8_t *work)
     PreemptQueueV.ok = EMBED_TRUE;
 }
 
-void protocore_preempt_queue_post_urgent(uint8_t *work)
+void protocore_preempt_queue_post_urgent(embed_u8 *work)
 {
     const protocore_pq_lane queue_lane = PreemptQueueV.queue_lane;
 
@@ -252,7 +252,7 @@ void protocore_preempt_queue_post_urgent(uint8_t *work)
     PreemptQueueV.ok = EMBED_TRUE;
 }
 
-void protocore_preempt_queue_post_from_isr(uint8_t *work)
+void protocore_preempt_queue_post_from_isr(embed_u8 *work)
 {
     const protocore_pq_lane queue_lane = PreemptQueueV.queue_lane;
 
@@ -273,14 +273,14 @@ void protocore_preempt_queue_post_from_isr(uint8_t *work)
     PreemptQueueV.ok = EMBED_TRUE;
 }
 
-void protocore_preempt_queue_drain(const uint8_t *work)
+void protocore_preempt_queue_drain(const embed_u8 *work)
 {
     (void)work;
     // The lane's task drains it; a build whose task backend does not run the entry function
     // drains nothing. Thus a caller that relies on this must pump the lane itself.
 }
 
-void protocore_preempt_queue_stop(uint8_t *work)
+void protocore_preempt_queue_stop(embed_u8 *work)
 {
     const protocore_pq_lane queue_lane = PreemptQueueV.queue_lane;
 
@@ -293,24 +293,24 @@ void protocore_preempt_queue_stop(uint8_t *work)
             ->qq.task[(embed_word)queue_lane]) // the task blocks on the queue forever. Thus stop it directly
     {
         protocore_platform_task_stop(PREEMPT_QUEUE_CTX(work)->qq.task[(embed_word)queue_lane]);
-        PREEMPT_QUEUE_CTX(work)->qq.task[(embed_word)queue_lane] = NULL;
+        PREEMPT_QUEUE_CTX(work)->qq.task[(embed_word)queue_lane] = EMBED_NULL;
     }
 }
 
-void protocore_preempt_queue_running(uint8_t *work)
+void protocore_preempt_queue_running(embed_u8 *work)
 {
     PreemptQueueV.ok =
         lane_ok(PreemptQueueV.queue_lane) && PREEMPT_QUEUE_CTX(work)->qq.run[(embed_word)PreemptQueueV.queue_lane];
 }
 
-void protocore_preempt_queue_high_water(uint8_t *work)
+void protocore_preempt_queue_high_water(embed_u8 *work)
 {
     PreemptQueueV.n = lane_ok(PreemptQueueV.queue_lane)
                           ? PREEMPT_QUEUE_CTX(work)->pq.high_water[(embed_word)PreemptQueueV.queue_lane]
                           : 0;
 }
 
-void protocore_preempt_queue_priority(const uint8_t *work)
+void protocore_preempt_queue_priority(const embed_u8 *work)
 {
     (void)work;
     PreemptQueueV.u8 = lane_priority(PreemptQueueV.queue_lane);

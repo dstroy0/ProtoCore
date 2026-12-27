@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -26,12 +26,13 @@ static void trip(SclConn *c, SclFault why)
     c->fault = why;
 }
 
-static uint32_t wrap(uint32_t v, uint32_t mod)
+static embed_u32 wrap(embed_u32 v, embed_u32 mod)
 {
     return mod ? (v % mod) : v;
 }
 
-void protocore_scl_init(SclConn *c, uint32_t first_counter, uint32_t counter_mod, uint32_t watchdog_ms, uint32_t now)
+void protocore_scl_init(SclConn *c, embed_u32 first_counter, embed_u32 counter_mod, embed_u32 watchdog_ms,
+                        embed_u32 now)
 {
     if (!c)
     {
@@ -47,7 +48,7 @@ void protocore_scl_init(SclConn *c, uint32_t first_counter, uint32_t counter_mod
     c->rejected = 0;
 }
 
-embed_bool protocore_scl_on_frame(SclConn *c, embed_bool signature_ok, uint32_t counter, uint32_t now)
+embed_bool protocore_scl_on_frame(SclConn *c, embed_bool signature_ok, embed_u32 counter, embed_u32 now)
 {
     if (!c)
     {
@@ -81,7 +82,7 @@ embed_bool protocore_scl_on_frame(SclConn *c, embed_bool signature_ok, uint32_t 
     return EMBED_TRUE;
 }
 
-embed_bool protocore_scl_poll(SclConn *c, uint32_t now)
+embed_bool protocore_scl_poll(SclConn *c, embed_u32 now)
 {
     if (!c)
     {
@@ -101,7 +102,7 @@ embed_bool protocore_scl_poll(SclConn *c, uint32_t now)
     return EMBED_TRUE;
 }
 
-void protocore_scl_reset(SclConn *c, uint32_t first_counter, uint32_t now)
+void protocore_scl_reset(SclConn *c, embed_u32 first_counter, embed_u32 now)
 {
     if (!c)
     {
@@ -130,9 +131,9 @@ SclFault protocore_scl_fault(const SclConn *c)
     return c ? c->fault : SCL_FAULT_PROTOCORE_NONE;
 }
 
-uint32_t protocore_scl_next_counter(uint32_t counter, uint32_t counter_mod)
+embed_u32 protocore_scl_next_counter(embed_u32 counter, embed_u32 counter_mod)
 {
-    uint32_t n = counter + 1u; // wraps at 2^32 when the connection has no modulus
+    embed_u32 n = counter + 1u; // wraps at 2^32 when the connection has no modulus
     return counter_mod ? (n % counter_mod) : n;
 }
 

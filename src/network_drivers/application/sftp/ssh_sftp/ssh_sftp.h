@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_SSH_SFTP_H
@@ -37,7 +37,7 @@ it.
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*begin)(uint8_t *);
+    void (*begin)(embed_u8 *);
 } SshSftpNs;
 PROTOCORE_NS_LAYOUT(SshSftpNs, begin);
 
@@ -46,7 +46,7 @@ PROTOCORE_NS_LAYOUT(SshSftpNs, begin);
  *        data callbacks. Call once, after protocore_ssh_conn_setup() and protocore_fs_begin().
  * @param work PROTOCORE_SSH_SFTP_BORROW bytes the caller took. The call does not keep it after it returns.
  */
-void protocore_ssh_sftp_begin(uint8_t *work);
+void protocore_ssh_sftp_begin(embed_u8 *work);
 
 /**
  * @brief The PROTOCORE_SSH_SFTP_BORROW bytes this module's state lives in.
@@ -57,7 +57,7 @@ void protocore_ssh_sftp_begin(uint8_t *work);
  *
  * @return the span.
  */
-uint8_t *protocore_ssh_sftp_span(void);
+embed_u8 *protocore_ssh_sftp_span(void);
 
 /** @brief Module namespace. */
 PROTOCORE_NS SshSftpNs SshSftp PROTOCORE_UNUSED = {.begin = protocore_ssh_sftp_begin};

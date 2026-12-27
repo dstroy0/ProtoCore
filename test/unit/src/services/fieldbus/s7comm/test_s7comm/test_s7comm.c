@@ -14,7 +14,7 @@
 
 #include <unity.h>
 
-static uint8_t s7comm_work[16]; // the borrow an entry takes; S7comm never reads it
+static embed_u8 s7comm_work[16]; // the borrow an entry takes; S7comm never reads it
 
 void setUp(void)
 {
@@ -71,7 +71,7 @@ void test_dissector_constants(void)
 // MaxAmQ called(2) PDU length(2) = 8 octets. Thus the whole job is 18.
 void test_setup_communication_job(void)
 {
-    uint8_t buf[32];
+    embed_u8 buf[32];
     S7commV.build_setup_args.buf = buf;
     S7commV.build_setup_args.cap = sizeof(buf);
     S7commV.build_setup_args.pdu_ref = 0x0400;
@@ -81,7 +81,7 @@ void test_setup_communication_job(void)
     S7comm.build_setup(s7comm_work);
     embed_word n = S7commV.n;
     TEST_ASSERT_EQUAL_UINT(18u, n);
-    static const uint8_t WANT[18] = {
+    static const embed_u8 WANT[18] = {
         0x32, 0x01, // protocol id, ROSCTR Job
         0x00, 0x00, // redundancy id (reserved)
         0x04, 0x00, // pdu reference
@@ -114,7 +114,7 @@ void test_setup_communication_job(void)
 void test_read_request_s7any_item(void)
 {
     static const S7ReadItem ITEMS[1] = {{S7_AREA_DB, 1, 20, S7_TS_WORD, 2}};
-    uint8_t buf[64];
+    embed_u8 buf[64];
     S7commV.build_read_request_args.buf = buf;
     S7commV.build_read_request_args.cap = sizeof(buf);
     S7commV.build_read_request_args.pdu_ref = 0x0500;
@@ -123,7 +123,7 @@ void test_read_request_s7any_item(void)
     S7comm.build_read_request(s7comm_work);
     embed_word n = S7commV.n;
     TEST_ASSERT_EQUAL_UINT(10u + 2u + 12u, n);
-    static const uint8_t WANT[24] = {
+    static const embed_u8 WANT[24] = {
         0x32, 0x01,       // protocol id, Job
         0x00, 0x00,       // redundancy id
         0x05, 0x00,       // pdu reference
@@ -158,7 +158,7 @@ void test_read_request_multiple_items(void)
         {S7_AREA_FLAGS, 0, 10, S7_TS_BIT, 1},
         {S7_AREA_OUTPUTS, 0, 0x1FFFF, S7_TS_REAL, 1},
     };
-    uint8_t buf[64];
+    embed_u8 buf[64];
     S7commV.build_read_request_args.buf = buf;
     S7commV.build_read_request_args.cap = sizeof(buf);
     S7commV.build_read_request_args.pdu_ref = 1;
@@ -178,15 +178,15 @@ void test_read_request_multiple_items(void)
     TEST_ASSERT_EQUAL_HEX8(3, h.param[1]);
     for (int i = 0; i < 3; i++)
     {
-        const uint8_t *spec = h.param + 2 + 12 * i;
+        const embed_u8 *spec = h.param + 2 + 12 * i;
         TEST_ASSERT_EQUAL_HEX8(0x12, spec[0]);
         TEST_ASSERT_EQUAL_HEX8(0x0A, spec[1]);
         TEST_ASSERT_EQUAL_HEX8(S7_SYNTAX_S7ANY, spec[2]);
         TEST_ASSERT_EQUAL_HEX8(ITEMS[i].transport_size, spec[3]);
-        TEST_ASSERT_EQUAL_UINT16(ITEMS[i].count, (uint16_t)((spec[4] << 8) | spec[5]));
-        TEST_ASSERT_EQUAL_UINT16(ITEMS[i].db_number, (uint16_t)((spec[6] << 8) | spec[7]));
+        TEST_ASSERT_EQUAL_UINT16(ITEMS[i].count, (embed_u16)((spec[4] << 8) | spec[5]));
+        TEST_ASSERT_EQUAL_UINT16(ITEMS[i].db_number, (embed_u16)((spec[6] << 8) | spec[7]));
         TEST_ASSERT_EQUAL_HEX8(ITEMS[i].area, spec[8]);
-        uint32_t bitaddr = ((uint32_t)spec[9] << 16) | ((uint32_t)spec[10] << 8) | spec[11];
+        embed_u32 bitaddr = ((embed_u32)spec[9] << 16) | ((embed_u32)spec[10] << 8) | spec[11];
         TEST_ASSERT_EQUAL_HEX32(ITEMS[i].byte_address * 8u, bitaddr);
     }
 }
@@ -196,7 +196,7 @@ void test_read_request_multiple_items(void)
 void test_read_response_item_length_rule(void)
 {
     // one BYTE item of four octets: length 4 * 8 = 32 bits
-    static const uint8_t BITS_LEN[8] = {0xFF, 0x04, 0x00, 0x20, 0x11, 0x22, 0x33, 0x44};
+    static const embed_u8 BITS_LEN[8] = {0xFF, 0x04, 0x00, 0x20, 0x11, 0x22, 0x33, 0x44};
     embed_word off = 0;
     S7DataItem it;
     S7commV.read_next_item_args.data = BITS_LEN;
@@ -212,7 +212,7 @@ void test_read_response_item_length_rule(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(BITS_LEN), off);
 
     // a single bit: length 1 bit, which rounds up to one octet
-    static const uint8_t ONE_BIT[5] = {0xFF, 0x03, 0x00, 0x01, 0x01};
+    static const embed_u8 ONE_BIT[5] = {0xFF, 0x03, 0x00, 0x01, 0x01};
     off = 0;
     S7commV.read_next_item_args.data = ONE_BIT;
     S7commV.read_next_item_args.data_len = sizeof(ONE_BIT);
@@ -225,7 +225,7 @@ void test_read_response_item_length_rule(void)
     TEST_ASSERT_EQUAL_HEX8(0x01, it.data[0]);
 
     // a REAL is the byte-length form: length 4 means four octets
-    static const uint8_t REAL[8] = {0xFF, 0x07, 0x00, 0x04, 0x41, 0x20, 0x00, 0x00};
+    static const embed_u8 REAL[8] = {0xFF, 0x07, 0x00, 0x04, 0x41, 0x20, 0x00, 0x00};
     off = 0;
     S7commV.read_next_item_args.data = REAL;
     S7commV.read_next_item_args.data_len = sizeof(REAL);
@@ -237,7 +237,7 @@ void test_read_response_item_length_rule(void)
     TEST_ASSERT_EQUAL_UINT(4u, it.data_len);
 
     // an octet string is the byte-length form too
-    static const uint8_t OCTET[7] = {0xFF, 0x09, 0x00, 0x03, 'a', 'b', 'c'};
+    static const embed_u8 OCTET[7] = {0xFF, 0x09, 0x00, 0x03, 'a', 'b', 'c'};
     off = 0;
     S7commV.read_next_item_args.data = OCTET;
     S7commV.read_next_item_args.data_len = sizeof(OCTET);
@@ -254,7 +254,7 @@ void test_read_response_item_length_rule(void)
 // the walk has to step over that fill octet or the next item's return code is read from the pad.
 void test_read_response_even_padding(void)
 {
-    static const uint8_t TWO_ITEMS[] = {
+    static const embed_u8 TWO_ITEMS[] = {
         0xFF, 0x04, 0x00, 0x08, 0xAA,       // item 1: BYTE, 8 bits = 1 octet, odd
         0x00,                               // fill octet, not part of the value
         0xFF, 0x04, 0x00, 0x10, 0xBB, 0xCC, // item 2: BYTE, 16 bits = 2 octets, and the last
@@ -291,7 +291,7 @@ void test_read_response_even_padding(void)
     TEST_ASSERT_FALSE(S7commV.ok);
 
     // an odd-length LAST item carries no pad. Thus the section ends exactly on its value
-    static const uint8_t LAST_ODD[5] = {0xFF, 0x04, 0x00, 0x08, 0xAA};
+    static const embed_u8 LAST_ODD[5] = {0xFF, 0x04, 0x00, 0x08, 0xAA};
     off = 0;
     S7commV.read_next_item_args.data = LAST_ODD;
     S7commV.read_next_item_args.data_len = sizeof(LAST_ODD);
@@ -313,13 +313,13 @@ void test_read_response_even_padding(void)
 // through that one rule is what proves the two agree.
 void test_write_request_round_trips_the_length_rule(void)
 {
-    static const uint8_t V1[1] = {0xAA};
-    static const uint8_t V2[4] = {0x41, 0x20, 0x00, 0x00};
+    static const embed_u8 V1[1] = {0xAA};
+    static const embed_u8 V2[4] = {0x41, 0x20, 0x00, 0x00};
     static const S7WriteItem ITEMS[2] = {
         {S7_AREA_DB, 1, 0, S7_TS_BYTE, 1, S7_DTS_BYTE, V1, 1},
         {S7_AREA_DB, 1, 4, S7_TS_REAL, 1, S7_DTS_REAL, V2, 4},
     };
-    uint8_t buf[64];
+    embed_u8 buf[64];
     S7commV.build_write_request_args.buf = buf;
     S7commV.build_write_request_args.cap = sizeof(buf);
     S7commV.build_write_request_args.pdu_ref = 0x0600;
@@ -344,9 +344,9 @@ void test_write_request_round_trips_the_length_rule(void)
     // the first item's length field is in bits (8) and the second's in bytes (4)
     TEST_ASSERT_EQUAL_HEX8(0x00, h.data[0]); // return code, reserved in a request
     TEST_ASSERT_EQUAL_HEX8(S7_DTS_BYTE, h.data[1]);
-    TEST_ASSERT_EQUAL_UINT16(8, (uint16_t)((h.data[2] << 8) | h.data[3]));
+    TEST_ASSERT_EQUAL_UINT16(8, (embed_u16)((h.data[2] << 8) | h.data[3]));
     TEST_ASSERT_EQUAL_HEX8(S7_DTS_REAL, h.data[7]);
-    TEST_ASSERT_EQUAL_UINT16(4, (uint16_t)((h.data[8] << 8) | h.data[9]));
+    TEST_ASSERT_EQUAL_UINT16(4, (embed_u16)((h.data[8] << 8) | h.data[9]));
 
     embed_word off = 0;
     S7DataItem it;
@@ -369,7 +369,7 @@ void test_write_request_round_trips_the_length_rule(void)
     TEST_ASSERT_EQUAL_UINT(h.data_len, off);
 
     // the parameter's S7-ANY specs are the same 12 octets a read would write
-    uint8_t rd[64];
+    embed_u8 rd[64];
     static const S7ReadItem READ_SPEC[2] = {{S7_AREA_DB, 1, 0, S7_TS_BYTE, 1}, {S7_AREA_DB, 1, 4, S7_TS_REAL, 1}};
     S7commV.build_read_request_args.buf = rd;
     S7commV.build_read_request_args.cap = sizeof(rd);
@@ -385,7 +385,7 @@ void test_write_request_round_trips_the_length_rule(void)
 // octets and the parameter section starts two octets later than a job's.
 void test_response_header_carries_the_error_code(void)
 {
-    static const uint8_t ACK_DATA[] = {
+    static const embed_u8 ACK_DATA[] = {
         0x32, 0x03,                   // protocol id, ROSCTR Ack_Data
         0x00, 0x00,                   // redundancy id
         0x05, 0x00,                   // pdu reference
@@ -422,7 +422,7 @@ void test_response_header_carries_the_error_code(void)
     TEST_ASSERT_EQUAL_HEX8(0xAA, it.data[0]);
 
     // a plain Ack response is the other 12-octet ROSCTR
-    static const uint8_t ACK[12] = {0x32, 0x02, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x81, 0x04};
+    static const embed_u8 ACK[12] = {0x32, 0x02, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x81, 0x04};
     S7commV.parse_header_args.buf = ACK;
     S7commV.parse_header_args.len = sizeof(ACK);
     S7commV.parse_header_args.out = &h;
@@ -438,7 +438,7 @@ void test_response_header_carries_the_error_code(void)
 void test_header_validation(void)
 {
     S7Header h;
-    uint8_t buf[32];
+    embed_u8 buf[32];
 
     S7commV.build_setup_args.buf = buf;
     S7commV.build_setup_args.cap = sizeof(buf);
@@ -485,21 +485,21 @@ void test_header_validation(void)
         TEST_ASSERT_FALSE(S7commV.ok);
     }
     // an Ack_Data truncated inside its own error code
-    static const uint8_t SHORT_ACK[11] = {0x32, 0x03, 0, 0, 0, 1, 0, 0, 0, 0, 0};
+    static const embed_u8 SHORT_ACK[11] = {0x32, 0x03, 0, 0, 0, 1, 0, 0, 0, 0, 0};
     S7commV.parse_header_args.buf = SHORT_ACK;
     S7commV.parse_header_args.len = sizeof(SHORT_ACK);
     S7commV.parse_header_args.out = &h;
     S7comm.parse_header(s7comm_work);
     TEST_ASSERT_FALSE(S7commV.ok);
 
-    S7commV.parse_header_args.buf = NULL;
+    S7commV.parse_header_args.buf = EMBED_NULL;
     S7commV.parse_header_args.len = 18;
     S7commV.parse_header_args.out = &h;
     S7comm.parse_header(s7comm_work);
     TEST_ASSERT_FALSE(S7commV.ok);
     S7commV.parse_header_args.buf = buf;
     S7commV.parse_header_args.len = 18;
-    S7commV.parse_header_args.out = NULL;
+    S7commV.parse_header_args.out = EMBED_NULL;
     S7comm.parse_header(s7comm_work);
     TEST_ASSERT_FALSE(S7commV.ok);
 }
@@ -511,7 +511,7 @@ void test_read_item_refuses_an_overrun(void)
     embed_word off = 0;
     S7DataItem it;
 
-    static const uint8_t OVER[6] = {0xFF, 0x09, 0x00, 0x08, 0x01, 0x02}; // claims 8 bytes, carries 2
+    static const embed_u8 OVER[6] = {0xFF, 0x09, 0x00, 0x08, 0x01, 0x02}; // claims 8 bytes, carries 2
     off = 0;
     S7commV.read_next_item_args.data = OVER;
     S7commV.read_next_item_args.data_len = sizeof(OVER);
@@ -520,7 +520,7 @@ void test_read_item_refuses_an_overrun(void)
     S7comm.read_next_item(s7comm_work);
     TEST_ASSERT_FALSE(S7commV.ok);
 
-    static const uint8_t OVER_BITS[6] = {0xFF, 0x04, 0x00, 0x40, 0x01, 0x02}; // 64 bits = 8 bytes, carries 2
+    static const embed_u8 OVER_BITS[6] = {0xFF, 0x04, 0x00, 0x40, 0x01, 0x02}; // 64 bits = 8 bytes, carries 2
     off = 0;
     S7commV.read_next_item_args.data = OVER_BITS;
     S7commV.read_next_item_args.data_len = sizeof(OVER_BITS);
@@ -529,7 +529,7 @@ void test_read_item_refuses_an_overrun(void)
     S7comm.read_next_item(s7comm_work);
     TEST_ASSERT_FALSE(S7commV.ok);
 
-    static const uint8_t STUB[3] = {0xFF, 0x04, 0x00};
+    static const embed_u8 STUB[3] = {0xFF, 0x04, 0x00};
     off = 0;
     S7commV.read_next_item_args.data = STUB;
     S7commV.read_next_item_args.data_len = sizeof(STUB);
@@ -538,7 +538,7 @@ void test_read_item_refuses_an_overrun(void)
     S7comm.read_next_item(s7comm_work);
     TEST_ASSERT_FALSE(S7commV.ok);
 
-    S7commV.read_next_item_args.data = NULL;
+    S7commV.read_next_item_args.data = EMBED_NULL;
     S7commV.read_next_item_args.data_len = 4;
     S7commV.read_next_item_args.offset = &off;
     S7commV.read_next_item_args.out = &it;
@@ -546,14 +546,14 @@ void test_read_item_refuses_an_overrun(void)
     TEST_ASSERT_FALSE(S7commV.ok);
     S7commV.read_next_item_args.data = STUB;
     S7commV.read_next_item_args.data_len = 4;
-    S7commV.read_next_item_args.offset = NULL;
+    S7commV.read_next_item_args.offset = EMBED_NULL;
     S7commV.read_next_item_args.out = &it;
     S7comm.read_next_item(s7comm_work);
     TEST_ASSERT_FALSE(S7commV.ok);
     S7commV.read_next_item_args.data = STUB;
     S7commV.read_next_item_args.data_len = 4;
     S7commV.read_next_item_args.offset = &off;
-    S7commV.read_next_item_args.out = NULL;
+    S7commV.read_next_item_args.out = EMBED_NULL;
     S7comm.read_next_item(s7comm_work);
     TEST_ASSERT_FALSE(S7commV.ok);
 }
@@ -562,9 +562,9 @@ void test_read_item_refuses_an_overrun(void)
 // a null value pointer is refused.
 void test_builders_refuse_bad_arguments(void)
 {
-    uint8_t buf[64];
+    embed_u8 buf[64];
     static const S7ReadItem READ_ONE[1] = {{S7_AREA_DB, 1, 0, S7_TS_WORD, 1}};
-    static const uint8_t V[2] = {1, 2};
+    static const embed_u8 V[2] = {1, 2};
     static const S7WriteItem WRITE_ONE[1] = {{S7_AREA_DB, 1, 0, S7_TS_WORD, 1, S7_DTS_BYTE, V, 2}};
 
     for (embed_word cap = 0; cap < 18; cap++)
@@ -578,7 +578,7 @@ void test_builders_refuse_bad_arguments(void)
         S7comm.build_setup(s7comm_work);
         TEST_ASSERT_EQUAL_UINT(0u, S7commV.n);
     }
-    S7commV.build_setup_args.buf = NULL;
+    S7commV.build_setup_args.buf = EMBED_NULL;
     S7commV.build_setup_args.cap = sizeof(buf);
     S7commV.build_setup_args.pdu_ref = 1;
     S7commV.build_setup_args.max_amq_calling = 1;
@@ -607,11 +607,11 @@ void test_builders_refuse_bad_arguments(void)
     S7commV.build_read_request_args.buf = buf;
     S7commV.build_read_request_args.cap = sizeof(buf);
     S7commV.build_read_request_args.pdu_ref = 1;
-    S7commV.build_read_request_args.items = NULL;
+    S7commV.build_read_request_args.items = EMBED_NULL;
     S7commV.build_read_request_args.n = 1;
     S7comm.build_read_request(s7comm_work);
     TEST_ASSERT_EQUAL_UINT(0u, S7commV.n);
-    S7commV.build_read_request_args.buf = NULL;
+    S7commV.build_read_request_args.buf = EMBED_NULL;
     S7commV.build_read_request_args.cap = sizeof(buf);
     S7commV.build_read_request_args.pdu_ref = 1;
     S7commV.build_read_request_args.items = READ_ONE;
@@ -643,7 +643,7 @@ void test_builders_refuse_bad_arguments(void)
     S7commV.build_write_request_args.n = 0;
     S7comm.build_write_request(s7comm_work);
     TEST_ASSERT_EQUAL_UINT(0u, S7commV.n);
-    S7commV.build_write_request_args.buf = NULL;
+    S7commV.build_write_request_args.buf = EMBED_NULL;
     S7commV.build_write_request_args.cap = sizeof(buf);
     S7commV.build_write_request_args.pdu_ref = 1;
     S7commV.build_write_request_args.items = WRITE_ONE;
@@ -651,7 +651,7 @@ void test_builders_refuse_bad_arguments(void)
     S7comm.build_write_request(s7comm_work);
     TEST_ASSERT_EQUAL_UINT(0u, S7commV.n);
 
-    static const S7WriteItem NULL_DATA[1] = {{S7_AREA_DB, 1, 0, S7_TS_WORD, 1, S7_DTS_BYTE, NULL, 2}};
+    static const S7WriteItem NULL_DATA[1] = {{S7_AREA_DB, 1, 0, S7_TS_WORD, 1, S7_DTS_BYTE, EMBED_NULL, 2}};
     S7commV.build_write_request_args.buf = buf;
     S7commV.build_write_request_args.cap = sizeof(buf);
     S7commV.build_write_request_args.pdu_ref = 1;

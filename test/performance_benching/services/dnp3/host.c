@@ -23,22 +23,22 @@
 int main(void)
 {
     // 32 octets of application data -> a header block + two CRC'd data blocks (16 + 16).
-    uint8_t user[32];
+    embed_u8 user[32];
     for (int i = 0; i < 32; i++)
     {
-        user[i] = (uint8_t)(i * 5 + 1);
+        user[i] = (embed_u8)(i * 5 + 1);
     }
-    uint8_t block[DNP3_BLOCK_LEN];
+    embed_u8 block[DNP3_BLOCK_LEN];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (block), .src = (user), .bytes = (DNP3_BLOCK_LEN));
 
-    uint8_t frame[512];
+    embed_u8 frame[512];
     embed_word frame_len = protocore_dnp3_build_frame(frame, sizeof(frame), 0x44, 0x0001, 0x0002, user, sizeof(user));
 
     hbench_header();
 
     // CRC-16/DNP over one 16-octet block - the per-block inner op (a frame CRCs the header + every block).
     {
-        volatile uint16_t sink = 0;
+        volatile embed_u16 sink = 0;
         double ns = 0.0;
         HBENCH_NS(10000000, sink ^= protocore_dnp3_crc(block, sizeof(block)), ns);
         hbench_row("dnp3", "crc16 (16-octet block)", ns, (double)DNP3_BLOCK_LEN);
@@ -63,7 +63,7 @@ int main(void)
             2000000,
             {
                 Dnp3Frame f;
-                uint8_t out[256];
+                embed_u8 out[256];
                 embed_word ul = 0;
                 if (protocore_dnp3_parse_frame(frame, frame_len, &f, out, sizeof(out), &ul))
                 {

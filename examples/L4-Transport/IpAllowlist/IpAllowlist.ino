@@ -55,8 +55,8 @@ void setup()
     TcpListener.ip_allow_add_cidr(protocore_tcp_listener_span());  // an IPv6 prefix
 
     on_http("/", HTTP_GET,
-              [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "hello from an allowed address"); });
-    begin_http(80, NULL);
+              [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "hello from an allowed address"); });
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -34,7 +34,7 @@ struct protocore_ip;
 typedef struct
 {
     const struct protocore_ip *ip; ///< the source address; unspecified addresses are untrackable
-    uint32_t now_ms;               ///< the caller's monotonic clock. Thus this module keeps none
+    embed_u32 now_ms;              ///< the caller's monotonic clock. Thus this module keeps none
 } AuthLockoutArgs;
 
 /**
@@ -78,7 +78,7 @@ typedef struct
 {
     AuthLockoutArgs args;
     embed_bool ok;
-    uint32_t ms;
+    embed_u32 ms;
 } AuthLockoutVars;
 
 /** @brief The operands and the outcome. */
@@ -87,18 +87,18 @@ extern AuthLockoutVars AuthLockoutV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const remaining)(uint8_t *work);
-    void (*const fail)(uint8_t *work);
-    void (*const succeed)(uint8_t *work);
-    void (*const reset)(uint8_t *work);
+    void (*const remaining)(embed_u8 *work);
+    void (*const fail)(embed_u8 *work);
+    void (*const succeed)(embed_u8 *work);
+    void (*const reset)(embed_u8 *work);
 } AuthLockoutNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in AuthLockoutV, or a region of the borrow at a fixed offset.
-void protocore_auth_lockout_remaining(uint8_t *work);
-void protocore_auth_lockout_fail(uint8_t *work);
-void protocore_auth_lockout_succeed(uint8_t *work);
-void protocore_auth_lockout_reset(uint8_t *work);
+void protocore_auth_lockout_remaining(embed_u8 *work);
+void protocore_auth_lockout_fail(embed_u8 *work);
+void protocore_auth_lockout_succeed(embed_u8 *work);
+void protocore_auth_lockout_reset(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `AuthLockout.remaining(work)` resolves to a named
@@ -120,7 +120,7 @@ static const AuthLockoutNs AuthLockout __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_auth_lockout_span(void);
+embed_u8 *protocore_auth_lockout_span(void);
 
 EMBED_END_DECLS
 

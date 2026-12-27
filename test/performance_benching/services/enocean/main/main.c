@@ -21,7 +21,7 @@
 #include "device_bench.h"
 #include "services/radio/enocean/enocean.h"
 
-static uint8_t enocean_work[16]; // the borrow an entry takes; Enocean never reads it
+static embed_u8 enocean_work[16]; // the borrow an entry takes; Enocean never reads it
 
 void dbench_run(void)
 {
@@ -29,14 +29,14 @@ void dbench_run(void)
     // field (sub-telegram count + RSSI + security level) - straight out of
     // test_build_then_parse_round_trip (test/test_enocean/test_enocean.cpp), known-good and
     // spec-conformant. Builds to 17 bytes total (6 header/crc + 7 data + 3 opt + 1 crc).
-    static const uint8_t data[7] = {0xF6, 0x50, 0x01, 0x02, 0x03, 0x04, 0x30};
-    static const uint8_t opt[3] = {0x03, 0x00, 0x00};
-    static uint8_t build_out[64];
-    static uint8_t telegram[64];
+    static const embed_u8 data[7] = {0xF6, 0x50, 0x01, 0x02, 0x03, 0x04, 0x30};
+    static const embed_u8 opt[3] = {0x03, 0x00, 0x00};
+    static embed_u8 build_out[64];
+    static embed_u8 telegram[64];
 
-    uint16_t enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, data, sizeof(data), opt, sizeof(opt),
-                                              telegram, sizeof(telegram));
-    uint16_t tg_len = enocean_u16;
+    embed_u16 enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, data, sizeof(data), opt, sizeof(opt),
+                                               telegram, sizeof(telegram));
+    embed_u16 tg_len = enocean_u16;
 
     for (;;)
     {

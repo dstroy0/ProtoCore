@@ -51,16 +51,16 @@ EMBED_ENUM_BYTE(
 /** @brief The buffer a document is built into, and the agent identity its Header carries. */
 typedef struct
 {
-    char *out;            ///< where the document lands
-    embed_word cap;       ///< how many bytes of it there are
-    uint64_t instance_id; ///< the agent's boot id (the Header instanceId)
-    const char *sender;   ///< the agent's own name (the Header sender, MTC1.4 HeaderType)
+    char *out;             ///< where the document lands
+    embed_word cap;        ///< how many bytes of it there are
+    embed_u64 instance_id; ///< the agent's boot id (the Header instanceId)
+    const char *sender;    ///< the agent's own name (the Header sender, MTC1.4 HeaderType)
 } MtConnectDocArgs;
 
 /** @brief What opening a streams document takes beyond the document itself. */
 typedef struct
 {
-    uint64_t next_seq;        ///< the sequence the next observation will carry
+    embed_u64 next_seq;       ///< the sequence the next observation will carry
     const char *device_name;  ///< the DeviceStream name
     const char *device_uuid;  ///< its uuid, which DeviceStreamType marks required
     const char *component;    ///< the ComponentStream component name
@@ -73,7 +73,7 @@ typedef struct
     protocore_mtc_category cat; ///< which container it belongs in
     const char *type;           ///< the DataItem type element name
     const char *data_id;        ///< its dataItemId
-    uint64_t seq;               ///< its sequence number
+    embed_u64 seq;              ///< its sequence number
     const char *timestamp;      ///< its ISO-8601 timestamp
     const char *value;          ///< its value, or the Condition sub-element name
 } MtConnectObsArgs;
@@ -81,9 +81,9 @@ typedef struct
 /** @brief The window a sample response reports, beyond the streams members. */
 typedef struct
 {
-    uint64_t first_seq;   ///< the oldest sequence still retained
-    uint64_t last_seq;    ///< the newest one written
-    uint32_t buffer_size; ///< how many observations the agent retains
+    embed_u64 first_seq;   ///< the oldest sequence still retained
+    embed_u64 last_seq;    ///< the newest one written
+    embed_u32 buffer_size; ///< how many observations the agent retains
 } MtConnectWindowArgs;
 
 /** @brief What opening a probe document takes. */
@@ -107,8 +107,8 @@ typedef struct
 /** @brief What opening an asset document takes. */
 typedef struct
 {
-    uint32_t asset_count;       ///< assets in this response (the Header assetCount)
-    uint32_t asset_buffer_size; ///< the agent's asset capacity (the Header assetBufferSize)
+    embed_u32 asset_count;       ///< assets in this response (the Header assetCount)
+    embed_u32 asset_buffer_size; ///< the agent's asset capacity (the Header assetBufferSize)
 } MtConnectAssetsArgs;
 
 /** @brief One CuttingTool and the status its life cycle opens with. */
@@ -142,8 +142,8 @@ typedef struct
 /** @brief The sub-window a sample replay asks the ring for. */
 typedef struct
 {
-    uint64_t from;  ///< the first sequence wanted
-    uint32_t count; ///< how many at most
+    embed_u64 from;  ///< the first sequence wanted
+    embed_u32 count; ///< how many at most
 } MtConnectQueryArgs;
 
 /**
@@ -255,7 +255,7 @@ typedef struct
     MtConnectQueryArgs query;
     embed_bool ok;
     embed_word n;
-    uint64_t seq;
+    embed_u64 seq;
 } MtConnectVars;
 
 /** @brief The operands and the outcome. */
@@ -264,40 +264,40 @@ extern MtConnectVars MtConnectV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const streams_begin)(uint8_t *work);
-    void (*const streams_add)(uint8_t *work);
-    void (*const streams_end)(uint8_t *work);
-    void (*const error)(uint8_t *work);
-    void (*const devices_begin)(uint8_t *work);
-    void (*const devices_add)(uint8_t *work);
-    void (*const devices_end)(uint8_t *work);
-    void (*const assets_begin)(uint8_t *work);
-    void (*const tool_begin)(uint8_t *work);
-    void (*const tool_life)(uint8_t *work);
-    void (*const tool_end)(uint8_t *work);
-    void (*const assets_end)(uint8_t *work);
-    void (*const ring_init)(uint8_t *work);
-    void (*const ring_add)(uint8_t *work);
-    void (*const ring_query)(uint8_t *work);
+    void (*const streams_begin)(embed_u8 *work);
+    void (*const streams_add)(embed_u8 *work);
+    void (*const streams_end)(embed_u8 *work);
+    void (*const error)(embed_u8 *work);
+    void (*const devices_begin)(embed_u8 *work);
+    void (*const devices_add)(embed_u8 *work);
+    void (*const devices_end)(embed_u8 *work);
+    void (*const assets_begin)(embed_u8 *work);
+    void (*const tool_begin)(embed_u8 *work);
+    void (*const tool_life)(embed_u8 *work);
+    void (*const tool_end)(embed_u8 *work);
+    void (*const assets_end)(embed_u8 *work);
+    void (*const ring_init)(embed_u8 *work);
+    void (*const ring_add)(embed_u8 *work);
+    void (*const ring_query)(embed_u8 *work);
 } MtConnectNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in MtConnectV, or a region of the borrow at a fixed offset.
-void protocore_mt_connect_streams_begin(uint8_t *work);
-void protocore_mt_connect_streams_add(uint8_t *work);
-void protocore_mt_connect_streams_end(uint8_t *work);
-void protocore_mt_connect_error(uint8_t *work);
-void protocore_mt_connect_devices_begin(uint8_t *work);
-void protocore_mt_connect_devices_add(uint8_t *work);
-void protocore_mt_connect_devices_end(uint8_t *work);
-void protocore_mt_connect_assets_begin(uint8_t *work);
-void protocore_mt_connect_tool_begin(uint8_t *work);
-void protocore_mt_connect_tool_life(uint8_t *work);
-void protocore_mt_connect_tool_end(uint8_t *work);
-void protocore_mt_connect_assets_end(uint8_t *work);
-void protocore_mt_connect_ring_init(uint8_t *work);
-void protocore_mt_connect_ring_add(uint8_t *work);
-void protocore_mt_connect_ring_query(uint8_t *work);
+void protocore_mt_connect_streams_begin(embed_u8 *work);
+void protocore_mt_connect_streams_add(embed_u8 *work);
+void protocore_mt_connect_streams_end(embed_u8 *work);
+void protocore_mt_connect_error(embed_u8 *work);
+void protocore_mt_connect_devices_begin(embed_u8 *work);
+void protocore_mt_connect_devices_add(embed_u8 *work);
+void protocore_mt_connect_devices_end(embed_u8 *work);
+void protocore_mt_connect_assets_begin(embed_u8 *work);
+void protocore_mt_connect_tool_begin(embed_u8 *work);
+void protocore_mt_connect_tool_life(embed_u8 *work);
+void protocore_mt_connect_tool_end(embed_u8 *work);
+void protocore_mt_connect_assets_end(embed_u8 *work);
+void protocore_mt_connect_ring_init(embed_u8 *work);
+void protocore_mt_connect_ring_add(embed_u8 *work);
+void protocore_mt_connect_ring_query(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `MtConnect.streams_begin(work)` resolves to a named
@@ -330,7 +330,7 @@ static const MtConnectNs MtConnect __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_mtconnect_span(void);
+embed_u8 *protocore_mtconnect_span(void);
 
 EMBED_END_DECLS
 

@@ -258,13 +258,13 @@ typedef struct
     const float *measurement;
     float dt;
     float *out;
-    uint8_t n;
+    embed_u8 n;
 } ControlPidUpdateNArgs;
 
 /** @brief What pid_log_header takes: buf, cap, p, dt. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const Pid *p;
     float dt;
@@ -273,7 +273,7 @@ typedef struct
 /** @brief What pid_log_record takes: buf, cap, setpoint, measurement, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     float setpoint;
     float measurement;
@@ -366,30 +366,30 @@ extern ControlVars ControlV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const pid_init)(const uint8_t *work);
-    void (*const pid_set_output_limits)(const uint8_t *work);
-    void (*const pid_set_integral_limits)(const uint8_t *work);
-    void (*const pid_set_derivative_filter)(const uint8_t *work);
-    void (*const pid_set_feedforward)(const uint8_t *work);
-    void (*const pid_set_rate)(const uint8_t *work);
-    void (*const pid_reset)(const uint8_t *work);
-    void (*const pid_update_n)(const uint8_t *work);
-    void (*const pid_log_header)(const uint8_t *work);
-    void (*const pid_log_record)(const uint8_t *work);
+    void (*const pid_init)(const embed_u8 *work);
+    void (*const pid_set_output_limits)(const embed_u8 *work);
+    void (*const pid_set_integral_limits)(const embed_u8 *work);
+    void (*const pid_set_derivative_filter)(const embed_u8 *work);
+    void (*const pid_set_feedforward)(const embed_u8 *work);
+    void (*const pid_set_rate)(const embed_u8 *work);
+    void (*const pid_reset)(const embed_u8 *work);
+    void (*const pid_update_n)(const embed_u8 *work);
+    void (*const pid_log_header)(const embed_u8 *work);
+    void (*const pid_log_record)(const embed_u8 *work);
 } ControlNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in ControlV, or a region of the borrow at a fixed offset.
-void protocore_control_pid_init(const uint8_t *work);
-void protocore_control_pid_set_output_limits(const uint8_t *work);
-void protocore_control_pid_set_integral_limits(const uint8_t *work);
-void protocore_control_pid_set_derivative_filter(const uint8_t *work);
-void protocore_control_pid_set_feedforward(const uint8_t *work);
-void protocore_control_pid_set_rate(const uint8_t *work);
-void protocore_control_pid_reset(const uint8_t *work);
-void protocore_control_pid_update_n(const uint8_t *work);
-void protocore_control_pid_log_header(const uint8_t *work);
-void protocore_control_pid_log_record(const uint8_t *work);
+void protocore_control_pid_init(const embed_u8 *work);
+void protocore_control_pid_set_output_limits(const embed_u8 *work);
+void protocore_control_pid_set_integral_limits(const embed_u8 *work);
+void protocore_control_pid_set_derivative_filter(const embed_u8 *work);
+void protocore_control_pid_set_feedforward(const embed_u8 *work);
+void protocore_control_pid_set_rate(const embed_u8 *work);
+void protocore_control_pid_reset(const embed_u8 *work);
+void protocore_control_pid_update_n(const embed_u8 *work);
+void protocore_control_pid_log_header(const embed_u8 *work);
+void protocore_control_pid_log_record(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Control.pid_init(work)` resolves to a named

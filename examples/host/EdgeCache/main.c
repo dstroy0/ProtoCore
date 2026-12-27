@@ -49,11 +49,11 @@ static void edge_say(const char *text)
 {
     const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     // Explicit cast narrows the length, which the cap of 256 holds within 32 bits
-    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (uint32_t)len);
+    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (embed_u32)len);
 }
 
 // The milliseconds of the monotonic clock of the host, modulo 2^32.
-static uint32_t edge_now_ms(void)
+static embed_u32 edge_now_ms(void)
 {
     return protocore_platform_monotonic_ms();
 }
@@ -70,47 +70,47 @@ static char edge_purge_text[32];
 
 // GET /cache/stats: one counter on each line, as "name value". The route is outside /cdn/, and so the cache does not
 // keep it.
-static void handle_stats(uint8_t slot, HttpReq *request)
+static void handle_stats(embed_u8 slot, HttpReq *request)
 {
     (void)request;
     EdgeCacheStats stats;
     EdgeProxy.stats(protocore_edge_cache_proxy_span(), &stats);
     static const mmgr_field spec[] = {
-        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("hits ") - 1u), "hits "},
+        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("hits ") - 1u), "hits "},
         MMGR_U64,
-        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\nmisses ") - 1u), "\nmisses "},
+        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\nmisses ") - 1u), "\nmisses "},
         MMGR_U64,
-        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\nrevalidations ") - 1u), "\nrevalidations "},
+        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\nrevalidations ") - 1u), "\nrevalidations "},
         MMGR_U64,
-        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\nreplaces ") - 1u), "\nreplaces "},
+        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\nreplaces ") - 1u), "\nreplaces "},
         MMGR_U64,
-        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\nstores ") - 1u), "\nstores "},
+        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\nstores ") - 1u), "\nstores "},
         MMGR_U64,
-        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\npurges ") - 1u), "\npurges "},
+        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\npurges ") - 1u), "\npurges "},
         MMGR_U64,
-        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
         MMGR_END};
-    const mmgr_fval values[] = {MMGR_VU64((uint64_t)stats.hits),
-                                MMGR_VU64((uint64_t)stats.misses),
-                                MMGR_VU64((uint64_t)stats.revalidations_304),
-                                MMGR_VU64((uint64_t)stats.replaces_200),
-                                MMGR_VU64((uint64_t)stats.stores),
-                                MMGR_VU64((uint64_t)stats.purges)};
+    const mmgr_fval values[] = {MMGR_VU64((embed_u64)stats.hits),
+                                MMGR_VU64((embed_u64)stats.misses),
+                                MMGR_VU64((embed_u64)stats.revalidations_304),
+                                MMGR_VU64((embed_u64)stats.replaces_200),
+                                MMGR_VU64((embed_u64)stats.stores),
+                                MMGR_VU64((embed_u64)stats.purges)};
     (void)EMBED_CALL(numer.build, NumerosCfg, .out = edge_stats_text, .cap = sizeof(edge_stats_text), .spec = spec,
                      .vals = values, .nvals = 6u);
     send_text(slot, 200, "text/plain", edge_stats_text);
 }
 
 // POST /cache/purge: removes each entry under /cdn/, and gives the count.
-static void handle_purge(uint8_t slot, HttpReq *request)
+static void handle_purge(embed_u8 slot, HttpReq *request)
 {
     (void)request;
-    const uint32_t purged = EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), EDGE_PREFIX);
-    static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("purged ") - 1u), "purged "},
+    const embed_u32 purged = EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), EDGE_PREFIX);
+    static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("purged ") - 1u), "purged "},
                                       MMGR_U64,
-                                      {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                      {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
                                       MMGR_END};
-    const mmgr_fval values[] = {MMGR_VU64((uint64_t)purged)};
+    const mmgr_fval values[] = {MMGR_VU64((embed_u64)purged)};
     (void)EMBED_CALL(numer.build, NumerosCfg, .out = edge_purge_text, .cap = sizeof(edge_purge_text), .spec = spec,
                      .vals = values, .nvals = 1u);
     send_text(slot, 200, "text/plain", edge_purge_text);
@@ -139,7 +139,7 @@ int main(int argc, char **argv)
     EdgeProxy.enable(protocore_edge_cache_proxy_span());
     on_http("/cache/stats", HTTP_GET, handle_stats);
     on_http("/cache/purge", HTTP_POST, handle_purge);
-    if (begin_http(80, NULL) < 0)
+    if (begin_http(80, EMBED_NULL) < 0)
     {
         edge_say("edge cache: the server did not start\n");
         return 1;

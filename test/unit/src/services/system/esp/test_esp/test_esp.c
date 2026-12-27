@@ -19,7 +19,7 @@
 
 #include <unity.h>
 
-static uint8_t esp_work[16]; // the borrow an entry takes; Esp never reads it
+static embed_u8 esp_work[16]; // the borrow an entry takes; Esp never reads it
 
 void setUp(void)
 {
@@ -28,11 +28,11 @@ void tearDown(void)
 {
 }
 
-static const uint8_t KEY[PROTOCORE_ESP_KEY_LEN] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a,
-                                                   0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15,
-                                                   0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f};
-static const uint8_t SALT[PROTOCORE_ESP_SALT_LEN] = {0xca, 0xfe, 0xba, 0xbe};
-static const uint8_t IV[PROTOCORE_ESP_IV_LEN] = {0xfa, 0xce, 0xdb, 0xad, 0xde, 0xca, 0xf8, 0x88};
+static const embed_u8 KEY[PROTOCORE_ESP_KEY_LEN] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a,
+                                                    0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15,
+                                                    0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f};
+static const embed_u8 SALT[PROTOCORE_ESP_SALT_LEN] = {0xca, 0xfe, 0xba, 0xbe};
+static const embed_u8 IV[PROTOCORE_ESP_IV_LEN] = {0xfa, 0xce, 0xdb, 0xad, 0xde, 0xca, 0xf8, 0x88};
 
 // RFC 4303 sec 2.4: the Pad Length and Next Header fields sit at the right edge of a 4-byte word. The padding
 // computation covers the Payload Data, with the IV. The IV is 8 octets. Thus the pad count is the count that brings
@@ -49,9 +49,9 @@ static embed_word packet_len_for(embed_word payload_len)
            PROTOCORE_ESP_ICV_LEN;
 }
 
-static uint32_t be32(const uint8_t *p)
+static embed_u32 be32(const embed_u8 *p)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+    return ((embed_u32)p[0] << 24) | ((embed_u32)p[1] << 16) | ((embed_u32)p[2] << 8) | (embed_u32)p[3];
 }
 
 // The main case. The cleartext fields sit where RFC 4303 sec 2 puts them, and the packet has the length that the sec
@@ -62,17 +62,17 @@ void test_rfc4303_packet_layout(void)
     for (unsigned i = 0; i < 8; i++)
     {
         const embed_word plen = LENGTHS[i];
-        uint8_t payload[64];
+        embed_u8 payload[64];
         for (embed_word k = 0; k < plen; k++)
         {
-            payload[k] = (uint8_t)(0xA0 + k);
+            payload[k] = (embed_u8)(0xA0 + k);
         }
 
-        uint8_t packet[192];
+        embed_u8 packet[192];
         embed_word esp_n = Esp.gcm_encapsulate(esp_work, 0x11223344u, 0x00000001u, KEY, SALT, IV, 4,
-                                               plen ? payload : NULL, plen, packet, sizeof(packet));
+                                               plen ? payload : EMBED_NULL, plen, packet, sizeof(packet));
         embed_word n = esp_n;
-        TEST_ASSERT_EQUAL_UINT32((uint32_t)packet_len_for(plen), (uint32_t)n);
+        TEST_ASSERT_EQUAL_UINT32((embed_u32)packet_len_for(plen), (embed_u32)n);
 
         // sec 2.1 SPI and sec 2.2 Sequence Number are on the wire in network byte order.
         TEST_ASSERT_EQUAL_HEX32(0x11223344u, be32(packet));
@@ -80,12 +80,12 @@ void test_rfc4303_packet_layout(void)
         // RFC 4106 sec 3: the explicit IV follows the ESP header, in the clear.
         TEST_ASSERT_EQUAL_HEX8_ARRAY(IV, packet + PROTOCORE_ESP_HDR_LEN, PROTOCORE_ESP_IV_LEN);
         // The ciphertext ends on a 4-byte boundary so the ICV does too.
-        TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)((n - PROTOCORE_ESP_ICV_LEN) % 4u));
+        TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)((n - PROTOCORE_ESP_ICV_LEN) % 4u));
 
-        uint32_t spi = 0;
-        uint32_t seq = 0;
-        uint8_t next_header = 0;
-        const uint8_t *out = NULL;
+        embed_u32 spi = 0;
+        embed_u32 seq = 0;
+        embed_u8 next_header = 0;
+        const embed_u8 *out = EMBED_NULL;
         embed_word out_len = 0;
         embed_bool esp_ok =
             Esp.gcm_decapsulate(esp_work, KEY, SALT, packet, n, &spi, &seq, &next_header, &out, &out_len);
@@ -93,7 +93,7 @@ void test_rfc4303_packet_layout(void)
         TEST_ASSERT_EQUAL_HEX32(0x11223344u, spi);
         TEST_ASSERT_EQUAL_HEX32(0x00000001u, seq);
         TEST_ASSERT_EQUAL_UINT8(4, next_header);
-        TEST_ASSERT_EQUAL_UINT32((uint32_t)plen, (uint32_t)out_len);
+        TEST_ASSERT_EQUAL_UINT32((embed_u32)plen, (embed_u32)out_len);
         if (plen)
         {
             TEST_ASSERT_EQUAL_HEX8_ARRAY(payload, out, plen);
@@ -101,13 +101,13 @@ void test_rfc4303_packet_layout(void)
 
         // Sec 2.4: the first padding byte after the plaintext has the number 1. The padding bytes after it make a
         // monotonic sequence: 1, 2, 3, and so on. Then come the Pad Length and the Next Header.
-        const uint8_t *trailer = out + plen;
+        const embed_u8 *trailer = out + plen;
         const embed_word pad = pad_for(plen);
         for (embed_word k = 0; k < pad; k++)
         {
-            TEST_ASSERT_EQUAL_UINT8((uint8_t)(k + 1), trailer[k]);
+            TEST_ASSERT_EQUAL_UINT8((embed_u8)(k + 1), trailer[k]);
         }
-        TEST_ASSERT_EQUAL_UINT8((uint8_t)pad, trailer[pad]);
+        TEST_ASSERT_EQUAL_UINT8((embed_u8)pad, trailer[pad]);
         TEST_ASSERT_EQUAL_UINT8(4, trailer[pad + 1]);
     }
 }
@@ -116,32 +116,32 @@ void test_rfc4303_packet_layout(void)
 // ranges.
 void test_header_fields_round_trip(void)
 {
-    static const uint32_t SPIS[4] = {0x00000001u, 0x7FFFFFFFu, 0x80000000u, 0xFFFFFFFFu};
-    static const uint32_t SEQS[4] = {1u, 2u, 0x7FFFFFFFu, 0xFFFFFFFFu};
-    static const uint8_t NEXT[4] = {4, 6, 41, 59}; // IPv4, TCP, IPv6, no next header
+    static const embed_u32 SPIS[4] = {0x00000001u, 0x7FFFFFFFu, 0x80000000u, 0xFFFFFFFFu};
+    static const embed_u32 SEQS[4] = {1u, 2u, 0x7FFFFFFFu, 0xFFFFFFFFu};
+    static const embed_u8 NEXT[4] = {4, 6, 41, 59}; // IPv4, TCP, IPv6, no next header
 
-    static const uint8_t PAYLOAD[5] = {1, 2, 3, 4, 5};
+    static const embed_u8 PAYLOAD[5] = {1, 2, 3, 4, 5};
     for (unsigned i = 0; i < 4; i++)
     {
-        uint8_t packet[128];
+        embed_u8 packet[128];
         embed_word esp_n = Esp.gcm_encapsulate(esp_work, SPIS[i], SEQS[i], KEY, SALT, IV, NEXT[i], PAYLOAD,
                                                sizeof(PAYLOAD), packet, sizeof(packet));
         embed_word n = esp_n;
-        TEST_ASSERT_EQUAL_UINT32((uint32_t)packet_len_for(sizeof(PAYLOAD)), (uint32_t)n);
+        TEST_ASSERT_EQUAL_UINT32((embed_u32)packet_len_for(sizeof(PAYLOAD)), (embed_u32)n);
         TEST_ASSERT_EQUAL_HEX32(SPIS[i], be32(packet));
         TEST_ASSERT_EQUAL_HEX32(SEQS[i], be32(packet + 4));
 
-        uint32_t spi = 0;
-        uint32_t seq = 0;
-        uint8_t nh = 0;
-        const uint8_t *out = NULL;
+        embed_u32 spi = 0;
+        embed_u32 seq = 0;
+        embed_u8 nh = 0;
+        const embed_u8 *out = EMBED_NULL;
         embed_word out_len = 0;
         embed_bool esp_ok = Esp.gcm_decapsulate(esp_work, KEY, SALT, packet, n, &spi, &seq, &nh, &out, &out_len);
         TEST_ASSERT_TRUE(esp_ok);
         TEST_ASSERT_EQUAL_HEX32(SPIS[i], spi);
         TEST_ASSERT_EQUAL_HEX32(SEQS[i], seq);
         TEST_ASSERT_EQUAL_UINT8(NEXT[i], nh);
-        TEST_ASSERT_EQUAL_UINT32(5, (uint32_t)out_len);
+        TEST_ASSERT_EQUAL_UINT32(5, (embed_u32)out_len);
         TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, out, 5);
     }
 }
@@ -150,25 +150,25 @@ void test_header_fields_round_trip(void)
 // any single bit must fail the check, in the header, the IV, the ciphertext or the ICV.
 void test_every_bit_is_authenticated(void)
 {
-    static const uint8_t PAYLOAD[8] = {0xde, 0xad, 0xbe, 0xef, 0xfe, 0xed, 0xfa, 0xce};
-    uint8_t good[128];
+    static const embed_u8 PAYLOAD[8] = {0xde, 0xad, 0xbe, 0xef, 0xfe, 0xed, 0xfa, 0xce};
+    embed_u8 good[128];
     embed_word esp_n =
         Esp.gcm_encapsulate(esp_work, 0x0a0b0c0du, 7u, KEY, SALT, IV, 4, PAYLOAD, sizeof(PAYLOAD), good, sizeof(good));
     embed_word n = esp_n;
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)n);
 
     for (embed_word byte = 0; byte < n; byte++)
     {
         for (unsigned bit = 0; bit < 8; bit += 3) // bits 0, 3, 6 of every octet
         {
-            uint8_t packet[128];
+            embed_u8 packet[128];
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (packet), .src = (good), .bytes = (n));
-            packet[byte] ^= (uint8_t)(1u << bit);
+            packet[byte] ^= (embed_u8)(1u << bit);
 
-            uint32_t spi = 0;
-            uint32_t seq = 0;
-            uint8_t nh = 0;
-            const uint8_t *out = (const uint8_t *)1;
+            embed_u32 spi = 0;
+            embed_u32 seq = 0;
+            embed_u8 nh = 0;
+            const embed_u8 *out = (const embed_u8 *)1;
             embed_word out_len = 99;
             embed_bool esp_ok = Esp.gcm_decapsulate(esp_work, KEY, SALT, packet, n, &spi, &seq, &nh, &out, &out_len);
             TEST_ASSERT_FALSE(esp_ok);
@@ -179,24 +179,24 @@ void test_every_bit_is_authenticated(void)
 // The wrong key or the wrong salt is the wrong SA: neither can open the packet.
 void test_a_different_key_or_salt_cannot_open_the_packet(void)
 {
-    static const uint8_t PAYLOAD[4] = {1, 2, 3, 4};
-    uint8_t packet[128];
-    uint8_t scratch[128];
+    static const embed_u8 PAYLOAD[4] = {1, 2, 3, 4};
+    embed_u8 packet[128];
+    embed_u8 scratch[128];
     embed_word esp_n =
         Esp.gcm_encapsulate(esp_work, 1u, 1u, KEY, SALT, IV, 4, PAYLOAD, sizeof(PAYLOAD), packet, sizeof(packet));
     embed_word n = esp_n;
 
-    uint8_t other_key[PROTOCORE_ESP_KEY_LEN];
+    embed_u8 other_key[PROTOCORE_ESP_KEY_LEN];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (other_key), .src = (KEY), .bytes = (sizeof(other_key)));
     other_key[31] ^= 0x01;
-    uint8_t other_salt[PROTOCORE_ESP_SALT_LEN];
+    embed_u8 other_salt[PROTOCORE_ESP_SALT_LEN];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (other_salt), .src = (SALT), .bytes = (sizeof(other_salt)));
     other_salt[0] ^= 0x01;
 
-    uint32_t spi = 0;
-    uint32_t seq = 0;
-    uint8_t nh = 0;
-    const uint8_t *out = NULL;
+    embed_u32 spi = 0;
+    embed_u32 seq = 0;
+    embed_u8 nh = 0;
+    const embed_u8 *out = EMBED_NULL;
     embed_word out_len = 0;
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (scratch), .src = (packet), .bytes = (n));
@@ -214,26 +214,26 @@ void test_a_different_key_or_salt_cannot_open_the_packet(void)
 // with different IVs under one key differ in their ciphertext even for identical plaintext.
 void test_the_iv_selects_the_nonce(void)
 {
-    static const uint8_t PAYLOAD[16] = {0};
-    uint8_t iv2[PROTOCORE_ESP_IV_LEN];
+    static const embed_u8 PAYLOAD[16] = {0};
+    embed_u8 iv2[PROTOCORE_ESP_IV_LEN];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (iv2), .src = (IV), .bytes = (sizeof(iv2)));
     iv2[7] ^= 0x01;
 
-    uint8_t a[128];
-    uint8_t b[128];
+    embed_u8 a[128];
+    embed_u8 b[128];
     embed_word esp_n = Esp.gcm_encapsulate(esp_work, 1u, 1u, KEY, SALT, IV, 4, PAYLOAD, sizeof(PAYLOAD), a, sizeof(a));
     embed_word na = esp_n;
     esp_n = Esp.gcm_encapsulate(esp_work, 1u, 1u, KEY, SALT, iv2, 4, PAYLOAD, sizeof(PAYLOAD), b, sizeof(b));
     embed_word nb = esp_n;
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)na, (uint32_t)nb);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)na, (embed_u32)nb);
     const embed_word ct = PROTOCORE_ESP_HDR_LEN + PROTOCORE_ESP_IV_LEN;
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a + ct), .other = (b + ct), .bytes = (na - ct))) !=
                      0);
 
     // The same IV under the same key and sequence number is deterministic.
-    uint8_t again[128];
+    embed_u8 again[128];
     esp_n = Esp.gcm_encapsulate(esp_work, 1u, 1u, KEY, SALT, IV, 4, PAYLOAD, sizeof(PAYLOAD), again, sizeof(again));
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)na, (uint32_t)esp_n);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)na, (embed_u32)esp_n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(a, again, na);
 }
 
@@ -241,17 +241,17 @@ void test_the_iv_selects_the_nonce(void)
 // verifies, even with no change to the ciphertext.
 void test_header_is_additional_authenticated_data(void)
 {
-    static const uint8_t PAYLOAD[4] = {9, 9, 9, 9};
-    uint8_t packet[128];
+    static const embed_u8 PAYLOAD[4] = {9, 9, 9, 9};
+    embed_u8 packet[128];
     embed_word esp_n = Esp.gcm_encapsulate(esp_work, 0x01020304u, 5u, KEY, SALT, IV, 4, PAYLOAD, sizeof(PAYLOAD),
                                            packet, sizeof(packet));
     embed_word n = esp_n;
     packet[3] ^= 0xFF; // rewrite the low SPI octet only
 
-    uint32_t spi = 0;
-    uint32_t seq = 0;
-    uint8_t nh = 0;
-    const uint8_t *out = NULL;
+    embed_u32 spi = 0;
+    embed_u32 seq = 0;
+    embed_u8 nh = 0;
+    const embed_u8 *out = EMBED_NULL;
     embed_word out_len = 0;
     embed_bool esp_ok = Esp.gcm_decapsulate(esp_work, KEY, SALT, packet, n, &spi, &seq, &nh, &out, &out_len);
     TEST_ASSERT_FALSE(esp_ok);
@@ -261,22 +261,22 @@ void test_header_is_additional_authenticated_data(void)
 // shorter than the packet, and does not write part of it.
 void test_bounds_are_refused(void)
 {
-    static const uint8_t PAYLOAD[4] = {1, 2, 3, 4};
-    uint8_t packet[128];
+    static const embed_u8 PAYLOAD[4] = {1, 2, 3, 4};
+    embed_u8 packet[128];
     const embed_word want = packet_len_for(sizeof(PAYLOAD));
     embed_word esp_n =
         Esp.gcm_encapsulate(esp_work, 1u, 1u, KEY, SALT, IV, 4, PAYLOAD, sizeof(PAYLOAD), packet, want - 1);
-    TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)esp_n);
+    TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)esp_n);
     esp_n = Esp.gcm_encapsulate(esp_work, 1u, 1u, KEY, SALT, IV, 4, PAYLOAD, sizeof(PAYLOAD), packet, want);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)want, (uint32_t)esp_n);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)want, (embed_u32)esp_n);
 
-    uint32_t spi = 0;
-    uint32_t seq = 0;
-    uint8_t nh = 0;
-    const uint8_t *out = NULL;
+    embed_u32 spi = 0;
+    embed_u32 seq = 0;
+    embed_u8 nh = 0;
+    const embed_u8 *out = EMBED_NULL;
     embed_word out_len = 0;
     // Header + IV + ICV with no room for even the Pad Length and Next Header.
-    uint8_t tiny[PROTOCORE_ESP_HDR_LEN + PROTOCORE_ESP_IV_LEN + PROTOCORE_ESP_ICV_LEN] = {0};
+    embed_u8 tiny[PROTOCORE_ESP_HDR_LEN + PROTOCORE_ESP_IV_LEN + PROTOCORE_ESP_ICV_LEN] = {0};
     embed_bool esp_ok = Esp.gcm_decapsulate(esp_work, KEY, SALT, tiny, sizeof(tiny), &spi, &seq, &nh, &out, &out_len);
     TEST_ASSERT_FALSE(esp_ok);
     esp_ok = Esp.gcm_decapsulate(esp_work, KEY, SALT, tiny, 0, &spi, &seq, &nh, &out, &out_len);
@@ -347,7 +347,7 @@ void test_replay_window_width(void)
 {
     EspReplay r;
     Esp.replay_init(esp_work, &r);
-    const uint32_t top = 1000u;
+    const embed_u32 top = 1000u;
     embed_bool esp_ok = Esp.replay_check(esp_work, &r, top);
     TEST_ASSERT_TRUE(esp_ok);
     esp_ok = Esp.replay_check(esp_work, &r, top - (PROTOCORE_ESP_REPLAY_WINDOW - 1));
@@ -366,19 +366,19 @@ void test_replay_window_advances_cleanly(void)
 {
     EspReplay r;
     Esp.replay_init(esp_work, &r);
-    for (uint32_t s = 1; s <= 20; s++)
+    for (embed_u32 s = 1; s <= 20; s++)
     {
         embed_bool esp_ok = Esp.replay_check(esp_work, &r, s);
         TEST_ASSERT_TRUE(esp_ok);
     }
     embed_bool esp_ok = Esp.replay_check(esp_work, &r, 5000u);
     TEST_ASSERT_TRUE(esp_ok); // a large jump forward
-    for (uint32_t s = 5000u - (PROTOCORE_ESP_REPLAY_WINDOW - 1); s < 5000u; s++)
+    for (embed_u32 s = 5000u - (PROTOCORE_ESP_REPLAY_WINDOW - 1); s < 5000u; s++)
     {
         embed_bool esp_ok = Esp.replay_check(esp_work, &r, s);
         TEST_ASSERT_TRUE(esp_ok); // none of these was ever seen
     }
-    for (uint32_t s = 5000u - (PROTOCORE_ESP_REPLAY_WINDOW - 1); s <= 5000u; s++)
+    for (embed_u32 s = 5000u - (PROTOCORE_ESP_REPLAY_WINDOW - 1); s <= 5000u; s++)
     {
         embed_bool esp_ok = Esp.replay_check(esp_work, &r, s);
         TEST_ASSERT_FALSE(esp_ok); // now every one is a duplicate
@@ -390,12 +390,12 @@ void test_replay_accepts_a_monotone_stream(void)
 {
     EspReplay r;
     Esp.replay_init(esp_work, &r);
-    for (uint32_t s = 1; s <= 500u; s++)
+    for (embed_u32 s = 1; s <= 500u; s++)
     {
         embed_bool esp_ok = Esp.replay_check(esp_work, &r, s);
         TEST_ASSERT_TRUE(esp_ok);
     }
-    for (uint32_t s = 500u; s > 500u - PROTOCORE_ESP_REPLAY_WINDOW; s--)
+    for (embed_u32 s = 500u; s > 500u - PROTOCORE_ESP_REPLAY_WINDOW; s--)
     {
         embed_bool esp_ok = Esp.replay_check(esp_work, &r, s);
         TEST_ASSERT_FALSE(esp_ok);
@@ -427,7 +427,7 @@ static embed_word secure_room(void)
         const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = protocore_secure_guard()->temporary_buf_alloc(mid, protocore_secure_owner());
         protocore_secure_guard()->buf_release(p, protocore_secure_owner());
-        if (p != NULL)
+        if (p != EMBED_NULL)
         {
             lo = mid;
         }
@@ -443,20 +443,20 @@ static embed_word secure_room(void)
 // plaintext in the buffer. The decapsulate refuses a good packet, and gives no payload.
 void test_a_full_secure_pool_fails_each_transform_closed(void)
 {
-    static const uint8_t PAYLOAD[8] = {0xde, 0xad, 0xbe, 0xef, 0xfe, 0xed, 0xfa, 0xce};
-    uint8_t good[128];
+    static const embed_u8 PAYLOAD[8] = {0xde, 0xad, 0xbe, 0xef, 0xfe, 0xed, 0xfa, 0xce};
+    embed_u8 good[128];
     const embed_word n =
         Esp.gcm_encapsulate(esp_work, 0x0a0b0c0du, 7u, KEY, SALT, IV, 4, PAYLOAD, sizeof(PAYLOAD), good, sizeof(good));
     TEST_ASSERT_EQUAL_size_t(packet_len_for(sizeof(PAYLOAD)), n);
 
-    uint8_t sealed[128];
+    embed_u8 sealed[128];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = sealed, .val = 0xA5, .bytes = sizeof(sealed));
-    uint8_t packet[128];
+    embed_u8 packet[128];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = packet, .src = good, .bytes = n);
-    uint32_t spi = 0u;
-    uint32_t seq = 0u;
-    uint8_t nh = 0u;
-    const uint8_t *out = NULL;
+    embed_u32 spi = 0u;
+    embed_u32 seq = 0u;
+    embed_u8 nh = 0u;
+    const embed_u8 *out = EMBED_NULL;
     embed_word out_len = 0u;
 
     void *const hog = protocore_secure_guard()->temporary_buf_alloc(secure_room(), protocore_secure_owner());

@@ -17,8 +17,8 @@ EMBED_BEGIN_DECLS
 
 // Read one chunk from src without a block, and forward it to dst. Sets *src_eof on a src seam error.
 // Returns -1 on a dst send error, else 0. A zero-length read does not change the buffers.
-static int pump_refill(protocore_relay_end *src, protocore_relay_end *dst, uint8_t *buf, uint16_t *len, uint16_t *off,
-                       embed_bool *src_eof, uint32_t *counter)
+static int pump_refill(protocore_relay_end *src, protocore_relay_end *dst, embed_u8 *buf, embed_u16 *len,
+                       embed_u16 *off, embed_bool *src_eof, embed_u32 *counter)
 {
     int r = src->recv(src->ctx, buf, PROTOCORE_RELAY_BUF);
     if (r < 0)
@@ -28,14 +28,14 @@ static int pump_refill(protocore_relay_end *src, protocore_relay_end *dst, uint8
     }
     if (r > 0)
     {
-        *len = (uint16_t)r;
+        *len = (embed_u16)r;
         int s = dst->send(dst->ctx, buf, *len);
         if (s < 0)
         {
             return -1;
         }
-        *off = (uint16_t)s;
-        *counter += (uint32_t)s;
+        *off = (embed_u16)s;
+        *counter += (embed_u32)s;
     }
     return 0;
 }
@@ -43,8 +43,8 @@ static int pump_refill(protocore_relay_end *src, protocore_relay_end *dst, uint8
 // Pump one direction (src -> dst) one pass without a block: flush pending bytes, then read more.
 // @param dst_shut_sent  the "shutdown already called" flag for @p dst, the peer that receives no more
 //                       after this direction stops. Returns -1 on a seam error, else 0.
-static int pump(protocore_relay_end *src, protocore_relay_end *dst, uint8_t *buf, uint16_t *len, uint16_t *off,
-                embed_bool *src_eof, embed_bool *dir_done, embed_bool *dst_shut_sent, uint32_t *counter)
+static int pump(protocore_relay_end *src, protocore_relay_end *dst, embed_u8 *buf, embed_u16 *len, embed_u16 *off,
+                embed_bool *src_eof, embed_bool *dir_done, embed_bool *dst_shut_sent, embed_u32 *counter)
 {
     if (*dir_done)
     {
@@ -59,8 +59,8 @@ static int pump(protocore_relay_end *src, protocore_relay_end *dst, uint8_t *buf
         {
             return -1;
         }
-        *off = (uint16_t)(*off + s);
-        *counter += (uint32_t)s;
+        *off = (embed_u16)(*off + s);
+        *counter += (embed_u32)s;
     }
 
     // 2. The buffer is empty. Read more from src, unless src is at EOF. Then send it at once. Thus one
@@ -95,7 +95,7 @@ static int pump(protocore_relay_end *src, protocore_relay_end *dst, uint8_t *buf
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_relay_init(const uint8_t *work)
+void protocore_relay_init(const embed_u8 *work)
 {
     (void)work;
     protocore_relay *r = RelayV.init_args.r;
@@ -111,7 +111,7 @@ void protocore_relay_init(const uint8_t *work)
     r->b = *origin;
 }
 
-void protocore_relay_step(const uint8_t *work)
+void protocore_relay_step(const embed_u8 *work)
 {
     (void)work;
     protocore_relay *r = RelayV.step_args.r;
@@ -139,7 +139,7 @@ void protocore_relay_step(const uint8_t *work)
     RelayV.status = (r->a2b_done && r->b2a_done) ? PROTOCORE_RELAY_DONE : PROTOCORE_RELAY_RUNNING;
 }
 
-void protocore_relay_note_eof(const uint8_t *work)
+void protocore_relay_note_eof(const embed_u8 *work)
 {
     (void)work;
     protocore_relay *r = RelayV.note_eof_args.r;

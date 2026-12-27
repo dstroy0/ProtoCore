@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host device model: TI FDC2212 / FDC2214 / FDC2112 / FDC2114 capacitance-to-digital converter.
@@ -65,10 +65,10 @@
 
 typedef struct
 {
-    uint32_t ch0;      /**< the 28-bit conversion result on channel 0 */
-    uint8_t err;       /**< the error flags to raise with it, in bits 13 and 12 of the high register */
-    uint16_t reg[128]; /**< the register file, addressed as the part addresses it */
-    uint8_t ptr;       /**< the register the last transfer named */
+    embed_u32 ch0;      /**< the 28-bit conversion result on channel 0 */
+    embed_u8 err;       /**< the error flags to raise with it, in bits 13 and 12 of the high register */
+    embed_u16 reg[128]; /**< the register file, addressed as the part addresses it */
+    embed_u8 ptr;       /**< the register the last transfer named */
 } protocore_fdc2214_dev;
 
 /** @brief Power-up state: 7.4.1 puts the part in Sleep Mode with the 7.6.x reset values. */
@@ -76,11 +76,11 @@ static inline void protocore_fdc2214_dev_init(protocore_fdc2214_dev *d)
 {
     d->ch0 = 0;
     d->err = 0;
-    for (uint32_t i = 0; i < 128u; i++)
+    for (embed_u32 i = 0; i < 128u; i++)
     {
         d->reg[i] = 0;
     }
-    for (uint32_t i = 0; i < 4u; i++)
+    for (embed_u32 i = 0; i < 4u; i++)
     {
         d->reg[PROTOCORE_FDC2214_DEV_RCOUNT_CH0 + i] = PROTOCORE_FDC2214_DEV_RCOUNT_RESET;
     }
@@ -100,15 +100,16 @@ static inline int protocore_fdc2214_dev_awake(const protocore_fdc2214_dev *d)
 // register the pointer names, MSB first. Reading DATA_CH0 latches the low half into DATA_LSB_CH0,
 // which is what 7.6.3's "must be read after Register address 0x00" means: the pair is coherent only
 // in that order, and a read of the low half alone returns whatever the last high read left there.
-static inline uint32_t protocore_fdc2214_dev_txn(void *ctx, const uint8_t *w, uint32_t wlen, uint8_t *r, uint32_t rlen)
+static inline embed_u32 protocore_fdc2214_dev_txn(void *ctx, const embed_u8 *w, embed_u32 wlen, embed_u8 *r,
+                                                  embed_u32 rlen)
 {
     protocore_fdc2214_dev *d = (protocore_fdc2214_dev *)ctx;
     if (w && wlen)
     {
-        d->ptr = (uint8_t)(w[0] & 0x7Fu);
+        d->ptr = (embed_u8)(w[0] & 0x7Fu);
         if (wlen >= 3u)
         {
-            const uint16_t v = (uint16_t)(((uint16_t)w[1] << 8) | w[2]);
+            const embed_u16 v = (embed_u16)(((embed_u16)w[1] << 8) | w[2]);
             // 7.6.2 / 7.6.3 / 7.6.35 / 7.6.36: the data and the identity registers are read only.
             if (d->ptr > PROTOCORE_FDC2214_DEV_DATA_LSB_CH0 && d->ptr < PROTOCORE_FDC2214_DEV_MANUFACTURER_ID)
             {
@@ -122,23 +123,23 @@ static inline uint32_t protocore_fdc2214_dev_txn(void *ctx, const uint8_t *w, ui
     }
     if (d->ptr == PROTOCORE_FDC2214_DEV_DATA_CH0)
     {
-        const uint32_t live = protocore_fdc2214_dev_awake(d) ? d->ch0 : 0u;
+        const embed_u32 live = protocore_fdc2214_dev_awake(d) ? d->ch0 : 0u;
         d->reg[PROTOCORE_FDC2214_DEV_DATA_CH0] =
-            (uint16_t)(((live >> 16) & 0x0FFFu) | ((uint16_t)(d->err & 0x0Fu) << 12));
-        d->reg[PROTOCORE_FDC2214_DEV_DATA_LSB_CH0] = (uint16_t)(live & 0xFFFFu); // latched by this read
+            (embed_u16)(((live >> 16) & 0x0FFFu) | ((embed_u16)(d->err & 0x0Fu) << 12));
+        d->reg[PROTOCORE_FDC2214_DEV_DATA_LSB_CH0] = (embed_u16)(live & 0xFFFFu); // latched by this read
     }
-    const uint16_t v = d->reg[d->ptr];
-    uint32_t n = 0;
+    const embed_u16 v = d->reg[d->ptr];
+    embed_u32 n = 0;
     while (n < rlen)
     {
-        r[n] = (n & 1u) ? (uint8_t)(v & 0xFFu) : (uint8_t)(v >> 8);
+        r[n] = (n & 1u) ? (embed_u8)(v & 0xFFu) : (embed_u8)(v >> 8);
         n++;
     }
     return n;
 }
 
 /** @brief Reset the model and put it on the I2C bus at one address. 0 when the table is full. */
-static inline int protocore_fdc2214_dev_place(protocore_fdc2214_dev *d, uint16_t addr)
+static inline int protocore_fdc2214_dev_place(protocore_fdc2214_dev *d, embed_u16 addr)
 {
     protocore_fdc2214_dev_init(d);
     return protocore_bus_host_attach(PROTOCORE_BUS_HOST_I2C, addr, d, protocore_fdc2214_dev_txn);

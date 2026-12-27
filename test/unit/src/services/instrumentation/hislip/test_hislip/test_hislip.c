@@ -35,7 +35,7 @@ void tearDown(void)
 // different from the others. Thus a swapped byte order shows.
 void test_ivi61_table2_header_layout(void)
 {
-    uint8_t buf[PROTOCORE_HISLIP_HEADER_LEN];
+    embed_u8 buf[PROTOCORE_HISLIP_HEADER_LEN];
     TEST_ASSERT_EQUAL_UINT(16u, PROTOCORE_HISLIP_HEADER_LEN);
 
     embed_word n =
@@ -47,17 +47,17 @@ void test_ivi61_table2_header_layout(void)
     TEST_ASSERT_EQUAL_HEX8(7, buf[2]);    // DataEnd, Table 4
     TEST_ASSERT_EQUAL_HEX8(0x5A, buf[3]); // ControlCode
 
-    static const uint8_t PARAM[4] = {0x01, 0x02, 0x03, 0x04};
+    static const embed_u8 PARAM[4] = {0x01, 0x02, 0x03, 0x04};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PARAM, buf + 4, 4);
 
-    static const uint8_t LEN[8] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
+    static const embed_u8 LEN[8] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(LEN, buf + 8, 8);
 }
 
 // The same header read back: each field gives back the value of the build, at full width.
 void test_header_round_trip(void)
 {
-    uint8_t buf[PROTOCORE_HISLIP_HEADER_LEN];
+    embed_u8 buf[PROTOCORE_HISLIP_HEADER_LEN];
     HislipHeader h;
     protocore_hislip_build_header(buf, sizeof(buf), HISLIP_MSG_ASYNC_STATUS_RESPONSE, 0xFF, 0xFFFFFFFFu,
                                   0xFFFFFFFFFFFFFFFFull);
@@ -72,7 +72,7 @@ void test_header_round_trip(void)
 // Thus the parse refuses a prologue other than "HS", and a short buffer.
 void test_prologue_is_checked(void)
 {
-    uint8_t buf[PROTOCORE_HISLIP_HEADER_LEN];
+    embed_u8 buf[PROTOCORE_HISLIP_HEADER_LEN];
     HislipHeader h;
     protocore_hislip_build_header(buf, sizeof(buf), HISLIP_MSG_DATA, 0, 0, 0);
     TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, sizeof(buf), &h));
@@ -89,8 +89,8 @@ void test_prologue_is_checked(void)
     {
         TEST_ASSERT_FALSE(protocore_hislip_parse_header(buf, shorter, &h));
     }
-    TEST_ASSERT_FALSE(protocore_hislip_parse_header(NULL, 16, &h));
-    TEST_ASSERT_FALSE(protocore_hislip_parse_header(buf, 16, NULL));
+    TEST_ASSERT_FALSE(protocore_hislip_parse_header(EMBED_NULL, 16, &h));
+    TEST_ASSERT_FALSE(protocore_hislip_parse_header(buf, 16, EMBED_NULL));
 }
 
 // IVI-6.1 Table 4, "Message Type Value Definitions": the decimal value of every message type, 0
@@ -149,7 +149,7 @@ void test_ivi61_port_assignment(void)
 // vendor "PC" (0x5043) is parameter 0x02005043.
 void test_initialize_packs_version_and_vendor(void)
 {
-    uint8_t buf[64];
+    embed_u8 buf[64];
     HislipHeader h;
     HislipInitialize init;
 
@@ -168,7 +168,7 @@ void test_initialize_packs_version_and_vendor(void)
     TEST_ASSERT_EQUAL_MEMORY("hislip0", init.sub_address, 7);
 
     // "may be of zero length": no payload at all is a legal Initialize
-    n = protocore_hislip_build_initialize(buf, sizeof(buf), PROTOCORE_HISLIP_VERSION_1_0, 0, NULL);
+    n = protocore_hislip_build_initialize(buf, sizeof(buf), PROTOCORE_HISLIP_VERSION_1_0, 0, EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(16u, n);
     TEST_ASSERT_TRUE(protocore_hislip_parse_initialize(buf, n, &init));
     TEST_ASSERT_EQUAL_UINT(0u, init.sub_address_len);
@@ -188,7 +188,7 @@ void test_version_words(void)
 // LowerWord : SessionID".
 void test_initialize_response_control_bits_and_session(void)
 {
-    uint8_t buf[32];
+    embed_u8 buf[32];
     HislipInitializeResponse r;
 
     TEST_ASSERT_EQUAL_UINT(16u, protocore_hislip_build_initialize_response(buf, sizeof(buf),
@@ -215,30 +215,30 @@ void test_initialize_response_control_bits_and_session(void)
 // A parser keyed to one message type refuses another: an InitializeResponse is not an Initialize.
 void test_typed_parsers_reject_the_wrong_type(void)
 {
-    uint8_t buf[32];
+    embed_u8 buf[32];
     HislipInitialize init;
     HislipInitializeResponse r;
 
     protocore_hislip_build_initialize_response(buf, sizeof(buf), 0, PROTOCORE_HISLIP_VERSION_1_0, 1);
     TEST_ASSERT_FALSE(protocore_hislip_parse_initialize(buf, 16, &init));
 
-    protocore_hislip_build_initialize(buf, sizeof(buf), PROTOCORE_HISLIP_VERSION_1_0, 0, NULL);
+    protocore_hislip_build_initialize(buf, sizeof(buf), PROTOCORE_HISLIP_VERSION_1_0, 0, EMBED_NULL);
     TEST_ASSERT_FALSE(protocore_hislip_parse_initialize_response(buf, 16, &r));
 
     // A typed parser needs a place for its result, and a header that parses.
     TEST_ASSERT_TRUE(protocore_hislip_parse_initialize(buf, 16, &init));
-    TEST_ASSERT_FALSE(protocore_hislip_parse_initialize(buf, 16, NULL));
+    TEST_ASSERT_FALSE(protocore_hislip_parse_initialize(buf, 16, EMBED_NULL));
     TEST_ASSERT_FALSE(protocore_hislip_parse_initialize(buf, 4, &init));
     protocore_hislip_build_initialize_response(buf, sizeof(buf), 0, PROTOCORE_HISLIP_VERSION_1_0, 1);
     TEST_ASSERT_TRUE(protocore_hislip_parse_initialize_response(buf, 16, &r));
-    TEST_ASSERT_FALSE(protocore_hislip_parse_initialize_response(buf, 16, NULL));
+    TEST_ASSERT_FALSE(protocore_hislip_parse_initialize_response(buf, 16, EMBED_NULL));
     TEST_ASSERT_FALSE(protocore_hislip_parse_initialize_response(buf, 4, &r));
 }
 
 // The parse refuses a payload length larger than the octets present, and reads nothing past them.
 void test_initialize_refuses_a_short_payload(void)
 {
-    uint8_t buf[64];
+    embed_u8 buf[64];
     HislipInitialize init;
     embed_word n = protocore_hislip_build_initialize(buf, sizeof(buf), PROTOCORE_HISLIP_VERSION_1_0, 1, "hislip0");
     TEST_ASSERT_TRUE(protocore_hislip_parse_initialize(buf, n, &init));
@@ -252,7 +252,7 @@ void test_initialize_refuses_a_short_payload(void)
 // payload; the response carries the server's vendor id.
 void test_async_initialize_pair(void)
 {
-    uint8_t buf[32];
+    embed_u8 buf[32];
     HislipHeader h;
 
     TEST_ASSERT_EQUAL_UINT(16u, protocore_hislip_build_async_initialize(buf, sizeof(buf), 0xBEEF));
@@ -271,8 +271,8 @@ void test_async_initialize_pair(void)
 // tells whether the message ends with a Response Message Terminator. DataEND is type 7, Data type 6.
 void test_data_and_data_end(void)
 {
-    static const uint8_t SCPI[] = {'*', 'I', 'D', 'N', '?', '\n'};
-    uint8_t buf[64];
+    static const embed_u8 SCPI[] = {'*', 'I', 'D', 'N', '?', '\n'};
+    embed_u8 buf[64];
     HislipHeader h;
 
     embed_word n = protocore_hislip_build_data(buf, sizeof(buf), EMBED_TRUE, 0, 0xFFFFFF00u, SCPI, sizeof(SCPI));
@@ -291,7 +291,7 @@ void test_data_and_data_end(void)
     TEST_ASSERT_EQUAL_HEX8(0x01, PROTOCORE_HISLIP_DATA_RMT_DELIVERED);
 
     // an empty payload is legal and the length field says so
-    n = protocore_hislip_build_data(buf, sizeof(buf), EMBED_TRUE, 0, 0, NULL, 0);
+    n = protocore_hislip_build_data(buf, sizeof(buf), EMBED_TRUE, 0, 0, EMBED_NULL, 0);
     TEST_ASSERT_EQUAL_UINT(16u, n);
     TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, n, &h));
     TEST_ASSERT_EQUAL_UINT64(0u, h.payload_len);
@@ -304,10 +304,10 @@ void test_message_id_increments_by_two_and_wraps(void)
 {
     TEST_ASSERT_EQUAL_HEX32(0xFFFFFF00u, PROTOCORE_HISLIP_MESSAGE_ID_INIT);
 
-    uint32_t id = PROTOCORE_HISLIP_MESSAGE_ID_INIT;
+    embed_u32 id = PROTOCORE_HISLIP_MESSAGE_ID_INIT;
     for (int i = 0; i < 128; i++) // 0xffffff00 + 128*2 = 0x100000000, i.e. back to 0
     {
-        TEST_ASSERT_EQUAL_HEX32(0xFFFFFF00u + (uint32_t)(i * 2), id);
+        TEST_ASSERT_EQUAL_HEX32(0xFFFFFF00u + (embed_u32)(i * 2), id);
         id = protocore_hislip_next_message_id(id);
     }
     TEST_ASSERT_EQUAL_HEX32(0x00000000u, id);
@@ -321,17 +321,17 @@ void test_message_id_increments_by_two_and_wraps(void)
 // header puts the stream out of sync, and the prologue is there to catch that.
 void test_builders_refuse_a_short_buffer(void)
 {
-    static const uint8_t P[] = {1, 2, 3, 4};
-    uint8_t buf[64];
+    static const embed_u8 P[] = {1, 2, 3, 4};
+    embed_u8 buf[64];
 
     TEST_ASSERT_EQUAL_UINT(16u, protocore_hislip_build_header(buf, 16, HISLIP_MSG_DATA, 0, 0, 0));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_header(buf, 15, HISLIP_MSG_DATA, 0, 0, 0));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_header(NULL, 16, HISLIP_MSG_DATA, 0, 0, 0));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_header(EMBED_NULL, 16, HISLIP_MSG_DATA, 0, 0, 0));
 
     TEST_ASSERT_EQUAL_UINT(20u, protocore_hislip_build_data(buf, 20, EMBED_TRUE, 0, 0, P, sizeof(P)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_data(buf, 19, EMBED_TRUE, 0, 0, P, sizeof(P)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_data(buf, 64, EMBED_TRUE, 0, 0, NULL, 4));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_data(NULL, 64, EMBED_TRUE, 0, 0, P, sizeof(P)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_data(buf, 64, EMBED_TRUE, 0, 0, EMBED_NULL, 4));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_data(EMBED_NULL, 64, EMBED_TRUE, 0, 0, P, sizeof(P)));
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_initialize_response(buf, 15, 0, 0, 0));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_async_initialize(buf, 15, 0));
@@ -343,7 +343,7 @@ void test_builders_refuse_a_short_buffer(void)
 // unknown type up, and must not drop the message.
 void test_unknown_message_type_is_carried_through(void)
 {
-    uint8_t buf[PROTOCORE_HISLIP_HEADER_LEN];
+    embed_u8 buf[PROTOCORE_HISLIP_HEADER_LEN];
     HislipHeader h;
     protocore_hislip_build_header(buf, sizeof(buf), (HislipMsg)200, 0, 0, 0); // vendor-specific range
     TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, sizeof(buf), &h));

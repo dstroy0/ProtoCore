@@ -24,27 +24,27 @@ void setUp(void)
 {
     Logbuf.reset(protocore_logbuf_span());
     LogbufV.trap.threshold = 0xFF; // the trap outlives a reset. Thus each case starts with it off
-    LogbufV.trap.cb = NULL;
+    LogbufV.trap.cb = EMBED_NULL;
     Logbuf.set_trap(protocore_logbuf_span());
 }
 void tearDown(void)
 {
 }
 
-static void put(uint8_t level, const char *msg)
+static void put(embed_u8 level, const char *msg)
 {
     LogbufV.line.level = level;
     LogbufV.line.msg = msg;
     Logbuf.put(protocore_logbuf_span());
 }
 
-static uint16_t held(void)
+static embed_u16 held(void)
 {
     Logbuf.held(protocore_logbuf_span());
     return LogbufV.count;
 }
 
-static const char *at(uint16_t i)
+static const char *at(embed_u16 i)
 {
     LogbufV.read.i = i;
     Logbuf.at(protocore_logbuf_span());
@@ -68,10 +68,10 @@ static const char *dump(void)
 }
 
 static int g_trap_fires;
-static uint8_t g_trap_level;
+static embed_u8 g_trap_level;
 static char g_trap_line[PROTOCORE_LOG_LINE_LEN];
 
-static void on_trap(uint8_t level, const char *line)
+static void on_trap(embed_u8 level, const char *line)
 {
     g_trap_fires++;
     g_trap_level = level;
@@ -88,7 +88,7 @@ static void on_trap(uint8_t level, const char *line)
     }
 }
 
-static void arm_trap(uint8_t threshold)
+static void arm_trap(embed_u8 threshold)
 {
     g_trap_fires = 0;
     g_trap_level = 0xFF;
@@ -148,7 +148,7 @@ void test_the_oldest_is_pruned_on_overflow(void)
     {
         // the first three (a, b, c) were pruned. Thus the oldest held is the fourth logged
         char want[4] = {'I', ' ', (char)('a' + ((i + 3u) % 26u)), '\0'};
-        TEST_ASSERT_EQUAL_STRING(want, at((uint16_t)i));
+        TEST_ASSERT_EQUAL_STRING(want, at((embed_u16)i));
     }
 }
 
@@ -165,7 +165,7 @@ void test_a_lookup_past_the_end_reports_nothing(void)
 // A line with no message still carries its severity. Thus the entry is not lost.
 void test_a_null_message_renders_the_letter_alone(void)
 {
-    put(PROTOCORE_LOG_ERROR, NULL);
+    put(PROTOCORE_LOG_ERROR, EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT16(1, held());
     TEST_ASSERT_EQUAL_STRING("E ", at(0));
 }
@@ -175,7 +175,7 @@ void test_a_null_message_renders_the_letter_alone(void)
 void test_a_line_that_does_not_fit_is_empty(void)
 {
     char big[PROTOCORE_LOG_LINE_LEN + 8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('x'), .bytes = (sizeof(big) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('x'), .bytes = (sizeof(big) - 1));
     big[sizeof(big) - 1] = '\0';
     put(PROTOCORE_LOG_WARN, big);
     TEST_ASSERT_EQUAL_UINT16(1, held());
@@ -221,7 +221,7 @@ void test_dump_refuses_null_and_zero_capacity(void)
     put(PROTOCORE_LOG_INFO, "a");
     char buf[8];
     buf[0] = 'x';
-    TEST_ASSERT_EQUAL_INT(0, dump_into(NULL, sizeof(buf)));
+    TEST_ASSERT_EQUAL_INT(0, dump_into(EMBED_NULL, sizeof(buf)));
     TEST_ASSERT_EQUAL_INT(0, dump_into(buf, 0));
     TEST_ASSERT_EQUAL_CHAR('x', buf[0]);
 }
@@ -265,7 +265,7 @@ void test_the_trap_can_be_turned_off(void)
 
     arm_trap(PROTOCORE_LOG_DEBUG);
     LogbufV.trap.threshold = PROTOCORE_LOG_DEBUG;
-    LogbufV.trap.cb = NULL;
+    LogbufV.trap.cb = EMBED_NULL;
     Logbuf.set_trap(protocore_logbuf_span());
     put(PROTOCORE_LOG_ERROR, "loud");
     TEST_ASSERT_EQUAL_INT(0, g_trap_fires);

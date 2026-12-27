@@ -37,7 +37,7 @@
 #include "network_drivers/application/dns/dial/dial.h"
 #include "services/fieldbus/ads/ads.h"
 
-static uint8_t ads_work[16]; // the borrow an entry takes; Ads never reads it
+static embed_u8 ads_work[16]; // the borrow an entry takes; Ads never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -45,18 +45,18 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 // --- the target TwinCAT router ---
 static const char *PLC_IP = "192.168.1.50";       // the router's IP
 static const char *PLC_NET_ID = "5.18.30.40.1.1"; // the PLC's AMSNetId
-static const uint16_t PLC_PORT = 851;             // 851 = first TC3 PLC runtime (801 for TC2)
+static const embed_u16 PLC_PORT = 851;             // 851 = first TC3 PLC runtime (801 for TC2)
 static const char *SYMBOL = "MAIN.nCounter";      // an INT32 in the PLC to read
 
 // This device's AMSNetId: by convention the WiFi IP with ".1.1" appended. Register this
 // exact id as a route on the PLC. The source AMS port is caller-chosen.
 static AdsAmsAddr g_source;
-static uint16_t g_invoke = 1;
-static uint8_t c_req[256];
-static uint8_t c_resp[512];
+static embed_u16 g_invoke = 1;
+static embed_u8 c_req[256];
+static embed_u8 c_resp[512];
 
 // Parse "a.b.c.d.e.f" into six octets. Returns false on a malformed id.
-static bool parse_net_id(const char *s, uint8_t out[ADS_NET_ID_LEN])
+static bool parse_net_id(const char *s, embed_u8 out[ADS_NET_ID_LEN])
 {
     const char *at = s;
     for (int i = 0; i < ADS_NET_ID_LEN; i++)
@@ -68,7 +68,7 @@ static bool parse_net_id(const char *s, uint8_t out[ADS_NET_ID_LEN])
         {
             return false;
         }
-        out[i] = (uint8_t)v;
+        out[i] = (embed_u8)v;
         at = end + 1;
     }
     return true;
@@ -100,7 +100,7 @@ static embed_word exchange(int cid, embed_word reqlen)
         return 0;
     }
     embed_word got = 0;
-    uint32_t deadline = millis() + 3000;
+    embed_u32 deadline = millis() + 3000;
     // Read the 6-octet AMS/TCP header first (reserved(2) + length(4)).
     while (got < ADS_AMSTCP_HDR_LEN && millis() < deadline)
     {
@@ -119,8 +119,8 @@ static embed_word exchange(int cid, embed_word reqlen)
     {
         return 0;
     }
-    uint32_t frame =
-        (uint32_t)c_resp[2] | ((uint32_t)c_resp[3] << 8) | ((uint32_t)c_resp[4] << 16) | ((uint32_t)c_resp[5] << 24);
+    embed_u32 frame =
+        (embed_u32)c_resp[2] | ((embed_u32)c_resp[3] << 8) | ((embed_u32)c_resp[4] << 16) | ((embed_u32)c_resp[5] << 24);
     embed_word total = ADS_AMSTCP_HDR_LEN + frame;
     if (frame < ADS_AMS_HDR_LEN || total > sizeof(c_resp))
     {
@@ -229,9 +229,9 @@ static void run_client(const char *host)
     if (st_parsed &&
         st.result == 0)
     {
-        const char *name = st.protocore_ads_state == (uint16_t)ADS_STATE_RUN      ? "RUN"
-                           : st.protocore_ads_state == (uint16_t)ADS_STATE_STOP   ? "STOP"
-                           : st.protocore_ads_state == (uint16_t)ADS_STATE_CONFIG ? "CONFIG"
+        const char *name = st.protocore_ads_state == (embed_u16)ADS_STATE_RUN      ? "RUN"
+                           : st.protocore_ads_state == (embed_u16)ADS_STATE_STOP   ? "STOP"
+                           : st.protocore_ads_state == (embed_u16)ADS_STATE_CONFIG ? "CONFIG"
                                                                            : "?";
         Serial.printf("[ads] state: %s (%u)\n", name, st.protocore_ads_state);
     }
@@ -248,8 +248,8 @@ static void run_client(const char *host)
     AdsV.build_read_write_args.index_group = ADS_IGRP_SYM_HND_BY_NAME;
     AdsV.build_read_write_args.index_offset = 0;
     AdsV.build_read_write_args.read_len = 4;
-    AdsV.build_read_write_args.write_data = (const uint8_t *)SYMBOL;
-    AdsV.build_read_write_args.write_len = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SYMBOL), .cap = MMGR_CARCER_MAX);
+    AdsV.build_read_write_args.write_data = (const embed_u8 *)SYMBOL;
+    AdsV.build_read_write_args.write_len = (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SYMBOL), .cap = MMGR_CARCER_MAX);
     Ads.build_read_write(ads_work);
     n = exchange(cid, AdsV.n);
     AdsReadResult rr;
@@ -277,8 +277,8 @@ static void run_client(const char *host)
         TcpClient.close(protocore_tcp_client_span());
         return;
     }
-    uint32_t handle = (uint32_t)rr.data[0] | ((uint32_t)rr.data[1] << 8) | ((uint32_t)rr.data[2] << 16) |
-                      ((uint32_t)rr.data[3] << 24);
+    embed_u32 handle = (embed_u32)rr.data[0] | ((embed_u32)rr.data[1] << 8) | ((embed_u32)rr.data[2] << 16) |
+                      ((embed_u32)rr.data[3] << 24);
 
     // 4) Read the symbol value (INT32) by handle.
     r = next_request();
@@ -309,8 +309,8 @@ static void run_client(const char *host)
     if (rr_parsed && rr.result == 0 &&
         rr.len >= 4)
     {
-        int32_t val = (int32_t)((uint32_t)rr.data[0] | ((uint32_t)rr.data[1] << 8) | ((uint32_t)rr.data[2] << 16) |
-                                ((uint32_t)rr.data[3] << 24));
+        embed_i32 val = (embed_i32)((embed_u32)rr.data[0] | ((embed_u32)rr.data[1] << 8) | ((embed_u32)rr.data[2] << 16) |
+                                ((embed_u32)rr.data[3] << 24));
         Serial.printf("[ads] %s = %ld\n", SYMBOL, (long)val);
     }
     else
@@ -320,7 +320,7 @@ static void run_client(const char *host)
 
     // 5) Release the handle (Write the 4-octet handle to index group 0xF006).
     r = next_request();
-    uint8_t hb[4] = {(uint8_t)handle, (uint8_t)(handle >> 8), (uint8_t)(handle >> 16), (uint8_t)(handle >> 24)};
+    embed_u8 hb[4] = {(embed_u8)handle, (embed_u8)(handle >> 8), (embed_u8)(handle >> 16), (embed_u8)(handle >> 24)};
     AdsV.build_write_args.buf = c_req;
     AdsV.build_write_args.cap = sizeof(c_req);
     AdsV.build_write_args.r = &r;

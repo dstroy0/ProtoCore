@@ -25,9 +25,9 @@
 // What one registered interface was handed: the octets, the id, and the ctx.
 typedef struct
 {
-    uint8_t buf[FRAMES][FRAME_MAX];
-    uint16_t len[FRAMES];
-    uint8_t saw_id[FRAMES];
+    embed_u8 buf[FRAMES][FRAME_MAX];
+    embed_u16 len[FRAMES];
+    embed_u8 saw_id[FRAMES];
     void *saw_ctx[FRAMES];
     embed_word count;
     embed_bool accept;
@@ -35,7 +35,7 @@ typedef struct
 
 static Cap g_cap[IFACES];
 
-static embed_bool cap_send(uint8_t id, const uint8_t *d, uint16_t n, void *ctx)
+static embed_bool cap_send(embed_u8 id, const embed_u8 *d, embed_u16 n, void *ctx)
 {
     if (id >= IFACES)
     {
@@ -48,7 +48,7 @@ static embed_bool cap_send(uint8_t id, const uint8_t *d, uint16_t n, void *ctx)
     }
     if (c->count < FRAMES)
     {
-        uint16_t k = (n < FRAME_MAX) ? n : FRAME_MAX;
+        embed_u16 k = (n < FRAME_MAX) ? n : FRAME_MAX;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (c->buf[c->count]), .src = (d), .bytes = (k));
         c->len[c->count] = k;
         c->saw_id[c->count] = id;
@@ -58,7 +58,7 @@ static embed_bool cap_send(uint8_t id, const uint8_t *d, uint16_t n, void *ctx)
     return EMBED_TRUE;
 }
 
-static embed_bool add(uint8_t id, protocore_if_kind kind, protocore_if_send_fn fn, void *ctx)
+static embed_bool add(embed_u8 id, protocore_if_kind kind, protocore_if_send_fn fn, void *ctx)
 {
     PhysicalV.iface.id = id;
     PhysicalV.iface.kind = kind;
@@ -68,37 +68,37 @@ static embed_bool add(uint8_t id, protocore_if_kind kind, protocore_if_send_fn f
     return PhysicalV.ok;
 }
 
-static uint8_t count(void)
+static embed_u8 count(void)
 {
     Physical.iface_count(protocore_physical_span());
     return PhysicalV.u8;
 }
 
-static embed_bool present(uint8_t id)
+static embed_bool present(embed_u8 id)
 {
     PhysicalV.iface.id = id;
     Physical.iface_present(protocore_physical_span());
     return PhysicalV.ok;
 }
 
-static protocore_if_kind kind_of(uint8_t id)
+static protocore_if_kind kind_of(embed_u8 id)
 {
     PhysicalV.iface.id = id;
     Physical.iface_kind(protocore_physical_span());
     return PhysicalV.if_kind;
 }
 
-static int16_t at(uint8_t i)
+static embed_i16 at(embed_u8 i)
 {
     PhysicalV.iface.i = i;
     Physical.iface_at(protocore_physical_span());
     return PhysicalV.i16;
 }
 
-static embed_bool send(uint8_t id, const char *text, uint16_t n)
+static embed_bool send(embed_u8 id, const char *text, embed_u16 n)
 {
     PhysicalV.iface.id = id;
-    PhysicalV.iface.data = (const uint8_t *)text;
+    PhysicalV.iface.data = (const embed_u8 *)text;
     PhysicalV.iface.len = n;
     Physical.iface_send(protocore_physical_span());
     return PhysicalV.ok;
@@ -106,7 +106,7 @@ static embed_bool send(uint8_t id, const char *text, uint16_t n)
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cap), .val = (uint8_t)(0), .bytes = (sizeof(g_cap)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cap), .val = (embed_u8)(0), .bytes = (sizeof(g_cap)));
     for (embed_word i = 0; i < IFACES; i++)
     {
         g_cap[i].accept = EMBED_TRUE;
@@ -131,7 +131,7 @@ void test_empty_registry_reports_nothing(void)
 // What went in under an id comes back out under that id.
 void test_add_then_lookup_is_the_identity(void)
 {
-    TEST_ASSERT_TRUE(add(3, PROTOCORE_IF_ETH, cap_send, NULL));
+    TEST_ASSERT_TRUE(add(3, PROTOCORE_IF_ETH, cap_send, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT8(1, count());
     TEST_ASSERT_TRUE(present(3));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IF_ETH, kind_of(3));
@@ -140,7 +140,7 @@ void test_add_then_lookup_is_the_identity(void)
 // An id nobody registered has no kind, which is what PROTOCORE_IF_ANY means in the registry.
 void test_unregistered_id_reads_as_absent(void)
 {
-    TEST_ASSERT_TRUE(add(1, PROTOCORE_IF_WIFI_STA, cap_send, NULL));
+    TEST_ASSERT_TRUE(add(1, PROTOCORE_IF_WIFI_STA, cap_send, EMBED_NULL));
     TEST_ASSERT_FALSE(present(2));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IF_ANY, kind_of(2));
 }
@@ -148,8 +148,8 @@ void test_unregistered_id_reads_as_absent(void)
 // A live id cannot be re-registered. Thus a later caller cannot redirect an interface already in use.
 void test_duplicate_id_is_refused(void)
 {
-    TEST_ASSERT_TRUE(add(1, PROTOCORE_IF_ETH, cap_send, NULL));
-    TEST_ASSERT_FALSE(add(1, PROTOCORE_IF_BUS, cap_send, NULL));
+    TEST_ASSERT_TRUE(add(1, PROTOCORE_IF_ETH, cap_send, EMBED_NULL));
+    TEST_ASSERT_FALSE(add(1, PROTOCORE_IF_BUS, cap_send, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT8(1, count());
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IF_ETH, kind_of(1));
 }
@@ -157,7 +157,7 @@ void test_duplicate_id_is_refused(void)
 // An interface with no way to put octets on it is not an interface.
 void test_null_send_is_refused(void)
 {
-    TEST_ASSERT_FALSE(add(1, PROTOCORE_IF_ETH, NULL, NULL));
+    TEST_ASSERT_FALSE(add(1, PROTOCORE_IF_ETH, EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_FALSE(present(1));
     TEST_ASSERT_EQUAL_UINT8(0, count());
 }
@@ -165,25 +165,25 @@ void test_null_send_is_refused(void)
 // The table is fixed at PROTOCORE_PHY_MAX_IFACES rows and refuses past it and not evicting.
 void test_table_full_is_fail_closed(void)
 {
-    for (uint8_t i = 1; i <= PROTOCORE_PHY_MAX_IFACES; i++)
+    for (embed_u8 i = 1; i <= PROTOCORE_PHY_MAX_IFACES; i++)
     {
-        TEST_ASSERT_TRUE(add(i, PROTOCORE_IF_ETH, cap_send, NULL));
+        TEST_ASSERT_TRUE(add(i, PROTOCORE_IF_ETH, cap_send, EMBED_NULL));
     }
-    TEST_ASSERT_FALSE(add((uint8_t)(PROTOCORE_PHY_MAX_IFACES + 1), PROTOCORE_IF_ETH, cap_send, NULL));
+    TEST_ASSERT_FALSE(add((embed_u8)(PROTOCORE_PHY_MAX_IFACES + 1), PROTOCORE_IF_ETH, cap_send, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_PHY_MAX_IFACES, count());
-    TEST_ASSERT_FALSE(present((uint8_t)(PROTOCORE_PHY_MAX_IFACES + 1)));
+    TEST_ASSERT_FALSE(present((embed_u8)(PROTOCORE_PHY_MAX_IFACES + 1)));
 }
 
 // Reset returns the table to empty, and a freed row takes a new interface.
 void test_reset_empties_the_registry(void)
 {
-    TEST_ASSERT_TRUE(add(1, PROTOCORE_IF_ETH, cap_send, NULL));
-    TEST_ASSERT_TRUE(add(2, PROTOCORE_IF_BUS, cap_send, NULL));
+    TEST_ASSERT_TRUE(add(1, PROTOCORE_IF_ETH, cap_send, EMBED_NULL));
+    TEST_ASSERT_TRUE(add(2, PROTOCORE_IF_BUS, cap_send, EMBED_NULL));
     Physical.iface_reset(protocore_physical_span());
     TEST_ASSERT_EQUAL_UINT8(0, count());
     TEST_ASSERT_FALSE(present(1));
     TEST_ASSERT_FALSE(present(2));
-    TEST_ASSERT_TRUE(add(1, PROTOCORE_IF_ETH, cap_send, NULL));
+    TEST_ASSERT_TRUE(add(1, PROTOCORE_IF_ETH, cap_send, EMBED_NULL));
 }
 
 // The frame reaches the addressed row alone, carrying the id and ctx that row was registered with,
@@ -209,7 +209,7 @@ void test_send_reaches_only_the_addressed_interface(void)
 // An id with no row has nowhere to send, and nothing is put on the wire.
 void test_send_to_an_unregistered_id_fails(void)
 {
-    TEST_ASSERT_TRUE(add(1, PROTOCORE_IF_ETH, cap_send, NULL));
+    TEST_ASSERT_TRUE(add(1, PROTOCORE_IF_ETH, cap_send, EMBED_NULL));
     TEST_ASSERT_FALSE(send(7, "x", 1));
     TEST_ASSERT_EQUAL_size_t(0, g_cap[7].count);
 }
@@ -217,7 +217,7 @@ void test_send_to_an_unregistered_id_fails(void)
 // A refusal by the interface itself is reported, not swallowed.
 void test_send_reports_a_refusing_interface(void)
 {
-    TEST_ASSERT_TRUE(add(1, PROTOCORE_IF_ETH, cap_send, NULL));
+    TEST_ASSERT_TRUE(add(1, PROTOCORE_IF_ETH, cap_send, EMBED_NULL));
     g_cap[1].accept = EMBED_FALSE;
     TEST_ASSERT_FALSE(send(1, "x", 1));
 }
@@ -227,19 +227,19 @@ void test_send_reports_a_refusing_interface(void)
 void test_at_walks_rows_and_marks_the_empty_ones(void)
 {
     TEST_ASSERT_EQUAL_INT16(PROTOCORE_IF_NONE, at(0));
-    TEST_ASSERT_TRUE(add(9, PROTOCORE_IF_ETH, cap_send, NULL));
+    TEST_ASSERT_TRUE(add(9, PROTOCORE_IF_ETH, cap_send, EMBED_NULL));
     TEST_ASSERT_EQUAL_INT16(9, at(0));
     TEST_ASSERT_EQUAL_INT16(PROTOCORE_IF_NONE, at(1));
-    TEST_ASSERT_EQUAL_INT16(PROTOCORE_IF_NONE, at((uint8_t)PROTOCORE_PHY_MAX_IFACES));
+    TEST_ASSERT_EQUAL_INT16(PROTOCORE_IF_NONE, at((embed_u8)PROTOCORE_PHY_MAX_IFACES));
     TEST_ASSERT_EQUAL_INT16(PROTOCORE_IF_NONE, at(255));
 }
 
 // One table holds a wired port, a bridged bus and a softAP at once, each addressed the same way.
 void test_mixed_kinds_coexist(void)
 {
-    TEST_ASSERT_TRUE(add(1, PROTOCORE_IF_ETH, cap_send, NULL));
-    TEST_ASSERT_TRUE(add(2, PROTOCORE_IF_BUS, cap_send, NULL));
-    TEST_ASSERT_TRUE(add(3, PROTOCORE_IF_WIFI_AP, cap_send, NULL));
+    TEST_ASSERT_TRUE(add(1, PROTOCORE_IF_ETH, cap_send, EMBED_NULL));
+    TEST_ASSERT_TRUE(add(2, PROTOCORE_IF_BUS, cap_send, EMBED_NULL));
+    TEST_ASSERT_TRUE(add(3, PROTOCORE_IF_WIFI_AP, cap_send, EMBED_NULL));
 
     TEST_ASSERT_EQUAL_UINT8(3, count());
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IF_ETH, kind_of(1));

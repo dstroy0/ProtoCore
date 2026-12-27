@@ -40,24 +40,24 @@ void protocore_docstore_open(protocore_doc_store *ds, struct protocore_dbm *db);
  * @brief Insert or replace the document @p id with JSON body @p json. Not synced (batched).
  * @return false on the same bounds/full conditions as ::protocore_dbm_put.
  */
-embed_bool protocore_docstore_put(protocore_doc_store *ds, const char *id, uint16_t id_len, const uint8_t *json,
-                                  uint32_t json_len);
+embed_bool protocore_docstore_put(protocore_doc_store *ds, const char *id, embed_u16 id_len, const embed_u8 *json,
+                                  embed_u32 json_len);
 
 /**
  * @brief Fetch document @p id's JSON body into @p buf (up to @p cap).
  * @return the body length, or -1 if absent or larger than @p cap.
  */
-long protocore_docstore_get(const protocore_doc_store *ds, const char *id, uint16_t id_len, uint8_t *buf,
+long protocore_docstore_get(const protocore_doc_store *ds, const char *id, embed_u16 id_len, embed_u8 *buf,
                             embed_word cap);
 
 /** @brief Delete document @p id. @return true if it existed. */
-embed_bool protocore_docstore_del(protocore_doc_store *ds, const char *id, uint16_t id_len);
+embed_bool protocore_docstore_del(protocore_doc_store *ds, const char *id, embed_u16 id_len);
 
 /** @brief @return true if document @p id exists. */
-embed_bool protocore_docstore_contains(const protocore_doc_store *ds, const char *id, uint16_t id_len);
+embed_bool protocore_docstore_contains(const protocore_doc_store *ds, const char *id, embed_u16 id_len);
 
 /** @brief @return the number of documents. */
-uint32_t protocore_docstore_count(const protocore_doc_store *ds);
+embed_u32 protocore_docstore_count(const protocore_doc_store *ds);
 
 /** @brief Make all writes durable (checkpoints the WAL). @return false on I/O failure. */
 embed_bool protocore_docstore_sync(protocore_doc_store *ds);
@@ -66,23 +66,23 @@ embed_bool protocore_docstore_sync(protocore_doc_store *ds);
  * @brief Per-match callback for the find calls: the matching document's id and JSON body (the body points
  * into a temporary buffer valid only for this call). Return false to stop the scan early.
  */
-typedef embed_bool (*protocore_doc_match_cb)(const char *id, uint16_t id_len, const uint8_t *json, uint32_t json_len,
+typedef embed_bool (*protocore_doc_match_cb)(const char *id, embed_u16 id_len, const embed_u8 *json, embed_u32 json_len,
                                              void *ctx);
 
 /**
  * @brief Find documents whose top-level string field @p field equals @p value. @return the match count.
  * Field string values longer than ::PROTOCORE_DOCSTORE_FIELD_MAX will not match.
  */
-uint32_t protocore_docstore_find_str(protocore_doc_store *ds, const char *field, const char *value,
-                                     protocore_doc_match_cb cb, void *ctx);
+embed_u32 protocore_docstore_find_str(protocore_doc_store *ds, const char *field, const char *value,
+                                      protocore_doc_match_cb cb, void *ctx);
 
 /** @brief Find documents whose top-level integer field @p field equals @p value. @return the match count. */
-uint32_t protocore_docstore_find_int(protocore_doc_store *ds, const char *field, long value, protocore_doc_match_cb cb,
-                                     void *ctx);
+embed_u32 protocore_docstore_find_int(protocore_doc_store *ds, const char *field, long value, protocore_doc_match_cb cb,
+                                      void *ctx);
 
 /** @brief Find documents whose top-level boolean field @p field equals @p value. @return the match count. */
-uint32_t protocore_docstore_find_bool(protocore_doc_store *ds, const char *field, embed_bool value,
-                                      protocore_doc_match_cb cb, void *ctx);
+embed_u32 protocore_docstore_find_bool(protocore_doc_store *ds, const char *field, embed_bool value,
+                                       protocore_doc_match_cb cb, void *ctx);
 
 EMBED_END_DECLS
 

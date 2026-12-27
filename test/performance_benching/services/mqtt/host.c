@@ -29,13 +29,13 @@ int main(void)
     opts.clean_session = EMBED_TRUE;
 
     const char *topic = "factory/line1/sensor/temp";
-    const uint8_t payload[] = "{\"v\":21.4,\"u\":\"C\",\"ts\":1720700000}";
+    const embed_u8 payload[] = "{\"v\":21.4,\"u\":\"C\",\"ts\":1720700000}";
     const embed_word plen = sizeof(payload) - 1;
 
-    uint8_t conn[256], pub[256];
+    embed_u8 conn[256], pub[256];
     // The builders declare no storage. The caller lends the scratch where the call assembles the variable header and
     // payload, before the call knows the length of the fixed header.
-    static uint8_t scratch[256];
+    static embed_u8 scratch[256];
     embed_word clen = pc_mqtt_build_connect(conn, sizeof(conn), &opts, scratch, sizeof(scratch));
     embed_word publen = pc_mqtt_build_publish(pub, sizeof(pub), topic, payload, plen, 1, 0x1234, EMBED_FALSE,
                                               EMBED_FALSE, scratch, sizeof(scratch));
@@ -69,16 +69,16 @@ int main(void)
         HBENCH_NS(
             1000000,
             {
-                uint8_t type = 0;
-                uint8_t flags = 0;
-                uint32_t rl = 0;
+                embed_u8 type = 0;
+                embed_u8 flags = 0;
+                embed_u32 rl = 0;
                 embed_word hlen = 0;
                 if (pc_mqtt_parse_fixed_header(pub, publen, &type, &flags, &rl, &hlen))
                 {
-                    const uint8_t *pl = NULL;
+                    const embed_u8 *pl = EMBED_NULL;
                     embed_word tl = 0;
                     embed_word pll = 0;
-                    uint16_t pid = 0;
+                    embed_u16 pid = 0;
                     sink +=
                         pc_mqtt_parse_publish(pub + hlen, rl, flags, tbuf, sizeof(tbuf), &tl, &pl, &pll, &pid) ? 1 : 0;
                 }

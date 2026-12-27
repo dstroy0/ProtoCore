@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host device model: TI INA219 high-side current / power monitor.
@@ -60,22 +60,22 @@
 
 typedef struct
 {
-    int32_t shunt_uv; /**< the drop across the shunt resistor, in microvolts */
-    int32_t bus_uv;   /**< the bus voltage, in microvolts */
-    uint16_t reg[6];  /**< the register file, indexed by the address pointer */
-    uint8_t ptr;      /**< the address pointer */
+    embed_i32 shunt_uv; /**< the drop across the shunt resistor, in microvolts */
+    embed_i32 bus_uv;   /**< the bus voltage, in microvolts */
+    embed_u16 reg[6];   /**< the register file, indexed by the address pointer */
+    embed_u8 ptr;       /**< the address pointer */
 } protocore_ina219_dev;
 
 // 8.6.2.1 Table 4: the shunt full scale in microvolts for each PG setting, which is where the
 // shunt register clips.
-static const int32_t protocore_ina219_dev_pg_uv[4] = {40000, 80000, 160000, 320000};
+static const embed_i32 protocore_ina219_dev_pg_uv[4] = {40000, 80000, 160000, 320000};
 
 /** @brief Power-up state: 8.6.2.1 config reset, every other register 0, no voltage applied. */
 static inline void protocore_ina219_dev_init(protocore_ina219_dev *d)
 {
     d->shunt_uv = 0;
     d->bus_uv = 0;
-    for (uint32_t i = 0; i < 6; i++)
+    for (embed_u32 i = 0; i < 6; i++)
     {
         d->reg[i] = 0;
     }
@@ -89,29 +89,30 @@ static inline void protocore_ina219_dev_init(protocore_ina219_dev *d)
 static inline void protocore_ina219_dev_convert(protocore_ina219_dev *d)
 {
     // 8.6.3.1: 10 uV per count, clipped to the range PG selects.
-    const int32_t fs = protocore_ina219_dev_pg_uv[(d->reg[PROTOCORE_INA219_DEV_CONFIG] >> 11) & 0x3u];
-    int32_t sv = d->shunt_uv;
+    const embed_i32 fs = protocore_ina219_dev_pg_uv[(d->reg[PROTOCORE_INA219_DEV_CONFIG] >> 11) & 0x3u];
+    embed_i32 sv = d->shunt_uv;
     sv = sv > fs ? fs : (sv < -fs ? -fs : sv);
-    const int16_t shunt = (int16_t)(sv / 10);
+    const embed_i16 shunt = (embed_i16)(sv / 10);
 
     // 8.6.3.2: 4 mV per count in bits 15:3, and the conversion is ready.
-    int32_t count = d->bus_uv / 4000;
+    embed_i32 count = d->bus_uv / 4000;
     count = count > 8191 ? 8191 : (count < 0 ? 0 : count);
 
     // 8.5.2 Eq 4, with FS0 taking no part (8.6.4.1).
-    const int32_t cal = (int32_t)(d->reg[PROTOCORE_INA219_DEV_CALIBRATION] & 0xFFFEu);
-    const int32_t current = (int32_t)(((int64_t)shunt * cal) / 4096);
+    const embed_i32 cal = (embed_i32)(d->reg[PROTOCORE_INA219_DEV_CALIBRATION] & 0xFFFEu);
+    const embed_i32 current = (embed_i32)(((embed_i64)shunt * cal) / 4096);
 
-    d->reg[PROTOCORE_INA219_DEV_SHUNT] = (uint16_t)shunt;
-    d->reg[PROTOCORE_INA219_DEV_BUS] = (uint16_t)(((uint16_t)count << 3) | PROTOCORE_INA219_DEV_CNVR);
-    d->reg[PROTOCORE_INA219_DEV_CURRENT] = (uint16_t)(int16_t)current;
+    d->reg[PROTOCORE_INA219_DEV_SHUNT] = (embed_u16)shunt;
+    d->reg[PROTOCORE_INA219_DEV_BUS] = (embed_u16)(((embed_u16)count << 3) | PROTOCORE_INA219_DEV_CNVR);
+    d->reg[PROTOCORE_INA219_DEV_CURRENT] = (embed_u16)(embed_i16)current;
     // 8.5.2 Eq 5, on the 13-bit bus count.
-    d->reg[PROTOCORE_INA219_DEV_POWER] = (uint16_t)(int16_t)(((int64_t)current * count) / 5000);
+    d->reg[PROTOCORE_INA219_DEV_POWER] = (embed_u16)(embed_i16)(((embed_i64)current * count) / 5000);
 }
 
 // One transfer. A write is the address pointer byte, and for a writable register the two bytes it
 // takes; the pointer persists past the write. A read returns the selected register MSB first.
-static inline uint32_t protocore_ina219_dev_txn(void *ctx, const uint8_t *w, uint32_t wlen, uint8_t *r, uint32_t rlen)
+static inline embed_u32 protocore_ina219_dev_txn(void *ctx, const embed_u8 *w, embed_u32 wlen, embed_u8 *r,
+                                                 embed_u32 rlen)
 {
     protocore_ina219_dev *d = (protocore_ina219_dev *)ctx;
     if (w && wlen)
@@ -121,12 +122,12 @@ static inline uint32_t protocore_ina219_dev_txn(void *ctx, const uint8_t *w, uin
         // selects one only moves the pointer.
         if (wlen >= 3u && (d->ptr == PROTOCORE_INA219_DEV_CONFIG || d->ptr == PROTOCORE_INA219_DEV_CALIBRATION))
         {
-            const uint16_t v = (uint16_t)(((uint16_t)w[1] << 8) | w[2]);
+            const embed_u16 v = (embed_u16)(((embed_u16)w[1] << 8) | w[2]);
             // 8.6.2.1 RST: a system reset the same as power-on, and the bit self-clears.
             if (d->ptr == PROTOCORE_INA219_DEV_CONFIG && (v & PROTOCORE_INA219_DEV_RST))
             {
-                const int32_t sv = d->shunt_uv;
-                const int32_t bv = d->bus_uv;
+                const embed_i32 sv = d->shunt_uv;
+                const embed_i32 bv = d->bus_uv;
                 protocore_ina219_dev_init(d);
                 d->shunt_uv = sv;
                 d->bus_uv = bv;
@@ -146,18 +147,18 @@ static inline uint32_t protocore_ina219_dev_txn(void *ctx, const uint8_t *w, uin
         return 0u; // no such register: nothing drives the bus
     }
     protocore_ina219_dev_convert(d);
-    const uint16_t v = d->reg[d->ptr];
-    uint32_t n = 0;
+    const embed_u16 v = d->reg[d->ptr];
+    embed_u32 n = 0;
     while (n < rlen)
     {
-        r[n] = (n & 1u) ? (uint8_t)(v & 0xFFu) : (uint8_t)(v >> 8);
+        r[n] = (n & 1u) ? (embed_u8)(v & 0xFFu) : (embed_u8)(v >> 8);
         n++;
     }
     return n;
 }
 
 /** @brief Reset the model and put it on the I2C bus at one address. 0 when the table is full. */
-static inline int protocore_ina219_dev_place(protocore_ina219_dev *d, uint16_t addr)
+static inline int protocore_ina219_dev_place(protocore_ina219_dev *d, embed_u16 addr)
 {
     protocore_ina219_dev_init(d);
     return protocore_bus_host_attach(PROTOCORE_BUS_HOST_I2C, addr, d, protocore_ina219_dev_txn);

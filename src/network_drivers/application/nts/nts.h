@@ -55,31 +55,31 @@ EMBED_BEGIN_DECLS
 #define NTS_EF_AUTH_AND_ENCRYPTED 0x0404
 
 /** @brief One record surfaced by protocore_nts_ke_parse. */
-typedef void (*protocore_nts_ke_cb)(embed_bool critical, uint16_t type, const uint8_t *body, embed_word body_len,
+typedef void (*protocore_nts_ke_cb)(embed_bool critical, embed_u16 type, const embed_u8 *body, embed_word body_len,
                                     void *arg);
 
 /** @brief What ke_record takes: critical, type, body, body_len, out, ... */
 typedef struct
 {
     embed_bool critical;
-    uint16_t type;
-    const uint8_t *body;
+    embed_u16 type;
+    const embed_u8 *body;
     embed_word body_len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } NtsKeRecordArgs;
 
 /** @brief What ke_request takes: out, cap. */
 typedef struct
 {
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } NtsKeRequestArgs;
 
 /** @brief What ke_parse takes: buf, len, cb, arg. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     protocore_nts_ke_cb cb;
     void *arg;
@@ -88,28 +88,28 @@ typedef struct
 /** @brief What ef takes: field_type, value, value_len, out, cap. */
 typedef struct
 {
-    uint16_t field_type;  ///< the NTS_EF_* type
-    const uint8_t *value; ///< the field value (may be null when value_len == 0)
-    embed_word value_len; ///< value length
-    uint8_t *out;
+    embed_u16 field_type;  ///< the NTS_EF_* type
+    const embed_u8 *value; ///< the field value (may be null when value_len == 0)
+    embed_word value_len;  ///< value length
+    embed_u8 *out;
     embed_word cap;
 } NtsEfArgs;
 
 /** @brief What ef_unique_id takes: nonce, nonce_len, out, cap. */
 typedef struct
 {
-    const uint8_t *nonce;
+    const embed_u8 *nonce;
     embed_word nonce_len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } NtsEfUniqueIdArgs;
 
 /** @brief What ef_cookie takes: cookie, cookie_len, out, cap. */
 typedef struct
 {
-    const uint8_t *cookie;
+    const embed_u8 *cookie;
     embed_word cookie_len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } NtsEfCookieArgs;
 
@@ -183,22 +183,22 @@ extern NtsVars NtsV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const ke_record)(const uint8_t *work);
-    void (*const ke_request)(const uint8_t *work);
-    void (*const ke_parse)(const uint8_t *work);
-    void (*const ef)(const uint8_t *work);
-    void (*const ef_unique_id)(const uint8_t *work);
-    void (*const ef_cookie)(const uint8_t *work);
+    void (*const ke_record)(const embed_u8 *work);
+    void (*const ke_request)(const embed_u8 *work);
+    void (*const ke_parse)(const embed_u8 *work);
+    void (*const ef)(const embed_u8 *work);
+    void (*const ef_unique_id)(const embed_u8 *work);
+    void (*const ef_cookie)(const embed_u8 *work);
 } NtsNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in NtsV, or a region of the borrow at a fixed offset.
-void protocore_nts_ke_record(const uint8_t *work);
-void protocore_nts_ke_request(const uint8_t *work);
-void protocore_nts_ke_parse(const uint8_t *work);
-void protocore_nts_ef(const uint8_t *work);
-void protocore_nts_ef_unique_id(const uint8_t *work);
-void protocore_nts_ef_cookie(const uint8_t *work);
+void protocore_nts_ke_record(const embed_u8 *work);
+void protocore_nts_ke_request(const embed_u8 *work);
+void protocore_nts_ke_parse(const embed_u8 *work);
+void protocore_nts_ef(const embed_u8 *work);
+void protocore_nts_ef_unique_id(const embed_u8 *work);
+void protocore_nts_ef_cookie(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Nts.ke_record(work)` resolves to a named function

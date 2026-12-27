@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -6,17 +6,17 @@
 
 #include <unity.h>
 
-static uint8_t lora_work[16]; // the borrow an entry takes; Lora never reads it
+static embed_u8 lora_work[16]; // the borrow an entry takes; Lora never reads it
 
 typedef struct
 {
-    uint8_t reg[128];
-    uint8_t fifo[256];
-    uint16_t fifo_ptr;
+    embed_u8 reg[128];
+    embed_u8 fifo[256];
+    embed_u16 fifo_ptr;
 } MockChip;
 static MockChip g_chip;
 
-static uint8_t mock_read(uint8_t reg, void *ctx)
+static embed_u8 mock_read(embed_u8 reg, void *ctx)
 {
     MockChip *c = (MockChip *)ctx;
     if (reg == 0x00)
@@ -25,7 +25,7 @@ static uint8_t mock_read(uint8_t reg, void *ctx)
     }
     return c->reg[reg & 0x7F];
 }
-static void mock_write(uint8_t reg, uint8_t val, void *ctx)
+static void mock_write(embed_u8 reg, embed_u8 val, void *ctx)
 {
     MockChip *c = (MockChip *)ctx;
     if (reg == 0x0D)
@@ -58,7 +58,7 @@ static protocore_lora_config default_cfg()
 
 void setUp()
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_chip), .val = (uint8_t)(0), .bytes = (sizeof(g_chip)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_chip), .val = (embed_u8)(0), .bytes = (sizeof(g_chip)));
     g_chip.reg[0x42] = 0x12;
 }
 void tearDown()
@@ -68,15 +68,15 @@ void tearDown()
 void test_frame_build_then_parse()
 {
     protocore_lora_header h = {0xAA, 0x02, 0x03, 0x00};
-    const uint8_t pay[3] = {'h', 'i', '!'};
-    uint8_t frame[16];
-    uint16_t lora_value = Lora.frame_build(lora_work, &h, pay, 3, frame, sizeof(frame));
-    uint16_t n = lora_value;
+    const embed_u8 pay[3] = {'h', 'i', '!'};
+    embed_u8 frame[16];
+    embed_u16 lora_value = Lora.frame_build(lora_work, &h, pay, 3, frame, sizeof(frame));
+    embed_u16 n = lora_value;
     TEST_ASSERT_EQUAL_UINT16(7, n);
 
     protocore_lora_header out = {0};
-    const uint8_t *p = NULL;
-    uint16_t pl = 0;
+    const embed_u8 *p = EMBED_NULL;
+    embed_u16 pl = 0;
     embed_bool lora_ok = Lora.frame_parse(lora_work, frame, n, &out, &p, &pl);
     TEST_ASSERT_TRUE(lora_ok);
     TEST_ASSERT_EQUAL_UINT8(0xAA, out.to);
@@ -89,17 +89,17 @@ void test_frame_build_then_parse()
 void test_frame_parse_rejects_short()
 {
     protocore_lora_header h = {0};
-    const uint8_t raw[3] = {1, 2, 3};
-    embed_bool lora_ok = Lora.frame_parse(lora_work, raw, 3, &h, NULL, NULL);
+    const embed_u8 raw[3] = {1, 2, 3};
+    embed_bool lora_ok = Lora.frame_parse(lora_work, raw, 3, &h, EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_FALSE(lora_ok);
 }
 
 void test_frame_build_bounds()
 {
     protocore_lora_header h = {0};
-    uint8_t pay[8] = {0};
-    uint8_t small[5];
-    uint16_t lora_value = Lora.frame_build(lora_work, &h, pay, 8, small, sizeof(small));
+    embed_u8 pay[8] = {0};
+    embed_u8 small[5];
+    embed_u16 lora_value = Lora.frame_build(lora_work, &h, pay, 8, small, sizeof(small));
     TEST_ASSERT_EQUAL_UINT16(0, lora_value);
 }
 
@@ -124,9 +124,9 @@ void test_init_programs_frequency()
 {
     protocore_lora_config c = default_cfg();
     Lora.init(lora_work, &g_bus, &c);
-    uint32_t frf = ((uint32_t)g_chip.reg[0x06] << 16) | ((uint32_t)g_chip.reg[0x07] << 8) | g_chip.reg[0x08];
+    embed_u32 frf = ((embed_u32)g_chip.reg[0x06] << 16) | ((embed_u32)g_chip.reg[0x07] << 8) | g_chip.reg[0x08];
 
-    uint32_t freq = (uint32_t)(((uint64_t)frf * 32000000UL) >> 19);
+    embed_u32 freq = (embed_u32)(((embed_u64)frf * 32000000UL) >> 19);
     TEST_ASSERT_UINT32_WITHIN(100, 915000000UL, freq);
 }
 
@@ -134,7 +134,7 @@ void test_send_loads_fifo_and_starts_tx()
 {
     protocore_lora_config c = default_cfg();
     Lora.init(lora_work, &g_bus, &c);
-    const uint8_t frame[6] = {0x01, 0x02, 0x03, 0x00, 0xDE, 0xAD};
+    const embed_u8 frame[6] = {0x01, 0x02, 0x03, 0x00, 0xDE, 0xAD};
     embed_bool lora_ok = Lora.send(lora_work, &g_bus, frame, 6);
     TEST_ASSERT_TRUE(lora_ok);
     TEST_ASSERT_EQUAL_HEX8(0x83, g_chip.reg[0x01]);
@@ -160,15 +160,15 @@ void test_set_rx_enters_continuous()
 
 void test_recv_reads_frame_and_rssi()
 {
-    const uint8_t frame[5] = {0x02, 0x01, 0x07, 0x00, 0x5A};
+    const embed_u8 frame[5] = {0x02, 0x01, 0x07, 0x00, 0x5A};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_chip.fifo), .src = (frame), .bytes = (5));
     g_chip.reg[0x12] = 0x40;
     g_chip.reg[0x13] = 5;
     g_chip.reg[0x10] = 0;
     g_chip.reg[0x1A] = 120;
 
-    uint8_t buf[16];
-    int16_t rssi = 0;
+    embed_u8 buf[16];
+    embed_i16 rssi = 0;
     int lora_n = Lora.recv(lora_work, &g_bus, buf, sizeof(buf), &rssi);
     int n = lora_n;
     TEST_ASSERT_EQUAL_INT(5, n);
@@ -179,8 +179,8 @@ void test_recv_reads_frame_and_rssi()
 
 void test_recv_no_packet()
 {
-    uint8_t buf[16];
-    int lora_n = Lora.recv(lora_work, &g_bus, buf, sizeof(buf), NULL);
+    embed_u8 buf[16];
+    int lora_n = Lora.recv(lora_work, &g_bus, buf, sizeof(buf), EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(-1, lora_n);
 }
 
@@ -188,25 +188,25 @@ void test_recv_crc_error_dropped()
 {
     g_chip.reg[0x12] = 0x40 | 0x20;
     g_chip.reg[0x13] = 4;
-    uint8_t buf[16];
-    int lora_n = Lora.recv(lora_work, &g_bus, buf, sizeof(buf), NULL);
+    embed_u8 buf[16];
+    int lora_n = Lora.recv(lora_work, &g_bus, buf, sizeof(buf), EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(-1, lora_n);
     TEST_ASSERT_EQUAL_HEX8(0xFF, g_chip.reg[0x12]);
 }
 
 void test_recv_truncates_to_cap()
 {
-    uint8_t frame[10];
+    embed_u8 frame[10];
     for (int i = 0; i < 10; i++)
     {
-        frame[i] = (uint8_t)(0x10 + i);
+        frame[i] = (embed_u8)(0x10 + i);
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_chip.fifo), .src = (frame), .bytes = (10));
     g_chip.reg[0x12] = 0x40;
     g_chip.reg[0x13] = 10;
     g_chip.reg[0x10] = 0;
-    uint8_t buf[4];
-    int lora_n = Lora.recv(lora_work, &g_bus, buf, sizeof(buf), NULL);
+    embed_u8 buf[4];
+    int lora_n = Lora.recv(lora_work, &g_bus, buf, sizeof(buf), EMBED_NULL);
     int n = lora_n;
     TEST_ASSERT_EQUAL_INT(4, n);
     TEST_ASSERT_EQUAL_MEMORY(frame, buf, 4);
@@ -215,30 +215,30 @@ void test_recv_truncates_to_cap()
 void test_frame_parse_build_guards()
 {
     protocore_lora_header hdr = {0};
-    const uint8_t *payload = NULL;
-    uint16_t payload_len = 0;
-    uint8_t too_short[1] = {0};
+    const embed_u8 *payload = EMBED_NULL;
+    embed_u16 payload_len = 0;
+    embed_u8 too_short[1] = {0};
     embed_bool lora_ok = Lora.frame_parse(lora_work, too_short, sizeof(too_short), &hdr, &payload, &payload_len);
     TEST_ASSERT_FALSE(lora_ok);
-    uint8_t out[4];
-    uint8_t pay[8] = {0};
-    uint16_t lora_value = Lora.frame_build(lora_work, &hdr, pay, sizeof(pay), out, 2);
+    embed_u8 out[4];
+    embed_u8 pay[8] = {0};
+    embed_u16 lora_value = Lora.frame_build(lora_work, &hdr, pay, sizeof(pay), out, 2);
     TEST_ASSERT_EQUAL_UINT16(0, lora_value);
 }
 
 void test_frame_parse_null_guards_and_optional_outs()
 {
     protocore_lora_header h = {0};
-    const uint8_t raw[6] = {0x11, 0x22, 0x33, 0x44, 0xAB, 0xCD};
-    const uint8_t *p = NULL;
-    uint16_t pl = 0;
+    const embed_u8 raw[6] = {0x11, 0x22, 0x33, 0x44, 0xAB, 0xCD};
+    const embed_u8 *p = EMBED_NULL;
+    embed_u16 pl = 0;
 
-    embed_bool lora_ok = Lora.frame_parse(lora_work, NULL, sizeof(raw), &h, &p, &pl);
+    embed_bool lora_ok = Lora.frame_parse(lora_work, EMBED_NULL, sizeof(raw), &h, &p, &pl);
     TEST_ASSERT_FALSE(lora_ok);
-    lora_ok = Lora.frame_parse(lora_work, raw, sizeof(raw), NULL, &p, &pl);
+    lora_ok = Lora.frame_parse(lora_work, raw, sizeof(raw), EMBED_NULL, &p, &pl);
     TEST_ASSERT_FALSE(lora_ok);
 
-    lora_ok = Lora.frame_parse(lora_work, raw, sizeof(raw), &h, NULL, NULL);
+    lora_ok = Lora.frame_parse(lora_work, raw, sizeof(raw), &h, EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_TRUE(lora_ok);
     TEST_ASSERT_EQUAL_UINT8(0x11, h.to);
     TEST_ASSERT_EQUAL_UINT8(0x44, h.flags);
@@ -249,12 +249,12 @@ void test_frame_parse_null_guards_and_optional_outs()
 void test_frame_build_null_and_size_guards()
 {
     protocore_lora_header h = {0};
-    uint8_t pay[8] = {0};
-    uint8_t out[PROTOCORE_LORA_MAX_PAYLOAD + 4];
+    embed_u8 pay[8] = {0};
+    embed_u8 out[PROTOCORE_LORA_MAX_PAYLOAD + 4];
 
-    uint16_t lora_value = Lora.frame_build(lora_work, NULL, pay, 4, out, sizeof(out));
+    embed_u16 lora_value = Lora.frame_build(lora_work, EMBED_NULL, pay, 4, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT16(0, lora_value);
-    lora_value = Lora.frame_build(lora_work, &h, pay, 4, NULL, sizeof(out));
+    lora_value = Lora.frame_build(lora_work, &h, pay, 4, EMBED_NULL, sizeof(out));
     TEST_ASSERT_EQUAL_UINT16(0, lora_value);
     lora_value = Lora.frame_build(lora_work, &h, pay, PROTOCORE_LORA_MAX_PAYLOAD + 1, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT16(0, lora_value);
@@ -263,16 +263,16 @@ void test_frame_build_null_and_size_guards()
 void test_init_rejects_incomplete_bus()
 {
     protocore_lora_config cfg = default_cfg();
-    protocore_lora_bus no_read = {NULL, mock_write, &g_chip};
-    protocore_lora_bus no_write = {mock_read, NULL, &g_chip};
+    protocore_lora_bus no_read = {EMBED_NULL, mock_write, &g_chip};
+    protocore_lora_bus no_write = {mock_read, EMBED_NULL, &g_chip};
 
-    embed_bool lora_ok = Lora.init(lora_work, NULL, &cfg);
+    embed_bool lora_ok = Lora.init(lora_work, EMBED_NULL, &cfg);
     TEST_ASSERT_FALSE(lora_ok);
     lora_ok = Lora.init(lora_work, &no_read, &cfg);
     TEST_ASSERT_FALSE(lora_ok);
     lora_ok = Lora.init(lora_work, &no_write, &cfg);
     TEST_ASSERT_FALSE(lora_ok);
-    lora_ok = Lora.init(lora_work, &g_bus, NULL);
+    lora_ok = Lora.init(lora_work, &g_bus, EMBED_NULL);
     TEST_ASSERT_FALSE(lora_ok);
     TEST_ASSERT_EQUAL_UINT8(0, g_chip.reg[0x01]);
 }
@@ -285,7 +285,7 @@ void test_init_sets_low_data_rate_optimize_at_high_sf()
     TEST_ASSERT_TRUE(lora_ok);
     TEST_ASSERT_EQUAL_HEX8(0x0C, g_chip.reg[0x26]);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_chip), .val = (uint8_t)(0), .bytes = (sizeof(g_chip)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_chip), .val = (embed_u8)(0), .bytes = (sizeof(g_chip)));
     g_chip.reg[0x42] = 0x12;
     cfg.spreading = 7;
     lora_ok = Lora.init(lora_work, &g_bus, &cfg);
@@ -295,22 +295,22 @@ void test_init_sets_low_data_rate_optimize_at_high_sf()
 
 void test_driver_entry_points_reject_null_bus()
 {
-    uint8_t frame[8] = {0};
-    uint8_t buf[8];
-    int16_t rssi = 0;
+    embed_u8 frame[8] = {0};
+    embed_u8 buf[8];
+    embed_i16 rssi = 0;
 
-    embed_bool lora_ok = Lora.send(lora_work, NULL, frame, sizeof(frame));
+    embed_bool lora_ok = Lora.send(lora_work, EMBED_NULL, frame, sizeof(frame));
     TEST_ASSERT_FALSE(lora_ok);
-    lora_ok = Lora.send(lora_work, &g_bus, NULL, sizeof(frame));
+    lora_ok = Lora.send(lora_work, &g_bus, EMBED_NULL, sizeof(frame));
     TEST_ASSERT_FALSE(lora_ok);
     lora_ok = Lora.send(lora_work, &g_bus, frame, 0);
     TEST_ASSERT_FALSE(lora_ok);
-    lora_ok = Lora.tx_done(lora_work, NULL);
+    lora_ok = Lora.tx_done(lora_work, EMBED_NULL);
     TEST_ASSERT_FALSE(lora_ok);
-    Lora.set_rx(lora_work, NULL);
-    int lora_n = Lora.recv(lora_work, NULL, buf, sizeof(buf), &rssi);
+    Lora.set_rx(lora_work, EMBED_NULL);
+    int lora_n = Lora.recv(lora_work, EMBED_NULL, buf, sizeof(buf), &rssi);
     TEST_ASSERT_EQUAL_INT(-1, lora_n);
-    lora_n = Lora.recv(lora_work, &g_bus, NULL, sizeof(buf), &rssi);
+    lora_n = Lora.recv(lora_work, &g_bus, EMBED_NULL, sizeof(buf), &rssi);
     TEST_ASSERT_EQUAL_INT(-1, lora_n);
     TEST_ASSERT_EQUAL_UINT8(0, g_chip.reg[0x01]);
 }

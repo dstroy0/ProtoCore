@@ -12,7 +12,7 @@
 
 #include <unity.h>
 
-static uint8_t tls13_msg_work[16]; // the borrow an entry takes; Tls13Msg never reads it
+static embed_u8 tls13_msg_work[16]; // the borrow an entry takes; Tls13Msg never reads it
 
 // The offset of the extensions length in a ClientHello of the builder with no session ID and one suite.
 #define HELLO_EXTENSIONS_AT 45u
@@ -25,27 +25,27 @@ static uint8_t tls13_msg_work[16]; // the borrow an entry takes; Tls13Msg never 
 // The octets of a pre_shared_key with one identity: its header, the identities and the binders.
 #define PSK_EXTENSION_LENGTH (4u + 2u + 2u + IDENTITY_LENGTH + 4u + 2u + 1u + BINDER_LENGTH)
 
-static uint8_t g_hello[512];
+static embed_u8 g_hello[512];
 static embed_word g_hello_length;
 static Tls13ClientHello g_parsed;
 
-static embed_word uint16_at(const uint8_t *octets)
+static embed_word uint16_at(const embed_u8 *octets)
 {
     return ((embed_word)octets[0] << 8u) | (embed_word)octets[1];
 }
 
-static void uint16_put(uint8_t *at, embed_word value)
+static void uint16_put(embed_u8 *at, embed_word value)
 {
     // Explicit casts keep each octet of a length that two octets hold
-    at[0] = (uint8_t)(value >> 8u);
-    at[1] = (uint8_t)value;
+    at[0] = (embed_u8)(value >> 8u);
+    at[1] = (embed_u8)value;
 }
 
 static void hello_build(void)
 {
-    static const uint8_t RANDOM[32] = {0x91};
-    static const uint8_t SHARE[32] = {0x99};
-    static const uint8_t IDENTITY[IDENTITY_LENGTH] = {'i', 'd', 'e', 'n', 't'};
+    static const embed_u8 RANDOM[32] = {0x91};
+    static const embed_u8 SHARE[32] = {0x99};
+    static const embed_u8 IDENTITY[IDENTITY_LENGTH] = {'i', 'd', 'e', 'n', 't'};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &Tls13MsgV.build_client_hello_args, .val = 0,
                .bytes = sizeof(Tls13MsgV.build_client_hello_args));
     Tls13MsgV.build_client_hello_args.out = g_hello;
@@ -88,18 +88,18 @@ static embed_bool hello_parses(embed_word length)
 }
 
 // The place of the pre_shared_key extension, which ends the hello.
-static uint8_t *psk_extension(void)
+static embed_u8 *psk_extension(void)
 {
-    uint8_t *const at = g_hello + g_hello_length - PSK_EXTENSION_LENGTH;
+    embed_u8 *const at = g_hello + g_hello_length - PSK_EXTENSION_LENGTH;
     TEST_ASSERT_EQUAL_HEX16(0x0029u, uint16_at(at));
     return at;
 }
 
 // Put @p body in the place of the pre_shared_key body, and parse the hello.
-static embed_bool psk_parses(const uint8_t *body, embed_word length)
+static embed_bool psk_parses(const embed_u8 *body, embed_word length)
 {
     hello_build();
-    uint8_t *const at = psk_extension();
+    embed_u8 *const at = psk_extension();
     uint16_put(at + 2u, length);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + 4u, .src = body, .bytes = length);
     return hello_parses((embed_word)(at - g_hello) + 4u + length);
@@ -132,8 +132,8 @@ void test_rfc8446_s4_2_11_an_offer_that_ends_in_a_field_is_refused(void)
 void test_rfc8446_s4_2_11_the_lists_of_an_offer_agree(void)
 {
     // Two identities of one octet, and two binders of 32 octets
-    static uint8_t body[2u + 14u + 2u + 2u * (1u + BINDER_LENGTH)] = {0u, 14u, 0u, 1u, 'a', 0u, 0u, 0u,  1u, 0u,
-                                                                      1u, 'b', 0u, 0u, 0u,  2u, 0u, 66u, 32u};
+    static embed_u8 body[2u + 14u + 2u + 2u * (1u + BINDER_LENGTH)] = {0u, 14u, 0u, 1u, 'a', 0u, 0u, 0u,  1u, 0u,
+                                                                       1u, 'b', 0u, 0u, 0u,  2u, 0u, 66u, 32u};
     body[2u + 14u + 2u + 1u + BINDER_LENGTH] = BINDER_LENGTH;
     TEST_ASSERT_TRUE(psk_parses(body, sizeof(body)));
     // The parser gives the first of each list
@@ -146,15 +146,15 @@ void test_rfc8446_s4_2_11_the_lists_of_an_offer_agree(void)
     TEST_ASSERT_FALSE(psk_parses(body, sizeof(body) - 1u - BINDER_LENGTH));
 
     // No identity and no binder
-    static const uint8_t EMPTY[4] = {0u};
+    static const embed_u8 EMPTY[4] = {0u};
     TEST_ASSERT_FALSE(psk_parses(EMPTY, sizeof(EMPTY)));
 
     // A binder shorter than the smallest hash
-    static const uint8_t SHORT[2u + 7u + 2u + 32u] = {0u, 7u, 0u, 1u, 'a', 0u, 0u, 0u, 0u, 0u, 32u, 31u};
+    static const embed_u8 SHORT[2u + 7u + 2u + 32u] = {0u, 7u, 0u, 1u, 'a', 0u, 0u, 0u, 0u, 0u, 32u, 31u};
     TEST_ASSERT_FALSE(psk_parses(SHORT, sizeof(SHORT)));
 
     // An identity whose age runs past the list of identities, into the binders
-    static const uint8_t PAST[2u + 7u + 2u + 33u] = {0u, 5u, 0u, 1u, 'a', 0u, 0u, 0u, 0u, 0u, 33u, 32u};
+    static const embed_u8 PAST[2u + 7u + 2u + 33u] = {0u, 5u, 0u, 1u, 'a', 0u, 0u, 0u, 0u, 0u, 33u, 32u};
     TEST_ASSERT_FALSE(psk_parses(PAST, sizeof(PAST)));
 }
 
@@ -173,8 +173,8 @@ void test_rfc8446_s4_2_9_the_key_exchange_modes(void)
 {
     static const struct
     {
-        uint8_t body[3];
-        uint8_t length;
+        embed_u8 body[3];
+        embed_u8 length;
         embed_bool offers;
     } MODES[] = {
         {{1u, 1u}, 2u, EMBED_TRUE}, {{2u, 0u, 1u}, 3u, EMBED_TRUE}, {{1u, 0u}, 2u, EMBED_FALSE},
@@ -182,7 +182,7 @@ void test_rfc8446_s4_2_9_the_key_exchange_modes(void)
     };
     for (embed_word k = 0u; k < sizeof(MODES) / sizeof(MODES[0]); k++)
     {
-        uint8_t *const at = g_hello + HELLO_EXTENSIONS_AT + 2u;
+        embed_u8 *const at = g_hello + HELLO_EXTENSIONS_AT + 2u;
         uint16_put(at, 0x002Du);
         uint16_put(at + 2u, MODES[k].length);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + 4u, .src = MODES[k].body, .bytes = sizeof(MODES[k].body));
@@ -192,9 +192,9 @@ void test_rfc8446_s4_2_9_the_key_exchange_modes(void)
 }
 
 // Build a ticket message into @p out. The result is its length.
-static embed_word ticket_build(uint8_t *out, embed_word cap, embed_word nonce_length, embed_word ticket_length)
+static embed_word ticket_build(embed_u8 *out, embed_word cap, embed_word nonce_length, embed_word ticket_length)
 {
-    static const uint8_t OCTETS[256] = {0x5Au};
+    static const embed_u8 OCTETS[256] = {0x5Au};
     Tls13MsgV.build_new_session_ticket_args.out = out;
     Tls13MsgV.build_new_session_ticket_args.cap = cap;
     Tls13MsgV.build_new_session_ticket_args.lifetime_seconds = 0x00093A80u;
@@ -207,7 +207,7 @@ static embed_word ticket_build(uint8_t *out, embed_word cap, embed_word nonce_le
     return Tls13MsgV.n;
 }
 
-static embed_bool ticket_parses(const uint8_t *message, embed_word length, Tls13NewSessionTicket *ticket)
+static embed_bool ticket_parses(const embed_u8 *message, embed_word length, Tls13NewSessionTicket *ticket)
 {
     Tls13MsgV.parse_new_session_ticket_args.msg = message;
     Tls13MsgV.parse_new_session_ticket_args.len = length;
@@ -219,7 +219,7 @@ static embed_bool ticket_parses(const uint8_t *message, embed_word length, Tls13
 // sec 4.6.1: the ticket reads back. The parser refuses each message that ends inside a field, and writes nothing.
 void test_rfc8446_s4_6_1_a_ticket_reads_back_and_no_part_of_it_does(void)
 {
-    uint8_t message[64];
+    embed_u8 message[64];
     Tls13NewSessionTicket ticket = {0};
     const embed_word length = ticket_build(message, sizeof(message), 2u, 8u);
     TEST_ASSERT_EQUAL_size_t(4u + 4u + 4u + 1u + 2u + 2u + 8u + 2u, length);
@@ -234,7 +234,7 @@ void test_rfc8446_s4_6_1_a_ticket_reads_back_and_no_part_of_it_does(void)
         if (cut >= 4u)
         {
             // Explicit cast narrows a length below 64
-            message[3] = (uint8_t)(cut - 4u);
+            message[3] = (embed_u8)(cut - 4u);
         }
         TEST_ASSERT_FALSE_MESSAGE(ticket_parses(message, cut, &untouched), "a cut ticket was accepted");
     }
@@ -242,7 +242,7 @@ void test_rfc8446_s4_6_1_a_ticket_reads_back_and_no_part_of_it_does(void)
     TEST_ASSERT_EQUAL_UINT32(0u, untouched.lifetime_seconds);
 
     // One octet after the extensions
-    message[3] = (uint8_t)(length - 3u);
+    message[3] = (embed_u8)(length - 3u);
     message[length] = 0u;
     TEST_ASSERT_FALSE(ticket_parses(message, length + 1u, &untouched));
 
@@ -256,7 +256,7 @@ void test_rfc8446_s4_6_1_a_ticket_reads_back_and_no_part_of_it_does(void)
 // The builder refuses a length that the field does not hold, and a buffer that the message does not fit.
 void test_rfc8446_s4_6_1_the_builder_refuses_a_bad_length(void)
 {
-    uint8_t message[64];
+    embed_u8 message[64];
     TEST_ASSERT_EQUAL_size_t(0u, ticket_build(message, sizeof(message), 256u, 8u));
     TEST_ASSERT_EQUAL_size_t(0u, ticket_build(message, sizeof(message), 2u, 0u));
     TEST_ASSERT_EQUAL_size_t(0u, ticket_build(message, sizeof(message), 2u, 65536u));

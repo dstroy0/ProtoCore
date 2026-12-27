@@ -26,20 +26,20 @@ void dbench_run(void)
     // ```
     //   protocore_ocit_build(SET, object_type=0x0102, instance=0x0003, UINT32, value, 4)
     // ```
-    static const uint8_t val32[4] = {0x00, 0x00, 0x12, 0x34};
+    static const embed_u8 val32[4] = {0x00, 0x00, 0x12, 0x34};
     // The 10-byte wire message that build produces, reused as the parse input:
     //
     // ```
     //   [02][01 02][00 03][04][00 00 12 34]
     // ```
-    static const uint8_t wire[] = {0x02, 0x01, 0x02, 0x00, 0x03, 0x04, 0x00, 0x00, 0x12, 0x34};
-    static uint8_t out[32];
+    static const embed_u8 wire[] = {0x02, 0x01, 0x02, 0x00, 0x03, 0x04, 0x00, 0x00, 0x12, 0x34};
+    static embed_u8 out[32];
 
     for (;;)
     {
         DBENCH_BANNER("ocit");
         volatile embed_word sinkn = 0;
-        volatile uint16_t sink16 = 0;
+        volatile embed_u16 sink16 = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
 
         DBENCH_OP("protocore_ocit_build SET u32", 200000,

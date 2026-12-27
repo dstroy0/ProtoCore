@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -22,7 +22,7 @@
 /** @brief Queue one byte for transmission on UART0. */
 void protocore_sim_putc(char c)
 {
-    *(volatile uint32_t *)PROTOCORE_SIM_UART0_FIFO = (uint32_t)(unsigned char)c;
+    *(volatile embed_u32 *)PROTOCORE_SIM_UART0_FIFO = (embed_u32)(unsigned char)c;
 }
 
 /** @brief Queue @p s up to its NUL, each newline preceded by a carriage return. */
@@ -32,7 +32,7 @@ void protocore_sim_puts(const char *s)
     {
         return;
     }
-    for (uint32_t i = 0; s[i] != '\0'; ++i)
+    for (embed_u32 i = 0; s[i] != '\0'; ++i)
     {
         if (s[i] == '\n')
         {
@@ -43,11 +43,11 @@ void protocore_sim_puts(const char *s)
 }
 
 /** @brief Queue @p v as eight hex digits, most significant first. */
-void protocore_sim_puthex(uint32_t v)
+void protocore_sim_puthex(embed_u32 v)
 {
     for (int shift = 28; shift >= 0; shift -= 4)
     {
-        const uint32_t nib = (v >> shift) & 0xFu;
+        const embed_u32 nib = (v >> shift) & 0xFu;
         protocore_sim_putc((char)(nib < 10 ? '0' + nib : 'a' + (nib - 10)));
     }
 }

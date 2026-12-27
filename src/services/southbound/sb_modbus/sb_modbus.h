@@ -48,7 +48,7 @@ EMBED_BEGIN_DECLS
  *         through the SouthboundDriver read call unchanged. Thus the app can tell a transport failure
  *         from a Modbus-level one (see PROTOCORE_SB_MODBUS_EXCEPTION).
  */
-typedef int (*protocore_sb_modbus_txn)(void *io, const uint8_t *req, embed_word req_len, uint8_t *resp,
+typedef int (*protocore_sb_modbus_txn)(void *io, const embed_u8 *req, embed_word req_len, embed_u8 *resp,
                                        embed_word resp_cap);
 
 /** @brief A Modbus-level exception reply (not a transport error); the raw code is in ctx->last_exception. */
@@ -64,9 +64,9 @@ typedef struct
     protocore_sb_modbus_txn txn; ///< app transport seam (send request, receive reply).
     void *io;                    ///< opaque transport context passed to @ref txn.
     ModbusFunction fc;           ///< MODBUS_FC_READ_HOLDING_REGS (0x03) or MODBUS_FC_READ_INPUT_REGS (0x04).
-    uint8_t unit;                ///< Modbus unit / slave id.
-    uint16_t txid;               ///< rolling transaction id, incremented per request.
-    uint8_t last_exception;      ///< raw Modbus exception code from the last read (0 = none).
+    embed_u8 unit;               ///< Modbus unit / slave id.
+    embed_u16 txid;              ///< rolling transaction id, incremented per request.
+    embed_u8 last_exception;     ///< raw Modbus exception code from the last read (0 = none).
 } protocore_sb_modbus_ctx;
 
 /**
@@ -101,10 +101,10 @@ typedef struct
     protocore_sb_modbus_txn txn;  ///< the transport seam an init takes
     void *io;                     ///< the opaque context handed to @c txn
     ModbusFunction fc;            ///< the read function code an init takes
-    uint8_t unit;                 ///< the Modbus unit / slave id an init takes
+    embed_u8 unit;                ///< the Modbus unit / slave id an init takes
     SouthboundDriver *drv_out;    ///< the driver vtable a driver call fills
     const char *name;             ///< the registry name a driver call binds
-    int32_t i32;
+    embed_i32 i32;
 } SbModbusVars;
 
 /** @brief The operands and the outcome. */
@@ -113,14 +113,14 @@ extern SbModbusVars SbModbusV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(const uint8_t *work);
-    void (*const driver)(const uint8_t *work);
+    void (*const init)(const embed_u8 *work);
+    void (*const driver)(const embed_u8 *work);
 } SbModbusNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SbModbusV, or a region of the borrow at a fixed offset.
-void protocore_sb_modbus_init(const uint8_t *work);
-void protocore_sb_modbus_driver(const uint8_t *work);
+void protocore_sb_modbus_init(const embed_u8 *work);
+void protocore_sb_modbus_driver(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SbModbus.init(work)` resolves to a named function

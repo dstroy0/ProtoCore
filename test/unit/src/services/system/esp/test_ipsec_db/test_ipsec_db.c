@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the IPsec policy and SA databases (services/system/esp/ipsec_db.h).
@@ -18,9 +18,9 @@
 
 #include <unity.h>
 
-static uint8_t ipsec_db_work[16]; // the borrow an entry takes; IpsecDb never reads it
+static embed_u8 ipsec_db_work[16]; // the borrow an entry takes; IpsecDb never reads it
 
-static uint8_t esp_work[16]; // the borrow an entry takes; Esp never reads it
+static embed_u8 esp_work[16]; // the borrow an entry takes; Esp never reads it
 
 void setUp(void)
 {
@@ -30,7 +30,7 @@ void tearDown(void)
 }
 
 // Big-endian IPv4 octets, the form RFC 4301 selectors and packets both carry.
-static void v4(uint8_t out[4], uint8_t a, uint8_t b, uint8_t c, uint8_t d)
+static void v4(embed_u8 out[4], embed_u8 a, embed_u8 b, embed_u8 c, embed_u8 d)
 {
     out[0] = a;
     out[1] = b;
@@ -39,10 +39,10 @@ static void v4(uint8_t out[4], uint8_t a, uint8_t b, uint8_t c, uint8_t d)
 }
 
 // A selector over one IPv4 source range, one destination range, any protocol and any port.
-static void sel_v4(IpsecSelector *s, const uint8_t *src_lo, const uint8_t *src_hi, const uint8_t *dst_lo,
-                   const uint8_t *dst_hi, uint8_t proto)
+static void sel_v4(IpsecSelector *s, const embed_u8 *src_lo, const embed_u8 *src_hi, const embed_u8 *dst_lo,
+                   const embed_u8 *dst_hi, embed_u8 proto)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (s), .val = (uint8_t)(0), .bytes = (sizeof(*s)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (s), .val = (embed_u8)(0), .bytes = (sizeof(*s)));
     s->addr_len = 4;
     s->ip_protocol = proto;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s->src_lo), .src = (src_lo), .bytes = (4));
@@ -60,12 +60,12 @@ static void sel_v4(IpsecSelector *s, const uint8_t *src_lo, const uint8_t *src_h
 // for traffic that the first policy protects.
 void test_rfc4301_spd_is_ordered_first_match(void)
 {
-    uint8_t any_lo[4];
-    uint8_t any_hi[4];
-    uint8_t host_lo[4];
-    uint8_t host_hi[4];
-    uint8_t net_lo[4];
-    uint8_t net_hi[4];
+    embed_u8 any_lo[4];
+    embed_u8 any_hi[4];
+    embed_u8 host_lo[4];
+    embed_u8 host_hi[4];
+    embed_u8 net_lo[4];
+    embed_u8 net_hi[4];
     v4(any_lo, 0, 0, 0, 0);
     v4(any_hi, 255, 255, 255, 255);
     v4(host_lo, 10, 0, 0, 5);
@@ -76,7 +76,7 @@ void test_rfc4301_spd_is_ordered_first_match(void)
     IpsecSpd spd;
     IpsecDbV.protocore_ipsec_spd_init_args.spd = &spd;
     IpsecDb.protocore_ipsec_spd_init(ipsec_db_work);
-    TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)spd.count);
+    TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)spd.count);
 
     IpsecSelector host;
     IpsecSelector net;
@@ -103,10 +103,10 @@ void test_rfc4301_spd_is_ordered_first_match(void)
     IpsecDbV.protocore_ipsec_spd_add_args.sa_spi = 0;
     IpsecDb.protocore_ipsec_spd_add(ipsec_db_work);
     TEST_ASSERT_TRUE(IpsecDbV.ok);
-    TEST_ASSERT_EQUAL_UINT32(3, (uint32_t)spd.count);
+    TEST_ASSERT_EQUAL_UINT32(3, (embed_u32)spd.count);
 
-    uint8_t src[4];
-    uint8_t dst[4];
+    embed_u8 src[4];
+    embed_u8 dst[4];
     v4(dst, 192, 168, 1, 1);
     IpsecFlow flow = {4, 6, src, dst, 1024, 443};
 
@@ -139,8 +139,8 @@ void test_rfc4301_spd_is_ordered_first_match(void)
 // sec 4.4.4.1: with no policy matching, the lookup names none and the caller drops the packet.
 void test_spd_lookup_reports_no_match(void)
 {
-    uint8_t lo[4];
-    uint8_t hi[4];
+    embed_u8 lo[4];
+    embed_u8 hi[4];
     v4(lo, 10, 0, 0, 0);
     v4(hi, 10, 0, 0, 255);
 
@@ -156,8 +156,8 @@ void test_spd_lookup_reports_no_match(void)
     IpsecDb.protocore_ipsec_spd_add(ipsec_db_work);
     TEST_ASSERT_TRUE(IpsecDbV.ok);
 
-    uint8_t src[4];
-    uint8_t dst[4];
+    embed_u8 src[4];
+    embed_u8 dst[4];
     v4(src, 10, 0, 1, 1); // outside the /24
     v4(dst, 10, 0, 0, 1);
     IpsecFlow flow = {4, 6, src, dst, 1, 1};
@@ -181,10 +181,10 @@ void test_spd_lookup_reports_no_match(void)
 // and the value just outside does not. The protocol is "any" when zero.
 void test_selector_ranges_are_inclusive(void)
 {
-    uint8_t slo[4];
-    uint8_t shi[4];
-    uint8_t dlo[4];
-    uint8_t dhi[4];
+    embed_u8 slo[4];
+    embed_u8 shi[4];
+    embed_u8 dlo[4];
+    embed_u8 dhi[4];
     v4(slo, 10, 0, 0, 10);
     v4(shi, 10, 0, 0, 20);
     v4(dlo, 192, 168, 0, 0);
@@ -197,8 +197,8 @@ void test_selector_ranges_are_inclusive(void)
     s.dst_port_lo = 443;
     s.dst_port_hi = 443;
 
-    uint8_t src[4];
-    uint8_t dst[4];
+    embed_u8 src[4];
+    embed_u8 dst[4];
     v4(src, 10, 0, 0, 15);
     v4(dst, 192, 168, 0, 7);
     IpsecFlow f = {4, 6, src, dst, 1500, 443};
@@ -274,10 +274,10 @@ void test_selector_ranges_are_inclusive(void)
 // never matches a v6 selector.
 void test_selector_compares_whole_addresses_and_families(void)
 {
-    uint8_t slo[4];
-    uint8_t shi[4];
-    uint8_t any_lo[4];
-    uint8_t any_hi[4];
+    embed_u8 slo[4];
+    embed_u8 shi[4];
+    embed_u8 any_lo[4];
+    embed_u8 any_hi[4];
     v4(slo, 10, 0, 1, 0);
     v4(shi, 10, 0, 2, 0);
     v4(any_lo, 0, 0, 0, 0);
@@ -286,8 +286,8 @@ void test_selector_compares_whole_addresses_and_families(void)
     IpsecSelector s;
     sel_v4(&s, slo, shi, any_lo, any_hi, 0);
 
-    uint8_t src[4];
-    uint8_t dst[4];
+    embed_u8 src[4];
+    embed_u8 dst[4];
     v4(dst, 1, 1, 1, 1);
     IpsecFlow f = {4, 6, src, dst, 1, 1};
 
@@ -309,8 +309,8 @@ void test_selector_compares_whole_addresses_and_families(void)
 
     // An IPv6-length flow cannot match an IPv4 selector.
     v4(src, 10, 0, 1, 1);
-    uint8_t src6[16] = {0};
-    uint8_t dst6[16] = {0};
+    embed_u8 src6[16] = {0};
+    embed_u8 dst6[16] = {0};
     IpsecFlow f6 = {16, 6, src6, dst6, 1, 1};
     IpsecDbV.protocore_ipsec_selector_match_args.sel = &s;
     IpsecDbV.protocore_ipsec_selector_match_args.flow = &f6;
@@ -331,15 +331,15 @@ void test_selector_compares_whole_addresses_and_families(void)
 void test_selector_matches_ipv6_ranges(void)
 {
     IpsecSelector s;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&s), .val = (uint8_t)(0), .bytes = (sizeof(s)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&s), .val = (embed_u8)(0), .bytes = (sizeof(s)));
     s.addr_len = 16;
     s.ip_protocol = 0;
     // 2001:db8:: through 2001:db8::ffff, any destination.
-    static const uint8_t LO[16] = {0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x00, 0x00};
-    static const uint8_t HI[16] = {0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff};
-    static const uint8_t ANY_LO[16] = {0};
-    static const uint8_t ANY_HI[16] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-                                       0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    static const embed_u8 LO[16] = {0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x00, 0x00};
+    static const embed_u8 HI[16] = {0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff};
+    static const embed_u8 ANY_LO[16] = {0};
+    static const embed_u8 ANY_HI[16] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+                                        0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s.src_lo), .src = (LO), .bytes = (16));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s.src_hi), .src = (HI), .bytes = (16));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s.dst_lo), .src = (ANY_LO), .bytes = (16));
@@ -347,8 +347,8 @@ void test_selector_matches_ipv6_ranges(void)
     s.src_port_hi = 65535;
     s.dst_port_hi = 65535;
 
-    uint8_t src[16];
-    uint8_t dst[16] = {0};
+    embed_u8 src[16];
+    embed_u8 dst[16] = {0};
     IpsecFlow f = {16, 6, src, dst, 0, 0};
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (src), .src = (LO), .bytes = (16));
@@ -379,8 +379,8 @@ void test_selector_matches_ipv6_ranges(void)
 // does not overwrite an earlier entry of higher priority.
 void test_spd_is_bounded(void)
 {
-    uint8_t lo[4];
-    uint8_t hi[4];
+    embed_u8 lo[4];
+    embed_u8 hi[4];
     v4(lo, 0, 0, 0, 0);
     v4(hi, 255, 255, 255, 255);
     IpsecSelector s;
@@ -398,29 +398,29 @@ void test_spd_is_bounded(void)
         IpsecDb.protocore_ipsec_spd_add(ipsec_db_work);
         TEST_ASSERT_TRUE(IpsecDbV.ok);
     }
-    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_IPSEC_SPD_MAX, (uint32_t)spd.count);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_IPSEC_SPD_MAX, (embed_u32)spd.count);
     IpsecDbV.protocore_ipsec_spd_add_args.spd = &spd;
     IpsecDbV.protocore_ipsec_spd_add_args.sel = &s;
     IpsecDbV.protocore_ipsec_spd_add_args.action = IPSEC_ACTION_BYPASS;
     IpsecDbV.protocore_ipsec_spd_add_args.sa_spi = 0;
     IpsecDb.protocore_ipsec_spd_add(ipsec_db_work);
     TEST_ASSERT_FALSE(IpsecDbV.ok);
-    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_IPSEC_SPD_MAX, (uint32_t)spd.count);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_IPSEC_SPD_MAX, (embed_u32)spd.count);
 }
 
 // RFC 4301 sec 4.4.1.2 builds an SPD entry from the traffic selectors that IKEv2 negotiated. The local TS becomes the
 // source range, and the peer TS the destination range. The protocol goes across unchanged.
 void test_selector_from_ikev2_traffic_selectors(void)
 {
-    static const uint8_t SRC_LO[4] = {10, 0, 0, 0};
-    static const uint8_t SRC_HI[4] = {10, 0, 0, 255};
-    static const uint8_t DST_LO[4] = {192, 168, 1, 0};
-    static const uint8_t DST_HI[4] = {192, 168, 1, 255};
+    static const embed_u8 SRC_LO[4] = {10, 0, 0, 0};
+    static const embed_u8 SRC_HI[4] = {10, 0, 0, 255};
+    static const embed_u8 DST_LO[4] = {192, 168, 1, 0};
+    static const embed_u8 DST_HI[4] = {192, 168, 1, 255};
 
     IkeTrafficSelector tsi;
     IkeTrafficSelector tsr;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tsi), .val = (uint8_t)(0), .bytes = (sizeof(tsi)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tsr), .val = (uint8_t)(0), .bytes = (sizeof(tsr)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tsi), .val = (embed_u8)(0), .bytes = (sizeof(tsi)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tsr), .val = (embed_u8)(0), .bytes = (sizeof(tsr)));
     tsi.ip_protocol = 6;
     tsi.start_port = 0;
     tsi.end_port = 65535;
@@ -452,8 +452,8 @@ void test_selector_from_ikev2_traffic_selectors(void)
     TEST_ASSERT_EQUAL_UINT16(443, s.dst_port_hi);
 
     // The selector it produced matches traffic inside the negotiated ranges and nothing outside.
-    uint8_t src[4];
-    uint8_t dst[4];
+    embed_u8 src[4];
+    embed_u8 dst[4];
     v4(src, 10, 0, 0, 7);
     v4(dst, 192, 168, 1, 9);
     IpsecFlow f = {4, 6, src, dst, 5000, 443};
@@ -475,37 +475,37 @@ void test_selector_from_ikev2_traffic_selectors(void)
     IpsecDb.protocore_ipsec_selector_from_ts(ipsec_db_work);
     TEST_ASSERT_FALSE(IpsecDbV.ok);
     tsr.addr_len = 4;
-    IpsecDbV.protocore_ipsec_selector_from_ts_args.out = NULL;
+    IpsecDbV.protocore_ipsec_selector_from_ts_args.out = EMBED_NULL;
     IpsecDbV.protocore_ipsec_selector_from_ts_args.ts_src = &tsi;
     IpsecDbV.protocore_ipsec_selector_from_ts_args.ts_dst = &tsr;
     IpsecDb.protocore_ipsec_selector_from_ts(ipsec_db_work);
     TEST_ASSERT_FALSE(IpsecDbV.ok);
     IpsecDbV.protocore_ipsec_selector_from_ts_args.out = &s;
-    IpsecDbV.protocore_ipsec_selector_from_ts_args.ts_src = NULL;
+    IpsecDbV.protocore_ipsec_selector_from_ts_args.ts_src = EMBED_NULL;
     IpsecDbV.protocore_ipsec_selector_from_ts_args.ts_dst = &tsr;
     IpsecDb.protocore_ipsec_selector_from_ts(ipsec_db_work);
     TEST_ASSERT_FALSE(IpsecDbV.ok);
     IpsecDbV.protocore_ipsec_selector_from_ts_args.out = &s;
     IpsecDbV.protocore_ipsec_selector_from_ts_args.ts_src = &tsi;
-    IpsecDbV.protocore_ipsec_selector_from_ts_args.ts_dst = NULL;
+    IpsecDbV.protocore_ipsec_selector_from_ts_args.ts_dst = EMBED_NULL;
     IpsecDb.protocore_ipsec_selector_from_ts(ipsec_db_work);
     TEST_ASSERT_FALSE(IpsecDbV.ok);
 }
 
-static const uint8_t SA_KEY[PROTOCORE_ESP_KEY_LEN] = {1};
-static const uint8_t SA_SALT[PROTOCORE_ESP_SALT_LEN] = {0xde, 0xad, 0xbe, 0xef};
+static const embed_u8 SA_KEY[PROTOCORE_ESP_KEY_LEN] = {1};
+static const embed_u8 SA_SALT[PROTOCORE_ESP_SALT_LEN] = {0xde, 0xad, 0xbe, 0xef};
 
 // RFC 4301 sec 4.4.2: the SPI is the key of the SAD. The demux finds the SA of an inbound ESP packet by that key alone.
 // SPIs are unique within the database.
 void test_rfc4301_sad_is_keyed_by_spi(void)
 {
-    uint8_t dst[4];
+    embed_u8 dst[4];
     v4(dst, 192, 168, 1, 1);
 
     IpsecSad sad;
     IpsecDbV.protocore_ipsec_sad_init_args.sad = &sad;
     IpsecDb.protocore_ipsec_sad_init(ipsec_db_work);
-    TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)sad.count);
+    TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)sad.count);
     IpsecDbV.protocore_ipsec_sad_find_args.sad = &sad;
     IpsecDbV.protocore_ipsec_sad_find_args.spi = 0x1000u;
     IpsecDb.protocore_ipsec_sad_find(ipsec_db_work);
@@ -565,13 +565,13 @@ void test_rfc4301_sad_is_keyed_by_spi(void)
     IpsecDbV.protocore_ipsec_sad_add_args.inbound = EMBED_TRUE;
     IpsecDb.protocore_ipsec_sad_add(ipsec_db_work);
     TEST_ASSERT_NULL(IpsecDbV.sa);
-    TEST_ASSERT_EQUAL_UINT32(2, (uint32_t)sad.count);
+    TEST_ASSERT_EQUAL_UINT32(2, (embed_u32)sad.count);
 }
 
 // An IKE DELETE removes an SA. Its SPI then names nothing, and the entry is free for a new SA.
 void test_sad_remove(void)
 {
-    uint8_t dst[4];
+    embed_u8 dst[4];
     v4(dst, 10, 0, 0, 1);
     IpsecSad sad;
     IpsecDbV.protocore_ipsec_sad_init_args.sad = &sad;
@@ -635,7 +635,7 @@ void test_sad_remove(void)
 // The storage of the SAD has a bound, and the SAD refuses the entry past its capacity.
 void test_sad_is_bounded(void)
 {
-    uint8_t dst[4];
+    embed_u8 dst[4];
     v4(dst, 10, 0, 0, 1);
     IpsecSad sad;
     IpsecDbV.protocore_ipsec_sad_init_args.sad = &sad;
@@ -643,7 +643,7 @@ void test_sad_is_bounded(void)
     for (unsigned i = 0; i < PROTOCORE_IPSEC_SAD_MAX; i++)
     {
         IpsecDbV.protocore_ipsec_sad_add_args.sad = &sad;
-        IpsecDbV.protocore_ipsec_sad_add_args.spi = (uint32_t)(i + 1);
+        IpsecDbV.protocore_ipsec_sad_add_args.spi = (embed_u32)(i + 1);
         IpsecDbV.protocore_ipsec_sad_add_args.dst = dst;
         IpsecDbV.protocore_ipsec_sad_add_args.addr_len = 4;
         IpsecDbV.protocore_ipsec_sad_add_args.key = SA_KEY;
@@ -665,7 +665,7 @@ void test_sad_is_bounded(void)
     for (unsigned i = 0; i < PROTOCORE_IPSEC_SAD_MAX; i++)
     {
         IpsecDbV.protocore_ipsec_sad_find_args.sad = &sad;
-        IpsecDbV.protocore_ipsec_sad_find_args.spi = (uint32_t)(i + 1);
+        IpsecDbV.protocore_ipsec_sad_find_args.spi = (embed_u32)(i + 1);
         IpsecDb.protocore_ipsec_sad_find(ipsec_db_work);
         TEST_ASSERT_NOT_NULL(IpsecDbV.sa);
     }
@@ -675,7 +675,7 @@ void test_sad_is_bounded(void)
 // a sequence number of 1. The sender MUST NOT send a packet that would cause the counter to cycle.
 void test_rfc4303_outbound_sequence_starts_at_one_and_never_cycles(void)
 {
-    uint8_t dst[4];
+    embed_u8 dst[4];
     v4(dst, 10, 0, 0, 1);
     IpsecSad sad;
     IpsecDbV.protocore_ipsec_sad_init_args.sad = &sad;
@@ -691,13 +691,13 @@ void test_rfc4303_outbound_sequence_starts_at_one_and_never_cycles(void)
     IpsecSaEntry *sa = IpsecDbV.sa;
     TEST_ASSERT_NOT_NULL(sa);
 
-    uint32_t seq = 0xFFFFFFFFu;
+    embed_u32 seq = 0xFFFFFFFFu;
     IpsecDbV.protocore_ipsec_sad_next_seq_args.sa = sa;
     IpsecDbV.protocore_ipsec_sad_next_seq_args.seq_out = &seq;
     IpsecDb.protocore_ipsec_sad_next_seq(ipsec_db_work);
     TEST_ASSERT_TRUE(IpsecDbV.ok);
     TEST_ASSERT_EQUAL_HEX32(1u, seq);
-    for (uint32_t expect = 2; expect <= 100; expect++)
+    for (embed_u32 expect = 2; expect <= 100; expect++)
     {
         IpsecDbV.protocore_ipsec_sad_next_seq_args.sa = sa;
         IpsecDbV.protocore_ipsec_sad_next_seq_args.seq_out = &seq;
@@ -730,7 +730,7 @@ void test_rfc4303_outbound_sequence_starts_at_one_and_never_cycles(void)
 // Two SAs count independently: the sequence number belongs to the SA, and not to the database.
 void test_sequence_numbers_are_per_sa(void)
 {
-    uint8_t dst[4];
+    embed_u8 dst[4];
     v4(dst, 10, 0, 0, 1);
     IpsecSad sad;
     IpsecDbV.protocore_ipsec_sad_init_args.sad = &sad;
@@ -754,9 +754,9 @@ void test_sequence_numbers_are_per_sa(void)
     IpsecDb.protocore_ipsec_sad_add(ipsec_db_work);
     IpsecSaEntry *b = IpsecDbV.sa;
 
-    uint32_t sa_seq = 0;
-    uint32_t sb_seq = 0;
-    for (uint32_t i = 1; i <= 5; i++)
+    embed_u32 sa_seq = 0;
+    embed_u32 sb_seq = 0;
+    for (embed_u32 i = 1; i <= 5; i++)
     {
         IpsecDbV.protocore_ipsec_sad_next_seq_args.sa = a;
         IpsecDbV.protocore_ipsec_sad_next_seq_args.seq_out = &sa_seq;
@@ -775,7 +775,7 @@ void test_sequence_numbers_are_per_sa(void)
 // An inbound SA carries its own anti-replay window, which the ESP receive path drives.
 void test_inbound_sa_carries_its_replay_window(void)
 {
-    uint8_t dst[4];
+    embed_u8 dst[4];
     v4(dst, 10, 0, 0, 1);
     IpsecSad sad;
     IpsecDbV.protocore_ipsec_sad_init_args.sad = &sad;
@@ -816,7 +816,7 @@ void test_inbound_sa_carries_its_replay_window(void)
 // The call reports null arguments, and does not follow them.
 void test_null_arguments_are_refused(void)
 {
-    uint8_t lo[4];
+    embed_u8 lo[4];
     v4(lo, 0, 0, 0, 0);
     IpsecSelector s;
     sel_v4(&s, lo, lo, lo, lo, 0);
@@ -827,34 +827,34 @@ void test_null_arguments_are_refused(void)
     IpsecDbV.protocore_ipsec_sad_init_args.sad = &sad;
     IpsecDb.protocore_ipsec_sad_init(ipsec_db_work);
 
-    IpsecDbV.protocore_ipsec_spd_add_args.spd = NULL;
+    IpsecDbV.protocore_ipsec_spd_add_args.spd = EMBED_NULL;
     IpsecDbV.protocore_ipsec_spd_add_args.sel = &s;
     IpsecDbV.protocore_ipsec_spd_add_args.action = IPSEC_ACTION_BYPASS;
     IpsecDbV.protocore_ipsec_spd_add_args.sa_spi = 0;
     IpsecDb.protocore_ipsec_spd_add(ipsec_db_work);
     TEST_ASSERT_FALSE(IpsecDbV.ok);
     IpsecDbV.protocore_ipsec_spd_add_args.spd = &spd;
-    IpsecDbV.protocore_ipsec_spd_add_args.sel = NULL;
+    IpsecDbV.protocore_ipsec_spd_add_args.sel = EMBED_NULL;
     IpsecDbV.protocore_ipsec_spd_add_args.action = IPSEC_ACTION_BYPASS;
     IpsecDbV.protocore_ipsec_spd_add_args.sa_spi = 0;
     IpsecDb.protocore_ipsec_spd_add(ipsec_db_work);
     TEST_ASSERT_FALSE(IpsecDbV.ok);
-    IpsecDbV.protocore_ipsec_spd_lookup_args.spd = NULL;
-    IpsecDbV.protocore_ipsec_spd_lookup_args.flow = NULL;
+    IpsecDbV.protocore_ipsec_spd_lookup_args.spd = EMBED_NULL;
+    IpsecDbV.protocore_ipsec_spd_lookup_args.flow = EMBED_NULL;
     IpsecDb.protocore_ipsec_spd_lookup(ipsec_db_work);
     TEST_ASSERT_NULL(IpsecDbV.ptr);
-    IpsecDbV.protocore_ipsec_selector_match_args.sel = NULL;
-    IpsecDbV.protocore_ipsec_selector_match_args.flow = NULL;
+    IpsecDbV.protocore_ipsec_selector_match_args.sel = EMBED_NULL;
+    IpsecDbV.protocore_ipsec_selector_match_args.flow = EMBED_NULL;
     IpsecDb.protocore_ipsec_selector_match(ipsec_db_work);
     TEST_ASSERT_FALSE(IpsecDbV.ok);
     IpsecDbV.protocore_ipsec_selector_match_args.sel = &s;
-    IpsecDbV.protocore_ipsec_selector_match_args.flow = NULL;
+    IpsecDbV.protocore_ipsec_selector_match_args.flow = EMBED_NULL;
     IpsecDb.protocore_ipsec_selector_match(ipsec_db_work);
     TEST_ASSERT_FALSE(IpsecDbV.ok);
 
-    uint8_t dst[4];
+    embed_u8 dst[4];
     v4(dst, 10, 0, 0, 1);
-    IpsecDbV.protocore_ipsec_sad_add_args.sad = NULL;
+    IpsecDbV.protocore_ipsec_sad_add_args.sad = EMBED_NULL;
     IpsecDbV.protocore_ipsec_sad_add_args.spi = 1u;
     IpsecDbV.protocore_ipsec_sad_add_args.dst = dst;
     IpsecDbV.protocore_ipsec_sad_add_args.addr_len = 4;
@@ -863,22 +863,22 @@ void test_null_arguments_are_refused(void)
     IpsecDbV.protocore_ipsec_sad_add_args.inbound = EMBED_FALSE;
     IpsecDb.protocore_ipsec_sad_add(ipsec_db_work);
     TEST_ASSERT_NULL(IpsecDbV.sa);
-    IpsecDbV.protocore_ipsec_sad_find_args.sad = NULL;
+    IpsecDbV.protocore_ipsec_sad_find_args.sad = EMBED_NULL;
     IpsecDbV.protocore_ipsec_sad_find_args.spi = 1u;
     IpsecDb.protocore_ipsec_sad_find(ipsec_db_work);
     TEST_ASSERT_NULL(IpsecDbV.sa);
-    IpsecDbV.protocore_ipsec_sad_remove_args.sad = NULL;
+    IpsecDbV.protocore_ipsec_sad_remove_args.sad = EMBED_NULL;
     IpsecDbV.protocore_ipsec_sad_remove_args.spi = 1u;
     IpsecDb.protocore_ipsec_sad_remove(ipsec_db_work);
     TEST_ASSERT_FALSE(IpsecDbV.ok);
-    uint32_t seq = 0;
-    IpsecDbV.protocore_ipsec_sad_next_seq_args.sa = NULL;
+    embed_u32 seq = 0;
+    IpsecDbV.protocore_ipsec_sad_next_seq_args.sa = EMBED_NULL;
     IpsecDbV.protocore_ipsec_sad_next_seq_args.seq_out = &seq;
     IpsecDb.protocore_ipsec_sad_next_seq(ipsec_db_work);
     TEST_ASSERT_FALSE(IpsecDbV.ok);
 
     // A flow with no address octets cannot match anything.
-    IpsecFlow f = {4, 6, NULL, NULL, 0, 0};
+    IpsecFlow f = {4, 6, EMBED_NULL, EMBED_NULL, 0, 0};
     IpsecDbV.protocore_ipsec_selector_match_args.sel = &s;
     IpsecDbV.protocore_ipsec_selector_match_args.flow = &f;
     IpsecDb.protocore_ipsec_selector_match(ipsec_db_work);

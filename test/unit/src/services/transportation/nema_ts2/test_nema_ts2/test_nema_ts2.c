@@ -25,7 +25,7 @@
 
 #include <unity.h>
 
-static uint8_t crc_work[16]; // the borrow an entry takes; Crc never reads it
+static embed_u8 crc_work[16]; // the borrow an entry takes; Crc never reads it
 
 void setUp(void)
 {
@@ -34,7 +34,7 @@ void tearDown(void)
 {
 }
 
-static uint32_t x25_of(const uint8_t *d, embed_word n)
+static embed_u32 x25_of(const embed_u8 *d, embed_word n)
 {
     CrcV.args.params = &PROTOCORE_CRC16_X25;
     CrcV.args.data = d;
@@ -48,9 +48,9 @@ static uint32_t x25_of(const uint8_t *d, embed_word n)
 // first on the wire.
 void test_x25_check_value_frames_the_fcs(void)
 {
-    static const uint8_t DATA[6] = {'4', '5', '6', '7', '8', '9'};
-    static const uint8_t WANT[11] = {'1', '2', '3', '4', '5', '6', '7', '8', '9', 0x6E, 0x90};
-    uint8_t out[16];
+    static const embed_u8 DATA[6] = {'4', '5', '6', '7', '8', '9'};
+    static const embed_u8 WANT[11] = {'1', '2', '3', '4', '5', '6', '7', '8', '9', 0x6E, 0x90};
+    embed_u8 out[16];
 
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), protocore_nema_ts2_build('1', '2', '3', DATA, sizeof(DATA), out, sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
@@ -63,27 +63,27 @@ void test_x25_check_value_frames_the_fcs(void)
 // the correct parameters and the correct low-octet-first order produce it.
 void test_hdlc_good_fcs_residue(void)
 {
-    static const uint8_t DATA[4] = {0x01, 0x02, 0x03, 0x04};
-    uint8_t out[16];
+    static const embed_u8 DATA[4] = {0x01, 0x02, 0x03, 0x04};
+    embed_u8 out[16];
     embed_word n =
         protocore_nema_ts2_build(0x0A, 0x11, NEMA_TS2_FT_CMD_LOADSWITCH, DATA, sizeof(DATA), out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(9u, n);
-    TEST_ASSERT_EQUAL_HEX16(0x0F47u, (uint16_t)x25_of(out, n));
+    TEST_ASSERT_EQUAL_HEX16(0x0F47u, (embed_u16)x25_of(out, n));
 
     // a swap of the two FCS octets destroys the residue. Thus the order of the octets matters
-    uint8_t swapped[16];
+    embed_u8 swapped[16];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (swapped), .src = (out), .bytes = (n));
-    uint8_t t = swapped[n - 2];
+    embed_u8 t = swapped[n - 2];
     swapped[n - 2] = swapped[n - 1];
     swapped[n - 1] = t;
-    TEST_ASSERT_NOT_EQUAL(0x0F47u, (uint16_t)x25_of(swapped, n));
+    TEST_ASSERT_NOT_EQUAL(0x0F47u, (embed_u16)x25_of(swapped, n));
 }
 
 // The frame is [address][control][frame_type][data...][FCS lo][FCS hi], and parse recovers all four.
 void test_build_parse_round_trip(void)
 {
-    static const uint8_t DATA[8] = {0xFF, 0x00, 0x80, 0x7F, 0x55, 0xAA, 0x01, 0xFE};
-    uint8_t out[32];
+    static const embed_u8 DATA[8] = {0xFF, 0x00, 0x80, 0x7F, 0x55, 0xAA, 0x01, 0xFE};
+    embed_u8 out[32];
     NemaTs2Frame f;
 
     embed_word n = protocore_nema_ts2_build(0x03, 0x13, NEMA_TS2_FT_DETECTOR, DATA, sizeof(DATA), out, sizeof(out));
@@ -105,9 +105,9 @@ void test_build_parse_round_trip(void)
 // A CRC-16 detects every single-bit error, which is the whole reason the cabinet bus carries one.
 void test_parse_refuses_any_single_bit_error(void)
 {
-    static const uint8_t DATA[5] = {0x10, 0x20, 0x30, 0x40, 0x50};
-    uint8_t good[16];
-    uint8_t bad[16];
+    static const embed_u8 DATA[5] = {0x10, 0x20, 0x30, 0x40, 0x50};
+    embed_u8 good[16];
+    embed_u8 bad[16];
     NemaTs2Frame f;
 
     embed_word n = protocore_nema_ts2_build(0x01, 0x02, NEMA_TS2_FT_CMD_MMU, DATA, sizeof(DATA), good, sizeof(good));
@@ -118,7 +118,7 @@ void test_parse_refuses_any_single_bit_error(void)
         for (int bit = 0; bit < 8; bit++)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (n));
-            bad[i] ^= (uint8_t)(1u << bit);
+            bad[i] ^= (embed_u8)(1u << bit);
             TEST_ASSERT_FALSE(protocore_nema_ts2_parse(bad, n, &f));
         }
     }
@@ -127,25 +127,25 @@ void test_parse_refuses_any_single_bit_error(void)
 // Fewer than address + control + frame type + a two-octet FCS is not a frame at all.
 void test_parse_refuses_short_frames(void)
 {
-    uint8_t out[16];
+    embed_u8 out[16];
     NemaTs2Frame f;
-    embed_word n = protocore_nema_ts2_build(0x01, 0x02, NEMA_TS2_FT_CMD_MMU, NULL, 0, out, sizeof(out));
+    embed_word n = protocore_nema_ts2_build(0x01, 0x02, NEMA_TS2_FT_CMD_MMU, EMBED_NULL, 0, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(5u, n);
 
     for (embed_word shorter = 0; shorter < 5; shorter++)
     {
         TEST_ASSERT_FALSE(protocore_nema_ts2_parse(out, shorter, &f));
     }
-    TEST_ASSERT_FALSE(protocore_nema_ts2_parse(NULL, n, &f));
-    TEST_ASSERT_FALSE(protocore_nema_ts2_parse(out, n, NULL));
+    TEST_ASSERT_FALSE(protocore_nema_ts2_parse(EMBED_NULL, n, &f));
+    TEST_ASSERT_FALSE(protocore_nema_ts2_parse(out, n, EMBED_NULL));
 }
 
 // A frame with no data is the shortest legal one: five octets, and no data pointer to follow.
 void test_zero_length_data_frame(void)
 {
-    uint8_t out[16];
+    embed_u8 out[16];
     NemaTs2Frame f;
-    embed_word n = protocore_nema_ts2_build(0x02, 0x33, NEMA_TS2_FT_CMD_MMU, NULL, 0, out, sizeof(out));
+    embed_word n = protocore_nema_ts2_build(0x02, 0x33, NEMA_TS2_FT_CMD_MMU, EMBED_NULL, 0, out, sizeof(out));
 
     TEST_ASSERT_EQUAL_UINT(5u, n);
     TEST_ASSERT_TRUE(protocore_nema_ts2_parse(out, n, &f));
@@ -160,21 +160,21 @@ void test_zero_length_data_frame(void)
 // at length zero.
 void test_build_bounds(void)
 {
-    static const uint8_t DATA[4] = {1, 2, 3, 4};
-    uint8_t out[16];
+    static const embed_u8 DATA[4] = {1, 2, 3, 4};
+    embed_u8 out[16];
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_nema_ts2_build(0, 0, 0, DATA, sizeof(DATA), out, 8)); // needs 9
     TEST_ASSERT_EQUAL_UINT(9u, protocore_nema_ts2_build(0, 0, 0, DATA, sizeof(DATA), out, 9));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_nema_ts2_build(0, 0, 0, DATA, sizeof(DATA), NULL, 16));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_nema_ts2_build(0, 0, 0, NULL, 4, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(5u, protocore_nema_ts2_build(0, 0, 0, NULL, 0, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_nema_ts2_build(0, 0, 0, DATA, sizeof(DATA), EMBED_NULL, 16));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_nema_ts2_build(0, 0, 0, EMBED_NULL, 4, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(5u, protocore_nema_ts2_build(0, 0, 0, EMBED_NULL, 0, out, sizeof(out)));
 }
 
 // An empty span folds nothing into the register. Thus the FCS is the init through the output stage:
 // 0xFFFF reflected is 0xFFFF, XORed with 0xFFFF gives 0.
 void test_crc_of_an_empty_span(void)
 {
-    TEST_ASSERT_EQUAL_HEX16(0x0000u, protocore_nema_ts2_crc(NULL, 0));
+    TEST_ASSERT_EQUAL_HEX16(0x0000u, protocore_nema_ts2_crc(EMBED_NULL, 0));
 }
 
 // A status frame is its command frame plus 128 - the TS 2 convention the module documents.

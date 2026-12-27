@@ -27,7 +27,7 @@
 
 #include "server/io/http_clock/http_clock.h"
 
-static uint8_t http_date_work[16]; // the borrow an entry takes; HttpDate never reads it
+static embed_u8 http_date_work[16]; // the borrow an entry takes; HttpDate never reads it
 
 void dbench_run(void)
 {
@@ -38,16 +38,16 @@ void dbench_run(void)
 
     // RFC 7231's own canonical example epoch: "Sun, 06 Nov 1994 08:49:37 GMT" - a known-good,
     // spec-conformant literal for the direct-formatter bench (isolates gmtime_r + strftime cost).
-    static const int64_t rfc_epoch = 784111777;
+    static const embed_i64 rfc_epoch = 784111777;
     static char datebuf[40]; // RFC IMF-fixdate is 29 chars + NUL; 40 is comfortable headroom
 
-    uint8_t *work = protocore_ntp_service_span();
+    embed_u8 *work = protocore_ntp_service_span();
 
     for (;;)
     {
         DBENCH_BANNER("ntp_service");
         volatile embed_word sinkz = 0;
-        volatile uint32_t sinku = 0;
+        volatile embed_u32 sinku = 0;
         volatile int sinkb = 0;
 
         // The Date-header path end to end: read the (seeded) epoch, break it down, strftime. HttpClock
@@ -59,7 +59,7 @@ void dbench_run(void)
         HttpDateV.args.out_cap = sizeof(datebuf);
         DBENCH_OP("HttpDate.format", 20000, (HttpDate.format(http_date_work), sinkz += HttpDateV.n));
         // Cheap poll accessors the app calls to gate the Date header on / read the wall clock.
-        DBENCH_OP("NtpService.epoch", 200000, sinku += (uint32_t)(NtpService.epoch(work), NtpServiceV.value));
+        DBENCH_OP("NtpService.epoch", 200000, sinku += (embed_u32)(NtpService.epoch(work), NtpServiceV.value));
         DBENCH_OP("NtpService.synced", 200000, sinkb += (NtpService.synced(work), NtpServiceV.ok) ? 1 : 0);
         // The multi-source time registry adapter (server/clock/time_source feeds the Date header from
         // this).

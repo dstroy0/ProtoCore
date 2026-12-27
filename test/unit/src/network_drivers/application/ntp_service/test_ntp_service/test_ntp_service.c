@@ -43,26 +43,26 @@ void tearDown(void)
     UdpListener.close(protocore_udp_listener_span());
 }
 
-static uint32_t rd_be32(const uint8_t *p)
+static embed_u32 rd_be32(const embed_u8 *p)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+    return ((embed_u32)p[0] << 24) | ((embed_u32)p[1] << 16) | ((embed_u32)p[2] << 8) | (embed_u32)p[3];
 }
 
-static void wr_be32(uint8_t *p, uint32_t v)
+static void wr_be32(embed_u8 *p, embed_u32 v)
 {
-    p[0] = (uint8_t)(v >> 24);
-    p[1] = (uint8_t)(v >> 16);
-    p[2] = (uint8_t)(v >> 8);
-    p[3] = (uint8_t)v;
+    p[0] = (embed_u8)(v >> 24);
+    p[1] = (embed_u8)(v >> 16);
+    p[2] = (embed_u8)(v >> 8);
+    p[3] = (embed_u8)v;
 }
 
 // Start the client and return the request it put on the wire.
 static const protocore_net_host_dgram *ask(const char *server)
 {
     protocore_net_host_udp_reset();
-    NtpServiceV.begin_args.tz = NULL;
+    NtpServiceV.begin_args.tz = EMBED_NULL;
     NtpServiceV.begin_args.server1 = server;
-    NtpServiceV.begin_args.server2 = NULL;
+    NtpServiceV.begin_args.server2 = EMBED_NULL;
     NtpService.begin(protocore_ntp_service_span());
     TEST_ASSERT_TRUE(NtpServiceV.ok);
     TEST_ASSERT_EQUAL_size_t(1u, protocore_net_host_udp_count());
@@ -73,10 +73,10 @@ static const protocore_net_host_dgram *ask(const char *server)
 
 // A server reply: mode 4, the given stratum, the given origin cookie, and a transmit stamp in NTP
 // seconds. Delivered to the client port and drained by one poll.
-static void reply_with(uint8_t li, uint8_t mode, uint8_t stratum, uint32_t origin_sec, uint32_t unix_epoch)
+static void reply_with(embed_u8 li, embed_u8 mode, embed_u8 stratum, embed_u32 origin_sec, embed_u32 unix_epoch)
 {
-    uint8_t r[PROTOCORE_NTP_PACKET_LEN];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (r), .val = (uint8_t)(0), .bytes = (sizeof r));
+    embed_u8 r[PROTOCORE_NTP_PACKET_LEN];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (r), .val = (embed_u8)(0), .bytes = (sizeof r));
     r[PROTOCORE_NTP_OFF_LI_VN_MODE] = PROTOCORE_NTP_LI_VN_MODE(li, PROTOCORE_NTP_VERSION, mode);
     r[PROTOCORE_NTP_OFF_STRATUM] = stratum;
     wr_be32(r + PROTOCORE_NTP_OFF_ORIGIN_SEC, origin_sec);
@@ -86,7 +86,7 @@ static void reply_with(uint8_t li, uint8_t mode, uint8_t stratum, uint32_t origi
 }
 
 // The cookie the client sent, which a reply has to echo.
-static uint32_t cookie_of(const protocore_net_host_dgram *req)
+static embed_u32 cookie_of(const protocore_net_host_dgram *req)
 {
     return rd_be32(req->data + PROTOCORE_NTP_OFF_TX_SEC);
 }
@@ -127,7 +127,7 @@ void test_a_matching_reply_sets_the_clock(void)
     NtpService.synced(protocore_ntp_service_span());
     TEST_ASSERT_TRUE(NtpServiceV.ok);
     NtpService.epoch(protocore_ntp_service_span());
-    TEST_ASSERT_EQUAL_UINT32(GOOD_EPOCH, (uint32_t)NtpServiceV.value);
+    TEST_ASSERT_EQUAL_UINT32(GOOD_EPOCH, (embed_u32)NtpServiceV.value);
     NtpService.time_source(protocore_ntp_service_span());
     TEST_ASSERT_EQUAL_UINT32(GOOD_EPOCH, NtpServiceV.ms);
 }
@@ -138,7 +138,7 @@ void test_a_matching_reply_sets_the_clock(void)
 void test_a_reply_whose_origin_does_not_echo_the_request_is_ignored(void)
 {
     const protocore_net_host_dgram *d = ask(SERVER_IP);
-    const uint32_t cookie = cookie_of(d);
+    const embed_u32 cookie = cookie_of(d);
 
     reply_with(PROTOCORE_NTP_LI_NONE, PROTOCORE_NTP_MODE_SERVER, 2, cookie ^ 0xFFFFFFFFu, GOOD_EPOCH);
     NtpService.synced(protocore_ntp_service_span());
@@ -164,12 +164,12 @@ void test_a_reply_whose_origin_does_not_echo_the_request_is_ignored(void)
 void test_a_packet_that_is_not_a_server_reply_is_ignored(void)
 {
     const protocore_net_host_dgram *d = ask(SERVER_IP);
-    const uint32_t cookie = cookie_of(d);
+    const embed_u32 cookie = cookie_of(d);
 
-    static const uint8_t NOT_SERVER[] = {PROTOCORE_NTP_MODE_RESERVED,    PROTOCORE_NTP_MODE_SYM_ACTIVE,
-                                         PROTOCORE_NTP_MODE_SYM_PASSIVE, PROTOCORE_NTP_MODE_CLIENT,
-                                         PROTOCORE_NTP_MODE_BROADCAST,   PROTOCORE_NTP_MODE_CONTROL,
-                                         PROTOCORE_NTP_MODE_PRIVATE};
+    static const embed_u8 NOT_SERVER[] = {PROTOCORE_NTP_MODE_RESERVED,    PROTOCORE_NTP_MODE_SYM_ACTIVE,
+                                          PROTOCORE_NTP_MODE_SYM_PASSIVE, PROTOCORE_NTP_MODE_CLIENT,
+                                          PROTOCORE_NTP_MODE_BROADCAST,   PROTOCORE_NTP_MODE_CONTROL,
+                                          PROTOCORE_NTP_MODE_PRIVATE};
     for (embed_word i = 0; i < sizeof NOT_SERVER / sizeof NOT_SERVER[0]; i++)
     {
         reply_with(PROTOCORE_NTP_LI_NONE, NOT_SERVER[i], 2, cookie, GOOD_EPOCH);
@@ -187,7 +187,7 @@ void test_a_packet_that_is_not_a_server_reply_is_ignored(void)
 void test_a_kiss_o_death_or_unsynchronized_stratum_is_ignored(void)
 {
     const protocore_net_host_dgram *d = ask(SERVER_IP);
-    const uint32_t cookie = cookie_of(d);
+    const embed_u32 cookie = cookie_of(d);
 
     reply_with(PROTOCORE_NTP_LI_NONE, PROTOCORE_NTP_MODE_SERVER, PROTOCORE_NTP_STRATUM_KOD, cookie, GOOD_EPOCH);
     NtpService.synced(protocore_ntp_service_span());
@@ -218,7 +218,7 @@ void test_a_kiss_o_death_or_unsynchronized_stratum_is_ignored(void)
 void test_an_implausible_clock_is_ignored(void)
 {
     const protocore_net_host_dgram *d = ask(SERVER_IP);
-    const uint32_t cookie = cookie_of(d);
+    const embed_u32 cookie = cookie_of(d);
 
     // All-zero timestamps: RFC 4330 sec 5 says an unsynchronized server sends exactly this.
     reply_with(PROTOCORE_NTP_LI_NONE, PROTOCORE_NTP_MODE_SERVER, 2, cookie, 0u);
@@ -235,7 +235,7 @@ void test_an_implausible_clock_is_ignored(void)
     NtpService.synced(protocore_ntp_service_span());
     TEST_ASSERT_TRUE(NtpServiceV.ok);
     NtpService.epoch(protocore_ntp_service_span());
-    TEST_ASSERT_EQUAL_UINT32(1609459201u, (uint32_t)NtpServiceV.value);
+    TEST_ASSERT_EQUAL_UINT32(1609459201u, (embed_u32)NtpServiceV.value);
 }
 
 // A datagram shorter than the 48-octet packet cannot carry the fields the checks read. Thus it is
@@ -243,8 +243,8 @@ void test_an_implausible_clock_is_ignored(void)
 void test_a_reply_short_of_48_octets_is_ignored(void)
 {
     (void)ask(SERVER_IP);
-    uint8_t runt[PROTOCORE_NTP_PACKET_LEN - 1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (runt), .val = (uint8_t)(0), .bytes = (sizeof runt));
+    embed_u8 runt[PROTOCORE_NTP_PACKET_LEN - 1];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (runt), .val = (embed_u8)(0), .bytes = (sizeof runt));
     runt[PROTOCORE_NTP_OFF_LI_VN_MODE] =
         PROTOCORE_NTP_LI_VN_MODE(PROTOCORE_NTP_LI_NONE, PROTOCORE_NTP_VERSION, PROTOCORE_NTP_MODE_SERVER);
     protocore_net_host_udp_deliver(PROTOCORE_NTP_CLIENT_PORT, SERVER_IP, PROTOCORE_NTP_PORT, runt, sizeof runt);
@@ -260,19 +260,19 @@ void test_the_epoch_advances_off_the_monotonic_clock(void)
     const protocore_net_host_dgram *d = ask(SERVER_IP);
     reply_with(PROTOCORE_NTP_LI_NONE, PROTOCORE_NTP_MODE_SERVER, 2, cookie_of(d), GOOD_EPOCH);
     NtpService.epoch(protocore_ntp_service_span());
-    TEST_ASSERT_EQUAL_UINT32(GOOD_EPOCH, (uint32_t)NtpServiceV.value);
+    TEST_ASSERT_EQUAL_UINT32(GOOD_EPOCH, (embed_u32)NtpServiceV.value);
 
     set_millis(1000u + 5000u); // five seconds of ticks
     NtpService.epoch(protocore_ntp_service_span());
-    TEST_ASSERT_EQUAL_UINT32(GOOD_EPOCH + 5u, (uint32_t)NtpServiceV.value);
+    TEST_ASSERT_EQUAL_UINT32(GOOD_EPOCH + 5u, (embed_u32)NtpServiceV.value);
 
     // Sub-second ticks do not move the reported second.
     set_millis(1000u + 5999u);
     NtpService.epoch(protocore_ntp_service_span());
-    TEST_ASSERT_EQUAL_UINT32(GOOD_EPOCH + 5u, (uint32_t)NtpServiceV.value);
+    TEST_ASSERT_EQUAL_UINT32(GOOD_EPOCH + 5u, (embed_u32)NtpServiceV.value);
     set_millis(1000u + 6000u);
     NtpService.epoch(protocore_ntp_service_span());
-    TEST_ASSERT_EQUAL_UINT32(GOOD_EPOCH + 6u, (uint32_t)NtpServiceV.value);
+    TEST_ASSERT_EQUAL_UINT32(GOOD_EPOCH + 6u, (embed_u32)NtpServiceV.value);
 }
 
 // This client has no resolver of its own. Thus a server given as a name is refused and not sent to
@@ -280,21 +280,21 @@ void test_the_epoch_advances_off_the_monotonic_clock(void)
 void test_a_server_name_is_refused(void)
 {
     protocore_net_host_udp_reset();
-    NtpServiceV.begin_args.tz = NULL;
+    NtpServiceV.begin_args.tz = EMBED_NULL;
     NtpServiceV.begin_args.server1 = "pool.ntp.org";
-    NtpServiceV.begin_args.server2 = NULL;
+    NtpServiceV.begin_args.server2 = EMBED_NULL;
     NtpService.begin(protocore_ntp_service_span());
     TEST_ASSERT_FALSE(NtpServiceV.ok);
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
 
-    NtpServiceV.begin_args.tz = NULL;
+    NtpServiceV.begin_args.tz = EMBED_NULL;
     NtpServiceV.begin_args.server1 = "";
-    NtpServiceV.begin_args.server2 = NULL;
+    NtpServiceV.begin_args.server2 = EMBED_NULL;
     NtpService.begin(protocore_ntp_service_span());
     TEST_ASSERT_FALSE(NtpServiceV.ok);
-    NtpServiceV.begin_args.tz = NULL;
+    NtpServiceV.begin_args.tz = EMBED_NULL;
     NtpServiceV.begin_args.server1 = "999.1.1.1";
-    NtpServiceV.begin_args.server2 = NULL;
+    NtpServiceV.begin_args.server2 = EMBED_NULL;
     NtpService.begin(protocore_ntp_service_span());
     TEST_ASSERT_FALSE(NtpServiceV.ok);
 }

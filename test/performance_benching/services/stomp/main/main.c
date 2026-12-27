@@ -13,7 +13,7 @@
 #include "device_bench.h"
 #include "services/iot/stomp/stomp.h"
 
-static uint8_t stomp_work[16]; // the borrow an entry takes; Stomp never reads it
+static embed_u8 stomp_work[16]; // the borrow an entry takes; Stomp never reads it
 
 /** @brief Write a SEND frame carrying @p body and the two headers into @p out; the octets written. */
 static embed_word stomp_send_frame(char *out, embed_word cap, const char *const *hk, const char *const *hv,

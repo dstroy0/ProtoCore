@@ -23,7 +23,7 @@ void tearDown(void)
 {
 }
 
-static uint8_t g_buf[128];
+static embed_u8 g_buf[128];
 
 // Encode through @p put and check the bytes the spec assigns.
 #define ENC(call, want)                                                                                                \
@@ -37,7 +37,7 @@ static uint8_t g_buf[128];
     } while (0)
 
 // Bind a reader over a literal byte string, whose length is its size minus the C terminator.
-#define RD(lit) EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = (const uint8_t *)(lit), .cap = sizeof(lit) - 1)
+#define RD(lit) EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = (const embed_u8 *)(lit), .cap = sizeof(lit) - 1)
 
 // The overview table of the spec, family by family, at each range boundary that it states.
 //
@@ -84,8 +84,8 @@ void test_spec_first_byte_table(void)
                                                                         "01234567890123456789012345678901");
 
     // bin 8 carries an 8-bit length; bin has no fix form
-    ENC(MsgPack.put_bytes(&w_, (const uint8_t *)"", 0), "\xc4\x00");
-    ENC(MsgPack.put_bytes(&w_, (const uint8_t *)"\x01\x02", 2), "\xc4\x02\x01\x02");
+    ENC(MsgPack.put_bytes(&w_, (const embed_u8 *)"", 0), "\xc4\x00");
+    ENC(MsgPack.put_bytes(&w_, (const embed_u8 *)"\x01\x02", 2), "\xc4\x02\x01\x02");
 
     // fixarray 1001XXXX and fixmap 1000XXXX carry a 4-bit count. Thus 15 is the last
     ENC(MsgPack.put_array(&w_, 0), "\x90");
@@ -132,7 +132,7 @@ void test_peek_maps_first_byte_to_type(void)
 {
     struct
     {
-        uint8_t b;
+        embed_u8 b;
         protocore_codec_type t;
     } static const CASES[] = {
         {0x00, PROTOCORE_CODEC_UINT},  {0x7f, PROTOCORE_CODEC_UINT},  {0x80, PROTOCORE_CODEC_MAP},
@@ -148,7 +148,7 @@ void test_peek_maps_first_byte_to_type(void)
     };
     for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
-        uint8_t one = CASES[i].b;
+        embed_u8 one = CASES[i].b;
         mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = &one, .cap = 1);
         TEST_ASSERT_EQUAL_INT(CASES[i].t, MsgPack.peek(&r));
         TEST_ASSERT_EQUAL_UINT(0u, r.pos); // peek does not consume
@@ -159,23 +159,23 @@ void test_peek_maps_first_byte_to_type(void)
 // carry. Each of them reports INVALID, and the decoder does not read it as a different item.
 void test_never_used_and_ext_are_invalid(void)
 {
-    static const uint8_t BAD[] = {0xc1, 0xc7, 0xc8, 0xc9, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8};
+    static const embed_u8 BAD[] = {0xc1, 0xc7, 0xc8, 0xc9, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8};
     for (embed_word i = 0; i < sizeof(BAD); i++)
     {
-        uint8_t one = BAD[i];
+        embed_u8 one = BAD[i];
         mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = &one, .cap = 1);
         TEST_ASSERT_EQUAL_INT(PROTOCORE_CODEC_INVALID, MsgPack.peek(&r));
     }
     // an empty region has nothing to name either
-    mmgr_cspan empty = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = NULL, .cap = 0);
+    mmgr_cspan empty = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = EMBED_NULL, .cap = 0);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_CODEC_INVALID, MsgPack.peek(&empty));
 }
 
 // Each integer width decodes to the value the spec's diagram stores in it.
 void test_decode_int_widths(void)
 {
-    uint64_t u = 0;
-    int64_t s = 0;
+    embed_u64 u = 0;
+    embed_i64 s = 0;
     mmgr_cspan r;
 
     r = RD("\x7f");
@@ -221,16 +221,16 @@ void test_decode_int_widths(void)
 // str and bin decode to a view into the source region. The pointer is inside the input, and is not a copy.
 void test_decode_str_and_bin_alias_the_input(void)
 {
-    static const uint8_t IN[] = {0xa3, 'a', 'b', 'c', 0xc4, 0x02, 0xde, 0xad};
+    static const embed_u8 IN[] = {0xa3, 'a', 'b', 'c', 0xc4, 0x02, 0xde, 0xad};
     mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = IN, .cap = sizeof(IN));
-    const char *s = NULL;
+    const char *s = EMBED_NULL;
     embed_word n = 0;
     TEST_ASSERT_TRUE(MsgPack.get_str(&r, &s, &n));
     TEST_ASSERT_EQUAL_UINT(3u, n);
     TEST_ASSERT_EQUAL_PTR(&IN[1], s);
     TEST_ASSERT_EQUAL_MEMORY("abc", s, 3);
 
-    const uint8_t *b = NULL;
+    const embed_u8 *b = EMBED_NULL;
     TEST_ASSERT_TRUE(MsgPack.get_bytes(&r, &b, &n));
     TEST_ASSERT_EQUAL_UINT(2u, n);
     TEST_ASSERT_EQUAL_PTR(&IN[6], b);
@@ -240,8 +240,8 @@ void test_decode_str_and_bin_alias_the_input(void)
 // str and bin are separate families. The decoder does not read a str header as bin, or a bin header as str.
 void test_str_and_bin_families_do_not_cross(void)
 {
-    const uint8_t *b = NULL;
-    const char *s = NULL;
+    const embed_u8 *b = EMBED_NULL;
+    const char *s = EMBED_NULL;
     embed_word n = 0;
     mmgr_cspan r = RD("\xa1\x61"); // fixstr
     TEST_ASSERT_FALSE(MsgPack.get_bytes(&r, &b, &n));
@@ -290,9 +290,9 @@ void test_map_round_trip(void)
 
     mmgr_cspan r = EMBED_CALL(spat.produced, SpatiumCfg, .span = w);
     embed_word count = 0;
-    const char *k = NULL;
+    const char *k = EMBED_NULL;
     embed_word klen = 0;
-    uint64_t v = 0;
+    embed_u64 v = 0;
     embed_bool on = EMBED_FALSE;
 
     TEST_ASSERT_EQUAL_INT(PROTOCORE_CODEC_MAP, MsgPack.peek(&r));
@@ -315,7 +315,7 @@ void test_array_16_round_trip(void)
 {
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = g_buf, .cap = sizeof(g_buf));
     MsgPack.put_array(&w, 16);
-    for (uint64_t i = 0; i < 16; i++)
+    for (embed_u64 i = 0; i < 16; i++)
     {
         MsgPack.put_uint(&w, i);
     }
@@ -326,9 +326,9 @@ void test_array_16_round_trip(void)
     embed_word count = 0;
     TEST_ASSERT_TRUE(MsgPack.get_array(&r, &count));
     TEST_ASSERT_EQUAL_UINT(16u, count);
-    for (uint64_t i = 0; i < 16; i++)
+    for (embed_u64 i = 0; i < 16; i++)
     {
-        uint64_t v = 0;
+        embed_u64 v = 0;
         TEST_ASSERT_TRUE(MsgPack.get_uint(&r, &v));
         TEST_ASSERT_EQUAL_UINT64(i, v);
     }
@@ -337,10 +337,10 @@ void test_array_16_round_trip(void)
 // The decoder stops a header whose payload runs past the end of the region, and does not read out of bounds.
 void test_truncated_input_fails_closed(void)
 {
-    const char *s = NULL;
-    const uint8_t *b = NULL;
+    const char *s = EMBED_NULL;
+    const embed_u8 *b = EMBED_NULL;
     embed_word n = 0;
-    uint64_t u = 0;
+    embed_u64 u = 0;
     embed_word count = 0;
 
     mmgr_cspan r = RD("\xa3\x61"); // fixstr of 3 with 1 byte present
@@ -364,10 +364,10 @@ void test_truncated_input_fails_closed(void)
 // in the middle of an item.
 void test_error_is_sticky(void)
 {
-    static const uint8_t IN[] = {0xcd, 0x01, 0x00}; // a valid uint 16 follows nothing
+    static const embed_u8 IN[] = {0xcd, 0x01, 0x00}; // a valid uint 16 follows nothing
     mmgr_cspan r =
         EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = IN, .cap = 1); // but the region ends after the format byte
-    uint64_t u = 0;
+    embed_u64 u = 0;
     TEST_ASSERT_FALSE(MsgPack.get_uint(&r, &u));
     TEST_ASSERT_FALSE(EMBED_CALL(spat.cok, SpatiumCfg, .cspan = r));
 
@@ -380,7 +380,7 @@ void test_error_is_sticky(void)
 // buffer should have had and not only that it failed.
 void test_overflow_reports_the_size_needed(void)
 {
-    uint8_t small[4];
+    embed_u8 small[4];
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = small, .cap = sizeof(small));
     MsgPack.put_str_n(&w, "abcdefghij", 10); // 1 header byte + 10 data bytes
     TEST_ASSERT_FALSE(EMBED_CALL(spat.ok, SpatiumCfg, .span = w));
@@ -394,7 +394,7 @@ void test_overflow_reports_the_size_needed(void)
 // A null source string encodes as the empty string and not reading through the pointer.
 void test_null_string_is_empty(void)
 {
-    ENC(MsgPack.put_str(&w_, NULL), "\xa0");
+    ENC(MsgPack.put_str(&w_, EMBED_NULL), "\xa0");
 }
 
 // ---------------------------------------------------------------------------
@@ -402,8 +402,8 @@ void test_null_string_is_empty(void)
 // ---------------------------------------------------------------------------
 
 // 65536 octets of payload and a 5 octet head. That is the shortest str 32 and bin 32 of the spec.
-static uint8_t g_big[5u + 65536u];
-static uint8_t g_big_src[65536u];
+static embed_u8 g_big[5u + 65536u];
+static embed_u8 g_big_src[65536u];
 
 static mmgr_span big_span(void)
 {
@@ -416,10 +416,10 @@ void test_spec_str_and_bin_16_and_32(void)
 {
     for (embed_word i = 0; i < sizeof(g_big_src); i++)
     {
-        g_big_src[i] = (uint8_t)(i * 7u);
+        g_big_src[i] = (embed_u8)(i * 7u);
     }
-    const char *s = NULL;
-    const uint8_t *b = NULL;
+    const char *s = EMBED_NULL;
+    const embed_u8 *b = EMBED_NULL;
     embed_word n = 0;
 
     mmgr_span w = big_span();
@@ -486,7 +486,7 @@ void test_spec_array_and_map_32(void)
 // complement bits.
 void test_decode_int_takes_every_width(void)
 {
-    int64_t s = 0;
+    embed_i64 s = 0;
     mmgr_cspan r = RD("\x05");
     TEST_ASSERT_TRUE(MsgPack.get_int(&r, &s));
     TEST_ASSERT_EQUAL_INT64(5, s);
@@ -499,7 +499,7 @@ void test_decode_int_takes_every_width(void)
     r = RD("\xcf\x00\x00\x00\x00\x00\x00\x01\x00");
     TEST_ASSERT_TRUE(MsgPack.get_int(&r, &s));
     TEST_ASSERT_EQUAL_INT64(256, s);
-    r = RD("\xcf\xff\xff\xff\xff\xff\xff\xff\xff"); // the uint 64 maximum, and no int64_t has it
+    r = RD("\xcf\xff\xff\xff\xff\xff\xff\xff\xff"); // the uint 64 maximum, and no embed_i64 has it
     TEST_ASSERT_FALSE(MsgPack.get_int(&r, &s));
     r = RD("\xd3\xff\xff");
     TEST_ASSERT_FALSE(MsgPack.get_int(&r, &s));
@@ -509,11 +509,11 @@ void test_decode_int_takes_every_width(void)
 // them sets the error of the region.
 void test_each_reader_refuses_what_it_does_not_hold(void)
 {
-    uint64_t u = 0;
-    int64_t s = 0;
+    embed_u64 u = 0;
+    embed_i64 s = 0;
     embed_bool flag = EMBED_FALSE;
     float f = 0.0f;
-    const char *text = NULL;
+    const char *text = EMBED_NULL;
     embed_word n = 0;
     mmgr_cspan r;
 
@@ -567,8 +567,8 @@ void test_each_reader_refuses_what_it_does_not_hold(void)
 // each target.
 void test_a_length_near_two_to_the_32_is_refused(void)
 {
-    const char *text = NULL;
-    const uint8_t *bytes = NULL;
+    const char *text = EMBED_NULL;
+    const embed_u8 *bytes = EMBED_NULL;
     embed_word len = 0u;
     mmgr_cspan r = RD("\xdb\xff\xff\xff\xfc\x61");
     TEST_ASSERT_FALSE(MsgPack.get_str(&r, &text, &len));
@@ -576,28 +576,28 @@ void test_a_length_near_two_to_the_32_is_refused(void)
     TEST_ASSERT_FALSE(MsgPack.get_bytes(&r, &bytes, &len));
 }
 
-// A uint 64 above INT64_MAX is no int64_t. The reader refuses it, and it does not give a negative number.
+// A uint 64 above 9223372036854775807ll is no embed_i64. The reader refuses it, and it does not give a negative number.
 void test_an_integer_past_63_bits_is_refused(void)
 {
-    int64_t value = 0;
+    embed_i64 value = 0;
     mmgr_cspan r = RD("\xcf\x7f\xff\xff\xff\xff\xff\xff\xff");
     TEST_ASSERT_TRUE(MsgPack.get_int(&r, &value));
-    TEST_ASSERT_TRUE(value == INT64_MAX);
+    TEST_ASSERT_TRUE(value == 9223372036854775807ll);
     r = RD("\xcf\x80\x00\x00\x00\x00\x00\x00\x00");
     TEST_ASSERT_FALSE(MsgPack.get_int(&r, &value));
     r = RD("\xd3\x80\x00\x00\x00\x00\x00\x00\x00");
     TEST_ASSERT_TRUE(MsgPack.get_int(&r, &value));
-    TEST_ASSERT_TRUE(value == INT64_MIN);
+    TEST_ASSERT_TRUE(value == (-9223372036854775807ll - 1));
 }
 
 // After an error each reader fails, also where the next octet is one that it takes.
 void test_each_reader_stops_after_an_error(void)
 {
-    uint64_t whole = 0u;
-    int64_t number = 0;
+    embed_u64 whole = 0u;
+    embed_i64 number = 0;
     embed_bool flag = EMBED_FALSE;
     float real = 0.0f;
-    const char *text = NULL;
+    const char *text = EMBED_NULL;
     embed_word n = 0u;
     mmgr_cspan r = RD("\x01");
     r.err = EMBED_TRUE;

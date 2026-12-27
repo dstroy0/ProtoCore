@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the oauth2 transport calls (services/security/oauth2/oauth2.h), the two that
@@ -21,15 +21,15 @@
 
 void setUp(void)
 {
-    Oauth2V.client.client_id = NULL;
-    Oauth2V.client.client_secret = NULL;
-    Oauth2V.code_grant.code = NULL;
-    Oauth2V.code_grant.redirect_uri = NULL;
-    Oauth2V.code_grant.code_verifier = NULL;
-    Oauth2V.refresh_grant.refresh_token = NULL;
-    Oauth2V.request.token_endpoint = NULL;
-    Oauth2V.response.json = NULL;
-    Oauth2V.response.tokens = NULL;
+    Oauth2V.client.client_id = EMBED_NULL;
+    Oauth2V.client.client_secret = EMBED_NULL;
+    Oauth2V.code_grant.code = EMBED_NULL;
+    Oauth2V.code_grant.redirect_uri = EMBED_NULL;
+    Oauth2V.code_grant.code_verifier = EMBED_NULL;
+    Oauth2V.refresh_grant.refresh_token = EMBED_NULL;
+    Oauth2V.request.token_endpoint = EMBED_NULL;
+    Oauth2V.response.json = EMBED_NULL;
+    Oauth2V.response.tokens = EMBED_NULL;
     Oauth2V.ok = EMBED_FALSE;
     Oauth2V.i32 = 0;
 }
@@ -45,7 +45,7 @@ static void seat_code_grant(void)
     Oauth2V.client.client_secret = "gX1fBat3bV";
     Oauth2V.code_grant.code = "SplxlOBeZQQYbYS6WxSbIA";
     Oauth2V.code_grant.redirect_uri = "https://client.example.com/cb";
-    Oauth2V.code_grant.code_verifier = NULL;
+    Oauth2V.code_grant.code_verifier = EMBED_NULL;
     Oauth2V.request.token_endpoint = "http://10.0.0.5:8080/token";
 }
 
@@ -57,9 +57,9 @@ static void seat_code_grant(void)
 // the two buffers sit inside it.
 void test_the_span_carves_the_two_exchange_buffers(void)
 {
-    uint8_t *work = protocore_oauth2_span();
+    embed_u8 *work = protocore_oauth2_span();
     TEST_ASSERT_NOT_NULL(work);
-    TEST_ASSERT_EQUAL_PTR(work, (uint8_t *)OAUTH2_CTX(work));
+    TEST_ASSERT_EQUAL_PTR(work, (embed_u8 *)OAUTH2_CTX(work));
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_OAUTH2_BODY_BUF, sizeof(OAUTH2_CTX(work)->body));
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_OAUTH2_RESP_BUF, sizeof(OAUTH2_CTX(work)->resp));
     TEST_ASSERT_TRUE(sizeof(struct Oauth2Storage) <= PROTOCORE_OAUTH2_BORROW);
@@ -82,9 +82,9 @@ void test_exchange_code_builds_the_sec413_body_into_its_own_buffer(void)
     static const char WANT[] = "grant_type=authorization_code&code=SplxlOBeZQQYbYS6WxSbIA"
                                "&redirect_uri=https%3A%2F%2Fclient.example.com%2Fcb"
                                "&client_id=s6BhdRkqt3&client_secret=gX1fBat3bV";
-    uint8_t *work = protocore_oauth2_span();
+    embed_u8 *work = protocore_oauth2_span();
     seat_code_grant();
-    Oauth2V.request.out = NULL;
+    Oauth2V.request.out = EMBED_NULL;
     Oauth2V.request.cap = 0;
     Oauth2.exchange_code(work);
     TEST_ASSERT_EQUAL_PTR(OAUTH2_CTX(work)->body, Oauth2V.request.out);
@@ -97,7 +97,7 @@ void test_refresh_builds_the_sec6_body_into_its_own_buffer(void)
 {
     static const char WANT[] = "grant_type=refresh_token&refresh_token=tGzv3JOkF0XG5Qx2TlKWIA"
                                "&client_id=s6BhdRkqt3&client_secret=gX1fBat3bV";
-    uint8_t *work = protocore_oauth2_span();
+    embed_u8 *work = protocore_oauth2_span();
     Oauth2V.client.client_id = "s6BhdRkqt3";
     Oauth2V.client.client_secret = "gX1fBat3bV";
     Oauth2V.refresh_grant.refresh_token = "tGzv3JOkF0XG5Qx2TlKWIA";
@@ -114,32 +114,32 @@ void test_refresh_builds_the_sec6_body_into_its_own_buffer(void)
 // reports the build and not the transport.
 void test_an_unbuildable_grant_reports_err_build(void)
 {
-    uint8_t *work = protocore_oauth2_span();
+    embed_u8 *work = protocore_oauth2_span();
     Oauth2V.client.client_id = "s6BhdRkqt3";
-    Oauth2V.code_grant.code = NULL;
+    Oauth2V.code_grant.code = EMBED_NULL;
     Oauth2V.code_grant.redirect_uri = "https://client.example.com/cb";
     Oauth2V.request.token_endpoint = "http://10.0.0.5:8080/token";
     Oauth2.exchange_code(work);
-    TEST_ASSERT_EQUAL_INT32((int32_t)PROTOCORE_OAUTH2_ERR_BUILD, Oauth2V.i32);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)PROTOCORE_OAUTH2_ERR_BUILD, Oauth2V.i32);
 
-    Oauth2V.refresh_grant.refresh_token = NULL;
+    Oauth2V.refresh_grant.refresh_token = EMBED_NULL;
     Oauth2.refresh(work);
-    TEST_ASSERT_EQUAL_INT32((int32_t)PROTOCORE_OAUTH2_ERR_BUILD, Oauth2V.i32);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)PROTOCORE_OAUTH2_ERR_BUILD, Oauth2V.i32);
 }
 
 // The body was built and posted, and no endpoint answered. RFC 6749 sec 5 describes what a token
 // endpoint returns. Thus no return at all is neither sec 5.1 nor sec 5.2.
 void test_an_exchange_that_reaches_no_endpoint_reports_err_transport(void)
 {
-    uint8_t *work = protocore_oauth2_span();
+    embed_u8 *work = protocore_oauth2_span();
     seat_code_grant();
     Oauth2.exchange_code(work);
-    TEST_ASSERT_EQUAL_INT32((int32_t)PROTOCORE_OAUTH2_ERR_TRANSPORT, Oauth2V.i32);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)PROTOCORE_OAUTH2_ERR_TRANSPORT, Oauth2V.i32);
     TEST_ASSERT_FALSE(Oauth2V.ok);
 
     Oauth2V.refresh_grant.refresh_token = "tGzv3JOkF0XG5Qx2TlKWIA";
     Oauth2.refresh(work);
-    TEST_ASSERT_EQUAL_INT32((int32_t)PROTOCORE_OAUTH2_ERR_TRANSPORT, Oauth2V.i32);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)PROTOCORE_OAUTH2_ERR_TRANSPORT, Oauth2V.i32);
     TEST_ASSERT_FALSE(Oauth2V.ok);
 }
 
@@ -147,7 +147,7 @@ void test_an_exchange_that_reaches_no_endpoint_reports_err_transport(void)
 // media type is the one RFC 6749 Appendix B encodes for.
 void test_the_exchange_posts_the_body_it_built(void)
 {
-    uint8_t *work = protocore_oauth2_span();
+    embed_u8 *work = protocore_oauth2_span();
     seat_code_grant();
     Oauth2.exchange_code(work);
     TEST_ASSERT_EQUAL_PTR(OAUTH2_CTX(work)->body, (const char *)HttpClientV.request.body);

@@ -74,9 +74,9 @@ static embed_bool value_ok(const char *value, embed_word len)
     {
         return EMBED_TRUE;
     }
-    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = value, .bytes = len, .val = 0x00u) != NULL ||
-        EMBED_CALL(memor.chr, MemoriaCfg, .src = value, .bytes = len, .val = 0x0Au) != NULL ||
-        EMBED_CALL(memor.chr, MemoriaCfg, .src = value, .bytes = len, .val = 0x0Du) != NULL)
+    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = value, .bytes = len, .val = 0x00u) != EMBED_NULL ||
+        EMBED_CALL(memor.chr, MemoriaCfg, .src = value, .bytes = len, .val = 0x0Au) != EMBED_NULL ||
+        EMBED_CALL(memor.chr, MemoriaCfg, .src = value, .bytes = len, .val = 0x0Du) != EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -108,7 +108,7 @@ static embed_bool connection_specific(const char *name, embed_word len, const ch
 }
 
 // The bit of a pseudo-header, or 0 for a name that is not one of the five. An undefined pseudo-header is malformed.
-static uint8_t pseudo_bit(const char *name, embed_word len)
+static embed_u8 pseudo_bit(const char *name, embed_word len)
 {
     if (TEXT_IS(name, len, ":method"))
     {
@@ -164,7 +164,7 @@ static void add_header(HttpReq *req, const char *name, embed_word name_len, cons
 
 // The Content-Length of the request. A value that is not 1*DIGIT, or a second value, is malformed (RFC 9110 sec 8.6).
 // A run of more than LENGTH_DIGITS digits, or a length past BODY_BUF_SIZE, gives 413, as in the HTTP/1.1 parser.
-static void take_content_length(HttpReq *req, uint8_t *seen, const char *value, embed_word len)
+static void take_content_length(HttpReq *req, embed_u8 *seen, const char *value, embed_word len)
 {
     const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = value, .cap = len, .other = "0123456789");
     if (req->content_length_count > 0u || len == 0u || digits != len)
@@ -183,7 +183,7 @@ static void take_content_length(HttpReq *req, uint8_t *seen, const char *value, 
     embed_word total = 0u;
     for (embed_word i = 0u; i < len; i++)
     {
-        total = total * 10u + (embed_word)(uint8_t)(value[i] - '0'); // Explicit casts widen one digit, 0 to 9
+        total = total * 10u + (embed_word)(embed_u8)(value[i] - '0'); // Explicit casts widen one digit, 0 to 9
     }
     req->content_length = total;
     if (total > BODY_BUF_SIZE)
@@ -194,7 +194,7 @@ static void take_content_length(HttpReq *req, uint8_t *seen, const char *value, 
 
 // The ":path" of the request. RFC 9113 sec 8.3.1 and RFC 9114 sec 4.3.1: it starts with a '/', or it is a "*". A path
 // or a query too long for its field gives 414, as in the HTTP/1.1 parser. A cut path can name another resource.
-static void take_path(HttpReq *req, uint8_t *seen, const char *value, embed_word len)
+static void take_path(HttpReq *req, embed_u8 *seen, const char *value, embed_word len)
 {
     if (len == 0u || (value[0] != '/' && value[0] != '*'))
     {
@@ -202,15 +202,15 @@ static void take_path(HttpReq *req, uint8_t *seen, const char *value, embed_word
         return;
     }
     const char *const mark =
-        (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = value, .bytes = len, .val = (uint8_t)'?');
-    const embed_word path_len = mark != NULL ? (embed_word)(mark - value) : len;
+        (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = value, .bytes = len, .val = (embed_u8)'?');
+    const embed_word path_len = mark != EMBED_NULL ? (embed_word)(mark - value) : len;
     if (!copy_whole(req->path, sizeof(req->path), value, path_len))
     {
         refuse(req, PARSE_URI_TOO_LONG);
         return;
     }
     req->path_idx = path_len;
-    if (mark == NULL)
+    if (mark == EMBED_NULL)
     {
         return;
     }
@@ -225,10 +225,10 @@ static void take_path(HttpReq *req, uint8_t *seen, const char *value, embed_word
 
 // A pseudo-header. A name that is not one of the five, a second copy of one, and one after an ordinary field are
 // malformed. One AND finds the last two.
-static void take_pseudo(HttpReq *req, uint8_t *seen, const char *name, embed_word name_len, const char *value,
+static void take_pseudo(HttpReq *req, embed_u8 *seen, const char *name, embed_word name_len, const char *value,
                         embed_word len)
 {
-    const uint8_t bit = pseudo_bit(name, name_len);
+    const embed_u8 bit = pseudo_bit(name, name_len);
     if (bit == 0u || (*seen & (bit | FIELD_REGULAR)) != 0u)
     {
         *seen |= FIELD_MALFORMED;
@@ -254,8 +254,8 @@ static void take_pseudo(HttpReq *req, uint8_t *seen, const char *name, embed_wor
     // The dispatcher does not read :scheme and :protocol. Their bits are sufficient.
 }
 
-void protocore_http_fields_take(const uint8_t *work, HttpReq *req, uint8_t *seen, const char *name, embed_word name_len,
-                                const char *value, embed_word value_len)
+void protocore_http_fields_take(const embed_u8 *work, HttpReq *req, embed_u8 *seen, const char *name,
+                                embed_word name_len, const char *value, embed_word value_len)
 {
     (void)work;
     if ((*seen & FIELD_MALFORMED) != 0u)
@@ -300,10 +300,10 @@ static void complete(HttpReq *req)
     req->parse_state = whole ? PARSE_COMPLETE : PARSE_ERROR;
 }
 
-embed_bool protocore_http_fields_end(const uint8_t *work, HttpReq *req, uint8_t *seen, embed_bool last)
+embed_bool protocore_http_fields_end(const embed_u8 *work, HttpReq *req, embed_u8 *seen, embed_bool last)
 {
     (void)work;
-    const uint8_t bits = *seen;
+    const embed_u8 bits = *seen;
     *seen = 0u;
     // RFC 9113 sec 8.3.1: ":method", ":scheme" and ":path" are mandatory.
     if ((bits & (FIELD_REQUIRED | FIELD_MALFORMED)) != FIELD_REQUIRED)
@@ -326,7 +326,8 @@ embed_bool protocore_http_fields_end(const uint8_t *work, HttpReq *req, uint8_t 
     return EMBED_TRUE;
 }
 
-void protocore_http_fields_body(const uint8_t *work, HttpReq *req, const uint8_t *data, embed_word len, embed_bool last)
+void protocore_http_fields_body(const embed_u8 *work, HttpReq *req, const embed_u8 *data, embed_word len,
+                                embed_bool last)
 {
     (void)work;
     if (req->parse_state != PARSE_BODY)

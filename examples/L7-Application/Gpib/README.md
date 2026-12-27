@@ -17,7 +17,7 @@ protocore_gpib_command(cmd, sizeof(cmd), "mode 1");            // controller-in-
 protocore_gpib_addr(cmd, sizeof(cmd), 9, -1);                  // ++addr 9  (instrument address)
 protocore_gpib_eos(cmd, sizeof(cmd), GpibEos::LF);             // ++eos 2   (append LF over GPIB)
 protocore_gpib_command(cmd, sizeof(cmd), "eoi 1");             // assert EOI on the last byte
-protocore_gpib_build_data(data, sizeof(data), (const uint8_t *)"*IDN?", 5);  // send SCPI as data
+protocore_gpib_build_data(data, sizeof(data), (const embed_u8 *)"*IDN?", 5);  // send SCPI as data
 protocore_gpib_read(cmd, sizeof(cmd), GpibRead::UNTIL_EOI, 0); // ++read eoi -> read the reply
 ```
 

@@ -73,7 +73,7 @@ static embed_word scpi_exchange(int cid, const char *cmd, embed_word cmd_len)
         {
             continue;
         }
-        uint8_t b = 0;
+        embed_u8 b = 0;
         TcpClientV.cid = cid;
         TcpClientV.io.buf = &b;
         TcpClientV.io.cap = 1;

@@ -28,20 +28,20 @@ EMBED_BEGIN_DECLS
 // each save.
 typedef struct
 {
-    uint8_t chunk[PROTOCORE_EXC_COREDUMP_CHUNK];
+    embed_u8 chunk[PROTOCORE_EXC_COREDUMP_CHUNK];
 } ExcCoredumpCtx;
 static ExcCoredumpCtx s_exc_coredump;
 
 // The entries do not read the borrow. The namespace is the only symbol of the module, and the borrow names nothing
 // else.
-void protocore_exc_present(const uint8_t *work)
+void protocore_exc_present(const embed_u8 *work)
 {
     (void)work;
     ExcCoreDump *out = ExcV.dump.img;
 
     // The seam reports what is stored only once it verifies. Thus a torn write from a crash mid-dump
     // is reported as absent and not handed on as a valid image.
-    uint32_t size = protocore_platform_crashdump_size();
+    embed_u32 size = protocore_platform_crashdump_size();
     ExcV.ok = EMBED_FALSE;
     if (size == 0)
     {
@@ -55,7 +55,7 @@ void protocore_exc_present(const uint8_t *work)
     ExcV.ok = EMBED_TRUE;
 }
 
-void protocore_exc_summary(const uint8_t *work)
+void protocore_exc_summary(const embed_u8 *work)
 {
     (void)work;
     ExcInfo *out = ExcV.parse_args.info;
@@ -98,7 +98,7 @@ void protocore_exc_summary(const uint8_t *work)
     ExcV.ok = EMBED_TRUE;
 }
 
-void protocore_exc_read(const uint8_t *work)
+void protocore_exc_read(const embed_u8 *work)
 {
     (void)work;
     void *buf = ExcV.dump.buf;
@@ -115,10 +115,10 @@ void protocore_exc_read(const uint8_t *work)
         return;
     }
     // The seam refuses a range that runs past the image and not returning whatever follows it.
-    ExcV.ok = protocore_platform_crashdump_read((uint32_t)ExcV.dump.offset, (uint8_t *)buf, (uint32_t)len) != 0;
+    ExcV.ok = protocore_platform_crashdump_read((embed_u32)ExcV.dump.offset, (embed_u8 *)buf, (embed_u32)len) != 0;
 }
 
-void protocore_exc_save(const uint8_t *work)
+void protocore_exc_save(const embed_u8 *work)
 {
     (void)work;
     const protocore_mnt_backend *file_sys = ExcV.dump.file_sys;
@@ -130,7 +130,7 @@ void protocore_exc_save(const uint8_t *work)
         return;
     }
 
-    uint32_t size = protocore_platform_crashdump_size();
+    embed_u32 size = protocore_platform_crashdump_size();
     if (size == 0)
     {
         return;
@@ -142,12 +142,12 @@ void protocore_exc_save(const uint8_t *work)
         return;
     }
 
-    uint32_t off = 0;
+    embed_u32 off = 0;
     embed_bool ok = EMBED_TRUE;
     while (off < size)
     {
         // Explicit cast narrows the chunk size, which PROTOCORE_EXC_COREDUMP_CHUNK holds within 32 bits
-        uint32_t n = (uint32_t)sizeof(s_exc_coredump.chunk);
+        embed_u32 n = (embed_u32)sizeof(s_exc_coredump.chunk);
         if (size - off < n)
         {
             n = size - off;
@@ -168,7 +168,7 @@ void protocore_exc_save(const uint8_t *work)
     ExcV.ok = ok;
 }
 
-void protocore_exc_erase(const uint8_t *work)
+void protocore_exc_erase(const embed_u8 *work)
 {
     (void)work;
     ExcV.ok = protocore_platform_crashdump_erase() != 0;

@@ -56,13 +56,13 @@ EMBED_ENUM_BYTE(StorageState,
 /** @brief The whole state machine. Pure: it decides, the binding acts. */
 typedef struct
 {
-    StorageState state;         ///< current state.
-    uint8_t fail_run;           ///< consecutive I/O failures seen while READY.
-    uint8_t fail_threshold;     ///< failures in a row that declare the medium gone (>= 1).
-    uint32_t probe_interval_ms; ///< minimum gap between remount attempts while not READY.
-    uint32_t last_probe_ms;     ///< when the last probe ran.
-    uint32_t mounts;            ///< successful mounts since init (a removal/insert cycle count).
-    uint32_t faults;            ///< times a healthy volume was declared faulted.
+    StorageState state;          ///< current state.
+    embed_u8 fail_run;           ///< consecutive I/O failures seen while READY.
+    embed_u8 fail_threshold;     ///< failures in a row that declare the medium gone (>= 1).
+    embed_u32 probe_interval_ms; ///< minimum gap between remount attempts while not READY.
+    embed_u32 last_probe_ms;     ///< when the last probe ran.
+    embed_u32 mounts;            ///< successful mounts since init (a removal/insert cycle count).
+    embed_u32 faults;            ///< times a healthy volume was declared faulted.
 } HotswapCore;
 
 /** @brief Mount the volume. @return true on success. */
@@ -81,10 +81,10 @@ typedef void (*protocore_hotswap_event)(StorageState from, StorageState to, void
 typedef struct
 {
     HotswapCore *c;
-    uint8_t
+    embed_u8
         fail_threshold; ///< consecutive I/O errors that declare the medium gone; clamped to >= 1. Starting ABSENT ...
-    uint32_t probe_interval_ms;
-    uint32_t now;
+    embed_u32 probe_interval_ms;
+    embed_u32 now;
 } HotswapCoreInitArgs;
 
 /** @brief What core_io takes: c, ok. */
@@ -98,7 +98,7 @@ typedef struct
 typedef struct
 {
     const HotswapCore *c;
-    uint32_t now;
+    embed_u32 now;
 } HotswapCoreDueArgs;
 
 /** @brief What core_probe takes: c, present, mounted, now. */
@@ -107,7 +107,7 @@ typedef struct
     HotswapCore *c;
     embed_bool present; ///< true if a medium appears to be there (card-detect, or "assume yes" without one)
     embed_bool mounted; ///< true if the mount actually succeeded. Present-but-unmountable stays ABSENT and not ...
-    uint32_t now;
+    embed_u32 now;
 } HotswapCoreProbeArgs;
 
 /** @brief What begin takes: mount, unmount, present, ctx. */
@@ -128,7 +128,7 @@ typedef struct
 /** @brief What poll_at takes: now. */
 typedef struct
 {
-    uint32_t now;
+    embed_u32 now;
 } HotswapPollAtArgs;
 
 /** @brief What io takes: ok. */
@@ -246,36 +246,36 @@ extern HotswapVars HotswapV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const core_init)(const uint8_t *work);
-    void (*const core_io)(const uint8_t *work);
-    void (*const core_due)(const uint8_t *work);
-    void (*const core_probe)(const uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const set_event_cb)(uint8_t *work);
-    void (*const poll)(uint8_t *work);
-    void (*const poll_at)(uint8_t *work);
-    void (*const ready)(uint8_t *work);
-    void (*const io)(uint8_t *work);
-    void (*const state)(uint8_t *work);
-    void (*const state_name)(const uint8_t *work);
-    void (*const json)(uint8_t *work);
+    void (*const core_init)(const embed_u8 *work);
+    void (*const core_io)(const embed_u8 *work);
+    void (*const core_due)(const embed_u8 *work);
+    void (*const core_probe)(const embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const set_event_cb)(embed_u8 *work);
+    void (*const poll)(embed_u8 *work);
+    void (*const poll_at)(embed_u8 *work);
+    void (*const ready)(embed_u8 *work);
+    void (*const io)(embed_u8 *work);
+    void (*const state)(embed_u8 *work);
+    void (*const state_name)(const embed_u8 *work);
+    void (*const json)(embed_u8 *work);
 } HotswapNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in HotswapV, or a region of the borrow at a fixed offset.
-void protocore_hotswap_core_init(const uint8_t *work);
-void protocore_hotswap_core_io(const uint8_t *work);
-void protocore_hotswap_core_due(const uint8_t *work);
-void protocore_hotswap_core_probe(const uint8_t *work);
-void protocore_hotswap_begin(uint8_t *work);
-void protocore_hotswap_set_event_cb(uint8_t *work);
-void protocore_hotswap_poll(uint8_t *work);
-void protocore_hotswap_poll_at(uint8_t *work);
-void protocore_hotswap_ready(uint8_t *work);
-void protocore_hotswap_io(uint8_t *work);
-void protocore_hotswap_state(uint8_t *work);
-void protocore_hotswap_state_name(const uint8_t *work);
-void protocore_hotswap_json(uint8_t *work);
+void protocore_hotswap_core_init(const embed_u8 *work);
+void protocore_hotswap_core_io(const embed_u8 *work);
+void protocore_hotswap_core_due(const embed_u8 *work);
+void protocore_hotswap_core_probe(const embed_u8 *work);
+void protocore_hotswap_begin(embed_u8 *work);
+void protocore_hotswap_set_event_cb(embed_u8 *work);
+void protocore_hotswap_poll(embed_u8 *work);
+void protocore_hotswap_poll_at(embed_u8 *work);
+void protocore_hotswap_ready(embed_u8 *work);
+void protocore_hotswap_io(embed_u8 *work);
+void protocore_hotswap_state(embed_u8 *work);
+void protocore_hotswap_state_name(const embed_u8 *work);
+void protocore_hotswap_json(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Hotswap.core_init(work)` resolves to a named
@@ -306,7 +306,7 @@ static const HotswapNs Hotswap __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_hotswap_span(void);
+embed_u8 *protocore_hotswap_span(void);
 
 EMBED_END_DECLS
 

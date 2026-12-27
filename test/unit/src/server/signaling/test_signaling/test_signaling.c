@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the bucket of the server state (server/signaling/signaling.h).
@@ -15,10 +15,10 @@
 #include <unity.h>
 
 static int g_close_calls;
-static uint8_t g_close_slot;
+static embed_u8 g_close_slot;
 
 // The double of the entry in protocol.c. Every entry takes the borrow, and this one never reads it.
-void protocore_conn_pool_hang_up(const uint8_t *work)
+void protocore_conn_pool_hang_up(const embed_u8 *work)
 {
     (void)work;
     g_close_calls++;
@@ -31,8 +31,8 @@ ConnPoolVars ConnPoolV;
 
 // The pool publishes the bytes of its state, and signaling.c passes them to every call. The double has no state, and
 // the entry above never reads these bytes.
-static uint8_t g_conn_pool_work[16];
-uint8_t *protocore_conn_pool_span(void)
+static embed_u8 g_conn_pool_work[16];
+embed_u8 *protocore_conn_pool_span(void)
 {
     return g_conn_pool_work;
 }
@@ -43,7 +43,7 @@ static void put_response(int code)
     Signal.put_response(protocore_signaling_span());
 }
 
-static void put_tick(uint32_t uptime_ms, uint32_t conns, uint32_t listeners)
+static void put_tick(embed_u32 uptime_ms, embed_u32 conns, embed_u32 listeners)
 {
     SignalV.put.uptime_ms = uptime_ms;
     SignalV.put.conns_active = conns;
@@ -59,7 +59,7 @@ static protocore_signal_snapshot know(void)
     return s;
 }
 
-static void kill_slot(uint8_t slot)
+static void kill_slot(embed_u8 slot)
 {
     SignalV.slot = slot;
     Signal.kill(protocore_signaling_span());
@@ -206,7 +206,7 @@ void test_reset_empties_every_field(void)
 void test_a_read_with_no_destination_is_refused(void)
 {
     put_tick(5u, 1u, 1u);
-    SignalV.out = NULL;
+    SignalV.out = EMBED_NULL;
     Signal.know(protocore_signaling_span());
 
     protocore_signal_snapshot s = know();

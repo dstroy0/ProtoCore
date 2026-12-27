@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for representative SSH crypto primitives (network_drivers/
@@ -11,18 +11,18 @@
 #include "src/crypto/cipher/chacha20.h"
 #include "src/sha256.h"
 
-EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t g_work[1024]; // the working set of each call, one at a time
+EMBED_ALIGN(IDEMIP_ALIGN) static embed_u8 g_work[1024]; // the working set of each call, one at a time
 
 void dbench_run(void)
 {
-    static uint8_t buf[1024];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xA5), .bytes = (sizeof(buf)));
-    static const uint8_t KEY[IDEMIP_CHACHA20_KEY_LEN] = {0};
-    static const uint8_t NONCE[IDEMIP_CHACHA20_NONCE64_LEN] = {0};
+    static embed_u8 buf[1024];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xA5), .bytes = (sizeof(buf)));
+    static const embed_u8 KEY[IDEMIP_CHACHA20_KEY_LEN] = {0};
+    static const embed_u8 NONCE[IDEMIP_CHACHA20_NONCE64_LEN] = {0};
     for (;;)
     {
         DBENCH_BANNER("ssh");
-        volatile uint32_t sink = 0;
+        volatile embed_u32 sink = 0;
         DBENCH_BULK("sha256 (1 KiB)", 2000, 1024, {
             sha256.begin(g_work);
             sha256.take(g_work, buf, sizeof(buf));

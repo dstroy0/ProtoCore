@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the network adaptation decisions (server/net/netadapt/netadapt.h).
@@ -13,7 +13,7 @@
 
 #include <unity.h>
 
-static uint8_t netadapt_work[16]; // the borrow an entry takes; Netadapt never reads it
+static embed_u8 netadapt_work[16]; // the borrow an entry takes; Netadapt never reads it
 
 void setUp(void)
 {
@@ -109,7 +109,7 @@ void test_window_clamps_to_the_ceiling(void)
     NetadaptV.window_args.max_win = 16384u;
     Netadapt.window(netadapt_work);
     TEST_ASSERT_EQUAL_UINT32(16384u, NetadaptV.u32);
-    // the widest heap a uint32_t can name still lands on the ceiling, not on an overflowed value
+    // the widest heap a embed_u32 can name still lands on the ceiling, not on an overflowed value
     NetadaptV.window_args.free_heap = 0xFFFFFFFFu;
     NetadaptV.window_args.reserve = 8000u;
     NetadaptV.window_args.min_win = 1024u;
@@ -139,16 +139,16 @@ void test_window_inverted_bounds_yield_the_floor(void)
 // quarter-of-spare range. The stack gets that value with no check.
 void test_window_stays_inside_the_stated_bounds(void)
 {
-    static const uint32_t MIN = 1024u;
-    static const uint32_t MAX = 16384u;
-    for (uint32_t heap = 0u; heap <= 120000u; heap += 137u)
+    static const embed_u32 MIN = 1024u;
+    static const embed_u32 MAX = 16384u;
+    for (embed_u32 heap = 0u; heap <= 120000u; heap += 137u)
     {
         NetadaptV.window_args.free_heap = heap;
         NetadaptV.window_args.reserve = 8000u;
         NetadaptV.window_args.min_win = MIN;
         NetadaptV.window_args.max_win = MAX;
         Netadapt.window(netadapt_work);
-        uint32_t w = NetadaptV.u32;
+        embed_u32 w = NetadaptV.u32;
         TEST_ASSERT_TRUE_MESSAGE(w >= MIN, "below the floor");
         TEST_ASSERT_TRUE_MESSAGE(w <= MAX, "above the ceiling");
     }
@@ -163,15 +163,15 @@ void test_window_never_shrinks_as_the_heap_grows(void)
     NetadaptV.window_args.min_win = 1024u;
     NetadaptV.window_args.max_win = 16384u;
     Netadapt.window(netadapt_work);
-    uint32_t prev = NetadaptV.u32;
-    for (uint32_t heap = 0u; heap <= 120000u; heap += 61u)
+    embed_u32 prev = NetadaptV.u32;
+    for (embed_u32 heap = 0u; heap <= 120000u; heap += 61u)
     {
         NetadaptV.window_args.free_heap = heap;
         NetadaptV.window_args.reserve = 8000u;
         NetadaptV.window_args.min_win = 1024u;
         NetadaptV.window_args.max_win = 16384u;
         Netadapt.window(netadapt_work);
-        uint32_t w = NetadaptV.u32;
+        embed_u32 w = NetadaptV.u32;
         TEST_ASSERT_TRUE_MESSAGE(w >= prev, "window shrank as the heap grew");
         prev = w;
     }
@@ -241,7 +241,7 @@ void test_dhcp_fallback_attempt_budget(void)
 void test_dhcp_fallback_latches_as_the_counters_advance(void)
 {
     embed_bool seen = EMBED_FALSE;
-    for (uint32_t ms = 0u; ms <= 20000u; ms += 250u)
+    for (embed_u32 ms = 0u; ms <= 20000u; ms += 250u)
     {
         NetadaptV.dhcp_fallback_args.elapsed_ms = ms;
         NetadaptV.dhcp_fallback_args.attempts = 1u;
@@ -258,7 +258,7 @@ void test_dhcp_fallback_latches_as_the_counters_advance(void)
     TEST_ASSERT_TRUE(seen);
 
     seen = EMBED_FALSE;
-    for (uint32_t n = 0u; n <= 12u; n++)
+    for (embed_u32 n = 0u; n <= 12u; n++)
     {
         NetadaptV.dhcp_fallback_args.elapsed_ms = 0u;
         NetadaptV.dhcp_fallback_args.attempts = n;

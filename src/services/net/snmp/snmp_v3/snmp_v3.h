@@ -56,25 +56,25 @@ EMBED_BEGIN_DECLS
 /** @brief RFC 3414 sec 2.4: the authoritative engine this agent is. */
 typedef struct
 {
-    const uint8_t *engine_id; ///< the snmpEngineID octets; NULL keeps the built-in default
-    embed_word engine_id_len; ///< how many, 5 through SNMP_V3_ENGINEID_MAX
-    uint32_t boots;           ///< msgAuthoritativeEngineBoots (RFC 3414 sec 2.2.2)
+    const embed_u8 *engine_id; ///< the snmpEngineID octets; EMBED_NULL keeps the built-in default
+    embed_word engine_id_len;  ///< how many, 5 through SNMP_V3_ENGINEID_MAX
+    embed_u32 boots;           ///< msgAuthoritativeEngineBoots (RFC 3414 sec 2.2.2)
 } SnmpV3EngineArgs;
 
 /** @brief RFC 3414 sec 2.1: the USM user, and the passwords its localized keys come from. */
 typedef struct
 {
     const char *user;      ///< msgUserName
-    const char *auth_pass; ///< the authentication password; NULL or empty leaves no usable user
-    const char *priv_pass; ///< the privacy password; NULL or empty is authNoPriv
+    const char *auth_pass; ///< the authentication password; EMBED_NULL or empty leaves no usable user
+    const char *priv_pass; ///< the privacy password; EMBED_NULL or empty is authNoPriv
 } SnmpV3UserArgs;
 
 /** @brief RFC 3412 sec 6: the SNMPv3Message read, and the one written back. */
 typedef struct
 {
-    const uint8_t *req;  ///< the received message octets
+    const embed_u8 *req; ///< the received message octets
     embed_word req_len;  ///< how many
-    uint8_t *resp;       ///< where the response message is written
+    embed_u8 *resp;      ///< where the response message is written
     embed_word resp_cap; ///< how many octets that holds
 } SnmpV3MsgArgs;
 
@@ -82,13 +82,13 @@ typedef struct
 /** @brief RFC 3416 sec 4.2.6 and sec 4.2.7: what a v3 notification carries, and where it goes. */
 typedef struct
 {
-    const char *dst_ip;       ///< the notification receiver's address, as text
-    uint16_t port;            ///< its port, 162 by convention (RFC 3417 sec 3.2)
-    uint32_t request_id;      ///< the PDU's request-id, echoed by an inform's Response-PDU
-    const uint32_t *trap_oid; ///< the snmpTrapOID.0 value (RFC 3418 sec 2)
-    embed_word trap_oid_len;  ///< how many subidentifiers
-    const SnmpVarbind *vbs;   ///< the caller bindings that follow the mandatory two
-    embed_word vb_count;      ///< how many
+    const char *dst_ip;        ///< the notification receiver's address, as text
+    embed_u16 port;            ///< its port, 162 by convention (RFC 3417 sec 3.2)
+    embed_u32 request_id;      ///< the PDU's request-id, echoed by an inform's Response-PDU
+    const embed_u32 *trap_oid; ///< the snmpTrapOID.0 value (RFC 3418 sec 2)
+    embed_word trap_oid_len;   ///< how many subidentifiers
+    const SnmpVarbind *vbs;    ///< the caller bindings that follow the mandatory two
+    embed_word vb_count;       ///< how many
 } SnmpV3NotifyArgs;
 #endif
 
@@ -137,7 +137,7 @@ typedef struct
 #endif
     embed_bool ok;
     embed_word n;
-    uint32_t u32;
+    embed_u32 u32;
 #if PROTOCORE_ENABLE_SNMP_TRAP
 #endif
 } SnmpV3Vars;
@@ -148,24 +148,24 @@ extern SnmpV3Vars SnmpV3V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(uint8_t *work);
-    void (*const set_user)(uint8_t *work);
-    void (*const set_boots)(uint8_t *work);
-    void (*const get_boots)(uint8_t *work);
-    void (*const process)(uint8_t *work);
-    void (*const trap)(uint8_t *work);
-    void (*const inform)(uint8_t *work);
+    void (*const init)(embed_u8 *work);
+    void (*const set_user)(embed_u8 *work);
+    void (*const set_boots)(embed_u8 *work);
+    void (*const get_boots)(embed_u8 *work);
+    void (*const process)(embed_u8 *work);
+    void (*const trap)(embed_u8 *work);
+    void (*const inform)(embed_u8 *work);
 } SnmpV3Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SnmpV3V, or a region of the borrow at a fixed offset.
-void protocore_snmp_v3_init(uint8_t *work);
-void protocore_snmp_v3_set_user(uint8_t *work);
-void protocore_snmp_v3_set_boots(uint8_t *work);
-void protocore_snmp_v3_get_boots(uint8_t *work);
-void protocore_snmp_v3_process(uint8_t *work);
-void protocore_snmp_v3_trap(uint8_t *work);
-void protocore_snmp_v3_inform(uint8_t *work);
+void protocore_snmp_v3_init(embed_u8 *work);
+void protocore_snmp_v3_set_user(embed_u8 *work);
+void protocore_snmp_v3_set_boots(embed_u8 *work);
+void protocore_snmp_v3_get_boots(embed_u8 *work);
+void protocore_snmp_v3_process(embed_u8 *work);
+void protocore_snmp_v3_trap(embed_u8 *work);
+void protocore_snmp_v3_inform(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SnmpV3.init(work)` resolves to a named function
@@ -190,7 +190,7 @@ static const SnmpV3Ns SnmpV3 __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_snmp_v3_span(void);
+embed_u8 *protocore_snmp_v3_span(void);
 
 EMBED_END_DECLS
 

@@ -70,9 +70,9 @@ typedef struct
 /** @brief The ids a message names: integers in 1..2^53 (WAMP sec 2.1.2). */
 typedef struct
 {
-    uint64_t request;      ///< Request|id, the outgoing request every non-session message carries
-    uint64_t subscription; ///< SUBSCRIBED.Subscription|id, what an UNSUBSCRIBE drops (sec 3.4.2.5)
-    uint64_t registration; ///< REGISTERED.Registration|id, what an UNREGISTER drops (sec 3.4.3.5)
+    embed_u64 request;      ///< Request|id, the outgoing request every non-session message carries
+    embed_u64 subscription; ///< SUBSCRIBED.Subscription|id, what an UNSUBSCRIBE drops (sec 3.4.2.5)
+    embed_u64 registration; ///< REGISTERED.Registration|id, what an UNREGISTER drops (sec 3.4.3.5)
 } WampIdArgs;
 
 /** @brief The URI element a message names (WAMP sec 2.1.1). */
@@ -87,10 +87,10 @@ typedef struct
 /** @brief The dict and list elements a message carries, each a pre-formatted JSON literal. */
 typedef struct
 {
-    const char *details;      ///< Details|dict of a HELLO or a GOODBYE; NULL emits `{}`
-    const char *options;      ///< Options|dict of a SUBSCRIBE, PUBLISH, CALL, REGISTER or YIELD; NULL emits `{}`
-    const char *arguments;    ///< Arguments|list, the payload's positional half; NULL leaves the element off
-    const char *arguments_kw; ///< ArgumentsKw|dict, its keyword half; NULL leaves the element off
+    const char *details;      ///< Details|dict of a HELLO or a GOODBYE; EMBED_NULL emits `{}`
+    const char *options;      ///< Options|dict of a SUBSCRIBE, PUBLISH, CALL, REGISTER or YIELD; EMBED_NULL emits `{}`
+    const char *arguments;    ///< Arguments|list, the payload's positional half; EMBED_NULL leaves the element off
+    const char *arguments_kw; ///< ArgumentsKw|dict, its keyword half; EMBED_NULL leaves the element off
 } WampPayloadArgs;
 
 /** @brief One received message list and the element position a read names (WAMP sec 3.3). */
@@ -169,8 +169,8 @@ typedef struct
     WampParseArgs parse;     ///< the received message and the element a read names
     embed_bool ok;
     embed_word n;
-    uint64_t u64;
-    int32_t i32;
+    embed_u64 u64;
+    embed_i32 i32;
     const char *text;
 } WampVars;
 
@@ -180,36 +180,36 @@ extern WampVars WampV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_hello)(const uint8_t *work);
-    void (*const build_goodbye)(const uint8_t *work);
-    void (*const build_subscribe)(const uint8_t *work);
-    void (*const build_unsubscribe)(const uint8_t *work);
-    void (*const build_publish)(const uint8_t *work);
-    void (*const build_call)(const uint8_t *work);
-    void (*const build_register)(const uint8_t *work);
-    void (*const build_unregister)(const uint8_t *work);
-    void (*const build_yield)(const uint8_t *work);
-    void (*const element)(const uint8_t *work);
-    void (*const get_type)(const uint8_t *work);
-    void (*const get_id)(const uint8_t *work);
-    void (*const get_uri)(const uint8_t *work);
+    void (*const build_hello)(const embed_u8 *work);
+    void (*const build_goodbye)(const embed_u8 *work);
+    void (*const build_subscribe)(const embed_u8 *work);
+    void (*const build_unsubscribe)(const embed_u8 *work);
+    void (*const build_publish)(const embed_u8 *work);
+    void (*const build_call)(const embed_u8 *work);
+    void (*const build_register)(const embed_u8 *work);
+    void (*const build_unregister)(const embed_u8 *work);
+    void (*const build_yield)(const embed_u8 *work);
+    void (*const element)(const embed_u8 *work);
+    void (*const get_type)(const embed_u8 *work);
+    void (*const get_id)(const embed_u8 *work);
+    void (*const get_uri)(const embed_u8 *work);
 } WampNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in WampV, or a region of the borrow at a fixed offset.
-void protocore_wamp_build_hello(const uint8_t *work);
-void protocore_wamp_build_goodbye(const uint8_t *work);
-void protocore_wamp_build_subscribe(const uint8_t *work);
-void protocore_wamp_build_unsubscribe(const uint8_t *work);
-void protocore_wamp_build_publish(const uint8_t *work);
-void protocore_wamp_build_call(const uint8_t *work);
-void protocore_wamp_build_register(const uint8_t *work);
-void protocore_wamp_build_unregister(const uint8_t *work);
-void protocore_wamp_build_yield(const uint8_t *work);
-void protocore_wamp_element(const uint8_t *work);
-void protocore_wamp_get_type(const uint8_t *work);
-void protocore_wamp_get_id(const uint8_t *work);
-void protocore_wamp_get_uri(const uint8_t *work);
+void protocore_wamp_build_hello(const embed_u8 *work);
+void protocore_wamp_build_goodbye(const embed_u8 *work);
+void protocore_wamp_build_subscribe(const embed_u8 *work);
+void protocore_wamp_build_unsubscribe(const embed_u8 *work);
+void protocore_wamp_build_publish(const embed_u8 *work);
+void protocore_wamp_build_call(const embed_u8 *work);
+void protocore_wamp_build_register(const embed_u8 *work);
+void protocore_wamp_build_unregister(const embed_u8 *work);
+void protocore_wamp_build_yield(const embed_u8 *work);
+void protocore_wamp_element(const embed_u8 *work);
+void protocore_wamp_get_type(const embed_u8 *work);
+void protocore_wamp_get_id(const embed_u8 *work);
+void protocore_wamp_get_uri(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Wamp.build_hello(work)` resolves to a named

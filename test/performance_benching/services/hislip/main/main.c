@@ -24,21 +24,21 @@ void dbench_run(void)
 {
     // A known-good DataEND message (header + "*IDN?\n") for the parse path - the IVI-6.1 worked
     // example from test/test_hislip.cpp (test_build_dataend_vector).
-    static const uint8_t dataend_msg[] = {'H',  'S',  0x07, 0x00, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00,
-                                          0x00, 0x00, 0x00, 0x00, 0x06, '*',  'I',  'D',  'N',  '?',  '\n'};
+    static const embed_u8 dataend_msg[] = {'H',  'S',  0x07, 0x00, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00,
+                                           0x00, 0x00, 0x00, 0x00, 0x06, '*',  'I',  'D',  'N',  '?',  '\n'};
     // A known-good Initialize message (client offers v1.0, vendor "XY"=0x5859, sub-address "hislip0").
-    static uint8_t init_msg[64];
+    static embed_u8 init_msg[64];
     embed_word init_len =
         protocore_hislip_build_initialize(init_msg, sizeof(init_msg), PROTOCORE_HISLIP_VERSION_1_0, 0x5859, "hislip0");
 
     // A 512-byte SCPI-ish payload for the throughput (MB/s) build path.
-    static uint8_t big_payload[512];
+    static embed_u8 big_payload[512];
     for (embed_word i = 0; i < sizeof(big_payload); i++)
     {
-        big_payload[i] = (uint8_t)('0' + (i % 10));
+        big_payload[i] = (embed_u8)('0' + (i % 10));
     }
 
-    static uint8_t out[16 + sizeof(big_payload)];
+    static embed_u8 out[16 + sizeof(big_payload)];
 
     for (;;)
     {
@@ -66,7 +66,7 @@ void dbench_run(void)
         // DataEND framing carrying a short SCPI query ("*IDN?\n").
         DBENCH_OP("protocore_hislip_build_dataend", 50000,
                   sink += protocore_hislip_build_data(out, sizeof(out), EMBED_TRUE, 0, PROTOCORE_HISLIP_MESSAGE_ID_INIT,
-                                                      (const uint8_t *)"*IDN?\n", 6));
+                                                      (const embed_u8 *)"*IDN?\n", 6));
         // Data framing over a 512-byte payload - reports MB/s of the header-build + memcpy path.
         DBENCH_BULK("protocore_hislip_build_data 512B", 20000, sizeof(big_payload),
                     sink += protocore_hislip_build_data(out, sizeof(out), EMBED_FALSE, 0, 0x00001000, big_payload,

@@ -63,29 +63,29 @@ EMBED_BEGIN_DECLS
 /** @brief The SPIs a digest covers, in the order they appear in the header (RFC 7296 sec 2.23). */
 typedef struct
 {
-    const uint8_t *init_spi; ///< IKE SA Initiator's SPI
-    const uint8_t *resp_spi; ///< IKE SA Responder's SPI
+    const embed_u8 *init_spi; ///< IKE SA Initiator's SPI
+    const embed_u8 *resp_spi; ///< IKE SA Responder's SPI
 } IkeNattSpiArgs;
 
 /** @brief The address and port a digest covers (RFC 7296 sec 2.23). */
 typedef struct
 {
-    const uint8_t *ip; ///< the address octets, big endian
-    embed_word ip_len; ///< 4 for IPv4 or 16 for IPv6
-    uint16_t port;     ///< the UDP port, host order, encoded big endian into the digest
+    const embed_u8 *ip; ///< the address octets, big endian
+    embed_word ip_len;  ///< 4 for IPv4 or 16 for IPv6
+    embed_u16 port;     ///< the UDP port, host order, encoded big endian into the digest
 } IkeNattAddrArgs;
 
 /** @brief Where a digest lands, and the one a compare judges (RFC 7296 sec 2.23). */
 typedef struct
 {
-    uint8_t *out;            ///< receives PROTOCORE_IKE_NATD_HASH_LEN octets
-    const uint8_t *received; ///< the Notification Data from the peer
+    embed_u8 *out;            ///< receives PROTOCORE_IKE_NATD_HASH_LEN octets
+    const embed_u8 *received; ///< the Notification Data from the peer
 } IkeNattDigestArgs;
 
 /** @brief Where a Notify payload is written (RFC 7296 sec 3.10). */
 typedef struct
 {
-    uint8_t *buf;                ///< where the payload is written
+    embed_u8 *buf;               ///< where the payload is written
     embed_word cap;              ///< room there
     IkePayloadType next_payload; ///< Next Payload: the type of the payload that follows this one
 } IkeNattOutArgs;
@@ -93,8 +93,8 @@ typedef struct
 /** @brief The UDP payload the port 4500 demux judges (RFC 3948 sec 2.1, 2.2, 2.3). */
 typedef struct
 {
-    const uint8_t *p; ///< the datagram payload
-    embed_word len;   ///< its length
+    const embed_u8 *p; ///< the datagram payload
+    embed_word len;    ///< its length
 } IkeNattPktArgs;
 
 /**
@@ -154,26 +154,26 @@ extern IkeNattVars IkeNattV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const hash)(const uint8_t *work);
-    void (*const source_build)(const uint8_t *work);
-    void (*const dest_build)(const uint8_t *work);
-    void (*const match)(const uint8_t *work);
-    void (*const peer_behind_nat)(const uint8_t *work);
-    void (*const self_behind_nat)(const uint8_t *work);
-    void (*const is_keepalive)(const uint8_t *work);
-    void (*const is_ike)(const uint8_t *work);
+    void (*const hash)(const embed_u8 *work);
+    void (*const source_build)(const embed_u8 *work);
+    void (*const dest_build)(const embed_u8 *work);
+    void (*const match)(const embed_u8 *work);
+    void (*const peer_behind_nat)(const embed_u8 *work);
+    void (*const self_behind_nat)(const embed_u8 *work);
+    void (*const is_keepalive)(const embed_u8 *work);
+    void (*const is_ike)(const embed_u8 *work);
 } IkeNattNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in IkeNattV, or a region of the borrow at a fixed offset.
-void protocore_ike_natt_hash(const uint8_t *work);
-void protocore_ike_natt_source_build(const uint8_t *work);
-void protocore_ike_natt_dest_build(const uint8_t *work);
-void protocore_ike_natt_match(const uint8_t *work);
-void protocore_ike_natt_peer_behind_nat(const uint8_t *work);
-void protocore_ike_natt_self_behind_nat(const uint8_t *work);
-void protocore_ike_natt_is_keepalive(const uint8_t *work);
-void protocore_ike_natt_is_ike(const uint8_t *work);
+void protocore_ike_natt_hash(const embed_u8 *work);
+void protocore_ike_natt_source_build(const embed_u8 *work);
+void protocore_ike_natt_dest_build(const embed_u8 *work);
+void protocore_ike_natt_match(const embed_u8 *work);
+void protocore_ike_natt_peer_behind_nat(const embed_u8 *work);
+void protocore_ike_natt_self_behind_nat(const embed_u8 *work);
+void protocore_ike_natt_is_keepalive(const embed_u8 *work);
+void protocore_ike_natt_is_ike(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `IkeNatt.hash(work)` resolves to a named function

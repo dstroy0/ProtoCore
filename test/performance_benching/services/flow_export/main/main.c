@@ -27,11 +27,11 @@
 // single call so it can be dropped straight into DBENCH_OP as one "build a message" operation
 // (mirrors test_ipfix_message_bytes / test_v9_count_and_padding in test_flow_export.cpp).
 
-static embed_word build_ipfix_message(uint8_t *buf, embed_word cap)
+static embed_word build_ipfix_message(embed_u8 *buf, embed_word cap)
 {
     static const FlowFieldSpecifier fields[] = {{8, 4}, {12, 4}}; // sourceIPv4Address, destinationIPv4Address
-    static const uint8_t rec[] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
-    uint8_t *const work = protocore_flow_export_span();
+    static const embed_u8 rec[] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
+    embed_u8 *const work = protocore_flow_export_span();
     FlowExportV.out.buf = buf;
     FlowExportV.out.cap = cap;
     FlowExportV.message.export_time = 0x11223344;
@@ -67,11 +67,11 @@ static embed_word build_ipfix_message(uint8_t *buf, embed_word cap)
     return FlowExportV.n; // 44 octets
 }
 
-static embed_word build_v9_message(uint8_t *buf, embed_word cap)
+static embed_word build_v9_message(embed_u8 *buf, embed_word cap)
 {
     static const FlowFieldSpecifier fields[] = {{1, 4}, {10, 2}}; // a record of 6 octets
-    static const uint8_t rec[] = {0x00, 0x00, 0x00, 0x64, 0x00, 0x07};
-    uint8_t *const work = protocore_flow_export_span();
+    static const embed_u8 rec[] = {0x00, 0x00, 0x00, 0x64, 0x00, 0x07};
+    embed_u8 *const work = protocore_flow_export_span();
     FlowExportV.out.buf = buf;
     FlowExportV.out.cap = cap;
     FlowExportV.message.sys_uptime = 1000;
@@ -140,10 +140,10 @@ void dbench_run(void)
     r.src_mask = 24;
     r.dst_mask = 24;
 
-    static uint8_t hdr_buf[FLOW_V5_HEADER_SIZE];
-    static uint8_t rec_buf[FLOW_V5_RECORD_SIZE];
-    static uint8_t ipfix_buf[64];
-    static uint8_t v9_buf[64];
+    static embed_u8 hdr_buf[FLOW_V5_HEADER_SIZE];
+    static embed_u8 rec_buf[FLOW_V5_RECORD_SIZE];
+    static embed_u8 ipfix_buf[64];
+    static embed_u8 v9_buf[64];
 
     for (;;)
     {

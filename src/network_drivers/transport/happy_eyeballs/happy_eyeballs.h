@@ -54,9 +54,9 @@ typedef struct
 /** @brief What attempt_due takes: last_start_ms, now_ms, ... */
 typedef struct
 {
-    uint32_t last_start_ms;
-    uint32_t now_ms;
-    uint32_t attempt_delay_ms;
+    embed_u32 last_start_ms;
+    embed_u32 now_ms;
+    embed_u32 attempt_delay_ms;
 } HappyEyeballsAttemptDueArgs;
 
 /**
@@ -107,16 +107,16 @@ extern HappyEyeballsVars HappyEyeballsV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const pref)(uint8_t *work);
-    void (*const order)(uint8_t *work);
-    void (*const attempt_due)(const uint8_t *work);
+    void (*const pref)(embed_u8 *work);
+    void (*const order)(embed_u8 *work);
+    void (*const attempt_due)(const embed_u8 *work);
 } HappyEyeballsNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in HappyEyeballsV, or a region of the borrow at a fixed offset.
-void protocore_happy_eyeballs_pref(uint8_t *work);
-void protocore_happy_eyeballs_order(uint8_t *work);
-void protocore_happy_eyeballs_attempt_due(const uint8_t *work);
+void protocore_happy_eyeballs_pref(embed_u8 *work);
+void protocore_happy_eyeballs_order(embed_u8 *work);
+void protocore_happy_eyeballs_attempt_due(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `HappyEyeballs.pref(work)` resolves to a named
@@ -137,7 +137,7 @@ static const HappyEyeballsNs HappyEyeballs __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_happy_eyeballs_span(void);
+embed_u8 *protocore_happy_eyeballs_span(void);
 
 EMBED_END_DECLS
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -26,9 +26,9 @@
 typedef struct protocore_tcp_call
 {
     protocore_net_call base;
-    uint8_t *work; ///< the borrow this op reads its region out of
+    embed_u8 *work; ///< the borrow this op reads its region out of
     protocore_tcp_op op;
-    uint8_t slot;
+    embed_u8 slot;
     protocore_pcb *pcb;
     const void *data;
     embed_u16 len;
@@ -43,7 +43,7 @@ typedef struct protocore_tcp_call
 struct TcpLowerStorage
 {
     protocore_tcp_call call[CONN_POOL_SLOTS];
-    uint8_t ttl; ///< RFC 9293 sec 3.9.2 MUST-49: the TTL outbound segments carry
+    embed_u8 ttl; ///< RFC 9293 sec 3.9.2 MUST-49: the TTL outbound segments carry
 };
 
 // The field ttl starts at PROTOCORE_TCP_TTL, which RFC 9293 sec 3.9.2 MUST-49 makes configurable. A zero fill puts 0 in
@@ -58,7 +58,7 @@ EMBED_STATIC_ASSERT(TCP_LOWER_OFF_CTX + sizeof(struct TcpLowerStorage) <= PROTOC
 // The region, at its offset in the caller's borrow.
 #define TCP_LOWER_CTX(w)                                                                                               \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct TcpLowerStorage *)(const void *)((w) + TCP_LOWER_OFF_CTX),                      \
+        const embed_u8 *: (const struct TcpLowerStorage *)(const void *)((w) + TCP_LOWER_OFF_CTX),                     \
         default: (struct TcpLowerStorage *)(void *)((w) + TCP_LOWER_OFF_CTX))
 
 // True when the caller can run a raw stack op directly, and not through the mailbox. The platform knows the context
@@ -70,11 +70,11 @@ EMBED_STATIC_ASSERT(TCP_LOWER_OFF_CTX + sizeof(struct TcpLowerStorage) <= PROTOC
 // carries no connection index, and thus must look the block up, and not read the connection.
 static embed_bool pcb_bound(const protocore_pcb *pcb)
 {
-    if (pcb == NULL)
+    if (pcb == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
-    for (uint8_t i = 0; i < CONN_POOL_SLOTS; i++)
+    for (embed_u8 i = 0; i < CONN_POOL_SLOTS; i++)
     {
         if (conn_pool[i].pcb == pcb)
         {
@@ -119,8 +119,8 @@ static void tcp_do(protocore_tcp_call *k)
         {
             // With no security layer, a TLS connection fails the send. It never sends the bytes in the clear.
             const TcpSecureLayer *const secure = protocore_tcp_secure_layer;
-            k->result = (secure != NULL && secure->write(k->slot, k->data, k->len) >= 0) ? PROTOCORE_NET_OK
-                                                                                         : PROTOCORE_NET_ERR_MEM;
+            k->result = (secure != EMBED_NULL && secure->write(k->slot, k->data, k->len) >= 0) ? PROTOCORE_NET_OK
+                                                                                               : PROTOCORE_NET_ERR_MEM;
             break;
         }
 #endif
@@ -147,7 +147,7 @@ static void tcp_do(protocore_tcp_call *k)
         break;
     case PROTOCORE_OP_CLOSE:
 #if PROTOCORE_ENABLE_TLS
-        if (conn_pool[k->slot].tls && protocore_tcp_secure_layer != NULL)
+        if (conn_pool[k->slot].tls && protocore_tcp_secure_layer != EMBED_NULL)
         {
             protocore_tcp_secure_layer->conn_end(k->slot); // close_notify + free the TLS context
         }
@@ -158,7 +158,7 @@ static void tcp_do(protocore_tcp_call *k)
         protocore_net_abort(k->pcb);
         break;
     case PROTOCORE_OP_DETACH:
-        protocore_net_arg(k->pcb, NULL);
+        protocore_net_arg(k->pcb, EMBED_NULL);
         break;
     case PROTOCORE_OP_CLOSE_CHECK:
         protocore_conn_pool_closing_check_at(k->slot, k->pcb); // safe pcb access: the stack task
@@ -185,7 +185,7 @@ static void tcp_do(protocore_tcp_call *k)
         // data. Thus no segment of a connection goes out with a TTL different from its first.
         if (k->pcb)
         {
-            k->pcb->ttl = (uint8_t)k->len;
+            k->pcb->ttl = (embed_u8)k->len;
         }
         break;
     }
@@ -205,7 +205,7 @@ static protocore_net_err dispatch_trampoline(protocore_net_call *c)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_TCP_LOWER_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_TCP_LOWER_BORROW persistent bytes
 } TcpLowerOwnCtx;
 static TcpLowerOwnCtx s_own;
 
@@ -214,19 +214,19 @@ PROTOCORE_POOL_STORAGE(tcp_lower_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE
 LocusCarcerum(tcp_lower_span_site, MMGR_MINIMUM_SECURITY(tcp_lower_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_tcp_lower_span(void)
+embed_u8 *protocore_tcp_lower_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&tcp_lower_span_site.tcp_lower_span_cells,
-                                                             PROTOCORE_TCP_LOWER_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&tcp_lower_span_site.tcp_lower_span_cells,
+                                                              PROTOCORE_TCP_LOWER_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         TCP_LOWER_CTX(s_own.span)->ttl = PROTOCORE_TCP_TTL;
     }
     return s_own.span;
 }
 
-void protocore_tcp_lower_marshal(uint8_t *work)
+void protocore_tcp_lower_marshal(embed_u8 *work)
 {
     // Already in stack context (the teardown of a raw callback gets to a send or a close): run the op inline. A second
     // marshal calls into the mailbox from the thread that services it, and blocks forever. On another thread: marshal.
@@ -258,14 +258,14 @@ void protocore_tcp_lower_marshal(uint8_t *work)
 
 // Remove the connection from the stack callbacks of this control block before the free of the connection. Thus each
 // late callback for it finds a null arg, and does nothing.
-void protocore_tcp_lower_detach(uint8_t *work)
+void protocore_tcp_lower_detach(embed_u8 *work)
 {
     TcpLowerV.op = PROTOCORE_OP_DETACH;
     protocore_tcp_lower_marshal(work);
 }
 
 // Hard reset (RST) for a fatal condition - no graceful FIN.
-void protocore_tcp_lower_abort(uint8_t *work)
+void protocore_tcp_lower_abort(embed_u8 *work)
 {
     TcpLowerV.op = PROTOCORE_OP_ABORT;
     protocore_tcp_lower_marshal(work);
@@ -273,14 +273,14 @@ void protocore_tcp_lower_abort(uint8_t *work)
 
 // RFC 1122 sec 3.2.1.7: a datagram must leave with a non-zero TTL. Thus the call refuses zero, and does not store it or
 // stamp it onto every later connection. The candidate arrives in len.
-void protocore_tcp_lower_set_ttl(uint8_t *work)
+void protocore_tcp_lower_set_ttl(embed_u8 *work)
 {
     TcpLowerV.ok = EMBED_FALSE;
     if (TcpLowerV.len == 0 || TcpLowerV.len > 0xFFu)
     {
         return;
     }
-    TCP_LOWER_CTX(work)->ttl = (uint8_t)TcpLowerV.len;
+    TCP_LOWER_CTX(work)->ttl = (embed_u8)TcpLowerV.len;
     TcpLowerV.ok = EMBED_TRUE;
 }
 
@@ -290,7 +290,7 @@ void protocore_tcp_lower_stamp_ttl(protocore_pcb *pcb)
 }
 
 // Stamp the control block the handle carries with the configured TTL.
-void protocore_tcp_lower_apply_ttl(uint8_t *work)
+void protocore_tcp_lower_apply_ttl(embed_u8 *work)
 {
     TcpLowerV.op = PROTOCORE_OP_SET_TTL;
     TcpLowerV.len = TCP_LOWER_CTX(work)->ttl;

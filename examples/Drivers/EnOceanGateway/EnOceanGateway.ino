@@ -22,13 +22,13 @@
 #include "server/net/gateway/gateway.h"
 #include "services/radio/enocean/enocean.h"
 
-static uint8_t enocean_work[16]; // the borrow an entry takes; Enocean never reads it
+static embed_u8 enocean_work[16]; // the borrow an entry takes; Enocean never reads it
 
-static const uint8_t RADIO_PORT = 0;
+static const embed_u8 RADIO_PORT = 0;
 static const int PIN_RX = 16, PIN_TX = 17; // UART2 to the EnOcean module
 
-static uint8_t g_buf[256]; // ESP3 accumulation buffer
-static uint16_t g_len = 0;
+static embed_u8 g_buf[256]; // ESP3 accumulation buffer
+static embed_u16 g_len = 0;
 
 static bool northbound_publish(const protocore_gateway_msg *m, void *)
 {
@@ -59,7 +59,7 @@ void loop()
 {
     while (Serial2.available() && g_len < sizeof(g_buf))
     {
-        g_buf[g_len++] = (uint8_t)Serial2.read();
+        g_buf[g_len++] = (embed_u8)Serial2.read();
     }
 
     // Frame as many telegrams as the buffer holds.
@@ -79,11 +79,11 @@ void loop()
         // A RADIO_ERP1 telegram ends with a 4-byte sender id + 1 status byte.
         if (pkt.type == protocore_esp3_type::ESP3_RADIO_ERP1 && pkt.data_len >= 6)
         {
-            const uint8_t *sender = pkt.data + pkt.data_len - 5;
-            uint16_t src = (uint16_t)((sender[2] << 8) | sender[3]); // low 16 bits of the id
-            Gateway.uplink(protocore_gateway_span(), RADIO_PORT, src, pkt.data, (uint16_t)(pkt.data_len - 5), 0);
+            const embed_u8 *sender = pkt.data + pkt.data_len - 5;
+            embed_u16 src = (embed_u16)((sender[2] << 8) | sender[3]); // low 16 bits of the id
+            Gateway.uplink(protocore_gateway_span(), RADIO_PORT, src, pkt.data, (embed_u16)(pkt.data_len - 5), 0);
         }
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (g_buf), .src = (g_buf + n), .bytes = (g_len - n)); // consume the telegram
-        g_len = (uint16_t)(g_len - n);
+        g_len = (embed_u16)(g_len - n);
     }
 }

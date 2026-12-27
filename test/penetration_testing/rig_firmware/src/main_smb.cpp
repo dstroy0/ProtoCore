@@ -37,19 +37,19 @@ static const char *PASSWORD = WIFI_PASS;
 
 // The SMB2 engine moves raw bytes only through these two. The context carries the connection id. The receive
 // stops at a bounded time. Thus a stalled or malicious server cannot hold the probe.
-static int smb_probe_send(void *ctx, const uint8_t *data, embed_word len)
+static int smb_probe_send(void *ctx, const embed_u8 *data, embed_word len)
 {
     TcpClientV.cid = (int)(intptr_t)ctx; // narrow: the context holds a connection id, and an id fits an int
     TcpClientV.io.data = data;
     TcpClientV.io.len = len;
     TcpClient.send(protocore_tcp_client_span());
-    return TcpClientV.ok ? (int)len : -1; // narrow: the SMB2 engine sends one frame at a time, far below INT_MAX
+    return TcpClientV.ok ? (int)len : -1; // narrow: the SMB2 engine sends one frame at a time, far below 2147483647
 }
 
-static int smb_probe_recv(void *ctx, uint8_t *buf, embed_word cap)
+static int smb_probe_recv(void *ctx, embed_u8 *buf, embed_word cap)
 {
     const int cid = (int)(intptr_t)ctx; // narrow: the context holds a connection id, and an id fits an int
-    const uint32_t start_ms = millis();
+    const embed_u32 start_ms = millis();
     while (millis() - start_ms < 4000u)
     {
         TcpClientV.cid = cid;
@@ -67,13 +67,13 @@ static int smb_probe_recv(void *ctx, uint8_t *buf, embed_word cap)
 }
 
 // Read the decimal value of a query parameter, or 0 when the parameter is not there.
-static uint16_t query_u16(const char *text)
+static embed_u16 query_u16(const char *text)
 {
     if (text == nullptr)
     {
         return 0u;
     }
-    return (uint16_t)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = text); // narrow: a port or a cipher id
+    return (embed_u16)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = text); // narrow: a port or a cipher id
 }
 
 static const char *query_or(HttpReq *req, const char *key, const char *fallback)
@@ -85,7 +85,7 @@ static const char *query_or(HttpReq *req, const char *key, const char *fallback)
 // SMB2 device-as-client probe: NEGOTIATE -> NTLMv2 SESSION_SETUP -> TREE_CONNECT -> CREATE -> READ -> CLOSE
 // against ?host=&port=&user=&pass=&share=&path= . It reports each step. On a real samba it is the interop
 // oracle. On the fake server of the pentest it drives the response parsers.
-static void handle_smb_probe(uint8_t slot_id, HttpReq *req)
+static void handle_smb_probe(embed_u8 slot_id, HttpReq *req)
 {
     const char *const host = query_or(req, "host", nullptr);
     const char *const port_text = query_or(req, "port", nullptr);
@@ -94,7 +94,7 @@ static void handle_smb_probe(uint8_t slot_id, HttpReq *req)
         send_text(slot_id, 400, "application/json", "{\"err\":\"host+port required\"}");
         return;
     }
-    const uint16_t port = query_u16(port_text);
+    const embed_u16 port = query_u16(port_text);
     const char *const user = query_or(req, "user", "pc");
     const char *const pass = query_or(req, "pass", "pc");
     const char *const share_name = query_or(req, "share", "share");
@@ -102,9 +102,9 @@ static void handle_smb_probe(uint8_t slot_id, HttpReq *req)
 
     char unc[128];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\\\\") - 1u), "\\\\"},
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\\\\") - 1u), "\\\\"},
                                           MMGR_STR,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\\") - 1u), "\\"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\\") - 1u), "\\"},
                                           MMGR_STR,
                                           MMGR_END};
         const mmgr_fval values[] = {MMGR_VSTR((const char *)(host)), MMGR_VSTR((const char *)(share_name))};
@@ -155,10 +155,10 @@ static void handle_smb_probe(uint8_t slot_id, HttpReq *req)
     SmbResult read_result = SmbResult::SMB_OK;
     SmbResult close_result = SmbResult::SMB_OK;
     unsigned long long file_size = 0;
-    uint32_t fnv = 2166136261u; // FNV-1a of the read bytes: the peer computes it again to check the content
+    embed_u32 fnv = 2166136261u; // FNV-1a of the read bytes: the peer computes it again to check the content
     if (open_result == SmbResult::SMB_OK)
     {
-        static uint8_t file_bytes[256];
+        static embed_u8 file_bytes[256];
         embed_word got = 0;
         read_result = SmbClient.smb_read(protocore_smb_client_span(), &handle, 0, file_bytes, sizeof(file_bytes), &got,
                                          smb_probe_send, smb_probe_recv, ctx);
@@ -177,58 +177,58 @@ static void handle_smb_probe(uint8_t slot_id, HttpReq *req)
     char body[288];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"enc\":") - 1u), "{\"connected\":1,\"enc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":1,\"enc\":") - 1u), "{\"connected\":1,\"enc\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"cipher\":") - 1u), ",\"cipher\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"cipher\":") - 1u), ",\"cipher\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"open\":") - 1u), ",\"open\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"open\":") - 1u), ",\"open\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"read\":") - 1u), ",\"read\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"read\":") - 1u), ",\"read\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"read_rc\":") - 1u), ",\"read_rc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"read_rc\":") - 1u), ",\"read_rc\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"size\":") - 1u), ",\"size\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"size\":") - 1u), ",\"size\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"fnv\":") - 1u), ",\"fnv\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"fnv\":") - 1u), ",\"fnv\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"close\":") - 1u), ",\"close\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"close\":") - 1u), ",\"close\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
             MMGR_END};
-        const mmgr_fval values[] = {MMGR_VI64((int64_t)((int)handle.encrypt_active)),
-                                    MMGR_VU64((uint64_t)((unsigned)handle.enc_cipher)),
-                                    MMGR_VI64((int64_t)((int)open_result)),
-                                    MMGR_VI64((int64_t)(read_len)),
-                                    MMGR_VI64((int64_t)((int)read_result)),
-                                    MMGR_VU64((uint64_t)(file_size)),
-                                    MMGR_VU64((uint64_t)((unsigned)fnv)),
-                                    MMGR_VI64((int64_t)((int)close_result)),
-                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {MMGR_VI64((embed_i64)((int)handle.encrypt_active)),
+                                    MMGR_VU64((embed_u64)((unsigned)handle.enc_cipher)),
+                                    MMGR_VI64((embed_i64)((int)open_result)),
+                                    MMGR_VI64((embed_i64)(read_len)),
+                                    MMGR_VI64((embed_i64)((int)read_result)),
+                                    MMGR_VU64((embed_u64)(file_size)),
+                                    MMGR_VU64((embed_u64)((unsigned)fnv)),
+                                    MMGR_VI64((embed_i64)((int)close_result)),
+                                    MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)),
                                .spec = spec, .vals = values, .nvals = 9u);
     }());
     send_text(slot_id, 200, "application/json", body);
 }
 
-static void handle_root(uint8_t slot_id, HttpReq *req)
+static void handle_root(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     send_text(slot_id, 200, "text/plain", "pc-s3-smb-rig");
 }
 
 // Free-heap JSON: the liveness and determinism oracle of the pentest tool reads this over HTTP/80.
-static void handle_health(uint8_t slot_id, HttpReq *req)
+static void handle_health(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     char body[64];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"heap\":") - 1u), "{\"heap\":"},
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"heap\":") - 1u), "{\"heap\":"},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
                                           MMGR_END};
-        const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
@@ -242,7 +242,7 @@ void setup()
     PhysicalV.wifi.ssid = SSID;
     PhysicalV.wifi.password = PASSWORD;
     Physical.wifi_init(protocore_physical_span());
-    const uint32_t start_ms = millis();
+    const embed_u32 start_ms = millis();
     while (!protocore_physical_wifi_up() && millis() - start_ms < 30000u)
     {
         delay(200);
@@ -255,9 +255,9 @@ void setup()
     on_http("/", HTTP_GET, handle_root);
     on_http("/health", HTTP_GET, handle_health);
     on_http("/smb/probe", HTTP_GET, handle_smb_probe);
-    on_http("/diag", HTTP_GET, [](uint8_t slot_id, HttpReq *) { diag(slot_id); });
+    on_http("/diag", HTTP_GET, [](embed_u8 slot_id, HttpReq *) { diag(slot_id); });
 
-    const int32_t result = begin_http(80, NULL);
+    const embed_i32 result = begin_http(80, EMBED_NULL);
     Serial.print("BEGIN=");
     Serial.println(result);
 }

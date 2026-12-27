@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for 802.11 power management, driven against the radio the host build compiles
@@ -94,7 +94,7 @@ void test_power_applies_the_configured_mode(void)
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_PHY_PS_MAX_MODEM, ps_mode());
 
     Radio.power(protocore_radio_power_span());
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)PROTOCORE_RADIO_WIFI_PS, ps_mode());
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)PROTOCORE_RADIO_WIFI_PS, ps_mode());
 }
 
 // The keep-awake refcount forces active mode for the length of a transfer and puts the configured
@@ -113,11 +113,11 @@ void test_busy_hold_forces_active_and_release_restores(void)
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_PHY_PS_NONE, ps_mode());
 
     Radio.busy_release(protocore_radio_power_span());
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)PROTOCORE_RADIO_WIFI_PS, ps_mode()); // last holder: configured back
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)PROTOCORE_RADIO_WIFI_PS, ps_mode()); // last holder: configured back
 
     // Unbalanced: nothing is held. Thus there is nothing to restore.
     Radio.busy_release(protocore_radio_power_span());
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)PROTOCORE_RADIO_WIFI_PS, ps_mode());
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)PROTOCORE_RADIO_WIFI_PS, ps_mode());
 }
 
 // The borrow is where the state lives. Thus a pool too short to carve it is caught at the first call

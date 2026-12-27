@@ -17,7 +17,7 @@
 #include <unity.h>
 
 // The bytes the two defaults live in. An entry takes a borrow; this is where a caller's comes from.
-static uint8_t *g_ds;
+static embed_u8 *g_ds;
 
 void setUp()
 {
@@ -27,9 +27,9 @@ void setUp()
     DiffServ.set_default(g_ds);
     DiffServV.dscp = 0;
     DiffServ.set_udp(g_ds);
-    for (uint8_t i = 0; i < MAX_CONNS; i++)
+    for (embed_u8 i = 0; i < MAX_CONNS; i++)
     {
-        conn_pool[i].pcb = NULL;
+        conn_pool[i].pcb = EMBED_NULL;
     }
 }
 
@@ -50,11 +50,11 @@ void test_dscp_to_tos_encode()
 // RFC 3168 sec 5: the low two bits of the octet are the ECN field. The write of a DSCP keeps them.
 void test_a_dscp_keeps_the_ecn_bits()
 {
-    for (uint8_t ecn = 0u; ecn < 4u; ecn++)
+    for (embed_u8 ecn = 0u; ecn < 4u; ecn++)
     {
         // Explicit casts keep one octet
-        TEST_ASSERT_EQUAL_UINT8((uint8_t)(0xB8u | ecn), protocore_tos_with_dscp(ecn, PROTOCORE_DSCP_EF));
-        TEST_ASSERT_EQUAL_UINT8(ecn, protocore_tos_with_dscp((uint8_t)(0xFCu | ecn), PROTOCORE_DSCP_CS0));
+        TEST_ASSERT_EQUAL_UINT8((embed_u8)(0xB8u | ecn), protocore_tos_with_dscp(ecn, PROTOCORE_DSCP_EF));
+        TEST_ASSERT_EQUAL_UINT8(ecn, protocore_tos_with_dscp((embed_u8)(0xFCu | ecn), PROTOCORE_DSCP_CS0));
     }
 }
 

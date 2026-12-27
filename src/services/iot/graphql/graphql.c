@@ -124,7 +124,7 @@ EMBED_STATIC_ASSERT(GRAPHQL_OFF_CTX + sizeof(struct GraphQLStorage) <= PROTOCORE
 // The region, at its offset in the caller's borrow.
 #define GRAPHQL_CTX(w)                                                                                                 \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct GraphQLStorage *)(const void *)((w) + GRAPHQL_OFF_CTX),                         \
+        const embed_u8 *: (const struct GraphQLStorage *)(const void *)((w) + GRAPHQL_OFF_CTX),                        \
         default: (struct GraphQLStorage *)(void *)((w) + GRAPHQL_OFF_CTX))
 
 // ---- lexer ----------------------------------------------------------------
@@ -169,7 +169,7 @@ static void skip_ignored(GqlLexer *lx)
             return;
         }
         const char *const eol =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = lx->p, .cap = lexer_left(lx), .byte = (uint8_t)'\n');
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = lx->p, .cap = lexer_left(lx), .byte = (embed_u8)'\n');
         lx->p = lx->e;
         if (eol)
         {
@@ -192,11 +192,11 @@ static char peek(GqlLexer *lx)
 // NameStart (spec sec 2.1.9): a Latin ASCII letter or '_'.
 static embed_bool is_name_start(char c)
 {
-    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALPHA, .byte = (uint8_t)c) || c == '_';
+    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALPHA, .byte = (embed_u8)c) || c == '_';
 }
 
 // Raise a request error (spec sec 7.1.2). A more specific error from before stays.
-static void flag_request_error(uint8_t *work)
+static void flag_request_error(embed_u8 *work)
 {
     if (GRAPHQL_CTX(work)->doc.err == PROTOCORE_GQL_OK)
     {
@@ -205,7 +205,7 @@ static void flag_request_error(uint8_t *work)
 }
 
 // Claim the next field entry, cleared; -1 when the pool is full.
-static int new_field(uint8_t *work)
+static int new_field(embed_u8 *work)
 {
     GqlDocument *doc = &GRAPHQL_CTX(work)->doc;
     if (doc->n_fields >= PROTOCORE_GQL_MAX_NODES)
@@ -228,7 +228,7 @@ static int new_field(uint8_t *work)
 // passes kKeywordCap, for the keywords "true", "false" and "null". Thus a longer bareword in an argument position, such
 // as `{ f(a: LONGENUMVALUE) }`, does not write past that limit. The name and its terminator must fit in the limit. The
 // test `run >= limit` stays correct for a limit of 0.
-static embed_bool parse_name(uint8_t *work, GqlLexer *lx, char *out, embed_word cap)
+static embed_bool parse_name(embed_u8 *work, GqlLexer *lx, char *out, embed_word cap)
 {
     skip_ignored(lx);
     if (lx->p >= lx->e || !is_name_start(*lx->p))
@@ -313,14 +313,14 @@ static long escaped_unicode(const char *src)
     long value = 0L;
     for (embed_word i = 0u; i < 4u; i++)
     {
-        const uint8_t digit = (uint8_t)src[i];
+        const embed_u8 digit = (embed_u8)src[i];
         if (!EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = digit))
         {
             return -1L;
         }
-        const uint8_t lower = EMBED_CALL(ascii.lower, AsciiCfg, .byte = digit);
+        const embed_u8 lower = EMBED_CALL(ascii.lower, AsciiCfg, .byte = digit);
         long nibble = (long)lower - (long)'a' + 10L;
-        if (lower <= (uint8_t)'9')
+        if (lower <= (embed_u8)'9')
         {
             nibble = (long)lower - (long)'0';
         }
@@ -353,17 +353,17 @@ static embed_bool utf8_put(char *out, int *n, int cap, long cp)
     }
     static const long kLeadMark[] = {0x00L, 0x00L, 0xC0L, 0xE0L, 0xF0L};
     char *const at = out + *n;
-    at[0] = (char)(uint8_t)(kLeadMark[count] | (cp >> (6 * (count - 1))));
+    at[0] = (char)(embed_u8)(kLeadMark[count] | (cp >> (6 * (count - 1))));
     for (int k = 1; k < count; k++)
     {
-        at[k] = (char)(uint8_t)(0x80L | ((cp >> (6 * (count - 1 - k))) & 0x3FL));
+        at[k] = (char)(embed_u8)(0x80L | ((cp >> (6 * (count - 1 - k))) & 0x3FL));
     }
     *n += count;
     return EMBED_TRUE;
 }
 
 // Refuse a String with @p err, and give EMBED_FALSE.
-static embed_bool string_refuse(uint8_t *work, protocore_gql_result err)
+static embed_bool string_refuse(embed_u8 *work, protocore_gql_result err)
 {
     GRAPHQL_CTX(work)->doc.err = err;
     return EMBED_FALSE;
@@ -375,7 +375,7 @@ static embed_bool string_refuse(uint8_t *work, protocore_gql_result err)
 // of the second unit after it, is one code point (RFC 2781 sec 2.2). UTF-8 has no form for a lone surrogate (RFC 3629
 // sec 3). Thus the request does not parse. The pool holds text that a NUL ends. Thus a `\u0000` does not parse either,
 // because it ends the String early.
-static embed_bool parse_escape(uint8_t *work, GqlLexer *lx, char *out, int *n, int cap)
+static embed_bool parse_escape(embed_u8 *work, GqlLexer *lx, char *out, int *n, int cap)
 {
     if (lx->p >= lx->e)
     {
@@ -432,7 +432,7 @@ static embed_bool parse_escape(uint8_t *work, GqlLexer *lx, char *out, int *n, i
 }
 
 // Read one Value (spec sec 2.9): StringValue, IntValue, FloatValue, BooleanValue or NullValue.
-static embed_bool parse_value(uint8_t *work, GqlLexer *lx, protocore_gql_value *v)
+static embed_bool parse_value(embed_u8 *work, GqlLexer *lx, protocore_gql_value *v)
 {
     char c = peek(lx);
     if (c == '"')
@@ -616,10 +616,10 @@ static embed_bool parse_value(uint8_t *work, GqlLexer *lx, protocore_gql_value *
     return EMBED_FALSE;
 }
 
-static int parse_selection_set(uint8_t *work, GqlLexer *lx, int depth);
+static int parse_selection_set(embed_u8 *work, GqlLexer *lx, int depth);
 
 // Read one Field (spec sec 2.5): `Name Arguments? SelectionSet?`.
-static int parse_field(uint8_t *work, GqlLexer *lx, int depth)
+static int parse_field(embed_u8 *work, GqlLexer *lx, int depth)
 {
     GqlDocument *doc = &GRAPHQL_CTX(work)->doc;
     int idx = new_field(work);
@@ -686,7 +686,7 @@ static int parse_field(uint8_t *work, GqlLexer *lx, int depth)
 
 // Read one SelectionSet (spec sec 2.4): `{ Selection list }`. Returns the first field, the rest
 // chained through next_sib in document order.
-static int parse_selection_set(uint8_t *work, GqlLexer *lx, int depth)
+static int parse_selection_set(embed_u8 *work, GqlLexer *lx, int depth)
 {
     GqlDocument *doc = &GRAPHQL_CTX(work)->doc;
     if (depth > PROTOCORE_GQL_MAX_DEPTH)
@@ -730,7 +730,7 @@ static int parse_selection_set(uint8_t *work, GqlLexer *lx, int depth)
 
 // Read the Document (spec sec 2.2): one OperationDefinition, either the sec 2.3 query shorthand
 // `{...}` or `query Name? {...}`. A mutation or subscription keyword raises a request error.
-static embed_bool parse_document(uint8_t *work, GqlLexer *lx)
+static embed_bool parse_document(embed_u8 *work, GqlLexer *lx)
 {
     GqlDocument *doc = &GRAPHQL_CTX(work)->doc;
     char c = peek(lx);
@@ -787,7 +787,7 @@ static void w_str(GqlWriter *w, const char *s)
 
 // Append the escape of the octet @p ch, which kJsonStop holds (RFC 8259 sec 7). The quotation mark, the reverse solidus
 // and the line and tab controls take their named escapes. Each other C0 control takes \uXXXX.
-static void w_json_escape(GqlWriter *w, uint8_t ch)
+static void w_json_escape(GqlWriter *w, embed_u8 ch)
 {
     switch (ch)
     {
@@ -811,7 +811,7 @@ static void w_json_escape(GqlWriter *w, uint8_t ch)
         embed_word at =
             EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = w->text, .cap = w->text_cap, .at = 0u, .text = "\\u");
         at = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = w->text, .cap = w->text_cap, .at = at,
-                        .val = (uint64_t)ch, .min = 4);
+                        .val = (embed_u64)ch, .min = 4);
         w_raw(w, w->text, at);
         break;
     }
@@ -833,7 +833,7 @@ static void w_json_str(GqlWriter *w, const char *s)
         at += plain;
         if (at < len)
         {
-            w_json_escape(w, (uint8_t)s[at]);
+            w_json_escape(w, (embed_u8)s[at]);
             at++;
         }
     }
@@ -849,7 +849,7 @@ static void w_scalar(GqlWriter *w, const protocore_gql_value *v)
     {
     case PROTOCORE_GQL_INT: {
         const embed_word at = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = w->text, .cap = w->text_cap,
-                                         .at = 0u, .sval = (int64_t)(v->i));
+                                         .at = 0u, .sval = (embed_i64)(v->i));
         w_raw(w, w->text, at);
         break;
     }
@@ -887,12 +887,12 @@ static void w_scalar(GqlWriter *w, const protocore_gql_value *v)
 
 // ---- execution (spec sec 6) -----------------------------------------------
 
-static void execute_selection_set(uint8_t *work, GqlWriter *w, int first, int path_len);
+static void execute_selection_set(embed_u8 *work, GqlWriter *w, int first, int path_len);
 
 // ExecuteField (spec sec 6.4): write the field's response key, then complete its value (sec 6.4.3). Execute its
 // sub-selection set, or resolve the leaf (sec 6.4.2). The call extends the dotted path and the arguments in scope for
 // the duration of the field, and unwinds them on the way out.
-static void execute_field(uint8_t *work, GqlWriter *w, int idx, int path_len)
+static void execute_field(embed_u8 *work, GqlWriter *w, int idx, int path_len)
 {
     GqlExecution *ex = &GRAPHQL_CTX(work)->exec;
     const GqlField *field = &GRAPHQL_CTX(work)->doc.fields[idx];
@@ -961,7 +961,7 @@ static void execute_field(uint8_t *work, GqlWriter *w, int idx, int path_len)
 
 // ExecuteSelectionSet (spec sec 6.3): every field of the set becomes one entry of a response map,
 // in the order the document lists them.
-static void execute_selection_set(uint8_t *work, GqlWriter *w, int first, int path_len)
+static void execute_selection_set(embed_u8 *work, GqlWriter *w, int first, int path_len)
 {
     w_raw(w, "{", 1);
     embed_bool leading = EMBED_TRUE;
@@ -979,14 +979,14 @@ static void execute_selection_set(uint8_t *work, GqlWriter *w, int first, int pa
 
 // ---- calls ----------------------------------------------------------------
 
-// The argument named ns->argument.name among the values in scope, or NULL. The compare of names is case-sensitive (spec
-// sec 2.1.9).
-static const GqlArgument *arg_lookup(uint8_t *work)
+// The argument named ns->argument.name among the values in scope, or EMBED_NULL. The compare of names is case-sensitive
+// (spec sec 2.1.9).
+static const GqlArgument *arg_lookup(embed_u8 *work)
 {
     const protocore_gql_args *view = GraphQLV.argument.values;
     if (!view || !GraphQLV.argument.name)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     for (int k = 0; k < view->count; k++)
     {
@@ -997,7 +997,7 @@ static const GqlArgument *arg_lookup(uint8_t *work)
             return a;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -1006,7 +1006,7 @@ static const GqlArgument *arg_lookup(uint8_t *work)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_GRAPHQL_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_GRAPHQL_BORROW persistent bytes
 } GraphQLOwnCtx;
 static GraphQLOwnCtx s_own;
 
@@ -1015,18 +1015,18 @@ PROTOCORE_POOL_STORAGE(graphql_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_G
 LocusCarcerum(graphql_span_site, MMGR_MINIMUM_SECURITY(graphql_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_graphql_span(void)
+embed_u8 *protocore_graphql_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&graphql_span_site.graphql_span_cells, PROTOCORE_GRAPHQL_BORROW);
+            (embed_u8 *)protocore_plain_persist_from(&graphql_span_site.graphql_span_cells, PROTOCORE_GRAPHQL_BORROW);
     }
     return s_own.span;
 }
 
 // Read the named argument as an Int (spec sec 3.5.1).
-void protocore_graph_ql_arg_int(uint8_t *work)
+void protocore_graph_ql_arg_int(embed_u8 *work)
 {
     const GqlArgument *a = arg_lookup(work);
     GraphQLV.i64 = 0;
@@ -1039,10 +1039,10 @@ void protocore_graph_ql_arg_int(uint8_t *work)
 }
 
 // Read the named argument as a String (spec sec 3.5.3).
-void protocore_graph_ql_arg_str(uint8_t *work)
+void protocore_graph_ql_arg_str(embed_u8 *work)
 {
     const GqlArgument *a = arg_lookup(work);
-    GraphQLV.text = NULL;
+    GraphQLV.text = EMBED_NULL;
     GraphQLV.ok = EMBED_FALSE;
     if (a && a->val.type == PROTOCORE_GQL_STR)
     {
@@ -1052,7 +1052,7 @@ void protocore_graph_ql_arg_str(uint8_t *work)
 }
 
 // Read the named argument as a Boolean (spec sec 3.5.4).
-void protocore_graph_ql_arg_bool(uint8_t *work)
+void protocore_graph_ql_arg_bool(embed_u8 *work)
 {
     const GqlArgument *a = arg_lookup(work);
     GraphQLV.b = EMBED_FALSE;
@@ -1066,7 +1066,7 @@ void protocore_graph_ql_arg_bool(uint8_t *work)
 
 // ExecuteRequest (spec sec 6.1): parse the document, execute its query operation (sec 6.2.1), and
 // serialize the response map (sec 7.1) into ns->response.
-void protocore_graph_ql_execute(uint8_t *work)
+void protocore_graph_ql_execute(embed_u8 *work)
 {
     GqlDocument *doc = &GRAPHQL_CTX(work)->doc;
     GqlExecution *ex = &GRAPHQL_CTX(work)->exec;

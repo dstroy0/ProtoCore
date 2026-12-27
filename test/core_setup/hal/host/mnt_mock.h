@@ -32,9 +32,9 @@
 typedef struct
 {
     const char *path;
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word size;
-    uint32_t mtime;
+    embed_u32 mtime;
 } MockMntEntry;
 
 typedef struct
@@ -51,7 +51,7 @@ typedef struct
 
     // Legacy single-file mode: when no path entry is registered, every open succeeds and yields
     // these bytes. Several tests only care about the body, not about which name produced it.
-    const uint8_t *one_data;
+    const embed_u8 *one_data;
     embed_word one_size;
     embed_bool one_valid;
 
@@ -60,7 +60,7 @@ typedef struct
 
     // What a writer sent, kept whole so a test can compare the bytes it streamed. The store is the
     // resource here. Thus the fixture records the write and not the caller reporting it.
-    uint8_t wbuf[MOCK_MNT_WRITE_CAP];
+    embed_u8 wbuf[MOCK_MNT_WRITE_CAP];
     embed_word wlen;
 
     MockMntHandle h[MOCK_MNT_HANDLES];
@@ -93,7 +93,7 @@ static inline int mock_mnt_find(const char *path)
     return -1;
 }
 
-static inline void mock_mnt_add(const char *path, const uint8_t *data, embed_word size, uint32_t mtime)
+static inline void mock_mnt_add(const char *path, const embed_u8 *data, embed_word size, embed_u32 mtime)
 {
     if (g_mock_mnt.count < MOCK_MNT_FILES)
     {
@@ -105,13 +105,13 @@ static inline void mock_mnt_add(const char *path, const uint8_t *data, embed_wor
     }
 }
 
-static inline void mock_mnt_add_text(const char *path, const char *text, uint32_t mtime)
+static inline void mock_mnt_add_text(const char *path, const char *text, embed_u32 mtime)
 {
-    mock_mnt_add(path, (const uint8_t *)text,
+    mock_mnt_add(path, (const embed_u8 *)text,
                  EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX), mtime);
 }
 
-static inline void mock_mnt_set(const uint8_t *data, embed_word size)
+static inline void mock_mnt_set(const embed_u8 *data, embed_word size)
 {
     g_mock_mnt.one_data = data;
     g_mock_mnt.one_size = size;
@@ -120,12 +120,13 @@ static inline void mock_mnt_set(const uint8_t *data, embed_word size)
 
 static inline void mock_mnt_set_text(const char *text)
 {
-    mock_mnt_set((const uint8_t *)text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX));
+    mock_mnt_set((const embed_u8 *)text,
+                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX));
 }
 
 static inline void mock_mnt_clear(void)
 {
-    g_mock_mnt.one_data = NULL;
+    g_mock_mnt.one_data = EMBED_NULL;
     g_mock_mnt.one_size = 0;
     g_mock_mnt.one_valid = EMBED_FALSE;
 }
@@ -185,7 +186,7 @@ static inline int mock_mnt_open(const char *path, int mode)
     return -1;
 }
 
-static inline const uint8_t *mock_mnt_bytes(int entry, embed_word *size)
+static inline const embed_u8 *mock_mnt_bytes(int entry, embed_word *size)
 {
     if (entry >= 0)
     {
@@ -203,7 +204,7 @@ static inline int mock_mnt_read(int handle, void *buf, embed_word n)
         return -1;
     }
     embed_word size = 0;
-    const uint8_t *src = mock_mnt_bytes(g_mock_mnt.h[handle].entry, &size);
+    const embed_u8 *src = mock_mnt_bytes(g_mock_mnt.h[handle].entry, &size);
     embed_word pos = g_mock_mnt.h[handle].pos;
     embed_word left = (pos < size) ? size - pos : 0;
     if (n > left)
@@ -245,7 +246,7 @@ static inline embed_word mock_mnt_written(void)
 }
 
 /** @brief Those bytes. */
-static inline const uint8_t *mock_mnt_wdata(void)
+static inline const embed_u8 *mock_mnt_wdata(void)
 {
     return g_mock_mnt.wbuf;
 }
@@ -269,7 +270,7 @@ static inline void mock_mnt_close(int handle)
     }
 }
 
-static inline embed_bool mock_mnt_seek(int handle, uint64_t off)
+static inline embed_bool mock_mnt_seek(int handle, embed_u64 off)
 {
     if (handle < 0 || handle >= MOCK_MNT_HANDLES || !g_mock_mnt.h[handle].open)
     {

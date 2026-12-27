@@ -252,18 +252,18 @@ EMBED_STATIC_ASSERT(PROTOCORE_SSH_SESSION_WINDOW >= SSH_CHAN_MAX_PACKET,
 // ---------------------------------------------------------------------------
 
 /** @brief Read a uint32 in network byte order (RFC 4251 sec 5). */
-static inline uint32_t read_u32_be(const uint8_t *p)
+static inline embed_u32 read_u32_be(const embed_u8 *p)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+    return ((embed_u32)p[0] << 24) | ((embed_u32)p[1] << 16) | ((embed_u32)p[2] << 8) | (embed_u32)p[3];
 }
 
 /** @brief Write a uint32 in network byte order (RFC 4251 sec 5). */
-static inline void write_u32_be(uint8_t *p, uint32_t v)
+static inline void write_u32_be(embed_u8 *p, embed_u32 v)
 {
-    p[0] = (uint8_t)(v >> 24);
-    p[1] = (uint8_t)(v >> 16);
-    p[2] = (uint8_t)(v >> 8);
-    p[3] = (uint8_t)(v);
+    p[0] = (embed_u8)(v >> 24);
+    p[1] = (embed_u8)(v >> 16);
+    p[2] = (embed_u8)(v >> 8);
+    p[3] = (embed_u8)(v);
 }
 
 // The writers below and the readers further down are C. They reach MMgr's string and octet tables,
@@ -272,7 +272,7 @@ static inline void write_u32_be(uint8_t *p, uint32_t v)
 /** @brief Append a string: uint32 length, then @p n bytes of @p data. */
 EMBED_INLINE void protocore_ssh_wr_str(mmgr_span *w, const void *data, embed_word n)
 {
-    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = w, .value = (uint64_t)n, .bytes = 4);
+    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = w, .value = (embed_u64)n, .bytes = 4);
     EMBED_CALL(byteio.raw, OctetusCfg, .write_span = w, .src = data, .bytes = n);
 }
 
@@ -290,7 +290,7 @@ EMBED_INLINE void protocore_ssh_wr_cstr(mmgr_span *w, const char *s)
  * @brief Append @p len big-endian bytes as an mpint. The code strips the zero bytes at the start. It puts a 0x00 in
  *        front when the top bit is 1. It writes a zero value as the empty string.
  */
-EMBED_INLINE void protocore_ssh_wr_mpint(mmgr_span *w, const uint8_t *be, embed_word len)
+EMBED_INLINE void protocore_ssh_wr_mpint(mmgr_span *w, const embed_u8 *be, embed_word len)
 {
     embed_word off = 0;
     while (off < len && be[off] == 0)
@@ -303,7 +303,7 @@ EMBED_INLINE void protocore_ssh_wr_mpint(mmgr_span *w, const uint8_t *be, embed_
         return;
     }
     embed_bool pad = (be[off] & 0x80u) != 0;
-    uint64_t mlen = (uint64_t)(len - off);
+    embed_u64 mlen = (embed_u64)(len - off);
     if (pad)
     {
         mlen++;
@@ -433,13 +433,13 @@ EMBED_STATIC_ASSERT(PROTOCORE_SSH_CPUB_MAX >= IDEMIP_SNTRUP761_PUBLIC_LEN + 32u,
 // Reader over a payload with bounds checking.
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     embed_word off;
     embed_bool ok;
 } Rd;
 #ifndef __cplusplus
-EMBED_INLINE uint8_t protocore_ssh_rd_u8(Rd *r)
+EMBED_INLINE embed_u8 protocore_ssh_rd_u8(Rd *r)
 {
     if (r->off + 1 > r->len)
     {
@@ -448,32 +448,32 @@ EMBED_INLINE uint8_t protocore_ssh_rd_u8(Rd *r)
     }
     return r->buf[r->off++];
 }
-EMBED_INLINE uint32_t protocore_ssh_rd_u32(Rd *r)
+EMBED_INLINE embed_u32 protocore_ssh_rd_u32(Rd *r)
 {
     mmgr_cspan c = {.buf = r->buf, .len = r->len, .pos = r->off, .err = EMBED_FALSE};
-    uint64_t v = 0;
+    embed_u64 v = 0;
     if (!EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = &c, .out = &v, .bytes = 4))
     {
         r->ok = EMBED_FALSE;
         return 0;
     }
     r->off = c.pos;
-    return (uint32_t)v;
+    return (embed_u32)v;
 }
 // Returns a pointer to an in-place string of length *n; advances past it. Fails closed on overflow.
-EMBED_INLINE const uint8_t *protocore_ssh_rd_string(Rd *r, uint32_t *n)
+EMBED_INLINE const embed_u8 *protocore_ssh_rd_string(Rd *r, embed_u32 *n)
 {
     mmgr_cspan c = {.buf = r->buf, .len = r->len, .pos = r->off, .err = EMBED_FALSE};
-    const uint8_t *p = NULL;
+    const embed_u8 *p = EMBED_NULL;
     size_t got = 0;
     if (!EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &c, .blob = &p, .blob_bytes = &got))
     {
         r->ok = EMBED_FALSE;
         *n = 0;
-        return NULL;
+        return EMBED_NULL;
     }
     r->off = c.pos;
-    *n = (uint32_t)got; // the length came from four bytes, and thus it fits
+    *n = (embed_u32)got; // the length came from four bytes, and thus it fits
     return p;
 }
 
@@ -482,26 +482,26 @@ EMBED_INLINE const uint8_t *protocore_ssh_rd_string(Rd *r, uint32_t *n)
 // ---------------------------------------------------------------------------
 
 // Read a uint32 at *off; advances *off. Fails closed with *off and *out as they were.
-EMBED_INLINE embed_bool protocore_ssh_read_u32_at(const uint8_t *p, embed_word len, embed_word *off, uint32_t *out)
+EMBED_INLINE embed_bool protocore_ssh_read_u32_at(const embed_u8 *p, embed_word len, embed_word *off, embed_u32 *out)
 {
     mmgr_cspan c = {.buf = p, .len = len, .pos = *off, .err = EMBED_FALSE};
-    uint64_t v = 0;
+    embed_u64 v = 0;
     if (!EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = &c, .out = &v, .bytes = 4))
     {
         return EMBED_FALSE;
     }
     *off = c.pos;
-    *out = (uint32_t)v;
+    *out = (embed_u32)v;
     return EMBED_TRUE;
 }
 
 // Point *out at the SSH string at *off and store its length; advances *off. Fails closed with *off,
 // *out and *slen as they were.
-EMBED_INLINE embed_bool protocore_ssh_read_string_at(const uint8_t *p, embed_word len, embed_word *off,
-                                                     const uint8_t **out, uint32_t *slen)
+EMBED_INLINE embed_bool protocore_ssh_read_string_at(const embed_u8 *p, embed_word len, embed_word *off,
+                                                     const embed_u8 **out, embed_u32 *slen)
 {
     mmgr_cspan c = {.buf = p, .len = len, .pos = *off, .err = EMBED_FALSE};
-    const uint8_t *s = NULL;
+    const embed_u8 *s = EMBED_NULL;
     size_t got = 0;
     if (!EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &c, .blob = &s, .blob_bytes = &got))
     {
@@ -509,13 +509,13 @@ EMBED_INLINE embed_bool protocore_ssh_read_string_at(const uint8_t *p, embed_wor
     }
     *off = c.pos;
     *out = s;
-    *slen = (uint32_t)got; // the length came from four bytes, and thus it fits
+    *slen = (embed_u32)got; // the length came from four bytes, and thus it fits
     return EMBED_TRUE;
 }
 
 // Write the mpint m into out as a fixed-width big-endian field of outlen bytes. EMBED_FALSE where
 // its value does not fit.
-EMBED_INLINE embed_bool protocore_ssh_mpint_fixed(const uint8_t *m, uint32_t mlen, uint8_t *out, embed_word outlen)
+EMBED_INLINE embed_bool protocore_ssh_mpint_fixed(const embed_u8 *m, embed_u32 mlen, embed_u8 *out, embed_word outlen)
 {
     mmgr_span w = {.buf = out, .cap = outlen, .pos = 0, .overflow = EMBED_FALSE};
     return EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &w, .src = m, .bytes = mlen);
@@ -526,10 +526,10 @@ EMBED_INLINE embed_bool protocore_ssh_mpint_fixed(const uint8_t *m, uint32_t mle
 //
 // byteio.rd_str() reads the field by reference. This only adds the copy and the terminator. That makes it different
 // from the by-reference reads below.
-static inline embed_bool read_string(const uint8_t *p, embed_word len, embed_word *off, char *out, embed_word outcap)
+static inline embed_bool read_string(const embed_u8 *p, embed_word len, embed_word *off, char *out, embed_word outcap)
 {
     mmgr_cspan c = {.buf = p, .len = len, .pos = *off, .err = EMBED_FALSE};
-    const uint8_t *s = NULL;
+    const embed_u8 *s = EMBED_NULL;
     size_t n = 0;
     if (!EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &c, .blob = &s, .blob_bytes = &n))
     {

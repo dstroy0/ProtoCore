@@ -43,14 +43,14 @@ typedef struct
 
 typedef struct
 {
-    uint8_t storage[LFSM_BLOCK_SIZE * LFSM_BLOCK_COUNT];
+    embed_u8 storage[LFSM_BLOCK_SIZE * LFSM_BLOCK_COUNT];
     lfs_t lfs;
     struct lfs_config cfg;
     embed_bool mounted;
 
-    uint8_t rbuf[LFSM_CACHE_SIZE];
-    uint8_t pbuf[LFSM_CACHE_SIZE];
-    uint8_t lbuf[LFSM_LOOKAHEAD];
+    embed_u8 rbuf[LFSM_CACHE_SIZE];
+    embed_u8 pbuf[LFSM_CACHE_SIZE];
+    embed_u8 lbuf[LFSM_LOOKAHEAD];
 
     // Medium failure, counted down in prog calls. The littlefs code reads an error from the block device as a bad
     // write, and unwinds through its normal error path. That refuses a caller much more reliably than a full volume
@@ -105,7 +105,7 @@ static inline int lfsm_bd_erase(const struct lfs_config *c, lfs_block_t block)
 {
     (void)c;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_lfsm.storage + (embed_word)block * LFSM_BLOCK_SIZE),
-               .val = (uint8_t)(0xFF), .bytes = (LFSM_BLOCK_SIZE));
+               .val = (embed_u8)(0xFF), .bytes = (LFSM_BLOCK_SIZE));
     return 0;
 }
 
@@ -149,7 +149,7 @@ static inline void lfsm_format(void)
     g_lfsm.prog_fail_in = 0;
     g_lfsm.read_budget = (embed_word)-1;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_lfsm.cfg), .val = (uint8_t)(0), .bytes = (sizeof(g_lfsm.cfg)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_lfsm.cfg), .val = (embed_u8)(0), .bytes = (sizeof(g_lfsm.cfg)));
     g_lfsm.cfg.read = lfsm_bd_read;
     g_lfsm.cfg.prog = lfsm_bd_prog;
     g_lfsm.cfg.erase = lfsm_bd_erase;
@@ -165,7 +165,7 @@ static inline void lfsm_format(void)
     g_lfsm.cfg.prog_buffer = g_lfsm.pbuf;
     g_lfsm.cfg.lookahead_buffer = g_lfsm.lbuf;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_lfsm.storage), .val = (uint8_t)(0xFF),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_lfsm.storage), .val = (embed_u8)(0xFF),
                .bytes = (sizeof(g_lfsm.storage)));
     if (lfs_format(&g_lfsm.lfs, &g_lfsm.cfg) == 0 && lfs_mount(&g_lfsm.lfs, &g_lfsm.cfg) == 0)
     {
@@ -225,13 +225,13 @@ static inline embed_bool lfsm_write_text(const char *path, const char *text)
 #define LFSM_ATTR_MTIME 'm'
 
 /** @brief Set a file's modification time. */
-static inline embed_bool lfsm_set_mtime(const char *path, uint32_t secs)
+static inline embed_bool lfsm_set_mtime(const char *path, embed_u32 secs)
 {
     return lfs_setattr(&g_lfsm.lfs, path, LFSM_ATTR_MTIME, &secs, sizeof secs) == 0 ? EMBED_TRUE : EMBED_FALSE;
 }
 
 /** @brief Write a whole file and date it in one call. */
-static inline embed_bool lfsm_write_text_at(const char *path, const char *text, uint32_t secs)
+static inline embed_bool lfsm_write_text_at(const char *path, const char *text, embed_u32 secs)
 {
     return lfsm_write_text(path, text) && lfsm_set_mtime(path, secs);
 }
@@ -312,8 +312,8 @@ static inline void lfsm_release_handles(void)
  */
 static inline void lfsm_fill_volume_leaving(int spare)
 {
-    static uint8_t chunk[LFSM_BLOCK_SIZE];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk), .val = (uint8_t)('F'), .bytes = (sizeof(chunk)));
+    static embed_u8 chunk[LFSM_BLOCK_SIZE];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk), .val = (embed_u8)('F'), .bytes = (sizeof(chunk)));
     lfs_file_t f;
     if (lfs_file_open(&g_lfsm.lfs, &f, "/.fill", LFS_O_WRONLY | LFS_O_CREAT | LFS_O_TRUNC) < 0)
     {
@@ -477,7 +477,7 @@ static inline void lfsm_close(int handle)
     g_lfsm.h[handle].open = EMBED_FALSE;
 }
 
-static inline embed_bool lfsm_seek(int handle, uint64_t off)
+static inline embed_bool lfsm_seek(int handle, embed_u64 off)
 {
     if (handle < 0 || handle >= LFSM_HANDLES || !g_lfsm.h[handle].open || g_lfsm.h[handle].is_dir ||
         g_lfsm.h[handle].held)
@@ -497,7 +497,7 @@ static inline embed_bool lfsm_stat(const char *path, protocore_mnt_stat *out)
     }
     out->is_dir = (info.type == LFS_TYPE_DIR) ? EMBED_TRUE : EMBED_FALSE;
     out->size = (info.type == LFS_TYPE_DIR) ? 0u : info.size;
-    uint32_t secs = 0; // absent attribute reads back as no clock, which is 0
+    embed_u32 secs = 0; // absent attribute reads back as no clock, which is 0
     out->mtime =
         (lfs_getattr(&g_lfsm.lfs, path, LFSM_ATTR_MTIME, &secs, sizeof secs) == (lfs_ssize_t)sizeof secs) ? secs : 0;
     return EMBED_TRUE;

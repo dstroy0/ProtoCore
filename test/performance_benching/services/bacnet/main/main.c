@@ -20,17 +20,17 @@
 #include "device_bench.h"
 #include "services/fieldbus/bacnet/bacnet.h"
 
-static uint8_t bacnet_work[16]; // the borrow an entry takes; Bacnet never reads it
+static embed_u8 bacnet_work[16]; // the borrow an entry takes; Bacnet never reads it
 
 void dbench_run(void)
 {
     // Sample bytes lifted straight from test/test_bacnet/test_bacnet.cpp (known-good, spec-conformant).
-    static const uint8_t npdu_local[] = {0x01, 0x00, 0xAA}; // version, control(0), 1-byte NSDU tail
-    static const uint8_t apdu_local[] = {0x41, 0x42, 0x43};
-    static const uint8_t dadr_routed[] = {0x0A};
-    static const uint8_t apdu_routed[] = {0x10};
+    static const embed_u8 npdu_local[] = {0x01, 0x00, 0xAA}; // version, control(0), 1-byte NSDU tail
+    static const embed_u8 apdu_local[] = {0x41, 0x42, 0x43};
+    static const embed_u8 dadr_routed[] = {0x0A};
+    static const embed_u8 apdu_routed[] = {0x10};
     // A full dest+source NPDU frame (parser exercises both address slices + hop count skip).
-    static const uint8_t npdu_full[] = {
+    static const embed_u8 npdu_full[] = {
         0x01, 0x28,             // version, control: dest + source present
         0x00, 0x05, 0x01, 0x0A, // DNET 5, DLEN 1, DADR 0A
         0x00, 0x03, 0x01, 0x0B, // SNET 3, SLEN 1, SADR 0B
@@ -38,8 +38,8 @@ void dbench_run(void)
         0x30, 0x31              // apdu
     };
 
-    static uint8_t bvlc_buf[32];
-    static uint8_t npdu_buf[32];
+    static embed_u8 bvlc_buf[32];
+    static embed_u8 npdu_buf[32];
 
     for (;;)
     {
@@ -55,8 +55,8 @@ void dbench_run(void)
         DBENCH_OP("Bacnet.bvlc_build", 50000, sinkz += (Bacnet.bvlc_build(bacnet_work), BacnetV.n));
 
         {
-            uint8_t func;
-            const uint8_t *p;
+            embed_u8 func;
+            const embed_u8 *p;
             embed_word plen;
             BacnetV.bvlc_parse_args.buf = bvlc_buf;
             BacnetV.bvlc_parse_args.len = sizeof(bvlc_buf);
@@ -72,7 +72,7 @@ void dbench_run(void)
         BacnetV.npdu_build_args.priority = NPDU_PRIO_NORMAL;
         BacnetV.npdu_build_args.has_dest = EMBED_FALSE;
         BacnetV.npdu_build_args.dnet = 0;
-        BacnetV.npdu_build_args.dadr = NULL;
+        BacnetV.npdu_build_args.dadr = EMBED_NULL;
         BacnetV.npdu_build_args.dadr_len = 0;
         BacnetV.npdu_build_args.hop_count = 0;
         BacnetV.npdu_build_args.apdu = apdu_local;

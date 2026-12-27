@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -33,7 +33,7 @@ EMBED_STATIC_ASSERT(SIGNALING_OFF_CTX + sizeof(struct SignalingStorage) <= PROTO
 // The region, at its offset in the caller's borrow.
 #define SIGNALING_CTX(w)                                                                                               \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct SignalingStorage *)(const void *)((w) + SIGNALING_OFF_CTX),                     \
+        const embed_u8 *: (const struct SignalingStorage *)(const void *)((w) + SIGNALING_OFF_CTX),                    \
         default: (struct SignalingStorage *)(void *)((w) + SIGNALING_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -42,7 +42,7 @@ EMBED_STATIC_ASSERT(SIGNALING_OFF_CTX + sizeof(struct SignalingStorage) <= PROTO
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SIGNALING_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SIGNALING_BORROW persistent bytes
 } SignalOwnCtx;
 static SignalOwnCtx s_own;
 
@@ -51,17 +51,17 @@ PROTOCORE_POOL_STORAGE(signaling_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE
 LocusCarcerum(signaling_span_site, MMGR_MINIMUM_SECURITY(signaling_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_signaling_span(void)
+embed_u8 *protocore_signaling_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&signaling_span_site.signaling_span_cells,
-                                                             PROTOCORE_SIGNALING_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&signaling_span_site.signaling_span_cells,
+                                                              PROTOCORE_SIGNALING_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_signal_put_response(uint8_t *work)
+void protocore_signal_put_response(embed_u8 *work)
 {
     const int code = SignalV.put.code;
 
@@ -80,16 +80,16 @@ void protocore_signal_put_response(uint8_t *work)
     }
 }
 
-void protocore_signal_put_tick(uint8_t *work)
+void protocore_signal_put_tick(embed_u8 *work)
 {
     SIGNALING_CTX(work)->state.uptime_ms = SignalV.put.uptime_ms;
     SIGNALING_CTX(work)->state.conns_active = SignalV.put.conns_active;
     SIGNALING_CTX(work)->state.listeners_up = SignalV.put.listeners_up;
 }
 
-void protocore_signal_know(uint8_t *work)
+void protocore_signal_know(embed_u8 *work)
 {
-    if (SignalV.out == NULL)
+    if (SignalV.out == EMBED_NULL)
     {
         return;
     }
@@ -98,7 +98,7 @@ void protocore_signal_know(uint8_t *work)
     *SignalV.out = SIGNALING_CTX(work)->state;
 }
 
-void protocore_signal_reset(uint8_t *work)
+void protocore_signal_reset(embed_u8 *work)
 {
     // The tallies are per-run: a server that started over answered no requests. Zero is the
     // bucket's initial state. Thus the reset is the same store the static initialization performs.
@@ -106,7 +106,7 @@ void protocore_signal_reset(uint8_t *work)
     *SIGNALING_CTX(work) = blank;
 }
 
-void protocore_signal_kill(const uint8_t *work)
+void protocore_signal_kill(const embed_u8 *work)
 {
     (void)work;
     // The call has no liveness test and no result. The transport owns the lifetime of the entry, and its idle sweep

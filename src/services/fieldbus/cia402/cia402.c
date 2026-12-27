@@ -25,12 +25,12 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_cia402_controlword(const uint8_t *work);
+void protocore_cia402_controlword(const embed_u8 *work);
 
-void protocore_cia402_state(const uint8_t *work)
+void protocore_cia402_state(const embed_u8 *work)
 {
     (void)work;
-    uint16_t sw = Cia402V.state_args.statusword;
+    embed_u16 sw = Cia402V.state_args.statusword;
 
     // Mask/value table from IEC 61800-7-201 (CiA 402). Order matters where masks differ.
     if ((sw & 0x4F) == 0x00)
@@ -76,7 +76,7 @@ void protocore_cia402_state(const uint8_t *work)
     Cia402V.value = CIA402_STATE_UNKNOWN;
 }
 
-void protocore_cia402_controlword(const uint8_t *work)
+void protocore_cia402_controlword(const embed_u8 *work)
 {
     (void)work;
     Cia402Command cmd = Cia402V.controlword_args.cmd;
@@ -106,7 +106,7 @@ void protocore_cia402_controlword(const uint8_t *work)
     Cia402V.u16 = 0x0000;
 }
 
-void protocore_cia402_enable_sequence(const uint8_t *work)
+void protocore_cia402_enable_sequence(const embed_u8 *work)
 {
     Cia402State state = Cia402V.enable_sequence_args.state;
 
@@ -138,14 +138,14 @@ void protocore_cia402_enable_sequence(const uint8_t *work)
     }
 }
 
-void protocore_cia402_sdo_set_controlword(const uint8_t *work)
+void protocore_cia402_sdo_set_controlword(const embed_u8 *work)
 {
     (void)work;
     CanFrame *out = Cia402V.sdo_set_controlword_args.out;
-    uint8_t node = Cia402V.sdo_set_controlword_args.node;
-    uint16_t controlword = Cia402V.sdo_set_controlword_args.controlword;
+    embed_u8 node = Cia402V.sdo_set_controlword_args.node;
+    embed_u16 controlword = Cia402V.sdo_set_controlword_args.controlword;
 
-    uint8_t d[2];
+    embed_u8 d[2];
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = d, .val = controlword, .width = MMGR_ENDIAN_16);
     CanopenV.build_sdo_write_args.out = out;
     CanopenV.build_sdo_write_args.node_id = node;
@@ -157,14 +157,14 @@ void protocore_cia402_sdo_set_controlword(const uint8_t *work)
     Cia402V.ok = CanopenV.ok;
 }
 
-void protocore_cia402_sdo_set_mode(const uint8_t *work)
+void protocore_cia402_sdo_set_mode(const embed_u8 *work)
 {
     (void)work;
     CanFrame *out = Cia402V.sdo_set_mode_args.out;
-    uint8_t node = Cia402V.sdo_set_mode_args.node;
+    embed_u8 node = Cia402V.sdo_set_mode_args.node;
     Cia402Mode mode = Cia402V.sdo_set_mode_args.mode;
 
-    uint8_t d = (uint8_t)(int8_t)mode; // wire byte
+    embed_u8 d = (embed_u8)(embed_i8)mode; // wire byte
     CanopenV.build_sdo_write_args.out = out;
     CanopenV.build_sdo_write_args.node_id = node;
     CanopenV.build_sdo_write_args.index = CIA402_OD_MODES_OF_OPERATION;
@@ -175,15 +175,15 @@ void protocore_cia402_sdo_set_mode(const uint8_t *work)
     Cia402V.ok = CanopenV.ok;
 }
 
-void protocore_cia402_sdo_set_target_position(const uint8_t *work)
+void protocore_cia402_sdo_set_target_position(const embed_u8 *work)
 {
     (void)work;
     CanFrame *out = Cia402V.sdo_set_target_position_args.out;
-    uint8_t node = Cia402V.sdo_set_target_position_args.node;
-    int32_t position = Cia402V.sdo_set_target_position_args.position;
+    embed_u8 node = Cia402V.sdo_set_target_position_args.node;
+    embed_i32 position = Cia402V.sdo_set_target_position_args.position;
 
-    uint8_t d[4];
-    EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = d, .val = (uint32_t)position, .width = MMGR_ENDIAN_32);
+    embed_u8 d[4];
+    EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = d, .val = (embed_u32)position, .width = MMGR_ENDIAN_32);
     CanopenV.build_sdo_write_args.out = out;
     CanopenV.build_sdo_write_args.node_id = node;
     CanopenV.build_sdo_write_args.index = CIA402_OD_TARGET_POSITION;
@@ -194,15 +194,15 @@ void protocore_cia402_sdo_set_target_position(const uint8_t *work)
     Cia402V.ok = CanopenV.ok;
 }
 
-void protocore_cia402_sdo_set_target_velocity(const uint8_t *work)
+void protocore_cia402_sdo_set_target_velocity(const embed_u8 *work)
 {
     (void)work;
     CanFrame *out = Cia402V.sdo_set_target_velocity_args.out;
-    uint8_t node = Cia402V.sdo_set_target_velocity_args.node;
-    int32_t velocity = Cia402V.sdo_set_target_velocity_args.velocity;
+    embed_u8 node = Cia402V.sdo_set_target_velocity_args.node;
+    embed_i32 velocity = Cia402V.sdo_set_target_velocity_args.velocity;
 
-    uint8_t d[4];
-    EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = d, .val = (uint32_t)velocity, .width = MMGR_ENDIAN_32);
+    embed_u8 d[4];
+    EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = d, .val = (embed_u32)velocity, .width = MMGR_ENDIAN_32);
     CanopenV.build_sdo_write_args.out = out;
     CanopenV.build_sdo_write_args.node_id = node;
     CanopenV.build_sdo_write_args.index = CIA402_OD_TARGET_VELOCITY;
@@ -213,15 +213,15 @@ void protocore_cia402_sdo_set_target_velocity(const uint8_t *work)
     Cia402V.ok = CanopenV.ok;
 }
 
-void protocore_cia402_sdo_set_target_torque(const uint8_t *work)
+void protocore_cia402_sdo_set_target_torque(const embed_u8 *work)
 {
     (void)work;
     CanFrame *out = Cia402V.sdo_set_target_torque_args.out;
-    uint8_t node = Cia402V.sdo_set_target_torque_args.node;
-    int16_t torque = Cia402V.sdo_set_target_torque_args.torque;
+    embed_u8 node = Cia402V.sdo_set_target_torque_args.node;
+    embed_i16 torque = Cia402V.sdo_set_target_torque_args.torque;
 
-    uint8_t d[2];
-    EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = d, .val = (uint16_t)torque, .width = MMGR_ENDIAN_16);
+    embed_u8 d[2];
+    EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = d, .val = (embed_u16)torque, .width = MMGR_ENDIAN_16);
     CanopenV.build_sdo_write_args.out = out;
     CanopenV.build_sdo_write_args.node_id = node;
     CanopenV.build_sdo_write_args.index = CIA402_OD_TARGET_TORQUE;
@@ -232,13 +232,13 @@ void protocore_cia402_sdo_set_target_torque(const uint8_t *work)
     Cia402V.ok = CanopenV.ok;
 }
 
-void protocore_cia402_sdo_read(const uint8_t *work)
+void protocore_cia402_sdo_read(const embed_u8 *work)
 {
     (void)work;
     CanFrame *out = Cia402V.sdo_read_args.out;
-    uint8_t node = Cia402V.sdo_read_args.node;
-    uint16_t index = Cia402V.sdo_read_args.index;
-    uint8_t sub = Cia402V.sdo_read_args.sub;
+    embed_u8 node = Cia402V.sdo_read_args.node;
+    embed_u16 index = Cia402V.sdo_read_args.index;
+    embed_u8 sub = Cia402V.sdo_read_args.sub;
 
     CanopenV.build_sdo_read_args.out = out;
     CanopenV.build_sdo_read_args.node_id = node;
@@ -250,8 +250,8 @@ void protocore_cia402_sdo_read(const uint8_t *work)
 
 // Validate an expedited SDO upload response and copy its inline payload into @p out (>= need
 // octets). No shared state - the parsed response lives on this call's stack.
-static embed_bool sdo_upload_bytes(const uint8_t *work, const CanFrame *f, uint16_t want_index, uint8_t need,
-                                   uint8_t *out)
+static embed_bool sdo_upload_bytes(const embed_u8 *work, const CanFrame *f, embed_u16 want_index, embed_u8 need,
+                                   embed_u8 *out)
 {
     CanopenSdoResponse resp;
     CanopenV.parse_sdo_response_args.f = f;
@@ -273,47 +273,47 @@ static embed_bool sdo_upload_bytes(const uint8_t *work, const CanFrame *f, uint1
     return EMBED_TRUE;
 }
 
-void protocore_cia402_sdo_get_u16(const uint8_t *work)
+void protocore_cia402_sdo_get_u16(const embed_u8 *work)
 {
     (void)work;
     const CanFrame *f = Cia402V.sdo_get_u16_args.f;
-    uint16_t want_index = Cia402V.sdo_get_u16_args.want_index;
-    uint16_t *value = Cia402V.sdo_get_u16_args.value;
+    embed_u16 want_index = Cia402V.sdo_get_u16_args.want_index;
+    embed_u16 *value = Cia402V.sdo_get_u16_args.value;
 
-    uint8_t d[2];
+    embed_u8 d[2];
     if (!value || !sdo_upload_bytes(work, f, want_index, 2, d))
     {
         Cia402V.ok = EMBED_FALSE;
         return;
     }
-    *value = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = d, .width = MMGR_ENDIAN_16);
+    *value = (embed_u16)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = d, .width = MMGR_ENDIAN_16);
     Cia402V.ok = EMBED_TRUE;
 }
 
-void protocore_cia402_sdo_get_i32(const uint8_t *work)
+void protocore_cia402_sdo_get_i32(const embed_u8 *work)
 {
     (void)work;
     const CanFrame *f = Cia402V.sdo_get_i32_args.f;
-    uint16_t want_index = Cia402V.sdo_get_i32_args.want_index;
-    int32_t *value = Cia402V.sdo_get_i32_args.value;
+    embed_u16 want_index = Cia402V.sdo_get_i32_args.want_index;
+    embed_i32 *value = Cia402V.sdo_get_i32_args.value;
 
-    uint8_t d[4];
+    embed_u8 d[4];
     if (!value || !sdo_upload_bytes(work, f, want_index, 4, d))
     {
         Cia402V.ok = EMBED_FALSE;
         return;
     }
-    *value = (int32_t)(uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = d, .width = MMGR_ENDIAN_32);
+    *value = (embed_i32)(embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = d, .width = MMGR_ENDIAN_32);
     Cia402V.ok = EMBED_TRUE;
 }
 
-void protocore_cia402_pack_command(const uint8_t *work)
+void protocore_cia402_pack_command(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = Cia402V.pack_command_args.buf;
+    embed_u8 *buf = Cia402V.pack_command_args.buf;
     embed_word cap = Cia402V.pack_command_args.cap;
-    uint16_t controlword = Cia402V.pack_command_args.controlword;
-    int32_t target = Cia402V.pack_command_args.target;
+    embed_u16 controlword = Cia402V.pack_command_args.controlword;
+    embed_i32 target = Cia402V.pack_command_args.target;
 
     if (!buf || cap < 6)
     {
@@ -321,25 +321,25 @@ void protocore_cia402_pack_command(const uint8_t *work)
         return;
     }
     embed_word p = EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf, .val = controlword, .width = MMGR_ENDIAN_16);
-    p += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf + p, .val = (uint32_t)target, .width = MMGR_ENDIAN_32);
+    p += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf + p, .val = (embed_u32)target, .width = MMGR_ENDIAN_32);
     Cia402V.n = p; // 6
 }
 
-void protocore_cia402_unpack_status(const uint8_t *work)
+void protocore_cia402_unpack_status(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *buf = Cia402V.unpack_status_args.buf;
+    const embed_u8 *buf = Cia402V.unpack_status_args.buf;
     embed_word len = Cia402V.unpack_status_args.len;
-    uint16_t *statusword = Cia402V.unpack_status_args.statusword;
-    int32_t *actual = Cia402V.unpack_status_args.actual;
+    embed_u16 *statusword = Cia402V.unpack_status_args.statusword;
+    embed_i32 *actual = Cia402V.unpack_status_args.actual;
 
     if (!buf || !statusword || !actual || len < 6)
     {
         Cia402V.ok = EMBED_FALSE;
         return;
     }
-    *statusword = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = buf, .width = MMGR_ENDIAN_16);
-    *actual = (int32_t)(uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = buf + 2, .width = MMGR_ENDIAN_32);
+    *statusword = (embed_u16)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = buf, .width = MMGR_ENDIAN_16);
+    *actual = (embed_i32)(embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = buf + 2, .width = MMGR_ENDIAN_32);
     Cia402V.ok = EMBED_TRUE;
 }
 

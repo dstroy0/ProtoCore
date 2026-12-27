@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the trusted-reverse-proxy forwarded-client resolver
@@ -25,7 +25,7 @@
 
 // v4() mirrors the helper in test/test_forwarded_trust/test_forwarded_trust.cpp (already
 // known-good) so every address below is built the same way the host test builds it.
-static protocore_ip v4(uint8_t a, uint8_t b, uint8_t c, uint8_t d)
+static protocore_ip v4(embed_u8 a, embed_u8 b, embed_u8 c, embed_u8 d)
 {
     return protocore_ip_from_v4_octets(a, b, c, d);
 }

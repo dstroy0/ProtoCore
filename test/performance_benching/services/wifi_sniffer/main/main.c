@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Wi-Fi sniffer core (services/radio/wifi_sniffer): the 802.11
@@ -13,18 +13,18 @@
 void dbench_run(void)
 {
     // A 24-byte 802.11 beacon MAC header (mgmt/beacon, no DS bits) + a little body.
-    static uint8_t frame[40];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (uint8_t)(0), .bytes = (sizeof(frame)));
+    static embed_u8 frame[40];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (embed_u8)(0), .bytes = (sizeof(frame)));
     frame[0] = 0x80; // mgmt, beacon
     for (int i = 4; i < 22; i++)
     {
-        frame[i] = (uint8_t)(i * 7 + 1);
+        frame[i] = (embed_u8)(i * 7 + 1);
     }
 
     for (;;)
     {
         DBENCH_BANNER("wifi_sniffer");
-        volatile uint32_t sink = 0;
+        volatile embed_u32 sink = 0;
         WifiFrame wf;
         WifiStats st;
         WifiSnifferV.stats_reset_args.s = &st;

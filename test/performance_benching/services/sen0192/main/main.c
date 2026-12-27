@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SEN0192 motion core (server/peripherals/sen0192): the pure
@@ -14,10 +14,10 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("sen0192");
-        volatile uint32_t sink = 0;
+        volatile embed_u32 sink = 0;
         Sen0192Motion m;
         Sen0192.motion_init(protocore_sen0192_span(), &m, 2000, EMBED_TRUE);
-        uint32_t t = 0;
+        embed_u32 t = 0;
         DBENCH_OP("protocore_sen0192_motion_update", 200000, {
             embed_bool sen0192_ok = Sen0192.motion_update(protocore_sen0192_span(), &m, (t & 128) != 0, t);
             sink += sen0192_ok;

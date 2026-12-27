@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the CANopen (CiA 301) message codec (services/fieldbus/canopen):
@@ -23,14 +23,14 @@
 #include "services/fieldbus/canopen/canopen.h"
 #include "shared/can/can.h"
 
-static uint8_t canopen_work[16]; // the borrow an entry takes; Canopen never reads it
+static embed_u8 canopen_work[16]; // the borrow an entry takes; Canopen never reads it
 
 void dbench_run(void)
 {
     // EMCY build sample (test_emcy_roundtrip): node 3, error code 0x8130, register 0x11.
-    static const uint8_t msef[5] = {0xDE, 0xAD, 0xBE, 0xEF, 0x42};
+    static const embed_u8 msef[5] = {0xDE, 0xAD, 0xBE, 0xEF, 0x42};
     // SDO expedited write sample (test_sdo_write_expedited): object 0x6040/00, value 0x1234 LE.
-    static const uint8_t sdo_val[2] = {0x34, 0x12};
+    static const embed_u8 sdo_val[2] = {0x34, 0x12};
     static CanFrame f;
 
     // Pre-built frame for the EMCY parse bench (same shape as test_emcy_roundtrip).
@@ -44,13 +44,15 @@ void dbench_run(void)
 
     // COB-ID classifier bench frame: TPDO1 + node 10 (test_parse_all_function_codes).
     static CanFrame classify_frame;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&classify_frame), .val = (uint8_t)(0), .bytes = (sizeof(classify_frame)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&classify_frame), .val = (embed_u8)(0),
+               .bytes = (sizeof(classify_frame)));
     classify_frame.id = 0x18A;
 
     // Expedited SDO upload response sample (test_sdo_upload_response_expedited): node 0x20,
     // object 0x1018/01, value 0x029A little-endian.
     static CanFrame sdo_resp_frame;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sdo_resp_frame), .val = (uint8_t)(0), .bytes = (sizeof(sdo_resp_frame)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sdo_resp_frame), .val = (embed_u8)(0),
+               .bytes = (sizeof(sdo_resp_frame)));
     sdo_resp_frame.id = 0x580 + 0x20;
     sdo_resp_frame.dlc = 8;
     sdo_resp_frame.data[0] = 0x4B;
@@ -65,8 +67,8 @@ void dbench_run(void)
         DBENCH_BANNER("canopen");
         volatile int sink = 0;
         CanopenMsg msg;
-        uint8_t node = 0, reg = 0, out_msef[5];
-        uint16_t code = 0;
+        embed_u8 node = 0, reg = 0, out_msef[5];
+        embed_u16 code = 0;
         CanopenSdoResponse resp;
 
         CanopenV.build_heartbeat_args.out = &f;

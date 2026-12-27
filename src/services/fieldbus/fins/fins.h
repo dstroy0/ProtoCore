@@ -60,25 +60,25 @@ EMBED_ENUM_BYTE(FinsRunMode,
 /** @brief The 10-octet FINS routing header. */
 typedef struct
 {
-    uint8_t icf;
-    uint8_t rsv;
-    uint8_t gct;
-    uint8_t dna;
-    uint8_t da1;
-    uint8_t da2; ///< destination network / node / unit
-    uint8_t sna;
-    uint8_t sa1;
-    uint8_t sa2; ///< source network / node / unit
-    uint8_t sid; ///< service id
+    embed_u8 icf;
+    embed_u8 rsv;
+    embed_u8 gct;
+    embed_u8 dna;
+    embed_u8 da1;
+    embed_u8 da2; ///< destination network / node / unit
+    embed_u8 sna;
+    embed_u8 sa1;
+    embed_u8 sa2; ///< source network / node / unit
+    embed_u8 sid; ///< service id
 } FinsHeader;
 
 /** @brief A parsed command (request side). @ref params points INTO the source buffer. */
 typedef struct
 {
     FinsHeader header;
-    uint8_t mrc;
-    uint8_t src;
-    const uint8_t *params;
+    embed_u8 mrc;
+    embed_u8 src;
+    const embed_u8 *params;
     embed_word params_len;
 } FinsCommand;
 
@@ -86,56 +86,56 @@ typedef struct
 typedef struct
 {
     FinsHeader header;
-    uint8_t mrc;
-    uint8_t src; ///< echoed command code
-    uint8_t mres;
-    uint8_t sres; ///< end code (0/0 = normal completion)
-    const uint8_t *data;
+    embed_u8 mrc;
+    embed_u8 src; ///< echoed command code
+    embed_u8 mres;
+    embed_u8 sres; ///< end code (0/0 = normal completion)
+    const embed_u8 *data;
     embed_word data_len;
 } FinsResponse;
 
 /** @brief What build_command takes: buf, cap, h, mrc, src, params, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const FinsHeader *h;
-    uint8_t mrc;
-    uint8_t src;
-    const uint8_t *params;
+    embed_u8 mrc;
+    embed_u8 src;
+    const embed_u8 *params;
     embed_word params_len;
 } FinsBuildCommandArgs;
 
 /** @brief What build_memory_area_read takes: buf, cap, h, area, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const FinsHeader *h;
-    uint8_t area;
-    uint16_t address;
-    uint8_t bit;
-    uint16_t count;
+    embed_u8 area;
+    embed_u16 address;
+    embed_u8 bit;
+    embed_u16 count;
 } FinsBuildMemoryAreaReadArgs;
 
 /** @brief What build_memory_area_write takes: buf, cap, h, area, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const FinsHeader *h;
-    uint8_t area;
-    uint16_t address;
-    uint8_t bit;
-    uint16_t count;
-    const uint8_t *data;
+    embed_u8 area;
+    embed_u16 address;
+    embed_u8 bit;
+    embed_u16 count;
+    const embed_u8 *data;
     embed_word data_len;
 } FinsBuildMemoryAreaWriteArgs;
 
 /** @brief What build_run takes: buf, cap, h, mode. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const FinsHeader *h;
     FinsRunMode mode;
@@ -144,7 +144,7 @@ typedef struct
 /** @brief What build_stop takes: buf, cap, h. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const FinsHeader *h;
 } FinsBuildStopArgs;
@@ -152,7 +152,7 @@ typedef struct
 /** @brief What parse_command takes: buf, len, out. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     FinsCommand *out;
 } FinsParseCommandArgs;
@@ -160,7 +160,7 @@ typedef struct
 /** @brief What parse_response takes: buf, len, out. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     FinsResponse *out;
 } FinsParseResponseArgs;
@@ -239,24 +239,24 @@ extern FinsVars FinsV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_command)(const uint8_t *work);
-    void (*const build_memory_area_read)(const uint8_t *work);
-    void (*const build_memory_area_write)(const uint8_t *work);
-    void (*const build_run)(const uint8_t *work);
-    void (*const build_stop)(const uint8_t *work);
-    void (*const parse_command)(const uint8_t *work);
-    void (*const parse_response)(const uint8_t *work);
+    void (*const build_command)(const embed_u8 *work);
+    void (*const build_memory_area_read)(const embed_u8 *work);
+    void (*const build_memory_area_write)(const embed_u8 *work);
+    void (*const build_run)(const embed_u8 *work);
+    void (*const build_stop)(const embed_u8 *work);
+    void (*const parse_command)(const embed_u8 *work);
+    void (*const parse_response)(const embed_u8 *work);
 } FinsNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in FinsV, or a region of the borrow at a fixed offset.
-void protocore_fins_build_command(const uint8_t *work);
-void protocore_fins_build_memory_area_read(const uint8_t *work);
-void protocore_fins_build_memory_area_write(const uint8_t *work);
-void protocore_fins_build_run(const uint8_t *work);
-void protocore_fins_build_stop(const uint8_t *work);
-void protocore_fins_parse_command(const uint8_t *work);
-void protocore_fins_parse_response(const uint8_t *work);
+void protocore_fins_build_command(const embed_u8 *work);
+void protocore_fins_build_memory_area_read(const embed_u8 *work);
+void protocore_fins_build_memory_area_write(const embed_u8 *work);
+void protocore_fins_build_run(const embed_u8 *work);
+void protocore_fins_build_stop(const embed_u8 *work);
+void protocore_fins_parse_command(const embed_u8 *work);
+void protocore_fins_parse_response(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Fins.build_command(work)` resolves to a named

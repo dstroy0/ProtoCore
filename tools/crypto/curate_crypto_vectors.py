@@ -1,4 +1,4 @@
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Curate external crypto known-answer-test (KAT) vectors into compact, auditable
@@ -467,7 +467,7 @@ def main(argv=None):
 
     # RSASSA-PKCS1-v1.5 over RSA-2048: the modulus and public exponent come off the group, the
     # message and signature off the test. The invalid cases of Wycheproof here are the encoding
-    # attacks: BER-encoded padding, altered ASN.1 in the DigestInfo, a DigestInfo with no NULL, and
+    # attacks: BER-encoded padding, altered ASN.1 in the DigestInfo, a DigestInfo with no EMBED_NULL, and
     # short padding. A verifier that compares against a byte-exact canonical block must refuse each.
     rsa_fields = {
         "n": "group:publicKey.modulus",

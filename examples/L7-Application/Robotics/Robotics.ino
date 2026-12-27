@@ -59,7 +59,7 @@ void setup()
     mds.device.serial_number = "SN-R-0007";
     mds.device.category = ROBOTICS_CAT_ARTICULATED_ROBOT;
     mds.device.axis_count = 6; // a 6-axis articulated arm
-    for (uint32_t k = 0; k < mds.device.axis_count; k++)
+    for (embed_u32 k = 0; k < mds.device.axis_count; k++)
     {
         mds.device.axes[k].motion_profile = ROBOTICS_PROFILE_ROTARY;
     }
@@ -79,11 +79,11 @@ void setup()
     mds.safety.protective_stop = false;
 
     Robotics.install(protocore_robotics_span(), &mds); // bind + register the OPC UA Browse/Read resolvers
-    on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/", HTTP_GET, [](embed_u8 id, HttpReq *) {
         send_text(id, 200, "text/plain", "OPC UA for Robotics MotionDeviceSystem on :4840");
     });
     listen(4840, PROTO_OPCUA); // OPC UA / robotics endpoint - before begin()
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
     Serial.println("OPC UA for Robotics: opc.tcp://<ip>:4840  - browse MotionDeviceSystem, read live axis values");
 }
 
@@ -92,8 +92,8 @@ void loop()
     handle();
 
     // Simulate a moving robot: refresh the live axis values a couple of times a second.
-    static uint32_t last = 0;
-    uint32_t now = millis();
+    static embed_u32 last = 0;
+    embed_u32 now = millis();
     if (now - last >= 500)
     {
         last = now;
@@ -101,7 +101,7 @@ void loop()
         mds.device.on_path = true;
         mds.device.in_control = true;
         mds.device.speed_override = 100.0;
-        for (uint32_t k = 0; k < mds.device.axis_count; k++)
+        for (embed_u32 k = 0; k < mds.device.axis_count; k++)
         {
             double phase = t + (double)k * 0.5;
             mds.device.axes[k].actual_position = 90.0 * arith_sin(phase);

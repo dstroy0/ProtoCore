@@ -28,7 +28,7 @@ nrf_config cfg = {}; cfg.address = addr5; cfg.channel = 76; cfg.data_rate = 0; c
 protocore_nrf24_init(&bus, &cfg);
 protocore_nrf24_set_rx(&bus);
 
-uint8_t buf[PROTOCORE_NRF24_PAYLOAD]; uint8_t pipe;
+embed_u8 buf[PROTOCORE_NRF24_PAYLOAD]; embed_u8 pipe;
 int n = protocore_nrf24_recv(&bus, buf, sizeof(buf), &pipe);   // -> a frame, or -1
 protocore_gateway_uplink(0, pipe, buf, n, 0);                   // pipe = source address
 ```

@@ -27,13 +27,13 @@ void dbench_run(void)
     // Command frame fields, straight out of test/test_c37118/test_c37118.cpp
     // (test_command_round_trip): idcode 0x1234, soc 0x5F5E1100, fracsec 0x00ABCDEF,
     // cmd C37118_CMD_SEND_CFG2 -> an 18-octet frame.
-    static uint8_t cmd_buf[32];
+    static embed_u8 cmd_buf[32];
     embed_word cmd_len =
         protocore_c37118_build_command(cmd_buf, sizeof(cmd_buf), 0x1234, 0x5F5E1100, 0x00ABCDEF, C37118_CMD_SEND_CFG2);
 
     // Data frame payload (STAT + a 4-byte value), straight out of test_data_frame_payload().
-    static const uint8_t data_payload[] = {0x00, 0x00, 0x12, 0x34, 0x56, 0x78};
-    static uint8_t data_buf[64];
+    static const embed_u8 data_payload[] = {0x00, 0x00, 0x12, 0x34, 0x56, 0x78};
+    static embed_u8 data_buf[64];
 
     // A parsed Command frame, used to bench protocore_c37118_parse_command() in isolation.
     C37118Frame parsed_cmd;
@@ -43,7 +43,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("c37118");
 
-        volatile uint16_t sink16 = 0;
+        volatile embed_u16 sink16 = 0;
         volatile embed_word sinksz = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
 
@@ -62,7 +62,7 @@ void dbench_run(void)
         DBENCH_OP("protocore_c37118_parse_frame (cmd)", 50000,
                   sinkb = protocore_c37118_parse_frame(cmd_buf, cmd_len, &parsed_cmd));
 
-        uint16_t cmd_out = 0;
+        embed_u16 cmd_out = 0;
         DBENCH_OP("protocore_c37118_parse_command", 200000,
                   sinkb = protocore_c37118_parse_command(&parsed_cmd, &cmd_out));
 

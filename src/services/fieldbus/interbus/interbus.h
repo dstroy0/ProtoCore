@@ -37,25 +37,25 @@ EMBED_BEGIN_DECLS
 /** @brief What fcs takes: bytes, len. */
 typedef struct
 {
-    const uint8_t *bytes;
+    const embed_u8 *bytes;
     embed_word len;
 } InterbusFcsArgs;
 
 /** @brief What build takes: words, word_count, out, cap. */
 typedef struct
 {
-    const uint16_t *words; ///< the concatenated device data words (big-endian on the wire)
-    embed_word word_count; ///< number of 16-bit words across all device slices
-    uint8_t *out;          ///< output byte buffer
-    embed_word cap;        ///< its capacity
+    const embed_u16 *words; ///< the concatenated device data words (big-endian on the wire)
+    embed_word word_count;  ///< number of 16-bit words across all device slices
+    embed_u8 *out;          ///< output byte buffer
+    embed_word cap;         ///< its capacity
 } InterbusBuildArgs;
 
 /** @brief What parse takes: frame, len, out_words, max_words, ... */
 typedef struct
 {
-    const uint8_t *frame;  ///< the received frame
+    const embed_u8 *frame; ///< the received frame
     embed_word len;        ///< its length
-    uint16_t *out_words;   ///< buffer for the decoded 16-bit words
+    embed_u16 *out_words;  ///< buffer for the decoded 16-bit words
     embed_word max_words;  ///< its capacity (in words)
     embed_word *out_count; ///< set to the number of words decoded
 } InterbusParseArgs;
@@ -101,7 +101,7 @@ typedef struct
     InterbusBuildArgs build_args;
     InterbusParseArgs parse_args;
     embed_bool ok;
-    uint16_t value;
+    embed_u16 value;
     embed_word n;
 } InterbusVars;
 
@@ -111,16 +111,16 @@ extern InterbusVars InterbusV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const fcs)(const uint8_t *work);
-    void (*const build)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
+    void (*const fcs)(const embed_u8 *work);
+    void (*const build)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
 } InterbusNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in InterbusV, or a region of the borrow at a fixed offset.
-void protocore_interbus_fcs(const uint8_t *work);
-void protocore_interbus_build(const uint8_t *work);
-void protocore_interbus_parse(const uint8_t *work);
+void protocore_interbus_fcs(const embed_u8 *work);
+void protocore_interbus_build(const embed_u8 *work);
+void protocore_interbus_parse(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Interbus.fcs(work)` resolves to a named function

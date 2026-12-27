@@ -18,9 +18,9 @@ reading --protocore_sigfox_build_uplink()--> "AT$SF=<hex>" --UART--> modem --> S
 `services/sigfox` is a pure AT-command codec:
 
 ```cpp
-uint8_t payload[4] = { ... };            // your reading, <= 12 bytes
+embed_u8 payload[4] = { ... };            // your reading, <= 12 bytes
 char cmd[32];
-uint16_t n = protocore_sigfox_build_uplink(payload, sizeof(payload), cmd, sizeof(cmd));
+embed_u16 n = protocore_sigfox_build_uplink(payload, sizeof(payload), cmd, sizeof(cmd));
 Serial2.write(cmd, n);                    // "AT$SF=xxxxxxxx\r\n"
 // then, over the modem reply:
 protocore_sigfox_result r = protocore_sigfox_parse_response(buf, len);  // SIGFOX_OK / _ERROR / _PENDING

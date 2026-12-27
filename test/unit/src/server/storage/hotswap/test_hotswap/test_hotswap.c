@@ -8,8 +8,8 @@
 
 static HotswapCore c;
 
-static uint32_t g_ms = 0;
-static uint32_t test_clock()
+static embed_u32 g_ms = 0;
+static embed_u32 test_clock()
 {
     return g_ms;
 }
@@ -17,7 +17,7 @@ static uint32_t test_clock()
 // Move time the way a service pass does. The source advances, then ONE read stamps Clock.ms. Each
 // reader in the library sees Clock.ms. A change of the source alone leaves Clock.ms where it was.
 // The binding then polls the same instant forever.
-static void advance_to(uint32_t now)
+static void advance_to(embed_u32 now)
 {
     g_ms = now;
     Clock.millis(Clock.internal);
@@ -31,7 +31,7 @@ static embed_bool g_mount_ok = EMBED_TRUE;
 static embed_bool g_present_ok = EMBED_TRUE;
 static StorageState g_event_from = STORAGE_STATE_ABSENT;
 static StorageState g_event_to = STORAGE_STATE_ABSENT;
-static void *g_seen_ctx = NULL;
+static void *g_seen_ctx = EMBED_NULL;
 static int g_ctx_token = 0;
 
 static embed_bool fake_mount(void *ctx)
@@ -65,7 +65,7 @@ static void reset_counts()
     g_unmount_calls = 0;
     g_present_calls = 0;
     g_event_calls = 0;
-    g_seen_ctx = NULL;
+    g_seen_ctx = EMBED_NULL;
 }
 
 void setUp()
@@ -87,7 +87,7 @@ void tearDown()
 {
 }
 
-static void mount_it(uint32_t now)
+static void mount_it(embed_u32 now)
 {
     HotswapV.core_probe_args.c = &c;
     HotswapV.core_probe_args.present = EMBED_TRUE;
@@ -426,20 +426,20 @@ void test_faulted_volume_can_go_straight_back_to_ready()
 
 void test_null_core_is_not_a_crash()
 {
-    HotswapV.core_init_args.c = NULL;
+    HotswapV.core_init_args.c = EMBED_NULL;
     HotswapV.core_init_args.fail_threshold = 3;
     HotswapV.core_init_args.probe_interval_ms = 2000;
     HotswapV.core_init_args.now = 0;
     Hotswap.core_init(protocore_hotswap_span());
-    HotswapV.core_io_args.c = NULL;
+    HotswapV.core_io_args.c = EMBED_NULL;
     HotswapV.core_io_args.ok = EMBED_FALSE;
     Hotswap.core_io(protocore_hotswap_span());
     TEST_ASSERT_FALSE(HotswapV.ok);
-    HotswapV.core_due_args.c = NULL;
+    HotswapV.core_due_args.c = EMBED_NULL;
     HotswapV.core_due_args.now = 0;
     Hotswap.core_due(protocore_hotswap_span());
     TEST_ASSERT_FALSE(HotswapV.ok);
-    HotswapV.core_probe_args.c = NULL;
+    HotswapV.core_probe_args.c = EMBED_NULL;
     HotswapV.core_probe_args.present = EMBED_TRUE;
     HotswapV.core_probe_args.mounted = EMBED_TRUE;
     HotswapV.core_probe_args.now = 0;
@@ -476,7 +476,7 @@ void test_json_and_overflow_is_fail_closed()
     Hotswap.json(protocore_hotswap_span());
     TEST_ASSERT_EQUAL_UINT32(0, HotswapV.n);
     TEST_ASSERT_EQUAL_STRING("", tiny);
-    HotswapV.json_args.out = NULL;
+    HotswapV.json_args.out = EMBED_NULL;
     HotswapV.json_args.cap = 16;
     Hotswap.json(protocore_hotswap_span());
     TEST_ASSERT_EQUAL_UINT32(0, HotswapV.n);
@@ -500,7 +500,7 @@ void test_binding_poll_before_begin_does_nothing()
     TEST_ASSERT_FALSE(HotswapV.ok);
 }
 
-static void bind_and_mount(uint32_t now)
+static void bind_and_mount(embed_u32 now)
 {
     g_present_ok = EMBED_TRUE;
     g_mount_ok = EMBED_TRUE;
@@ -623,7 +623,7 @@ void test_binding_faults_and_retries_without_an_unmount_callback()
     g_mount_ok = EMBED_TRUE;
     advance_to(40000);
     HotswapV.begin_args.mount = fake_mount;
-    HotswapV.begin_args.unmount = NULL;
+    HotswapV.begin_args.unmount = EMBED_NULL;
     HotswapV.begin_args.present = fake_present;
     HotswapV.begin_args.ctx = &g_ctx_token;
     Hotswap.begin(protocore_hotswap_span());
@@ -664,7 +664,7 @@ void test_binding_without_card_detect_lets_the_mount_decide()
     g_mount_ok = EMBED_FALSE;
     HotswapV.begin_args.mount = fake_mount;
     HotswapV.begin_args.unmount = fake_unmount;
-    HotswapV.begin_args.present = NULL;
+    HotswapV.begin_args.present = EMBED_NULL;
     HotswapV.begin_args.ctx = &g_ctx_token;
     Hotswap.begin(protocore_hotswap_span());
     HotswapV.set_event_cb_args.cb = fake_event;
@@ -693,7 +693,7 @@ void test_binding_without_a_mount_callback_never_becomes_ready()
 
     advance_to(70000);
     g_present_ok = EMBED_TRUE;
-    HotswapV.begin_args.mount = NULL;
+    HotswapV.begin_args.mount = EMBED_NULL;
     HotswapV.begin_args.unmount = fake_unmount;
     HotswapV.begin_args.present = fake_present;
     HotswapV.begin_args.ctx = &g_ctx_token;
@@ -715,7 +715,7 @@ void test_binding_without_a_mount_callback_never_becomes_ready()
 void test_binding_event_callback_is_optional()
 {
 
-    HotswapV.set_event_cb_args.cb = NULL;
+    HotswapV.set_event_cb_args.cb = EMBED_NULL;
     Hotswap.set_event_cb(protocore_hotswap_span());
     advance_to(80000);
     g_present_ok = EMBED_TRUE;

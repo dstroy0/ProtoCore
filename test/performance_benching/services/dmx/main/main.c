@@ -21,21 +21,21 @@
 #include "memoria_operor/memoria_operor.h"
 #include "server/peripherals/dmx/dmx.h"
 
-static uint8_t dmx_work[16]; // the borrow an entry takes; Dmx never reads it
+static embed_u8 dmx_work[16]; // the borrow an entry takes; Dmx never reads it
 
 void dbench_run(void)
 {
     // A full 512-channel DMX512 universe (dimmer data, start code 0x00).
-    static uint8_t channels[DMX_MAX_CHANNELS];
-    for (uint16_t i = 0; i < DMX_MAX_CHANNELS; i++)
+    static embed_u8 channels[DMX_MAX_CHANNELS];
+    for (embed_u16 i = 0; i < DMX_MAX_CHANNELS; i++)
     {
-        channels[i] = (uint8_t)i;
+        channels[i] = (embed_u8)i;
     }
-    static uint8_t dmx_frame[1 + DMX_MAX_CHANNELS];
+    static embed_u8 dmx_frame[1 + DMX_MAX_CHANNELS];
 
     // Build a GET DEVICE_INFO RDM packet (no parameter data) - see test_rdm_get_roundtrip().
     RdmPacket get_p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&get_p), .val = (uint8_t)(0), .bytes = (sizeof(get_p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&get_p), .val = (embed_u8)(0), .bytes = (sizeof(get_p)));
     DmxV.rdm_uid_args.manufacturer = 0x4444;
     DmxV.rdm_uid_args.device = 0x00000001;
     Dmx.rdm_uid(dmx_work);
@@ -55,7 +55,7 @@ void dbench_run(void)
     // Build a SET DMX_START_ADDRESS RDM packet with 2 octets of parameter data - see
     // test_rdm_set_with_data().
     RdmPacket set_p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&set_p), .val = (uint8_t)(0), .bytes = (sizeof(set_p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&set_p), .val = (embed_u8)(0), .bytes = (sizeof(set_p)));
     DmxV.rdm_uid_args.manufacturer = 0x4444;
     DmxV.rdm_uid_args.device = 0x00000001;
     Dmx.rdm_uid(dmx_work);
@@ -68,14 +68,14 @@ void dbench_run(void)
     set_p.port_id = 1;
     set_p.cc = RDM_CC_SET;
     set_p.pid = RDM_PID_DMX_START_ADDRESS;
-    static const uint8_t start_addr[2] = {0x00, 0x64}; // start address 100, big-endian
+    static const embed_u8 start_addr[2] = {0x00, 0x64}; // start address 100, big-endian
 
-    static uint8_t rdm_get_buf[64];
-    static uint8_t rdm_set_buf[64];
+    static embed_u8 rdm_get_buf[64];
+    static embed_u8 rdm_set_buf[64];
     DmxV.rdm_build_args.buf = rdm_get_buf;
     DmxV.rdm_build_args.cap = sizeof(rdm_get_buf);
     DmxV.rdm_build_args.p = &get_p;
-    DmxV.rdm_build_args.pdata = NULL;
+    DmxV.rdm_build_args.pdata = EMBED_NULL;
     DmxV.rdm_build_args.pdl = 0;
     Dmx.rdm_build(dmx_work);
     embed_word rdm_get_len = DmxV.n;
@@ -87,16 +87,16 @@ void dbench_run(void)
     Dmx.rdm_build(dmx_work);
     embed_word rdm_set_len = DmxV.n;
 
-    static uint8_t rdm_build_scratch[64];
+    static embed_u8 rdm_build_scratch[64];
     RdmPacket parsed;
 
     for (;;)
     {
         DBENCH_BANNER("dmx");
         volatile embed_word sink = 0;
-        volatile uint8_t sink8 = 0;
-        volatile uint16_t sink16 = 0;
-        volatile uint64_t sink64 = 0;
+        volatile embed_u8 sink8 = 0;
+        volatile embed_u16 sink16 = 0;
+        volatile embed_u64 sink64 = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
 
         DmxV.build_args.buf = dmx_frame;
@@ -124,7 +124,7 @@ void dbench_run(void)
         DmxV.rdm_build_args.buf = rdm_build_scratch;
         DmxV.rdm_build_args.cap = sizeof(rdm_build_scratch);
         DmxV.rdm_build_args.p = &get_p;
-        DmxV.rdm_build_args.pdata = NULL;
+        DmxV.rdm_build_args.pdata = EMBED_NULL;
         DmxV.rdm_build_args.pdl = 0;
         DBENCH_OP("Dmx.rdm_build (GET, pdl 0)", 50000, (Dmx.rdm_build(dmx_work), sink += DmxV.n));
         DmxV.rdm_build_args.p = &set_p;
@@ -135,7 +135,7 @@ void dbench_run(void)
         DmxV.rdm_parse_args.buf = rdm_get_buf;
         DmxV.rdm_parse_args.len = rdm_get_len;
         DmxV.rdm_parse_args.out = &parsed;
-        DmxV.rdm_parse_args.consumed = NULL;
+        DmxV.rdm_parse_args.consumed = EMBED_NULL;
         DBENCH_OP("Dmx.rdm_parse (GET, pdl 0)", 50000, (Dmx.rdm_parse(dmx_work), sinkb = DmxV.ok));
         DmxV.rdm_parse_args.buf = rdm_set_buf;
         DmxV.rdm_parse_args.len = rdm_set_len;

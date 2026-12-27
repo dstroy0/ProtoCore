@@ -63,7 +63,7 @@ EMBED_ENUM_BYTE(ModbusException, MODBUS_EX_ILLEGAL_FUNCTION = 0x01, MODBUS_EX_IL
  * @param start first coil/register address written.
  * @param count number of coils/registers written.
  */
-typedef void (*ModbusWriteCb)(uint8_t fc, uint16_t start, uint16_t count);
+typedef void (*ModbusWriteCb)(embed_u8 fc, embed_u16 start, embed_u16 count);
 
 /** @brief What on_write takes: cb. */
 typedef struct
@@ -74,78 +74,78 @@ typedef struct
 /** @brief What get_coil takes: addr. */
 typedef struct
 {
-    uint16_t addr;
+    embed_u16 addr;
 } ModbusGetCoilArgs;
 
 /** @brief What set_coil takes: addr, on. */
 typedef struct
 {
-    uint16_t addr;
+    embed_u16 addr;
     embed_bool on;
 } ModbusSetCoilArgs;
 
 /** @brief What get_discrete_input takes: addr. */
 typedef struct
 {
-    uint16_t addr;
+    embed_u16 addr;
 } ModbusGetDiscreteInputArgs;
 
 /** @brief What set_discrete_input takes: addr, on. */
 typedef struct
 {
-    uint16_t addr;
+    embed_u16 addr;
     embed_bool on;
 } ModbusSetDiscreteInputArgs;
 
 /** @brief What get_holding_reg takes: addr. */
 typedef struct
 {
-    uint16_t addr;
+    embed_u16 addr;
 } ModbusGetHoldingRegArgs;
 
 /** @brief What set_holding_reg takes: addr, value. */
 typedef struct
 {
-    uint16_t addr;
-    uint16_t value;
+    embed_u16 addr;
+    embed_u16 value;
 } ModbusSetHoldingRegArgs;
 
 /** @brief What get_input_reg takes: addr. */
 typedef struct
 {
-    uint16_t addr;
+    embed_u16 addr;
 } ModbusGetInputRegArgs;
 
 /** @brief What set_input_reg takes: addr, value. */
 typedef struct
 {
-    uint16_t addr;
-    uint16_t value;
+    embed_u16 addr;
+    embed_u16 value;
 } ModbusSetInputRegArgs;
 
 /** @brief What process_adu takes: req, req_len, resp, ... */
 typedef struct
 {
-    const uint8_t *req;
+    const embed_u8 *req;
     embed_word req_len;
-    uint8_t *resp;
+    embed_u8 *resp;
     embed_word protocore_resp_cap;
 } ModbusProcessAduArgs;
 
 /** @brief What rtu_process_adu takes: req, req_len, resp, ... */
 typedef struct
 {
-    const uint8_t *req;
+    const embed_u8 *req;
     embed_word req_len;
-    uint8_t *resp;
+    embed_u8 *resp;
     embed_word protocore_resp_cap;
-    uint8_t my_addr;
+    embed_u8 my_addr;
 } ModbusRtuProcessAduArgs;
 
 /** @brief What rx takes: slot. */
 typedef struct
 {
-    uint8_t slot;
+    embed_u8 slot;
 } ModbusRxArgs;
 
 /** @brief The Layer 5 dispatch record; server/core/proto_handler.h defines it. */
@@ -240,7 +240,7 @@ typedef struct
     ModbusRtuProcessAduArgs rtu_process_adu_args;
     ModbusRxArgs rx_args;
     embed_bool ok;
-    uint16_t value;
+    embed_u16 value;
     embed_word n;
     const struct ProtoHandler *ptr;
 } ModbusVars;
@@ -251,38 +251,38 @@ extern ModbusVars ModbusV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const server_init)(uint8_t *work);
-    void (*const on_write)(uint8_t *work);
-    void (*const get_coil)(uint8_t *work);
-    void (*const set_coil)(uint8_t *work);
-    void (*const get_discrete_input)(uint8_t *work);
-    void (*const set_discrete_input)(uint8_t *work);
-    void (*const get_holding_reg)(uint8_t *work);
-    void (*const set_holding_reg)(uint8_t *work);
-    void (*const get_input_reg)(uint8_t *work);
-    void (*const set_input_reg)(uint8_t *work);
-    void (*const process_adu)(uint8_t *work);
-    void (*const rtu_process_adu)(uint8_t *work);
-    void (*const rx)(uint8_t *work);
-    void (*const handler)(const uint8_t *work);
+    void (*const server_init)(embed_u8 *work);
+    void (*const on_write)(embed_u8 *work);
+    void (*const get_coil)(embed_u8 *work);
+    void (*const set_coil)(embed_u8 *work);
+    void (*const get_discrete_input)(embed_u8 *work);
+    void (*const set_discrete_input)(embed_u8 *work);
+    void (*const get_holding_reg)(embed_u8 *work);
+    void (*const set_holding_reg)(embed_u8 *work);
+    void (*const get_input_reg)(embed_u8 *work);
+    void (*const set_input_reg)(embed_u8 *work);
+    void (*const process_adu)(embed_u8 *work);
+    void (*const rtu_process_adu)(embed_u8 *work);
+    void (*const rx)(embed_u8 *work);
+    void (*const handler)(const embed_u8 *work);
 } ModbusNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in ModbusV, or a region of the borrow at a fixed offset.
-void protocore_modbus_server_init(uint8_t *work);
-void protocore_modbus_on_write(uint8_t *work);
-void protocore_modbus_get_coil(uint8_t *work);
-void protocore_modbus_set_coil(uint8_t *work);
-void protocore_modbus_get_discrete_input(uint8_t *work);
-void protocore_modbus_set_discrete_input(uint8_t *work);
-void protocore_modbus_get_holding_reg(uint8_t *work);
-void protocore_modbus_set_holding_reg(uint8_t *work);
-void protocore_modbus_get_input_reg(uint8_t *work);
-void protocore_modbus_set_input_reg(uint8_t *work);
-void protocore_modbus_process_adu(uint8_t *work);
-void protocore_modbus_rtu_process_adu(uint8_t *work);
-void protocore_modbus_rx(uint8_t *work);
-void protocore_modbus_handler(const uint8_t *work);
+void protocore_modbus_server_init(embed_u8 *work);
+void protocore_modbus_on_write(embed_u8 *work);
+void protocore_modbus_get_coil(embed_u8 *work);
+void protocore_modbus_set_coil(embed_u8 *work);
+void protocore_modbus_get_discrete_input(embed_u8 *work);
+void protocore_modbus_set_discrete_input(embed_u8 *work);
+void protocore_modbus_get_holding_reg(embed_u8 *work);
+void protocore_modbus_set_holding_reg(embed_u8 *work);
+void protocore_modbus_get_input_reg(embed_u8 *work);
+void protocore_modbus_set_input_reg(embed_u8 *work);
+void protocore_modbus_process_adu(embed_u8 *work);
+void protocore_modbus_rtu_process_adu(embed_u8 *work);
+void protocore_modbus_rx(embed_u8 *work);
+void protocore_modbus_handler(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Modbus.server_init(work)` resolves to a named
@@ -314,7 +314,7 @@ static const ModbusNs Modbus __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_modbus_span(void);
+embed_u8 *protocore_modbus_span(void);
 
 EMBED_END_DECLS
 

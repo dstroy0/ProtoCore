@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -32,50 +32,50 @@
 #endif
 
 // A literal field of a numer.build spec.
-#define RIG_LIT(text_) {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(text_) - 1u), (text_)}
+#define RIG_LIT(text_) {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(text_) - 1u), (text_)}
 
 // RFC 8032 sec 7.1, TEST 1: the Ed25519 public key.
-static const uint8_t SERVER_PUBLIC_KEY[32] = {
+static const embed_u8 SERVER_PUBLIC_KEY[32] = {
     0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a, 0xb7, 0xd5, 0x4b, 0xfe, 0xd3, 0xc9, 0x64, 0x07, 0x3a,
     0x0e, 0xe1, 0x72, 0xf3, 0xda, 0xa6, 0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a,
 };
 
 // RFC 8032 sec 7.1, TEST 1: the seed of that key.
-static const uint8_t SERVER_SEED[32] = {
+static const embed_u8 SERVER_SEED[32] = {
     0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a, 0xf4, 0x92, 0xec, 0x2c, 0xc4,
     0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60,
 };
 
 // Microseconds from a CCOUNT difference, at the clock of the core.
-static uint32_t cycles_to_us(uint32_t cycles)
+static embed_u32 cycles_to_us(embed_u32 cycles)
 {
-    return cycles / (uint32_t)ESP.getCpuFreqMHz();
+    return cycles / (embed_u32)ESP.getCpuFreqMHz();
 }
 
-static void handle_root(uint8_t slot_id, HttpReq *)
+static void handle_root(embed_u8 slot_id, HttpReq *)
 {
     send_text(slot_id, 200, "text/plain", "pc-s3-tls-rig");
 }
 
 // The X25519 of the engine for one handshake: the ephemeral share (scalar * G) and the shared secret (scalar * peer
 // share). The peer share comes untimed. EMBED_FALSE where the pool has no room for the borrow.
-static embed_bool bench_x25519(uint32_t *gen_us, uint32_t *shared_us)
+static embed_bool bench_x25519(embed_u32 *gen_us, embed_u32 *shared_us)
 {
-    uint8_t *const work =
-        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_X25519_WORK_BYTES, protocore_secure_owner());
-    if (work == NULL)
+    embed_u8 *const work =
+        (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_X25519_WORK_BYTES, protocore_secure_owner());
+    if (work == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
-    uint8_t peer_scalar[IDEMIP_X25519_LEN];
-    uint8_t peer_share[IDEMIP_X25519_LEN];
-    uint8_t scalar[IDEMIP_X25519_LEN];
-    uint8_t share[IDEMIP_X25519_LEN];
-    uint8_t secret[IDEMIP_X25519_LEN];
+    embed_u8 peer_scalar[IDEMIP_X25519_LEN];
+    embed_u8 peer_share[IDEMIP_X25519_LEN];
+    embed_u8 scalar[IDEMIP_X25519_LEN];
+    embed_u8 share[IDEMIP_X25519_LEN];
+    embed_u8 secret[IDEMIP_X25519_LEN];
     esp_fill_random(peer_scalar, sizeof(peer_scalar));
     esp_fill_random(scalar, sizeof(scalar));
     x25519.public_key(work, peer_scalar, peer_share);
-    uint32_t start = ESP.getCycleCount();
+    embed_u32 start = ESP.getCycleCount();
     x25519.public_key(work, scalar, share);
     *gen_us = cycles_to_us(ESP.getCycleCount() - start);
     start = ESP.getCycleCount();
@@ -87,18 +87,18 @@ static embed_bool bench_x25519(uint32_t *gen_us, uint32_t *shared_us)
 
 // The Ed25519 signature with the key of the rig over 32 random octets: the CertificateVerify cost of one handshake.
 // EMBED_FALSE where the pool has no room for the borrow.
-static embed_bool bench_ed25519_sign(uint32_t *sign_us)
+static embed_bool bench_ed25519_sign(embed_u32 *sign_us)
 {
-    uint8_t *const work =
-        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_ED25519_WORK_BYTES, protocore_secure_owner());
-    if (work == NULL)
+    embed_u8 *const work =
+        (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_ED25519_WORK_BYTES, protocore_secure_owner());
+    if (work == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
-    uint8_t message[32];
-    uint8_t signature[IDEMIP_ED25519_SIG_LEN];
+    embed_u8 message[32];
+    embed_u8 signature[IDEMIP_ED25519_SIG_LEN];
     esp_fill_random(message, sizeof(message));
-    const uint32_t start = ESP.getCycleCount();
+    const embed_u32 start = ESP.getCycleCount();
     ed25519.sign(work, SERVER_SEED, message, sizeof(message), signature);
     *sign_us = cycles_to_us(ESP.getCycleCount() - start);
     protocore_secure_guard()->buf_release(work, protocore_secure_owner());
@@ -106,11 +106,11 @@ static embed_bool bench_ed25519_sign(uint32_t *sign_us)
 }
 
 // GET /bench/tls - the handshake ECC cost (us/op) of the curves that the engine runs.
-static void handle_bench_tls(uint8_t slot_id, HttpReq *)
+static void handle_bench_tls(embed_u8 slot_id, HttpReq *)
 {
-    uint32_t x25519_gen = 0u;
-    uint32_t x25519_shared = 0u;
-    uint32_t ed25519_sign = 0u;
+    embed_u32 x25519_gen = 0u;
+    embed_u32 x25519_shared = 0u;
+    embed_u32 ed25519_sign = 0u;
     const embed_bool x25519_ok = bench_x25519(&x25519_gen, &x25519_shared);
     const embed_bool ed25519_ok = bench_ed25519_sign(&ed25519_sign);
     if (!x25519_ok || !ed25519_ok)
@@ -129,9 +129,9 @@ static void handle_bench_tls(uint8_t slot_id, HttpReq *)
         MMGR_END,
     };
     const mmgr_fval values[] = {
-        MMGR_VU64((uint64_t)x25519_gen),
-        MMGR_VU64((uint64_t)x25519_shared),
-        MMGR_VU64((uint64_t)ed25519_sign),
+        MMGR_VU64((embed_u64)x25519_gen),
+        MMGR_VU64((embed_u64)x25519_shared),
+        MMGR_VU64((embed_u64)ed25519_sign),
     };
     char body[128];
     (void)EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = sizeof(body), .spec = spec, .vals = values,
@@ -140,10 +140,10 @@ static void handle_bench_tls(uint8_t slot_id, HttpReq *)
 }
 
 // Free-heap JSON: the pentest tool's liveness + determinism oracle samples this over HTTP/80.
-static void handle_health(uint8_t slot_id, HttpReq *)
+static void handle_health(embed_u8 slot_id, HttpReq *)
 {
     static const mmgr_field spec[] = {RIG_LIT("{\"heap\":"), MMGR_U64, RIG_LIT("}"), MMGR_END};
-    const mmgr_fval values[] = {MMGR_VU64((uint64_t)ESP.getFreeHeap())};
+    const mmgr_fval values[] = {MMGR_VU64((embed_u64)ESP.getFreeHeap())};
     char body[64];
     (void)EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = sizeof(body), .spec = spec, .vals = values,
                      .nvals = 1u);
@@ -151,11 +151,11 @@ static void handle_health(uint8_t slot_id, HttpReq *)
 }
 
 // Served over HTTPS/443: proves the TLS handshake completed and the request rode an encrypted record.
-static void handle_status(uint8_t slot_id, HttpReq *)
+static void handle_status(embed_u8 slot_id, HttpReq *)
 {
     static const mmgr_field spec[] = {
         RIG_LIT("{\"tls\":true,\"uptime_ms\":"), MMGR_U64, RIG_LIT(",\"heap\":"), MMGR_U64, RIG_LIT("}"), MMGR_END};
-    const mmgr_fval values[] = {MMGR_VU64((uint64_t)millis()), MMGR_VU64((uint64_t)ESP.getFreeHeap())};
+    const mmgr_fval values[] = {MMGR_VU64((embed_u64)millis()), MMGR_VU64((embed_u64)ESP.getFreeHeap())};
     char body[96];
     (void)EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = sizeof(body), .spec = spec, .vals = values,
                      .nvals = 2u);
@@ -169,7 +169,7 @@ void setup()
     PhysicalV.wifi.ssid = WIFI_SSID;
     PhysicalV.wifi.password = WIFI_PASS;
     Physical.wifi_init(protocore_physical_span());
-    const uint32_t start = millis();
+    const embed_u32 start = millis();
     while (!protocore_physical_wifi_up() && millis() - start < 30000u)
     {
         delay(200);
@@ -182,16 +182,16 @@ void setup()
     on_http("/", HTTP_GET, handle_root);
     on_http("/health", HTTP_GET, handle_health);
     on_http("/status", HTTP_GET, handle_status);
-    on_http("/diag", HTTP_GET, [](uint8_t slot_id, HttpReq *) { diag(slot_id); });
+    on_http("/diag", HTTP_GET, [](embed_u8 slot_id, HttpReq *) { diag(slot_id); });
     on_http("/bench/tls", HTTP_GET, handle_bench_tls); // CCOUNT ECC decomposition
 
     // The Ed25519 credential goes to the TLS 1.3 engine, and a TLS listener on :443 sits beside HTTP/80.
     const embed_bool credential =
         tls_cert(SERVER_PUBLIC_KEY, sizeof(SERVER_PUBLIC_KEY), SERVER_SEED, sizeof(SERVER_SEED));
-    const int32_t tls_result = credential ? listen_tls(443) : (int32_t)PROTOCORE_ERR_LISTEN_FAILED;
+    const embed_i32 tls_result = credential ? listen_tls(443) : (embed_i32)PROTOCORE_ERR_LISTEN_FAILED;
     Serial.printf("TLS=%ld\n", (long)tls_result);
 
-    const int32_t result = begin_http(80, NULL);
+    const embed_i32 result = begin_http(80, EMBED_NULL);
     Serial.printf("BEGIN=%ld\n", (long)result);
 }
 

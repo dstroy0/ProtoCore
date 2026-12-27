@@ -70,19 +70,21 @@ typedef struct
 // different serialization and fails here.
 static embed_bool jws_split(const char *jws, embed_word jws_len, JwsParts *parts)
 {
-    const char *d1 = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = jws, .bytes = jws_len, .val = (uint8_t)'.');
+    const char *d1 =
+        (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = jws, .bytes = jws_len, .val = (embed_u8)'.');
     if (!d1)
     {
         return EMBED_FALSE;
     }
     const embed_word rem1 = jws_len - (embed_word)(d1 + 1 - jws);
-    const char *d2 = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = d1 + 1, .bytes = rem1, .val = (uint8_t)'.');
+    const char *d2 =
+        (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = d1 + 1, .bytes = rem1, .val = (embed_u8)'.');
     if (!d2)
     {
         return EMBED_FALSE;
     }
     const embed_word rem2 = jws_len - (embed_word)(d2 + 1 - jws);
-    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = d2 + 1, .bytes = rem2, .val = (uint8_t)'.'))
+    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = d2 + 1, .bytes = rem2, .val = (embed_u8)'.'))
     {
         return EMBED_FALSE;
     }
@@ -97,14 +99,15 @@ static embed_bool jws_split(const char *jws, embed_word jws_len, JwsParts *parts
 }
 
 // Decode the @p len base64url characters at @p src into a new temporary cell, with a NUL behind them. The text gets
-// @p cap octets, and the caller gets @p more octets behind it. Give the cell, which the caller releases. Give NULL for
-// a text that is empty, that is not base64url or that does not fit, and for a pool with no room.
-static char *part_open(const uint8_t *work, const char *src, embed_word len, embed_word cap, embed_word more)
+// @p cap octets, and the caller gets @p more octets behind it. Give the cell, which the caller releases. Give
+// EMBED_NULL for a text that is empty, that is not base64url or that does not fit, and for a pool with no room.
+static char *part_open(const embed_u8 *work, const char *src, embed_word len, embed_word cap, embed_word more)
 {
-    uint8_t *const cell = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(cap + more, protocore_plain_owner());
-    if (cell == NULL)
+    embed_u8 *const cell =
+        (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(cap + more, protocore_plain_owner());
+    if (cell == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     Base64V.url_decode_args.src = src;
     Base64V.url_decode_args.src_len = len;
@@ -114,7 +117,7 @@ static char *part_open(const uint8_t *work, const char *src, embed_word len, emb
     if (Base64V.n == 0u)
     {
         protocore_plain_guard()->buf_release(cell, protocore_plain_owner());
-        return NULL;
+        return EMBED_NULL;
     }
     cell[Base64V.n] = '\0';
     // Explicit cast gives the JSON reader characters, of the same size
@@ -125,11 +128,11 @@ static char *part_open(const uint8_t *work, const char *src, embed_word len, emb
 // algorithm. The call decodes the header and accepts HS256 only (RFC 7518 sec 3.1). Thus `none`, RS256 and each other
 // name fail before the MAC runs.
 // RFC 7515 sec 4.1.11: `crit` names extensions that the recipient must know, and this module knows none.
-static embed_bool alg_is_hs256(const uint8_t *work, const char *header, embed_word header_len)
+static embed_bool alg_is_hs256(const embed_u8 *work, const char *header, embed_word header_len)
 {
     // The cell has the header, and then the value of `alg`.
     char *const cell = part_open(work, header, header_len, JWT_JOSE_HDR_CAP, JWT_ALG_CAP);
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -153,31 +156,31 @@ static const char *bearer_token(const char *credentials)
     if (!credentials ||
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = credentials, .cap = sizeof("Bearer ")) < sizeof("Bearer ") - 1u)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = credentials, .other = "Bearer ", .cap = sizeof("Bearer "),
                     .ci = EMBED_TRUE))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const char *const tok = credentials + sizeof("Bearer ") - 1u;
     return tok + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = tok, .cap = PROTOCORE_JWT_MAX_LEN, .other = " ");
 }
 
 // Decode the JWS Payload of the token into a cell: the JSON object whose members are the claims (RFC 7519 sec 4). Give
-// NULL when the token is malformed. The caller releases the cell.
-static char *claims_open(const uint8_t *work)
+// EMBED_NULL when the token is malformed. The caller releases the cell.
+static char *claims_open(const embed_u8 *work)
 {
     JwsParts parts;
     if (!JwtV.token.jws || !jws_split(JwtV.token.jws, JwtV.token.jws_len, &parts))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return part_open(work, parts.payload, parts.payload_len, PROTOCORE_JWT_MAX_LEN, 0u);
 }
 
 // True when the outer object of @p claims has no member @p name. False for a text that is no JSON object.
-static embed_bool claim_absent(const uint8_t *work, const char *claims, const char *name)
+static embed_bool claim_absent(const embed_u8 *work, const char *claims, const char *name)
 {
     JsonV.lacks_args = (JsonLacksArgs){.json = claims, .key = name};
     Json.lacks(work);
@@ -187,7 +190,7 @@ static embed_bool claim_absent(const uint8_t *work, const char *claims, const ch
 // Read the NumericDate claim @p name into @p date (RFC 7519 sec 2: seconds, with or without a fraction). A claim that
 // is absent leaves @p date as it is. False when the claim is there and is no number, and when the payload is no JSON
 // object. The token then fails closed.
-static embed_bool claim_date(const uint8_t *work, const char *claims, const char *name, double *date)
+static embed_bool claim_date(const embed_u8 *work, const char *claims, const char *name, double *date)
 {
     JsonV.get_double_args = (JsonGetDoubleArgs){.json = claims, .key = name, .out = date};
     Json.get_double(work);
@@ -200,7 +203,7 @@ static embed_bool claim_date(const uint8_t *work, const char *claims, const char
 
 // RFC 7515 sec 5.2: the call checks the JWS Signature over the JWS Signing Input, with the algorithm of `alg`. RFC 7518
 // sec 3.2: the MAC is HMAC-SHA-256 of the signing input under the shared key. The compare takes constant time.
-void protocore_jwt_verify_mac(const uint8_t *work)
+void protocore_jwt_verify_mac(const embed_u8 *work)
 {
     (void)work;
     const char *jws = JwtV.token.jws;
@@ -232,28 +235,28 @@ void protocore_jwt_verify_mac(const uint8_t *work)
     }
 
     // One borrow for the MAC of this token and its text. The pool wipes it on release.
-    uint8_t *const borrow =
-        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(JWT_MAC_WORK, protocore_secure_owner());
-    if (borrow == NULL)
+    embed_u8 *const borrow =
+        (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(JWT_MAC_WORK, protocore_secure_owner());
+    if (borrow == EMBED_NULL)
     {
         return;
     }
     // Explicit cast gives the encoder characters, of the same size
     char *const computed = (char *)(borrow + IDEMIP_SHA256_STREAM_BYTES);
     sha256.hmac_begin(borrow, JwtV.key.secret, JwtV.key.secret_len);
-    sha256.take(borrow, (const uint8_t *)jws, parts.signing_len); // the octets of the text
+    sha256.take(borrow, (const embed_u8 *)jws, parts.signing_len); // the octets of the text
     // A 32-byte MAC always gives JWT_SIG_B64_LEN base64url characters.
     Base64V.url_encode_args.src = sha256.hmac_finish(borrow);
     Base64V.url_encode_args.src_len = IDEMIP_SHA256_LEN;
     Base64V.url_encode_args.dst = computed;
     Base64.url_encode(work);
-    JwtV.ok = span.eq((const uint8_t *)computed, (const uint8_t *)parts.signature,
+    JwtV.ok = span.eq((const embed_u8 *)computed, (const embed_u8 *)parts.signature,
                       JWT_SIG_B64_LEN); // the octets of the texts
     protocore_secure_guard()->buf_release(borrow, protocore_secure_owner());
 }
 
 // The same validation on the b64token inside the Authorization field value (RFC 6750 sec 2.1).
-void protocore_jwt_verify_bearer(const uint8_t *work)
+void protocore_jwt_verify_bearer(const embed_u8 *work)
 {
     const char *tok = bearer_token(JwtV.token.credentials);
     if (!tok)
@@ -271,7 +274,7 @@ void protocore_jwt_verify_bearer(const uint8_t *work)
 // sections give for the skew of a clock. A double has each second of the calendar with no error.
 //
 // With no wall clock, the call cannot check a claim that the token has. Thus it refuses that token.
-void protocore_jwt_time_claims_valid(const uint8_t *work)
+void protocore_jwt_time_claims_valid(const embed_u8 *work)
 {
     // Explicit casts widen a long, and a date in seconds keeps its value
     const double now = (double)JwtV.time.now;
@@ -282,7 +285,7 @@ void protocore_jwt_time_claims_valid(const uint8_t *work)
         return;
     }
     char *const claims = claims_open(work);
-    if (claims == NULL)
+    if (claims == EMBED_NULL)
     {
         return;
     }
@@ -301,7 +304,7 @@ void protocore_jwt_time_claims_valid(const uint8_t *work)
 }
 
 // The MAC first, then the time claims. A token must pass both.
-void protocore_jwt_verify_mac_at(const uint8_t *work)
+void protocore_jwt_verify_mac_at(const embed_u8 *work)
 {
     protocore_jwt_verify_mac(work);
     if (!JwtV.ok)
@@ -311,7 +314,7 @@ void protocore_jwt_verify_mac_at(const uint8_t *work)
     protocore_jwt_time_claims_valid(work);
 }
 
-void protocore_jwt_verify_bearer_at(const uint8_t *work)
+void protocore_jwt_verify_bearer_at(const embed_u8 *work)
 {
     protocore_jwt_verify_bearer(work);
     if (!JwtV.ok)
@@ -321,12 +324,12 @@ void protocore_jwt_verify_bearer_at(const uint8_t *work)
     protocore_jwt_time_claims_valid(work);
 }
 
-void protocore_jwt_claim_int(const uint8_t *work)
+void protocore_jwt_claim_int(const embed_u8 *work)
 {
     long v = 0;
     JwtV.ok = EMBED_FALSE;
     char *const claims = claims_open(work);
-    if (claims == NULL)
+    if (claims == EMBED_NULL)
     {
         return;
     }
@@ -341,7 +344,7 @@ void protocore_jwt_claim_int(const uint8_t *work)
 }
 
 // The claim's value copied out as text, with each escape of RFC 8259 sec 7 decoded.
-void protocore_jwt_claim_str(const uint8_t *work)
+void protocore_jwt_claim_str(const embed_u8 *work)
 {
     char *out = JwtV.claim.out;
     const embed_word out_cap = JwtV.claim.out_cap;
@@ -353,7 +356,7 @@ void protocore_jwt_claim_str(const uint8_t *work)
     out[0] = '\0';
 
     char *const claims = claims_open(work);
-    if (claims == NULL)
+    if (claims == EMBED_NULL)
     {
         return;
     }
@@ -365,7 +368,7 @@ void protocore_jwt_claim_str(const uint8_t *work)
 
 // RFC 6749 sec 3.3: a scope is a list of strings with a space between them, and case counts. RFC 8693 sec 4.2 gives the
 // `scope` claim the same syntax. The match is on a whole string. Thus a prefix of one never passes.
-void protocore_jwt_scope_allows(const uint8_t *work)
+void protocore_jwt_scope_allows(const embed_u8 *work)
 {
     (void)work;
     const char *claim = JwtV.scope.claim;

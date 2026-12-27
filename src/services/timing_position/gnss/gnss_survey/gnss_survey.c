@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -65,10 +65,10 @@ void protocore_gnss_ecef_to_geodetic(const GnssEcef *e, GnssGeodetic *g)
     g->height_m = p / arith_cos(lat) - n;
 }
 
-int64_t protocore_gnss_ecef_m_to_01mm(double metres)
+embed_i64 protocore_gnss_ecef_m_to_01mm(double metres)
 {
     double v = metres * 10000.0; // metres -> 0.1 mm
-    return (int64_t)(v >= 0.0 ? v + 0.5 : v - 0.5);
+    return (embed_i64)(v >= 0.0 ? v + 0.5 : v - 0.5);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -108,7 +108,7 @@ void protocore_gnss_survey_add_geodetic(GnssSurvey *s, const GnssGeodetic *g)
     protocore_gnss_survey_add_ecef(s, &e);
 }
 
-uint32_t protocore_gnss_survey_count(const GnssSurvey *s)
+embed_u32 protocore_gnss_survey_count(const GnssSurvey *s)
 {
     return s->count;
 }
@@ -144,7 +144,7 @@ double protocore_gnss_survey_accuracy_m(const GnssSurvey *s)
     return spread > 0.0 ? arith_root(spread) : 0.0;
 }
 
-embed_bool protocore_gnss_survey_complete(const GnssSurvey *s, uint32_t min_obs, double acc_limit_m)
+embed_bool protocore_gnss_survey_complete(const GnssSurvey *s, embed_u32 min_obs, double acc_limit_m)
 {
     return s->count >= min_obs && s->count >= 2 && protocore_gnss_survey_accuracy_m(s) <= acc_limit_m;
 }
@@ -165,8 +165,8 @@ static embed_bool dm_to_deg(const char *field, double max_deg, double *out)
     {
         return EMBED_FALSE;
     }
-    // Explicit casts drop the fraction. The test above bounds the value far below the range of int32_t.
-    const double deg = (double)(int32_t)(dm / 100.0);
+    // Explicit casts drop the fraction. The test above bounds the value far below the range of embed_i32.
+    const double deg = (double)(embed_i32)(dm / 100.0);
     const double minutes = dm - deg * 100.0;
     *out = deg + minutes / 60.0;
     return minutes < 60.0;
@@ -174,7 +174,7 @@ static embed_bool dm_to_deg(const char *field, double max_deg, double *out)
 
 // Give @p deg the sign of the hemisphere letter in field @p idx. A field with no letter of the two is an error, because
 // the sign is then not known.
-static embed_bool sign_of(const Nmea0183 *m, uint8_t idx, char plus, char minus, double *deg)
+static embed_bool sign_of(const Nmea0183 *m, embed_u8 idx, char plus, char minus, double *deg)
 {
     const char letter = m->field_len[idx] == 1u ? (char)(m->fields[idx][0] & ~0x20) : '\0'; // to the capital letter
     if (letter == minus)

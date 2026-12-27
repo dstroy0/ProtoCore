@@ -19,7 +19,7 @@
 
 #include <unity.h>
 
-static uint8_t spa_router_work[16]; // the borrow an entry takes; SpaRouter never reads it
+static embed_u8 spa_router_work[16]; // the borrow an entry takes; SpaRouter never reads it
 
 void setUp(void)
 {
@@ -58,7 +58,7 @@ void test_extension_lives_in_the_last_segment(void)
         SpaRouter.has_extension(spa_router_work);
         TEST_ASSERT_FALSE_MESSAGE(SpaRouterV.ok, HAS_NOT[i]);
     }
-    SpaRouterV.has_extension_args.path = NULL;
+    SpaRouterV.has_extension_args.path = EMBED_NULL;
     SpaRouter.has_extension(spa_router_work);
     TEST_ASSERT_FALSE(SpaRouterV.ok);
 }
@@ -76,7 +76,7 @@ void test_root_serves_the_shell(void)
     SpaRouterV.route_args.api_prefix = "/api/";
     SpaRouter.route(spa_router_work);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SPA_SERVE_SHELL, SpaRouterV.action);
-    SpaRouterV.route_args.path = NULL;
+    SpaRouterV.route_args.path = EMBED_NULL;
     SpaRouterV.route_args.api_prefix = "/api/";
     SpaRouter.route(spa_router_work);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SPA_SERVE_SHELL, SpaRouterV.action);
@@ -105,7 +105,7 @@ void test_api_prefix_passes_through(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SPA_SERVE_SHELL, SpaRouterV.action);
     // No prefix configured: nothing passes through.
     SpaRouterV.route_args.path = "/api/state";
-    SpaRouterV.route_args.api_prefix = NULL;
+    SpaRouterV.route_args.api_prefix = EMBED_NULL;
     SpaRouter.route(spa_router_work);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SPA_SERVE_SHELL, SpaRouterV.action);
     SpaRouterV.route_args.path = "/api/state";
@@ -144,10 +144,10 @@ void test_client_routes_get_the_shell_and_assets_get_the_file(void)
 // A stream begin with no stream to set up does nothing.
 void test_a_stream_begin_without_a_stream_does_nothing(void)
 {
-    SpaRouterV.ui_stream_begin_args.s = NULL;
-    SpaRouterV.ui_stream_begin_args.frags = NULL;
+    SpaRouterV.ui_stream_begin_args.s = EMBED_NULL;
+    SpaRouterV.ui_stream_begin_args.frags = EMBED_NULL;
     SpaRouterV.ui_stream_begin_args.count = 0u;
-    SpaRouterV.ui_stream_begin_args.ctx = NULL;
+    SpaRouterV.ui_stream_begin_args.ctx = EMBED_NULL;
     SpaRouter.ui_stream_begin(spa_router_work);
     TEST_ASSERT_NULL(SpaRouterV.ui_stream_begin_args.s);
 }
@@ -184,7 +184,7 @@ void test_route_ex_matches_plain_route_when_healthy(void)
     }
     // A null context degrades to the no-prefix plain route.
     SpaRouterV.route_ex_args.path = "/api/state";
-    SpaRouterV.route_ex_args.ctx = NULL;
+    SpaRouterV.route_ex_args.ctx = EMBED_NULL;
     SpaRouter.route_ex(spa_router_work);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SPA_SERVE_SHELL, SpaRouterV.action);
 }
@@ -236,10 +236,10 @@ static embed_bool flag_is_set(void *ctx)
 }
 
 static const protocore_ui_fragment PAGE[] = {
-    {"head", "<html><body>", NULL},
+    {"head", "<html><body>", EMBED_NULL},
     {"alarm", "<div id=alarm>TRIP</div>", always_false},
-    {"status", "<div id=status>RUN</div>", NULL},
-    {"tail", "</body></html>", NULL},
+    {"status", "<div id=status>RUN</div>", EMBED_NULL},
+    {"tail", "</body></html>", EMBED_NULL},
 };
 
 // Drain the whole stream through a @p cap-sized buffer into @p out; return the total length.
@@ -287,7 +287,7 @@ static embed_word drain(const protocore_ui_fragment *frags, embed_word count, vo
 void test_stream_output_is_chunk_size_independent(void)
 {
     char whole[512];
-    embed_word n = drain(PAGE, 4, NULL, 64, whole, sizeof(whole));
+    embed_word n = drain(PAGE, 4, EMBED_NULL, 64, whole, sizeof(whole));
     TEST_ASSERT_EQUAL_STRING("<html><body><div id=status>RUN</div></body></html>", whole);
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg,
                                       .src = ("<html><body><div id=status>RUN</div></body></html>"),
@@ -297,7 +297,7 @@ void test_stream_output_is_chunk_size_independent(void)
     for (embed_word cap = 1; cap <= 64; cap++)
     {
         char got[512];
-        embed_word m = drain(PAGE, 4, NULL, cap, got, sizeof(got));
+        embed_word m = drain(PAGE, 4, EMBED_NULL, cap, got, sizeof(got));
         TEST_ASSERT_EQUAL_UINT(n, m);
         TEST_ASSERT_EQUAL_STRING(whole, got);
     }
@@ -309,7 +309,7 @@ void test_predicates_run_as_the_stream_reaches_them(void)
 {
     static int flag;
     static const protocore_ui_fragment FRAGS[] = {
-        {"a", "AAAA", NULL},
+        {"a", "AAAA", EMBED_NULL},
         {"b", "BBBB", flag_is_set},
     };
 
@@ -355,7 +355,7 @@ void test_empty_and_all_skipped_streams_finish_immediately(void)
     SpaRouterV.ui_stream_begin_args.s = &s;
     SpaRouterV.ui_stream_begin_args.frags = PAGE;
     SpaRouterV.ui_stream_begin_args.count = 0;
-    SpaRouterV.ui_stream_begin_args.ctx = NULL;
+    SpaRouterV.ui_stream_begin_args.ctx = EMBED_NULL;
     SpaRouter.ui_stream_begin(spa_router_work);
     SpaRouterV.ui_stream_done_args.s = &s;
     SpaRouter.ui_stream_done(spa_router_work);
@@ -367,9 +367,9 @@ void test_empty_and_all_skipped_streams_finish_immediately(void)
     TEST_ASSERT_EQUAL_UINT(0u, SpaRouterV.n);
 
     SpaRouterV.ui_stream_begin_args.s = &s;
-    SpaRouterV.ui_stream_begin_args.frags = NULL;
+    SpaRouterV.ui_stream_begin_args.frags = EMBED_NULL;
     SpaRouterV.ui_stream_begin_args.count = 4;
-    SpaRouterV.ui_stream_begin_args.ctx = NULL;
+    SpaRouterV.ui_stream_begin_args.ctx = EMBED_NULL;
     SpaRouter.ui_stream_begin(spa_router_work);
     SpaRouterV.ui_stream_done_args.s = &s;
     SpaRouter.ui_stream_done(spa_router_work);
@@ -382,7 +382,7 @@ void test_empty_and_all_skipped_streams_finish_immediately(void)
     SpaRouterV.ui_stream_begin_args.s = &s;
     SpaRouterV.ui_stream_begin_args.frags = NONE;
     SpaRouterV.ui_stream_begin_args.count = 2;
-    SpaRouterV.ui_stream_begin_args.ctx = NULL;
+    SpaRouterV.ui_stream_begin_args.ctx = EMBED_NULL;
     SpaRouter.ui_stream_begin(spa_router_work);
     SpaRouterV.ui_stream_done_args.s = &s;
     SpaRouter.ui_stream_done(spa_router_work);
@@ -402,11 +402,11 @@ void test_empty_and_all_skipped_streams_finish_immediately(void)
 void test_null_fragment_body_is_skipped(void)
 {
     static const protocore_ui_fragment FRAGS[] = {
-        {"a", NULL, NULL},
-        {"b", "BBBB", NULL},
+        {"a", EMBED_NULL, EMBED_NULL},
+        {"b", "BBBB", EMBED_NULL},
     };
     char got[32];
-    TEST_ASSERT_EQUAL_UINT(4u, drain(FRAGS, 2, NULL, 32, got, sizeof(got)));
+    TEST_ASSERT_EQUAL_UINT(4u, drain(FRAGS, 2, EMBED_NULL, 32, got, sizeof(got)));
     TEST_ASSERT_EQUAL_STRING("BBBB", got);
 }
 
@@ -419,10 +419,10 @@ void test_stream_refuses_bad_arguments(void)
     SpaRouterV.ui_stream_begin_args.s = &s;
     SpaRouterV.ui_stream_begin_args.frags = PAGE;
     SpaRouterV.ui_stream_begin_args.count = 4;
-    SpaRouterV.ui_stream_begin_args.ctx = NULL;
+    SpaRouterV.ui_stream_begin_args.ctx = EMBED_NULL;
     SpaRouter.ui_stream_begin(spa_router_work);
     SpaRouterV.ui_stream_next_args.s = &s;
-    SpaRouterV.ui_stream_next_args.out = NULL;
+    SpaRouterV.ui_stream_next_args.out = EMBED_NULL;
     SpaRouterV.ui_stream_next_args.cap = sizeof(buf);
     SpaRouter.ui_stream_next(spa_router_work);
     TEST_ASSERT_EQUAL_UINT(0u, SpaRouterV.n);
@@ -432,12 +432,12 @@ void test_stream_refuses_bad_arguments(void)
     SpaRouter.ui_stream_next(spa_router_work);
     TEST_ASSERT_EQUAL_UINT(0u, SpaRouterV.n);
     TEST_ASSERT_EQUAL_CHAR('x', buf[0]);
-    SpaRouterV.ui_stream_next_args.s = NULL;
+    SpaRouterV.ui_stream_next_args.s = EMBED_NULL;
     SpaRouterV.ui_stream_next_args.out = buf;
     SpaRouterV.ui_stream_next_args.cap = sizeof(buf);
     SpaRouter.ui_stream_next(spa_router_work);
     TEST_ASSERT_EQUAL_UINT(0u, SpaRouterV.n);
-    SpaRouterV.ui_stream_done_args.s = NULL;
+    SpaRouterV.ui_stream_done_args.s = EMBED_NULL;
     SpaRouter.ui_stream_done(spa_router_work);
     TEST_ASSERT_TRUE(SpaRouterV.ok);
 }

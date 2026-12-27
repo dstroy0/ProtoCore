@@ -18,7 +18,7 @@
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_quic_tp_defaults(const uint8_t *work, QuicTransportParams *tp)
+void protocore_quic_tp_defaults(const embed_u8 *work, QuicTransportParams *tp)
 {
     (void)work;
 
@@ -33,14 +33,14 @@ void protocore_quic_tp_defaults(const uint8_t *work, QuicTransportParams *tp)
 // and each append after it does nothing.
 typedef struct
 {
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
     embed_word n;
     embed_bool ok;
 } TpWriter;
 
 // Append the varint @p value.
-static void put_varint(const uint8_t *work, TpWriter *w, uint64_t value)
+static void put_varint(const embed_u8 *work, TpWriter *w, embed_u64 value)
 {
     const embed_word n = w->ok ? QuicVarint.encode(work, w->out + w->n, w->cap - w->n, value) : 0u;
     w->ok = n != 0u;
@@ -48,7 +48,7 @@ static void put_varint(const uint8_t *work, TpWriter *w, uint64_t value)
 }
 
 // Append one parameter: ID (varint) || Length (varint) || the octets of the value.
-static void put_param(const uint8_t *work, TpWriter *w, uint64_t id, const uint8_t *val, embed_word val_len)
+static void put_param(const embed_u8 *work, TpWriter *w, embed_u64 id, const embed_u8 *val, embed_word val_len)
 {
     put_varint(work, w, id);
     put_varint(work, w, val_len);
@@ -62,14 +62,14 @@ static void put_param(const uint8_t *work, TpWriter *w, uint64_t id, const uint8
 }
 
 // Append a parameter whose value is a varint. A value past 62 bits has no varint, and it clears ok.
-static void put_varint_param(const uint8_t *work, TpWriter *w, uint64_t id, uint64_t value)
+static void put_varint_param(const embed_u8 *work, TpWriter *w, embed_u64 id, embed_u64 value)
 {
     put_varint(work, w, id);
     put_varint(work, w, QuicVarint.len(work, value));
     put_varint(work, w, value);
 }
 
-embed_word protocore_quic_tp_encode(const uint8_t *work, const QuicTransportParams *tp, uint8_t *out, embed_word cap)
+embed_word protocore_quic_tp_encode(const embed_u8 *work, const QuicTransportParams *tp, embed_u8 *out, embed_word cap)
 {
     TpWriter w = {out, cap, 0u, EMBED_TRUE};
     if (tp->has_original_dcid)
@@ -95,13 +95,13 @@ embed_word protocore_quic_tp_encode(const uint8_t *work, const QuicTransportPara
     put_varint_param(work, &w, QUIC_TP_ACTIVE_CID_LIMIT, tp->active_connection_id_limit);
     if (tp->disable_active_migration)
     {
-        put_param(work, &w, QUIC_TP_DISABLE_ACTIVE_MIGRATION, NULL, 0u);
+        put_param(work, &w, QUIC_TP_DISABLE_ACTIVE_MIGRATION, EMBED_NULL, 0u);
     }
     return w.ok ? w.n : 0u;
 }
 
 // Decode the varint that IS the whole value of a varint-valued parameter (must consume exactly len).
-static embed_bool value_varint(const uint8_t *work, const uint8_t *val, embed_word len, uint64_t *out)
+static embed_bool value_varint(const embed_u8 *work, const embed_u8 *val, embed_word len, embed_u64 *out)
 {
     embed_word consumed = 0;
     embed_bool quic_varint_ok = QuicVarint.decode(work, val, len, out, &consumed);
@@ -113,21 +113,21 @@ static embed_bool value_varint(const uint8_t *work, const uint8_t *val, embed_wo
 }
 
 // Copy a connection-ID value (<= QUIC_MAX_CID_LEN) into a fixed field.
-static embed_bool copy_cid(const uint8_t *val, embed_word len, uint8_t *dst, uint8_t *dst_len, embed_bool *has)
+static embed_bool copy_cid(const embed_u8 *val, embed_word len, embed_u8 *dst, embed_u8 *dst_len, embed_bool *has)
 {
     if (len > QUIC_MAX_CID_LEN)
     {
         return EMBED_FALSE;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst, .src = val, .bytes = len);
-    *dst_len = (uint8_t)len;
+    *dst_len = (embed_u8)len;
     *has = EMBED_TRUE;
     return EMBED_TRUE;
 }
 
 // Apply a connection-ID transport parameter. *handled is set true if id names a CID param (whether or
 // not the copy succeeded). False leaves it for another category. Returns false only on a bad value.
-static embed_bool quic_tp_apply_cid(uint64_t id, const uint8_t *val, embed_word vlen, QuicTransportParams *tp,
+static embed_bool quic_tp_apply_cid(embed_u64 id, const embed_u8 *val, embed_word vlen, QuicTransportParams *tp,
                                     embed_bool *handled)
 {
     *handled = EMBED_TRUE;
@@ -146,7 +146,7 @@ static embed_bool quic_tp_apply_cid(uint64_t id, const uint8_t *val, embed_word 
 }
 
 // Apply a varint-valued transport parameter with its RFC 9000 range checks. *handled is set as above.
-static embed_bool quic_tp_apply_varint(const uint8_t *work, uint64_t id, const uint8_t *val, embed_word vlen,
+static embed_bool quic_tp_apply_varint(const embed_u8 *work, embed_u64 id, const embed_u8 *val, embed_word vlen,
                                        QuicTransportParams *tp, embed_bool *handled)
 {
     *handled = EMBED_TRUE;
@@ -185,7 +185,7 @@ static embed_bool quic_tp_apply_varint(const uint8_t *work, uint64_t id, const u
 
 // Dispatch one parsed transport parameter to tp; false on a malformed / out-of-range value. Unknown
 // (GREASE) IDs are silently ignored, matching RFC 9000 §7.4.1.
-static embed_bool quic_tp_apply(const uint8_t *work, uint64_t id, const uint8_t *val, embed_word vlen,
+static embed_bool quic_tp_apply(const embed_u8 *work, embed_u64 id, const embed_u8 *val, embed_word vlen,
                                 QuicTransportParams *tp)
 {
     embed_bool handled = EMBED_FALSE;
@@ -216,17 +216,17 @@ static embed_bool quic_tp_apply(const uint8_t *work, uint64_t id, const uint8_t 
     return EMBED_TRUE; // unknown / GREASE: skip
 }
 
-embed_bool protocore_quic_tp_parse(const uint8_t *work, const uint8_t *buf, embed_word len, QuicTransportParams *tp)
+embed_bool protocore_quic_tp_parse(const embed_u8 *work, const embed_u8 *buf, embed_word len, QuicTransportParams *tp)
 {
     embed_bool ok = EMBED_FALSE;
     QuicTp.defaults(work, tp);
-    uint32_t seen = 0; // dup-guard bitmask over the known IDs (all < 32)
+    embed_u32 seen = 0; // dup-guard bitmask over the known IDs (all < 32)
 
     embed_word off = 0;
     while (off < len)
     {
-        uint64_t id = 0;
-        uint64_t vlen = 0;
+        embed_u64 id = 0;
+        embed_u64 vlen = 0;
         embed_word c = 0;
         embed_bool quic_varint_ok = QuicVarint.decode(work, buf + off, len - off, &id, &c);
         if (!quic_varint_ok)
@@ -244,12 +244,12 @@ embed_bool protocore_quic_tp_parse(const uint8_t *work, const uint8_t *buf, embe
         {
             return EMBED_FALSE;
         }
-        const uint8_t *val = buf + off;
+        const embed_u8 *val = buf + off;
         off += vlen;
 
         if (id < 32)
         {
-            uint32_t bit = 1u << id;
+            embed_u32 bit = 1u << id;
             if (seen & bit)
             {
                 ok = EMBED_FALSE; // a known parameter must not appear twice

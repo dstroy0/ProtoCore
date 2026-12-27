@@ -31,7 +31,7 @@ static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 // The chip select of the TPM.
-static const uint8_t TPM_CS_PIN = 5;
+static const embed_u8 TPM_CS_PIN = 5;
 
 void setup()
 {
@@ -60,7 +60,7 @@ void setup()
         return;
     }
     Serial.printf("TPM: DID_VID 0x%08lx, ML-DSA-65 key ready\n", (unsigned long)tpm_signer_vendor());
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin_http() failed (error %d)\n", result);

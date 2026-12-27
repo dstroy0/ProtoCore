@@ -38,34 +38,34 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed Modbus Plus frame (payload points into the input). */
 typedef struct
 {
-    uint8_t address;
-    uint8_t control;
-    const uint8_t *payload;
+    embed_u8 address;
+    embed_u8 control;
+    const embed_u8 *payload;
     embed_word payload_len;
 } MbPlusFrame;
 
 /** @brief What crc takes: bytes, len. */
 typedef struct
 {
-    const uint8_t *bytes;
+    const embed_u8 *bytes;
     embed_word len;
 } MbplusCrcArgs;
 
 /** @brief What build takes: address, control, payload, payload_len, ... */
 typedef struct
 {
-    uint8_t address;        ///< the destination station (1..64)
-    uint8_t control;        ///< MBPLUS_CTRL_DATA / MBPLUS_CTRL_TOKEN
-    const uint8_t *payload; ///< the routing path + Modbus PDU (may be null if payload_len == 0)
-    embed_word payload_len; ///< its length
-    uint8_t *out;
+    embed_u8 address;        ///< the destination station (1..64)
+    embed_u8 control;        ///< MBPLUS_CTRL_DATA / MBPLUS_CTRL_TOKEN
+    const embed_u8 *payload; ///< the routing path + Modbus PDU (may be null if payload_len == 0)
+    embed_word payload_len;  ///< its length
+    embed_u8 *out;
     embed_word cap;
 } MbplusBuildArgs;
 
 /** @brief What parse takes: frame, len, out. */
 typedef struct
 {
-    const uint8_t *frame;
+    const embed_u8 *frame;
     embed_word len;
     MbPlusFrame *out;
 } MbplusParseArgs;
@@ -73,8 +73,8 @@ typedef struct
 /** @brief What next_token takes: current, max_station. */
 typedef struct
 {
-    uint8_t current;     ///< this station's address (1..max_station)
-    uint8_t max_station; ///< the highest active station on the segment
+    embed_u8 current;     ///< this station's address (1..max_station)
+    embed_u8 max_station; ///< the highest active station on the segment
 } MbplusNextTokenArgs;
 
 /**
@@ -123,7 +123,7 @@ typedef struct
     MbplusParseArgs parse_args;
     MbplusNextTokenArgs next_token_args;
     embed_bool ok;
-    uint16_t value;
+    embed_u16 value;
     embed_word n;
 } MbplusVars;
 
@@ -133,18 +133,18 @@ extern MbplusVars MbplusV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const crc)(const uint8_t *work);
-    void (*const build)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
-    void (*const next_token)(const uint8_t *work);
+    void (*const crc)(const embed_u8 *work);
+    void (*const build)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
+    void (*const next_token)(const embed_u8 *work);
 } MbplusNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in MbplusV, or a region of the borrow at a fixed offset.
-void protocore_mbplus_crc(const uint8_t *work);
-void protocore_mbplus_build(const uint8_t *work);
-void protocore_mbplus_parse(const uint8_t *work);
-void protocore_mbplus_next_token(const uint8_t *work);
+void protocore_mbplus_crc(const embed_u8 *work);
+void protocore_mbplus_build(const embed_u8 *work);
+void protocore_mbplus_parse(const embed_u8 *work);
+void protocore_mbplus_next_token(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Mbplus.crc(work)` resolves to a named function and

@@ -28,25 +28,25 @@
 static char g_host[80];
 static char g_path[160];
 static char g_req[768];
-static uint8_t g_msg[512];
+static embed_u8 g_msg[512];
 
 // The borrow the entries take. The module keeps its state behind PROTOCORE_HAS_NET_STACK. Without that state it has
-// no span. A short pool also gives NULL, and every entry refuses it.
-static uint8_t *http_client_work(void)
+// no span. A short pool also gives EMBED_NULL, and every entry refuses it.
+static embed_u8 *http_client_work(void)
 {
 #if PROTOCORE_HAS_NET_STACK
     return protocore_http_client_span();
 #else
-    return NULL;
+    return EMBED_NULL;
 #endif
 }
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_host), .val = (uint8_t)(0), .bytes = (sizeof(g_host)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_path), .val = (uint8_t)(0), .bytes = (sizeof(g_path)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_req), .val = (uint8_t)(0), .bytes = (sizeof(g_req)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_msg), .val = (uint8_t)(0), .bytes = (sizeof(g_msg)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_host), .val = (embed_u8)(0), .bytes = (sizeof(g_host)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_path), .val = (embed_u8)(0), .bytes = (sizeof(g_path)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_req), .val = (embed_u8)(0), .bytes = (sizeof(g_req)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_msg), .val = (embed_u8)(0), .bytes = (sizeof(g_msg)));
     HttpClientV.target.host = g_host;
     HttpClientV.target.host_cap = sizeof(g_host);
     HttpClientV.target.path = g_path;
@@ -148,13 +148,13 @@ void test_target_uri_refusals(void)
     HttpClientV.target.path_cap = sizeof(g_path);
 
     // and a call with nowhere to write the parts
-    HttpClientV.target.host = NULL;
+    HttpClientV.target.host = EMBED_NULL;
     TEST_ASSERT_FALSE(split("http://example.com/x"));
     HttpClientV.target.host = g_host;
-    HttpClientV.target.path = NULL;
+    HttpClientV.target.path = EMBED_NULL;
     TEST_ASSERT_FALSE(split("http://example.com/x"));
     HttpClientV.target.path = g_path;
-    TEST_ASSERT_FALSE(split(NULL));
+    TEST_ASSERT_FALSE(split(EMBED_NULL));
 }
 
 // RFC 9112 sec 3: "method SP request-target SP HTTP-version", then the field lines, then the
@@ -163,7 +163,7 @@ void test_get_request_message(void)
 {
     TEST_ASSERT_TRUE(split("http://example.com/path?q=1"));
     HttpClientV.request.method = "GET";
-    HttpClientV.request.body = NULL;
+    HttpClientV.request.body = EMBED_NULL;
     HttpClientV.request.body_len = 0;
     HttpClientV.request.out = g_req;
     HttpClientV.request.cap = sizeof(g_req);
@@ -187,7 +187,7 @@ void test_get_request_message(void)
 void test_host_field_carries_only_a_non_default_port(void)
 {
     HttpClientV.request.method = "GET";
-    HttpClientV.request.body = NULL;
+    HttpClientV.request.body = EMBED_NULL;
     HttpClientV.request.body_len = 0;
     HttpClientV.request.out = g_req;
     HttpClientV.request.cap = sizeof(g_req);
@@ -222,7 +222,7 @@ void test_host_field_carries_only_a_non_default_port(void)
 // content follows the empty line.
 void test_post_request_message(void)
 {
-    static const uint8_t BODY[] = "hello";
+    static const embed_u8 BODY[] = "hello";
     TEST_ASSERT_TRUE(split("http://example.com/submit"));
     HttpClientV.request.method = "POST";
     HttpClientV.request.content_type = "text/plain";
@@ -247,10 +247,10 @@ void test_post_request_message(void)
 // With content but no stated media type, RFC 9110 sec 8.3's fallback: application/octet-stream.
 void test_post_defaults_the_content_type(void)
 {
-    static const uint8_t BODY[] = {0x01, 0x02, 0x03};
+    static const embed_u8 BODY[] = {0x01, 0x02, 0x03};
     TEST_ASSERT_TRUE(split("http://example.com/raw"));
     HttpClientV.request.method = "POST";
-    HttpClientV.request.content_type = NULL;
+    HttpClientV.request.content_type = EMBED_NULL;
     HttpClientV.request.body = BODY;
     HttpClientV.request.body_len = sizeof(BODY);
     HttpClientV.request.out = g_req;
@@ -270,10 +270,10 @@ void test_post_defaults_the_content_type(void)
 // A buffer that cannot hold the whole message reports 0: half a request-line is a different request.
 void test_build_refuses_a_short_buffer(void)
 {
-    static const uint8_t BODY[] = "hello";
+    static const embed_u8 BODY[] = "hello";
     TEST_ASSERT_TRUE(split("http://example.com/path"));
     HttpClientV.request.method = "GET";
-    HttpClientV.request.body = NULL;
+    HttpClientV.request.body = EMBED_NULL;
     HttpClientV.request.body_len = 0;
     HttpClientV.request.out = g_req;
     HttpClientV.request.cap = sizeof(g_req);
@@ -299,12 +299,12 @@ void test_build_refuses_a_short_buffer(void)
     HttpClient.build_request(http_client_work());
     TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.n);
 
-    HttpClientV.request.out = NULL;
+    HttpClientV.request.out = EMBED_NULL;
     HttpClientV.request.cap = sizeof(g_req);
     HttpClient.build_request(http_client_work());
     TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.n);
     HttpClientV.request.out = g_req;
-    HttpClientV.request.method = NULL;
+    HttpClientV.request.method = EMBED_NULL;
     HttpClient.build_request(http_client_work());
     TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.n);
 }
@@ -368,7 +368,7 @@ void test_a_101_a_204_and_a_304_have_no_body(void)
         "HTTP/1.1 204 No Content\r\nContent-Length: 2\r\n\r\nxx",
         "HTTP/1.1 304 Not Modified\r\nContent-Length: 2\r\n\r\nxx",
     };
-    static const int32_t STATUSES[] = {101, 204, 304};
+    static const embed_i32 STATUSES[] = {101, 204, 304};
     for (embed_word row = 0u; row < sizeof(STATUSES) / sizeof(STATUSES[0]); row++)
     {
         parse(RESPONSES[row]);
@@ -392,14 +392,14 @@ void test_malformed_responses_are_refused(void)
     for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         parse(BAD[i]);
-        TEST_ASSERT_EQUAL_INT32_MESSAGE((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status, BAD[i]);
+        TEST_ASSERT_EQUAL_INT32_MESSAGE((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status, BAD[i]);
         TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.body_len);
     }
 
-    HttpClientV.message.buf = NULL;
+    HttpClientV.message.buf = EMBED_NULL;
     HttpClientV.message.len = 64;
     HttpClient.parse_response(http_client_work());
-    TEST_ASSERT_EQUAL_INT32((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
 }
 
 // RFC 9112 sec 6.3, all four items that can decide a response body's length, over one parser.
@@ -477,7 +477,7 @@ void test_chunked_framing_follows_rfc9112_sec_7_1(void)
     for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         parse(BAD[i]);
-        TEST_ASSERT_EQUAL_INT32_MESSAGE((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status, BAD[i]);
+        TEST_ASSERT_EQUAL_INT32_MESSAGE((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status, BAD[i]);
         TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.body_len);
     }
 
@@ -513,7 +513,7 @@ void test_content_length_must_be_digits(void)
     for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         parse(BAD[i]);
-        TEST_ASSERT_EQUAL_INT32_MESSAGE((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status, BAD[i]);
+        TEST_ASSERT_EQUAL_INT32_MESSAGE((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status, BAD[i]);
         TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.body_len);
     }
 
@@ -590,7 +590,7 @@ void test_target_uri_query_and_fragment(void)
 void test_build_refuses_each_missing_operand(void)
 {
     static char long_host[300];
-    static const uint8_t BODY[] = "hello";
+    static const embed_u8 BODY[] = "hello";
     TEST_ASSERT_TRUE(split("http://example.com/path"));
     HttpClientV.request =
         (HttpRequestArgs){.method = "GET", .body = BODY, .body_len = 0u, .out = g_req, .cap = sizeof(g_req)};
@@ -601,16 +601,16 @@ void test_build_refuses_each_missing_operand(void)
     HttpClient.build_request(http_client_work());
     TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.n);
     HttpClientV.request.cap = sizeof(g_req);
-    HttpClientV.target.path = NULL;
+    HttpClientV.target.path = EMBED_NULL;
     HttpClient.build_request(http_client_work());
     TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.n);
     HttpClientV.target.path = g_path;
-    HttpClientV.target.host = NULL;
+    HttpClientV.target.host = EMBED_NULL;
     HttpClient.build_request(http_client_work());
     TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.n);
 
     // A host that does not fit its field is no request. An empty Host field names no host.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_host, .val = (uint8_t)'h', .bytes = sizeof(long_host) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_host, .val = (embed_u8)'h', .bytes = sizeof(long_host) - 1u);
     HttpClientV.target.host = long_host;
     HttpClient.build_request(http_client_work());
     TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.n);
@@ -635,7 +635,7 @@ void test_each_malformed_status_line_is_refused(void)
     for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         parse(BAD[i]);
-        TEST_ASSERT_EQUAL_INT32_MESSAGE((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status, BAD[i]);
+        TEST_ASSERT_EQUAL_INT32_MESSAGE((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status, BAD[i]);
     }
 }
 
@@ -676,10 +676,10 @@ void test_each_end_of_a_chunk(void)
     parse(CHUNKED_HEAD "5\r\nhello\r"); // it ends inside the CRLF
     assert_body("hello");
     parse(CHUNKED_HEAD "5\r\nhelloX");
-    TEST_ASSERT_EQUAL_INT32((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
     parse(CHUNKED_HEAD "5\r\nhello\rX");
-    TEST_ASSERT_EQUAL_INT32((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
     parse(CHUNKED_HEAD ";x\r\nhello\r\n");
-    TEST_ASSERT_EQUAL_INT32((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
 #undef CHUNKED_HEAD
 }

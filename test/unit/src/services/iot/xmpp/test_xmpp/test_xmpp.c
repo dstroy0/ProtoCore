@@ -17,7 +17,7 @@
 
 #include <unity.h>
 
-static uint8_t xmpp_work[16]; // the borrow an entry takes; Xmpp never reads it
+static embed_u8 xmpp_work[16]; // the borrow an entry takes; Xmpp never reads it
 
 void setUp(void)
 {
@@ -33,16 +33,16 @@ static void reset(void)
 {
     XmppV.out.buf = g_buf;
     XmppV.out.cap = sizeof(g_buf);
-    XmppV.text.in = NULL;
+    XmppV.text.in = EMBED_NULL;
     XmppV.text.len = 0;
-    XmppV.stream.from = NULL;
-    XmppV.stream.to = NULL;
-    XmppV.common.to = NULL;
-    XmppV.common.from = NULL;
-    XmppV.common.type = NULL;
-    XmppV.common.id = NULL;
-    XmppV.child.body = NULL;
-    XmppV.child.extension = NULL;
+    XmppV.stream.from = EMBED_NULL;
+    XmppV.stream.to = EMBED_NULL;
+    XmppV.common.to = EMBED_NULL;
+    XmppV.common.from = EMBED_NULL;
+    XmppV.common.type = EMBED_NULL;
+    XmppV.common.id = EMBED_NULL;
+    XmppV.child.body = EMBED_NULL;
+    XmppV.child.extension = EMBED_NULL;
 }
 
 static void read_stanza(const char *xml, const char *attr)
@@ -220,16 +220,16 @@ void test_iq_stanza(void)
 // Name is the stanza's kind.
 void test_stanza_name(void)
 {
-    read_stanza("<message to='romeo@example.net' type='chat'><body>hi</body></message>", NULL);
+    read_stanza("<message to='romeo@example.net' type='chat'><body>hi</body></message>", EMBED_NULL);
     Xmpp.stanza_name(xmpp_work);
     TEST_ASSERT_TRUE(XmppV.ok);
     TEST_ASSERT_EQUAL_STRING("message", g_buf);
 
-    read_stanza("<presence/>", NULL);
+    read_stanza("<presence/>", EMBED_NULL);
     Xmpp.stanza_name(xmpp_work);
     TEST_ASSERT_EQUAL_STRING("presence", g_buf);
 
-    read_stanza("<iq type='result' id='1'/>", NULL);
+    read_stanza("<iq type='result' id='1'/>", EMBED_NULL);
     Xmpp.stanza_name(xmpp_work);
     TEST_ASSERT_EQUAL_STRING("iq", g_buf);
 }
@@ -238,17 +238,17 @@ void test_stanza_name(void)
 // (sec 3.1). None of them is a start-tag. Thus the read walks past them to the first one that is.
 void test_stanza_name_skips_non_start_tags(void)
 {
-    read_stanza("<?xml version='1.0'?><stream:stream xmlns='jabber:client'>", NULL);
+    read_stanza("<?xml version='1.0'?><stream:stream xmlns='jabber:client'>", EMBED_NULL);
     Xmpp.stanza_name(xmpp_work);
     TEST_ASSERT_TRUE(XmppV.ok);
     TEST_ASSERT_EQUAL_STRING("stream:stream", g_buf);
 
-    read_stanza("<!-- a comment --><iq type='get' id='1'/>", NULL);
+    read_stanza("<!-- a comment --><iq type='get' id='1'/>", EMBED_NULL);
     Xmpp.stanza_name(xmpp_work);
     TEST_ASSERT_EQUAL_STRING("iq", g_buf);
 
     // Nothing but an end-tag: there is no start-tag to name.
-    read_stanza("</message>", NULL);
+    read_stanza("</message>", EMBED_NULL);
     Xmpp.stanza_name(xmpp_work);
     TEST_ASSERT_FALSE(XmppV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, XmppV.n);
@@ -317,11 +317,11 @@ void test_attribute_read_refusals(void)
     Xmpp.attr(xmpp_work);
     TEST_ASSERT_FALSE(XmppV.ok);
 
-    read_stanza(NULL, "to");
+    read_stanza(EMBED_NULL, "to");
     Xmpp.attr(xmpp_work);
     TEST_ASSERT_FALSE(XmppV.ok);
 
-    read_stanza("<message to='a'>", NULL);
+    read_stanza("<message to='a'>", EMBED_NULL);
     Xmpp.attr(xmpp_work);
     TEST_ASSERT_FALSE(XmppV.ok);
 }
@@ -340,7 +340,7 @@ void test_build_refuses_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(0u, XmppV.n);
 
     reset();
-    XmppV.out.buf = NULL;
+    XmppV.out.buf = EMBED_NULL;
     XmppV.out.cap = 0;
     Xmpp.presence(xmpp_work);
     TEST_ASSERT_FALSE(XmppV.ok);
@@ -351,7 +351,7 @@ void test_build_refuses_a_short_buffer(void)
 void test_escape_refuses_a_null_source(void)
 {
     reset();
-    XmppV.text.in = NULL;
+    XmppV.text.in = EMBED_NULL;
     XmppV.text.len = 4;
     Xmpp.escape(xmpp_work);
     TEST_ASSERT_FALSE(XmppV.ok);
@@ -371,7 +371,7 @@ void test_build_then_read_round_trip(void)
     static char stanza[256];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (stanza), .src = (g_buf), .bytes = (XmppV.n + 1));
 
-    read_stanza(stanza, NULL);
+    read_stanza(stanza, EMBED_NULL);
     Xmpp.stanza_name(xmpp_work);
     TEST_ASSERT_EQUAL_STRING("message", g_buf);
 

@@ -39,12 +39,12 @@
 
 #define RING_USABLE (RX_BUF_SIZE - 1) // one position stays free, to tell full from empty
 
-static uint8_t g_payload[RX_BUF_SIZE * 2];
+static embed_u8 g_payload[RX_BUF_SIZE * 2];
 
 // Move the virtual clock, and take the stamp that a dispatch pass takes. Clock.ms holds the last
 // reading. service_once() refreshes it one time on each pass, before Session.tick gets to this
 // module. A case that drives the module directly does the work of that pass.
-static void advance_to(uint32_t ms)
+static void advance_to(embed_u32 ms)
 {
     set_millis(ms);
     Clock.millis(Clock.internal);
@@ -66,7 +66,7 @@ void setUp(void)
     TcpListener.add(protocore_tcp_listener_span());
     for (embed_word i = 0; i < sizeof(g_payload); i++)
     {
-        g_payload[i] = (uint8_t)(i & 0xFF);
+        g_payload[i] = (embed_u8)(i & 0xFF);
     }
 }
 
@@ -88,7 +88,7 @@ static int drain_events(TcpEvt *out, int cap)
 }
 
 // How the connection on entry @p slot ended, or 0.
-static uint8_t end_of(uint8_t slot)
+static embed_u8 end_of(embed_u8 slot)
 {
     ConnPoolV.slot = slot;
     ConnPoolV.life.worker_id = 0;
@@ -98,7 +98,7 @@ static uint8_t end_of(uint8_t slot)
 
 // The connection on entry @p slot ended with @p end. The worker takes the end, as the session layer does. The entry
 // goes free here, and not before. The listener queue holds no end.
-static void take_the_end(uint8_t slot, EvtType end)
+static void take_the_end(embed_u8 slot, EvtType end)
 {
     TcpEvt evt;
     while (drain_events(&evt, 1) == 1)
@@ -115,10 +115,10 @@ static void take_the_end(uint8_t slot, EvtType end)
 // Put entry @p slot in the state that an accept leaves, with a real accept: a connection from the peer comes to the
 // listener on port 80. The accept takes the lowest free entry. Thus each free entry below @p slot stays taken until
 // the accept ran. The accept posts EVT_CONNECT, and the drain takes it. Returns the connection of the peer.
-static int arm_slot(uint8_t slot)
+static int arm_slot(embed_u8 slot)
 {
     embed_bool held[MAX_CONNS] = {0};
-    for (uint8_t i = 0; i < slot; i++)
+    for (embed_u8 i = 0; i < slot; i++)
     {
         held[i] =
             EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[i].state) == CONN_FREE;
@@ -130,7 +130,7 @@ static int arm_slot(uint8_t slot)
         }
     }
     const int conn = host_peer_connect(80u);
-    for (uint8_t i = 0; i < slot; i++)
+    for (embed_u8 i = 0; i < slot; i++)
     {
         if (held[i])
         {
@@ -155,10 +155,10 @@ static void send_from_peer(int conn, embed_word off, embed_word len)
 // One segment of @p len octets of g_payload from @p off, given to the receive callback of entry @p slot directly. A
 // case takes this path for a segment that the wire does not carry. The window of the stack is the free room of the
 // ring. Thus a peer never sends more than the ring takes.
-static protocore_net_err deliver(uint8_t slot, embed_word off, uint16_t len)
+static protocore_net_err deliver(embed_u8 slot, embed_word off, embed_u16 len)
 {
     protocore_pbuf p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
     p.payload = &g_payload[off];
     p.len = len;
     p.tot_len = len;
@@ -167,7 +167,7 @@ static protocore_net_err deliver(uint8_t slot, embed_word off, uint16_t len)
 
 // Leave @p len octets of the stack unacknowledged on entry @p slot: the peer holds its ACKs back, and the entry sends
 // the octets. A close of the entry then dwells until the peer acknowledges them.
-static void send_unacked(int conn, uint8_t slot, uint16_t len)
+static void send_unacked(int conn, embed_u8 slot, embed_u16 len)
 {
     host_peer_hold(conn, EMBED_TRUE);
     ConnPoolV.slot = slot;
@@ -205,8 +205,8 @@ void test_window_reopens_by_exactly_the_bytes_consumed(void)
     TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 700, host_peer_window(conn));
 
     static const embed_word TAKE[2] = {80u, 520u};
-    static const uint32_t WINDOW[2] = {RING_USABLE - 700, RING_USABLE - 700 + 600};
-    uint8_t buf[520];
+    static const embed_u32 WINDOW[2] = {RING_USABLE - 700, RING_USABLE - 700 + 600};
+    embed_u8 buf[520];
     for (embed_word row = 0u; row < 2u; row++)
     {
         ConnPoolV.slot = 0;
@@ -232,7 +232,7 @@ void test_ack_with_nothing_consumed_issues_no_window_update(void)
     const int conn = arm_slot(0);
     send_from_peer(conn, 0, 600);
 
-    uint8_t buf[550];
+    embed_u8 buf[550];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = buf;
     ConnPoolV.io.cap = sizeof(buf);
@@ -255,11 +255,11 @@ void test_ack_with_nothing_consumed_issues_no_window_update(void)
 void test_reopened_window_never_exceeds_bytes_consumed(void)
 {
     const int conn = arm_slot(0);
-    const uint16_t arrive[] = {300, 100, 400, 250, 64, 500};
+    const embed_u16 arrive[] = {300, 100, 400, 250, 64, 500};
     const embed_word take[] = {128, 64, 700, 32, 300, 200};
-    uint32_t consumed_total = 0;
-    uint32_t delivered_total = 0;
-    uint8_t buf[1024];
+    embed_u32 consumed_total = 0;
+    embed_u32 delivered_total = 0;
+    embed_u8 buf[1024];
 
     for (embed_word r = 0; r < sizeof(arrive) / sizeof(arrive[0]); r++)
     {
@@ -272,12 +272,12 @@ void test_reopened_window_never_exceeds_bytes_consumed(void)
         ConnPoolV.io.buf = buf;
         ConnPoolV.io.cap = take[r];
         ConnPool.read(protocore_conn_pool_span());
-        consumed_total += (uint32_t)ConnPoolV.n;
+        consumed_total += (embed_u32)ConnPoolV.n;
         ConnPoolV.slot = 0;
         ConnPool.ack_consumed(protocore_conn_pool_span());
 
         // The window that opened again is the window now, less what the unread octets left of it.
-        const uint32_t opened = host_peer_window(conn) + delivered_total - RING_USABLE;
+        const embed_u32 opened = host_peer_window(conn) + delivered_total - RING_USABLE;
         TEST_ASSERT_LESS_OR_EQUAL_UINT32(consumed_total, opened);
         TEST_ASSERT_LESS_THAN_UINT32(RING_USABLE / 2, consumed_total - opened);
         // Unread bytes plus the space handed back never exceeds the buffer.
@@ -299,7 +299,7 @@ void test_ack_at_maximum_occupancy_reports_the_whole_ring(void)
     TEST_ASSERT_EQUAL_UINT(RING_USABLE, ConnPoolV.n);
     TEST_ASSERT_EQUAL_UINT32(0, host_peer_window(conn));
 
-    uint8_t buf[RX_BUF_SIZE];
+    embed_u8 buf[RX_BUF_SIZE];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = buf;
     ConnPoolV.io.cap = sizeof(buf);
@@ -317,7 +317,7 @@ void test_ack_at_maximum_occupancy_reports_the_whole_ring(void)
 void test_ack_is_correct_across_the_ring_wrap(void)
 {
     const int conn = arm_slot(0);
-    uint8_t buf[RX_BUF_SIZE];
+    embed_u8 buf[RX_BUF_SIZE];
 
     // Push the cursors close to the wrap point and drain. Thus the next segment straddles it.
     send_from_peer(conn, 0, RX_BUF_SIZE - 16);
@@ -398,7 +398,7 @@ void test_ack_consumed_is_inert_off_the_active_state(void)
 {
     const int conn = arm_slot(0);
     send_from_peer(conn, 0, 600);
-    uint8_t buf[600];
+    embed_u8 buf[600];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = buf;
     ConnPoolV.io.cap = sizeof(buf);
@@ -414,7 +414,7 @@ void test_ack_consumed_is_inert_off_the_active_state(void)
     ConnPoolV.slot = 0;
     ConnPoolV.st = CONN_ACTIVE;
     ConnPool.set_state(protocore_conn_pool_span());
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     ConnPoolV.slot = 0;
     ConnPool.ack_consumed(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600, host_peer_window(conn));
@@ -425,14 +425,14 @@ void test_ack_consumed_rejects_an_out_of_range_slot(void)
 {
     const int conn = arm_slot(0);
     send_from_peer(conn, 0, 600);
-    uint8_t buf[600];
+    embed_u8 buf[600];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = buf;
     ConnPoolV.io.cap = sizeof(buf);
     ConnPool.read(protocore_conn_pool_span());
     ConnPoolV.slot = MAX_CONNS;
     ConnPool.ack_consumed(protocore_conn_pool_span());
-    ConnPoolV.slot = (uint8_t)(MAX_CONNS + 40);
+    ConnPoolV.slot = (embed_u8)(MAX_CONNS + 40);
     ConnPool.ack_consumed(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600, host_peer_window(conn));
 }
@@ -517,7 +517,7 @@ void test_dwell_expiry_aborts_the_connection(void)
     TEST_ASSERT_EQUAL_INT(aborts_before + 1, mock_abort_call_count()); // CLOSE turned into ABORT
 }
 
-static ConnState state_of(uint8_t slot)
+static ConnState state_of(embed_u8 slot)
 {
     // Explicit cast narrows the word, which holds one ConnState value
     return (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[slot].state);
@@ -606,7 +606,7 @@ void test_begin_close_is_a_no_op_off_the_active_state(void)
 
     ConnPoolV.slot = MAX_CONNS;
     ConnPool.begin_close(protocore_conn_pool_span()); // out of range
-    ConnPoolV.slot = (uint8_t)(MAX_CONNS + 7);
+    ConnPoolV.slot = (embed_u8)(MAX_CONNS + 7);
     ConnPool.begin_close(protocore_conn_pool_span());
 }
 
@@ -765,8 +765,8 @@ void test_error_during_the_dwell_posts_no_further_event(void)
 
 void test_callbacks_tolerate_a_null_slot_argument(void)
 {
-    TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, lowlevel_sent_cb(NULL, NULL, 0));
-    lowlevel_err_cb(NULL, PROTOCORE_NET_ERR_RST);
+    TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, lowlevel_sent_cb(EMBED_NULL, EMBED_NULL, 0));
+    lowlevel_err_cb(EMBED_NULL, PROTOCORE_NET_ERR_RST);
 }
 
 // The layer refuses a segment for a connection that is not active and not closing. It does not
@@ -928,7 +928,7 @@ void test_a_held_slot_is_not_allocatable_though_it_reads_free(void)
 
 void test_allocator_reports_exhaustion_when_every_slot_is_taken(void)
 {
-    for (uint8_t i = 0; i < MAX_CONNS; i++)
+    for (embed_u8 i = 0; i < MAX_CONNS; i++)
     {
         ConnPoolV.slot = i;
         ConnPoolV.st = CONN_ACTIVE;
@@ -941,14 +941,14 @@ void test_allocator_reports_exhaustion_when_every_slot_is_taken(void)
 // Only set_state writes the free bitmap. Thus it can never disagree with the states.
 void test_free_bitmap_tracks_every_state_write(void)
 {
-    for (uint8_t i = 0; i < MAX_CONNS; i++)
+    for (embed_u8 i = 0; i < MAX_CONNS; i++)
     {
         ConnState st = (i % 3 == 0) ? CONN_ACTIVE : (i % 3 == 1) ? CONN_CLOSING : CONN_FREE;
         ConnPoolV.slot = i;
         ConnPoolV.st = st;
         ConnPool.set_state(protocore_conn_pool_span());
     }
-    for (uint8_t i = 0; i < MAX_CONNS; i++)
+    for (embed_u8 i = 0; i < MAX_CONNS; i++)
     {
         embed_bool free_bit =
             (EMBED_CALL(anularis.loculus_ready, AnularisCfg, .ring = &protocore_conn_slots) >> i) & 1u;
@@ -963,7 +963,7 @@ void test_set_state_ignores_a_slot_past_the_pool(void)
     ConnPoolV.slot = CONN_POOL_SLOTS;
     ConnPoolV.st = CONN_ACTIVE;
     ConnPool.set_state(protocore_conn_pool_span());
-    ConnPoolV.slot = (uint8_t)(CONN_POOL_SLOTS + 5);
+    ConnPoolV.slot = (embed_u8)(CONN_POOL_SLOTS + 5);
     ConnPoolV.st = CONN_ACTIVE;
     ConnPool.set_state(protocore_conn_pool_span());
     ConnPool.alloc_free(protocore_conn_pool_span());
@@ -997,7 +997,7 @@ void test_active_predicate_requires_both_the_state_and_a_control_block(void)
     TEST_ASSERT_TRUE(ConnPoolV.ok);
 
     protocore_pcb *const pcb = conn_pool[0].pcb;
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     ConnPoolV.slot = 0;
     ConnPool.active(protocore_conn_pool_span());
     TEST_ASSERT_FALSE(ConnPoolV.ok); // state alone is not enough
@@ -1019,7 +1019,7 @@ void test_init_leaves_every_slot_free_and_indexed(void)
 {
     protocore_pcb *const pcb = protocore_net_host_pcb();
     TEST_ASSERT_NOT_NULL(pcb);
-    for (uint8_t i = 0; i < MAX_CONNS; i++)
+    for (embed_u8 i = 0; i < MAX_CONNS; i++)
     {
         conn_pool[i].pcb = pcb;
         ConnPoolV.slot = i;
@@ -1029,7 +1029,7 @@ void test_init_leaves_every_slot_free_and_indexed(void)
     ConnPoolV.life.conn_timeout_ms = CONN_TIMEOUT_MS;
     ConnPool.init(protocore_conn_pool_span());
 
-    for (uint8_t i = 0; i < MAX_CONNS; i++)
+    for (embed_u8 i = 0; i < MAX_CONNS; i++)
     {
         TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                            .word = &conn_pool[i].state));
@@ -1070,7 +1070,7 @@ void test_stop_resets_live_slots_and_leaves_the_pool_free(void)
     ConnPool.stop(protocore_conn_pool_span());
 
     TEST_ASSERT_EQUAL_INT(aborts_before + 2, mock_abort_call_count());
-    for (uint8_t i = 0; i < MAX_CONNS; i++)
+    for (embed_u8 i = 0; i < MAX_CONNS; i++)
     {
         TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                            .word = &conn_pool[i].state));
@@ -1087,7 +1087,7 @@ void test_stop_resets_live_slots_and_leaves_the_pool_free(void)
 void test_send_on_a_torn_down_slot_is_refused(void)
 {
     (void)arm_slot(0);
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     ConnPoolV.slot = 0;
     ConnPoolV.io.data = "x";
     ConnPoolV.io.len = 1;
@@ -1115,7 +1115,7 @@ void test_send_writes_through_to_the_wire(void)
 
 void test_raw_send_rejects_a_null_control_block(void)
 {
-    ConnPoolV.pcb = NULL;
+    ConnPoolV.pcb = EMBED_NULL;
     ConnPoolV.io.data = "x";
     ConnPoolV.io.len = 1;
     ConnPool.raw_send(protocore_conn_pool_span());
@@ -1131,7 +1131,7 @@ void test_sndbuf_reports_zero_without_a_control_block(void)
     ConnPool.sndbuf(protocore_conn_pool_span());
     TEST_ASSERT_NOT_EQUAL_UINT16(0, ConnPoolV.u16);
     TEST_ASSERT_EQUAL_UINT16(protocore_net_sndbuf(conn_pool[0].pcb), ConnPoolV.u16);
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     ConnPoolV.slot = 0;
     ConnPool.sndbuf(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT16(0, ConnPoolV.u16);
@@ -1279,7 +1279,7 @@ void test_a_hang_up_ends_the_connection_one_time(void)
 void test_the_fin_of_the_peer_closes_a_detached_block(void)
 {
     const int conn = arm_slot(0);
-    protocore_net_arg(conn_pool[0].pcb, NULL);
+    protocore_net_arg(conn_pool[0].pcb, EMBED_NULL);
     host_peer_close(conn);
     TEST_ASSERT_TRUE(host_peer_fin_seen(conn));
     TEST_ASSERT_EQUAL_INT(0, mock_abort_call_count());
@@ -1289,7 +1289,7 @@ void test_the_fin_of_the_peer_closes_a_detached_block(void)
 void test_data_on_a_detached_block_goes_to_no_entry(void)
 {
     const int conn = arm_slot(0);
-    protocore_net_arg(conn_pool[0].pcb, NULL);
+    protocore_net_arg(conn_pool[0].pcb, EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(4u, host_peer_send(conn, g_payload, 4u));
     host_peer_advance(500u); // RFC 9293 sec 3.8.6.3 MUST-40: the delay of an ACK is less than 0.5 seconds
     TEST_ASSERT_EQUAL_UINT32(0u, host_peer_unacked(conn));
@@ -1390,7 +1390,7 @@ void test_remote_address_rejects_a_null_output_and_a_bad_slot(void)
     (void)arm_slot(0);
     protocore_ip out;
     ConnPoolV.slot = 0;
-    ConnPoolV.out = NULL;
+    ConnPoolV.out = EMBED_NULL;
     ConnPool.remote_addr(protocore_conn_pool_span());
     TEST_ASSERT_FALSE(ConnPoolV.ok);
     ConnPoolV.slot = MAX_CONNS;
@@ -1412,7 +1412,7 @@ void test_peek_reads_without_consuming(void)
     const int conn = arm_slot(0);
     send_from_peer(conn, 0, 32);
 
-    uint8_t look[8];
+    embed_u8 look[8];
     ConnPoolV.slot = 0;
     ConnPoolV.io.off = 4;
     ConnPoolV.io.buf = look;
@@ -1451,8 +1451,8 @@ void test_a_multi_buffer_segment_is_reassembled_in_order(void)
 {
     (void)arm_slot(0);
     protocore_pbuf head, tail;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&head), .val = (uint8_t)(0), .bytes = (sizeof(head)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tail), .val = (uint8_t)(0), .bytes = (sizeof(tail)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&head), .val = (embed_u8)(0), .bytes = (sizeof(head)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tail), .val = (embed_u8)(0), .bytes = (sizeof(tail)));
     head.payload = &g_payload[0];
     head.len = 40;
     head.tot_len = 100;
@@ -1466,7 +1466,7 @@ void test_a_multi_buffer_segment_is_reassembled_in_order(void)
     ConnPool.available(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT(100, ConnPoolV.n);
 
-    uint8_t got[100];
+    embed_u8 got[100];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = got;
     ConnPoolV.io.cap = sizeof(got);

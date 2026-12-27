@@ -22,17 +22,17 @@
 #include "device_bench.h"
 #include "server/peripherals/pn532/pn532.h"
 
-static uint8_t pn532_work[16]; // the borrow an entry takes; Pn532 never reads it
+static embed_u8 pn532_work[16]; // the borrow an entry takes; Pn532 never reads it
 
 void dbench_run(void)
 {
     // Host -> PN532 GetFirmwareVersion (command 0x02); the documented frame is 00 00 FF 02 FE D4 02 2A 00.
-    static const uint8_t cmd_gfv[1] = {0x02};
+    static const embed_u8 cmd_gfv[1] = {0x02};
     // PN532 -> host GetFirmwareVersion response: 00 00 FF 06 FA D5 03 32 01 06 07 E8 00.
-    static const uint8_t resp_gfv[13] = {0x00, 0x00, 0xFF, 0x06, 0xFA, 0xD5, 0x03, 0x32, 0x01, 0x06, 0x07, 0xE8, 0x00};
+    static const embed_u8 resp_gfv[13] = {0x00, 0x00, 0xFF, 0x06, 0xFA, 0xD5, 0x03, 0x32, 0x01, 0x06, 0x07, 0xE8, 0x00};
     // The 6-byte ACK frame (00 00 FF 00 FF 00).
-    static const uint8_t ack[6] = {0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00};
-    static uint8_t out[32];
+    static const embed_u8 ack[6] = {0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00};
+    static embed_u8 out[32];
 
     for (;;)
     {
@@ -51,9 +51,9 @@ void dbench_run(void)
         DBENCH_OP("Pn532.build_frame gfv", 200000, (Pn532.build_frame(pn532_work), sink += Pn532V.len));
         // Frame + verify the GetFirmwareVersion response (LCS + DCS checks over 5 PData bytes).
         DBENCH_OP("protocore_pn532_parse_frame gfv resp", 200000, {
-            uint8_t tfi = 0;
-            const uint8_t *pd = NULL;
-            uint8_t pdlen = 0;
+            embed_u8 tfi = 0;
+            const embed_u8 *pd = EMBED_NULL;
+            embed_u8 pdlen = 0;
             Pn532V.parse_frame_args.raw = resp_gfv;
             Pn532V.parse_frame_args.len = sizeof(resp_gfv);
             Pn532V.parse_frame_args.tfi = &tfi;

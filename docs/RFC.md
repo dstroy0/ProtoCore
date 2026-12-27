@@ -168,7 +168,7 @@ fixed MIB table. Conformance:
     - The agent sends the inner PDU, after the authentication and the decrypt, through the same MIB core
       as v1/v2c.
 - **ASN.1 BER (X.690 / RFC 2578 types):** the TLV encoding of definite length for `INTEGER`,
-  `OCTET STRING`, `NULL`, `OBJECT IDENTIFIER` and `SEQUENCE`. In an `OBJECT IDENTIFIER`, the first two
+  `OCTET STRING`, `EMBED_NULL`, `OBJECT IDENTIFIER` and `SEQUENCE`. In an `OBJECT IDENTIFIER`, the first two
   arcs pack as `40·a+b`, and each `sub-identifier` is in base 128.
 - It also covers the SMI application types `Counter32` / `Gauge32` / `TimeTicks` / `IpAddress` /
   `Opaque`. Integers use the minimal `two's complement` form. An unsigned application type adds a leading

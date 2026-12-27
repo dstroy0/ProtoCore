@@ -21,14 +21,14 @@
 #include "device_bench.h"
 #include "services/iot/nats/nats.h"
 
-static uint8_t nats_work[16]; // the borrow an entry takes; Nats never reads it
+static embed_u8 nats_work[16]; // the borrow an entry takes; Nats never reads it
 
 void dbench_run(void)
 {
     static char out[128];
 
     // PUB payload (known-good literal from test/test_nats/test_nats.cpp).
-    static const uint8_t payload[] = {'h', 'e', 'l', 'l', 'o'};
+    static const embed_u8 payload[] = {'h', 'e', 'l', 'l', 'o'};
 
     // Two inbound streams straight out of the host tests (already spec-conformant / known-good):
     // a MSG with subject/sid/payload, and a MSG carrying an explicit reply-to token.
@@ -48,7 +48,7 @@ void dbench_run(void)
         NatsV.out.buf = (char *)out;
         NatsV.out.cap = sizeof(out);
         NatsV.publish.subject = "foo";
-        NatsV.publish.reply_to = NULL;
+        NatsV.publish.reply_to = EMBED_NULL;
         NatsV.publish.payload = payload;
         NatsV.publish.payload_len = sizeof(payload);
         DBENCH_OP("Nats.pub", 50000, (Nats.pub(nats_work), sink += NatsV.n));

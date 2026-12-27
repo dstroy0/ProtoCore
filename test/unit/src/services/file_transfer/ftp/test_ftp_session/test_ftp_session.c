@@ -21,9 +21,9 @@
 
 #include <unity.h>
 
-static uint8_t g_payload[64];
+static embed_u8 g_payload[64];
 
-static embed_word src_bytes(void *ctx, embed_word offset, uint8_t *out, embed_word cap)
+static embed_word src_bytes(void *ctx, embed_word offset, embed_u8 *out, embed_word cap)
 {
     (void)ctx;
     const embed_word left = offset < sizeof(g_payload) ? sizeof(g_payload) - offset : 0;
@@ -43,16 +43,16 @@ void setUp(void)
     }
     // A stack that holds no connection, and a peer that holds none and keeps no capture.
     host_peer_begin();
-    uint8_t *work = protocore_ftp_session_span();
+    embed_u8 *work = protocore_ftp_session_span();
     if (work)
     {
-        FTP_SESSION_CTX(work)->step = (uint8_t)FTP_STEP_IDLE;
+        FTP_SESSION_CTX(work)->step = (embed_u8)FTP_STEP_IDLE;
         FTP_SESSION_CTX(work)->ctrl = -1;
         FTP_SESSION_CTX(work)->data = -1;
     }
     for (embed_word i = 0; i < sizeof(g_payload); i++)
     {
-        g_payload[i] = (uint8_t)i;
+        g_payload[i] = (embed_u8)i;
     }
 }
 
@@ -69,7 +69,7 @@ static int control(void)
     return host_peer_conn_to(21u);
 }
 
-// The block of the stack for the control connection, or NULL.
+// The block of the stack for the control connection, or EMBED_NULL.
 static protocore_pcb *wired_pcb(void)
 {
     return host_peer_stack_pcb(control());
@@ -97,7 +97,7 @@ static protocore_ftp_state step(void)
     FtpSessionV.store_args.remote_path = "/upload/O1234.nc";
     FtpSessionV.store_args.total = sizeof(g_payload);
     FtpSessionV.store_args.src = src_bytes;
-    FtpSessionV.store_args.ctx = NULL;
+    FtpSessionV.store_args.ctx = EMBED_NULL;
     FtpSession.store(protocore_ftp_session_span());
     return FtpSessionV.value;
 }
@@ -115,16 +115,16 @@ static const char *sent(void)
 // The span is the PROTOCORE_FTP_SESSION_BORROW bytes the session lives in.
 void test_the_span_carves_the_session(void)
 {
-    uint8_t *work = protocore_ftp_session_span();
+    embed_u8 *work = protocore_ftp_session_span();
     TEST_ASSERT_NOT_NULL(work);
-    TEST_ASSERT_EQUAL_PTR(work, (uint8_t *)FTP_SESSION_CTX(work));
+    TEST_ASSERT_EQUAL_PTR(work, (embed_u8 *)FTP_SESSION_CTX(work));
     TEST_ASSERT_TRUE(sizeof(FtpSessionCtx) <= PROTOCORE_FTP_SESSION_BORROW);
 }
 
 // A borrow arrives zeroed and 0 is a valid socket handle. Thus the carve seats both handles closed.
 void test_both_handles_are_seated_closed(void)
 {
-    uint8_t *work = protocore_ftp_session_span();
+    embed_u8 *work = protocore_ftp_session_span();
     TEST_ASSERT_EQUAL_INT(-1, FTP_SESSION_CTX(work)->ctrl);
     TEST_ASSERT_EQUAL_INT(-1, FTP_SESSION_CTX(work)->data);
 }
@@ -136,9 +136,9 @@ void test_both_handles_are_seated_closed(void)
 // A transfer with no host, no path or no source has nothing to send. Thus the session opens no connection.
 void test_an_incomplete_request_opens_nothing(void)
 {
-    uint8_t *work = protocore_ftp_session_span();
+    embed_u8 *work = protocore_ftp_session_span();
 
-    FtpSessionV.store_args.target = NULL;
+    FtpSessionV.store_args.target = EMBED_NULL;
     FtpSessionV.store_args.remote_path = "/x";
     FtpSessionV.store_args.total = 4;
     FtpSessionV.store_args.src = src_bytes;
@@ -153,7 +153,7 @@ void test_an_incomplete_request_opens_nothing(void)
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)FtpSessionV.value);
 
     FtpSessionV.store_args.remote_path = "/x";
-    FtpSessionV.store_args.src = NULL;
+    FtpSessionV.store_args.src = EMBED_NULL;
     FtpSession.store(work);
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)FtpSessionV.value);
 
@@ -265,7 +265,7 @@ void test_a_refused_epsv_falls_back_to_pasv(void)
 #define FTP_EPSV_PORT 41234u
 
 // A source that has no bytes. Each read comes up short.
-static embed_word src_empty(void *ctx, embed_word offset, uint8_t *out, embed_word cap)
+static embed_word src_empty(void *ctx, embed_word offset, embed_u8 *out, embed_word cap)
 {
     (void)ctx;
     (void)offset;
@@ -274,7 +274,7 @@ static embed_word src_empty(void *ctx, embed_word offset, uint8_t *out, embed_wo
     return 0u;
 }
 
-static void clock_to(uint32_t ms)
+static void clock_to(embed_u32 ms)
 {
     set_millis(ms);
     Clock.millis(Clock.internal);
@@ -302,7 +302,7 @@ static void login_to_epsv(void)
 
 // After the 1xx to STOR, the payload goes out on the data connection. The session closes that connection to mark
 // the end of the file (RFC 959 sec 3.4). The 226 that follows ends the transfer, and the session sends QUIT.
-static void stream_and_finish(uint16_t data_port)
+static void stream_and_finish(embed_u16 data_port)
 {
     deliver("150 ok to send data\r\n");
     tcp_capture_reset();
@@ -402,7 +402,7 @@ void test_a_short_source_stops_the_stream(void)
 void test_a_path_too_long_for_a_command_fails_the_transfer(void)
 {
     static char long_path[PROTOCORE_FTP_CMD_MAX + 8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_path, .val = (uint8_t)'a', .bytes = sizeof(long_path) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_path, .val = (embed_u8)'a', .bytes = sizeof(long_path) - 1u);
     long_path[0] = '/';
     long_path[sizeof(long_path) - 1u] = '\0';
 
@@ -418,15 +418,15 @@ void test_a_path_too_long_for_a_command_fails_the_transfer(void)
 // TYPE I. A target with no user logs in as anonymous.
 void test_a_230_to_user_goes_straight_to_type(void)
 {
-    g_target.user = NULL;
-    g_target.pass = NULL;
+    g_target.user = EMBED_NULL;
+    g_target.pass = EMBED_NULL;
     g_target.host = "10.0.0.9";
     g_target.port = 0; // the control port of FTP
     FtpSessionV.store_args.target = &g_target;
     FtpSessionV.store_args.remote_path = "/upload/O1234.nc";
     FtpSessionV.store_args.total = sizeof(g_payload);
     FtpSessionV.store_args.src = src_bytes;
-    FtpSessionV.store_args.ctx = NULL;
+    FtpSessionV.store_args.ctx = EMBED_NULL;
     FtpSession.store(protocore_ftp_session_span());
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)FtpSessionV.value);
     TEST_ASSERT_NOT_EQUAL_INT(-1, control()); // port 0 dialed port 21
@@ -445,7 +445,7 @@ void test_a_230_to_user_goes_straight_to_type(void)
 void test_a_reply_too_big_for_the_buffer_fails_the_transfer(void)
 {
     static char big[PROTOCORE_FTP_REPLY_BUF + 1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = big, .val = (uint8_t)'x', .bytes = PROTOCORE_FTP_REPLY_BUF);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = big, .val = (embed_u8)'x', .bytes = PROTOCORE_FTP_REPLY_BUF);
     big[PROTOCORE_FTP_REPLY_BUF] = '\0';
 
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
@@ -541,7 +541,7 @@ void test_a_host_name_that_does_not_resolve_fails_the_transfer(void)
     FtpSessionV.store_args.remote_path = "/upload/O1234.nc";
     FtpSessionV.store_args.total = sizeof(g_payload);
     FtpSessionV.store_args.src = src_bytes;
-    FtpSessionV.store_args.ctx = NULL;
+    FtpSessionV.store_args.ctx = EMBED_NULL;
     FtpSession.store(protocore_ftp_session_span());
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)FtpSessionV.value);
     clock_to(1000u + PROTOCORE_FTP_TIMEOUT_MS);

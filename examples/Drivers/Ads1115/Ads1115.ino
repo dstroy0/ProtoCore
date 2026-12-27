@@ -32,7 +32,7 @@ void setup()
 
 void loop()
 {
-    int32_t uv = 0; // microvolts
+    embed_i32 uv = 0; // microvolts
     Ads1115V.read_uv_args.channel = 0;
     Ads1115V.read_uv_args.gain = ADS1115_GAIN_1;
     Ads1115V.read_uv_args.microvolts = &uv;

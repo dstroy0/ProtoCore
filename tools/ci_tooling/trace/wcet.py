@@ -273,7 +273,7 @@ def ceiling_of(head):
             continue
         value = limit.group(2)
         value = value[:-1] if value.count(")") > value.count("(") else value
-        value = re.sub(r"^\((?:u?int\d*_t|size_t|unsigned|int|embed_u?\d*word|embed_u16)\)\s*", "", value)
+        value = re.sub(r"^\((?:u?int\d*_t|size_t|unsigned|int|embed_[ui]\d+|embed_word|embed_iword)\)\s*", "", value)
         if limit.group(1) == "<=" and not re.match(r"^[1-9]", first):
             value = "(%s + 1)" % value
         if CONSTANT.match(value) or re.match(r"^\(?%s(?: \+ 1)?\)?$" % NAME, value):

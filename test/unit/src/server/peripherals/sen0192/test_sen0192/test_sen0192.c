@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SEN0192 motion-presence tracker (server/peripherals/sen0192/sen0192.h).
@@ -35,7 +35,7 @@ void test_fresh_tracker_is_absent(void)
     Sen0192.motion_init(protocore_sen0192_span(), &g_m, HOLD, EMBED_TRUE);
     embed_bool sen0192_ok = Sen0192.motion_present(protocore_sen0192_span(), &g_m);
     TEST_ASSERT_FALSE(sen0192_ok);
-    uint32_t sen0192_n = Sen0192.motion_events(protocore_sen0192_span(), &g_m);
+    embed_u32 sen0192_n = Sen0192.motion_events(protocore_sen0192_span(), &g_m);
     TEST_ASSERT_EQUAL_UINT32(0, sen0192_n);
     TEST_ASSERT_EQUAL_UINT32(HOLD, g_m.hold_ms);
 
@@ -57,7 +57,7 @@ void test_first_active_sample_is_the_only_edge(void)
     TEST_ASSERT_TRUE(sen0192_ok);
     sen0192_ok = Sen0192.motion_present(protocore_sen0192_span(), &g_m);
     TEST_ASSERT_TRUE(sen0192_ok);
-    uint32_t sen0192_n = Sen0192.motion_events(protocore_sen0192_span(), &g_m);
+    embed_u32 sen0192_n = Sen0192.motion_events(protocore_sen0192_span(), &g_m);
     TEST_ASSERT_EQUAL_UINT32(1, sen0192_n);
 
     sen0192_ok = Sen0192.motion_update(protocore_sen0192_span(), &g_m, EMBED_TRUE, 1100);
@@ -108,14 +108,14 @@ void test_active_samples_extend_one_span(void)
     Sen0192.motion_init(protocore_sen0192_span(), &g_m, HOLD, EMBED_TRUE);
     embed_bool sen0192_ok = Sen0192.motion_update(protocore_sen0192_span(), &g_m, EMBED_TRUE, 0);
     TEST_ASSERT_TRUE(sen0192_ok);
-    for (uint32_t t = 1500; t <= 15000; t += 1500)
+    for (embed_u32 t = 1500; t <= 15000; t += 1500)
     {
         embed_bool sen0192_ok = Sen0192.motion_update(protocore_sen0192_span(), &g_m, EMBED_TRUE, t);
         TEST_ASSERT_FALSE(sen0192_ok);
         sen0192_ok = Sen0192.motion_present(protocore_sen0192_span(), &g_m);
         TEST_ASSERT_TRUE(sen0192_ok);
     }
-    uint32_t sen0192_n = Sen0192.motion_events(protocore_sen0192_span(), &g_m);
+    embed_u32 sen0192_n = Sen0192.motion_events(protocore_sen0192_span(), &g_m);
     TEST_ASSERT_EQUAL_UINT32(1, sen0192_n);
     // and the window still runs from the last of them
     sen0192_ok = Sen0192.motion_tick(protocore_sen0192_span(), &g_m, 15000 + HOLD);
@@ -129,12 +129,12 @@ void test_active_samples_extend_one_span(void)
 void test_events_count_arrivals(void)
 {
     Sen0192.motion_init(protocore_sen0192_span(), &g_m, HOLD, EMBED_TRUE);
-    for (uint32_t k = 0; k < 4; k++)
+    for (embed_u32 k = 0; k < 4; k++)
     {
-        const uint32_t base = k * 100000u;
+        const embed_u32 base = k * 100000u;
         embed_bool sen0192_ok = Sen0192.motion_update(protocore_sen0192_span(), &g_m, EMBED_TRUE, base);
         TEST_ASSERT_TRUE(sen0192_ok);
-        uint32_t sen0192_n = Sen0192.motion_events(protocore_sen0192_span(), &g_m);
+        embed_u32 sen0192_n = Sen0192.motion_events(protocore_sen0192_span(), &g_m);
         TEST_ASSERT_EQUAL_UINT32(k + 1, sen0192_n);
         sen0192_ok = Sen0192.motion_tick(protocore_sen0192_span(), &g_m, base + HOLD + 1);
         TEST_ASSERT_FALSE(sen0192_ok);
@@ -151,7 +151,7 @@ void test_polarity_selects_the_active_level(void)
     TEST_ASSERT_FALSE(sen0192_ok); // HIGH is idle here
     sen0192_ok = Sen0192.motion_present(protocore_sen0192_span(), &g_m);
     TEST_ASSERT_FALSE(sen0192_ok);
-    uint32_t sen0192_n = Sen0192.motion_events(protocore_sen0192_span(), &g_m);
+    embed_u32 sen0192_n = Sen0192.motion_events(protocore_sen0192_span(), &g_m);
     TEST_ASSERT_EQUAL_UINT32(0, sen0192_n);
 
     sen0192_ok = Sen0192.motion_update(protocore_sen0192_span(), &g_m, EMBED_FALSE, 100);
@@ -173,7 +173,7 @@ void test_polarity_selects_the_active_level(void)
 void test_active_age(void)
 {
     Sen0192.motion_init(protocore_sen0192_span(), &g_m, HOLD, EMBED_TRUE);
-    uint32_t sen0192_ms = Sen0192.motion_active_age_ms(protocore_sen0192_span(), &g_m, 500000);
+    embed_u32 sen0192_ms = Sen0192.motion_active_age_ms(protocore_sen0192_span(), &g_m, 500000);
     TEST_ASSERT_EQUAL_UINT32(0, sen0192_ms);
 
     Sen0192.motion_update(protocore_sen0192_span(), &g_m, EMBED_TRUE, 1000);
@@ -193,12 +193,12 @@ void test_active_age(void)
 // early or holding it for 49 days.
 void test_timing_survives_the_millis_rollover(void)
 {
-    const uint32_t t0 = 0xFFFFFF00u; // 256 ms of the 32-bit range left
+    const embed_u32 t0 = 0xFFFFFF00u; // 256 ms of the 32-bit range left
     Sen0192.motion_init(protocore_sen0192_span(), &g_m, HOLD, EMBED_TRUE);
     embed_bool sen0192_ok = Sen0192.motion_update(protocore_sen0192_span(), &g_m, EMBED_TRUE, t0);
     TEST_ASSERT_TRUE(sen0192_ok);
 
-    uint32_t sen0192_ms = Sen0192.motion_active_age_ms(protocore_sen0192_span(), &g_m, t0 + HOLD);
+    embed_u32 sen0192_ms = Sen0192.motion_active_age_ms(protocore_sen0192_span(), &g_m, t0 + HOLD);
     TEST_ASSERT_EQUAL_UINT32(HOLD, sen0192_ms);
     sen0192_ok = Sen0192.motion_tick(protocore_sen0192_span(), &g_m, t0 + HOLD);
     TEST_ASSERT_TRUE(sen0192_ok); // 0x000006D0, already wrapped
@@ -234,7 +234,7 @@ void test_repeated_timestamps_are_harmless(void)
     }
     sen0192_ok = Sen0192.motion_present(protocore_sen0192_span(), &g_m);
     TEST_ASSERT_TRUE(sen0192_ok);
-    uint32_t sen0192_n = Sen0192.motion_events(protocore_sen0192_span(), &g_m);
+    embed_u32 sen0192_n = Sen0192.motion_events(protocore_sen0192_span(), &g_m);
     TEST_ASSERT_EQUAL_UINT32(1, sen0192_n);
 }
 
@@ -242,7 +242,7 @@ void test_repeated_timestamps_are_harmless(void)
 // same. A poll reports the start of a presence one time.
 void test_the_pin_and_the_clock_drive_the_binding(void)
 {
-    uint8_t *const work = protocore_sen0192_span();
+    embed_u8 *const work = protocore_sen0192_span();
     protocore_gpio_host_set(PROTOCORE_SEN0192_PIN, PROTOCORE_GPIO_HIGH);
     TEST_ASSERT_FALSE(Sen0192.poll(work)); // there is no pin before begin()
     protocore_gpio_host_set(PROTOCORE_SEN0192_PIN, PROTOCORE_GPIO_LOW);

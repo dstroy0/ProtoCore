@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -52,13 +52,13 @@
 #define IRQ_PAYLOAD_CRC_ERROR 0x20
 #define IRQ_RX_DONE 0x40
 
-static const uint8_t SX127X_VERSION = 0x12;
+static const embed_u8 SX127X_VERSION = 0x12;
 
-static inline uint8_t rd(const protocore_lora_bus *b, uint8_t reg)
+static inline embed_u8 rd(const protocore_lora_bus *b, embed_u8 reg)
 {
     return b->read(reg, b->ctx);
 }
-static inline void wr(const protocore_lora_bus *b, uint8_t reg, uint8_t val)
+static inline void wr(const protocore_lora_bus *b, embed_u8 reg, embed_u8 val)
 {
     b->write(reg, val, b->ctx);
 }
@@ -68,8 +68,8 @@ static inline void wr(const protocore_lora_bus *b, uint8_t reg, uint8_t val)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-embed_bool protocore_lora_frame_parse(const uint8_t *work, const uint8_t *raw, uint16_t len, protocore_lora_header *hdr,
-                                      const uint8_t **payload, uint16_t *payload_len)
+embed_bool protocore_lora_frame_parse(const embed_u8 *work, const embed_u8 *raw, embed_u16 len,
+                                      protocore_lora_header *hdr, const embed_u8 **payload, embed_u16 *payload_len)
 {
     (void)work;
 
@@ -87,17 +87,17 @@ embed_bool protocore_lora_frame_parse(const uint8_t *work, const uint8_t *raw, u
     }
     if (payload_len)
     {
-        *payload_len = (uint16_t)(len - 4);
+        *payload_len = (embed_u16)(len - 4);
     }
     return EMBED_TRUE;
 }
 
-uint16_t protocore_lora_frame_build(const uint8_t *work, const protocore_lora_header *hdr, const uint8_t *payload,
-                                    uint16_t len, uint8_t *out, uint16_t cap)
+embed_u16 protocore_lora_frame_build(const embed_u8 *work, const protocore_lora_header *hdr, const embed_u8 *payload,
+                                     embed_u16 len, embed_u8 *out, embed_u16 cap)
 {
     (void)work;
 
-    if (!hdr || !out || len > PROTOCORE_LORA_MAX_PAYLOAD || (uint32_t)len + 4 > cap)
+    if (!hdr || !out || len > PROTOCORE_LORA_MAX_PAYLOAD || (embed_u32)len + 4 > cap)
     {
         return 0;
     }
@@ -105,14 +105,14 @@ uint16_t protocore_lora_frame_build(const uint8_t *work, const protocore_lora_he
     out[1] = hdr->from;
     out[2] = hdr->id;
     out[3] = hdr->flags;
-    for (uint16_t i = 0; i < len; i++)
+    for (embed_u16 i = 0; i < len; i++)
     {
         out[4 + i] = payload[i];
     }
-    return (uint16_t)(len + 4);
+    return (embed_u16)(len + 4);
 }
 
-embed_bool protocore_lora_init(const uint8_t *work, const protocore_lora_bus *bus, const protocore_lora_config *cfg)
+embed_bool protocore_lora_init(const embed_u8 *work, const protocore_lora_bus *bus, const protocore_lora_config *cfg)
 {
     embed_bool ok = EMBED_FALSE;
     (void)work;
@@ -133,29 +133,29 @@ embed_bool protocore_lora_init(const uint8_t *work, const protocore_lora_bus *bu
     wr(bus, REG_OP_MODE, MODE_LORA | MODE_STDBY);
 
     // Carrier frequency: Frf = freq / FSTEP, FSTEP = 32 MHz / 2^19.
-    uint32_t frf = (uint32_t)(((uint64_t)cfg->freq_hz << 19) / 32000000UL);
-    wr(bus, REG_FRF_MSB, (uint8_t)(frf >> 16));
-    wr(bus, REG_FRF_MID, (uint8_t)(frf >> 8));
-    wr(bus, REG_FRF_LSB, (uint8_t)frf);
+    embed_u32 frf = (embed_u32)(((embed_u64)cfg->freq_hz << 19) / 32000000UL);
+    wr(bus, REG_FRF_MSB, (embed_u8)(frf >> 16));
+    wr(bus, REG_FRF_MID, (embed_u8)(frf >> 8));
+    wr(bus, REG_FRF_LSB, (embed_u8)frf);
 
     wr(bus, REG_FIFO_TX_BASE, 0x00);
     wr(bus, REG_FIFO_RX_BASE, 0x00);
 
     // Modem config: explicit header, CRC on, AGC auto; low-data-rate optimize at SF11/12.
-    wr(bus, REG_MODEM_CONFIG1, (uint8_t)((cfg->bandwidth << 4) | (cfg->coding_rate << 1)));
-    wr(bus, REG_MODEM_CONFIG2, (uint8_t)((cfg->spreading << 4) | 0x04));
-    wr(bus, REG_MODEM_CONFIG3, (uint8_t)((cfg->spreading >= 11 ? 0x08 : 0x00) | 0x04));
+    wr(bus, REG_MODEM_CONFIG1, (embed_u8)((cfg->bandwidth << 4) | (cfg->coding_rate << 1)));
+    wr(bus, REG_MODEM_CONFIG2, (embed_u8)((cfg->spreading << 4) | 0x04));
+    wr(bus, REG_MODEM_CONFIG3, (embed_u8)((cfg->spreading >= 11 ? 0x08 : 0x00) | 0x04));
 
     wr(bus, REG_PREAMBLE_MSB, 0x00);
     wr(bus, REG_PREAMBLE_LSB, 0x08);
     wr(bus, REG_SYNC_WORD, cfg->sync_word);
-    wr(bus, REG_PA_CONFIG, (uint8_t)(0x80 | ((cfg->tx_power - 2) & 0x0F))); // PA_BOOST pin
+    wr(bus, REG_PA_CONFIG, (embed_u8)(0x80 | ((cfg->tx_power - 2) & 0x0F))); // PA_BOOST pin
 
     wr(bus, REG_OP_MODE, MODE_LORA | MODE_STDBY);
     return EMBED_TRUE;
 }
 
-embed_bool protocore_lora_send(const uint8_t *work, const protocore_lora_bus *bus, const uint8_t *frame, uint8_t len)
+embed_bool protocore_lora_send(const embed_u8 *work, const protocore_lora_bus *bus, const embed_u8 *frame, embed_u8 len)
 {
     (void)work;
 
@@ -165,7 +165,7 @@ embed_bool protocore_lora_send(const uint8_t *work, const protocore_lora_bus *bu
     }
     wr(bus, REG_OP_MODE, MODE_LORA | MODE_STDBY);
     wr(bus, REG_FIFO_ADDR_PTR, 0x00);
-    for (uint8_t i = 0; i < len; i++)
+    for (embed_u8 i = 0; i < len; i++)
     {
         wr(bus, REG_FIFO, frame[i]);
     }
@@ -174,7 +174,7 @@ embed_bool protocore_lora_send(const uint8_t *work, const protocore_lora_bus *bu
     return EMBED_TRUE;
 }
 
-embed_bool protocore_lora_tx_done(const uint8_t *work, const protocore_lora_bus *bus)
+embed_bool protocore_lora_tx_done(const embed_u8 *work, const protocore_lora_bus *bus)
 {
     (void)work;
 
@@ -190,7 +190,7 @@ embed_bool protocore_lora_tx_done(const uint8_t *work, const protocore_lora_bus 
     return EMBED_FALSE;
 }
 
-void protocore_lora_set_rx(const uint8_t *work, const protocore_lora_bus *bus)
+void protocore_lora_set_rx(const embed_u8 *work, const protocore_lora_bus *bus)
 {
     (void)work;
 
@@ -202,7 +202,8 @@ void protocore_lora_set_rx(const uint8_t *work, const protocore_lora_bus *bus)
     wr(bus, REG_OP_MODE, MODE_LORA | MODE_RX_CONT);
 }
 
-int protocore_lora_recv(const uint8_t *work, const protocore_lora_bus *bus, uint8_t *buf, uint8_t cap, int16_t *rssi)
+int protocore_lora_recv(const embed_u8 *work, const protocore_lora_bus *bus, embed_u8 *buf, embed_u8 cap,
+                        embed_i16 *rssi)
 {
     int n_result = 0;
     (void)work;
@@ -211,7 +212,7 @@ int protocore_lora_recv(const uint8_t *work, const protocore_lora_bus *bus, uint
     {
         return -1;
     }
-    uint8_t flags = rd(bus, REG_IRQ_FLAGS);
+    embed_u8 flags = rd(bus, REG_IRQ_FLAGS);
     if (!(flags & IRQ_RX_DONE))
     {
         n_result = -1; // nothing received
@@ -223,12 +224,12 @@ int protocore_lora_recv(const uint8_t *work, const protocore_lora_bus *bus, uint
         n_result = -1; // corrupt frame, dropped
         return n_result;
     }
-    uint8_t len = rd(bus, REG_RX_NB_BYTES);
+    embed_u8 len = rd(bus, REG_RX_NB_BYTES);
     wr(bus, REG_FIFO_ADDR_PTR, rd(bus, REG_FIFO_RX_CURRENT));
-    uint8_t n = 0;
-    for (uint8_t i = 0; i < len; i++)
+    embed_u8 n = 0;
+    for (embed_u8 i = 0; i < len; i++)
     {
-        uint8_t b = rd(bus, REG_FIFO); // advances the FIFO pointer
+        embed_u8 b = rd(bus, REG_FIFO); // advances the FIFO pointer
         if (n < cap)
         {
             buf[n++] = b;
@@ -236,7 +237,7 @@ int protocore_lora_recv(const uint8_t *work, const protocore_lora_bus *bus, uint
     }
     if (rssi)
     {
-        *rssi = (int16_t)(-157 + rd(bus, REG_PKT_RSSI)); // HF port (868/915 MHz)
+        *rssi = (embed_i16)(-157 + rd(bus, REG_PKT_RSSI)); // HF port (868/915 MHz)
     }
     wr(bus, REG_IRQ_FLAGS, 0xFF);
     return (int)n;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "network_drivers/transport/tcp/common/common.h"
@@ -29,10 +29,10 @@ static void *ring_producer(void *arg)
             sched_yield();
             continue;
         }
-        rx_put(&g_slot, (uint8_t)(i & 0xFF));
+        rx_put(&g_slot, (embed_u8)(i & 0xFF));
         ++i;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 void test_spsc_ring_no_race(void)
@@ -41,7 +41,7 @@ void test_spsc_ring_no_race(void)
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &g_slot.state, .value = CONN_ACTIVE);
 
     pthread_t producer;
-    TEST_ASSERT_EQUAL_INT(0, pthread_create(&producer, NULL, ring_producer, NULL));
+    TEST_ASSERT_EQUAL_INT(0, pthread_create(&producer, EMBED_NULL, ring_producer, EMBED_NULL));
 
     embed_bool ok = EMBED_TRUE;
     int recv = 0;
@@ -49,8 +49,8 @@ void test_spsc_ring_no_race(void)
     {
         if (rx_used(&g_slot) != 0u)
         {
-            uint8_t b = rx_take(&g_slot);
-            if (b != (uint8_t)(recv & 0xFF))
+            embed_u8 b = rx_take(&g_slot);
+            if (b != (embed_u8)(recv & 0xFF))
             {
                 ok = EMBED_FALSE;
             }
@@ -61,7 +61,7 @@ void test_spsc_ring_no_race(void)
             sched_yield();
         }
     }
-    pthread_join(producer, NULL);
+    pthread_join(producer, EMBED_NULL);
 
     TEST_ASSERT_TRUE_MESSAGE(ok, "SPSC ring delivered corrupted/out-of-order bytes");
     TEST_ASSERT_EQUAL_INT(COUNT, recv);
@@ -76,7 +76,7 @@ static void *state_flipper(void *arg)
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &g_slot.state, .value = CONN_ACTIVE);
     }
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &g_slot.state, .value = CONN_FREE);
-    return NULL;
+    return EMBED_NULL;
 }
 
 void test_state_handoff_no_race(void)
@@ -85,7 +85,7 @@ void test_state_handoff_no_race(void)
     volatile int observed_free = 0;
 
     pthread_t flipper;
-    TEST_ASSERT_EQUAL_INT(0, pthread_create(&flipper, NULL, state_flipper, NULL));
+    TEST_ASSERT_EQUAL_INT(0, pthread_create(&flipper, EMBED_NULL, state_flipper, EMBED_NULL));
 
     for (int i = 0; i < COUNT; ++i)
     {
@@ -95,7 +95,7 @@ void test_state_handoff_no_race(void)
         }
     }
 
-    pthread_join(flipper, NULL);
+    pthread_join(flipper, EMBED_NULL);
 
     (void)observed_free;
     TEST_ASSERT_EQUAL_INT(

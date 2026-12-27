@@ -13,13 +13,13 @@
 
 #include <unity.h>
 
-static uint8_t smb2_work[16]; // the borrow an entry takes; Smb2 never reads it
+static embed_u8 smb2_work[16]; // the borrow an entry takes; Smb2 never reads it
 
-static uint8_t ntlm_work[16]; // the borrow an entry takes; Ntlm never reads it
+static embed_u8 ntlm_work[16]; // the borrow an entry takes; Ntlm never reads it
 
-static uint8_t spnego_work[16]; // the borrow an entry takes; Spnego never reads it
+static embed_u8 spnego_work[16]; // the borrow an entry takes; Spnego never reads it
 
-static uint8_t tw[4096];
+static embed_u8 tw[4096];
 
 void setUp()
 {
@@ -28,69 +28,70 @@ void tearDown()
 {
 }
 
-static void w16(uint8_t *p, uint16_t v)
+static void w16(embed_u8 *p, embed_u16 v)
 {
-    p[0] = (uint8_t)v;
-    p[1] = (uint8_t)(v >> 8);
+    p[0] = (embed_u8)v;
+    p[1] = (embed_u8)(v >> 8);
 }
-static void w32(uint8_t *p, uint32_t v)
+static void w32(embed_u8 *p, embed_u32 v)
 {
     for (int i = 0; i < 4; i++)
     {
-        p[i] = (uint8_t)(v >> (8 * i));
+        p[i] = (embed_u8)(v >> (8 * i));
     }
 }
-static void w64(uint8_t *p, uint64_t v)
+static void w64(embed_u8 *p, embed_u64 v)
 {
-    w32(p, (uint32_t)v);
-    w32(p + 4, (uint32_t)(v >> 32));
+    w32(p, (embed_u32)v);
+    w32(p + 4, (embed_u32)(v >> 32));
 }
-static uint16_t rd16(const uint8_t *p)
+static embed_u16 rd16(const embed_u8 *p)
 {
-    return (uint16_t)(p[0] | (p[1] << 8));
+    return (embed_u16)(p[0] | (p[1] << 8));
 }
-static uint32_t rd32(const uint8_t *p)
+static embed_u32 rd32(const embed_u8 *p)
 {
-    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+    return (embed_u32)p[0] | ((embed_u32)p[1] << 8) | ((embed_u32)p[2] << 16) | ((embed_u32)p[3] << 24);
 }
-static uint64_t rd64(const uint8_t *p)
+static embed_u64 rd64(const embed_u8 *p)
 {
-    return (uint64_t)rd32(p) | ((uint64_t)rd32(p + 4) << 32);
+    return (embed_u64)rd32(p) | ((embed_u64)rd32(p + 4) << 32);
 }
 
-static embed_word protocore_ntlmssp_challenge(uint8_t *m, const uint8_t sc[8])
+static embed_word protocore_ntlmssp_challenge(embed_u8 *m, const embed_u8 sc[8])
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (m), .val = (uint8_t)(0), .bytes = (64));
-    const uint8_t sig[8] = {'N', 'T', 'L', 'M', 'S', 'S', 'P', 0};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (m), .val = (embed_u8)(0), .bytes = (64));
+    const embed_u8 sig[8] = {'N', 'T', 'L', 'M', 'S', 'S', 'P', 0};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (m), .src = (sig), .bytes = (8));
     w32(m + 8, 2);
     w32(m + 20, NTLMSSP_NEGOTIATE_UNICODE | NTLMSSP_NEGOTIATE_NTLM | NTLMSSP_NEGOTIATE_TARGET_INFO);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (m + 24), .src = (sc), .bytes = (8));
 
-    uint8_t *ti = m + 48;
+    embed_u8 *ti = m + 48;
     w16(ti + 0, 7);
     w16(ti + 2, 8);
     w64(ti + 4, 0x01D000000000ULL);
     w16(ti + 12, 0);
     w16(ti + 14, 0);
-    uint16_t ti_len = 16;
+    embed_u16 ti_len = 16;
     w16(m + 40, ti_len);
     w16(m + 42, ti_len);
     w32(m + 44, 48);
     return 48 + ti_len;
 }
 
-static embed_word protocore_ntlmssp_challenge_ti(uint8_t *m, const uint8_t sc[8], const uint8_t *ti, embed_word ti_len)
+static embed_word protocore_ntlmssp_challenge_ti(embed_u8 *m, const embed_u8 sc[8], const embed_u8 *ti,
+                                                 embed_word ti_len)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (m), .val = (uint8_t)(0), .bytes = (48));
-    const uint8_t sig[8] = {'N', 'T', 'L', 'M', 'S', 'S', 'P', 0};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (m), .val = (embed_u8)(0), .bytes = (48));
+    const embed_u8 sig[8] = {'N', 'T', 'L', 'M', 'S', 'S', 'P', 0};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (m), .src = (sig), .bytes = (8));
     w32(m + 8, 2);
     w32(m + 20, NTLMSSP_NEGOTIATE_UNICODE | NTLMSSP_NEGOTIATE_NTLM | NTLMSSP_NEGOTIATE_TARGET_INFO);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (m + 24), .src = (sc), .bytes = (8));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (m + 48), .src = (ti), .bytes = (ti_len));
-    w16(m + 40, (uint16_t)ti_len);
-    w16(m + 42, (uint16_t)ti_len);
+    w16(m + 40, (embed_u16)ti_len);
+    w16(m + 42, (embed_u16)ti_len);
     w32(m + 44, 48);
     return 48 + ti_len;
 }
@@ -116,30 +117,30 @@ enum SsSecBufMode
 
 typedef struct
 {
-    uint8_t rx[8192];
+    embed_u8 rx[8192];
     embed_word rx_len, rx_pos;
     int ss_round;
-    uint64_t session_id;
-    uint32_t tree_id;
-    uint8_t file_id[16];
-    uint64_t file_size;
-    uint32_t auth_status;
-    uint32_t tc_status;
-    uint32_t create_status;
+    embed_u64 session_id;
+    embed_u32 tree_id;
+    embed_u8 file_id[16];
+    embed_u64 file_size;
+    embed_u32 auth_status;
+    embed_u32 tc_status;
+    embed_u32 create_status;
     embed_bool cut_after_negotiate;
     int req_count;
-    uint8_t file_data[8192];
+    embed_u8 file_data[8192];
     embed_word file_data_len;
-    uint32_t ss1_status;
+    embed_u32 ss1_status;
     int fault_at_req;
     int fault_kind;
     int ss1_secbuf_mode;
-    const uint8_t *chal_ti;
+    const embed_u8 *chal_ti;
     embed_word chal_ti_len;
 
     embed_bool require_signing;
     embed_bool signing;
-    uint8_t sign_key[16];
+    embed_u8 sign_key[16];
     int bad_req_sigs;
     embed_bool corrupt_read_sig;
     const SmbConfig *creds;
@@ -156,59 +157,59 @@ typedef struct
     // A 3.1.1 server can take messages with no signature.
     embed_bool signing_optional;
     // The dialect of a server below 3.1.1, or 0 for 2.1.
-    uint16_t dialect;
+    embed_u16 dialect;
     // The flags of the last SESSION_SETUP response, and those of the TREE_CONNECT response.
-    uint16_t session_flags;
-    uint32_t share_flags;
+    embed_u16 session_flags;
+    embed_u32 share_flags;
     // This request gets pending_count answers with STATUS_PENDING first.
     int pending_at_req;
     int pending_count;
     // The ciphers of the NEGOTIATE request, in its order.
-    uint16_t offer[4];
+    embed_u16 offer[4];
     // After this request, the mock takes the secure pool down to hold_room octets.
     int hold_at_req;
     embed_word hold_room;
     void *hold;
-    uint16_t cipher;
+    embed_u16 cipher;
     embed_bool enc_keys;
-    uint8_t enc_c2s[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN];
-    uint8_t enc_s2c[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN];
-    uint64_t enc_nonce;
+    embed_u8 enc_c2s[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN];
+    embed_u8 enc_s2c[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN];
+    embed_u64 enc_nonce;
 } Mock;
 
-static void append_frame(Mock *m, const uint8_t *resp, embed_word rlen)
+static void append_frame(Mock *m, const embed_u8 *resp, embed_word rlen)
 {
     embed_word smb2_n = Smb2.transport_frame(smb2_work, m->rx + m->rx_len, sizeof(m->rx) - m->rx_len, resp, rlen);
     m->rx_len += smb2_n;
 }
 
-static embed_bool mock_derive_key(const uint8_t *msg, embed_word mlen, const SmbConfig *cfg, uint8_t key[16])
+static embed_bool mock_derive_key(const embed_u8 *msg, embed_word mlen, const SmbConfig *cfg, embed_u8 key[16])
 {
     if (mlen < 88)
     {
         return EMBED_FALSE;
     }
-    uint16_t sec_off = rd16(msg + 76);
-    uint16_t sec_len = rd16(msg + 78);
+    embed_u16 sec_off = rd16(msg + 76);
+    embed_u16 sec_len = rd16(msg + 78);
     if ((embed_word)sec_off + sec_len > mlen)
     {
         return EMBED_FALSE;
     }
-    const uint8_t *auth = NULL;
+    const embed_u8 *auth = EMBED_NULL;
     embed_word auth_len = 0;
     embed_bool spnego_ok = Spnego.parse_response(spnego_work, msg + sec_off, sec_len, &auth, &auth_len);
     if (!spnego_ok || auth_len < 28)
     {
         return EMBED_FALSE;
     }
-    uint16_t nt_len = rd16(auth + 20);
-    uint32_t nt_off = rd32(auth + 24);
+    embed_u16 nt_len = rd16(auth + 20);
+    embed_u32 nt_off = rd32(auth + 24);
     if (nt_len < 16 || (embed_word)nt_off + 16 > auth_len)
     {
         return EMBED_FALSE;
     }
-    uint8_t nt_hash[16];
-    uint8_t owf[16];
+    embed_u8 nt_hash[16];
+    embed_u8 owf[16];
     Ntlm.nt_hash(ntlm_work, cfg->pass, nt_hash);
     embed_bool ntlm_ok = Ntlm.ntowfv2(ntlm_work, nt_hash, cfg->user, cfg->domain ? cfg->domain : "", owf);
     if (!ntlm_ok)
@@ -221,7 +222,7 @@ static embed_bool mock_derive_key(const uint8_t *msg, embed_word mlen, const Smb
     return EMBED_TRUE;
 }
 
-static void mock_sign(const Mock *m, uint8_t *msg, embed_word len)
+static void mock_sign(const Mock *m, embed_u8 *msg, embed_word len)
 {
     if (m->sign_algo == SMB2_SIGN_ALGO_AES_CMAC)
     {
@@ -232,7 +233,7 @@ static void mock_sign(const Mock *m, uint8_t *msg, embed_word len)
         Smb2.sign(smb2_work, tw, m->sign_key, msg, len);
     }
 }
-static embed_bool mock_verify(const Mock *m, uint8_t *msg, embed_word len)
+static embed_bool mock_verify(const Mock *m, embed_u8 *msg, embed_word len)
 {
     if (m->sign_algo == SMB2_SIGN_ALGO_AES_CMAC)
     {
@@ -243,21 +244,21 @@ static embed_bool mock_verify(const Mock *m, uint8_t *msg, embed_word len)
     return smb2_ok;
 }
 
-static embed_word build_neg_resp_311(uint8_t *resp, uint64_t msg_id, embed_bool offer_encrypt, uint16_t cipher)
+static embed_word build_neg_resp_311(embed_u8 *resp, embed_u64 msg_id, embed_bool offer_encrypt, embed_u16 cipher)
 {
     Smb2.build_header(smb2_work, resp, PROTOCORE_SMB_BUF + 128, SMB2_NEGOTIATE, 1, msg_id, 0, 0);
-    uint8_t *b = resp + 64;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (b), .val = (uint8_t)(0), .bytes = (64));
+    embed_u8 *b = resp + 64;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (b), .val = (embed_u8)(0), .bytes = (64));
     w16(b + 0, 65);
     w16(b + 2, SMB2_NEGOTIATE_SIGNING_REQUIRED);
-    w16(b + 4, (uint16_t)SMB2_DIALECT_0311);
+    w16(b + 4, (embed_u16)SMB2_DIALECT_0311);
     w16(b + 6, offer_encrypt ? 3 : 2);
     w16(b + 56, 0);
     w16(b + 58, 0);
-    const uint32_t ctx = 128;
+    const embed_u32 ctx = 128;
     w32(b + 60, ctx);
 
-    uint8_t *c = resp + ctx;
+    embed_u8 *c = resp + ctx;
     w16(c + 0, SMB2_PREAUTH_INTEGRITY_CAPABILITIES);
     w16(c + 2, 6 + 32);
     w16(c + 8, 1);
@@ -265,10 +266,10 @@ static embed_word build_neg_resp_311(uint8_t *resp, uint64_t msg_id, embed_bool 
     w16(c + 12, SMB2_PREAUTH_INTEGRITY_SHA512);
     for (int i = 0; i < 32; i++)
     {
-        c[14 + i] = (uint8_t)(0x40 + i);
+        c[14 + i] = (embed_u8)(0x40 + i);
     }
 
-    uint8_t *c2 = c + 48;
+    embed_u8 *c2 = c + 48;
     w16(c2 + 0, SMB2_SIGNING_CAPABILITIES);
     w16(c2 + 2, 4);
     w16(c2 + 8, 1);
@@ -278,7 +279,7 @@ static embed_word build_neg_resp_311(uint8_t *resp, uint64_t msg_id, embed_bool 
         return ctx + 48 + 12;
     }
 
-    uint8_t *c3 = c2 + 16;
+    embed_u8 *c3 = c2 + 16;
     w16(c3 + 0, SMB2_ENCRYPTION_CAPABILITIES);
     w16(c3 + 2, 4);
     w16(c3 + 8, 1);
@@ -296,7 +297,7 @@ static embed_word secure_room(void)
         const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = protocore_secure_guard()->temporary_buf_alloc(mid, protocore_secure_owner());
         protocore_secure_guard()->buf_release(p, protocore_secure_owner());
-        if (p != NULL)
+        if (p != EMBED_NULL)
         {
             lo = mid;
         }
@@ -309,19 +310,19 @@ static embed_word secure_room(void)
 }
 
 // Give one response to the client, in a TRANSFORM_HEADER when the request came in one.
-static void mock_give(Mock *m, const uint8_t *resp, embed_word rlen, embed_bool encrypted, embed_bool corrupt)
+static void mock_give(Mock *m, const embed_u8 *resp, embed_word rlen, embed_bool encrypted, embed_bool corrupt)
 {
     if (!encrypted)
     {
         append_frame(m, resp, rlen);
         return;
     }
-    uint8_t enc[PROTOCORE_SMB_BUF + 128];
-    uint8_t nonce[PROTOCORE_SMB2_NONCE_FIELD_LEN] = {0};
-    uint64_t ctr = m->enc_nonce++;
+    embed_u8 enc[PROTOCORE_SMB_BUF + 128];
+    embed_u8 nonce[PROTOCORE_SMB2_NONCE_FIELD_LEN] = {0};
+    embed_u64 ctr = m->enc_nonce++;
     for (int i = 0; i < 8; i++)
     {
-        nonce[i] = (uint8_t)(ctr >> (8 * i));
+        nonce[i] = (embed_u8)(ctr >> (8 * i));
     }
     embed_word el = Smb2.encrypt(smb2_work, m->cipher, m->enc_s2c, nonce, m->session_id, resp, rlen, enc, sizeof(enc));
     if (corrupt)
@@ -332,9 +333,9 @@ static void mock_give(Mock *m, const uint8_t *resp, embed_word rlen, embed_bool 
 }
 
 // MS-SMB2 sec 3.3.4.2: the answer that the operation takes more time. It has no signature here.
-static void mock_give_pending(Mock *m, uint16_t command, uint64_t message_id, embed_bool encrypted)
+static void mock_give_pending(Mock *m, embed_u16 command, embed_u64 message_id, embed_bool encrypted)
 {
-    uint8_t wait[64 + 9] = {0};
+    embed_u8 wait[64 + 9] = {0};
     Smb2.build_header(smb2_work, wait, sizeof(wait), (Smb2Command)command, 1, message_id, 0, m->session_id);
     w32(wait + 8, PROTOCORE_SMB2_STATUS_PENDING);
     wait[16] |= 0x03; // a response, with an AsyncId
@@ -342,14 +343,14 @@ static void mock_give_pending(Mock *m, uint16_t command, uint64_t message_id, em
     mock_give(m, wait, sizeof(wait), encrypted, EMBED_FALSE);
 }
 
-static int mock_send(void *c, const uint8_t *d, embed_word n)
+static int mock_send(void *c, const embed_u8 *d, embed_word n)
 {
     Mock *m = (Mock *)c;
     m->req_count++;
-    const uint8_t *msg = d + 4;
+    const embed_u8 *msg = d + 4;
     embed_word mlen = n - 4;
 
-    uint8_t plain[PROTOCORE_SMB_BUF];
+    embed_u8 plain[PROTOCORE_SMB_BUF];
     embed_bool req_enc = EMBED_FALSE;
     if (m->enc_keys && mlen >= PROTOCORE_SMB2_TRANSFORM_HDR_LEN && msg[0] == 0xFD && msg[1] == 'S' && msg[2] == 'M' &&
         msg[3] == 'B')
@@ -385,7 +386,7 @@ static int mock_send(void *c, const uint8_t *d, embed_word n)
 
     if (m->signing && !req_enc)
     {
-        uint8_t vbuf[PROTOCORE_SMB_BUF];
+        embed_u8 vbuf[PROTOCORE_SMB_BUF];
         if (mlen <= sizeof(vbuf))
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (vbuf), .src = (msg), .bytes = (mlen));
@@ -396,10 +397,10 @@ static int mock_send(void *c, const uint8_t *d, embed_word n)
         }
     }
 
-    uint8_t resp[PROTOCORE_SMB_BUF + 128];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (resp), .val = (uint8_t)(0), .bytes = (sizeof(resp)));
+    embed_u8 resp[PROTOCORE_SMB_BUF + 128];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (resp), .val = (embed_u8)(0), .bytes = (sizeof(resp)));
     embed_word rlen = 0;
-    uint8_t *b = resp + 64;
+    embed_u8 *b = resp + 64;
     switch (h.command)
     {
     case SMB2_NEGOTIATE:
@@ -427,7 +428,7 @@ static int mock_send(void *c, const uint8_t *d, embed_word n)
         {
             w16(b + 2, SMB2_NEGOTIATE_SIGNING_REQUIRED);
         }
-        w16(b + 4, m->dialect ? m->dialect : (uint16_t)SMB2_DIALECT_0210);
+        w16(b + 4, m->dialect ? m->dialect : (embed_u16)SMB2_DIALECT_0210);
         rlen = 128;
         break;
     case SMB2_SESSION_SETUP: {
@@ -444,19 +445,19 @@ static int mock_send(void *c, const uint8_t *d, embed_word n)
             }
             else
             {
-                uint8_t chal[1024];
-                uint8_t sctok[1200];
-                const uint8_t sc[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+                embed_u8 chal[1024];
+                embed_u8 sctok[1200];
+                const embed_u8 sc[8] = {1, 2, 3, 4, 5, 6, 7, 8};
                 embed_word sc_n = 0;
                 if (m->ss1_secbuf_mode == SSBUF_RAW_JUNK)
                 {
-                    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sctok), .val = (uint8_t)(0x77), .bytes = (16));
+                    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sctok), .val = (embed_u8)(0x77), .bytes = (16));
                     sc_n = 16;
                 }
                 else if (m->ss1_secbuf_mode == SSBUF_SPNEGO_JUNK)
                 {
-                    uint8_t junk[16];
-                    EMBED_CALL(memor.set, MemoriaCfg, .dst = (junk), .val = (uint8_t)(0x55), .bytes = (sizeof(junk)));
+                    embed_u8 junk[16];
+                    EMBED_CALL(memor.set, MemoriaCfg, .dst = (junk), .val = (embed_u8)(0x55), .bytes = (sizeof(junk)));
                     embed_word spnego_n =
                         Spnego.wrap_authenticate(spnego_work, junk, sizeof(junk), sctok, sizeof(sctok));
                     sc_n = spnego_n;
@@ -470,7 +471,7 @@ static int mock_send(void *c, const uint8_t *d, embed_word n)
                     sc_n = spnego_n;
                 }
                 w16(b + 4, 72);
-                w16(b + 6, (uint16_t)sc_n);
+                w16(b + 6, (embed_u16)sc_n);
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (resp + 72), .src = (sctok), .bytes = (sc_n));
                 rlen = 72 + sc_n;
             }
@@ -478,19 +479,19 @@ static int mock_send(void *c, const uint8_t *d, embed_word n)
         else
         {
 
-            uint8_t base_key[16];
+            embed_u8 base_key[16];
             if (m->creds && mock_derive_key(msg, mlen, m->creds, base_key))
             {
                 if (m->require_311)
                 {
-                    Smb2.derive_signing_key(smb2_work, base_key, (uint16_t)SMB2_DIALECT_0311, m->preauth.hash,
+                    Smb2.derive_signing_key(smb2_work, base_key, (embed_u16)SMB2_DIALECT_0311, m->preauth.hash,
                                             m->sign_key);
                     m->sign_algo = SMB2_SIGN_ALGO_AES_CMAC;
                     m->signing = EMBED_TRUE;
                     if (m->require_encrypt || m->encrypt_share_only || m->cipher_offered)
                     {
 
-                        Smb2.derive_encryption_keys(smb2_work, base_key, (uint16_t)SMB2_DIALECT_0311, m->preauth.hash,
+                        Smb2.derive_encryption_keys(smb2_work, base_key, (embed_u16)SMB2_DIALECT_0311, m->preauth.hash,
                                                     protocore_smb2_cipher_key_len(m->cipher), m->enc_c2s, m->enc_s2c);
                         m->enc_keys = EMBED_TRUE;
                         if (m->require_encrypt)
@@ -499,9 +500,9 @@ static int mock_send(void *c, const uint8_t *d, embed_word n)
                         }
                     }
                 }
-                else if (m->dialect == (uint16_t)SMB2_DIALECT_0300)
+                else if (m->dialect == (embed_u16)SMB2_DIALECT_0300)
                 {
-                    Smb2.derive_signing_key(smb2_work, base_key, m->dialect, NULL, m->sign_key);
+                    Smb2.derive_signing_key(smb2_work, base_key, m->dialect, EMBED_NULL, m->sign_key);
                     m->sign_algo = SMB2_SIGN_ALGO_AES_CMAC;
                     m->signing = m->require_signing;
                 }
@@ -511,7 +512,7 @@ static int mock_send(void *c, const uint8_t *d, embed_word n)
                     m->signing = EMBED_TRUE;
                 }
             }
-            w16(b + 2, (uint16_t)(rd16(b + 2) | m->session_flags));
+            w16(b + 2, (embed_u16)(rd16(b + 2) | m->session_flags));
             w32(resp + 8, m->auth_status);
             rlen = 72;
         }
@@ -543,9 +544,9 @@ static int mock_send(void *c, const uint8_t *d, embed_word n)
         rlen = 64 + 88;
         break;
     case SMB2_READ: {
-        const uint8_t *rq = msg + 64;
-        uint32_t length = rd32(rq + 4);
-        uint64_t off = rd64(rq + 8);
+        const embed_u8 *rq = msg + 64;
+        embed_u32 length = rd32(rq + 4);
+        embed_u64 off = rd64(rq + 8);
         Smb2.build_header(smb2_work, resp, sizeof(resp), SMB2_READ, 1, h.message_id, m->tree_id, m->session_id);
         if (off >= m->file_data_len)
         {
@@ -555,8 +556,8 @@ static int mock_send(void *c, const uint8_t *d, embed_word n)
         }
         else
         {
-            uint32_t avail = (uint32_t)(m->file_data_len - off);
-            uint32_t n2 = length < avail ? length : avail;
+            embed_u32 avail = (embed_u32)(m->file_data_len - off);
+            embed_u32 n2 = length < avail ? length : avail;
             w16(b + 0, 17);
             b[2] = 80;
             w32(b + 4, n2);
@@ -566,10 +567,10 @@ static int mock_send(void *c, const uint8_t *d, embed_word n)
         break;
     }
     case SMB2_WRITE: {
-        const uint8_t *wq = msg + 64;
-        uint16_t data_off = rd16(wq + 2);
-        uint32_t length = rd32(wq + 4);
-        uint64_t off = rd64(wq + 8);
+        const embed_u8 *wq = msg + 64;
+        embed_u16 data_off = rd16(wq + 2);
+        embed_u32 length = rd32(wq + 4);
+        embed_u64 off = rd64(wq + 8);
         if (off + length <= sizeof(m->file_data))
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (m->file_data + off), .src = (msg + data_off), .bytes = (length));
@@ -632,13 +633,13 @@ static int mock_send(void *c, const uint8_t *d, embed_word n)
         }
         if (m->fault_at_req == m->req_count && m->fault_kind == FAULT_NO_SIGNATURE)
         {
-            resp[16] = (uint8_t)(resp[16] & ~SMB2_FLAGS_SIGNED);
+            resp[16] = (embed_u8)(resp[16] & ~SMB2_FLAGS_SIGNED);
             EMBED_CALL(memor.set, MemoriaCfg, .dst = resp + 48, .val = 0, .bytes = 16);
         }
     }
     for (int i = 0; m->pending_at_req == m->req_count && i < m->pending_count; i++)
     {
-        mock_give_pending(m, (uint16_t)h.command, h.message_id, req_enc);
+        mock_give_pending(m, (embed_u16)h.command, h.message_id, req_enc);
     }
     if (!drop)
     {
@@ -651,7 +652,7 @@ static int mock_send(void *c, const uint8_t *d, embed_word n)
     return (int)n;
 }
 
-static int mock_recv(void *c, uint8_t *buf, embed_word cap)
+static int mock_recv(void *c, embed_u8 *buf, embed_word cap)
 {
     Mock *m = (Mock *)c;
     if (m->rx_pos >= m->rx_len)
@@ -668,12 +669,12 @@ static int mock_recv(void *c, uint8_t *buf, embed_word cap)
 static Mock make_mock()
 {
     Mock m;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (uint8_t)(0), .bytes = (sizeof(m)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (embed_u8)(0), .bytes = (sizeof(m)));
     m.session_id = 0x1122334455667788ULL;
     m.tree_id = 0x00A1;
     for (int i = 0; i < 16; i++)
     {
-        m.file_id[i] = (uint8_t)(0xE0 + i);
+        m.file_id[i] = (embed_u8)(0xE0 + i);
     }
     m.file_size = 4096;
     m.auth_status = SMB2_STATUS_SUCCESS;
@@ -686,7 +687,7 @@ static Mock make_mock()
 static SmbConfig make_cfg()
 {
     SmbConfig c;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (uint8_t)(0), .bytes = (sizeof(c)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (embed_u8)(0), .bytes = (sizeof(c)));
     c.user = "operator";
     c.pass = "secretpassword";
     c.domain = "SHOP";
@@ -703,7 +704,7 @@ void test_open_close_success()
     Mock m = make_mock();
     SmbConfig cfg = make_cfg();
     SmbHandle h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
 
     SmbResult smb_client_value = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_OK, smb_client_value);
@@ -766,11 +767,11 @@ void test_arg_validation()
     Mock m = make_mock();
     SmbConfig cfg = make_cfg();
     SmbHandle h;
-    cfg.user = NULL;
+    cfg.user = EMBED_NULL;
     SmbResult smb_client_value = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value);
     cfg = make_cfg();
-    cfg.path = NULL;
+    cfg.path = EMBED_NULL;
     SmbResult smb_client_value2 = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value2);
 }
@@ -794,7 +795,7 @@ void test_a_text_that_is_not_utf8_is_refused(void)
 
 static SmbResult open_ok(Mock *m, SmbConfig *cfg, SmbHandle *h)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (h), .val = (uint8_t)(0), .bytes = (sizeof(*h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (h), .val = (embed_u8)(0), .bytes = (sizeof(*h)));
     SmbResult smb_client_value = SmbClient.smb_open(protocore_smb_client_span(), cfg, h, mock_send, mock_recv, m);
     return smb_client_value;
 }
@@ -804,7 +805,7 @@ void test_read_file()
     Mock m = make_mock();
     for (int i = 0; i < 2000; i++)
     {
-        m.file_data[i] = (uint8_t)(i * 31 + 7);
+        m.file_data[i] = (embed_u8)(i * 31 + 7);
     }
     m.file_data_len = 2000;
     m.file_size = 2000;
@@ -812,7 +813,7 @@ void test_read_file()
     SmbHandle h;
     TEST_ASSERT_EQUAL_INT(SMB_OK, open_ok(&m, &cfg, &h));
 
-    uint8_t buf[2048];
+    embed_u8 buf[2048];
     embed_word got = 0;
     SmbResult smb_client_value =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, 2000, &got, mock_send, mock_recv, &m);
@@ -826,7 +827,7 @@ void test_read_past_eof()
     Mock m = make_mock();
     for (int i = 0; i < 100; i++)
     {
-        m.file_data[i] = (uint8_t)i;
+        m.file_data[i] = (embed_u8)i;
     }
     m.file_data_len = 100;
     m.file_size = 100;
@@ -834,7 +835,7 @@ void test_read_past_eof()
     SmbHandle h;
     TEST_ASSERT_EQUAL_INT(SMB_OK, open_ok(&m, &cfg, &h));
 
-    uint8_t buf[512];
+    embed_u8 buf[512];
     embed_word got = 999;
     SmbResult smb_client_value =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, mock_send, mock_recv, &m);
@@ -854,10 +855,10 @@ void test_write_file()
     SmbHandle h;
     TEST_ASSERT_EQUAL_INT(SMB_OK, open_ok(&m, &cfg, &h));
 
-    uint8_t data[2000];
+    embed_u8 data[2000];
     for (int i = 0; i < 2000; i++)
     {
-        data[i] = (uint8_t)(i * 13 + 3);
+        data[i] = (embed_u8)(i * 13 + 3);
     }
     embed_word wrote = 0;
     SmbResult smb_client_value =
@@ -878,16 +879,16 @@ void test_write_then_read_roundtrip()
     SmbHandle h;
     TEST_ASSERT_EQUAL_INT(SMB_OK, open_ok(&m, &cfg, &h));
 
-    uint8_t data[1500];
+    embed_u8 data[1500];
     for (int i = 0; i < 1500; i++)
     {
-        data[i] = (uint8_t)(i ^ 0x5A);
+        data[i] = (embed_u8)(i ^ 0x5A);
     }
     embed_word wrote = 0, got = 0;
     SmbResult smb_client_value =
         SmbClient.smb_write(protocore_smb_client_span(), &h, 0, data, sizeof(data), &wrote, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_OK, smb_client_value);
-    uint8_t back[1500];
+    embed_u8 back[1500];
     SmbResult smb_client_value2 =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, back, sizeof(back), &got, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_OK, smb_client_value2);
@@ -1050,7 +1051,7 @@ void test_long_share_overflow()
     Mock m = make_mock();
     SmbConfig cfg = make_cfg();
     char share[300];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (share), .val = (uint8_t)('S'), .bytes = (sizeof(share) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (share), .val = (embed_u8)('S'), .bytes = (sizeof(share) - 1));
     share[sizeof(share) - 1] = 0;
     cfg.share = share;
     SmbHandle h;
@@ -1063,7 +1064,7 @@ void test_long_path_overflow()
     Mock m = make_mock();
     SmbConfig cfg = make_cfg();
     char path[300];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (path), .val = (uint8_t)('P'), .bytes = (sizeof(path) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (path), .val = (embed_u8)('P'), .bytes = (sizeof(path) - 1));
     path[sizeof(path) - 1] = 0;
     cfg.path = path;
     SmbHandle h;
@@ -1076,7 +1077,7 @@ void test_long_user_overflow()
     Mock m = make_mock();
     SmbConfig cfg = make_cfg();
     char user[300];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (user), .val = (uint8_t)('u'), .bytes = (sizeof(user) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (user), .val = (embed_u8)('u'), .bytes = (sizeof(user) - 1));
     user[sizeof(user) - 1] = 0;
     cfg.user = user;
     SmbHandle h;
@@ -1087,8 +1088,8 @@ void test_long_user_overflow()
 void test_challenge_ti_ntlmv2_overflow()
 {
     Mock m = make_mock();
-    uint8_t ti[500];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ti), .val = (uint8_t)(0), .bytes = (sizeof(ti)));
+    embed_u8 ti[500];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ti), .val = (embed_u8)(0), .bytes = (sizeof(ti)));
     m.chal_ti = ti;
     m.chal_ti_len = sizeof(ti);
     SmbConfig cfg = make_cfg();
@@ -1100,8 +1101,8 @@ void test_challenge_ti_ntlmv2_overflow()
 void test_challenge_ti_authenticate_overflow()
 {
     Mock m = make_mock();
-    uint8_t ti[400];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ti), .val = (uint8_t)(0), .bytes = (sizeof(ti)));
+    embed_u8 ti[400];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ti), .val = (embed_u8)(0), .bytes = (sizeof(ti)));
     m.chal_ti = ti;
     m.chal_ti_len = sizeof(ti);
     SmbConfig cfg = make_cfg();
@@ -1113,8 +1114,8 @@ void test_challenge_ti_authenticate_overflow()
 void test_challenge_ti_spnego_overflow()
 {
     Mock m = make_mock();
-    uint8_t ti[360];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ti), .val = (uint8_t)(0), .bytes = (sizeof(ti)));
+    embed_u8 ti[360];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ti), .val = (embed_u8)(0), .bytes = (sizeof(ti)));
     m.chal_ti = ti;
     m.chal_ti_len = sizeof(ti);
     SmbConfig cfg = make_cfg();
@@ -1126,7 +1127,7 @@ void test_challenge_ti_spnego_overflow()
 void test_av_eol_only()
 {
     Mock m = make_mock();
-    const uint8_t ti[4] = {0x00, 0x00, 0x00, 0x00};
+    const embed_u8 ti[4] = {0x00, 0x00, 0x00, 0x00};
     m.chal_ti = ti;
     m.chal_ti_len = sizeof(ti);
     SmbConfig cfg = make_cfg();
@@ -1138,7 +1139,7 @@ void test_av_eol_only()
 void test_av_skip_then_find()
 {
     Mock m = make_mock();
-    const uint8_t ti[] = {
+    const embed_u8 ti[] = {
         0x02, 0x00, 0x04, 0x00, 0xDE, 0xAD, 0xBE, 0xEF, 0x07, 0x00, 0x04, 0x00, 0x11, 0x22, 0x33, 0x44,
         0x07, 0x00, 0x08, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x00, 0x00, 0x00, 0x00,
     };
@@ -1154,7 +1155,7 @@ void test_av_skip_then_find()
 void test_av_truncated_timestamp()
 {
     Mock m = make_mock();
-    const uint8_t ti[4] = {0x07, 0x00, 0x08, 0x00};
+    const embed_u8 ti[4] = {0x07, 0x00, 0x08, 0x00};
     m.chal_ti = ti;
     m.chal_ti_len = sizeof(ti);
     SmbConfig cfg = make_cfg();
@@ -1165,20 +1166,20 @@ void test_av_truncated_timestamp()
 
 typedef struct
 {
-    uint8_t resp[512];
+    embed_u8 resp[512];
     embed_word protocore_resp_len;
     embed_word pos;
     embed_bool short_send;
 } Canned;
 
-static int canned_send(void *c, const uint8_t *d, embed_word n)
+static int canned_send(void *c, const embed_u8 *d, embed_word n)
 {
     Canned *cn = (Canned *)c;
     (void)d;
     return cn->short_send ? 1 : (int)n;
 }
 
-static int canned_recv(void *c, uint8_t *buf, embed_word cap)
+static int canned_recv(void *c, embed_u8 *buf, embed_word cap)
 {
     Canned *cn = (Canned *)c;
     if (cn->pos >= cn->protocore_resp_len)
@@ -1192,7 +1193,7 @@ static int canned_recv(void *c, uint8_t *buf, embed_word cap)
     return (int)take;
 }
 
-static uint8_t *protocore_resp_hdr(uint8_t *msg, Smb2Command cmd, uint32_t status)
+static embed_u8 *protocore_resp_hdr(embed_u8 *msg, Smb2Command cmd, embed_u32 status)
 {
     Smb2.build_header(smb2_work, msg, 64, cmd, 1, 5, 0x00A1, 0x1122334455667788ULL);
     w32(msg + 8, status);
@@ -1200,7 +1201,7 @@ static uint8_t *protocore_resp_hdr(uint8_t *msg, Smb2Command cmd, uint32_t statu
     return msg + 64;
 }
 
-static void canned_frame(Canned *cn, const uint8_t *msg, embed_word mlen)
+static void canned_frame(Canned *cn, const embed_u8 *msg, embed_word mlen)
 {
     embed_word smb2_n = Smb2.transport_frame(smb2_work, cn->resp, sizeof(cn->resp), msg, mlen);
     cn->protocore_resp_len = smb2_n;
@@ -1210,12 +1211,12 @@ static void canned_frame(Canned *cn, const uint8_t *msg, embed_word mlen)
 static SmbHandle make_handle()
 {
     SmbHandle h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
     h.session_id = 0x1122334455667788ULL;
     h.tree_id = 0x00A1;
     for (int i = 0; i < 16; i++)
     {
-        h.file_id[i] = (uint8_t)(0xE0 + i);
+        h.file_id[i] = (embed_u8)(0xE0 + i);
     }
     h.file_size = 4096;
     h.next_message_id = 5;
@@ -1225,28 +1226,28 @@ static SmbHandle make_handle()
 void test_read_arg()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
     SmbHandle h = make_handle();
-    uint8_t buf[16];
+    embed_u8 buf[16];
     embed_word got = 0;
-    SmbResult smb_client_value =
-        SmbClient.smb_read(protocore_smb_client_span(), &h, 0, NULL, sizeof(buf), &got, canned_send, canned_recv, &cn);
+    SmbResult smb_client_value = SmbClient.smb_read(protocore_smb_client_span(), &h, 0, EMBED_NULL, sizeof(buf), &got,
+                                                    canned_send, canned_recv, &cn);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value);
-    SmbResult smb_client_value2 =
-        SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), NULL, canned_send, canned_recv, &cn);
+    SmbResult smb_client_value2 = SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), EMBED_NULL,
+                                                     canned_send, canned_recv, &cn);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value2);
-    SmbResult smb_client_value3 =
-        SmbClient.smb_read(protocore_smb_client_span(), NULL, 0, buf, sizeof(buf), &got, canned_send, canned_recv, &cn);
+    SmbResult smb_client_value3 = SmbClient.smb_read(protocore_smb_client_span(), EMBED_NULL, 0, buf, sizeof(buf), &got,
+                                                     canned_send, canned_recv, &cn);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value3);
 }
 
 void test_read_send_io()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
     cn.short_send = EMBED_TRUE;
     SmbHandle h = make_handle();
-    uint8_t buf[16];
+    embed_u8 buf[16];
     embed_word got = 0;
     SmbResult smb_client_value =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, canned_send, canned_recv, &cn);
@@ -1256,9 +1257,9 @@ void test_read_send_io()
 void test_read_recv_io()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
     SmbHandle h = make_handle();
-    uint8_t buf[16];
+    embed_u8 buf[16];
     embed_word got = 0;
     SmbResult smb_client_value =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, canned_send, canned_recv, &cn);
@@ -1268,16 +1269,16 @@ void test_read_recv_io()
 void test_read_bad_header()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
-    uint8_t msg[128] = {0};
-    uint8_t *b = protocore_resp_hdr(msg, SMB2_READ, SMB2_STATUS_SUCCESS);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
+    embed_u8 msg[128] = {0};
+    embed_u8 *b = protocore_resp_hdr(msg, SMB2_READ, SMB2_STATUS_SUCCESS);
     w16(b + 0, 17);
     b[2] = 80;
     w32(b + 4, 0);
     msg[0] = 0x00;
     canned_frame(&cn, msg, 80);
     SmbHandle h = make_handle();
-    uint8_t buf[16];
+    embed_u8 buf[16];
     embed_word got = 0;
     SmbResult smb_client_value =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, canned_send, canned_recv, &cn);
@@ -1287,15 +1288,15 @@ void test_read_bad_header()
 void test_read_status_error()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
-    uint8_t msg[128] = {0};
-    uint8_t *b = protocore_resp_hdr(msg, SMB2_READ, 0xC0000022);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
+    embed_u8 msg[128] = {0};
+    embed_u8 *b = protocore_resp_hdr(msg, SMB2_READ, 0xC0000022);
     w16(b + 0, 17);
     b[2] = 80;
     w32(b + 4, 0);
     canned_frame(&cn, msg, 80);
     SmbHandle h = make_handle();
-    uint8_t buf[16];
+    embed_u8 buf[16];
     embed_word got = 0;
     SmbResult smb_client_value =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, canned_send, canned_recv, &cn);
@@ -1305,15 +1306,15 @@ void test_read_status_error()
 void test_read_bad_body()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
-    uint8_t msg[128] = {0};
-    uint8_t *b = protocore_resp_hdr(msg, SMB2_READ, SMB2_STATUS_SUCCESS);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
+    embed_u8 msg[128] = {0};
+    embed_u8 *b = protocore_resp_hdr(msg, SMB2_READ, SMB2_STATUS_SUCCESS);
     w16(b + 0, 99);
     b[2] = 80;
     w32(b + 4, 0);
     canned_frame(&cn, msg, 80);
     SmbHandle h = make_handle();
-    uint8_t buf[16];
+    embed_u8 buf[16];
     embed_word got = 0;
     SmbResult smb_client_value =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, canned_send, canned_recv, &cn);
@@ -1323,16 +1324,16 @@ void test_read_bad_body()
 void test_read_data_too_long()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
-    uint8_t msg[256] = {0};
-    uint8_t *b = protocore_resp_hdr(msg, SMB2_READ, SMB2_STATUS_SUCCESS);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
+    embed_u8 msg[256] = {0};
+    embed_u8 *b = protocore_resp_hdr(msg, SMB2_READ, SMB2_STATUS_SUCCESS);
     w16(b + 0, 17);
     b[2] = 80;
     w32(b + 4, 100);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg + 80), .val = (uint8_t)(0xAB), .bytes = (100));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg + 80), .val = (embed_u8)(0xAB), .bytes = (100));
     canned_frame(&cn, msg, 180);
     SmbHandle h = make_handle();
-    uint8_t buf[16];
+    embed_u8 buf[16];
     embed_word got = 0;
     SmbResult smb_client_value =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, canned_send, canned_recv, &cn);
@@ -1342,15 +1343,15 @@ void test_read_data_too_long()
 void test_read_zero_data()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
-    uint8_t msg[128] = {0};
-    uint8_t *b = protocore_resp_hdr(msg, SMB2_READ, SMB2_STATUS_SUCCESS);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
+    embed_u8 msg[128] = {0};
+    embed_u8 *b = protocore_resp_hdr(msg, SMB2_READ, SMB2_STATUS_SUCCESS);
     w16(b + 0, 17);
     b[2] = 80;
     w32(b + 4, 0);
     canned_frame(&cn, msg, 80);
     SmbHandle h = make_handle();
-    uint8_t buf[16];
+    embed_u8 buf[16];
     embed_word got = 999;
     SmbResult smb_client_value =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, canned_send, canned_recv, &cn);
@@ -1361,28 +1362,28 @@ void test_read_zero_data()
 void test_write_arg()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
     SmbHandle h = make_handle();
-    uint8_t data[16] = {0};
+    embed_u8 data[16] = {0};
     embed_word wrote = 0;
-    SmbResult smb_client_value = SmbClient.smb_write(protocore_smb_client_span(), &h, 0, NULL, sizeof(data), &wrote,
-                                                     canned_send, canned_recv, &cn);
+    SmbResult smb_client_value = SmbClient.smb_write(protocore_smb_client_span(), &h, 0, EMBED_NULL, sizeof(data),
+                                                     &wrote, canned_send, canned_recv, &cn);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value);
-    SmbResult smb_client_value2 = SmbClient.smb_write(protocore_smb_client_span(), &h, 0, data, sizeof(data), NULL,
-                                                      canned_send, canned_recv, &cn);
+    SmbResult smb_client_value2 = SmbClient.smb_write(protocore_smb_client_span(), &h, 0, data, sizeof(data),
+                                                      EMBED_NULL, canned_send, canned_recv, &cn);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value2);
-    SmbResult smb_client_value3 = SmbClient.smb_write(protocore_smb_client_span(), NULL, 0, data, sizeof(data), &wrote,
-                                                      canned_send, canned_recv, &cn);
+    SmbResult smb_client_value3 = SmbClient.smb_write(protocore_smb_client_span(), EMBED_NULL, 0, data, sizeof(data),
+                                                      &wrote, canned_send, canned_recv, &cn);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value3);
 }
 
 void test_write_send_io()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
     cn.short_send = EMBED_TRUE;
     SmbHandle h = make_handle();
-    uint8_t data[16] = {0};
+    embed_u8 data[16] = {0};
     embed_word wrote = 0;
     SmbResult smb_client_value = SmbClient.smb_write(protocore_smb_client_span(), &h, 0, data, sizeof(data), &wrote,
                                                      canned_send, canned_recv, &cn);
@@ -1392,9 +1393,9 @@ void test_write_send_io()
 void test_write_recv_io()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
     SmbHandle h = make_handle();
-    uint8_t data[16] = {0};
+    embed_u8 data[16] = {0};
     embed_word wrote = 0;
     SmbResult smb_client_value = SmbClient.smb_write(protocore_smb_client_span(), &h, 0, data, sizeof(data), &wrote,
                                                      canned_send, canned_recv, &cn);
@@ -1404,14 +1405,14 @@ void test_write_recv_io()
 void test_write_recv_overflow()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
     cn.resp[0] = 0x00;
     cn.resp[1] = 0x00;
     cn.resp[2] = 0x20;
     cn.resp[3] = 0x00;
     cn.protocore_resp_len = 4;
     SmbHandle h = make_handle();
-    uint8_t data[16] = {0};
+    embed_u8 data[16] = {0};
     embed_word wrote = 0;
     SmbResult smb_client_value = SmbClient.smb_write(protocore_smb_client_span(), &h, 0, data, sizeof(data), &wrote,
                                                      canned_send, canned_recv, &cn);
@@ -1421,15 +1422,15 @@ void test_write_recv_overflow()
 void test_write_bad_header()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
-    uint8_t msg[128] = {0};
-    uint8_t *b = protocore_resp_hdr(msg, SMB2_WRITE, SMB2_STATUS_SUCCESS);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
+    embed_u8 msg[128] = {0};
+    embed_u8 *b = protocore_resp_hdr(msg, SMB2_WRITE, SMB2_STATUS_SUCCESS);
     w16(b + 0, 17);
     w32(b + 4, 16);
     msg[0] = 0x00;
     canned_frame(&cn, msg, 80);
     SmbHandle h = make_handle();
-    uint8_t data[16] = {0};
+    embed_u8 data[16] = {0};
     embed_word wrote = 0;
     SmbResult smb_client_value = SmbClient.smb_write(protocore_smb_client_span(), &h, 0, data, sizeof(data), &wrote,
                                                      canned_send, canned_recv, &cn);
@@ -1439,14 +1440,14 @@ void test_write_bad_header()
 void test_write_status_error()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
-    uint8_t msg[128] = {0};
-    uint8_t *b = protocore_resp_hdr(msg, SMB2_WRITE, 0xC0000022);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
+    embed_u8 msg[128] = {0};
+    embed_u8 *b = protocore_resp_hdr(msg, SMB2_WRITE, 0xC0000022);
     w16(b + 0, 17);
     w32(b + 4, 16);
     canned_frame(&cn, msg, 80);
     SmbHandle h = make_handle();
-    uint8_t data[16] = {0};
+    embed_u8 data[16] = {0};
     embed_word wrote = 0;
     SmbResult smb_client_value = SmbClient.smb_write(protocore_smb_client_span(), &h, 0, data, sizeof(data), &wrote,
                                                      canned_send, canned_recv, &cn);
@@ -1456,14 +1457,14 @@ void test_write_status_error()
 void test_write_bad_body()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
-    uint8_t msg[128] = {0};
-    uint8_t *b = protocore_resp_hdr(msg, SMB2_WRITE, SMB2_STATUS_SUCCESS);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
+    embed_u8 msg[128] = {0};
+    embed_u8 *b = protocore_resp_hdr(msg, SMB2_WRITE, SMB2_STATUS_SUCCESS);
     w16(b + 0, 99);
     w32(b + 4, 16);
     canned_frame(&cn, msg, 80);
     SmbHandle h = make_handle();
-    uint8_t data[16] = {0};
+    embed_u8 data[16] = {0};
     embed_word wrote = 0;
     SmbResult smb_client_value = SmbClient.smb_write(protocore_smb_client_span(), &h, 0, data, sizeof(data), &wrote,
                                                      canned_send, canned_recv, &cn);
@@ -1473,14 +1474,14 @@ void test_write_bad_body()
 void test_write_zero_count()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
-    uint8_t msg[128] = {0};
-    uint8_t *b = protocore_resp_hdr(msg, SMB2_WRITE, SMB2_STATUS_SUCCESS);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
+    embed_u8 msg[128] = {0};
+    embed_u8 *b = protocore_resp_hdr(msg, SMB2_WRITE, SMB2_STATUS_SUCCESS);
     w16(b + 0, 17);
     w32(b + 4, 0);
     canned_frame(&cn, msg, 80);
     SmbHandle h = make_handle();
-    uint8_t data[16] = {0};
+    embed_u8 data[16] = {0};
     embed_word wrote = 0;
     SmbResult smb_client_value = SmbClient.smb_write(protocore_smb_client_span(), &h, 0, data, sizeof(data), &wrote,
                                                      canned_send, canned_recv, &cn);
@@ -1490,14 +1491,14 @@ void test_write_zero_count()
 void test_write_count_too_big()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
-    uint8_t msg[128] = {0};
-    uint8_t *b = protocore_resp_hdr(msg, SMB2_WRITE, SMB2_STATUS_SUCCESS);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
+    embed_u8 msg[128] = {0};
+    embed_u8 *b = protocore_resp_hdr(msg, SMB2_WRITE, SMB2_STATUS_SUCCESS);
     w16(b + 0, 17);
     w32(b + 4, 999);
     canned_frame(&cn, msg, 80);
     SmbHandle h = make_handle();
-    uint8_t data[16] = {0};
+    embed_u8 data[16] = {0};
     embed_word wrote = 0;
     SmbResult smb_client_value = SmbClient.smb_write(protocore_smb_client_span(), &h, 0, data, sizeof(data), &wrote,
                                                      canned_send, canned_recv, &cn);
@@ -1507,20 +1508,21 @@ void test_write_count_too_big()
 void test_close_arg()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
     SmbHandle h = make_handle();
-    SmbResult smb_client_value = SmbClient.smb_close(protocore_smb_client_span(), NULL, canned_send, canned_recv, &cn);
+    SmbResult smb_client_value =
+        SmbClient.smb_close(protocore_smb_client_span(), EMBED_NULL, canned_send, canned_recv, &cn);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value);
-    SmbResult smb_client_value2 = SmbClient.smb_close(protocore_smb_client_span(), &h, NULL, canned_recv, &cn);
+    SmbResult smb_client_value2 = SmbClient.smb_close(protocore_smb_client_span(), &h, EMBED_NULL, canned_recv, &cn);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value2);
-    SmbResult smb_client_value3 = SmbClient.smb_close(protocore_smb_client_span(), &h, canned_send, NULL, &cn);
+    SmbResult smb_client_value3 = SmbClient.smb_close(protocore_smb_client_span(), &h, canned_send, EMBED_NULL, &cn);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value3);
 }
 
 void test_close_send_io()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
     cn.short_send = EMBED_TRUE;
     SmbHandle h = make_handle();
     SmbResult smb_client_value = SmbClient.smb_close(protocore_smb_client_span(), &h, canned_send, canned_recv, &cn);
@@ -1530,7 +1532,7 @@ void test_close_send_io()
 void test_close_recv_overflow()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
     cn.resp[0] = 0x00;
     cn.resp[1] = 0xFF;
     cn.resp[2] = 0xFF;
@@ -1544,7 +1546,7 @@ void test_close_recv_overflow()
 void test_close_recv_zero_len()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
     cn.resp[0] = 0x00;
     cn.resp[1] = 0x00;
     cn.resp[2] = 0x00;
@@ -1558,7 +1560,7 @@ void test_close_recv_zero_len()
 void test_close_recv_trunc_body()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
     cn.resp[0] = 0x00;
     cn.resp[1] = 0x00;
     cn.resp[2] = 0x00;
@@ -1572,9 +1574,9 @@ void test_close_recv_trunc_body()
 void test_close_bad_header()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
-    uint8_t msg[128] = {0};
-    uint8_t *b = protocore_resp_hdr(msg, SMB2_CLOSE, SMB2_STATUS_SUCCESS);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
+    embed_u8 msg[128] = {0};
+    embed_u8 *b = protocore_resp_hdr(msg, SMB2_CLOSE, SMB2_STATUS_SUCCESS);
     w16(b + 0, 60);
     msg[0] = 0x00;
     canned_frame(&cn, msg, 124);
@@ -1586,9 +1588,9 @@ void test_close_bad_header()
 void test_close_status_error()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
-    uint8_t msg[128] = {0};
-    uint8_t *b = protocore_resp_hdr(msg, SMB2_CLOSE, 0xC0000022);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
+    embed_u8 msg[128] = {0};
+    embed_u8 *b = protocore_resp_hdr(msg, SMB2_CLOSE, 0xC0000022);
     w16(b + 0, 60);
     canned_frame(&cn, msg, 124);
     SmbHandle h = make_handle();
@@ -1599,9 +1601,9 @@ void test_close_status_error()
 void test_close_bad_body()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
-    uint8_t msg[128] = {0};
-    uint8_t *b = protocore_resp_hdr(msg, SMB2_CLOSE, SMB2_STATUS_SUCCESS);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
+    embed_u8 msg[128] = {0};
+    embed_u8 *b = protocore_resp_hdr(msg, SMB2_CLOSE, SMB2_STATUS_SUCCESS);
     w16(b + 0, 99);
     canned_frame(&cn, msg, 124);
     SmbHandle h = make_handle();
@@ -1614,21 +1616,23 @@ void test_open_arg_remaining_nulls()
     Mock m = make_mock();
     SmbConfig cfg = make_cfg();
     SmbHandle h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
-    SmbResult smb_client_value = SmbClient.smb_open(protocore_smb_client_span(), NULL, &h, mock_send, mock_recv, &m);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
+    SmbResult smb_client_value =
+        SmbClient.smb_open(protocore_smb_client_span(), EMBED_NULL, &h, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value);
-    SmbResult smb_client_value2 = SmbClient.smb_open(protocore_smb_client_span(), &cfg, NULL, mock_send, mock_recv, &m);
+    SmbResult smb_client_value2 =
+        SmbClient.smb_open(protocore_smb_client_span(), &cfg, EMBED_NULL, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value2);
-    SmbResult smb_client_value3 = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, NULL, mock_recv, &m);
+    SmbResult smb_client_value3 = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, EMBED_NULL, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value3);
-    SmbResult smb_client_value4 = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, NULL, &m);
+    SmbResult smb_client_value4 = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, EMBED_NULL, &m);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value4);
     cfg = make_cfg();
-    cfg.pass = NULL;
+    cfg.pass = EMBED_NULL;
     SmbResult smb_client_value5 = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value5);
     cfg = make_cfg();
-    cfg.share = NULL;
+    cfg.share = EMBED_NULL;
     SmbResult smb_client_value6 = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value6);
     TEST_ASSERT_EQUAL_INT(0, m.req_count);
@@ -1638,9 +1642,9 @@ void test_open_null_domain()
 {
     Mock m = make_mock();
     SmbConfig cfg = make_cfg();
-    cfg.domain = NULL;
+    cfg.domain = EMBED_NULL;
     SmbHandle h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
     SmbResult smb_client_value = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_OK, smb_client_value);
     TEST_ASSERT_EQUAL_HEX64(m.session_id, h.session_id);
@@ -1654,7 +1658,7 @@ void test_tree_bad_header()
     m.fault_kind = FAULT_BAD_HEADER;
     SmbConfig cfg = make_cfg();
     SmbHandle h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
     SmbResult smb_client_value = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_PROTOCOL, smb_client_value);
 }
@@ -1666,7 +1670,7 @@ void test_create_bad_header()
     m.fault_kind = FAULT_BAD_HEADER;
     SmbConfig cfg = make_cfg();
     SmbHandle h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
     SmbResult smb_client_value = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_PROTOCOL, smb_client_value);
 }
@@ -1674,36 +1678,36 @@ void test_create_bad_header()
 void test_read_write_null_seam()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
     SmbHandle h = make_handle();
-    uint8_t buf[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
+    embed_u8 buf[16];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (sizeof(buf)));
     embed_word n = 0;
     SmbResult smb_client_value =
-        SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &n, NULL, canned_recv, &cn);
+        SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &n, EMBED_NULL, canned_recv, &cn);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value);
     SmbResult smb_client_value2 =
-        SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &n, canned_send, NULL, &cn);
+        SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &n, canned_send, EMBED_NULL, &cn);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value2);
     SmbResult smb_client_value3 =
-        SmbClient.smb_write(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &n, NULL, canned_recv, &cn);
+        SmbClient.smb_write(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &n, EMBED_NULL, canned_recv, &cn);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value3);
     SmbResult smb_client_value4 =
-        SmbClient.smb_write(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &n, canned_send, NULL, &cn);
+        SmbClient.smb_write(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &n, canned_send, EMBED_NULL, &cn);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value4);
 }
 
 void test_read_recv_overflow()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
     cn.resp[0] = 0x00;
     cn.resp[1] = 0x00;
     cn.resp[2] = 0x20;
     cn.resp[3] = 0x00;
     cn.protocore_resp_len = 4;
     SmbHandle h = make_handle();
-    uint8_t buf[16];
+    embed_u8 buf[16];
     embed_word got = 0;
     SmbResult smb_client_value =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, canned_send, canned_recv, &cn);
@@ -1713,15 +1717,15 @@ void test_read_recv_overflow()
 void test_read_eof_status()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
-    uint8_t msg[128] = {0};
-    uint8_t *b = protocore_resp_hdr(msg, SMB2_READ, SMB2_STATUS_END_OF_FILE);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
+    embed_u8 msg[128] = {0};
+    embed_u8 *b = protocore_resp_hdr(msg, SMB2_READ, SMB2_STATUS_END_OF_FILE);
     w16(b + 0, 17);
     b[2] = 80;
     w32(b + 4, 0);
     canned_frame(&cn, msg, 80);
     SmbHandle h = make_handle();
-    uint8_t buf[16];
+    embed_u8 buf[16];
     embed_word got = 999;
     SmbResult smb_client_value =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, canned_send, canned_recv, &cn);
@@ -1733,15 +1737,15 @@ void test_read_eof_status()
 void test_write_no_extend()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
-    uint8_t msg[128] = {0};
-    uint8_t *b = protocore_resp_hdr(msg, SMB2_WRITE, SMB2_STATUS_SUCCESS);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
+    embed_u8 msg[128] = {0};
+    embed_u8 *b = protocore_resp_hdr(msg, SMB2_WRITE, SMB2_STATUS_SUCCESS);
     w16(b + 0, 17);
     w32(b + 4, 16);
     canned_frame(&cn, msg, 80);
     SmbHandle h = make_handle();
-    uint8_t data[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (data), .val = (uint8_t)(0x5A), .bytes = (sizeof(data)));
+    embed_u8 data[16];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (data), .val = (embed_u8)(0x5A), .bytes = (sizeof(data)));
     embed_word wrote = 0;
     SmbResult smb_client_value = SmbClient.smb_write(protocore_smb_client_span(), &h, 0, data, sizeof(data), &wrote,
                                                      canned_send, canned_recv, &cn);
@@ -1753,7 +1757,7 @@ void test_write_no_extend()
 void test_close_bad_transport_prefix()
 {
     Canned cn;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (uint8_t)(0), .bytes = (sizeof(cn)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cn), .val = (embed_u8)(0), .bytes = (sizeof(cn)));
     cn.resp[0] = 0x01;
     cn.resp[1] = 0x00;
     cn.resp[2] = 0x00;
@@ -1772,18 +1776,18 @@ void test_signed_session_roundtrip()
     m.creds = &cfg;
     for (int i = 0; i < 1200; i++)
     {
-        m.file_data[i] = (uint8_t)(i * 17 + 5);
+        m.file_data[i] = (embed_u8)(i * 17 + 5);
     }
     m.file_data_len = 1200;
     m.file_size = 1200;
     SmbHandle h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
     SmbResult smb_client_value = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_OK, smb_client_value);
     TEST_ASSERT_TRUE(h.signing_active);
     TEST_ASSERT_TRUE(m.signing);
 
-    uint8_t buf[1200];
+    embed_u8 buf[1200];
     embed_word got = 0;
     SmbResult smb_client_value2 =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, mock_send, mock_recv, &m);
@@ -1791,10 +1795,10 @@ void test_signed_session_roundtrip()
     TEST_ASSERT_EQUAL_UINT32(1200, got);
     TEST_ASSERT_EQUAL_MEMORY(m.file_data, buf, 1200);
 
-    uint8_t wr[500];
+    embed_u8 wr[500];
     for (int i = 0; i < 500; i++)
     {
-        wr[i] = (uint8_t)(i ^ 0x3C);
+        wr[i] = (embed_u8)(i ^ 0x3C);
     }
     embed_word wrote = 0;
     SmbResult smb_client_value3 =
@@ -1817,15 +1821,15 @@ void test_signed_response_tampered()
     m.corrupt_read_sig = EMBED_TRUE;
     for (int i = 0; i < 64; i++)
     {
-        m.file_data[i] = (uint8_t)i;
+        m.file_data[i] = (embed_u8)i;
     }
     m.file_data_len = 64;
     m.file_size = 64;
     SmbHandle h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
     SmbResult smb_client_value = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_OK, smb_client_value);
-    uint8_t buf[64];
+    embed_u8 buf[64];
     embed_word got = 0;
     SmbResult smb_client_value2 =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, mock_send, mock_recv, &m);
@@ -1837,7 +1841,7 @@ void test_unsigned_session_when_not_required()
     Mock m = make_mock();
     SmbConfig cfg = make_cfg();
     SmbHandle h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
     SmbResult smb_client_value = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_OK, smb_client_value);
     TEST_ASSERT_FALSE(h.signing_active);
@@ -1852,12 +1856,12 @@ void test_open_signed_311_roundtrip()
     m.creds = &cfg;
     for (int i = 0; i < 1400; i++)
     {
-        m.file_data[i] = (uint8_t)(i * 23 + 11);
+        m.file_data[i] = (embed_u8)(i * 23 + 11);
     }
     m.file_data_len = 1400;
     m.file_size = 1400;
     SmbHandle h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
     SmbResult smb_client_value = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_OK, smb_client_value);
     TEST_ASSERT_TRUE(h.signing_active);
@@ -1865,7 +1869,7 @@ void test_open_signed_311_roundtrip()
     TEST_ASSERT_TRUE(m.signing);
     TEST_ASSERT_EQUAL_INT(SMB2_SIGN_ALGO_AES_CMAC, m.sign_algo);
 
-    uint8_t buf[1400];
+    embed_u8 buf[1400];
     embed_word got = 0;
     SmbResult smb_client_value2 =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, mock_send, mock_recv, &m);
@@ -1873,10 +1877,10 @@ void test_open_signed_311_roundtrip()
     TEST_ASSERT_EQUAL_UINT32(1400, got);
     TEST_ASSERT_EQUAL_MEMORY(m.file_data, buf, 1400);
 
-    uint8_t wr[700];
+    embed_u8 wr[700];
     for (int i = 0; i < 700; i++)
     {
-        wr[i] = (uint8_t)(i ^ 0x5A);
+        wr[i] = (embed_u8)(i ^ 0x5A);
     }
     embed_word wrote = 0;
     SmbResult smb_client_value3 =
@@ -1899,16 +1903,16 @@ void test_signed_311_response_tampered()
     m.corrupt_read_sig = EMBED_TRUE;
     for (int i = 0; i < 64; i++)
     {
-        m.file_data[i] = (uint8_t)i;
+        m.file_data[i] = (embed_u8)i;
     }
     m.file_data_len = 64;
     m.file_size = 64;
     SmbHandle h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
     SmbResult smb_client_value = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_OK, smb_client_value);
     TEST_ASSERT_EQUAL_INT(SMB2_SIGN_ALGO_AES_CMAC, h.signing_algo);
-    uint8_t buf[64];
+    embed_u8 buf[64];
     embed_word got = 0;
     SmbResult smb_client_value2 =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, mock_send, mock_recv, &m);
@@ -1927,16 +1931,16 @@ void test_open_encrypted_311_roundtrip()
     m.creds = &cfg;
 
     SmbHandle h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
     SmbResult smb_client_value = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_OK, smb_client_value);
     TEST_ASSERT_TRUE(h.encrypt_active);
     TEST_ASSERT_EQUAL_INT(0, m.bad_req_sigs);
 
-    uint8_t data[250];
+    embed_u8 data[250];
     for (int i = 0; i < 250; i++)
     {
-        data[i] = (uint8_t)(0xC0 ^ (i * 7));
+        data[i] = (embed_u8)(0xC0 ^ (i * 7));
     }
     embed_word wr = 0;
     SmbResult smb_client_value2 =
@@ -1944,7 +1948,7 @@ void test_open_encrypted_311_roundtrip()
     TEST_ASSERT_EQUAL_INT(SMB_OK, smb_client_value2);
     TEST_ASSERT_EQUAL_UINT32(sizeof(data), wr);
 
-    uint8_t buf[256];
+    embed_u8 buf[256];
     embed_word got = 0;
     SmbResult smb_client_value3 =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(data), &got, mock_send, mock_recv, &m);
@@ -1962,7 +1966,7 @@ void test_encrypted_response_tampered()
     Mock m = make_mock();
     for (int i = 0; i < 100; i++)
     {
-        m.file_data[i] = (uint8_t)i;
+        m.file_data[i] = (embed_u8)i;
     }
     m.file_data_len = 100;
     m.file_size = 100;
@@ -1973,11 +1977,11 @@ void test_encrypted_response_tampered()
     m.corrupt_read_sig = EMBED_TRUE;
 
     SmbHandle h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
     SmbResult smb_client_value = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
     TEST_ASSERT_EQUAL_INT(SMB_OK, smb_client_value);
     TEST_ASSERT_TRUE(h.encrypt_active);
-    uint8_t buf[128];
+    embed_u8 buf[128];
     embed_word got = 0;
     SmbResult smb_client_value2 =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, 100, &got, mock_send, mock_recv, &m);
@@ -1986,8 +1990,8 @@ void test_encrypted_response_tampered()
 
 void test_open_encrypted_all_ciphers()
 {
-    const uint16_t ciphers[4] = {SMB2_ENCRYPTION_AES128_GCM, SMB2_ENCRYPTION_AES256_GCM, SMB2_ENCRYPTION_AES128_CCM,
-                                 SMB2_ENCRYPTION_AES256_CCM};
+    const embed_u16 ciphers[4] = {SMB2_ENCRYPTION_AES128_GCM, SMB2_ENCRYPTION_AES256_GCM, SMB2_ENCRYPTION_AES128_CCM,
+                                  SMB2_ENCRYPTION_AES256_CCM};
     SmbConfig cfg = make_cfg();
     cfg.desired_access = SMB2_FILE_GENERIC_READ | SMB2_FILE_GENERIC_WRITE;
     cfg.disposition = SMB2_FILE_OPEN_IF;
@@ -2000,14 +2004,14 @@ void test_open_encrypted_all_ciphers()
         m.creds = &cfg;
 
         SmbHandle h;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
         char cmsg[48];
         ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(cmsg), .cap = (embed_word)(sizeof(cmsg)),
                          .spec =
-                             (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cipher 0x") - 1u), "cipher 0x"},
-                                                  {MMGR_FK_HEX, 4u, 0u, NULL},
+                             (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("cipher 0x") - 1u), "cipher 0x"},
+                                                  {MMGR_FK_HEX, 4u, 0u, EMBED_NULL},
                                                   MMGR_END},
-                         .vals = (const mmgr_fval[]){MMGR_VHEX((uint64_t)(ciphers[ci]))}, .nvals = 1u));
+                         .vals = (const mmgr_fval[]){MMGR_VHEX((embed_u64)(ciphers[ci]))}, .nvals = 1u));
         SmbResult smb_client_value =
             SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
         TEST_ASSERT_EQUAL_INT_MESSAGE(SMB_OK, smb_client_value, cmsg);
@@ -2015,17 +2019,17 @@ void test_open_encrypted_all_ciphers()
         TEST_ASSERT_EQUAL_UINT16(ciphers[ci], h.enc_cipher);
         TEST_ASSERT_EQUAL_INT(0, m.bad_req_sigs);
 
-        uint8_t data[200];
+        embed_u8 data[200];
         for (int i = 0; i < 200; i++)
         {
-            data[i] = (uint8_t)(0x11 * ci + i * 5);
+            data[i] = (embed_u8)(0x11 * ci + i * 5);
         }
         embed_word wr = 0;
         SmbResult smb_client_value2 =
             SmbClient.smb_write(protocore_smb_client_span(), &h, 0, data, sizeof(data), &wr, mock_send, mock_recv, &m);
         TEST_ASSERT_EQUAL_INT(SMB_OK, smb_client_value2);
         TEST_ASSERT_EQUAL_UINT32(sizeof(data), wr);
-        uint8_t buf[256];
+        embed_u8 buf[256];
         embed_word got = 0;
         SmbResult smb_client_value3 =
             SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(data), &got, mock_send, mock_recv, &m);
@@ -2047,7 +2051,7 @@ void test_open_encrypted_share_requires_client_force()
         m.encrypt_share_only = EMBED_TRUE;
         m.creds = &cfg;
         SmbHandle h;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
         SmbResult smb_client_value =
             SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
         TEST_ASSERT_EQUAL_INT(SMB_ERR_PROTOCOL, smb_client_value);
@@ -2057,7 +2061,7 @@ void test_open_encrypted_share_requires_client_force()
         Mock m = make_mock();
         for (int i = 0; i < 60; i++)
         {
-            m.file_data[i] = (uint8_t)(i + 1);
+            m.file_data[i] = (embed_u8)(i + 1);
         }
         m.file_data_len = 60;
         m.file_size = 60;
@@ -2068,12 +2072,12 @@ void test_open_encrypted_share_requires_client_force()
         SmbConfig ecfg = cfg;
         ecfg.encrypt = EMBED_TRUE;
         SmbHandle h;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
         SmbResult smb_client_value =
             SmbClient.smb_open(protocore_smb_client_span(), &ecfg, &h, mock_send, mock_recv, &m);
         TEST_ASSERT_EQUAL_INT(SMB_OK, smb_client_value);
         TEST_ASSERT_TRUE(h.encrypt_active);
-        uint8_t buf[64];
+        embed_u8 buf[64];
         embed_word got = 0;
         SmbResult smb_client_value2 =
             SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, 60, &got, mock_send, mock_recv, &m);
@@ -2137,7 +2141,7 @@ void test_a_311_open_ends_at_a_changed_handshake()
 void test_a_guest_session_is_in_the_clear()
 {
     SmbConfig cfg = make_cfg();
-    Mock m = make_mock_311(NULL);
+    Mock m = make_mock_311(EMBED_NULL);
     m.cipher_offered = EMBED_TRUE;
     m.session_flags = SMB2_SESSION_FLAG_IS_GUEST;
     SmbHandle h;
@@ -2146,7 +2150,7 @@ void test_a_guest_session_is_in_the_clear()
     TEST_ASSERT_FALSE(h.encrypt_active);
 
     cfg.encrypt = EMBED_TRUE;
-    m = make_mock_311(NULL);
+    m = make_mock_311(EMBED_NULL);
     m.cipher_offered = EMBED_TRUE;
     m.session_flags = SMB2_SESSION_FLAG_IS_GUEST;
     TEST_ASSERT_EQUAL_INT(SMB_ERR_PROTOCOL, mock_open(&m, &cfg, &h));
@@ -2194,7 +2198,7 @@ void test_an_smb_30_session_signs_with_cmac()
 {
     SmbConfig cfg = make_cfg();
     Mock m = make_mock();
-    m.dialect = (uint16_t)SMB2_DIALECT_0300;
+    m.dialect = (embed_u16)SMB2_DIALECT_0300;
     m.require_signing = EMBED_TRUE;
     m.creds = &cfg;
     SmbHandle h;
@@ -2240,11 +2244,11 @@ void test_a_pending_answer_comes_before_the_final_one()
 // A TRANSFORM_HEADER takes octets of the same buffer. A file larger than the buffer goes out and comes back whole.
 void test_a_large_file_in_an_encrypted_session()
 {
-    static uint8_t data[4000];
-    static uint8_t back[4000];
+    static embed_u8 data[4000];
+    static embed_u8 back[4000];
     for (embed_word i = 0; i < sizeof(data); i++)
     {
-        data[i] = (uint8_t)(i * 31u + (i >> 8));
+        data[i] = (embed_u8)(i * 31u + (i >> 8));
     }
     SmbConfig cfg = make_cfg();
     Mock m = make_mock_311(&cfg);
@@ -2268,7 +2272,7 @@ void test_a_large_file_in_an_encrypted_session()
 // handle goes on. A handle that names no cipher sends nothing.
 void test_the_faults_of_an_encrypted_session()
 {
-    uint8_t buf[16];
+    embed_u8 buf[16];
     embed_word got = 0;
     Canned cn;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &cn, .val = 0, .bytes = sizeof(cn));
@@ -2283,7 +2287,7 @@ void test_the_faults_of_an_encrypted_session()
     cn.short_send = EMBED_FALSE;
     TEST_ASSERT_EQUAL_INT(SMB_ERR_IO, SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got,
                                                          canned_send, canned_recv, &cn));
-    static const uint8_t LONG[4] = {0x00, 0x01, 0x00, 0x00};
+    static const embed_u8 LONG[4] = {0x00, 0x01, 0x00, 0x00};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cn.resp, .src = LONG, .bytes = sizeof(LONG));
     cn.protocore_resp_len = sizeof(LONG);
     TEST_ASSERT_EQUAL_INT(SMB_ERR_OVERFLOW, SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf),
@@ -2295,9 +2299,9 @@ void test_the_faults_of_an_encrypted_session()
 // nothing.
 void test_a_pinned_cipher_is_the_first_of_the_offer()
 {
-    static const uint16_t PIN[4] = {SMB2_ENCRYPTION_AES128_GCM, SMB2_ENCRYPTION_AES256_GCM, SMB2_ENCRYPTION_AES256_CCM,
-                                    0x7777};
-    static const uint16_t OFFER[4][4] = {
+    static const embed_u16 PIN[4] = {SMB2_ENCRYPTION_AES128_GCM, SMB2_ENCRYPTION_AES256_GCM, SMB2_ENCRYPTION_AES256_CCM,
+                                     0x7777};
+    static const embed_u16 OFFER[4][4] = {
         {SMB2_ENCRYPTION_AES128_GCM, SMB2_ENCRYPTION_AES256_GCM, SMB2_ENCRYPTION_AES128_CCM,
          SMB2_ENCRYPTION_AES256_CCM},
         {SMB2_ENCRYPTION_AES256_GCM, SMB2_ENCRYPTION_AES128_GCM, SMB2_ENCRYPTION_AES128_CCM,
@@ -2373,14 +2377,14 @@ void test_each_size_of_the_secure_pool()
 // No size sends a cut answer.
 void test_each_size_of_the_target_information()
 {
-    static uint8_t ti[PROTOCORE_SMB_BUF / 2];
+    static embed_u8 ti[PROTOCORE_SMB_BUF / 2];
     embed_word opened = 0;
     embed_word refused = 0;
     for (embed_word length = 8; length <= sizeof(ti); length++)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = ti, .val = 0x41, .bytes = sizeof(ti));
         w16(ti, 2);
-        w16(ti + 2, (uint16_t)(length - 8u));
+        w16(ti + 2, (embed_u16)(length - 8u));
         w32(ti + length - 4u, 0);
         SmbConfig cfg = make_cfg();
         Mock m = make_mock();

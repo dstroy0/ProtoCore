@@ -22,17 +22,17 @@
 #include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/iolink/iolink.h"
 
-static uint8_t iolink_work[16]; // the borrow an entry takes; Iolink never reads it
+static embed_u8 iolink_work[16]; // the borrow an entry takes; Iolink never reads it
 
 void dbench_run(void)
 {
     // A realistic master message: MC (write, Process channel, addr 0x01) + two process-data octets
     // + a type-2 CKT with its checksum field still zero (finalize fills it). check_idx = 3.
     // Layout and known-good octet values are taken straight from test/test_iolink/test_iolink.cpp.
-    static uint8_t frame[4] = {0x00,  // MC, filled below
-                               0xAB,  // process data
-                               0xCD,  // process data
-                               0x00}; // CKT (type 2, checksum 0), filled below
+    static embed_u8 frame[4] = {0x00,  // MC, filled below
+                                0xAB,  // process data
+                                0xCD,  // process data
+                                0x00}; // CKT (type 2, checksum 0), filled below
     IolinkV.mc_args.read = EMBED_FALSE;
     IolinkV.mc_args.channel = IOL_CH_PROCESS;
     IolinkV.mc_args.address = 0x01;
@@ -45,7 +45,7 @@ void dbench_run(void)
     static const embed_word check_idx = 3;
 
     // A finalized copy so protocore_iol_verify runs against a valid checksum on every iteration.
-    static uint8_t vframe[4];
+    static embed_u8 vframe[4];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (vframe), .src = (frame), .bytes = (sizeof(vframe)));
     IolinkV.finalize_args.msg = vframe;
     IolinkV.finalize_args.len = sizeof(vframe);
@@ -55,7 +55,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("iolink");
-        volatile uint8_t sink8 = 0;
+        volatile embed_u8 sink8 = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
 
         // Control-octet builders: cheap bit-packing, large N.

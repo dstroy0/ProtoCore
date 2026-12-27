@@ -32,7 +32,7 @@ typedef enum
 } HttpMethod;
 
 /** @brief A route's request handler. */
-typedef void (*Handler)(uint8_t slot_id, HttpReq *request);
+typedef void (*Handler)(embed_u8 slot_id, HttpReq *request);
 
 /** @brief RFC 9110 sec 9: a method, as the enum or as its token. */
 typedef struct
@@ -111,14 +111,14 @@ typedef struct
 
 typedef struct
 {
-    uint8_t slot;               ///< the connection every call names
+    embed_u8 slot;              ///< the connection every call names
     int code;                   ///< the status code a lookup names
     Handler cb;                 ///< the handler a request runs when no route matched
     HttpMethodArgs method_args; ///< a method, as an enum or as a token
     HttpRouteArgs route_args;   ///< the target that a route must match
     HttpAllowArgs allow;        ///< the Allow list an append builds
 #if PROTOCORE_ENABLE_EDGE_CACHE
-    embed_bool (*edge_poll)(uint8_t slot); ///< the edge-cache origin fetch that owns a slot while it is in flight
+    embed_bool (*edge_poll)(embed_u8 slot); ///< the edge-cache origin fetch that owns a slot while it is in flight
 #endif
     embed_bool ok;
     const char *text;
@@ -133,42 +133,42 @@ extern HttpVars HttpV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const status_text)(const uint8_t *work);
-    void (*const parse_method)(const uint8_t *work);
-    void (*const method_name)(const uint8_t *work);
-    void (*const path_matches)(const uint8_t *work);
-    void (*const match_path_params)(const uint8_t *work);
-    void (*const req_is_head)(const uint8_t *work);
-    void (*const allow_append)(const uint8_t *work);
-    void (*const match_and_execute)(uint8_t *work);
-    void (*const answer_refusal)(const uint8_t *work);
-    void (*const set_not_found)(uint8_t *work);
-    void (*const poll_slot)(uint8_t *work);
-    void (*const reset)(uint8_t *work);
-    void (*const set_edge_poll)(uint8_t *work);
+    void (*const status_text)(const embed_u8 *work);
+    void (*const parse_method)(const embed_u8 *work);
+    void (*const method_name)(const embed_u8 *work);
+    void (*const path_matches)(const embed_u8 *work);
+    void (*const match_path_params)(const embed_u8 *work);
+    void (*const req_is_head)(const embed_u8 *work);
+    void (*const allow_append)(const embed_u8 *work);
+    void (*const match_and_execute)(embed_u8 *work);
+    void (*const answer_refusal)(const embed_u8 *work);
+    void (*const set_not_found)(embed_u8 *work);
+    void (*const poll_slot)(embed_u8 *work);
+    void (*const reset)(embed_u8 *work);
+    void (*const set_edge_poll)(embed_u8 *work);
 } HttpNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in HttpV, or a region of the borrow at a fixed offset.
-void protocore_http_status_text(const uint8_t *work);
-void protocore_http_parse_method(const uint8_t *work);
-void protocore_http_method_name(const uint8_t *work);
-void protocore_http_path_matches(const uint8_t *work);
-void protocore_http_match_path_params(const uint8_t *work);
-void protocore_http_req_is_head(const uint8_t *work);
-void protocore_http_allow_append(const uint8_t *work);
-void protocore_http_match_and_execute(uint8_t *work);
-void protocore_http_answer_refusal(const uint8_t *work);
+void protocore_http_status_text(const embed_u8 *work);
+void protocore_http_parse_method(const embed_u8 *work);
+void protocore_http_method_name(const embed_u8 *work);
+void protocore_http_path_matches(const embed_u8 *work);
+void protocore_http_match_path_params(const embed_u8 *work);
+void protocore_http_req_is_head(const embed_u8 *work);
+void protocore_http_allow_append(const embed_u8 *work);
+void protocore_http_match_and_execute(embed_u8 *work);
+void protocore_http_answer_refusal(const embed_u8 *work);
 
 /** @brief True while a response goes out over many loops on connection @p slot: a file, a chunked or a kept body. */
-embed_bool protocore_http_answer_held(uint8_t slot);
+embed_bool protocore_http_answer_held(embed_u8 slot);
 /** @brief Send the next part of the response that protocore_http_answer_held() found. */
-void protocore_http_answer_pump(uint8_t slot);
+void protocore_http_answer_pump(embed_u8 slot);
 
-void protocore_http_set_not_found(uint8_t *work);
-void protocore_http_poll_slot(uint8_t *work);
-void protocore_http_reset(uint8_t *work);
-void protocore_http_set_edge_poll(uint8_t *work);
+void protocore_http_set_not_found(embed_u8 *work);
+void protocore_http_poll_slot(embed_u8 *work);
+void protocore_http_reset(embed_u8 *work);
+void protocore_http_set_edge_poll(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Http.status_text(work)` resolves to a named
@@ -199,7 +199,7 @@ static const HttpNs Http __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_http_span(void);
+embed_u8 *protocore_http_span(void);
 
 EMBED_END_DECLS
 

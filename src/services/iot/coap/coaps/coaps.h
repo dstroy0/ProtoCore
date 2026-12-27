@@ -38,10 +38,10 @@ EMBED_BEGIN_DECLS
 /** @brief One inbound datagram and the buffer whatever it owes is written into. */
 typedef struct
 {
-    const uint8_t *data; ///< the received datagram's octets
-    embed_word len;      ///< how many
-    uint8_t *out;        ///< where the outbound datagram is written
-    embed_word out_cap;  ///< how much room that has
+    const embed_u8 *data; ///< the received datagram's octets
+    embed_word len;       ///< how many
+    embed_u8 *out;        ///< where the outbound datagram is written
+    embed_word out_cap;   ///< how much room that has
 } CoapsBridgeArgs;
 
 /**
@@ -68,7 +68,7 @@ typedef struct
 {
     DtlsConn *conn;        ///< the connection every call names
     CoapsBridgeArgs dgram; ///< what turning one datagram takes
-    int32_t i32;
+    embed_i32 i32;
 } CoapsVars;
 
 /** @brief The operands and the outcome. */
@@ -77,12 +77,12 @@ extern CoapsVars CoapsV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const process)(const uint8_t *work);
+    void (*const process)(const embed_u8 *work);
 } CoapsNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in CoapsV, or a region of the borrow at a fixed offset.
-void protocore_coaps_process(const uint8_t *work);
+void protocore_coaps_process(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Coaps.process(work)` resolves to a named function

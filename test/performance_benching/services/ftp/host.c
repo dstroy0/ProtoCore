@@ -20,7 +20,7 @@
 
 #include "host_bench.h"
 
-static uint8_t ftp_work[16]; // the borrow an entry takes; Ftp never reads it
+static embed_u8 ftp_work[16]; // the borrow an entry takes; Ftp never reads it
 
 int main(void)
 {
@@ -82,8 +82,8 @@ int main(void)
         HBENCH_NS(
             2000000,
             {
-                uint8_t ip[4];
-                uint16_t port = 0;
+                embed_u8 ip[4];
+                embed_u16 port = 0;
                 FtpV.parse_pasv_args.buf = pasv;
                 FtpV.parse_pasv_args.len = pasvlen;
                 FtpV.parse_pasv_args.ip = ip;

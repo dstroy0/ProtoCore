@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -59,12 +59,12 @@ EMBED_STATIC_ASSERT(
 #define KEXHASH_HASH(w) ((w) + KEXHASH_OFF_HASH)
 #define KEXHASH_CTX(w)                                                                                                 \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const SshKexHashCtx *)(const void *)((w) + KEXHASH_OFF_CTX),                                 \
+        const embed_u8 *: (const SshKexHashCtx *)(const void *)((w) + KEXHASH_OFF_CTX),                                \
         default: (SshKexHashCtx *)(void *)((w) + KEXHASH_OFF_CTX))
 
 // --- the entries -----------------------------------------------------------
 
-void protocore_ssh_kex_hash_init(uint8_t *work)
+void protocore_ssh_kex_hash_init(embed_u8 *work)
 {
     SshKexHashV.ok = EMBED_FALSE;
     SshKexHashV.len = 0;
@@ -83,7 +83,7 @@ void protocore_ssh_kex_hash_init(uint8_t *work)
     SshKexHashV.ok = EMBED_TRUE;
 }
 
-void protocore_ssh_kex_hash_update(uint8_t *work)
+void protocore_ssh_kex_hash_update(embed_u8 *work)
 {
     SshKexHashV.ok = EMBED_FALSE;
     const SshKexHashCtx *ctx = KEXHASH_CTX(work);
@@ -98,7 +98,7 @@ void protocore_ssh_kex_hash_update(uint8_t *work)
     SshKexHashV.ok = EMBED_TRUE;
 }
 
-void protocore_ssh_kex_hash_final(uint8_t *work)
+void protocore_ssh_kex_hash_final(embed_u8 *work)
 {
     SshKexHashV.ok = EMBED_FALSE;
     if (!SshKexHashV.final_args.out)

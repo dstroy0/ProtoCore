@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the per-peer brute-force auth lockout (server/security/auth_lockout/auth_lockout.h).
@@ -18,7 +18,7 @@
 
 #include <unity.h>
 
-static uint8_t ip_work[16]; // the borrow an entry takes; Ip never reads it
+static embed_u8 ip_work[16]; // the borrow an entry takes; Ip never reads it
 
 // The table every entry runs out of, taken once from the secure pool.
 #define auth_work protocore_auth_lockout_span()
@@ -31,7 +31,7 @@ void tearDown(void)
 {
 }
 
-static protocore_ip v4(uint8_t a, uint8_t b, uint8_t c, uint8_t d)
+static protocore_ip v4(embed_u8 a, embed_u8 b, embed_u8 c, embed_u8 d)
 {
     return protocore_ip_from_v4_octets(a, b, c, d);
 }
@@ -47,7 +47,7 @@ static protocore_ip parsed(const char *text)
 }
 
 // Drive @p n consecutive failures from @p ip, all at @p now_ms.
-static void fail_n(const protocore_ip *ip, int n, uint32_t now_ms)
+static void fail_n(const protocore_ip *ip, int n, embed_u32 now_ms)
 {
     for (int i = 0; i < n; i++)
     {
@@ -92,7 +92,7 @@ void test_below_the_threshold_nothing_locks(void)
     AuthLockoutV.args.ip = &ip;
     AuthLockoutV.args.now_ms = 100u;
     AuthLockout.remaining(auth_work);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_AUTH_LOCKOUT_BASE_MS, AuthLockoutV.ms);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)PROTOCORE_AUTH_LOCKOUT_BASE_MS, AuthLockoutV.ms);
 }
 
 // The documented rule: lock for BASE_MS at the threshold, doubling on each further failure, capped
@@ -106,7 +106,7 @@ void test_backoff_doubles_then_caps(void)
 {
     const protocore_ip ip = v4(192, 0, 2, 9);
 
-    uint32_t want = PROTOCORE_AUTH_LOCKOUT_BASE_MS;
+    embed_u32 want = PROTOCORE_AUTH_LOCKOUT_BASE_MS;
     fail_n(&ip, PROTOCORE_AUTH_LOCKOUT_THRESHOLD, 0u);
     AuthLockoutV.args.ip = &ip;
     AuthLockoutV.args.now_ms = 0u;
@@ -115,8 +115,8 @@ void test_backoff_doubles_then_caps(void)
 
     for (int extra = 1; extra <= 20; extra++)
     {
-        want = (want >= (uint32_t)PROTOCORE_AUTH_LOCKOUT_MAX_MS / 2u) ? (uint32_t)PROTOCORE_AUTH_LOCKOUT_MAX_MS
-                                                                      : want * 2u;
+        want = (want >= (embed_u32)PROTOCORE_AUTH_LOCKOUT_MAX_MS / 2u) ? (embed_u32)PROTOCORE_AUTH_LOCKOUT_MAX_MS
+                                                                       : want * 2u;
         AuthLockoutV.args.ip = &ip;
         AuthLockoutV.args.now_ms = 0u;
         AuthLockout.fail(auth_work);
@@ -128,7 +128,7 @@ void test_backoff_doubles_then_caps(void)
     AuthLockoutV.args.ip = &ip;
     AuthLockoutV.args.now_ms = 0u;
     AuthLockout.remaining(auth_work);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_AUTH_LOCKOUT_MAX_MS, AuthLockoutV.ms);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)PROTOCORE_AUTH_LOCKOUT_MAX_MS, AuthLockoutV.ms);
 }
 
 // The remaining time counts down with the clock and reaches zero exactly at the end of the window,
@@ -136,8 +136,8 @@ void test_backoff_doubles_then_caps(void)
 void test_the_window_counts_down_and_expires(void)
 {
     const protocore_ip ip = v4(192, 0, 2, 10);
-    const uint32_t start = 500000u;
-    const uint32_t base = PROTOCORE_AUTH_LOCKOUT_BASE_MS;
+    const embed_u32 start = 500000u;
+    const embed_u32 base = PROTOCORE_AUTH_LOCKOUT_BASE_MS;
 
     fail_n(&ip, PROTOCORE_AUTH_LOCKOUT_THRESHOLD, start);
     AuthLockoutV.args.ip = &ip;
@@ -167,7 +167,7 @@ void test_the_window_counts_down_and_expires(void)
 void test_a_later_failure_restarts_the_window(void)
 {
     const protocore_ip ip = v4(192, 0, 2, 11);
-    const uint32_t base = PROTOCORE_AUTH_LOCKOUT_BASE_MS;
+    const embed_u32 base = PROTOCORE_AUTH_LOCKOUT_BASE_MS;
 
     fail_n(&ip, PROTOCORE_AUTH_LOCKOUT_THRESHOLD, 1000u);
     AuthLockoutV.args.ip = &ip;
@@ -193,8 +193,8 @@ void test_a_later_failure_restarts_the_window(void)
 void test_the_window_survives_the_millisecond_rollover(void)
 {
     const protocore_ip ip = v4(192, 0, 2, 12);
-    const uint32_t base = PROTOCORE_AUTH_LOCKOUT_BASE_MS;
-    const uint32_t start = 0xFFFFFFFFu - (base / 2u); // half the window is left before the wrap
+    const embed_u32 base = PROTOCORE_AUTH_LOCKOUT_BASE_MS;
+    const embed_u32 start = 0xFFFFFFFFu - (base / 2u); // half the window is left before the wrap
 
     fail_n(&ip, PROTOCORE_AUTH_LOCKOUT_THRESHOLD, start);
     AuthLockoutV.args.ip = &ip;
@@ -202,17 +202,17 @@ void test_the_window_survives_the_millisecond_rollover(void)
     AuthLockout.remaining(auth_work);
     TEST_ASSERT_EQUAL_UINT32(base, AuthLockoutV.ms);
     AuthLockoutV.args.ip = &ip;
-    AuthLockoutV.args.now_ms = (uint32_t)(start + base / 2u);
+    AuthLockoutV.args.now_ms = (embed_u32)(start + base / 2u);
     AuthLockout.remaining(auth_work);
     TEST_ASSERT_EQUAL_UINT32(base / 2u, AuthLockoutV.ms);
     // start + base has wrapped past zero. Thus an implementation that compared the two instants
     // directly instead of subtracting them would report the window as already over
     AuthLockoutV.args.ip = &ip;
-    AuthLockoutV.args.now_ms = (uint32_t)(start + base - base / 4u);
+    AuthLockoutV.args.now_ms = (embed_u32)(start + base - base / 4u);
     AuthLockout.remaining(auth_work);
     TEST_ASSERT_EQUAL_UINT32(base / 4u, AuthLockoutV.ms);
     AuthLockoutV.args.ip = &ip;
-    AuthLockoutV.args.now_ms = (uint32_t)(start + base);
+    AuthLockoutV.args.now_ms = (embed_u32)(start + base);
     AuthLockout.remaining(auth_work);
     TEST_ASSERT_EQUAL_UINT32(0u, AuthLockoutV.ms);
 }
@@ -226,7 +226,7 @@ void test_success_clears_the_address(void)
     AuthLockoutV.args.ip = &ip;
     AuthLockoutV.args.now_ms = 0u;
     AuthLockout.remaining(auth_work);
-    TEST_ASSERT_TRUE(AuthLockoutV.ms > (uint32_t)PROTOCORE_AUTH_LOCKOUT_BASE_MS);
+    TEST_ASSERT_TRUE(AuthLockoutV.ms > (embed_u32)PROTOCORE_AUTH_LOCKOUT_BASE_MS);
 
     AuthLockoutV.args.ip = &ip;
     AuthLockout.succeed(auth_work);
@@ -239,7 +239,7 @@ void test_success_clears_the_address(void)
     AuthLockoutV.args.ip = &ip;
     AuthLockoutV.args.now_ms = 0u;
     AuthLockout.remaining(auth_work);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_AUTH_LOCKOUT_BASE_MS, AuthLockoutV.ms);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)PROTOCORE_AUTH_LOCKOUT_BASE_MS, AuthLockoutV.ms);
 }
 
 // Clearing an address nobody failed from is a no-op, not a corruption of another bucket.
@@ -254,7 +254,7 @@ void test_success_from_an_unseen_address_touches_nothing(void)
     AuthLockoutV.args.ip = &locked;
     AuthLockoutV.args.now_ms = 0u;
     AuthLockout.remaining(auth_work);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_AUTH_LOCKOUT_BASE_MS, AuthLockoutV.ms);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)PROTOCORE_AUTH_LOCKOUT_BASE_MS, AuthLockoutV.ms);
 }
 
 // Each address is its own bucket: one peer's failures never lock another.
@@ -350,7 +350,7 @@ void test_an_unspecified_address_is_never_locked(void)
     AuthLockoutV.args.ip = &real;
     AuthLockoutV.args.now_ms = 0u;
     AuthLockout.remaining(auth_work);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_AUTH_LOCKOUT_BASE_MS, AuthLockoutV.ms);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)PROTOCORE_AUTH_LOCKOUT_BASE_MS, AuthLockoutV.ms);
 
     AuthLockoutV.args.ip = &none;
     AuthLockout.succeed(auth_work); // no-op and not a walk off the table
@@ -361,16 +361,16 @@ void test_every_slot_holds_its_own_lockout(void)
 {
     for (int i = 0; i < PROTOCORE_AUTH_LOCKOUT_SLOTS; i++)
     {
-        const protocore_ip ip = v4(10, 2, 0, (uint8_t)(i + 1));
+        const protocore_ip ip = v4(10, 2, 0, (embed_u8)(i + 1));
         fail_n(&ip, PROTOCORE_AUTH_LOCKOUT_THRESHOLD, 0u);
     }
     for (int i = 0; i < PROTOCORE_AUTH_LOCKOUT_SLOTS; i++)
     {
-        const protocore_ip ip = v4(10, 2, 0, (uint8_t)(i + 1));
+        const protocore_ip ip = v4(10, 2, 0, (embed_u8)(i + 1));
         AuthLockoutV.args.ip = &ip;
         AuthLockoutV.args.now_ms = 0u;
         AuthLockout.remaining(auth_work);
-        TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_AUTH_LOCKOUT_BASE_MS, AuthLockoutV.ms);
+        TEST_ASSERT_EQUAL_UINT32((embed_u32)PROTOCORE_AUTH_LOCKOUT_BASE_MS, AuthLockoutV.ms);
     }
 }
 
@@ -383,11 +383,11 @@ void test_a_flood_of_new_addresses_does_not_release_a_lockout(void)
     AuthLockoutV.args.ip = &locked;
     AuthLockoutV.args.now_ms = 0u;
     AuthLockout.remaining(auth_work);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_AUTH_LOCKOUT_BASE_MS, AuthLockoutV.ms);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)PROTOCORE_AUTH_LOCKOUT_BASE_MS, AuthLockoutV.ms);
 
     for (int i = 0; i < PROTOCORE_AUTH_LOCKOUT_SLOTS * 4; i++)
     {
-        const protocore_ip noise = v4(10, 4, (uint8_t)(i >> 8), (uint8_t)(i + 1));
+        const protocore_ip noise = v4(10, 4, (embed_u8)(i >> 8), (embed_u8)(i + 1));
         AuthLockoutV.args.ip = &noise;
         AuthLockoutV.args.now_ms = 1u;
         AuthLockout.fail(auth_work);
@@ -396,7 +396,7 @@ void test_a_flood_of_new_addresses_does_not_release_a_lockout(void)
     AuthLockoutV.args.ip = &locked;
     AuthLockoutV.args.now_ms = 1u;
     AuthLockout.remaining(auth_work);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_AUTH_LOCKOUT_BASE_MS - 1u, AuthLockoutV.ms);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)PROTOCORE_AUTH_LOCKOUT_BASE_MS - 1u, AuthLockoutV.ms);
 }
 
 // Reset empties the whole table: every locked address is released.
@@ -404,13 +404,13 @@ void test_reset_releases_every_address(void)
 {
     for (int i = 0; i < PROTOCORE_AUTH_LOCKOUT_SLOTS; i++)
     {
-        const protocore_ip ip = v4(10, 5, 0, (uint8_t)(i + 1));
+        const protocore_ip ip = v4(10, 5, 0, (embed_u8)(i + 1));
         fail_n(&ip, PROTOCORE_AUTH_LOCKOUT_THRESHOLD + 3, 0u);
     }
     AuthLockout.reset(auth_work);
     for (int i = 0; i < PROTOCORE_AUTH_LOCKOUT_SLOTS; i++)
     {
-        const protocore_ip ip = v4(10, 5, 0, (uint8_t)(i + 1));
+        const protocore_ip ip = v4(10, 5, 0, (embed_u8)(i + 1));
         AuthLockoutV.args.ip = &ip;
         AuthLockoutV.args.now_ms = 0u;
         AuthLockout.remaining(auth_work);

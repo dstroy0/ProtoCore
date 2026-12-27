@@ -28,7 +28,7 @@ typedef struct
 
 static void mock_init(Mock *m)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (m), .val = (uint8_t)(0), .bytes = (sizeof *m));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (m), .val = (embed_u8)(0), .bytes = (sizeof *m));
     m->upgrade_ok = EMBED_TRUE;
 }
 
@@ -49,7 +49,7 @@ static embed_bool mock_starttls(void *c)
     return m->upgrade_ok;
 }
 
-static int mock_send(void *c, const uint8_t *d, embed_word n)
+static int mock_send(void *c, const embed_u8 *d, embed_word n)
 {
     Mock *m = (Mock *)c;
     if (m->fail_send_prefix)
@@ -68,7 +68,7 @@ static int mock_send(void *c, const uint8_t *d, embed_word n)
     return (int)n;
 }
 
-static int mock_recv(void *c, uint8_t *b, embed_word cap)
+static int mock_recv(void *c, embed_u8 *b, embed_word cap)
 {
     Mock *m = (Mock *)c;
     if (m->idx >= m->reply_n)
@@ -88,7 +88,7 @@ static int mock_recv(void *c, uint8_t *b, embed_word cap)
                 return -1;
             }
         }
-        b[0] = (uint8_t)m->replies[m->idx][m->dribble_pos++];
+        b[0] = (embed_u8)m->replies[m->idx][m->dribble_pos++];
         if (m->dribble_pos >=
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (m->replies[m->idx]), .cap = MMGR_CARCER_MAX))
         {
@@ -123,7 +123,7 @@ static void mock_happy(Mock *m)
 typedef struct
 {
     const char *host;
-    uint16_t port;
+    embed_u16 port;
     SmtpSecurity security;
     const char *user;
     const char *pass;
@@ -177,7 +177,7 @@ static SmtpResult smtp_send(const SmtpConfig *c, const SmtpMessage *m)
     {
         return SMTP_ERR_ARG;
     }
-    seat(c, m, NULL, NULL, NULL, NULL);
+    seat(c, m, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL);
     Smtp.send(protocore_smtp_span());
     return SmtpV.result;
 }
@@ -188,8 +188,8 @@ static SmtpConfig base_cfg(void)
     c.host = "mail.example.net";
     c.port = 25;
     c.security = SMTP_PLAIN;
-    c.user = NULL;
-    c.pass = NULL;
+    c.user = EMBED_NULL;
+    c.pass = EMBED_NULL;
     c.from = "device@example.net";
     c.helo = "esp32";
     return c;
@@ -205,7 +205,7 @@ static SmtpMessage base_msg(void)
 
 #define SENT(m, s)                                                                                                     \
     (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ((m).sent), .cap = MMGR_CARCER_MAX,       \
-                                        .other = ((s)), .other_cap = MMGR_CARCER_MAX)) != NULL)
+                                        .other = ((s)), .other_cap = MMGR_CARCER_MAX)) != EMBED_NULL)
 
 void setUp(void)
 {
@@ -220,7 +220,7 @@ void test_happy_path_no_auth(void)
     mock_happy(&m);
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
-    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
 
     TEST_ASSERT_TRUE(SENT(m, "EHLO esp32\r\n"));
     TEST_ASSERT_TRUE(SENT(m, "MAIL FROM:<device@example.net>\r\n"));
@@ -248,7 +248,7 @@ void test_auth_login(void)
     c.user = "user";
     c.pass = "pass";
     SmtpMessage msg = base_msg();
-    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
     TEST_ASSERT_TRUE(SENT(m, "AUTH LOGIN\r\n"));
     TEST_ASSERT_TRUE(SENT(m, "dXNlcg==\r\n"));
     TEST_ASSERT_TRUE(SENT(m, "cGFzcw==\r\n"));
@@ -265,7 +265,7 @@ void test_auth_rejected(void)
     c.user = "user";
     c.pass = "wrong";
     SmtpMessage msg = base_msg();
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_AUTH, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_AUTH, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
 }
 
 void test_greeting_not_ready(void)
@@ -276,7 +276,7 @@ void test_greeting_not_ready(void)
     mock_replies(&m, r, 1);
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_PROTOCOL, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_PROTOCOL, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
 }
 
 void test_rcpt_rejected(void)
@@ -287,7 +287,7 @@ void test_rcpt_rejected(void)
     mock_replies(&m, r, sizeof r / sizeof r[0]);
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_PROTOCOL, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_PROTOCOL, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
 }
 
 void test_data_refused(void)
@@ -298,7 +298,7 @@ void test_data_refused(void)
     mock_replies(&m, r, sizeof r / sizeof r[0]);
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_PROTOCOL, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_PROTOCOL, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
 }
 
 void test_dot_stuffing(void)
@@ -308,7 +308,7 @@ void test_dot_stuffing(void)
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
     msg.body = "line1\n.hidden\n..two dots\nlast";
-    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
     TEST_ASSERT_TRUE(SENT(m, "..hidden\r\n"));
     TEST_ASSERT_TRUE(SENT(m, "...two dots\r\n"));
     TEST_ASSERT_TRUE(SENT(m, "last\r\n.\r\n"));
@@ -321,7 +321,7 @@ void test_multiline_reply_and_lf_body(void)
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
     msg.body = "a\nb";
-    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
     TEST_ASSERT_TRUE(SENT(m, "a\r\nb\r\n"));
 }
 
@@ -332,7 +332,7 @@ void test_partial_reads_dribble(void)
     m.dribble = EMBED_TRUE;
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
-    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
 }
 
 void test_missing_required_arg(void)
@@ -342,7 +342,7 @@ void test_missing_required_arg(void)
     SmtpConfig c = base_cfg();
     c.from = "";
     SmtpMessage msg = base_msg();
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
 }
 
 void test_io_error_when_server_hangs(void)
@@ -351,7 +351,7 @@ void test_io_error_when_server_hangs(void)
     mock_init(&m);
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_IO, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_IO, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
 }
 
 static SmtpResult dialogue(const char *const *replies, embed_word n, SmtpConfig c, SmtpMessage msg)
@@ -359,7 +359,7 @@ static SmtpResult dialogue(const char *const *replies, embed_word n, SmtpConfig 
     static Mock m;
     mock_init(&m);
     mock_replies(&m, replies, n);
-    return smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m);
+    return smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m);
 }
 
 #define DIALOGUE(cfg, msg, ...)                                                                                        \
@@ -390,7 +390,7 @@ void test_command_send_fails(void)
     m.fail_send_prefix = "EHLO";
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_IO, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_IO, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
 }
 
 void test_body_send_fails(void)
@@ -402,14 +402,14 @@ void test_body_send_fails(void)
     m.fail_send_prefix = "From:";
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_IO, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_IO, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
 }
 
 void test_auth_secret_too_long(void)
 {
     SmtpConfig c = base_cfg();
     static char longuser[401];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longuser), .val = (uint8_t)('u'), .bytes = (sizeof longuser - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longuser), .val = (embed_u8)('u'), .bytes = (sizeof longuser - 1));
     longuser[sizeof longuser - 1] = '\0';
     c.user = longuser;
     c.pass = "pw";
@@ -452,7 +452,7 @@ void test_protocol_error_at_each_step(void)
 void test_command_line_overflows(void)
 {
     static char big[301];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('z'), .bytes = (sizeof big - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('z'), .bytes = (sizeof big - 1));
     big[sizeof big - 1] = '\0';
 
     SmtpConfig ch = base_cfg();
@@ -471,7 +471,7 @@ void test_command_line_overflows(void)
 void test_message_header_overflow(void)
 {
     static char bigsub[2101];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bigsub), .val = (uint8_t)('S'), .bytes = (sizeof bigsub - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bigsub), .val = (embed_u8)('S'), .bytes = (sizeof bigsub - 1));
     bigsub[sizeof bigsub - 1] = '\0';
     SmtpMessage msg = base_msg();
     msg.subject = bigsub;
@@ -486,7 +486,7 @@ void test_cr_in_body_dropped(void)
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
     msg.body = "x\r\ny";
-    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
     TEST_ASSERT_TRUE(SENT(m, "x\r\ny\r\n"));
 }
 
@@ -502,7 +502,7 @@ void test_build_message_boundary_overflows(void)
         {
             embed_word sl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (suffixes[s]), .cap = MMGR_CARCER_MAX);
             TEST_ASSERT_TRUE(L + sl < sizeof body);
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (uint8_t)('x'), .bytes = (L));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (embed_u8)('x'), .bytes = (L));
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (body + L), .src = (suffixes[s]), .bytes = (sl));
             body[L + sl] = '\0';
             SmtpMessage msg = base_msg();
@@ -652,7 +652,7 @@ void test_starttls_without_an_upgrade_callback_is_an_arg_error(void)
     c.port = 587;
     c.security = SMTP_STARTTLS;
     SmtpMessage msg = base_msg();
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
 }
 
 void test_plain_ignores_an_advertised_starttls(void)
@@ -686,7 +686,7 @@ void test_reply_parser_skips_malformed_lines(void)
         ((int)EMBED_CALL(
             numer.build, NumerosCfg, .out = (char *)(greeting), .cap = (embed_word)(sizeof greeting),
             .spec = (const mmgr_field[]){MMGR_STR,
-                                         {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("220 mail.example.net ESMTP\r\n") - 1u),
+                                         {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("220 mail.example.net ESMTP\r\n") - 1u),
                                           "220 mail.example.net ESMTP\r\n"},
                                          MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(junk[i]))}, .nvals = 1u));
@@ -695,7 +695,7 @@ void test_reply_parser_skips_malformed_lines(void)
         m.replies[0] = greeting;
         SmtpConfig c = base_cfg();
         SmtpMessage msg = base_msg();
-        TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+        TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
     }
 }
 
@@ -706,7 +706,7 @@ void test_reply_bare_three_digit_line_is_final(void)
     m.replies[0] = "220\r\n";
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
-    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
 }
 
 void test_ehlo_capability_scan_edges(void)
@@ -738,11 +738,11 @@ void test_null_optional_fields(void)
         Mock m;
         mock_happy(&m);
         SmtpConfig c = base_cfg();
-        c.helo = variant ? "" : NULL;
+        c.helo = variant ? "" : EMBED_NULL;
         SmtpMessage msg = base_msg();
-        msg.subject = NULL;
-        msg.body = NULL;
-        TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+        msg.subject = EMBED_NULL;
+        msg.body = EMBED_NULL;
+        TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
         // A caller that names no Domain gets SMTP_DEFAULT_CLIENT_NAME (RFC 5321 sec 4.1.1.1).
         TEST_ASSERT_TRUE(SENT(m, "EHLO protocore\r\n"));
         TEST_ASSERT_TRUE(SENT(m, "Subject: \r\n"));
@@ -760,9 +760,9 @@ void test_null_password_sends_empty_secret(void)
     mock_replies(&m, r, sizeof r / sizeof r[0]);
     SmtpConfig c = base_cfg();
     c.user = "user";
-    c.pass = NULL;
+    c.pass = EMBED_NULL;
     SmtpMessage msg = base_msg();
-    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
     TEST_ASSERT_TRUE(SENT(m, "dXNlcg==\r\n"));
     TEST_ASSERT_FALSE(SENT(m, "AUTH LOGIN\r\n\r\n"));
 }
@@ -775,7 +775,7 @@ void test_empty_user_skips_auth(void)
     c.user = "";
     c.pass = "pw";
     SmtpMessage msg = base_msg();
-    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
     TEST_ASSERT_FALSE(SENT(m, "AUTH"));
 }
 
@@ -786,26 +786,26 @@ void test_arg_validation_rejects_each_missing_field(void)
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
 
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(NULL, &msg, mock_send, mock_recv, NULL, &m));
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&c, NULL, mock_send, mock_recv, NULL, &m));
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&c, &msg, NULL, mock_recv, NULL, &m));
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&c, &msg, mock_send, NULL, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(EMBED_NULL, &msg, mock_send, mock_recv, EMBED_NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&c, EMBED_NULL, mock_send, mock_recv, EMBED_NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&c, &msg, EMBED_NULL, mock_recv, EMBED_NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&c, &msg, mock_send, EMBED_NULL, EMBED_NULL, &m));
 
     SmtpConfig nohost = base_cfg();
-    nohost.host = NULL;
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&nohost, &msg, mock_send, mock_recv, NULL, &m));
+    nohost.host = EMBED_NULL;
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&nohost, &msg, mock_send, mock_recv, EMBED_NULL, &m));
 
     SmtpConfig nofrom = base_cfg();
-    nofrom.from = NULL;
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&nofrom, &msg, mock_send, mock_recv, NULL, &m));
+    nofrom.from = EMBED_NULL;
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&nofrom, &msg, mock_send, mock_recv, EMBED_NULL, &m));
 
     SmtpMessage noto = base_msg();
-    noto.to = NULL;
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&c, &noto, mock_send, mock_recv, NULL, &m));
+    noto.to = EMBED_NULL;
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&c, &noto, mock_send, mock_recv, EMBED_NULL, &m));
 
     SmtpMessage emptyto = base_msg();
     emptyto.to = "";
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&c, &emptyto, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_ARG, smtp_run(&c, &emptyto, mock_send, mock_recv, EMBED_NULL, &m));
 
     TEST_ASSERT_EQUAL_size_t(0, m.sent_len);
 }
@@ -817,7 +817,7 @@ void test_rcpt_251_is_accepted(void)
     m.replies[3] = "251 User not local; will forward\r\n";
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
-    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
 }
 
 void test_command_helper_send_failure(void)
@@ -829,5 +829,5 @@ void test_command_helper_send_failure(void)
     m.fail_send_prefix = "MAIL FROM";
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
-    TEST_ASSERT_EQUAL_INT(SMTP_ERR_IO, smtp_run(&c, &msg, mock_send, mock_recv, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_IO, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
 }

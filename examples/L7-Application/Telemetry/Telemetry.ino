@@ -31,7 +31,7 @@ static float g_window_buf[16]; // caller-owned window storage (no heap)
 static TelemetryWindow g_window;
 static TelemetryRate g_rate;
 static TelemetryTotalizer g_total;
-static uint8_t telemetry_work[16]; // the borrow an entry takes; Telemetry never reads it
+static embed_u8 telemetry_work[16]; // the borrow an entry takes; Telemetry never reads it
 static float g_last_rate = 0.0f;
 
 void setup()
@@ -58,7 +58,7 @@ void setup()
     TelemetryV.totalizer.t = &g_total;
     Telemetry.totalizer_init(telemetry_work);
 
-    on_http("/telemetry", HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/telemetry", HTTP_GET, [](embed_u8 id, HttpReq *) {
         TelemetryV.window.w = &g_window;
         Telemetry.window_count(telemetry_work);
         const unsigned samples = TelemetryV.u16;
@@ -74,11 +74,11 @@ void setup()
         Telemetry.totalizer_total(telemetry_work);
         const double total = TelemetryV.f64;
         char body[192];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"samples\":") - 1u), "{\"samples\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"mean\":") - 1u), ",\"mean\":"}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"stddev\":") - 1u), ",\"stddev\":"}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"min\":") - 1u), ",\"min\":"}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"max\":") - 1u), ",\"max\":"}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"rate_per_s\":") - 1u), ",\"rate_per_s\":"}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"total\":") - 1u), ",\"total\":"}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(samples)), MMGR_VFIX((double)(mean)), MMGR_VFIX((double)(stddev)), MMGR_VFIX((double)(min)), MMGR_VFIX((double)(max)), MMGR_VFIX((double)(g_last_rate)), MMGR_VFIX((double)(total))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 7u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"samples\":") - 1u), "{\"samples\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"mean\":") - 1u), ",\"mean\":"}, {MMGR_FK_FIX, 3u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"stddev\":") - 1u), ",\"stddev\":"}, {MMGR_FK_FIX, 3u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"min\":") - 1u), ",\"min\":"}, {MMGR_FK_FIX, 3u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"max\":") - 1u), ",\"max\":"}, {MMGR_FK_FIX, 3u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"rate_per_s\":") - 1u), ",\"rate_per_s\":"}, {MMGR_FK_FIX, 3u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"total\":") - 1u), ",\"total\":"}, {MMGR_FK_FIX, 3u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(samples)), MMGR_VFIX((double)(mean)), MMGR_VFIX((double)(stddev)), MMGR_VFIX((double)(min)), MMGR_VFIX((double)(max)), MMGR_VFIX((double)(g_last_rate)), MMGR_VFIX((double)(total))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 7u); }());
         send_text(id, 200, "application/json", body);
     });
 
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()
@@ -86,8 +86,8 @@ void loop()
     handle();
 
     // Sample once a second and fold it into the telemetry helpers.
-    static uint32_t last_ms = 0;
-    uint32_t now = millis();
+    static embed_u32 last_ms = 0;
+    embed_u32 now = millis();
     if (now - last_ms >= 1000)
     {
         last_ms = now;

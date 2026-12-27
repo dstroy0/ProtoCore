@@ -45,10 +45,10 @@ and the Retry integrity tag (RFC 9001).
 typedef struct
 {
     EMBED_ALIGN(IDEMIP_ALIGN)
-    uint8_t gcm[IDEMIP_AES_GCM_WORK_BYTES]; ///< the working set of the packet AEAD, with the key of this direction
+    embed_u8 gcm[IDEMIP_AES_GCM_WORK_BYTES]; ///< the working set of the packet AEAD, with the key of this direction
     EMBED_ALIGN(IDEMIP_ALIGN)
-    uint8_t header_key[IDEMIP_AES128_WORK_BYTES]; ///< the expanded header protection key (RFC 9001 sec 5.4)
-    uint8_t iv[12];                               ///< AEAD nonce base (XOR'd with the padded packet number).
+    embed_u8 header_key[IDEMIP_AES128_WORK_BYTES]; ///< the expanded header protection key (RFC 9001 sec 5.4)
+    embed_u8 iv[12];                               ///< AEAD nonce base (XOR'd with the padded packet number).
 } QuicPacketKeys;
 
 /** @brief Both directions' Initial secrets derived from the client's Destination Connection ID. */
@@ -61,13 +61,14 @@ typedef struct
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*derive_initial_secrets)(const uint8_t *, uint8_t *, const uint8_t *, embed_word, QuicInitialSecrets *);
-    void (*keys_from_secret)(const uint8_t *, uint8_t *, const uint8_t *, QuicPacketKeys *);
-    embed_word (*packet_protect)(const uint8_t *, uint8_t *, embed_word, embed_word, uint8_t, uint64_t, embed_word,
+    void (*derive_initial_secrets)(const embed_u8 *, embed_u8 *, const embed_u8 *, embed_word, QuicInitialSecrets *);
+    void (*keys_from_secret)(const embed_u8 *, embed_u8 *, const embed_u8 *, QuicPacketKeys *);
+    embed_word (*packet_protect)(const embed_u8 *, embed_u8 *, embed_word, embed_word, embed_u8, embed_u64, embed_word,
                                  QuicPacketKeys *, embed_bool);
-    embed_word (*packet_unprotect)(const uint8_t *, uint8_t *, embed_word, embed_word, uint64_t, QuicPacketKeys *,
-                                   embed_bool, uint8_t *, uint64_t *);
-    void (*retry_integrity_tag)(const uint8_t *, const uint8_t *, embed_word, const uint8_t *, embed_word, uint8_t *);
+    embed_word (*packet_unprotect)(const embed_u8 *, embed_u8 *, embed_word, embed_word, embed_u64, QuicPacketKeys *,
+                                   embed_bool, embed_u8 *, embed_u64 *);
+    void (*retry_integrity_tag)(const embed_u8 *, const embed_u8 *, embed_word, const embed_u8 *, embed_word,
+                                embed_u8 *);
 } QuicCryptoNs;
 PROTOCORE_NS_LAYOUT(QuicCryptoNs, derive_initial_secrets, keys_from_secret, packet_protect, packet_unprotect,
                     retry_integrity_tag);
@@ -80,7 +81,7 @@ PROTOCORE_NS_LAYOUT(QuicCryptoNs, derive_initial_secrets, keys_from_secret, pack
  * @param dcid_len Dcid len
  * @param out Out
  */
-void protocore_quic_crypto_derive_initial_secrets(const uint8_t *work, uint8_t *keys_work, const uint8_t *dcid,
+void protocore_quic_crypto_derive_initial_secrets(const embed_u8 *work, embed_u8 *keys_work, const embed_u8 *dcid,
                                                   embed_word dcid_len, QuicInitialSecrets *out);
 /**
  * @brief Expand one traffic secret into a {key, iv, hp} triple (RFC 9001 sec .
@@ -89,7 +90,7 @@ void protocore_quic_crypto_derive_initial_secrets(const uint8_t *work, uint8_t *
  * @param secret IDEMIP_SHA256_LEN bytes
  * @param out Out
  */
-void protocore_quic_crypto_keys_from_secret(const uint8_t *work, uint8_t *keys_work, const uint8_t *secret,
+void protocore_quic_crypto_keys_from_secret(const embed_u8 *work, embed_u8 *keys_work, const embed_u8 *secret,
                                             QuicPacketKeys *out);
 /**
  * @brief Protect one QUIC packet in place: AEAD-seal the payload, then apply .
@@ -104,9 +105,9 @@ void protocore_quic_crypto_keys_from_secret(const uint8_t *work, uint8_t *keys_w
  * @param is_long True for a long header (Initial/Handshake), false for a 1-RTT short header
  * @return The embed_word.
  */
-embed_word protocore_quic_crypto_packet_protect(const uint8_t *work, uint8_t *pkt, embed_word cap, embed_word pn_offset,
-                                                uint8_t pn_len, uint64_t full_pn, embed_word payload_len,
-                                                QuicPacketKeys *keys, embed_bool is_long);
+embed_word protocore_quic_crypto_packet_protect(const embed_u8 *work, embed_u8 *pkt, embed_word cap,
+                                                embed_word pn_offset, embed_u8 pn_len, embed_u64 full_pn,
+                                                embed_word payload_len, QuicPacketKeys *keys, embed_bool is_long);
 /**
  * @brief Remove header protection and AEAD-open one QUIC packet in place .
  * @param work PROTOCORE_QUIC_CRYPTO_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -117,12 +118,12 @@ embed_word protocore_quic_crypto_packet_protect(const uint8_t *work, uint8_t *pk
  * @param keys The {key, iv, hp} triple for this encryption level
  * @param is_long True for a long header, false for a 1-RTT short header
  * @param out Output plaintext frames (>= length - pn_len - 16 bytes); may alias pkt payload
- * @param out_pn Receives the reconstructed full packet number (may be NULL)
+ * @param out_pn Receives the reconstructed full packet number (may be EMBED_NULL)
  * @return The embed_word.
  */
-embed_word protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *pkt, embed_word pn_offset,
-                                                  embed_word length, uint64_t largest_pn, QuicPacketKeys *keys,
-                                                  embed_bool is_long, uint8_t *out, uint64_t *out_pn);
+embed_word protocore_quic_crypto_packet_unprotect(const embed_u8 *work, embed_u8 *pkt, embed_word pn_offset,
+                                                  embed_word length, embed_u64 largest_pn, QuicPacketKeys *keys,
+                                                  embed_bool is_long, embed_u8 *out, embed_u64 *out_pn);
 /**
  * @brief Compute the Retry Integrity Tag (RFC 9001 sec 5.8). .
  * @param work PROTOCORE_QUIC_CRYPTO_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -132,8 +133,8 @@ embed_word protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *
  * @param retry_len Length of retry
  * @param tag Output 16-byte integrity tag 16 bytes
  */
-void protocore_quic_crypto_retry_integrity_tag(const uint8_t *work, const uint8_t *odcid, embed_word odcid_len,
-                                               const uint8_t *retry, embed_word retry_len, uint8_t *tag);
+void protocore_quic_crypto_retry_integrity_tag(const embed_u8 *work, const embed_u8 *odcid, embed_word odcid_len,
+                                               const embed_u8 *retry, embed_word retry_len, embed_u8 *tag);
 
 /** @brief Module namespace. */
 PROTOCORE_NS QuicCryptoNs QuicCrypto PROTOCORE_UNUSED = {

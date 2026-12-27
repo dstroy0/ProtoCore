@@ -21,18 +21,18 @@
 #include "services/radio/nrf24/nrf24.h"
 #include <SPI.h>
 
-static uint8_t nrf24_work[16]; // the borrow an entry takes; Nrf24 never reads it
+static embed_u8 nrf24_work[16]; // the borrow an entry takes; Nrf24 never reads it
 
 static const int PIN_CE = 4;  // RX/TX enable
 static const int PIN_CSN = 5; // SPI chip select
-static const uint8_t RADIO_PORT = 0;
-static const uint8_t ADDRESS[5] = {0xE7, 0xE7, 0xE7, 0xE7, 0xE7};
+static const embed_u8 RADIO_PORT = 0;
+static const embed_u8 ADDRESS[5] = {0xE7, 0xE7, 0xE7, 0xE7, 0xE7};
 
 // Board-specific: a full-duplex SPI transfer (CSN low..high) and the CE pin.
-static void nrf_spi(const uint8_t *tx, uint8_t *rx, uint8_t len, void *)
+static void nrf_spi(const embed_u8 *tx, embed_u8 *rx, embed_u8 len, void *)
 {
     digitalWrite(PIN_CSN, LOW);
-    for (uint8_t i = 0; i < len; i++)
+    for (embed_u8 i = 0; i < len; i++)
     {
         rx[i] = SPI.transfer(tx[i]);
     }
@@ -54,13 +54,13 @@ static bool northbound_publish(const protocore_gateway_msg *m, void *)
 }
 
 // Downlink: transmit a command out the radio (the gateway maps dst_addr -> the frame).
-static bool radio_tx(uint8_t, uint16_t, const uint8_t *payload, uint16_t len, void *)
+static bool radio_tx(embed_u8, embed_u16, const embed_u8 *payload, embed_u16 len, void *)
 {
-    if (len > PROTOCORE_NRF24_PAYLOAD || !Nrf24.send(nrf24_work, &g_bus, payload, (uint8_t)len))
+    if (len > PROTOCORE_NRF24_PAYLOAD || !Nrf24.send(nrf24_work, &g_bus, payload, (embed_u8)len))
     {
         return false;
     }
-    uint32_t t0 = millis();
+    embed_u32 t0 = millis();
     while (!Nrf24.tx_done(nrf24_work, &g_bus) && millis() - t0 < 500)
     {
         delay(1);
@@ -107,12 +107,12 @@ void setup()
 
 void loop()
 {
-    uint8_t buf[PROTOCORE_NRF24_PAYLOAD];
-    uint8_t pipe = 0;
+    embed_u8 buf[PROTOCORE_NRF24_PAYLOAD];
+    embed_u8 pipe = 0;
     int n = Nrf24.recv(nrf24_work, &g_bus, buf, sizeof(buf), &pipe);
     if (n > 0)
     {
-        Gateway.uplink(protocore_gateway_span(), RADIO_PORT, pipe, buf, (uint16_t)n, 0); // pipe = source address
+        Gateway.uplink(protocore_gateway_span(), RADIO_PORT, pipe, buf, (embed_u16)n, 0); // pipe = source address
     }
     delay(2);
 }

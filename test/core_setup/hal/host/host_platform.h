@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -33,7 +33,7 @@
 void protocore_host_platform_reset(void);
 
 #if PROTOCORE_HAS_VENDOR_MAC
-void protocore_host_set_mac(const uint8_t mac[6]); ///< the burned-in address
+void protocore_host_set_mac(const embed_u8 mac[6]); ///< the burned-in address
 #endif
 
 #if PROTOCORE_HAS_VENDOR_HEAP_INFO
@@ -43,9 +43,9 @@ void protocore_host_set_stack(embed_word free_bytes); ///< the calling task's un
 #endif
 
 #if PROTOCORE_HAS_VENDOR_PM
-void protocore_host_set_brownout(int on);      ///< the reset cause
-void protocore_host_set_die_temp_c(int16_t c); ///< the die temperature, INT16_MIN for no sensor
-void protocore_host_set_cpu_mhz(uint16_t mhz); ///< the clock the part reports it is running at
+void protocore_host_set_brownout(int on);        ///< the reset cause
+void protocore_host_set_die_temp_c(embed_i16 c); ///< the die temperature, (-32767 - 1) for no sensor
+void protocore_host_set_cpu_mhz(embed_u16 mhz);  ///< the clock the part reports it is running at
 #endif
 
 #if PROTOCORE_HAS_VENDOR_BT
@@ -53,23 +53,23 @@ int protocore_host_bt_released(void); ///< the radio power domain was handed bac
 #endif
 
 #if PROTOCORE_HAS_VENDOR_OTA
-void protocore_host_set_img_state(uint8_t state); ///< PROTOCORE_PLATFORM_IMG_*
-int protocore_host_img_committed(void);           ///< the module marked the running image valid
-int protocore_host_img_rolled_back(void);         ///< the module asked for a rollback
-uint32_t protocore_host_ota_bytes(void);          ///< bytes the open image write took
-int protocore_host_ota_ended(void);               ///< the last image write closed and asked to boot it
-void protocore_host_ota_fail_next_write(void);    ///< the next image write fails
+void protocore_host_set_img_state(embed_u8 state); ///< PROTOCORE_PLATFORM_IMG_*
+int protocore_host_img_committed(void);            ///< the module marked the running image valid
+int protocore_host_img_rolled_back(void);          ///< the module asked for a rollback
+embed_u32 protocore_host_ota_bytes(void);          ///< bytes the open image write took
+int protocore_host_ota_ended(void);                ///< the last image write closed and asked to boot it
+void protocore_host_ota_fail_next_write(void);     ///< the next image write fails
 #endif
 
 #if PROTOCORE_HAS_VENDOR_COREDUMP
-void protocore_host_set_crashdump(const uint8_t *image, uint32_t len);               ///< the stored crash image
-void protocore_host_set_crash_summary(uint32_t pc, uint32_t addr, const char *task); ///< its summary
-void protocore_host_set_crash_frames(const uint32_t *pc, uint32_t count);            ///< its backtrace
+void protocore_host_set_crashdump(const embed_u8 *image, embed_u32 len);               ///< the stored crash image
+void protocore_host_set_crash_summary(embed_u32 pc, embed_u32 addr, const char *task); ///< its summary
+void protocore_host_set_crash_frames(const embed_u32 *pc, embed_u32 count);            ///< its backtrace
 #endif
 
 #if PROTOCORE_HAS_VENDOR_CAN
 void protocore_host_can_push(const protocore_can_frame *f); ///< queue one received frame
-uint32_t protocore_host_can_bitrate(void);                  ///< the rate it was opened at, 0 when closed
+embed_u32 protocore_host_can_bitrate(void);                 ///< the rate it was opened at, 0 when closed
 #endif
 
 #endif // !PROTOCORE_VENDOR_SILICON

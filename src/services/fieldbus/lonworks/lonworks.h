@@ -44,27 +44,27 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed LonTalk NV PDU (value points into the input). */
 typedef struct
 {
-    uint8_t msg_code;
-    uint16_t selector;
-    const uint8_t *value;
+    embed_u8 msg_code;
+    embed_u16 selector;
+    const embed_u8 *value;
     embed_word value_len;
 } LonNv;
 
 /** @brief What build_nv takes: msg_code, selector, value, value_len, ... */
 typedef struct
 {
-    uint8_t msg_code;     ///< supplies bits 7..6; its low bits are the caller's and are dropped
-    uint16_t selector;    ///< the 14-bit NV selector (0..0x3FFF)
-    const uint8_t *value; ///< the SNVT-encoded value (may be null if value_len == 0)
-    embed_word value_len; ///< value length
-    uint8_t *out;
+    embed_u8 msg_code;     ///< supplies bits 7..6; its low bits are the caller's and are dropped
+    embed_u16 selector;    ///< the 14-bit NV selector (0..0x3FFF)
+    const embed_u8 *value; ///< the SNVT-encoded value (may be null if value_len == 0)
+    embed_word value_len;  ///< value length
+    embed_u8 *out;
     embed_word cap;
 } LonworksBuildNvArgs;
 
 /** @brief What parse_nv takes: pdu, len, out. */
 typedef struct
 {
-    const uint8_t *pdu;
+    const embed_u8 *pdu;
     embed_word len;
     LonNv *out;
 } LonworksParseNvArgs;
@@ -73,29 +73,29 @@ typedef struct
 typedef struct
 {
     double celsius;
-    uint8_t *out; ///< 2 bytes.
+    embed_u8 *out; ///< 2 bytes.
 } LonworksSnvtTempEncodeArgs;
 
 /** @brief What snvt_temp_decode takes: in. */
 typedef struct
 {
-    const uint8_t *in; ///< 2 bytes.
+    const embed_u8 *in; ///< 2 bytes.
 } LonworksSnvtTempDecodeArgs;
 
 /** @brief What snvt_switch_encode takes: percent, state, out. */
 typedef struct
 {
     double percent;
-    uint8_t state;
-    uint8_t *out; ///< 2 bytes.
+    embed_u8 state;
+    embed_u8 *out; ///< 2 bytes.
 } LonworksSnvtSwitchEncodeArgs;
 
 /** @brief What snvt_switch_decode takes: in, percent, state. */
 typedef struct
 {
-    const uint8_t *in; ///< 2 bytes.
+    const embed_u8 *in; ///< 2 bytes.
     double *percent;
-    uint8_t *state;
+    embed_u8 *state;
 } LonworksSnvtSwitchDecodeArgs;
 
 /**
@@ -168,22 +168,22 @@ extern LonworksVars LonworksV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_nv)(const uint8_t *work);
-    void (*const parse_nv)(const uint8_t *work);
-    void (*const snvt_temp_encode)(const uint8_t *work);
-    void (*const snvt_temp_decode)(const uint8_t *work);
-    void (*const snvt_switch_encode)(const uint8_t *work);
-    void (*const snvt_switch_decode)(const uint8_t *work);
+    void (*const build_nv)(const embed_u8 *work);
+    void (*const parse_nv)(const embed_u8 *work);
+    void (*const snvt_temp_encode)(const embed_u8 *work);
+    void (*const snvt_temp_decode)(const embed_u8 *work);
+    void (*const snvt_switch_encode)(const embed_u8 *work);
+    void (*const snvt_switch_decode)(const embed_u8 *work);
 } LonworksNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in LonworksV, or a region of the borrow at a fixed offset.
-void protocore_lonworks_build_nv(const uint8_t *work);
-void protocore_lonworks_parse_nv(const uint8_t *work);
-void protocore_lonworks_snvt_temp_encode(const uint8_t *work);
-void protocore_lonworks_snvt_temp_decode(const uint8_t *work);
-void protocore_lonworks_snvt_switch_encode(const uint8_t *work);
-void protocore_lonworks_snvt_switch_decode(const uint8_t *work);
+void protocore_lonworks_build_nv(const embed_u8 *work);
+void protocore_lonworks_parse_nv(const embed_u8 *work);
+void protocore_lonworks_snvt_temp_encode(const embed_u8 *work);
+void protocore_lonworks_snvt_temp_decode(const embed_u8 *work);
+void protocore_lonworks_snvt_switch_encode(const embed_u8 *work);
+void protocore_lonworks_snvt_switch_decode(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Lonworks.build_nv(work)` resolves to a named

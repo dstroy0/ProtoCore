@@ -24,7 +24,7 @@
 #include "network_drivers/physical/physical/physical.h"
 #include "server/signaling/gpio_map/gpio_map.h"
 
-static uint8_t gpio_map_work[16]; // the borrow an entry takes; GpioMap never reads it
+static embed_u8 gpio_map_work[16]; // the borrow an entry takes; GpioMap never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -38,7 +38,7 @@ static protocore_gpio_pin gpio_pins[] = {
     {4, "Relay", PROTOCORE_GPIO_DIR_OUT, 0},
     {34, "ADC sense", PROTOCORE_GPIO_DIR_IN, 0},
 };
-static const uint8_t gpio_count = sizeof(gpio_pins) / sizeof(gpio_pins[0]);
+static const embed_u8 gpio_count = sizeof(gpio_pins) / sizeof(gpio_pins[0]);
 
 // A tiny zero-dependency diag page: fetch /gpio, render rows, toggle outputs.
 static const char DIAG_PAGE[] = R"HTML(<!doctype html><meta name=viewport content="width=device-width">
@@ -83,8 +83,8 @@ void setup()
     GpioMapV.args.count = gpio_count;
     GpioMap.begin(gpio_map_work);
 
-    on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/html", DIAG_PAGE); });
-    begin_http(80, NULL);
+    on_http("/", HTTP_GET, [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/html", DIAG_PAGE); });
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

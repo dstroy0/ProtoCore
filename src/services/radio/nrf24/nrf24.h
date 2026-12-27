@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_NRF24_H
@@ -38,7 +38,7 @@ EMBED_BEGIN_DECLS
 // combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief Full-duplex SPI transfer of @p len bytes (chip-select toggled by the callback). */
-typedef void (*nrf_spi_fn)(const uint8_t *tx, uint8_t *rx, uint8_t len, void *ctx);
+typedef void (*nrf_spi_fn)(const embed_u8 *tx, embed_u8 *rx, embed_u8 len, void *ctx);
 
 /** @brief Drive the CE pin (true = high). */
 typedef void (*nrf_ce_fn)(embed_bool level, void *ctx);
@@ -54,20 +54,20 @@ typedef struct
 /** @brief Radio configuration applied by protocore_nrf24_init(). */
 typedef struct
 {
-    const uint8_t *address; ///< 5-byte pipe-0 / TX address (RX and TX share it here).
-    uint8_t channel;        ///< RF channel 0..125 (2400 + channel MHz).
-    uint8_t data_rate;      ///< 0 = 1 Mbps, 1 = 2 Mbps, 2 = 250 kbps.
-    uint8_t tx_power;       ///< power level 0..3 (-18, -12, -6, 0 dBm).
+    const embed_u8 *address; ///< 5-byte pipe-0 / TX address (RX and TX share it here).
+    embed_u8 channel;        ///< RF channel 0..125 (2400 + channel MHz).
+    embed_u8 data_rate;      ///< 0 = 1 Mbps, 1 = 2 Mbps, 2 = 250 kbps.
+    embed_u8 tx_power;       ///< power level 0..3 (-18, -12, -6, 0 dBm).
 } nrf_config;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_bool (*init)(const uint8_t *, const nrf_bus *, const nrf_config *);
-    embed_bool (*send)(const uint8_t *, const nrf_bus *, const uint8_t *, uint8_t);
-    embed_bool (*tx_done)(const uint8_t *, const nrf_bus *);
-    void (*set_rx)(const uint8_t *, const nrf_bus *);
-    int (*recv)(const uint8_t *, const nrf_bus *, uint8_t *, uint8_t, uint8_t *);
+    embed_bool (*init)(const embed_u8 *, const nrf_bus *, const nrf_config *);
+    embed_bool (*send)(const embed_u8 *, const nrf_bus *, const embed_u8 *, embed_u8);
+    embed_bool (*tx_done)(const embed_u8 *, const nrf_bus *);
+    void (*set_rx)(const embed_u8 *, const nrf_bus *);
+    int (*recv)(const embed_u8 *, const nrf_bus *, embed_u8 *, embed_u8, embed_u8 *);
 } Nrf24Ns;
 PROTOCORE_NS_LAYOUT(Nrf24Ns, init, send, tx_done, set_rx, recv);
 
@@ -78,7 +78,7 @@ PROTOCORE_NS_LAYOUT(Nrf24Ns, init, send, tx_done, set_rx, recv);
  * @param cfg Cfg
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_nrf24_init(const uint8_t *work, const nrf_bus *bus, const nrf_config *cfg);
+embed_bool protocore_nrf24_init(const embed_u8 *work, const nrf_bus *bus, const nrf_config *cfg);
 /**
  * @brief Transmit len bytes (zero-padded to PROTOCORE_NRF24_PAYLOAD). Poll .
  * @param work PROTOCORE_NRF24_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -87,20 +87,20 @@ embed_bool protocore_nrf24_init(const uint8_t *work, const nrf_bus *bus, const n
  * @param len Len
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_nrf24_send(const uint8_t *work, const nrf_bus *bus, const uint8_t *data, uint8_t len);
+embed_bool protocore_nrf24_send(const embed_u8 *work, const nrf_bus *bus, const embed_u8 *data, embed_u8 len);
 /**
  * @brief True once a transmit finished (STATUS TX_DS); clears the flag.
  * @param work PROTOCORE_NRF24_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param bus Bus
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_nrf24_tx_done(const uint8_t *work, const nrf_bus *bus);
+embed_bool protocore_nrf24_tx_done(const embed_u8 *work, const nrf_bus *bus);
 /**
  * @brief Enter receive mode (PRX + CE high); then poll protocore_nrf24_recv().
  * @param work PROTOCORE_NRF24_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param bus Bus
  */
-void protocore_nrf24_set_rx(const uint8_t *work, const nrf_bus *bus);
+void protocore_nrf24_set_rx(const embed_u8 *work, const nrf_bus *bus);
 /**
  * @brief If a frame is waiting, copy it into buf and report the pipe it .
  * @param work PROTOCORE_NRF24_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -110,10 +110,10 @@ void protocore_nrf24_set_rx(const uint8_t *work, const nrf_bus *bus);
  * @param[out] pipe set to the number 0..5 of the pipe that got the payload (can be null).
  * @return the payload width (PROTOCORE_NRF24_PAYLOAD, capped at @p cap), or -1 if none.
  */
-int protocore_nrf24_recv(const uint8_t *work, const nrf_bus *bus, uint8_t *buf, uint8_t cap, uint8_t *pipe);
+int protocore_nrf24_recv(const embed_u8 *work, const nrf_bus *bus, embed_u8 *buf, embed_u8 cap, embed_u8 *pipe);
 
 /** @brief Full-duplex SPI transfer of @p len bytes (chip-select toggled by the callback). */
-typedef void (*nrf_spi_fn)(const uint8_t *tx, uint8_t *rx, uint8_t len, void *ctx);
+typedef void (*nrf_spi_fn)(const embed_u8 *tx, embed_u8 *rx, embed_u8 len, void *ctx);
 
 /** @brief Module namespace. */
 PROTOCORE_NS Nrf24Ns Nrf24 PROTOCORE_UNUSED = {.init = protocore_nrf24_init,

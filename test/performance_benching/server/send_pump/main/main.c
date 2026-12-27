@@ -11,22 +11,22 @@
 #include "numeros_scribo/numeros_scribo.h"
 #include "shared/hex/hex.h"
 
-static uint8_t hex_work[16]; // the borrow an entry takes; Hex never reads it
+static embed_u8 hex_work[16]; // the borrow an entry takes; Hex never reads it
 
 #define RESERVE 8
 #define CHUNK 1440 // CHUNK_BUF_SIZE (one TCP MSS)
-static uint8_t framed[RESERVE + CHUNK + 2];
+static embed_u8 framed[RESERVE + CHUNK + 2];
 
 // The old framing: snprintf the size line just ahead of the body, then the trailing CRLF.
-static inline embed_word frame_snprintf(uint8_t *body, embed_word n)
+static inline embed_word frame_snprintf(embed_u8 *body, embed_word n)
 {
     char sz[8];
     int sn = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(sz), .cap = (embed_word)(sizeof(sz)),
-                              .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, NULL},
-                                                           {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n") - 1u), "\r\n"},
+                              .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, EMBED_NULL},
+                                                           {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n") - 1u), "\r\n"},
                                                            MMGR_END},
-                              .vals = (const mmgr_fval[]){MMGR_VHEX((uint64_t)((unsigned)n))}, .nvals = 1u));
-    uint8_t *start = body - sn;
+                              .vals = (const mmgr_fval[]){MMGR_VHEX((embed_u64)((unsigned)n))}, .nvals = 1u));
+    embed_u8 *start = body - sn;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (start), .src = (sz), .bytes = ((embed_word)sn));
     body[n] = '\r';
     body[n + 1] = '\n';
@@ -34,14 +34,14 @@ static inline embed_word frame_snprintf(uint8_t *body, embed_word n)
 }
 
 // The new framing: hand-written hex size line (Hex.u32) + trailing CRLF.
-static inline embed_word frame_hex_u32(uint8_t *body, embed_word n)
+static inline embed_word frame_hex_u32(embed_u8 *body, embed_word n)
 {
     char digits[8];
-    HexV.args.v = (uint32_t)n;
+    HexV.args.v = (embed_u32)n;
     HexV.io.out = digits;
     Hex.u32(hex_work);
     embed_word nd = HexV.u8;
-    uint8_t *start = body - (nd + 2);
+    embed_u8 *start = body - (nd + 2);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (start), .src = (digits), .bytes = (nd));
     start[nd] = '\r';
     start[nd + 1] = '\n';
@@ -52,8 +52,8 @@ static inline embed_word frame_hex_u32(uint8_t *body, embed_word n)
 
 void dbench_run(void)
 {
-    uint8_t *body = framed + RESERVE;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (uint8_t)('x'), .bytes = (CHUNK));
+    embed_u8 *body = framed + RESERVE;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (embed_u8)('x'), .bytes = (CHUNK));
     const embed_word BODY = 64 * 1024;
     const embed_word NCHUNKS = (BODY + CHUNK - 1) / CHUNK;
     for (;;)

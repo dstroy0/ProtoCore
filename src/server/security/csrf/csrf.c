@@ -36,9 +36,9 @@ static const mmgr_field CSRF_TOKEN[] = {MMGR_STR, {MMGR_FK_LIT, 0, 1, "."}, MMGR
 // the nested HMAC runs out of lives at a fixed offset. Thus a macro computes it from the pointer.
 typedef struct
 {
-    uint8_t secret[32];
+    embed_u8 secret[32];
     embed_word secret_len;
-    uint64_t counter;
+    embed_u64 counter;
 } CsrfCtx;
 
 // The caller's borrow, split: the context, then the region the nested HMAC-SHA256 runs out of. That
@@ -62,12 +62,12 @@ EMBED_STATIC_ASSERT(CSRF_OFF_CTX % _Alignof(CsrfCtx) == 0,
 // The regions, at their offsets in the caller's borrow.
 #define CSRF_CTX(w)                                                                                                    \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const CsrfCtx *)(const void *)((w) + CSRF_OFF_CTX),                                          \
+        const embed_u8 *: (const CsrfCtx *)(const void *)((w) + CSRF_OFF_CTX),                                         \
         default: (CsrfCtx *)(void *)((w) + CSRF_OFF_CTX))
 #define CSRF_MAC(w) ((w) + CSRF_OFF_MAC)
 
 // Lowercase hex of @p n bytes at @p in, plus a NUL, into @p out.
-static void hex_of(const uint8_t *in, uint32_t n, char *out)
+static void hex_of(const embed_u8 *in, embed_u32 n, char *out)
 {
     HexV.args.upper = EMBED_FALSE;
     HexV.io.in = in;
@@ -77,7 +77,7 @@ static void hex_of(const uint8_t *in, uint32_t n, char *out)
 }
 
 // Hex of the truncated HMAC-SHA256(secret, nonce) into sig_hex (2*CSRF_SIG_BYTES + 1).
-static void sign_nonce(uint8_t *work, const uint8_t *nonce, embed_word nlen, char *sig_hex)
+static void sign_nonce(embed_u8 *work, const embed_u8 *nonce, embed_word nlen, char *sig_hex)
 {
     const CsrfCtx *c = CSRF_CTX(work);
     sha256.hmac_begin(CSRF_MAC(work), c->secret, c->secret_len);
@@ -91,7 +91,7 @@ static void sign_nonce(uint8_t *work, const uint8_t *nonce, embed_word nlen, cha
 // A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_CSRF_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_CSRF_BORROW persistent bytes
 } CsrfOwnCtx;
 static CsrfOwnCtx s_csrf;
 
@@ -102,22 +102,22 @@ LocusCarcerum(csrf_span_site, MMGR_MAXIMUM_SECURITY(csrf_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow. It is flat, as
 // bn_expmod_group14 is flat beside BignumNs. Thus the namespace keeps the one shape every module has
 // - args in, ok out, every entry over the caller's bytes - and storage stays off it.
-uint8_t *protocore_csrf_span(void)
+embed_u8 *protocore_csrf_span(void)
 {
-    if (s_csrf.span == NULL)
+    if (s_csrf.span == EMBED_NULL)
     {
-        s_csrf.span = (uint8_t *)protocore_secure_persist_from(&csrf_span_site.csrf_span_cells, PROTOCORE_CSRF_BORROW);
+        s_csrf.span = (embed_u8 *)protocore_secure_persist_from(&csrf_span_site.csrf_span_cells, PROTOCORE_CSRF_BORROW);
     }
     return s_csrf.span;
 }
 
 // --- the entries -----------------------------------------------------------
 
-void protocore_csrf_set_secret(uint8_t *work)
+void protocore_csrf_set_secret(embed_u8 *work)
 {
     CsrfV.ok = EMBED_FALSE;
     CsrfCtx *c = CSRF_CTX(work);
-    const uint8_t *secret = CsrfV.secret_args.secret;
+    const embed_u8 *secret = CsrfV.secret_args.secret;
     if (!secret)
     {
         c->secret_len = 0;
@@ -130,7 +130,7 @@ void protocore_csrf_set_secret(uint8_t *work)
     CsrfV.ok = EMBED_TRUE;
 }
 
-void protocore_csrf_issue(uint8_t *work)
+void protocore_csrf_issue(embed_u8 *work)
 {
     CsrfV.ok = EMBED_FALSE;
     CsrfV.n = 0;
@@ -144,11 +144,11 @@ void protocore_csrf_issue(uint8_t *work)
         return;
     }
 
-    uint8_t nonce[CSRF_NONCE_BYTES];
-    uint64_t n = ++c->counter;
+    embed_u8 nonce[CSRF_NONCE_BYTES];
+    embed_u64 n = ++c->counter;
     for (embed_word i = 0; i < CSRF_NONCE_BYTES; i++)
     {
-        nonce[i] = (uint8_t)(n >> (8 * i));
+        nonce[i] = (embed_u8)(n >> (8 * i));
     }
 
     char nhex[CSRF_NONCE_BYTES * 2 + 1];
@@ -162,7 +162,7 @@ void protocore_csrf_issue(uint8_t *work)
     CsrfV.ok = (CsrfV.n > 0);
 }
 
-void protocore_csrf_verify(uint8_t *work)
+void protocore_csrf_verify(embed_u8 *work)
 {
     CsrfV.ok = EMBED_FALSE;
     CsrfV.valid = EMBED_FALSE;
@@ -191,11 +191,11 @@ void protocore_csrf_verify(uint8_t *work)
         return;
     }
 
-    uint8_t nonce[CSRF_NONCE_BYTES];
+    embed_u8 nonce[CSRF_NONCE_BYTES];
     HexV.io.text = token;
-    HexV.io.n = (uint32_t)nhexlen;
+    HexV.io.n = (embed_u32)nhexlen;
     HexV.io.bytes = nonce;
-    HexV.io.cap = (uint32_t)sizeof(nonce);
+    HexV.io.cap = (embed_u32)sizeof(nonce);
     Hex.decode(work);
     if (HexV.i32 != CSRF_NONCE_BYTES)
     {
@@ -210,11 +210,12 @@ void protocore_csrf_verify(uint8_t *work)
 
     char expect[CSRF_SIG_BYTES * 2 + 1];
     sign_nonce(work, nonce, CSRF_NONCE_BYTES, expect);
-    CsrfV.valid = span.eq((const uint8_t *)sig, (const uint8_t *)expect, CSRF_SIG_BYTES * 2); // the octets of the texts
+    CsrfV.valid =
+        span.eq((const embed_u8 *)sig, (const embed_u8 *)expect, CSRF_SIG_BYTES * 2); // the octets of the texts
     CsrfV.ok = EMBED_TRUE;
 }
 
-void protocore_csrf_reset(uint8_t *work)
+void protocore_csrf_reset(embed_u8 *work)
 {
     CsrfV.ok = EMBED_FALSE;
     CsrfCtx *c = CSRF_CTX(work);

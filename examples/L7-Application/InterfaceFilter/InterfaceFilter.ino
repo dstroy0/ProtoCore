@@ -26,19 +26,19 @@ static const char *AP_SSID = "PC-Setup";
 static const char *AP_PASS = "configme123";
 
 
-void handle_setup(uint8_t slot_id, HttpReq *req)
+void handle_setup(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     send_text(slot_id, 200, "text/html", "<h1>Setup</h1><p>softAP only</p>");
 }
 
-void handle_api(uint8_t slot_id, HttpReq *req)
+void handle_api(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     send_text(slot_id, 200, "application/json", "{\"data\":42,\"iface\":\"sta\"}");
 }
 
-void handle_root(uint8_t slot_id, HttpReq *req)
+void handle_root(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     send_text(slot_id, 200, "text/plain", "available on both interfaces");
@@ -73,7 +73,7 @@ void setup()
     on_http_iface("/api/data", HTTP_GET, handle_api, PROTOCORE_IF_WIFI_STA); // station only
     on_http("/", HTTP_GET, handle_root);                            // any interface
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

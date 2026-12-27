@@ -15,7 +15,7 @@
 
 EMBED_BEGIN_DECLS
 
-void protocore_hw_health_rail_init(const uint8_t *work)
+void protocore_hw_health_rail_init(const embed_u8 *work)
 {
     (void)work;
     HwRailMonitor *m = HwHealthV.rail.m;
@@ -31,11 +31,11 @@ void protocore_hw_health_rail_init(const uint8_t *work)
     m->brownout_events = 0;
 }
 
-void protocore_hw_health_rail_sample(const uint8_t *work)
+void protocore_hw_health_rail_sample(const embed_u8 *work)
 {
     (void)work;
     HwRailMonitor *m = HwHealthV.rail.m;
-    const uint32_t mv = HwHealthV.rail.mv;
+    const embed_u32 mv = HwHealthV.rail.mv;
 
     HwHealthV.rail_verdict = HW_RAIL_OK;
     if (!m)
@@ -59,7 +59,7 @@ void protocore_hw_health_rail_sample(const uint8_t *work)
     }
 }
 
-void protocore_hw_health_rail_json(const uint8_t *work)
+void protocore_hw_health_rail_json(const embed_u8 *work)
 {
     (void)work;
     const HwRailMonitor *m = HwHealthV.rail.m_ro;
@@ -89,7 +89,7 @@ void protocore_hw_health_rail_json(const uint8_t *work)
     HwHealthV.n = b;
 }
 
-void protocore_hw_health_spi_init(const uint8_t *work)
+void protocore_hw_health_spi_init(const embed_u8 *work)
 {
     (void)work;
     HwSpiBackoff *s = HwHealthV.spi.s;
@@ -117,7 +117,7 @@ void protocore_hw_health_spi_init(const uint8_t *work)
     s->ok_trip = HwHealthV.spi.ok_trip ? HwHealthV.spi.ok_trip : 1;
 }
 
-void protocore_hw_health_spi_result(const uint8_t *work)
+void protocore_hw_health_spi_result(const embed_u8 *work)
 {
     (void)work;
     HwSpiBackoff *s = HwHealthV.spi.s;
@@ -133,7 +133,7 @@ void protocore_hw_health_spi_result(const uint8_t *work)
         if (++s->ok_streak >= s->ok_trip)
         {
             s->ok_streak = 0;
-            uint32_t up = s->hz << 1;
+            embed_u32 up = s->hz << 1;
             if (up < s->hz || up > s->max_hz) // overflow or past ceiling
             {
                 up = s->max_hz;
@@ -147,7 +147,7 @@ void protocore_hw_health_spi_result(const uint8_t *work)
         if (++s->fail_streak >= s->fail_trip)
         {
             s->fail_streak = 0;
-            uint32_t down = s->hz >> 1;
+            embed_u32 down = s->hz >> 1;
             if (down < s->min_hz)
             {
                 down = s->min_hz;
@@ -158,7 +158,7 @@ void protocore_hw_health_spi_result(const uint8_t *work)
     HwHealthV.hz = s->hz;
 }
 
-void protocore_hw_health_gpio_short(const uint8_t *work)
+void protocore_hw_health_gpio_short(const embed_u8 *work)
 {
     (void)work;
     if (HwHealthV.probe.driven_high && !HwHealthV.probe.read_high)
@@ -174,11 +174,11 @@ void protocore_hw_health_gpio_short(const uint8_t *work)
     HwHealthV.gpio_verdict = HW_GPIO_OK;
 }
 
-void protocore_hw_health_cap_leak(const uint8_t *work)
+void protocore_hw_health_cap_leak(const embed_u8 *work)
 {
     (void)work;
-    const uint32_t measured_ms = HwHealthV.probe.measured_ms;
-    const uint32_t expected_ms = HwHealthV.probe.expected_ms;
+    const embed_u32 measured_ms = HwHealthV.probe.measured_ms;
+    const embed_u32 expected_ms = HwHealthV.probe.expected_ms;
 
     HwHealthV.cap_verdict = HW_CAP_OK;
     if (expected_ms == 0)
@@ -186,9 +186,9 @@ void protocore_hw_health_cap_leak(const uint8_t *work)
         return;
     }
     // Tolerance band around expected, computed in 64-bit to avoid overflow.
-    uint64_t band = (uint64_t)expected_ms * HwHealthV.probe.tol_pct / 100;
-    uint64_t lo = (uint64_t)expected_ms > band ? (uint64_t)expected_ms - band : 0;
-    uint64_t hi = (uint64_t)expected_ms + band;
+    embed_u64 band = (embed_u64)expected_ms * HwHealthV.probe.tol_pct / 100;
+    embed_u64 lo = (embed_u64)expected_ms > band ? (embed_u64)expected_ms - band : 0;
+    embed_u64 hi = (embed_u64)expected_ms + band;
     if (measured_ms < lo)
     {
         HwHealthV.cap_verdict = HW_CAP_LEAK; // discharges too fast

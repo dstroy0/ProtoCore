@@ -20,8 +20,8 @@
 // A queue item padded to the lane item size (the queue copies a fixed PROTOCORE_PQ_ITEM_SIZE
 // bytes. Thus the posted object must be at least that large).
 union pq_item {
-    uint32_t seq;
-    uint8_t raw[PROTOCORE_PQ_ITEM_SIZE];
+    embed_u32 seq;
+    embed_u8 raw[PROTOCORE_PQ_ITEM_SIZE];
 };
 
 static void on_critical(const void *item, void *)
@@ -65,7 +65,7 @@ void setup()
     Serial.println("internal lanes outrank the user lane -> internal work preempts user work");
 }
 
-static uint32_t g_seq = 0;
+static embed_u32 g_seq = 0;
 
 void loop()
 {

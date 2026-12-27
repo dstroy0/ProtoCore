@@ -23,7 +23,7 @@ typedef struct
     embed_bool is_dir;
     char name[PROTOCORE_MNT_NAME_MAX];
     embed_word len;
-    uint8_t data[PROTOCORE_MNT_RAM_FILE_SIZE];
+    embed_u8 data[PROTOCORE_MNT_RAM_FILE_SIZE];
 } RamFile;
 
 typedef struct
@@ -41,7 +41,7 @@ typedef struct
 {
     // Which pool entries hold a file, one bit each. Thus the whole pool's answer fits in a register
     // and a free entry is one bit scan.
-    uint32_t used;
+    embed_u32 used;
     RamFile rf[PROTOCORE_MNT_RAM_FILES];
     RamHandle rh[PROTOCORE_MNT_MAX_OPEN];
     // The new name of an entry that a directory rename moves. The rename builds it here, and then copies it.
@@ -51,7 +51,7 @@ static RamCtx s_mnt;
 
 EMBED_STATIC_ASSERT(PROTOCORE_MNT_RAM_FILES > 0 && PROTOCORE_MNT_RAM_FILES <= 32,
                     "the RAM pool's occupancy is one 32-bit word, one bit per file");
-#define PROTOCORE_MNT_RAM_BITS ((uint32_t)(((uint64_t)1 << PROTOCORE_MNT_RAM_FILES) - 1u))
+#define PROTOCORE_MNT_RAM_BITS ((embed_u32)(((embed_u64)1 << PROTOCORE_MNT_RAM_FILES) - 1u))
 
 static embed_bool ram_used(int i)
 {
@@ -75,8 +75,8 @@ static int ram_find(const char *name)
 static embed_word ram_parent_len(const char *name)
 {
     const char *const slash =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = PROTOCORE_MNT_NAME_MAX, .byte = (uint8_t)'/');
-    return (slash == NULL) ? 0u : (embed_word)(slash - name);
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = PROTOCORE_MNT_NAME_MAX, .byte = (embed_u8)'/');
+    return (slash == EMBED_NULL) ? 0u : (embed_word)(slash - name);
 }
 
 // True when the directory of @p name exists. The root always exists. Any other directory is an entry with the flag.
@@ -115,7 +115,7 @@ static int ram_create(const char *name, embed_bool is_dir)
     {
         return -1;
     }
-    uint32_t free_bits = ~s_mnt.used & PROTOCORE_MNT_RAM_BITS;
+    embed_u32 free_bits = ~s_mnt.used & PROTOCORE_MNT_RAM_BITS;
     if (free_bits == 0)
     {
         return -1;
@@ -173,7 +173,7 @@ static embed_bool ram_child_of(const char *name, const char *prefix, const char 
     }
     if (tail[0] == '\0' ||
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tail, .cap = PROTOCORE_MNT_NAME_MAX - (embed_word)(tail - name),
-                   .other = "/", .other_cap = sizeof("/"), .ci = EMBED_FALSE) != NULL)
+                   .other = "/", .other_cap = sizeof("/"), .ci = EMBED_FALSE) != EMBED_NULL)
     {
         return EMBED_FALSE; // the prefix itself, or something deeper than one level
     }
@@ -183,7 +183,7 @@ static embed_bool ram_child_of(const char *name, const char *prefix, const char 
 
 static int ram_open(const char *path, int mode)
 {
-    if (path == NULL)
+    if (path == EMBED_NULL)
     {
         return -1;
     }
@@ -269,7 +269,7 @@ static void ram_close(int h)
     }
 }
 
-static embed_bool ram_seek(int h, uint64_t off)
+static embed_bool ram_seek(int h, embed_u64 off)
 {
     if (!ram_handle_ok(h) || s_mnt.rh[h].is_dir || off > PROTOCORE_MNT_RAM_FILE_SIZE)
     {
@@ -305,7 +305,7 @@ static embed_bool ram_remove(const char *path)
 
 static embed_bool ram_rename(const char *from, const char *to)
 {
-    if (from == NULL || to == NULL ||
+    if (from == EMBED_NULL || to == EMBED_NULL ||
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = to, .cap = PROTOCORE_MNT_NAME_MAX + 1) >= PROTOCORE_MNT_NAME_MAX)
     {
         return EMBED_FALSE;
@@ -379,7 +379,7 @@ static embed_bool ram_rename(const char *from, const char *to)
 
 static embed_bool ram_mkdir(const char *path)
 {
-    if (path == NULL || ram_find(path) >= 0)
+    if (path == EMBED_NULL || ram_find(path) >= 0)
     {
         return EMBED_FALSE; // already exists
     }
@@ -395,7 +395,7 @@ static embed_bool ram_rmdir(const char *path)
     }
     for (int i = 0; i < PROTOCORE_MNT_RAM_FILES; i++)
     {
-        const char *rest = NULL;
+        const char *rest = EMBED_NULL;
         if (i != d && ram_used(i) && ram_child_of(s_mnt.rf[i].name, s_mnt.rf[d].name, &rest))
         {
             return EMBED_FALSE; // not empty
@@ -410,13 +410,13 @@ static embed_bool ram_rmdir(const char *path)
 static void ram_fill_stat(const RamFile *f, protocore_mnt_stat *out)
 {
     out->is_dir = f->is_dir;
-    out->size = f->is_dir ? 0 : (uint64_t)(f->len);
+    out->size = f->is_dir ? 0 : (embed_u64)(f->len);
     out->mtime = 0;
 }
 
 static embed_bool ram_stat(const char *path, protocore_mnt_stat *out)
 {
-    if (path == NULL || out == NULL)
+    if (path == EMBED_NULL || out == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -438,7 +438,7 @@ static embed_bool ram_stat(const char *path, protocore_mnt_stat *out)
 
 static int ram_opendir(const char *path)
 {
-    if (path == NULL)
+    if (path == EMBED_NULL)
     {
         return -1;
     }
@@ -465,14 +465,14 @@ static int ram_opendir(const char *path)
 
 static embed_bool ram_readdir(int h, protocore_mnt_stat *out, char *name, embed_word name_cap)
 {
-    if (!ram_handle_ok(h) || !s_mnt.rh[h].is_dir || out == NULL || name == NULL || name_cap == 0)
+    if (!ram_handle_ok(h) || !s_mnt.rh[h].is_dir || out == EMBED_NULL || name == EMBED_NULL || name_cap == 0)
     {
         return EMBED_FALSE;
     }
     const char *prefix = ram_dirpath(&s_mnt.rh[h]);
     for (embed_word i = s_mnt.rh[h].pos; i < PROTOCORE_MNT_RAM_FILES; i++)
     {
-        const char *rest = NULL;
+        const char *rest = EMBED_NULL;
         if (!ram_used((int)i) || !ram_child_of(s_mnt.rf[i].name, prefix, &rest))
         {
             continue;
@@ -492,19 +492,19 @@ static embed_bool ram_readdir(int h, protocore_mnt_stat *out, char *name, embed_
     return EMBED_FALSE;
 }
 
-// sync is NULL: the RAM disk has no medium to push bytes to. Thus it cannot promise durability and
+// sync is EMBED_NULL: the RAM disk has no medium to push bytes to. Thus it cannot promise durability and
 // says so and not reporting a barrier it did not perform.
 static const protocore_mnt_backend s_ram_backend = {ram_open,  ram_read,   ram_write,   ram_close,   ram_seek,
                                                     ram_size,  ram_exists, ram_remove,  ram_rename,  ram_mkdir,
-                                                    ram_rmdir, ram_stat,   ram_opendir, ram_readdir, NULL};
+                                                    ram_rmdir, ram_stat,   ram_opendir, ram_readdir, EMBED_NULL};
 
-const protocore_mnt_backend *protocore_mnt_ram_backend(const uint8_t *work)
+const protocore_mnt_backend *protocore_mnt_ram_backend(const embed_u8 *work)
 {
     (void)work;
     return &s_ram_backend;
 }
 
-void protocore_mnt_ram_format(const uint8_t *work)
+void protocore_mnt_ram_format(const embed_u8 *work)
 {
     (void)work;
 

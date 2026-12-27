@@ -18,7 +18,7 @@ static void copy_param(const HttpReq *req, const char *key, char *out, embed_wor
 {
     const char *http_parser_text = HttpParser.get_param(protocore_http_parser_span(), req, key);
     const char *v = http_parser_text;
-    *found = (v != NULL);
+    *found = (v != EMBED_NULL);
     if (v)
     {
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (out), .src = (v), .cap = (n));
@@ -30,7 +30,7 @@ static void copy_param(const HttpReq *req, const char *key, char *out, embed_wor
     }
 }
 
-static void h_one(uint8_t slot, HttpReq *req)
+static void h_one(embed_u8 slot, HttpReq *req)
 {
     g_called = EMBED_TRUE;
     copy_param(req, "id", g_a, sizeof(g_a), &g_found_a);
@@ -39,7 +39,7 @@ static void h_one(uint8_t slot, HttpReq *req)
     send_text(slot, 200, "text/plain", "ok");
 }
 
-static void h_two(uint8_t slot, HttpReq *req)
+static void h_two(embed_u8 slot, HttpReq *req)
 {
     g_called = EMBED_TRUE;
     copy_param(req, "uid", g_a, sizeof(g_a), &g_found_a);
@@ -47,7 +47,7 @@ static void h_two(uint8_t slot, HttpReq *req)
     send_text(slot, 200, "text/plain", "ok");
 }
 
-static void h_exact(uint8_t slot, HttpReq *req)
+static void h_exact(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     g_called = EMBED_TRUE;
@@ -62,7 +62,7 @@ void setUp()
     for (int i = 0; i < MAX_CONNS; i++)
     {
         conn_pool[i] = (TcpConn){0};
-        conn_pool[i].id = (uint8_t)i;
+        conn_pool[i].id = (embed_u8)i;
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_ACTIVE);
         conn_pool[i].proto = PROTO_HTTP;
@@ -80,7 +80,7 @@ void tearDown()
     tcp_capture_disable();
 }
 
-static void feed_and_handle(uint8_t slot, const char *req_str)
+static void feed_and_handle(embed_u8 slot, const char *req_str)
 {
     push_str(slot, req_str);
     HttpConnV.slot = slot;

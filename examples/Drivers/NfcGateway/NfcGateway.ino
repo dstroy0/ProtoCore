@@ -19,21 +19,21 @@
 #include "server/peripherals/pn532/pn532.h"
 #include <Wire.h>
 
-static uint8_t pn532_work[16]; // the borrow an entry takes; Pn532 never reads it
+static embed_u8 pn532_work[16]; // the borrow an entry takes; Pn532 never reads it
 
-static const uint8_t PN532_I2C_ADDR = 0x24;
-static const uint8_t RADIO_PORT = 0;
+static const embed_u8 PN532_I2C_ADDR = 0x24;
+static const embed_u8 RADIO_PORT = 0;
 
 // I2C carry: write a frame, and read one (the PN532 prefixes a ready-status byte on reads).
-static bool protocore_pn532_write(const uint8_t *frame, uint8_t n)
+static bool protocore_pn532_write(const embed_u8 *frame, embed_u8 n)
 {
     Wire.beginTransmission(PN532_I2C_ADDR);
     Wire.write(frame, n);
     return Wire.endTransmission() == 0;
 }
-static int protocore_pn532_read(uint8_t *buf, uint8_t cap)
+static int protocore_pn532_read(embed_u8 *buf, embed_u8 cap)
 {
-    Wire.requestFrom(PN532_I2C_ADDR, (uint8_t)(cap + 1));
+    Wire.requestFrom(PN532_I2C_ADDR, (embed_u8)(cap + 1));
     if (!Wire.available())
     {
         return -1;
@@ -45,29 +45,29 @@ static int protocore_pn532_read(uint8_t *buf, uint8_t cap)
     int i = 0;
     while (Wire.available() && i < cap)
     {
-        buf[i++] = (uint8_t)Wire.read();
+        buf[i++] = (embed_u8)Wire.read();
     }
     return i;
 }
 
 // Send a command and read past the ACK to the response frame; return its parsed PData.
-static int protocore_pn532_command(const uint8_t *cmd, uint8_t cmd_len, uint8_t *resp, uint8_t protocore_resp_cap,
-                            const uint8_t **pdata, uint8_t *pdata_len)
+static int protocore_pn532_command(const embed_u8 *cmd, embed_u8 cmd_len, embed_u8 *resp, embed_u8 protocore_resp_cap,
+                            const embed_u8 **pdata, embed_u8 *pdata_len)
 {
-    uint8_t frame[16 + 8];
+    embed_u8 frame[16 + 8];
     Pn532V.build_frame_args.tfi = PN532_TFI_HOST;
     Pn532V.build_frame_args.data = cmd;
     Pn532V.build_frame_args.len = cmd_len;
     Pn532V.build_frame_args.out = frame;
     Pn532V.build_frame_args.cap = sizeof(frame);
     Pn532.build_frame(pn532_work);
-    uint16_t n = Pn532V.len;
-    if (n == 0 || !protocore_pn532_write(frame, (uint8_t)n))
+    embed_u16 n = Pn532V.len;
+    if (n == 0 || !protocore_pn532_write(frame, (embed_u8)n))
     {
         return -1;
     }
     delay(2);
-    uint8_t ack[8];
+    embed_u8 ack[8];
     if (protocore_pn532_read(ack, 6) < 6)
     {
         return -1;
@@ -85,9 +85,9 @@ static int protocore_pn532_command(const uint8_t *cmd, uint8_t cmd_len, uint8_t 
     {
         return -1;
     }
-    uint8_t tfi = 0;
+    embed_u8 tfi = 0;
     Pn532V.parse_frame_args.raw = resp;
-    Pn532V.parse_frame_args.len = (uint16_t)r;
+    Pn532V.parse_frame_args.len = (embed_u16)r;
     Pn532V.parse_frame_args.tfi = &tfi;
     Pn532V.parse_frame_args.pdata = pdata;
     Pn532V.parse_frame_args.pdata_len = pdata_len;
@@ -117,10 +117,10 @@ void setup()
     Gateway.set_uplink_cb(protocore_gateway_span(), northbound_publish, nullptr);
     Gateway.set_topic_prefix(protocore_gateway_span(), "nfc");
 
-    const uint8_t getver[1] = {0x02}; // GetFirmwareVersion
-    uint8_t resp[32];
-    const uint8_t *pd = nullptr;
-    uint8_t pdlen = 0;
+    const embed_u8 getver[1] = {0x02}; // GetFirmwareVersion
+    embed_u8 resp[32];
+    const embed_u8 *pd = nullptr;
+    embed_u8 pdlen = 0;
     if (protocore_pn532_command(getver, 1, resp, sizeof(resp), &pd, &pdlen) == 0 && pdlen >= 2)
     {
         Serial.printf("PN532 firmware %u.%u ready\n", pd[1], pd[2]);
@@ -136,14 +136,14 @@ void setup()
 void loop()
 {
     // InListPassiveTarget: 1 target, 106 kbps type A.
-    const uint8_t detect[3] = {0x4A, 0x01, 0x00};
-    uint8_t resp[48];
-    const uint8_t *pd = nullptr;
-    uint8_t pdlen = 0;
+    const embed_u8 detect[3] = {0x4A, 0x01, 0x00};
+    embed_u8 resp[48];
+    const embed_u8 *pd = nullptr;
+    embed_u8 pdlen = 0;
     if (protocore_pn532_command(detect, 3, resp, sizeof(resp), &pd, &pdlen) == 0 && pdlen >= 7 && pd[1] >= 1)
     {
         // Response PData: 4B | NbTg | Tg | SENS_RES(2) | SEL_RES | IDLen | NFCID...
-        uint8_t id_len = pd[6];
+        embed_u8 id_len = pd[6];
         if (7u + id_len <= pdlen)
         {
             Gateway.uplink(protocore_gateway_span(), RADIO_PORT, pd[2], &pd[7], id_len, 0); // pd[2] = target number

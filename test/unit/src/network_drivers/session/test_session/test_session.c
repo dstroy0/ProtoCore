@@ -15,18 +15,18 @@
 // Move the virtual clock, and take the stamp of a pass. The function service_once() reads the source one time in each
 // pass. Each module measures against that stamp. A case that drives a module directly does the work of the pass. Thus
 // it takes the stamp too.
-static void set_now_ms(uint32_t ms)
+static void set_now_ms(embed_u32 ms)
 {
     set_millis(ms);
     Clock.millis(Clock.internal);
 }
 
-static void push_to_slot(uint8_t slot, const char *data)
+static void push_to_slot(embed_u8 slot, const char *data)
 {
     TcpConn *s = &conn_pool[slot];
     for (embed_word i = 0; data[i]; i++)
     {
-        rx_put(s, (uint8_t)((uint8_t)data[i]));
+        rx_put(s, (embed_u8)((embed_u8)data[i]));
     }
 }
 
@@ -46,7 +46,7 @@ void setUp()
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_ACTIVE);
         conn_pool[i].proto = PROTO_HTTP;
-        HttpConnV.slot = (uint8_t)i;
+        HttpConnV.slot = (embed_u8)i;
         HttpConn.reset(protocore_http_conn_span());
     }
 }
@@ -74,7 +74,7 @@ void test_reset_clears_mid_parse_state()
 {
     http_pool[0].parse_state = PARSE_HEADER_KEY;
     http_pool[0].header_count = 3;
-    HttpConnV.slot = (uint8_t)0;
+    HttpConnV.slot = (embed_u8)0;
     HttpConn.reset(protocore_http_conn_span());
     TEST_ASSERT_EQUAL(PARSE_METHOD, http_pool[0].parse_state);
     TEST_ASSERT_EQUAL(0, http_pool[0].header_count);
@@ -159,10 +159,10 @@ void test_stress_timeout_all_slots_10_cycles()
         {
             EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                        .value = CONN_ACTIVE);
-            conn_pool[i].pcb = NULL;
+            conn_pool[i].pcb = EMBED_NULL;
             conn_pool[i].last_activity_ms = 0;
         }
-        set_now_ms((uint32_t)(CONN_TIMEOUT_MS * (cycle + 1)));
+        set_now_ms((embed_u32)(CONN_TIMEOUT_MS * (cycle + 1)));
         SessionV.worker_id = 0;
         Session.tick(protocore_session_span());
         for (int i = 0; i < MAX_CONNS; i++)
@@ -303,7 +303,7 @@ void test_multiple_events_drained_in_one_tick()
 void test_protocore_register_out_of_range_is_nop()
 {
     ProtocolsV.proto = (ProtoConn)250;
-    ProtocolsV.h = NULL;
+    ProtocolsV.h = EMBED_NULL;
     Protocols.add(protocore_session_span());
     TEST_PASS();
 }
@@ -320,7 +320,7 @@ void test_protocore_get_out_of_range_returns_null()
 // If not, it answers for the protocol that registered last. The case uses a protocol that no built-in handler has.
 void test_the_bootstrapping_lookup_still_answers_for_the_protocol_asked_for()
 {
-    static const ProtoHandler mine = {NULL, NULL, NULL, NULL};
+    static const ProtoHandler mine = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     const ProtoConn asked = (ProtoConn)(PROTO_MAX_HANDLERS - 1); // in range, and no built-in claims it
 
     ProtocolsV.proto = asked;
@@ -330,13 +330,13 @@ void test_the_bootstrapping_lookup_still_answers_for_the_protocol_asked_for()
     // The first lookup tests the entry of PROTO_HTTP. Thus an empty entry there puts the registry in the state before
     // that lookup.
     ProtocolsV.proto = PROTO_HTTP;
-    ProtocolsV.h = NULL;
+    ProtocolsV.h = EMBED_NULL;
     Protocols.add(protocore_session_span());
 
     ProtocolsV.proto = asked;
     Protocols.get(protocore_session_span());
     TEST_ASSERT_EQUAL_PTR(&mine, ProtocolsV.handler);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)asked, (uint32_t)ProtocolsV.proto);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)asked, (embed_u32)ProtocolsV.proto);
 
     // The step ran, and PROTO_HTTP has its handler again.
     ProtocolsV.proto = PROTO_HTTP;
@@ -365,13 +365,13 @@ static unsigned s_data;
 static unsigned s_closes;
 static unsigned s_data_before_close;
 
-static void count_data(uint8_t slot)
+static void count_data(embed_u8 slot)
 {
     TEST_ASSERT_EQUAL_UINT8(0u, slot);
     s_data++;
 }
 
-static void count_close(uint8_t slot)
+static void count_close(embed_u8 slot)
 {
     TEST_ASSERT_EQUAL_UINT8(0u, slot);
     s_closes++;
@@ -457,7 +457,7 @@ void test_an_end_with_no_handler_frees_the_entry()
 
 void test_dispatch_skips_null_callback_fields()
 {
-    static const ProtoHandler fake_handler = {NULL, NULL, NULL, NULL};
+    static const ProtoHandler fake_handler = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     ProtocolsV.proto = PROTO_TELNET;
     ProtocolsV.h = &fake_handler;
     Protocols.add(protocore_session_span());
@@ -513,7 +513,7 @@ void test_dispatch_ignores_unknown_evt_type()
 void test_tick_skips_active_listener_with_null_queue()
 {
     listener_pool[1].active = EMBED_TRUE;
-    listener_pool[1].queue = NULL;
+    listener_pool[1].queue = EMBED_NULL;
     SessionV.worker_id = 0;
     Session.tick(protocore_session_span());
     listener_pool[1].active = EMBED_FALSE;
@@ -590,7 +590,7 @@ void test_race_millis_wraparound_no_spurious_timeout()
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
     conn_pool[0].last_activity_ms = 0xFFFFFFFF - 100u;
 
-    set_now_ms((uint32_t)(CONN_TIMEOUT_MS - 200));
+    set_now_ms((embed_u32)(CONN_TIMEOUT_MS - 200));
     SessionV.worker_id = 0;
     Session.tick(protocore_session_span());
 
@@ -598,7 +598,7 @@ void test_race_millis_wraparound_no_spurious_timeout()
                                                          .word = &conn_pool[0].state));
 }
 
-static void stage_data_evt(uint8_t slot)
+static void stage_data_evt(embed_u8 slot)
 {
     TcpEvt evt = {EVT_DATA, slot, 0};
     TcpListenerV.idx = 0;

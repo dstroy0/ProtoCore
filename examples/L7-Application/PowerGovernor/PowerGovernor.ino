@@ -31,18 +31,18 @@ static const char *WIFI_PASS = "your-password";
 
 static PowerCfg g_cfg;
 static PowerPlan g_plan;
-static int16_t g_temp = 0;
+static embed_i16 g_temp = 0;
 
 // A crude load signal: how much of the last window the loop spent doing work rather than idling.
 // A real app can feed anything it likes here - queue depth, request rate, a duty counter.
-static uint32_t g_busy_until = 0;
+static embed_u32 g_busy_until = 0;
 
-static uint8_t sample_load_pct(void)
+static embed_u8 sample_load_pct(void)
 {
     return (millis() < g_busy_until) ? 100 : 0;
 }
 
-static void power_handler(uint8_t slot_id, HttpReq *req)
+static void power_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     char json[128];
@@ -59,7 +59,7 @@ static void power_handler(uint8_t slot_id, HttpReq *req)
     send_text(slot_id, 200, PROTOCORE_MIME_JSON, json);
 }
 
-static void busy_handler(uint8_t slot_id, HttpReq *req)
+static void busy_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     g_busy_until = millis() + 5000; // report "busy" for 5 s
@@ -103,7 +103,7 @@ void setup()
 
     on_http("/power", HTTP_GET, power_handler);
     on_http("/busy", HTTP_GET, busy_handler);
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("http://%u.%u.%u.%u/power\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
@@ -113,9 +113,9 @@ void loop()
 {
     handle();
 
-    static uint32_t next = 0;
-    uint32_t now = millis();
-    if ((int32_t)(now - next) < 0)
+    static embed_u32 next = 0;
+    embed_u32 now = millis();
+    if ((embed_i32)(now - next) < 0)
     {
         return;
     }

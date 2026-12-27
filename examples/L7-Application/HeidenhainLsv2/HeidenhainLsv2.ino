@@ -37,12 +37,12 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 static const char *TNC_IP = "192.168.1.50"; // a Heidenhain TNC with the LSV/2 interface enabled
 
-static uint8_t c_tx[128];
-static uint8_t c_rx[512];
+static embed_u8 c_tx[128];
+static embed_u8 c_rx[512];
 
 // Read one LSV/2 response telegram: first the 8-byte header (length prefix + mnemonic), then the
 // payload-length bytes the header declares (or a timeout).
-static embed_word read_response(int cid, uint8_t *out, embed_word cap)
+static embed_word read_response(int cid, embed_u8 *out, embed_word cap)
 {
     embed_word got = 0;
     unsigned long deadline = millis() + 3000;
@@ -54,7 +54,7 @@ static embed_word read_response(int cid, uint8_t *out, embed_word cap)
         {
             continue;
         }
-        uint8_t ch = 0;
+        embed_u8 ch = 0;
         TcpClientV.cid = cid;
         TcpClientV.io.buf = &ch;
         TcpClientV.io.cap = 1;
@@ -73,7 +73,7 @@ static embed_word read_response(int cid, uint8_t *out, embed_word cap)
     {
         return got;
     }
-    uint32_t plen = ((uint32_t)out[0] << 24) | ((uint32_t)out[1] << 16) | ((uint32_t)out[2] << 8) | out[3];
+    embed_u32 plen = ((embed_u32)out[0] << 24) | ((embed_u32)out[1] << 16) | ((embed_u32)out[2] << 8) | out[3];
     embed_word need = PROTOCORE_LSV2_HEADER_LEN + plen;
     while (got < need && got < cap && millis() < deadline)
     {
@@ -83,7 +83,7 @@ static embed_word read_response(int cid, uint8_t *out, embed_word cap)
         {
             continue;
         }
-        uint8_t ch = 0;
+        embed_u8 ch = 0;
         TcpClientV.cid = cid;
         TcpClientV.io.buf = &ch;
         TcpClientV.io.cap = 1;
@@ -120,14 +120,14 @@ static bool txrx(int cid, embed_word tx_len, Lsv2Telegram *r, const char *label)
 }
 
 // Read one run-info selector and print the reply (S_RI payload, or the T_ER error class/code).
-static void query_run_info(int cid, uint16_t sel, const char *label)
+static void query_run_info(int cid, embed_u16 sel, const char *label)
 {
     Lsv2Telegram r;
     if (!txrx(cid, protocore_lsv2_build_run_info(c_tx, sizeof(c_tx), sel), &r, label))
     {
         return;
     }
-    uint8_t err_class = 0, err_code = 0;
+    embed_u8 err_class = 0, err_code = 0;
     if (protocore_lsv2_error(&r, &err_class, &err_code))
     {
         Serial.printf("[lsv2] %s: error class %u code %u\n", label, (unsigned)err_class, (unsigned)err_code);

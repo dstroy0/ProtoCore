@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the TLS policy helpers (server/security/tls_policy): the version
@@ -12,14 +12,14 @@
 void dbench_run(void)
 {
     // TLS 1.3 + 1.2 AEAD suites (client offered, server pinned).
-    static const uint16_t offered[] = {0x1301, 0x1302, 0xC02F, 0xC030, 0x009C};
-    static const uint16_t pinned[] = {0x1302, 0x1301, 0xC030};
-    static uint8_t tw[64]; // the borrow an entry takes and this module never reads
+    static const embed_u16 offered[] = {0x1301, 0x1302, 0xC02F, 0xC030, 0x009C};
+    static const embed_u16 pinned[] = {0x1302, 0x1301, 0xC030};
+    static embed_u8 tw[64]; // the borrow an entry takes and this module never reads
 
     for (;;)
     {
         DBENCH_BANNER("tls_policy");
-        volatile uint32_t sink = 0;
+        volatile embed_u32 sink = 0;
         TlsPolicyV.negotiate_args.client_max = 0x0304;
         TlsPolicyV.negotiate_args.server_min = 0x0303;
         TlsPolicyV.negotiate_args.server_max = 0x0304;

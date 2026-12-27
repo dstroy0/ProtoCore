@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -29,7 +29,7 @@ extern "C"
      * @brief Writes a format and its tagged arguments to the console.
      *
      * @param args the arguments and the argument count. The call does not read the line member
-     * @return     the bytes of the whole output, or -1 where that count passes INT_MAX
+     * @return     the bytes of the whole output, or -1 where that count passes 2147483647
      */
     int protocore_console_format_write(const VerbaFormaCfg *args);
 

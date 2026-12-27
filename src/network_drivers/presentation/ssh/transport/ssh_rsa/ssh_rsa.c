@@ -52,7 +52,7 @@ EMBED_STATIC_ASSERT(SSH_RSA_OFF_CTX % _Alignof(SshRsaCtx) == 0,
 // The region, at its offset in the caller's borrow.
 #define SSH_RSA_CTX(w)                                                                                                 \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const SshRsaCtx *)(const void *)((w) + SSH_RSA_OFF_CTX),                                     \
+        const embed_u8 *: (const SshRsaCtx *)(const void *)((w) + SSH_RSA_OFF_CTX),                                    \
         default: (SshRsaCtx *)(void *)((w) + SSH_RSA_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -61,7 +61,7 @@ EMBED_STATIC_ASSERT(SSH_RSA_OFF_CTX % _Alignof(SshRsaCtx) == 0,
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SSH_RSA_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SSH_RSA_BORROW persistent bytes
 } SshRsaOwnCtx;
 static SshRsaOwnCtx s_own;
 
@@ -74,12 +74,12 @@ PROTOCORE_POOL_STORAGE(ssh_rsa_text_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_R
 LocusCarcerum(ssh_rsa_text_site, MMGR_MAXIMUM_SECURITY(ssh_rsa_text_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_ssh_rsa_span(void)
+embed_u8 *protocore_ssh_rsa_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_secure_persist_from(&ssh_rsa_span_site.ssh_rsa_span_cells, PROTOCORE_SSH_RSA_BORROW);
+            (embed_u8 *)protocore_secure_persist_from(&ssh_rsa_span_site.ssh_rsa_span_cells, PROTOCORE_SSH_RSA_BORROW);
     }
     return s_own.span;
 }
@@ -89,7 +89,7 @@ _Static_assert(PROTOCORE_RSA_KEY_BYTES + SSH_RSA_KEY_DER_MAX <= PROTOCORE_WORK_S
 
 // Step over the DER element at *off. Writes the value's offset and length, and advances *off past
 // the element. False if the header or the value runs past len.
-static embed_bool der_step(const uint8_t *der, embed_word len, embed_word *off, embed_word *val, embed_word *val_len)
+static embed_bool der_step(const embed_u8 *der, embed_word len, embed_word *off, embed_word *val, embed_word *val_len)
 {
     embed_word p = *off;
     if (p + 2 > len)
@@ -128,7 +128,7 @@ static embed_bool der_step(const uint8_t *der, embed_word len, embed_word *off, 
 }
 
 // Enter the DER element at *off: the value becomes the region, and the walk steps over the header.
-static embed_bool der_enter(const uint8_t *der, embed_word len, embed_word *off, embed_word *end)
+static embed_bool der_enter(const embed_u8 *der, embed_word len, embed_word *off, embed_word *end)
 {
     embed_word val = 0;
     embed_word val_len = 0;
@@ -143,7 +143,7 @@ static embed_bool der_enter(const uint8_t *der, embed_word len, embed_word *off,
 
 // Copy the DER INTEGER at *off into a width-byte big-endian field, left-padded with zeros. The copy
 // drops a leading sign byte. A magnitude wider than the field fails.
-static embed_bool der_int(const uint8_t *der, embed_word len, embed_word *off, uint8_t *out, embed_word width)
+static embed_bool der_int(const embed_u8 *der, embed_word len, embed_word *off, embed_u8 *out, embed_word width)
 {
     embed_word val = 0;
     embed_word val_len = 0;
@@ -174,7 +174,7 @@ static embed_bool der_int(const uint8_t *der, embed_word len, embed_word *off, u
 // tells the two apart. A SEQUENCE is the AlgorithmIdentifier of PKCS#8. An INTEGER is the modulus
 // of PKCS#1.
 // The CRT factors after d go unread.
-static embed_bool rsa_key_parse(const uint8_t *der, embed_word len, uint8_t *d)
+static embed_bool rsa_key_parse(const embed_u8 *der, embed_word len, embed_u8 *d)
 {
     embed_word off = 0;
     embed_word end = 0;
@@ -212,12 +212,12 @@ static embed_bool rsa_key_parse(const uint8_t *der, embed_word len, uint8_t *d)
            der_int(der, end, &off, d, PROTOCORE_RSA_KEY_BYTES);
 }
 
-void protocore_ssh_rsa_load_pubkey(uint8_t *work)
+void protocore_ssh_rsa_load_pubkey(embed_u8 *work)
 {
     if (!EMBED_CALL(spat.has_storage, SpatiumCfg, .span = SSH_RSA_CTX(work)->d))
     {
         SSH_RSA_CTX(work)->d = EMBED_CALL(spat.from, SpatiumCfg,
-                                          .buf = (uint8_t *)protocore_secure_persist_from(
+                                          .buf = (embed_u8 *)protocore_secure_persist_from(
                                               &ssh_rsa_text_site.ssh_rsa_text_cells, PROTOCORE_RSA_KEY_BYTES),
                                           .cap = PROTOCORE_RSA_KEY_BYTES);
     }
@@ -232,7 +232,7 @@ void protocore_ssh_rsa_load_pubkey(uint8_t *work)
     // The DER is a working set: borrowed for this call, wiped by the release on every path out.
     mmgr_span der = EMBED_CALL(
         spat.from, SpatiumCfg,
-        .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(SSH_RSA_KEY_DER_MAX, protocore_secure_owner()),
+        .buf = (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(SSH_RSA_KEY_DER_MAX, protocore_secure_owner()),
         .cap = SSH_RSA_KEY_DER_MAX);
     if (!EMBED_CALL(spat.has_storage, SpatiumCfg, .span = der))
     {
@@ -255,12 +255,12 @@ void protocore_ssh_rsa_load_pubkey(uint8_t *work)
     SshRsaV.n = 0;
 }
 
-void protocore_ssh_rsa_sign(uint8_t *work)
+void protocore_ssh_rsa_sign(embed_u8 *work)
 {
-    const uint8_t *msg = SshRsaV.sign_args.msg;
+    const embed_u8 *msg = SshRsaV.sign_args.msg;
     embed_word msg_len = SshRsaV.sign_args.msg_len;
     embed_word hash = SshRsaV.sign_args.hash;
-    uint8_t *sig = SshRsaV.sign_args.sig;
+    embed_u8 *sig = SshRsaV.sign_args.sig;
 
     // Use the key that the startup parsed. Load it here if the sketch did not. The load sits inside
     // the guard. As the right operand of `&&`, it must not run when the key has its parse.
@@ -273,9 +273,9 @@ void protocore_ssh_rsa_sign(uint8_t *work)
             return;
         }
     }
-    uint8_t *const cell =
-        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_RSA_SIGN_BYTES, protocore_secure_owner());
-    if (cell == NULL)
+    embed_u8 *const cell =
+        (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_RSA_SIGN_BYTES, protocore_secure_owner());
+    if (cell == EMBED_NULL)
     {
         SshRsaV.n = -1;
         return;
@@ -300,23 +300,23 @@ void protocore_ssh_rsa_sign(uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // Write a 4-byte big-endian uint32 to p and advance p by 4.
-static uint8_t *put_u32(uint8_t *p, uint32_t v)
+static embed_u8 *put_u32(embed_u8 *p, embed_u32 v)
 {
-    p[0] = (uint8_t)(v >> 24);
-    p[1] = (uint8_t)(v >> 16);
-    p[2] = (uint8_t)(v >> 8);
-    p[3] = (uint8_t)(v);
+    p[0] = (embed_u8)(v >> 24);
+    p[1] = (embed_u8)(v >> 16);
+    p[2] = (embed_u8)(v >> 8);
+    p[3] = (embed_u8)(v);
     return p + 4;
 }
 
 // Write an SSH mpint (4-byte length + optional 0x00 prefix + data). data is big-endian, data_len bytes.
-static uint8_t *put_mpint(uint8_t *p, const uint8_t *data, embed_word data_len)
+static embed_u8 *put_mpint(embed_u8 *p, const embed_u8 *data, embed_word data_len)
 {
     const embed_word off = EMBED_CALL(memor.run, MemoriaCfg, .src = data, .bytes = data_len, .val = 0u);
-    const uint8_t *src = data + off;
+    const embed_u8 *src = data + off;
     embed_word src_len = data_len - off;
     embed_bool need_pad = (src_len > 0) && (src[0] & 0x80u);
-    uint32_t mpint_len = (uint32_t)src_len + (need_pad ? 1u : 0u);
+    embed_u32 mpint_len = (embed_u32)src_len + (need_pad ? 1u : 0u);
     p = put_u32(p, mpint_len);
     if (need_pad)
     {
@@ -326,10 +326,10 @@ static uint8_t *put_mpint(uint8_t *p, const uint8_t *data, embed_word data_len)
     return p + src_len;
 }
 
-void protocore_ssh_rsa_encode_pubkey(const uint8_t *work)
+void protocore_ssh_rsa_encode_pubkey(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *out = SshRsaV.encode_pubkey_args.out;
+    embed_u8 *out = SshRsaV.encode_pubkey_args.out;
     embed_word *out_len = SshRsaV.encode_pubkey_args.out_len;
     embed_word out_cap = SshRsaV.encode_pubkey_args.out_cap;
 
@@ -347,8 +347,8 @@ void protocore_ssh_rsa_encode_pubkey(const uint8_t *work)
     const char *alg = SSH_RSA_PUBKEY_ALG; // "ssh-rsa" (RFC 8332 §3)
     embed_word alg_len = SSH_RSA_PUBKEY_ALG_LEN;
 
-    uint8_t *p = out;
-    p = put_u32(p, (uint32_t)alg_len);
+    embed_u8 *p = out;
+    p = put_u32(p, (embed_u32)alg_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = p, .src = alg, .bytes = alg_len);
     p += alg_len;
     p = put_mpint(p, ssh_host_pubkey.e_bytes, sizeof(ssh_host_pubkey.e_bytes));

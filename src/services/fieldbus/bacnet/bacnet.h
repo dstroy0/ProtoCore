@@ -100,70 +100,70 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed NPDU. @ref apdu points INTO the source buffer. */
 typedef struct
 {
-    uint8_t control;
+    embed_u8 control;
     embed_bool network_message; ///< control & 0x80
     embed_bool dest_present;
-    uint16_t dnet;
+    embed_u16 dnet;
     embed_bool src_present;
-    uint16_t snet;
-    uint8_t hop_count; ///< valid when dest_present
-    const uint8_t *apdu;
+    embed_u16 snet;
+    embed_u8 hop_count; ///< valid when dest_present
+    const embed_u8 *apdu;
     embed_word apdu_len;
 } NpduInfo;
 
 /** @brief A decoded APDU header (from Bacnet.apdu_parse). Service data points INTO the source buffer. */
 typedef struct
 {
-    uint8_t pdu_type;            ///< PDU type (BACNET_PDU_*)
-    embed_bool segmented;        ///< SEG flag (confirmed-request / complex-ack)
-    embed_bool more_follows;     ///< MOR flag
-    embed_bool sa;               ///< segmented-response-accepted flag (confirmed-request)
-    uint8_t invoke_id;           ///< invoke id (confirmed-request / simple-ack / complex-ack)
-    uint8_t service_choice;      ///< service choice
-    const uint8_t *service_data; ///< the service parameters after the header, or nullptr if none
-    embed_word service_data_len; ///< octets remaining after the header
+    embed_u8 pdu_type;            ///< PDU type (BACNET_PDU_*)
+    embed_bool segmented;         ///< SEG flag (confirmed-request / complex-ack)
+    embed_bool more_follows;      ///< MOR flag
+    embed_bool sa;                ///< segmented-response-accepted flag (confirmed-request)
+    embed_u8 invoke_id;           ///< invoke id (confirmed-request / simple-ack / complex-ack)
+    embed_u8 service_choice;      ///< service choice
+    const embed_u8 *service_data; ///< the service parameters after the header, or nullptr if none
+    embed_word service_data_len;  ///< octets remaining after the header
 } BacnetApdu;
 
 /** @brief What bvlc_build takes: buf, cap, function, npdu, npdu_len. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint8_t function;
-    const uint8_t *npdu;
+    embed_u8 function;
+    const embed_u8 *npdu;
     embed_word npdu_len;
 } BacnetBvlcBuildArgs;
 
 /** @brief What bvlc_parse takes: buf, len, function, npdu, npdu_len. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
-    uint8_t *function;
-    const uint8_t **npdu;
+    embed_u8 *function;
+    const embed_u8 **npdu;
     embed_word *npdu_len;
 } BacnetBvlcParseArgs;
 
 /** @brief What npdu_build takes: buf, cap, expecting_reply, priority, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     embed_bool expecting_reply;
-    uint8_t priority;
+    embed_u8 priority;
     embed_bool has_dest;
-    uint16_t dnet;
-    const uint8_t *dadr;
-    uint8_t dadr_len;
-    uint8_t hop_count;
-    const uint8_t *apdu;
+    embed_u16 dnet;
+    const embed_u8 *dadr;
+    embed_u8 dadr_len;
+    embed_u8 hop_count;
+    const embed_u8 *apdu;
     embed_word apdu_len;
 } BacnetNpduBuildArgs;
 
 /** @brief What npdu_parse takes: buf, len, out. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     NpduInfo *out;
 } BacnetNpduParseArgs;
@@ -171,7 +171,7 @@ typedef struct
 /** @brief What apdu_parse takes: apdu, len, out. */
 typedef struct
 {
-    const uint8_t *apdu;
+    const embed_u8 *apdu;
     embed_word len;
     BacnetApdu *out;
 } BacnetApduParseArgs;
@@ -179,34 +179,34 @@ typedef struct
 /** @brief What apdu_build_who_is takes: buf, cap, low_limit, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint32_t low_limit;
-    uint32_t high_limit;
+    embed_u32 low_limit;
+    embed_u32 high_limit;
     embed_bool has_limits;
 } BacnetApduBuildWhoIsArgs;
 
 /** @brief What apdu_build_i_am takes: buf, cap, device_instance, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint32_t device_instance;
-    uint32_t max_apdu;
-    uint8_t segmentation;
-    uint16_t vendor_id;
+    embed_u32 device_instance;
+    embed_u32 max_apdu;
+    embed_u8 segmentation;
+    embed_u16 vendor_id;
 } BacnetApduBuildIAmArgs;
 
 /** @brief What apdu_build_read_property takes: buf, cap, invoke_id, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint8_t invoke_id;
-    uint8_t max_resp;
-    uint16_t object_type;
-    uint32_t object_instance;
-    uint32_t property_id;
+    embed_u8 invoke_id;
+    embed_u8 max_resp;
+    embed_u16 object_type;
+    embed_u32 object_instance;
+    embed_u32 property_id;
 } BacnetApduBuildReadPropertyArgs;
 
 /**
@@ -286,26 +286,26 @@ extern BacnetVars BacnetV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const bvlc_build)(const uint8_t *work);
-    void (*const bvlc_parse)(const uint8_t *work);
-    void (*const npdu_build)(const uint8_t *work);
-    void (*const npdu_parse)(const uint8_t *work);
-    void (*const apdu_parse)(const uint8_t *work);
-    void (*const apdu_build_who_is)(const uint8_t *work);
-    void (*const apdu_build_i_am)(const uint8_t *work);
-    void (*const apdu_build_read_property)(const uint8_t *work);
+    void (*const bvlc_build)(const embed_u8 *work);
+    void (*const bvlc_parse)(const embed_u8 *work);
+    void (*const npdu_build)(const embed_u8 *work);
+    void (*const npdu_parse)(const embed_u8 *work);
+    void (*const apdu_parse)(const embed_u8 *work);
+    void (*const apdu_build_who_is)(const embed_u8 *work);
+    void (*const apdu_build_i_am)(const embed_u8 *work);
+    void (*const apdu_build_read_property)(const embed_u8 *work);
 } BacnetNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in BacnetV, or a region of the borrow at a fixed offset.
-void protocore_bacnet_bvlc_build(const uint8_t *work);
-void protocore_bacnet_bvlc_parse(const uint8_t *work);
-void protocore_bacnet_npdu_build(const uint8_t *work);
-void protocore_bacnet_npdu_parse(const uint8_t *work);
-void protocore_bacnet_apdu_parse(const uint8_t *work);
-void protocore_bacnet_apdu_build_who_is(const uint8_t *work);
-void protocore_bacnet_apdu_build_i_am(const uint8_t *work);
-void protocore_bacnet_apdu_build_read_property(const uint8_t *work);
+void protocore_bacnet_bvlc_build(const embed_u8 *work);
+void protocore_bacnet_bvlc_parse(const embed_u8 *work);
+void protocore_bacnet_npdu_build(const embed_u8 *work);
+void protocore_bacnet_npdu_parse(const embed_u8 *work);
+void protocore_bacnet_apdu_parse(const embed_u8 *work);
+void protocore_bacnet_apdu_build_who_is(const embed_u8 *work);
+void protocore_bacnet_apdu_build_i_am(const embed_u8 *work);
+void protocore_bacnet_apdu_build_read_property(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Bacnet.bvlc_build(work)` resolves to a named

@@ -64,33 +64,33 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     embed_bool read;
-    uint8_t channel;
-    uint8_t address;
+    embed_u8 channel;
+    embed_u8 address;
 } IolinkMcArgs;
 
 /** @brief What mc_is_read takes: mc. */
 typedef struct
 {
-    uint8_t mc;
+    embed_u8 mc;
 } IolinkMcIsReadArgs;
 
 /** @brief What mc_channel takes: mc. */
 typedef struct
 {
-    uint8_t mc;
+    embed_u8 mc;
 } IolinkMcChannelArgs;
 
 /** @brief What mc_address takes: mc. */
 typedef struct
 {
-    uint8_t mc;
+    embed_u8 mc;
 } IolinkMcAddressArgs;
 
 /** @brief What ckt takes: mseq_type, checksum6. */
 typedef struct
 {
-    uint8_t mseq_type;
-    uint8_t checksum6;
+    embed_u8 mseq_type;
+    embed_u8 checksum6;
 } IolinkCktArgs;
 
 /** @brief What cks takes: event, pd_invalid, checksum6. */
@@ -98,20 +98,20 @@ typedef struct
 {
     embed_bool event;
     embed_bool pd_invalid;
-    uint8_t checksum6;
+    embed_u8 checksum6;
 } IolinkCksArgs;
 
 /** @brief What checksum6 takes: msg, len. */
 typedef struct
 {
-    const uint8_t *msg;
+    const embed_u8 *msg;
     embed_word len;
 } IolinkChecksum6Args;
 
 /** @brief What finalize takes: msg, len, check_idx. */
 typedef struct
 {
-    uint8_t *msg;
+    embed_u8 *msg;
     embed_word len;
     embed_word check_idx;
 } IolinkFinalizeArgs;
@@ -119,7 +119,7 @@ typedef struct
 /** @brief What verify takes: msg, len, check_idx. */
 typedef struct
 {
-    const uint8_t *msg;
+    const embed_u8 *msg;
     embed_word len;
     embed_word check_idx;
 } IolinkVerifyArgs;
@@ -194,7 +194,7 @@ typedef struct
     IolinkFinalizeArgs finalize_args;
     IolinkVerifyArgs verify_args;
     embed_bool ok;
-    uint8_t value;
+    embed_u8 value;
 } IolinkVars;
 
 /** @brief The operands and the outcome. */
@@ -203,28 +203,28 @@ extern IolinkVars IolinkV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const mc)(const uint8_t *work);
-    void (*const mc_is_read)(const uint8_t *work);
-    void (*const mc_channel)(const uint8_t *work);
-    void (*const mc_address)(const uint8_t *work);
-    void (*const ckt)(const uint8_t *work);
-    void (*const cks)(const uint8_t *work);
-    void (*const checksum6)(const uint8_t *work);
-    void (*const finalize)(const uint8_t *work);
-    void (*const verify)(const uint8_t *work);
+    void (*const mc)(const embed_u8 *work);
+    void (*const mc_is_read)(const embed_u8 *work);
+    void (*const mc_channel)(const embed_u8 *work);
+    void (*const mc_address)(const embed_u8 *work);
+    void (*const ckt)(const embed_u8 *work);
+    void (*const cks)(const embed_u8 *work);
+    void (*const checksum6)(const embed_u8 *work);
+    void (*const finalize)(const embed_u8 *work);
+    void (*const verify)(const embed_u8 *work);
 } IolinkNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in IolinkV, or a region of the borrow at a fixed offset.
-void protocore_iolink_mc(const uint8_t *work);
-void protocore_iolink_mc_is_read(const uint8_t *work);
-void protocore_iolink_mc_channel(const uint8_t *work);
-void protocore_iolink_mc_address(const uint8_t *work);
-void protocore_iolink_ckt(const uint8_t *work);
-void protocore_iolink_cks(const uint8_t *work);
-void protocore_iolink_checksum6(const uint8_t *work);
-void protocore_iolink_finalize(const uint8_t *work);
-void protocore_iolink_verify(const uint8_t *work);
+void protocore_iolink_mc(const embed_u8 *work);
+void protocore_iolink_mc_is_read(const embed_u8 *work);
+void protocore_iolink_mc_channel(const embed_u8 *work);
+void protocore_iolink_mc_address(const embed_u8 *work);
+void protocore_iolink_ckt(const embed_u8 *work);
+void protocore_iolink_cks(const embed_u8 *work);
+void protocore_iolink_checksum6(const embed_u8 *work);
+void protocore_iolink_finalize(const embed_u8 *work);
+void protocore_iolink_verify(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Iolink.mc(work)` resolves to a named function and

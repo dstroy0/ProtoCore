@@ -16,7 +16,7 @@
 
 EMBED_BEGIN_DECLS
 
-static embed_word put_u(char *out, embed_word cap, embed_word at, uint32_t v)
+static embed_word put_u(char *out, embed_word cap, embed_word at, embed_u32 v)
 {
     return EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = at, .val = v);
 }
@@ -35,7 +35,7 @@ embed_word protocore_utmc_request(const char *object_id, char *out, embed_word c
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = b);
 }
 
-embed_word protocore_utmc_response(const char *object_id, const char *value, uint8_t quality, const char *timestamp,
+embed_word protocore_utmc_response(const char *object_id, const char *value, embed_u8 quality, const char *timestamp,
                                    char *out, embed_word cap)
 {
     if (!out || cap == 0)

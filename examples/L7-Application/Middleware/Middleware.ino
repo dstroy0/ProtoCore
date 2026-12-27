@@ -33,7 +33,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 static unsigned long request_count = 0;
 
 // Logging middleware: observe every request (even unmatched 404s), fall through.
-static MwResult mw_log(uint8_t slot_id, HttpReq *req)
+static MwResult mw_log(embed_u8 slot_id, HttpReq *req)
 {
     (void)slot_id;
     request_count++;
@@ -42,7 +42,7 @@ static MwResult mw_log(uint8_t slot_id, HttpReq *req)
 }
 
 // Header-stamp middleware: queue a header onto every response.
-static MwResult mw_brand(uint8_t slot_id, HttpReq *req)
+static MwResult mw_brand(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     proto_add_response_header(slot_id, "X-Powered-By", "ProtoCore");
@@ -50,7 +50,7 @@ static MwResult mw_brand(uint8_t slot_id, HttpReq *req)
 }
 
 // Gate middleware: block a path outright, demonstrating MwResult::MW_HALT.
-static MwResult mw_block_admin(uint8_t slot_id, HttpReq *req)
+static MwResult mw_block_admin(embed_u8 slot_id, HttpReq *req)
 {
     if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (req->path), .cap = MMGR_CARCER_MAX, .other = ("/admin"), .ci = EMBED_FALSE)) == 0)
     {
@@ -60,20 +60,20 @@ static MwResult mw_block_admin(uint8_t slot_id, HttpReq *req)
     return MW_NEXT;
 }
 
-void handle_root(uint8_t slot_id, HttpReq *req)
+void handle_root(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     send_text(slot_id, 200, "text/plain", "hello from the handler");
 }
 
-void handle_ping(uint8_t slot_id, HttpReq *req)
+void handle_ping(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     send_text(slot_id, 200, "text/plain", "pong");
 }
 
 // Registered, but the gate middleware blocks it before we get here.
-void handle_admin(uint8_t slot_id, HttpReq *req)
+void handle_admin(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     send_text(slot_id, 200, "text/plain", "you should never see this");
@@ -104,7 +104,7 @@ void setup()
     on_http("/ping", HTTP_GET, handle_ping);
     on_http("/admin", HTTP_GET, handle_admin);
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

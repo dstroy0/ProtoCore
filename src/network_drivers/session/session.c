@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -36,12 +36,12 @@
  * All of it BSS. One named owner, unreachable from any other translation unit.
  */
 // The per-connection tables session.h declares. All BSS.
-uint32_t http_req_start_ms[CONN_POOL_SLOTS];
+embed_u32 http_req_start_ms[CONN_POOL_SLOTS];
 const HttpRespSink *http_resp_sink[CONN_POOL_SLOTS];
 #if PROTOCORE_ENABLE_HTTP2
-uint8_t http_h2[CONN_POOL_SLOTS];
-uint8_t http_h2_checked[CONN_POOL_SLOTS];
-uint32_t http_h2_stream[CONN_POOL_SLOTS];
+embed_u8 http_h2[CONN_POOL_SLOTS];
+embed_u8 http_h2_checked[CONN_POOL_SLOTS];
+embed_u32 http_h2_stream[CONN_POOL_SLOTS];
 #endif
 #if PROTOCORE_ENABLE_FILE_SERVING
 FileSend file_send[CONN_POOL_SLOTS];
@@ -53,9 +53,9 @@ ScpConn scp_conns[MAX_SSH_CONNS];
 SftpSession sftp_sess[MAX_SSH_CONNS];
 #endif
 #if PROTOCORE_ENABLE_HTTP3
-uint8_t http_h3[CONN_POOL_SLOTS];
-uint32_t http_h3_conn_id[CONN_POOL_SLOTS];
-uint64_t http_h3_stream[CONN_POOL_SLOTS];
+embed_u8 http_h3[CONN_POOL_SLOTS];
+embed_u32 http_h3_conn_id[CONN_POOL_SLOTS];
+embed_u64 http_h3_stream[CONN_POOL_SLOTS];
 #endif
 
 struct SessionStorage
@@ -74,7 +74,7 @@ EMBED_STATIC_ASSERT(SESSION_OFF_CTX + sizeof(struct SessionStorage) <= PROTOCORE
 // The region, at its offset in the caller's borrow.
 #define SESSION_CTX(w)                                                                                                 \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct SessionStorage *)(const void *)((w) + SESSION_OFF_CTX),                         \
+        const embed_u8 *: (const struct SessionStorage *)(const void *)((w) + SESSION_OFF_CTX),                        \
         default: (struct SessionStorage *)(void *)((w) + SESSION_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -83,7 +83,7 @@ EMBED_STATIC_ASSERT(SESSION_OFF_CTX + sizeof(struct SessionStorage) <= PROTOCORE
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SESSION_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SESSION_BORROW persistent bytes
 } SessionOwnCtx;
 static SessionOwnCtx s_own;
 
@@ -92,23 +92,23 @@ PROTOCORE_POOL_STORAGE(session_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_S
 LocusCarcerum(session_span_site, MMGR_MINIMUM_SECURITY(session_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_session_span(void)
+embed_u8 *protocore_session_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&session_span_site.session_span_cells, PROTOCORE_SESSION_BORROW);
+            (embed_u8 *)protocore_plain_persist_from(&session_span_site.session_span_cells, PROTOCORE_SESSION_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_protocols_register_builtins(const uint8_t *work)
+void protocore_protocols_register_builtins(const embed_u8 *work)
 {
     (void)work;
     protocore_register_builtins();
 }
 
-void protocore_protocols_add(uint8_t *work)
+void protocore_protocols_add(embed_u8 *work)
 {
     if ((unsigned)ProtocolsV.proto < PROTO_MAX_HANDLERS)
     {
@@ -116,7 +116,7 @@ void protocore_protocols_add(uint8_t *work)
     }
 }
 
-void protocore_protocols_get(uint8_t *work)
+void protocore_protocols_get(embed_u8 *work)
 {
     // The requested protocol, read before the bootstrap below can touch it. The registration of the built-ins runs back
     // through THIS namespace, because protocore_builtins.c sets Protocols.proto once for each entry. A lookup that
@@ -134,15 +134,15 @@ void protocore_protocols_get(uint8_t *work)
         ProtocolsV.proto = want; // the handle names what the caller asked for, not the last built-in
     }
     // No implicit fallback: a connection must carry an explicit, registered protocol. PROTO_NONE and each unregistered
-    // protocol resolve to NULL (the event drops).
+    // protocol resolve to EMBED_NULL (the event drops).
     ProtocolsV.handler =
-        ((unsigned)want < PROTO_MAX_HANDLERS) ? SESSION_CTX(work)->proto_handlers[(unsigned)want] : NULL;
+        ((unsigned)want < PROTO_MAX_HANDLERS) ? SESSION_CTX(work)->proto_handlers[(unsigned)want] : EMBED_NULL;
 }
 
 // The connection is over. Thus this call releases all data that it carried between its requests. This layer opens and
 // closes the connection. Thus this layer decides that the state of a connection is complete. An application that polls
 // the transport to find that out decides the life of the connection from above it.
-static void conn_release(uint8_t slot)
+static void conn_release(embed_u8 slot)
 {
     http_req_start_ms[slot] = 0;
 #if PROTOCORE_ENABLE_FILE_SERVING
@@ -158,7 +158,7 @@ static void conn_release(uint8_t slot)
 
 // The end of connection @p slot, after its last event. The entry goes to a new connection only after each event of the
 // old one, and ConnPool.end frees it.
-static void conn_end(uint8_t slot)
+static void conn_end(embed_u8 slot)
 {
     ConnPoolV.slot = slot;
     ConnPool.end(protocore_conn_pool_span());
@@ -203,7 +203,7 @@ static inline void dispatch_event(const TcpEvt *evt)
         // The elapsed time of a later stamp wraps past each deadline.
         if (http_req_start_ms[evt->slot_id] == 0)
         {
-            http_req_start_ms[evt->slot_id] = (Clock.ms != 0u) ? Clock.ms : UINT32_MAX;
+            http_req_start_ms[evt->slot_id] = (Clock.ms != 0u) ? Clock.ms : 0xFFFFFFFFu;
         }
         if (h->on_data)
         {
@@ -239,7 +239,7 @@ static inline void dispatch_event(const TcpEvt *evt)
 EMBED_STATIC_ASSERT(MAX_CONNS <= 32, "a mask of 32 bits has one bit for each connection");
 
 // How connection @p slot of this worker ended: EVT_DISCONNECT, EVT_ERROR, or 0.
-static uint8_t end_of(uint8_t slot)
+static embed_u8 end_of(embed_u8 slot)
 {
     ConnPoolV.slot = slot;
     ConnPoolV.life.worker_id = SessionV.worker_id;
@@ -248,10 +248,10 @@ static uint8_t end_of(uint8_t slot)
 }
 
 // The connections of this worker that ended, as a mask of their entries.
-static uint32_t ended_conns(void)
+static embed_u32 ended_conns(void)
 {
-    uint32_t ended = 0u;
-    for (uint8_t slot = 0u; slot < MAX_CONNS; slot++)
+    embed_u32 ended = 0u;
+    for (embed_u8 slot = 0u; slot < MAX_CONNS; slot++)
     {
         if (end_of(slot) != 0u)
         {
@@ -279,7 +279,7 @@ static void queues_drain(void)
     }
 #else
     // A single worker owns all connections; drain every listener queue.
-    for (uint8_t li = 0; li < MAX_LISTENERS; li++)
+    for (embed_u8 li = 0; li < MAX_LISTENERS; li++)
     {
         TcpListenerV.idx = li;
         TcpListener.listener_queue(protocore_tcp_listener_span());
@@ -297,16 +297,16 @@ static void queues_drain(void)
 }
 
 // The stop of the server drops the event queues. Thus no EVT_DISCONNECT or EVT_ERROR releases these connections.
-void protocore_session_stop(const uint8_t *work)
+void protocore_session_stop(const embed_u8 *work)
 {
     (void)work;
-    for (uint8_t slot = 0; slot < MAX_CONNS; slot++)
+    for (embed_u8 slot = 0; slot < MAX_CONNS; slot++)
     {
         conn_release(slot);
     }
 }
 
-void protocore_session_tick(const uint8_t *work)
+void protocore_session_tick(const embed_u8 *work)
 {
     (void)work;
     /*
@@ -330,11 +330,11 @@ void protocore_session_tick(const uint8_t *work)
     // The step reads the ends before the drain. A task posts each event of a connection before its end. Thus no event
     // of an ended connection waits after the drain. A stop of the server from a handler takes the ends away. Thus the
     // loop reads each one again.
-    const uint32_t ended = ended_conns();
+    const embed_u32 ended = ended_conns();
     queues_drain();
-    for (uint8_t slot = 0u; slot < MAX_CONNS; slot++)
+    for (embed_u8 slot = 0u; slot < MAX_CONNS; slot++)
     {
-        const uint8_t end = (ended & (1u << slot)) != 0u ? end_of(slot) : 0u;
+        const embed_u8 end = (ended & (1u << slot)) != 0u ? end_of(slot) : 0u;
         if (end != 0u)
         {
             const TcpEvt evt = {end, slot, 0u};

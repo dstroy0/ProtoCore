@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -19,7 +19,7 @@
 // ssh_conn_slot(). Each span is at the offsets common.h names, in a cellblock of its own.
 typedef struct
 {
-    uint8_t *slot[MAX_SSH_CONNS];
+    embed_u8 *slot[MAX_SSH_CONNS];
 } SshMemCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -40,7 +40,7 @@ EMBED_STATIC_ASSERT(SSH_OFF_CTX % _Alignof(SshMemCtx) == 0,
 // The region, at its offset in the caller's borrow.
 #define SSH_CTX(w)                                                                                                     \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const SshMemCtx *)(const void *)((w) + SSH_OFF_CTX),                                         \
+        const embed_u8 *: (const SshMemCtx *)(const void *)((w) + SSH_OFF_CTX),                                        \
         default: (SshMemCtx *)(void *)((w) + SSH_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -49,7 +49,7 @@ EMBED_STATIC_ASSERT(SSH_OFF_CTX % _Alignof(SshMemCtx) == 0,
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SSH_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SSH_BORROW persistent bytes
 } SshOwnCtx;
 static SshOwnCtx s_own;
 
@@ -114,38 +114,38 @@ static const MaxSecurityGuard *const s_conn_cellblock[MAX_SSH_CONNS] = {
 };
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_ssh_span(void)
+embed_u8 *protocore_ssh_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         protocore_dram2_start();
-        s_own.span = (uint8_t *)protocore_secure_persist_from(&ssh_span_site.ssh_span_cells, PROTOCORE_SSH_BORROW);
+        s_own.span = (embed_u8 *)protocore_secure_persist_from(&ssh_span_site.ssh_span_cells, PROTOCORE_SSH_BORROW);
     }
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // A connection that has no span takes it. Each cellblock holds one span. Thus a refused take refuses each later
     // call too.
     embed_bool taken = EMBED_TRUE;
-    for (uint8_t i = 0u; i < MAX_SSH_CONNS; i++)
+    for (embed_u8 i = 0u; i < MAX_SSH_CONNS; i++)
     {
-        if (SSH_CTX(s_own.span)->slot[i] == NULL)
+        if (SSH_CTX(s_own.span)->slot[i] == EMBED_NULL)
         {
             SSH_CTX(s_own.span)->slot[i] =
-                (uint8_t *)protocore_secure_persist_from(s_conn_cellblock[i], PROTOCORE_SSH_SLOT_BYTES);
+                (embed_u8 *)protocore_secure_persist_from(s_conn_cellblock[i], PROTOCORE_SSH_SLOT_BYTES);
         }
-        taken = taken && SSH_CTX(s_own.span)->slot[i] != NULL;
+        taken = taken && SSH_CTX(s_own.span)->slot[i] != EMBED_NULL;
     }
-    return taken ? s_own.span : NULL;
+    return taken ? s_own.span : EMBED_NULL;
 }
 
-uint8_t *protocore_ssh_conn_slot(uint8_t *work, uint8_t i)
+embed_u8 *protocore_ssh_conn_slot(embed_u8 *work, embed_u8 i)
 {
     // protocore_ssh_span() gives no span when a connection has no storage.
-    if (work == NULL || i >= MAX_SSH_CONNS)
+    if (work == EMBED_NULL || i >= MAX_SSH_CONNS)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return SSH_CTX(work)->slot[i];
 }

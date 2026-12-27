@@ -36,7 +36,7 @@ EMBED_STATIC_ASSERT(FAILSAFE_OFF_CTX + sizeof(struct FailsafeStorage) <= PROTOCO
 // The region, at its offset in the caller's borrow.
 #define FAILSAFE_CTX(w)                                                                                                \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct FailsafeStorage *)(const void *)((w) + FAILSAFE_OFF_CTX),                       \
+        const embed_u8 *: (const struct FailsafeStorage *)(const void *)((w) + FAILSAFE_OFF_CTX),                      \
         default: (struct FailsafeStorage *)(void *)((w) + FAILSAFE_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -45,7 +45,7 @@ EMBED_STATIC_ASSERT(FAILSAFE_OFF_CTX + sizeof(struct FailsafeStorage) <= PROTOCO
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_FAILSAFE_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_FAILSAFE_BORROW persistent bytes
 } FailsafeOwnCtx;
 static FailsafeOwnCtx s_own;
 
@@ -54,18 +54,18 @@ PROTOCORE_POOL_STORAGE(failsafe_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_
 LocusCarcerum(failsafe_span_site, MMGR_MINIMUM_SECURITY(failsafe_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_failsafe_span(void)
+embed_u8 *protocore_failsafe_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&failsafe_span_site.failsafe_span_cells, PROTOCORE_FAILSAFE_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&failsafe_span_site.failsafe_span_cells,
+                                                              PROTOCORE_FAILSAFE_BORROW);
     }
     return s_own.span;
 }
 
 // Minimal unsigned -> decimal, no stdlib; returns chars written.
-static embed_word u32_dec(uint32_t v, char *out)
+static embed_word u32_dec(embed_u32 v, char *out)
 {
     char tmp[10];
     embed_word n = 0;
@@ -81,22 +81,22 @@ static embed_word u32_dec(uint32_t v, char *out)
     return n;
 }
 
-void protocore_failsafe_reset(uint8_t *work)
+void protocore_failsafe_reset(embed_u8 *work)
 {
     const protocore_lifeline blank = {0};
     for (int i = 0; i < PROTOCORE_FAILSAFE_MAX_LIFELINES; i++)
     {
         FAILSAFE_CTX(work)->lines[i] = blank;
     }
-    FAILSAFE_CTX(work)->cb = NULL;
-    FAILSAFE_CTX(work)->cb_arg = NULL;
+    FAILSAFE_CTX(work)->cb = EMBED_NULL;
+    FAILSAFE_CTX(work)->cb_arg = EMBED_NULL;
 }
 
-void protocore_failsafe_add(uint8_t *work)
+void protocore_failsafe_add(embed_u8 *work)
 {
     const char *name = FailsafeV.args.name;
-    const uint32_t deadline_ms = FailsafeV.args.deadline_ms;
-    const uint32_t now = FailsafeV.args.now;
+    const embed_u32 deadline_ms = FailsafeV.args.deadline_ms;
+    const embed_u32 now = FailsafeV.args.now;
 
     for (int i = 0; i < PROTOCORE_FAILSAFE_MAX_LIFELINES; i++)
     {
@@ -114,10 +114,10 @@ void protocore_failsafe_add(uint8_t *work)
     FailsafeV.i32 = -1;
 }
 
-void protocore_failsafe_feed(uint8_t *work)
+void protocore_failsafe_feed(embed_u8 *work)
 {
     const int id = FailsafeV.args.id;
-    const uint32_t now = FailsafeV.args.now;
+    const embed_u32 now = FailsafeV.args.now;
 
     if (id < 0 || id >= PROTOCORE_FAILSAFE_MAX_LIFELINES || !FAILSAFE_CTX(work)->lines[id].armed)
     {
@@ -130,17 +130,17 @@ void protocore_failsafe_feed(uint8_t *work)
     FailsafeV.ok = EMBED_TRUE;
 }
 
-void protocore_failsafe_on_breach(uint8_t *work)
+void protocore_failsafe_on_breach(embed_u8 *work)
 {
     FAILSAFE_CTX(work)->cb = FailsafeV.out_args.cb;
     FAILSAFE_CTX(work)->cb_arg = FailsafeV.out_args.arg;
 }
 
-void protocore_failsafe_check(uint8_t *work)
+void protocore_failsafe_check(embed_u8 *work)
 {
-    const uint32_t now = FailsafeV.args.now;
+    const embed_u32 now = FailsafeV.args.now;
 
-    uint32_t breach_bits = 0;
+    embed_u32 breach_bits = 0;
     for (int i = 0; i < PROTOCORE_FAILSAFE_MAX_LIFELINES; i++)
     {
         protocore_lifeline *l = &FAILSAFE_CTX(work)->lines[i];
@@ -175,7 +175,7 @@ static void fs_put(char *out, embed_word cap, embed_word *n, const char *s)
     }
 }
 // append @p v as decimal into out[*n], same bound.
-static void fs_put_u32(char *out, embed_word cap, embed_word *n, uint32_t v)
+static void fs_put_u32(char *out, embed_word cap, embed_word *n, embed_u32 v)
 {
     char b[10];
     embed_word k = u32_dec(v, b);
@@ -185,9 +185,9 @@ static void fs_put_u32(char *out, embed_word cap, embed_word *n, uint32_t v)
     }
 }
 
-void protocore_failsafe_json(uint8_t *work)
+void protocore_failsafe_json(embed_u8 *work)
 {
-    const uint32_t now = FailsafeV.args.now;
+    const embed_u32 now = FailsafeV.args.now;
     char *out = FailsafeV.out_args.out;
     const embed_word cap = FailsafeV.out_args.cap;
 

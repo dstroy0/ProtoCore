@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -29,7 +29,7 @@ protocore_trap_record protocore_last_trap;
  * Weak. Thus a board overrides it by defining the name and may print, mark the image bad, or reset
  * instead. An override that returns still stops, in the reset stub.
  */
-__attribute__((weak)) void protocore_platform_trap(uint32_t mcause, uint32_t mepc, uint32_t mtval)
+__attribute__((weak)) void protocore_platform_trap(embed_u32 mcause, embed_u32 mepc, embed_u32 mtval)
 {
     protocore_last_trap.mcause = mcause;
     protocore_last_trap.mepc = mepc;

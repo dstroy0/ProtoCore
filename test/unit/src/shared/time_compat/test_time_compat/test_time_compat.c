@@ -20,7 +20,7 @@
 
 #include <unity.h>
 
-static uint8_t time_compat_work[16]; // the borrow an entry takes; TimeCompat never reads it
+static embed_u8 time_compat_work[16]; // the borrow an entry takes; TimeCompat never reads it
 
 #define TIME_COMPAT_TEST_DAY_S 86400
 
@@ -31,7 +31,7 @@ void tearDown(void)
 {
 }
 
-static TimeCompatCivil *conv(int64_t epoch, TimeCompatCivil *dst)
+static TimeCompatCivil *conv(embed_i64 epoch, TimeCompatCivil *dst)
 {
     TimeCompatV.args.epoch = epoch;
     TimeCompatV.args.out = dst;
@@ -42,40 +42,40 @@ static TimeCompatCivil *conv(int64_t epoch, TimeCompatCivil *dst)
 // One date of the walk, with the count of days from 1970-01-01 that names it.
 typedef struct
 {
-    int64_t day;
-    int32_t year;
-    uint8_t month; // 0 for January
-    uint8_t mday;
-    uint8_t wday; // 0 for Sunday
-    uint16_t yday;
+    embed_i64 day;
+    embed_i32 year;
+    embed_u8 month; // 0 for January
+    embed_u8 mday;
+    embed_u8 wday; // 0 for Sunday
+    embed_u16 yday;
 } CalendarWalk;
 
-static embed_bool walk_leap(int32_t year)
+static embed_bool walk_leap(embed_i32 year)
 {
     return (embed_bool)((year % 4 == 0 && year % 100 != 0) || year % 400 == 0);
 }
 
-static uint8_t walk_month_days(int32_t year, uint8_t month)
+static embed_u8 walk_month_days(embed_i32 year, embed_u8 month)
 {
-    static const uint8_t days[12] = {31u, 28u, 31u, 30u, 31u, 30u, 31u, 31u, 30u, 31u, 30u, 31u};
-    return (uint8_t)(days[month] + ((month == 1u && walk_leap(year)) ? 1u : 0u));
+    static const embed_u8 days[12] = {31u, 28u, 31u, 30u, 31u, 30u, 31u, 31u, 30u, 31u, 30u, 31u};
+    return (embed_u8)(days[month] + ((month == 1u && walk_leap(year)) ? 1u : 0u));
 }
 
 static void walk_forward(CalendarWalk *walk)
 {
     walk->day += 1;
-    walk->wday = (uint8_t)((walk->wday + 1u) % 7u);
+    walk->wday = (embed_u8)((walk->wday + 1u) % 7u);
     if (walk->mday < walk_month_days(walk->year, walk->month))
     {
-        walk->mday = (uint8_t)(walk->mday + 1u);
-        walk->yday = (uint16_t)(walk->yday + 1u);
+        walk->mday = (embed_u8)(walk->mday + 1u);
+        walk->yday = (embed_u16)(walk->yday + 1u);
         return;
     }
     walk->mday = 1u;
     if (walk->month < 11u)
     {
-        walk->month = (uint8_t)(walk->month + 1u);
-        walk->yday = (uint16_t)(walk->yday + 1u);
+        walk->month = (embed_u8)(walk->month + 1u);
+        walk->yday = (embed_u16)(walk->yday + 1u);
         return;
     }
     walk->month = 0u;
@@ -86,40 +86,40 @@ static void walk_forward(CalendarWalk *walk)
 static void walk_backward(CalendarWalk *walk)
 {
     walk->day -= 1;
-    walk->wday = (uint8_t)((walk->wday + 6u) % 7u);
+    walk->wday = (embed_u8)((walk->wday + 6u) % 7u);
     if (walk->mday > 1u)
     {
-        walk->mday = (uint8_t)(walk->mday - 1u);
-        walk->yday = (uint16_t)(walk->yday - 1u);
+        walk->mday = (embed_u8)(walk->mday - 1u);
+        walk->yday = (embed_u16)(walk->yday - 1u);
         return;
     }
     if (walk->month > 0u)
     {
-        walk->month = (uint8_t)(walk->month - 1u);
+        walk->month = (embed_u8)(walk->month - 1u);
         walk->mday = walk_month_days(walk->year, walk->month);
-        walk->yday = (uint16_t)(walk->yday - 1u);
+        walk->yday = (embed_u16)(walk->yday - 1u);
         return;
     }
     walk->year -= 1;
     walk->month = 11u;
     walk->mday = 31u;
-    walk->yday = (uint16_t)(walk_leap(walk->year) ? 365u : 364u);
+    walk->yday = (embed_u16)(walk_leap(walk->year) ? 365u : 364u);
 }
 
 // Each field of the conversion agrees with the walk, at one second of the day that the day count picks. Thus every
 // hour, minute and second takes each of its values across the walk.
 static void agree_with_walk(const CalendarWalk *walk)
 {
-    const int64_t second_of_day = (walk->day * 3727) % TIME_COMPAT_TEST_DAY_S;
-    const int64_t positive_second = (second_of_day < 0) ? second_of_day + TIME_COMPAT_TEST_DAY_S : second_of_day;
-    const int64_t epoch = walk->day * TIME_COMPAT_TEST_DAY_S + positive_second;
+    const embed_i64 second_of_day = (walk->day * 3727) % TIME_COMPAT_TEST_DAY_S;
+    const embed_i64 positive_second = (second_of_day < 0) ? second_of_day + TIME_COMPAT_TEST_DAY_S : second_of_day;
+    const embed_i64 epoch = walk->day * TIME_COMPAT_TEST_DAY_S + positive_second;
     TimeCompatCivil got;
     char where[32];
     embed_word at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = where, .cap = sizeof(where), .at = 0u,
                                .text = walk->day < 0 ? "day -" : "day ");
     // Explicit cast takes the magnitude of the day count, which the walk keeps far inside 64 bits
     at = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = where, .cap = sizeof(where), .at = at,
-                    .val = (uint64_t)(walk->day < 0 ? -walk->day : walk->day));
+                    .val = (embed_u64)(walk->day < 0 ? -walk->day : walk->day));
     (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = where, .cap = sizeof(where), .at = at);
 
     TEST_ASSERT_NOT_NULL_MESSAGE(conv(epoch, &got), where);
@@ -128,9 +128,9 @@ static void agree_with_walk(const CalendarWalk *walk)
     TEST_ASSERT_EQUAL_UINT8_MESSAGE(walk->mday, got.mday, where);
     TEST_ASSERT_EQUAL_UINT8_MESSAGE(walk->wday, got.wday, where);
     TEST_ASSERT_EQUAL_UINT16_MESSAGE(walk->yday, got.yday, where);
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE((uint8_t)(positive_second / 3600), got.hour, where);
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE((uint8_t)((positive_second % 3600) / 60), got.minute, where);
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE((uint8_t)(positive_second % 60), got.second, where);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE((embed_u8)(positive_second / 3600), got.hour, where);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE((embed_u8)((positive_second % 3600) / 60), got.minute, where);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE((embed_u8)(positive_second % 60), got.second, where);
 }
 
 // Each day from the epoch to 2999-12-31. The 400-year cycle, the century years and the leap days are all inside the
@@ -162,7 +162,7 @@ void test_agrees_with_the_walk_before_1970(void)
 void test_epoch_zero_is_the_definition(void)
 {
     TimeCompatCivil t;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (uint8_t)(0), .bytes = (sizeof(t)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (sizeof(t)));
     TEST_ASSERT_NOT_NULL(conv(0, &t));
     TEST_ASSERT_EQUAL_INT32(1970, t.year);
     TEST_ASSERT_EQUAL_UINT8(0u, t.month);
@@ -180,8 +180,8 @@ void test_fills_caller_storage(void)
 {
     TimeCompatCivil a;
     TimeCompatCivil b;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (uint8_t)(0), .bytes = (sizeof(a)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&b), .val = (uint8_t)(0), .bytes = (sizeof(b)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (sizeof(a)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&b), .val = (embed_u8)(0), .bytes = (sizeof(b)));
 
     const TimeCompatCivil *const first = conv(0, &a);
     const TimeCompatCivil *const second = conv(TIME_COMPAT_TEST_DAY_S, &b);
@@ -197,7 +197,7 @@ void test_fills_caller_storage(void)
 void test_one_day_advances_one_date(void)
 {
     TimeCompatCivil t;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (uint8_t)(0), .bytes = (sizeof(t)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (sizeof(t)));
     TEST_ASSERT_NOT_NULL(conv(TIME_COMPAT_TEST_DAY_S, &t));
     TEST_ASSERT_EQUAL_INT32(1970, t.year);
     TEST_ASSERT_EQUAL_UINT8(0u, t.month);
@@ -210,7 +210,7 @@ void test_one_day_advances_one_date(void)
 void test_end_of_first_day(void)
 {
     TimeCompatCivil t;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (uint8_t)(0), .bytes = (sizeof(t)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (sizeof(t)));
     TEST_ASSERT_NOT_NULL(conv(TIME_COMPAT_TEST_DAY_S - 1, &t));
     TEST_ASSERT_EQUAL_UINT8(1u, t.mday);
     TEST_ASSERT_EQUAL_UINT8(23u, t.hour);
@@ -222,7 +222,7 @@ void test_end_of_first_day(void)
 void test_signed_32_bit_limit(void)
 {
     TimeCompatCivil t;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (uint8_t)(0), .bytes = (sizeof(t)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (sizeof(t)));
     TEST_ASSERT_NOT_NULL(conv(2147483647, &t));
     TEST_ASSERT_EQUAL_INT32(2038, t.year);
     TEST_ASSERT_EQUAL_UINT8(0u, t.month); // January
@@ -239,8 +239,8 @@ void test_signed_32_bit_limit(void)
 void test_leap_day_2000(void)
 {
     TimeCompatCivil t;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (uint8_t)(0), .bytes = (sizeof(t)));
-    TEST_ASSERT_NOT_NULL(conv((int64_t)11016 * TIME_COMPAT_TEST_DAY_S, &t));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (sizeof(t)));
+    TEST_ASSERT_NOT_NULL(conv((embed_i64)11016 * TIME_COMPAT_TEST_DAY_S, &t));
     TEST_ASSERT_EQUAL_INT32(2000, t.year);
     TEST_ASSERT_EQUAL_UINT8(1u, t.month); // February
     TEST_ASSERT_EQUAL_UINT8(29u, t.mday);
@@ -250,5 +250,5 @@ void test_leap_day_2000(void)
 // A null destination is refused and not written through, and reported as null.
 void test_null_destination_is_refused(void)
 {
-    TEST_ASSERT_NULL(conv(0, NULL));
+    TEST_ASSERT_NULL(conv(0, EMBED_NULL));
 }

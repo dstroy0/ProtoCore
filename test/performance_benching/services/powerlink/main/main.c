@@ -21,16 +21,16 @@
 #include "device_bench.h"
 #include "services/fieldbus/powerlink/powerlink.h"
 
-static uint8_t powerlink_work[16]; // the borrow an entry takes; Powerlink never reads it
+static embed_u8 powerlink_work[16]; // the borrow an entry takes; Powerlink never reads it
 
 void dbench_run(void)
 {
     // Realistic 4-byte output/input process image (PDO), matching test/test_powerlink's roundtrip vector.
-    static const uint8_t pdo[4] = {0x11, 0x22, 0x33, 0x44};
-    static uint8_t out[64];
+    static const embed_u8 pdo[4] = {0x11, 0x22, 0x33, 0x44};
+    static embed_u8 out[64];
 
     // A pre-built PReq (MN 240 -> CN 5, 4-byte PDO) to feed the parse bench: [PREQ][dest][src][payload].
-    static uint8_t preq_frame[16];
+    static embed_u8 preq_frame[16];
     PowerlinkV.preq_args.dest_cn = 5;
     PowerlinkV.preq_args.source = EPL_NODE_MN;
     PowerlinkV.preq_args.pdo = pdo;

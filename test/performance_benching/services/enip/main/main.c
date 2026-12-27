@@ -22,16 +22,16 @@
 #include "device_bench.h"
 #include "services/fieldbus/enip/enip.h"
 
-static uint8_t enip_work[16]; // the borrow an entry takes; Enip never reads it
+static embed_u8 enip_work[16]; // the borrow an entry takes; Enip never reads it
 
 void dbench_run(void)
 {
     // A (stub) CIP request, same bytes used by test_send_rr_data_round_trip.
-    static const uint8_t cip[] = {0x4C, 0x20, 0x01, 0x24, 0x01};
-    static const uint8_t sender_context[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    static const embed_u8 cip[] = {0x4C, 0x20, 0x01, 0x24, 0x01};
+    static const embed_u8 sender_context[8] = {1, 2, 3, 4, 5, 6, 7, 8};
 
-    static uint8_t reg_buf[32];
-    static uint8_t rr_buf[64];
+    static embed_u8 reg_buf[32];
+    static embed_u8 rr_buf[64];
 
     // Pre-build a SendRRData block once so parse/extract bench a real, valid wire capture.
     EnipV.build_send_rr_data_args.buf = rr_buf;
@@ -65,7 +65,7 @@ void dbench_run(void)
 
         DBENCH_OP("Enip.parse", 100000, {
             EipHeader h;
-            const uint8_t *data;
+            const embed_u8 *data;
             embed_word data_len;
             EnipV.parse_args.buf = rr_buf;
             EnipV.parse_args.len = rr_len;
@@ -78,7 +78,7 @@ void dbench_run(void)
 
         DBENCH_OP("Enip.parse_send_rr_data", 100000, {
             EipHeader h;
-            const uint8_t *data;
+            const embed_u8 *data;
             embed_word data_len;
             EnipV.parse_args.buf = rr_buf;
             EnipV.parse_args.len = rr_len;
@@ -86,7 +86,7 @@ void dbench_run(void)
             EnipV.parse_args.data = &data;
             EnipV.parse_args.data_len = &data_len;
             Enip.parse(enip_work);
-            const uint8_t *out_cip;
+            const embed_u8 *out_cip;
             embed_word out_len;
             EnipV.parse_send_rr_data_args.data = data;
             EnipV.parse_send_rr_data_args.data_len = data_len;

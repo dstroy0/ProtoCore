@@ -121,10 +121,10 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 // GET /config
 // Returns every active sizing constant as JSON so you can verify your build
 // flags / #defines took effect without a debugger.
-void handle_config(uint8_t slot_id, HttpReq *req)
+void handle_config(embed_u8 slot_id, HttpReq *req)
 {
     char body[384];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"MAX_CONNS\":") - 1u), "{\"MAX_CONNS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"RX_BUF_SIZE\":") - 1u), ",\"RX_BUF_SIZE\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"CONN_TIMEOUT_MS\":") - 1u), ",\"CONN_TIMEOUT_MS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"MAX_HEADERS\":") - 1u), ",\"MAX_HEADERS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"MAX_PATH_LEN\":") - 1u), ",\"MAX_PATH_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"MAX_KEY_LEN\":") - 1u), ",\"MAX_KEY_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"MAX_VAL_LEN\":") - 1u), ",\"MAX_VAL_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"MAX_QUERY_LEN\":") - 1u), ",\"MAX_QUERY_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"MAX_QUERY_PARAMS\":") - 1u), ",\"MAX_QUERY_PARAMS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"QUERY_KEY_LEN\":") - 1u), ",\"QUERY_KEY_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"QUERY_VAL_LEN\":") - 1u), ",\"QUERY_VAL_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"BODY_BUF_SIZE\":") - 1u), ",\"BODY_BUF_SIZE\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"MAX_ROUTES\":") - 1u), ",\"MAX_ROUTES\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)MAX_CONNS)), MMGR_VU64((uint64_t)((unsigned)RX_BUF_SIZE)), MMGR_VU64((uint64_t)((unsigned)CONN_TIMEOUT_MS)), MMGR_VU64((uint64_t)((unsigned)MAX_HEADERS)), MMGR_VU64((uint64_t)((unsigned)MAX_PATH_LEN)), MMGR_VU64((uint64_t)((unsigned)MAX_KEY_LEN)), MMGR_VU64((uint64_t)((unsigned)MAX_VAL_LEN)), MMGR_VU64((uint64_t)((unsigned)MAX_QUERY_LEN)), MMGR_VU64((uint64_t)((unsigned)MAX_QUERY_PARAMS)), MMGR_VU64((uint64_t)((unsigned)QUERY_KEY_LEN)), MMGR_VU64((uint64_t)((unsigned)QUERY_VAL_LEN)), MMGR_VU64((uint64_t)((unsigned)BODY_BUF_SIZE)), MMGR_VU64((uint64_t)((unsigned)MAX_ROUTES))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 13u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"MAX_CONNS\":") - 1u), "{\"MAX_CONNS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"RX_BUF_SIZE\":") - 1u), ",\"RX_BUF_SIZE\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"CONN_TIMEOUT_MS\":") - 1u), ",\"CONN_TIMEOUT_MS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"MAX_HEADERS\":") - 1u), ",\"MAX_HEADERS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"MAX_PATH_LEN\":") - 1u), ",\"MAX_PATH_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"MAX_KEY_LEN\":") - 1u), ",\"MAX_KEY_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"MAX_VAL_LEN\":") - 1u), ",\"MAX_VAL_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"MAX_QUERY_LEN\":") - 1u), ",\"MAX_QUERY_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"MAX_QUERY_PARAMS\":") - 1u), ",\"MAX_QUERY_PARAMS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"QUERY_KEY_LEN\":") - 1u), ",\"QUERY_KEY_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"QUERY_VAL_LEN\":") - 1u), ",\"QUERY_VAL_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"BODY_BUF_SIZE\":") - 1u), ",\"BODY_BUF_SIZE\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"MAX_ROUTES\":") - 1u), ",\"MAX_ROUTES\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)MAX_CONNS)), MMGR_VU64((embed_u64)((unsigned)RX_BUF_SIZE)), MMGR_VU64((embed_u64)((unsigned)CONN_TIMEOUT_MS)), MMGR_VU64((embed_u64)((unsigned)MAX_HEADERS)), MMGR_VU64((embed_u64)((unsigned)MAX_PATH_LEN)), MMGR_VU64((embed_u64)((unsigned)MAX_KEY_LEN)), MMGR_VU64((embed_u64)((unsigned)MAX_VAL_LEN)), MMGR_VU64((embed_u64)((unsigned)MAX_QUERY_LEN)), MMGR_VU64((embed_u64)((unsigned)MAX_QUERY_PARAMS)), MMGR_VU64((embed_u64)((unsigned)QUERY_KEY_LEN)), MMGR_VU64((embed_u64)((unsigned)QUERY_VAL_LEN)), MMGR_VU64((embed_u64)((unsigned)BODY_BUF_SIZE)), MMGR_VU64((embed_u64)((unsigned)MAX_ROUTES))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 13u); }());
 
     send_text(slot_id, 200, "application/json", body);
 }
@@ -132,7 +132,7 @@ void handle_config(uint8_t slot_id, HttpReq *req)
 // POST /echo
 // Echoes the request body back.  With BODY_BUF_SIZE=128, bodies longer than
 // 128 bytes trigger an automatic 413 before this handler is called.
-void handle_echo(uint8_t slot_id, HttpReq *req)
+void handle_echo(embed_u8 slot_id, HttpReq *req)
 {
     send_text(slot_id, 200, "text/plain", (const char *)req->body);
 }
@@ -140,11 +140,11 @@ void handle_echo(uint8_t slot_id, HttpReq *req)
 // GET /search
 // Echoes the parsed query parameters.  With MAX_QUERY_PARAMS=4, a fifth
 // parameter is parsed but silently dropped: this shows exactly what was kept.
-void handle_search(uint8_t slot_id, HttpReq *req)
+void handle_search(embed_u8 slot_id, HttpReq *req)
 {
     char body[256];
     embed_word at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = body, .cap = sizeof(body), .text = "params: ");
-    for (uint8_t i = 0; i < req->query_count; i++)
+    for (embed_u8 i = 0; i < req->query_count; i++)
     {
         if (i > 0)
         {
@@ -192,11 +192,11 @@ void setup()
     on_http("/search", HTTP_GET, handle_search);
 
     // Diagnostic route (PROTOCORE_ENABLE_DIAG=1): remove or protect in production.
-    on_http("/diag", HTTP_GET, [](uint8_t id, HttpReq *) { diag(id); });
+    on_http("/diag", HTTP_GET, [](embed_u8 id, HttpReq *) { diag(id); });
 
     // Pass a runtime config to override the idle timeout without a rebuild.
     WebServerConfig cfg = {.conn_timeout_ms = CONN_TIMEOUT_MS};
-    int32_t result = begin_http(80, &cfg);
+    embed_i32 result = begin_http(80, &cfg);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

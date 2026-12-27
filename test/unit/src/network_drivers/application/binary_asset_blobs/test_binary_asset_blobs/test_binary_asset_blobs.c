@@ -5,7 +5,7 @@
 //
 // The lookup is an exact match. The cases that carry weight are the near misses: a prefix of a
 // real name, a real name with a byte appended, a name that differs only in case, and a name longer
-// than every embedded one. Each of those has to come back NULL, and every name the registry holds
+// than every embedded one. Each of those has to come back EMBED_NULL, and every name the registry holds
 // has to come back as its own entry.
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -14,7 +14,7 @@
 
 #include <unity.h>
 
-static uint8_t blobs_work[16]; // the borrow an entry takes; BinaryAssetBlobs never reads it
+static embed_u8 blobs_work[16]; // the borrow an entry takes; BinaryAssetBlobs never reads it
 
 void setUp(void)
 {
@@ -44,7 +44,7 @@ void test_registry_is_sorted_by_name(void)
         // The shorter name and its terminator bound the compare. Thus the first difference lies inside both.
         const embed_word at = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .other = right,
                                          .cap = (left_len < right_len ? left_len : right_len) + 1u);
-        TEST_ASSERT_TRUE((uint8_t)left[at] < (uint8_t)right[at]);
+        TEST_ASSERT_TRUE((embed_u8)left[at] < (embed_u8)right[at]);
     }
 }
 
@@ -62,7 +62,7 @@ void test_near_misses_do_not_match(void)
     TEST_ASSERT_NULL(BinaryAssetBlobs.css(blobs_work, "amber-crtx")); // a real name plus a byte
     TEST_ASSERT_NULL(BinaryAssetBlobs.css(blobs_work, "Amber-CRT"));  // the match is case-sensitive
     TEST_ASSERT_NULL(BinaryAssetBlobs.css(blobs_work, ""));
-    TEST_ASSERT_NULL(BinaryAssetBlobs.css(blobs_work, NULL));
+    TEST_ASSERT_NULL(BinaryAssetBlobs.css(blobs_work, EMBED_NULL));
 }
 
 void test_name_longer_than_every_theme_does_not_match(void)

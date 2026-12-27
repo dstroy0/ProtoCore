@@ -27,10 +27,10 @@ EMBED_BEGIN_DECLS
 /** @brief The working set of an unwrap. It holds the key schedule, and the call sets it to zero before it returns. */
 typedef struct
 {
-    uint32_t schedule[44];                         ///< the key schedule of AES-128
-    uint32_t state[4];                             ///< the block of the cipher, a column in each word
-    uint32_t moved[4];                             ///< the block after its rows moved
-    uint8_t check[PROTOCORE_RSN_UNWRAP_CHECK_LEN]; ///< the integrity check that the unwrap gave
+    embed_u32 schedule[44];                         ///< the key schedule of AES-128
+    embed_u32 state[4];                             ///< the block of the cipher, a column in each word
+    embed_u32 moved[4];                             ///< the block after its rows moved
+    embed_u8 check[PROTOCORE_RSN_UNWRAP_CHECK_LEN]; ///< the integrity check that the unwrap gave
 } RsnUnwrapWork;
 
 /**
@@ -43,8 +43,8 @@ typedef struct
  * @param out     the plain key. It holds zeros after a refusal
  * @return        EMBED_TRUE where the integrity check of RFC 3394 sec 2.2.3.1 is right
  */
-embed_bool protocore_rsn_unwrap(RsnUnwrapWork *work, const uint8_t *key, const uint8_t *wrapped, embed_word len,
-                                uint8_t *out);
+embed_bool protocore_rsn_unwrap(RsnUnwrapWork *work, const embed_u8 *key, const embed_u8 *wrapped, embed_word len,
+                                embed_u8 *out);
 
 EMBED_END_DECLS
 

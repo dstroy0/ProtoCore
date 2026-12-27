@@ -798,8 +798,8 @@
  * @brief Largest outbound payload permessage-deflate will compress, in bytes.
  *
  * The compressor borrows `len + len/8 + 16` from the scratch arena. Thus, with no bound on the outbound length, the
- * arena has no worst case. `Ws.frame.len` is a `uint16_t`. WS_FRAME_SIZE bounds only the *inbound* reassembled message.
- * PROTOCORE_WS_FRAG_SIZE is off by default, and it is also a runtime setter. Thus neither bounds it.
+ * arena has no worst case. `Ws.frame.len` is a `embed_u16`. WS_FRAME_SIZE bounds only the *inbound* reassembled
+ * message. PROTOCORE_WS_FRAG_SIZE is off by default, and it is also a runtime setter. Thus neither bounds it.
  *
  * This is that bound, and it makes PROTOCORE_PLAIN_WORK_WS_SEND a compile-time constant.
  *
@@ -3059,7 +3059,7 @@
  *        PROTOCORE_SSH_SLOT_BYTES.
  */
 #ifndef PROTOCORE_SSH_BORROW
-#define PROTOCORE_SSH_BORROW ((embed_word)MAX_SSH_CONNS * sizeof(uint8_t *))
+#define PROTOCORE_SSH_BORROW ((embed_word)MAX_SSH_CONNS * sizeof(embed_u8 *))
 #endif
 
 /**
@@ -3609,7 +3609,7 @@
  */
 #ifndef PROTOCORE_STACK_BORROW
 #define PROTOCORE_STACK_BORROW                                                                                         \
-    ((PROTOCORE_STACK_CELLS * sizeof(uint8_t *)) + (IDEMIP_NETIF_COUNT * (sizeof(uint8_t *) + 1u)) + 64u)
+    ((PROTOCORE_STACK_CELLS * sizeof(embed_u8 *)) + (IDEMIP_NETIF_COUNT * (sizeof(embed_u8 *) + 1u)) + 64u)
 #endif
 /**
  * @brief The cellblock of the units of idemIP: each unit and the cost of its cell, in whole MMGR_ALIGN_BYTES.

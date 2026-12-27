@@ -13,7 +13,7 @@
 
 #include <unity.h>
 
-static uint8_t extension_work[16]; // the borrow an entry takes; Extension never reads it
+static embed_u8 extension_work[16]; // the borrow an entry takes; Extension never reads it
 
 void setUp(void)
 {
@@ -22,26 +22,26 @@ void tearDown(void)
 {
 }
 
-static uint32_t rd32(const uint8_t *p)
+static embed_u32 rd32(const embed_u8 *p)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+    return ((embed_u32)p[0] << 24) | ((embed_u32)p[1] << 16) | ((embed_u32)p[2] << 8) | (embed_u32)p[3];
 }
 
 // A length-prefixed string at @p off: hands back its body and advances past it (RFC 4251 sec 5).
-static const uint8_t *take_str(const uint8_t *p, embed_word *off, uint32_t *out_len)
+static const embed_u8 *take_str(const embed_u8 *p, embed_word *off, embed_u32 *out_len)
 {
     *out_len = rd32(p + *off);
-    const uint8_t *body = p + *off + 4u;
+    const embed_u8 *body = p + *off + 4u;
     *off += 4u + *out_len;
     return body;
 }
 
-static embed_bool body_equals(const uint8_t *body, uint32_t len, const char *s)
+static embed_bool body_equals(const embed_u8 *body, embed_u32 len, const char *s)
 {
-    uint32_t k = 0;
+    embed_u32 k = 0;
     for (; k < len; k++)
     {
-        if (s[k] == 0 || body[k] != (uint8_t)s[k])
+        if (s[k] == 0 || body[k] != (embed_u8)s[k])
         {
             return EMBED_FALSE;
         }
@@ -57,7 +57,7 @@ static embed_bool body_equals(const uint8_t *body, uint32_t len, const char *s)
 
 void test_sec2_3_message_starts_with_ext_info_and_a_count(void)
 {
-    uint8_t out[512];
+    embed_u8 out[512];
     embed_word len = 0;
 
     int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
@@ -71,19 +71,19 @@ void test_sec2_3_message_starts_with_ext_info_and_a_count(void)
 // one does: nothing trailing, nothing short.
 void test_sec2_3_one_name_value_pair_spans_the_whole_message(void)
 {
-    uint8_t out[512];
+    embed_u8 out[512];
     embed_word len = 0;
     int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
     embed_word off = 5u; // past the type byte and nr-extensions
-    uint32_t nlen = 0;
-    const uint8_t *name = take_str(out, &off, &nlen);
-    uint32_t vlen = 0;
+    embed_u32 nlen = 0;
+    const embed_u8 *name = take_str(out, &off, &nlen);
+    embed_u32 vlen = 0;
     (void)take_str(out, &off, &vlen);
 
     TEST_ASSERT_TRUE(body_equals(name, nlen, "server-sig-algs"));
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)len, (uint32_t)off);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)len, (embed_u32)off);
 }
 
 // ---------------------------------------------------------------------------
@@ -93,14 +93,14 @@ void test_sec2_3_one_name_value_pair_spans_the_whole_message(void)
 
 void test_sec3_1_extension_name_is_server_sig_algs(void)
 {
-    uint8_t out[512];
+    embed_u8 out[512];
     embed_word len = 0;
     int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
     embed_word off = 5u;
-    uint32_t nlen = 0;
-    const uint8_t *name = take_str(out, &off, &nlen);
+    embed_u32 nlen = 0;
+    const embed_u8 *name = take_str(out, &off, &nlen);
 
     TEST_ASSERT_EQUAL_UINT32(15u, nlen);
     TEST_ASSERT_TRUE(body_equals(name, nlen, "server-sig-algs"));
@@ -110,21 +110,21 @@ void test_sec3_1_extension_name_is_server_sig_algs(void)
 // doubled comma may appear in the value.
 void test_sec3_1_value_is_a_well_formed_name_list(void)
 {
-    uint8_t out[512];
+    embed_u8 out[512];
     embed_word len = 0;
     int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
     embed_word off = 5u;
-    uint32_t nlen = 0;
+    embed_u32 nlen = 0;
     (void)take_str(out, &off, &nlen);
-    uint32_t vlen = 0;
-    const uint8_t *val = take_str(out, &off, &vlen);
+    embed_u32 vlen = 0;
+    const embed_u8 *val = take_str(out, &off, &vlen);
 
     TEST_ASSERT_TRUE(vlen > 0u);
     TEST_ASSERT_NOT_EQUAL(',', val[0]);
     TEST_ASSERT_NOT_EQUAL(',', val[vlen - 1u]);
-    for (uint32_t k = 1; k < vlen; k++)
+    for (embed_u32 k = 1; k < vlen; k++)
     {
         if (val[k] == ',')
         {
@@ -137,20 +137,20 @@ void test_sec3_1_value_is_a_well_formed_name_list(void)
 // verify is present regardless of which host key it happens to hold.
 void test_sec3_1_value_names_every_verifiable_algorithm(void)
 {
-    uint8_t out[512];
+    embed_u8 out[512];
     embed_word len = 0;
     int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
     // The value body, NUL-terminated into a scratch buffer. Thus a substring search is well defined.
     embed_word off = 5u;
-    uint32_t nlen = 0;
+    embed_u32 nlen = 0;
     (void)take_str(out, &off, &nlen);
-    uint32_t vlen = 0;
-    const uint8_t *val = take_str(out, &off, &vlen);
+    embed_u32 vlen = 0;
+    const embed_u8 *val = take_str(out, &off, &vlen);
     char buf[256];
     TEST_ASSERT_TRUE(vlen < sizeof(buf));
-    for (uint32_t k = 0; k < vlen; k++)
+    for (embed_u32 k = 0; k < vlen; k++)
     {
         buf[k] = (char)val[k];
     }
@@ -174,8 +174,8 @@ void test_sec3_1_value_names_every_verifiable_algorithm(void)
 // 8332 puts rsa-sha2-512 ahead of rsa-sha2-256 either way.
 void test_sec3_1_preference_reorders_but_keeps_the_same_members(void)
 {
-    uint8_t a[512];
-    uint8_t b[512];
+    embed_u8 a[512];
+    embed_u8 b[512];
     embed_word alen = 0;
     embed_word blen = 0;
 
@@ -187,14 +187,14 @@ void test_sec3_1_preference_reorders_but_keeps_the_same_members(void)
     TEST_ASSERT_EQUAL_INT(0, extension_n);
     ssh_kex_set_prefer_rsa(EMBED_FALSE); // leave the module as it was found
 
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)alen, (uint32_t)blen); // same names, same total length
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)alen, (embed_u32)blen); // same names, same total length
     TEST_ASSERT_NOT_EQUAL(
         0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (alen)))); // different order
 }
 
 void test_sec3_1_rsa_preference_puts_rsa_first(void)
 {
-    uint8_t out[512];
+    embed_u8 out[512];
     embed_word len = 0;
 
     ssh_kex_set_prefer_rsa(EMBED_TRUE);
@@ -203,17 +203,17 @@ void test_sec3_1_rsa_preference_puts_rsa_first(void)
     ssh_kex_set_prefer_rsa(EMBED_FALSE);
 
     embed_word off = 5u;
-    uint32_t nlen = 0;
+    embed_u32 nlen = 0;
     (void)take_str(out, &off, &nlen);
-    uint32_t vlen = 0;
-    const uint8_t *val = take_str(out, &off, &vlen);
+    embed_u32 vlen = 0;
+    const embed_u8 *val = take_str(out, &off, &vlen);
 
     TEST_ASSERT_TRUE(body_equals(val, 12u, "rsa-sha2-512"));
 }
 
 void test_sec3_1_default_preference_puts_ed25519_first(void)
 {
-    uint8_t out[512];
+    embed_u8 out[512];
     embed_word len = 0;
 
     ssh_kex_set_prefer_rsa(EMBED_FALSE);
@@ -221,10 +221,10 @@ void test_sec3_1_default_preference_puts_ed25519_first(void)
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
     embed_word off = 5u;
-    uint32_t nlen = 0;
+    embed_u32 nlen = 0;
     (void)take_str(out, &off, &nlen);
-    uint32_t vlen = 0;
-    const uint8_t *val = take_str(out, &off, &vlen);
+    embed_u32 vlen = 0;
+    const embed_u8 *val = take_str(out, &off, &vlen);
 
     TEST_ASSERT_TRUE(body_equals(val, 11u, "ssh-ed25519"));
 }
@@ -237,7 +237,7 @@ void test_sec3_1_default_preference_puts_ed25519_first(void)
 // peer would read as a malformed extension list.
 void test_undersized_buffer_is_refused(void)
 {
-    uint8_t out[512];
+    embed_u8 out[512];
     embed_word full = 0;
     int extension_n = Extension.build(extension_work, out, &full, sizeof(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
@@ -254,5 +254,5 @@ void test_undersized_buffer_is_refused(void)
     TEST_ASSERT_EQUAL_INT(-1, extension_n);
     extension_n = Extension.build(extension_work, out, &len, full);
     TEST_ASSERT_EQUAL_INT(0, extension_n);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)full, (uint32_t)len);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)full, (embed_u32)len);
 }

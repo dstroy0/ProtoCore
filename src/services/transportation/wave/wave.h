@@ -44,10 +44,10 @@ EMBED_BEGIN_DECLS
  * 3 if < 0x200000, 4 up to 0x0FFFFFFF. The 4-octet form's tag takes the top four bits. Thus a PSID
  * above that has no encoding. @return octets written (1..4), or 0 if it will not fit.
  */
-embed_word protocore_wave_encode_psid(uint32_t psid, uint8_t *out, embed_word cap);
+embed_word protocore_wave_encode_psid(embed_u32 psid, embed_u8 *out, embed_word cap);
 
 /** @brief Decode a P-encoded PSID. @return octets consumed (1..4), or 0 if malformed; sets @p psid. */
-embed_word protocore_wave_decode_psid(const uint8_t *in, embed_word len, uint32_t *psid);
+embed_word protocore_wave_decode_psid(const embed_u8 *in, embed_word len, embed_u32 *psid);
 
 /**
  * @brief Build a WSMP data frame: WSMP header (version + PSID + a 1-byte length) then the payload.
@@ -58,19 +58,19 @@ embed_word protocore_wave_decode_psid(const uint8_t *in, embed_word len, uint32_
  * @param cap     the capacity of @p out, in bytes.
  * @return the frame length, or 0 on overflow / bad args.
  */
-embed_word protocore_wsmp_build(uint32_t psid, const uint8_t *payload, embed_word payload_len, uint8_t *out,
+embed_word protocore_wsmp_build(embed_u32 psid, const embed_u8 *payload, embed_word payload_len, embed_u8 *out,
                                 embed_word cap);
 
 /** @brief A parsed WSMP frame (payload points into the input). */
 typedef struct
 {
-    uint32_t psid;
-    const uint8_t *payload;
+    embed_u32 psid;
+    const embed_u8 *payload;
     embed_word payload_len;
 } WsmpFrame;
 
 /** @brief Parse a WSMP data frame. @return true if well-formed. */
-embed_bool protocore_wsmp_parse(const uint8_t *frame, embed_word len, WsmpFrame *out);
+embed_bool protocore_wsmp_parse(const embed_u8 *frame, embed_word len, WsmpFrame *out);
 
 /**
  * @brief Build a 1609.2 secured-message envelope header + payload: [version][contentType][payload...].
@@ -81,8 +81,8 @@ embed_bool protocore_wsmp_parse(const uint8_t *frame, embed_word len, WsmpFrame 
  * @param cap          the capacity of @p out, in bytes.
  * @return the length written (2 + payload_len), or 0 on overflow.
  */
-embed_word protocore_wave_1609dot2_wrap(uint8_t content_type, const uint8_t *payload, embed_word payload_len,
-                                        uint8_t *out, embed_word cap);
+embed_word protocore_wave_1609dot2_wrap(embed_u8 content_type, const embed_u8 *payload, embed_word payload_len,
+                                        embed_u8 *out, embed_word cap);
 
 EMBED_END_DECLS
 

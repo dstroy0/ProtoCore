@@ -7,7 +7,7 @@
 #include "FreeRTOS.h"
 #include "memoria_operor/memoria_operor.h"
 
-inline QueueHandle_t xQueueCreate(uint32_t, embed_word)
+inline QueueHandle_t xQueueCreate(embed_u32, embed_word)
 {
     return (void *)1;
 }
@@ -20,12 +20,12 @@ inline embed_bool &mock_queue_create_fail_once()
     static embed_bool v = EMBED_FALSE;
     return v;
 }
-inline QueueHandle_t xQueueCreateStatic(uint32_t, embed_word, uint8_t *, StaticQueue_t *)
+inline QueueHandle_t xQueueCreateStatic(embed_u32, embed_word, embed_u8 *, StaticQueue_t *)
 {
     if (mock_queue_create_fail_once())
     {
         mock_queue_create_fail_once() = EMBED_FALSE;
-        return NULL;
+        return EMBED_NULL;
     }
     return (void *)1;
 }
@@ -37,7 +37,7 @@ inline embed_bool &mock_queue_send_fail_once()
     static embed_bool v = EMBED_FALSE;
     return v;
 }
-inline int xQueueSend(QueueHandle_t, const void *, uint32_t)
+inline int xQueueSend(QueueHandle_t, const void *, embed_u32)
 {
     if (mock_queue_send_fail_once())
     {
@@ -61,7 +61,7 @@ inline int xQueueSend(QueueHandle_t, const void *, uint32_t)
 
 struct _QueueStageBuf
 {
-    uint8_t items[16][32]; // up to 16 events, each ≤ 32 bytes
+    embed_u8 items[16][32]; // up to 16 events, each ≤ 32 bytes
     int item_sz[16];
     int count;
     int idx;
@@ -91,7 +91,7 @@ inline void queue_stage_reset()
     b.idx = 0;
 }
 
-inline int xQueueReceive(QueueHandle_t, void *buf, uint32_t)
+inline int xQueueReceive(QueueHandle_t, void *buf, embed_u32)
 {
     _QueueStageBuf &b = _queue_stage_buf();
     if (b.idx < b.count)

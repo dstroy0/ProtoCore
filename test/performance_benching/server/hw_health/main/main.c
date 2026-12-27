@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the hardware-health decision cores (server/signaling/hw_health): the
@@ -26,7 +26,7 @@
 #include "device_bench.h"
 #include "server/signaling/hw_health/hw_health.h"
 
-static uint8_t hw_health_work[16]; // the borrow an entry takes; HwHealth never reads it
+static embed_u8 hw_health_work[16]; // the borrow an entry takes; HwHealth never reads it
 
 void dbench_run(void)
 {
@@ -53,20 +53,20 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("hw_health");
-        volatile uint32_t sink = 0;
+        volatile embed_u32 sink = 0;
 
         // Power-rail voltage-drop logger: fold one sag-region sample (3050 mV < 3100 warn) into the
         // worst-droop min + counters.
         HwHealthV.rail.m = &rail;
         HwHealthV.rail.mv = 3050;
         DBENCH_OP("HwHealth.rail_sample", 200000, HwHealth.rail_sample(hw_health_work);
-                  sink += (uint32_t)HwHealthV.rail_verdict);
+                  sink += (embed_u32)HwHealthV.rail_verdict);
 
         // Serialize the monitor to the "/health" JSON fragment (strbuf u32 formatting).
         HwHealthV.rail.m_ro = &rail;
         HwHealthV.out_args.out = json;
         HwHealthV.out_args.cap = sizeof(json);
-        DBENCH_OP("HwHealth.rail_json", 100000, HwHealth.rail_json(hw_health_work); sink += (uint32_t)HwHealthV.n);
+        DBENCH_OP("HwHealth.rail_json", 100000, HwHealth.rail_json(hw_health_work); sink += (embed_u32)HwHealthV.n);
 
         // Hysteretic SPI-clock backoff: feed a failing CRC result through the state machine.
         HwHealthV.spi.s = &spi;
@@ -77,14 +77,14 @@ void dbench_run(void)
         HwHealthV.probe.driven_high = EMBED_TRUE;
         HwHealthV.probe.read_high = EMBED_FALSE;
         DBENCH_OP("HwHealth.gpio_short", 200000, HwHealth.gpio_short(hw_health_work);
-                  sink += (uint32_t)HwHealthV.gpio_verdict);
+                  sink += (embed_u32)HwHealthV.gpio_verdict);
 
         // Cap-leakage: measured 90 ms vs 100 ms expected, 10% band (64-bit tolerance math).
         HwHealthV.probe.measured_ms = 90;
         HwHealthV.probe.expected_ms = 100;
         HwHealthV.probe.tol_pct = 10;
         DBENCH_OP("HwHealth.cap_leak", 200000, HwHealth.cap_leak(hw_health_work);
-                  sink += (uint32_t)HwHealthV.cap_verdict);
+                  sink += (embed_u32)HwHealthV.cap_verdict);
 
         (void)sink;
         DBENCH_DONE();

@@ -28,7 +28,7 @@ static const int RADAR_RX = 16; // ESP32 RX  <- module TX/OUT
 static const int RADAR_TX = 17; // ESP32 TX  -> module RX
 static const int LED_PIN = 2;   // onboard LED on most ESP32 dev boards
 
-static const char *state_name(uint8_t s)
+static const char *state_name(embed_u8 s)
 {
     switch (s)
     {
@@ -72,7 +72,7 @@ void loop()
     digitalWrite(LED_PIN, Ld2410.ok ? HIGH : LOW);
 
     // Print only when the presence state changes. Thus the Serial Monitor stays readable.
-    static uint8_t last_state = 0xFF;
+    static embed_u8 last_state = 0xFF;
     if (r->state != last_state)
     {
         last_state = r->state;

@@ -22,7 +22,7 @@
 #include "device_bench.h"
 #include "server/signaling/gpio_map/gpio_map.h"
 
-static uint8_t gpio_map_work[16]; // the borrow an entry takes; GpioMap never reads it
+static embed_u8 gpio_map_work[16]; // the borrow an entry takes; GpioMap never reads it
 
 /** @brief The short name for direction @p dir. */
 static const char *gpio_dir_name(protocore_gpio_dir dir)
@@ -33,7 +33,7 @@ static const char *gpio_dir_name(protocore_gpio_dir dir)
 }
 
 /** @brief Serialize the @p count pins at @p pins into @p out; the characters written. */
-static int32_t gpio_json(const protocore_gpio_pin *pins, uint8_t count, char *out, uint32_t cap)
+static embed_i32 gpio_json(const protocore_gpio_pin *pins, embed_u8 count, char *out, embed_u32 cap)
 {
     GpioMapV.args.pins = pins;
     GpioMapV.args.count = count;
@@ -44,7 +44,7 @@ static int32_t gpio_json(const protocore_gpio_pin *pins, uint8_t count, char *ou
 }
 
 /** @brief Parse `pin=<n>&level=<0|1>` out of @p body into @p pin and @p level. */
-static embed_bool gpio_parse_set(const char *body, embed_word len, uint8_t *pin, uint8_t *level)
+static embed_bool gpio_parse_set(const char *body, embed_word len, embed_u8 *pin, embed_u8 *level)
 {
     GpioMapV.parse_args.body = body;
     GpioMapV.parse_args.len = len;
@@ -55,7 +55,7 @@ static embed_bool gpio_parse_set(const char *body, embed_word len, uint8_t *pin,
 }
 
 /** @brief Whether @p pin is mapped as an output in the @p count pins at @p pins. */
-static embed_bool gpio_is_output(const protocore_gpio_pin *pins, uint8_t count, uint8_t pin)
+static embed_bool gpio_is_output(const protocore_gpio_pin *pins, embed_u8 count, embed_u8 pin)
 {
     GpioMapV.args.pins = pins;
     GpioMapV.args.count = count;
@@ -75,7 +75,7 @@ void dbench_run(void)
         {4, "RELAY", PROTOCORE_GPIO_OUT, 0},
         {15, "SENSE", PROTOCORE_GPIO_IN_PULLDOWN, 1},
     };
-    static const uint8_t kCount = 4;
+    static const embed_u8 kCount = 4;
 
     // A well-formed control body straight out of the parser's unit test.
     static const char body[] = "pin=2&level=1";
@@ -88,7 +88,7 @@ void dbench_run(void)
         DBENCH_BANNER("gpio_map");
         volatile embed_word sink = 0;
         volatile embed_bool bsink = EMBED_FALSE;
-        volatile const char *csink = NULL;
+        volatile const char *csink = EMBED_NULL;
 
         // Direction -> short name: a tiny switch, the cheapest op; large N.
         DBENCH_OP("GpioMap.dir_name", 200000, csink = gpio_dir_name(pins[3].dir));
@@ -98,14 +98,14 @@ void dbench_run(void)
         // emits.
         DBENCH_OP("GpioMap.json (4 pins)", 20000, sink = (embed_word)gpio_json(pins, kCount, json, sizeof(json)));
         {
-            int32_t _n = gpio_json(pins, kCount, json, sizeof(json));
+            embed_i32 _n = gpio_json(pins, kCount, json, sizeof(json));
             DBENCH_BULK("GpioMap.json bytes", 20000, (embed_word)_n,
                         sink = (embed_word)gpio_json(pins, kCount, json, sizeof(json)));
         }
 
         // Parse the control POST body `pin=2&level=1` (the browser POST path); large N.
-        uint8_t out_pin = 0;
-        uint8_t out_level = 0;
+        embed_u8 out_pin = 0;
+        embed_u8 out_level = 0;
         DBENCH_OP("GpioMap.parse_set", 100000, bsink = gpio_parse_set(body, body_len, &out_pin, &out_level));
 
         // Output guard that gates a drive (linear scan of the table); large N.

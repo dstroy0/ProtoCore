@@ -25,7 +25,7 @@
 // ops are fixed-signature vtable entries. Thus they reach this single owner directly.
 typedef struct
 {
-    fs::FS *fs = NULL;
+    fs::FS *fs = EMBED_NULL;
     fs::File file[PROTOCORE_MNT_MAX_OPEN];
     embed_bool used[PROTOCORE_MNT_MAX_OPEN];
 } EspMntFsCtx;
@@ -52,20 +52,20 @@ static embed_bool slot_ok(int h)
 static const char *base_name(const char *path)
 {
     const char *slash = ((char *)(embed_address)EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = (path),
-                                                           .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('/')));
-    return (slash != NULL) ? slash + 1 : path;
+                                                           .cap = MMGR_CARCER_MAX, .byte = (embed_u8)('/')));
+    return (slash != EMBED_NULL) ? slash + 1 : path;
 }
 
 static void fill_stat(fs::File &f, protocore_mnt_stat *out)
 {
     out->is_dir = f.isDirectory();
-    out->size = out->is_dir ? 0 : (uint64_t)(f.size());
-    out->mtime = (uint32_t)(f.getLastWrite());
+    out->size = out->is_dir ? 0 : (embed_u64)(f.size());
+    out->mtime = (embed_u32)(f.getLastWrite());
 }
 
 static int fs_open(const char *path, int mode)
 {
-    if (s_mnt_fs.fs == NULL || path == NULL)
+    if (s_mnt_fs.fs == EMBED_NULL || path == EMBED_NULL)
     {
         return -1;
     }
@@ -96,7 +96,7 @@ static int fs_read(int h, void *buf, embed_word n)
     {
         return -1;
     }
-    return (int)(s_mnt_fs.file[h].read((uint8_t *)(buf), n));
+    return (int)(s_mnt_fs.file[h].read((embed_u8 *)(buf), n));
 }
 
 static int fs_write(int h, const void *buf, embed_word n)
@@ -105,7 +105,7 @@ static int fs_write(int h, const void *buf, embed_word n)
     {
         return -1;
     }
-    return (int)(s_mnt_fs.file[h].write((const uint8_t *)(buf), n));
+    return (int)(s_mnt_fs.file[h].write((const embed_u8 *)(buf), n));
 }
 
 static void fs_close(int h)
@@ -118,18 +118,18 @@ static void fs_close(int h)
     }
 }
 
-static embed_bool fs_seek(int h, uint64_t off)
+static embed_bool fs_seek(int h, embed_u64 off)
 {
     if (!slot_ok(h))
     {
         return EMBED_FALSE;
     }
-    return s_mnt_fs.file[h].seek((uint32_t)(off));
+    return s_mnt_fs.file[h].seek((embed_u32)(off));
 }
 
 static long fs_size(const char *path)
 {
-    if (s_mnt_fs.fs == NULL)
+    if (s_mnt_fs.fs == EMBED_NULL)
     {
         return -1;
     }
@@ -145,32 +145,32 @@ static long fs_size(const char *path)
 
 static embed_bool fs_exists(const char *path)
 {
-    return s_mnt_fs.fs != NULL && s_mnt_fs.fs->exists(path);
+    return s_mnt_fs.fs != EMBED_NULL && s_mnt_fs.fs->exists(path);
 }
 
 static embed_bool fs_remove(const char *path)
 {
-    return s_mnt_fs.fs != NULL && s_mnt_fs.fs->remove(path);
+    return s_mnt_fs.fs != EMBED_NULL && s_mnt_fs.fs->remove(path);
 }
 
 static embed_bool fs_rename(const char *from, const char *to)
 {
-    return s_mnt_fs.fs != NULL && s_mnt_fs.fs->rename(from, to);
+    return s_mnt_fs.fs != EMBED_NULL && s_mnt_fs.fs->rename(from, to);
 }
 
 static embed_bool fs_mkdir(const char *path)
 {
-    return s_mnt_fs.fs != NULL && s_mnt_fs.fs->mkdir(path);
+    return s_mnt_fs.fs != EMBED_NULL && s_mnt_fs.fs->mkdir(path);
 }
 
 static embed_bool fs_rmdir(const char *path)
 {
-    return s_mnt_fs.fs != NULL && s_mnt_fs.fs->rmdir(path);
+    return s_mnt_fs.fs != EMBED_NULL && s_mnt_fs.fs->rmdir(path);
 }
 
 static embed_bool fs_stat(const char *path, protocore_mnt_stat *out)
 {
-    if (s_mnt_fs.fs == NULL || out == NULL)
+    if (s_mnt_fs.fs == EMBED_NULL || out == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -186,7 +186,7 @@ static embed_bool fs_stat(const char *path, protocore_mnt_stat *out)
 
 static int fs_opendir(const char *path)
 {
-    if (s_mnt_fs.fs == NULL || path == NULL)
+    if (s_mnt_fs.fs == EMBED_NULL || path == EMBED_NULL)
     {
         return -1;
     }
@@ -210,7 +210,7 @@ static int fs_opendir(const char *path)
 
 static embed_bool fs_readdir(int h, protocore_mnt_stat *out, char *name, embed_word name_cap)
 {
-    if (!slot_ok(h) || out == NULL || name == NULL || name_cap == 0)
+    if (!slot_ok(h) || out == EMBED_NULL || name == EMBED_NULL || name_cap == 0)
     {
         return EMBED_FALSE;
     }
@@ -230,7 +230,7 @@ static embed_bool fs_readdir(int h, protocore_mnt_stat *out, char *name, embed_w
         c.close();
         return EMBED_FALSE; // the caller's buffer cannot hold this name
     }
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = (uint8_t *)name, .at = (const uint8_t *)base, .size = bl);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = (embed_u8 *)name, .at = (const embed_u8 *)base, .size = bl);
     name[bl] = '\0';
     fill_stat(c, out);
     c.close();

@@ -40,7 +40,7 @@ static void runtime_numbers_free(struct _Bigint *first)
 {
     struct _Bigint *number = first;
 
-    while (number != NULL)
+    while (number != EMBED_NULL)
     {
         struct _Bigint *const next = number->_next;
 
@@ -57,9 +57,9 @@ static void runtime_numbers_free(struct _Bigint *first)
 void protocore_esp_state_end(struct _reent *state) PROTOCORE_ESP_VENDOR_NAME("_reclaim_reent");
 void protocore_esp_state_end(struct _reent *state)
 {
-    if (state->_mp != NULL)
+    if (state->_mp != EMBED_NULL)
     {
-        if (state->_mp->_freelist != NULL)
+        if (state->_mp->_freelist != EMBED_NULL)
         {
             for (embed_word size_class = 0u; size_class < _Kmax; size_class++)
             {
@@ -170,8 +170,8 @@ time_t protocore_esp_time(time_t *seconds)
 {
     struct timeval now = {0};
 
-    (void)esp_runtime_clock(__getreent(), &now, NULL);
-    if (seconds != NULL)
+    (void)esp_runtime_clock(__getreent(), &now, EMBED_NULL);
+    if (seconds != EMBED_NULL)
     {
         *seconds = now.tv_sec;
     }
@@ -220,7 +220,7 @@ int protocore_esp_cxa_atexit(void *function, void *argument, void *library)
     return 0;
 }
 
-// The C++ allocations. A name with nothrow answers NULL for no memory, and each other name stops the program.
+// The C++ allocations. A name with nothrow answers EMBED_NULL for no memory, and each other name stops the program.
 
 /** @brief std::nothrow. */
 const char protocore_esp_nothrow PROTOCORE_ESP_VENDOR_DATA("_ZSt7nothrow") = 0;
@@ -253,7 +253,7 @@ static void *runtime_block(embed_word size)
     const embed_word asked = (size == 0u) ? 1u : size;
     void *block = heap_caps_malloc(asked, MALLOC_CAP_DEFAULT);
 
-    while (block == NULL && s_new_handler != NULL)
+    while (block == EMBED_NULL && s_new_handler != EMBED_NULL)
     {
         s_new_handler();
         block = heap_caps_malloc(asked, MALLOC_CAP_DEFAULT);
@@ -267,7 +267,7 @@ void *protocore_esp_new(size_t size)
 {
     void *const block = runtime_block(size);
 
-    if (block == NULL)
+    if (block == EMBED_NULL)
     {
         esp_system_abort("operator new found no memory");
     }
@@ -369,7 +369,7 @@ char *protocore_esp_itoa(int value, char *out, int base)
 {
     const embed_bool negative = (embed_bool)(base == 10 && value < 0);
     // Explicit cast gives the 32 bits of the number, and the subtraction gives its magnitude
-    const uint32_t bits = (uint32_t)value;
+    const embed_u32 bits = (embed_u32)value;
 
     return protocore_esp_digits(negative ? 0u - bits : bits, negative, out, base);
 }

@@ -61,11 +61,11 @@ EMBED_BEGIN_DECLS
 
 _Static_assert(PROTOCORE_RSN_FRAME_LEN == RSN_AT_DATA + PROTOCORE_RSN_ELEMENT_LEN,
                "the longest answer is the frame with the RSN element");
-_Static_assert(PROTOCORE_RSN_FRAME_LEN <= UINT8_MAX && PROTOCORE_RSN_ELEMENT_MAX <= UINT8_MAX,
+_Static_assert(PROTOCORE_RSN_FRAME_LEN <= 0xFFu && PROTOCORE_RSN_ELEMENT_MAX <= 0xFFu,
                "RsnLink has these lengths in one octet");
-_Static_assert(offsetof(RsnLink, work) == 0u, "the working set of the HMAC starts on the alignment of the state");
+_Static_assert(EMBED_OFFSETOF(RsnLink, work) == 0u, "the working set of the HMAC starts on the alignment of the state");
 
-static const uint8_t RSN_ELEMENT[PROTOCORE_RSN_ELEMENT_LEN] = {
+static const embed_u8 RSN_ELEMENT[PROTOCORE_RSN_ELEMENT_LEN] = {
     PROTOCORE_RSN_ELEMENT_ID,
     PROTOCORE_RSN_ELEMENT_LEN - 2u,
     1,
@@ -90,18 +90,18 @@ static const uint8_t RSN_ELEMENT[PROTOCORE_RSN_ELEMENT_LEN] = {
     0, // no capability
 };
 
-static void rsn_copy(uint8_t *to, const uint8_t *from, embed_word len)
+static void rsn_copy(embed_u8 *to, const embed_u8 *from, embed_word len)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = len);
 }
 
 // The big endian field of @p width at @p from.
-static uint64_t rsn_rd(const uint8_t *from, mmgr_endian_width width)
+static embed_u64 rsn_rd(const embed_u8 *from, mmgr_endian_width width)
 {
     return EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = from, .width = width);
 }
 
-static void rsn_wr16(uint8_t *to, uint16_t value)
+static void rsn_wr16(embed_u8 *to, embed_u16 value)
 {
     (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = to, .val = value, .width = MMGR_ENDIAN_16);
 }
@@ -111,15 +111,15 @@ static void rsn_wr16(uint8_t *to, uint16_t value)
 // ---------------------------------------------------------------------------
 
 // One output block of PBKDF2 (RFC 8018 sec 5.2) with HMAC-SHA-1, in RsnLink::block.
-static void rsn_password_block(RsnLink *link, const uint8_t *password, embed_word password_len, const uint8_t *name,
-                               embed_word name_len, const uint8_t *number)
+static void rsn_password_block(RsnLink *link, const embed_u8 *password, embed_word password_len, const embed_u8 *name,
+                               embed_word name_len, const embed_u8 *number)
 {
     sha1.hmac_begin(link->work, password, password_len);
     sha1.take(link->work, name, name_len);
-    sha1.take(link->work, number, sizeof(uint32_t));
+    sha1.take(link->work, number, sizeof(embed_u32));
     rsn_copy(link->round, sha1.hmac_finish(link->work), IDEMIP_SHA1_LEN);
     rsn_copy(link->block, link->round, IDEMIP_SHA1_LEN);
-    for (uint32_t iteration = 1u; iteration < RSN_PASSWORD_ROUNDS; iteration++)
+    for (embed_u32 iteration = 1u; iteration < RSN_PASSWORD_ROUNDS; iteration++)
     {
         sha1.hmac_begin(link->work, password, password_len);
         sha1.take(link->work, link->round, IDEMIP_SHA1_LEN);
@@ -129,25 +129,25 @@ static void rsn_password_block(RsnLink *link, const uint8_t *password, embed_wor
 }
 
 // The value of a hexadecimal digit, or 16 for another character.
-static uint8_t rsn_digit(char digit)
+static embed_u8 rsn_digit(char digit)
 {
     if (digit >= '0' && digit <= '9')
     {
         // Explicit cast narrows a value below 10
-        return (uint8_t)(digit - '0');
+        return (embed_u8)(digit - '0');
     }
     // Explicit cast keeps the bits. Bit 5 gives a letter its small form
     const char letter = (char)(digit | 0x20);
 
     // Explicit cast narrows a value below 17
-    return (letter >= 'a' && letter <= 'f') ? (uint8_t)(letter - 'a' + 10) : 16u;
+    return (letter >= 'a' && letter <= 'f') ? (embed_u8)(letter - 'a' + 10) : 16u;
 }
 
-embed_bool protocore_rsn_password(RsnLink *link, const char *password, const uint8_t *name, embed_word name_len,
-                                  uint8_t *pmk)
+embed_bool protocore_rsn_password(RsnLink *link, const char *password, const embed_u8 *name, embed_word name_len,
+                                  embed_u8 *pmk)
 {
     // The number of a block of PBKDF2, big endian
-    static const uint8_t numbers[2][sizeof(uint32_t)] = {{0u, 0u, 0u, 1u}, {0u, 0u, 0u, 2u}};
+    static const embed_u8 numbers[2][sizeof(embed_u32)] = {{0u, 0u, 0u, 1u}, {0u, 0u, 0u, 2u}};
     const embed_word len =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = password, .cap = PROTOCORE_RSN_KEY_TEXT_LEN + 1u);
 
@@ -157,11 +157,11 @@ embed_bool protocore_rsn_password(RsnLink *link, const char *password, const uin
         embed_bool good = EMBED_TRUE;
         for (embed_word at = 0u; at < PROTOCORE_RSN_PMK_LEN; at++)
         {
-            const uint8_t high = rsn_digit(password[2u * at]);
-            const uint8_t low = rsn_digit(password[(2u * at) + 1u]);
+            const embed_u8 high = rsn_digit(password[2u * at]);
+            const embed_u8 low = rsn_digit(password[(2u * at) + 1u]);
             good = good && high < 16u && low < 16u;
             // Explicit cast narrows two digits, which fill one octet
-            pmk[at] = (uint8_t)((high << 4) | (low & 0x0Fu));
+            pmk[at] = (embed_u8)((high << 4) | (low & 0x0Fu));
         }
         return good;
     }
@@ -170,7 +170,7 @@ embed_bool protocore_rsn_password(RsnLink *link, const char *password, const uin
         return EMBED_FALSE;
     }
     // Explicit cast keeps the octets of the characters
-    const uint8_t *const octets = (const uint8_t *)password;
+    const embed_u8 *const octets = (const embed_u8 *)password;
     rsn_password_block(link, octets, len, name, name_len, numbers[0]);
     rsn_copy(pmk, link->block, IDEMIP_SHA1_LEN);
     rsn_password_block(link, octets, len, name, name_len, numbers[1]);
@@ -182,7 +182,7 @@ embed_bool protocore_rsn_password(RsnLink *link, const char *password, const uin
 }
 
 // True where the @p len octets at @p left come before those at @p right. Both are public.
-static embed_bool rsn_before(const uint8_t *left, const uint8_t *right, embed_word len)
+static embed_bool rsn_before(const embed_u8 *left, const embed_u8 *right, embed_word len)
 {
     embed_word at = 0u;
 
@@ -200,16 +200,16 @@ static void rsn_pairwise_make(RsnLink *link)
     const embed_bool station_first = rsn_before(link->station, link->point, PROTOCORE_RSN_MAC_LEN);
     const embed_bool nonce_first = rsn_before(link->station_nonce, link->point_nonce, PROTOCORE_RSN_NONCE_LEN);
     // Explicit cast gives the key as octets. RsnPairwise is three arrays of octets
-    uint8_t *const out = (uint8_t *)&link->fresh;
+    embed_u8 *const out = (embed_u8 *)&link->fresh;
 
-    for (uint8_t count = 0u; (count * IDEMIP_SHA1_LEN) < sizeof(RsnPairwise); count++)
+    for (embed_u8 count = 0u; (count * IDEMIP_SHA1_LEN) < sizeof(RsnPairwise); count++)
     {
         const embed_word at = (embed_word)count * IDEMIP_SHA1_LEN;
         const embed_word left = sizeof(RsnPairwise) - at;
 
         sha1.hmac_begin(link->work, link->pmk, PROTOCORE_RSN_PMK_LEN);
         // Explicit cast keeps the octets of the label
-        sha1.take(link->work, (const uint8_t *)label, sizeof label);
+        sha1.take(link->work, (const embed_u8 *)label, sizeof label);
         sha1.take(link->work, station_first ? link->station : link->point, PROTOCORE_RSN_MAC_LEN);
         sha1.take(link->work, station_first ? link->point : link->station, PROTOCORE_RSN_MAC_LEN);
         sha1.take(link->work, nonce_first ? link->station_nonce : link->point_nonce, PROTOCORE_RSN_NONCE_LEN);
@@ -223,9 +223,9 @@ static void rsn_pairwise_make(RsnLink *link)
 
 // The integrity code of a frame: HMAC-SHA-1-128 with zeros in the place of the code (sec 12.7.2). It stays in the
 // working set until the next hash.
-static const uint8_t *rsn_mic(RsnLink *link, const uint8_t *confirm, const uint8_t *frame, embed_word len)
+static const embed_u8 *rsn_mic(RsnLink *link, const embed_u8 *confirm, const embed_u8 *frame, embed_word len)
 {
-    static const uint8_t zeros[RSN_MIC_LEN] = {0u};
+    static const embed_u8 zeros[RSN_MIC_LEN] = {0u};
 
     sha1.hmac_begin(link->work, confirm, PROTOCORE_RSN_KEY_LEN);
     sha1.take(link->work, frame, RSN_AT_MIC);
@@ -238,12 +238,12 @@ static const uint8_t *rsn_mic(RsnLink *link, const uint8_t *confirm, const uint8
 // The RSN element
 // ---------------------------------------------------------------------------
 
-void protocore_rsn_element(uint8_t *element)
+void protocore_rsn_element(embed_u8 *element)
 {
     rsn_copy(element, RSN_ELEMENT, PROTOCORE_RSN_ELEMENT_LEN);
 }
 
-const uint8_t *protocore_rsn_find(const uint8_t *elements, embed_word len, uint8_t id)
+const embed_u8 *protocore_rsn_find(const embed_u8 *elements, embed_word len, embed_u8 id)
 {
     embed_word at = 0u;
 
@@ -256,11 +256,11 @@ const uint8_t *protocore_rsn_find(const uint8_t *elements, embed_word len, uint8
         }
         at += (embed_word)elements[at + 1u] + 2u;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // Reads a list of suites at *at, and says if @p wanted is in it. False in *good for a list that passes the element.
-static embed_bool rsn_suite_listed(const uint8_t *element, embed_word len, embed_word *at, uint32_t wanted,
+static embed_bool rsn_suite_listed(const embed_u8 *element, embed_word len, embed_word *at, embed_u32 wanted,
                                    embed_bool *good)
 {
     embed_bool found = EMBED_FALSE;
@@ -286,7 +286,7 @@ static embed_bool rsn_suite_listed(const uint8_t *element, embed_word len, embed
     return found;
 }
 
-embed_bool protocore_rsn_offer(const uint8_t *element, embed_word len, RsnOffer *offer)
+embed_bool protocore_rsn_offer(const embed_u8 *element, embed_word len, RsnOffer *offer)
 {
     embed_bool good = EMBED_TRUE;
     embed_word at = 2u + 2u + RSN_SUITE_LEN;
@@ -326,7 +326,7 @@ embed_bool protocore_rsn_begin(RsnLink *link, const RsnBegin *facts)
     rsn_copy(link->station_nonce, facts->nonce, PROTOCORE_RSN_NONCE_LEN);
     rsn_copy(link->point_element, facts->point_element, facts->point_element_len);
     // Explicit cast narrows a length that the test above holds at PROTOCORE_RSN_ELEMENT_MAX
-    link->point_element_len = (uint8_t)facts->point_element_len;
+    link->point_element_len = (embed_u8)facts->point_element_len;
     link->begun = EMBED_TRUE;
     return EMBED_TRUE;
 }
@@ -337,37 +337,37 @@ void protocore_rsn_end(RsnLink *link)
 }
 
 // Writes the answer to a frame, with its replay counter and the integrity code under @p confirm.
-static RsnAction rsn_answer(RsnLink *link, uint16_t info, const uint8_t *replay, const uint8_t *nonce,
-                            const uint8_t *data, embed_word data_len, const uint8_t *confirm)
+static RsnAction rsn_answer(RsnLink *link, embed_u16 info, const embed_u8 *replay, const embed_u8 *nonce,
+                            const embed_u8 *data, embed_word data_len, const embed_u8 *confirm)
 {
-    uint8_t *const reply = link->reply;
+    embed_u8 *const reply = link->reply;
     const embed_word len = RSN_AT_DATA + data_len;
 
     mmgr_buf_zero(reply, PROTOCORE_RSN_FRAME_LEN);
     reply[RSN_AT_VERSION] = RSN_VERSION_SENT;
     reply[RSN_AT_TYPE] = RSN_TYPE_KEY;
     // Explicit cast narrows a length that PROTOCORE_RSN_FRAME_LEN holds
-    rsn_wr16(reply + RSN_AT_LENGTH, (uint16_t)(len - RSN_HEADER_LEN));
+    rsn_wr16(reply + RSN_AT_LENGTH, (embed_u16)(len - RSN_HEADER_LEN));
     reply[RSN_AT_DESCRIPTOR] = RSN_DESCRIPTOR_RSN;
     rsn_wr16(reply + RSN_AT_INFO, info);
-    rsn_copy(reply + RSN_AT_REPLAY, replay, sizeof(uint64_t));
-    if (nonce != NULL)
+    rsn_copy(reply + RSN_AT_REPLAY, replay, sizeof(embed_u64));
+    if (nonce != EMBED_NULL)
     {
         rsn_copy(reply + RSN_AT_NONCE, nonce, PROTOCORE_RSN_NONCE_LEN);
     }
     // Explicit cast narrows a length that PROTOCORE_RSN_FRAME_LEN holds
-    rsn_wr16(reply + RSN_AT_DATA_LENGTH, (uint16_t)data_len);
+    rsn_wr16(reply + RSN_AT_DATA_LENGTH, (embed_u16)data_len);
     rsn_copy(reply + RSN_AT_DATA, data, data_len);
     rsn_copy(reply + RSN_AT_MIC, rsn_mic(link, confirm, reply, len), RSN_MIC_LEN);
     mmgr_buf_zero(link->work, IDEMIP_SHA1_WORK_BYTES);
     // Explicit cast narrows a length that PROTOCORE_RSN_FRAME_LEN holds
-    link->reply_len = (uint8_t)len;
+    link->reply_len = (embed_u8)len;
     return RSN_SEND;
 }
 
 // Message 1 of the pairwise exchange (sec 12.7.6.2). It has no integrity code, and thus it changes no key that the
 // radio has. The answer is message 2, with the RSN element of the association request (sec 12.7.6.3).
-static RsnAction rsn_take_first(RsnLink *link, const uint8_t *frame, const uint8_t *nonce)
+static RsnAction rsn_take_first(RsnLink *link, const embed_u8 *frame, const embed_u8 *nonce)
 {
     if (link->ready && !link->fresh_ready)
     {
@@ -382,15 +382,15 @@ static RsnAction rsn_take_first(RsnLink *link, const uint8_t *frame, const uint8
 }
 
 // Reads the key data after its unwrap: the group key, and the RSN element of the access point where @p element_seen is
-// not NULL. False for key data with a fault.
-static embed_bool rsn_key_data_read(RsnLink *link, embed_word len, const uint8_t *frame, embed_bool *element_seen)
+// not EMBED_NULL. False for key data with a fault.
+static embed_bool rsn_key_data_read(RsnLink *link, embed_word len, const embed_u8 *frame, embed_bool *element_seen)
 {
     embed_word at = 0u;
 
     link->fresh_group.present = EMBED_FALSE;
     while (len - at >= 2u)
     {
-        const uint8_t *const entry = link->key_data + at;
+        const embed_u8 *const entry = link->key_data + at;
         const embed_word entry_len = entry[1];
 
         if (entry[0] == RSN_VENDOR_ID && entry_len == 0u)
@@ -401,7 +401,7 @@ static embed_bool rsn_key_data_read(RsnLink *link, embed_word len, const uint8_t
         {
             return EMBED_FALSE;
         }
-        if (entry[0] == PROTOCORE_RSN_ELEMENT_ID && element_seen != NULL)
+        if (entry[0] == PROTOCORE_RSN_ELEMENT_ID && element_seen != EMBED_NULL)
         {
             // Sec 12.7.6.4: the element must be the one of the beacon. Another one is a sign of an attacker who made
             // the network look weaker.
@@ -415,7 +415,7 @@ static embed_bool rsn_key_data_read(RsnLink *link, embed_word len, const uint8_t
             rsn_rd(entry + 2u, MMGR_ENDIAN_32) == RSN_KDE_GROUP)
         {
             // Explicit cast keeps the two bits of the key identifier
-            const uint8_t index = (uint8_t)(entry[6] & 0x03u);
+            const embed_u8 index = (embed_u8)(entry[6] & 0x03u);
             // A second group key is a fault, and so is the identifier of the pairwise key
             if (entry_len != RSN_KDE_GROUP_LEN || index == 0u || link->fresh_group.present)
             {
@@ -432,7 +432,7 @@ static embed_bool rsn_key_data_read(RsnLink *link, embed_word len, const uint8_t
 }
 
 // Unwraps the key data of a genuine frame and reads it. The plain key data does not outlast the call.
-static embed_bool rsn_key_data_take(RsnLink *link, const uint8_t *frame, const uint8_t *encrypt,
+static embed_bool rsn_key_data_take(RsnLink *link, const embed_u8 *frame, const embed_u8 *encrypt,
                                     embed_bool *element_seen)
 {
     // Explicit cast narrows the 16 bits that the call reads
@@ -447,7 +447,7 @@ static embed_bool rsn_key_data_take(RsnLink *link, const uint8_t *frame, const u
 
 // Message 3 of the pairwise exchange (sec 12.7.6.4), after its integrity code. The answer is message 4. The keys go in
 // the radio after that answer, because the access point does not take an encrypted message 4.
-static RsnAction rsn_take_third(RsnLink *link, const uint8_t *frame, const RsnPairwise *pairwise)
+static RsnAction rsn_take_third(RsnLink *link, const embed_u8 *frame, const RsnPairwise *pairwise)
 {
     embed_bool element_seen = EMBED_FALSE;
 
@@ -462,21 +462,21 @@ static RsnAction rsn_take_third(RsnLink *link, const uint8_t *frame, const RsnPa
     }
     link->pairwise_waits = link->fresh_ready;
     return rsn_answer(link, RSN_INFO_VERSION_AES | RSN_INFO_PAIRWISE | RSN_INFO_MIC | RSN_INFO_SECURE,
-                      frame + RSN_AT_REPLAY, NULL, frame, 0u, pairwise->confirm);
+                      frame + RSN_AT_REPLAY, EMBED_NULL, frame, 0u, pairwise->confirm);
 }
 
 // Message 1 of the group exchange (sec 12.7.7.2), after its integrity code. The answer is message 2.
-static RsnAction rsn_take_group(RsnLink *link, const uint8_t *frame)
+static RsnAction rsn_take_group(RsnLink *link, const embed_u8 *frame)
 {
-    if (!rsn_key_data_take(link, frame, link->pairwise.encrypt, NULL))
+    if (!rsn_key_data_take(link, frame, link->pairwise.encrypt, EMBED_NULL))
     {
         return RSN_LEAVE;
     }
-    return rsn_answer(link, RSN_INFO_VERSION_AES | RSN_INFO_MIC | RSN_INFO_SECURE, frame + RSN_AT_REPLAY, NULL, frame,
-                      0u, link->pairwise.confirm);
+    return rsn_answer(link, RSN_INFO_VERSION_AES | RSN_INFO_MIC | RSN_INFO_SECURE, frame + RSN_AT_REPLAY, EMBED_NULL,
+                      frame, 0u, link->pairwise.confirm);
 }
 
-RsnAction protocore_rsn_take(RsnLink *link, const uint8_t *frame, embed_word len, const uint8_t *nonce)
+RsnAction protocore_rsn_take(RsnLink *link, const embed_u8 *frame, embed_word len, const embed_u8 *nonce)
 {
     if (!link->begun || len < RSN_AT_DATA || frame[RSN_AT_TYPE] != RSN_TYPE_KEY ||
         frame[RSN_AT_DESCRIPTOR] != RSN_DESCRIPTOR_RSN)
@@ -490,13 +490,13 @@ RsnAction protocore_rsn_take(RsnLink *link, const uint8_t *frame, embed_word len
     {
         return RSN_NOTHING;
     }
-    const uint64_t replay = rsn_rd(frame + RSN_AT_REPLAY, MMGR_ENDIAN_64);
+    const embed_u64 replay = rsn_rd(frame + RSN_AT_REPLAY, MMGR_ENDIAN_64);
     if (link->replay_known && replay <= link->replay)
     {
         return RSN_NOTHING; // sec 12.7.2: the counter must be above the one of the last genuine frame
     }
     // Explicit cast narrows the 16 bits that the call reads
-    const uint32_t kind = (uint32_t)rsn_rd(frame + RSN_AT_INFO, MMGR_ENDIAN_16) & RSN_INFO_KIND;
+    const embed_u32 kind = (embed_u32)rsn_rd(frame + RSN_AT_INFO, MMGR_ENDIAN_16) & RSN_INFO_KIND;
     if (kind == (RSN_INFO_VERSION_AES | RSN_INFO_PAIRWISE | RSN_INFO_ACK))
     {
         return rsn_take_first(link, frame, nonce);
@@ -526,7 +526,7 @@ RsnAction protocore_rsn_take(RsnLink *link, const uint8_t *frame, embed_word len
 
 RsnAction protocore_rsn_sent(RsnLink *link, embed_bool success)
 {
-    uint8_t action = RSN_NOTHING;
+    embed_u8 action = RSN_NOTHING;
 
     if (!success || (!link->pairwise_waits && !link->fresh_group.present))
     {

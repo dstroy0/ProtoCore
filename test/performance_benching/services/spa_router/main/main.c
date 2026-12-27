@@ -9,14 +9,14 @@
 #include "device_bench.h"
 #include "server/web/spa_router/spa_router.h"
 
-static uint8_t spa_router_work[16]; // the borrow an entry takes; SpaRouter never reads it
+static embed_u8 spa_router_work[16]; // the borrow an entry takes; SpaRouter never reads it
 
 void dbench_run(void)
 {
     static const protocore_ui_fragment frags[3] = {
-        {"head", "<head><title>PC</title></head>", NULL},
-        {"nav", "<nav>menu</nav>", NULL},
-        {"body", "<main>dashboard</main>", NULL},
+        {"head", "<head><title>PC</title></head>", EMBED_NULL},
+        {"nav", "<nav>menu</nav>", EMBED_NULL},
+        {"body", "<main>dashboard</main>", EMBED_NULL},
     };
 
     for (;;)
@@ -31,7 +31,7 @@ void dbench_run(void)
             SpaRouterV.ui_stream_begin_args.s = &s;
             SpaRouterV.ui_stream_begin_args.frags = frags;
             SpaRouterV.ui_stream_begin_args.count = 3;
-            SpaRouterV.ui_stream_begin_args.ctx = NULL;
+            SpaRouterV.ui_stream_begin_args.ctx = EMBED_NULL;
             SpaRouter.ui_stream_begin(spa_router_work);
             while (!s.done)
             {

@@ -132,7 +132,7 @@ embed_word protocore_scpi_parse_string(const char *s, embed_word len, char *out,
  * @param consumed  receives the total bytes the block occupied (header + data [+ the indefinite NL]).
  * @return true on a complete block; false if truncated or malformed.
  */
-embed_bool protocore_scpi_parse_block(const uint8_t *buf, embed_word len, const uint8_t **data, embed_word *data_len,
+embed_bool protocore_scpi_parse_block(const embed_u8 *buf, embed_word len, const embed_u8 **data, embed_word *data_len,
                                       embed_word *consumed);
 
 // ── IEEE 488.2 / SCPI status model (instrument side) ───────────────────────────────────────────
@@ -140,27 +140,27 @@ embed_bool protocore_scpi_parse_block(const uint8_t *buf, embed_word len, const 
 /** @brief One error/event queue entry. @ref msg points at a static or app-owned string. */
 typedef struct
 {
-    int16_t number;  ///< SCPI error number (negative = standard, positive = device-specific, 0 = no error)
-    const char *msg; ///< the description text (without the surrounding quotes)
+    embed_i16 number; ///< SCPI error number (negative = standard, positive = device-specific, 0 = no error)
+    const char *msg;  ///< the description text (without the surrounding quotes)
 } ScpiError;
 
 /** @brief The IEEE 488.2 status registers + the SCPI error/event queue (one owned block). */
 typedef struct
 {
-    uint8_t esr;                               ///< Standard Event Status Register (latched events)
-    uint8_t ese;                               ///< Standard Event Status Enable mask (ESR -> ESB)
-    uint8_t sre;                               ///< Service Request Enable mask (STB -> MSS)
-    uint8_t summary;                           ///< app-set STB summary bits (QSB/MAV/OSB); merged into *STB?
+    embed_u8 esr;                              ///< Standard Event Status Register (latched events)
+    embed_u8 ese;                              ///< Standard Event Status Enable mask (ESR -> ESB)
+    embed_u8 sre;                              ///< Service Request Enable mask (STB -> MSS)
+    embed_u8 summary;                          ///< app-set STB summary bits (QSB/MAV/OSB); merged into *STB?
     ScpiError queue[PROTOCORE_SCPI_ERR_QUEUE]; ///< the error/event queue (FIFO ring)
-    uint8_t head;                              ///< ring read index
-    uint8_t count;                             ///< entries currently queued
+    embed_u8 head;                             ///< ring read index
+    embed_u8 count;                            ///< entries currently queued
 } ScpiStatus;
 
 /** @brief Clear every register + the queue (power-on state). */
 void protocore_scpi_status_init(ScpiStatus *s);
 
 /** @brief Latch one or more ESR event bits (e.g. @ref SCPI_ESR_OPC). */
-void protocore_scpi_event(ScpiStatus *s, uint8_t esr_bits);
+void protocore_scpi_event(ScpiStatus *s, embed_u8 esr_bits);
 
 /**
  * @brief Enqueue an error/event and latch its ESR class bit (CME/EXE/DDE/QYE from the -1xx/-2xx/
@@ -169,7 +169,7 @@ void protocore_scpi_event(ScpiStatus *s, uint8_t esr_bits);
  * @param number the SCPI error number, for example -113 for an undefined header.
  * @param msg  the description; pass nullptr to use the standard text for a standard number.
  */
-void protocore_scpi_push_error(ScpiStatus *s, int16_t number, const char *msg);
+void protocore_scpi_push_error(ScpiStatus *s, embed_i16 number, const char *msg);
 
 /**
  * @brief Pop the head error (the `SYSTem:ERRor?` action). When the queue is empty @p out becomes
@@ -179,13 +179,13 @@ void protocore_scpi_push_error(ScpiStatus *s, int16_t number, const char *msg);
 embed_bool protocore_scpi_pop_error(ScpiStatus *s, ScpiError *out);
 
 /** @brief Compute the Status Byte: EAV (queue), ESB (esr & ese), the app summary bits, and MSS. */
-uint8_t protocore_scpi_stb(const ScpiStatus *s);
+embed_u8 protocore_scpi_stb(const ScpiStatus *s);
 
 /** @brief The `*CLS` action: clear the ESR and empty the error/event queue (enables untouched). */
 void protocore_scpi_cls(ScpiStatus *s);
 
 /** @brief The standard SCPI message for a standard (negative) error number, or "" if unknown. */
-const char *protocore_scpi_std_error(int16_t number);
+const char *protocore_scpi_std_error(embed_i16 number);
 
 /**
  * @brief Match an incoming command header against a SCPI short/long-form pattern.

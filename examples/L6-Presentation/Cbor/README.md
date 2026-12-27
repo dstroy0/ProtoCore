@@ -14,7 +14,7 @@ give the map size, then write the key/value pairs. `w.overflow` reports overflow
 `w.pos` gives the encoded length:
 
 ```cpp
-uint8_t buf[64];
+embed_u8 buf[64];
 mmgr_span w;
 const SpatiumCfg w_args = {.buf =  buf, .cap = sizeof(buf)};
 w = spat.from(&w_args);
@@ -31,8 +31,8 @@ ctx.len = w.overflow ? 0 : w.pos;           // page these bytes out below
 one part at a time (here the whole small map in one part). It returns 0 to finish:
 
 ```cpp
-struct CborCtx { uint8_t buf[64]; embed_word len, off; };
-static embed_word protocore_cbor_source(uint8_t *out, embed_word cap, void *vctx) {
+struct CborCtx { embed_u8 buf[64]; embed_word len, off; };
+static embed_word protocore_cbor_source(embed_u8 *out, embed_word cap, void *vctx) {
     CborCtx *c = (CborCtx *)vctx;
     if (c->off >= c->len) return 0;                 // done
     embed_word n = c->len - c->off; if (n > cap) n = cap;
@@ -99,10 +99,10 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 // arbitrarily large one: produce the next slice each call, return 0 when drained.)
 struct CborCtx
 {
-    uint8_t buf[64];
+    embed_u8 buf[64];
     embed_word len, off;
 };
-static embed_word protocore_cbor_source(uint8_t *out, embed_word cap, void *vctx)
+static embed_word protocore_cbor_source(embed_u8 *out, embed_word cap, void *vctx)
 {
     CborCtx *c = (CborCtx *)vctx;
     if (c->off >= c->len)
@@ -134,7 +134,7 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    on_http("/telemetry.cbor", HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/telemetry.cbor", HTTP_GET, [](embed_u8 id, HttpReq *) {
         static CborCtx ctx; // static: must outlive send_chunked
         mmgr_span w;
         const SpatiumCfg w_args = {.buf = ctx.buf, .cap = sizeof(ctx.buf)};
@@ -150,7 +150,7 @@ void setup()
         ctx.off = 0;
         send_chunked(id, 200, "application/cbor", protocore_cbor_source, &ctx);
     });
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

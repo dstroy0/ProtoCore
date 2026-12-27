@@ -9,13 +9,13 @@
 
 typedef struct
 {
-    uint8_t payload[512];
+    embed_u8 payload[512];
     embed_word payload_len;
-    uint32_t seq;
-    uint16_t src_addr;
-    uint16_t len;
-    int16_t rssi;
-    uint8_t port_id;
+    embed_u32 seq;
+    embed_u16 src_addr;
+    embed_u16 len;
+    embed_i16 rssi;
+    embed_u8 port_id;
     protocore_gateway_kind kind;
 } UpMsg;
 static UpMsg g_up[64];
@@ -46,16 +46,16 @@ static embed_bool cap_uplink(const protocore_gateway_msg *m, void *)
 
 typedef struct
 {
-    uint8_t payload[512];
+    embed_u8 payload[512];
     embed_word payload_len;
-    uint16_t dst;
-    uint8_t port_id;
+    embed_u16 dst;
+    embed_u8 port_id;
 } DownMsg;
 static DownMsg g_down[64];
 static embed_word g_down_n;
 static embed_bool g_tx_accept = EMBED_TRUE;
 
-static embed_bool cap_tx(uint8_t port, uint16_t dst, const uint8_t *d, uint16_t n, void *)
+static embed_bool cap_tx(embed_u8 port, embed_u16 dst, const embed_u8 *d, embed_u16 n, void *)
 {
     if (!g_tx_accept)
     {
@@ -73,12 +73,12 @@ static embed_bool cap_tx(uint8_t port, uint16_t dst, const uint8_t *d, uint16_t 
     return EMBED_TRUE;
 }
 
-static embed_bool add_port(uint8_t id, protocore_gateway_kind kind, uint16_t rate, embed_bool withtx)
+static embed_bool add_port(embed_u8 id, protocore_gateway_kind kind, embed_u16 rate, embed_bool withtx)
 {
     protocore_gateway_port_config c = {0};
     c.port_id = id;
     c.kind = kind;
-    c.tx = withtx ? cap_tx : NULL;
+    c.tx = withtx ? cap_tx : EMBED_NULL;
     c.rate_cap = rate;
     embed_bool gateway_ok = Gateway.add_port(protocore_gateway_span(), &c);
     return gateway_ok;
@@ -91,12 +91,12 @@ static protocore_gateway_stats stats()
     return st;
 }
 
-static uint32_t g_now_ms;
-static uint32_t test_clock(void)
+static embed_u32 g_now_ms;
+static embed_u32 test_clock(void)
 {
     return g_now_ms;
 }
-static void set_now(uint32_t ms)
+static void set_now(embed_u32 ms)
 {
     g_now_ms = ms;
 }
@@ -121,8 +121,8 @@ void tearDown()
 void test_uplink_envelopes_and_publishes()
 {
     TEST_ASSERT_TRUE(add_port(0, PROTOCORE_GW_LORA, 0, EMBED_FALSE));
-    Gateway.set_uplink_cb(protocore_gateway_span(), cap_uplink, NULL);
-    const uint8_t hi[2] = {'h', 'i'};
+    Gateway.set_uplink_cb(protocore_gateway_span(), cap_uplink, EMBED_NULL);
+    const embed_u8 hi[2] = {'h', 'i'};
     embed_bool gateway_ok = Gateway.uplink(protocore_gateway_span(), 0, 0x42, hi, 2, -50);
     TEST_ASSERT_TRUE(gateway_ok);
     TEST_ASSERT_EQUAL_size_t(1, g_up_n);
@@ -138,7 +138,7 @@ void test_uplink_envelopes_and_publishes()
 void test_uplink_no_sink_drops()
 {
     add_port(0, PROTOCORE_GW_LORA, 0, EMBED_FALSE);
-    const uint8_t x[1] = {1};
+    const embed_u8 x[1] = {1};
     embed_bool gateway_ok = Gateway.uplink(protocore_gateway_span(), 0, 1, x, 1, 0);
     TEST_ASSERT_FALSE(gateway_ok);
     TEST_ASSERT_EQUAL_UINT32(1, stats().up_dropped);
@@ -147,8 +147,8 @@ void test_uplink_no_sink_drops()
 
 void test_uplink_unknown_port_drops()
 {
-    Gateway.set_uplink_cb(protocore_gateway_span(), cap_uplink, NULL);
-    const uint8_t x[1] = {1};
+    Gateway.set_uplink_cb(protocore_gateway_span(), cap_uplink, EMBED_NULL);
+    const embed_u8 x[1] = {1};
     embed_bool gateway_ok = Gateway.uplink(protocore_gateway_span(), 9, 1, x, 1, 0);
     TEST_ASSERT_FALSE(gateway_ok);
     TEST_ASSERT_EQUAL_UINT32(1, stats().up_dropped);
@@ -158,8 +158,8 @@ void test_uplink_unknown_port_drops()
 void test_uplink_rate_cap()
 {
     add_port(0, PROTOCORE_GW_NRF24, 2, EMBED_FALSE);
-    Gateway.set_uplink_cb(protocore_gateway_span(), cap_uplink, NULL);
-    const uint8_t x[1] = {7};
+    Gateway.set_uplink_cb(protocore_gateway_span(), cap_uplink, EMBED_NULL);
+    const embed_u8 x[1] = {7};
     embed_bool gateway_ok = Gateway.uplink(protocore_gateway_span(), 0, 1, x, 1, 0);
     TEST_ASSERT_TRUE(gateway_ok);
     gateway_ok = Gateway.uplink(protocore_gateway_span(), 0, 1, x, 1, 0);
@@ -177,9 +177,9 @@ void test_uplink_rate_cap()
 void test_uplink_sink_refusal_counted()
 {
     add_port(0, PROTOCORE_GW_LORA, 0, EMBED_FALSE);
-    Gateway.set_uplink_cb(protocore_gateway_span(), cap_uplink, NULL);
+    Gateway.set_uplink_cb(protocore_gateway_span(), cap_uplink, EMBED_NULL);
     g_up_accept = EMBED_FALSE;
-    const uint8_t x[1] = {1};
+    const embed_u8 x[1] = {1};
     embed_bool gateway_ok = Gateway.uplink(protocore_gateway_span(), 0, 1, x, 1, 0);
     TEST_ASSERT_FALSE(gateway_ok);
     TEST_ASSERT_EQUAL_UINT32(1, stats().up_dropped);
@@ -189,7 +189,7 @@ void test_uplink_sink_refusal_counted()
 void test_downlink_transmits()
 {
     add_port(0, PROTOCORE_GW_LORA, 0, EMBED_TRUE);
-    const uint8_t cmd[3] = {'c', 'm', 'd'};
+    const embed_u8 cmd[3] = {'c', 'm', 'd'};
     embed_bool gateway_ok = Gateway.downlink(protocore_gateway_span(), 0, 0x10, cmd, 3);
     TEST_ASSERT_TRUE(gateway_ok);
     TEST_ASSERT_EQUAL_size_t(1, g_down_n);
@@ -202,7 +202,7 @@ void test_downlink_transmits()
 void test_downlink_no_tx_or_unknown_port_drops()
 {
     add_port(0, PROTOCORE_GW_LORA, 0, EMBED_FALSE);
-    const uint8_t x[1] = {1};
+    const embed_u8 x[1] = {1};
     embed_bool gateway_ok = Gateway.downlink(protocore_gateway_span(), 0, 1, x, 1);
     TEST_ASSERT_FALSE(gateway_ok);
     gateway_ok = Gateway.downlink(protocore_gateway_span(), 9, 1, x, 1);
@@ -214,7 +214,7 @@ void test_downlink_tx_refusal_counted()
 {
     add_port(0, PROTOCORE_GW_LORA, 0, EMBED_TRUE);
     g_tx_accept = EMBED_FALSE;
-    const uint8_t x[1] = {1};
+    const embed_u8 x[1] = {1};
     embed_bool gateway_ok = Gateway.downlink(protocore_gateway_span(), 0, 1, x, 1);
     TEST_ASSERT_FALSE(gateway_ok);
     TEST_ASSERT_EQUAL_UINT32(1, stats().down_dropped);
@@ -224,7 +224,7 @@ void test_downlink_tx_refusal_counted()
 // A context in a zeroed borrow has no prefix before its first reset. The topic then takes the default prefix.
 void test_topic_of_a_zeroed_context_takes_the_default_prefix()
 {
-    static _Alignas(16) uint8_t zeroed[PROTOCORE_GATEWAY_BORROW];
+    static _Alignas(16) embed_u8 zeroed[PROTOCORE_GATEWAY_BORROW];
     protocore_gateway_msg m = {0};
     m.port_id = 2;
     m.src_addr = 0x42;
@@ -239,8 +239,8 @@ void test_topic_format()
     m.port_id = 2;
     m.src_addr = 0x42;
     char buf[32];
-    uint16_t gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, sizeof(buf));
-    uint16_t n = gateway_n;
+    embed_u16 gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, sizeof(buf));
+    embed_u16 n = gateway_n;
     TEST_ASSERT_EQUAL_STRING("gw/2/66", buf);
     TEST_ASSERT_EQUAL_UINT16(7, n);
 
@@ -249,7 +249,7 @@ void test_topic_format()
     n = gateway_n;
     TEST_ASSERT_EQUAL_STRING("lora/2/66", buf);
 
-    Gateway.set_topic_prefix(protocore_gateway_span(), NULL);
+    Gateway.set_topic_prefix(protocore_gateway_span(), EMBED_NULL);
     gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, sizeof(buf));
     n = gateway_n;
     TEST_ASSERT_EQUAL_STRING("gw/2/66", buf);
@@ -257,13 +257,13 @@ void test_topic_format()
     char tiny[4];
     gateway_n = Gateway.topic(protocore_gateway_span(), &m, tiny, sizeof(tiny));
     TEST_ASSERT_EQUAL_UINT16(0, gateway_n);
-    gateway_n = Gateway.topic(protocore_gateway_span(), &m, NULL, sizeof(buf));
+    gateway_n = Gateway.topic(protocore_gateway_span(), &m, EMBED_NULL, sizeof(buf));
     TEST_ASSERT_EQUAL_UINT16(0, gateway_n);
 }
 
 void test_add_port_validation_and_table_full()
 {
-    embed_bool gateway_ok = Gateway.add_port(protocore_gateway_span(), NULL);
+    embed_bool gateway_ok = Gateway.add_port(protocore_gateway_span(), EMBED_NULL);
     TEST_ASSERT_FALSE(gateway_ok);
     TEST_ASSERT_TRUE(add_port(0, PROTOCORE_GW_LORA, 0, EMBED_FALSE));
     TEST_ASSERT_FALSE(add_port(0, PROTOCORE_GW_LORA, 0, EMBED_FALSE));
@@ -276,8 +276,8 @@ void test_add_port_validation_and_table_full()
 void test_seq_increments_per_uplink()
 {
     add_port(0, PROTOCORE_GW_LORA, 0, EMBED_FALSE);
-    Gateway.set_uplink_cb(protocore_gateway_span(), cap_uplink, NULL);
-    const uint8_t x[1] = {1};
+    Gateway.set_uplink_cb(protocore_gateway_span(), cap_uplink, EMBED_NULL);
+    const embed_u8 x[1] = {1};
     Gateway.uplink(protocore_gateway_span(), 0, 1, x, 1, 0);
     Gateway.uplink(protocore_gateway_span(), 0, 2, x, 1, 0);
     TEST_ASSERT_EQUAL_size_t(2, g_up_n);
@@ -293,15 +293,15 @@ void test_topic_zero_and_overflow_steps()
     protocore_gateway_msg m = {0};
     m.port_id = 0;
     m.src_addr = 0;
-    uint16_t gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, sizeof(buf));
+    embed_u16 gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, sizeof(buf));
     TEST_ASSERT_TRUE(gateway_n > 0);
-    gateway_n = Gateway.topic(protocore_gateway_span(), NULL, buf, sizeof(buf));
+    gateway_n = Gateway.topic(protocore_gateway_span(), EMBED_NULL, buf, sizeof(buf));
     TEST_ASSERT_EQUAL_UINT16(0, gateway_n);
     gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, 0);
     TEST_ASSERT_EQUAL_UINT16(0, gateway_n);
-    for (uint16_t cap = 1; cap <= 6; cap++)
+    for (embed_u16 cap = 1; cap <= 6; cap++)
     {
-        uint16_t gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, cap);
+        embed_u16 gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, cap);
         TEST_ASSERT_EQUAL_UINT16(0, gateway_n);
     }
 }
@@ -309,9 +309,9 @@ void test_topic_zero_and_overflow_steps()
 void test_get_stats_null_out_is_noop()
 {
     add_port(0, PROTOCORE_GW_LORA, 0, EMBED_FALSE);
-    Gateway.set_uplink_cb(protocore_gateway_span(), cap_uplink, NULL);
-    const uint8_t x[1] = {1};
+    Gateway.set_uplink_cb(protocore_gateway_span(), cap_uplink, EMBED_NULL);
+    const embed_u8 x[1] = {1};
     Gateway.uplink(protocore_gateway_span(), 0, 1, x, 1, 0);
-    Gateway.get_stats(protocore_gateway_span(), NULL);
+    Gateway.get_stats(protocore_gateway_span(), EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT32(1, stats().up_published);
 }

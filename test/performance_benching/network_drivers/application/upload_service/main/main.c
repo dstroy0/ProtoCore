@@ -15,7 +15,7 @@
 
 void dbench_run(void)
 {
-    uint8_t *work = protocore_upload_service_span();
+    embed_u8 *work = protocore_upload_service_span();
 
     for (;;)
     {

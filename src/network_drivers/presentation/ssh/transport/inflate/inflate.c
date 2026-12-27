@@ -53,16 +53,16 @@ typedef struct
 // Bit reader over the two-segment logical stream (carried tail ++ this packet), LSB first.
 typedef struct
 {
-    const uint8_t *seg0;
+    const embed_u8 *seg0;
     embed_word n0;
-    const uint8_t *seg1;
+    const embed_u8 *seg1;
     embed_word n1;
     embed_word bitpos; // current bit offset into the logical stream
     embed_word nbits;  // total bits available
     embed_bool underflow;
 } BitIn;
 
-static inline uint8_t logical_byte(const uint8_t *seg0, embed_word n0, const uint8_t *seg1, embed_word i)
+static inline embed_u8 logical_byte(const embed_u8 *seg0, embed_word n0, const embed_u8 *seg1, embed_word i)
 {
     return i < n0 ? seg0[i] : seg1[i - n0];
 }
@@ -156,14 +156,14 @@ static int construct(Huffman *h, const short *lengths, int n)
 // Output one byte to the caller buffer and the circular window; flags overflow when dst is full.
 typedef struct
 {
-    uint8_t *dst;
+    embed_u8 *dst;
     embed_word cap;
     embed_word cnt;
     SshInflate *z;
     embed_bool overflow;
 } OutCtx;
 
-static void put_byte(OutCtx *o, uint8_t byte)
+static void put_byte(OutCtx *o, embed_u8 byte)
 {
     if (o->cnt >= o->cap)
     {
@@ -199,7 +199,7 @@ static int do_codes(BitIn *b, OutCtx *o, const Huffman *lc, const Huffman *dc)
         }
         if (sym < 256)
         {
-            put_byte(o, (uint8_t)sym);
+            put_byte(o, (embed_u8)sym);
             if (o->overflow)
             {
                 return PROTOCORE_BLK_ERR;
@@ -238,7 +238,7 @@ static int do_codes(BitIn *b, OutCtx *o, const Huffman *lc, const Huffman *dc)
         }
         for (int k = 0; k < len; k++)
         {
-            uint32_t idx = (o->z->wpos - (uint32_t)dist) & (SSH_INFLATE_WINDOW - 1u);
+            embed_u32 idx = (o->z->wpos - (embed_u32)dist) & (SSH_INFLATE_WINDOW - 1u);
             put_byte(o, o->z->window[idx]);
             if (o->overflow)
             {
@@ -269,7 +269,7 @@ static int do_stored(BitIn *b, OutCtx *o)
     }
     for (int k = 0; k < len; k++)
     {
-        put_byte(o, (uint8_t)getbits(b, 8));
+        put_byte(o, (embed_u8)getbits(b, 8));
         if (o->overflow)
         {
             return PROTOCORE_BLK_ERR;
@@ -443,11 +443,11 @@ static int do_block(BitIn *b, OutCtx *o, Tables *t)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_ssh_inflate_init(const uint8_t *work)
+void protocore_ssh_inflate_init(const embed_u8 *work)
 {
     (void)work;
     SshInflate *z = SshInflaterV.init_args.z;
-    uint8_t *window = SshInflaterV.init_args.window;
+    embed_u8 *window = SshInflaterV.init_args.window;
 
     z->window = window;
     z->wpos = 0;
@@ -457,13 +457,13 @@ void protocore_ssh_inflate_init(const uint8_t *work)
     z->header_seen = EMBED_FALSE;
 }
 
-void protocore_ssh_inflate_packet(const uint8_t *work)
+void protocore_ssh_inflate_packet(const embed_u8 *work)
 {
     (void)work;
     SshInflate *z = SshInflaterV.packet_args.z;
-    const uint8_t *src = SshInflaterV.packet_args.src;
+    const embed_u8 *src = SshInflaterV.packet_args.src;
     embed_word src_len = SshInflaterV.packet_args.src_len;
-    uint8_t *dst = SshInflaterV.packet_args.dst;
+    embed_u8 *dst = SshInflaterV.packet_args.dst;
     embed_word dst_cap = SshInflaterV.packet_args.dst_cap;
     embed_word *out_len = SshInflaterV.packet_args.out_len;
 
@@ -500,13 +500,13 @@ void protocore_ssh_inflate_packet(const uint8_t *work)
             // at most.
             _Static_assert(SSH_INFLATE_CARRY >= 1u, "SSH_INFLATE_CARRY must hold the first header byte");
             embed_word rem = (embed_word)z->carry_len + src_len;
-            uint8_t tmp[SSH_INFLATE_CARRY];
+            embed_u8 tmp[SSH_INFLATE_CARRY];
             for (embed_word i = 0; i < rem; i++)
             {
                 tmp[i] = logical_byte(z->carry, z->carry_len, src, i);
             }
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = z->carry, .src = tmp, .bytes = rem);
-            z->carry_len = (uint8_t)rem;
+            z->carry_len = (embed_u8)rem;
             z->bit_off = 0;
             *out_len = 0;
             SshInflaterV.n = 0;
@@ -541,8 +541,8 @@ void protocore_ssh_inflate_packet(const uint8_t *work)
     {
         const embed_word cp_bit = b.bitpos;
         const embed_word cp_cnt = o.cnt;
-        const uint32_t cp_wpos = z->wpos;
-        const uint32_t cp_whist = z->whist;
+        const embed_u32 cp_wpos = z->wpos;
+        const embed_u32 cp_whist = z->whist;
 
         st = do_block(&b, &o, &tbl);
         if (st == PROTOCORE_BLK_OK)
@@ -574,14 +574,14 @@ void protocore_ssh_inflate_packet(const uint8_t *work)
         SshInflaterV.n = -1; // the peer did not flush at a block boundary within the tail bound
         return;
     }
-    uint8_t tmp[SSH_INFLATE_CARRY];
+    embed_u8 tmp[SSH_INFLATE_CARRY];
     for (embed_word i = 0; i < rem; i++)
     {
         tmp[i] = logical_byte(z->carry, z->carry_len, src, bstart_byte + i);
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = z->carry, .src = tmp, .bytes = rem);
-    z->carry_len = (uint8_t)rem;
-    z->bit_off = (uint8_t)(boundary & 7u);
+    z->carry_len = (embed_u8)rem;
+    z->bit_off = (embed_u8)(boundary & 7u);
 
     *out_len = o.cnt;
     SshInflaterV.n = 0;

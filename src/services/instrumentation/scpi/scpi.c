@@ -19,7 +19,7 @@
 EMBED_BEGIN_DECLS
 
 // A response value is one number. 10 significant digits is the SCPI NR2/NR3 rendering.
-static const mmgr_field SCPI_REAL[] = {{MMGR_FK_G, 10, 0, NULL}, MMGR_END};
+static const mmgr_field SCPI_REAL[] = {{MMGR_FK_G, 10, 0, EMBED_NULL}, MMGR_END};
 
 // ── small helpers ──────────────────────────────────────────────────────────────────────────────
 
@@ -288,7 +288,7 @@ embed_word protocore_scpi_parse_string(const char *s, embed_word len, char *out,
     return o;
 }
 
-embed_bool protocore_scpi_parse_block(const uint8_t *buf, embed_word len, const uint8_t **data, embed_word *data_len,
+embed_bool protocore_scpi_parse_block(const embed_u8 *buf, embed_word len, const embed_u8 **data, embed_word *data_len,
                                       embed_word *consumed)
 {
     if (!buf || !data || !data_len || !consumed || len < 2 || buf[0] != '#')
@@ -343,7 +343,7 @@ embed_bool protocore_scpi_parse_block(const uint8_t *buf, embed_word len, const 
 // the common standard numbers only. Another number gives "", and the application supplies its text.
 typedef struct
 {
-    int16_t number;
+    embed_i16 number;
     const char *msg;
 } ScpiStdMsg;
 static const ScpiStdMsg SCPI_STD[] = {
@@ -397,7 +397,7 @@ static const ScpiStdMsg SCPI_STD[] = {
     {-440, "Query UNTERMINATED after indefinite response"},
 };
 
-const char *protocore_scpi_std_error(int16_t number)
+const char *protocore_scpi_std_error(embed_i16 number)
 {
     for (embed_word i = 0; i < sizeof(SCPI_STD) / sizeof(SCPI_STD[0]); i++)
     {
@@ -418,7 +418,7 @@ void protocore_scpi_status_init(ScpiStatus *s)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = sizeof(*s));
 }
 
-void protocore_scpi_event(ScpiStatus *s, uint8_t esr_bits)
+void protocore_scpi_event(ScpiStatus *s, embed_u8 esr_bits)
 {
     if (s)
     {
@@ -433,7 +433,7 @@ void protocore_scpi_event(ScpiStatus *s, uint8_t esr_bits)
 // ```
 //
 // A positive number belongs to the device, and it is DDE. The caller takes 0, the number of no error, before this.
-static uint8_t esr_bit_for(int16_t number)
+static embed_u8 esr_bit_for(embed_i16 number)
 {
     if (number > 0)
     {
@@ -474,7 +474,7 @@ static uint8_t esr_bit_for(int16_t number)
     return 0;
 }
 
-void protocore_scpi_push_error(ScpiStatus *s, int16_t number, const char *msg)
+void protocore_scpi_push_error(ScpiStatus *s, embed_i16 number, const char *msg)
 {
     if (!s || number == 0)
     {
@@ -488,13 +488,13 @@ void protocore_scpi_push_error(ScpiStatus *s, int16_t number, const char *msg)
     if (s->count >= PROTOCORE_SCPI_ERR_QUEUE)
     {
         // Overflow: the most recent entry becomes -350 "Queue overflow" (SCPI rule); latch DDE.
-        uint8_t tail = (uint8_t)((s->head + s->count - 1) % PROTOCORE_SCPI_ERR_QUEUE);
+        embed_u8 tail = (embed_u8)((s->head + s->count - 1) % PROTOCORE_SCPI_ERR_QUEUE);
         s->queue[tail].number = -350;
         s->queue[tail].msg = protocore_scpi_std_error(-350);
         s->esr |= SCPI_ESR_DDE;
         return;
     }
-    uint8_t slot = (uint8_t)((s->head + s->count) % PROTOCORE_SCPI_ERR_QUEUE);
+    embed_u8 slot = (embed_u8)((s->head + s->count) % PROTOCORE_SCPI_ERR_QUEUE);
     s->queue[slot].number = number;
     s->queue[slot].msg = msg;
     s->count++;
@@ -513,18 +513,18 @@ embed_bool protocore_scpi_pop_error(ScpiStatus *s, ScpiError *out)
         return EMBED_FALSE;
     }
     *out = s->queue[s->head];
-    s->head = (uint8_t)((s->head + 1) % PROTOCORE_SCPI_ERR_QUEUE);
+    s->head = (embed_u8)((s->head + 1) % PROTOCORE_SCPI_ERR_QUEUE);
     s->count--;
     return EMBED_TRUE;
 }
 
-uint8_t protocore_scpi_stb(const ScpiStatus *s)
+embed_u8 protocore_scpi_stb(const ScpiStatus *s)
 {
     if (!s)
     {
         return 0;
     }
-    uint8_t stb = (uint8_t)(s->summary & (SCPI_STB_QSB | SCPI_STB_MAV | SCPI_STB_OSB));
+    embed_u8 stb = (embed_u8)(s->summary & (SCPI_STB_QSB | SCPI_STB_MAV | SCPI_STB_OSB));
     if (s->count)
     {
         stb |= SCPI_STB_EAV;
@@ -534,7 +534,7 @@ uint8_t protocore_scpi_stb(const ScpiStatus *s)
         stb |= SCPI_STB_ESB;
     }
     // MSS = OR of (STB & SRE) over every bit except bit 6 (it cannot summarize itself).
-    if (stb & s->sre & (uint8_t)~SCPI_STB_MSS)
+    if (stb & s->sre & (embed_u8)~SCPI_STB_MSS)
     {
         stb |= SCPI_STB_MSS;
     }
@@ -559,13 +559,13 @@ void protocore_scpi_cls(ScpiStatus *s)
 
 // Parse a decimal numeric suffix; empty defaults to 1 (SCPI numeric-suffix rule). -1 on a non-digit, and on a suffix
 // past SCPI_SUFFIX_MAX.
-static int32_t suffix_val(const char *s, embed_word len)
+static embed_i32 suffix_val(const char *s, embed_word len)
 {
     if (len == 0)
     {
         return 1;
     }
-    int32_t v = 0;
+    embed_i32 v = 0;
     for (embed_word i = 0; i < len; i++)
     {
         if (!is_digit(s[i]))
@@ -600,7 +600,7 @@ static embed_bool match_node(const char *i, embed_word ilen, const char *p, embe
         return EMBED_FALSE;
     }
     // The numeric suffix is the rest of each node, and an omitted one is 1.
-    const int32_t iv = suffix_val(i + ialpha, ilen - ialpha);
+    const embed_i32 iv = suffix_val(i + ialpha, ilen - ialpha);
     return iv >= 0 && iv == suffix_val(p + palpha, plen - palpha);
 }
 

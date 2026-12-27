@@ -21,17 +21,17 @@
 #include "shared/crc/crc.h" // PROTOCORE_CRC16_X25
 
 // The octets of one frame without its stuffing: the payload and the two octets of the FCS.
-#define THREAD_UNSTUFFED_CAP ((uint16_t)(PROTOCORE_THREAD_MAX_DATA + 2u))
+#define THREAD_UNSTUFFED_CAP ((embed_u16)(PROTOCORE_THREAD_MAX_DATA + 2u))
 EMBED_STATIC_ASSERT(THREAD_UNSTUFFED_CAP + PROTOCORE_CELL_COST <= PROTOCORE_PLAIN_WORK_THREAD,
                     "PROTOCORE_PLAIN_WORK_THREAD must cover one frame");
 
-static embed_bool is_reserved(uint8_t b)
+static embed_bool is_reserved(embed_u8 b)
 {
     return b == 0x7E || b == 0x7D || b == 0x11 || b == 0x13;
 }
 
 // Append a byte with HDLC stuffing; return false if it would overflow cap.
-static embed_bool put_stuffed(uint8_t *out, uint16_t *p, uint16_t cap, uint8_t b)
+static embed_bool put_stuffed(embed_u8 *out, embed_u16 *p, embed_u16 cap, embed_u8 b)
 {
     if (is_reserved(b))
     {
@@ -40,8 +40,8 @@ static embed_bool put_stuffed(uint8_t *out, uint16_t *p, uint16_t cap, uint8_t b
             return EMBED_FALSE;
         }
         out[*p] = HDLC_ESCAPE;
-        out[*p + 1] = (uint8_t)(b ^ 0x20);
-        *p = (uint16_t)(*p + 2u);
+        out[*p + 1] = (embed_u8)(b ^ 0x20);
+        *p = (embed_u16)(*p + 2u);
     }
     else
     {
@@ -50,25 +50,25 @@ static embed_bool put_stuffed(uint8_t *out, uint16_t *p, uint16_t cap, uint8_t b
             return EMBED_FALSE;
         }
         out[*p] = b;
-        *p = (uint16_t)(*p + 1u);
+        *p = (embed_u16)(*p + 1u);
     }
     return EMBED_TRUE;
 }
 
 // The octets that one read of a packed integer can see: the remainder, and at most 255.
-static uint8_t uint_window(uint32_t left)
+static embed_u8 uint_window(embed_u32 left)
 {
     if (left > 255u)
     {
         return 255u;
     }
-    return (uint8_t)left;
+    return (embed_u8)left;
 }
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-uint8_t protocore_thread_spinel_pack_uint(const uint8_t *work, uint32_t value, uint8_t *out, uint8_t cap)
+embed_u8 protocore_thread_spinel_pack_uint(const embed_u8 *work, embed_u32 value, embed_u8 *out, embed_u8 cap)
 {
     (void)work;
 
@@ -77,14 +77,14 @@ uint8_t protocore_thread_spinel_pack_uint(const uint8_t *work, uint32_t value, u
         return 0;
     }
     // Each group of 7 bits is a step of the encode.
-    uint8_t n = 0;
+    embed_u8 n = 0;
     do
     {
         if (n >= cap)
         {
             return 0;
         }
-        uint8_t byte = (uint8_t)(value & 0x7F);
+        embed_u8 byte = (embed_u8)(value & 0x7F);
         value >>= 7;
         if (value)
         {
@@ -96,7 +96,7 @@ uint8_t protocore_thread_spinel_pack_uint(const uint8_t *work, uint32_t value, u
     return n;
 }
 
-int protocore_thread_spinel_unpack_uint(const uint8_t *work, const uint8_t *raw, uint8_t len, uint32_t *value)
+int protocore_thread_spinel_unpack_uint(const embed_u8 *work, const embed_u8 *raw, embed_u8 len, embed_u32 *value)
 {
     (void)work;
 
@@ -105,12 +105,12 @@ int protocore_thread_spinel_unpack_uint(const uint8_t *work, const uint8_t *raw,
         return 0;
     }
     // Each octet is a step of the decode: 7 bits of the value and a flag for the next octet.
-    uint32_t v = 0;
-    uint8_t shift = 0;
-    for (uint8_t n = 0; n < len; n++)
+    embed_u32 v = 0;
+    embed_u8 shift = 0;
+    for (embed_u8 n = 0; n < len; n++)
     {
-        uint8_t b = raw[n];
-        v |= (uint32_t)(b & 0x7F) << shift;
+        embed_u8 b = raw[n];
+        v |= (embed_u32)(b & 0x7F) << shift;
         if (!(b & 0x80))
         {
             if (value)
@@ -128,29 +128,30 @@ int protocore_thread_spinel_unpack_uint(const uint8_t *work, const uint8_t *raw,
     return 0; // truncated - need more bytes
 }
 
-uint16_t protocore_thread_spinel_command_build(const uint8_t *work, uint8_t header, uint32_t cmd, uint32_t prop,
-                                               const uint8_t *value, uint16_t value_len, uint8_t *out, uint16_t cap)
+embed_u16 protocore_thread_spinel_command_build(const embed_u8 *work, embed_u8 header, embed_u32 cmd, embed_u32 prop,
+                                                const embed_u8 *value, embed_u16 value_len, embed_u8 *out,
+                                                embed_u16 cap)
 {
-    if (!out || cap < 1 || (value == NULL && value_len > 0))
+    if (!out || cap < 1 || (value == EMBED_NULL && value_len > 0))
     {
         return 0;
     }
     out[0] = header;
-    uint16_t p = 1u;
+    embed_u16 p = 1u;
     // Each packed integer fits in the free room. Thus p stays at or below cap.
-    uint8_t n = Thread.spinel_pack_uint(work, cmd, out + p, uint_window((uint32_t)cap - p));
+    embed_u8 n = Thread.spinel_pack_uint(work, cmd, out + p, uint_window((embed_u32)cap - p));
     if (n == 0)
     {
         return 0;
     }
     p += n;
-    n = Thread.spinel_pack_uint(work, prop, out + p, uint_window((uint32_t)cap - p));
+    n = Thread.spinel_pack_uint(work, prop, out + p, uint_window((embed_u32)cap - p));
     if (n == 0)
     {
         return 0;
     }
     p += n;
-    if ((uint32_t)p + value_len > cap)
+    if ((embed_u32)p + value_len > cap)
     {
         return 0;
     }
@@ -158,32 +159,33 @@ uint16_t protocore_thread_spinel_command_build(const uint8_t *work, uint8_t head
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + p, .src = value, .bytes = value_len);
     }
-    return (uint16_t)(p + value_len);
+    return (embed_u16)(p + value_len);
 }
 
-int protocore_thread_spinel_command_parse(const uint8_t *work, const uint8_t *payload, uint16_t len, uint8_t *header,
-                                          uint32_t *cmd, uint32_t *prop, const uint8_t **value, uint16_t *value_len)
+int protocore_thread_spinel_command_parse(const embed_u8 *work, const embed_u8 *payload, embed_u16 len,
+                                          embed_u8 *header, embed_u32 *cmd, embed_u32 *prop, const embed_u8 **value,
+                                          embed_u16 *value_len)
 {
     if (!payload || len < 1)
     {
         return -1;
     }
-    const uint8_t h = payload[0];
-    uint16_t p = 1u;
-    uint32_t c = 0;
-    uint32_t pr = 0;
-    int n = Thread.spinel_unpack_uint(work, payload + p, uint_window((uint32_t)len - p), &c);
+    const embed_u8 h = payload[0];
+    embed_u16 p = 1u;
+    embed_u32 c = 0;
+    embed_u32 pr = 0;
+    int n = Thread.spinel_unpack_uint(work, payload + p, uint_window((embed_u32)len - p), &c);
     if (n <= 0)
     {
         return -1;
     }
-    p += (uint16_t)n;
-    n = Thread.spinel_unpack_uint(work, payload + p, uint_window((uint32_t)len - p), &pr);
+    p += (embed_u16)n;
+    n = Thread.spinel_unpack_uint(work, payload + p, uint_window((embed_u32)len - p), &pr);
     if (n <= 0)
     {
         return -1;
     }
-    p += (uint16_t)n;
+    p += (embed_u16)n;
     if (header)
     {
         *header = h;
@@ -202,7 +204,7 @@ int protocore_thread_spinel_command_parse(const uint8_t *work, const uint8_t *pa
     }
     if (value_len)
     {
-        *value_len = (uint16_t)(len - p);
+        *value_len = (embed_u16)(len - p);
     }
     return (int)p;
 }
@@ -211,7 +213,7 @@ int protocore_thread_spinel_command_parse(const uint8_t *work, const uint8_t *pa
 //
 // Each reader and each writer latches its error. A read or a write after an error does nothing.
 
-void protocore_thread_spinel_reader_init(const uint8_t *work, SpinelReader *r, const uint8_t *value, uint16_t len)
+void protocore_thread_spinel_reader_init(const embed_u8 *work, SpinelReader *r, const embed_u8 *value, embed_u16 len)
 {
     (void)work;
 
@@ -226,30 +228,30 @@ void protocore_thread_spinel_reader_init(const uint8_t *work, SpinelReader *r, c
         r->len = len;
     }
     r->off = 0;
-    r->err = (value == NULL && len > 0);
+    r->err = (value == EMBED_NULL && len > 0);
 }
 
-// Reserve n bytes at the cursor. Give the read pointer, or give NULL and latch err when the value is short.
-static const uint8_t *take(SpinelReader *r, uint16_t n)
+// Reserve n bytes at the cursor. Give the read pointer, or give EMBED_NULL and latch err when the value is short.
+static const embed_u8 *take(SpinelReader *r, embed_u16 n)
 {
-    if (!r || r->err || (uint32_t)r->off + n > r->len)
+    if (!r || r->err || (embed_u32)r->off + n > r->len)
     {
         if (r)
         {
             r->err = EMBED_TRUE;
         }
-        return NULL;
+        return EMBED_NULL;
     }
-    const uint8_t *at = r->buf + r->off;
-    r->off = (uint16_t)(r->off + n);
+    const embed_u8 *at = r->buf + r->off;
+    r->off = (embed_u16)(r->off + n);
     return at;
 }
 
-embed_bool protocore_thread_spinel_get_bool(const uint8_t *work, SpinelReader *r, embed_bool *out)
+embed_bool protocore_thread_spinel_get_bool(const embed_u8 *work, SpinelReader *r, embed_bool *out)
 {
     (void)work;
 
-    const uint8_t *b = take(r, 1);
+    const embed_u8 *b = take(r, 1);
     if (!b)
     {
         return EMBED_FALSE;
@@ -261,11 +263,11 @@ embed_bool protocore_thread_spinel_get_bool(const uint8_t *work, SpinelReader *r
     return EMBED_TRUE;
 }
 
-embed_bool protocore_thread_spinel_get_u8(const uint8_t *work, SpinelReader *r, uint8_t *out)
+embed_bool protocore_thread_spinel_get_u8(const embed_u8 *work, SpinelReader *r, embed_u8 *out)
 {
     (void)work;
 
-    const uint8_t *b = take(r, 1);
+    const embed_u8 *b = take(r, 1);
     if (!b)
     {
         return EMBED_FALSE;
@@ -277,96 +279,96 @@ embed_bool protocore_thread_spinel_get_u8(const uint8_t *work, SpinelReader *r, 
     return EMBED_TRUE;
 }
 
-embed_bool protocore_thread_spinel_get_i8(const uint8_t *work, SpinelReader *r, int8_t *out)
+embed_bool protocore_thread_spinel_get_i8(const embed_u8 *work, SpinelReader *r, embed_i8 *out)
 {
     (void)work;
 
-    const uint8_t *b = take(r, 1);
+    const embed_u8 *b = take(r, 1);
     if (!b)
     {
         return EMBED_FALSE;
     }
     if (out)
     {
-        *out = (int8_t)b[0];
+        *out = (embed_i8)b[0];
     }
     return EMBED_TRUE;
 }
 
-embed_bool protocore_thread_spinel_get_u16(const uint8_t *work, SpinelReader *r, uint16_t *out)
+embed_bool protocore_thread_spinel_get_u16(const embed_u8 *work, SpinelReader *r, embed_u16 *out)
 {
     (void)work;
 
-    const uint8_t *b = take(r, 2);
+    const embed_u8 *b = take(r, 2);
     if (!b)
     {
         return EMBED_FALSE;
     }
     if (out)
     {
-        *out = (uint16_t)(b[0] | (b[1] << 8));
+        *out = (embed_u16)(b[0] | (b[1] << 8));
     }
     return EMBED_TRUE;
 }
 
-embed_bool protocore_thread_spinel_get_i16(const uint8_t *work, SpinelReader *r, int16_t *out)
+embed_bool protocore_thread_spinel_get_i16(const embed_u8 *work, SpinelReader *r, embed_i16 *out)
 {
-    uint16_t v = 0;
+    embed_u16 v = 0;
     if (!Thread.spinel_get_u16(work, r, &v))
     {
         return EMBED_FALSE;
     }
     if (out)
     {
-        *out = (int16_t)v;
+        *out = (embed_i16)v;
     }
     return EMBED_TRUE;
 }
 
-embed_bool protocore_thread_spinel_get_u32(const uint8_t *work, SpinelReader *r, uint32_t *out)
+embed_bool protocore_thread_spinel_get_u32(const embed_u8 *work, SpinelReader *r, embed_u32 *out)
 {
     (void)work;
 
-    const uint8_t *b = take(r, 4);
+    const embed_u8 *b = take(r, 4);
     if (!b)
     {
         return EMBED_FALSE;
     }
     if (out)
     {
-        *out = (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
+        *out = (embed_u32)b[0] | ((embed_u32)b[1] << 8) | ((embed_u32)b[2] << 16) | ((embed_u32)b[3] << 24);
     }
     return EMBED_TRUE;
 }
 
-embed_bool protocore_thread_spinel_get_i32(const uint8_t *work, SpinelReader *r, int32_t *out)
+embed_bool protocore_thread_spinel_get_i32(const embed_u8 *work, SpinelReader *r, embed_i32 *out)
 {
-    uint32_t v = 0;
+    embed_u32 v = 0;
     if (!Thread.spinel_get_u32(work, r, &v))
     {
         return EMBED_FALSE;
     }
     if (out)
     {
-        *out = (int32_t)v;
+        *out = (embed_i32)v;
     }
     return EMBED_TRUE;
 }
 
-embed_bool protocore_thread_spinel_get_uint(const uint8_t *work, SpinelReader *r, uint32_t *out)
+embed_bool protocore_thread_spinel_get_uint(const embed_u8 *work, SpinelReader *r, embed_u32 *out)
 {
     if (!r || r->err)
     {
         return EMBED_FALSE;
     }
-    uint32_t v = 0;
-    const int n = Thread.spinel_unpack_uint(work, r->buf + r->off, uint_window((uint32_t)r->len - r->off), &v);
+    embed_u32 v = 0;
+    const int n = Thread.spinel_unpack_uint(work, r->buf + r->off, uint_window((embed_u32)r->len - r->off), &v);
     if (n <= 0)
     {
         r->err = EMBED_TRUE;
         return EMBED_FALSE;
     }
-    r->off = (uint16_t)(r->off + n);
+    r->off = (embed_u16)(r->off + n);
     if (out)
     {
         *out = v;
@@ -374,11 +376,11 @@ embed_bool protocore_thread_spinel_get_uint(const uint8_t *work, SpinelReader *r
     return EMBED_TRUE;
 }
 
-embed_bool protocore_thread_spinel_get_eui64(const uint8_t *work, SpinelReader *r, const uint8_t **out8)
+embed_bool protocore_thread_spinel_get_eui64(const embed_u8 *work, SpinelReader *r, const embed_u8 **out8)
 {
     (void)work;
 
-    const uint8_t *b = take(r, 8);
+    const embed_u8 *b = take(r, 8);
     if (!b)
     {
         return EMBED_FALSE;
@@ -390,11 +392,11 @@ embed_bool protocore_thread_spinel_get_eui64(const uint8_t *work, SpinelReader *
     return EMBED_TRUE;
 }
 
-embed_bool protocore_thread_spinel_get_ipv6(const uint8_t *work, SpinelReader *r, const uint8_t **out16)
+embed_bool protocore_thread_spinel_get_ipv6(const embed_u8 *work, SpinelReader *r, const embed_u8 **out16)
 {
     (void)work;
 
-    const uint8_t *b = take(r, 16);
+    const embed_u8 *b = take(r, 16);
     if (!b)
     {
         return EMBED_FALSE;
@@ -407,7 +409,7 @@ embed_bool protocore_thread_spinel_get_ipv6(const uint8_t *work, SpinelReader *r
 }
 
 // A UTF-8 value ends at its NUL. A value with no NUL before its end is a read past the end.
-embed_bool protocore_thread_spinel_get_utf8(const uint8_t *work, SpinelReader *r, const char **out, uint16_t *out_len)
+embed_bool protocore_thread_spinel_get_utf8(const embed_u8 *work, SpinelReader *r, const char **out, embed_u16 *out_len)
 {
     (void)work;
 
@@ -415,32 +417,32 @@ embed_bool protocore_thread_spinel_get_utf8(const uint8_t *work, SpinelReader *r
     {
         return EMBED_FALSE;
     }
-    const uint8_t *nul = NULL;
+    const embed_u8 *nul = EMBED_NULL;
     if (r->off < r->len)
     {
-        nul = (const uint8_t *)EMBED_CALL(memor.chr, MemoriaCfg, .src = r->buf + r->off,
-                                          .bytes = (embed_word)(r->len - r->off), .val = 0u);
+        nul = (const embed_u8 *)EMBED_CALL(memor.chr, MemoriaCfg, .src = r->buf + r->off,
+                                           .bytes = (embed_word)(r->len - r->off), .val = 0u);
     }
     if (!nul)
     {
         r->err = EMBED_TRUE;
         return EMBED_FALSE;
     }
-    const uint16_t end = (uint16_t)(nul - r->buf);
+    const embed_u16 end = (embed_u16)(nul - r->buf);
     if (out)
     {
         *out = (const char *)(r->buf + r->off);
     }
     if (out_len)
     {
-        *out_len = (uint16_t)(end - r->off);
+        *out_len = (embed_u16)(end - r->off);
     }
-    r->off = (uint16_t)(end + 1u); // consume the string and its NUL
+    r->off = (embed_u16)(end + 1u); // consume the string and its NUL
     return EMBED_TRUE;
 }
 
-embed_bool protocore_thread_spinel_get_data(const uint8_t *work, SpinelReader *r, const uint8_t **out,
-                                            uint16_t *out_len)
+embed_bool protocore_thread_spinel_get_data(const embed_u8 *work, SpinelReader *r, const embed_u8 **out,
+                                            embed_u16 *out_len)
 {
     (void)work;
 
@@ -454,21 +456,21 @@ embed_bool protocore_thread_spinel_get_data(const uint8_t *work, SpinelReader *r
     }
     if (out_len)
     {
-        *out_len = (uint16_t)(r->len - r->off);
+        *out_len = (embed_u16)(r->len - r->off);
     }
     r->off = r->len;
     return EMBED_TRUE;
 }
 
-embed_bool protocore_thread_spinel_get_data_wlen(const uint8_t *work, SpinelReader *r, const uint8_t **out,
-                                                 uint16_t *out_len)
+embed_bool protocore_thread_spinel_get_data_wlen(const embed_u8 *work, SpinelReader *r, const embed_u8 **out,
+                                                 embed_u16 *out_len)
 {
-    uint16_t n = 0;
+    embed_u16 n = 0;
     if (!Thread.spinel_get_u16(work, r, &n))
     {
         return EMBED_FALSE;
     }
-    const uint8_t *b = take(r, n);
+    const embed_u8 *b = take(r, n);
     if (!b)
     {
         return EMBED_FALSE;
@@ -484,14 +486,14 @@ embed_bool protocore_thread_spinel_get_data_wlen(const uint8_t *work, SpinelRead
     return EMBED_TRUE;
 }
 
-embed_bool protocore_thread_spinel_reader_ok(const uint8_t *work, const SpinelReader *r)
+embed_bool protocore_thread_spinel_reader_ok(const embed_u8 *work, const SpinelReader *r)
 {
     (void)work;
 
     return r && !r->err;
 }
 
-void protocore_thread_spinel_writer_init(const uint8_t *work, SpinelWriter *w, uint8_t *out, uint16_t cap)
+void protocore_thread_spinel_writer_init(const embed_u8 *work, SpinelWriter *w, embed_u8 *out, embed_u16 cap)
 {
     (void)work;
 
@@ -506,22 +508,22 @@ void protocore_thread_spinel_writer_init(const uint8_t *work, SpinelWriter *w, u
         w->cap = cap;
     }
     w->off = 0;
-    w->err = (out == NULL && cap > 0);
+    w->err = (out == EMBED_NULL && cap > 0);
 }
 
-// Reserve n bytes for a write. Give the write pointer, or give NULL and latch err when no room remains.
-static uint8_t *room(SpinelWriter *w, uint16_t n)
+// Reserve n bytes for a write. Give the write pointer, or give EMBED_NULL and latch err when no room remains.
+static embed_u8 *room(SpinelWriter *w, embed_u16 n)
 {
-    if (!w || w->err || (uint32_t)w->off + n > w->cap)
+    if (!w || w->err || (embed_u32)w->off + n > w->cap)
     {
         if (w)
         {
             w->err = EMBED_TRUE;
         }
-        return NULL;
+        return EMBED_NULL;
     }
-    uint8_t *at = w->buf + w->off;
-    w->off = (uint16_t)(w->off + n);
+    embed_u8 *at = w->buf + w->off;
+    w->off = (embed_u16)(w->off + n);
     return at;
 }
 
@@ -535,14 +537,14 @@ static embed_bool writer_refuse(SpinelWriter *w)
     return EMBED_FALSE;
 }
 
-// Write the @p n octets at @p src at the cursor of @p w. A NULL @p src with octets to write is a refusal.
-static embed_bool put_octets(SpinelWriter *w, const uint8_t *src, uint16_t n)
+// Write the @p n octets at @p src at the cursor of @p w. A EMBED_NULL @p src with octets to write is a refusal.
+static embed_bool put_octets(SpinelWriter *w, const embed_u8 *src, embed_u16 n)
 {
-    if (src == NULL && n > 0u)
+    if (src == EMBED_NULL && n > 0u)
     {
         return writer_refuse(w);
     }
-    uint8_t *const b = room(w, n);
+    embed_u8 *const b = room(w, n);
     if (!b)
     {
         return EMBED_FALSE;
@@ -554,24 +556,24 @@ static embed_bool put_octets(SpinelWriter *w, const uint8_t *src, uint16_t n)
     return EMBED_TRUE;
 }
 
-embed_bool protocore_thread_spinel_put_bool(const uint8_t *work, SpinelWriter *w, embed_bool v)
+embed_bool protocore_thread_spinel_put_bool(const embed_u8 *work, SpinelWriter *w, embed_bool v)
 {
     (void)work;
 
-    uint8_t *b = room(w, 1);
+    embed_u8 *b = room(w, 1);
     if (!b)
     {
         return EMBED_FALSE;
     }
-    b[0] = (uint8_t)(v != EMBED_FALSE);
+    b[0] = (embed_u8)(v != EMBED_FALSE);
     return EMBED_TRUE;
 }
 
-embed_bool protocore_thread_spinel_put_u8(const uint8_t *work, SpinelWriter *w, uint8_t v)
+embed_bool protocore_thread_spinel_put_u8(const embed_u8 *work, SpinelWriter *w, embed_u8 v)
 {
     (void)work;
 
-    uint8_t *b = room(w, 1);
+    embed_u8 *b = room(w, 1);
     if (!b)
     {
         return EMBED_FALSE;
@@ -580,68 +582,68 @@ embed_bool protocore_thread_spinel_put_u8(const uint8_t *work, SpinelWriter *w, 
     return EMBED_TRUE;
 }
 
-void protocore_thread_spinel_put_i8(const uint8_t *work, SpinelWriter *w, int8_t v)
+void protocore_thread_spinel_put_i8(const embed_u8 *work, SpinelWriter *w, embed_i8 v)
 {
-    Thread.spinel_put_u8(work, w, (uint8_t)v);
+    Thread.spinel_put_u8(work, w, (embed_u8)v);
 }
 
-embed_bool protocore_thread_spinel_put_u16(const uint8_t *work, SpinelWriter *w, uint16_t v)
+embed_bool protocore_thread_spinel_put_u16(const embed_u8 *work, SpinelWriter *w, embed_u16 v)
 {
     (void)work;
 
-    uint8_t *b = room(w, 2);
+    embed_u8 *b = room(w, 2);
     if (!b)
     {
         return EMBED_FALSE;
     }
-    b[0] = (uint8_t)(v & 0xFF);
-    b[1] = (uint8_t)(v >> 8);
+    b[0] = (embed_u8)(v & 0xFF);
+    b[1] = (embed_u8)(v >> 8);
     return EMBED_TRUE;
 }
 
-void protocore_thread_spinel_put_i16(const uint8_t *work, SpinelWriter *w, int16_t v)
+void protocore_thread_spinel_put_i16(const embed_u8 *work, SpinelWriter *w, embed_i16 v)
 {
-    Thread.spinel_put_u16(work, w, (uint16_t)v);
+    Thread.spinel_put_u16(work, w, (embed_u16)v);
 }
 
-embed_bool protocore_thread_spinel_put_u32(const uint8_t *work, SpinelWriter *w, uint32_t v)
+embed_bool protocore_thread_spinel_put_u32(const embed_u8 *work, SpinelWriter *w, embed_u32 v)
 {
     (void)work;
 
-    uint8_t *b = room(w, 4);
+    embed_u8 *b = room(w, 4);
     if (!b)
     {
         return EMBED_FALSE;
     }
-    b[0] = (uint8_t)(v & 0xFF);
-    b[1] = (uint8_t)((v >> 8) & 0xFF);
-    b[2] = (uint8_t)((v >> 16) & 0xFF);
-    b[3] = (uint8_t)((v >> 24) & 0xFF);
+    b[0] = (embed_u8)(v & 0xFF);
+    b[1] = (embed_u8)((v >> 8) & 0xFF);
+    b[2] = (embed_u8)((v >> 16) & 0xFF);
+    b[3] = (embed_u8)((v >> 24) & 0xFF);
     return EMBED_TRUE;
 }
 
-void protocore_thread_spinel_put_i32(const uint8_t *work, SpinelWriter *w, int32_t v)
+void protocore_thread_spinel_put_i32(const embed_u8 *work, SpinelWriter *w, embed_i32 v)
 {
-    Thread.spinel_put_u32(work, w, (uint32_t)v);
+    Thread.spinel_put_u32(work, w, (embed_u32)v);
 }
 
 // The packed integer goes straight to the cursor, into the free room. No room is a refusal.
-embed_bool protocore_thread_spinel_put_uint(const uint8_t *work, SpinelWriter *w, uint32_t v)
+embed_bool protocore_thread_spinel_put_uint(const embed_u8 *work, SpinelWriter *w, embed_u32 v)
 {
     if (!w || w->err)
     {
         return EMBED_FALSE;
     }
-    const uint8_t n = Thread.spinel_pack_uint(work, v, w->buf + w->off, uint_window((uint32_t)w->cap - w->off));
+    const embed_u8 n = Thread.spinel_pack_uint(work, v, w->buf + w->off, uint_window((embed_u32)w->cap - w->off));
     if (n == 0)
     {
         return writer_refuse(w);
     }
-    w->off = (uint16_t)(w->off + n);
+    w->off = (embed_u16)(w->off + n);
     return EMBED_TRUE;
 }
 
-embed_bool protocore_thread_spinel_put_eui64(const uint8_t *work, SpinelWriter *w, const uint8_t *v8)
+embed_bool protocore_thread_spinel_put_eui64(const embed_u8 *work, SpinelWriter *w, const embed_u8 *v8)
 {
     (void)work;
 
@@ -652,7 +654,7 @@ embed_bool protocore_thread_spinel_put_eui64(const uint8_t *work, SpinelWriter *
     return put_octets(w, v8, 8u);
 }
 
-embed_bool protocore_thread_spinel_put_ipv6(const uint8_t *work, SpinelWriter *w, const uint8_t *v16)
+embed_bool protocore_thread_spinel_put_ipv6(const embed_u8 *work, SpinelWriter *w, const embed_u8 *v16)
 {
     (void)work;
 
@@ -664,7 +666,7 @@ embed_bool protocore_thread_spinel_put_ipv6(const uint8_t *work, SpinelWriter *w
 }
 
 // A UTF-8 value goes out with its NUL. A text of 0xFFFF octets or more does not fit a value, and is a refusal.
-embed_bool protocore_thread_spinel_put_utf8(const uint8_t *work, SpinelWriter *w, const char *s)
+embed_bool protocore_thread_spinel_put_utf8(const embed_u8 *work, SpinelWriter *w, const char *s)
 {
     (void)work;
 
@@ -677,17 +679,17 @@ embed_bool protocore_thread_spinel_put_utf8(const uint8_t *work, SpinelWriter *w
     {
         return writer_refuse(w);
     }
-    return put_octets(w, (const uint8_t *)s, (uint16_t)(n + 1u));
+    return put_octets(w, (const embed_u8 *)s, (embed_u16)(n + 1u));
 }
 
-embed_bool protocore_thread_spinel_put_data(const uint8_t *work, SpinelWriter *w, const uint8_t *d, uint16_t n)
+embed_bool protocore_thread_spinel_put_data(const embed_u8 *work, SpinelWriter *w, const embed_u8 *d, embed_u16 n)
 {
     (void)work;
 
     return put_octets(w, d, n);
 }
 
-embed_bool protocore_thread_spinel_put_data_wlen(const uint8_t *work, SpinelWriter *w, const uint8_t *d, uint16_t n)
+embed_bool protocore_thread_spinel_put_data_wlen(const embed_u8 *work, SpinelWriter *w, const embed_u8 *d, embed_u16 n)
 {
     if (!Thread.spinel_put_u16(work, w, n))
     {
@@ -696,7 +698,7 @@ embed_bool protocore_thread_spinel_put_data_wlen(const uint8_t *work, SpinelWrit
     return Thread.spinel_put_data(work, w, d, n);
 }
 
-uint16_t protocore_thread_spinel_writer_len(const uint8_t *work, const SpinelWriter *w)
+embed_u16 protocore_thread_spinel_writer_len(const embed_u8 *work, const SpinelWriter *w)
 {
     (void)work;
 
@@ -769,7 +771,7 @@ static const char *const k_status[] = {
 EMBED_STATIC_ASSERT(sizeof(k_status) / sizeof(k_status[0]) == SPINEL_STATUS_EMPTY + 1,
                     "k_status must name each LAST_STATUS code from SPINEL_STATUS_OK to SPINEL_STATUS_EMPTY");
 
-const SpinelPropInfo *protocore_thread_spinel_prop_lookup(const uint8_t *work, uint32_t id)
+const SpinelPropInfo *protocore_thread_spinel_prop_lookup(const embed_u8 *work, embed_u32 id)
 {
     (void)work;
 
@@ -791,10 +793,10 @@ const SpinelPropInfo *protocore_thread_spinel_prop_lookup(const uint8_t *work, u
     {
         return &k_props[lo];
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-const char *protocore_thread_spinel_prop_name(const uint8_t *work, uint32_t id)
+const char *protocore_thread_spinel_prop_name(const embed_u8 *work, embed_u32 id)
 {
     const SpinelPropInfo *const e = Thread.spinel_prop_lookup(work, id);
     if (!e)
@@ -804,7 +806,7 @@ const char *protocore_thread_spinel_prop_name(const uint8_t *work, uint32_t id)
     return e->name;
 }
 
-const char *protocore_thread_spinel_status_name(const uint8_t *work, uint32_t status)
+const char *protocore_thread_spinel_status_name(const embed_u8 *work, embed_u32 status)
 {
     (void)work;
 
@@ -819,35 +821,35 @@ const char *protocore_thread_spinel_status_name(const uint8_t *work, uint32_t st
     return "UNKNOWN";
 }
 
-uint16_t protocore_thread_spinel_fcs(const uint8_t *work, const uint8_t *buf, uint16_t len)
+embed_u16 protocore_thread_spinel_fcs(const embed_u8 *work, const embed_u8 *buf, embed_u16 len)
 {
     // The HDLC-lite FCS is CRC-16/X-25 (reflected poly 0x8408, init 0xFFFF, xorout 0xFFFF).
     CrcV.args.params = &PROTOCORE_CRC16_X25;
     CrcV.args.data = buf;
     CrcV.args.len = len;
     Crc.compute(work);
-    return (uint16_t)CrcV.value;
+    return (embed_u16)CrcV.value;
 }
 
 // Each payload octet is a step of the encode: it goes out as it is, or as an escape.
-uint16_t protocore_thread_spinel_frame_encode(const uint8_t *work, const uint8_t *payload, uint16_t len, uint8_t *out,
-                                              uint16_t cap)
+embed_u16 protocore_thread_spinel_frame_encode(const embed_u8 *work, const embed_u8 *payload, embed_u16 len,
+                                               embed_u8 *out, embed_u16 cap)
 {
-    if (!out || len > PROTOCORE_THREAD_MAX_DATA || (payload == NULL && len > 0))
+    if (!out || len > PROTOCORE_THREAD_MAX_DATA || (payload == EMBED_NULL && len > 0))
     {
         return 0;
     }
-    const uint16_t fcs = Thread.spinel_fcs(work, payload, len);
-    uint16_t p = 0;
-    for (uint16_t i = 0; i < len; i++)
+    const embed_u16 fcs = Thread.spinel_fcs(work, payload, len);
+    embed_u16 p = 0;
+    for (embed_u16 i = 0; i < len; i++)
     {
         if (!put_stuffed(out, &p, cap, payload[i]))
         {
             return 0;
         }
     }
-    if (!put_stuffed(out, &p, cap, (uint8_t)(fcs & 0xFF)) || // FCS low byte first
-        !put_stuffed(out, &p, cap, (uint8_t)(fcs >> 8)))
+    if (!put_stuffed(out, &p, cap, (embed_u8)(fcs & 0xFF)) || // FCS low byte first
+        !put_stuffed(out, &p, cap, (embed_u8)(fcs >> 8)))
     {
         return 0;
     }
@@ -856,49 +858,49 @@ uint16_t protocore_thread_spinel_frame_encode(const uint8_t *work, const uint8_t
         return 0;
     }
     out[p] = HDLC_FLAG;
-    return (uint16_t)(p + 1u);
+    return (embed_u16)(p + 1u);
 }
 
 // Remove the stuffing of raw[0, flag) into @p un, check the FCS, and copy the payload out. Each step of the loop
 // copies the run up to the next escape, and then the octet of that escape. Give the count of payload octets, or -1.
-static int frame_unstuff(const uint8_t *work, const uint8_t *raw, uint16_t flag, uint8_t *un, uint8_t *payload,
-                         uint16_t pay_cap)
+static int frame_unstuff(const embed_u8 *work, const embed_u8 *raw, embed_u16 flag, embed_u8 *un, embed_u8 *payload,
+                         embed_u16 pay_cap)
 {
-    uint16_t n = 0;
-    uint16_t i = 0;
+    embed_u16 n = 0;
+    embed_u16 i = 0;
     while (i < flag)
     {
-        const uint8_t *const esc = (const uint8_t *)EMBED_CALL(memor.chr, MemoriaCfg, .src = raw + i,
-                                                               .bytes = (embed_word)(flag - i), .val = HDLC_ESCAPE);
-        uint16_t run = (uint16_t)(flag - i);
+        const embed_u8 *const esc = (const embed_u8 *)EMBED_CALL(memor.chr, MemoriaCfg, .src = raw + i,
+                                                                 .bytes = (embed_word)(flag - i), .val = HDLC_ESCAPE);
+        embed_u16 run = (embed_u16)(flag - i);
         if (esc)
         {
-            run = (uint16_t)(esc - (raw + i));
+            run = (embed_u16)(esc - (raw + i));
         }
-        if ((uint32_t)n + run > THREAD_UNSTUFFED_CAP)
+        if ((embed_u32)n + run > THREAD_UNSTUFFED_CAP)
         {
             return -1;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = un + n, .src = raw + i, .bytes = run);
-        n = (uint16_t)(n + run);
-        i = (uint16_t)(i + run);
+        n = (embed_u16)(n + run);
+        i = (embed_u16)(i + run);
         if (esc)
         {
             if (i + 1u >= flag || n >= THREAD_UNSTUFFED_CAP)
             {
                 return -1; // an escape at the end of the frame, or no room for its octet
             }
-            un[n] = (uint8_t)(raw[i + 1u] ^ 0x20);
+            un[n] = (embed_u8)(raw[i + 1u] ^ 0x20);
             n++;
-            i = (uint16_t)(i + 2u);
+            i = (embed_u16)(i + 2u);
         }
     }
     if (n < 2)
     {
         return -1; // need at least the FCS
     }
-    const uint16_t plen = (uint16_t)(n - 2);
-    if ((uint16_t)(un[plen] | (un[plen + 1] << 8)) != Thread.spinel_fcs(work, un, plen))
+    const embed_u16 plen = (embed_u16)(n - 2);
+    if ((embed_u16)(un[plen] | (un[plen + 1] << 8)) != Thread.spinel_fcs(work, un, plen))
     {
         return -1; // FCS mismatch (transmitted low byte first)
     }
@@ -912,22 +914,22 @@ static int frame_unstuff(const uint8_t *work, const uint8_t *raw, uint16_t flag,
 
 // The frame ends at the first flag. The octets without their stuffing go into a temporary cell, and the call gives
 // the cell back before it returns. A pool with no room drops the frame with -1, as a malformed frame does.
-int protocore_thread_spinel_frame_decode(const uint8_t *work, const uint8_t *raw, uint16_t len, uint8_t *payload,
-                                         uint16_t pay_cap, uint16_t *pay_len)
+int protocore_thread_spinel_frame_decode(const embed_u8 *work, const embed_u8 *raw, embed_u16 len, embed_u8 *payload,
+                                         embed_u16 pay_cap, embed_u16 *pay_len)
 {
     if (!raw)
     {
         return 0;
     }
-    const uint8_t *const flag_at =
-        (const uint8_t *)EMBED_CALL(memor.chr, MemoriaCfg, .src = raw, .bytes = len, .val = HDLC_FLAG);
+    const embed_u8 *const flag_at =
+        (const embed_u8 *)EMBED_CALL(memor.chr, MemoriaCfg, .src = raw, .bytes = len, .val = HDLC_FLAG);
     if (!flag_at)
     {
         return 0; // no complete frame yet
     }
-    const uint16_t flag = (uint16_t)(flag_at - raw);
-    uint8_t *const un =
-        (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(THREAD_UNSTUFFED_CAP, protocore_plain_owner());
+    const embed_u16 flag = (embed_u16)(flag_at - raw);
+    embed_u8 *const un =
+        (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(THREAD_UNSTUFFED_CAP, protocore_plain_owner());
     if (!un)
     {
         return -1;
@@ -940,7 +942,7 @@ int protocore_thread_spinel_frame_decode(const uint8_t *work, const uint8_t *raw
     }
     if (pay_len)
     {
-        *pay_len = (uint16_t)plen;
+        *pay_len = (embed_u16)plen;
     }
     return flag + 1;
 }

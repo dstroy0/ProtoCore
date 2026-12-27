@@ -19,7 +19,7 @@
 
 #include <unity.h>
 
-static uint8_t hex_work[16]; // the borrow an entry takes; Hex never reads it
+static embed_u8 hex_work[16]; // the borrow an entry takes; Hex never reads it
 
 void setUp(void)
 {
@@ -71,7 +71,7 @@ void test_digit_masks_to_four_bits(void)
 void test_val_of_character(void)
 {
     static const char OK[] = "0123456789abcdefABCDEF";
-    static const int8_t WANT[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 10, 11, 12, 13, 14, 15};
+    static const embed_i8 WANT[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 10, 11, 12, 13, 14, 15};
     for (embed_word i = 0; i < sizeof(OK) - 1; i++)
     {
         HexV.args.ch = OK[i];
@@ -95,29 +95,29 @@ void test_val_refuses_non_digits(void)
 // A byte run out and back is the identity - the property every caller relies on.
 void test_encode_decode_round_trip(void)
 {
-    static const uint8_t IN[8] = {0x00, 0x01, 0x7F, 0x80, 0xFE, 0xFF, 0xA5, 0x5A};
+    static const embed_u8 IN[8] = {0x00, 0x01, 0x7F, 0x80, 0xFE, 0xFF, 0xA5, 0x5A};
     char text[2 * sizeof(IN) + 1];
-    uint8_t back[sizeof(IN)];
+    embed_u8 back[sizeof(IN)];
 
     HexV.args.upper = EMBED_FALSE;
     HexV.io.in = IN;
-    HexV.io.n = (uint32_t)sizeof(IN);
+    HexV.io.n = (embed_u32)sizeof(IN);
     HexV.io.out = text;
     Hex.encode(hex_work);
     TEST_ASSERT_EQUAL_STRING("00017f80feffa55a", text);
 
     HexV.io.text = text;
-    HexV.io.n = (uint32_t)(2 * sizeof(IN));
+    HexV.io.n = (embed_u32)(2 * sizeof(IN));
     HexV.io.bytes = back;
-    HexV.io.cap = (uint32_t)sizeof(back);
+    HexV.io.cap = (embed_u32)sizeof(back);
     Hex.decode(hex_work);
-    TEST_ASSERT_EQUAL_INT32((int32_t)sizeof(IN), HexV.i32);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)sizeof(IN), HexV.i32);
     TEST_ASSERT_EQUAL_MEMORY(IN, back, sizeof(IN));
 }
 
 // Run @p call on the @p n characters at @p text with a room of @p cap characters. The result is the length or -1.
 static char uri_out[64];
-static int32_t uri_run(void (*call)(const uint8_t *), const char *text, uint32_t n, uint32_t cap)
+static embed_i32 uri_run(void (*call)(const embed_u8 *), const char *text, embed_u32 n, embed_u32 cap)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = uri_out, .val = 0x5A, .bytes = sizeof(uri_out));
     HexV.io.text = text;
@@ -137,19 +137,19 @@ void test_a_uri_path_reads_and_writes_its_escapes(void)
     for (unsigned k = 0u; k < sizeof(ROW) / sizeof(ROW[0]); k++)
     {
         // Explicit casts narrow the lengths of the texts above
-        const uint32_t plain =
-            (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ROW[k][0], .cap = MMGR_CARCER_MAX);
-        const uint32_t coded =
-            (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ROW[k][1], .cap = MMGR_CARCER_MAX);
-        TEST_ASSERT_EQUAL_INT32((int32_t)coded, uri_run(Hex.uri_encode, ROW[k][0], plain, sizeof(uri_out)));
+        const embed_u32 plain =
+            (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ROW[k][0], .cap = MMGR_CARCER_MAX);
+        const embed_u32 coded =
+            (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ROW[k][1], .cap = MMGR_CARCER_MAX);
+        TEST_ASSERT_EQUAL_INT32((embed_i32)coded, uri_run(Hex.uri_encode, ROW[k][0], plain, sizeof(uri_out)));
         TEST_ASSERT_EQUAL_STRING(ROW[k][1], uri_out);
-        TEST_ASSERT_EQUAL_INT32((int32_t)plain, uri_run(Hex.uri_decode, ROW[k][1], coded, sizeof(uri_out)));
+        TEST_ASSERT_EQUAL_INT32((embed_i32)plain, uri_run(Hex.uri_decode, ROW[k][1], coded, sizeof(uri_out)));
         TEST_ASSERT_EQUAL_STRING(ROW[k][0], uri_out);
         // Each result needs room for its NUL.
-        for (uint32_t cap = 0u; cap <= coded; cap++)
+        for (embed_u32 cap = 0u; cap <= coded; cap++)
         {
             TEST_ASSERT_EQUAL_INT32(-1, uri_run(Hex.uri_encode, ROW[k][0], plain, cap));
-            const int32_t want = cap > plain ? (int32_t)plain : -1;
+            const embed_i32 want = cap > plain ? (embed_i32)plain : -1;
             TEST_ASSERT_EQUAL_INT32(want, uri_run(Hex.uri_decode, ROW[k][1], coded, cap));
         }
     }
@@ -167,7 +167,7 @@ void test_a_bad_uri_escape_is_refused(void)
         TEST_ASSERT_EQUAL_INT32_MESSAGE(
             -1,
             uri_run(Hex.uri_decode, BAD[k],
-                    (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[k], .cap = MMGR_CARCER_MAX),
+                    (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[k], .cap = MMGR_CARCER_MAX),
                     sizeof(uri_out)),
             BAD[k]);
     }
@@ -178,11 +178,11 @@ void test_a_bad_uri_escape_is_refused(void)
 // An odd-length run cannot be whole bytes. Thus it is refused before anything is written.
 void test_decode_refuses_odd_length(void)
 {
-    uint8_t back[4] = {0xEE, 0xEE, 0xEE, 0xEE};
+    embed_u8 back[4] = {0xEE, 0xEE, 0xEE, 0xEE};
     HexV.io.text = "abc";
     HexV.io.n = 3;
     HexV.io.bytes = back;
-    HexV.io.cap = (uint32_t)sizeof(back);
+    HexV.io.cap = (embed_u32)sizeof(back);
     Hex.decode(hex_work);
     TEST_ASSERT_EQUAL_INT32(-1, HexV.i32);
     TEST_ASSERT_EQUAL_UINT8(0xEEu, back[0]); // untouched
@@ -191,11 +191,11 @@ void test_decode_refuses_odd_length(void)
 // A result larger than the destination is refused without writing anything.
 void test_decode_refuses_overflow(void)
 {
-    uint8_t back[2] = {0xEE, 0xEE};
+    embed_u8 back[2] = {0xEE, 0xEE};
     HexV.io.text = "00112233";
     HexV.io.n = 8;
     HexV.io.bytes = back;
-    HexV.io.cap = (uint32_t)sizeof(back);
+    HexV.io.cap = (embed_u32)sizeof(back);
     Hex.decode(hex_work);
     TEST_ASSERT_EQUAL_INT32(-1, HexV.i32);
     TEST_ASSERT_EQUAL_UINT8(0xEEu, back[0]);

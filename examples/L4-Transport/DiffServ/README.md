@@ -89,10 +89,10 @@ The complete sketch ([`DiffServ.ino`](DiffServ.ino)), the same as the file:
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
-static const uint16_t MARKED_PORT = 8080; // the listener whose connections take CS6
+static const embed_u16 MARKED_PORT = 8080; // the listener whose connections take CS6
 
 // GET / - the response carries the mark of the port that the request came in on.
-void handle_root(uint8_t slot, HttpReq *req)
+void handle_root(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     send_text(slot, 200, "text/plain", "marked by its port: EF (46) on :80, CS6 (48) on :8080\n");
@@ -121,7 +121,7 @@ void setup()
     DiffServ.set_udp(protocore_diffserv_span());
 
     on_http("/", HTTP_GET, handle_root);
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 
     // A second HTTP port, whose accepted connections take CS6 in place of the default.
     listen(MARKED_PORT, PROTO_HTTP);

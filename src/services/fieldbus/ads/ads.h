@@ -101,15 +101,15 @@ EMBED_ENUM_BYTE(AdsTransMode, ADS_TRANS_MODE_NO_TRANS = 0, ADS_TRANS_MODE_CLIENT
 
 typedef struct
 {
-    uint8_t net_id[ADS_NET_ID_LEN];
-    uint16_t port;
+    embed_u8 net_id[ADS_NET_ID_LEN];
+    embed_u16 port;
 } AdsAmsAddr;
 
 typedef struct
 {
     AdsAmsAddr target;
     AdsAmsAddr source;
-    uint32_t invoke_id;
+    embed_u32 invoke_id;
 } AdsRequest;
 
 typedef struct
@@ -117,43 +117,43 @@ typedef struct
     AdsAmsAddr target;
     AdsAmsAddr source;
     AdsCommand cmd;
-    uint16_t state_flags;
-    uint32_t data_len;   ///< cbData
-    uint32_t error_code; ///< AMS error (0 = success)
-    uint32_t invoke_id;
-    const uint8_t *data; ///< -> payload (into the caller's buffer)
+    embed_u16 state_flags;
+    embed_u32 data_len;   ///< cbData
+    embed_u32 error_code; ///< AMS error (0 = success)
+    embed_u32 invoke_id;
+    const embed_u8 *data; ///< -> payload (into the caller's buffer)
 } AdsAmsHeader;
 
 typedef struct
 {
-    uint32_t result; ///< ADS error code (0 = success)
-    const uint8_t *data;
-    uint32_t len;
+    embed_u32 result; ///< ADS error code (0 = success)
+    const embed_u8 *data;
+    embed_u32 len;
 } AdsReadResult;
 
 typedef struct
 {
-    uint32_t result;
-    uint16_t protocore_ads_state;
-    uint16_t device_state;
+    embed_u32 result;
+    embed_u16 protocore_ads_state;
+    embed_u16 device_state;
 } AdsReadStateResult;
 
 typedef struct
 {
-    uint32_t result;
-    uint8_t version_major;
-    uint8_t version_minor;
-    uint16_t version_build;
+    embed_u32 result;
+    embed_u8 version_major;
+    embed_u8 version_minor;
+    embed_u16 version_build;
     char device_name[ADS_DEVICE_NAME_LEN + 1]; ///< NUL-terminated copy of the 16-octet field
 } AdsDeviceInfo;
 
-typedef void (*AdsNotificationSampleFn)(uint32_t notification_handle, const uint8_t *sample, uint32_t sample_len,
-                                        uint64_t timestamp, void *user);
+typedef void (*AdsNotificationSampleFn)(embed_u32 notification_handle, const embed_u8 *sample, embed_u32 sample_len,
+                                        embed_u64 timestamp, void *user);
 
 /** @brief What build_read_device_info takes: buf, cap, r. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const AdsRequest *r;
 } AdsBuildReadDeviceInfoArgs;
@@ -161,7 +161,7 @@ typedef struct
 /** @brief What build_read_state takes: buf, cap, r. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const AdsRequest *r;
 } AdsBuildReadStateArgs;
@@ -169,78 +169,78 @@ typedef struct
 /** @brief What build_read takes: buf, cap, r, index_group, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const AdsRequest *r;
-    uint32_t index_group;
-    uint32_t index_offset;
-    uint32_t read_len;
+    embed_u32 index_group;
+    embed_u32 index_offset;
+    embed_u32 read_len;
 } AdsBuildReadArgs;
 
 /** @brief What build_write takes: buf, cap, r, index_group, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const AdsRequest *r;
-    uint32_t index_group;
-    uint32_t index_offset;
-    const uint8_t *data;
-    uint32_t len;
+    embed_u32 index_group;
+    embed_u32 index_offset;
+    const embed_u8 *data;
+    embed_u32 len;
 } AdsBuildWriteArgs;
 
 /** @brief What build_read_write takes: buf, cap, r, index_group, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const AdsRequest *r;
-    uint32_t index_group;
-    uint32_t index_offset;
-    uint32_t read_len;
-    const uint8_t *write_data;
-    uint32_t write_len;
+    embed_u32 index_group;
+    embed_u32 index_offset;
+    embed_u32 read_len;
+    const embed_u8 *write_data;
+    embed_u32 write_len;
 } AdsBuildReadWriteArgs;
 
 /** @brief What build_write_control takes: buf, cap, r, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const AdsRequest *r;
-    uint16_t protocore_ads_state;
-    uint16_t device_state;
-    const uint8_t *data;
-    uint32_t len;
+    embed_u16 protocore_ads_state;
+    embed_u16 device_state;
+    const embed_u8 *data;
+    embed_u32 len;
 } AdsBuildWriteControlArgs;
 
 /** @brief What build_add_notification takes: buf, cap, r, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const AdsRequest *r;
-    uint32_t index_group;
-    uint32_t index_offset;
-    uint32_t length;
+    embed_u32 index_group;
+    embed_u32 index_offset;
+    embed_u32 length;
     AdsTransMode mode;
-    uint32_t max_delay;
-    uint32_t cycle_time;
+    embed_u32 max_delay;
+    embed_u32 cycle_time;
 } AdsBuildAddNotificationArgs;
 
 /** @brief What build_del_notification takes: buf, cap, r, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const AdsRequest *r;
-    uint32_t notification_handle;
+    embed_u32 notification_handle;
 } AdsBuildDelNotificationArgs;
 
 /** @brief What parse_ams_header takes: buf, len, out. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     AdsAmsHeader *out;
 } AdsParseAmsHeaderArgs;
@@ -248,7 +248,7 @@ typedef struct
 /** @brief What parse_read takes: data, data_len, out. */
 typedef struct
 {
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word data_len;
     AdsReadResult *out;
 } AdsParseReadArgs;
@@ -256,15 +256,15 @@ typedef struct
 /** @brief What parse_result takes: data, data_len, result. */
 typedef struct
 {
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word data_len;
-    uint32_t *result;
+    embed_u32 *result;
 } AdsParseResultArgs;
 
 /** @brief What parse_read_state takes: data, data_len, out. */
 typedef struct
 {
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word data_len;
     AdsReadStateResult *out;
 } AdsParseReadStateArgs;
@@ -272,7 +272,7 @@ typedef struct
 /** @brief What parse_read_device_info takes: data, data_len, out. */
 typedef struct
 {
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word data_len;
     AdsDeviceInfo *out;
 } AdsParseReadDeviceInfoArgs;
@@ -280,16 +280,16 @@ typedef struct
 /** @brief What parse_add_notification takes: data, data_len, result, ... */
 typedef struct
 {
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word data_len;
-    uint32_t *result;
-    uint32_t *handle;
+    embed_u32 *result;
+    embed_u32 *handle;
 } AdsParseAddNotificationArgs;
 
 /** @brief What parse_notification takes: data, data_len, on_sample, ... */
 typedef struct
 {
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word data_len;
     AdsNotificationSampleFn on_sample;
     void *user;
@@ -405,40 +405,40 @@ extern AdsVars AdsV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_read_device_info)(const uint8_t *work);
-    void (*const build_read_state)(const uint8_t *work);
-    void (*const build_read)(const uint8_t *work);
-    void (*const build_write)(const uint8_t *work);
-    void (*const build_read_write)(const uint8_t *work);
-    void (*const build_write_control)(const uint8_t *work);
-    void (*const build_add_notification)(const uint8_t *work);
-    void (*const build_del_notification)(const uint8_t *work);
-    void (*const parse_ams_header)(const uint8_t *work);
-    void (*const parse_read)(const uint8_t *work);
-    void (*const parse_result)(const uint8_t *work);
-    void (*const parse_read_state)(const uint8_t *work);
-    void (*const parse_read_device_info)(const uint8_t *work);
-    void (*const parse_add_notification)(const uint8_t *work);
-    void (*const parse_notification)(const uint8_t *work);
+    void (*const build_read_device_info)(const embed_u8 *work);
+    void (*const build_read_state)(const embed_u8 *work);
+    void (*const build_read)(const embed_u8 *work);
+    void (*const build_write)(const embed_u8 *work);
+    void (*const build_read_write)(const embed_u8 *work);
+    void (*const build_write_control)(const embed_u8 *work);
+    void (*const build_add_notification)(const embed_u8 *work);
+    void (*const build_del_notification)(const embed_u8 *work);
+    void (*const parse_ams_header)(const embed_u8 *work);
+    void (*const parse_read)(const embed_u8 *work);
+    void (*const parse_result)(const embed_u8 *work);
+    void (*const parse_read_state)(const embed_u8 *work);
+    void (*const parse_read_device_info)(const embed_u8 *work);
+    void (*const parse_add_notification)(const embed_u8 *work);
+    void (*const parse_notification)(const embed_u8 *work);
 } AdsNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in AdsV, or a region of the borrow at a fixed offset.
-void protocore_ads_build_read_device_info(const uint8_t *work);
-void protocore_ads_build_read_state(const uint8_t *work);
-void protocore_ads_build_read(const uint8_t *work);
-void protocore_ads_build_write(const uint8_t *work);
-void protocore_ads_build_read_write(const uint8_t *work);
-void protocore_ads_build_write_control(const uint8_t *work);
-void protocore_ads_build_add_notification(const uint8_t *work);
-void protocore_ads_build_del_notification(const uint8_t *work);
-void protocore_ads_parse_ams_header(const uint8_t *work);
-void protocore_ads_parse_read(const uint8_t *work);
-void protocore_ads_parse_result(const uint8_t *work);
-void protocore_ads_parse_read_state(const uint8_t *work);
-void protocore_ads_parse_read_device_info(const uint8_t *work);
-void protocore_ads_parse_add_notification(const uint8_t *work);
-void protocore_ads_parse_notification(const uint8_t *work);
+void protocore_ads_build_read_device_info(const embed_u8 *work);
+void protocore_ads_build_read_state(const embed_u8 *work);
+void protocore_ads_build_read(const embed_u8 *work);
+void protocore_ads_build_write(const embed_u8 *work);
+void protocore_ads_build_read_write(const embed_u8 *work);
+void protocore_ads_build_write_control(const embed_u8 *work);
+void protocore_ads_build_add_notification(const embed_u8 *work);
+void protocore_ads_build_del_notification(const embed_u8 *work);
+void protocore_ads_parse_ams_header(const embed_u8 *work);
+void protocore_ads_parse_read(const embed_u8 *work);
+void protocore_ads_parse_result(const embed_u8 *work);
+void protocore_ads_parse_read_state(const embed_u8 *work);
+void protocore_ads_parse_read_device_info(const embed_u8 *work);
+void protocore_ads_parse_add_notification(const embed_u8 *work);
+void protocore_ads_parse_notification(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Ads.build_read_device_info(work)` resolves to a

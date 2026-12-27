@@ -88,7 +88,7 @@ EMBED_ENUM_BYTE(TlsCipher,
 embed_bool protocore_tls_cipher_is384(TlsCipher c);
 
 /** @brief @p c as its IANA CipherSuite code point, the form a ClientHello or ServerHello carries. */
-uint16_t protocore_tls_cipher_code(TlsCipher c);
+embed_u16 protocore_tls_cipher_code(TlsCipher c);
 
 /** @brief AEAD write-IV length. Both record suites are 12 (RFC 5116); a static_assert in record.c
  *  holds the two primitives to it. */
@@ -104,52 +104,52 @@ typedef struct
 {
     TlsCipher cipher; ///< the AEAD this key is under
     EMBED_ALIGN(IDEMIP_ALIGN)
-    uint8_t gcm[IDEMIP_AES_GCM_WORK_BYTES];     ///< the AEAD's working set, keyed once per key.
-                                                ///< Replaces the raw key: the schedule is what
-                                                ///< the AEAD needs. Thus no raw key stays resident.
-    uint8_t iv[PROTOCORE_TLS_RECORD_IV_LEN];    ///< AEAD write IV (nonce = iv XOR seq)
-    uint8_t nonce[PROTOCORE_TLS_RECORD_IV_LEN]; ///< this record's nonce, rebuilt from iv and seq
-    uint64_t seq;                               ///< records sealed/opened under this key, never sent
-    embed_bool ready;                           ///< the AEAD context holds a key
+    embed_u8 gcm[IDEMIP_AES_GCM_WORK_BYTES];     ///< the AEAD's working set, keyed once per key.
+                                                 ///< Replaces the raw key: the schedule is what
+                                                 ///< the AEAD needs. Thus no raw key stays resident.
+    embed_u8 iv[PROTOCORE_TLS_RECORD_IV_LEN];    ///< AEAD write IV (nonce = iv XOR seq)
+    embed_u8 nonce[PROTOCORE_TLS_RECORD_IV_LEN]; ///< this record's nonce, rebuilt from iv and seq
+    embed_u64 seq;                               ///< records sealed/opened under this key, never sent
+    embed_bool ready;                            ///< the AEAD context holds a key
 } TlsRecordKeys;
 
 /** @brief Parsed view of a TLSPlaintext record (fields point into the caller's buffer). */
 typedef struct
 {
-    uint8_t content_type;
-    const uint8_t *fragment; ///< into the input buffer
+    embed_u8 content_type;
+    const embed_u8 *fragment; ///< into the input buffer
     embed_word frag_len;
 } TlsPlaintext;
 
 /** @brief Result of a successful @ref TlsRecordNs::unprotect. */
 typedef struct
 {
-    uint8_t content_type; ///< recovered inner content type (last non-zero byte of the inner plaintext)
-    embed_word pt_len;    ///< plaintext bytes written to @p out
+    embed_u8 content_type; ///< recovered inner content type (last non-zero byte of the inner plaintext)
+    embed_word pt_len;     ///< plaintext bytes written to @p out
 } TlsCiphertext;
 
 /** @brief RFC 8446 sec 5.3: the direction a call acts on, and what a derive installs into it. */
 typedef struct
 {
-    TlsRecordKeys *keys;   ///< the direction a call acts on
-    TlsCipher cipher;      ///< the negotiated AEAD a derive installs
-    const uint8_t *secret; ///< the traffic secret it derives from, 32 or 48 octets by @c cipher
+    TlsRecordKeys *keys;    ///< the direction a call acts on
+    TlsCipher cipher;       ///< the negotiated AEAD a derive installs
+    const embed_u8 *secret; ///< the traffic secret it derives from, 32 or 48 octets by @c cipher
 } TlsKeyArgs;
 
 /** @brief RFC 8446 sec 5.1 TLSPlaintext: the fragment a build carries, and the view a parse fills. */
 typedef struct
 {
-    const uint8_t *fragment; ///< the bytes an unencrypted record carries
-    embed_word frag_len;     ///< how many
-    TlsPlaintext *view;      ///< where a parse lands its view of the record
+    const embed_u8 *fragment; ///< the bytes an unencrypted record carries
+    embed_word frag_len;      ///< how many
+    TlsPlaintext *view;       ///< where a parse lands its view of the record
 } TlsPlaintextArgs;
 
 /** @brief RFC 8446 sec 5.2 TLSCiphertext: the fragment a seal takes, and the record an open takes. */
 typedef struct
 {
-    const uint8_t *pt;   ///< the fragment a protect seals
+    const embed_u8 *pt;  ///< the fragment a protect seals
     embed_word pt_len;   ///< how many
-    const uint8_t *rec;  ///< the received record an unprotect opens
+    const embed_u8 *rec; ///< the received record an unprotect opens
     embed_word rec_len;  ///< how many bytes of it there are
     TlsCiphertext *info; ///< what an unprotect recovered
 } TlsCiphertextArgs;
@@ -157,7 +157,7 @@ typedef struct
 /** @brief Where a build, a protect or an unprotect writes. */
 typedef struct
 {
-    uint8_t *out;       ///< where the record or the recovered plaintext lands
+    embed_u8 *out;      ///< where the record or the recovered plaintext lands
     embed_word out_cap; ///< how much room it has
 } TlsRecordOut;
 
@@ -207,7 +207,7 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t content_type;
+    embed_u8 content_type;
     TlsKeyArgs key;
     TlsPlaintextArgs plain;
     TlsCiphertextArgs sealed;
@@ -222,22 +222,22 @@ extern TlsRecordVars TlsRecordV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const keys_derive)(const uint8_t *work);
-    void (*const plaintext_build)(const uint8_t *work);
-    void (*const plaintext_parse)(const uint8_t *work);
-    void (*const protect)(const uint8_t *work);
-    void (*const unprotect)(const uint8_t *work);
-    void (*const keys_wipe)(const uint8_t *work);
+    void (*const keys_derive)(const embed_u8 *work);
+    void (*const plaintext_build)(const embed_u8 *work);
+    void (*const plaintext_parse)(const embed_u8 *work);
+    void (*const protect)(const embed_u8 *work);
+    void (*const unprotect)(const embed_u8 *work);
+    void (*const keys_wipe)(const embed_u8 *work);
 } TlsRecordNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in TlsRecordV, or a region of the borrow at a fixed offset.
-void protocore_tls_record_keys_derive(const uint8_t *work);
-void protocore_tls_record_plaintext_build(const uint8_t *work);
-void protocore_tls_record_plaintext_parse(const uint8_t *work);
-void protocore_tls_record_protect(const uint8_t *work);
-void protocore_tls_record_unprotect(const uint8_t *work);
-void protocore_tls_record_keys_wipe(const uint8_t *work);
+void protocore_tls_record_keys_derive(const embed_u8 *work);
+void protocore_tls_record_plaintext_build(const embed_u8 *work);
+void protocore_tls_record_plaintext_parse(const embed_u8 *work);
+void protocore_tls_record_protect(const embed_u8 *work);
+void protocore_tls_record_unprotect(const embed_u8 *work);
+void protocore_tls_record_keys_wipe(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `TlsRecord.keys_derive(work)` resolves to a named

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -28,8 +28,8 @@ EMBED_BEGIN_DECLS
  */
 struct DiffServStorage
 {
-    uint8_t tcp_dscp; ///< server-wide default DSCP for outbound TCP connections (0 = best-effort)
-    uint8_t udp_dscp; ///< default DSCP for outbound UDP datagrams (0 = best-effort)
+    embed_u8 tcp_dscp; ///< server-wide default DSCP for outbound TCP connections (0 = best-effort)
+    embed_u8 udp_dscp; ///< default DSCP for outbound UDP datagrams (0 = best-effort)
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
@@ -43,7 +43,7 @@ EMBED_STATIC_ASSERT(DIFFSERV_OFF_CTX + sizeof(struct DiffServStorage) <= PROTOCO
 // The region, at its offset in the caller's borrow.
 #define DIFFSERV_CTX(w)                                                                                                \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct DiffServStorage *)(const void *)((w) + DIFFSERV_OFF_CTX),                       \
+        const embed_u8 *: (const struct DiffServStorage *)(const void *)((w) + DIFFSERV_OFF_CTX),                      \
         default: (struct DiffServStorage *)(void *)((w) + DIFFSERV_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -52,7 +52,7 @@ EMBED_STATIC_ASSERT(DIFFSERV_OFF_CTX + sizeof(struct DiffServStorage) <= PROTOCO
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_DIFFSERV_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_DIFFSERV_BORROW persistent bytes
 } DiffServOwnCtx;
 static DiffServOwnCtx s_own;
 
@@ -61,45 +61,45 @@ PROTOCORE_POOL_STORAGE(diffserv_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_
 LocusCarcerum(diffserv_span_site, MMGR_MINIMUM_SECURITY(diffserv_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_diffserv_span(void)
+embed_u8 *protocore_diffserv_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&diffserv_span_site.diffserv_span_cells, PROTOCORE_DIFFSERV_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&diffserv_span_site.diffserv_span_cells,
+                                                              PROTOCORE_DIFFSERV_BORROW);
     }
     return s_own.span;
 }
 
 // The write masks the value to six bits. Thus a caller cannot spill into the two bits that have no use now.
-void protocore_diff_serv_set_default(uint8_t *work)
+void protocore_diff_serv_set_default(embed_u8 *work)
 {
-    DIFFSERV_CTX(work)->tcp_dscp = (uint8_t)(DiffServV.dscp & 0x3F);
+    DIFFSERV_CTX(work)->tcp_dscp = (embed_u8)(DiffServV.dscp & 0x3F);
 }
 
-void protocore_diff_serv_default_dscp(uint8_t *work)
+void protocore_diff_serv_default_dscp(embed_u8 *work)
 {
     DiffServV.u8 = DIFFSERV_CTX(work)->tcp_dscp;
 }
 
-void protocore_diff_serv_set_udp(uint8_t *work)
+void protocore_diff_serv_set_udp(embed_u8 *work)
 {
-    DIFFSERV_CTX(work)->udp_dscp = (uint8_t)(DiffServV.dscp & 0x3F);
+    DIFFSERV_CTX(work)->udp_dscp = (embed_u8)(DiffServV.dscp & 0x3F);
 }
 
-void protocore_diff_serv_udp_dscp(uint8_t *work)
+void protocore_diff_serv_udp_dscp(embed_u8 *work)
 {
     DiffServV.u8 = DIFFSERV_CTX(work)->udp_dscp;
 }
 
 // Not entries: these take no borrow. Thus they read the span of the module. The span has a cellblock of its own at
 // the size of one span, and the module takes it once. Thus the span is never null.
-uint8_t protocore_diffserv_default_dscp(void)
+embed_u8 protocore_diffserv_default_dscp(void)
 {
     return DIFFSERV_CTX(protocore_diffserv_span())->tcp_dscp;
 }
 
-uint8_t protocore_diffserv_udp_dscp(void)
+embed_u8 protocore_diffserv_udp_dscp(void)
 {
     return DIFFSERV_CTX(protocore_diffserv_span())->udp_dscp;
 }

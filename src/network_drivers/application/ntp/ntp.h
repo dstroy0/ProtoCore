@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -96,16 +96,16 @@ EMBED_BEGIN_DECLS
 // --- first octet --------------------------------------------------------------------------------
 
 /** @brief li (2) | vn (3) | mode (3), packed into the first octet. */
-#define PROTOCORE_NTP_LI_VN_MODE(li, vn, mode) ((uint8_t)(((li) << 6) | ((vn) << 3) | (mode)))
+#define PROTOCORE_NTP_LI_VN_MODE(li, vn, mode) ((embed_u8)(((li) << 6) | ((vn) << 3) | (mode)))
 
 /** @brief The leap indicator carried in the first octet. */
-#define PROTOCORE_NTP_LI_OF(b) ((uint8_t)((b) >> 6))
+#define PROTOCORE_NTP_LI_OF(b) ((embed_u8)((b) >> 6))
 
 /** @brief The version carried in the first octet. */
-#define PROTOCORE_NTP_VN_OF(b) ((uint8_t)(((b) >> 3) & 0x07u))
+#define PROTOCORE_NTP_VN_OF(b) ((embed_u8)(((b) >> 3) & 0x07u))
 
 /** @brief The mode carried in the first octet. */
-#define PROTOCORE_NTP_MODE_OF(b) ((uint8_t)((b) & 0x07u))
+#define PROTOCORE_NTP_MODE_OF(b) ((embed_u8)((b) & 0x07u))
 
 /** @brief NTP version this speaks (RFC 5905). */
 #define PROTOCORE_NTP_VERSION 4u

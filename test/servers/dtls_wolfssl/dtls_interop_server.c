@@ -21,18 +21,18 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-static uint8_t dtls_server_work[16]; // the borrow an entry takes; DtlsServer never reads it
+static embed_u8 dtls_server_work[16]; // the borrow an entry takes; DtlsServer never reads it
 
-static embed_word read_file(const char *path, uint8_t *buf, embed_word cap)
+static embed_word read_file(const char *path, embed_u8 *buf, embed_word cap)
 {
     const intptr_t f = protocore_platform_file_open(path, PROTOCORE_FILE_READ);
     if (f == -1)
     {
         ([&]() -> embed_word {
             static const mmgr_field spec[] = {
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cannot open ") - 1u), "cannot open "},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("cannot open ") - 1u), "cannot open "},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
                 MMGR_END};
             const mmgr_fval values[] = {MMGR_VSTR((const char *)(path))};
             return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 1u);
@@ -43,7 +43,7 @@ static embed_word read_file(const char *path, uint8_t *buf, embed_word cap)
     embed_word n = 0u;
     while (n < cap)
     {
-        const int32_t got = protocore_platform_file_read(f, buf + n, (uint32_t)(cap - n));
+        const embed_i32 got = protocore_platform_file_read(f, buf + n, (embed_u32)(cap - n));
         if (got <= 0)
         {
             break;
@@ -54,10 +54,10 @@ static embed_word read_file(const char *path, uint8_t *buf, embed_word cap)
     return n;
 }
 
-static void rand_bytes(uint8_t *p, embed_word n)
+static void rand_bytes(embed_u8 *p, embed_word n)
 {
     const intptr_t f = protocore_platform_file_open("/dev/urandom", PROTOCORE_FILE_READ);
-    if (f == -1 || protocore_platform_file_read(f, p, (uint32_t)n) != (int32_t)n)
+    if (f == -1 || protocore_platform_file_read(f, p, (embed_u32)n) != (embed_i32)n)
     {
         protocore_platform_exit(2);
     }
@@ -69,10 +69,10 @@ int main(int argc, char **argv)
     if (argc < 4)
     {
         ([&]() -> embed_word {
-            static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("usage: ") - 1u), "usage: "},
+            static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("usage: ") - 1u), "usage: "},
                                               MMGR_STR,
                                               {MMGR_FK_LIT, 0u,
-                                               (uint16_t)(sizeof(" <port> <cert.der> <seed32.bin>\n") - 1u),
+                                               (embed_u16)(sizeof(" <port> <cert.der> <seed32.bin>\n") - 1u),
                                                " <port> <cert.der> <seed32.bin>\n"},
                                               MMGR_END};
             const mmgr_fval values[] = {MMGR_VSTR((const char *)(argv[0]))};
@@ -80,16 +80,16 @@ int main(int argc, char **argv)
         }());
         return 2;
     }
-    uint16_t port = (uint16_t)((int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = (argv[1])));
-    static uint8_t cert[4096];
+    embed_u16 port = (embed_u16)((int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = (argv[1])));
+    static embed_u8 cert[4096];
     embed_word cert_len = read_file(argv[2], cert, sizeof cert);
-    uint8_t seed[32];
+    embed_u8 seed[32];
     read_file(argv[3], seed, 32);
-    uint8_t eph[32], srand[32]; // fresh per connection, from the CSPRNG
+    embed_u8 eph[32], srand[32]; // fresh per connection, from the CSPRNG
     rand_bytes(eph, 32);
     rand_bytes(srand, 32);
 
-    static const uint8_t cookie_key[32] = {0}; // fixed HRR cookie secret is fine for a one-shot test peer
+    static const embed_u8 cookie_key[32] = {0}; // fixed HRR cookie secret is fine for a one-shot test peer
     DtlsServerConfig cfg;
     cfg.cert_der = cert;
     cfg.cert_len = cert_len;
@@ -105,7 +105,7 @@ int main(int argc, char **argv)
     int one = 1;
     setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one); // don't wedge on a just-exited prior run
     sockaddr_in a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (uint8_t)(0), .bytes = (sizeof a));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (sizeof a));
     a.sin_family = AF_INET;
     a.sin_addr.s_addr = INADDR_ANY;
     a.sin_port = htons(port);
@@ -116,17 +116,17 @@ int main(int argc, char **argv)
     }
     ([&]() -> embed_word {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("listening udp/") - 1u), "listening udp/"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("listening udp/") - 1u), "listening udp/"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" cert_len=") - 1u), " cert_len="},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" cert_len=") - 1u), " cert_len="},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
             MMGR_END};
-        const mmgr_fval values[] = {MMGR_VU64((uint64_t)(port)), MMGR_VU64((uint64_t)(cert_len))};
+        const mmgr_fval values[] = {MMGR_VU64((embed_u64)(port)), MMGR_VU64((embed_u64)(cert_len))};
         return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 2u);
     }());
 
-    uint8_t dgram[8192], out[8192];
+    embed_u8 dgram[8192], out[8192];
     int pre_flights =
         0; // server flights sent before establishment; >= 2 means a HelloRetryRequest preceded ServerHello
     sockaddr_in peer;
@@ -142,7 +142,7 @@ int main(int argc, char **argv)
         if (!inited)
         {
             // Bind the HRR cookie to this peer's IPv4 address + port.
-            uint8_t paddr[6];
+            embed_u8 paddr[6];
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (paddr), .src = (&peer.sin_addr.s_addr), .bytes = (4));
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (paddr + 4), .src = (&peer.sin_port), .bytes = (2));
             DtlsServerV.init_args.c = &conn;
@@ -169,11 +169,11 @@ int main(int argc, char **argv)
                 DtlsServer.alert(dtls_server_work);
                 ([&]() -> embed_word {
                     static const mmgr_field spec[] = {
-                        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HANDSHAKE FAIL alert=") - 1u), "HANDSHAKE FAIL alert="},
+                        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("HANDSHAKE FAIL alert=") - 1u), "HANDSHAKE FAIL alert="},
                         MMGR_U64,
-                        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
                         MMGR_END};
-                    const mmgr_fval values[] = {MMGR_VU64((uint64_t)(DtlsServerV.value))};
+                    const mmgr_fval values[] = {MMGR_VU64((embed_u64)(DtlsServerV.value))};
                     return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 1u);
                 }());
                 return 1;
@@ -186,14 +186,14 @@ int main(int argc, char **argv)
             DtlsServer.established(dtls_server_work);
             if (DtlsServerV.ok)
             {
-                uint8_t cid[PROTOCORE_DTLS_CID_MAX];
+                embed_u8 cid[PROTOCORE_DTLS_CID_MAX];
                 DtlsServerV.local_cid_args.c = &conn;
                 DtlsServerV.local_cid_args.out = cid;
                 DtlsServer.local_cid(dtls_server_work);
                 embed_word cidlen = DtlsServerV.n;
                 ([&]() -> embed_word {
                     static const mmgr_field spec[] = {
-                        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HANDSHAKE OK") - 1u), "HANDSHAKE OK"},
+                        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("HANDSHAKE OK") - 1u), "HANDSHAKE OK"},
                         MMGR_STR,
                         MMGR_STR,
                         MMGR_END};
@@ -206,8 +206,8 @@ int main(int argc, char **argv)
                 {
                     ([&]() -> embed_word {
                         static const mmgr_field spec[] = {
-                            MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes)\n") - 1u), " bytes)\n"}, MMGR_END};
-                        const mmgr_fval values[] = {MMGR_VU64((uint64_t)(cidlen))};
+                            MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" bytes)\n") - 1u), " bytes)\n"}, MMGR_END};
+                        const mmgr_fval values[] = {MMGR_VU64((embed_u64)(cidlen))};
                         return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 1u);
                     }());
                 }
@@ -222,7 +222,7 @@ int main(int argc, char **argv)
             // epoch-3 application data: decrypt and echo back, exercising the same seal/open helpers a
             // CoAP-over-DTLS front-end uses (DtlsServer.open_app / DtlsServer.seal_app - a shared epoch-3
             // send sequence. Thus the echo never collides with the handshake-completion ACK).
-            uint8_t inner[8192];
+            embed_u8 inner[8192];
             embed_word plen_in = 0;
             DtlsServerV.open_app_args.c = &conn;
             DtlsServerV.open_app_args.rec = dgram;
@@ -247,7 +247,7 @@ int main(int argc, char **argv)
                 at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = sizeof line, .at = at,
                                 .text = "\n");
                 protocore_console_write(PROTOCORE_CONSOLE_ERR, line, at);
-                uint8_t rec[8192];
+                embed_u8 rec[8192];
                 DtlsServerV.seal_app_args.c = &conn;
                 DtlsServerV.seal_app_args.data = inner;
                 DtlsServerV.seal_app_args.len = plen_in;
@@ -261,11 +261,11 @@ int main(int argc, char **argv)
                 }
                 ([&]() -> embed_word {
                     static const mmgr_field spec[] = {
-                        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("APPDATA echoed ") - 1u), "APPDATA echoed "},
+                        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("APPDATA echoed ") - 1u), "APPDATA echoed "},
                         MMGR_U64,
-                        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes; INTEROP OK\n") - 1u), " bytes; INTEROP OK\n"},
+                        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" bytes; INTEROP OK\n") - 1u), " bytes; INTEROP OK\n"},
                         MMGR_END};
-                    const mmgr_fval values[] = {MMGR_VU64((uint64_t)(plen_in))};
+                    const mmgr_fval values[] = {MMGR_VU64((embed_u64)(plen_in))};
                     return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 1u);
                 }());
             }

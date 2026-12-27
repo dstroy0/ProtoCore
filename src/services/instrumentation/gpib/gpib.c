@@ -31,7 +31,7 @@ embed_word protocore_gpib_command(char *buf, embed_word cap, const char *cmd)
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = cap, .at = sb_cmd);
 }
 
-embed_word protocore_gpib_addr(char *buf, embed_word cap, uint8_t pad, int sad)
+embed_word protocore_gpib_addr(char *buf, embed_word cap, embed_u8 pad, int sad)
 {
     if (!buf || cap == 0 || pad > 30)
     {
@@ -51,7 +51,7 @@ embed_word protocore_gpib_addr(char *buf, embed_word cap, uint8_t pad, int sad)
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = cap, .at = sb_addr);
 }
 
-embed_word protocore_gpib_read(char *buf, embed_word cap, GpibRead mode, uint8_t ch)
+embed_word protocore_gpib_read(char *buf, embed_word cap, GpibRead mode, embed_u8 ch)
 {
     if (!buf || cap == 0)
     {
@@ -115,13 +115,14 @@ embed_word protocore_gpib_eos(char *buf, embed_word cap, GpibEos eos)
     sb_eos = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_eos, .text = "++eos ",
                         .text_len = sizeof("++eos ") - 1);
     // the wire field IS the enumerator's decimal value
-    sb_eos = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_eos, .sval = (int64_t)eos);
+    sb_eos =
+        EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_eos, .sval = (embed_i64)eos);
     sb_eos = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_eos, .text = "\n",
                         .text_len = sizeof("\n") - 1);
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = cap, .at = sb_eos);
 }
 
-embed_word protocore_gpib_build_data(uint8_t *buf, embed_word cap, const uint8_t *src, embed_word len)
+embed_word protocore_gpib_build_data(embed_u8 *buf, embed_word cap, const embed_u8 *src, embed_word len)
 {
     if (!buf || cap == 0 || (len && !src))
     {
@@ -130,7 +131,7 @@ embed_word protocore_gpib_build_data(uint8_t *buf, embed_word cap, const uint8_t
     embed_word o = 0;
     for (embed_word i = 0; i < len; i++)
     {
-        uint8_t c = src[i];
+        embed_u8 c = src[i];
         embed_bool esc = (c == 13 || c == 10 || c == 27 || c == 43); // CR / LF / ESC / '+'
         embed_word need = esc ? 2 : 1;
         if (o + need + 1 > cap) // + 1 reserves room for the trailing '\n'
@@ -170,7 +171,7 @@ static void trim(const char **s, embed_word *len)
     *len = n;
 }
 
-embed_bool protocore_gpib_parse_decimal(const char *s, embed_word len, uint32_t *out)
+embed_bool protocore_gpib_parse_decimal(const char *s, embed_word len, embed_u32 *out)
 {
     if (!s)
     {
@@ -181,14 +182,14 @@ embed_bool protocore_gpib_parse_decimal(const char *s, embed_word len, uint32_t 
     {
         return EMBED_FALSE;
     }
-    uint32_t v = 0;
+    embed_u32 v = 0;
     for (embed_word i = 0; i < len; i++)
     {
         if (s[i] < '0' || s[i] > '9')
         {
             return EMBED_FALSE;
         }
-        v = v * 10 + (uint32_t)(s[i] - '0');
+        v = v * 10 + (embed_u32)(s[i] - '0');
     }
     if (out)
     {
@@ -197,7 +198,7 @@ embed_bool protocore_gpib_parse_decimal(const char *s, embed_word len, uint32_t 
     return EMBED_TRUE;
 }
 
-embed_bool protocore_gpib_parse_addr(const char *s, embed_word len, uint8_t *pad, int *sad)
+embed_bool protocore_gpib_parse_addr(const char *s, embed_word len, embed_u8 *pad, int *sad)
 {
     if (!s)
     {
@@ -210,11 +211,11 @@ embed_bool protocore_gpib_parse_addr(const char *s, embed_word len, uint8_t *pad
     }
     // primary
     embed_word i = 0;
-    uint32_t p = 0;
+    embed_u32 p = 0;
     embed_bool any = EMBED_FALSE;
     while (i < len && s[i] >= '0' && s[i] <= '9')
     {
-        p = p * 10 + (uint32_t)(s[i] - '0');
+        p = p * 10 + (embed_u32)(s[i] - '0');
         i++;
         any = EMBED_TRUE;
     }
@@ -230,11 +231,11 @@ embed_bool protocore_gpib_parse_addr(const char *s, embed_word len, uint8_t *pad
     }
     if (i < len)
     {
-        uint32_t sa = 0;
+        embed_u32 sa = 0;
         embed_bool sany = EMBED_FALSE;
         while (i < len && s[i] >= '0' && s[i] <= '9')
         {
-            sa = sa * 10 + (uint32_t)(s[i] - '0');
+            sa = sa * 10 + (embed_u32)(s[i] - '0');
             i++;
             sany = EMBED_TRUE;
         }
@@ -250,7 +251,7 @@ embed_bool protocore_gpib_parse_addr(const char *s, embed_word len, uint8_t *pad
     }
     if (pad)
     {
-        *pad = (uint8_t)p;
+        *pad = (embed_u8)p;
     }
     if (sad)
     {

@@ -19,17 +19,17 @@
 // The random source of this suite. It gives one value, or only one bits while s_fault is true. While s_broken is true
 // it reports a failure.
 RngVars RngV;
-static uint8_t s_rng_work[PROTOCORE_RNG_BORROW];
+static embed_u8 s_rng_work[PROTOCORE_RNG_BORROW];
 static embed_bool s_fault;
 static embed_bool s_broken;
-static uint32_t s_draws;
+static embed_u32 s_draws;
 
-uint8_t *protocore_rng_span(void)
+embed_u8 *protocore_rng_span(void)
 {
     return s_rng_work;
 }
 
-void protocore_rng_fill(uint8_t *work)
+void protocore_rng_fill(embed_u8 *work)
 {
     (void)work;
     s_draws++;
@@ -38,7 +38,7 @@ void protocore_rng_fill(uint8_t *work)
     RngV.ok = (embed_bool)!s_broken;
 }
 
-embed_bool protocore_rng_octets(uint8_t *out, size_t len)
+embed_bool protocore_rng_octets(embed_u8 *out, size_t len)
 {
     RngV.fill_args.out = out;
     RngV.fill_args.len = len;
@@ -46,17 +46,17 @@ embed_bool protocore_rng_octets(uint8_t *out, size_t len)
     return RngV.ok;
 }
 
-void protocore_rng_reseed(uint8_t *work)
+void protocore_rng_reseed(embed_u8 *work)
 {
     (void)work;
 }
 
-static uint8_t s_message[2048];
-static uint8_t s_reply[2048];
+static embed_u8 s_message[2048];
+static embed_u8 s_reply[2048];
 
 void setUp(void)
 {
-    static const uint8_t seed[32] = {0x9Du, 0x61u};
+    static const embed_u8 seed[32] = {0x9Du, 0x61u};
     s_fault = EMBED_FALSE;
     s_broken = EMBED_FALSE;
     ssh_transport_init(SLOT);
@@ -77,7 +77,7 @@ static embed_word client_kexinit(void)
     static const struct
     {
         const char *names;
-        uint8_t len;
+        embed_u8 len;
     } LISTS[] = {{"ecdh-sha2-nistp256", 18u},
                  {"ssh-ed25519", 11u},
                  {"aes256-ctr", 10u},
@@ -185,7 +185,7 @@ void test_a_full_pool_starts_no_re_exchange(void)
     while (held < sizeof(s_hog) / sizeof(s_hog[0]))
     {
         void *const cell = protocore_secure_guard()->temporary_buf_alloc(SSH_PKT_BUF_SIZE, protocore_secure_owner());
-        if (cell == NULL)
+        if (cell == EMBED_NULL)
         {
             break;
         }

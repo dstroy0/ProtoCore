@@ -14,9 +14,9 @@
 #include <unity.h>
 
 static char g_cmd[64];
-static uint8_t g_cmd_client;
+static embed_u8 g_cmd_client;
 
-static void on_cmd(const char *line, uint8_t client_id)
+static void on_cmd(const char *line, embed_u8 client_id)
 {
     ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(g_cmd), .cap = (embed_word)(sizeof(g_cmd)),
                      .spec = (const mmgr_field[]){MMGR_STR, MMGR_END},
@@ -24,11 +24,11 @@ static void on_cmd(const char *line, uint8_t client_id)
     g_cmd_client = client_id;
 }
 
-static embed_word build_frame(uint8_t *dst, WsOpcode opcode, const uint8_t *payload, uint16_t len)
+static embed_word build_frame(embed_u8 *dst, WsOpcode opcode, const embed_u8 *payload, embed_u16 len)
 {
     embed_word pos = 0;
-    dst[pos++] = 0x80u | (uint8_t)opcode;
-    dst[pos++] = 0x80u | (uint8_t)len;
+    dst[pos++] = 0x80u | (embed_u8)opcode;
+    dst[pos++] = 0x80u | (embed_u8)len;
     dst[pos++] = 0;
     dst[pos++] = 0;
     dst[pos++] = 0;
@@ -49,7 +49,7 @@ void setUp()
     for (int i = 0; i < MAX_CONNS; i++)
     {
         conn_pool[i] = (TcpConn){0};
-        conn_pool[i].id = (uint8_t)i;
+        conn_pool[i].id = (embed_u8)i;
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_ACTIVE);
         conn_pool[i].proto = PROTO_HTTP;
@@ -77,7 +77,7 @@ void tearDown()
     tcp_capture_disable();
 }
 
-static uint8_t do_handshake(uint8_t slot)
+static embed_u8 do_handshake(embed_u8 slot)
 {
     push_str(slot, "GET /terminal/ws HTTP/1.1\r\nHost: x\r\n"
                    "Upgrade: websocket\r\nConnection: Upgrade\r\n"
@@ -117,7 +117,7 @@ void test_ws_upgrade_tracks_client()
 {
     WebTerminal.client_count(protocore_web_terminal_span());
     TEST_ASSERT_EQUAL_UINT(0, WebTerminalV.value);
-    uint8_t wid = do_handshake(0);
+    embed_u8 wid = do_handshake(0);
     TEST_ASSERT_NOT_EQUAL(0xFF, wid);
     const char *r = tcp_captured();
     TEST_ASSERT_NOT_NULL(
@@ -161,9 +161,9 @@ void test_ws_upgrade_rejects_bad_key_length()
 
 void test_command_delivered_to_callback()
 {
-    uint8_t wid = do_handshake(0);
-    uint8_t frame[32];
-    embed_word n = build_frame(frame, WS_OP_TEXT, (const uint8_t *)"reboot", 6);
+    embed_u8 wid = do_handshake(0);
+    embed_u8 frame[32];
+    embed_word n = build_frame(frame, WS_OP_TEXT, (const embed_u8 *)"reboot", 6);
     push_bytes(0, frame, n);
     handle();
     TEST_ASSERT_EQUAL_STRING("reboot", g_cmd);
@@ -224,17 +224,17 @@ void test_close_clears_client()
     TEST_ASSERT_EQUAL_UINT(0, WebTerminalV.value);
 }
 
-static const char *get_path(uint8_t slot, const char *path)
+static const char *get_path(embed_u8 slot, const char *path)
 {
     char req[128];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
-                     .spec =
-                         (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET ") - 1u), "GET "},
-                                              MMGR_STR,
-                                              {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" HTTP/1.1\r\nHost: x\r\n\r\n") - 1u),
-                                               " HTTP/1.1\r\nHost: x\r\n\r\n"},
-                                              MMGR_END},
-                     .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(path))}, .nvals = 1u));
+    ((int)EMBED_CALL(
+        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("GET ") - 1u), "GET "},
+                                     MMGR_STR,
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" HTTP/1.1\r\nHost: x\r\n\r\n") - 1u),
+                                      " HTTP/1.1\r\nHost: x\r\n\r\n"},
+                                     MMGR_END},
+        .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(path))}, .nvals = 1u));
     push_str(slot, req);
     HttpConnV.slot = slot;
     HttpConn.parse(protocore_http_conn_span());
@@ -272,19 +272,19 @@ void test_println_appends_newline()
                                                             .other_cap = MMGR_CARCER_MAX)));
 
     tcp_capture_reset();
-    WebTerminalV.println_args.s = NULL;
+    WebTerminalV.println_args.s = EMBED_NULL;
     WebTerminal.println(protocore_web_terminal_span());
     const char *r = tcp_captured();
     embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP);
     TEST_ASSERT_TRUE(n > 0);
-    TEST_ASSERT_EQUAL_HEX8('\n', (uint8_t)r[n - 1]);
+    TEST_ASSERT_EQUAL_HEX8('\n', (embed_u8)r[n - 1]);
 }
 
 void test_print_null_is_ignored()
 {
     do_handshake(0);
     tcp_capture_reset();
-    WebTerminalV.print_args.s = NULL;
+    WebTerminalV.print_args.s = EMBED_NULL;
     WebTerminal.print(protocore_web_terminal_span());
     TEST_ASSERT_EQUAL_size_t(
         0, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP));
@@ -293,7 +293,7 @@ void test_print_null_is_ignored()
 void test_begin_defaults_path_when_missing()
 {
     protocore_server_reset();
-    WebTerminalV.begin_args.path = NULL;
+    WebTerminalV.begin_args.path = EMBED_NULL;
     WebTerminal.begin(protocore_web_terminal_span());
     tcp_capture_reset();
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg,
@@ -314,10 +314,10 @@ void test_begin_defaults_path_when_missing()
 void test_message_without_callback()
 {
     do_handshake(0);
-    WebTerminalV.on_command_args.cb = NULL;
+    WebTerminalV.on_command_args.cb = EMBED_NULL;
     WebTerminal.on_command(protocore_web_terminal_span());
-    uint8_t frame[32];
-    embed_word n = build_frame(frame, WS_OP_TEXT, (const uint8_t *)"ignored", 7);
+    embed_u8 frame[32];
+    embed_word n = build_frame(frame, WS_OP_TEXT, (const embed_u8 *)"ignored", 7);
     push_bytes(0, frame, n);
     handle();
     TEST_ASSERT_EQUAL_STRING("", g_cmd);

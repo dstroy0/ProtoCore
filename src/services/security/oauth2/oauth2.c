@@ -51,7 +51,7 @@ EMBED_STATIC_ASSERT(OAUTH2_OFF_CTX + sizeof(struct Oauth2Storage) <= PROTOCORE_O
 // The region, at its offset in the caller's borrow.
 #define OAUTH2_CTX(w)                                                                                                  \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct Oauth2Storage *)(const void *)((w) + OAUTH2_OFF_CTX),                           \
+        const embed_u8 *: (const struct Oauth2Storage *)(const void *)((w) + OAUTH2_OFF_CTX),                          \
         default: (struct Oauth2Storage *)(void *)((w) + OAUTH2_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -60,7 +60,7 @@ EMBED_STATIC_ASSERT(OAUTH2_OFF_CTX + sizeof(struct Oauth2Storage) <= PROTOCORE_O
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_OAUTH2_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_OAUTH2_BORROW persistent bytes
 } Oauth2OwnCtx;
 static Oauth2OwnCtx s_own;
 
@@ -69,12 +69,12 @@ PROTOCORE_POOL_STORAGE(oauth2_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_OA
 LocusCarcerum(oauth2_span_site, MMGR_MAXIMUM_SECURITY(oauth2_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_oauth2_span(void)
+embed_u8 *protocore_oauth2_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_secure_persist_from(&oauth2_span_site.oauth2_span_cells, PROTOCORE_OAUTH2_BORROW);
+            (embed_u8 *)protocore_secure_persist_from(&oauth2_span_site.oauth2_span_cells, PROTOCORE_OAUTH2_BORROW);
     }
     return s_own.span;
 }
@@ -90,7 +90,7 @@ static embed_bool unreserved(char c)
 
 // Append one form value: an unreserved octet passes, every other one becomes "%" HEXDIG HEXDIG in
 // the uppercase digits RFC 3986 sec 2.1 asks a producer for.
-static embed_word put_form_value(const uint8_t *work, char *out, embed_word cap, embed_word at, const char *s)
+static embed_word put_form_value(const embed_u8 *work, char *out, embed_word cap, embed_word at, const char *s)
 {
     for (; *s; s++)
     {
@@ -102,10 +102,10 @@ static embed_word put_form_value(const uint8_t *work, char *out, embed_word cap,
         }
         at = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = cap, .at = at, .ch = '%');
         HexV.args.upper = EMBED_TRUE;
-        HexV.args.nibble = (uint8_t)(c >> 4);
+        HexV.args.nibble = (embed_u8)(c >> 4);
         Hex.digit(work);
         at = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = cap, .at = at, .ch = HexV.ch);
-        HexV.args.nibble = (uint8_t)(c & 0x0Fu);
+        HexV.args.nibble = (embed_u8)(c & 0x0Fu);
         Hex.digit(work);
         at = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = cap, .at = at, .ch = HexV.ch);
     }
@@ -113,7 +113,7 @@ static embed_word put_form_value(const uint8_t *work, char *out, embed_word cap,
 }
 
 // Append "&<name>=<encoded value>": one more parameter of the form body.
-static embed_word put_param(const uint8_t *work, char *out, embed_word cap, embed_word at, const char *name,
+static embed_word put_param(const embed_u8 *work, char *out, embed_word cap, embed_word at, const char *name,
                             const char *value)
 {
     at = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = cap, .at = at, .ch = '&');
@@ -125,7 +125,7 @@ static embed_word put_param(const uint8_t *work, char *out, embed_word cap, embe
 // RFC 6749 sec 4.1.3: grant_type=authorization_code, code, redirect_uri, client_id, the sec 2.3.1
 // client password where the client authenticates, and the RFC 7636 sec 4.5 code_verifier where it
 // does not. i32 takes the encoded length, or 0 when the body did not fit.
-void protocore_oauth2_build_code_request(const uint8_t *work)
+void protocore_oauth2_build_code_request(const embed_u8 *work)
 {
     (void)work;
     Oauth2V.i32 = 0;
@@ -150,12 +150,12 @@ void protocore_oauth2_build_code_request(const uint8_t *work)
     {
         b = put_param(work, b_out, b_cap, b, "code_verifier", Oauth2V.code_grant.code_verifier);
     }
-    Oauth2V.i32 = (int32_t)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = b_out, .cap = b_cap, .at = b);
+    Oauth2V.i32 = (embed_i32)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = b_out, .cap = b_cap, .at = b);
 }
 
 // RFC 6749 sec 6: grant_type=refresh_token, refresh_token, client_id, and the sec 2.3.1 client
 // password where the client authenticates. i32 takes the encoded length, or 0 when it did not fit.
-void protocore_oauth2_build_refresh_request(const uint8_t *work)
+void protocore_oauth2_build_refresh_request(const embed_u8 *work)
 {
     (void)work;
     Oauth2V.i32 = 0;
@@ -175,13 +175,13 @@ void protocore_oauth2_build_refresh_request(const uint8_t *work)
     {
         b = put_param(work, b_out, b_cap, b, "client_secret", Oauth2V.client.client_secret);
     }
-    Oauth2V.i32 = (int32_t)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = b_out, .cap = b_cap, .at = b);
+    Oauth2V.i32 = (embed_i32)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = b_out, .cap = b_cap, .at = b);
 }
 
 // RFC 6749 sec 5.1: read access_token, token_type, expires_in and refresh_token out of the reply,
 // plus the OpenID Connect id_token where the provider sends one. ok stays false when access_token is
 // absent, which is the shape of the sec 5.2 error object.
-void protocore_oauth2_parse_token_response(const uint8_t *work)
+void protocore_oauth2_parse_token_response(const embed_u8 *work)
 {
     (void)work;
     Oauth2V.ok = EMBED_FALSE;
@@ -239,26 +239,26 @@ void protocore_oauth2_parse_token_response(const uint8_t *work)
 // reply in, and parse it. i32 takes the HTTP status on a sec 5.1 response, the provider's 4xx on a
 // sec 5.2 error object, and a negative Oauth2Result where the exchange never got that far. Without a
 // net stack HttpClient.post reports HTTP_CLIENT_ERR_CONNECT, which lands on ERR_TRANSPORT.
-static void post_and_parse(uint8_t *work, int body_len)
+static void post_and_parse(embed_u8 *work, int body_len)
 {
     if (body_len <= 0)
     {
-        Oauth2V.i32 = (int32_t)PROTOCORE_OAUTH2_ERR_BUILD;
+        Oauth2V.i32 = (embed_i32)PROTOCORE_OAUTH2_ERR_BUILD;
         return;
     }
     HttpClientV.target.url = Oauth2V.request.token_endpoint;
     HttpClientV.request.content_type = "application/x-www-form-urlencoded";
-    HttpClientV.request.body = (const uint8_t *)OAUTH2_CTX(work)->body;
+    HttpClientV.request.body = (const embed_u8 *)OAUTH2_CTX(work)->body;
     HttpClientV.request.body_len = (embed_word)body_len;
     // HttpClient's OWN span, not oauth2's. With a network stack this entry reaches
     // HTTP_CLIENT_CTX(work). Thus the borrow has to be the one http_client carved; without one it
     // discards the argument. The span is published unconditionally. Thus one call covers both arms,
     // and a borrow is a compile-time guarantee that is never null.
     HttpClient.post(protocore_http_client_span());
-    const int32_t st = HttpClientV.status;
+    const embed_i32 st = HttpClientV.status;
     if (st <= 0)
     {
-        Oauth2V.i32 = (int32_t)PROTOCORE_OAUTH2_ERR_TRANSPORT;
+        Oauth2V.i32 = (embed_i32)PROTOCORE_OAUTH2_ERR_TRANSPORT;
         return;
     }
     const embed_word room = sizeof(OAUTH2_CTX(work)->resp) - 1;
@@ -270,12 +270,12 @@ static void post_and_parse(uint8_t *work, int body_len)
     OAUTH2_CTX(work)->resp[k] = '\0';
     Oauth2V.response.json = OAUTH2_CTX(work)->resp;
     protocore_oauth2_parse_token_response(work);
-    Oauth2V.i32 = Oauth2V.ok ? st : (st >= 400 ? st : (int32_t)PROTOCORE_OAUTH2_ERR_RESPONSE);
+    Oauth2V.i32 = Oauth2V.ok ? st : (st >= 400 ? st : (embed_i32)PROTOCORE_OAUTH2_ERR_RESPONSE);
 }
 
 // RFC 6749 sec 4.1.3 request, sec 4.1.4 response: the body is built into the store's own buffer. Thus
 // the caller sets only the endpoint, the grant members and response.tokens.
-void protocore_oauth2_exchange_code(uint8_t *work)
+void protocore_oauth2_exchange_code(embed_u8 *work)
 {
     Oauth2V.request.out = OAUTH2_CTX(work)->body;
     Oauth2V.request.cap = sizeof(OAUTH2_CTX(work)->body);
@@ -284,7 +284,7 @@ void protocore_oauth2_exchange_code(uint8_t *work)
 }
 
 // RFC 6749 sec 6: the same exchange presenting refresh_grant.refresh_token.
-void protocore_oauth2_refresh(uint8_t *work)
+void protocore_oauth2_refresh(embed_u8 *work)
 {
     Oauth2V.request.out = OAUTH2_CTX(work)->body;
     Oauth2V.request.cap = sizeof(OAUTH2_CTX(work)->body);

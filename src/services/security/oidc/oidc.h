@@ -74,9 +74,9 @@ EMBED_ENUM_BYTE(
 /** @brief An RSA public key from one JWK (RFC 7518 sec 6.3.1). */
 typedef struct
 {
-    uint8_t n[PROTOCORE_OIDC_RSA_BYTES]; ///< `n` (Modulus), big-endian, right-aligned (RFC 7518 sec 6.3.1.1).
-    uint8_t e[4];                        ///< `e` (Exponent), big-endian, right-aligned (RFC 7518 sec 6.3.1.2).
-    embed_bool loaded;                   ///< True when `n` and `e` have a key.
+    embed_u8 n[PROTOCORE_OIDC_RSA_BYTES]; ///< `n` (Modulus), big-endian, right-aligned (RFC 7518 sec 6.3.1.1).
+    embed_u8 e[4];                        ///< `e` (Exponent), big-endian, right-aligned (RFC 7518 sec 6.3.1.2).
+    embed_bool loaded;                    ///< True when `n` and `e` have a key.
 } protocore_oidc_key;
 
 /** @brief The Claims a validated ID Token carries (OIDC Core sec 2). */
@@ -84,25 +84,25 @@ typedef struct
 {
     char sub[PROTOCORE_OIDC_SUB_LEN];     ///< `sub` (Subject) Claim, RFC 7519 sec 4.1.2.
     char email[PROTOCORE_OIDC_EMAIL_LEN]; ///< `email` Standard Claim (OIDC Core sec 5.1); empty when absent.
-    int64_t iat;                          ///< `iat` (Issued At), RFC 7519 sec 4.1.6; 0 when absent. 64-bit: past 2038.
-    int64_t exp;                          ///< `exp` (Expiration Time), RFC 7519 sec 4.1.4. 64-bit.
+    embed_i64 iat;                        ///< `iat` (Issued At), RFC 7519 sec 4.1.6; 0 when absent. 64-bit: past 2038.
+    embed_i64 exp;                        ///< `exp` (Expiration Time), RFC 7519 sec 4.1.4. 64-bit.
 } protocore_oidc_claims;
 
 /** @brief RFC 7517 sec 5: the JWK Set a find scans, and the RSA public key it yields. */
 typedef struct
 {
-    const char *jwks;       ///< the JWK Set document, `{"keys":[ ... ]}` (RFC 7517 sec 5.1)
-    const char *kid;        ///< the `kid` a find selects on (RFC 7517 sec 4.5); NULL or "" takes the first RSA JWK,
-                            ///< and a full verify sets it from the token's JOSE Header
+    const char *jwks; ///< the JWK Set document, `{"keys":[ ... ]}` (RFC 7517 sec 5.1)
+    const char *kid;  ///< the `kid` a find selects on (RFC 7517 sec 4.5); EMBED_NULL or "" takes the first RSA JWK,
+                      ///< and a full verify sets it from the token's JOSE Header
     protocore_oidc_key rsa; ///< the key: written by a find, read by a verify (RFC 7518 sec 6.3.1)
 } OidcKeyArgs;
 
 /** @brief OIDC Core sec 3.1.3.7: the values that the Claims of the ID Token must match. */
 typedef struct
 {
-    const char *iss;   ///< the Issuer Identifier `iss` must equal (step 2, RFC 7519 sec 4.1.1); NULL or "" skips it
-    const char *aud;   ///< the client_id `aud` must contain (step 3, RFC 7519 sec 4.1.3); NULL or "" skips it
-    uint32_t now_unix; ///< the current time for `exp` and `nbf` (step 9, RFC 7519 sec 4.1.4 / 4.1.5)
+    const char *iss; ///< the Issuer Identifier `iss` must equal (step 2, RFC 7519 sec 4.1.1); EMBED_NULL or "" skips it
+    const char *aud; ///< the client_id `aud` must contain (step 3, RFC 7519 sec 4.1.3); EMBED_NULL or "" skips it
+    embed_u32 now_unix; ///< the current time for `exp` and `nbf` (step 9, RFC 7519 sec 4.1.4 / 4.1.5)
 } OidcExpectArgs;
 
 /**
@@ -154,18 +154,18 @@ extern OidcVars OidcV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const token_kid)(const uint8_t *work);
-    void (*const jwks_find)(const uint8_t *work);
-    void (*const verify_with_key)(const uint8_t *work);
-    void (*const verify)(const uint8_t *work);
+    void (*const token_kid)(const embed_u8 *work);
+    void (*const jwks_find)(const embed_u8 *work);
+    void (*const verify_with_key)(const embed_u8 *work);
+    void (*const verify)(const embed_u8 *work);
 } OidcNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in OidcV, or a region of the borrow at a fixed offset.
-void protocore_oidc_token_kid(const uint8_t *work);
-void protocore_oidc_jwks_find(const uint8_t *work);
-void protocore_oidc_verify_with_key(const uint8_t *work);
-void protocore_oidc_verify(const uint8_t *work);
+void protocore_oidc_token_kid(const embed_u8 *work);
+void protocore_oidc_jwks_find(const embed_u8 *work);
+void protocore_oidc_verify_with_key(const embed_u8 *work);
+void protocore_oidc_verify(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Oidc.token_kid(work)` resolves to a named function

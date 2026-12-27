@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the PackML / OMAC state model (services/machine_tool/packml/packml.h).
@@ -26,16 +26,16 @@
 #include <unity.h>
 
 // A clock the test moves by hand. Thus the PackTags timers are arithmetic and not wall time.
-static uint32_t s_now;
+static embed_u32 s_now;
 
-static uint32_t test_clock(void)
+static embed_u32 test_clock(void)
 {
     return s_now;
 }
 
 // Move the clock and poll it. Clock.ms is what the module reads, and it only moves when
 // Clock.millis() takes the source's value. Thus setting s_now alone changes nothing.
-static void at_ms(uint32_t t)
+static void at_ms(embed_u32 t)
 {
     s_now = t;
     Clock.millis(Clock.internal);
@@ -51,7 +51,7 @@ void setUp(void)
 
 void tearDown(void)
 {
-    Clock.src.fn = NULL;
+    Clock.src.fn = EMBED_NULL;
     Clock.src.ticks_per_second = 0u;
     Clock.set_ms(Clock.internal);
 }
@@ -274,7 +274,7 @@ void test_service_initializes_stopped(void)
     TEST_ASSERT_EQUAL_FLOAT(0.0f, st.mach_speed_actual);
 
     // A status call with no destination changes nothing.
-    protocore_packml_svc_status(NULL);
+    protocore_packml_svc_status(EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(PACK_ML_STATE_STOPPED, protocore_packml_svc_state());
 }
 

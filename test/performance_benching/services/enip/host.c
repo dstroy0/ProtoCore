@@ -20,19 +20,19 @@
 
 #include "host_bench.h"
 
-static uint8_t enip_work[16]; // the borrow an entry takes; Enip never reads it
+static embed_u8 enip_work[16]; // the borrow an entry takes; Enip never reads it
 
 int main(void)
 {
     // A SendRRData frame with an 8-octet CIP message (a typical unconnected explicit request).
-    const uint8_t cip[8] = {0x54, 0x03, 0x20, 0x02, 0x24, 0x01, 0x00, 0x00};
+    const embed_u8 cip[8] = {0x54, 0x03, 0x20, 0x02, 0x24, 0x01, 0x00, 0x00};
     EipHeader h = {0};
     h.command = EIP_CMD_SEND_RR_DATA;
     h.length = sizeof(cip);
     h.session_handle = 0x01020304;
     h.status = EIP_STATUS_SUCCESS;
     h.options = 0;
-    uint8_t frame[64];
+    embed_u8 frame[64];
     EnipV.build_args.buf = frame;
     EnipV.build_args.cap = sizeof(frame);
     EnipV.build_args.h = &h;
@@ -41,8 +41,8 @@ int main(void)
     Enip.build(enip_work);
     embed_word frame_len = EnipV.n;
 
-    uint8_t rs[64];
-    const uint8_t ctx[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    embed_u8 rs[64];
+    const embed_u8 ctx[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     EnipV.build_register_session_args.buf = rs;
     EnipV.build_register_session_args.cap = sizeof(rs);
     EnipV.build_register_session_args.sender_context = ctx;
@@ -53,7 +53,7 @@ int main(void)
 
     // Enip.build: lay down the 24-octet encapsulation header + command data (the transmit op).
     {
-        uint8_t buf[64];
+        embed_u8 buf[64];
         volatile embed_word sink = 0;
         double ns = 0.0;
         EnipV.build_args.buf = buf;
@@ -76,7 +76,7 @@ int main(void)
             10000000,
             {
                 EipHeader out;
-                const uint8_t *data = NULL;
+                const embed_u8 *data = EMBED_NULL;
                 embed_word dlen = 0;
                 EnipV.parse_args.buf = frame;
                 EnipV.parse_args.len = frame_len;
@@ -96,7 +96,7 @@ int main(void)
 
     // Enip.build_register_session: the session-open handshake frame (fixed 28 octets).
     {
-        uint8_t buf[64];
+        embed_u8 buf[64];
         volatile embed_word sink = 0;
         double ns = 0.0;
         EnipV.build_register_session_args.buf = buf;

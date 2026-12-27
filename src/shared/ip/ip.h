@@ -54,18 +54,18 @@ embed_bool protocore_ip_is_v4_mapped(const protocore_ip *ip);
 /**
  * @brief Build a v4 ::protocore_ip from four octets (a.b.c.d).
  */
-protocore_ip protocore_ip_from_v4_octets(uint8_t a, uint8_t b, uint8_t c, uint8_t d);
+protocore_ip protocore_ip_from_v4_octets(embed_u8 a, embed_u8 b, embed_u8 c, embed_u8 d);
 
 /**
  * @brief Build a v6 ::protocore_ip from 16 address bytes in network (big-endian) order.
  */
-protocore_ip protocore_ip_from_v6_bytes(const uint8_t bytes[16]);
+protocore_ip protocore_ip_from_v6_bytes(const embed_u8 bytes[16]);
 
 /**
  * @brief The v4 address as a big-endian (network-order) uint32 (a<<24 | b<<16 | c<<8 | d).
  * @return 0 if @p ip is not a v4 (or v4-mapped) address.
  */
-uint32_t protocore_ip_to_v4_be(const protocore_ip *ip);
+embed_u32 protocore_ip_to_v4_be(const protocore_ip *ip);
 
 /** @brief True if @p ip is empty (PROTOCORE_IP_NONE) or the all-zero unspecified address (0.0.0.0 / ::). */
 embed_bool protocore_ip_unspecified_at(const protocore_ip *ip);
@@ -78,7 +78,7 @@ embed_bool protocore_ip_unspecified_at(const protocore_ip *ip);
  * This is the standard v4/v6 allowlist match.
  * @return true when the block has @p addr. False for two families, and for a prefix that is too long.
  */
-embed_bool protocore_ip_prefix_match_at(const protocore_ip *addr, const protocore_ip *net, uint8_t prefix_len);
+embed_bool protocore_ip_prefix_match_at(const protocore_ip *addr, const protocore_ip *net, embed_u8 prefix_len);
 
 /** @brief The address, or pair of addresses, one call acts on. */
 typedef struct
@@ -89,7 +89,7 @@ typedef struct
     protocore_ip *out;      ///< where a parse lands its result
     char *buf;              ///< where a format writes
     embed_word cap;         ///< how much room that has
-    uint8_t prefix_len;     ///< the prefix length a match tests to
+    embed_u8 prefix_len;    ///< the prefix length a match tests to
 } IpArgs;
 
 /**
@@ -128,22 +128,22 @@ extern IpVars IpV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const parse)(const uint8_t *work);
-    void (*const format)(const uint8_t *work);
-    void (*const classify)(const uint8_t *work);
-    void (*const equal)(const uint8_t *work);
-    void (*const is_unspecified)(const uint8_t *work);
-    void (*const prefix_match)(const uint8_t *work);
+    void (*const parse)(const embed_u8 *work);
+    void (*const format)(const embed_u8 *work);
+    void (*const classify)(const embed_u8 *work);
+    void (*const equal)(const embed_u8 *work);
+    void (*const is_unspecified)(const embed_u8 *work);
+    void (*const prefix_match)(const embed_u8 *work);
 } IpNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in IpV, or a region of the borrow at a fixed offset.
-void protocore_ip_parse(const uint8_t *work);
-void protocore_ip_format(const uint8_t *work);
-void protocore_ip_classify(const uint8_t *work);
-void protocore_ip_equal(const uint8_t *work);
-void protocore_ip_is_unspecified(const uint8_t *work);
-void protocore_ip_prefix_match(const uint8_t *work);
+void protocore_ip_parse(const embed_u8 *work);
+void protocore_ip_format(const embed_u8 *work);
+void protocore_ip_classify(const embed_u8 *work);
+void protocore_ip_equal(const embed_u8 *work);
+void protocore_ip_is_unspecified(const embed_u8 *work);
+void protocore_ip_prefix_match(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Ip.parse(work)` resolves to a named function and

@@ -51,45 +51,45 @@ EMBED_BEGIN_DECLS
 /** @brief A decoded LD2410 target report. Engineering fields are 0 unless @ref engineering. */
 typedef struct
 {
-    uint8_t engineering;   ///< 1 if this was an engineering-mode frame (per-gate energies valid)
-    uint8_t state;         ///< one of LD2410_STATE_*
-    uint16_t moving_cm;    ///< moving target distance (cm)
-    uint8_t moving_energy; ///< moving target energy (0-100)
-    uint16_t static_cm;    ///< stationary target distance (cm)
-    uint8_t static_energy; ///< stationary target energy (0-100)
-    uint16_t detect_cm;    ///< overall detection distance (cm)
+    embed_u8 engineering;   ///< 1 if this was an engineering-mode frame (per-gate energies valid)
+    embed_u8 state;         ///< one of LD2410_STATE_*
+    embed_u16 moving_cm;    ///< moving target distance (cm)
+    embed_u8 moving_energy; ///< moving target energy (0-100)
+    embed_u16 static_cm;    ///< stationary target distance (cm)
+    embed_u8 static_energy; ///< stationary target energy (0-100)
+    embed_u16 detect_cm;    ///< overall detection distance (cm)
     // Engineering mode only:
-    uint8_t max_moving_gate;                      ///< highest configured moving gate
-    uint8_t max_static_gate;                      ///< highest configured stationary gate
-    uint8_t moving_gate_energy[LD2410_MAX_GATES]; ///< per-gate moving energy (0-100)
-    uint8_t static_gate_energy[LD2410_MAX_GATES]; ///< per-gate stationary energy (0-100)
-    uint8_t light;                                ///< photosensor level (0-255)
-    uint8_t out_pin;                              ///< OUT pin level (0/1)
+    embed_u8 max_moving_gate;                      ///< highest configured moving gate
+    embed_u8 max_static_gate;                      ///< highest configured stationary gate
+    embed_u8 moving_gate_energy[LD2410_MAX_GATES]; ///< per-gate moving energy (0-100)
+    embed_u8 static_gate_energy[LD2410_MAX_GATES]; ///< per-gate stationary energy (0-100)
+    embed_u8 light;                                ///< photosensor level (0-255)
+    embed_u8 out_pin;                              ///< OUT pin level (0/1)
 } Ld2410Report;
 
 /** @brief Byte-by-byte report-frame reassembler (fixed buffer, resyncs on noise). */
 typedef struct
 {
-    uint8_t buf[LD2410_FRAME_MAX]; ///< frame under construction
-    uint16_t pos;                  ///< bytes collected so far
-    uint16_t total;                ///< expected full-frame length (known after the length field)
-    uint8_t hdr_match;             ///< header bytes matched while syncing (phase = pos<4)
-    uint8_t phase;                 ///< 0 sync, 1 length, 2 body
+    embed_u8 buf[LD2410_FRAME_MAX]; ///< frame under construction
+    embed_u16 pos;                  ///< bytes collected so far
+    embed_u16 total;                ///< expected full-frame length (known after the length field)
+    embed_u8 hdr_match;             ///< header bytes matched while syncing (phase = pos<4)
+    embed_u8 phase;                 ///< 0 sync, 1 length, 2 body
 } Ld2410Stream;
 
 /** @brief A decoded command-ACK frame. @ref payload points into the caller's frame (not copied). */
 typedef struct
 {
-    uint16_t command;       ///< ACK command word: the request word | 0x0100 (e.g. 0x01A5 for get-MAC).
-    uint16_t status;        ///< 0 = success, 1 = failure.
-    const uint8_t *payload; ///< command-specific data after the status word (nullptr if none).
-    embed_word payload_len; ///< octets at @ref payload.
+    embed_u16 command;       ///< ACK command word: the request word | 0x0100 (e.g. 0x01A5 for get-MAC).
+    embed_u16 status;        ///< 0 = success, 1 = failure.
+    const embed_u8 *payload; ///< command-specific data after the status word (nullptr if none).
+    embed_word payload_len;  ///< octets at @ref payload.
 } Ld2410Ack;
 
 /** @brief What parse_report takes: frame, len, out. */
 typedef struct
 {
-    const uint8_t *frame;
+    const embed_u8 *frame;
     embed_word len;
     Ld2410Report *out;
 } Ld2410ParseReportArgs;
@@ -104,7 +104,7 @@ typedef struct
 typedef struct
 {
     Ld2410Stream *s;
-    uint8_t byte;
+    embed_u8 byte;
     Ld2410Report *out;
 } Ld2410StreamPushArgs;
 
@@ -123,21 +123,21 @@ typedef struct
 /** @brief What cmd_config_enable takes: buf, cap. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
 } Ld2410CmdConfigEnableArgs;
 
 /** @brief What cmd_config_end takes: buf, cap. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
 } Ld2410CmdConfigEndArgs;
 
 /** @brief What cmd_engineering takes: buf, cap, on. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     embed_bool on;
 } Ld2410CmdEngineeringArgs;
@@ -145,14 +145,14 @@ typedef struct
 /** @brief What cmd_restart takes: buf, cap. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
 } Ld2410CmdRestartArgs;
 
 /** @brief What cmd_bluetooth takes: buf, cap, on. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     embed_bool on;
 } Ld2410CmdBluetoothArgs;
@@ -160,14 +160,14 @@ typedef struct
 /** @brief What cmd_get_mac takes: buf, cap. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
 } Ld2410CmdGetMacArgs;
 
 /** @brief What cmd_set_bt_password takes: buf, cap, password. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const char *password; ///< 6 bytes.
 } Ld2410CmdSetBtPasswordArgs;
@@ -175,7 +175,7 @@ typedef struct
 /** @brief What parse_ack takes: frame, len, out. */
 typedef struct
 {
-    const uint8_t *frame;
+    const embed_u8 *frame;
     embed_word len;
     Ld2410Ack *out;
 } Ld2410ParseAckArgs;
@@ -190,7 +190,7 @@ typedef struct
 typedef struct
 {
     const Ld2410Ack *ack;
-    uint8_t *mac; ///< 6 bytes.
+    embed_u8 *mac; ///< 6 bytes.
 } Ld2410AckMacArgs;
 
 /** @brief What begin takes: rx_pin, tx_pin. */
@@ -298,7 +298,7 @@ typedef struct
  * @var Ld2410Ns::poll
  *                      pump the UART through the stream. true if a fresh report was decoded
  * @var Ld2410Ns::last
- *                      the most recently decoded report, or NULL before the first one ...
+ *                      the most recently decoded report, or EMBED_NULL before the first one ...
  * @var Ld2410Ns::set_engineering
  *                                 enable/disable engineering mode (brackets the command with ...
  * @var Ld2410Ns::restart
@@ -328,30 +328,30 @@ typedef struct
     Ld2410SetEngineeringArgs set_engineering_args;
 
     embed_bool ok;
-    uint16_t cm;
+    embed_u16 cm;
     embed_word n;
     const Ld2410Report *report;
 
-    void (*const parse_report)(const uint8_t *work);
-    void (*const stream_reset)(const uint8_t *work);
-    void (*const stream_push)(const uint8_t *work);
-    void (*const present)(const uint8_t *work);
-    void (*const distance_cm)(const uint8_t *work);
-    void (*const cmd_config_enable)(const uint8_t *work);
-    void (*const cmd_config_end)(const uint8_t *work);
-    void (*const cmd_engineering)(const uint8_t *work);
-    void (*const cmd_restart)(const uint8_t *work);
-    void (*const cmd_bluetooth)(const uint8_t *work);
-    void (*const cmd_get_mac)(const uint8_t *work);
-    void (*const cmd_set_bt_password)(const uint8_t *work);
-    void (*const parse_ack)(const uint8_t *work);
-    void (*const ack_ok)(const uint8_t *work);
-    void (*const ack_mac)(const uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const poll)(uint8_t *work);
-    void (*const last)(uint8_t *work);
-    void (*const set_engineering)(uint8_t *work);
-    void (*const restart)(uint8_t *work);
+    void (*const parse_report)(const embed_u8 *work);
+    void (*const stream_reset)(const embed_u8 *work);
+    void (*const stream_push)(const embed_u8 *work);
+    void (*const present)(const embed_u8 *work);
+    void (*const distance_cm)(const embed_u8 *work);
+    void (*const cmd_config_enable)(const embed_u8 *work);
+    void (*const cmd_config_end)(const embed_u8 *work);
+    void (*const cmd_engineering)(const embed_u8 *work);
+    void (*const cmd_restart)(const embed_u8 *work);
+    void (*const cmd_bluetooth)(const embed_u8 *work);
+    void (*const cmd_get_mac)(const embed_u8 *work);
+    void (*const cmd_set_bt_password)(const embed_u8 *work);
+    void (*const parse_ack)(const embed_u8 *work);
+    void (*const ack_ok)(const embed_u8 *work);
+    void (*const ack_mac)(const embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const poll)(embed_u8 *work);
+    void (*const last)(embed_u8 *work);
+    void (*const set_engineering)(embed_u8 *work);
+    void (*const restart)(embed_u8 *work);
 } Ld2410Ns;
 
 /** @brief The one symbol this module exports. */
@@ -366,7 +366,7 @@ extern Ld2410Ns Ld2410;
  *
  * @return the span.
  */
-uint8_t *protocore_ld2410_span(void);
+embed_u8 *protocore_ld2410_span(void);
 
 EMBED_END_DECLS
 

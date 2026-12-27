@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the multi-source time fallback matrix (server/clock/time_source/time_source.h).
@@ -17,20 +17,20 @@
 #include <unity.h>
 
 // What each mock source reports, and how many times it was asked.
-static uint32_t g_epoch_a, g_epoch_b, g_epoch_c;
+static embed_u32 g_epoch_a, g_epoch_b, g_epoch_c;
 static int g_calls_a, g_calls_b, g_calls_c;
 
-static uint32_t src_a(void)
+static embed_u32 src_a(void)
 {
     g_calls_a++;
     return g_epoch_a;
 }
-static uint32_t src_b(void)
+static embed_u32 src_b(void)
 {
     g_calls_b++;
     return g_epoch_b;
 }
-static uint32_t src_c(void)
+static embed_u32 src_c(void)
 {
     g_calls_c++;
     return g_epoch_c;
@@ -125,7 +125,7 @@ void test_empty_registry_and_null_callback(void)
 {
     TEST_ASSERT_EQUAL_UINT32(0u, protocore_time_now());
     TEST_ASSERT_NULL(protocore_time_source_active());
-    TEST_ASSERT_FALSE(protocore_time_source_add("bad", 0, NULL));
+    TEST_ASSERT_FALSE(protocore_time_source_add("bad", 0, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT32(0u, protocore_time_now());
 }
 
@@ -134,7 +134,7 @@ void test_registry_is_bounded(void)
 {
     for (int i = 0; i < PROTOCORE_TIME_SOURCE_MAX; i++)
     {
-        TEST_ASSERT_TRUE(protocore_time_source_add("fill", (uint8_t)i, src_a));
+        TEST_ASSERT_TRUE(protocore_time_source_add("fill", (embed_u8)i, src_a));
     }
     TEST_ASSERT_FALSE(protocore_time_source_add("overflow", 200, src_b));
 

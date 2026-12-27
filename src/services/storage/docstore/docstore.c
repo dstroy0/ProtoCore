@@ -17,36 +17,36 @@
 
 EMBED_BEGIN_DECLS
 
-static uint8_t json_work[16]; // the borrow an entry takes; Json never reads it
+static embed_u8 json_work[16]; // the borrow an entry takes; Json never reads it
 
 void protocore_docstore_open(protocore_doc_store *ds, struct protocore_dbm *db)
 {
     ds->db = db;
 }
 
-embed_bool protocore_docstore_put(protocore_doc_store *ds, const char *id, uint16_t id_len, const uint8_t *json,
-                                  uint32_t json_len)
+embed_bool protocore_docstore_put(protocore_doc_store *ds, const char *id, embed_u16 id_len, const embed_u8 *json,
+                                  embed_u32 json_len)
 {
     return protocore_dbm_put(ds->db, id, id_len, json, json_len);
 }
 
-long protocore_docstore_get(const protocore_doc_store *ds, const char *id, uint16_t id_len, uint8_t *buf,
+long protocore_docstore_get(const protocore_doc_store *ds, const char *id, embed_u16 id_len, embed_u8 *buf,
                             embed_word cap)
 {
     return protocore_dbm_get(ds->db, id, id_len, buf, cap);
 }
 
-embed_bool protocore_docstore_del(protocore_doc_store *ds, const char *id, uint16_t id_len)
+embed_bool protocore_docstore_del(protocore_doc_store *ds, const char *id, embed_u16 id_len)
 {
     return protocore_dbm_del(ds->db, id, id_len);
 }
 
-embed_bool protocore_docstore_contains(const protocore_doc_store *ds, const char *id, uint16_t id_len)
+embed_bool protocore_docstore_contains(const protocore_doc_store *ds, const char *id, embed_u16 id_len)
 {
     return protocore_dbm_contains(ds->db, id, id_len);
 }
 
-uint32_t protocore_docstore_count(const protocore_doc_store *ds)
+embed_u32 protocore_docstore_count(const protocore_doc_store *ds)
 {
     return protocore_dbm_count(ds->db);
 }
@@ -70,12 +70,12 @@ typedef struct
     embed_bool bval;
     protocore_doc_match_cb user_cb;
     void *user_ctx;
-    uint32_t matches;
-    uint8_t doc[PROTOCORE_DBM_VAL_MAX + 1];
+    embed_u32 matches;
+    embed_u8 doc[PROTOCORE_DBM_VAL_MAX + 1];
     char fieldtmp[PROTOCORE_DOCSTORE_FIELD_MAX + 1];
 } FindCtx;
 
-static embed_bool find_cb(const char *key, uint16_t key_len, void *vctx)
+static embed_bool find_cb(const char *key, embed_u16 key_len, void *vctx)
 {
     FindCtx *f = (FindCtx *)vctx;
     long n = protocore_dbm_get(f->db, key, key_len, f->doc, PROTOCORE_DBM_VAL_MAX);
@@ -128,7 +128,7 @@ static embed_bool find_cb(const char *key, uint16_t key_len, void *vctx)
     if (match)
     {
         f->matches++;
-        if (f->user_cb && !f->user_cb(key, key_len, f->doc, (uint32_t)n, f->user_ctx))
+        if (f->user_cb && !f->user_cb(key, key_len, f->doc, (embed_u32)n, f->user_ctx))
         {
             return EMBED_FALSE; // caller asked to stop
         }
@@ -136,15 +136,15 @@ static embed_bool find_cb(const char *key, uint16_t key_len, void *vctx)
     return EMBED_TRUE;
 }
 
-static uint32_t run_find(FindCtx *f)
+static embed_u32 run_find(FindCtx *f)
 {
     f->matches = 0;
     protocore_dbm_iterate(f->db, find_cb, f);
     return f->matches;
 }
 
-uint32_t protocore_docstore_find_str(protocore_doc_store *ds, const char *field, const char *value,
-                                     protocore_doc_match_cb cb, void *ctx)
+embed_u32 protocore_docstore_find_str(protocore_doc_store *ds, const char *field, const char *value,
+                                      protocore_doc_match_cb cb, void *ctx)
 {
     FindCtx f;
     f.db = ds->db;
@@ -156,8 +156,8 @@ uint32_t protocore_docstore_find_str(protocore_doc_store *ds, const char *field,
     return run_find(&f);
 }
 
-uint32_t protocore_docstore_find_int(protocore_doc_store *ds, const char *field, long value, protocore_doc_match_cb cb,
-                                     void *ctx)
+embed_u32 protocore_docstore_find_int(protocore_doc_store *ds, const char *field, long value, protocore_doc_match_cb cb,
+                                      void *ctx)
 {
     FindCtx f;
     f.db = ds->db;
@@ -169,8 +169,8 @@ uint32_t protocore_docstore_find_int(protocore_doc_store *ds, const char *field,
     return run_find(&f);
 }
 
-uint32_t protocore_docstore_find_bool(protocore_doc_store *ds, const char *field, embed_bool value,
-                                      protocore_doc_match_cb cb, void *ctx)
+embed_u32 protocore_docstore_find_bool(protocore_doc_store *ds, const char *field, embed_bool value,
+                                       protocore_doc_match_cb cb, void *ctx)
 {
     FindCtx f;
     f.db = ds->db;

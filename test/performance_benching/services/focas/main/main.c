@@ -23,11 +23,11 @@
 
 void dbench_run(void)
 {
-    static uint8_t buf[64];
+    static embed_u8 buf[64];
 
     // Known-good SysInfo command-response frame (envelope + echoed selector 1/1/0x18 + status 0 +
     // 18-octet ODBSYS payload), lifted verbatim from test/test_focas/test_focas.cpp.
-    static const uint8_t sysinfo_frame[] = {
+    static const embed_u8 sysinfo_frame[] = {
         0xA0, 0xA0, 0xA0, 0xA0,             // magic
         0x00, 0x01,                         // version
         0x21, 0x02,                         // FTYPE_VAR_RESP
@@ -45,7 +45,7 @@ void dbench_run(void)
     };
 
     // 123.456 mm = 123456 / 10^3 - the FOCAS 8-octet scaled-value encoding.
-    static const uint8_t value8[] = {0x00, 0x01, 0xE2, 0x40, 0x00, 0x0A, 0x00, 0x03};
+    static const embed_u8 value8[] = {0x00, 0x01, 0xE2, 0x40, 0x00, 0x0A, 0x00, 0x03};
 
     for (;;)
     {

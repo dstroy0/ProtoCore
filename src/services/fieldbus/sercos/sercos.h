@@ -39,10 +39,10 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed SERCOS telegram (data points into the input). */
 typedef struct
 {
-    uint8_t type;
-    uint8_t phase;
-    uint16_t cycle;
-    const uint8_t *data;
+    embed_u8 type;
+    embed_u8 phase;
+    embed_u16 cycle;
+    const embed_u8 *data;
     embed_word data_len;
 } SercosTelegram;
 
@@ -50,35 +50,35 @@ typedef struct
 typedef struct
 {
     embed_bool is_product; ///< true = a P-parameter (product-specific), false = an S-parameter (standard)
-    uint8_t param_set;     ///< the parameter set 0..7
-    uint16_t data_block;   ///< the data block number 0..4095
+    embed_u8 param_set;    ///< the parameter set 0..7
+    embed_u16 data_block;  ///< the data block number 0..4095
 } SercosIdnArgs;
 
 /** @brief What idn_parse takes: idn, is_product, param_set, data_block. */
 typedef struct
 {
-    uint16_t idn;
+    embed_u16 idn;
     embed_bool *is_product;
-    uint8_t *param_set;
-    uint16_t *data_block;
+    embed_u8 *param_set;
+    embed_u16 *data_block;
 } SercosIdnParseArgs;
 
 /** @brief What build takes: type, phase, cycle, data, data_len, out, ... */
 typedef struct
 {
-    uint8_t type;        ///< SERCOS_TEL_MDT or SERCOS_TEL_AT
-    uint8_t phase;       ///< the communication phase / counter byte
-    uint16_t cycle;      ///< the cycle count
-    const uint8_t *data; ///< the cyclic device data (may be null if data_len == 0)
+    embed_u8 type;        ///< SERCOS_TEL_MDT or SERCOS_TEL_AT
+    embed_u8 phase;       ///< the communication phase / counter byte
+    embed_u16 cycle;      ///< the cycle count
+    const embed_u8 *data; ///< the cyclic device data (may be null if data_len == 0)
     embed_word data_len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } SercosBuildArgs;
 
 /** @brief What parse takes: frame, len, out. */
 typedef struct
 {
-    const uint8_t *frame;
+    const embed_u8 *frame;
     embed_word len;
     SercosTelegram *out;
 } SercosParseArgs;
@@ -130,7 +130,7 @@ typedef struct
     SercosBuildArgs build_args;
     SercosParseArgs parse_args;
     embed_bool ok;
-    uint16_t value;
+    embed_u16 value;
     embed_word n;
 } SercosVars;
 
@@ -140,18 +140,18 @@ extern SercosVars SercosV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const idn)(const uint8_t *work);
-    void (*const idn_parse)(const uint8_t *work);
-    void (*const build)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
+    void (*const idn)(const embed_u8 *work);
+    void (*const idn_parse)(const embed_u8 *work);
+    void (*const build)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
 } SercosNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SercosV, or a region of the borrow at a fixed offset.
-void protocore_sercos_idn(const uint8_t *work);
-void protocore_sercos_idn_parse(const uint8_t *work);
-void protocore_sercos_build(const uint8_t *work);
-void protocore_sercos_parse(const uint8_t *work);
+void protocore_sercos_idn(const embed_u8 *work);
+void protocore_sercos_idn_parse(const embed_u8 *work);
+void protocore_sercos_build(const embed_u8 *work);
+void protocore_sercos_parse(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Sercos.idn(work)` resolves to a named function and

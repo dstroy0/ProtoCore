@@ -43,7 +43,7 @@ static embed_bool client_got(const char *text);
 void test_a_request_before_the_cache_starts(void)
 {
     host_peer_begin();
-    client_gets("GET /cdn/a HTTP/1.1\r\nHost: h\r\n\r\n", NULL);
+    client_gets("GET /cdn/a HTTP/1.1\r\nHost: h\r\n\r\n", EMBED_NULL);
     TEST_ASSERT_TRUE(client_got("HTTP/1.1 404 "));
 }
 
@@ -62,14 +62,15 @@ void test_reset_zeroes_every_counter(void)
     TEST_ASSERT_EQUAL_UINT64(0, st.bytes_stored);
 }
 
-// A map needs a prefix and an origin. A NULL in place of one gets a refusal, because an empty route matches each path.
+// A map needs a prefix and an origin. A EMBED_NULL in place of one gets a refusal, because an empty route matches each
+// path.
 void test_a_map_needs_both_a_prefix_and_an_origin(void)
 {
-    embed_bool edge_proxy_ok = EdgeProxy.map(protocore_edge_cache_proxy_span(), NULL, "http://origin.local");
+    embed_bool edge_proxy_ok = EdgeProxy.map(protocore_edge_cache_proxy_span(), EMBED_NULL, "http://origin.local");
     TEST_ASSERT_FALSE(edge_proxy_ok);
-    embed_bool edge_proxy_ok2 = EdgeProxy.map(protocore_edge_cache_proxy_span(), "/cdn/", NULL);
+    embed_bool edge_proxy_ok2 = EdgeProxy.map(protocore_edge_cache_proxy_span(), "/cdn/", EMBED_NULL);
     TEST_ASSERT_FALSE(edge_proxy_ok2);
-    embed_bool edge_proxy_ok3 = EdgeProxy.map(protocore_edge_cache_proxy_span(), NULL, NULL);
+    embed_bool edge_proxy_ok3 = EdgeProxy.map(protocore_edge_cache_proxy_span(), EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_FALSE(edge_proxy_ok3);
 }
 
@@ -86,7 +87,7 @@ void test_a_plain_http_origin_maps(void)
 void test_the_map_table_is_bounded(void)
 {
     static const char *const prefix[PROTOCORE_EDGE_MAP_MAX] = {"/a/", "/b/", "/c/", "/d/"};
-    for (uint32_t i = 0; i < PROTOCORE_EDGE_MAP_MAX; i++)
+    for (embed_u32 i = 0; i < PROTOCORE_EDGE_MAP_MAX; i++)
     {
         embed_bool edge_proxy_ok = EdgeProxy.map(protocore_edge_cache_proxy_span(), prefix[i], "http://origin.local");
         TEST_ASSERT_TRUE(edge_proxy_ok);
@@ -104,7 +105,7 @@ void test_the_map_table_is_bounded(void)
 void test_an_overlong_prefix_is_refused(void)
 {
     char huge[256];
-    for (uint32_t i = 0; i < sizeof(huge) - 1u; i++)
+    for (embed_u32 i = 0; i < sizeof(huge) - 1u; i++)
     {
         huge[i] = 'x';
     }
@@ -127,19 +128,19 @@ void test_purging_an_empty_store_purges_nothing(void)
 {
     embed_bool edge_proxy_ok = EdgeProxy.purge(protocore_edge_cache_proxy_span(), "/nothing/here");
     TEST_ASSERT_FALSE(edge_proxy_ok);
-    uint32_t edge_proxy_n = EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), "/nothing/");
+    embed_u32 edge_proxy_n = EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), "/nothing/");
     TEST_ASSERT_EQUAL_UINT32(0, edge_proxy_n);
     EdgeCacheStats st;
     EdgeProxy.stats(protocore_edge_cache_proxy_span(), &st);
     TEST_ASSERT_EQUAL_UINT32(0, st.purges);
 }
 
-// A NULL key gets a refusal.
+// A EMBED_NULL key gets a refusal.
 void test_purge_refuses_a_null_key(void)
 {
-    embed_bool edge_proxy_ok = EdgeProxy.purge(protocore_edge_cache_proxy_span(), NULL);
+    embed_bool edge_proxy_ok = EdgeProxy.purge(protocore_edge_cache_proxy_span(), EMBED_NULL);
     TEST_ASSERT_FALSE(edge_proxy_ok);
-    uint32_t edge_proxy_n = EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), NULL);
+    embed_u32 edge_proxy_n = EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT32(0, edge_proxy_n);
 }
 
@@ -157,7 +158,7 @@ void test_purge_refuses_a_null_key(void)
 #define FETCH_PASSES 24u
 
 // Set the time, and the stamp of it that the server reads.
-static void time_set(uint32_t ms)
+static void time_set(embed_u32 ms)
 {
     set_millis(ms);
     Clock.millis(Clock.internal);
@@ -172,7 +173,7 @@ static void origin_begin(void)
 }
 
 // Give entry @p slot of the pool a new connection.
-static void connection_open(uint8_t slot)
+static void connection_open(embed_u8 slot)
 {
     conn_pool[slot] = (TcpConn){0};
     conn_pool[slot].id = slot;
@@ -189,9 +190,9 @@ static void connection_open(uint8_t slot)
 // Run the server until each fetch and each answer is over.
 static void server_passes(void)
 {
-    for (uint32_t pass = 0u; pass < FETCH_PASSES; pass++)
+    for (embed_u32 pass = 0u; pass < FETCH_PASSES; pass++)
     {
-        for (uint8_t slot = 0u; slot < 2u; slot++)
+        for (embed_u8 slot = 0u; slot < 2u; slot++)
         {
             HttpConnV.slot = slot;
             HttpConn.parse(protocore_http_conn_span());
@@ -201,13 +202,14 @@ static void server_passes(void)
     }
 }
 
-// Send @p request on a new connection. The origin gives @p answer to a fetch, or refuses it where @p answer is NULL.
+// Send @p request on a new connection. The origin gives @p answer to a fetch, or refuses it where @p answer is
+// EMBED_NULL.
 static void client_gets(const char *request, const char *answer)
 {
     protocore_net_host_reply_reset();
-    host_peer_syn_answer(8080u, answer != NULL ? HOST_PEER_SYN_ACCEPT : HOST_PEER_SYN_REFUSE);
+    host_peer_syn_answer(8080u, answer != EMBED_NULL ? HOST_PEER_SYN_ACCEPT : HOST_PEER_SYN_REFUSE);
     connection_open(0u);
-    if (answer != NULL)
+    if (answer != EMBED_NULL)
     {
         protocore_net_host_arm_reply(answer,
                                      EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = answer, .cap = MMGR_CARCER_MAX));
@@ -302,7 +304,7 @@ void test_rfc9111_a_directive_forbids_a_stale_answer(void)
     origin_begin();
     client_gets(REQUEST_FR, ANSWER_HEAD "Cache-Control: max-age=1\r\nETag: \"a\"\r\n\r\nfirst");
     time_set(3000u);
-    client_gets(REQUEST_FR, NULL);
+    client_gets(REQUEST_FR, EMBED_NULL);
     TEST_ASSERT_TRUE(client_got("X-Cache: STALE"));
     EdgeProxy.reset(protocore_edge_cache_proxy_span());
     for (embed_word k = 0u; k < sizeof(FORBID) / sizeof(FORBID[0]); k++)
@@ -311,7 +313,7 @@ void test_rfc9111_a_directive_forbids_a_stale_answer(void)
         client_gets(REQUEST_FR, FORBID[k]);
         TEST_ASSERT_TRUE(client_got("first"));
         time_set(3000u);
-        client_gets(REQUEST_FR, NULL);
+        client_gets(REQUEST_FR, EMBED_NULL);
         TEST_ASSERT_FALSE_MESSAGE(client_got("first"), FORBID[k]);
         TEST_ASSERT_TRUE_MESSAGE(client_got("502"), FORBID[k]);
         EdgeProxy.reset(protocore_edge_cache_proxy_span());
@@ -347,7 +349,7 @@ void test_an_entry_in_validation_keeps_its_answer(void)
     server_passes();
     const int origin = host_peer_conn_to(8080u);
     TEST_ASSERT_TRUE_MESSAGE(origin >= 0, "the validation did not go to the origin");
-    for (uint32_t k = 0u; k <= PROTOCORE_EDGE_CACHE_SLOTS; k++)
+    for (embed_u32 k = 0u; k <= PROTOCORE_EDGE_CACHE_SLOTS; k++)
     {
         // Explicit cast keeps the digit, because the store holds fewer than ten entries here
         request[9] = (char)('0' + (k % 10u));
@@ -375,23 +377,23 @@ void test_an_entry_in_validation_keeps_its_answer(void)
 // ---------------------------------------------------------------------------
 
 // A body with no end. It fills each window that the client gives.
-static embed_word endless_body(uint8_t *buf, embed_word cap, void *ctx)
+static embed_word endless_body(embed_u8 *buf, embed_word cap, void *ctx)
 {
     (void)ctx;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = buf, .val = (uint8_t)'Z', .bytes = cap);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = buf, .val = (embed_u8)'Z', .bytes = cap);
     return cap;
 }
 
-static void send_endless(uint8_t slot, HttpReq *req)
+static void send_endless(embed_u8 slot, HttpReq *req)
 {
     (void)req;
-    send_chunked(slot, 200, "text/plain", endless_body, NULL);
+    send_chunked(slot, 200, "text/plain", endless_body, EMBED_NULL);
 }
 
 // The connection of @p old ends, and a new client takes its entry of the pool before the server polls that entry.
 static int entry_goes_to_a_new_client(int old)
 {
-    const uint8_t entry = conn_pool[0].id;
+    const embed_u8 entry = conn_pool[0].id;
     host_peer_reset(old);
     host_peer_pump();
     SessionV.worker_id = 0;
@@ -406,7 +408,7 @@ static int entry_goes_to_a_new_client(int old)
 // Run the server on the events of its listener. The event of a request makes the server parse it.
 static void listener_passes(void)
 {
-    for (uint32_t pass = 0u; pass < FETCH_PASSES; pass++)
+    for (embed_u32 pass = 0u; pass < FETCH_PASSES; pass++)
     {
         service_once(0);
         host_peer_pump();
@@ -419,7 +421,7 @@ static int listener_client(void)
     time_set(1000u);
     host_peer_begin();
     // The server keeps the port that it registered. Thus only the first start gives it one.
-    TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, registered ? proto_begin(NULL) : begin_http(80u, NULL));
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, registered ? proto_begin(EMBED_NULL) : begin_http(80u, EMBED_NULL));
     registered = EMBED_TRUE;
     const int client = host_peer_connect(80u);
     TEST_ASSERT_TRUE(client >= 0);
@@ -491,13 +493,13 @@ void test_rfc9111_the_client_gets_the_cache_directives(void)
                                          "Age: 7\r\n",
                                          "Last-Modified: Sun, 06 Nov 1994 08:49:37 GMT\r\n",
                                          "Content-Type: text/plain\r\n"};
-    for (uint32_t round = 0u; round < 2u; round++)
+    for (embed_u32 round = 0u; round < 2u; round++)
     {
         for (embed_word k = 0u; k < sizeof(FIELDS) / sizeof(FIELDS[0]); k++)
         {
             TEST_ASSERT_TRUE_MESSAGE(client_got(FIELDS[k]), FIELDS[k]);
         }
-        client_gets(REQUEST_FR, NULL);
+        client_gets(REQUEST_FR, EMBED_NULL);
         TEST_ASSERT_TRUE(client_got("X-Cache: HIT"));
     }
 }
@@ -618,7 +620,7 @@ void test_a_head_gets_the_fields_only(void)
     client_gets(REQUEST_HEAD, ANSWER_HEAD "Cache-Control: max-age=600\r\n\r\nfirst");
     TEST_ASSERT_TRUE(client_got("X-Cache: MISS"));
     TEST_ASSERT_FALSE(client_got("first"));
-    client_gets(REQUEST_HEAD, NULL);
+    client_gets(REQUEST_HEAD, EMBED_NULL);
     TEST_ASSERT_TRUE(client_got("X-Cache: HIT"));
     TEST_ASSERT_FALSE(client_got("first"));
 }
@@ -646,9 +648,9 @@ void test_the_cache_leaves_other_requests_alone(void)
     TEST_ASSERT_TRUE(client_got("first"));
 }
 
-static uint32_t g_quiet_calls;
+static embed_u32 g_quiet_calls;
 
-static void h_quiet(uint8_t slot, HttpReq *req)
+static void h_quiet(embed_u8 slot, HttpReq *req)
 {
     (void)slot;
     (void)req;
@@ -672,7 +674,7 @@ void test_a_request_past_the_fetches_goes_to_the_routes(void)
 {
     origin_begin();
     host_peer_syn_answer(8080u, HOST_PEER_SYN_DROP);
-    for (uint8_t slot = 0u; slot <= PROTOCORE_EDGE_FETCH_SLOTS; slot++)
+    for (embed_u8 slot = 0u; slot <= PROTOCORE_EDGE_FETCH_SLOTS; slot++)
     {
         connection_open(slot);
         push_str(slot, REQUEST_FR);
@@ -684,7 +686,7 @@ void test_a_request_past_the_fetches_goes_to_the_routes(void)
                                                                      : "a request did not wait for its fetch");
     }
     // The clients leave. The next pass ends their fetches, and a new request gets one.
-    for (uint8_t slot = 0u; slot <= PROTOCORE_EDGE_FETCH_SLOTS; slot++)
+    for (embed_u8 slot = 0u; slot <= PROTOCORE_EDGE_FETCH_SLOTS; slot++)
     {
         ConnPoolV.slot = slot;
         ConnPool.close(protocore_conn_pool_span());
@@ -762,18 +764,18 @@ void test_an_answer_with_no_entry_is_a_502(void)
     char request[] = "GET /cdn/0 HTTP/1.1\r\nHost: h\r\n\r\n";
     EMBED_STATIC_ASSERT(PROTOCORE_EDGE_CACHE_SLOTS < MAX_CONNS, "each entry needs a client, and one more asks");
     origin_begin();
-    for (uint8_t k = 0u; k < PROTOCORE_EDGE_CACHE_SLOTS; k++)
+    for (embed_u8 k = 0u; k < PROTOCORE_EDGE_CACHE_SLOTS; k++)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .val = (uint8_t)('0' + k), .bytes = sizeof(answer) - 1u);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .val = (embed_u8)('0' + k), .bytes = sizeof(answer) - 1u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer, .src = HEAD, .bytes = sizeof(HEAD) - 1u);
         request[9] = (char)('0' + k); // Explicit cast: a digit
         client_gets(request, answer);
         TEST_ASSERT_TRUE(client_got("X-Cache: MISS"));
     }
-    for (uint8_t k = 0u; k < PROTOCORE_EDGE_CACHE_SLOTS; k++)
+    for (embed_u8 k = 0u; k < PROTOCORE_EDGE_CACHE_SLOTS; k++)
     {
-        const uint8_t slot = (uint8_t)(k + 1u); // Explicit cast: a number of a connection
-        request[9] = (char)('0' + k);           // Explicit cast: a digit
+        const embed_u8 slot = (embed_u8)(k + 1u); // Explicit cast: a number of a connection
+        request[9] = (char)('0' + k);             // Explicit cast: a digit
         connection_open(slot);
         TEST_ASSERT_TRUE(host_peer_room(conn_pool[slot].pcb, RESP_HDR_BUF_SIZE));
         push_str(slot, request);
@@ -792,12 +794,12 @@ void test_an_answer_with_no_entry_is_a_502(void)
     server_passes();
     client_gets("GET /cdn/new HTTP/1.1\r\nHost: h\r\n\r\n", ANSWER_HEAD "Cache-Control: max-age=600\r\n\r\nfirst");
     TEST_ASSERT_TRUE(client_got("first"));
-    for (uint8_t slot = 2u; slot <= PROTOCORE_EDGE_CACHE_SLOTS; slot++)
+    for (embed_u8 slot = 2u; slot <= PROTOCORE_EDGE_CACHE_SLOTS; slot++)
     {
         host_peer_hold(host_peer_conn_of(conn_pool[slot].pcb), EMBED_FALSE);
     }
     server_passes();
-    for (uint8_t slot = 1u; slot <= PROTOCORE_EDGE_CACHE_SLOTS; slot++)
+    for (embed_u8 slot = 1u; slot <= PROTOCORE_EDGE_CACHE_SLOTS; slot++)
     {
         TEST_ASSERT_FALSE(protocore_resp_holds_slot(slot));
     }
@@ -831,11 +833,11 @@ void test_a_reset_with_a_body_in_flight(void)
     const embed_word end_len = sizeof(LAST_CHUNK) - 1u;
     embed_word len = 0u;
     embed_word body_octets = 0u;
-    const uint8_t *const sent = protocore_net_host_sent(&len);
+    const embed_u8 *const sent = protocore_net_host_sent(&len);
     TEST_ASSERT_TRUE(len > end_len);
     for (embed_word at = 0u; at < len; at++)
     {
-        body_octets += sent[at] == (uint8_t)'z' ? 1u : 0u; // Explicit cast: one octet of the body
+        body_octets += sent[at] == (embed_u8)'z' ? 1u : 0u; // Explicit cast: one octet of the body
     }
     TEST_ASSERT_EQUAL_size_t(sizeof(answer) - sizeof(HEAD), body_octets);
     TEST_ASSERT_EQUAL_MEMORY(LAST_CHUNK, sent + len - end_len, end_len);
@@ -885,17 +887,17 @@ void test_rfc9110_a_range_of_a_cached_answer(void)
 #define REQUEST_RANGE(range) "GET /cdn/a HTTP/1.1\r\nHost: h\r\nRange: " range "\r\n\r\n"
     origin_begin();
     client_gets(REQUEST_RANGE("bytes=1-2"), ANSWER_HEAD "Cache-Control: max-age=600\r\n\r\nfirst");
-    for (uint32_t round = 0u; round < 2u; round++)
+    for (embed_u32 round = 0u; round < 2u; round++)
     {
         TEST_ASSERT_TRUE(client_got("HTTP/1.1 206 "));
         TEST_ASSERT_TRUE(client_got("Content-Range: bytes 1-2/5\r\n"));
         TEST_ASSERT_TRUE(client_got("\r\n\r\n2\r\nir\r\n0\r\n\r\n"));
-        client_gets(REQUEST_RANGE("bytes=1-2"), NULL);
+        client_gets(REQUEST_RANGE("bytes=1-2"), EMBED_NULL);
     }
-    client_gets(REQUEST_RANGE("bytes=9-"), NULL);
+    client_gets(REQUEST_RANGE("bytes=9-"), EMBED_NULL);
     TEST_ASSERT_TRUE(client_got("HTTP/1.1 416 "));
     TEST_ASSERT_TRUE(client_got("Content-Range: bytes */5\r\n"));
-    client_gets(REQUEST_RANGE("lines=1-2"), NULL);
+    client_gets(REQUEST_RANGE("lines=1-2"), EMBED_NULL);
     TEST_ASSERT_TRUE(client_got("HTTP/1.1 200 "));
     TEST_ASSERT_TRUE(client_got("Accept-Ranges: bytes\r\n"));
     TEST_ASSERT_TRUE(client_got("first"));
@@ -911,14 +913,14 @@ void test_a_purge_takes_an_entry_out(void)
     client_gets(REQUEST_FR, ANSWER_HEAD "Cache-Control: max-age=600\r\n\r\nother");
     TEST_ASSERT_TRUE(client_got("other"));
     TEST_ASSERT_EQUAL_UINT32(1u, EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), "/cdn/"));
-    EdgeProxy.stats(protocore_edge_cache_proxy_span(), NULL);
+    EdgeProxy.stats(protocore_edge_cache_proxy_span(), EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT32(2u, stats_now().purges);
 }
 
-static uint32_t s_polls;
+static embed_u32 s_polls;
 static embed_bool s_owns;
 
-static embed_bool count_poll(uint8_t slot)
+static embed_bool count_poll(embed_u8 slot)
 {
     TEST_ASSERT_EQUAL_UINT8(0u, slot);
     s_polls++;
@@ -944,7 +946,7 @@ void test_the_poll_of_a_connection_asks_the_fetch_first(void)
     Http.poll_slot(protocore_http_span());
     TEST_ASSERT_EQUAL_UINT32(2u, s_polls);
 
-    HttpV.edge_poll = NULL;
+    HttpV.edge_poll = EMBED_NULL;
     Http.set_edge_poll(protocore_http_span());
     HttpV.slot = 0u;
     Http.poll_slot(protocore_http_span());

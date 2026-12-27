@@ -42,11 +42,11 @@ static void pq_signer_say(const char *text)
 {
     const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     // Explicit cast narrows the length, which the cap of 256 holds within 32 bits
-    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (uint32_t)len);
+    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (embed_u32)len);
 }
 
 // The milliseconds of the monotonic clock of the host, modulo 2^32.
-static uint32_t pq_signer_now_ms(void)
+static embed_u32 pq_signer_now_ms(void)
 {
     return protocore_platform_monotonic_ms();
 }
@@ -70,8 +70,8 @@ int main(int argc, char **argv)
 
     // The seeds live in a key-material cell for one call. The signer keeps the keys, and the release wipes the seeds.
     const MaxSecurityGuard *const guard = protocore_secure_guard();
-    uint8_t *const seeds = (uint8_t *)guard->temporary_buf_alloc(PQ_SIGNER_SEED_BYTES, protocore_secure_owner());
-    if (seeds == NULL)
+    embed_u8 *const seeds = (embed_u8 *)guard->temporary_buf_alloc(PQ_SIGNER_SEED_BYTES, protocore_secure_owner());
+    if (seeds == EMBED_NULL)
     {
         pq_signer_say("pq-signer: the secure cellblock has no room for the seeds\n");
         return 1;
@@ -86,7 +86,7 @@ int main(int argc, char **argv)
         pq_signer_say("pq-signer: the keys were not made\n");
         return 1;
     }
-    if (begin_http(80, NULL) < 0)
+    if (begin_http(80, EMBED_NULL) < 0)
     {
         pq_signer_say("pq-signer: the server did not start\n");
         return 1;

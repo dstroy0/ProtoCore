@@ -22,9 +22,9 @@ void tearDown(void)
 
 void test_every_slot_in_range_has_storage(void)
 {
-    for (uint8_t i = 0; i < MAX_SSH_CONNS; i++)
+    for (embed_u8 i = 0; i < MAX_SSH_CONNS; i++)
     {
-        uint8_t *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), i);
+        embed_u8 *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), i);
         TEST_ASSERT_NOT_NULL(ssh_ptr);
     }
 }
@@ -32,9 +32,9 @@ void test_every_slot_in_range_has_storage(void)
 // Out of range is null and not a wild pointer. Thus a bad slot index fails closed.
 void test_slot_past_the_pool_is_null(void)
 {
-    uint8_t *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), MAX_SSH_CONNS);
+    embed_u8 *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), MAX_SSH_CONNS);
     TEST_ASSERT_NULL(ssh_ptr);
-    ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), (uint8_t)(MAX_SSH_CONNS + 1u));
+    ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), (embed_u8)(MAX_SSH_CONNS + 1u));
     TEST_ASSERT_NULL(ssh_ptr);
     ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), 0xFFu);
     TEST_ASSERT_NULL(ssh_ptr);
@@ -44,10 +44,10 @@ void test_slot_past_the_pool_is_null(void)
 // out from a pool that could move it between calls.
 void test_the_same_slot_answers_the_same_base(void)
 {
-    for (uint8_t i = 0; i < MAX_SSH_CONNS; i++)
+    for (embed_u8 i = 0; i < MAX_SSH_CONNS; i++)
     {
-        uint8_t *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), i);
-        const uint8_t *first = ssh_ptr;
+        embed_u8 *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), i);
+        const embed_u8 *first = ssh_ptr;
         ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), i);
         TEST_ASSERT_EQUAL_PTR(first, ssh_ptr);
     }
@@ -61,12 +61,12 @@ void test_slots_are_distinct_and_at_least_one_borrow_apart(void)
     {
         TEST_IGNORE_MESSAGE("pool holds one slot; nothing to separate");
     }
-    for (uint8_t i = 1; i < MAX_SSH_CONNS; i++)
+    for (embed_u8 i = 1; i < MAX_SSH_CONNS; i++)
     {
-        uint8_t *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), (uint8_t)(i - 1u));
-        const uint8_t *prev = ssh_ptr;
+        embed_u8 *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), (embed_u8)(i - 1u));
+        const embed_u8 *prev = ssh_ptr;
         ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), i);
-        const uint8_t *cur = ssh_ptr;
+        const embed_u8 *cur = ssh_ptr;
         TEST_ASSERT_NOT_EQUAL(prev, cur);
         // Explicit cast: the distance of two cells in one image, as an address width
         const embed_address low = (embed_address)(prev < cur ? prev : cur);
@@ -82,10 +82,10 @@ void test_writing_a_whole_slot_leaves_its_neighbour_alone(void)
     {
         TEST_IGNORE_MESSAGE("pool holds one slot; nothing to separate");
     }
-    uint8_t *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), 0);
-    uint8_t *a = ssh_ptr;
+    embed_u8 *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), 0);
+    embed_u8 *a = ssh_ptr;
     ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), 1);
-    uint8_t *b = ssh_ptr;
+    embed_u8 *b = ssh_ptr;
 
     for (embed_word k = 0; k < SSH_SLOT_BORROW; k++)
     {
@@ -159,30 +159,30 @@ void test_offsets_are_laid_out_in_ascending_order(void)
 // whole span. A region that grew without its neighbours moving would break one of these.
 void test_regions_partition_the_slot(void)
 {
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_OFF_V_C, (uint32_t)(SSH_OFF_WIRE + SSH_WIRE_CAP));
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_OFF_IDENT, (uint32_t)SSH_SESSION_END);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_OFF_MAC_WORK, (uint32_t)SSH_EXCHANGE_END);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_SSH_OFF_HELD, (uint32_t)SSH_PACKET_END);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_OFF_RX_READ, (uint32_t)(PROTOCORE_SSH_OFF_HELD + PROTOCORE_SSH_HELD_CAP));
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)SSH_OFF_V_C, (embed_u32)(SSH_OFF_WIRE + SSH_WIRE_CAP));
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)SSH_OFF_IDENT, (embed_u32)SSH_SESSION_END);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)SSH_OFF_MAC_WORK, (embed_u32)SSH_EXCHANGE_END);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)PROTOCORE_SSH_OFF_HELD, (embed_u32)SSH_PACKET_END);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)SSH_OFF_RX_READ, (embed_u32)(PROTOCORE_SSH_OFF_HELD + PROTOCORE_SSH_HELD_CAP));
 
     const embed_word sum = (embed_word)SSH_WIRE_CAP + SSH_SESSION_SIZE + SSH_EXCHANGE_SIZE + SSH_PACKET_SIZE +
                            PROTOCORE_SSH_HELD_CAP + SSH_RX_SIZE;
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_SLOT_BORROW, (uint32_t)sum);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)SSH_SLOT_BORROW, (embed_u32)sum);
 }
 
 // The regions that only live for one exchange or one message sit together. Thus what a per-worker
 // copy would cost is one span and not a scatter.
 void test_the_transient_regions_are_contiguous(void)
 {
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)(SSH_EXCHANGE_SIZE + SSH_PACKET_SIZE),
-                             (uint32_t)(SSH_PACKET_END - SSH_OFF_IDENT));
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)(SSH_EXCHANGE_SIZE + SSH_PACKET_SIZE),
+                             (embed_u32)(SSH_PACKET_END - SSH_OFF_IDENT));
 }
 
 // The wire is the first region. An overrun of the buffer bytes arrive in therefore runs forward
 // through the rest of the wire, not backwards into the key epochs.
 void test_the_wire_is_first_and_key_material_is_behind_it(void)
 {
-    TEST_ASSERT_EQUAL_UINT32(0u, (uint32_t)SSH_OFF_WIRE);
+    TEST_ASSERT_EQUAL_UINT32(0u, (embed_u32)SSH_OFF_WIRE);
     TEST_ASSERT_TRUE(SSH_OFF_WIRE + SSH_WIRE_CAP <= SSH_OFF_EPOCH_0);
     TEST_ASSERT_TRUE(SSH_OFF_WIRE + SSH_WIRE_CAP <= SSH_OFF_ECDH_SK);
 }
@@ -191,7 +191,7 @@ void test_the_wire_is_first_and_key_material_is_behind_it(void)
 // and not a table.
 void test_the_two_key_epochs_are_one_stride_apart(void)
 {
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_EPOCH_STRIDE, (uint32_t)(SSH_OFF_EPOCH_1 - SSH_OFF_EPOCH_0));
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)SSH_EPOCH_STRIDE, (embed_u32)(SSH_OFF_EPOCH_1 - SSH_OFF_EPOCH_0));
     TEST_ASSERT_TRUE(SSH_OFF_EPOCH_1 + SSH_EPOCH_STRIDE <= SSH_SLOT_BORROW);
 }
 
@@ -210,5 +210,5 @@ void test_reassembly_region_holds_the_largest_accepted_packet(void)
 void test_the_wire_holds_two_packets_and_keeps_the_alignment(void)
 {
     TEST_ASSERT_TRUE(SSH_WIRE_CAP >= 2u * SSH_PKT_WIRE_MAX);
-    TEST_ASSERT_EQUAL_UINT32(0u, (uint32_t)(SSH_WIRE_CAP % 16u));
+    TEST_ASSERT_EQUAL_UINT32(0u, (embed_u32)(SSH_WIRE_CAP % 16u));
 }

@@ -76,108 +76,108 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed frame header. */
 typedef struct
 {
-    uint32_t length;    ///< payload length (24-bit)
-    uint8_t type;       ///< frame type
-    uint8_t flags;      ///< frame flags
-    uint32_t stream_id; ///< stream identifier (reserved bit cleared)
+    embed_u32 length;    ///< payload length (24-bit)
+    embed_u8 type;       ///< frame type
+    embed_u8 flags;      ///< frame flags
+    embed_u32 stream_id; ///< stream identifier (reserved bit cleared)
 } H2FrameHeader;
 
 /** @brief The six settings we track, with RFC defaults after ::H2FrameNs::settings_defaults. */
 typedef struct
 {
-    uint32_t header_table_size;      ///< default 4096
-    uint32_t enable_push;            ///< default 1
-    uint32_t max_concurrent_streams; ///< default "unlimited" (0xFFFFFFFF here)
-    uint32_t initial_window_size;    ///< default 65535
-    uint32_t max_frame_size;         ///< default 16384
-    uint32_t max_header_list_size;   ///< default "unlimited" (0xFFFFFFFF here)
+    embed_u32 header_table_size;      ///< default 4096
+    embed_u32 enable_push;            ///< default 1
+    embed_u32 max_concurrent_streams; ///< default "unlimited" (0xFFFFFFFF here)
+    embed_u32 initial_window_size;    ///< default 65535
+    embed_u32 max_frame_size;         ///< default 16384
+    embed_u32 max_header_list_size;   ///< default "unlimited" (0xFFFFFFFF here)
 } H2Settings;
 
 /** @brief RFC 9113 sec 4.1: the 9-octet header a parse reads. */
 typedef struct
 {
-    const uint8_t *buf; ///< the bytes to read
-    embed_word len;     ///< how many are available
+    const embed_u8 *buf; ///< the bytes to read
+    embed_word len;      ///< how many are available
 } H2FrameParseArgs;
 
 /** @brief RFC 9113 sec 4.1: the 9-octet header a write emits. */
 typedef struct
 {
-    uint8_t *buf;       ///< where the header is written
-    embed_word cap;     ///< how much room it has
-    uint32_t length;    ///< the payload length it declares
-    uint8_t type;       ///< the frame type
-    uint8_t flags;      ///< the frame flags
-    uint32_t stream_id; ///< the stream it belongs to
+    embed_u8 *buf;       ///< where the header is written
+    embed_word cap;      ///< how much room it has
+    embed_u32 length;    ///< the payload length it declares
+    embed_u8 type;       ///< the frame type
+    embed_u8 flags;      ///< the frame flags
+    embed_u32 stream_id; ///< the stream it belongs to
 } H2FrameWriteArgs;
 
 /** @brief The settings block a defaults fill or a parse applies to. */
 typedef struct
 {
-    const uint8_t *payload; ///< the SETTINGS payload to apply; unused by a defaults fill
-    embed_word len;         ///< how many bytes it carries
-    H2Settings *s;          ///< the block written into
+    const embed_u8 *payload; ///< the SETTINGS payload to apply; unused by a defaults fill
+    embed_word len;          ///< how many bytes it carries
+    H2Settings *s;           ///< the block written into
 } H2FrameSettingsArgs;
 
 /** @brief RFC 9113 sec 6.5: the (id, value) pairs a SETTINGS frame carries. */
 typedef struct
 {
-    uint8_t *buf;         ///< where the frame is written
-    embed_word cap;       ///< how much room it has
-    const uint16_t *ids;  ///< the parameter ids
-    const uint32_t *vals; ///< their values
-    embed_word n;         ///< how many pairs
+    embed_u8 *buf;         ///< where the frame is written
+    embed_word cap;        ///< how much room it has
+    const embed_u16 *ids;  ///< the parameter ids
+    const embed_u32 *vals; ///< their values
+    embed_word n;          ///< how many pairs
 } H2FrameBuildSettingsArgs;
 
 /** @brief Where a frame that carries nothing else is written. */
 typedef struct
 {
-    uint8_t *buf;   ///< where the frame is written
+    embed_u8 *buf;  ///< where the frame is written
     embed_word cap; ///< how much room it has
 } H2FrameAckArgs;
 
 /** @brief RFC 9113 sec 6.9: the increment a WINDOW_UPDATE carries. */
 typedef struct
 {
-    uint8_t *buf;       ///< where the frame is written
-    embed_word cap;     ///< how much room it has
-    uint32_t stream_id; ///< the stream it credits
-    uint32_t increment; ///< the 31-bit credit
+    embed_u8 *buf;       ///< where the frame is written
+    embed_word cap;      ///< how much room it has
+    embed_u32 stream_id; ///< the stream it credits
+    embed_u32 increment; ///< the 31-bit credit
 } H2FrameWindowArgs;
 
 /** @brief RFC 9113 sec 6.4: the error a RST_STREAM carries. */
 typedef struct
 {
-    uint8_t *buf;       ///< where the frame is written
-    embed_word cap;     ///< how much room it has
-    uint32_t stream_id; ///< the stream it resets
-    uint32_t error;     ///< the code it reports
+    embed_u8 *buf;       ///< where the frame is written
+    embed_word cap;      ///< how much room it has
+    embed_u32 stream_id; ///< the stream it resets
+    embed_u32 error;     ///< the code it reports
 } H2FrameRstArgs;
 
 /** @brief RFC 9113 sec 6.8: what a GOAWAY reports. */
 typedef struct
 {
-    uint8_t *buf;            ///< where the frame is written
-    embed_word cap;          ///< how much room it has
-    uint32_t last_stream_id; ///< the highest stream that will be processed
-    uint32_t error;          ///< the code it reports
+    embed_u8 *buf;            ///< where the frame is written
+    embed_word cap;           ///< how much room it has
+    embed_u32 last_stream_id; ///< the highest stream that will be processed
+    embed_u32 error;          ///< the code it reports
 } H2FrameGoawayArgs;
 
 /** @brief RFC 9113 sec 6.7: the opaque data a PING ACK echoes. */
 typedef struct
 {
-    uint8_t *buf;          ///< where the frame is written
-    embed_word cap;        ///< how much room it has
-    const uint8_t *opaque; ///< the 8 octets echoed back
+    embed_u8 *buf;          ///< where the frame is written
+    embed_word cap;         ///< how much room it has
+    const embed_u8 *opaque; ///< the 8 octets echoed back
 } H2FramePingArgs;
 
 /** @brief RFC 9113 sec 6.2: the HPACK block a HEADERS frame carries. */
 typedef struct
 {
-    uint8_t *buf;          ///< where the frame is written
+    embed_u8 *buf;         ///< where the frame is written
     embed_word cap;        ///< how much room it has
-    uint32_t stream_id;    ///< the stream it opens
-    const uint8_t *block;  ///< the HPACK block
+    embed_u32 stream_id;   ///< the stream it opens
+    const embed_u8 *block; ///< the HPACK block
     embed_word block_len;  ///< how many bytes
     embed_bool end_stream; ///< whether it closes the stream
 } H2FrameHeadersArgs;
@@ -185,10 +185,10 @@ typedef struct
 /** @brief RFC 9113 sec 6.1: the payload a DATA frame carries. */
 typedef struct
 {
-    uint8_t *buf;          ///< where the frame is written
+    embed_u8 *buf;         ///< where the frame is written
     embed_word cap;        ///< how much room it has
-    uint32_t stream_id;    ///< the stream it belongs to
-    const uint8_t *data;   ///< the payload
+    embed_u32 stream_id;   ///< the stream it belongs to
+    const embed_u8 *data;  ///< the payload
     embed_word data_len;   ///< how many bytes
     embed_bool end_stream; ///< whether it closes the stream
 } H2FrameDataArgs;
@@ -279,34 +279,34 @@ extern H2FrameVars H2FrameV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const parse_header)(const uint8_t *work);
-    void (*const write_header)(const uint8_t *work);
-    void (*const settings_defaults)(const uint8_t *work);
-    void (*const parse_settings)(const uint8_t *work);
-    void (*const build_settings)(const uint8_t *work);
-    void (*const build_settings_ack)(const uint8_t *work);
-    void (*const build_window_update)(const uint8_t *work);
-    void (*const build_rst_stream)(const uint8_t *work);
-    void (*const build_goaway)(const uint8_t *work);
-    void (*const build_ping_ack)(const uint8_t *work);
-    void (*const build_headers)(const uint8_t *work);
-    void (*const build_data)(const uint8_t *work);
+    void (*const parse_header)(const embed_u8 *work);
+    void (*const write_header)(const embed_u8 *work);
+    void (*const settings_defaults)(const embed_u8 *work);
+    void (*const parse_settings)(const embed_u8 *work);
+    void (*const build_settings)(const embed_u8 *work);
+    void (*const build_settings_ack)(const embed_u8 *work);
+    void (*const build_window_update)(const embed_u8 *work);
+    void (*const build_rst_stream)(const embed_u8 *work);
+    void (*const build_goaway)(const embed_u8 *work);
+    void (*const build_ping_ack)(const embed_u8 *work);
+    void (*const build_headers)(const embed_u8 *work);
+    void (*const build_data)(const embed_u8 *work);
 } H2FrameNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in H2FrameV, or a region of the borrow at a fixed offset.
-void protocore_h2_frame_parse_header(const uint8_t *work);
-void protocore_h2_frame_write_header(const uint8_t *work);
-void protocore_h2_frame_settings_defaults(const uint8_t *work);
-void protocore_h2_frame_parse_settings(const uint8_t *work);
-void protocore_h2_frame_build_settings(const uint8_t *work);
-void protocore_h2_frame_build_settings_ack(const uint8_t *work);
-void protocore_h2_frame_build_window_update(const uint8_t *work);
-void protocore_h2_frame_build_rst_stream(const uint8_t *work);
-void protocore_h2_frame_build_goaway(const uint8_t *work);
-void protocore_h2_frame_build_ping_ack(const uint8_t *work);
-void protocore_h2_frame_build_headers(const uint8_t *work);
-void protocore_h2_frame_build_data(const uint8_t *work);
+void protocore_h2_frame_parse_header(const embed_u8 *work);
+void protocore_h2_frame_write_header(const embed_u8 *work);
+void protocore_h2_frame_settings_defaults(const embed_u8 *work);
+void protocore_h2_frame_parse_settings(const embed_u8 *work);
+void protocore_h2_frame_build_settings(const embed_u8 *work);
+void protocore_h2_frame_build_settings_ack(const embed_u8 *work);
+void protocore_h2_frame_build_window_update(const embed_u8 *work);
+void protocore_h2_frame_build_rst_stream(const embed_u8 *work);
+void protocore_h2_frame_build_goaway(const embed_u8 *work);
+void protocore_h2_frame_build_ping_ack(const embed_u8 *work);
+void protocore_h2_frame_build_headers(const embed_u8 *work);
+void protocore_h2_frame_build_data(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `H2Frame.parse_header(work)` resolves to a named

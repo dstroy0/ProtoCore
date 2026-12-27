@@ -50,7 +50,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define CONFIG_STORE_CTX(w)                                                                                            \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const ConfigStoreCtx *)(const void *)((w) + CONFIG_STORE_OFF_CTX),                           \
+        const embed_u8 *: (const ConfigStoreCtx *)(const void *)((w) + CONFIG_STORE_OFF_CTX),                          \
         default: (ConfigStoreCtx *)(void *)((w) + CONFIG_STORE_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -59,7 +59,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_CONFIG_STORE_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_CONFIG_STORE_BORROW persistent bytes
 } ConfigStoreOwnCtx;
 static ConfigStoreOwnCtx s_own;
 
@@ -68,17 +68,17 @@ PROTOCORE_POOL_STORAGE(config_store_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOC
 LocusCarcerum(config_store_span_site, MMGR_MAXIMUM_SECURITY(config_store_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_config_store_span(void)
+embed_u8 *protocore_config_store_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist_from(&config_store_span_site.config_store_span_cells,
-                                                              PROTOCORE_CONFIG_STORE_BORROW);
+        s_own.span = (embed_u8 *)protocore_secure_persist_from(&config_store_span_site.config_store_span_cells,
+                                                               PROTOCORE_CONFIG_STORE_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_config_store_begin(uint8_t *work)
+void protocore_config_store_begin(embed_u8 *work)
 {
     (void)work;
     const char *ns = ConfigStoreV.begin_args.ns;
@@ -97,7 +97,7 @@ void protocore_config_store_begin(uint8_t *work)
     return;
 }
 
-void protocore_config_store_set_str(uint8_t *work)
+void protocore_config_store_set_str(embed_u8 *work)
 {
     (void)work;
     const char *key = ConfigStoreV.set_str_args.key;
@@ -107,7 +107,7 @@ void protocore_config_store_set_str(uint8_t *work)
     return;
 }
 
-void protocore_config_store_get_str(uint8_t *work)
+void protocore_config_store_get_str(embed_u8 *work)
 {
     (void)work;
     ConfigStoreV.n = 0;
@@ -142,28 +142,28 @@ void protocore_config_store_get_str(uint8_t *work)
     return;
 }
 
-void protocore_config_store_set_u32(uint8_t *work)
+void protocore_config_store_set_u32(embed_u8 *work)
 {
     (void)work;
     const char *key = ConfigStoreV.set_u32_args.key;
-    uint32_t val = ConfigStoreV.set_u32_args.val;
+    embed_u32 val = ConfigStoreV.set_u32_args.val;
 
     ConfigStoreV.ok = protocore_nvs_put_u32(CONFIG_STORE_CTX(work)->ns, key, val);
     return;
 }
 
-void protocore_config_store_get_u32(uint8_t *work)
+void protocore_config_store_get_u32(embed_u8 *work)
 {
     (void)work;
     ConfigStoreV.ms = 0;
     const char *key = ConfigStoreV.get_u32_args.key;
-    uint32_t def = ConfigStoreV.get_u32_args.def;
+    embed_u32 def = ConfigStoreV.get_u32_args.def;
 
     ConfigStoreV.ms = protocore_nvs_get_u32(CONFIG_STORE_CTX(work)->ns, key, def);
     return;
 }
 
-void protocore_config_store_set_blob(uint8_t *work)
+void protocore_config_store_set_blob(embed_u8 *work)
 {
     (void)work;
     const char *key = ConfigStoreV.set_blob_args.key;
@@ -174,7 +174,7 @@ void protocore_config_store_set_blob(uint8_t *work)
     return;
 }
 
-void protocore_config_store_get_blob(uint8_t *work)
+void protocore_config_store_get_blob(embed_u8 *work)
 {
     (void)work;
     ConfigStoreV.n = 0;
@@ -186,7 +186,7 @@ void protocore_config_store_get_blob(uint8_t *work)
     return;
 }
 
-void protocore_config_store_erase(uint8_t *work)
+void protocore_config_store_erase(embed_u8 *work)
 {
     (void)work;
     const char *key = ConfigStoreV.erase_args.key;
@@ -195,7 +195,7 @@ void protocore_config_store_erase(uint8_t *work)
     return;
 }
 
-void protocore_config_store_clear(uint8_t *work)
+void protocore_config_store_clear(embed_u8 *work)
 {
     (void)work;
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -34,16 +34,16 @@ static const short dist_extra[30] = {0, 0, 0, 0, 1, 1, 2, 2,  3,  3,  4,  4,  5,
 // never read.
 
 // r = the low len bits of code, in the opposite order (a Huffman code goes on the wire MSB-first).
-void protocore_rfc1951_reverse_bits(const uint8_t *work)
+void protocore_rfc1951_reverse_bits(const embed_u8 *work)
 {
     (void)work;
-    uint16_t code = Rfc1951V.reverse_bits_args.code;
+    embed_u16 code = Rfc1951V.reverse_bits_args.code;
     int len = Rfc1951V.reverse_bits_args.len;
 
-    uint16_t r = 0;
+    embed_u16 r = 0;
     for (int k = 0; k < len; k++)
     {
-        r = (uint16_t)((r << 1) | (code & 1));
+        r = (embed_u16)((r << 1) | (code & 1));
         code >>= 1;
     }
     Rfc1951V.u16 = r;
@@ -51,12 +51,12 @@ void protocore_rfc1951_reverse_bits(const uint8_t *work)
 
 // The fixed Huffman code/length tables (RFC 1951 sec 3.2.6), each code bit-reversed. ll_code /
 // ll_len hold 288 entries, d_code / d_len hold 30.
-void protocore_rfc1951_build_fixed(const uint8_t *work)
+void protocore_rfc1951_build_fixed(const embed_u8 *work)
 {
-    uint16_t *ll_code = Rfc1951V.build_fixed_args.ll_code;
-    uint8_t *ll_len = Rfc1951V.build_fixed_args.ll_len;
-    uint16_t *d_code = Rfc1951V.build_fixed_args.d_code;
-    uint8_t *d_len = Rfc1951V.build_fixed_args.d_len;
+    embed_u16 *ll_code = Rfc1951V.build_fixed_args.ll_code;
+    embed_u8 *ll_len = Rfc1951V.build_fixed_args.ll_len;
+    embed_u16 *d_code = Rfc1951V.build_fixed_args.d_code;
+    embed_u8 *d_len = Rfc1951V.build_fixed_args.d_len;
 
     int sym = 0;
     for (; sym < 144; sym++)
@@ -81,18 +81,18 @@ void protocore_rfc1951_build_fixed(const uint8_t *work)
     }
 
     // Canonical code assignment (RFC 1951 sec 3.2.2) for the lit/length alphabet.
-    uint16_t bl_count[16];
+    embed_u16 bl_count[16];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = bl_count, .val = 0, .bytes = sizeof(bl_count));
     for (sym = 0; sym < 288; sym++)
     {
         bl_count[ll_len[sym]]++;
     }
-    uint16_t next_code[16];
+    embed_u16 next_code[16];
     next_code[0] = 0;
-    uint16_t code = 0;
+    embed_u16 code = 0;
     for (int bits = 1; bits <= 15; bits++)
     {
-        code = (uint16_t)((code + bl_count[bits - 1]) << 1);
+        code = (embed_u16)((code + bl_count[bits - 1]) << 1);
         next_code[bits] = code;
     }
     for (sym = 0; sym < 288; sym++)
@@ -108,7 +108,7 @@ void protocore_rfc1951_build_fixed(const uint8_t *work)
     // Distance alphabet: 30 codes all of length 5 -> codes 0..29 in order.
     for (sym = 0; sym < 30; sym++)
     {
-        Rfc1951V.reverse_bits_args.code = (uint16_t)sym;
+        Rfc1951V.reverse_bits_args.code = (embed_u16)sym;
         Rfc1951V.reverse_bits_args.len = 5;
         protocore_rfc1951_reverse_bits(work);
         d_code[sym] = Rfc1951V.u16;
@@ -116,26 +116,26 @@ void protocore_rfc1951_build_fixed(const uint8_t *work)
 }
 
 // One literal byte through the fixed lit/length code.
-void protocore_rfc1951_emit_literal(const uint8_t *work)
+void protocore_rfc1951_emit_literal(const embed_u8 *work)
 {
     (void)work;
     mmgr_bitor *w = Rfc1951V.emit_literal_args.w;
-    const uint16_t *ll_code = Rfc1951V.emit_literal_args.ll_code;
-    const uint8_t *ll_len = Rfc1951V.emit_literal_args.ll_len;
-    uint8_t b = Rfc1951V.emit_literal_args.b;
+    const embed_u16 *ll_code = Rfc1951V.emit_literal_args.ll_code;
+    const embed_u8 *ll_len = Rfc1951V.emit_literal_args.ll_len;
+    embed_u8 b = Rfc1951V.emit_literal_args.b;
 
     EMBED_CALL(bitio.put, BitorumCfg, .writer = w, .val = ll_code[b], .bit_count = ll_len[b]);
 }
 
 // A (len, dist) back-reference through the fixed code tables (RFC 1951 sec 3.2.5).
-void protocore_rfc1951_emit_match(const uint8_t *work)
+void protocore_rfc1951_emit_match(const embed_u8 *work)
 {
     (void)work;
     mmgr_bitor *w = Rfc1951V.emit_match_args.w;
-    const uint16_t *ll_code = Rfc1951V.emit_match_args.ll_code;
-    const uint8_t *ll_len = Rfc1951V.emit_match_args.ll_len;
-    const uint16_t *d_code = Rfc1951V.emit_match_args.d_code;
-    const uint8_t *d_len = Rfc1951V.emit_match_args.d_len;
+    const embed_u16 *ll_code = Rfc1951V.emit_match_args.ll_code;
+    const embed_u8 *ll_len = Rfc1951V.emit_match_args.ll_len;
+    const embed_u16 *d_code = Rfc1951V.emit_match_args.d_code;
+    const embed_u8 *d_len = Rfc1951V.emit_match_args.d_len;
     int len = Rfc1951V.emit_match_args.len;
     int dist = Rfc1951V.emit_match_args.dist;
 
@@ -148,7 +148,7 @@ void protocore_rfc1951_emit_match(const uint8_t *work)
     EMBED_CALL(bitio.put, BitorumCfg, .writer = w, .val = ll_code[lsym], .bit_count = ll_len[lsym]);
     if (len_extra[li])
     {
-        EMBED_CALL(bitio.put, BitorumCfg, .writer = w, .val = (uint32_t)(len - len_base[li]),
+        EMBED_CALL(bitio.put, BitorumCfg, .writer = w, .val = (embed_u32)(len - len_base[li]),
                    .bit_count = len_extra[li]);
     }
 
@@ -160,7 +160,7 @@ void protocore_rfc1951_emit_match(const uint8_t *work)
     EMBED_CALL(bitio.put, BitorumCfg, .writer = w, .val = d_code[di], .bit_count = d_len[di]);
     if (dist_extra[di])
     {
-        EMBED_CALL(bitio.put, BitorumCfg, .writer = w, .val = (uint32_t)(dist - dist_base[di]),
+        EMBED_CALL(bitio.put, BitorumCfg, .writer = w, .val = (embed_u32)(dist - dist_base[di]),
                    .bit_count = dist_extra[di]);
     }
 }

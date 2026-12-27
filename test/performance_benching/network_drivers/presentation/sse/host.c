@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the Server-Sent Events framing hot op (sse_format), the pure
@@ -24,7 +24,7 @@
 TcpConn conn_pool[CONN_POOL_SLOTS];
 const TcpNs Tcp = {0};
 
-embed_bool protocore_conn_send(uint8_t slot, const void *data, uint16_t len)
+embed_bool protocore_conn_send(embed_u8 slot, const void *data, embed_u16 len)
 {
     (void)slot;
     (void)data;
@@ -42,8 +42,9 @@ int main(void)
     {
         volatile int sink = 0;
         double ns = 0.0;
-        HBENCH_NS(2000000, sink += protocore_sse_format(buf, sizeof(buf), "sensor=21.4C rh=48%", NULL, NULL), ns);
-        int bytes = protocore_sse_format(buf, sizeof(buf), "sensor=21.4C rh=48%", NULL, NULL);
+        HBENCH_NS(2000000,
+                  sink += protocore_sse_format(buf, sizeof(buf), "sensor=21.4C rh=48%", EMBED_NULL, EMBED_NULL), ns);
+        int bytes = protocore_sse_format(buf, sizeof(buf), "sensor=21.4C rh=48%", EMBED_NULL, EMBED_NULL);
         hbench_row("sse", "format data-only", ns, (double)bytes);
         (void)sink;
     }

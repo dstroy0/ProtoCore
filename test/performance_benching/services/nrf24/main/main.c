@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the nRF24L01+ radio driver (services/radio/nrf24): the Nordic SPI
@@ -23,33 +23,33 @@
 #include "device_bench.h"
 #include "services/radio/nrf24/nrf24.h"
 
-static uint8_t nrf24_work[16]; // the borrow an entry takes; Nrf24 never reads it
+static embed_u8 nrf24_work[16]; // the borrow an entry takes; Nrf24 never reads it
 
 // Canned-response bus stub (same shape as test/test_nrf24's mock_spi). Never a real SPI/CE
 // transaction - this rig has no nRF24 module attached. Every command sees STATUS on the first byte;
 // a register read returns the configured channel (so init's RF_CH read-back detects the chip) and a
 // payload read returns fixed test bytes. Reporting RX_DR|TX_DS|pipe2 in STATUS makes recv/tx_done
 // take their full protocol path on every iteration without any stateful re-arming.
-#define kStatus ((uint8_t)(0x40 | (2 << 1) | 0x20)) // RX_DR | pipe 2 | TX_DS = 0x64
-#define kChannel ((uint8_t)76)                      // test/test_nrf24 default_cfg() channel
+#define kStatus ((embed_u8)(0x40 | (2 << 1) | 0x20)) // RX_DR | pipe 2 | TX_DS = 0x64
+#define kChannel ((embed_u8)76)                      // test/test_nrf24 default_cfg() channel
 
-static void bench_spi(const uint8_t *tx, uint8_t *rx, uint8_t len, void *)
+static void bench_spi(const embed_u8 *tx, embed_u8 *rx, embed_u8 len, void *)
 {
-    uint8_t c = tx[0];
+    embed_u8 c = tx[0];
     rx[0] = kStatus; // STATUS is shifted out on the command byte
     if (c <= 0x1F)   // R_REGISTER (0x00 | reg)
     {
-        uint8_t reg = (uint8_t)(c & 0x1F);
-        for (uint8_t i = 1; i < len; i++)
+        embed_u8 reg = (embed_u8)(c & 0x1F);
+        for (embed_u8 i = 1; i < len; i++)
         {
             rx[i] = (reg == 0x05) ? kChannel : 0x00; // RF_CH (0x05) reads back the configured channel
         }
     }
     else if (c == 0x61) // R_RX_PAYLOAD
     {
-        for (uint8_t i = 1; i < len; i++)
+        for (embed_u8 i = 1; i < len; i++)
         {
-            rx[i] = (uint8_t)(0x20 + (i - 1)); // canned payload (test/test_nrf24 data)
+            rx[i] = (embed_u8)(0x20 + (i - 1)); // canned payload (test/test_nrf24 data)
         }
     }
     // W_REGISTER / W_TX_PAYLOAD / FLUSH_TX / FLUSH_RX / NOP: STATUS-only (already in rx[0]); the
@@ -61,9 +61,9 @@ static void bench_ce(embed_bool, void *)
     // CE keying is a GPIO toggle on real hardware; a no-op here (no radio attached).
 }
 
-static nrf_bus g_bus = {bench_spi, bench_ce, NULL};
+static nrf_bus g_bus = {bench_spi, bench_ce, EMBED_NULL};
 
-static const uint8_t ADDR[5] = {0xE7, 0xE7, 0xE7, 0xE7, 0xE7}; // test/test_nrf24 ADDR literal
+static const embed_u8 ADDR[5] = {0xE7, 0xE7, 0xE7, 0xE7, 0xE7}; // test/test_nrf24 ADDR literal
 
 void dbench_run(void)
 {
@@ -73,9 +73,9 @@ void dbench_run(void)
     cfg.data_rate = 0; // 1 Mbps
     cfg.tx_power = 3;
 
-    static const uint8_t send_data[3] = {0xAB, 0xCD, 0xEF}; // test/test_nrf24 send literal
-    static uint8_t recv_buf[16];
-    static uint8_t recv_pipe = 0;
+    static const embed_u8 send_data[3] = {0xAB, 0xCD, 0xEF}; // test/test_nrf24 send literal
+    static embed_u8 recv_buf[16];
+    static embed_u8 recv_pipe = 0;
 
     for (;;)
     {

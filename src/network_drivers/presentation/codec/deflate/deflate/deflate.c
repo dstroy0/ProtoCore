@@ -40,28 +40,28 @@
 // All working memory protocore_deflate_raw() needs, laid over the caller's scratch.
 typedef struct
 {
-    uint16_t head[PROTOCORE_HASH_SIZE]; // most-recent position for each 3-byte hash
-    uint16_t prev[PROTOCORE_WINDOW];    // previous position with the same hash (chain)
-    uint16_t ll_code[288];              // fixed lit/length Huffman codes (bit-reversed)
-    uint8_t ll_len[288];                // their lengths in bits
-    uint16_t d_code[30];                // fixed distance Huffman codes (bit-reversed)
-    uint8_t d_len[30];                  // their lengths in bits (all 5)
+    embed_u16 head[PROTOCORE_HASH_SIZE]; // most-recent position for each 3-byte hash
+    embed_u16 prev[PROTOCORE_WINDOW];    // previous position with the same hash (chain)
+    embed_u16 ll_code[288];              // fixed lit/length Huffman codes (bit-reversed)
+    embed_u8 ll_len[288];                // their lengths in bits
+    embed_u16 d_code[30];                // fixed distance Huffman codes (bit-reversed)
+    embed_u8 d_len[30];                  // their lengths in bits (all 5)
 } Tables;
 EMBED_STATIC_ASSERT(sizeof(Tables) <= DEFLATE_SCRATCH_SIZE, "bump DEFLATE_SCRATCH_SIZE");
 
 // 3-byte rolling hash into a PROTOCORE_HASH_SIZE bucket.
-static inline int hash3(const uint8_t *p)
+static inline int hash3(const embed_u8 *p)
 {
-    return (int)(((uint32_t)p[0] << 8 ^ (uint32_t)p[1] << 4 ^ (uint32_t)p[2]) & PROTOCORE_HASH_MASK);
+    return (int)(((embed_u32)p[0] << 8 ^ (embed_u32)p[1] << 4 ^ (embed_u32)p[2]) & PROTOCORE_HASH_MASK);
 }
 
 // Walks the hash chain of position i, and gives the longest earlier match inside the window (RFC 1951 sec 4). The chain
 // is newest-first. Thus the walk stops at the first candidate outside the window, and on a match as long as the
 // lookahead allows. best_len stays 0 when no candidate matches.
-static void longest_match(const Tables *t, const uint8_t *src, embed_word src_len, embed_word i, int *best_len,
+static void longest_match(const Tables *t, const embed_u8 *src, embed_word src_len, embed_word i, int *best_len,
                           int *best_dist)
 {
-    uint16_t cand = t->head[hash3(src + i)];
+    embed_u16 cand = t->head[hash3(src + i)];
     int chain = PROTOCORE_MAX_CHAIN;
     embed_word max_len = src_len - i;
     if (max_len > (embed_word)PROTOCORE_MAX_MATCH)
@@ -94,7 +94,7 @@ static void longest_match(const Tables *t, const uint8_t *src, embed_word src_le
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-DeflateResult protocore_deflate_raw(const uint8_t *work, const uint8_t *src, embed_word src_len, uint8_t *dst,
+DeflateResult protocore_deflate_raw(const embed_u8 *work, const embed_u8 *src, embed_word src_len, embed_u8 *dst,
                                     embed_word dst_cap, embed_word *out_len, void *scratch, embed_word scratch_len)
 {
     if (scratch_len < DEFLATE_SCRATCH_SIZE)
@@ -166,7 +166,7 @@ DeflateResult protocore_deflate_raw(const uint8_t *work, const uint8_t *src, emb
             {
                 int h = hash3(src + i);
                 t->prev[i & PROTOCORE_WIN_MASK] = t->head[h];
-                t->head[h] = (uint16_t)i;
+                t->head[h] = (embed_u16)i;
             }
             i++;
         }
@@ -180,7 +180,7 @@ DeflateResult protocore_deflate_raw(const uint8_t *work, const uint8_t *src, emb
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 0, .bit_count = 1); // BFINAL=0 (empty stored block)
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 0, .bit_count = 2); // BTYPE=00 (stored)
     EMBED_CALL(bitio.align, BitorumCfg, .writer = &w);
-    static const uint8_t marker[4] = {0x00, 0x00, 0xff, 0xff};
+    static const embed_u8 marker[4] = {0x00, 0x00, 0xff, 0xff};
     for (int k = 0; k < 4; k++)
     {
         EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = marker[k], .bit_count = 8);

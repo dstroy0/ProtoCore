@@ -35,7 +35,7 @@
 #include "network_drivers/presentation/ssh/client/client.h"
 #include "shared/mime/mime.h"
 
-static uint8_t ssh_app_client_work[16]; // the borrow an entry takes; SshAppClient never reads it
+static embed_u8 ssh_app_client_work[16]; // the borrow an entry takes; SshAppClient never reads it
 
 // ---- Provisioning: replace these for your network + relay ----
 static const char *WIFI_SSID = "your-ssid";
@@ -47,21 +47,21 @@ static const char *RELAY_USER = "tunnel";
 // them secret, and add the public key (printed at boot) to the relay's
 // authorized_keys. The zeros below are a placeholder - the tunnel will not
 // authenticate until you replace them.
-static const uint8_t AUTH_SEED[32] = {0};
+static const embed_u8 AUTH_SEED[32] = {0};
 
 // The relay's host-key pin: SHA-256 of its host-key blob (see the command above).
 // The handshake aborts if the relay presents any other key (no trust-on-first-use).
-static const uint8_t HOST_PIN[32] = {0};
+static const embed_u8 HOST_PIN[32] = {0};
 
 
-static void root(uint8_t slot, HttpReq *req)
+static void root(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     send_text(slot, 200, PROTOCORE_MIME_TEXT_PLAIN, "hello from the device behind NAT, over the reverse SSH tunnel\n");
 }
 
 // The SSH client dials an address. Thus the name of the relay resolves first. Zero is a name that did not resolve.
-static uint32_t relay_ipv4(void)
+static embed_u32 relay_ipv4(void)
 {
     for (;;)
     {
@@ -122,7 +122,7 @@ void setup()
     }
 
     // Print our public key so you can add it to the relay's authorized_keys.
-    uint8_t pub[32];
+    embed_u8 pub[32];
     SshAppClientV.seed = AUTH_SEED;
     SshAppClientV.pub = pub;
     SshAppClient.pubkey(ssh_app_client_work);
@@ -134,7 +134,7 @@ void setup()
     Serial.println();
 
     on_http("/", HTTP_GET, root);
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 
     // 20 KB stack covers the ML-KEM hybrid handshake; pin to core 0 (off the loop).
     xTaskCreatePinnedToCore(tunnel_task, "protocore_ssh_tun", 20480, nullptr, 5, nullptr, 0);

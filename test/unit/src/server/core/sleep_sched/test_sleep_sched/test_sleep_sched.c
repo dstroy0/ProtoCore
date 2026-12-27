@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the dynamic sleep-cycle scheduler (server/core/sleep_sched.h).
@@ -44,7 +44,7 @@
 
 #include <unity.h>
 
-static uint8_t sleep_sched_work[16]; // the borrow an entry takes; SleepSched never reads it
+static embed_u8 sleep_sched_work[16]; // the borrow an entry takes; SleepSched never reads it
 
 void setUp(void)
 {
@@ -62,7 +62,7 @@ static const protocore_sleep_cfg CFG = {
     .ramp_ms = 500,
 };
 
-static uint32_t window(const protocore_sleep_cfg *cfg, uint32_t now, uint32_t last_active_ms)
+static embed_u32 window(const protocore_sleep_cfg *cfg, embed_u32 now, embed_u32 last_active_ms)
 {
     SleepSchedV.ask.now = now;
     SleepSchedV.ask.last_active_ms = last_active_ms;
@@ -72,7 +72,7 @@ static uint32_t window(const protocore_sleep_cfg *cfg, uint32_t now, uint32_t la
 }
 
 // last_active_ms 0. Thus now is the idle streak itself.
-static uint32_t after_idle(uint32_t idle)
+static embed_u32 after_idle(embed_u32 idle)
 {
     return window(&CFG, idle, 0u);
 }
@@ -131,9 +131,9 @@ void test_the_ceiling_clamps_off_the_doubling_grid(void)
 // largest one a uint32 can name.
 void test_the_window_never_leaves_its_bounds(void)
 {
-    for (uint32_t idle = CFG.idle_ms; idle < 4000000u; idle += 9973u)
+    for (embed_u32 idle = CFG.idle_ms; idle < 4000000u; idle += 9973u)
     {
-        const uint32_t ms = after_idle(idle);
+        const embed_u32 ms = after_idle(idle);
         TEST_ASSERT_GREATER_OR_EQUAL_UINT32(CFG.min_ms, ms);
         TEST_ASSERT_LESS_OR_EQUAL_UINT32(CFG.max_ms, ms);
     }
@@ -155,10 +155,10 @@ void test_the_doubling_clamps_instead_of_overflowing(void)
 // "grows with the idle streak": the window is non-decreasing in idle, whatever the config.
 void test_the_window_is_monotonic_in_the_idle_streak(void)
 {
-    uint32_t prev = 0;
-    for (uint32_t idle = CFG.idle_ms; idle <= 6000u; idle += 100u)
+    embed_u32 prev = 0;
+    for (embed_u32 idle = CFG.idle_ms; idle <= 6000u; idle += 100u)
     {
-        const uint32_t ms = after_idle(idle);
+        const embed_u32 ms = after_idle(idle);
         TEST_ASSERT_GREATER_OR_EQUAL_UINT32(prev, ms);
         prev = ms;
     }
@@ -202,8 +202,8 @@ void test_the_idle_streak_is_wrap_safe(void)
 // only report that invents none is 0 - "stay awake" (sleep_sched.h:57).
 void test_a_null_config_stays_awake(void)
 {
-    TEST_ASSERT_EQUAL_UINT32(0u, window(NULL, 100000u, 0u));
-    TEST_ASSERT_EQUAL_UINT32(0u, window(NULL, 0u, 0u));
+    TEST_ASSERT_EQUAL_UINT32(0u, window(EMBED_NULL, 100000u, 0u));
+    TEST_ASSERT_EQUAL_UINT32(0u, window(EMBED_NULL, 0u, 0u));
 }
 
 // PROPERTIES ONLY. min_ms 0 leaves the doubling base undocumented (0 * 2^n is 0 at every n, and the
@@ -213,10 +213,10 @@ void test_a_null_config_stays_awake(void)
 void test_a_zero_floor_stays_inside_its_bounds(void)
 {
     const protocore_sleep_cfg zero_min = {.idle_ms = 0, .min_ms = 0, .max_ms = 8, .ramp_ms = 100};
-    uint32_t prev = 0;
-    for (uint32_t idle = 0; idle <= 2000u; idle += 50u)
+    embed_u32 prev = 0;
+    for (embed_u32 idle = 0; idle <= 2000u; idle += 50u)
     {
-        const uint32_t ms = window(&zero_min, idle, 0u);
+        const embed_u32 ms = window(&zero_min, idle, 0u);
         TEST_ASSERT_LESS_OR_EQUAL_UINT32(zero_min.max_ms, ms);
         TEST_ASSERT_GREATER_OR_EQUAL_UINT32(prev, ms);
         prev = ms;

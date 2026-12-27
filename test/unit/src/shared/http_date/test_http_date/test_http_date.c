@@ -13,7 +13,7 @@
 
 #include <unity.h>
 
-static uint8_t http_date_work[16]; // the borrow an entry takes; HttpDate never reads it
+static embed_u8 http_date_work[16]; // the borrow an entry takes; HttpDate never reads it
 
 void setUp(void)
 {
@@ -25,11 +25,11 @@ void tearDown(void)
 // Format @p epoch and return the buffer. Thus each case reads as one assertion.
 static char g_out[PROTOCORE_HTTP_DATE_MAX];
 
-static const char *fmt(int64_t epoch)
+static const char *fmt(embed_i64 epoch)
 {
     HttpDateV.args.epoch = epoch;
     HttpDateV.args.out = g_out;
-    HttpDateV.args.out_cap = (uint32_t)sizeof(g_out);
+    HttpDateV.args.out_cap = (embed_u32)sizeof(g_out);
     HttpDate.format(http_date_work);
     return g_out;
 }
@@ -51,30 +51,30 @@ static const char *fmt(int64_t epoch)
 // ```
 void test_rfc9110_published_example(void)
 {
-    TEST_ASSERT_EQUAL_STRING("Sun, 06 Nov 1994 08:49:37 GMT", fmt((int64_t)784111777));
+    TEST_ASSERT_EQUAL_STRING("Sun, 06 Nov 1994 08:49:37 GMT", fmt((embed_i64)784111777));
 }
 
 // sec 5.6.7 fixes every field's width. Thus the whole form is 29 octets whatever the instant.
 void test_form_is_fixed_width(void)
 {
-    (void)fmt((int64_t)784111777);
+    (void)fmt((embed_i64)784111777);
     TEST_ASSERT_EQUAL_UINT(29u, HttpDateV.n);
-    (void)fmt((int64_t)1);
+    (void)fmt((embed_i64)1);
     TEST_ASSERT_EQUAL_UINT(29u, HttpDateV.n);
-    (void)fmt((int64_t)2147483647);
+    (void)fmt((embed_i64)2147483647);
     TEST_ASSERT_EQUAL_UINT(29u, HttpDateV.n);
 }
 
 // One second past the epoch's own definition: 1970-01-01 00:00:00 UTC was a Thursday.
 void test_one_second_past_the_epoch(void)
 {
-    TEST_ASSERT_EQUAL_STRING("Thu, 01 Jan 1970 00:00:01 GMT", fmt((int64_t)1));
+    TEST_ASSERT_EQUAL_STRING("Thu, 01 Jan 1970 00:00:01 GMT", fmt((embed_i64)1));
 }
 
 // 2^31-1: the last second that a signed 32-bit count names.
 void test_signed_32_bit_limit(void)
 {
-    TEST_ASSERT_EQUAL_STRING("Tue, 19 Jan 2038 03:14:07 GMT", fmt((int64_t)2147483647));
+    TEST_ASSERT_EQUAL_STRING("Tue, 19 Jan 2038 03:14:07 GMT", fmt((embed_i64)2147483647));
 }
 
 // Every day-name in the table, walked one 86400-second step at a time from the RFC's own Sunday.
@@ -84,7 +84,7 @@ void test_day_names_cycle_from_the_anchor(void)
     static const char *const DAY[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
     for (int i = 0; i < 7; i++)
     {
-        const char *s = fmt((int64_t)(784111777 + (i * 86400)));
+        const char *s = fmt((embed_i64)(784111777 + (i * 86400)));
         char got[4] = {s[0], s[1], s[2], '\0'};
         TEST_ASSERT_EQUAL_STRING(DAY[i], got);
     }
@@ -99,15 +99,15 @@ void test_day_names_cycle_from_the_anchor(void)
 //   11016 * 86400 = 951782400
 void test_leap_day_2000(void)
 {
-    TEST_ASSERT_EQUAL_STRING("Tue, 29 Feb 2000 00:00:00 GMT", fmt((int64_t)951782400));
-    TEST_ASSERT_EQUAL_STRING("Wed, 01 Mar 2000 00:00:00 GMT", fmt((int64_t)(951782400 + 86400)));
+    TEST_ASSERT_EQUAL_STRING("Tue, 29 Feb 2000 00:00:00 GMT", fmt((embed_i64)951782400));
+    TEST_ASSERT_EQUAL_STRING("Wed, 01 Mar 2000 00:00:00 GMT", fmt((embed_i64)(951782400 + 86400)));
 }
 
 // Epoch 0 renders empty and not 1970: the module's contract. Thus a caller that never obtained a
 // wall clock emits no Date header instead of a false one.
 void test_epoch_zero_renders_empty(void)
 {
-    TEST_ASSERT_EQUAL_STRING("", fmt((int64_t)0));
+    TEST_ASSERT_EQUAL_STRING("", fmt((embed_i64)0));
     TEST_ASSERT_EQUAL_UINT(0u, HttpDateV.n);
 }
 
@@ -116,11 +116,11 @@ void test_epoch_zero_renders_empty(void)
 //   0000-01-01 00:00:00 = -62167219200, and one second before it is in the year -1.
 void test_a_year_past_four_digits_has_no_date(void)
 {
-    TEST_ASSERT_EQUAL_STRING("Fri, 31 Dec 9999 23:59:59 GMT", fmt((int64_t)253402300799));
-    TEST_ASSERT_EQUAL_STRING("", fmt((int64_t)253402300800));
-    TEST_ASSERT_EQUAL_STRING("Sat, 01 Jan 0000 00:00:00 GMT", fmt((int64_t)-62167219200));
-    TEST_ASSERT_EQUAL_STRING("", fmt((int64_t)-62167219201));
-    TEST_ASSERT_EQUAL_STRING("", fmt(INT64_MAX));
+    TEST_ASSERT_EQUAL_STRING("Fri, 31 Dec 9999 23:59:59 GMT", fmt((embed_i64)253402300799));
+    TEST_ASSERT_EQUAL_STRING("", fmt((embed_i64)253402300800));
+    TEST_ASSERT_EQUAL_STRING("Sat, 01 Jan 0000 00:00:00 GMT", fmt((embed_i64)-62167219200));
+    TEST_ASSERT_EQUAL_STRING("", fmt((embed_i64)-62167219201));
+    TEST_ASSERT_EQUAL_STRING("", fmt(9223372036854775807ll));
     TEST_ASSERT_EQUAL_UINT(0u, HttpDateV.n);
 }
 
@@ -131,8 +131,8 @@ void test_the_parse_stops_at_the_length_of_the_text(void)
     static const struct
     {
         embed_word length;
-        int64_t epoch;
-    } ROWS[] = {{24u, (int64_t)784111777}, {25u, 0}, {19u, -1}, {13u, -1}, {6u, -1}, {4u, -1}, {0u, -1}};
+        embed_i64 epoch;
+    } ROWS[] = {{24u, (embed_i64)784111777}, {25u, 0}, {19u, -1}, {13u, -1}, {6u, -1}, {4u, -1}, {0u, -1}};
     for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
     {
         HttpDateV.parse_args.text = ASCTIME;
@@ -140,7 +140,7 @@ void test_the_parse_stops_at_the_length_of_the_text(void)
         HttpDate.parse(http_date_work);
         if (ROWS[row].epoch == 0)
         {
-            TEST_ASSERT_TRUE(HttpDateV.epoch > (int64_t)253402300800); // the year 19945
+            TEST_ASSERT_TRUE(HttpDateV.epoch > (embed_i64)253402300800); // the year 19945
             continue;
         }
         TEST_ASSERT_EQUAL_INT64(ROWS[row].epoch, HttpDateV.epoch);
@@ -152,19 +152,19 @@ void test_the_parse_stops_at_the_length_of_the_text(void)
 void test_short_buffer_yields_empty_not_partial(void)
 {
     char small[PROTOCORE_HTTP_DATE_MAX - 1];
-    HttpDateV.args.epoch = (int64_t)784111777;
+    HttpDateV.args.epoch = (embed_i64)784111777;
     HttpDateV.args.out = small;
-    HttpDateV.args.out_cap = (uint32_t)sizeof(small);
+    HttpDateV.args.out_cap = (embed_u32)sizeof(small);
     HttpDate.format(http_date_work);
     TEST_ASSERT_EQUAL_UINT(0u, HttpDateV.n);
     TEST_ASSERT_EQUAL_CHAR('\0', small[0]);
 }
 
-// A NULL destination gets no octet, and the length is 0.
+// A EMBED_NULL destination gets no octet, and the length is 0.
 void test_null_destination_is_refused(void)
 {
-    HttpDateV.args.epoch = (int64_t)784111777;
-    HttpDateV.args.out = NULL;
+    HttpDateV.args.epoch = (embed_i64)784111777;
+    HttpDateV.args.out = EMBED_NULL;
     HttpDateV.args.out_cap = PROTOCORE_HTTP_DATE_MAX;
     HttpDate.format(http_date_work);
     TEST_ASSERT_EQUAL_UINT(0u, HttpDateV.n);
@@ -175,7 +175,7 @@ void test_zero_capacity_is_refused(void)
 {
     char one[1];
     one[0] = 'x';
-    HttpDateV.args.epoch = (int64_t)784111777;
+    HttpDateV.args.epoch = (embed_i64)784111777;
     HttpDateV.args.out = one;
     HttpDateV.args.out_cap = 0;
     HttpDate.format(http_date_work);
@@ -184,10 +184,10 @@ void test_zero_capacity_is_refused(void)
 }
 
 // The instant of the example of RFC 9110 sec 5.6.7. The case at the top of this file has its arithmetic.
-#define NOV6_1994 ((int64_t)784111777)
+#define NOV6_1994 ((embed_i64)784111777)
 
 // The epoch that the parse reads from @p s, or -1.
-static int64_t date_of(const char *s)
+static embed_i64 date_of(const char *s)
 {
     HttpDateV.parse_args.text = s;
     HttpDateV.parse_args.text_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = MMGR_CARCER_MAX);
@@ -222,9 +222,9 @@ void test_rfc9110_three_spellings_of_one_instant(void)
 // 2000 is leap under the Gregorian century rule. Thus Feb 29 2000 exists.
 void test_http_date_anchor_instants(void)
 {
-    TEST_ASSERT_EQUAL_INT64((int64_t)0, date_of("Thu, 01 Jan 1970 00:00:00 GMT"));
-    TEST_ASSERT_EQUAL_INT64((int64_t)2147483647, date_of("Tue, 19 Jan 2038 03:14:07 GMT"));
-    TEST_ASSERT_EQUAL_INT64((int64_t)951782400, date_of("Tue, 29 Feb 2000 00:00:00 GMT"));
+    TEST_ASSERT_EQUAL_INT64((embed_i64)0, date_of("Thu, 01 Jan 1970 00:00:00 GMT"));
+    TEST_ASSERT_EQUAL_INT64((embed_i64)2147483647, date_of("Tue, 19 Jan 2038 03:14:07 GMT"));
+    TEST_ASSERT_EQUAL_INT64((embed_i64)951782400, date_of("Tue, 29 Feb 2000 00:00:00 GMT"));
 }
 
 // sec 5.6.7 closes each field. The month is one of twelve 3-letter tokens. The time-of-day is
@@ -247,7 +247,7 @@ void test_http_date_refuses_text_that_names_no_instant(void)
     };
     for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        TEST_ASSERT_EQUAL_INT64_MESSAGE((int64_t)-1, date_of(BAD[i]), BAD[i]);
+        TEST_ASSERT_EQUAL_INT64_MESSAGE((embed_i64)-1, date_of(BAD[i]), BAD[i]);
     }
 }
 
@@ -274,17 +274,17 @@ void test_a_date_with_one_bad_field_names_no_instant(void)
     };
     for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        TEST_ASSERT_EQUAL_INT64_MESSAGE((int64_t)-1, date_of(BAD[i]), BAD[i]);
+        TEST_ASSERT_EQUAL_INT64_MESSAGE((embed_i64)-1, date_of(BAD[i]), BAD[i]);
     }
-    HttpDateV.parse_args.text = NULL;
+    HttpDateV.parse_args.text = EMBED_NULL;
     HttpDateV.parse_args.text_len = 4u;
     HttpDate.parse(http_date_work);
-    TEST_ASSERT_EQUAL_INT64((int64_t)-1, HttpDateV.epoch);
+    TEST_ASSERT_EQUAL_INT64((embed_i64)-1, HttpDateV.epoch);
 
     // The RFC 850 form with a year of four digits, and one of two digits before the epoch
     TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sunday, 06-Nov-1994 08:49:37 GMT"));
-    TEST_ASSERT_EQUAL_INT64((int64_t)0, date_of("Thursday, 01-Jan-70 00:00:00 GMT"));
-    TEST_ASSERT_TRUE(date_of("Tuesday, 01-Jan-69 00:00:00 GMT") > (int64_t)3000000000);
+    TEST_ASSERT_EQUAL_INT64((embed_i64)0, date_of("Thursday, 01-Jan-70 00:00:00 GMT"));
+    TEST_ASSERT_TRUE(date_of("Tuesday, 01-Jan-69 00:00:00 GMT") > (embed_i64)3000000000);
     // A leap second is a second of its minute (sec 5.6.7), and a year before the epoch is a time below zero
     TEST_ASSERT_EQUAL_INT64(NOV6_1994 + 23, date_of("Sun, 06 Nov 1994 08:49:60 GMT"));
     TEST_ASSERT_TRUE(date_of("Sat, 01 Jan 0000 00:00:00 GMT") < 0);

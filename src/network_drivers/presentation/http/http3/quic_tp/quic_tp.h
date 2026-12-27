@@ -57,36 +57,36 @@ extension (RFC 9001 sec 8.2).
 typedef struct
 {
     embed_bool has_original_dcid;
-    uint8_t original_dcid[QUIC_MAX_CID_LEN];
-    uint8_t original_dcid_len;
+    embed_u8 original_dcid[QUIC_MAX_CID_LEN];
+    embed_u8 original_dcid_len;
     embed_bool has_initial_scid;
-    uint8_t initial_scid[QUIC_MAX_CID_LEN];
-    uint8_t initial_scid_len;
+    embed_u8 initial_scid[QUIC_MAX_CID_LEN];
+    embed_u8 initial_scid_len;
     embed_bool has_retry_scid;
-    uint8_t retry_scid[QUIC_MAX_CID_LEN];
-    uint8_t retry_scid_len;
+    embed_u8 retry_scid[QUIC_MAX_CID_LEN];
+    embed_u8 retry_scid_len;
 
-    uint64_t max_idle_timeout;           ///< default 0
-    uint64_t max_udp_payload_size;       ///< default 65527
-    uint64_t initial_max_data;           ///< default 0
-    uint64_t initial_max_sd_bidi_local;  ///< default 0
-    uint64_t initial_max_sd_bidi_remote; ///< default 0
-    uint64_t initial_max_sd_uni;         ///< default 0
-    uint64_t initial_max_streams_bidi;   ///< default 0
-    uint64_t initial_max_streams_uni;    ///< default 0
-    uint64_t ack_delay_exponent;         ///< default 3
-    uint64_t max_ack_delay;              ///< default 25 (ms)
-    uint64_t active_connection_id_limit; ///< default 2
-    embed_bool disable_active_migration; ///< default false
-    embed_bool server_only;              ///< a parse found a parameter that only a server sends (sec 18.2)
+    embed_u64 max_idle_timeout;           ///< default 0
+    embed_u64 max_udp_payload_size;       ///< default 65527
+    embed_u64 initial_max_data;           ///< default 0
+    embed_u64 initial_max_sd_bidi_local;  ///< default 0
+    embed_u64 initial_max_sd_bidi_remote; ///< default 0
+    embed_u64 initial_max_sd_uni;         ///< default 0
+    embed_u64 initial_max_streams_bidi;   ///< default 0
+    embed_u64 initial_max_streams_uni;    ///< default 0
+    embed_u64 ack_delay_exponent;         ///< default 3
+    embed_u64 max_ack_delay;              ///< default 25 (ms)
+    embed_u64 active_connection_id_limit; ///< default 2
+    embed_bool disable_active_migration;  ///< default false
+    embed_bool server_only;               ///< a parse found a parameter that only a server sends (sec 18.2)
 } QuicTransportParams;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*defaults)(const uint8_t *, QuicTransportParams *);
-    embed_word (*encode)(const uint8_t *, const QuicTransportParams *, uint8_t *, embed_word);
-    embed_bool (*parse)(const uint8_t *, const uint8_t *, embed_word, QuicTransportParams *);
+    void (*defaults)(const embed_u8 *, QuicTransportParams *);
+    embed_word (*encode)(const embed_u8 *, const QuicTransportParams *, embed_u8 *, embed_word);
+    embed_bool (*parse)(const embed_u8 *, const embed_u8 *, embed_word, QuicTransportParams *);
 } QuicTpNs;
 PROTOCORE_NS_LAYOUT(QuicTpNs, defaults, encode, parse);
 
@@ -95,7 +95,7 @@ PROTOCORE_NS_LAYOUT(QuicTpNs, defaults, encode, parse);
  * @param work PROTOCORE_QUIC_TP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param tp Tp
  */
-void protocore_quic_tp_defaults(const uint8_t *work, QuicTransportParams *tp);
+void protocore_quic_tp_defaults(const embed_u8 *work, QuicTransportParams *tp);
 /**
  * @brief Encode the server's transport parameters into out. Emits, in .
  * @param work PROTOCORE_QUIC_TP_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -104,7 +104,7 @@ void protocore_quic_tp_defaults(const uint8_t *work, QuicTransportParams *tp);
  * @param cap Cap
  * @return The embed_word.
  */
-embed_word protocore_quic_tp_encode(const uint8_t *work, const QuicTransportParams *tp, uint8_t *out, embed_word cap);
+embed_word protocore_quic_tp_encode(const embed_u8 *work, const QuicTransportParams *tp, embed_u8 *out, embed_word cap);
 /**
  * @brief Parse a peer's transport parameters (starting from the spec defaults).
  * @param work PROTOCORE_QUIC_TP_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -113,7 +113,7 @@ embed_word protocore_quic_tp_encode(const uint8_t *work, const QuicTransportPara
  * @param tp Tp
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_quic_tp_parse(const uint8_t *work, const uint8_t *buf, embed_word len, QuicTransportParams *tp);
+embed_bool protocore_quic_tp_parse(const embed_u8 *work, const embed_u8 *buf, embed_word len, QuicTransportParams *tp);
 
 /** @brief Module namespace. */
 PROTOCORE_NS QuicTpNs QuicTp PROTOCORE_UNUSED = {

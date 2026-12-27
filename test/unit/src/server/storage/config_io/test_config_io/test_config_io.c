@@ -20,7 +20,7 @@
 
 #include <unity.h>
 
-static uint8_t config_io_work[16]; // the borrow an entry takes; ConfigIo never reads it
+static embed_u8 config_io_work[16]; // the borrow an entry takes; ConfigIo never reads it
 
 static const protocore_cfg_field SCHEMA[] = {
     {"ssid", PROTOCORE_CFG_STR},
@@ -217,7 +217,7 @@ void test_import_writes_only_keys_the_schema_declares(void)
 void test_import_steps_over_a_keyless_schema_entry(void)
 {
     static const protocore_cfg_field gapped[] = {
-        {NULL, PROTOCORE_CFG_U32},
+        {EMBED_NULL, PROTOCORE_CFG_U32},
         {"zz", PROTOCORE_CFG_U32},
     };
     const char *text = "zz=7\n";
@@ -376,19 +376,19 @@ void test_missing_arguments_are_refused(void)
     ConfigIoV.export_args.ns = "t";
     ConfigIoV.export_args.fields = one;
     ConfigIoV.export_args.n = 1;
-    ConfigIoV.export_args.out = NULL;
+    ConfigIoV.export_args.out = EMBED_NULL;
     ConfigIoV.export_args.cap = sizeof(out);
     ConfigIo.export_lines(config_io_work);
     TEST_ASSERT_EQUAL_INT(0, ConfigIoV.n);
     ConfigIoV.export_args.ns = "t";
-    ConfigIoV.export_args.fields = NULL;
+    ConfigIoV.export_args.fields = EMBED_NULL;
     ConfigIoV.export_args.n = 1;
     ConfigIoV.export_args.out = out;
     ConfigIoV.export_args.cap = sizeof(out);
     ConfigIo.export_lines(config_io_work);
     TEST_ASSERT_EQUAL_INT(0, ConfigIoV.n);
     ConfigIoV.import_args.ns = "t";
-    ConfigIoV.import_args.fields = NULL;
+    ConfigIoV.import_args.fields = EMBED_NULL;
     ConfigIoV.import_args.n = 1;
     ConfigIoV.import_args.text = "ssid=x";
     ConfigIoV.import_args.len = 6;
@@ -397,7 +397,7 @@ void test_missing_arguments_are_refused(void)
     ConfigIoV.import_args.ns = "t";
     ConfigIoV.import_args.fields = one;
     ConfigIoV.import_args.n = 1;
-    ConfigIoV.import_args.text = NULL;
+    ConfigIoV.import_args.text = EMBED_NULL;
     ConfigIoV.import_args.len = 0;
     ConfigIo.import_lines(config_io_work);
     TEST_ASSERT_EQUAL_INT(0, ConfigIoV.n);

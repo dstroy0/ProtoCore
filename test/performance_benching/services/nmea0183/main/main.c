@@ -41,7 +41,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("nmea0183");
-        volatile uint8_t sink8 = 0;
+        volatile embed_u8 sink8 = 0;
         volatile embed_word sinksz = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
         volatile float sinkf = 0.0f;

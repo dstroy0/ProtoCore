@@ -114,12 +114,12 @@ static void file_cases()
     char text[64];
 
     remove(path);
-    check("fopen of no file", fopen(path, "r") == NULL && errno == ENOENT);
-    check("fopen of a bad mode", fopen(path, "q") == NULL && errno == EINVAL);
+    check("fopen of no file", fopen(path, "r") == EMBED_NULL && errno == ENOENT);
+    check("fopen of a bad mode", fopen(path, "q") == EMBED_NULL && errno == EINVAL);
 
     FILE *file = fopen(path, "w");
-    check("fopen to write", file != NULL);
-    if (file == NULL)
+    check("fopen to write", file != EMBED_NULL);
+    if (file == EMBED_NULL)
     {
         return;
     }
@@ -130,31 +130,32 @@ static void file_cases()
     check("fclose", fclose(file) == 0);
 
     file = fopen(path, "r");
-    check("fopen to read", file != NULL);
-    if (file == NULL)
+    check("fopen to read", file != EMBED_NULL);
+    if (file == EMBED_NULL)
     {
         return;
     }
-    check("fgets line 1", fgets(text, sizeof text, file) != NULL && same(text, "first 9876543210\n"));
+    check("fgets line 1", fgets(text, sizeof text, file) != EMBED_NULL && same(text, "first 9876543210\n"));
     check("ftell after a line", ftell(file) == 17);
     check("fgetc and ungetc",
           fgetc(file) == 's' && ungetc('S', file) == 'S' && ftell(file) == 17 && fgetc(file) == 'S');
-    check("fgets rest of line 2", fgets(text, sizeof text, file) != NULL && same(text, "econd\n"));
-    check("fgets of the last bytes", fgets(text, sizeof text, file) != NULL && same(text, "xyz") && feof(file) != 0);
-    check("fgets at the end", fgets(text, sizeof text, file) == NULL);
+    check("fgets rest of line 2", fgets(text, sizeof text, file) != EMBED_NULL && same(text, "econd\n"));
+    check("fgets of the last bytes",
+          fgets(text, sizeof text, file) != EMBED_NULL && same(text, "xyz") && feof(file) != 0);
+    check("fgets at the end", fgets(text, sizeof text, file) == EMBED_NULL);
     check("fseek", fseek(file, -3, SEEK_END) == 0 && feof(file) == 0 && fread(text, 1, 8, file) == 3 && text[0] == 'x');
     rewind(file);
-    check("rewind", ftell(file) == 0 && fgets(text, 4, file) != NULL && same(text, "fir"));
+    check("rewind", ftell(file) == 0 && fgets(text, 4, file) != EMBED_NULL && same(text, "fir"));
     fclose(file);
 
     file = fopen(path, "a+");
-    check("append", file != NULL && ftell(file) == 27 && fputs("!", file) >= 0 && fclose(file) == 0);
+    check("append", file != EMBED_NULL && ftell(file) == 27 && fputs("!", file) >= 0 && fclose(file) == 0);
     struct stat facts;
     check("stat", stat(path, &facts) == 0 && facts.st_size == 28);
 
     FILE *open_files[16];
     embed_word count = 0;
-    while (count < 16 && (open_files[count] = fopen(path, "r")) != NULL)
+    while (count < 16 && (open_files[count] = fopen(path, "r")) != EMBED_NULL)
     {
         count++;
     }
@@ -164,7 +165,7 @@ static void file_cases()
     }
     Serial.printf("streams open at one time: %u\n", (unsigned int)count);
     check("a refusal past the last stream", count >= 1 && count < 16);
-    check("a stream after the refusal", (file = fopen(path, "r")) != NULL && fclose(file) == 0);
+    check("a stream after the refusal", (file = fopen(path, "r")) != EMBED_NULL && fclose(file) == 0);
 
     File sketch_file = LittleFS.open("/shim.txt", "r");
     check("File of the core",
@@ -189,7 +190,7 @@ static void scan_and_time_cases()
           parts.tm_year == 125 && parts.tm_mon == 5 && parts.tm_mday == 15 && parts.tm_hour == 11);
     check("mktime", mktime(&parts) == seconds);
     struct timeval now;
-    check("gettimeofday and time", gettimeofday(&now, NULL) == 0 && time(NULL) >= now.tv_sec);
+    check("gettimeofday and time", gettimeofday(&now, EMBED_NULL) == 0 && time(EMBED_NULL) >= now.tv_sec);
 }
 
 static void task_with_state(void *done)
@@ -198,17 +199,17 @@ static void task_with_state(void *done)
     const time_t seconds = 1750000000;
     (void)localtime(&seconds);
     *(volatile bool *)done = true;
-    vTaskDelete(NULL);
+    vTaskDelete(EMBED_NULL);
 }
 
 static void cxx_cases()
 {
-    const uint32_t before = ESP.getFreeHeap();
+    const embed_u32 before = ESP.getFreeHeap();
     int *const numbers = new int[100];
     numbers[99] = 5;
-    check("new and delete", numbers != NULL && ESP.getFreeHeap() < before);
+    check("new and delete", numbers != EMBED_NULL && ESP.getFreeHeap() < before);
     delete[] numbers;
-    check("new with nothrow", new (std::nothrow) uint8_t[0x7fffff00] == NULL);
+    check("new with nothrow", new (std::nothrow) embed_u8[0x7fffff00] == EMBED_NULL);
     {
         std::shared_ptr<String> shared = std::make_shared<String>("shared");
         std::shared_ptr<String> second = shared;
@@ -216,11 +217,11 @@ static void cxx_cases()
     }
     check("the heap is whole again", ESP.getFreeHeap() == before);
 
-    uint32_t at_start = 0;
+    embed_u32 at_start = 0;
     for (int round = 0; round < 4; round++)
     {
         volatile bool done = false;
-        xTaskCreate(task_with_state, "state", 4096, (void *)&done, 1, NULL);
+        xTaskCreate(task_with_state, "state", 4096, (void *)&done, 1, EMBED_NULL);
         while (!done)
         {
             delay(10);
@@ -239,7 +240,7 @@ static void wifi_cases()
     check("a Wi-Fi password of seven characters is a refusal", !init_wifi_physical("network", "1234567"));
     check("the radio starts", init_wifi_radio_physical(1));
     wifi_scan_config_t scan = {};
-    uint16_t count = 0;
+    embed_u16 count = 0;
     const bool scanned = esp_wifi_scan_start(&scan, true) == ESP_OK && esp_wifi_scan_get_ap_num(&count) == ESP_OK;
     Serial.printf("access points: %u\n", (unsigned int)count);
     check("the radio scans", scanned);

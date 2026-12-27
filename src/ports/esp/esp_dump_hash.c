@@ -39,21 +39,21 @@
 EMBED_STATIC_ASSERT(IDEMIP_SHA_ENGINE == 0, "the hash of a core dump must take no lock");
 
 /** @brief COREDUMP_VERSION_ELF_SHA256 of the vendor: the die, and version 1.4 of the format. */
-#define ESP_DUMP_VERSION (((uint32_t)(CONFIG_IDF_FIRMWARE_CHIP_ID) << 16) | 0x0104u)
+#define ESP_DUMP_VERSION (((embed_u32)(CONFIG_IDF_FIRMWARE_CHIP_ID) << 16) | 0x0104u)
 
 // The state of the hash. The vendor makes one hash at a time: that of the write, and then that of a check.
-static EMBED_ALIGN(8) uint8_t s_dump_hash[IDEMIP_SHA256_STREAM_BYTES];
+static EMBED_ALIGN(8) embed_u8 s_dump_hash[IDEMIP_SHA256_STREAM_BYTES];
 
 /** @brief esp_core_dump_elf_version: the version for a dump that ends with a SHA-256. */
-uint32_t protocore_esp_dump_version(void) PROTOCORE_ESP_VENDOR_NAME("esp_core_dump_elf_version");
-uint32_t protocore_esp_dump_version(void)
+embed_u32 protocore_esp_dump_version(void) PROTOCORE_ESP_VENDOR_NAME("esp_core_dump_elf_version");
+embed_u32 protocore_esp_dump_version(void)
 {
     return ESP_DUMP_VERSION;
 }
 
 /** @brief esp_core_dump_checksum_size: the octets of the hash. */
-uint32_t protocore_esp_dump_hash_size(void) PROTOCORE_ESP_VENDOR_NAME("esp_core_dump_checksum_size");
-uint32_t protocore_esp_dump_hash_size(void)
+embed_u32 protocore_esp_dump_hash_size(void) PROTOCORE_ESP_VENDOR_NAME("esp_core_dump_checksum_size");
+embed_u32 protocore_esp_dump_hash_size(void)
 {
     return IDEMIP_SHA256_LEN;
 }
@@ -62,7 +62,7 @@ uint32_t protocore_esp_dump_hash_size(void)
 void protocore_esp_dump_hash_begin(void *context) PROTOCORE_ESP_VENDOR_NAME("esp_core_dump_checksum_init");
 void protocore_esp_dump_hash_begin(void *context)
 {
-    if (context != NULL)
+    if (context != EMBED_NULL)
     {
         sha256.begin(s_dump_hash);
     }
@@ -73,10 +73,10 @@ void protocore_esp_dump_hash_take(void *context, const void *part, size_t size)
     PROTOCORE_ESP_VENDOR_NAME("esp_core_dump_checksum_update");
 void protocore_esp_dump_hash_take(void *context, const void *part, size_t size)
 {
-    if (context != NULL && part != NULL)
+    if (context != EMBED_NULL && part != EMBED_NULL)
     {
         // Explicit cast reads the part as octets
-        sha256.take(s_dump_hash, (const uint8_t *)part, size);
+        sha256.take(s_dump_hash, (const embed_u8 *)part, size);
     }
 }
 
@@ -85,29 +85,29 @@ void protocore_esp_dump_hash_take(void *context, const void *part, size_t size)
  *
  * The storage of the vendor has more than the 32 octets of a digest.
  */
-uint32_t protocore_esp_dump_hash_finish(void *context, uint8_t **digest)
+embed_u32 protocore_esp_dump_hash_finish(void *context, embed_u8 **digest)
     PROTOCORE_ESP_VENDOR_NAME("esp_core_dump_checksum_finish");
-uint32_t protocore_esp_dump_hash_finish(void *context, uint8_t **digest)
+embed_u32 protocore_esp_dump_hash_finish(void *context, embed_u8 **digest)
 {
-    if (context != NULL)
+    if (context != EMBED_NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = context, .src = sha256.finish(s_dump_hash),
                    .bytes = IDEMIP_SHA256_LEN);
-        if (digest != NULL)
+        if (digest != EMBED_NULL)
         {
             // Explicit cast gives the digest as octets
-            *digest = (uint8_t *)context;
+            *digest = (embed_u8 *)context;
         }
     }
     return IDEMIP_SHA256_LEN;
 }
 
 /** @brief esp_core_dump_print_checksum: writes @p title and the digest to the console of the ROM. */
-void protocore_esp_dump_hash_print(const char *title, const uint8_t *digest)
+void protocore_esp_dump_hash_print(const char *title, const embed_u8 *digest)
     PROTOCORE_ESP_VENDOR_NAME("esp_core_dump_print_checksum");
-void protocore_esp_dump_hash_print(const char *title, const uint8_t *digest)
+void protocore_esp_dump_hash_print(const char *title, const embed_u8 *digest)
 {
-    if (title != NULL)
+    if (title != EMBED_NULL)
     {
         esp_rom_printf("%s=", title);
     }

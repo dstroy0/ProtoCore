@@ -26,7 +26,7 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     embed_bool active;
-    uint8_t listener_id;
+    embed_u8 listener_id;
     char name[PROTOCORE_NTRIP_MOUNT_MAX];
     NtripMount cfg;       // source-table description (string fields referenced from the caller)
     const char *auth_b64; // required HTTP Basic credentials, or null for open access
@@ -37,10 +37,10 @@ typedef struct
 {
     embed_bool active;
     embed_bool streaming;
-    uint8_t conn_slot;
+    embed_u8 conn_slot;
     int mount_idx; // index into s_ctx.mounts once streaming, else -1
     char req[PROTOCORE_NTRIP_REQ_MAX];
-    uint16_t req_len;
+    embed_u16 req_len;
 } CasterRover;
 
 typedef struct
@@ -51,7 +51,7 @@ typedef struct
 } NtripCasterCtx;
 static NtripCasterCtx s_ctx;
 
-static CasterRover *rover_by_conn(uint8_t slot)
+static CasterRover *rover_by_conn(embed_u8 slot)
 {
     for (int i = 0; i < PROTOCORE_NTRIP_MAX_ROVERS; i++)
     {
@@ -60,7 +60,7 @@ static CasterRover *rover_by_conn(uint8_t slot)
             return &s_ctx.rovers[i];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 static int rover_find_free()
@@ -89,7 +89,7 @@ static int mount_index(const char *name, int listener_id)
         {
             continue;
         }
-        if (listener_id >= 0 && s_ctx.mounts[i].listener_id != (uint8_t)listener_id)
+        if (listener_id >= 0 && s_ctx.mounts[i].listener_id != (embed_u8)listener_id)
         {
             continue;
         }
@@ -104,7 +104,7 @@ static int mount_index(const char *name, int listener_id)
 
 // Count published mounts on a listener and write the matching NtripMount descriptors into out (for the
 // source table). Returns the count (bounded by cap).
-static embed_word mounts_on_listener(uint8_t listener_id, NtripMount *out, embed_word cap)
+static embed_word mounts_on_listener(embed_u8 listener_id, NtripMount *out, embed_word cap)
 {
     embed_word k = 0;
     for (int i = 0; i < PROTOCORE_NTRIP_MAX_MOUNTS && k < cap; i++)
@@ -212,7 +212,7 @@ static void dispatch(CasterRover *r, const NtripRequest *req)
     r->mount_idx = mi; // corrections for this mount now fan out to this rover
 }
 
-static void caster_on_accept(uint8_t slot)
+static void caster_on_accept(embed_u8 slot)
 {
     int idx = rover_find_free();
     if (idx < 0)
@@ -229,7 +229,7 @@ static void caster_on_accept(uint8_t slot)
     r->req_len = 0;
 }
 
-static void caster_on_data(uint8_t slot)
+static void caster_on_data(embed_u8 slot)
 {
     CasterRover *r = rover_by_conn(slot);
     if (!r)
@@ -241,7 +241,7 @@ static void caster_on_data(uint8_t slot)
     if (r->streaming)
     {
         // A streaming rover may send periodic GGA; the base already knows its position. Thus drain & ignore.
-        uint8_t sink[64];
+        embed_u8 sink[64];
         for (;;)
         {
             ConnPoolV.slot = slot;
@@ -271,14 +271,14 @@ static void caster_on_data(uint8_t slot)
             break;
         }
         ConnPoolV.slot = slot;
-        ConnPoolV.io.buf = (uint8_t *)r->req + r->req_len;
+        ConnPoolV.io.buf = (embed_u8 *)r->req + r->req_len;
         ConnPoolV.io.cap = sizeof(r->req) - 1 - r->req_len;
         ConnPool.read(protocore_conn_pool_span());
         if (ConnPoolV.n == 0)
         {
             break;
         }
-        r->req_len += (uint16_t)ConnPoolV.n;
+        r->req_len += (embed_u16)ConnPoolV.n;
     }
     NtripRequest req;
     if (protocore_ntrip_request_parse(r->req, r->req_len, &req))
@@ -294,7 +294,7 @@ static void caster_on_data(uint8_t slot)
     }
 }
 
-static void caster_on_close(uint8_t slot)
+static void caster_on_close(embed_u8 slot)
 {
     CasterRover *r = rover_by_conn(slot);
     if (r)
@@ -308,7 +308,7 @@ static void caster_on_close(uint8_t slot)
 static const ProtoHandler s_caster_handler = {
     .on_accept = caster_on_accept, .on_data = caster_on_data, .on_close = caster_on_close};
 
-embed_bool protocore_ntrip_caster_add_mount(uint8_t listener_id, const NtripMount *mount, const char *auth_b64)
+embed_bool protocore_ntrip_caster_add_mount(embed_u8 listener_id, const NtripMount *mount, const char *auth_b64)
 {
     if (!mount || !mount->mountpoint)
     {
@@ -350,7 +350,7 @@ embed_bool protocore_ntrip_caster_add_mount(uint8_t listener_id, const NtripMoun
     return EMBED_TRUE;
 }
 
-int protocore_ntrip_caster_broadcast(const char *mountpoint, const uint8_t *data, embed_word len)
+int protocore_ntrip_caster_broadcast(const char *mountpoint, const embed_u8 *data, embed_word len)
 {
     if (!mountpoint || !data || len == 0)
     {

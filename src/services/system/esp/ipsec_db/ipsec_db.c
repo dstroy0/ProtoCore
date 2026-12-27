@@ -17,12 +17,12 @@ EMBED_BEGIN_DECLS
 
 // addr is within the inclusive [lo, hi] range. Addresses are big-endian. Thus a byte-wise unsigned compare
 // (memcmp) is the numeric compare.
-static embed_bool in_range(const uint8_t *addr, const uint8_t *lo, const uint8_t *hi, uint8_t len)
+static embed_bool in_range(const embed_u8 *addr, const embed_u8 *lo, const embed_u8 *hi, embed_u8 len)
 {
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = addr, .other = lo, .bytes = len) >= 0 &&
            EMBED_CALL(memor.cmp, MemoriaCfg, .src = addr, .other = hi, .bytes = len) <= 0;
 }
-static embed_bool port_in(uint16_t p, uint16_t lo, uint16_t hi)
+static embed_bool port_in(embed_u16 p, embed_u16 lo, embed_u16 hi)
 {
     return p >= lo && p <= hi;
 }
@@ -35,10 +35,10 @@ static embed_bool port_in(uint16_t p, uint16_t lo, uint16_t hi)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_ipsec_db_protocore_ipsec_sad_find(const uint8_t *work);
-void protocore_ipsec_db_protocore_ipsec_selector_match(const uint8_t *work);
+void protocore_ipsec_db_protocore_ipsec_sad_find(const embed_u8 *work);
+void protocore_ipsec_db_protocore_ipsec_selector_match(const embed_u8 *work);
 
-void protocore_ipsec_db_protocore_ipsec_spd_init(const uint8_t *work)
+void protocore_ipsec_db_protocore_ipsec_spd_init(const embed_u8 *work)
 {
     (void)work;
     IpsecSpd *spd = IpsecDbV.protocore_ipsec_spd_init_args.spd;
@@ -50,13 +50,13 @@ void protocore_ipsec_db_protocore_ipsec_spd_init(const uint8_t *work)
     spd->count = 0;
 }
 
-void protocore_ipsec_db_protocore_ipsec_spd_add(const uint8_t *work)
+void protocore_ipsec_db_protocore_ipsec_spd_add(const embed_u8 *work)
 {
     (void)work;
     IpsecSpd *spd = IpsecDbV.protocore_ipsec_spd_add_args.spd;
     const IpsecSelector *sel = IpsecDbV.protocore_ipsec_spd_add_args.sel;
     IpsecAction action = IpsecDbV.protocore_ipsec_spd_add_args.action;
-    uint32_t sa_spi = IpsecDbV.protocore_ipsec_spd_add_args.sa_spi;
+    embed_u32 sa_spi = IpsecDbV.protocore_ipsec_spd_add_args.sa_spi;
 
     if (!spd || !sel || spd->count >= PROTOCORE_IPSEC_SPD_MAX)
     {
@@ -71,7 +71,7 @@ void protocore_ipsec_db_protocore_ipsec_spd_add(const uint8_t *work)
     IpsecDbV.ok = EMBED_TRUE;
 }
 
-void protocore_ipsec_db_protocore_ipsec_selector_match(const uint8_t *work)
+void protocore_ipsec_db_protocore_ipsec_selector_match(const embed_u8 *work)
 {
     (void)work;
     const IpsecSelector *sel = IpsecDbV.protocore_ipsec_selector_match_args.sel;
@@ -120,14 +120,14 @@ void protocore_ipsec_db_protocore_ipsec_selector_match(const uint8_t *work)
     IpsecDbV.ok = EMBED_TRUE;
 }
 
-void protocore_ipsec_db_protocore_ipsec_spd_lookup(const uint8_t *work)
+void protocore_ipsec_db_protocore_ipsec_spd_lookup(const embed_u8 *work)
 {
     const IpsecSpd *spd = IpsecDbV.protocore_ipsec_spd_lookup_args.spd;
     const IpsecFlow *flow = IpsecDbV.protocore_ipsec_spd_lookup_args.flow;
 
     if (!spd || !flow)
     {
-        IpsecDbV.ptr = NULL;
+        IpsecDbV.ptr = EMBED_NULL;
         return;
     }
     for (embed_word i = 0; i < spd->count; i++) // first match wins (order is significant)
@@ -141,10 +141,10 @@ void protocore_ipsec_db_protocore_ipsec_spd_lookup(const uint8_t *work)
             return;
         }
     }
-    IpsecDbV.ptr = NULL;
+    IpsecDbV.ptr = EMBED_NULL;
 }
 
-void protocore_ipsec_db_protocore_ipsec_selector_from_ts(const uint8_t *work)
+void protocore_ipsec_db_protocore_ipsec_selector_from_ts(const embed_u8 *work)
 {
     (void)work;
     IpsecSelector *out = IpsecDbV.protocore_ipsec_selector_from_ts_args.out;
@@ -179,7 +179,7 @@ void protocore_ipsec_db_protocore_ipsec_selector_from_ts(const uint8_t *work)
     }
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
-    uint8_t len = (uint8_t)ts_src->addr_len; // addr_len is an IP address length (<= 16), fits a uint8_t
+    embed_u8 len = (embed_u8)ts_src->addr_len; // addr_len is an IP address length (<= 16), fits a embed_u8
     out->addr_len = len;
     out->ip_protocol = ts_src->ip_protocol ? ts_src->ip_protocol : ts_dst->ip_protocol;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->src_lo, .src = ts_src->start_addr, .bytes = len);
@@ -195,7 +195,7 @@ void protocore_ipsec_db_protocore_ipsec_selector_from_ts(const uint8_t *work)
 
 // ── SAD ─────────────────────────────────────────────────────────────────────────────────────────
 
-void protocore_ipsec_db_protocore_ipsec_sad_init(const uint8_t *work)
+void protocore_ipsec_db_protocore_ipsec_sad_init(const embed_u8 *work)
 {
     (void)work;
     IpsecSad *sad = IpsecDbV.protocore_ipsec_sad_init_args.sad;
@@ -211,19 +211,19 @@ void protocore_ipsec_db_protocore_ipsec_sad_init(const uint8_t *work)
     }
 }
 
-void protocore_ipsec_db_protocore_ipsec_sad_add(const uint8_t *work)
+void protocore_ipsec_db_protocore_ipsec_sad_add(const embed_u8 *work)
 {
     IpsecSad *sad = IpsecDbV.protocore_ipsec_sad_add_args.sad;
-    uint32_t spi = IpsecDbV.protocore_ipsec_sad_add_args.spi;
-    const uint8_t *dst = IpsecDbV.protocore_ipsec_sad_add_args.dst;
-    uint8_t addr_len = IpsecDbV.protocore_ipsec_sad_add_args.addr_len;
-    const uint8_t *key = IpsecDbV.protocore_ipsec_sad_add_args.key;
-    const uint8_t *salt = IpsecDbV.protocore_ipsec_sad_add_args.salt;
+    embed_u32 spi = IpsecDbV.protocore_ipsec_sad_add_args.spi;
+    const embed_u8 *dst = IpsecDbV.protocore_ipsec_sad_add_args.dst;
+    embed_u8 addr_len = IpsecDbV.protocore_ipsec_sad_add_args.addr_len;
+    const embed_u8 *key = IpsecDbV.protocore_ipsec_sad_add_args.key;
+    const embed_u8 *salt = IpsecDbV.protocore_ipsec_sad_add_args.salt;
     embed_bool inbound = IpsecDbV.protocore_ipsec_sad_add_args.inbound;
 
     if (!sad || !dst || !key || !salt || (addr_len != 4 && addr_len != 16))
     {
-        IpsecDbV.sa = NULL;
+        IpsecDbV.sa = EMBED_NULL;
         return;
     }
     IpsecDbV.protocore_ipsec_sad_find_args.sad = sad;
@@ -231,10 +231,10 @@ void protocore_ipsec_db_protocore_ipsec_sad_add(const uint8_t *work)
     protocore_ipsec_db_protocore_ipsec_sad_find(work);
     if (IpsecDbV.sa) // SPIs are unique within a SAD
     {
-        IpsecDbV.sa = NULL;
+        IpsecDbV.sa = EMBED_NULL;
         return;
     }
-    IpsecSaEntry *e = NULL;
+    IpsecSaEntry *e = EMBED_NULL;
     for (embed_word i = 0; i < PROTOCORE_IPSEC_SAD_MAX; i++)
     {
         if (!sad->entries[i].valid)
@@ -245,7 +245,7 @@ void protocore_ipsec_db_protocore_ipsec_sad_add(const uint8_t *work)
     }
     if (!e) // full
     {
-        IpsecDbV.sa = NULL;
+        IpsecDbV.sa = EMBED_NULL;
         return;
     }
 
@@ -266,15 +266,15 @@ void protocore_ipsec_db_protocore_ipsec_sad_add(const uint8_t *work)
     IpsecDbV.sa = e;
 }
 
-void protocore_ipsec_db_protocore_ipsec_sad_find(const uint8_t *work)
+void protocore_ipsec_db_protocore_ipsec_sad_find(const embed_u8 *work)
 {
     (void)work;
     IpsecSad *sad = IpsecDbV.protocore_ipsec_sad_find_args.sad;
-    uint32_t spi = IpsecDbV.protocore_ipsec_sad_find_args.spi;
+    embed_u32 spi = IpsecDbV.protocore_ipsec_sad_find_args.spi;
 
     if (!sad)
     {
-        IpsecDbV.sa = NULL;
+        IpsecDbV.sa = EMBED_NULL;
         return;
     }
     for (embed_word i = 0; i < PROTOCORE_IPSEC_SAD_MAX; i++)
@@ -285,13 +285,13 @@ void protocore_ipsec_db_protocore_ipsec_sad_find(const uint8_t *work)
             return;
         }
     }
-    IpsecDbV.sa = NULL;
+    IpsecDbV.sa = EMBED_NULL;
 }
 
-void protocore_ipsec_db_protocore_ipsec_sad_remove(const uint8_t *work)
+void protocore_ipsec_db_protocore_ipsec_sad_remove(const embed_u8 *work)
 {
     IpsecSad *sad = IpsecDbV.protocore_ipsec_sad_remove_args.sad;
-    uint32_t spi = IpsecDbV.protocore_ipsec_sad_remove_args.spi;
+    embed_u32 spi = IpsecDbV.protocore_ipsec_sad_remove_args.spi;
 
     IpsecDbV.protocore_ipsec_sad_find_args.sad = sad;
     IpsecDbV.protocore_ipsec_sad_find_args.spi = spi;
@@ -311,11 +311,11 @@ void protocore_ipsec_db_protocore_ipsec_sad_remove(const uint8_t *work)
     IpsecDbV.ok = EMBED_TRUE;
 }
 
-void protocore_ipsec_db_protocore_ipsec_sad_next_seq(const uint8_t *work)
+void protocore_ipsec_db_protocore_ipsec_sad_next_seq(const embed_u8 *work)
 {
     (void)work;
     IpsecSaEntry *sa = IpsecDbV.protocore_ipsec_sad_next_seq_args.sa;
-    uint32_t *seq_out = IpsecDbV.protocore_ipsec_sad_next_seq_args.seq_out;
+    embed_u32 *seq_out = IpsecDbV.protocore_ipsec_sad_next_seq_args.seq_out;
 
     if (!sa || !seq_out)
     {

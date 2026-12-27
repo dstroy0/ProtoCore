@@ -28,7 +28,7 @@
 // codec benches with no transport.
 TcpConn conn_pool[CONN_POOL_SLOTS];
 
-embed_bool pc_conn_send(uint8_t slot, const void *data, uint16_t len)
+embed_bool pc_conn_send(embed_u8 slot, const void *data, embed_u16 len)
 {
     (void)slot;
     (void)data;
@@ -36,17 +36,17 @@ embed_bool pc_conn_send(uint8_t slot, const void *data, uint16_t len)
     return EMBED_TRUE;
 }
 
-void protocore_conn_flush(uint8_t slot)
+void protocore_conn_flush(embed_u8 slot)
 {
     (void)slot;
 }
 
-void pc_conn_close(uint8_t slot)
+void pc_conn_close(embed_u8 slot)
 {
     (void)slot;
 }
 
-static void put_u32(uint8_t *p, uint32_t v)
+static void put_u32(embed_u8 *p, embed_u32 v)
 {
     p[0] = v & 0xFF;
     p[1] = (v >> 8) & 0xFF;
@@ -55,28 +55,28 @@ static void put_u32(uint8_t *p, uint32_t v)
 }
 
 // Build a UACP HEL message (Part 6 7.1.2): "HELF" + MessageSize + 5 sizes + EndpointUrl string.
-static embed_word build_hel(uint8_t *b, const char *url)
+static embed_word build_hel(embed_u8 *b, const char *url)
 {
     int ul = (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (url), .cap = MMGR_CARCER_MAX);
     embed_word total = 8 + 20 + 4 + (embed_word)ul;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b), .src = ("HELF"), .bytes = (4));
-    put_u32(b + 4, (uint32_t)total);
+    put_u32(b + 4, (embed_u32)total);
     put_u32(b + 8, 0);        // ProtocolVersion
     put_u32(b + 12, 65535);   // ReceiveBufferSize
     put_u32(b + 16, 65535);   // SendBufferSize
     put_u32(b + 20, 4 << 20); // MaxMessageSize (4 MiB)
     put_u32(b + 24, 5000);    // MaxChunkCount
-    put_u32(b + 28, (uint32_t)ul);
+    put_u32(b + 28, (embed_u32)ul);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b + 32), .src = (url), .bytes = ((embed_word)ul));
     return total;
 }
 
 int main(void)
 {
-    uint8_t hel[128];
+    embed_u8 hel[128];
     embed_word heln = build_hel(hel, "opc.tcp://192.168.1.29:4840");
     OpcUaHello hello;
-    uint8_t ack[64];
+    embed_u8 ack[64];
 
     hbench_header();
 
@@ -100,7 +100,7 @@ int main(void)
     }
     // Encode a scalar DataValue (Variant + status): the per-node Read-response hot op.
     {
-        uint8_t out[64];
+        embed_u8 out[64];
         OpcUaVariant v = {0};
         v.type = OPCUA_VAR_DOUBLE;
         v.f64 = 23.5;

@@ -57,70 +57,70 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed CIP response. @ref data points INTO the source buffer. */
 typedef struct
 {
-    uint8_t service;        ///< reply service (the 0x80 reply bit is set)
-    uint8_t general_status; ///< CIP_STATUS_SUCCESS on success
-    const uint8_t *data;    ///< service data (the attribute value on a read)
+    embed_u8 service;        ///< reply service (the 0x80 reply bit is set)
+    embed_u8 general_status; ///< CIP_STATUS_SUCCESS on success
+    const embed_u8 *data;    ///< service data (the attribute value on a read)
     embed_word data_len;
 } CipResponse;
 
 /** @brief What build_epath takes: buf, cap, class_id, instance_id, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint16_t class_id;
-    uint16_t instance_id;
-    uint16_t attribute_id;
+    embed_u16 class_id;
+    embed_u16 instance_id;
+    embed_u16 attribute_id;
     embed_bool with_attribute; ///< include the attribute segment
 } CipBuildEpathArgs;
 
 /** @brief What build_request takes: buf, cap, service, epath, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint8_t service;
-    const uint8_t *epath;
+    embed_u8 service;
+    const embed_u8 *epath;
     embed_word epath_len;
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word data_len;
 } CipBuildRequestArgs;
 
 /** @brief What build_get_attr_single takes: buf, cap, class_id, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint16_t class_id;
-    uint16_t instance_id;
-    uint16_t attribute_id;
+    embed_u16 class_id;
+    embed_u16 instance_id;
+    embed_u16 attribute_id;
 } CipBuildGetAttrSingleArgs;
 
 /** @brief What build_get_attr_all takes: buf, cap, class_id, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint16_t class_id;
-    uint16_t instance_id;
+    embed_u16 class_id;
+    embed_u16 instance_id;
 } CipBuildGetAttrAllArgs;
 
 /** @brief What build_set_attr_single takes: buf, cap, class_id, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint16_t class_id;
-    uint16_t instance_id;
-    uint16_t attribute_id;
-    const uint8_t *value;
+    embed_u16 class_id;
+    embed_u16 instance_id;
+    embed_u16 attribute_id;
+    const embed_u8 *value;
     embed_word value_len;
 } CipBuildSetAttrSingleArgs;
 
 /** @brief What parse_response takes: buf, len, out. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     CipResponse *out;
 } CipParseResponseArgs;
@@ -193,22 +193,22 @@ extern CipVars CipV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_epath)(const uint8_t *work);
-    void (*const build_request)(const uint8_t *work);
-    void (*const build_get_attr_single)(const uint8_t *work);
-    void (*const build_get_attr_all)(const uint8_t *work);
-    void (*const build_set_attr_single)(const uint8_t *work);
-    void (*const parse_response)(const uint8_t *work);
+    void (*const build_epath)(const embed_u8 *work);
+    void (*const build_request)(const embed_u8 *work);
+    void (*const build_get_attr_single)(const embed_u8 *work);
+    void (*const build_get_attr_all)(const embed_u8 *work);
+    void (*const build_set_attr_single)(const embed_u8 *work);
+    void (*const parse_response)(const embed_u8 *work);
 } CipNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in CipV, or a region of the borrow at a fixed offset.
-void protocore_cip_build_epath(const uint8_t *work);
-void protocore_cip_build_request(const uint8_t *work);
-void protocore_cip_build_get_attr_single(const uint8_t *work);
-void protocore_cip_build_get_attr_all(const uint8_t *work);
-void protocore_cip_build_set_attr_single(const uint8_t *work);
-void protocore_cip_parse_response(const uint8_t *work);
+void protocore_cip_build_epath(const embed_u8 *work);
+void protocore_cip_build_request(const embed_u8 *work);
+void protocore_cip_build_get_attr_single(const embed_u8 *work);
+void protocore_cip_build_get_attr_all(const embed_u8 *work);
+void protocore_cip_build_set_attr_single(const embed_u8 *work);
+void protocore_cip_parse_response(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Cip.build_epath(work)` resolves to a named

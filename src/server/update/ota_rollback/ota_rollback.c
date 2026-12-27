@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -17,7 +17,7 @@ EMBED_BEGIN_DECLS
 #if PROTOCORE_HAS_VENDOR_OTA
 #include "server/clock/clock.h" // protocore_millis()
 #endif
-void protocore_ota_rollback_decide(const uint8_t *work)
+void protocore_ota_rollback_decide(const embed_u8 *work)
 {
     (void)work;
     const OtaDecideArgs *a = &OtaRollbackV.decide_args;
@@ -42,25 +42,25 @@ void protocore_ota_rollback_decide(const uint8_t *work)
 
 #if PROTOCORE_HAS_VENDOR_OTA
 
-void protocore_ota_rollback_state(const uint8_t *work)
+void protocore_ota_rollback_state(const embed_u8 *work)
 {
     (void)work;
     OtaRollbackV.img_state = protocore_platform_img_state();
 }
 
-void protocore_ota_rollback_commit(const uint8_t *work)
+void protocore_ota_rollback_commit(const embed_u8 *work)
 {
     (void)work;
     protocore_platform_img_commit();
 }
 
-void protocore_ota_rollback_rollback(const uint8_t *work)
+void protocore_ota_rollback_rollback(const embed_u8 *work)
 {
     (void)work;
     protocore_platform_img_rollback(); // does not return on a device
 }
 
-void protocore_ota_rollback_tick(const uint8_t *work)
+void protocore_ota_rollback_tick(const embed_u8 *work)
 {
     protocore_ota_rollback_state(work);
     OtaRollbackV.decide_args.img_state = OtaRollbackV.img_state;
@@ -81,20 +81,20 @@ void protocore_ota_rollback_tick(const uint8_t *work)
 
 #else // no image partitions to read or mark
 
-void protocore_ota_rollback_state(const uint8_t *work)
+void protocore_ota_rollback_state(const embed_u8 *work)
 {
     (void)work;
     OtaRollbackV.img_state = PROTOCORE_OTA_IMG_UNDEFINED;
 }
-void protocore_ota_rollback_commit(const uint8_t *work)
+void protocore_ota_rollback_commit(const embed_u8 *work)
 {
     (void)work;
 }
-void protocore_ota_rollback_rollback(const uint8_t *work)
+void protocore_ota_rollback_rollback(const embed_u8 *work)
 {
     (void)work;
 }
-void protocore_ota_rollback_tick(const uint8_t *work)
+void protocore_ota_rollback_tick(const embed_u8 *work)
 {
     (void)work;
     OtaRollbackV.action = PROTOCORE_OTA_WAIT;

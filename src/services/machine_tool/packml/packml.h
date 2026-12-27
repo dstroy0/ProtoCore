@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -116,13 +116,13 @@ const char *protocore_packml_command_name(PackMlCommand c);
 /** @brief Status PackTags snapshot (Status.*). */
 typedef struct
 {
-    PackMlState state_current;        ///< Status.StateCurrent
-    PackMlMode unit_mode_current;     ///< Status.UnitModeCurrent
-    float mach_speed_actual;          ///< Status.MachSpeedActual
-    uint32_t state_current_ms;        ///< time in the current state (ms), Admin.StateCurrentTime
-    uint32_t acc_time_since_reset_ms; ///< Admin.AccTimeSinceReset
-    uint32_t prod_processed;          ///< Admin.ProdProcessedCount
-    uint32_t prod_defective;          ///< Admin.ProdDefectiveCount
+    PackMlState state_current;         ///< Status.StateCurrent
+    PackMlMode unit_mode_current;      ///< Status.UnitModeCurrent
+    float mach_speed_actual;           ///< Status.MachSpeedActual
+    embed_u32 state_current_ms;        ///< time in the current state (ms), Admin.StateCurrentTime
+    embed_u32 acc_time_since_reset_ms; ///< Admin.AccTimeSinceReset
+    embed_u32 prod_processed;          ///< Admin.ProdProcessedCount
+    embed_u32 prod_defective;          ///< Admin.ProdDefectiveCount
 } PackMlStatus;
 
 /** @brief Initialize the service: state = Stopped, unit mode @p mode, counters/speed cleared. */

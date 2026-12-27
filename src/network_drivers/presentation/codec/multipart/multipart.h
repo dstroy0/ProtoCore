@@ -69,8 +69,8 @@ typedef struct
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_bool (*parse)(const uint8_t *, HttpReq *, MultipartBody *);
-    const char *(*get_field)(const uint8_t *, const MultipartBody *, const char *);
+    embed_bool (*parse)(const embed_u8 *, HttpReq *, MultipartBody *);
+    const char *(*get_field)(const embed_u8 *, const MultipartBody *, const char *);
 } MultipartNs;
 PROTOCORE_NS_LAYOUT(MultipartNs, parse, get_field);
 
@@ -81,7 +81,7 @@ PROTOCORE_NS_LAYOUT(MultipartNs, parse, get_field);
  * @param mp Mp
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_multipart_parse(const uint8_t *work, HttpReq *req, MultipartBody *mp);
+embed_bool protocore_multipart_parse(const embed_u8 *work, HttpReq *req, MultipartBody *mp);
 /**
  * @brief The data pointer of the first part whose name matches field, or.
  * @param work PROTOCORE_MULTIPART_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -89,7 +89,7 @@ embed_bool protocore_multipart_parse(const uint8_t *work, HttpReq *req, Multipar
  * @param field Field
  * @return The const char *.
  */
-const char *protocore_multipart_get_field(const uint8_t *work, const MultipartBody *mp, const char *field);
+const char *protocore_multipart_get_field(const embed_u8 *work, const MultipartBody *mp, const char *field);
 
 /** @brief Module namespace. */
 PROTOCORE_NS MultipartNs Multipart PROTOCORE_UNUSED = {.parse = protocore_multipart_parse,

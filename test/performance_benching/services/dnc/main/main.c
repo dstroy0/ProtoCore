@@ -41,7 +41,7 @@ typedef struct DncBenchCtx
     embed_word bytes;
 } DncBenchCtx;
 
-static int dnc_bench_send(void *ctx, const uint8_t *data, embed_word len)
+static int dnc_bench_send(void *ctx, const embed_u8 *data, embed_word len)
 {
     (void)data;
     DncBenchCtx *c = (DncBenchCtx *)ctx;
@@ -49,7 +49,7 @@ static int dnc_bench_send(void *ctx, const uint8_t *data, embed_word len)
     return (int)len;
 }
 
-static int dnc_bench_recv(void *ctx, uint8_t *buf, embed_word cap)
+static int dnc_bench_recv(void *ctx, embed_u8 *buf, embed_word cap)
 {
     (void)ctx;
     (void)buf;
@@ -65,7 +65,7 @@ static DncStreamResult dnc_bench_run_stream(const DncCfg *cfg, const char *prog,
 
 // Full byte-at-a-time decode of one pre-encoded block, mirroring test_dnc.cpp's decode_all().
 static DncDecoder g_dec;
-static int dnc_bench_decode_full(DncCode code, const uint8_t *buf, embed_word len)
+static int dnc_bench_decode_full(DncCode code, const embed_u8 *buf, embed_word len)
 {
     protocore_dnc_decode_init(&g_dec, code);
     int lines = 0;
@@ -86,14 +86,14 @@ void dbench_run(void)
 
     // "G1 Z-1. F100" (test_roundtrip_program) framed as one ISO block (LF end-of-block).
     static const char iso_line[] = "G1 Z-1. F100";
-    static uint8_t iso_block[32];
+    static embed_u8 iso_block[32];
     embed_word iso_block_len = protocore_dnc_encode_block(
         &iso_cfg, iso_line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (iso_line), .cap = MMGR_CARCER_MAX),
         iso_block, sizeof(iso_block));
 
     // "G01" (test_encode_block_eia) framed as one EIA block (0x80 end-of-block).
     static const char eia_line[] = "G01";
-    static uint8_t eia_block[32];
+    static embed_u8 eia_block[32];
     embed_word eia_block_len = protocore_dnc_encode_block(
         &eia_cfg, eia_line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (eia_line), .cap = MMGR_CARCER_MAX),
         eia_block, sizeof(eia_block));
@@ -105,13 +105,13 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("dnc");
-        volatile uint8_t sink8 = 0;
+        volatile embed_u8 sink8 = 0;
         volatile embed_word sink = 0;
         volatile int sinki = 0;
 
         DBENCH_OP("protocore_dnc_iso_to_eia", 200000, sink8 += protocore_dnc_iso_to_eia('W'));
 
-        DBENCH_OP("protocore_dnc_eia_to_iso", 200000, sink8 += (uint8_t)protocore_dnc_eia_to_iso(0x67));
+        DBENCH_OP("protocore_dnc_eia_to_iso", 200000, sink8 += (embed_u8)protocore_dnc_eia_to_iso(0x67));
 
         DBENCH_BULK("protocore_dnc_encode_block (ISO)", 50000, iso_block_len,
                     sink += protocore_dnc_encode_block(

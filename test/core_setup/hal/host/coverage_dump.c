@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -38,7 +38,7 @@ __attribute__((constructor)) static void coverage_dump_install(void)
         void (*handler)(int);
         unsigned long flags;
         void (*restorer)(int);
-        uint64_t mask;
+        embed_u64 mask;
     } action = {coverage_dump_stop, COVERAGE_HAS_RESTORER, coverage_dump_stop, 0u};
     // Explicit casts give each operand the width of a register
     const long mask_size = (long)sizeof(action.mask);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -17,13 +17,13 @@ EMBED_BEGIN_DECLS
  */
 void protocore_net_addr_to_ip(const protocore_net_ip *a, protocore_ip *out)
 {
-    if (out == NULL)
+    if (out == EMBED_NULL)
     {
         return;
     }
     const protocore_ip empty = {PROTOCORE_IP_NONE, {0}};
     *out = empty;
-    if (a == NULL || (a->family != PROTOCORE_IP_V4 && a->family != PROTOCORE_IP_V6))
+    if (a == EMBED_NULL || (a->family != PROTOCORE_IP_V4 && a->family != PROTOCORE_IP_V6))
     {
         return;
     }
@@ -37,13 +37,13 @@ void protocore_net_addr_to_ip(const protocore_net_ip *a, protocore_ip *out)
  */
 embed_bool protocore_net_addr_from_ip(const protocore_ip *a, protocore_net_ip *out)
 {
-    if (out == NULL)
+    if (out == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
     const protocore_ip empty = {PROTOCORE_IP_NONE, {0}};
     *out = empty;
-    if (a == NULL || (a->family != PROTOCORE_IP_V4 && a->family != PROTOCORE_IP_V6))
+    if (a == EMBED_NULL || (a->family != PROTOCORE_IP_V4 && a->family != PROTOCORE_IP_V6))
     {
         return EMBED_FALSE;
     }
@@ -51,13 +51,13 @@ embed_bool protocore_net_addr_from_ip(const protocore_ip *a, protocore_net_ip *o
     return EMBED_TRUE;
 }
 
-static void to_ip(const uint8_t *work)
+static void to_ip(const embed_u8 *work)
 {
     (void)work;
     protocore_net_addr_to_ip(NetAddr.in.addr, NetAddr.in.out_ip);
 }
 
-static void from_ip(const uint8_t *work)
+static void from_ip(const embed_u8 *work)
 {
     (void)work;
     NetAddr.ok = protocore_net_addr_from_ip(NetAddr.out.ip, NetAddr.out.out_addr);

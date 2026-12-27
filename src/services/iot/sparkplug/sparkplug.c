@@ -58,7 +58,7 @@ EMBED_BEGIN_DECLS
  */
 struct SparkplugStorage
 {
-    uint8_t metric[PROTOCORE_SPB_METRIC_MAX]; ///< one encoded Metric, before it becomes a metrics(2) field
+    embed_u8 metric[PROTOCORE_SPB_METRIC_MAX]; ///< one encoded Metric, before it becomes a metrics(2) field
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
@@ -72,11 +72,11 @@ EMBED_STATIC_ASSERT(SPARKPLUG_OFF_CTX + sizeof(struct SparkplugStorage) <= PROTO
 // The region, at its offset in the caller's borrow.
 #define SPARKPLUG_CTX(w)                                                                                               \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct SparkplugStorage *)(const void *)((w) + SPARKPLUG_OFF_CTX),                     \
+        const embed_u8 *: (const struct SparkplugStorage *)(const void *)((w) + SPARKPLUG_OFF_CTX),                    \
         default: (struct SparkplugStorage *)(void *)((w) + SPARKPLUG_OFF_CTX))
 
 // Append a VARINT record carrying v under field, on the encoder row slot names.
-static void pb_varint(uint8_t slot, uint32_t field, uint64_t v)
+static void pb_varint(embed_u8 slot, embed_u32 field, embed_u64 v)
 {
     ProtobufV.slot = slot;
     ProtobufV.tag.field_number = field;
@@ -85,7 +85,7 @@ static void pb_varint(uint8_t slot, uint32_t field, uint64_t v)
 }
 
 // Append a LEN record carrying the NUL-terminated s under field.
-static void pb_text(uint8_t slot, uint32_t field, const char *s)
+static void pb_text(embed_u8 slot, embed_u32 field, const char *s)
 {
     ProtobufV.slot = slot;
     ProtobufV.tag.field_number = field;
@@ -94,7 +94,7 @@ static void pb_text(uint8_t slot, uint32_t field, const char *s)
 }
 
 // Append a LEN record carrying len octets of data under field.
-static void pb_span(uint8_t slot, uint32_t field, const uint8_t *data, embed_word len)
+static void pb_span(embed_u8 slot, embed_u32 field, const embed_u8 *data, embed_word len)
 {
     ProtobufV.slot = slot;
     ProtobufV.tag.field_number = field;
@@ -105,7 +105,7 @@ static void pb_span(uint8_t slot, uint32_t field, const uint8_t *data, embed_wor
 
 // Serialize one Metric (Sparkplug 3.0.0 sec 6.4.6) into buf over the encoder row slot names,
 // returning its length or 0 on overflow. Holds no codec state. Thus it takes the row, span and Metric.
-static embed_word metric_encode(uint8_t slot, uint8_t *buf, embed_word cap, const SpbMetric *m)
+static embed_word metric_encode(embed_u8 slot, embed_u8 *buf, embed_word cap, const SpbMetric *m)
 {
     ProtobufV.slot = slot;
     ProtobufV.writer.buf = buf;
@@ -168,7 +168,7 @@ static embed_word metric_encode(uint8_t slot, uint8_t *buf, embed_word cap, cons
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SPARKPLUG_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SPARKPLUG_BORROW persistent bytes
 } SparkplugOwnCtx;
 static SparkplugOwnCtx s_own;
 
@@ -177,19 +177,19 @@ PROTOCORE_POOL_STORAGE(sparkplug_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE
 LocusCarcerum(sparkplug_span_site, MMGR_MINIMUM_SECURITY(sparkplug_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_sparkplug_span(void)
+embed_u8 *protocore_sparkplug_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&sparkplug_span_site.sparkplug_span_cells,
-                                                             PROTOCORE_SPARKPLUG_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&sparkplug_span_site.sparkplug_span_cells,
+                                                              PROTOCORE_SPARKPLUG_BORROW);
     }
     return s_own.span;
 }
 
 // Join `spBv1.0/group_id/message_type/edge_node_id[/device_id]` (Sparkplug 3.0.0 sec 4.1) into
 // ns->topic_out, and report its length in ns->n. A topic that does not fit writes nothing.
-void protocore_sparkplug_build_topic(const uint8_t *work)
+void protocore_sparkplug_build_topic(const embed_u8 *work)
 {
     (void)work;
     SparkplugV.n = 0;
@@ -242,7 +242,7 @@ void protocore_sparkplug_build_topic(const uint8_t *work)
 }
 
 // Serialize ns->metrics.list[0] as one Metric message into ns->out, reporting its length in ns->n.
-void protocore_sparkplug_build_metric(const uint8_t *work)
+void protocore_sparkplug_build_metric(const embed_u8 *work)
 {
     (void)work;
     SparkplugV.n = 0;
@@ -258,7 +258,7 @@ void protocore_sparkplug_build_metric(const uint8_t *work)
 // Serialize a Payload (Sparkplug 3.0.0 sec 6.4.5): timestamp(1), then metrics(2) once per Metric,
 // then seq(3). Each Metric goes into the codec's scratch first; one that overflows it fails the
 // whole build closed.
-void protocore_sparkplug_build_payload(uint8_t *work)
+void protocore_sparkplug_build_payload(embed_u8 *work)
 {
     SparkplugV.n = 0;
     SparkplugV.ok = EMBED_FALSE;
@@ -291,7 +291,7 @@ void protocore_sparkplug_build_payload(uint8_t *work)
 
 // Read a Payload's timestamp(1) and seq(3) from ns->source into ns->header. metrics(2), uuid(4) and
 // body(5) are stepped over.
-void protocore_sparkplug_parse_payload(const uint8_t *work)
+void protocore_sparkplug_parse_payload(const embed_u8 *work)
 {
     (void)work;
     SparkplugV.ok = EMBED_FALSE;
@@ -334,11 +334,11 @@ void protocore_sparkplug_parse_payload(const uint8_t *work)
 
 // Report the next metrics(2) sub-message of a Payload in ns->metric_bytes / ns->metric_len and
 // advance ns->source.cursor past it. False at the end of the Payload or on a malformed field.
-void protocore_sparkplug_next_metric(const uint8_t *work)
+void protocore_sparkplug_next_metric(const embed_u8 *work)
 {
     (void)work;
     SparkplugV.ok = EMBED_FALSE;
-    SparkplugV.metric_bytes = NULL;
+    SparkplugV.metric_bytes = EMBED_NULL;
     SparkplugV.metric_len = 0;
     if (!SparkplugV.source.buf)
     {
@@ -399,7 +399,7 @@ static void spb_apply_meta_field(SpbMetricDecoded *out, const ProtobufRecord *f)
     case SPB_METRIC_DATATYPE:
         if (f->wire_type == PROTOCORE_PROTOBUF_WT_VARINT)
         {
-            out->datatype = (uint32_t)f->value;
+            out->datatype = (embed_u32)f->value;
         }
         break;
     default:
@@ -417,7 +417,7 @@ static void spb_apply_value_field(SpbMetricDecoded *out, const ProtobufRecord *f
         {
             out->has_value = EMBED_TRUE;
             out->kind = SPB_M_INT;
-            out->int_value = (uint32_t)f->value;
+            out->int_value = (embed_u32)f->value;
         }
         break;
     case SPB_METRIC_LONG_VALUE:
@@ -433,7 +433,7 @@ static void spb_apply_value_field(SpbMetricDecoded *out, const ProtobufRecord *f
         {
             out->has_value = EMBED_TRUE;
             out->kind = SPB_M_FLOAT;
-            ProtobufV.value.u32 = (uint32_t)f->value;
+            ProtobufV.value.u32 = (embed_u32)f->value;
             Protobuf.float_bits(protocore_protobuf_span());
             out->float_value = ProtobufV.f32;
         }
@@ -471,7 +471,7 @@ static void spb_apply_value_field(SpbMetricDecoded *out, const ProtobufRecord *f
 }
 
 // Decode the Metric in ns->source into ns->metric: the metadata fields and the value oneof member.
-void protocore_sparkplug_parse_metric(const uint8_t *work)
+void protocore_sparkplug_parse_metric(const embed_u8 *work)
 {
     (void)work;
     SparkplugV.ok = EMBED_FALSE;

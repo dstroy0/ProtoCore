@@ -63,7 +63,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 // One variable of namespace 1: its id and its browse name.
 struct OpcUaSketchVariable
 {
-    uint32_t id;
+    embed_u32 id;
     const char *name;
 };
 
@@ -73,21 +73,21 @@ static const OpcUaSketchVariable VARIABLES[] = {
     {20u, "BoolValue"},   {21u, "Int32Value"}, {22u, "UInt32Value"}, {23u, "Int64Value"},
     {24u, "UInt64Value"}, {25u, "FloatValue"}, {26u, "DoubleValue"}, {27u, "StringValue"},
 };
-static const uint32_t VARIABLE_COUNT = sizeof(VARIABLES) / sizeof(VARIABLES[0]);
+static const embed_u32 VARIABLE_COUNT = sizeof(VARIABLES) / sizeof(VARIABLES[0]);
 
 // The type of each typed variable, by id - OPCUA_TYPED_FIRST.
 static const OpcUaVariantType TYPED[OPCUA_TYPED_COUNT] = {
     OPCUA_VAR_BOOL,   OPCUA_VAR_INT32, OPCUA_VAR_UINT32, OPCUA_VAR_INT64,
     OPCUA_VAR_UINT64, OPCUA_VAR_FLOAT, OPCUA_VAR_DOUBLE, OPCUA_VAR_STRING};
 
-static uint32_t setpoint = 100;              // a writable variable, exposed at ns=1;i=10
+static embed_u32 setpoint = 100;              // a writable variable, exposed at ns=1;i=10
 static OpcUaVariant typed[OPCUA_TYPED_COUNT]; // ns=1;i=20 to i=27, one of each scalar type
 static char text[OPCUA_STRING_MAX + 1u];      // the octets of StringValue
 
 // The first values of the typed variables.
 static void values_init()
 {
-    for (uint32_t k = 0; k < OPCUA_TYPED_COUNT; k++)
+    for (embed_u32 k = 0; k < OPCUA_TYPED_COUNT; k++)
     {
         typed[k].type = TYPED[k];
     }
@@ -100,7 +100,7 @@ static void values_init()
 // Reads node ns=1;i=1 (uptime), i=2 (free heap), i=3 (a Double), i=10 (the writable
 // setpoint) or i=20..27 (one writable variable of each scalar type). Return false for
 // anything else and the server answers BadNodeIdUnknown.
-static bool protocore_opcua_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaVariant *out)
+static bool protocore_opcua_read(embed_u16 ns, embed_u32 id, embed_u32 attribute, OpcUaVariant *out)
 {
     if (ns != 1 || attribute != OPCUA_ATTR_VALUE)
     {
@@ -138,7 +138,7 @@ static bool protocore_opcua_read(uint16_t ns, uint32_t id, uint32_t attribute, O
 // Write resolver: the setpoint and the typed variables take a value of their own type.
 // Returns a StatusCode - Good (0) on success, or a Bad code the client surfaces as the
 // write result. A String past OPCUA_STRING_MAX octets fails and changes nothing.
-static uint32_t protocore_opcua_write(uint16_t ns, uint32_t id, uint32_t attribute, const OpcUaVariant *value)
+static embed_u32 protocore_opcua_write(embed_u16 ns, embed_u32 id, embed_u32 attribute, const OpcUaVariant *value)
 {
     if (ns != 1 || attribute != OPCUA_ATTR_VALUE)
     {
@@ -169,7 +169,7 @@ static uint32_t protocore_opcua_write(uint16_t ns, uint32_t id, uint32_t attribu
         return OPCUA_STATUS_GOOD;
     }
     // The decoded String points into the receive buffer. Thus the sketch keeps a copy of its own.
-    if (value->str_len > (int32_t)OPCUA_STRING_MAX)
+    if (value->str_len > (embed_i32)OPCUA_STRING_MAX)
     {
         return PROTOCORE_UA_BAD_OUT_OF_RANGE;
     }
@@ -185,13 +185,13 @@ static uint32_t protocore_opcua_write(uint16_t ns, uint32_t id, uint32_t attribu
 // Browse resolver: the standard Objects folder (ns=0;i=85) organizes each variable of
 // namespace 1. The server asks for one window of the list at a time, and the resolver
 // fills the entries of that window. Browsing anything else is BadNodeIdUnknown.
-static int32_t protocore_opcua_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
+static embed_i32 protocore_opcua_browse(embed_u16 ns, embed_u32 id, const OpcUaBrowseWindow *window)
 {
     if (ns != 0 || id != 85) // i=85 == Objects folder
     {
         return -1;
     }
-    for (uint32_t i = 0; i < VARIABLE_COUNT; i++)
+    for (embed_u32 i = 0; i < VARIABLE_COUNT; i++)
     {
         OpcUaReference *out = protocore_opcua_browse_entry(window, i);
         if (!out)
@@ -208,7 +208,7 @@ static int32_t protocore_opcua_browse(uint16_t ns, uint32_t id, const OpcUaBrows
         out->node_class = OPCUA_NODECLASS_VARIABLE;
         out->type_def_id = OPCUA_TYPEDEF_BASE_DATA_VARIABLE;
     }
-    return (int32_t)VARIABLE_COUNT;
+    return (embed_i32)VARIABLE_COUNT;
 }
 
 void setup()
@@ -225,13 +225,13 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/", HTTP_GET,
-              [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "OPC UA on :4840"); });
+              [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "OPC UA on :4840"); });
     values_init();
     protocore_opcua_set_read_handler(protocore_opcua_read);     // serve Reads for ns=1;i=1..3,10,20..27
     protocore_opcua_set_write_handler(protocore_opcua_write);   // accept Writes to ns=1;i=10,20..27
     protocore_opcua_set_browse_handler(protocore_opcua_browse); // list those under the Objects folder
     listen(4840, PROTO_OPCUA);  // OPC UA Binary endpoint - before begin() (it activates listeners)
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
     Serial.println("OPC UA endpoint: opc.tcp://<ip>:4840 (handshake + SecureChannel + Session + Read/Write + Browse)");
 }
 

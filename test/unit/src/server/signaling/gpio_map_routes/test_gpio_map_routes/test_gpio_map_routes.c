@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the GPIO map routes, over the HTTP server.
@@ -19,7 +19,7 @@
 
 #include <unity.h>
 
-static uint8_t gpio_map_work[16]; // the borrow an entry takes; GpioMap never reads it
+static embed_u8 gpio_map_work[16]; // the borrow an entry takes; GpioMap never reads it
 
 // Pin 5 is an output, and pin 6 is an input.
 static protocore_gpio_pin s_pins[2] = {
@@ -32,7 +32,7 @@ void setUp(void)
     protocore_server_reset();
     GpioMapV.args.pins_rw = s_pins;
     GpioMapV.args.count = 2u;
-    GpioMapV.args.path = NULL;
+    GpioMapV.args.path = EMBED_NULL;
     GpioMap.begin(gpio_map_work);
 }
 

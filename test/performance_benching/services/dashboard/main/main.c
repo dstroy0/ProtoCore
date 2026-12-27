@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the dashboard widget-table JSON serializers
@@ -56,7 +56,7 @@ void dbench_run(void)
     static const char kControlMsg[] = "{\"k\":\"temp\",\"v\":3.5}";
     float parsed_value = 0.0f;
     // The bytes of the module, taken once. Every entry below gets them.
-    uint8_t *w = protocore_dashboard_span();
+    embed_u8 *w = protocore_dashboard_span();
 
     for (;;)
     {

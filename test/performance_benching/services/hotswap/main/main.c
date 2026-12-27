@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the removable-storage hot-swap state machine
@@ -32,7 +32,7 @@ void dbench_run(void)
     static HotswapCore scratch;
     static char json[64];
     // The bytes of the module, taken once. Every entry below gets them.
-    uint8_t *w = protocore_hotswap_span();
+    embed_u8 *w = protocore_hotswap_span();
 
     for (;;)
     {
@@ -54,7 +54,7 @@ void dbench_run(void)
         Hotswap.core_init(protocore_hotswap_span()); // stays ABSENT
 
         DBENCH_BANNER("hotswap");
-        volatile uint32_t sink = 0;
+        volatile embed_u32 sink = 0;
 
         // The steady-state per-write outcome: a success while READY clears the failure run and keeps the volume READY.
         // Thus this is the exact branch a healthy filesystem write takes every time. The bench sets the arguments

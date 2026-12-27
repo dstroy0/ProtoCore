@@ -165,12 +165,12 @@ EMBED_STATIC_ASSERT(SSH_HKLIST_BUF >= SSH_HKLIST_MAX,
 // the RSA host key. One named owner, which other translation units cannot get to.
 struct SshTransportStorage
 {
-    uint8_t ed_seed[32];                              ///< ssh-ed25519 host signing seed.
-    uint8_t ed_pub[32];                               ///< its raw public key.
-    embed_bool ed_have;                               ///< that key is in use.
-    uint8_t ecdsa_priv[IDEMIP_ECDSA_P256_SECRET_LEN]; ///< P-256 host private scalar d.
-    uint8_t ecdsa_pub[IDEMIP_ECDSA_P256_PUBLIC_LEN];  ///< P-256 host public point (0x04||X||Y).
-    embed_bool ecdsa_have;                            ///< that key is in use.
+    embed_u8 ed_seed[32];                              ///< ssh-ed25519 host signing seed.
+    embed_u8 ed_pub[32];                               ///< its raw public key.
+    embed_bool ed_have;                                ///< that key is in use.
+    embed_u8 ecdsa_priv[IDEMIP_ECDSA_P256_SECRET_LEN]; ///< P-256 host private scalar d.
+    embed_u8 ecdsa_pub[IDEMIP_ECDSA_P256_PUBLIC_LEN];  ///< P-256 host public point (0x04||X||Y).
+    embed_bool ecdsa_have;                             ///< that key is in use.
     embed_bool prefer_rsa; ///< the runtime KEX preference: prefer the accelerated RSA/DH suite.
 };
 
@@ -186,7 +186,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define SSH_TRANSPORT_CTX(w)                                                                                           \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct SshTransportStorage *)(const void *)((w) + SSH_TRANSPORT_OFF_CTX),              \
+        const embed_u8 *: (const struct SshTransportStorage *)(const void *)((w) + SSH_TRANSPORT_OFF_CTX),             \
         default: (struct SshTransportStorage *)(void *)((w) + SSH_TRANSPORT_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -195,7 +195,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SSH_TRANSPORT_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SSH_TRANSPORT_BORROW persistent bytes
 } SshTransportOwnCtx;
 static SshTransportOwnCtx s_own;
 
@@ -204,12 +204,12 @@ PROTOCORE_POOL_STORAGE(ssh_transport_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTO
 LocusCarcerum(ssh_transport_span_site, MMGR_MAXIMUM_SECURITY(ssh_transport_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_ssh_transport_span(void)
+embed_u8 *protocore_ssh_transport_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist_from(&ssh_transport_span_site.ssh_transport_span_cells,
-                                                              PROTOCORE_SSH_TRANSPORT_BORROW);
+        s_own.span = (embed_u8 *)protocore_secure_persist_from(&ssh_transport_span_site.ssh_transport_span_cells,
+                                                               PROTOCORE_SSH_TRANSPORT_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         SSH_TRANSPORT_CTX(s_own.span)->prefer_rsa = EMBED_TRUE;
     }
@@ -247,21 +247,21 @@ EMBED_STATIC_ASSERT(
         PROTOCORE_SECURE_WORK_SSH_KEY + PROTOCORE_SECURE_WORK_SSHCONN + PROTOCORE_SECURE_WORK_WIFI,
     "PROTOCORE_SECURE_ARENA_SIZE has no room for one key operation of SSH: raise the pin or take it out");
 
-uint8_t *protocore_ssh_work_take(embed_word size)
+embed_u8 *protocore_ssh_work_take(embed_word size)
 {
-    return (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(size, protocore_secure_owner());
+    return (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(size, protocore_secure_owner());
 }
-void protocore_ssh_work_end(uint8_t *work)
+void protocore_ssh_work_end(embed_u8 *work)
 {
     protocore_secure_guard()->buf_release(work, protocore_secure_owner());
 }
 
 // The check of a signature, one for each kind of key. A full secure pool gives EMBED_FALSE, as a signature that does
 // not hold does.
-static embed_bool ssh_ed25519_holds(const uint8_t *key, const uint8_t *text, embed_word len, const uint8_t *sig)
+static embed_bool ssh_ed25519_holds(const embed_u8 *key, const embed_u8 *text, embed_word len, const embed_u8 *sig)
 {
-    uint8_t *const cell = protocore_ssh_work_take(IDEMIP_ED25519_WORK_BYTES);
-    if (cell == NULL)
+    embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_ED25519_WORK_BYTES);
+    if (cell == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -269,10 +269,10 @@ static embed_bool ssh_ed25519_holds(const uint8_t *key, const uint8_t *text, emb
     protocore_ssh_work_end(cell);
     return holds;
 }
-static embed_bool ssh_ecdsa_holds(const uint8_t *key, const uint8_t *text, embed_word len, const uint8_t *sig)
+static embed_bool ssh_ecdsa_holds(const embed_u8 *key, const embed_u8 *text, embed_word len, const embed_u8 *sig)
 {
-    uint8_t *const cell = protocore_ssh_work_take(IDEMIP_ECDSA_P256_WORK_BYTES);
-    if (cell == NULL)
+    embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_ECDSA_P256_WORK_BYTES);
+    if (cell == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -281,11 +281,11 @@ static embed_bool ssh_ecdsa_holds(const uint8_t *key, const uint8_t *text, embed
     return holds;
 }
 // The modulus @p n has PROTOCORE_RSA_KEY_BYTES octets and the exponent @p e has 4, as parse_rsa_pubkey writes them.
-static embed_bool ssh_rsa_holds(const uint8_t *n, const uint8_t *e, const RsaMessage *message, const uint8_t *sig,
+static embed_bool ssh_rsa_holds(const embed_u8 *n, const embed_u8 *e, const RsaMessage *message, const embed_u8 *sig,
                                 embed_word sig_len)
 {
-    uint8_t *const cell = protocore_ssh_work_take(IDEMIP_RSA_VERIFY_BYTES);
-    if (cell == NULL)
+    embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_RSA_VERIFY_BYTES);
+    if (cell == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -296,10 +296,10 @@ static embed_bool ssh_rsa_holds(const uint8_t *n, const uint8_t *e, const RsaMes
 }
 
 // One X25519 of a key exchange. A peer point of low order gives EMBED_FALSE (RFC 7748 sec 6.1), and a full pool too.
-static embed_bool ssh_x25519_shared(const uint8_t *scalar, const uint8_t *point, uint8_t *out)
+static embed_bool ssh_x25519_shared(const embed_u8 *scalar, const embed_u8 *point, embed_u8 *out)
 {
-    uint8_t *const cell = protocore_ssh_work_take(IDEMIP_X25519_WORK_BYTES);
-    if (cell == NULL)
+    embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_X25519_WORK_BYTES);
+    if (cell == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -310,15 +310,15 @@ static embed_bool ssh_x25519_shared(const uint8_t *scalar, const uint8_t *point,
 
 // K = e^y mod p of group 14, for a peer value of @p peer_len octets. A value outside 1 < e < p-1 gives EMBED_FALSE
 // (RFC 8268 sec 4).
-static embed_bool ssh_group14_shared(const uint8_t *secret, embed_word secret_len, const uint8_t *peer,
-                                     embed_word peer_len, uint8_t out[IDEMIP_DH_GROUP14_LEN])
+static embed_bool ssh_group14_shared(const embed_u8 *secret, embed_word secret_len, const embed_u8 *peer,
+                                     embed_word peer_len, embed_u8 out[IDEMIP_DH_GROUP14_LEN])
 {
     if (peer_len > IDEMIP_DH_GROUP14_LEN)
     {
         return EMBED_FALSE;
     }
-    uint8_t *const cell = protocore_ssh_work_take(IDEMIP_DH_GROUP14_WORK_BYTES);
-    if (cell == NULL)
+    embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_DH_GROUP14_WORK_BYTES);
+    if (cell == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -336,10 +336,10 @@ static embed_bool ssh_group14_shared(const uint8_t *secret, embed_word secret_le
 
 #if PROTOCORE_ENABLE_PQC_KEX
 // K = SHA256(K_PQ || K_CL) of mlkem768x25519-sha256. The call zeroes both secrets.
-static embed_bool ssh_mlkem_join(uint8_t k_pq[32], uint8_t k_cl[32], uint8_t *k_out)
+static embed_bool ssh_mlkem_join(embed_u8 k_pq[32], embed_u8 k_cl[32], embed_u8 *k_out)
 {
-    uint8_t *const cell = protocore_ssh_work_take(IDEMIP_SHA256_STREAM_BYTES);
-    if (cell != NULL)
+    embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_SHA256_STREAM_BYTES);
+    if (cell != EMBED_NULL)
     {
         sha256.begin(cell);
         sha256.take(cell, k_pq, 32u);
@@ -349,16 +349,16 @@ static embed_bool ssh_mlkem_join(uint8_t k_pq[32], uint8_t k_cl[32], uint8_t *k_
     }
     mmgr_buf_zero(k_pq, 32u);
     mmgr_buf_zero(k_cl, 32u);
-    return (embed_bool)(cell != NULL);
+    return (embed_bool)(cell != EMBED_NULL);
 }
 #endif
 
 #if PROTOCORE_ENABLE_SSH_SNTRUP761
 // K = SHA512(K_PQ || K_CL) of sntrup761x25519-sha512. The call zeroes both secrets.
-static embed_bool ssh_sntrup_join(uint8_t k_pq[32], uint8_t k_cl[32], uint8_t *k_out)
+static embed_bool ssh_sntrup_join(embed_u8 k_pq[32], embed_u8 k_cl[32], embed_u8 *k_out)
 {
-    uint8_t *const cell = protocore_ssh_work_take(IDEMIP_SHA512_WORK_BYTES);
-    if (cell != NULL)
+    embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_SHA512_WORK_BYTES);
+    if (cell != EMBED_NULL)
     {
         sha512.begin(cell);
         sha512.take(cell, k_pq, 32u);
@@ -368,15 +368,15 @@ static embed_bool ssh_sntrup_join(uint8_t k_pq[32], uint8_t k_cl[32], uint8_t *k
     }
     mmgr_buf_zero(k_pq, 32u);
     mmgr_buf_zero(k_cl, 32u);
-    return (embed_bool)(cell != NULL);
+    return (embed_bool)(cell != EMBED_NULL);
 }
 #endif
 
-embed_bool protocore_ssh_hostkey_ed25519_set(const uint8_t seed[32])
+embed_bool protocore_ssh_hostkey_ed25519_set(const embed_u8 seed[32])
 {
     // The public key derives in a cell of its own. The bytes of a connection can hold the state of a packet.
-    uint8_t *const cell = protocore_ssh_work_take(IDEMIP_ED25519_WORK_BYTES);
-    if (cell == NULL)
+    embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_ED25519_WORK_BYTES);
+    if (cell == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -392,11 +392,11 @@ embed_bool protocore_ssh_hostkey_ed25519_available(void)
 {
     return SSH_TRANSPORT_CTX(protocore_ssh_transport_span())->ed_have;
 }
-embed_bool protocore_ssh_hostkey_ecdsa_set(const uint8_t priv[IDEMIP_ECDSA_P256_SECRET_LEN])
+embed_bool protocore_ssh_hostkey_ecdsa_set(const embed_u8 priv[IDEMIP_ECDSA_P256_SECRET_LEN])
 {
     // Derive and cache the public point; reject an invalid scalar (leaves ecdsa_have false).
-    uint8_t *const cell = protocore_ssh_work_take(IDEMIP_ECDSA_P256_WORK_BYTES);
-    if (cell == NULL)
+    embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_ECDSA_P256_WORK_BYTES);
+    if (cell == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -575,17 +575,17 @@ static void build_hostkey_list(char *out, embed_word cap, embed_bool as_client)
 typedef struct
 {
     const char *name;
-    uint8_t tag;
+    embed_u8 tag;
 } AlgCand;
 
 // The candidates of one list, in the preference order of this end.
 typedef struct
 {
     const AlgCand *at;
-    uint8_t count;
+    embed_u8 count;
 } AlgList;
 
-#define ALG_LIST(table_) ((AlgList){(table_), (uint8_t)(sizeof(table_) / sizeof((table_)[0]))})
+#define ALG_LIST(table_) ((AlgList){(table_), (embed_u8)(sizeof(table_) / sizeof((table_)[0]))})
 
 // The kex_algorithms and the server_host_key_algorithms, each in its two orders. The hybrids are first in both.
 static const AlgCand KEX_CANDS[] = {
@@ -654,7 +654,7 @@ static const AlgCand COMP_CANDS[] = {{ALG_COMP, 0u}};
 #define KEXINIT_NO_PICK 0xFFu
 
 // The candidates of name-list @p field.
-static AlgList kexinit_candidates(uint8_t field)
+static AlgList kexinit_candidates(embed_u8 field)
 {
     const embed_bool prefer_rsa = SSH_TRANSPORT_CTX(protocore_ssh_transport_span())->prefer_rsa;
     switch (field)
@@ -675,7 +675,7 @@ static AlgList kexinit_candidates(uint8_t field)
 }
 
 // True when this end can use the host key algorithm @p tag. A server needs the key. A client checks each kind.
-static embed_bool hostkey_usable(uint8_t tag, embed_bool as_client)
+static embed_bool hostkey_usable(embed_u8 tag, embed_bool as_client)
 {
     if (as_client)
     {
@@ -707,15 +707,15 @@ static void kexinit_name_take(SshKexinitRead *r, embed_bool as_client)
     if (r->field == KEXINIT_FIELD_KEX)
     {
         // Each end lists the indicators of its own role
-        const uint8_t *const work = protocore_ssh_transport_span();
+        const embed_u8 *const work = protocore_ssh_transport_span();
         r->ext_info |= kexinit_name_is(r, Extension.info_indicator(work, !as_client));
         r->strict |= kexinit_name_is(r, Extension.strict_indicator(work, !as_client));
     }
     const AlgList list = kexinit_candidates(r->field);
-    const uint8_t at = r->field - 1u;
-    uint8_t rank = 0u; // the place of the candidate in the list that this end sends
+    const embed_u8 at = r->field - 1u;
+    embed_u8 rank = 0u; // the place of the candidate in the list that this end sends
     embed_bool found = EMBED_FALSE;
-    for (uint8_t c = 0u; c < list.count && !found; c++)
+    for (embed_u8 c = 0u; c < list.count && !found; c++)
     {
         if (r->field == KEXINIT_FIELD_HOSTKEY && !hostkey_usable(list.at[c].tag, as_client))
         {
@@ -747,7 +747,7 @@ static void kexinit_field_next(SshKexinitRead *r)
 }
 
 // Take octets of the name-list from the @p len octets at @p data. Returns the count that it took.
-static embed_word kexinit_list_take(SshKexinitRead *r, const uint8_t *data, embed_word len, embed_bool as_client)
+static embed_word kexinit_list_take(SshKexinitRead *r, const embed_u8 *data, embed_word len, embed_bool as_client)
 {
     if (r->length_octets < 4u)
     {
@@ -772,14 +772,14 @@ static embed_word kexinit_list_take(SshKexinitRead *r, const uint8_t *data, embe
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = r->name + r->name_len, .src = data, .bytes = octets);
         r->name_len =
-            (uint8_t)(r->name_len + octets); // Explicit cast narrows a length of PROTOCORE_SSH_NAME_MAX or less
+            (embed_u8)(r->name_len + octets); // Explicit cast narrows a length of PROTOCORE_SSH_NAME_MAX or less
     }
     else
     {
         r->name_len = PROTOCORE_SSH_NAME_MAX + 1u;
     }
     const embed_word took = octets + (ends ? 1u : 0u);
-    r->left -= (uint32_t)took; // Explicit cast narrows a count that left bounds
+    r->left -= (embed_u32)took; // Explicit cast narrows a count that left bounds
     if (ends || r->left == 0u)
     {
         if (r->field <= KEXINIT_FIELD_COMP_S2C)
@@ -797,7 +797,7 @@ static embed_word kexinit_list_take(SshKexinitRead *r, const uint8_t *data, embe
 }
 
 // Read the next @p len octets of the KEXINIT.
-static void kexinit_read(SshKexinitRead *r, const uint8_t *data, embed_word len, embed_bool as_client)
+static void kexinit_read(SshKexinitRead *r, const embed_u8 *data, embed_word len, embed_bool as_client)
 {
     while (len > 0u && r->field != KEXINIT_FIELD_DONE)
     {
@@ -809,7 +809,7 @@ static void kexinit_read(SshKexinitRead *r, const uint8_t *data, embed_word len,
                 r->follows = (embed_bool)(data[0] != 0u);
             }
             took = len < r->left ? len : r->left;
-            r->left -= (uint32_t)took; // Explicit cast narrows a count that left bounds
+            r->left -= (embed_u32)took; // Explicit cast narrows a count that left bounds
             if (r->left == 0u)
             {
                 kexinit_field_next(r);
@@ -828,14 +828,14 @@ static void kexinit_read(SshKexinitRead *r, const uint8_t *data, embed_word len,
 // Init
 // ---------------------------------------------------------------------------
 
-void ssh_transport_init(uint8_t i)
+void ssh_transport_init(embed_u8 i)
 {
     if (i >= MAX_SSH_CONNS)
     {
         return;
     }
     // The cellblock of a connection holds exactly its span. Thus an index in the pool always has one.
-    uint8_t *const base = Ssh.conn_slot(protocore_ssh_span(), i);
+    embed_u8 *const base = Ssh.conn_slot(protocore_ssh_span(), i);
 
     // The session's buffers, at their offsets in the connection's storage.
     SshSession *s = &ssh_sess[i];
@@ -854,10 +854,10 @@ void ssh_transport_init(uint8_t i)
     s->last_data_ms = Clock.ms - PROTOCORE_SSH_REKEY_QUIET_MS; // no data came yet
 
     // Both key epochs, one stride apart; epoch_in / epoch_out select which one a site reads.
-    for (uint8_t e = 0; e < 2u; e++)
+    for (embed_u8 e = 0; e < 2u; e++)
     {
         SshKeyMat *km = &ssh_keys[i][e];
-        uint8_t *k = base + SSH_OFF_EPOCH_0 + ((embed_word)e * SSH_EPOCH_STRIDE);
+        embed_u8 *k = base + SSH_OFF_EPOCH_0 + ((embed_word)e * SSH_EPOCH_STRIDE);
         km->chacha_key_c2s = k + SSH_OFF_CHACHA_C2S;
         km->chacha_key_s2c = k + SSH_OFF_CHACHA_S2C;
         km->mac_key_c2s = k + SSH_OFF_MAC_C2S;
@@ -878,11 +878,11 @@ void ssh_transport_init(uint8_t i)
 // Identification string exchange (RFC 4253 §4.2)
 // ---------------------------------------------------------------------------
 
-void protocore_ssh_transport_send_ident(const uint8_t *work)
+void protocore_ssh_transport_send_ident(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t i = SshTransportV.slot;
-    uint8_t *out = SshTransportV.out_args.out;
+    const embed_u8 i = SshTransportV.slot;
+    embed_u8 *out = SshTransportV.out_args.out;
     embed_word *out_len = &SshTransportV.out_args.out_len;
     const embed_word cap = SshTransportV.out_args.cap;
     if (i >= MAX_SSH_CONNS)
@@ -896,7 +896,7 @@ void protocore_ssh_transport_send_ident(const uint8_t *work)
     const char *ours = SSH_SERVER_VERSION;
     embed_word vlen = sizeof(SSH_SERVER_VERSION) - 1;
     char *kept = s->v_s;
-    uint16_t *kept_len = &s->v_s_len;
+    embed_u16 *kept_len = &s->v_s_len;
     if (ssh_pkt[i].is_client)
     {
         ours = SSH_CLIENT_VERSION;
@@ -917,16 +917,16 @@ void protocore_ssh_transport_send_ident(const uint8_t *work)
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kept, .src = ours, .bytes = vlen);
     kept[vlen] = '\0';
-    *kept_len = (uint16_t)vlen;
+    *kept_len = (embed_u16)vlen;
     SshTransportV.i32 = 0;
     return;
 }
 
 // SSH-protoversion-softwareversion: the protoversion runs from past "SSH-" to the next '-'.
 // RFC 4253 sec 4.2 fixes it at "2.0"; sec 5.1 makes a server's "1.99" identical to "2.0" here.
-static embed_bool ident_protoversion_ok(const uint8_t *line, uint16_t n)
+static embed_bool ident_protoversion_ok(const embed_u8 *line, embed_u16 n)
 {
-    uint16_t p = 4;
+    embed_u16 p = 4;
     while (p < n && line[p] != '-')
     {
         p++;
@@ -935,16 +935,16 @@ static embed_bool ident_protoversion_ok(const uint8_t *line, uint16_t n)
     {
         return EMBED_FALSE; // no '-' closing the protoversion
     }
-    const uint16_t vlen = (uint16_t)(p - 4);
+    const embed_u16 vlen = (embed_u16)(p - 4);
     return (vlen == 3 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = line + 4, .other = "2.0", .bytes = 3) == 0) ||
            (vlen == 4 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = line + 4, .other = "1.99", .bytes = 4) == 0);
 }
 
-void protocore_ssh_transport_recv_ident(const uint8_t *work)
+void protocore_ssh_transport_recv_ident(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t i = SshTransportV.slot;
-    const uint8_t *data = SshTransportV.pkt.data;
+    const embed_u8 i = SshTransportV.slot;
+    const embed_u8 *data = SshTransportV.pkt.data;
     const embed_word len = SshTransportV.pkt.len;
     embed_word *consumed = &SshTransportV.pkt.consumed;
     if (i >= MAX_SSH_CONNS)
@@ -956,7 +956,7 @@ void protocore_ssh_transport_recv_ident(const uint8_t *work)
 
     // The peer's string is the H term this role does not send.
     char *theirs = s->v_c;
-    uint16_t *theirs_len = &s->v_c_len;
+    embed_u16 *theirs_len = &s->v_c_len;
     if (ssh_pkt[i].is_client)
     {
         theirs = s->v_s;
@@ -966,7 +966,7 @@ void protocore_ssh_transport_recv_ident(const uint8_t *work)
     embed_word k = 0;
     while (k < len)
     {
-        uint8_t c = data[k++];
+        embed_u8 c = data[k++];
         // RFC 4253 sec 4.2 forbids the null character in the identification string.
         if (c == '\0')
         {
@@ -976,7 +976,7 @@ void protocore_ssh_transport_recv_ident(const uint8_t *work)
         if (c == '\n')
         {
             // End of a line. Strip a CR at its end, if there is one.
-            uint16_t n = s->ident_len;
+            embed_u16 n = s->ident_len;
             if (n > 0 && s->ident_buf[n - 1] == '\r')
             {
                 n--;
@@ -1029,11 +1029,11 @@ void protocore_ssh_transport_recv_ident(const uint8_t *work)
 // KEXINIT (RFC 4253 §7.1)
 // ---------------------------------------------------------------------------
 
-void protocore_ssh_transport_kexinit_build(const uint8_t *work)
+void protocore_ssh_transport_kexinit_build(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t i = SshTransportV.slot;
-    uint8_t *payload = SshTransportV.out_args.out;
+    const embed_u8 i = SshTransportV.slot;
+    embed_u8 *payload = SshTransportV.out_args.out;
     embed_word *len = &SshTransportV.out_args.out_len;
     const embed_word cap = SshTransportV.out_args.cap;
     if (i >= MAX_SSH_CONNS)
@@ -1063,11 +1063,11 @@ void protocore_ssh_transport_kexinit_build(const uint8_t *work)
                              .cap = cap < PROTOCORE_SSH_KEXINIT_S_MAX ? cap : PROTOCORE_SSH_KEXINIT_S_MAX);
     EMBED_CALL(byteio.put, OctetusCfg, .write_span = &w, .byte = SSH_MSG_KEXINIT);
 
-    uint8_t cookie[16];
+    embed_u8 cookie[16];
     RngV.fill_args.out = cookie;
     RngV.fill_args.len = sizeof(cookie);
     Rng.fill(protocore_rng_span());
-    EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &w, .src = (const uint8_t *)cookie, .bytes = sizeof(cookie));
+    EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &w, .src = (const embed_u8 *)cookie, .bytes = sizeof(cookie));
 
     char kexlist[SSH_KEXLIST_BUF];
     // All four host-key algs = "ssh-ed25519,ecdsa-sha2-nistp256,rsa-sha2-512,rsa-sha2-256" is 57 chars + NUL. A smaller
@@ -1106,7 +1106,7 @@ void protocore_ssh_transport_kexinit_build(const uint8_t *work)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s->own_kexinit, .src = payload, .bytes = w.pos);
     }
     // Explicit cast narrows the length, which PROTOCORE_SSH_KEXINIT_S_MAX bounds
-    s->own_kexinit_len = (uint16_t)w.pos;
+    s->own_kexinit_len = (embed_u16)w.pos;
 
     *len = w.pos;
     SshTransportV.i32 = 0;
@@ -1119,7 +1119,7 @@ void protocore_ssh_transport_kexinit_build(const uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // Absorb @p len bytes of @p data into the digest running in @p work.
-static void hash_bytes(uint8_t *work, const uint8_t *data, embed_word len)
+static void hash_bytes(embed_u8 *work, const embed_u8 *data, embed_word len)
 {
     SshKexHashV.update_args.data = data;
     SshKexHashV.update_args.len = len;
@@ -1127,22 +1127,22 @@ static void hash_bytes(uint8_t *work, const uint8_t *data, embed_word len)
 }
 
 // Hash a 4-byte big-endian length prefix.
-static void hash_u32(uint8_t *work, uint32_t v)
+static void hash_u32(embed_u8 *work, embed_u32 v)
 {
-    uint8_t b[4] = {(uint8_t)(v >> 24), (uint8_t)(v >> 16), (uint8_t)(v >> 8), (uint8_t)v};
+    embed_u8 b[4] = {(embed_u8)(v >> 24), (embed_u8)(v >> 16), (embed_u8)(v >> 8), (embed_u8)v};
     hash_bytes(work, b, 4);
 }
 
 // Hash an SSH string: uint32 length + raw bytes.
-static void hash_string(uint8_t *work, const uint8_t *data, embed_word len)
+static void hash_string(embed_u8 *work, const embed_u8 *data, embed_word len)
 {
-    hash_u32(work, (uint32_t)len);
+    hash_u32(work, (embed_u32)len);
     hash_bytes(work, data, len);
 }
 
 // Hash an SSH mpint from a fixed-width big-endian integer. Strip the leading zero bytes. Add a 0x00 in front of a value
 // whose top bit is 1, to keep it positive.
-static void hash_mpint(uint8_t *work, const uint8_t *be, embed_word len)
+static void hash_mpint(embed_u8 *work, const embed_u8 *be, embed_word len)
 {
     embed_word off = 0;
     while (off < len && be[off] == 0)
@@ -1156,7 +1156,7 @@ static void hash_mpint(uint8_t *work, const uint8_t *be, embed_word len)
         return;
     }
     embed_bool pad = (be[off] & 0x80u) != 0;
-    uint32_t mlen = (uint32_t)(len - off);
+    embed_u32 mlen = (embed_u32)(len - off);
     if (pad)
     {
         mlen++;
@@ -1164,14 +1164,14 @@ static void hash_mpint(uint8_t *work, const uint8_t *be, embed_word len)
     hash_u32(work, mlen);
     if (pad)
     {
-        uint8_t zero = 0;
+        embed_u8 zero = 0;
         hash_bytes(work, &zero, 1);
     }
     hash_bytes(work, be + off, len - off);
 }
 
 // The digest number @p k of the exchange of connection @p i.
-static uint8_t *kex_digest(uint8_t i, uint32_t k)
+static embed_u8 *kex_digest(embed_u8 i, embed_u32 k)
 {
     return Ssh.conn_slot(protocore_ssh_span(), i) + PROTOCORE_SSH_OFF_KEX_HASH + (k * PROTOCORE_SSH_KEX_HASH_LEN);
 }
@@ -1179,7 +1179,7 @@ static uint8_t *kex_digest(uint8_t i, uint32_t k)
 // Start to read a KEXINIT of @p len octets from the peer. The digest of H takes V_C, V_S and the message (RFC 4253 sec
 // 8), and no copy of the message stays. Thus it can have the 32768 octets of sec 6.1. I_C comes before I_S. Thus a
 // client that did not send its own KEXINIT builds it first. A server gives its own one to the digest later.
-static void kexinit_begin(uint8_t i, embed_word len)
+static void kexinit_begin(embed_u8 i, embed_word len)
 {
     SshSession *const s = &ssh_sess[i];
     const embed_bool as_client = ssh_pkt[i].is_client;
@@ -1197,25 +1197,25 @@ static void kexinit_begin(uint8_t i, embed_word len)
         protocore_ssh_transport_kexinit_build(protocore_ssh_transport_span()); // an assert bounds its length
         s->own_ready = EMBED_TRUE;
     }
-    for (uint32_t k = 0u; k < PROTOCORE_SSH_KEX_HASHES; k++)
+    for (embed_u32 k = 0u; k < PROTOCORE_SSH_KEX_HASHES; k++)
     {
-        uint8_t *const digest = kex_digest(i, k);
+        embed_u8 *const digest = kex_digest(i, k);
         SshKexHashV.init_args.is512 = (embed_bool)(k != 0u);
         SshKexHash.init(digest);
-        hash_string(digest, (const uint8_t *)s->v_c, s->v_c_len); // V_C
-        hash_string(digest, (const uint8_t *)s->v_s, s->v_s_len); // V_S
+        hash_string(digest, (const embed_u8 *)s->v_c, s->v_c_len); // V_C
+        hash_string(digest, (const embed_u8 *)s->v_s, s->v_s_len); // V_S
         if (as_client)
         {
             hash_string(digest, s->own_kexinit, s->own_kexinit_len); // I_C
         }
-        hash_u32(digest, (uint32_t)len); // Explicit cast narrows a length that the packet bounds
+        hash_u32(digest, (embed_u32)len); // Explicit cast narrows a length that the packet bounds
     }
 }
 
 // The next @p len octets of the KEXINIT of the peer: I_C at a server, I_S at a client.
-static void kexinit_take(uint8_t i, const uint8_t *data, embed_word len)
+static void kexinit_take(embed_u8 i, const embed_u8 *data, embed_word len)
 {
-    for (uint32_t k = 0u; k < PROTOCORE_SSH_KEX_HASHES; k++)
+    for (embed_u32 k = 0u; k < PROTOCORE_SSH_KEX_HASHES; k++)
     {
         hash_bytes(kex_digest(i, k), data, len);
     }
@@ -1224,7 +1224,7 @@ static void kexinit_take(uint8_t i, const uint8_t *data, embed_word len)
 
 // The KEXINIT of the peer is complete. Set the algorithms of the exchange. False when a field is not there, or when a
 // list has no algorithm of this end (RFC 4253 sec 7.1).
-static embed_bool kexinit_negotiate(uint8_t i)
+static embed_bool kexinit_negotiate(embed_u8 i)
 {
     SshSession *const s = &ssh_sess[i];
     const SshKexinitRead *const r = &s->kexinit;
@@ -1243,7 +1243,7 @@ static embed_bool kexinit_negotiate(uint8_t i)
     }
     const embed_bool mac_c2s = (embed_bool)(r->tag[KEXINIT_FIELD_CIPHER_C2S - 1u] == SSH_CIPHER_AES256CTR);
     const embed_bool mac_s2c = (embed_bool)(r->tag[KEXINIT_FIELD_CIPHER_S2C - 1u] == SSH_CIPHER_AES256CTR);
-    for (uint8_t field = KEXINIT_FIELD_KEX; field <= KEXINIT_FIELD_COMP_S2C; field++)
+    for (embed_u8 field = KEXINIT_FIELD_KEX; field <= KEXINIT_FIELD_COMP_S2C; field++)
     {
         // Both AEAD ciphers have their own MAC. Thus the list of a direction counts only for aes256-ctr
         const embed_bool counts =
@@ -1258,13 +1258,13 @@ static embed_bool kexinit_negotiate(uint8_t i)
     s->hostkey_alg = (SshHostkeyAlg)r->tag[KEXINIT_FIELD_HOSTKEY - 1u];
     s->cipher_alg_c2s = r->tag[KEXINIT_FIELD_CIPHER_C2S - 1u];
     s->cipher_alg_s2c = r->tag[KEXINIT_FIELD_CIPHER_S2C - 1u];
-    s->mac_alg_c2s = mac_c2s ? r->tag[KEXINIT_FIELD_MAC_C2S - 1u] : (uint8_t)SSH_MAC_HMAC_SHA256;
-    s->mac_alg_s2c = mac_s2c ? r->tag[KEXINIT_FIELD_MAC_S2C - 1u] : (uint8_t)SSH_MAC_HMAC_SHA256;
+    s->mac_alg_c2s = mac_c2s ? r->tag[KEXINIT_FIELD_MAC_C2S - 1u] : (embed_u8)SSH_MAC_HMAC_SHA256;
+    s->mac_alg_s2c = mac_s2c ? r->tag[KEXINIT_FIELD_MAC_S2C - 1u] : (embed_u8)SSH_MAC_HMAC_SHA256;
 #if PROTOCORE_ENABLE_SSH_ZLIB
     // Comp names its two streams from the server: c2s inflates what arrives, and s2c deflates what goes out. At the
     // client, the client-to-server list is thus the one of the stream that goes out.
-    const uint8_t comp_c2s = r->tag[KEXINIT_FIELD_COMP_C2S - 1u];
-    const uint8_t comp_s2c = r->tag[KEXINIT_FIELD_COMP_S2C - 1u];
+    const embed_u8 comp_c2s = r->tag[KEXINIT_FIELD_COMP_C2S - 1u];
+    const embed_u8 comp_s2c = r->tag[KEXINIT_FIELD_COMP_S2C - 1u];
     const embed_bool as_client = ssh_pkt[i].is_client;
     Comp.set_s2c(protocore_ssh_comp_span(), i, (SshCompAlg)(as_client ? comp_c2s : comp_s2c));
     Comp.set_c2s(protocore_ssh_comp_span(), i, (SshCompAlg)(as_client ? comp_s2c : comp_c2s));
@@ -1276,10 +1276,10 @@ static embed_bool kexinit_negotiate(uint8_t i)
     return EMBED_TRUE;
 }
 
-void protocore_ssh_transport_kexinit_parse(const uint8_t *work)
+void protocore_ssh_transport_kexinit_parse(const embed_u8 *work)
 {
-    const uint8_t i = SshTransportV.slot;
-    const uint8_t *const payload = SshTransportV.pkt.payload;
+    const embed_u8 i = SshTransportV.slot;
+    const embed_u8 *const payload = SshTransportV.pkt.payload;
     const embed_word len = SshTransportV.pkt.len;
     if (i >= MAX_SSH_CONNS)
     {
@@ -1292,13 +1292,13 @@ void protocore_ssh_transport_kexinit_parse(const uint8_t *work)
     // keeps the state in flight.
     PhaseMachineV.admits_kexinit_args.i = i;
     PhaseMachine.admits_kexinit(work);
-    if (!PhaseMachineV.ok || (payload != NULL && (len == 0u || payload[0] != SSH_MSG_KEXINIT)))
+    if (!PhaseMachineV.ok || (payload != EMBED_NULL && (len == 0u || payload[0] != SSH_MSG_KEXINIT)))
     {
         SshTransportV.i32 = -1;
         return;
     }
     // A message that passed in parts has no payload here, and the reader took each part
-    if (payload != NULL)
+    if (payload != EMBED_NULL)
     {
         kexinit_begin(i, len);
         kexinit_take(i, payload, len);
@@ -1326,20 +1326,20 @@ embed_bool ssh_kex_is_sha512(SshKexAlg a)
 // cpub/ spub are big-endian, right-aligned in their buffers. Thus hash_mpint / hash_string give the canonical minimal
 // encoding. @p out holds SSH_KEXHASH_MAX_LEN. The call writes the exchange-hash length (32 or 64) to @p out_len. The
 // parse of the KEXINIT started the digest. Returns 0, or -1 on a bad connection index.
-void protocore_ssh_transport_exchange_hash(const uint8_t *work)
+void protocore_ssh_transport_exchange_hash(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t i = SshTransportV.slot;
+    const embed_u8 i = SshTransportV.slot;
     const embed_bool pub_is_string = SshTransportV.kexhash.pub_is_string;
-    const uint8_t *cpub = SshTransportV.kexhash.cpub;
+    const embed_u8 *cpub = SshTransportV.kexhash.cpub;
     const embed_word cpub_len = SshTransportV.kexhash.cpub_len;
-    const uint8_t *spub = SshTransportV.kexhash.spub;
+    const embed_u8 *spub = SshTransportV.kexhash.spub;
     const embed_word spub_len = SshTransportV.kexhash.spub_len;
-    const uint8_t *k_be = SshTransportV.kexhash.k_be;
+    const embed_u8 *k_be = SshTransportV.kexhash.k_be;
     const embed_word k_len = SshTransportV.kexhash.k_len;
-    const uint8_t *ks = SshTransportV.kexhash.ks;
+    const embed_u8 *ks = SshTransportV.kexhash.ks;
     const embed_word ks_len = SshTransportV.kexhash.ks_len;
-    uint8_t *out = SshTransportV.kexhash.hash;
+    embed_u8 *out = SshTransportV.kexhash.hash;
     embed_word *out_len = &SshTransportV.kexhash.hash_len;
     const embed_bool k_is_string = SshTransportV.kexhash.k_is_string;
     if (i >= MAX_SSH_CONNS)
@@ -1348,7 +1348,7 @@ void protocore_ssh_transport_exchange_hash(const uint8_t *work)
         return;
     }
     const SshSession *s = &ssh_sess[i];
-    uint8_t *const hash_work = s->kex_hash;
+    embed_u8 *const hash_work = s->kex_hash;
     if (!ssh_pkt[i].is_client)
     {
         hash_string(hash_work, s->own_kexinit, s->own_kexinit_len); // I_S
@@ -1385,11 +1385,11 @@ void protocore_ssh_transport_exchange_hash(const uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // Parse an "ssh-rsa" public-key blob: string("ssh-rsa") mpint(e) mpint(n).
-static embed_bool parse_rsa_pubkey(const uint8_t *blob, uint32_t blen, uint8_t *n_be, uint8_t *e_be)
+static embed_bool parse_rsa_pubkey(const embed_u8 *blob, embed_u32 blen, embed_u8 *n_be, embed_u8 *e_be)
 {
     embed_word off = 0;
-    const uint8_t *type;
-    uint32_t type_len;
+    const embed_u8 *type;
+    embed_u32 type_len;
     if (!protocore_ssh_read_string_at(blob, blen, &off, &type, &type_len))
     {
         return EMBED_FALSE;
@@ -1398,15 +1398,15 @@ static embed_bool parse_rsa_pubkey(const uint8_t *blob, uint32_t blen, uint8_t *
     {
         return EMBED_FALSE;
     }
-    const uint8_t *e_mp;
-    uint32_t e_len;
+    const embed_u8 *e_mp;
+    embed_u32 e_len;
     if (!protocore_ssh_read_string_at(blob, blen, &off, &e_mp, &e_len) ||
         !protocore_ssh_mpint_fixed(e_mp, e_len, e_be, 4))
     {
         return EMBED_FALSE;
     }
-    const uint8_t *n_mp;
-    uint32_t n_len;
+    const embed_u8 *n_mp;
+    embed_u32 n_len;
     if (!protocore_ssh_read_string_at(blob, blen, &off, &n_mp, &n_len) ||
         !protocore_ssh_mpint_fixed(n_mp, n_len, n_be, PROTOCORE_RSA_KEY_BYTES))
     {
@@ -1416,11 +1416,11 @@ static embed_bool parse_rsa_pubkey(const uint8_t *blob, uint32_t blen, uint8_t *
 }
 
 // Parse an "ssh-ed25519" public-key blob: string("ssh-ed25519") string(pub32). (RFC 8709 §4)
-static embed_bool parse_ed25519_pubkey(const uint8_t *blob, uint32_t blen, uint8_t *pub)
+static embed_bool parse_ed25519_pubkey(const embed_u8 *blob, embed_u32 blen, embed_u8 *pub)
 {
     embed_word off = 0;
-    const uint8_t *type;
-    uint32_t type_len;
+    const embed_u8 *type;
+    embed_u32 type_len;
     if (!protocore_ssh_read_string_at(blob, blen, &off, &type, &type_len))
     {
         return EMBED_FALSE;
@@ -1429,8 +1429,8 @@ static embed_bool parse_ed25519_pubkey(const uint8_t *blob, uint32_t blen, uint8
     {
         return EMBED_FALSE;
     }
-    const uint8_t *pk;
-    uint32_t pk_len;
+    const embed_u8 *pk;
+    embed_u32 pk_len;
     if (!protocore_ssh_read_string_at(blob, blen, &off, &pk, &pk_len) || pk_len != 32)
     {
         return EMBED_FALSE;
@@ -1444,11 +1444,11 @@ static embed_bool parse_ed25519_pubkey(const uint8_t *blob, uint32_t blen, uint8
 // ```
 //   string("ecdsa-sha2-nistp256") string("nistp256") string(Q = 0x04||X||Y, 65 bytes).
 // ```
-static embed_bool parse_ecdsa_pubkey(const uint8_t *blob, uint32_t blen, uint8_t *pub)
+static embed_bool parse_ecdsa_pubkey(const embed_u8 *blob, embed_u32 blen, embed_u8 *pub)
 {
     embed_word off = 0;
-    const uint8_t *type;
-    uint32_t type_len;
+    const embed_u8 *type;
+    embed_u32 type_len;
     if (!protocore_ssh_read_string_at(blob, blen, &off, &type, &type_len))
     {
         return EMBED_FALSE;
@@ -1458,8 +1458,8 @@ static embed_bool parse_ecdsa_pubkey(const uint8_t *blob, uint32_t blen, uint8_t
     {
         return EMBED_FALSE;
     }
-    const uint8_t *curve;
-    uint32_t curve_len;
+    const embed_u8 *curve;
+    embed_u32 curve_len;
     if (!protocore_ssh_read_string_at(blob, blen, &off, &curve, &curve_len))
     {
         return EMBED_FALSE;
@@ -1468,8 +1468,8 @@ static embed_bool parse_ecdsa_pubkey(const uint8_t *blob, uint32_t blen, uint8_t
     {
         return EMBED_FALSE;
     }
-    const uint8_t *q;
-    uint32_t q_len;
+    const embed_u8 *q;
+    embed_u32 q_len;
     if (!protocore_ssh_read_string_at(blob, blen, &off, &q, &q_len))
     {
         return EMBED_FALSE;
@@ -1483,13 +1483,13 @@ static embed_bool parse_ecdsa_pubkey(const uint8_t *blob, uint32_t blen, uint8_t
 }
 
 // Parse an ECDSA signature blob (RFC 5656 §3.1.2): mpint(r) || mpint(s) -> raw r || s (32 + 32).
-static embed_bool parse_ecdsa_sig(const uint8_t *sig, uint32_t slen, uint8_t *out)
+static embed_bool parse_ecdsa_sig(const embed_u8 *sig, embed_u32 slen, embed_u8 *out)
 {
     embed_word off = 0;
-    const uint8_t *r;
-    const uint8_t *s;
-    uint32_t r_len;
-    uint32_t s_len;
+    const embed_u8 *r;
+    const embed_u8 *s;
+    embed_u32 r_len;
+    embed_u32 s_len;
     if (!protocore_ssh_read_string_at(sig, slen, &off, &r, &r_len) ||
         !protocore_ssh_read_string_at(sig, slen, &off, &s, &s_len))
     {
@@ -1499,8 +1499,8 @@ static embed_bool parse_ecdsa_sig(const uint8_t *sig, uint32_t slen, uint8_t *ou
            protocore_ssh_mpint_fixed(s, s_len, out + IDEMIP_ECDH_P256_LEN, IDEMIP_ECDH_P256_LEN);
 }
 
-embed_bool ssh_hostkey_verify(uint8_t i, const uint8_t *ks, embed_word ks_len, const uint8_t *sig, embed_word sig_len,
-                              const uint8_t *h, embed_word h_len)
+embed_bool ssh_hostkey_verify(embed_u8 i, const embed_u8 *ks, embed_word ks_len, const embed_u8 *sig,
+                              embed_word sig_len, const embed_u8 *h, embed_word h_len)
 {
     if (i >= MAX_SSH_CONNS)
     {
@@ -1510,12 +1510,12 @@ embed_bool ssh_hostkey_verify(uint8_t i, const uint8_t *ks, embed_word ks_len, c
     // The signature is string(algorithm) || string(raw) (RFC 4253 §6.6); the raw bytes are what the
     // algorithm verifies.
     embed_word soff = 0;
-    const uint8_t *stype = NULL;
-    uint32_t stype_len = 0u;
-    const uint8_t *raw = NULL;
-    uint32_t raw_len = 0u;
-    if (!protocore_ssh_read_string_at(sig, (uint32_t)sig_len, &soff, &stype, &stype_len) ||
-        !protocore_ssh_read_string_at(sig, (uint32_t)sig_len, &soff, &raw, &raw_len))
+    const embed_u8 *stype = EMBED_NULL;
+    embed_u32 stype_len = 0u;
+    const embed_u8 *raw = EMBED_NULL;
+    embed_u32 raw_len = 0u;
+    if (!protocore_ssh_read_string_at(sig, (embed_u32)sig_len, &soff, &stype, &stype_len) ||
+        !protocore_ssh_read_string_at(sig, (embed_u32)sig_len, &soff, &raw, &raw_len))
     {
         return EMBED_FALSE;
     }
@@ -1523,18 +1523,18 @@ embed_bool ssh_hostkey_verify(uint8_t i, const uint8_t *ks, embed_word ks_len, c
     // The key material goes in the arena, and not on the worker stack. This runs at the deepest point of the handshake,
     // under the curve and bignum paths.
     mmgr_span n_be = EMBED_CALL(spat.from, SpatiumCfg,
-                                .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_RSA_KEY_BYTES,
-                                                                                               protocore_plain_owner()),
+                                .buf = (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(
+                                    PROTOCORE_RSA_KEY_BYTES, protocore_plain_owner()),
                                 .cap = PROTOCORE_RSA_KEY_BYTES);
     mmgr_span e_be = EMBED_CALL(
         spat.from, SpatiumCfg,
-        .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(4, protocore_plain_owner()), .cap = 4);
+        .buf = (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(4, protocore_plain_owner()), .cap = 4);
     mmgr_span pub = EMBED_CALL(spat.from, SpatiumCfg,
-                               .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(
+                               .buf = (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(
                                    IDEMIP_ECDSA_P256_PUBLIC_LEN, protocore_plain_owner()),
                                .cap = IDEMIP_ECDSA_P256_PUBLIC_LEN);
     mmgr_span ec_sig = EMBED_CALL(spat.from, SpatiumCfg,
-                                  .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(
+                                  .buf = (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(
                                       IDEMIP_ECDSA_P256_SIG_LEN, protocore_plain_owner()),
                                   .cap = IDEMIP_ECDSA_P256_SIG_LEN);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = n_be) || !EMBED_CALL(spat.ok, SpatiumCfg, .span = e_be) ||
@@ -1551,11 +1551,11 @@ embed_bool ssh_hostkey_verify(uint8_t i, const uint8_t *ks, embed_word ks_len, c
     switch (ssh_sess[i].hostkey_alg)
     {
     case SSH_HOSTKEY_ED25519:
-        ok = parse_ed25519_pubkey(ks, (uint32_t)ks_len, pub.buf) && raw_len == 64 &&
+        ok = parse_ed25519_pubkey(ks, (embed_u32)ks_len, pub.buf) && raw_len == 64 &&
              ssh_ed25519_holds(pub.buf, h, h_len, raw);
         break;
     case SSH_HOSTKEY_ECDSA_NISTP256:
-        ok = parse_ecdsa_pubkey(ks, (uint32_t)ks_len, pub.buf) && parse_ecdsa_sig(raw, raw_len, ec_sig.buf) &&
+        ok = parse_ecdsa_pubkey(ks, (embed_u32)ks_len, pub.buf) && parse_ecdsa_sig(raw, raw_len, ec_sig.buf) &&
              ssh_ecdsa_holds(pub.buf, h, h_len, ec_sig.buf);
         break;
     case SSH_HOSTKEY_RSA_SHA256:
@@ -1566,7 +1566,7 @@ embed_bool ssh_hostkey_verify(uint8_t i, const uint8_t *ks, embed_word ks_len, c
         {
             rh = IDEMIP_SHA512_LEN;
         }
-        ok = parse_rsa_pubkey(ks, (uint32_t)ks_len, n_be.buf, e_be.buf);
+        ok = parse_rsa_pubkey(ks, (embed_u32)ks_len, n_be.buf, e_be.buf);
         if (ok)
         {
             const RsaMessage message = {.text = h, .len = h_len, .digest = rh};
@@ -1586,22 +1586,22 @@ embed_bool ssh_hostkey_verify(uint8_t i, const uint8_t *ks, embed_word ks_len, c
 // KEXDH (RFC 4253 §8)
 // ---------------------------------------------------------------------------
 
-int ssh_kexdh_parse_init(const uint8_t *payload, embed_word len, uint8_t e_be[256])
+int ssh_kexdh_parse_init(const embed_u8 *payload, embed_word len, embed_u8 e_be[256])
 {
     if (len < 1 + 4 || payload[0] != SSH_MSG_KEXDH_INIT)
     {
         return -1;
     }
 
-    uint32_t n = ((uint32_t)payload[1] << 24) | ((uint32_t)payload[2] << 16) | ((uint32_t)payload[3] << 8) |
-                 (uint32_t)payload[4];
+    embed_u32 n = ((embed_u32)payload[1] << 24) | ((embed_u32)payload[2] << 16) | ((embed_u32)payload[3] << 8) |
+                  (embed_u32)payload[4];
     // The peer gives n. The sum 5 + n can wrap where embed_word has 32 bits, and the difference cannot.
     if (n > len - 5u)
     {
         return -1;
     }
 
-    const uint8_t *m = payload + 5;
+    const embed_u8 *m = payload + 5;
     embed_word off = 0;
     while (off < n && m[off] == 0) // strip sign/leading-zero bytes
     {
@@ -1620,14 +1620,14 @@ int ssh_kexdh_parse_init(const uint8_t *payload, embed_word len, uint8_t e_be[25
 
 // Parse SSH_MSG_KEX_ECDH_INIT (msg 30, shares the number with KEXDH_INIT):
 // byte(30) || string(Q_C). Q_C must be exactly 32 bytes for X25519 (RFC 8731).
-static int parse_ecdh_init(const uint8_t *payload, embed_word len, uint8_t qc[32])
+static int parse_ecdh_init(const embed_u8 *payload, embed_word len, embed_u8 qc[32])
 {
     if (len < 1 + 4 || payload[0] != SSH_MSG_KEXDH_INIT)
     {
         return -1;
     }
-    uint32_t n = ((uint32_t)payload[1] << 24) | ((uint32_t)payload[2] << 16) | ((uint32_t)payload[3] << 8) |
-                 (uint32_t)payload[4];
+    embed_u32 n = ((embed_u32)payload[1] << 24) | ((embed_u32)payload[2] << 16) | ((embed_u32)payload[3] << 8) |
+                  (embed_u32)payload[4];
     if (n != 32 || (embed_word)5 + n > len)
     {
         return -1;
@@ -1638,14 +1638,14 @@ static int parse_ecdh_init(const uint8_t *payload, embed_word len, uint8_t qc[32
 
 // Parse SSH_MSG_KEX_ECDH_INIT for ecdh-sha2-nistp256 (RFC 5656 §4): byte(30) || string(Q_C),
 // where Q_C is the 65-byte uncompressed client point 0x04 || X || Y.
-static int parse_ecdh_init_p256(const uint8_t *payload, embed_word len, uint8_t qc[IDEMIP_ECDSA_P256_PUBLIC_LEN])
+static int parse_ecdh_init_p256(const embed_u8 *payload, embed_word len, embed_u8 qc[IDEMIP_ECDSA_P256_PUBLIC_LEN])
 {
     if (len < 1 + 4 || payload[0] != SSH_MSG_KEXDH_INIT)
     {
         return -1;
     }
-    uint32_t n = ((uint32_t)payload[1] << 24) | ((uint32_t)payload[2] << 16) | ((uint32_t)payload[3] << 8) |
-                 (uint32_t)payload[4];
+    embed_u32 n = ((embed_u32)payload[1] << 24) | ((embed_u32)payload[2] << 16) | ((embed_u32)payload[3] << 8) |
+                  (embed_u32)payload[4];
     if (n != IDEMIP_ECDSA_P256_PUBLIC_LEN || (embed_word)5 + n > len)
     {
         return -1;
@@ -1665,12 +1665,12 @@ EMBED_STATIC_ASSERT(SSH_RSA_PUBKEY_BLOB_MAX >=
 //   ssh-ed25519          → string("ssh-ed25519") || string(pub32)          (RFC 8709 §4)
 //   ecdsa-sha2-nistp256  → string(name) || string("nistp256") || string(Q) (RFC 5656 §3.1)
 // ```
-static int encode_hostkey(uint8_t i, uint8_t *ks, embed_word *ks_len, embed_word cap)
+static int encode_hostkey(embed_u8 i, embed_u8 *ks, embed_word *ks_len, embed_word cap)
 {
     if (ssh_sess[i].hostkey_alg == SSH_HOSTKEY_ED25519)
     {
         mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = ks, .cap = cap);
-        protocore_ssh_wr_str(&w, (const uint8_t *)HOSTKEY_ED, sizeof(HOSTKEY_ED) - 1);
+        protocore_ssh_wr_str(&w, (const embed_u8 *)HOSTKEY_ED, sizeof(HOSTKEY_ED) - 1);
         protocore_ssh_wr_str(&w, SSH_TRANSPORT_CTX(protocore_ssh_transport_span())->ed_pub, 32);
         *ks_len = w.pos;
         return 0;
@@ -1678,8 +1678,8 @@ static int encode_hostkey(uint8_t i, uint8_t *ks, embed_word *ks_len, embed_word
     if (ssh_sess[i].hostkey_alg == SSH_HOSTKEY_ECDSA_NISTP256)
     {
         mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = ks, .cap = cap);
-        protocore_ssh_wr_str(&w, (const uint8_t *)HOSTKEY_ECDSA, sizeof(HOSTKEY_ECDSA) - 1);
-        protocore_ssh_wr_str(&w, (const uint8_t *)"nistp256", 8); // RFC 5656 curve identifier
+        protocore_ssh_wr_str(&w, (const embed_u8 *)HOSTKEY_ECDSA, sizeof(HOSTKEY_ECDSA) - 1);
+        protocore_ssh_wr_str(&w, (const embed_u8 *)"nistp256", 8); // RFC 5656 curve identifier
         protocore_ssh_wr_str(&w, SSH_TRANSPORT_CTX(protocore_ssh_transport_span())->ecdsa_pub,
                              IDEMIP_ECDSA_P256_PUBLIC_LEN);
         *ks_len = w.pos;
@@ -1700,14 +1700,14 @@ EMBED_STATIC_ASSERT(PROTOCORE_RSA_KEY_BYTES >= SSH_ECDSA_SIG_BLOB_MAX && PROTOCO
 // Sign the exchange hash H with the negotiated host key. Writes the raw signature, with no SSH frame, and the name of
 // its algorithm. The caller makes the signature blob from the two. @p sig has PROTOCORE_RSA_KEY_BYTES octets, the
 // longest signature.
-static int sign_hash(uint8_t i, const uint8_t *H, embed_word h_len, uint8_t sig[PROTOCORE_RSA_KEY_BYTES],
+static int sign_hash(embed_u8 i, const embed_u8 *H, embed_word h_len, embed_u8 sig[PROTOCORE_RSA_KEY_BYTES],
                      embed_word *sig_len, const char **sig_name)
 {
     ssh_pkt_slot_storage(&ssh_pkt[i]);
     if (ssh_sess[i].hostkey_alg == SSH_HOSTKEY_ED25519)
     {
-        uint8_t *const cell = protocore_ssh_work_take(IDEMIP_ED25519_WORK_BYTES);
-        if (cell == NULL)
+        embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_ED25519_WORK_BYTES);
+        if (cell == EMBED_NULL)
         {
             return -1;
         }
@@ -1719,9 +1719,9 @@ static int sign_hash(uint8_t i, const uint8_t *H, embed_word h_len, uint8_t sig[
     }
     if (ssh_sess[i].hostkey_alg == SSH_HOSTKEY_ECDSA_NISTP256)
     {
-        uint8_t raw[IDEMIP_ECDSA_P256_SIG_LEN]; // r || s (32 + 32)
-        uint8_t *const cell = protocore_ssh_work_take(IDEMIP_ECDSA_P256_WORK_BYTES);
-        if (cell == NULL)
+        embed_u8 raw[IDEMIP_ECDSA_P256_SIG_LEN]; // r || s (32 + 32)
+        embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_ECDSA_P256_WORK_BYTES);
+        if (cell == EMBED_NULL)
         {
             return -1;
         }
@@ -1771,8 +1771,8 @@ static int sign_hash(uint8_t i, const uint8_t *H, embed_word h_len, uint8_t sig[
 // ```
 //   byte(31) || string(K_S) || (mpint f | string Q_S | string S_REPLY) || string( string(sig_name) || string(sig) )
 // ```
-static int build_kex_reply(uint8_t i, const uint8_t *ks, embed_word ks_len, const uint8_t *spub, embed_word spub_len,
-                           const char *sig_name, const uint8_t *sig, embed_word sig_len, uint8_t *out,
+static int build_kex_reply(embed_u8 i, const embed_u8 *ks, embed_word ks_len, const embed_u8 *spub, embed_word spub_len,
+                           const char *sig_name, const embed_u8 *sig, embed_word sig_len, embed_u8 *out,
                            embed_word *out_len, embed_word cap)
 {
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = cap);
@@ -1786,10 +1786,10 @@ static int build_kex_reply(uint8_t i, const uint8_t *ks, embed_word ks_len, cons
     {
         protocore_ssh_wr_str(&w, spub, spub_len); // Q_S (curve25519) or S_REPLY (hybrid), a raw string
     }
-    uint32_t nl = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sig_name, .cap = w.cap);
-    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = 4 + nl + 4 + (uint32_t)sig_len,
+    embed_u32 nl = (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sig_name, .cap = w.cap);
+    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = 4 + nl + 4 + (embed_u32)sig_len,
                .bytes = 4); // signature blob length
-    protocore_ssh_wr_str(&w, (const uint8_t *)sig_name, nl);
+    protocore_ssh_wr_str(&w, (const embed_u8 *)sig_name, nl);
     protocore_ssh_wr_str(&w, sig, sig_len);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = w))
     {
@@ -1799,10 +1799,10 @@ static int build_kex_reply(uint8_t i, const uint8_t *ks, embed_word ks_len, cons
     return 0;
 }
 
-void protocore_ssh_transport_kex_generate(const uint8_t *work)
+void protocore_ssh_transport_kex_generate(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t i = SshTransportV.slot;
+    const embed_u8 i = SshTransportV.slot;
     if (i >= MAX_SSH_CONNS)
     {
         SshTransportV.i32 = -1;
@@ -1819,10 +1819,10 @@ void protocore_ssh_transport_kex_generate(const uint8_t *work)
     {
         // X25519 ephemeral: random 32-byte scalar, public = X25519(scalar, base point).
 #ifdef PROTOCORE_SSH_KEX_BENCH
-        uint32_t kexgen_t0 = protocore_platform_micros();
+        embed_u32 kexgen_t0 = protocore_platform_micros();
 #endif
-        uint8_t *const cell = protocore_ssh_work_take(IDEMIP_X25519_WORK_BYTES);
-        const embed_bool drawn = (embed_bool)(cell != NULL && protocore_rng_octets(ssh_sess[i].ecdh_sk, 32u));
+        embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_X25519_WORK_BYTES);
+        const embed_bool drawn = (embed_bool)(cell != EMBED_NULL && protocore_rng_octets(ssh_sess[i].ecdh_sk, 32u));
         if (drawn)
         {
             x25519.public_key(cell, ssh_sess[i].ecdh_sk, ssh_sess[i].ecdh_pk);
@@ -1842,10 +1842,10 @@ void protocore_ssh_transport_kex_generate(const uint8_t *work)
     {
         // P-256 ECDH ephemeral: a random scalar d in [1, n) stored in ecdh_sk. The call ssh_kexdh_handle derives the
         // 65-byte public point Q_S = d*G again, and thus the session needs no curve-specific field.
-        uint8_t qtmp[IDEMIP_ECDH_P256_PUBLIC_LEN];
+        embed_u8 qtmp[IDEMIP_ECDH_P256_PUBLIC_LEN];
         SshTransportV.i32 = -1;
-        uint8_t *const cell = protocore_ssh_work_take(IDEMIP_ECDH_P256_WORK_BYTES);
-        if (cell != NULL && ecdh_p256.generate(cell, protocore_rng_octets, ssh_sess[i].ecdh_sk, qtmp))
+        embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_ECDH_P256_WORK_BYTES);
+        if (cell != EMBED_NULL && ecdh_p256.generate(cell, protocore_rng_octets, ssh_sess[i].ecdh_sk, qtmp))
         {
             SshTransportV.i32 = 0;
         }
@@ -1860,26 +1860,26 @@ void protocore_ssh_transport_kex_generate(const uint8_t *work)
 // 30 || string C_INIT, with C_INIT = ek(1184) || Q_C(32). It runs ML-KEM-Encaps to the key of the peer, and X25519
 // against Q_C. It then combines K = SHA256(K_PQ || K_CL). Writes S_REPLY = ciphertext(1088) || Q_S(32) and the 32-byte
 // shared secret. Returns 0, or -1 on a malformed C_INIT, bad ML-KEM key, or low-order point.
-static int hybrid_mlkem_x25519(uint8_t i, const uint8_t *payload, embed_word len,
-                               uint8_t s_reply[IDEMIP_ML_KEM_CIPHER_LEN + 32], uint8_t k_out[32])
+static int hybrid_mlkem_x25519(embed_u8 i, const embed_u8 *payload, embed_word len,
+                               embed_u8 s_reply[IDEMIP_ML_KEM_CIPHER_LEN + 32], embed_u8 k_out[32])
 {
     if (len < 1 + 4 || payload[0] != SSH_MSG_KEXDH_INIT)
     {
         return -1;
     }
-    uint32_t n = ((uint32_t)payload[1] << 24) | ((uint32_t)payload[2] << 16) | ((uint32_t)payload[3] << 8) |
-                 (uint32_t)payload[4];
+    embed_u32 n = ((embed_u32)payload[1] << 24) | ((embed_u32)payload[2] << 16) | ((embed_u32)payload[3] << 8) |
+                  (embed_u32)payload[4];
     if (n != IDEMIP_ML_KEM_PUBLIC_LEN + 32 || (embed_word)5 + n > len)
     {
         return -1;
     }
-    const uint8_t *ek = payload + 5;                            // C_PK2: ML-KEM-768 encapsulation key
-    const uint8_t *qc = payload + 5 + IDEMIP_ML_KEM_PUBLIC_LEN; // C_PK1: client X25519 public
+    const embed_u8 *ek = payload + 5;                            // C_PK2: ML-KEM-768 encapsulation key
+    const embed_u8 *qc = payload + 5 + IDEMIP_ML_KEM_PUBLIC_LEN; // C_PK1: client X25519 public
 
-    uint8_t k_pq[IDEMIP_ML_KEM_SHARED_LEN];
-    uint8_t k_cl[32];
-    uint8_t *const cell = protocore_ssh_work_take(IDEMIP_ML_KEM_WORK_BYTES);
-    if (cell == NULL)
+    embed_u8 k_pq[IDEMIP_ML_KEM_SHARED_LEN];
+    embed_u8 k_cl[32];
+    embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_ML_KEM_WORK_BYTES);
+    if (cell == EMBED_NULL)
     {
         return -1;
     }
@@ -1908,26 +1908,26 @@ static int hybrid_mlkem_x25519(uint8_t i, const uint8_t *payload, embed_word len
 // It runs sntrup761-Encaps to the key of the peer, and X25519 against Q_C. It then combines K = SHA512(K_PQ || K_CL)
 // (64 bytes). Writes S_REPLY = ciphertext(1039) || Q_S(32) and the 64-byte shared secret. Returns 0, or -1 on a
 // malformed C_INIT or a low-order X25519 point.
-static int hybrid_sntrup761_x25519(uint8_t i, const uint8_t *payload, embed_word len,
-                                   uint8_t s_reply[IDEMIP_SNTRUP761_CIPHER_LEN + 32], uint8_t k_out[64])
+static int hybrid_sntrup761_x25519(embed_u8 i, const embed_u8 *payload, embed_word len,
+                                   embed_u8 s_reply[IDEMIP_SNTRUP761_CIPHER_LEN + 32], embed_u8 k_out[64])
 {
     if (len < 1 + 4 || payload[0] != SSH_MSG_KEXDH_INIT)
     {
         return -1;
     }
-    uint32_t n = ((uint32_t)payload[1] << 24) | ((uint32_t)payload[2] << 16) | ((uint32_t)payload[3] << 8) |
-                 (uint32_t)payload[4];
+    embed_u32 n = ((embed_u32)payload[1] << 24) | ((embed_u32)payload[2] << 16) | ((embed_u32)payload[3] << 8) |
+                  (embed_u32)payload[4];
     if (n != IDEMIP_SNTRUP761_PUBLIC_LEN + 32 || (embed_word)5 + n > len)
     {
         return -1;
     }
-    const uint8_t *pk = payload + 5;                               // C_PK2: sntrup761 public key
-    const uint8_t *qc = payload + 5 + IDEMIP_SNTRUP761_PUBLIC_LEN; // C_PK1: client X25519 public
+    const embed_u8 *pk = payload + 5;                               // C_PK2: sntrup761 public key
+    const embed_u8 *qc = payload + 5 + IDEMIP_SNTRUP761_PUBLIC_LEN; // C_PK1: client X25519 public
 
-    uint8_t k_pq[IDEMIP_SNTRUP761_SHARED_LEN];
-    uint8_t k_cl[32];
-    uint8_t *const cell = protocore_ssh_work_take(IDEMIP_SNTRUP761_WORK_BYTES);
-    if (cell == NULL)
+    embed_u8 k_pq[IDEMIP_SNTRUP761_SHARED_LEN];
+    embed_u8 k_cl[32];
+    embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_SNTRUP761_WORK_BYTES);
+    if (cell == EMBED_NULL)
     {
         return -1;
     }
@@ -1952,12 +1952,12 @@ static int hybrid_sntrup761_x25519(uint8_t i, const uint8_t *payload, embed_word
 }
 #endif // PROTOCORE_ENABLE_SSH_SNTRUP761
 
-void protocore_ssh_transport_kexdh_reply(const uint8_t *work)
+void protocore_ssh_transport_kexdh_reply(const embed_u8 *work)
 {
-    const uint8_t i = SshTransportV.slot;
-    const uint8_t *payload = SshTransportV.pkt.payload;
+    const embed_u8 i = SshTransportV.slot;
+    const embed_u8 *payload = SshTransportV.pkt.payload;
     const embed_word len = SshTransportV.pkt.len;
-    uint8_t *reply_out = SshTransportV.out_args.out;
+    embed_u8 *reply_out = SshTransportV.out_args.out;
     embed_word *reply_len = &SshTransportV.out_args.out_len;
     const embed_word cap = SshTransportV.out_args.cap;
     if (i >= MAX_SSH_CONNS)
@@ -1968,7 +1968,7 @@ void protocore_ssh_transport_kexdh_reply(const uint8_t *work)
     const SshSession *s = &ssh_sess[i];
     ssh_pkt_slot_storage(&ssh_pkt[i]); // each method below works out of crypto_work
 #ifdef PROTOCORE_SSH_KEX_BENCH
-    uint32_t kexreply_t0 = protocore_platform_micros();
+    embed_u32 kexreply_t0 = protocore_platform_micros();
 #endif
 
     // 1. Shared secret K + the two public values, for each negotiated KEX method. The pointers cpub_p / spub_p point at
@@ -1976,27 +1976,27 @@ void protocore_ssh_transport_kexdh_reply(const uint8_t *work)
     //    the hybrid. The pair k_hash / k_hash_len selects the encoding of K. It is an mpint for DH / curve, and a fixed
     //    32-byte string for the hybrid. The buffer k_be holds K right-aligned. Thus hash_mpint / the KDF strip it to
     //    its minimal form.
-    uint8_t k_be[256];
+    embed_u8 k_be[256];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = k_be, .val = 0, .bytes = sizeof(k_be));
-    uint8_t cpub[256];
-    uint8_t spub[256]; // client / server public value (right-aligned) for DH / curve25519
-    const uint8_t *cpub_p = cpub;
-    const uint8_t *spub_p = spub;
+    embed_u8 cpub[256];
+    embed_u8 spub[256]; // client / server public value (right-aligned) for DH / curve25519
+    const embed_u8 *cpub_p = cpub;
+    const embed_u8 *spub_p = spub;
     embed_word cpub_len = 256;
     embed_word spub_len = 256;
-    const uint8_t *k_hash = k_be;
+    const embed_u8 *k_hash = k_be;
     embed_word k_hash_len = 256;
     embed_bool pub_is_string = EMBED_FALSE;
     embed_bool k_is_string = EMBED_FALSE;
 #if SSH_S_REPLY_MAX
-    uint8_t s_reply[SSH_S_REPLY_MAX]; // hybrid S_REPLY = ciphertext || Q_S(32)
+    embed_u8 s_reply[SSH_S_REPLY_MAX]; // hybrid S_REPLY = ciphertext || Q_S(32)
 #endif
 
     if (s->kex_alg == SSH_KEX_CURVE25519)
     {
         // curve25519-sha256 (RFC 8731): K = X25519(sk, Q_C); Q_C/Q_S hashed as strings.
-        uint8_t qc[32];
-        uint8_t kk[32];
+        embed_u8 qc[32];
+        embed_u8 kk[32];
         if (parse_ecdh_init(payload, len, qc) != 0)
         {
             SshTransportV.i32 = -1;
@@ -2057,18 +2057,18 @@ void protocore_ssh_transport_kexdh_reply(const uint8_t *work)
     else if (s->kex_alg == SSH_KEX_ECDH_NISTP256)
     {
         // ecdh-sha2-nistp256 (RFC 5656 §4): K = X(d_S * Q_C). Q_C/Q_S are 65-byte point strings; K an mpint.
-        uint8_t qc[IDEMIP_ECDSA_P256_PUBLIC_LEN];
+        embed_u8 qc[IDEMIP_ECDSA_P256_PUBLIC_LEN];
         if (parse_ecdh_init_p256(payload, len, qc) != 0)
         {
             SshTransportV.i32 = -1;
             return;
         }
-        uint8_t qs[IDEMIP_ECDSA_P256_PUBLIC_LEN];
-        uint8_t kk[IDEMIP_ECDH_P256_LEN];
+        embed_u8 qs[IDEMIP_ECDSA_P256_PUBLIC_LEN];
+        embed_u8 kk[IDEMIP_ECDH_P256_LEN];
         // Derive the ephemeral public Q_S again, then the shared secret. The exchange refuses a Q_C off the curve and a
         // product at infinity (RFC 5656 sec 4).
-        uint8_t *const cell = protocore_ssh_work_take(IDEMIP_ECDH_P256_WORK_BYTES);
-        const embed_bool agreed = (embed_bool)(cell != NULL && ecdh_p256.public_key(cell, s->ecdh_sk, qs) &&
+        embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_ECDH_P256_WORK_BYTES);
+        const embed_bool agreed = (embed_bool)(cell != EMBED_NULL && ecdh_p256.public_key(cell, s->ecdh_sk, qs) &&
                                                ecdh_p256.shared(cell, s->ecdh_sk, qc, kk));
         protocore_ssh_work_end(cell);
         if (!agreed)
@@ -2088,7 +2088,7 @@ void protocore_ssh_transport_kexdh_reply(const uint8_t *work)
     else
     {
         // diffie-hellman-group14-sha256 (RFC 4253 §8): K = e^y mod p; e/f are mpints.
-        uint8_t e_be[256];
+        embed_u8 e_be[256];
         if (ssh_kexdh_parse_init(payload, len, e_be) != 0)
         {
             SshTransportV.i32 = -1;
@@ -2104,7 +2104,7 @@ void protocore_ssh_transport_kexdh_reply(const uint8_t *work)
     }
 
     // 2. Host-key blob K_S (per negotiated host-key algorithm).
-    uint8_t ks[SSH_RSA_PUBKEY_BLOB_MAX];
+    embed_u8 ks[SSH_RSA_PUBKEY_BLOB_MAX];
     embed_word ks_len = 0;
     if (encode_hostkey(i, ks, &ks_len, sizeof(ks)) != 0)
     {
@@ -2127,14 +2127,14 @@ void protocore_ssh_transport_kexdh_reply(const uint8_t *work)
     SshTransportV.kexhash.ks_len = ks_len;
     SshTransportV.kexhash.k_is_string = k_is_string;
     protocore_ssh_transport_exchange_hash(work);
-    const uint8_t *const H = SshTransportV.kexhash.hash;
+    const embed_u8 *const H = SshTransportV.kexhash.hash;
     const embed_word h_len = SshTransportV.kexhash.hash_len;
     ssh_session_id_latch(i, H, h_len);
 
     // 4. Sign H with the negotiated host key (rsa-sha2-512/256 or ssh-ed25519).
-    uint8_t sig[PROTOCORE_RSA_KEY_BYTES]; // 256 bytes: fits an RSA-2048 sig and a 64-byte ed25519 sig
+    embed_u8 sig[PROTOCORE_RSA_KEY_BYTES]; // 256 bytes: fits an RSA-2048 sig and a 64-byte ed25519 sig
     embed_word sig_len = 0;
-    const char *sig_name = NULL;
+    const char *sig_name = EMBED_NULL;
     if (sign_hash(i, H, h_len, sig, &sig_len, &sig_name) != 0)
     {
         mmgr_buf_zero(k_be, sizeof(k_be));
@@ -2170,10 +2170,10 @@ void protocore_ssh_transport_kexdh_reply(const uint8_t *work)
     return;
 }
 
-void protocore_ssh_transport_newkeys_sent(const uint8_t *work)
+void protocore_ssh_transport_newkeys_sent(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t i = SshTransportV.slot;
+    const embed_u8 i = SshTransportV.slot;
     if (i >= MAX_SSH_CONNS)
     {
         return;
@@ -2194,10 +2194,10 @@ void protocore_ssh_transport_newkeys_sent(const uint8_t *work)
 #endif
 }
 
-void protocore_ssh_transport_newkeys_complete(const uint8_t *work)
+void protocore_ssh_transport_newkeys_complete(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t i = SshTransportV.slot;
+    const embed_u8 i = SshTransportV.slot;
     if (i >= MAX_SSH_CONNS)
     {
         SshTransportV.i32 = -1;
@@ -2250,14 +2250,14 @@ void protocore_ssh_transport_newkeys_complete(const uint8_t *work)
     return;
 }
 
-void protocore_ssh_transport_rekey_due(const uint8_t *work)
+void protocore_ssh_transport_rekey_due(const embed_u8 *work)
 {
     (void)work;
-    const uint32_t seq_send = SshTransportV.rekey.seq_send;
-    const uint32_t seq_recv = SshTransportV.rekey.seq_recv;
-    const uint32_t elapsed_ms = SshTransportV.rekey.elapsed_ms;
-    const uint32_t pkt_threshold = SshTransportV.rekey.pkt_threshold;
-    const uint32_t time_threshold_ms = SshTransportV.rekey.time_threshold_ms;
+    const embed_u32 seq_send = SshTransportV.rekey.seq_send;
+    const embed_u32 seq_recv = SshTransportV.rekey.seq_recv;
+    const embed_u32 elapsed_ms = SshTransportV.rekey.elapsed_ms;
+    const embed_u32 pkt_threshold = SshTransportV.rekey.pkt_threshold;
+    const embed_u32 time_threshold_ms = SshTransportV.rekey.time_threshold_ms;
     if (seq_send >= pkt_threshold || seq_recv >= pkt_threshold)
     {
         SshTransportV.ok = EMBED_TRUE;
@@ -2272,10 +2272,10 @@ void protocore_ssh_transport_rekey_due(const uint8_t *work)
     return;
 }
 
-void protocore_ssh_transport_begin_rekey(const uint8_t *work)
+void protocore_ssh_transport_begin_rekey(const embed_u8 *work)
 {
-    const uint8_t i = SshTransportV.slot;
-    uint8_t *out = SshTransportV.out_args.out;
+    const embed_u8 i = SshTransportV.slot;
+    embed_u8 *out = SshTransportV.out_args.out;
     embed_word *out_len = &SshTransportV.out_args.out_len;
     const embed_word cap = SshTransportV.out_args.cap;
     if (i >= MAX_SSH_CONNS)
@@ -2341,18 +2341,18 @@ static embed_word compute_padding(embed_word payload_len)
 }
 
 // The connection index of @p s, which points into ssh_pkt[]. The memory map of the connection uses it as its key.
-static inline uint8_t pkt_slot(const SshPacketState *s)
+static inline embed_u8 pkt_slot(const SshPacketState *s)
 {
-    return (uint8_t)(s - ssh_pkt);
+    return (embed_u8)(s - ssh_pkt);
 }
 
 void ssh_pkt_slot_storage(SshPacketState *s)
 {
-    if (s->tx_wire != NULL)
+    if (s->tx_wire != EMBED_NULL)
     {
         return;
     }
-    uint8_t *const base = Ssh.conn_slot(protocore_ssh_span(), pkt_slot(s));
+    embed_u8 *const base = Ssh.conn_slot(protocore_ssh_span(), pkt_slot(s));
     s->tx_wire = base + SSH_OFF_WIRE;
     s->mac_work = base + SSH_OFF_MAC_WORK;
     s->cipher_work = base + SSH_OFF_CIPHER_WORK;
@@ -2363,7 +2363,7 @@ void ssh_pkt_slot_storage(SshPacketState *s)
 // aes256-ctr over @p len octets at @p data, in place. The counter at @p counter is one number of 16 octets, and it
 // moves to the next packet (RFC 4344 sec 4). The work is the region of the cipher. A key of 32 octets has no refusal,
 // and a counter of 16 octets has none.
-static void ssh_ctr_crypt(uint8_t *work, const uint8_t *key, uint8_t *counter, uint8_t *data, embed_word len)
+static void ssh_ctr_crypt(embed_u8 *work, const embed_u8 *key, embed_u8 *counter, embed_u8 *data, embed_word len)
 {
     (void)aes_ctr.key(work, key, IDEMIP_AES256_KEY_LEN);
     (void)aes_ctr.crypt(work, counter, IDEMIP_AES_BLOCK, data, data, len);
@@ -2371,12 +2371,12 @@ static void ssh_ctr_crypt(uint8_t *work, const uint8_t *key, uint8_t *counter, u
 }
 
 // The packet_length in the first 4 octets at @p wire, under the block of the counter. The counter does not move.
-static uint32_t ssh_ctr_length(uint8_t *work, const uint8_t *key, const uint8_t *counter, const uint8_t *wire)
+static embed_u32 ssh_ctr_length(embed_u8 *work, const embed_u8 *key, const embed_u8 *counter, const embed_u8 *wire)
 {
-    uint8_t *const stream = work + IDEMIP_AES_CTR_WORK_BYTES;
+    embed_u8 *const stream = work + IDEMIP_AES_CTR_WORK_BYTES;
     (void)aes_ctr.key(work, key, IDEMIP_AES256_KEY_LEN);
     aes_ctr.encrypt(work, counter, stream);
-    const uint32_t length = read_u32_be(wire) ^ read_u32_be(stream);
+    const embed_u32 length = read_u32_be(wire) ^ read_u32_be(stream);
     mmgr_buf_zero(work, IDEMIP_AES_CTR_WORK_BYTES);
     mmgr_buf_zero(stream, IDEMIP_AES_BLOCK);
     return length;
@@ -2384,7 +2384,7 @@ static uint32_t ssh_ctr_length(uint8_t *work, const uint8_t *key, const uint8_t 
 
 // The record of a packet of aes256-gcm@openssh.com at @p packet, in place. The length field is the additional
 // authenticated data, and the @p len octets behind it are the text. The nonce is the low 12 octets of the IV.
-static AeadRecord ssh_gcm_record(const uint8_t *iv, uint8_t *packet, embed_word len)
+static AeadRecord ssh_gcm_record(const embed_u8 *iv, embed_u8 *packet, embed_word len)
 {
     const AeadRecord record = {.nonce = iv,
                                .nonce_len = IDEMIP_AEAD_NONCE_LEN,
@@ -2397,19 +2397,19 @@ static AeadRecord ssh_gcm_record(const uint8_t *iv, uint8_t *packet, embed_word 
 }
 
 // RFC 5647 sec 7.1: the last 8 octets of the nonce are the invocation counter, which goes up by one for each packet.
-static void ssh_gcm_next(uint8_t *iv)
+static void ssh_gcm_next(embed_u8 *iv)
 {
-    const uint64_t count = EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = iv + 4, .width = MMGR_ENDIAN_64);
+    const embed_u64 count = EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = iv + 4, .width = MMGR_ENDIAN_64);
 
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = iv + 4, .val = count + 1u, .width = MMGR_ENDIAN_64);
 }
 
 // Compute the MAC over 4-byte seq_no || buf with the HMAC that mac_mode names, in the own bytes of the connection. For
 // E&M the buf is the plaintext packet; for ETM it is the length field || ciphertext. Writes ssh_mac_len() bytes.
-static void compute_mac_mode(uint8_t mac_mode, uint8_t *work, const uint8_t *mac_key, uint32_t seq_no,
-                             const uint8_t *buf, embed_word buf_len, uint8_t *mac_out)
+static void compute_mac_mode(embed_u8 mac_mode, embed_u8 *work, const embed_u8 *mac_key, embed_u32 seq_no,
+                             const embed_u8 *buf, embed_word buf_len, embed_u8 *mac_out)
 {
-    uint8_t seq_be[4];
+    embed_u8 seq_be[4];
     write_u32_be(seq_be, seq_no);
     if (mac_mode == SSH_MAC_HMAC_SHA512 || mac_mode == SSH_MAC_HMAC_SHA512_ETM)
     {
@@ -2431,7 +2431,7 @@ static void compute_mac_mode(uint8_t mac_mode, uint8_t *work, const uint8_t *mac
 // Init
 // ---------------------------------------------------------------------------
 
-void ssh_pkt_init(uint8_t i)
+void ssh_pkt_init(embed_u8 i)
 {
     if (i >= MAX_SSH_CONNS)
     {
@@ -2440,11 +2440,11 @@ void ssh_pkt_init(uint8_t i)
     SshPacketState *s = &ssh_pkt[i];
     // The wire buffer is a persistent borrow, bound to the connection index, and not to the connection itself. It never
     // goes back. Thus it carries across to the next connection at this index.
-    uint8_t *wire = s->tx_wire;
-    uint8_t *macw = s->mac_work;
-    uint8_t *ciphw = s->cipher_work;
-    uint8_t *kexw = s->crypto_work;
-    uint8_t *rx = s->rx_buf;
+    embed_u8 *wire = s->tx_wire;
+    embed_u8 *macw = s->mac_work;
+    embed_u8 *ciphw = s->cipher_work;
+    embed_u8 *kexw = s->crypto_work;
+    embed_u8 *rx = s->rx_buf;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0,
                .bytes = sizeof(*s)); // is_client defaults false = server role
     s->tx_wire = wire;
@@ -2454,7 +2454,7 @@ void ssh_pkt_init(uint8_t i)
     s->rx_buf = rx;
 }
 
-void ssh_conn_wipe(uint8_t i)
+void ssh_conn_wipe(embed_u8 i)
 {
     if (i >= MAX_SSH_CONNS)
     {
@@ -2469,7 +2469,7 @@ void ssh_conn_wipe(uint8_t i)
     ssh_pkt_init(i);
 }
 
-void ssh_pkt_set_client(uint8_t i)
+void ssh_pkt_set_client(embed_u8 i)
 {
     if (i < MAX_SSH_CONNS)
     {
@@ -2485,7 +2485,7 @@ void ssh_pkt_set_client(uint8_t i)
 // messages. These are the transport layer generic messages (1 to 19), but not SSH_MSG_SERVICE_REQUEST and
 // SSH_MSG_SERVICE_ACCEPT. They are also the algorithm negotiation messages (20 to 29), but not more SSH_MSG_KEXINIT
 // messages. The last group is the messages of the key exchange method (30 to 49).
-static embed_bool kex_window_admits(uint8_t msg)
+static embed_bool kex_window_admits(embed_u8 msg)
 {
     if (msg >= 30u && msg <= 49u)
     {
@@ -2505,14 +2505,14 @@ static embed_bool kex_window_admits(uint8_t msg)
 // True when connection @p i, which is in the pool, can put a message of this number on the wire now. The window opens
 // when this end sends its KEXINIT, and not when an exchange starts. At the start of an exchange, this end did not send
 // its own KEXINIT yet.
-static embed_bool ssh_may_send(uint8_t i, uint8_t msg)
+static embed_bool ssh_may_send(embed_u8 i, embed_u8 msg)
 {
     PhaseMachineV.window_open_args.i = i;
     PhaseMachine.window_open(protocore_ssh_transport_span());
     return !PhaseMachineV.ok || kex_window_admits(msg);
 }
 
-int ssh_pkt_emit(uint8_t i, const uint8_t *payload, embed_word len, const SshDir *dir)
+int ssh_pkt_emit(embed_u8 i, const embed_u8 *payload, embed_word len, const SshDir *dir)
 {
     if (i >= MAX_SSH_CONNS)
     {
@@ -2557,41 +2557,41 @@ int ssh_pkt_emit(uint8_t i, const uint8_t *payload, embed_word len, const SshDir
 // A client sends c2s and receives s2c, and a server is the mirror. The selection of the key set through
 // these keeps one send and one receive implementation correct for both roles.
 
-static inline const uint8_t *km_send_chacha(const SshKeyMat *km, embed_bool cli)
+static inline const embed_u8 *km_send_chacha(const SshKeyMat *km, embed_bool cli)
 {
     return cli ? km->chacha_key_c2s : km->chacha_key_s2c;
 }
-static inline const uint8_t *km_recv_chacha(const SshKeyMat *km, embed_bool cli)
+static inline const embed_u8 *km_recv_chacha(const SshKeyMat *km, embed_bool cli)
 {
     return cli ? km->chacha_key_s2c : km->chacha_key_c2s;
 }
-static inline const uint8_t *km_send_aes_key(const SshKeyMat *km, embed_bool cli)
+static inline const embed_u8 *km_send_aes_key(const SshKeyMat *km, embed_bool cli)
 {
     return cli ? km->aes_key_c2s : km->aes_key_s2c;
 }
-static inline uint8_t *km_send_aes_iv(SshKeyMat *km, embed_bool cli)
+static inline embed_u8 *km_send_aes_iv(SshKeyMat *km, embed_bool cli)
 {
     return cli ? km->aes_iv_c2s : km->aes_iv_s2c;
 }
-static inline const uint8_t *km_recv_aes_key(const SshKeyMat *km, embed_bool cli)
+static inline const embed_u8 *km_recv_aes_key(const SshKeyMat *km, embed_bool cli)
 {
     return cli ? km->aes_key_s2c : km->aes_key_c2s;
 }
-static inline uint8_t *km_recv_aes_iv(SshKeyMat *km, embed_bool cli)
+static inline embed_u8 *km_recv_aes_iv(SshKeyMat *km, embed_bool cli)
 {
     return cli ? km->aes_iv_s2c : km->aes_iv_c2s;
 }
-static inline const uint8_t *km_send_mac(const SshKeyMat *km, embed_bool cli)
+static inline const embed_u8 *km_send_mac(const SshKeyMat *km, embed_bool cli)
 {
     return cli ? km->mac_key_c2s : km->mac_key_s2c;
 }
-static inline const uint8_t *km_recv_mac(const SshKeyMat *km, embed_bool cli)
+static inline const embed_u8 *km_recv_mac(const SshKeyMat *km, embed_bool cli)
 {
     return cli ? km->mac_key_s2c : km->mac_key_c2s;
 }
 // The negotiation selects the cipher and the MAC for each direction (RFC 4253 sec 7.1). Thus the mode travels with the
 // key set: what we send under, and what we expect to receive under.
-static inline uint8_t km_send_cipher(const SshKeyMat *km, embed_bool cli)
+static inline embed_u8 km_send_cipher(const SshKeyMat *km, embed_bool cli)
 {
     if (cli)
     {
@@ -2599,7 +2599,7 @@ static inline uint8_t km_send_cipher(const SshKeyMat *km, embed_bool cli)
     }
     return km->cipher_mode_s2c;
 }
-static inline uint8_t km_recv_cipher(const SshKeyMat *km, embed_bool cli)
+static inline embed_u8 km_recv_cipher(const SshKeyMat *km, embed_bool cli)
 {
     if (cli)
     {
@@ -2607,7 +2607,7 @@ static inline uint8_t km_recv_cipher(const SshKeyMat *km, embed_bool cli)
     }
     return km->cipher_mode_c2s;
 }
-static inline uint8_t km_send_mac_mode(const SshKeyMat *km, embed_bool cli)
+static inline embed_u8 km_send_mac_mode(const SshKeyMat *km, embed_bool cli)
 {
     if (cli)
     {
@@ -2615,7 +2615,7 @@ static inline uint8_t km_send_mac_mode(const SshKeyMat *km, embed_bool cli)
     }
     return km->mac_mode_s2c;
 }
-static inline uint8_t km_recv_mac_mode(const SshKeyMat *km, embed_bool cli)
+static inline embed_u8 km_recv_mac_mode(const SshKeyMat *km, embed_bool cli)
 {
     if (cli)
     {
@@ -2628,7 +2628,7 @@ static inline uint8_t km_recv_mac_mode(const SshKeyMat *km, embed_bool cli)
 // Send
 // ---------------------------------------------------------------------------
 
-int ssh_pkt_send_at(uint8_t i, uint8_t *out, embed_word payload_len, embed_word *out_len, embed_word out_cap,
+int ssh_pkt_send_at(embed_u8 i, embed_u8 *out, embed_word payload_len, embed_word *out_len, embed_word out_cap,
                     const SshDir *dir)
 {
     if (i >= MAX_SSH_CONNS)
@@ -2640,7 +2640,7 @@ int ssh_pkt_send_at(uint8_t i, uint8_t *out, embed_word payload_len, embed_word 
         return -1;
     }
     // The build of the payload is in place at SSH_WIRE_PAYLOAD_OFF. Thus its message number is there.
-    const uint8_t msg_no = out[SSH_WIRE_PAYLOAD_OFF];
+    const embed_u8 msg_no = out[SSH_WIRE_PAYLOAD_OFF];
     if (!ssh_may_send(i, msg_no))
     {
         return -1;
@@ -2671,11 +2671,11 @@ int ssh_pkt_send_at(uint8_t i, uint8_t *out, embed_word payload_len, embed_word 
     {
         // TODO(connection span): the output of the compressor still borrows, and it has no named offset yet.
         embed_word bound = ssh_deflate_bound(payload_len);
-        uint8_t *cbuf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(bound, protocore_plain_owner());
+        embed_u8 *cbuf = (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(bound, protocore_plain_owner());
         embed_word clen = 0;
         // Staged inside the guard: as the right operand of `||` this must not run when the
         // allocation above it failed.
-        embed_bool comp_failed = (cbuf == NULL);
+        embed_bool comp_failed = (cbuf == EMBED_NULL);
         if (!comp_failed)
         {
             int comp_n =
@@ -2708,8 +2708,8 @@ int ssh_pkt_send_at(uint8_t i, uint8_t *out, embed_word payload_len, embed_word 
     //   aes E&M / plaintext : block 16, base = length + padding_length + payload  (compute_padding)
     // ```
     const embed_bool cli = s->is_client; // send direction: client uses c2s, server uses s2c
-    const uint8_t send_cipher = km_send_cipher(km, cli);
-    const uint8_t send_mac_mode = km_send_mac_mode(km, cli);
+    const embed_u8 send_cipher = km_send_cipher(km, cli);
+    const embed_u8 send_mac_mode = km_send_mac_mode(km, cli);
     embed_bool chacha = dir->enc && send_cipher == SSH_CIPHER_CHACHA20POLY1305;
     embed_bool gcm = dir->enc && send_cipher == SSH_CIPHER_AES256GCM;
     embed_bool etm = dir->enc && send_cipher == SSH_CIPHER_AES256CTR && ssh_mac_is_etm(send_mac_mode);
@@ -2759,8 +2759,8 @@ int ssh_pkt_send_at(uint8_t i, uint8_t *out, embed_word payload_len, embed_word 
     }
 
     // Frame around the payload that is already at out + SSH_WIRE_PAYLOAD_OFF.
-    write_u32_be(out, (uint32_t)pkt_len); // packet_length
-    out[4] = (uint8_t)pad_len;            // padding_length
+    write_u32_be(out, (embed_u32)pkt_len); // packet_length
+    out[4] = (embed_u8)pad_len;            // padding_length
     RngV.fill_args.out = out + 5 + payload_len;
     RngV.fill_args.len = pad_len;
     Rng.fill(protocore_rng_span()); // random padding
@@ -2775,7 +2775,7 @@ int ssh_pkt_send_at(uint8_t i, uint8_t *out, embed_word payload_len, embed_word 
     {
         // aes256-gcm@openssh.com: the length stays in the clear, and it is the additional authenticated data. The tag
         // goes behind the text. A key of 32 octets and a nonce of 12 have no refusal, and out_cap bounds the text.
-        uint8_t *const iv = km_send_aes_iv(km, cli);
+        embed_u8 *const iv = km_send_aes_iv(km, cli);
         const AeadRecord record = ssh_gcm_record(iv, out, pkt_len);
         (void)aes_gcm.key(s->cipher_work, km_send_aes_key(km, cli), IDEMIP_AES256_KEY_LEN);
         (void)aes_gcm.seal(s->cipher_work, &record, out + 4 + pkt_len);
@@ -2792,7 +2792,7 @@ int ssh_pkt_send_at(uint8_t i, uint8_t *out, embed_word payload_len, embed_word 
     else if (dir->enc)
     {
         // Encrypt-and-MAC: MAC over plaintext (seq || unencrypted packet), then AES-256-CTR.
-        uint8_t mac[64];
+        embed_u8 mac[64];
         compute_mac_mode(send_mac_mode, s->mac_work, km_send_mac(km, cli), s->seq_no_send, out, 4 + pkt_len, mac);
         ssh_ctr_crypt(s->cipher_work, km_send_aes_key(km, cli), km_send_aes_iv(km, cli), out, 4 + pkt_len);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 4 + pkt_len, .src = mac, .bytes = tag_len);
@@ -2804,7 +2804,7 @@ int ssh_pkt_send_at(uint8_t i, uint8_t *out, embed_word payload_len, embed_word 
     return 0;
 }
 
-int ssh_pkt_send(uint8_t i, const uint8_t *payload, embed_word payload_len, uint8_t *out, embed_word *out_len,
+int ssh_pkt_send(embed_u8 i, const embed_u8 *payload, embed_word payload_len, embed_u8 *out, embed_word *out_len,
                  embed_word out_cap, const SshDir *dir)
 {
     if (SSH_WIRE_PAYLOAD_OFF + payload_len > out_cap)
@@ -2826,13 +2826,13 @@ int ssh_pkt_send(uint8_t i, const uint8_t *payload, embed_word payload_len, uint
 //         compressed stream / decompression overflow (the caller must wipe + disconnect).
 // True when message @p type can come now. In the first exchange of a strict connection, only the messages of the
 // exchange and a disconnect can come. RFC 4253 sec 12 gives the numbers 20 to 49 to the exchange.
-static embed_bool strict_admits(uint8_t i, uint8_t type)
+static embed_bool strict_admits(embed_u8 i, embed_u8 type)
 {
     const embed_bool of_the_exchange = (embed_bool)(type >= SSH_MSG_KEXINIT && type <= 49u);
     return (embed_bool)(!ssh_sess[i].strict_kex || ssh_sess[i].in.enc || of_the_exchange || type == SSH_MSG_DISCONNECT);
 }
 
-static int ssh_dispatch_payload(uint8_t i, const uint8_t *payload, embed_word payload_len, ssh_msg_handler_t handler)
+static int ssh_dispatch_payload(embed_u8 i, const embed_u8 *payload, embed_word payload_len, ssh_msg_handler_t handler)
 {
     // RFC 4253 sec 6: a payload starts with its message number. With no payload, the next octet is padding.
     if (payload_len < 1 || !strict_admits(i, payload[0]))
@@ -2842,7 +2842,7 @@ static int ssh_dispatch_payload(uint8_t i, const uint8_t *payload, embed_word pa
 #if PROTOCORE_ENABLE_SSH_ZLIB
     if (Comp.c2s_active(protocore_ssh_comp_span(), i))
     {
-        uint8_t *text = NULL;
+        embed_u8 *text = EMBED_NULL;
         embed_word text_len = 0;
         if (Comp.c2s(protocore_ssh_comp_span(), i, payload, payload_len, &text, &text_len) != 0)
         {
@@ -2868,54 +2868,54 @@ static int ssh_dispatch_payload(uint8_t i, const uint8_t *payload, embed_word pa
 // The short form of a request with a name and a want_reply flag. The name starts at @p at. The short form has the same
 // fields up to the name, then no name, and the flag. No request has an empty name. Thus this end refuses it, and
 // answers where the peer asked for an answer. Zero for a name that is longer than PROTOCORE_SSH_NAME_MAX.
-static embed_word short_request(uint8_t *out, const uint8_t *msg, embed_word have, embed_word at)
+static embed_word short_request(embed_u8 *out, const embed_u8 *msg, embed_word have, embed_word at)
 {
-    const uint32_t name_len = at + 4u <= have ? read_u32_be(msg + at) : PROTOCORE_SSH_NAME_MAX + 1u;
+    const embed_u32 name_len = at + 4u <= have ? read_u32_be(msg + at) : PROTOCORE_SSH_NAME_MAX + 1u;
     if (name_len > PROTOCORE_SSH_NAME_MAX || at + 4u + name_len >= have)
     {
         return 0u;
     }
-    const uint8_t want_reply = msg[at + 4u + name_len];
+    const embed_u8 want_reply = msg[at + 4u + name_len];
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = out, .src = msg, .bytes = at);
     write_u32_be(out + at, 0u);
     out[at + 4u] = want_reply;
     return at + 5u;
 }
 
-embed_bool protocore_ssh_short_form(uint8_t *out, const uint8_t *msg, embed_word have, embed_word *out_len)
+embed_bool protocore_ssh_short_form(embed_u8 *out, const embed_u8 *msg, embed_word have, embed_word *out_len)
 {
     // A login with the method "none" (RFC 4252 sec 5.2): no user, the service ssh-connection, and the method
-    static const uint8_t NO_LOGIN[] = {SSH_MSG_USERAUTH_REQUEST,
-                                       0u,
-                                       0u,
-                                       0u,
-                                       0u,
-                                       0u,
-                                       0u,
-                                       0u,
-                                       14u,
-                                       's',
-                                       's',
-                                       'h',
-                                       '-',
-                                       'c',
-                                       'o',
-                                       'n',
-                                       'n',
-                                       'e',
-                                       'c',
-                                       't',
-                                       'i',
-                                       'o',
-                                       'n',
-                                       0u,
-                                       0u,
-                                       0u,
-                                       4u,
-                                       'n',
-                                       'o',
-                                       'n',
-                                       'e'};
+    static const embed_u8 NO_LOGIN[] = {SSH_MSG_USERAUTH_REQUEST,
+                                        0u,
+                                        0u,
+                                        0u,
+                                        0u,
+                                        0u,
+                                        0u,
+                                        0u,
+                                        14u,
+                                        's',
+                                        's',
+                                        'h',
+                                        '-',
+                                        'c',
+                                        'o',
+                                        'n',
+                                        'n',
+                                        'e',
+                                        'c',
+                                        't',
+                                        'i',
+                                        'o',
+                                        'n',
+                                        0u,
+                                        0u,
+                                        0u,
+                                        4u,
+                                        'n',
+                                        'o',
+                                        'n',
+                                        'e'};
     switch (msg[0])
     {
     case SSH_MSG_GLOBAL_REQUEST:
@@ -2926,7 +2926,7 @@ embed_bool protocore_ssh_short_form(uint8_t *out, const uint8_t *msg, embed_word
         return (embed_bool)(*out_len != 0u);
     case SSH_MSG_CHANNEL_OPEN: {
         // No type, then the channel, the window and the packet size of the peer. This end has no channel of that type.
-        const uint32_t type_len = have >= 5u ? read_u32_be(msg + 1) : PROTOCORE_SSH_NAME_MAX + 1u;
+        const embed_u32 type_len = have >= 5u ? read_u32_be(msg + 1) : PROTOCORE_SSH_NAME_MAX + 1u;
         if (type_len > PROTOCORE_SSH_NAME_MAX || 5u + type_len + 12u > have)
         {
             return EMBED_FALSE;
@@ -3051,7 +3051,7 @@ EMBED_STATIC_ASSERT(SSH_CIPHER_WORK_LEN >= IDEMIP_CHACHA20_WORK_BYTES + IDEMIP_C
                     "cipher_work must hold the cipher of a packet that passes in parts, and its nonce");
 
 // The state of the MAC of a long packet is in crypto_work. The two sizes have the same three steps.
-static void long_mac_take(SshPacketState *s, uint8_t mac_mode, const uint8_t *data, embed_word len)
+static void long_mac_take(SshPacketState *s, embed_u8 mac_mode, const embed_u8 *data, embed_word len)
 {
     if (ssh_mac_len(mac_mode) == 64u)
     {
@@ -3061,7 +3061,7 @@ static void long_mac_take(SshPacketState *s, uint8_t mac_mode, const uint8_t *da
     sha256.take(s->crypto_work, data, len);
 }
 
-static void long_mac_begin(SshPacketState *s, uint8_t mac_mode, const uint8_t *key)
+static void long_mac_begin(SshPacketState *s, embed_u8 mac_mode, const embed_u8 *key)
 {
     if (ssh_mac_len(mac_mode) == 64u)
     {
@@ -3076,7 +3076,7 @@ static void long_mac_begin(SshPacketState *s, uint8_t mac_mode, const uint8_t *k
 }
 
 // True when the packet has the MAC at @p mac. cipher_work receives the computed one.
-static embed_bool long_mac_matches(SshPacketState *s, uint8_t mac_mode, const uint8_t *mac)
+static embed_bool long_mac_matches(SshPacketState *s, embed_u8 mac_mode, const embed_u8 *mac)
 {
     if (ssh_mac_len(mac_mode) == 64u)
     {
@@ -3109,9 +3109,9 @@ static embed_word recv_tag_len(SshRecvMode mode, const SshPacketState *s, const 
 
 // Start a packet that is larger than the region. The region has its first octets, the length field in front. Each mode
 // but encrypt-and-MAC reads the length apart from the encrypted part, and the field goes out of the region here.
-static int ssh_long_begin(SshPacketState *s, SshKeyMat *km, SshRecvMode mode, uint32_t pkt_len)
+static int ssh_long_begin(SshPacketState *s, SshKeyMat *km, SshRecvMode mode, embed_u32 pkt_len)
 {
-    const uint8_t mac_mode = km_recv_mac_mode(km, s->is_client);
+    const embed_u8 mac_mode = km_recv_mac_mode(km, s->is_client);
     s->lp = (SshLongPacket){.on = EMBED_TRUE, .pkt_len = pkt_len, .left = pkt_len};
     switch (mode)
     {
@@ -3143,9 +3143,9 @@ static int ssh_long_begin(SshPacketState *s, SshKeyMat *km, SshRecvMode mode, ui
 
 // The key stream of chacha20-poly1305@openssh.com over the @p len octets at @p part, which start @p done octets behind
 // the length field. The text starts at the block 1, and each part but the last has whole blocks.
-static void long_chacha_crypt(SshPacketState *s, const uint8_t *key, uint32_t done, uint8_t *part, uint32_t len)
+static void long_chacha_crypt(SshPacketState *s, const embed_u8 *key, embed_u32 done, embed_u8 *part, embed_u32 len)
 {
-    uint8_t *const nonce = s->cipher_work + IDEMIP_CHACHA20_WORK_BYTES;
+    embed_u8 *const nonce = s->cipher_work + IDEMIP_CHACHA20_WORK_BYTES;
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = nonce, .val = s->seq_no_recv, .width = MMGR_ENDIAN_64);
     (void)chacha20.key(s->cipher_work, key, nonce, IDEMIP_CHACHA20_NONCE64_LEN);
     (void)chacha20.crypt(s->cipher_work, 1u + (done / IDEMIP_CHACHA20_BLOCK), part, part, len);
@@ -3154,10 +3154,10 @@ static void long_chacha_crypt(SshPacketState *s, const uint8_t *key, uint32_t do
 
 // The key stream of aes256-gcm@openssh.com over the @p len octets at @p part, which start @p done octets behind the
 // length field. SP 800-38D sec 7.2 step 4: the text starts at the counter 2.
-static void long_gcm_crypt(SshPacketState *s, const uint8_t *key, const uint8_t *iv, uint32_t done, uint8_t *part,
-                           uint32_t len)
+static void long_gcm_crypt(SshPacketState *s, const embed_u8 *key, const embed_u8 *iv, embed_u32 done, embed_u8 *part,
+                           embed_u32 len)
 {
-    uint8_t *const counter = s->cipher_work + IDEMIP_AES_CTR_WORK_BYTES;
+    embed_u8 *const counter = s->cipher_work + IDEMIP_AES_CTR_WORK_BYTES;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = counter, .src = iv, .bytes = IDEMIP_AEAD_NONCE_LEN);
     write_u32_be(counter + IDEMIP_AEAD_NONCE_LEN, 2u + (done / IDEMIP_AES_BLOCK));
     (void)aes_ctr.key(s->cipher_work, key, IDEMIP_AES256_KEY_LEN);
@@ -3167,10 +3167,10 @@ static void long_gcm_crypt(SshPacketState *s, const uint8_t *key, const uint8_t 
 
 // Give the @p len octets at @p part to the MAC, and decrypt them in place. The plaintext stays in the transport up to
 // the end of the packet. The handler gets a message only after the MAC of the packet matched.
-static void ssh_long_decrypt(SshPacketState *s, SshKeyMat *km, SshRecvMode mode, uint8_t *part, uint32_t len)
+static void ssh_long_decrypt(SshPacketState *s, SshKeyMat *km, SshRecvMode mode, embed_u8 *part, embed_u32 len)
 {
-    const uint8_t mac_mode = km_recv_mac_mode(km, s->is_client);
-    const uint32_t done = s->lp.pkt_len - s->lp.left; // the length field is not in the count
+    const embed_u8 mac_mode = km_recv_mac_mode(km, s->is_client);
+    const embed_u32 done = s->lp.pkt_len - s->lp.left; // the length field is not in the count
     switch (mode)
     {
     case SSH_RECV_PLAIN:
@@ -3199,7 +3199,7 @@ static void ssh_long_decrypt(SshPacketState *s, SshKeyMat *km, SshRecvMode mode,
 }
 
 // True when the packet has the tag at @p tag.
-static embed_bool ssh_long_verify(SshPacketState *s, SshKeyMat *km, SshRecvMode mode, const uint8_t *tag)
+static embed_bool ssh_long_verify(SshPacketState *s, SshKeyMat *km, SshRecvMode mode, const embed_u8 *tag)
 {
     switch (mode)
     {
@@ -3221,10 +3221,10 @@ static embed_bool ssh_long_verify(SshPacketState *s, SshKeyMat *km, SshRecvMode 
 
 // Take the @p len octets of plaintext at @p part, which start with the padding length or go on after it. The reader of
 // the KEXINIT gets the payload of that message as it passes.
-static void ssh_long_payload(uint8_t i, SshPacketState *s, const uint8_t *part, uint32_t len)
+static void ssh_long_payload(embed_u8 i, SshPacketState *s, const embed_u8 *part, embed_u32 len)
 {
     SshLongPacket *const lp = &s->lp;
-    const uint32_t from = lp->at;
+    const embed_u32 from = lp->at;
     if (from == 0u)
     {
         // The first part has the padding length and the message number. The packet is longer than each padding.
@@ -3236,8 +3236,8 @@ static void ssh_long_payload(uint8_t i, SshPacketState *s, const uint8_t *part, 
         }
     }
     lp->at += len;
-    const uint32_t first = from == 0u ? 1u : from;
-    const uint32_t end = lp->at < lp->payload + 1u ? lp->at : lp->payload + 1u;
+    const embed_u32 first = from == 0u ? 1u : from;
+    const embed_u32 end = lp->at < lp->payload + 1u ? lp->at : lp->payload + 1u;
     if (lp->type == SSH_MSG_KEXINIT && end > first)
     {
         kexinit_take(i, part + (first - from), end - first);
@@ -3246,7 +3246,7 @@ static void ssh_long_payload(uint8_t i, SshPacketState *s, const uint8_t *part, 
 
 // The packet is complete, and its MAC matched. Give its message to @p handler: a KEXINIT with no payload, because the
 // reader has it, and each other message in its short form. Returns as ssh_recv_finish does.
-static int ssh_long_finish(uint8_t i, SshPacketState *s, embed_word tag_len, ssh_msg_handler_t handler)
+static int ssh_long_finish(embed_u8 i, SshPacketState *s, embed_word tag_len, ssh_msg_handler_t handler)
 {
     const SshLongPacket lp = s->lp;
     if (s->seq_no_recv >= SSH_SEQ_CLOSE_THRESHOLD)
@@ -3261,7 +3261,7 @@ static int ssh_long_finish(uint8_t i, SshPacketState *s, embed_word tag_len, ssh
     }
     if (lp.type == SSH_MSG_KEXINIT)
     {
-        handler(i, SSH_MSG_KEXINIT, NULL, lp.payload);
+        handler(i, SSH_MSG_KEXINIT, EMBED_NULL, lp.payload);
     }
     else
     {
@@ -3285,10 +3285,10 @@ static int ssh_long_finish(uint8_t i, SshPacketState *s, embed_word tag_len, ssh
 }
 
 // Take what arrived of the packet that passes in parts. Returns as each path below does.
-static int ssh_recv_long(uint8_t i, SshPacketState *s, SshKeyMat *km, SshRecvMode mode, ssh_msg_handler_t handler)
+static int ssh_recv_long(embed_u8 i, SshPacketState *s, SshKeyMat *km, SshRecvMode mode, ssh_msg_handler_t handler)
 {
     SshLongPacket *const lp = &s->lp;
-    uint8_t *part = s->rx_buf + lp->head;
+    embed_u8 *part = s->rx_buf + lp->head;
     const embed_word have = s->rx_len - lp->head;
     if (lp->left == 0u)
     {
@@ -3301,7 +3301,7 @@ static int ssh_recv_long(uint8_t i, SshPacketState *s, SshKeyMat *km, SshRecvMod
     }
     // Each part but the last is a whole count of 64 octets, which is a whole count of blocks in each cipher. Explicit
     // cast narrows a count that the region bounds.
-    const uint32_t len = have < lp->left ? (uint32_t)have & ~63u : lp->left;
+    const embed_u32 len = have < lp->left ? (embed_u32)have & ~63u : lp->left;
     if (len == 0u)
     {
         return 0;
@@ -3309,8 +3309,8 @@ static int ssh_recv_long(uint8_t i, SshPacketState *s, SshKeyMat *km, SshRecvMod
     ssh_long_decrypt(s, km, mode, part, len);
     lp->left -= len;
     // Encrypt-and-MAC has the length field in the encrypted part, in front of the padding length
-    const uint32_t skip = (mode == SSH_RECV_CTR_EMAC && lp->at == 0u) ? 4u : 0u;
-    const uint32_t text = len - skip;
+    const embed_u32 skip = (mode == SSH_RECV_CTR_EMAC && lp->at == 0u) ? 4u : 0u;
+    const embed_u32 text = len - skip;
     ssh_long_payload(i, s, part + skip, text);
     // The head of the message stays. Move the octets that did not pass yet behind it, and wipe the rest.
     const embed_word keep = PROTOCORE_SSH_LONG_HEAD - lp->head < text ? PROTOCORE_SSH_LONG_HEAD - lp->head : text;
@@ -3327,7 +3327,7 @@ static int ssh_recv_long(uint8_t i, SshPacketState *s, SshKeyMat *km, SshRecvMod
 
 // The last part of each path that decrypts in place. rx_buf + 4 = padding_length || payload || padding, in plaintext.
 // It counts the packet, dispatches its payload, and drops its @p wire_need octets from the region.
-static int ssh_recv_finish(uint8_t i, SshPacketState *s, uint32_t pkt_len, embed_word wire_need,
+static int ssh_recv_finish(embed_u8 i, SshPacketState *s, embed_u32 pkt_len, embed_word wire_need,
                            ssh_msg_handler_t handler)
 {
     if (s->seq_no_recv >= SSH_SEQ_CLOSE_THRESHOLD)
@@ -3337,7 +3337,7 @@ static int ssh_recv_finish(uint8_t i, SshPacketState *s, uint32_t pkt_len, embed
     s->seq_no_recv++;
 
     // RFC 4253 sec 6: a packet has at least 4 octets of padding, and the padding is not longer than the packet.
-    const uint8_t pad_len = s->rx_buf[4];
+    const embed_u8 pad_len = s->rx_buf[4];
     if (pad_len < 4 || pad_len >= pkt_len ||
         ssh_dispatch_payload(i, s->rx_buf + 5, pkt_len - 1u - pad_len, handler) < 0)
     {
@@ -3352,12 +3352,12 @@ static int ssh_recv_finish(uint8_t i, SshPacketState *s, uint32_t pkt_len, embed
     return 1;
 }
 
-static int ssh_recv_chachapoly(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg_handler_t handler)
+static int ssh_recv_chachapoly(embed_u8 i, SshPacketState *s, SshKeyMat *km, ssh_msg_handler_t handler)
 {
     // chacha20-poly1305@openssh.com. The sequence number is the key. Thus the decrypt of the length has no state, and
     // can repeat. It needs no cipher-state peek/restore.
-    const uint8_t *rk = km_recv_chacha(km, s->is_client); // recv: client s2c, server c2s
-    const uint32_t pkt_len = chacha20_poly1305_ssh.length(s->cipher_work, rk, s->seq_no_recv, s->rx_buf);
+    const embed_u8 *rk = km_recv_chacha(km, s->is_client); // recv: client s2c, server c2s
+    const embed_u32 pkt_len = chacha20_poly1305_ssh.length(s->cipher_work, rk, s->seq_no_recv, s->rx_buf);
     mmgr_buf_zero(s->cipher_work, IDEMIP_CHACHA20_POLY1305_SSH_WORK_BYTES);
     // RFC 4253 sec 6.1: a packet has 35000 bytes at most, with its length and its tag.
     if (pkt_len < 1 || pkt_len > PROTOCORE_SSH_PACKET_LIMIT - 4 - IDEMIP_POLY1305_LEN)
@@ -3389,12 +3389,12 @@ static int ssh_recv_chachapoly(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_
     return ssh_recv_finish(i, s, pkt_len, wire_need, handler);
 }
 
-static int ssh_recv_aesgcm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg_handler_t handler)
+static int ssh_recv_aesgcm(embed_u8 i, SshPacketState *s, SshKeyMat *km, ssh_msg_handler_t handler)
 {
     // aes256-gcm@openssh.com (RFC 5647). The 4-byte packet_length goes in the clear, and is the additional
     // authenticated data of the AEAD. The step verifies the 16-byte GCM tag over (length || ciphertext) BEFORE it makes
     // any plaintext.
-    uint32_t pkt_len = read_u32_be(s->rx_buf);
+    embed_u32 pkt_len = read_u32_be(s->rx_buf);
     // The encrypted part (pkt_len) must be a positive whole number of AES blocks. RFC 4253 sec 6.1: a packet has 35000
     // bytes at most, with its length and its tag.
     if (pkt_len < 1 || pkt_len > PROTOCORE_SSH_PACKET_LIMIT - 4 - IDEMIP_AEAD_TAG_LEN || (pkt_len % 16) != 0)
@@ -3415,7 +3415,7 @@ static int ssh_recv_aesgcm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg_
 
     // Verify the GCM tag over (length || ciphertext), then decrypt in place. The check of the tag comes before the
     // write of a single byte. Thus a failure gives no plaintext.
-    uint8_t *const iv = km_recv_aes_iv(km, s->is_client);
+    embed_u8 *const iv = km_recv_aes_iv(km, s->is_client);
     const AeadRecord record = ssh_gcm_record(iv, s->rx_buf, pkt_len);
     (void)aes_gcm.key(s->cipher_work, km_recv_aes_key(km, s->is_client), IDEMIP_AES256_KEY_LEN);
     const embed_bool good = aes_gcm.open(s->cipher_work, &record, s->rx_buf + 4 + pkt_len);
@@ -3430,12 +3430,12 @@ static int ssh_recv_aesgcm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg_
     return ssh_recv_finish(i, s, pkt_len, wire_need, handler);
 }
 
-static int ssh_recv_ctr_etm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg_handler_t handler)
+static int ssh_recv_ctr_etm(embed_u8 i, SshPacketState *s, SshKeyMat *km, ssh_msg_handler_t handler)
 {
     // aes256-ctr + encrypt-then-MAC. The 4-byte packet_length goes in the clear. The step verifies the MAC over
     // (length || ciphertext) BEFORE it decrypts anything.
-    uint32_t pkt_len = read_u32_be(s->rx_buf);
-    const uint8_t recv_mac_mode = km_recv_mac_mode(km, s->is_client);
+    embed_u32 pkt_len = read_u32_be(s->rx_buf);
+    const embed_u8 recv_mac_mode = km_recv_mac_mode(km, s->is_client);
     embed_word mac_tag = ssh_mac_len(recv_mac_mode);
     // The encrypted part (pkt_len) must be a positive whole number of AES blocks. RFC 4253 sec 6.1: a packet has 35000
     // bytes at most, with its length and its mac.
@@ -3455,7 +3455,7 @@ static int ssh_recv_ctr_etm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg
         return 0; // incomplete packet
     }
 
-    uint8_t expected_mac[64];
+    embed_u8 expected_mac[64];
     compute_mac_mode(recv_mac_mode, s->mac_work, km_recv_mac(km, s->is_client), s->seq_no_recv, s->rx_buf, 4 + pkt_len,
                      expected_mac);
     if (!span.eq(expected_mac, s->rx_buf + 4 + pkt_len, mac_tag))
@@ -3473,7 +3473,7 @@ static int ssh_recv_ctr_etm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg
     return ssh_recv_finish(i, s, pkt_len, wire_need, handler);
 }
 
-static int ssh_recv_ctr_emac(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg_handler_t handler)
+static int ssh_recv_ctr_emac(embed_u8 i, SshPacketState *s, SshKeyMat *km, ssh_msg_handler_t handler)
 {
     // aes256-ctr + encrypt-and-MAC. We need the first cipher block (16 bytes) for the length.
     if (s->rx_len < 16)
@@ -3484,15 +3484,15 @@ static int ssh_recv_ctr_emac(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_ms
     // --- Peek packet_length, and do NOT move the cipher forward --- Decrypt only the 4-byte length prefix against the
     // current counter block. The counter stays the same, and no cipher state touches the stack. All work memory stays
     // in the shared crypto scratch.
-    const uint8_t *rk = km_recv_aes_key(km, s->is_client); // recv: client s2c, server c2s
-    uint8_t *rctr = km_recv_aes_iv(km, s->is_client);
-    const uint32_t pkt_len = ssh_ctr_length(s->cipher_work, rk, rctr, s->rx_buf);
+    const embed_u8 *rk = km_recv_aes_key(km, s->is_client); // recv: client s2c, server c2s
+    embed_u8 *rctr = km_recv_aes_iv(km, s->is_client);
+    const embed_u32 pkt_len = ssh_ctr_length(s->cipher_work, rk, rctr, s->rx_buf);
 
     // Validate length. The encrypted portion (4 + pkt_len) must be a
     // whole number of AES blocks (RFC 4253 §6 padding guarantees this).
     // Explicit cast widens the length before the sum
     const embed_word enc_len = 4u + (embed_word)pkt_len;
-    const uint8_t recv_mac_mode = km_recv_mac_mode(km, s->is_client);
+    const embed_u8 recv_mac_mode = km_recv_mac_mode(km, s->is_client);
     embed_word mac_tag = ssh_mac_len(recv_mac_mode);
     // RFC 4253 sec 6.1: a packet has 35000 bytes at most, with its length and its mac. The encrypted part must be a
     // whole number of AES blocks. The bound is on pkt_len, because 4 + pkt_len can wrap where embed_word has 32 bits.
@@ -3516,11 +3516,11 @@ static int ssh_recv_ctr_emac(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_ms
     // Full packet present. Decrypt EXACTLY the encrypted portion in place, which advances the recv counter by exactly
     // enc_len/16 blocks and leaves it aligned on the next packet boundary. The mac goes in the clear, past enc_len.
     // Thus the decrypt here does not change it.
-    const uint8_t *rx_mac = s->rx_buf + enc_len;
+    const embed_u8 *rx_mac = s->rx_buf + enc_len;
     ssh_ctr_crypt(s->cipher_work, rk, rctr, s->rx_buf, enc_len);
 
     // Verify MAC over seq_no || plaintext(rx_buf[0..enc_len)).
-    uint8_t expected_mac[64];
+    embed_u8 expected_mac[64];
     compute_mac_mode(recv_mac_mode, s->mac_work, km_recv_mac(km, s->is_client), s->seq_no_recv, s->rx_buf, enc_len,
                      expected_mac);
 
@@ -3535,11 +3535,11 @@ static int ssh_recv_ctr_emac(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_ms
     return ssh_recv_finish(i, s, pkt_len, wire_need, handler);
 }
 
-static int ssh_recv_plain(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg_handler_t handler)
+static int ssh_recv_plain(embed_u8 i, SshPacketState *s, SshKeyMat *km, ssh_msg_handler_t handler)
 {
     (void)km; // no keys before NEWKEYS
     // Unencrypted path (during initial handshake / before NEWKEYS).
-    uint32_t pkt_len = read_u32_be(s->rx_buf);
+    embed_u32 pkt_len = read_u32_be(s->rx_buf);
     // RFC 4253 sec 6.1: a packet has 35000 bytes at most, with its length.
     if (pkt_len < 1 || pkt_len > PROTOCORE_SSH_PACKET_LIMIT - 4)
     {
@@ -3560,7 +3560,7 @@ static int ssh_recv_plain(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg_h
     return ssh_recv_finish(i, s, pkt_len, wire_need, handler);
 }
 
-int ssh_pkt_recv(uint8_t i, const uint8_t *data, embed_word len, ssh_msg_handler_t handler, const SshDir *dir)
+int ssh_pkt_recv(embed_u8 i, const embed_u8 *data, embed_word len, ssh_msg_handler_t handler, const SshDir *dir)
 {
     if (i >= MAX_SSH_CONNS)
     {
@@ -3590,12 +3590,12 @@ int ssh_pkt_recv(uint8_t i, const uint8_t *data, embed_word len, ssh_msg_handler
     return r;
 }
 
-embed_word ssh_pkt_room(uint8_t i)
+embed_word ssh_pkt_room(embed_u8 i)
 {
     return SSH_RX_ASM_CAP - ssh_pkt[i].rx_len;
 }
 
-embed_bool ssh_pkt_append(uint8_t i, const uint8_t *data, embed_word len)
+embed_bool ssh_pkt_append(embed_u8 i, const embed_u8 *data, embed_word len)
 {
     if (i >= MAX_SSH_CONNS || len > ssh_pkt_room(i))
     {
@@ -3608,7 +3608,7 @@ embed_bool ssh_pkt_append(uint8_t i, const uint8_t *data, embed_word len)
     return EMBED_TRUE;
 }
 
-int ssh_pkt_next(uint8_t i, ssh_msg_handler_t handler, const SshDir *dir)
+int ssh_pkt_next(embed_u8 i, ssh_msg_handler_t handler, const SshDir *dir)
 {
     if (i >= MAX_SSH_CONNS)
     {
@@ -3648,7 +3648,7 @@ int ssh_pkt_next(uint8_t i, ssh_msg_handler_t handler, const SshDir *dir)
 // Disconnect
 // ---------------------------------------------------------------------------
 
-int ssh_pkt_disconnect(uint8_t i, uint32_t reason_code, uint8_t *out, embed_word *out_len, embed_word out_cap,
+int ssh_pkt_disconnect(embed_u8 i, embed_u32 reason_code, embed_u8 *out, embed_word *out_len, embed_word out_cap,
                        const SshDir *dir)
 {
     if (i >= MAX_SSH_CONNS)
@@ -3665,7 +3665,7 @@ int ssh_pkt_disconnect(uint8_t i, uint32_t reason_code, uint8_t *out, embed_word
     //   string  language tag (empty)
     // ```
     int rc = -1;
-    if (out != NULL && out_cap > SSH_WIRE_PAYLOAD_OFF)
+    if (out != EMBED_NULL && out_cap > SSH_WIRE_PAYLOAD_OFF)
     {
         mmgr_span w =
             EMBED_CALL(spat.from, SpatiumCfg, .buf = out + SSH_WIRE_PAYLOAD_OFF, .cap = out_cap - SSH_WIRE_PAYLOAD_OFF);
@@ -3693,27 +3693,27 @@ int ssh_pkt_disconnect(uint8_t i, uint32_t reason_code, uint8_t *out, embed_word
 
 // sec 7.2: the exchange hash H of the first key exchange is also the session identifier. Later exchanges calculate H
 // again, and do not change this. Thus the identifier a service bound to stays bound.
-void ssh_session_id_latch(uint8_t i, const uint8_t *h, embed_word h_len)
+void ssh_session_id_latch(embed_u8 i, const embed_u8 *h, embed_word h_len)
 {
-    if (i >= MAX_SSH_CONNS || h == NULL || h_len == 0 || h_len > SSH_KEXHASH_MAX_LEN)
+    if (i >= MAX_SSH_CONNS || h == EMBED_NULL || h_len == 0 || h_len > SSH_KEXHASH_MAX_LEN)
     {
         return;
     }
     SshSession *s = &ssh_sess[i];
-    if (s->have_session_id || s->session_id == NULL)
+    if (s->have_session_id || s->session_id == EMBED_NULL)
     {
         return;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s->session_id, .src = h, .bytes = h_len);
-    s->session_id_len = (uint8_t)h_len;
+    s->session_id_len = (embed_u8)h_len;
     s->have_session_id = EMBED_TRUE;
 }
 
-const uint8_t *ssh_session_id(uint8_t i, embed_word *len)
+const embed_u8 *ssh_session_id(embed_u8 i, embed_word *len)
 {
-    if (i >= MAX_SSH_CONNS || len == NULL || !ssh_sess[i].have_session_id)
+    if (i >= MAX_SSH_CONNS || len == EMBED_NULL || !ssh_sess[i].have_session_id)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     *len = ssh_sess[i].session_id_len;
     return ssh_sess[i].session_id;
@@ -3725,18 +3725,18 @@ const uint8_t *ssh_session_id(uint8_t i, embed_word *len)
 
 // byte SSH_MSG_UNIMPLEMENTED, uint32 packet sequence number of rejected message. ssh_pkt_recv has
 // already counted the rejected packet. Thus its number is one below the next one expected.
-int ssh_pkt_unimplemented(uint8_t i, uint8_t *out, embed_word *out_len, embed_word out_cap)
+int ssh_pkt_unimplemented(embed_u8 i, embed_u8 *out, embed_word *out_len, embed_word out_cap)
 {
-    if (i >= MAX_SSH_CONNS || out == NULL || out_len == NULL || out_cap < SSH_UNIMPLEMENTED_LEN)
+    if (i >= MAX_SSH_CONNS || out == EMBED_NULL || out_len == EMBED_NULL || out_cap < SSH_UNIMPLEMENTED_LEN)
     {
         return -1;
     }
-    const uint32_t rejected = ssh_pkt[i].seq_no_recv - 1u;
+    const embed_u32 rejected = ssh_pkt[i].seq_no_recv - 1u;
     out[0] = SSH_MSG_UNIMPLEMENTED;
-    out[1] = (uint8_t)(rejected >> 24);
-    out[2] = (uint8_t)(rejected >> 16);
-    out[3] = (uint8_t)(rejected >> 8);
-    out[4] = (uint8_t)(rejected);
+    out[1] = (embed_u8)(rejected >> 24);
+    out[2] = (embed_u8)(rejected >> 16);
+    out[3] = (embed_u8)(rejected >> 8);
+    out[4] = (embed_u8)(rejected);
     *out_len = SSH_UNIMPLEMENTED_LEN;
     return 0;
 }
@@ -3748,7 +3748,7 @@ int ssh_pkt_unimplemented(uint8_t i, uint8_t *out, embed_word *out_len, embed_wo
 // DH key generation
 // ---------------------------------------------------------------------------
 
-int ssh_dh_generate(uint8_t i)
+int ssh_dh_generate(embed_u8 i)
 {
     if (i >= MAX_SSH_CONNS)
     {
@@ -3767,8 +3767,8 @@ int ssh_dh_generate(uint8_t i)
     dh->y[IDEMIP_DH_GROUP14_LEN - 1u] |= 0x02u;
 
     // f = g^y mod p  (g = 2 for group-14)
-    uint8_t *const cell = protocore_ssh_work_take(IDEMIP_DH_GROUP14_WORK_BYTES);
-    if (cell == NULL)
+    embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_DH_GROUP14_WORK_BYTES);
+    if (cell == EMBED_NULL)
     {
         return -1;
     }
@@ -3788,7 +3788,7 @@ int ssh_dh_generate(uint8_t i)
 // Hash the shared secret K, right-aligned in @p K_be, with the encoding of the exchange hash (RFC 4253 sec 7.2). The K
 // of a classical method is an mpint. The K of a hybrid is a string: the hash output of @p k_str_len octets, with no
 // sign octet and each zero octet in front.
-static inline void hash_K(uint8_t *work, const uint8_t K_be[256], embed_bool k_is_string, embed_word k_str_len)
+static inline void hash_K(embed_u8 *work, const embed_u8 K_be[256], embed_bool k_is_string, embed_word k_str_len)
 {
     if (k_is_string)
     {
@@ -3814,14 +3814,14 @@ EMBED_STATIC_ASSERT(SSH_KDF_OFF_ACC + SSH_KDF_MAX <= PROTOCORE_SSH_KDF_BORROW,
 //   key = K1 || K2 || ...   For the first KEX session_id == H; on a re-key it is the first KEX's H.
 // @p h_len / @p sid_len are the exchange-hash / session-id lengths. When K is a hybrid string it is
 // @p k_str_len octets (the KEX hash length). @p out_len up to SSH_KDF_MAX.
-void ssh_kdf_derive(const SshKdfInputs *in, char label, uint8_t *out, embed_word out_len)
+void ssh_kdf_derive(const SshKdfInputs *in, char label, embed_u8 *out, embed_word out_len)
 {
     if (out_len > SSH_KDF_MAX)
     {
         out_len = SSH_KDF_MAX; // bounded: every negotiated algorithm needs <= 64 B today
     }
-    uint8_t *work = in->work + SSH_KDF_OFF_HASH;
-    uint8_t *acc = in->work + SSH_KDF_OFF_ACC; // K1 || K2 || ... accumulated for the chain hash
+    embed_u8 *work = in->work + SSH_KDF_OFF_HASH;
+    embed_u8 *acc = in->work + SSH_KDF_OFF_ACC; // K1 || K2 || ... accumulated for the chain hash
     embed_word have = 0;
 
     SshKexHashV.init_args.is512 = in->is512;
@@ -3830,7 +3830,7 @@ void ssh_kdf_derive(const SshKdfInputs *in, char label, uint8_t *out, embed_word
     const embed_word k_str_len = SshKexHashV.len; // a hybrid K is one HASH output wide
     hash_K(work, in->K_be, in->k_is_string, k_str_len);
     hash_bytes(work, in->H, in->h_len);
-    uint8_t lbl = (uint8_t)label;
+    embed_u8 lbl = (embed_u8)label;
     hash_bytes(work, &lbl, 1);
     hash_bytes(work, in->session_id, in->sid_len);
     SshKexHashV.final_args.out = acc; // acc[0..blk-1] = K1
@@ -3859,16 +3859,16 @@ void ssh_kdf_derive(const SshKdfInputs *in, char label, uint8_t *out, embed_word
 // direction. Client to server takes 'A' (IV), 'C' (key) and 'E' (MAC), and server to client takes 'B', 'D' and 'F'. The
 // negotiated cipher of that direction decides which of them it needs. The step derives each value directly into the
 // field that owns it. Thus no other place holds it.
-static void install_direction(SshKeyMat *km, const SshKdfInputs *in, embed_bool c2s, uint8_t cipher_alg,
-                              uint8_t mac_alg)
+static void install_direction(SshKeyMat *km, const SshKdfInputs *in, embed_bool c2s, embed_u8 cipher_alg,
+                              embed_u8 mac_alg)
 {
     char iv_label = 'B';
     char key_label = 'D';
     char mac_label = 'F';
-    uint8_t *chacha_key = km->chacha_key_s2c;
-    uint8_t *aes_key = km->aes_key_s2c;
-    uint8_t *aes_iv = km->aes_iv_s2c;
-    uint8_t *mac_key = km->mac_key_s2c;
+    embed_u8 *chacha_key = km->chacha_key_s2c;
+    embed_u8 *aes_key = km->aes_key_s2c;
+    embed_u8 *aes_iv = km->aes_iv_s2c;
+    embed_u8 *mac_key = km->mac_key_s2c;
     if (c2s)
     {
         iv_label = 'A';
@@ -3903,7 +3903,7 @@ static void install_direction(SshKeyMat *km, const SshKdfInputs *in, embed_bool 
     ssh_kdf_derive(in, mac_label, mac_key, ssh_mac_len(mac_alg));
 }
 
-void ssh_kex_install_keys(uint8_t i, const SshKdfInputs *in)
+void ssh_kex_install_keys(embed_u8 i, const SshKdfInputs *in)
 {
     if (i >= MAX_SSH_CONNS)
     {
@@ -3942,10 +3942,10 @@ SshDhState ssh_dh[MAX_SSH_CONNS];
 // Build and send SSH_MSG_DISCONNECT("too many authentication failures"), and the caller then closes. RFC 4253 sec 11.1:
 // byte SSH_MSG_DISCONNECT, uint32 reason code, string description, string language tag. The language tag is empty, as
 // the note of sec 11.1 recommends.
-int ssh_pkt_build_disconnect(uint32_t reason_code, const char *desc, embed_word desc_len, uint8_t *out,
+int ssh_pkt_build_disconnect(embed_u32 reason_code, const char *desc, embed_word desc_len, embed_u8 *out,
                              embed_word *out_len, embed_word cap)
 {
-    if (out == NULL || out_len == NULL || desc == NULL)
+    if (out == EMBED_NULL || out_len == EMBED_NULL || desc == EMBED_NULL)
     {
         return -1;
     }
@@ -3956,14 +3956,14 @@ int ssh_pkt_build_disconnect(uint32_t reason_code, const char *desc, embed_word 
     }
     embed_word o = 0;
     out[o++] = SSH_MSG_DISCONNECT;
-    out[o++] = (uint8_t)(reason_code >> 24); // reason code (uint32, big-endian)
-    out[o++] = (uint8_t)(reason_code >> 16);
-    out[o++] = (uint8_t)(reason_code >> 8);
-    out[o++] = (uint8_t)(reason_code);
-    out[o++] = (uint8_t)(desc_len >> 24); // description (uint32 length + bytes)
-    out[o++] = (uint8_t)(desc_len >> 16);
-    out[o++] = (uint8_t)(desc_len >> 8);
-    out[o++] = (uint8_t)(desc_len);
+    out[o++] = (embed_u8)(reason_code >> 24); // reason code (uint32, big-endian)
+    out[o++] = (embed_u8)(reason_code >> 16);
+    out[o++] = (embed_u8)(reason_code >> 8);
+    out[o++] = (embed_u8)(reason_code);
+    out[o++] = (embed_u8)(desc_len >> 24); // description (uint32 length + bytes)
+    out[o++] = (embed_u8)(desc_len >> 16);
+    out[o++] = (embed_u8)(desc_len >> 8);
+    out[o++] = (embed_u8)(desc_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + o, .src = desc, .bytes = desc_len);
     o += desc_len;
     out[o++] = 0; // language tag: empty string (4-byte length 0)
@@ -3986,7 +3986,7 @@ EMBED_STATIC_ASSERT(SSH_PKT_BUF_SIZE >= 13u + sizeof(KEX_FAILED_TEXT) && SSH_PKT
 
 // Sends SSH_MSG_DISCONNECT with @p reason and @p text to the peer of connection @p i, and builds it in @p reply. The
 // caller then closes the connection (RFC 4253 sec 11.1).
-static void disconnect_send(uint8_t i, uint32_t reason, const char *text, embed_word text_len, mmgr_span reply)
+static void disconnect_send(embed_u8 i, embed_u32 reason, const char *text, embed_word text_len, mmgr_span reply)
 {
     embed_word len = 0;
     (void)ssh_pkt_build_disconnect(reason, text, text_len, reply.buf, &len, reply.cap); // the assert above bounds it
@@ -3996,7 +3996,7 @@ static void disconnect_send(uint8_t i, uint32_t reason, const char *text, embed_
     SshNetwork.emit(protocore_ssh_network_span());
 }
 
-int ssh_transport_dispatch(uint8_t i, uint8_t msg_type, const uint8_t *payload, embed_word len)
+int ssh_transport_dispatch(embed_u8 i, embed_u8 msg_type, const embed_u8 *payload, embed_word len)
 {
     if (i >= MAX_SSH_CONNS)
     {
@@ -4009,7 +4009,7 @@ int ssh_transport_dispatch(uint8_t i, uint8_t msg_type, const uint8_t *payload, 
     // the capacity to the allocation.
     mmgr_span reply = EMBED_CALL(
         spat.from, SpatiumCfg,
-        .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(SSH_PKT_BUF_SIZE, protocore_plain_owner()),
+        .buf = (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(SSH_PKT_BUF_SIZE, protocore_plain_owner()),
         .cap = SSH_PKT_BUF_SIZE);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = reply))
     {
@@ -4102,7 +4102,7 @@ int ssh_transport_dispatch(uint8_t i, uint8_t msg_type, const uint8_t *payload, 
         SshNetworkV.msg.len = n;
         SshNetwork.emit(protocore_ssh_network_span()); // KEXDH_REPLY
         {
-            uint8_t newkeys = SSH_MSG_NEWKEYS;
+            embed_u8 newkeys = SSH_MSG_NEWKEYS;
             SshNetworkV.ssh_slot = i;
             SshNetworkV.msg.payload = &newkeys;
             SshNetworkV.msg.len = 1;
@@ -4195,7 +4195,7 @@ int ssh_transport_dispatch(uint8_t i, uint8_t msg_type, const uint8_t *payload, 
 // Service request (RFC 4253 §10)
 // ---------------------------------------------------------------------------
 
-int ssh_transport_service_request(const uint8_t *payload, embed_word len, uint8_t *out, embed_word *out_len,
+int ssh_transport_service_request(const embed_u8 *payload, embed_word len, embed_u8 *out, embed_word *out_len,
                                   embed_word cap)
 {
     if (len < 1 || payload[0] != SSH_MSG_SERVICE_REQUEST)
@@ -4217,7 +4217,7 @@ int ssh_transport_service_request(const uint8_t *payload, embed_word len, uint8_
 
     // SERVICE_ACCEPT: byte(6) || string("ssh-userauth")
     static const char name[] = "ssh-userauth";
-    uint32_t nl = (uint32_t)(sizeof(name) - 1);
+    embed_u32 nl = (embed_u32)(sizeof(name) - 1);
     if (cap < 1 + 4 + nl)
     {
         return -1;
@@ -4241,10 +4241,10 @@ int ssh_transport_service_request(const uint8_t *payload, embed_word len, uint8_
 // The name must also agree with its blob, because the own type string of the blob selects the parser. The parser
 // parse_rsa_pubkey reads a string("ssh-rsa") blob under each RSA signature name. The parser parse_ed25519_pubkey reads
 // a string("ssh-ed25519"), and parse_ecdsa_pubkey a string("ecdsa-sha2-nistp256").
-embed_bool ssh_kex_shared_secret(const SshKexEphemeral *e, const uint8_t *peer_pub, uint32_t peer_pub_len,
-                                 uint8_t k_be[256])
+embed_bool ssh_kex_shared_secret(const SshKexEphemeral *e, const embed_u8 *peer_pub, embed_u32 peer_pub_len,
+                                 embed_u8 k_be[256])
 {
-    if (e == NULL || peer_pub == NULL)
+    if (e == EMBED_NULL || peer_pub == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -4271,9 +4271,10 @@ embed_bool ssh_kex_shared_secret(const SshKexEphemeral *e, const uint8_t *peer_p
         {
             return EMBED_FALSE;
         }
-        uint8_t *const cell = protocore_ssh_work_take(IDEMIP_ECDH_P256_WORK_BYTES);
-        const embed_bool agreed = (embed_bool)(cell != NULL && ecdh_p256.shared(cell, e->priv, peer_pub,
-                                                                                k_be + (256 - IDEMIP_ECDH_P256_LEN)));
+        embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_ECDH_P256_WORK_BYTES);
+        const embed_bool agreed =
+            (embed_bool)(cell != EMBED_NULL &&
+                         ecdh_p256.shared(cell, e->priv, peer_pub, k_be + (256 - IDEMIP_ECDH_P256_LEN)));
         protocore_ssh_work_end(cell);
         if (!agreed)
         {
@@ -4287,15 +4288,15 @@ embed_bool ssh_kex_shared_secret(const SshKexEphemeral *e, const uint8_t *peer_p
     case SSH_KEX_MLKEM768_X25519: {
         // S_REPLY = ciphertext(1088) || Q_S(32). Decaps recovers K_PQ; X25519 gives K_CL. The hybrid's
         // combined secret K = SHA256(K_PQ || K_CL) is a fixed 32-byte string (right-aligned in k_be).
-        if (peer_pub_len != IDEMIP_ML_KEM_CIPHER_LEN + 32 || e->hybrid_sk == NULL)
+        if (peer_pub_len != IDEMIP_ML_KEM_CIPHER_LEN + 32 || e->hybrid_sk == EMBED_NULL)
         {
             return EMBED_FALSE;
         }
-        uint8_t k_pq[32], k_cl[32];
-        uint8_t *const cell = protocore_ssh_work_take(IDEMIP_ML_KEM_WORK_BYTES);
+        embed_u8 k_pq[32], k_cl[32];
+        embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_ML_KEM_WORK_BYTES);
         const embed_bool opened =
-            (embed_bool)(cell != NULL && ml_kem.decaps(cell, e->hybrid_sk, IDEMIP_ML_KEM_SECRET_LEN, peer_pub,
-                                                       IDEMIP_ML_KEM_CIPHER_LEN, k_pq));
+            (embed_bool)(cell != EMBED_NULL && ml_kem.decaps(cell, e->hybrid_sk, IDEMIP_ML_KEM_SECRET_LEN, peer_pub,
+                                                             IDEMIP_ML_KEM_CIPHER_LEN, k_pq));
         protocore_ssh_work_end(cell);
         if (!opened || !ssh_x25519_shared(e->priv, peer_pub + IDEMIP_ML_KEM_CIPHER_LEN, k_cl))
         {
@@ -4310,15 +4311,15 @@ embed_bool ssh_kex_shared_secret(const SshKexEphemeral *e, const uint8_t *peer_p
     case SSH_KEX_SNTRUP761_X25519: {
         // S_REPLY = ciphertext(1039) || Q_S(32). Decaps recovers K_PQ; X25519 gives K_CL. The combined
         // secret K = SHA512(K_PQ || K_CL) is a fixed 64-byte string (right-aligned in k_be).
-        if (peer_pub_len != IDEMIP_SNTRUP761_CIPHER_LEN + 32 || e->hybrid_sk == NULL)
+        if (peer_pub_len != IDEMIP_SNTRUP761_CIPHER_LEN + 32 || e->hybrid_sk == EMBED_NULL)
         {
             return EMBED_FALSE;
         }
-        uint8_t k_pq[IDEMIP_SNTRUP761_SHARED_LEN], k_cl[32];
-        uint8_t *const cell = protocore_ssh_work_take(IDEMIP_SNTRUP761_WORK_BYTES);
+        embed_u8 k_pq[IDEMIP_SNTRUP761_SHARED_LEN], k_cl[32];
+        embed_u8 *const cell = protocore_ssh_work_take(IDEMIP_SNTRUP761_WORK_BYTES);
         const embed_bool opened =
-            (embed_bool)(cell != NULL && sntrup761.decaps(cell, e->hybrid_sk, IDEMIP_SNTRUP761_SECRET_LEN, peer_pub,
-                                                          IDEMIP_SNTRUP761_CIPHER_LEN, k_pq));
+            (embed_bool)(cell != EMBED_NULL && sntrup761.decaps(cell, e->hybrid_sk, IDEMIP_SNTRUP761_SECRET_LEN,
+                                                                peer_pub, IDEMIP_SNTRUP761_CIPHER_LEN, k_pq));
         protocore_ssh_work_end(cell);
         if (!opened || !ssh_x25519_shared(e->priv, peer_pub + IDEMIP_SNTRUP761_CIPHER_LEN, k_cl))
         {
@@ -4336,13 +4337,13 @@ embed_bool ssh_kex_shared_secret(const SshKexEphemeral *e, const uint8_t *peer_p
     return EMBED_FALSE;
 }
 
-embed_bool ssh_pubkey_algo_supported(const char *pk_algo, const uint8_t *blob, uint32_t blob_len)
+embed_bool ssh_pubkey_algo_supported(const char *pk_algo, const embed_u8 *blob, embed_u32 blob_len)
 {
-    if (pk_algo == NULL || blob == NULL || blob_len < 4)
+    if (pk_algo == EMBED_NULL || blob == EMBED_NULL || blob_len < 4)
     {
         return EMBED_FALSE;
     }
-    const char *blob_type = NULL;
+    const char *blob_type = EMBED_NULL;
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = pk_algo, .other = HOSTKEY_ED, .cap = SSH_AUTH_ALGO_MAX,
                    .ci = EMBED_FALSE))
     {
@@ -4365,9 +4366,10 @@ embed_bool ssh_pubkey_algo_supported(const char *pk_algo, const uint8_t *blob, u
         return EMBED_FALSE; // an algorithm this end does not verify
     }
 
-    const uint32_t tlen = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = blob_type, .cap = SSH_AUTH_ALGO_MAX);
+    const embed_u32 tlen =
+        (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = blob_type, .cap = SSH_AUTH_ALGO_MAX);
     return blob_len >= 4u + tlen &&
-           (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = blob, .width = MMGR_ENDIAN_32) == tlen &&
+           (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = blob, .width = MMGR_ENDIAN_32) == tlen &&
            EMBED_CALL(memor.cmp, MemoriaCfg, .src = blob + 4, .other = blob_type, .bytes = tlen) == 0;
 }
 
@@ -4386,7 +4388,7 @@ typedef struct
 static mmgr_span pubkey_part_alloc(embed_word bytes)
 {
     return EMBED_CALL(spat.from, SpatiumCfg,
-                      .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(bytes, protocore_plain_owner()),
+                      .buf = (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(bytes, protocore_plain_owner()),
                       .cap = bytes);
 }
 
@@ -4400,7 +4402,7 @@ static void pubkey_parts_release(const SshPubkeyParts *parts)
 
 // Takes the buffers, and parses @p blob into them. On EMBED_FALSE the function gives the buffers back. On EMBED_TRUE
 // the caller gives them back with pubkey_parts_release.
-static embed_bool pubkey_parts_parse(const uint8_t *blob, uint32_t blob_len, SshPubkeyParts *parts)
+static embed_bool pubkey_parts_parse(const embed_u8 *blob, embed_u32 blob_len, SshPubkeyParts *parts)
 {
     parts->is_ed = blob_len >= 4 + 11 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = blob,
                                                     .other = "\x00\x00\x00\x0b"
@@ -4439,7 +4441,7 @@ static embed_bool pubkey_parts_parse(const uint8_t *blob, uint32_t blob_len, Ssh
     return parsed;
 }
 
-embed_bool ssh_pubkey_blob_valid(const uint8_t *blob, uint32_t blob_len)
+embed_bool ssh_pubkey_blob_valid(const embed_u8 *blob, embed_u32 blob_len)
 {
     SshPubkeyParts parts;
     if (!pubkey_parts_parse(blob, blob_len, &parts))
@@ -4452,8 +4454,8 @@ embed_bool ssh_pubkey_blob_valid(const uint8_t *blob, uint32_t blob_len)
 
 // Verify @p sig over @p signed_data against the public key in @p blob. The key type comes from the blob; @p pk_algo
 // only steers the RSA signature hash (RFC 8332).
-embed_bool ssh_pubkey_verify(uint8_t i, const char *pk_algo, const uint8_t *blob, uint32_t blob_len, const uint8_t *sig,
-                             uint32_t sig_len, const uint8_t *signed_data, embed_word signed_len)
+embed_bool ssh_pubkey_verify(embed_u8 i, const char *pk_algo, const embed_u8 *blob, embed_u32 blob_len,
+                             const embed_u8 *sig, embed_u32 sig_len, const embed_u8 *signed_data, embed_word signed_len)
 {
     SshPubkeyParts parts;
     if (i >= MAX_SSH_CONNS || !pubkey_parts_parse(blob, blob_len, &parts))
@@ -4478,7 +4480,7 @@ embed_bool ssh_pubkey_verify(uint8_t i, const char *pk_algo, const uint8_t *blob
     else if (parts.is_ecdsa)
     {
         mmgr_span ec_sig = EMBED_CALL(spat.from, SpatiumCfg,
-                                      .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(
+                                      .buf = (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(
                                           IDEMIP_ECDSA_P256_SIG_LEN, protocore_plain_owner()),
                                       .cap = IDEMIP_ECDSA_P256_SIG_LEN);
         sig_ok = EMBED_CALL(spat.ok, SpatiumCfg, .span = ec_sig) && parse_ecdsa_sig(sig, sig_len, ec_sig.buf) &&
@@ -4501,7 +4503,7 @@ embed_bool ssh_pubkey_verify(uint8_t i, const char *pk_algo, const uint8_t *blob
 // The volume budget (packet count) or the time budget since the last KEX can run out while no re-key is in progress.
 // Then send a new KEXINIT. Thus a session with a long life or high throughput re-keys in place, and does not drop at
 // the sequence-number wrap. The KEXINIT dispatch carries it on.
-void ssh_transport_key_re_exchange(uint8_t i)
+void ssh_transport_key_re_exchange(embed_u8 i)
 {
     if (i >= MAX_SSH_CONNS)
     {
@@ -4514,7 +4516,7 @@ void ssh_transport_key_re_exchange(uint8_t i)
     {
         return;
     }
-    uint32_t elapsed = Clock.ms - s->last_kex_ms;
+    embed_u32 elapsed = Clock.ms - s->last_kex_ms;
     SshTransportV.rekey.seq_send = ssh_pkt[i].seq_no_send - s->last_kex_seq_send;
     SshTransportV.rekey.seq_recv = ssh_pkt[i].seq_no_recv - s->last_kex_seq_recv;
     SshTransportV.rekey.elapsed_ms = elapsed;
@@ -4539,7 +4541,8 @@ void ssh_transport_key_re_exchange(uint8_t i)
         return; // the packet that passes in parts has the bytes that an exchange works out of
     }
 #endif
-    uint8_t *buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(SSH_PKT_BUF_SIZE, protocore_secure_owner());
+    embed_u8 *buf =
+        (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(SSH_PKT_BUF_SIZE, protocore_secure_owner());
     embed_word n = 0;
     SshTransportV.slot = i;
     SshTransportV.out_args.out = buf;
@@ -4566,7 +4569,7 @@ void ssh_transport_key_re_exchange(uint8_t i)
 // Take the peer identification string off @p buf. Returns 1 when the string is whole and the phase moves forward.
 // Returns 0 while the step needs more bytes, and -1 on a string that the section does not admit. The step leaves @p off
 // at the first byte of the binary packet protocol after it.
-int ssh_transport_version_exchange_recv(uint8_t i, const uint8_t *buf, embed_word n, embed_word *off)
+int ssh_transport_version_exchange_recv(embed_u8 i, const embed_u8 *buf, embed_word n, embed_word *off)
 {
     if (i >= MAX_SSH_CONNS)
     {

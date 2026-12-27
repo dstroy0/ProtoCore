@@ -57,8 +57,8 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     const protocore_ip *dst;
-    uint16_t dst_port;
-    const uint8_t *data;
+    embed_u16 dst_port;
+    const embed_u8 *data;
     embed_word len;
     embed_bool ok;
 } UdpClientVars;
@@ -69,12 +69,12 @@ extern UdpClientVars UdpClientV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const sendto)(const uint8_t *work);
+    void (*const sendto)(const embed_u8 *work);
 } UdpClientNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in UdpClientV, or a region of the borrow at a fixed offset.
-void protocore_udp_client_sendto(const uint8_t *work);
+void protocore_udp_client_sendto(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `UdpClient.sendto(work)` resolves to a named
@@ -93,7 +93,7 @@ static const UdpClientNs UdpClient __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_udp_client_span(void);
+embed_u8 *protocore_udp_client_span(void);
 
 EMBED_END_DECLS
 

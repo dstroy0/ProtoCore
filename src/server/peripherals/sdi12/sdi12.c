@@ -24,11 +24,11 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_sdi12_build(const uint8_t *work);
-void protocore_sdi12_crc16(const uint8_t *work);
-void protocore_sdi12_crc_encode(const uint8_t *work);
+void protocore_sdi12_build(const embed_u8 *work);
+void protocore_sdi12_crc16(const embed_u8 *work);
+void protocore_sdi12_crc_encode(const embed_u8 *work);
 
-void protocore_sdi12_build(const uint8_t *work)
+void protocore_sdi12_build(const embed_u8 *work)
 {
     (void)work;
     char *buf = Sdi12V.build_args.buf;
@@ -55,7 +55,7 @@ void protocore_sdi12_build(const uint8_t *work)
     Sdi12V.n = n;
 }
 
-void protocore_sdi12_build_ack(const uint8_t *work)
+void protocore_sdi12_build_ack(const embed_u8 *work)
 {
     (void)work;
     char *buf = Sdi12V.build_ack_args.buf;
@@ -69,7 +69,7 @@ void protocore_sdi12_build_ack(const uint8_t *work)
     protocore_sdi12_build(work);
 }
 
-void protocore_sdi12_build_identify(const uint8_t *work)
+void protocore_sdi12_build_identify(const embed_u8 *work)
 {
     (void)work;
     char *buf = Sdi12V.build_identify_args.buf;
@@ -83,7 +83,7 @@ void protocore_sdi12_build_identify(const uint8_t *work)
     protocore_sdi12_build(work);
 }
 
-void protocore_sdi12_build_measure(const uint8_t *work)
+void protocore_sdi12_build_measure(const embed_u8 *work)
 {
     (void)work;
     char *buf = Sdi12V.build_measure_args.buf;
@@ -98,7 +98,7 @@ void protocore_sdi12_build_measure(const uint8_t *work)
     protocore_sdi12_build(work);
 }
 
-void protocore_sdi12_build_concurrent(const uint8_t *work)
+void protocore_sdi12_build_concurrent(const embed_u8 *work)
 {
     (void)work;
     char *buf = Sdi12V.build_concurrent_args.buf;
@@ -113,13 +113,13 @@ void protocore_sdi12_build_concurrent(const uint8_t *work)
     protocore_sdi12_build(work);
 }
 
-void protocore_sdi12_build_measure_additional(const uint8_t *work)
+void protocore_sdi12_build_measure_additional(const embed_u8 *work)
 {
     (void)work;
     char *buf = Sdi12V.build_measure_additional_args.buf;
     embed_word cap = Sdi12V.build_measure_additional_args.cap;
     char addr = Sdi12V.build_measure_additional_args.addr;
-    uint8_t m_index = Sdi12V.build_measure_additional_args.m_index;
+    embed_u8 m_index = Sdi12V.build_measure_additional_args.m_index;
     embed_bool with_crc = Sdi12V.build_measure_additional_args.with_crc;
 
     if (m_index < 1 || m_index > 9)
@@ -141,16 +141,16 @@ void protocore_sdi12_build_measure_additional(const uint8_t *work)
     Sdi12V.build_args.addr = addr;
     Sdi12V.build_args.body = body;
     protocore_sdi12_build(work);
-    Sdi12V.build_args.body = NULL;
+    Sdi12V.build_args.body = EMBED_NULL;
 }
 
-void protocore_sdi12_build_concurrent_additional(const uint8_t *work)
+void protocore_sdi12_build_concurrent_additional(const embed_u8 *work)
 {
     (void)work;
     char *buf = Sdi12V.build_concurrent_additional_args.buf;
     embed_word cap = Sdi12V.build_concurrent_additional_args.cap;
     char addr = Sdi12V.build_concurrent_additional_args.addr;
-    uint8_t c_index = Sdi12V.build_concurrent_additional_args.c_index;
+    embed_u8 c_index = Sdi12V.build_concurrent_additional_args.c_index;
     embed_bool with_crc = Sdi12V.build_concurrent_additional_args.with_crc;
 
     if (c_index < 1 || c_index > 9)
@@ -172,16 +172,16 @@ void protocore_sdi12_build_concurrent_additional(const uint8_t *work)
     Sdi12V.build_args.addr = addr;
     Sdi12V.build_args.body = body;
     protocore_sdi12_build(work);
-    Sdi12V.build_args.body = NULL;
+    Sdi12V.build_args.body = EMBED_NULL;
 }
 
-void protocore_sdi12_build_continuous(const uint8_t *work)
+void protocore_sdi12_build_continuous(const embed_u8 *work)
 {
     (void)work;
     char *buf = Sdi12V.build_continuous_args.buf;
     embed_word cap = Sdi12V.build_continuous_args.cap;
     char addr = Sdi12V.build_continuous_args.addr;
-    uint8_t r_index = Sdi12V.build_continuous_args.r_index;
+    embed_u8 r_index = Sdi12V.build_continuous_args.r_index;
     embed_bool with_crc = Sdi12V.build_continuous_args.with_crc;
 
     if (r_index > 9)
@@ -203,10 +203,10 @@ void protocore_sdi12_build_continuous(const uint8_t *work)
     Sdi12V.build_args.addr = addr;
     Sdi12V.build_args.body = body;
     protocore_sdi12_build(work);
-    Sdi12V.build_args.body = NULL;
+    Sdi12V.build_args.body = EMBED_NULL;
 }
 
-void protocore_sdi12_build_verify(const uint8_t *work)
+void protocore_sdi12_build_verify(const embed_u8 *work)
 {
     (void)work;
     char *buf = Sdi12V.build_verify_args.buf;
@@ -220,13 +220,13 @@ void protocore_sdi12_build_verify(const uint8_t *work)
     protocore_sdi12_build(work);
 }
 
-void protocore_sdi12_build_data(const uint8_t *work)
+void protocore_sdi12_build_data(const embed_u8 *work)
 {
     (void)work;
     char *buf = Sdi12V.build_data_args.buf;
     embed_word cap = Sdi12V.build_data_args.cap;
     char addr = Sdi12V.build_data_args.addr;
-    uint8_t d_index = Sdi12V.build_data_args.d_index;
+    embed_u8 d_index = Sdi12V.build_data_args.d_index;
 
     if (d_index > 9)
     {
@@ -239,10 +239,10 @@ void protocore_sdi12_build_data(const uint8_t *work)
     Sdi12V.build_args.addr = addr;
     Sdi12V.build_args.body = body;
     protocore_sdi12_build(work);
-    Sdi12V.build_args.body = NULL;
+    Sdi12V.build_args.body = EMBED_NULL;
 }
 
-void protocore_sdi12_build_change_address(const uint8_t *work)
+void protocore_sdi12_build_change_address(const embed_u8 *work)
 {
     (void)work;
     char *buf = Sdi12V.build_change_address_args.buf;
@@ -256,10 +256,10 @@ void protocore_sdi12_build_change_address(const uint8_t *work)
     Sdi12V.build_args.addr = addr;
     Sdi12V.build_args.body = body;
     protocore_sdi12_build(work);
-    Sdi12V.build_args.body = NULL;
+    Sdi12V.build_args.body = EMBED_NULL;
 }
 
-void protocore_sdi12_build_query_address(const uint8_t *work)
+void protocore_sdi12_build_query_address(const embed_u8 *work)
 {
     (void)work;
     char *buf = Sdi12V.build_query_address_args.buf;
@@ -272,14 +272,14 @@ void protocore_sdi12_build_query_address(const uint8_t *work)
     protocore_sdi12_build(work);
 }
 
-void protocore_sdi12_parse_measure(const uint8_t *work)
+void protocore_sdi12_parse_measure(const embed_u8 *work)
 {
     (void)work;
     const char *resp = Sdi12V.parse_measure_args.resp;
     embed_word len = Sdi12V.parse_measure_args.len;
     char *addr = Sdi12V.parse_measure_args.addr;
-    uint16_t *ready_sec = Sdi12V.parse_measure_args.ready_sec;
-    uint8_t *num_values = Sdi12V.parse_measure_args.num_values;
+    embed_u16 *ready_sec = Sdi12V.parse_measure_args.ready_sec;
+    embed_u8 *num_values = Sdi12V.parse_measure_args.num_values;
 
     if (!resp || len < 5) // a<ttt><n> is at least 5 octets
     {
@@ -305,22 +305,22 @@ void protocore_sdi12_parse_measure(const uint8_t *work)
     }
     if (ready_sec)
     {
-        *ready_sec = (uint16_t)((resp[1] - '0') * 100 + (resp[2] - '0') * 10 + (resp[3] - '0'));
+        *ready_sec = (embed_u16)((resp[1] - '0') * 100 + (resp[2] - '0') * 10 + (resp[3] - '0'));
     }
     // The value count is the remaining digits (1 digit for aM!, 2 for aC!).
-    uint16_t count = 0;
+    embed_u16 count = 0;
     for (embed_word i = 4; i < len && EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = resp, .at = i); i++)
     {
-        count = (uint16_t)(count * 10 + (resp[i] - '0'));
+        count = (embed_u16)(count * 10 + (resp[i] - '0'));
     }
     if (num_values)
     {
-        *num_values = (uint8_t)count;
+        *num_values = (embed_u8)count;
     }
     Sdi12V.ok = EMBED_TRUE;
 }
 
-void protocore_sdi12_parse_values(const uint8_t *work)
+void protocore_sdi12_parse_values(const embed_u8 *work)
 {
     (void)work;
     const char *resp = Sdi12V.parse_values_args.resp;
@@ -367,7 +367,7 @@ void protocore_sdi12_parse_values(const uint8_t *work)
     Sdi12V.ok = EMBED_TRUE;
 }
 
-void protocore_sdi12_parse_identify(const uint8_t *work)
+void protocore_sdi12_parse_identify(const embed_u8 *work)
 {
     (void)work;
     const char *resp = Sdi12V.parse_identify_args.resp;
@@ -391,10 +391,10 @@ void protocore_sdi12_parse_identify(const uint8_t *work)
     Sdi12V.ok = EMBED_TRUE;
 }
 
-void protocore_sdi12_crc16(const uint8_t *work)
+void protocore_sdi12_crc16(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *data = Sdi12V.crc16_args.data;
+    const embed_u8 *data = Sdi12V.crc16_args.data;
     embed_word len = Sdi12V.crc16_args.len;
 
     // SDI-12 v1.3 uses the reflected CRC-16 (SDI12_CRC_POLY = 0xA001 = reflect(0x8005), init 0, no final XOR)
@@ -403,13 +403,13 @@ void protocore_sdi12_crc16(const uint8_t *work)
     CrcV.args.data = data;
     CrcV.args.len = len;
     Crc.compute(work);
-    Sdi12V.crc = (uint16_t)CrcV.value;
+    Sdi12V.crc = (embed_u16)CrcV.value;
 }
 
-void protocore_sdi12_crc_encode(const uint8_t *work)
+void protocore_sdi12_crc_encode(const embed_u8 *work)
 {
     (void)work;
-    uint16_t crc = Sdi12V.crc_encode_args.crc;
+    embed_u16 crc = Sdi12V.crc_encode_args.crc;
     char *out = Sdi12V.crc_encode_args.out;
 
     out[0] = (char)(0x40u | (crc >> 12)); // top bits
@@ -417,7 +417,7 @@ void protocore_sdi12_crc_encode(const uint8_t *work)
     out[2] = (char)(0x40u | (crc & 0x3Fu));
 }
 
-void protocore_sdi12_check_crc(const uint8_t *work)
+void protocore_sdi12_check_crc(const embed_u8 *work)
 {
     (void)work;
     const char *resp = Sdi12V.check_crc_args.resp;
@@ -442,10 +442,10 @@ void protocore_sdi12_check_crc(const uint8_t *work)
     char enc[SDI12_CRC_CHARS];
     // The checksum is captured before the encode runs: both report through the one namespace. Thus
     // nesting them would have the encode read its own outcome.
-    Sdi12V.crc16_args.data = (const uint8_t *)resp;
+    Sdi12V.crc16_args.data = (const embed_u8 *)resp;
     Sdi12V.crc16_args.len = data_len;
     protocore_sdi12_crc16(work);
-    const uint16_t crc = Sdi12V.crc;
+    const embed_u16 crc = Sdi12V.crc;
     Sdi12V.crc_encode_args.crc = crc;
     Sdi12V.crc_encode_args.out = enc;
     protocore_sdi12_crc_encode(work);

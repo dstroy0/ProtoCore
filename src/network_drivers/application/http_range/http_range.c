@@ -20,7 +20,7 @@
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-int protocore_http_range_http_parse_byte_range(uint8_t *work, const char *hdr, embed_word size, embed_word *out_start,
+int protocore_http_range_http_parse_byte_range(embed_u8 *work, const char *hdr, embed_word size, embed_word *out_start,
                                                embed_word *out_end)
 {
     int n = 0;

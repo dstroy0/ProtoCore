@@ -18,7 +18,7 @@
 
 #include "host_bench.h"
 
-static uint8_t s7comm_work[16]; // the borrow an entry takes; S7comm never reads it
+static embed_u8 s7comm_work[16]; // the borrow an entry takes; S7comm never reads it
 
 int main(void)
 {
@@ -28,7 +28,7 @@ int main(void)
         {S7_AREA_DB, 2, 4, S7_TS_WORD, 8},
         {S7_AREA_FLAGS, 0, 0, S7_TS_BIT, 1},
     };
-    uint8_t req[256];
+    embed_u8 req[256];
     S7commV.build_read_request_args.buf = req;
     S7commV.build_read_request_args.cap = sizeof(req);
     S7commV.build_read_request_args.pdu_ref = 0x0002;
@@ -41,7 +41,7 @@ int main(void)
 
     // S7comm.build_setup: the Setup-Communication job (negotiate AMQ + PDU size) - once per connection.
     {
-        uint8_t buf[64];
+        embed_u8 buf[64];
         volatile embed_word sink = 0;
         double ns = 0.0;
         S7commV.build_setup_args.buf = buf;
@@ -58,7 +58,7 @@ int main(void)
 
     // S7comm.build_read_request: frame an N-item Read Var job (S7-ANY pointers) - the PLC-poll transmit op.
     {
-        uint8_t buf[256];
+        embed_u8 buf[256];
         volatile embed_word sink = 0;
         double ns = 0.0;
         S7commV.build_read_request_args.buf = buf;

@@ -76,29 +76,29 @@ void setup()
     AuditLogV.append_args.msg = "boot";
     AuditLog.append(protocore_audit_log_span());
 
-    on_http("/login", HTTP_GET, [](uint8_t id, HttpReq *req) {
+    on_http("/login", HTTP_GET, [](embed_u8 id, HttpReq *req) {
         const char *user = HttpParser.get_query(protocore_http_parser_span(), req, "user");
         const char *pass = HttpParser.get_query(protocore_http_parser_span(), req, "pass");
         char msg[PROTOCORE_AUDIT_MSG_LEN];
         bool ok = pass && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (pass), .cap = MMGR_CARCER_MAX, .other = ("secret"), .ci = EMBED_FALSE)) == 0;
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("login ") - 1u), "login "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(user ? user : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("login ") - 1u), "login "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(user ? user : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         AuditLogV.append_args.category = ok ? PROTOCORE_AUDIT_AUTH : PROTOCORE_AUDIT_AUTH_FAIL;
         AuditLogV.append_args.msg = msg;
         AuditLog.append(protocore_audit_log_span());
         send_text(id, ok ? 200 : 401, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
     });
 
-    on_http("/config", HTTP_GET, [](uint8_t id, HttpReq *req) {
+    on_http("/config", HTTP_GET, [](embed_u8 id, HttpReq *req) {
         const char *port = HttpParser.get_query(protocore_http_parser_span(), req, "http_port");
         char msg[PROTOCORE_AUDIT_MSG_LEN];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("set http_port=") - 1u), "set http_port="}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(port ? port : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("set http_port=") - 1u), "set http_port="}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(port ? port : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         AuditLogV.append_args.category = PROTOCORE_AUDIT_CONFIG;
         AuditLogV.append_args.msg = msg;
         AuditLog.append(protocore_audit_log_span());
         send_text(id, 200, "application/json", "{\"ok\":true}");
     });
 
-    on_http("/audit", HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/audit", HTTP_GET, [](embed_u8 id, HttpReq *) {
         char doc[2048];
         AuditLogV.dump_json_args.out = doc;
         AuditLogV.dump_json_args.cap = sizeof(doc);
@@ -113,7 +113,7 @@ void setup()
         }
     });
 
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

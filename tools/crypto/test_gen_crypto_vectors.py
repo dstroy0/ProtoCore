@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Tests for gen_crypto_vectors, the generator of the known-answer tables of the C crypto tests.
@@ -99,9 +99,9 @@ class TheInflateVectors(unittest.TestCase):
             self.assertEqual(plain, stream.decompress(packed))
 
     def test_an_empty_array_holds_one_zero(self):
-        self.assertEqual("static const uint8_t v[1] = {0x00};\n", gen_ssh_inflate_vectors.c_array("v", b""))
+        self.assertEqual("static const embed_u8 v[1] = {0x00};\n", gen_ssh_inflate_vectors.c_array("v", b""))
         self.assertEqual(
-            "static const uint8_t v[2] = {\n    0x01, 0x02,\n};\n", gen_ssh_inflate_vectors.c_array("v", b"\x01\x02")
+            "static const embed_u8 v[2] = {\n    0x01, 0x02,\n};\n", gen_ssh_inflate_vectors.c_array("v", b"\x01\x02")
         )
 
     def test_a_python_that_links_zlib_ng_is_refused(self):

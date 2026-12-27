@@ -41,7 +41,7 @@ typedef struct
     // name where storage starts.
     int root;
     char leaf[PROTOCORE_FILESYSTEM_PATH_MAX]; ///< one control line's filename, live only until the open
-    uint8_t chunk[PROTOCORE_SSH_SCP_CHUNK];   ///< one send of a download: its control line, or a run of its file
+    embed_u8 chunk[PROTOCORE_SSH_SCP_CHUNK];  ///< one send of a download: its control line, or a run of its file
 } SshScpCtx;
 
 EMBED_STATIC_ASSERT(
@@ -69,7 +69,7 @@ EMBED_STATIC_ASSERT(SSH_SCP_OFF_CTX % _Alignof(SshScpCtx) == 0,
 // The region, at its offset in the caller's borrow.
 #define SSH_SCP_CTX(w)                                                                                                 \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const SshScpCtx *)(const void *)((w) + SSH_SCP_OFF_CTX),                                     \
+        const embed_u8 *: (const SshScpCtx *)(const void *)((w) + SSH_SCP_OFF_CTX),                                    \
         default: (SshScpCtx *)(void *)((w) + SSH_SCP_OFF_CTX))
 
 // An error ack has a status byte, a message and a terminator, and the three do not change. Thus each error ack is one
@@ -99,11 +99,11 @@ static const char SCP_ERR_BUSY[] = "\x02"
 #define SCP_RECORD_TIMES 'T'
 
 // Sends one record to the client on @p channel. False when the connection refuses it, thus when the peer left.
-static embed_bool channel_put(uint8_t slot, uint32_t channel, const void *record, embed_word len)
+static embed_bool channel_put(embed_u8 slot, embed_u32 channel, const void *record, embed_word len)
 {
     SshConnectionV.chan.slot = slot;
     SshConnectionV.chan.channel = channel;
-    SshConnectionV.chan.data = (const uint8_t *)record;
+    SshConnectionV.chan.data = (const embed_u8 *)record;
     SshConnectionV.chan.len = len;
     SshConnection.channel_send_data(protocore_ssh_connection_span());
     return (embed_bool)(SshConnectionV.i32 >= 0);
@@ -111,7 +111,7 @@ static embed_bool channel_put(uint8_t slot, uint32_t channel, const void *record
 
 // The program of @p channel ends: the exit status @p status (RFC 4254 sec 6.10), then EOF and CLOSE (sec 5.3). The
 // scp client reads the status, and a channel that closes with none is a lost connection to it.
-static void channel_end(uint8_t slot, uint32_t channel, uint32_t status)
+static void channel_end(embed_u8 slot, embed_u32 channel, embed_u32 status)
 {
     SshConnectionV.chan.slot = slot;
     SshConnectionV.chan.channel = channel;
@@ -125,8 +125,8 @@ static void channel_end(uint8_t slot, uint32_t channel, uint32_t status)
     SshConnection.channel_send_close(protocore_ssh_connection_span());
 }
 
-// The open channel @p channel of connection @p slot, or NULL.
-static SshChannel *channel_of(uint8_t slot, uint32_t channel)
+// The open channel @p channel of connection @p slot, or EMBED_NULL.
+static SshChannel *channel_of(embed_u8 slot, embed_u32 channel)
 {
     SshConnectionV.chan.slot = slot;
     SshConnectionV.chan.id = channel;
@@ -153,7 +153,7 @@ static void scp_stop(ScpConn *c)
 }
 
 // The transfer ends with the exit status @p status.
-static void scp_finish(ScpConn *c, uint32_t status)
+static void scp_finish(ScpConn *c, embed_u32 status)
 {
     scp_stop(c);
     channel_end(c->slot, c->channel, status);
@@ -178,7 +178,7 @@ static void scp_put(ScpConn *c, const void *record, embed_word len)
 
 static void ack(ScpConn *c)
 {
-    static const uint8_t ACK_OK = PROTOCORE_SCP_ACK_OK;
+    static const embed_u8 ACK_OK = PROTOCORE_SCP_ACK_OK;
     scp_put(c, &ACK_OK, sizeof(ACK_OK));
 }
 
@@ -238,7 +238,7 @@ static void source_open(ScpConn *c)
 
 // The octets that the window of the peer takes now, of the @p want that the transfer has to send. Zero while the window
 // has no room, until the peer opens it with WINDOW_ADJUST.
-static uint32_t source_budget(SshChannel *channel, uint32_t want)
+static embed_u32 source_budget(SshChannel *channel, embed_u32 want)
 {
     SshConnectionV.flow.f = &channel->flow;
     SshConnectionV.flow.want = want;
@@ -250,14 +250,14 @@ static uint32_t source_budget(SshChannel *channel, uint32_t want)
 // calls this again until the file is out.
 static void source_pump(ScpConn *c, SshChannel *channel)
 {
-    uint8_t *const chunk = SSH_SCP_CTX(protocore_ssh_scp_span())->chunk;
+    embed_u8 *const chunk = SSH_SCP_CTX(protocore_ssh_scp_span())->chunk;
     while (c->st == SRC_SEND) // a refused send stops the transfer, and its state then ends
     {
         const embed_bool file_out = (embed_bool)(c->remaining == 0u);
         // Explicit cast narrows the count, which the bound of PROTOCORE_SSH_SCP_CHUNK holds within 32 bits
-        const uint32_t part =
-            c->remaining < PROTOCORE_SSH_SCP_CHUNK ? (uint32_t)c->remaining : (uint32_t)PROTOCORE_SSH_SCP_CHUNK;
-        const uint32_t budget = source_budget(channel, file_out ? 1u : part);
+        const embed_u32 part =
+            c->remaining < PROTOCORE_SSH_SCP_CHUNK ? (embed_u32)c->remaining : (embed_u32)PROTOCORE_SSH_SCP_CHUNK;
+        const embed_u32 budget = source_budget(channel, file_out ? 1u : part);
         if (budget == 0u)
         {
             return;
@@ -266,7 +266,7 @@ static void source_pump(ScpConn *c, SshChannel *channel)
         // the next poll tries again. The code reads the file only for a send that has its region.
         SshNetworkV.ssh_slot = c->slot;
         SshNetwork.payload_region(protocore_ssh_network_span());
-        if (SshNetworkV.region == NULL)
+        if (SshNetworkV.region == EMBED_NULL)
         {
             return;
         }
@@ -287,7 +287,7 @@ static void source_pump(ScpConn *c, SshChannel *channel)
             return;
         }
         // Explicit casts widen the count of the read, which the test above holds above 0
-        c->remaining -= (uint64_t)got;
+        c->remaining -= (embed_u64)got;
         scp_put(c, chunk, (embed_word)got);
     }
 }
@@ -295,11 +295,11 @@ static void source_pump(ScpConn *c, SshChannel *channel)
 // The control line of the file. PROTOCORE_SSH_SCP_CHUNK holds the longest one, and the assert above proves it.
 static void source_cline(ScpConn *c)
 {
-    uint8_t *const work = protocore_ssh_scp_span();
+    embed_u8 *const work = protocore_ssh_scp_span();
     char *const line = (char *)SSH_SCP_CTX(work)->chunk;
     const char *const slash =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = c->dest, .cap = sizeof(c->dest), .byte = (uint8_t)'/');
-    const char *const name = slash != NULL ? slash + 1 : c->dest;
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = c->dest, .cap = sizeof(c->dest), .byte = (embed_u8)'/');
+    const char *const name = slash != EMBED_NULL ? slash + 1 : c->dest;
     const embed_word len = Scp.build_cline(work, 0644u, c->remaining, name, line, sizeof(SSH_SCP_CTX(work)->chunk));
     c->st = SRC_CLINE;
     scp_put(c, line, len);
@@ -307,7 +307,7 @@ static void source_cline(ScpConn *c)
 
 // The bytes of the sink in a download. Each one is an ack. A 0 moves the exchange one step; any other byte opens an
 // error record of the sink, and the transfer ends. The poll of the connection sends the file.
-static void source_ack(ScpConn *c, const uint8_t *data, embed_word len)
+static void source_ack(ScpConn *c, const embed_u8 *data, embed_word len)
 {
     for (embed_word at = 0u; at < len && c->active; at++)
     {
@@ -378,10 +378,10 @@ static void sink_record(ScpConn *c)
         return;
     }
 
-    uint8_t *const work = protocore_ssh_scp_span();
+    embed_u8 *const work = protocore_ssh_scp_span();
     char *const leaf = SSH_SCP_CTX(work)->leaf;
-    uint32_t mode = 0u;
-    uint64_t size = 0u;
+    embed_u32 mode = 0u;
+    embed_u64 size = 0u;
     // A line that fills its buffer can have more octets than the buffer took. Its name would then be a cut one.
     if (line_len == sizeof(c->cl) - 1u ||
         !Scp.parse_cline(work, c->cl, line_len, &mode, &size, leaf, sizeof(SSH_SCP_CTX(work)->leaf)))
@@ -403,16 +403,16 @@ static void sink_record(ScpConn *c)
 }
 
 // Takes the octets of a control line up to its LF, while the line has room. Gives the count of octets that it used.
-static embed_word sink_line(ScpConn *c, const uint8_t *data, embed_word len)
+static embed_word sink_line(ScpConn *c, const embed_u8 *data, embed_word len)
 {
-    const uint8_t *const lf =
-        (const uint8_t *)EMBED_CALL(memor.chr, MemoriaCfg, .src = data, .bytes = len, .val = '\n');
-    const embed_word take = lf != NULL ? (embed_word)(lf - data) : len; // Explicit cast: lf is not before data
+    const embed_u8 *const lf =
+        (const embed_u8 *)EMBED_CALL(memor.chr, MemoriaCfg, .src = data, .bytes = len, .val = '\n');
+    const embed_word take = lf != EMBED_NULL ? (embed_word)(lf - data) : len; // Explicit cast: lf is not before data
     const embed_word room = sizeof(c->cl) - 1u - c->cl_len;
     const embed_word keep = take < room ? take : room;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = c->cl + c->cl_len, .src = data, .bytes = keep);
-    c->cl_len = (uint16_t)(c->cl_len + keep); // Explicit cast: the room above bounds the sum
-    if (lf == NULL)
+    c->cl_len = (embed_u16)(c->cl_len + keep); // Explicit cast: the room above bounds the sum
+    if (lf == EMBED_NULL)
     {
         return take; // the whole line has not arrived yet
     }
@@ -422,7 +422,7 @@ static embed_word sink_line(ScpConn *c, const uint8_t *data, embed_word len)
 
 // Writes the octets of a file. Gives the count of octets that it used. A write that fails does not stop the source,
 // which sends the whole file before it reads. Thus the end of the file tells of the error.
-static embed_word sink_file(ScpConn *c, const uint8_t *data, embed_word len)
+static embed_word sink_file(ScpConn *c, const embed_u8 *data, embed_word len)
 {
     const embed_word take =
         len < c->remaining ? len : (embed_word)c->remaining; // Explicit cast: len bounds the rest of the file here
@@ -444,7 +444,7 @@ static embed_word sink_file(ScpConn *c, const uint8_t *data, embed_word len)
 
 // The octet behind a file. A 0 tells that the file is whole. Any other octet opens the record of a read error of the
 // source, and stays for the control line. Gives the count of octets that it used.
-static embed_word sink_file_end(ScpConn *c, uint8_t end)
+static embed_word sink_file_end(ScpConn *c, embed_u8 end)
 {
     close_file(c);
     if (c->err)
@@ -467,7 +467,7 @@ static embed_bool is_download(const ScpConn *c)
 
 // Each poll of the connection. A download sends the part of its file that the window of the peer takes now. An upload
 // ends when the EOF of the client arrived, and it is good when no file is open and each file came whole.
-static void protocore_scp_on_poll(uint8_t slot)
+static void protocore_scp_on_poll(embed_u8 slot)
 {
     if (slot >= MAX_SSH_CONNS || !scp_conns[slot].active)
     {
@@ -475,7 +475,7 @@ static void protocore_scp_on_poll(uint8_t slot)
     }
     ScpConn *const c = &scp_conns[slot];
     SshChannel *const channel = channel_of(slot, c->channel);
-    if (channel == NULL)
+    if (channel == EMBED_NULL)
     {
         scp_stop(c); // the client closed the channel in the transfer
         return;
@@ -501,7 +501,7 @@ static void protocore_scp_on_poll(uint8_t slot)
 
 // The SSH connection of this index closes. Thus the transfer stops, and the file that it writes closes. The channel
 // closes with the connection, and this sends no close of its own.
-static void protocore_scp_on_close(uint8_t slot)
+static void protocore_scp_on_close(embed_u8 slot)
 {
     if (slot < MAX_SSH_CONNS)
     {
@@ -509,7 +509,7 @@ static void protocore_scp_on_close(uint8_t slot)
     }
 }
 
-static void protocore_scp_on_open(uint8_t slot, uint32_t channel, const char *cmd, embed_word cmd_len)
+static void protocore_scp_on_open(embed_u8 slot, embed_u32 channel, const char *cmd, embed_word cmd_len)
 {
     if (slot >= MAX_SSH_CONNS)
     {
@@ -517,7 +517,7 @@ static void protocore_scp_on_open(uint8_t slot, uint32_t channel, const char *cm
     }
     ScpConn *const c = &scp_conns[slot];
     // A connection has one entry. A second command on another channel does not take it from a transfer that runs.
-    if (c->active && c->channel != channel && channel_of(slot, c->channel) != NULL)
+    if (c->active && c->channel != channel && channel_of(slot, c->channel) != EMBED_NULL)
     {
         (void)channel_put(slot, channel, SCP_ERR_BUSY, sizeof(SCP_ERR_BUSY) - 1);
         channel_end(slot, channel, 1u);
@@ -549,7 +549,7 @@ static void protocore_scp_on_open(uint8_t slot, uint32_t channel, const char *cm
     }
 }
 
-static void protocore_scp_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len)
+static void protocore_scp_on_data(embed_u8 slot, embed_u32 channel, const embed_u8 *data, embed_word len)
 {
     if (slot >= MAX_SSH_CONNS)
     {
@@ -589,7 +589,7 @@ static void protocore_scp_on_data(uint8_t slot, uint32_t channel, const uint8_t 
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SSH_SCP_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SSH_SCP_BORROW persistent bytes
 } SshScpOwnCtx;
 static SshScpOwnCtx s_own;
 
@@ -598,19 +598,19 @@ PROTOCORE_POOL_STORAGE(ssh_scp_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_S
 LocusCarcerum(ssh_scp_span_site, MMGR_MINIMUM_SECURITY(ssh_scp_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_ssh_scp_span(void)
+embed_u8 *protocore_ssh_scp_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&ssh_scp_span_site.ssh_scp_span_cells, PROTOCORE_SSH_SCP_BORROW);
+            (embed_u8 *)protocore_plain_persist_from(&ssh_scp_span_site.ssh_scp_span_cells, PROTOCORE_SSH_SCP_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         SSH_SCP_CTX(s_own.span)->root = -1;
     }
     return s_own.span;
 }
 
-void protocore_ssh_scp_begin(uint8_t *work)
+void protocore_ssh_scp_begin(embed_u8 *work)
 {
     // Bind the root this server answers from. Naming a different one than SFTP is how the two end up
     // over different storage; naming the same one shares it and costs one entry.

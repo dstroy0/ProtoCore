@@ -30,7 +30,7 @@ EMBED_BEGIN_DECLS
 struct SyslogStorage
 {
     protocore_ip collector;                    ///< the collector address (RFC 5424 sec 3), parsed by an init
-    uint16_t port;                             ///< its UDP port (RFC 5426 sec 3.3)
+    embed_u16 port;                            ///< its UDP port (RFC 5426 sec 3.3)
     char hostname[PROTOCORE_SYSLOG_FIELD_MAX]; ///< HOSTNAME (RFC 5424 sec 6.2.4)
     char app_name[PROTOCORE_SYSLOG_FIELD_MAX]; ///< APP-NAME (RFC 5424 sec 6.2.5)
     SyslogFacility facility;                   ///< the Facility half of PRIVAL (RFC 5424 sec 6.2.1)
@@ -49,7 +49,7 @@ EMBED_STATIC_ASSERT(SYSLOG_OFF_CTX + sizeof(struct SyslogStorage) <= PROTOCORE_S
 // The region, at its offset in the caller's borrow.
 #define SYSLOG_CTX(w)                                                                                                  \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct SyslogStorage *)(const void *)((w) + SYSLOG_OFF_CTX),                           \
+        const embed_u8 *: (const struct SyslogStorage *)(const void *)((w) + SYSLOG_OFF_CTX),                          \
         default: (struct SyslogStorage *)(void *)((w) + SYSLOG_OFF_CTX))
 
 // Copy a NUL-terminated field into a fixed slot, truncating at cap-1, or empty the slot when the
@@ -83,7 +83,7 @@ static inline embed_bool line_append(char *out, embed_word cap, embed_word *pos,
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SYSLOG_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SYSLOG_BORROW persistent bytes
 } SyslogOwnCtx;
 static SyslogOwnCtx s_own;
 
@@ -92,18 +92,18 @@ PROTOCORE_POOL_STORAGE(syslog_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SY
 LocusCarcerum(syslog_span_site, MMGR_MINIMUM_SECURITY(syslog_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_syslog_span(void)
+embed_u8 *protocore_syslog_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&syslog_span_site.syslog_span_cells, PROTOCORE_SYSLOG_BORROW);
+            (embed_u8 *)protocore_plain_persist_from(&syslog_span_site.syslog_span_cells, PROTOCORE_SYSLOG_BORROW);
     }
     return s_own.span;
 }
 
 // Parse the collector address and store the HEADER fields every later line carries.
-void protocore_syslog_init(uint8_t *work)
+void protocore_syslog_init(embed_u8 *work)
 {
     IpV.args.text = SyslogV.collector.addr;
     IpV.args.out = &SYSLOG_CTX(work)->collector;
@@ -117,7 +117,7 @@ void protocore_syslog_init(uint8_t *work)
 }
 
 // Build one SYSLOG-MSG (RFC 5424 sec 6) into ns->line, and report its length in ns->n.
-void protocore_syslog_format(const uint8_t *work)
+void protocore_syslog_format(const embed_u8 *work)
 {
     (void)work;
     char *out = SyslogV.line.out;
@@ -171,7 +171,7 @@ void protocore_syslog_format(const uint8_t *work)
 }
 
 // Format one record with the stored HEADER fields and send it as one datagram (RFC 5426 sec 3.1).
-void protocore_syslog_log(uint8_t *work)
+void protocore_syslog_log(embed_u8 *work)
 {
     SyslogV.ok = EMBED_FALSE;
     SyslogV.n = 0;
@@ -193,7 +193,7 @@ void protocore_syslog_log(uint8_t *work)
     // it (RFC 5426 sec 4.1). Thus ok reports only that the stack took the octets.
     UdpClientV.dst = &SYSLOG_CTX(work)->collector;
     UdpClientV.dst_port = SYSLOG_CTX(work)->port;
-    UdpClientV.data = (const uint8_t *)SYSLOG_CTX(work)->buf;
+    UdpClientV.data = (const embed_u8 *)SYSLOG_CTX(work)->buf;
     UdpClientV.len = SyslogV.n;
     UdpClient.sendto(protocore_udp_client_span());
     SyslogV.ok = UdpClientV.ok;

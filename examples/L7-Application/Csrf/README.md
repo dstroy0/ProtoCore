@@ -16,12 +16,12 @@ enforces the token check on each method that is not safe, by itself:
 
 ```cpp
 // Safe method: never requires a token. The built-in GET /csrf hands one out.
-on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) {
+on_http("/", HTTP_GET, [](embed_u8 id, HttpReq *) {
     send_text(id, 200, "text/plain", "GET /csrf for a token, then POST /submit");
 });
 
 // State-changing route: rejected with 403 unless a valid X-CSRF-Token is present.
-on_http("/submit", HTTP_POST, [](uint8_t id, HttpReq *) {
+on_http("/submit", HTTP_POST, [](embed_u8 id, HttpReq *) {
     send_text(id, 200, "text/plain", "accepted");
 });
 ```
@@ -97,16 +97,16 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // Safe method: never requires a token. GET /csrf (built-in) hands one out.
-    on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/", HTTP_GET, [](embed_u8 id, HttpReq *) {
         send_text(id, 200, "text/plain", "GET /csrf for a token, then POST /submit");
     });
 
     // State-changing route: the library rejects it with 403 unless the request
     // carries a valid X-CSRF-Token (no per-route code needed - it is global).
     on_http("/submit", HTTP_POST,
-              [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "accepted"); });
+              [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "accepted"); });
 
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

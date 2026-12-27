@@ -23,7 +23,7 @@
 
 #include <unity.h>
 
-static uint8_t roaming_work[16]; // the borrow an entry takes; Roam never reads it
+static embed_u8 roaming_work[16]; // the borrow an entry takes; Roam never reads it
 
 void setUp(void)
 {
@@ -32,14 +32,14 @@ void tearDown(void)
 {
 }
 
-static const uint8_t SERVING[6] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55};
-static const uint8_t AP_A[6] = {0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xA1};
-static const uint8_t AP_B[6] = {0xBB, 0xBB, 0xBB, 0xBB, 0xBB, 0xB2};
+static const embed_u8 SERVING[6] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55};
+static const embed_u8 AP_A[6] = {0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xA1};
+static const embed_u8 AP_B[6] = {0xBB, 0xBB, 0xBB, 0xBB, 0xBB, 0xB2};
 
 // Neighbor Report element (IEEE 802.11 sec 9.4.2.36): Element ID | Length | BSSID(6) |
 // BSSID Information(4) | Operating Class(1) | Channel Number(1) | PHY Type(1). Body is 13 octets,
 // so Channel Number sits 11 into the body.
-static embed_word put_neighbor_report(uint8_t *p, const uint8_t *bssid, uint8_t channel)
+static embed_word put_neighbor_report(embed_u8 *p, const embed_u8 *bssid, embed_u8 channel)
 {
     p[0] = PROTOCORE_ROAM_NR_ELEM_ID;
     p[1] = 13;
@@ -56,7 +56,7 @@ static embed_word put_neighbor_report(uint8_t *p, const uint8_t *bssid, uint8_t 
 
 // BTM Request fixed fields: Category | Action | Dialog Token | Request Mode |
 // Disassociation Timer(2) | Validity Interval(1).
-static embed_word put_btm_head(uint8_t *p, uint8_t mode)
+static embed_word put_btm_head(embed_u8 *p, embed_u8 mode)
 {
     p[0] = PROTOCORE_ROAM_WNM_CATEGORY;
     p[1] = PROTOCORE_ROAM_BTM_REQ_ACTION;
@@ -68,7 +68,7 @@ static embed_word put_btm_head(uint8_t *p, uint8_t mode)
     return 7;
 }
 
-static void parse_nr(const uint8_t *elems, embed_word len, protocore_roam_neighbor *out, uint8_t max)
+static void parse_nr(const embed_u8 *elems, embed_word len, protocore_roam_neighbor *out, embed_u8 max)
 {
     RoamV.nr.elems = elems;
     RoamV.nr.len = len;
@@ -77,14 +77,14 @@ static void parse_nr(const uint8_t *elems, embed_word len, protocore_roam_neighb
     Roam.parse_neighbor_report(roaming_work);
 }
 
-static void parse_btm(const uint8_t *frame, embed_word len)
+static void parse_btm(const embed_u8 *frame, embed_word len)
 {
     RoamV.btm.frame = frame;
     RoamV.btm.len = len;
     Roam.parse_btm_request(roaming_work);
 }
 
-static void decide(const uint8_t *serving, int8_t rssi, const protocore_roam_neighbor *list, uint8_t n,
+static void decide(const embed_u8 *serving, embed_i8 rssi, const protocore_roam_neighbor *list, embed_u8 n,
                    const protocore_roam_btm *req, const protocore_roam_policy *pol)
 {
     RoamV.link.bssid = serving;
@@ -100,12 +100,12 @@ static void decide(const uint8_t *serving, int8_t rssi, const protocore_roam_nei
 // candidate comes back at the sentinel for the caller to fill.
 void test_a_neighbor_report_yields_bssid_and_channel(void)
 {
-    uint8_t elems[64];
+    embed_u8 elems[64];
     embed_word n = put_neighbor_report(elems, AP_A, 6);
     n += put_neighbor_report(elems + n, AP_B, 36);
 
     protocore_roam_neighbor out[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof out));
     parse_nr(elems, n, out, 4);
 
     TEST_ASSERT_EQUAL_UINT8(2, RoamV.n);
@@ -121,11 +121,11 @@ void test_a_neighbor_report_yields_bssid_and_channel(void)
 // own Length. Thus a candidate after one is still found at the right offset.
 void test_other_element_ids_are_stepped_over(void)
 {
-    uint8_t elems[64];
+    embed_u8 elems[64];
     embed_word n = 0;
     elems[n++] = 7; // Country, an element this decoder has no interest in
     elems[n++] = 6;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&elems[n]), .val = (uint8_t)(0x55), .bytes = (6));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&elems[n]), .val = (embed_u8)(0x55), .bytes = (6));
     n += 6;
     n += put_neighbor_report(elems + n, AP_A, 11);
     elems[n++] = 0; // SSID, zero length
@@ -133,7 +133,7 @@ void test_other_element_ids_are_stepped_over(void)
     n += put_neighbor_report(elems + n, AP_B, 149);
 
     protocore_roam_neighbor out[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof out));
     parse_nr(elems, n, out, 4);
 
     TEST_ASSERT_EQUAL_UINT8(2, RoamV.n);
@@ -147,12 +147,12 @@ void test_other_element_ids_are_stepped_over(void)
 // shorter than the 13 octets the element is defined to carry is not a candidate at all.
 void test_a_truncated_or_short_element_yields_no_candidate(void)
 {
-    uint8_t elems[64];
+    embed_u8 elems[64];
     protocore_roam_neighbor out[4];
 
     embed_word n = put_neighbor_report(elems, AP_A, 6);
     n += put_neighbor_report(elems + n, AP_B, 36);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof out));
     parse_nr(elems, n - 1, out, 4); // one octet short of the second element
     TEST_ASSERT_EQUAL_UINT8(1, RoamV.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(AP_A, out[0].bssid, 6);
@@ -162,31 +162,31 @@ void test_a_truncated_or_short_element_yields_no_candidate(void)
     elems[0] = PROTOCORE_ROAM_NR_ELEM_ID;
     elems[1] = 12;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&elems[2]), .src = (AP_A), .bytes = (6));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&elems[8]), .val = (uint8_t)(0), .bytes = (6));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&elems[8]), .val = (embed_u8)(0), .bytes = (6));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof out));
     parse_nr(elems, 14, out, 4);
     TEST_ASSERT_EQUAL_UINT8(0, RoamV.n);
 
     // An element header with nothing behind it, and an empty list.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof out));
     parse_nr(elems, 1, out, 4);
     TEST_ASSERT_EQUAL_UINT8(0, RoamV.n);
     parse_nr(elems, 0, out, 4);
     TEST_ASSERT_EQUAL_UINT8(0, RoamV.n);
-    parse_nr(NULL, 32, out, 4);
+    parse_nr(EMBED_NULL, 32, out, 4);
     TEST_ASSERT_EQUAL_UINT8(0, RoamV.n);
 }
 
 // The walk stops at the caller's bound. Thus a report longer than the array cannot write past it.
 void test_the_decode_stops_at_the_output_bound(void)
 {
-    uint8_t elems[64];
+    embed_u8 elems[64];
     embed_word n = put_neighbor_report(elems, AP_A, 1);
     n += put_neighbor_report(elems + n, AP_B, 6);
     n += put_neighbor_report(elems + n, SERVING, 11);
 
     protocore_roam_neighbor out[3];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof out));
     parse_nr(elems, n, out, 1);
     TEST_ASSERT_EQUAL_UINT8(1, RoamV.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(AP_A, out[0].bssid, 6);
@@ -200,7 +200,7 @@ void test_the_decode_stops_at_the_output_bound(void)
 // their own, with no candidate list behind them.
 void test_a_btm_request_decodes_its_request_mode(void)
 {
-    uint8_t frame[32];
+    embed_u8 frame[32];
     embed_word n = put_btm_head(frame, PROTOCORE_ROAM_BTM_DISASSOC);
     parse_btm(frame, n);
     TEST_ASSERT_TRUE(RoamV.ok);
@@ -220,7 +220,7 @@ void test_a_btm_request_decodes_its_request_mode(void)
 // and not left holding the previous frame's answer.
 void test_a_frame_that_is_not_a_btm_request_is_refused(void)
 {
-    uint8_t frame[32];
+    embed_u8 frame[32];
     embed_word n = put_btm_head(frame, PROTOCORE_ROAM_BTM_DISASSOC);
 
     parse_btm(frame, n);
@@ -240,7 +240,7 @@ void test_a_frame_that_is_not_a_btm_request_is_refused(void)
     (void)put_btm_head(frame, PROTOCORE_ROAM_BTM_DISASSOC);
     parse_btm(frame, 6); // one octet short of the fixed fields
     TEST_ASSERT_FALSE(RoamV.ok);
-    parse_btm(NULL, 7);
+    parse_btm(EMBED_NULL, 7);
     TEST_ASSERT_FALSE(RoamV.ok);
 }
 
@@ -252,8 +252,8 @@ void test_a_btm_request_carries_its_preferred_candidate_past_the_optional_fields
     static const char URL[] = "https://example.test/s";
     for (unsigned combo = 0; combo < 4; combo++)
     {
-        uint8_t frame[128];
-        uint8_t mode = PROTOCORE_ROAM_BTM_PREF_LIST;
+        embed_u8 frame[128];
+        embed_u8 mode = PROTOCORE_ROAM_BTM_PREF_LIST;
         if (combo & 1u)
         {
             mode |= PROTOCORE_ROAM_BTM_TERM_INCL;
@@ -268,12 +268,12 @@ void test_a_btm_request_carries_its_preferred_candidate_past_the_optional_fields
             // BSS Termination Duration subelement: Subelement ID 4 | Length 10 | TSF(8) | Duration(2).
             frame[n++] = 4;
             frame[n++] = 10;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = (&frame[n]), .val = (uint8_t)(0x77), .bytes = (10));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (&frame[n]), .val = (embed_u8)(0x77), .bytes = (10));
             n += 10;
         }
         if (combo & 2u)
         {
-            frame[n++] = (uint8_t)(sizeof URL - 1);
+            frame[n++] = (embed_u8)(sizeof URL - 1);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&frame[n]), .src = (URL), .bytes = (sizeof URL - 1));
             n += sizeof URL - 1;
         }
@@ -288,7 +288,7 @@ void test_a_btm_request_carries_its_preferred_candidate_past_the_optional_fields
     }
 
     // Without bit 0 the same octets are not a Preferred Candidate List.
-    uint8_t plain[128];
+    embed_u8 plain[128];
     embed_word m = put_btm_head(plain, 0x00u);
     m += put_neighbor_report(plain + m, AP_B, 44);
     parse_btm(plain, m);
@@ -301,7 +301,7 @@ void test_a_btm_request_carries_its_preferred_candidate_past_the_optional_fields
 void test_disassociation_imminent_overrides_the_signal(void)
 {
     protocore_roam_neighbor nb[2];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (uint8_t)(0), .bytes = (sizeof nb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (sizeof nb));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nb[0].bssid), .src = (AP_A), .bytes = (6));
     nb[0].channel = 6;
     nb[0].rssi_dbm = -80;
@@ -310,14 +310,14 @@ void test_disassociation_imminent_overrides_the_signal(void)
     nb[1].rssi_dbm = -60;
 
     protocore_roam_btm req;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (uint8_t)(0), .bytes = (sizeof req));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (embed_u8)(0), .bytes = (sizeof req));
     req.present = EMBED_TRUE;
     req.disassoc_imminent = EMBED_TRUE;
     req.has_preferred = EMBED_TRUE;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (req.preferred_bssid), .src = (AP_A), .bytes = (6));
 
     // The link is strong (-40) and the preferred candidate is the weaker of the two: it still wins.
-    decide(SERVING, -40, nb, 2, &req, NULL);
+    decide(SERVING, -40, nb, 2, &req, EMBED_NULL);
     TEST_ASSERT_TRUE(RoamV.decision.roam);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_ROAM_BTM_IMMINENT, RoamV.decision.reason);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(AP_A, RoamV.decision.target_bssid, 6);
@@ -325,14 +325,14 @@ void test_disassociation_imminent_overrides_the_signal(void)
 
     // No preferred candidate named: the strongest in the list.
     req.has_preferred = EMBED_FALSE;
-    decide(SERVING, -40, nb, 2, &req, NULL);
+    decide(SERVING, -40, nb, 2, &req, EMBED_NULL);
     TEST_ASSERT_TRUE(RoamV.decision.roam);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_ROAM_BTM_IMMINENT, RoamV.decision.reason);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(AP_B, RoamV.decision.target_bssid, 6);
     TEST_ASSERT_EQUAL_UINT8(44, RoamV.decision.target_channel);
 
     // An empty candidate list leaves nowhere to go. Thus it stays and not naming a target.
-    decide(SERVING, -40, nb, 0, &req, NULL);
+    decide(SERVING, -40, nb, 0, &req, EMBED_NULL);
     TEST_ASSERT_FALSE(RoamV.decision.roam);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_ROAM_NONE, RoamV.decision.reason);
 }
@@ -342,31 +342,31 @@ void test_disassociation_imminent_overrides_the_signal(void)
 void test_a_suggested_candidate_is_taken_only_when_it_is_no_weaker(void)
 {
     protocore_roam_neighbor nb[1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (uint8_t)(0), .bytes = (sizeof nb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (sizeof nb));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nb[0].bssid), .src = (AP_A), .bytes = (6));
     nb[0].channel = 6;
 
     protocore_roam_btm req;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (uint8_t)(0), .bytes = (sizeof req));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (embed_u8)(0), .bytes = (sizeof req));
     req.present = EMBED_TRUE;
     req.has_preferred = EMBED_TRUE;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (req.preferred_bssid), .src = (AP_A), .bytes = (6));
 
     nb[0].rssi_dbm = -50; // equal to the serving BSS: "not weaker" includes equal
-    decide(SERVING, -50, nb, 1, &req, NULL);
+    decide(SERVING, -50, nb, 1, &req, EMBED_NULL);
     TEST_ASSERT_TRUE(RoamV.decision.roam);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_ROAM_BTM_SUGGESTED, RoamV.decision.reason);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(AP_A, RoamV.decision.target_bssid, 6);
 
     nb[0].rssi_dbm = -51; // one dB weaker: the suggestion is declined
-    decide(SERVING, -50, nb, 1, &req, NULL);
+    decide(SERVING, -50, nb, 1, &req, EMBED_NULL);
     TEST_ASSERT_FALSE(RoamV.decision.roam);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_ROAM_NONE, RoamV.decision.reason);
 
     // A preferred BSSID that is not in the candidate list names nothing to move to.
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (req.preferred_bssid), .src = (AP_B), .bytes = (6));
     nb[0].rssi_dbm = -50;
-    decide(SERVING, -50, nb, 1, &req, NULL);
+    decide(SERVING, -50, nb, 1, &req, EMBED_NULL);
     TEST_ASSERT_FALSE(RoamV.decision.roam);
 }
 
@@ -376,18 +376,18 @@ void test_the_signal_transition_needs_the_threshold_and_the_margin(void)
 {
     static const protocore_roam_policy POLICY = {-70, 8};
     protocore_roam_neighbor nb[1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (uint8_t)(0), .bytes = (sizeof nb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (sizeof nb));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nb[0].bssid), .src = (AP_A), .bytes = (6));
     nb[0].channel = 36;
 
     // Serving one dB above the threshold: no transition however strong the candidate.
     nb[0].rssi_dbm = -30;
-    decide(SERVING, -69, nb, 1, NULL, &POLICY);
+    decide(SERVING, -69, nb, 1, EMBED_NULL, &POLICY);
     TEST_ASSERT_FALSE(RoamV.decision.roam);
 
     // At the threshold, with exactly the margin: -70 + 8 = -62.
     nb[0].rssi_dbm = -62;
-    decide(SERVING, -70, nb, 1, NULL, &POLICY);
+    decide(SERVING, -70, nb, 1, EMBED_NULL, &POLICY);
     TEST_ASSERT_TRUE(RoamV.decision.roam);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_ROAM_LOW_RSSI, RoamV.decision.reason);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(AP_A, RoamV.decision.target_bssid, 6);
@@ -395,7 +395,7 @@ void test_the_signal_transition_needs_the_threshold_and_the_margin(void)
 
     // One dB inside the margin: stay.
     nb[0].rssi_dbm = -63;
-    decide(SERVING, -70, nb, 1, NULL, &POLICY);
+    decide(SERVING, -70, nb, 1, EMBED_NULL, &POLICY);
     TEST_ASSERT_FALSE(RoamV.decision.roam);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_ROAM_NONE, RoamV.decision.reason);
 }
@@ -405,21 +405,21 @@ void test_the_signal_transition_needs_the_threshold_and_the_margin(void)
 void test_a_null_policy_takes_the_built_in_thresholds(void)
 {
     protocore_roam_neighbor nb[1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (uint8_t)(0), .bytes = (sizeof nb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (sizeof nb));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nb[0].bssid), .src = (AP_A), .bytes = (6));
     nb[0].channel = 1;
 
     nb[0].rssi_dbm = -67;
-    decide(SERVING, -75, nb, 1, NULL, NULL);
+    decide(SERVING, -75, nb, 1, EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_TRUE(RoamV.decision.roam);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_ROAM_LOW_RSSI, RoamV.decision.reason);
 
     nb[0].rssi_dbm = -68;
-    decide(SERVING, -75, nb, 1, NULL, NULL);
+    decide(SERVING, -75, nb, 1, EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_FALSE(RoamV.decision.roam);
 
     nb[0].rssi_dbm = -67;
-    decide(SERVING, -74, nb, 1, NULL, NULL); // one dB above the default threshold
+    decide(SERVING, -74, nb, 1, EMBED_NULL, EMBED_NULL); // one dB above the default threshold
     TEST_ASSERT_FALSE(RoamV.decision.roam);
 }
 
@@ -428,7 +428,7 @@ void test_a_null_policy_takes_the_built_in_thresholds(void)
 void test_the_serving_bss_is_never_the_target(void)
 {
     protocore_roam_neighbor nb[2];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (uint8_t)(0), .bytes = (sizeof nb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (sizeof nb));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nb[0].bssid), .src = (SERVING),
                .bytes = (6)); // the strongest entry is the one we are on
     nb[0].channel = 1;
@@ -437,12 +437,12 @@ void test_the_serving_bss_is_never_the_target(void)
     nb[1].channel = 6;
     nb[1].rssi_dbm = -60;
 
-    decide(SERVING, -80, nb, 2, NULL, NULL);
+    decide(SERVING, -80, nb, 2, EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_TRUE(RoamV.decision.roam);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(AP_A, RoamV.decision.target_bssid, 6);
 
     // With only ourselves in the list there is nothing to move to.
-    decide(SERVING, -80, nb, 1, NULL, NULL);
+    decide(SERVING, -80, nb, 1, EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_FALSE(RoamV.decision.roam);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_ROAM_NONE, RoamV.decision.reason);
 }
@@ -451,23 +451,23 @@ void test_the_serving_bss_is_never_the_target(void)
 // left holding the previous call's target.
 void test_no_serving_bssid_stays_and_clears_the_verdict(void)
 {
-    static const uint8_t ZERO[6] = {0, 0, 0, 0, 0, 0};
+    static const embed_u8 ZERO[6] = {0, 0, 0, 0, 0, 0};
     protocore_roam_neighbor nb[1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (uint8_t)(0), .bytes = (sizeof nb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (sizeof nb));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nb[0].bssid), .src = (AP_A), .bytes = (6));
     nb[0].channel = 6;
     nb[0].rssi_dbm = -40;
 
-    decide(SERVING, -90, nb, 1, NULL, NULL);
+    decide(SERVING, -90, nb, 1, EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_TRUE(RoamV.decision.roam); // a transition first. Thus the clearing below is observable
 
-    decide(NULL, -90, nb, 1, NULL, NULL);
+    decide(EMBED_NULL, -90, nb, 1, EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_FALSE(RoamV.decision.roam);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_ROAM_NONE, RoamV.decision.reason);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(ZERO, RoamV.decision.target_bssid, 6);
     TEST_ASSERT_EQUAL_UINT8(0, RoamV.decision.target_channel);
 
     // A candidate count with no list behind it is the same refusal.
-    decide(SERVING, -90, NULL, 1, NULL, NULL);
+    decide(SERVING, -90, EMBED_NULL, 1, EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_FALSE(RoamV.decision.roam);
 }

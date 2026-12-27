@@ -27,7 +27,7 @@ static void order_push(char c)
     }
 }
 
-static void arm_slot(uint8_t slot)
+static void arm_slot(embed_u8 slot)
 {
     conn_pool[slot] = (TcpConn){0};
     conn_pool[slot].id = slot;
@@ -40,7 +40,7 @@ static void arm_slot(uint8_t slot)
     tcp_capture_reset();
 }
 
-static const char *do_req(uint8_t slot, const char *req_str)
+static const char *do_req(embed_u8 slot, const char *req_str)
 {
     arm_slot(slot);
     push_str(slot, req_str);
@@ -50,14 +50,14 @@ static const char *do_req(uint8_t slot, const char *req_str)
     return tcp_captured();
 }
 
-static void h_ok(uint8_t slot, HttpReq *req)
+static void h_ok(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     g_handler_called = EMBED_TRUE;
     send_text(slot, 200, "text/plain", "OK");
 }
 
-static MwResult mw_pass(uint8_t slot, HttpReq *req)
+static MwResult mw_pass(embed_u8 slot, HttpReq *req)
 {
     (void)slot;
     (void)req;
@@ -65,28 +65,28 @@ static MwResult mw_pass(uint8_t slot, HttpReq *req)
     return MW_NEXT;
 }
 
-static MwResult mw_inject_header(uint8_t slot, HttpReq *req)
+static MwResult mw_inject_header(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     proto_add_response_header(slot, "X-MW", "1");
     return MW_NEXT;
 }
 
-static MwResult mw_block(uint8_t slot, HttpReq *req)
+static MwResult mw_block(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     send_text(slot, 403, "text/plain", "Forbidden");
     return MW_HALT;
 }
 
-static MwResult mw_order_a(uint8_t slot, HttpReq *req)
+static MwResult mw_order_a(embed_u8 slot, HttpReq *req)
 {
     (void)slot;
     (void)req;
     order_push('A');
     return MW_NEXT;
 }
-static MwResult mw_order_b(uint8_t slot, HttpReq *req)
+static MwResult mw_order_b(embed_u8 slot, HttpReq *req)
 {
     (void)slot;
     (void)req;
@@ -100,7 +100,7 @@ void setUp()
     for (int i = 0; i < MAX_CONNS; i++)
     {
         conn_pool[i] = (TcpConn){0};
-        conn_pool[i].id = (uint8_t)i;
+        conn_pool[i].id = (embed_u8)i;
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_ACTIVE);
         conn_pool[i].proto = PROTO_HTTP;
@@ -250,7 +250,7 @@ void test_rate_limit_disabled_by_default()
 
 void test_use_rejects_null_middleware()
 {
-    use(NULL);
+    use(EMBED_NULL);
     use(mw_pass);
     on_http("/t", HTTP_GET, h_ok);
     do_req(0, "GET /t HTTP/1.1\r\n\r\n");
@@ -271,10 +271,10 @@ void test_rate_limit_zero_window_disables()
     }
 }
 
-static void h_session(uint8_t slot, HttpReq *req)
+static void h_session(embed_u8 slot, HttpReq *req)
 {
     (void)req;
-    set_cookie(slot, "session", "of-the-first-client", NULL);
+    set_cookie(slot, "session", "of-the-first-client", EMBED_NULL);
     send_text(slot, 200, "text/plain", "OK");
 }
 
@@ -289,7 +289,7 @@ static embed_bool answer_has(const char *text)
 void test_a_refusal_has_no_header_of_the_client_before(void)
 {
     static char long_path[MAX_PATH_LEN + 32u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_path, .val = (uint8_t)'p', .bytes = sizeof(long_path) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_path, .val = (embed_u8)'p', .bytes = sizeof(long_path) - 1u);
     on_http("/login", HTTP_GET, h_session);
     static const char *const LOGIN = "GET /login HTTP/1.1\r\nHost: x\r\n\r\n";
     static const char *const REFUSED[] = {"400 Bad Request", "413 Payload Too Large", "414 URI Too Long",
@@ -325,7 +325,7 @@ void test_a_refusal_has_no_header_of_the_client_before(void)
         TEST_ASSERT_TRUE_MESSAGE(answer_has(REFUSED[row]), REFUSED[row]);
         TEST_ASSERT_FALSE_MESSAGE(answer_has("Set-Cookie"), REFUSED[row]);
         // The client reads the answer and closes. The entry is then free for the next client.
-        (void)lowlevel_recv_cb(&conn_pool[0], conn_pool[0].pcb, NULL, PROTOCORE_NET_OK); // the FIN of the client
+        (void)lowlevel_recv_cb(&conn_pool[0], conn_pool[0].pcb, EMBED_NULL, PROTOCORE_NET_OK); // the FIN of the client
         TEST_ASSERT_EQUAL_MESSAGE(
             CONN_FREE,
             (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[0].state),

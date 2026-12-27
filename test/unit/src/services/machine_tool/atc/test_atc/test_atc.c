@@ -71,7 +71,7 @@ void test_snapshot_partitions_the_map(void)
 // A map with no points still gives a correct snapshot of two empty arrays, and not an error.
 void test_snapshot_of_an_empty_map(void)
 {
-    AtcFieldIo empty = {NULL, 0};
+    AtcFieldIo empty = {EMBED_NULL, 0};
     const embed_word n = protocore_atc_snapshot_json(&empty, g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"inputs\":[],\"outputs\":[]}", g_out);
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
@@ -107,7 +107,7 @@ void test_point_names_are_json_escaped(void)
 // decimal digits with no leading zero.
 void test_value_range(void)
 {
-    static const uint8_t V[] = {0, 1, 9, 10, 99, 100, 254, 255};
+    static const embed_u8 V[] = {0, 1, 9, 10, 99, 100, 254, 255};
     for (embed_word i = 0; i < sizeof(V) / sizeof(V[0]); i++)
     {
         AtcPoint p[1];
@@ -120,11 +120,11 @@ void test_value_range(void)
         char want[64];
         char digits[4];
         embed_word d = 0;
-        uint8_t v = V[i];
+        embed_u8 v = V[i];
         do
         {
             digits[d++] = (char)('0' + (v % 10u));
-            v = (uint8_t)(v / 10u);
+            v = (embed_u8)(v / 10u);
         } while (v);
         embed_word w = 0;
         const char *head = "{\"inputs\":[{\"name\":\"v\",\"value\":";
@@ -153,8 +153,8 @@ void test_snapshot_refuses_a_short_buffer(void)
     char small[16];
     TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(&g_io, small, sizeof(small)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(&g_io, g_out, 0));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(&g_io, NULL, sizeof(g_out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(NULL, g_out, sizeof(g_out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(&g_io, EMBED_NULL, sizeof(g_out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(EMBED_NULL, g_out, sizeof(g_out)));
 }
 
 // A buffer of exactly the document's length plus its NUL succeeds, and one octet less does not.
@@ -237,12 +237,12 @@ void test_names_match_whole(void)
     TEST_ASSERT_FALSE(found);
 }
 
-// The found flag is optional; a caller that does not want it passes NULL and still gets the value.
+// The found flag is optional; a caller that does not want it passes EMBED_NULL and still gets the value.
 void test_get_without_the_found_flag(void)
 {
     build_map();
-    TEST_ASSERT_EQUAL_UINT8(1u, protocore_atc_get(&g_io, "det.1", NULL));
-    TEST_ASSERT_EQUAL_UINT8(0u, protocore_atc_get(&g_io, "nope", NULL));
+    TEST_ASSERT_EQUAL_UINT8(1u, protocore_atc_get(&g_io, "det.1", EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT8(0u, protocore_atc_get(&g_io, "nope", EMBED_NULL));
 }
 
 // The accessors report an absent map or an absent name, and do not read through it.
@@ -250,21 +250,21 @@ void test_accessors_refuse_missing_arguments(void)
 {
     build_map();
     embed_bool found = EMBED_TRUE;
-    TEST_ASSERT_EQUAL_UINT8(0u, protocore_atc_get(NULL, "det.1", &found));
+    TEST_ASSERT_EQUAL_UINT8(0u, protocore_atc_get(EMBED_NULL, "det.1", &found));
     TEST_ASSERT_FALSE(found);
 
     found = EMBED_TRUE;
-    TEST_ASSERT_EQUAL_UINT8(0u, protocore_atc_get(&g_io, NULL, &found));
+    TEST_ASSERT_EQUAL_UINT8(0u, protocore_atc_get(&g_io, EMBED_NULL, &found));
     TEST_ASSERT_FALSE(found);
 
-    TEST_ASSERT_FALSE(protocore_atc_set_output(NULL, "phase.2.green", 1));
-    TEST_ASSERT_FALSE(protocore_atc_set_output(&g_io, NULL, 1));
+    TEST_ASSERT_FALSE(protocore_atc_set_output(EMBED_NULL, "phase.2.green", 1));
+    TEST_ASSERT_FALSE(protocore_atc_set_output(&g_io, EMBED_NULL, 1));
 }
 
 // Each call refuses a map with a count and no points.
 void test_a_map_without_points_is_refused(void)
 {
-    AtcFieldIo io = {NULL, 2};
+    AtcFieldIo io = {EMBED_NULL, 2};
     embed_bool found = EMBED_TRUE;
     TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(&io, g_out, sizeof(g_out)));
     TEST_ASSERT_EQUAL_UINT8(0u, protocore_atc_get(&io, "det.1", &found));
@@ -276,7 +276,7 @@ void test_a_map_without_points_is_refused(void)
 void test_a_point_without_a_name(void)
 {
     AtcPoint p[2];
-    p[0].name = NULL;
+    p[0].name = EMBED_NULL;
     p[0].is_output = EMBED_TRUE;
     p[0].value = 7;
     p[1].name = "out.1";

@@ -18,7 +18,7 @@ void tearDown()
 static BridgeTarget uart_target()
 {
     BridgeTarget t;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (uint8_t)(0), .bytes = (sizeof(t)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (sizeof(t)));
     t.bus = BRIDGE_BUS_UART;
     t.mode = BRIDGE_MODE_STREAM;
     t.unit = 1;
@@ -26,10 +26,10 @@ static BridgeTarget uart_target()
     return t;
 }
 
-static BridgeTarget i2c_target(uint16_t addr)
+static BridgeTarget i2c_target(embed_u16 addr)
 {
     BridgeTarget t;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (uint8_t)(0), .bytes = (sizeof(t)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (sizeof(t)));
     t.bus = BRIDGE_BUS_I2C;
     t.mode = BRIDGE_MODE_TRANSACTION;
     t.unit = 0;
@@ -74,7 +74,7 @@ void test_map_and_find()
 void test_any_interface_and_dedup()
 {
     BridgeTarget i = i2c_target(0x40);
-    IfaceBridgeV.map_args.ip = NULL;
+    IfaceBridgeV.map_args.ip = EMBED_NULL;
     IfaceBridgeV.map_args.port = 5000;
     IfaceBridgeV.map_args.proto = BRIDGE_PROTO_TCP;
     IfaceBridgeV.map_args.target = &i;
@@ -96,7 +96,7 @@ void test_any_interface_and_dedup()
     IfaceBridge.map(protocore_iface_bridge_span());
     TEST_ASSERT_FALSE(IfaceBridgeV.ok);
 
-    IfaceBridgeV.map_args.ip = NULL;
+    IfaceBridgeV.map_args.ip = EMBED_NULL;
     IfaceBridgeV.map_args.port = 5000;
     IfaceBridgeV.map_args.proto = BRIDGE_PROTO_UDP;
     IfaceBridgeV.map_args.target = &i;
@@ -122,10 +122,10 @@ void test_bad_address_rejected()
 void test_table_full()
 {
     BridgeTarget u = uart_target();
-    for (uint16_t p = 0; p < PROTOCORE_BRIDGE_MAX_RULES; p++)
+    for (embed_u16 p = 0; p < PROTOCORE_BRIDGE_MAX_RULES; p++)
     {
-        IfaceBridgeV.map_args.ip = NULL;
-        IfaceBridgeV.map_args.port = (uint16_t)(7000 + p);
+        IfaceBridgeV.map_args.ip = EMBED_NULL;
+        IfaceBridgeV.map_args.port = (embed_u16)(7000 + p);
         IfaceBridgeV.map_args.proto = BRIDGE_PROTO_TCP;
         IfaceBridgeV.map_args.target = &u;
         IfaceBridge.map(protocore_iface_bridge_span());
@@ -133,7 +133,7 @@ void test_table_full()
     }
     IfaceBridge.count(protocore_iface_bridge_span());
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_BRIDGE_MAX_RULES, IfaceBridgeV.u8);
-    IfaceBridgeV.map_args.ip = NULL;
+    IfaceBridgeV.map_args.ip = EMBED_NULL;
     IfaceBridgeV.map_args.port = 9999;
     IfaceBridgeV.map_args.proto = BRIDGE_PROTO_TCP;
     IfaceBridgeV.map_args.target = &u;
@@ -146,8 +146,8 @@ void test_table_full()
 
 void test_txn_roundtrip()
 {
-    const uint8_t wr[3] = {0xAA, 0xBB, 0xCC};
-    uint8_t frame[16];
+    const embed_u8 wr[3] = {0xAA, 0xBB, 0xCC};
+    embed_u8 frame[16];
     IfaceBridgeV.txn_build_args.out = frame;
     IfaceBridgeV.txn_build_args.cap = sizeof(frame);
     IfaceBridgeV.txn_build_args.write_data = wr;
@@ -156,12 +156,12 @@ void test_txn_roundtrip()
     IfaceBridge.txn_build(protocore_iface_bridge_span());
     embed_word n = IfaceBridgeV.n;
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_BRIDGE_TXN_HDR + 3, n);
-    const uint8_t expect[] = {0x00, 0x03, 0x00, 0x05, 0xAA, 0xBB, 0xCC};
+    const embed_u8 expect[] = {0x00, 0x03, 0x00, 0x05, 0xAA, 0xBB, 0xCC};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expect, frame, n);
 
-    uint16_t wl = 0;
-    uint16_t rl = 0;
-    const uint8_t *wd = NULL;
+    embed_u16 wl = 0;
+    embed_u16 rl = 0;
+    const embed_u8 *wd = EMBED_NULL;
     IfaceBridgeV.txn_parse_args.buf = frame;
     IfaceBridgeV.txn_parse_args.len = n;
     IfaceBridgeV.txn_parse_args.write_len = &wl;
@@ -178,28 +178,28 @@ void test_txn_roundtrip()
 void test_txn_partial_and_readonly()
 {
 
-    const uint8_t hdr2[2] = {0x00, 0x03};
+    const embed_u8 hdr2[2] = {0x00, 0x03};
     IfaceBridgeV.txn_parse_args.buf = hdr2;
     IfaceBridgeV.txn_parse_args.len = sizeof(hdr2);
-    IfaceBridgeV.txn_parse_args.write_len = NULL;
-    IfaceBridgeV.txn_parse_args.read_len = NULL;
-    IfaceBridgeV.txn_parse_args.write_data = NULL;
+    IfaceBridgeV.txn_parse_args.write_len = EMBED_NULL;
+    IfaceBridgeV.txn_parse_args.read_len = EMBED_NULL;
+    IfaceBridgeV.txn_parse_args.write_data = EMBED_NULL;
     IfaceBridge.txn_parse(protocore_iface_bridge_span());
     TEST_ASSERT_EQUAL_size_t(0, IfaceBridgeV.n);
 
-    const uint8_t partial[6] = {0x00, 0x03, 0x00, 0x00, 0xAA, 0xBB};
+    const embed_u8 partial[6] = {0x00, 0x03, 0x00, 0x00, 0xAA, 0xBB};
     IfaceBridgeV.txn_parse_args.buf = partial;
     IfaceBridgeV.txn_parse_args.len = sizeof(partial);
-    IfaceBridgeV.txn_parse_args.write_len = NULL;
-    IfaceBridgeV.txn_parse_args.read_len = NULL;
-    IfaceBridgeV.txn_parse_args.write_data = NULL;
+    IfaceBridgeV.txn_parse_args.write_len = EMBED_NULL;
+    IfaceBridgeV.txn_parse_args.read_len = EMBED_NULL;
+    IfaceBridgeV.txn_parse_args.write_data = EMBED_NULL;
     IfaceBridge.txn_parse(protocore_iface_bridge_span());
     TEST_ASSERT_EQUAL_size_t(0, IfaceBridgeV.n);
 
-    const uint8_t readonly[4] = {0x00, 0x00, 0x00, 0x08};
-    uint16_t wl = 9;
-    uint16_t rl = 0;
-    const uint8_t *wd = NULL;
+    const embed_u8 readonly[4] = {0x00, 0x00, 0x00, 0x08};
+    embed_u16 wl = 9;
+    embed_u16 rl = 0;
+    const embed_u8 *wd = EMBED_NULL;
     IfaceBridgeV.txn_parse_args.buf = readonly;
     IfaceBridgeV.txn_parse_args.len = sizeof(readonly);
     IfaceBridgeV.txn_parse_args.write_len = &wl;
@@ -213,8 +213,8 @@ void test_txn_partial_and_readonly()
 
 void test_build_overflow_fails_closed()
 {
-    const uint8_t wr[4] = {1, 2, 3, 4};
-    uint8_t small[6];
+    const embed_u8 wr[4] = {1, 2, 3, 4};
+    embed_u8 small[6];
     IfaceBridgeV.txn_build_args.out = small;
     IfaceBridgeV.txn_build_args.cap = sizeof(small);
     IfaceBridgeV.txn_build_args.write_data = wr;
@@ -222,11 +222,11 @@ void test_build_overflow_fails_closed()
     IfaceBridgeV.txn_build_args.read_len = 0;
     IfaceBridge.txn_build(protocore_iface_bridge_span());
     TEST_ASSERT_EQUAL_size_t(0, IfaceBridgeV.n);
-    IfaceBridgeV.txn_parse_args.buf = NULL;
+    IfaceBridgeV.txn_parse_args.buf = EMBED_NULL;
     IfaceBridgeV.txn_parse_args.len = 10;
-    IfaceBridgeV.txn_parse_args.write_len = NULL;
-    IfaceBridgeV.txn_parse_args.read_len = NULL;
-    IfaceBridgeV.txn_parse_args.write_data = NULL;
+    IfaceBridgeV.txn_parse_args.write_len = EMBED_NULL;
+    IfaceBridgeV.txn_parse_args.read_len = EMBED_NULL;
+    IfaceBridgeV.txn_parse_args.write_data = EMBED_NULL;
     IfaceBridge.txn_parse(protocore_iface_bridge_span());
     TEST_ASSERT_EQUAL_size_t(0, IfaceBridgeV.n);
 }
@@ -234,7 +234,7 @@ void test_build_overflow_fails_closed()
 void test_null_arg_guards()
 {
 
-    IfaceBridgeV.add_args.rule = NULL;
+    IfaceBridgeV.add_args.rule = EMBED_NULL;
     IfaceBridge.add(protocore_iface_bridge_span());
     TEST_ASSERT_FALSE(IfaceBridgeV.ok);
     IfaceBridge.count(protocore_iface_bridge_span());
@@ -243,7 +243,7 @@ void test_null_arg_guards()
     IfaceBridgeV.map_args.ip = "10.0.0.1";
     IfaceBridgeV.map_args.port = 7600;
     IfaceBridgeV.map_args.proto = BRIDGE_PROTO_TCP;
-    IfaceBridgeV.map_args.target = NULL;
+    IfaceBridgeV.map_args.target = EMBED_NULL;
     IfaceBridge.map(protocore_iface_bridge_span());
     TEST_ASSERT_FALSE(IfaceBridgeV.ok);
     IfaceBridge.count(protocore_iface_bridge_span());
@@ -271,12 +271,12 @@ void test_map_empty_ip_is_any_interface()
 void test_txn_parse_null_outputs()
 {
 
-    const uint8_t frame[6] = {0x00, 0x02, 0x00, 0x01, 0xAA, 0xBB};
+    const embed_u8 frame[6] = {0x00, 0x02, 0x00, 0x01, 0xAA, 0xBB};
     IfaceBridgeV.txn_parse_args.buf = frame;
     IfaceBridgeV.txn_parse_args.len = sizeof(frame);
-    IfaceBridgeV.txn_parse_args.write_len = NULL;
-    IfaceBridgeV.txn_parse_args.read_len = NULL;
-    IfaceBridgeV.txn_parse_args.write_data = NULL;
+    IfaceBridgeV.txn_parse_args.write_len = EMBED_NULL;
+    IfaceBridgeV.txn_parse_args.read_len = EMBED_NULL;
+    IfaceBridgeV.txn_parse_args.write_data = EMBED_NULL;
     IfaceBridge.txn_parse(protocore_iface_bridge_span());
     embed_word used = IfaceBridgeV.n;
     TEST_ASSERT_EQUAL_size_t(sizeof(frame), used);
@@ -284,11 +284,11 @@ void test_txn_parse_null_outputs()
 
 void test_txn_build_edge_cases()
 {
-    uint8_t out[16];
+    embed_u8 out[16];
 
-    IfaceBridgeV.txn_build_args.out = NULL;
+    IfaceBridgeV.txn_build_args.out = EMBED_NULL;
     IfaceBridgeV.txn_build_args.cap = sizeof(out);
-    IfaceBridgeV.txn_build_args.write_data = NULL;
+    IfaceBridgeV.txn_build_args.write_data = EMBED_NULL;
     IfaceBridgeV.txn_build_args.write_len = 0;
     IfaceBridgeV.txn_build_args.read_len = 0;
     IfaceBridge.txn_build(protocore_iface_bridge_span());
@@ -296,18 +296,18 @@ void test_txn_build_edge_cases()
 
     IfaceBridgeV.txn_build_args.out = out;
     IfaceBridgeV.txn_build_args.cap = sizeof(out);
-    IfaceBridgeV.txn_build_args.write_data = NULL;
+    IfaceBridgeV.txn_build_args.write_data = EMBED_NULL;
     IfaceBridgeV.txn_build_args.write_len = 0;
     IfaceBridgeV.txn_build_args.read_len = 8;
     IfaceBridge.txn_build(protocore_iface_bridge_span());
     embed_word n0 = IfaceBridgeV.n;
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_BRIDGE_TXN_HDR, n0);
-    const uint8_t expect0[] = {0x00, 0x00, 0x00, 0x08};
+    const embed_u8 expect0[] = {0x00, 0x00, 0x00, 0x08};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expect0, out, n0);
 
     IfaceBridgeV.txn_build_args.out = out;
     IfaceBridgeV.txn_build_args.cap = sizeof(out);
-    IfaceBridgeV.txn_build_args.write_data = NULL;
+    IfaceBridgeV.txn_build_args.write_data = EMBED_NULL;
     IfaceBridgeV.txn_build_args.write_len = 5;
     IfaceBridgeV.txn_build_args.read_len = 0;
     IfaceBridge.txn_build(protocore_iface_bridge_span());

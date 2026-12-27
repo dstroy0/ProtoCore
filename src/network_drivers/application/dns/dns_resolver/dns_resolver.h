@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -56,7 +56,7 @@ EMBED_ENUM_BYTE(protocore_dns_state,
 /** @brief The address a classify or a verify judges, as a host-order word. */
 typedef struct
 {
-    uint32_t ip; ///< the IPv4 address, host order (e.g. (10u << 24) | (0u << 16) | (0u << 8) | 1u)
+    embed_u32 ip; ///< the IPv4 address, host order (e.g. (10u << 24) | (0u << 16) | (0u << 8) | 1u)
 } DnsAddrArgs;
 
 /** @brief The name that a resolve asks for. */
@@ -121,8 +121,8 @@ typedef struct
     DnsQueryArgs query;   ///< the name that a resolve asks for
     DnsServerArgs server; ///< the name server that set_server gives the stack (RFC 1035 sec 4.2.1)
     embed_bool ok;
-    uint32_t u32;
-    uint8_t ip[4];
+    embed_u32 u32;
+    embed_u8 ip[4];
     protocore_ip_class cls;
     protocore_dns_state state;
 } ResolverVars;
@@ -133,22 +133,22 @@ extern ResolverVars ResolverV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const classify)(const uint8_t *work);
-    void (*const verify)(const uint8_t *work);
-    void (*const resolve)(uint8_t *work);
-    void (*const resolve_verified)(uint8_t *work);
-    void (*const busy)(uint8_t *work);
-    void (*const set_server)(const uint8_t *work);
+    void (*const classify)(const embed_u8 *work);
+    void (*const verify)(const embed_u8 *work);
+    void (*const resolve)(embed_u8 *work);
+    void (*const resolve_verified)(embed_u8 *work);
+    void (*const busy)(embed_u8 *work);
+    void (*const set_server)(const embed_u8 *work);
 } ResolverNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in ResolverV, or a region of the borrow at a fixed offset.
-void protocore_resolver_classify(const uint8_t *work);
-void protocore_resolver_verify(const uint8_t *work);
-void protocore_resolver_resolve(uint8_t *work);
-void protocore_resolver_resolve_verified(uint8_t *work);
-void protocore_resolver_busy(uint8_t *work);
-void protocore_resolver_set_server(const uint8_t *work);
+void protocore_resolver_classify(const embed_u8 *work);
+void protocore_resolver_verify(const embed_u8 *work);
+void protocore_resolver_resolve(embed_u8 *work);
+void protocore_resolver_resolve_verified(embed_u8 *work);
+void protocore_resolver_busy(embed_u8 *work);
+void protocore_resolver_set_server(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Resolver.classify(work)` resolves to a named
@@ -172,7 +172,7 @@ static const ResolverNs Resolver __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_dns_resolver_span(void);
+embed_u8 *protocore_dns_resolver_span(void);
 
 EMBED_END_DECLS
 

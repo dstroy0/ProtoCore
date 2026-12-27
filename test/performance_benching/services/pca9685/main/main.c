@@ -22,15 +22,15 @@
 
 void dbench_run(void)
 {
-    static uint8_t buf[5];
+    static embed_u8 buf[5];
     // The bytes of the module, taken once. Every entry below gets them.
-    uint8_t *w = protocore_pca9685_span();
+    embed_u8 *w = protocore_pca9685_span();
 
     for (;;)
     {
         DBENCH_BANNER("pca9685");
-        volatile uint32_t sink8 = 0;
-        volatile uint32_t sink16 = 0;
+        volatile embed_u32 sink8 = 0;
+        volatile embed_u32 sink16 = 0;
         volatile embed_word sinkn = 0;
 
         // The bench sets the arguments outside the timed expression and calls the entry inside it. Thus the time is the

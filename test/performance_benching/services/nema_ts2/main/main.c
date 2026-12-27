@@ -25,21 +25,21 @@
 void dbench_run(void)
 {
     // CRC-16/X-25 canonical check vector "123456789" (must yield 0x906E) - the checksum throughput case.
-    static const uint8_t chk[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    static const embed_u8 chk[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
 
     // A controller -> BIU load-switch command frame (address 0x05, control 0x10, 3 data bytes), the
     // same shape the host test builds and parses.
-    static const uint8_t cmd_data[3] = {0x01, 0x02, 0x03};
-    static uint8_t frame[16];
+    static const embed_u8 cmd_data[3] = {0x01, 0x02, 0x03};
+    static embed_u8 frame[16];
     embed_word frame_len = protocore_nema_ts2_build(0x05, 0x10, NEMA_TS2_FT_CMD_LOADSWITCH, cmd_data, sizeof(cmd_data),
                                                     frame, sizeof(frame));
 
-    static uint8_t out[16];
+    static embed_u8 out[16];
 
     for (;;)
     {
         DBENCH_BANNER("nema_ts2");
-        volatile uint16_t sink16 = 0;
+        volatile embed_u16 sink16 = 0;
         volatile embed_word sinksz = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
         NemaTs2Frame parsed;

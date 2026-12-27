@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_GATEWAY_H
@@ -51,12 +51,12 @@ EMBED_ENUM_BYTE(protocore_gateway_kind, PROTOCORE_GW_OTHER = 0, PROTOCORE_GW_LOR
  */
 typedef struct
 {
-    const uint8_t *payload;      ///< frame payload bytes
-    uint32_t seq;                ///< per-gateway uplink sequence (wraps)
-    uint16_t len;                ///< payload length
-    uint16_t src_addr;           ///< source node address on the radio
-    int16_t rssi;                ///< received signal strength (0 if the driver has none)
-    uint8_t port_id;             ///< the port the frame arrived on
+    const embed_u8 *payload;     ///< frame payload bytes
+    embed_u32 seq;               ///< per-gateway uplink sequence (wraps)
+    embed_u16 len;               ///< payload length
+    embed_u16 src_addr;          ///< source node address on the radio
+    embed_i16 rssi;              ///< received signal strength (0 if the driver has none)
+    embed_u8 port_id;            ///< the port the frame arrived on
     protocore_gateway_kind kind; ///< protocore_gateway_kind of that port
 } protocore_gateway_msg;
 
@@ -70,41 +70,41 @@ typedef embed_bool (*protocore_gateway_uplink_fn)(const protocore_gateway_msg *m
  * @brief Southbound transmit (downlink): send @p payload to @p dst_addr on @p port_id.
  * @return true if the radio accepted the frame; false drops (counted).
  */
-typedef embed_bool (*protocore_gateway_tx_fn)(uint8_t port_id, uint16_t dst_addr, const uint8_t *payload, uint16_t len,
-                                              void *ctx);
+typedef embed_bool (*protocore_gateway_tx_fn)(embed_u8 port_id, embed_u16 dst_addr, const embed_u8 *payload,
+                                              embed_u16 len, void *ctx);
 
 /** @brief Southbound port (radio / bus) configuration passed to protocore_gateway_add_port(). */
 typedef struct
 {
-    uint8_t port_id;             ///< caller-assigned id (used in topics and up/down-link calls).
+    embed_u8 port_id;            ///< caller-assigned id (used in topics and up/down-link calls).
     protocore_gateway_kind kind; ///< protocore_gateway_kind.
     protocore_gateway_tx_fn tx;  ///< downlink transmit (may be null for a receive-only port).
     void *ctx;                   ///< opaque, forwarded to @ref tx.
-    uint16_t rate_cap;           ///< max uplink frames/second from this port (0 = unlimited).
+    embed_u16 rate_cap;          ///< max uplink frames/second from this port (0 = unlimited).
 } protocore_gateway_port_config;
 
 /** @brief Gateway counters (monotonic since the last protocore_gateway_reset()). */
 typedef struct
 {
-    uint32_t up_in;        ///< protocore_gateway_uplink() calls
-    uint32_t up_published; ///< frames the uplink callback accepted
-    uint32_t up_dropped;   ///< uplinks dropped (rate cap / no sink / refused / bad port)
-    uint32_t down_in;      ///< protocore_gateway_downlink() calls
-    uint32_t down_sent;    ///< downlinks the port transmit accepted
-    uint32_t down_dropped; ///< downlinks dropped (bad port / no tx / refused)
+    embed_u32 up_in;        ///< protocore_gateway_uplink() calls
+    embed_u32 up_published; ///< frames the uplink callback accepted
+    embed_u32 up_dropped;   ///< uplinks dropped (rate cap / no sink / refused / bad port)
+    embed_u32 down_in;      ///< protocore_gateway_downlink() calls
+    embed_u32 down_sent;    ///< downlinks the port transmit accepted
+    embed_u32 down_dropped; ///< downlinks dropped (bad port / no tx / refused)
 } protocore_gateway_stats;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*reset)(uint8_t *);
-    embed_bool (*add_port)(uint8_t *, const protocore_gateway_port_config *);
-    void (*set_uplink_cb)(uint8_t *, protocore_gateway_uplink_fn, void *);
-    void (*set_topic_prefix)(uint8_t *, const char *);
-    embed_bool (*uplink)(uint8_t *, uint8_t, uint16_t, const uint8_t *, uint16_t, int16_t);
-    embed_bool (*downlink)(uint8_t *, uint8_t, uint16_t, const uint8_t *, uint16_t);
-    uint16_t (*topic)(uint8_t *, const protocore_gateway_msg *, char *, uint16_t);
-    void (*get_stats)(uint8_t *, protocore_gateway_stats *);
+    void (*reset)(embed_u8 *);
+    embed_bool (*add_port)(embed_u8 *, const protocore_gateway_port_config *);
+    void (*set_uplink_cb)(embed_u8 *, protocore_gateway_uplink_fn, void *);
+    void (*set_topic_prefix)(embed_u8 *, const char *);
+    embed_bool (*uplink)(embed_u8 *, embed_u8, embed_u16, const embed_u8 *, embed_u16, embed_i16);
+    embed_bool (*downlink)(embed_u8 *, embed_u8, embed_u16, const embed_u8 *, embed_u16);
+    embed_u16 (*topic)(embed_u8 *, const protocore_gateway_msg *, char *, embed_u16);
+    void (*get_stats)(embed_u8 *, protocore_gateway_stats *);
 } GatewayNs;
 PROTOCORE_NS_LAYOUT(GatewayNs, reset, add_port, set_uplink_cb, set_topic_prefix, uplink, downlink, topic, get_stats);
 
@@ -112,27 +112,27 @@ PROTOCORE_NS_LAYOUT(GatewayNs, reset, add_port, set_uplink_cb, set_topic_prefix,
  * @brief Clear all ports, the uplink sink, the topic prefix, and stats.
  * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. The call does not keep it after it returns.
  */
-void protocore_gateway_reset(uint8_t *work);
+void protocore_gateway_reset(embed_u8 *work);
 /**
  * @brief Register a southbound port.
  * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param cfg Cfg
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_gateway_add_port(uint8_t *work, const protocore_gateway_port_config *cfg);
+embed_bool protocore_gateway_add_port(embed_u8 *work, const protocore_gateway_port_config *cfg);
 /**
  * @brief Install the northbound publish callback (required to publish anything).
  * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param fn Fn
  * @param ctx Ctx
  */
-void protocore_gateway_set_uplink_cb(uint8_t *work, protocore_gateway_uplink_fn fn, void *ctx);
+void protocore_gateway_set_uplink_cb(embed_u8 *work, protocore_gateway_uplink_fn fn, void *ctx);
 /**
  * @brief Set the topic prefix used by protocore_gateway_topic() (caller-owned string; default "gw").
  * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param prefix Prefix
  */
-void protocore_gateway_set_topic_prefix(uint8_t *work, const char *prefix);
+void protocore_gateway_set_topic_prefix(embed_u8 *work, const char *prefix);
 /**
  * @brief Bridge a received southbound frame northbound: envelope it and publish.
  * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -143,8 +143,8 @@ void protocore_gateway_set_topic_prefix(uint8_t *work, const char *prefix);
  * @param rssi Rssi
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_gateway_uplink(uint8_t *work, uint8_t port_id, uint16_t src_addr, const uint8_t *payload,
-                                    uint16_t len, int16_t rssi);
+embed_bool protocore_gateway_uplink(embed_u8 *work, embed_u8 port_id, embed_u16 src_addr, const embed_u8 *payload,
+                                    embed_u16 len, embed_i16 rssi);
 /**
  * @brief Bridge a northbound command southbound: transmit it on port_id's .
  * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -154,8 +154,8 @@ embed_bool protocore_gateway_uplink(uint8_t *work, uint8_t port_id, uint16_t src
  * @param len Len
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_gateway_downlink(uint8_t *work, uint8_t port_id, uint16_t dst_addr, const uint8_t *payload,
-                                      uint16_t len);
+embed_bool protocore_gateway_downlink(embed_u8 *work, embed_u8 port_id, embed_u16 dst_addr, const embed_u8 *payload,
+                                      embed_u16 len);
 /**
  * @brief Format a northbound routing key `<prefix>/<port>/<addr>` for msg .
  * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -164,13 +164,13 @@ embed_bool protocore_gateway_downlink(uint8_t *work, uint8_t port_id, uint16_t d
  * @param buflen Buflen
  * @return the string length written (without the NUL), or 0 if @p buf is too small.
  */
-uint16_t protocore_gateway_topic(uint8_t *work, const protocore_gateway_msg *msg, char *buf, uint16_t buflen);
+embed_u16 protocore_gateway_topic(embed_u8 *work, const protocore_gateway_msg *msg, char *buf, embed_u16 buflen);
 /**
  * @brief Copy the current gateway counters into out. The uplink rate window .
  * @param work PROTOCORE_GATEWAY_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  */
-void protocore_gateway_get_stats(uint8_t *work, protocore_gateway_stats *out);
+void protocore_gateway_get_stats(embed_u8 *work, protocore_gateway_stats *out);
 
 /**
  * @brief Northbound publish: emit @p msg to MQTT / HTTP / WebSocket / UDP.
@@ -186,7 +186,7 @@ typedef embed_bool (*protocore_gateway_uplink_fn)(const protocore_gateway_msg *m
  *
  * @return the span.
  */
-uint8_t *protocore_gateway_span(void);
+embed_u8 *protocore_gateway_span(void);
 
 /** @brief Module namespace. */
 PROTOCORE_NS GatewayNs Gateway PROTOCORE_UNUSED = {.reset = protocore_gateway_reset,

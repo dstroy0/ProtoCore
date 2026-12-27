@@ -90,9 +90,9 @@ EMBED_BEGIN_DECLS
  *         and which epoch protects it. */
 typedef struct
 {
-    uint16_t off;  ///< byte offset of the fragment in flight_buf
-    uint16_t len;  ///< fragment length
-    uint8_t epoch; ///< 0 (DTLSPlaintext) or 2 (DTLSCiphertext)
+    embed_u16 off;  ///< byte offset of the fragment in flight_buf
+    embed_u16 len;  ///< fragment length
+    embed_u8 epoch; ///< 0 (DTLSPlaintext) or 2 (DTLSCiphertext)
 } DtlsFlightMsg;
 
 /** @brief Handshake progress. */
@@ -112,13 +112,13 @@ EMBED_ENUM_BYTE(DtlsConnState,
  */
 typedef struct
 {
-    const uint8_t *cert_der; ///< Ed25519 leaf certificate, DER
+    const embed_u8 *cert_der; ///< Ed25519 leaf certificate, DER
     embed_word cert_len;
-    const uint8_t *ed25519_seed;   ///< 32-byte Ed25519 signing seed (matches @c cert_der)
-    const uint8_t *ephemeral_priv; ///< 32-byte X25519 server ephemeral private key (fresh per handshake)
-    const uint8_t *server_random;  ///< 32-byte ServerHello random (fresh per handshake)
-    const uint8_t *cookie_key;     ///< 32-byte server-wide secret keying the HelloRetryRequest cookie MAC (§5.1)
-    uint16_t pmtu;                 ///< largest datagram this path takes; 0 uses PROTOCORE_DTLS_PMTU_DEFAULT (§4.3)
+    const embed_u8 *ed25519_seed;   ///< 32-byte Ed25519 signing seed (matches @c cert_der)
+    const embed_u8 *ephemeral_priv; ///< 32-byte X25519 server ephemeral private key (fresh per handshake)
+    const embed_u8 *server_random;  ///< 32-byte ServerHello random (fresh per handshake)
+    const embed_u8 *cookie_key;     ///< 32-byte server-wide secret keying the HelloRetryRequest cookie MAC (§5.1)
+    embed_u16 pmtu;                 ///< largest datagram this path takes; 0 uses PROTOCORE_DTLS_PMTU_DEFAULT (§4.3)
 } DtlsServerConfig;
 
 /** @brief One DTLS 1.3 server handshake. Owns all per-connection state; no heap. */
@@ -126,67 +126,67 @@ typedef struct
 {
     DtlsServerConfig cfg;
     DtlsConnState state;
-    uint8_t alert; ///< RFC 8446 §6 alert code when @c state is FAILED (0 otherwise)
+    embed_u8 alert; ///< RFC 8446 §6 alert code when @c state is FAILED (0 otherwise)
 
-    uint8_t *transcript; ///< running Transcript-Hash over the TLS handshake messages
-    Tls13KeySchedule ks; ///< TLS 1.3 key schedule, over @ref ks_store
+    embed_u8 *transcript; ///< running Transcript-Hash over the TLS handshake messages
+    Tls13KeySchedule ks;  ///< TLS 1.3 key schedule, over @ref ks_store
     EMBED_ALIGN(IDEMIP_ALIGN)
-    uint8_t ks_store[PROTOCORE_TLS13_KS_BORROW]; ///< the schedule's terms and its HKDF's bytes
+    embed_u8 ks_store[PROTOCORE_TLS13_KS_BORROW]; ///< the schedule's terms and its HKDF's bytes
     // The transcript hash and the one-off hashes taken beside it work out of these. Live and die with
     // this connection. Thus no hash on the handshake path touches a pool.
-    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t hash_work[PROTOCORE_TLS13_TRANSCRIPT_BORROW];
-    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t hash_work2[PROTOCORE_TLS13_TRANSCRIPT_BORROW];
+    EMBED_ALIGN(IDEMIP_ALIGN) embed_u8 hash_work[PROTOCORE_TLS13_TRANSCRIPT_BORROW];
+    EMBED_ALIGN(IDEMIP_ALIGN) embed_u8 hash_work2[PROTOCORE_TLS13_TRANSCRIPT_BORROW];
     EMBED_ALIGN(IDEMIP_ALIGN)
-    uint8_t sign_work[PROTOCORE_TLS_SIGN_BORROW]; ///< the CertificateVerify signature, and each X25519
+    embed_u8 sign_work[PROTOCORE_TLS_SIGN_BORROW]; ///< the CertificateVerify signature, and each X25519
     EMBED_ALIGN(IDEMIP_ALIGN)
-    uint8_t mac_work[IDEMIP_SHA256_STREAM_BYTES]; ///< the stateless HelloRetryRequest cookie's MAC
-    DtlsRecordKeys ep2_srv;                       ///< epoch 2 server write keys (handshake traffic)
-    DtlsRecordKeys ep2_cli;                       ///< epoch 2 client read keys
-    DtlsRecordKeys ep3_srv;                       ///< epoch 3 server write keys (application traffic)
-    DtlsRecordKeys ep3_cli;                       ///< epoch 3 client read keys
-    embed_bool ep2_ready;                         ///< epoch 2 keys installed
-    embed_bool ep3_ready;                         ///< epoch 3 keys installed
-    uint8_t hs_finished_hash[TLS13_SECRET_MAX];   ///< Transcript-Hash(CH..server Finished)
+    embed_u8 mac_work[IDEMIP_SHA256_STREAM_BYTES]; ///< the stateless HelloRetryRequest cookie's MAC
+    DtlsRecordKeys ep2_srv;                        ///< epoch 2 server write keys (handshake traffic)
+    DtlsRecordKeys ep2_cli;                        ///< epoch 2 client read keys
+    DtlsRecordKeys ep3_srv;                        ///< epoch 3 server write keys (application traffic)
+    DtlsRecordKeys ep3_cli;                        ///< epoch 3 client read keys
+    embed_bool ep2_ready;                          ///< epoch 2 keys installed
+    embed_bool ep3_ready;                          ///< epoch 3 keys installed
+    embed_u8 hs_finished_hash[TLS13_SECRET_MAX];   ///< Transcript-Hash(CH..server Finished)
 
-    uint64_t tx_seq_ep0;         ///< next outbound record sequence number, epoch 0
-    uint64_t tx_seq_ep2;         ///< next outbound record sequence number, epoch 2
-    uint64_t tx_seq_ep3;         ///< next outbound record sequence number, epoch 3
-    uint16_t tx_msg_seq;         ///< next outbound handshake message_seq (advances across an optional HRR)
+    embed_u64 tx_seq_ep0;        ///< next outbound record sequence number, epoch 0
+    embed_u64 tx_seq_ep2;        ///< next outbound record sequence number, epoch 2
+    embed_u64 tx_seq_ep3;        ///< next outbound record sequence number, epoch 3
+    embed_u16 tx_msg_seq;        ///< next outbound handshake message_seq (advances across an optional HRR)
     embed_bool hrr_sent;         ///< a HelloRetryRequest was sent; the next ClientHello is the retry (§5.1)
-    uint16_t next_recv_msg_seq;  ///< handshake message_seq expected next from the client
+    embed_u16 next_recv_msg_seq; ///< handshake message_seq expected next from the client
     DtlsReplayWindow replay_ep2; ///< anti-replay window for inbound epoch-2 records
     DtlsReplayWindow replay_ep3; ///< anti-replay window for inbound epoch-3 (application) records
-    uint64_t rx_ep2_seq;         ///< sequence number of the last inbound epoch-2 record (the client Finished)
+    embed_u64 rx_ep2_seq;        ///< sequence number of the last inbound epoch-2 record (the client Finished)
     embed_bool hs_ack_sent;      ///< the client Finished has been acknowledged (RFC 9147 §5.8.3 / §7)
-    uint8_t peer_addr[PROTOCORE_DTLS_PEER_ADDR_MAX]; ///< serialized peer address the HRR cookie is bound to (§5.1)
-    uint8_t peer_addr_len;                           ///< bytes of @ref peer_addr in use (0 = no address bound)
+    embed_u8 peer_addr[PROTOCORE_DTLS_PEER_ADDR_MAX]; ///< serialized peer address the HRR cookie is bound to (§5.1)
+    embed_u8 peer_addr_len;                           ///< bytes of @ref peer_addr in use (0 = no address bound)
 
     // Connection ids (RFC 9146 / RFC 9147 §9), negotiated by the connection_id extension.
-    embed_bool cid_negotiated;                ///< the client offered connection_id and we accepted it
-    uint8_t peer_cid[PROTOCORE_DTLS_CID_MAX]; ///< the client's CID: placed in every record we send to the client (may
-                                              ///< be empty)
-    uint8_t peer_cid_len;                     ///< bytes of @ref peer_cid in use
-    uint8_t
+    embed_bool cid_negotiated;                 ///< the client offered connection_id and we accepted it
+    embed_u8 peer_cid[PROTOCORE_DTLS_CID_MAX]; ///< the client's CID: placed in every record we send to the client (may
+                                               ///< be empty)
+    embed_u8 peer_cid_len;                     ///< bytes of @ref peer_cid in use
+    embed_u8
         local_cid[PROTOCORE_DTLS_CID_MAX]; ///< the CID we chose: the client places it in every record it sends to us
-    uint8_t local_cid_len;                 ///< bytes of @ref local_cid in use
+    embed_u8 local_cid_len;                ///< bytes of @ref local_cid in use
 
     // Retransmission (RFC 9147 §5.8): the current outbound flight, buffered as fragments so it can be
     // re-sent with fresh record sequence numbers, plus the exponential-backoff timer state.
     DtlsFlightMsg flight_msgs[PROTOCORE_DTLS_FLIGHT_MSGS]; ///< the flight's messages (index into @ref flight_buf)
     DtlsRecordNumber
         flight_rec[PROTOCORE_DTLS_FLIGHT_MSGS]; ///< record numbers of each message's last transmission (for ACKs)
-    uint8_t flight_count;                       ///< messages in the current flight
-    uint16_t flight_len;                        ///< bytes used in @ref flight_buf
+    embed_u8 flight_count;                      ///< messages in the current flight
+    embed_u16 flight_len;                       ///< bytes used in @ref flight_buf
     embed_bool awaiting_reply;                  ///< a flight is outstanding and a peer reply is expected (timer runs)
-    uint8_t retransmits;                        ///< times the current flight has been retransmitted
-    uint16_t pmtu;                              ///< largest datagram this connection puts on the wire (sec 4.3)
-    uint32_t pto_ms;                            ///< current retransmission timeout (doubles each retransmit)
-    uint32_t flight_sent_ms;                    ///< protocore_millis() when the flight was last (re)transmitted
+    embed_u8 retransmits;                       ///< times the current flight has been retransmitted
+    embed_u16 pmtu;                             ///< largest datagram this connection puts on the wire (sec 4.3)
+    embed_u32 pto_ms;                           ///< current retransmission timeout (doubles each retransmit)
+    embed_u32 flight_sent_ms;                   ///< protocore_millis() when the flight was last (re)transmitted
 
-    DtlsHsReasm reasm;                                    ///< inbound handshake reassembler
-    uint8_t reasm_buf[4 + PROTOCORE_DTLS_CONN_REASM_CAP]; ///< TLS message = 4-byte header [0..3] + body [4..]
-    uint8_t msgbuf[PROTOCORE_DTLS_CONN_MSG_CAP];          ///< scratch for one outbound TLS message
-    uint8_t
+    DtlsHsReasm reasm;                                     ///< inbound handshake reassembler
+    embed_u8 reasm_buf[4 + PROTOCORE_DTLS_CONN_REASM_CAP]; ///< TLS message = 4-byte header [0..3] + body [4..]
+    embed_u8 msgbuf[PROTOCORE_DTLS_CONN_MSG_CAP];          ///< scratch for one outbound TLS message
+    embed_u8
         flight_buf[PROTOCORE_DTLS_FLIGHT_CAP]; ///< the current flight's DTLS handshake fragments, for retransmission
 } DtlsConn;
 
@@ -195,7 +195,7 @@ typedef struct
 {
     DtlsConn *c;
     const DtlsServerConfig *cfg;
-    const uint8_t *peer_addr;
+    const embed_u8 *peer_addr;
     embed_word peer_addr_len;
 } DtlsServerInitArgs;
 
@@ -203,9 +203,9 @@ typedef struct
 typedef struct
 {
     DtlsConn *c;
-    const uint8_t *dgram;
+    const embed_u8 *dgram;
     embed_word len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word out_cap;
 } DtlsServerProcessArgs;
 
@@ -219,7 +219,7 @@ typedef struct
 typedef struct
 {
     DtlsConn *c;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word out_cap;
 } DtlsServerOnTimeoutArgs;
 
@@ -251,16 +251,16 @@ typedef struct
 typedef struct
 {
     const DtlsConn *c;
-    uint8_t *out;
+    embed_u8 *out;
 } DtlsServerLocalCidArgs;
 
 /** @brief What open_app takes: c, rec, rec_len, out, out_cap, out_len. */
 typedef struct
 {
     DtlsConn *c;
-    const uint8_t *rec;
+    const embed_u8 *rec;
     embed_word rec_len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word out_cap;
     embed_word *out_len;
 } DtlsServerOpenAppArgs;
@@ -269,9 +269,9 @@ typedef struct
 typedef struct
 {
     DtlsConn *c;
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word out_cap;
 } DtlsServerSealAppArgs;
 
@@ -360,7 +360,7 @@ typedef struct
     DtlsServerSealAppArgs seal_app_args;
     embed_bool ok;
     int n;
-    uint8_t value;
+    embed_u8 value;
     DtlsRecordKeys *ptr;
 } DtlsServerVars;
 
@@ -370,32 +370,32 @@ extern DtlsServerVars DtlsServerV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(const uint8_t *work);
-    void (*const process)(const uint8_t *work);
-    void (*const timeout_ms)(const uint8_t *work);
-    void (*const on_timeout)(const uint8_t *work);
-    void (*const established)(const uint8_t *work);
-    void (*const alert)(const uint8_t *work);
-    void (*const app_write_keys)(const uint8_t *work);
-    void (*const app_read_keys)(const uint8_t *work);
-    void (*const local_cid)(const uint8_t *work);
-    void (*const open_app)(const uint8_t *work);
-    void (*const seal_app)(const uint8_t *work);
+    void (*const init)(const embed_u8 *work);
+    void (*const process)(const embed_u8 *work);
+    void (*const timeout_ms)(const embed_u8 *work);
+    void (*const on_timeout)(const embed_u8 *work);
+    void (*const established)(const embed_u8 *work);
+    void (*const alert)(const embed_u8 *work);
+    void (*const app_write_keys)(const embed_u8 *work);
+    void (*const app_read_keys)(const embed_u8 *work);
+    void (*const local_cid)(const embed_u8 *work);
+    void (*const open_app)(const embed_u8 *work);
+    void (*const seal_app)(const embed_u8 *work);
 } DtlsConnNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in DtlsServerV, or a region of the borrow at a fixed offset.
-void protocore_dtls_server_init(const uint8_t *work);
-void protocore_dtls_server_process(const uint8_t *work);
-void protocore_dtls_server_timeout_ms(const uint8_t *work);
-void protocore_dtls_server_on_timeout(const uint8_t *work);
-void protocore_dtls_server_established(const uint8_t *work);
-void protocore_dtls_server_alert(const uint8_t *work);
-void protocore_dtls_server_app_write_keys(const uint8_t *work);
-void protocore_dtls_server_app_read_keys(const uint8_t *work);
-void protocore_dtls_server_local_cid(const uint8_t *work);
-void protocore_dtls_server_open_app(const uint8_t *work);
-void protocore_dtls_server_seal_app(const uint8_t *work);
+void protocore_dtls_server_init(const embed_u8 *work);
+void protocore_dtls_server_process(const embed_u8 *work);
+void protocore_dtls_server_timeout_ms(const embed_u8 *work);
+void protocore_dtls_server_on_timeout(const embed_u8 *work);
+void protocore_dtls_server_established(const embed_u8 *work);
+void protocore_dtls_server_alert(const embed_u8 *work);
+void protocore_dtls_server_app_write_keys(const embed_u8 *work);
+void protocore_dtls_server_app_read_keys(const embed_u8 *work);
+void protocore_dtls_server_local_cid(const embed_u8 *work);
+void protocore_dtls_server_open_app(const embed_u8 *work);
+void protocore_dtls_server_seal_app(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `DtlsServer.init(work)` resolves to a named

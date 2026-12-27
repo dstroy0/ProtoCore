@@ -28,13 +28,13 @@
 #include "ports/board_profiles/dram2_pools.h" // protocore_dram2_start
 
 // The bounds of the sections, from src/<die>/protocore_names.ld.
-extern uint8_t protocore_dram2_first[];
-extern uint8_t protocore_dram2_last[];
+extern embed_u8 protocore_dram2_first[];
+extern embed_u8 protocore_dram2_last[];
 // Explicit casts carry each bound as the signed word of the vendor table. Each address is below 0x40000000
 SOC_RESERVE_MEMORY_REGION((intptr_t)protocore_dram2_first, (intptr_t)protocore_dram2_last, protocore_dram2)
 #if PROTOCORE_HAS_DRAM3
-extern uint8_t protocore_dram3_first[];
-extern uint8_t protocore_dram3_last[];
+extern embed_u8 protocore_dram3_first[];
+extern embed_u8 protocore_dram3_last[];
 SOC_RESERVE_MEMORY_REGION((intptr_t)protocore_dram3_first, (intptr_t)protocore_dram3_last, protocore_dram3)
 #endif
 
@@ -105,7 +105,7 @@ void embed_word_wake(const EmbedWordWakeCfg *args)
 #if PROTOCORE_HAS_VENDOR_MAC
 #include "esp_mac.h"
 
-int protocore_platform_mac_read(uint8_t mac[6])
+int protocore_platform_mac_read(embed_u8 mac[6])
 {
     return esp_read_mac(mac, ESP_MAC_WIFI_STA) == ESP_OK; // the stable factory address
 }
@@ -115,7 +115,7 @@ int protocore_platform_mac_read(uint8_t mac[6])
 #include "esp_random.h"
 
 // The samples of the hardware RNG. A board states this seam only with a 90B assessment of these octets.
-embed_bool protocore_platform_noise_fill(uint8_t *samples, embed_word count)
+embed_bool protocore_platform_noise_fill(embed_u8 *samples, embed_word count)
 {
     esp_fill_random(samples, count);
     return EMBED_TRUE;
@@ -158,7 +158,7 @@ embed_word protocore_platform_heap_max_alloc(void)
 embed_word protocore_platform_stack_free(void)
 {
     // Explicit casts take the count of words and the size of one word into the word, which holds each whole
-    return (embed_word)uxTaskGetStackHighWaterMark(NULL) * (embed_word)sizeof(StackType_t);
+    return (embed_word)uxTaskGetStackHighWaterMark(EMBED_NULL) * (embed_word)sizeof(StackType_t);
 }
 #endif // PROTOCORE_HAS_VENDOR_HEAP_INFO
 
@@ -175,7 +175,7 @@ int protocore_platform_reset_was_brownout(void)
     return esp_reset_reason() == ESP_RST_BROWNOUT;
 }
 
-int16_t protocore_platform_die_temp_c(void)
+embed_i16 protocore_platform_die_temp_c(void)
 {
 #if defined(ARDUINO) &&                                                                                                \
     (defined(SOC_TEMP_SENSOR_SUPPORTED) || defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32S3) || \
@@ -184,24 +184,24 @@ int16_t protocore_platform_die_temp_c(void)
     // The driver reports a sentinel far outside any real die temperature when the sensor is not up.
     if (t < -60.0f || t > 200.0f)
     {
-        return INT16_MIN;
+        return (-32767 - 1);
     }
-    return (int16_t)(t + (t < 0 ? -0.5f : 0.5f));
+    return (embed_i16)(t + (t < 0 ? -0.5f : 0.5f));
 #else
-    return INT16_MIN; // no usable internal sensor, or no Arduino layer to read it through
+    return (-32767 - 1); // no usable internal sensor, or no Arduino layer to read it through
 #endif
 }
 
-uint16_t protocore_platform_cpu_mhz(void)
+embed_u16 protocore_platform_cpu_mhz(void)
 {
 #if defined(ARDUINO)
-    return (uint16_t)getCpuFrequencyMhz();
+    return (embed_u16)getCpuFrequencyMhz();
 #else
-    return (uint16_t)esp_rom_get_cpu_ticks_per_us();
+    return (embed_u16)esp_rom_get_cpu_ticks_per_us();
 #endif
 }
 
-int protocore_platform_set_cpu_mhz(uint32_t mhz)
+int protocore_platform_set_cpu_mhz(embed_u32 mhz)
 {
 #if defined(ARDUINO)
     return setCpuFrequencyMhz(mhz) ? 1 : 0;
@@ -244,7 +244,7 @@ int protocore_platform_bt_release(void)
 #if PROTOCORE_HAS_VENDOR_OTA
 #include "esp_ota_ops.h"
 
-uint8_t protocore_platform_img_state(void)
+embed_u8 protocore_platform_img_state(void)
 {
     const esp_partition_t *running = esp_ota_get_running_partition();
     esp_ota_img_states_t st = ESP_OTA_IMG_UNDEFINED;
@@ -285,11 +285,11 @@ static esp_ota_handle_t s_ota_handle;
 
 int protocore_platform_ota_begin(void)
 {
-    s_ota_slot = esp_ota_get_next_update_partition(NULL);
-    return s_ota_slot != NULL && esp_ota_begin(s_ota_slot, OTA_SIZE_UNKNOWN, &s_ota_handle) == ESP_OK;
+    s_ota_slot = esp_ota_get_next_update_partition(EMBED_NULL);
+    return s_ota_slot != EMBED_NULL && esp_ota_begin(s_ota_slot, OTA_SIZE_UNKNOWN, &s_ota_handle) == ESP_OK;
 }
 
-int protocore_platform_ota_write(const uint8_t *data, embed_word len)
+int protocore_platform_ota_write(const embed_u8 *data, embed_word len)
 {
     return esp_ota_write(s_ota_handle, data, len) == ESP_OK;
 }
@@ -306,16 +306,16 @@ void protocore_platform_ota_abort(void)
 
 #include "esp_partition.h"
 
-uint8_t protocore_platform_partition_walk(protocore_platform_partition *out, uint8_t max)
+embed_u8 protocore_platform_partition_walk(protocore_platform_partition *out, embed_u8 max)
 {
     if (!out || max == 0)
     {
         return 0;
     }
     const esp_partition_t *running = esp_ota_get_running_partition();
-    uint8_t n = 0;
-    esp_partition_iterator_t it = esp_partition_find(ESP_PARTITION_TYPE_ANY, ESP_PARTITION_SUBTYPE_ANY, NULL);
-    for (; it != NULL && n < max; it = esp_partition_next(it))
+    embed_u8 n = 0;
+    esp_partition_iterator_t it = esp_partition_find(ESP_PARTITION_TYPE_ANY, ESP_PARTITION_SUBTYPE_ANY, EMBED_NULL);
+    for (; it != EMBED_NULL && n < max; it = esp_partition_next(it))
     {
         const esp_partition_t *p = esp_partition_get(it);
         protocore_platform_partition *d = &out[n++];
@@ -326,11 +326,11 @@ uint8_t protocore_platform_partition_walk(protocore_platform_partition *out, uin
             i++;
         }
         d->label[i] = '\0';
-        d->type = (uint8_t)p->type;
-        d->subtype = (uint8_t)p->subtype;
+        d->type = (embed_u8)p->type;
+        d->subtype = (embed_u8)p->subtype;
         d->address = p->address;
         d->size = p->size;
-        d->running = (uint8_t)(running != NULL && p->address == running->address);
+        d->running = (embed_u8)(running != EMBED_NULL && p->address == running->address);
     }
     esp_partition_iterator_release(it);
     return n;
@@ -343,7 +343,7 @@ uint8_t protocore_platform_partition_walk(protocore_platform_partition *out, uin
 
 // The image's address is flash-absolute and a partition read wants an offset within the partition.
 // Thus every reader converts here once.
-static int crashdump_locate(const esp_partition_t **part_out, uint32_t *base_out, uint32_t *size_out)
+static int crashdump_locate(const esp_partition_t **part_out, embed_u32 *base_out, embed_u32 *size_out)
 {
     size_t addr = 0;
     size_t size = 0;
@@ -352,22 +352,22 @@ static int crashdump_locate(const esp_partition_t **part_out, uint32_t *base_out
         return 0;
     }
     const esp_partition_t *part =
-        esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_COREDUMP, NULL);
+        esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_COREDUMP, EMBED_NULL);
     if (!part || addr < part->address || (addr - part->address) + size > part->size)
     {
         return 0;
     }
     *part_out = part;
-    *base_out = (uint32_t)(addr - part->address);
-    *size_out = (uint32_t)size;
+    *base_out = (embed_u32)(addr - part->address);
+    *size_out = (embed_u32)size;
     return 1;
 }
 
-uint32_t protocore_platform_crashdump_size(void)
+embed_u32 protocore_platform_crashdump_size(void)
 {
-    const esp_partition_t *part = NULL;
-    uint32_t base = 0;
-    uint32_t size = 0;
+    const esp_partition_t *part = EMBED_NULL;
+    embed_u32 base = 0;
+    embed_u32 size = 0;
     if (!crashdump_locate(&part, &base, &size))
     {
         return 0;
@@ -375,11 +375,11 @@ uint32_t protocore_platform_crashdump_size(void)
     return esp_core_dump_image_check() == ESP_OK ? size : 0;
 }
 
-int protocore_platform_crashdump_read(uint32_t offset, uint8_t *buf, uint32_t len)
+int protocore_platform_crashdump_read(embed_u32 offset, embed_u8 *buf, embed_u32 len)
 {
-    const esp_partition_t *part = NULL;
-    uint32_t base = 0;
-    uint32_t size = 0;
+    const esp_partition_t *part = EMBED_NULL;
+    embed_u32 base = 0;
+    embed_u32 size = 0;
     if (!crashdump_locate(&part, &base, &size) || offset > size || len > size - offset)
     {
         return 0;
@@ -396,16 +396,16 @@ int protocore_platform_crashdump_summary(protocore_crash_summary *out)
 {
 #if CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH && CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF
     esp_core_dump_summary_t s;
-    for (uint32_t z = 0; z < sizeof(s); z++)
+    for (embed_u32 z = 0; z < sizeof(s); z++)
     {
-        ((uint8_t *)&s)[z] = 0;
+        ((embed_u8 *)&s)[z] = 0;
     }
     if (esp_core_dump_get_summary(&s) != ESP_OK)
     {
         return 0;
     }
-    out->pc = (uint32_t)s.exc_pc;
-    uint32_t i = 0;
+    out->pc = (embed_u32)s.exc_pc;
+    embed_u32 i = 0;
     while (i + 1 < PROTOCORE_PLATFORM_CRASH_TASK_MAX && s.exc_task[i] != '\0')
     {
         out->task[i] = s.exc_task[i];
@@ -415,22 +415,22 @@ int protocore_platform_crashdump_summary(protocore_crash_summary *out)
 
 #if CONFIG_IDF_TARGET_ARCH_XTENSA
     // The windowed ABI lets the part walk its own stack. Thus a real backtrace is stored.
-    out->fault_addr = (uint32_t)s.ex_info.exc_vaddr;
+    out->fault_addr = (embed_u32)s.ex_info.exc_vaddr;
     out->has_fault_addr = 1;
-    uint32_t depth = (uint32_t)s.exc_bt_info.depth;
+    embed_u32 depth = (embed_u32)s.exc_bt_info.depth;
     if (depth > PROTOCORE_PLATFORM_CRASH_FRAMES)
     {
         depth = PROTOCORE_PLATFORM_CRASH_FRAMES;
     }
-    for (uint32_t f = 0; f < depth; f++)
+    for (embed_u32 f = 0; f < depth; f++)
     {
-        out->frame_pc[f] = (uint32_t)s.exc_bt_info.bt[f];
+        out->frame_pc[f] = (embed_u32)s.exc_bt_info.bt[f];
     }
-    out->frame_count = (uint8_t)depth;
+    out->frame_count = (embed_u8)depth;
 #else
     // A stack dump, not a backtrace: unwinding it needs debug information held off the device. Thus
     // the trap cause and value are reported and no frames are invented.
-    out->fault_addr = (uint32_t)s.ex_info.mtval;
+    out->fault_addr = (embed_u32)s.ex_info.mtval;
     out->has_fault_addr = 1;
     out->frame_count = 0;
 #endif
@@ -449,7 +449,7 @@ static int s_can_open;
 
 // The controller's timing terms for the bitrates the capture offers. An unlisted rate is refused
 // and not approximated: a wrong prescaler samples every frame in the wrong place.
-static int can_timing(uint32_t bitrate, twai_timing_config_t *t)
+static int can_timing(embed_u32 bitrate, twai_timing_config_t *t)
 {
     if (bitrate == 1000000u)
     {
@@ -478,7 +478,7 @@ static int can_timing(uint32_t bitrate, twai_timing_config_t *t)
     return 0;
 }
 
-int protocore_platform_can_open(int tx_pin, int rx_pin, uint32_t bitrate)
+int protocore_platform_can_open(int tx_pin, int rx_pin, embed_u32 bitrate)
 {
     twai_timing_config_t timing;
     if (s_can_open || !can_timing(bitrate, &timing))
@@ -509,10 +509,10 @@ int protocore_platform_can_recv(protocore_can_frame *out)
         return 0;
     }
     out->id = m.identifier;
-    out->ext = (uint8_t)(m.extd != 0);
-    out->rtr = (uint8_t)(m.rtr != 0);
+    out->ext = (embed_u8)(m.extd != 0);
+    out->rtr = (embed_u8)(m.rtr != 0);
     out->len = m.data_length_code > 8 ? 8 : m.data_length_code;
-    for (uint8_t i = 0; i < out->len; i++)
+    for (embed_u8 i = 0; i < out->len; i++)
     {
         out->data[i] = m.data[i];
     }
@@ -552,7 +552,7 @@ ESP_SYSTEM_INIT_FN(protocore_psram_pools_zero, CORE, BIT(0), 100)
         return ESP_FAIL;
     }
     // Explicit cast takes the byte count between the two bounds, which the linker orders
-    const embed_word bytes = (embed_word)((uint8_t *)&_ext_ram_bss_end - (uint8_t *)&_ext_ram_bss_start);
+    const embed_word bytes = (embed_word)((embed_u8 *)&_ext_ram_bss_end - (embed_u8 *)&_ext_ram_bss_start);
     mmgr_buf_zero(&_ext_ram_bss_start, bytes);
     return ESP_OK;
 }

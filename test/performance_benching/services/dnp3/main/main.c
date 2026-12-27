@@ -21,20 +21,20 @@
 #include "device_bench.h"
 #include "services/energy/dnp3/dnp3.h"
 
-static uint8_t s_user_large[DNP3_MAX_USER_DATA]; // 250 octets - the max single-frame payload
-static uint8_t s_frame_small[32];
+static embed_u8 s_user_large[DNP3_MAX_USER_DATA]; // 250 octets - the max single-frame payload
+static embed_u8 s_frame_small[32];
 static embed_word s_frame_small_len;
-static uint8_t s_frame_large[300];
+static embed_u8 s_frame_large[300];
 static embed_word s_frame_large_len;
 
 void dbench_run(void)
 {
     // An app-layer fragment, small enough to fit one 16-octet data block (from test_dnp3.cpp).
-    static const uint8_t user_small[] = {0xC0, 0x01, 0x3C, 0x02, 0x06};
+    static const embed_u8 user_small[] = {0xC0, 0x01, 0x3C, 0x02, 0x06};
 
     for (embed_word i = 0; i < sizeof(s_user_large); i++)
     {
-        s_user_large[i] = (uint8_t)(i + 1);
+        s_user_large[i] = (embed_u8)(i + 1);
     }
 
     s_frame_small_len = protocore_dnp3_build_frame(s_frame_small, sizeof(s_frame_small), 0x44, 0x1234, 0x0A0B,
@@ -42,15 +42,15 @@ void dbench_run(void)
     s_frame_large_len = protocore_dnp3_build_frame(s_frame_large, sizeof(s_frame_large), 0x44, 0x1234, 0x0A0B,
                                                    s_user_large, sizeof(s_user_large));
 
-    static uint8_t out_small[64];
-    static uint8_t out_large[DNP3_MAX_USER_DATA];
-    static uint8_t build_scratch_small[32];
-    static uint8_t build_scratch_large[300];
+    static embed_u8 out_small[64];
+    static embed_u8 out_large[DNP3_MAX_USER_DATA];
+    static embed_u8 build_scratch_small[32];
+    static embed_u8 build_scratch_large[300];
 
     for (;;)
     {
         DBENCH_BANNER("dnp3");
-        volatile uint16_t sink16 = 0;
+        volatile embed_u16 sink16 = 0;
         volatile embed_word sink = 0;
         Dnp3Frame f;
         embed_word user_len;

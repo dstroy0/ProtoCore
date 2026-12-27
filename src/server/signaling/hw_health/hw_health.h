@@ -54,24 +54,24 @@ EMBED_ENUM_BYTE(HwCapVerdict,
 /** @brief Rolling monitor for one power rail (in millivolts). */
 typedef struct
 {
-    uint32_t nominal_mv;
-    uint32_t warn_mv; ///< below this -> SAG.
-    uint32_t crit_mv; ///< below this -> BROWNOUT.
-    uint32_t min_mv;  ///< lowest sample seen (worst droop).
-    uint32_t sag_events;
-    uint32_t brownout_events;
+    embed_u32 nominal_mv;
+    embed_u32 warn_mv; ///< below this -> SAG.
+    embed_u32 crit_mv; ///< below this -> BROWNOUT.
+    embed_u32 min_mv;  ///< lowest sample seen (worst droop).
+    embed_u32 sag_events;
+    embed_u32 brownout_events;
 } HwRailMonitor;
 
 /** @brief Hysteretic SPI clock backoff state. */
 typedef struct
 {
-    uint32_t hz;     ///< current clock.
-    uint32_t min_hz; ///< floor.
-    uint32_t max_hz; ///< ceiling.
-    uint16_t fail_streak;
-    uint16_t ok_streak;
-    uint16_t fail_trip; ///< consecutive failures that halve the clock.
-    uint16_t ok_trip;   ///< consecutive successes that double the clock.
+    embed_u32 hz;     ///< current clock.
+    embed_u32 min_hz; ///< floor.
+    embed_u32 max_hz; ///< ceiling.
+    embed_u16 fail_streak;
+    embed_u16 ok_streak;
+    embed_u16 fail_trip; ///< consecutive failures that halve the clock.
+    embed_u16 ok_trip;   ///< consecutive successes that double the clock.
 } HwSpiBackoff;
 
 /** @brief The rail a call watches, and the reading it just took. */
@@ -79,22 +79,22 @@ typedef struct
 {
     HwRailMonitor *m;          ///< the monitor a call acts on
     const HwRailMonitor *m_ro; ///< the same monitor, where a call only reads it
-    uint32_t nominal_mv;       ///< the rail's nominal level
-    uint32_t warn_mv;          ///< below this a reading is a sag
-    uint32_t crit_mv;          ///< below this it is a brownout
-    uint32_t mv;               ///< the reading just taken
+    embed_u32 nominal_mv;      ///< the rail's nominal level
+    embed_u32 warn_mv;         ///< below this a reading is a sag
+    embed_u32 crit_mv;         ///< below this it is a brownout
+    embed_u32 mv;              ///< the reading just taken
 } HwRailArgs;
 
 /** @brief The bus a backoff governs, and how it just fared. */
 typedef struct
 {
-    HwSpiBackoff *s;    ///< the backoff state a call acts on
-    uint32_t start_hz;  ///< the clock it starts at
-    uint32_t min_hz;    ///< its floor
-    uint32_t max_hz;    ///< its ceiling
-    uint16_t fail_trip; ///< consecutive failures before it halves
-    uint16_t ok_trip;   ///< consecutive successes before it doubles
-    embed_bool crc_ok;  ///< the transfer just completed checked out
+    HwSpiBackoff *s;     ///< the backoff state a call acts on
+    embed_u32 start_hz;  ///< the clock it starts at
+    embed_u32 min_hz;    ///< its floor
+    embed_u32 max_hz;    ///< its ceiling
+    embed_u16 fail_trip; ///< consecutive failures before it halves
+    embed_u16 ok_trip;   ///< consecutive successes before it doubles
+    embed_bool crc_ok;   ///< the transfer just completed checked out
 } HwSpiArgs;
 
 /** @brief A pin driven against what it read back, and a discharge against what was expected. */
@@ -102,9 +102,9 @@ typedef struct
 {
     embed_bool driven_high; ///< the level the pin was driven to
     embed_bool read_high;   ///< the level it read back
-    uint32_t measured_ms;   ///< the discharge just timed
-    uint32_t expected_ms;   ///< what it should have been
-    uint8_t tol_pct;        ///< the tolerance band around that, as a percentage
+    embed_u32 measured_ms;  ///< the discharge just timed
+    embed_u32 expected_ms;  ///< what it should have been
+    embed_u8 tol_pct;       ///< the tolerance band around that, as a percentage
 } HwProbeArgs;
 
 /** @brief Where a report is written. */
@@ -164,7 +164,7 @@ typedef struct
     HwRailVerdict rail_verdict;
     HwGpioVerdict gpio_verdict;
     HwCapVerdict cap_verdict;
-    uint32_t hz;
+    embed_u32 hz;
     embed_word n;
 } HwHealthVars;
 
@@ -174,24 +174,24 @@ extern HwHealthVars HwHealthV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const rail_init)(const uint8_t *work);
-    void (*const rail_sample)(const uint8_t *work);
-    void (*const rail_json)(const uint8_t *work);
-    void (*const spi_init)(const uint8_t *work);
-    void (*const spi_result)(const uint8_t *work);
-    void (*const gpio_short)(const uint8_t *work);
-    void (*const cap_leak)(const uint8_t *work);
+    void (*const rail_init)(const embed_u8 *work);
+    void (*const rail_sample)(const embed_u8 *work);
+    void (*const rail_json)(const embed_u8 *work);
+    void (*const spi_init)(const embed_u8 *work);
+    void (*const spi_result)(const embed_u8 *work);
+    void (*const gpio_short)(const embed_u8 *work);
+    void (*const cap_leak)(const embed_u8 *work);
 } HwHealthNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in HwHealthV, or a region of the borrow at a fixed offset.
-void protocore_hw_health_rail_init(const uint8_t *work);
-void protocore_hw_health_rail_sample(const uint8_t *work);
-void protocore_hw_health_rail_json(const uint8_t *work);
-void protocore_hw_health_spi_init(const uint8_t *work);
-void protocore_hw_health_spi_result(const uint8_t *work);
-void protocore_hw_health_gpio_short(const uint8_t *work);
-void protocore_hw_health_cap_leak(const uint8_t *work);
+void protocore_hw_health_rail_init(const embed_u8 *work);
+void protocore_hw_health_rail_sample(const embed_u8 *work);
+void protocore_hw_health_rail_json(const embed_u8 *work);
+void protocore_hw_health_spi_init(const embed_u8 *work);
+void protocore_hw_health_spi_result(const embed_u8 *work);
+void protocore_hw_health_gpio_short(const embed_u8 *work);
+void protocore_hw_health_cap_leak(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `HwHealth.rail_init(work)` resolves to a named

@@ -56,7 +56,7 @@ entry gets the ACL default. That default is to permit, and thus the ACL is off u
 
 ```cpp
 // drop frames whose first byte is 0xFF, on interface A, before forwarding:
-uint8_t pat[1] = {0xFF}, mask[1] = {0xFF};
+embed_u8 pat[1] = {0xFF}, mask[1] = {0xFF};
 protocore_forward_acl_add(IF_A, /*offset*/ 0, pat, mask, /*patlen*/ 1, protocore_fwd_action::PROTOCORE_FWD_DENY);
 
 // allowlist instead (only explicitly permitted frames pass):

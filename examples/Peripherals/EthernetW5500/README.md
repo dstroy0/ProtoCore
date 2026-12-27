@@ -13,7 +13,7 @@ server accepts on it with no other change:
 ```cpp
 Physical.eth_init(protocore_physical_span());          // ETH.begin(ETH_PHY_W5500, ...) with the PROTOCORE_ETH_W5500_* pins
 while (!protocore_physical_eth_up()) delay(250);
-// ... begin_http(80, NULL) - now serving over W5500 Ethernet
+// ... begin_http(80, EMBED_NULL) - now serving over W5500 Ethernet
 ```
 
 Nothing else changes. The egress report already puts the wired route in the class

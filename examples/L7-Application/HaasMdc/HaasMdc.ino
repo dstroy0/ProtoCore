@@ -51,7 +51,7 @@ static embed_word read_frame(int cid, char *out, embed_word cap)
         {
             continue;
         }
-        uint8_t ch = 0;
+        embed_u8 ch = 0;
         TcpClientV.cid = cid;
         TcpClientV.io.buf = &ch;
         TcpClientV.io.cap = 1;
@@ -61,7 +61,7 @@ static embed_word read_frame(int cid, char *out, embed_word cap)
             continue;
         }
         out[o++] = (char)ch;
-        if (ch == (uint8_t)PROTOCORE_HAAS_MDC_ETB)
+        if (ch == (embed_u8)PROTOCORE_HAAS_MDC_ETB)
         {
             break;
         }
@@ -74,7 +74,7 @@ static embed_word read_frame(int cid, char *out, embed_word cap)
 static bool poll(int cid, embed_word n, HaasMdcResp *r, const char *label)
 {
     TcpClientV.cid = cid;
-    TcpClientV.io.data = (const uint8_t *)c_cmd;
+    TcpClientV.io.data = (const embed_u8 *)c_cmd;
     TcpClientV.io.len = n;
     TcpClient.send(protocore_tcp_client_span());
     char frame[192];
@@ -92,7 +92,7 @@ static bool poll(int cid, embed_word n, HaasMdcResp *r, const char *label)
     return true;
 }
 
-static void query_value(int cid, uint16_t q, const char *label)
+static void query_value(int cid, embed_u16 q, const char *label)
 {
     HaasMdcResp r;
     if (!poll(cid, protocore_haas_mdc_build_q(c_cmd, sizeof(c_cmd), q), &r, label))
@@ -154,7 +154,7 @@ static void run_session(const char *host)
     // Q600: read macro variable #100.
     if (poll(cid, protocore_haas_mdc_build_var(c_cmd, sizeof(c_cmd), 100), &r, "macro"))
     {
-        uint32_t var = 0;
+        embed_u32 var = 0;
         const char *val = nullptr;
         embed_word vl = 0;
         if (protocore_haas_mdc_parse_macro(&r, &var, &val, &vl))

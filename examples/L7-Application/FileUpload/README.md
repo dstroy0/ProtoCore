@@ -14,7 +14,7 @@ registers a POST route, whose body goes to `dest` as it arrives:
 ```cpp
 protocore_mnt_mount(protocore_mnt_fs(&LittleFS));
 protocore_upload_begin("/upload", DEST);     // POST body -> file, chunk by chunk
-on_http("/file", HTTP_GET, [](uint8_t id, HttpReq *) {   // read it back
+on_http("/file", HTTP_GET, [](embed_u8 id, HttpReq *) {   // read it back
     FileServingV.serve_file_args.slot_id = id;
     FileServingV.serve_file_args.file_sys = protocore_mnt_fs(&LittleFS);
     FileServingV.serve_file_args.fs_path = DEST;
@@ -89,7 +89,7 @@ The complete sketch ([`FileUpload.ino`](FileUpload.ino)), the same as the file:
 #include "network_drivers/application/file_serving/file_serving.h"
 #include <LittleFS.h>
 
-static uint8_t mnt_work[16]; // the borrow an entry takes; Mnt never reads it
+static embed_u8 mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -126,7 +126,7 @@ void setup()
     UploadService.begin(protocore_upload_service_span(), "/upload", DEST);
 
     // GET /file -> serve the stored file back.
-    on_http("/file", HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/file", HTTP_GET, [](embed_u8 id, HttpReq *) {
         FileServingV.serve_file_args.slot_id = id;
         FileServingV.serve_file_args.file_sys = protocore_mnt_fs(&LittleFS);
         FileServingV.serve_file_args.fs_path = DEST;
@@ -134,7 +134,7 @@ void setup()
         FileServing.serve_file(protocore_file_serving_span());
     });
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

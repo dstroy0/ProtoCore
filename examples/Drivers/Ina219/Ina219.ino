@@ -42,7 +42,7 @@ void setup()
 
 void loop()
 {
-    int32_t bus_mv = 0, current_ua = 0, power_uw = 0;
+    embed_i32 bus_mv = 0, current_ua = 0, power_uw = 0;
     Ina219V.read_bus_mv_args.millivolts = &bus_mv;
     Ina219.read_bus_mv(protocore_ina219_span());
     bool ok = Ina219V.ok;

@@ -52,7 +52,8 @@ EMBED_BEGIN_DECLS
  *
  * Encodes `[A2 { 85 <stateAndQuality byte> [17 <4-octet time>] }]` (context-tagged StateQ structure).
  */
-embed_word protocore_iccp_state_q(uint8_t state, uint8_t flags, const uint8_t time[4], uint8_t *out, embed_word cap);
+embed_word protocore_iccp_state_q(embed_u8 state, embed_u8 flags, const embed_u8 time[4], embed_u8 *out,
+                                  embed_word cap);
 
 /**
  * @brief Build a TASE.2 RealQ Data_Value: a scaled real value (milli-units) + quality flags.
@@ -65,7 +66,8 @@ embed_word protocore_iccp_state_q(uint8_t state, uint8_t flags, const uint8_t ti
  *
  * Encodes `[A3 { 02 <INTEGER milli> 85 <quality byte> [17 <time>] }]`.
  */
-embed_word protocore_iccp_real_q(int32_t milli, uint8_t flags, const uint8_t time[4], uint8_t *out, embed_word cap);
+embed_word protocore_iccp_real_q(embed_i32 milli, embed_u8 flags, const embed_u8 time[4], embed_u8 *out,
+                                 embed_word cap);
 
 EMBED_END_DECLS
 

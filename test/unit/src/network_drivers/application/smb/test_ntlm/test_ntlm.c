@@ -20,7 +20,7 @@
 
 #include <unity.h>
 
-static uint8_t ntlm_work[16]; // the borrow an entry takes; Ntlm never reads it
+static embed_u8 ntlm_work[16]; // the borrow an entry takes; Ntlm never reads it
 
 void setUp(void)
 {
@@ -35,30 +35,30 @@ static const char *const DOMAIN_NAME = "Domain";
 static const char *const PASSWORD = "Password";
 
 // MS-NLMP 4.2.4.3 CHALLENGE_MESSAGE, ServerChallenge field at offset 0x18.
-static const uint8_t SERVER_CHALLENGE[8] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef};
+static const embed_u8 SERVER_CHALLENGE[8] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef};
 // MS-NLMP 4.2.1 ClientChallenge.
-static const uint8_t CLIENT_CHALLENGE[8] = {0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa};
-static const uint8_t ZERO_TIME[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+static const embed_u8 CLIENT_CHALLENGE[8] = {0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa};
+static const embed_u8 ZERO_TIME[8] = {0, 0, 0, 0, 0, 0, 0, 0};
 
 // MS-NLMP 4.2.4.3, the TargetInfo carried inside the AUTHENTICATE_MESSAGE's NtChallengeResponse
 // (offsets 0xB0..0xD3): MsvAvNbDomainName "Domain", MsvAvNbComputerName "Server", MsvAvEOL.
-static const uint8_t TARGET_INFO[36] = {0x02, 0x00, 0x0c, 0x00, 0x44, 0x00, 0x6f, 0x00, 0x6d, 0x00, 0x61, 0x00,
-                                        0x69, 0x00, 0x6e, 0x00, 0x01, 0x00, 0x0c, 0x00, 0x53, 0x00, 0x65, 0x00,
-                                        0x72, 0x00, 0x76, 0x00, 0x65, 0x00, 0x72, 0x00, 0x00, 0x00, 0x00, 0x00};
+static const embed_u8 TARGET_INFO[36] = {0x02, 0x00, 0x0c, 0x00, 0x44, 0x00, 0x6f, 0x00, 0x6d, 0x00, 0x61, 0x00,
+                                         0x69, 0x00, 0x6e, 0x00, 0x01, 0x00, 0x0c, 0x00, 0x53, 0x00, 0x65, 0x00,
+                                         0x72, 0x00, 0x76, 0x00, 0x65, 0x00, 0x72, 0x00, 0x00, 0x00, 0x00, 0x00};
 
 // MS-NLMP 4.2.4.1.1: "NTOWFv2(\"Password\", \"User\", \"Domain\") is
 //   0c 86 8a 40 3b fd 7a 93 a3 00 1e f2 2e f0 2e 3f"
 void test_msnlmp_ntowfv2_worked_example(void)
 {
-    uint8_t nt_hash[16];
+    embed_u8 nt_hash[16];
     Ntlm.nt_hash(ntlm_work, PASSWORD, nt_hash);
 
-    uint8_t owf[16];
+    embed_u8 owf[16];
     embed_bool ntlm_ok = Ntlm.ntowfv2(ntlm_work, nt_hash, USER, DOMAIN_NAME, owf);
     TEST_ASSERT_TRUE(ntlm_ok);
 
-    static const uint8_t WANT[16] = {0x0c, 0x86, 0x8a, 0x40, 0x3b, 0xfd, 0x7a, 0x93,
-                                     0xa3, 0x00, 0x1e, 0xf2, 0x2e, 0xf0, 0x2e, 0x3f};
+    static const embed_u8 WANT[16] = {0x0c, 0x86, 0x8a, 0x40, 0x3b, 0xfd, 0x7a, 0x93,
+                                      0xa3, 0x00, 0x1e, 0xf2, 0x2e, 0xf0, 0x2e, 0x3f};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, owf, sizeof(WANT));
 }
 
@@ -70,10 +70,10 @@ void test_msnlmp_ntowfv2_worked_example(void)
 // ```
 void test_nt_hash_is_the_published_ntowfv1(void)
 {
-    uint8_t nt_hash[16];
+    embed_u8 nt_hash[16];
     Ntlm.nt_hash(ntlm_work, PASSWORD, nt_hash);
-    static const uint8_t WANT[16] = {0xa4, 0xf4, 0x9c, 0x40, 0x65, 0x10, 0xbd, 0xca,
-                                     0xb6, 0x82, 0x4e, 0xe7, 0xc3, 0x0f, 0xd8, 0x52};
+    static const embed_u8 WANT[16] = {0xa4, 0xf4, 0x9c, 0x40, 0x65, 0x10, 0xbd, 0xca,
+                                      0xb6, 0x82, 0x4e, 0xe7, 0xc3, 0x0f, 0xd8, 0x52};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, nt_hash, sizeof(WANT));
 }
 
@@ -84,20 +84,20 @@ void test_nt_hash_is_the_published_ntowfv1(void)
 // 4.2.4.1.2 publishes the SessionBaseKey the same computation produces.
 void test_msnlmp_ntlmv2_response_and_session_base_key(void)
 {
-    uint8_t nt_hash[16];
-    uint8_t owf[16];
+    embed_u8 nt_hash[16];
+    embed_u8 owf[16];
     Ntlm.nt_hash(ntlm_work, PASSWORD, nt_hash);
     embed_bool ntlm_ok = Ntlm.ntowfv2(ntlm_work, nt_hash, USER, DOMAIN_NAME, owf);
     TEST_ASSERT_TRUE(ntlm_ok);
 
-    uint8_t out[128];
-    uint8_t session_key[16];
+    embed_u8 out[128];
+    embed_u8 session_key[16];
     embed_word ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO,
                                          sizeof(TARGET_INFO), out, sizeof(out), session_key);
     embed_word n = ntlm_n;
     TEST_ASSERT_EQUAL_size_t(84, n);
 
-    static const uint8_t WANT[84] = {
+    static const embed_u8 WANT[84] = {
         // NTProofStr, MS-NLMP 4.2.4.2.2
         0x68, 0xcd, 0x0a, 0xb8, 0x51, 0xe5, 0x1c, 0x96, 0xaa, 0xbc, 0x92, 0x7b, 0xeb, 0xef, 0x6a, 0x1c,
         // temp: Responserversion, HiResponserversion, Z(6)
@@ -116,8 +116,8 @@ void test_msnlmp_ntlmv2_response_and_session_base_key(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
 
     // MS-NLMP 4.2.4.1.2 Session Base Key.
-    static const uint8_t WANT_KEY[16] = {0x8d, 0xe4, 0x0c, 0xca, 0xdb, 0xc1, 0x4a, 0x82,
-                                         0xf1, 0x5c, 0xb0, 0xad, 0x0d, 0xe9, 0x5c, 0xa3};
+    static const embed_u8 WANT_KEY[16] = {0x8d, 0xe4, 0x0c, 0xca, 0xdb, 0xc1, 0x4a, 0x82,
+                                          0xf1, 0x5c, 0xb0, 0xad, 0x0d, 0xe9, 0x5c, 0xa3};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_KEY, session_key, sizeof(WANT_KEY));
 }
 
@@ -125,12 +125,12 @@ void test_msnlmp_ntlmv2_response_and_session_base_key(void)
 // lowercase user reaches the same key as the published one, and a lowercase domain does not.
 void test_only_the_user_is_uppercased(void)
 {
-    uint8_t nt_hash[16];
+    embed_u8 nt_hash[16];
     Ntlm.nt_hash(ntlm_work, PASSWORD, nt_hash);
-    static const uint8_t WANT[16] = {0x0c, 0x86, 0x8a, 0x40, 0x3b, 0xfd, 0x7a, 0x93,
-                                     0xa3, 0x00, 0x1e, 0xf2, 0x2e, 0xf0, 0x2e, 0x3f};
+    static const embed_u8 WANT[16] = {0x0c, 0x86, 0x8a, 0x40, 0x3b, 0xfd, 0x7a, 0x93,
+                                      0xa3, 0x00, 0x1e, 0xf2, 0x2e, 0xf0, 0x2e, 0x3f};
 
-    uint8_t owf[16];
+    embed_u8 owf[16];
     embed_bool ntlm_ok = Ntlm.ntowfv2(ntlm_work, nt_hash, "user", DOMAIN_NAME, owf);
     TEST_ASSERT_TRUE(ntlm_ok);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, owf, sizeof(WANT));
@@ -142,14 +142,14 @@ void test_only_the_user_is_uppercased(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, owf, sizeof(WANT));
 
     // The call uses the domain as it is. Thus a different form of it is a different key.
-    uint8_t lower_domain[16];
+    embed_u8 lower_domain[16];
     ntlm_ok = Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "domain", lower_domain);
     TEST_ASSERT_TRUE(ntlm_ok);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (WANT), .other = (lower_domain), .bytes = (16))) !=
                      0);
 
     // An empty domain is legal and gives its own key.
-    uint8_t no_domain[16];
+    embed_u8 no_domain[16];
     ntlm_ok = Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "", no_domain);
     TEST_ASSERT_TRUE(ntlm_ok);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (WANT), .other = (no_domain), .bytes = (16))) != 0);
@@ -159,9 +159,9 @@ void test_only_the_user_is_uppercased(void)
 // collide. MS-NLMP 4.2.1 shows Passwd as 50 00 61 00 73 00 ... - each ASCII octet followed by a zero.
 void test_nt_hash_is_case_sensitive(void)
 {
-    uint8_t a[16];
-    uint8_t b[16];
-    uint8_t empty[16];
+    embed_u8 a[16];
+    embed_u8 b[16];
+    embed_u8 empty[16];
     Ntlm.nt_hash(ntlm_work, "Password", a);
     Ntlm.nt_hash(ntlm_work, "password", b);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0);
@@ -177,30 +177,30 @@ void test_nt_hash_is_case_sensitive(void)
 // constant size sit around the blob.
 void test_response_length_is_forty_eight_plus_target_info(void)
 {
-    uint8_t owf[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (owf), .val = (uint8_t)(0x11), .bytes = (sizeof(owf)));
-    uint8_t out[256];
+    embed_u8 owf[16];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (owf), .val = (embed_u8)(0x11), .bytes = (sizeof(owf)));
+    embed_u8 out[256];
 
     static const embed_word TI_LENS[] = {0, 4, 36, 100};
     for (embed_word i = 0; i < sizeof(TI_LENS) / sizeof(TI_LENS[0]); i++)
     {
-        uint8_t ti[100];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (ti), .val = (uint8_t)(0x5A), .bytes = (sizeof(ti)));
+        embed_u8 ti[100];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (ti), .val = (embed_u8)(0x5A), .bytes = (sizeof(ti)));
         embed_word ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, ti,
-                                             TI_LENS[i], out, sizeof(out), NULL);
+                                             TI_LENS[i], out, sizeof(out), EMBED_NULL);
         embed_word n = ntlm_n;
         TEST_ASSERT_EQUAL_size_t(48 + TI_LENS[i], n);
     }
 
     // One octet short of the needed room writes nothing.
     embed_word ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO,
-                                         sizeof(TARGET_INFO), out, 83, NULL);
+                                         sizeof(TARGET_INFO), out, 83, EMBED_NULL);
     TEST_ASSERT_EQUAL_size_t(0, ntlm_n);
     ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO,
-                              sizeof(TARGET_INFO), out, 84, NULL);
+                              sizeof(TARGET_INFO), out, 84, EMBED_NULL);
     TEST_ASSERT_EQUAL_size_t(84, ntlm_n);
     ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO,
-                              sizeof(TARGET_INFO), NULL, 256, NULL);
+                              sizeof(TARGET_INFO), EMBED_NULL, 256, EMBED_NULL);
     TEST_ASSERT_EQUAL_size_t(0, ntlm_n);
 }
 
@@ -208,19 +208,19 @@ void test_response_length_is_forty_eight_plus_target_info(void)
 // responses that differ only in their time must not share a proof string.
 void test_timestamp_is_carried_and_bound_in(void)
 {
-    uint8_t owf[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (owf), .val = (uint8_t)(0x22), .bytes = (sizeof(owf)));
-    static const uint8_t TIME[8] = {0x00, 0x80, 0x3e, 0xd5, 0xde, 0xb1, 0x9d, 0x01};
-    uint8_t out[128];
-    uint8_t other[128];
+    embed_u8 owf[16];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (owf), .val = (embed_u8)(0x22), .bytes = (sizeof(owf)));
+    static const embed_u8 TIME[8] = {0x00, 0x80, 0x3e, 0xd5, 0xde, 0xb1, 0x9d, 0x01};
+    embed_u8 out[128];
+    embed_u8 other[128];
 
     embed_word ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, TIME, TARGET_INFO,
-                                         sizeof(TARGET_INFO), out, sizeof(out), NULL);
+                                         sizeof(TARGET_INFO), out, sizeof(out), EMBED_NULL);
     TEST_ASSERT_EQUAL_size_t(84, ntlm_n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(TIME, out + 24, 8); // 16 NTProofStr + 2 + 6 zeros
 
     ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO,
-                              sizeof(TARGET_INFO), other, sizeof(other), NULL);
+                              sizeof(TARGET_INFO), other, sizeof(other), EMBED_NULL);
     TEST_ASSERT_EQUAL_size_t(84, ntlm_n);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (out), .other = (other), .bytes = (16))) != 0);
 }
@@ -229,19 +229,19 @@ void test_timestamp_is_carried_and_bound_in(void)
 // credentials against a different challenge must produce a different response.
 void test_server_challenge_is_bound_into_the_proof(void)
 {
-    uint8_t nt_hash[16];
-    uint8_t owf[16];
+    embed_u8 nt_hash[16];
+    embed_u8 owf[16];
     Ntlm.nt_hash(ntlm_work, PASSWORD, nt_hash);
     embed_bool ntlm_ok = Ntlm.ntowfv2(ntlm_work, nt_hash, USER, DOMAIN_NAME, owf);
     TEST_ASSERT_TRUE(ntlm_ok);
 
-    static const uint8_t OTHER_CHALLENGE[8] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xee};
-    uint8_t a[128];
-    uint8_t b[128];
+    static const embed_u8 OTHER_CHALLENGE[8] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xee};
+    embed_u8 a[128];
+    embed_u8 b[128];
     Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO, sizeof(TARGET_INFO), a,
-                     sizeof(a), NULL);
+                     sizeof(a), EMBED_NULL);
     Ntlm.v2_response(ntlm_work, owf, OTHER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO, sizeof(TARGET_INFO), b,
-                     sizeof(b), NULL);
+                     sizeof(b), EMBED_NULL);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) !=
                      0);                              // the proof strings differ
     TEST_ASSERT_EQUAL_HEX8_ARRAY(a + 16, b + 16, 68); // temp is identical: only the proof moved
@@ -252,7 +252,7 @@ void test_server_challenge_is_bound_into_the_proof(void)
 // pair in just before it, and does not append it after.
 void test_mic_flag_is_inserted_before_the_eol(void)
 {
-    uint8_t out[64];
+    embed_u8 out[64];
     embed_word ntlm_n = Ntlm.set_mic_flag(ntlm_work, TARGET_INFO, sizeof(TARGET_INFO), out, sizeof(out));
     embed_word n = ntlm_n;
     TEST_ASSERT_EQUAL_size_t(sizeof(TARGET_INFO) + 8, n);
@@ -260,10 +260,10 @@ void test_mic_flag_is_inserted_before_the_eol(void)
     // The two original pairs do not change.
     TEST_ASSERT_EQUAL_HEX8_ARRAY(TARGET_INFO, out, 32);
     // The new pair: AvId 6, AvLen 4, value 0x00000002, all little-endian.
-    static const uint8_t PAIR[8] = {0x06, 0x00, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00};
+    static const embed_u8 PAIR[8] = {0x06, 0x00, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PAIR, out + 32, sizeof(PAIR));
     // MsvAvEOL is still last.
-    static const uint8_t EOL[4] = {0x00, 0x00, 0x00, 0x00};
+    static const embed_u8 EOL[4] = {0x00, 0x00, 0x00, 0x00};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(EOL, out + 40, sizeof(EOL));
 }
 
@@ -271,12 +271,12 @@ void test_mic_flag_is_inserted_before_the_eol(void)
 // OR 0x00000002 = 0x00000003, and the list does not grow.
 void test_mic_flag_is_ored_into_an_existing_pair(void)
 {
-    static const uint8_t WITH_FLAGS[20] = {
+    static const embed_u8 WITH_FLAGS[20] = {
         0x02, 0x00, 0x04, 0x00, 0x44, 0x00, 0x6f, 0x00, // MsvAvNbDomainName "Do"
         0x06, 0x00, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00, // MsvAvFlags = 0x00000001
         0x00, 0x00, 0x00, 0x00                          // MsvAvEOL
     };
-    uint8_t out[64];
+    embed_u8 out[64];
     embed_word ntlm_n = Ntlm.set_mic_flag(ntlm_work, WITH_FLAGS, sizeof(WITH_FLAGS), out, sizeof(out));
     embed_word n = ntlm_n;
     TEST_ASSERT_EQUAL_size_t(sizeof(WITH_FLAGS), n);
@@ -286,7 +286,7 @@ void test_mic_flag_is_ored_into_an_existing_pair(void)
     TEST_ASSERT_EQUAL_HEX8(0x00, out[15]);
 
     // Setting it twice is the same list: OR-ing a bit already present changes nothing.
-    uint8_t again[64];
+    embed_u8 again[64];
     ntlm_n = Ntlm.set_mic_flag(ntlm_work, out, n, again, sizeof(again));
     embed_word m = ntlm_n;
     TEST_ASSERT_EQUAL_size_t(n, m);
@@ -297,34 +297,34 @@ void test_mic_flag_is_ored_into_an_existing_pair(void)
 // fail closed on a destination too small to hold either the copy or the inserted pair.
 void test_mic_flag_changes_the_response_and_fails_closed(void)
 {
-    uint8_t nt_hash[16];
-    uint8_t owf[16];
+    embed_u8 nt_hash[16];
+    embed_u8 owf[16];
     Ntlm.nt_hash(ntlm_work, PASSWORD, nt_hash);
     embed_bool ntlm_ok = Ntlm.ntowfv2(ntlm_work, nt_hash, USER, DOMAIN_NAME, owf);
     TEST_ASSERT_TRUE(ntlm_ok);
 
-    uint8_t flagged[64];
+    embed_u8 flagged[64];
     embed_word ntlm_n = Ntlm.set_mic_flag(ntlm_work, TARGET_INFO, sizeof(TARGET_INFO), flagged, sizeof(flagged));
     embed_word fl = ntlm_n;
     TEST_ASSERT_EQUAL_size_t(44, fl);
 
-    uint8_t plain_resp[128];
-    uint8_t flagged_resp[128];
+    embed_u8 plain_resp[128];
+    embed_u8 flagged_resp[128];
     Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO, sizeof(TARGET_INFO),
-                     plain_resp, sizeof(plain_resp), NULL);
+                     plain_resp, sizeof(plain_resp), EMBED_NULL);
     Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, flagged, fl, flagged_resp,
-                     sizeof(flagged_resp), NULL);
+                     sizeof(flagged_resp), EMBED_NULL);
     TEST_ASSERT_TRUE(
         ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (plain_resp), .other = (flagged_resp), .bytes = (16))) != 0);
 
-    uint8_t small[40];
+    embed_u8 small[40];
     ntlm_n = Ntlm.set_mic_flag(ntlm_work, TARGET_INFO, sizeof(TARGET_INFO), small, 35);
     TEST_ASSERT_EQUAL_size_t(0, ntlm_n); // no copy
     ntlm_n = Ntlm.set_mic_flag(ntlm_work, TARGET_INFO, sizeof(TARGET_INFO), small, 40);
     TEST_ASSERT_EQUAL_size_t(0, ntlm_n); // no pair
-    ntlm_n = Ntlm.set_mic_flag(ntlm_work, NULL, 4, small, sizeof(small));
+    ntlm_n = Ntlm.set_mic_flag(ntlm_work, EMBED_NULL, 4, small, sizeof(small));
     TEST_ASSERT_EQUAL_size_t(0, ntlm_n);
-    ntlm_n = Ntlm.set_mic_flag(ntlm_work, TARGET_INFO, sizeof(TARGET_INFO), NULL, 64);
+    ntlm_n = Ntlm.set_mic_flag(ntlm_work, TARGET_INFO, sizeof(TARGET_INFO), EMBED_NULL, 64);
     TEST_ASSERT_EQUAL_size_t(0, ntlm_n);
 }
 
@@ -340,25 +340,25 @@ void test_mic_flag_changes_the_response_and_fails_closed(void)
 // Both keys are 16 octets, the ExportedSessionKey width that this function takes.
 void test_mic_matches_the_rfc2202_hmac_md5_vectors(void)
 {
-    uint8_t key[16];
-    uint8_t out[16];
+    embed_u8 key[16];
+    embed_u8 out[16];
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (uint8_t)(0x0b), .bytes = (sizeof(key)));
-    Ntlm.mic(ntlm_work, key, (const uint8_t *)"Hi ", 3, (const uint8_t *)"Th", 2, (const uint8_t *)"ere", 3, out);
-    static const uint8_t WANT1[16] = {0x92, 0x94, 0x72, 0x7a, 0x36, 0x38, 0xbb, 0x1c,
-                                      0x13, 0xf4, 0x8e, 0xf8, 0x15, 0x8b, 0xfc, 0x9d};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (embed_u8)(0x0b), .bytes = (sizeof(key)));
+    Ntlm.mic(ntlm_work, key, (const embed_u8 *)"Hi ", 3, (const embed_u8 *)"Th", 2, (const embed_u8 *)"ere", 3, out);
+    static const embed_u8 WANT1[16] = {0x92, 0x94, 0x72, 0x7a, 0x36, 0x38, 0xbb, 0x1c,
+                                       0x13, 0xf4, 0x8e, 0xf8, 0x15, 0x8b, 0xfc, 0x9d};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT1, out, sizeof(WANT1));
 
     // The same message split differently must give the same digest: the split is not part of it.
-    Ntlm.mic(ntlm_work, key, (const uint8_t *)"H", 1, (const uint8_t *)"i Ther", 6, (const uint8_t *)"e", 1, out);
+    Ntlm.mic(ntlm_work, key, (const embed_u8 *)"H", 1, (const embed_u8 *)"i Ther", 6, (const embed_u8 *)"e", 1, out);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT1, out, sizeof(WANT1));
 
-    uint8_t data[50];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (uint8_t)(0xaa), .bytes = (sizeof(key)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (data), .val = (uint8_t)(0xdd), .bytes = (sizeof(data)));
+    embed_u8 data[50];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (embed_u8)(0xaa), .bytes = (sizeof(key)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (data), .val = (embed_u8)(0xdd), .bytes = (sizeof(data)));
     Ntlm.mic(ntlm_work, key, data, 20, data, 20, data, 10, out);
-    static const uint8_t WANT3[16] = {0x56, 0xbe, 0x34, 0x52, 0x1d, 0x14, 0x4c, 0x88,
-                                      0xdb, 0xb8, 0xc7, 0x33, 0xf0, 0xe8, 0xb3, 0xf6};
+    static const embed_u8 WANT3[16] = {0x56, 0xbe, 0x34, 0x52, 0x1d, 0x14, 0x4c, 0x88,
+                                       0xdb, 0xb8, 0xc7, 0x33, 0xf0, 0xe8, 0xb3, 0xf6};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT3, out, sizeof(WANT3));
 }
 
@@ -366,21 +366,21 @@ void test_mic_matches_the_rfc2202_hmac_md5_vectors(void)
 // changed AUTHENTICATE_MESSAGE must not keep its old MIC.
 void test_mic_binds_the_key_and_every_message(void)
 {
-    uint8_t k1[16];
-    uint8_t k2[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (k1), .val = (uint8_t)(0x01), .bytes = (sizeof(k1)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (k2), .val = (uint8_t)(0x02), .bytes = (sizeof(k2)));
+    embed_u8 k1[16];
+    embed_u8 k2[16];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (k1), .val = (embed_u8)(0x01), .bytes = (sizeof(k1)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (k2), .val = (embed_u8)(0x02), .bytes = (sizeof(k2)));
 
-    uint8_t a[16];
-    uint8_t b[16];
-    Ntlm.mic(ntlm_work, k1, (const uint8_t *)"neg", 3, (const uint8_t *)"chal", 4, (const uint8_t *)"auth", 4, a);
-    Ntlm.mic(ntlm_work, k2, (const uint8_t *)"neg", 3, (const uint8_t *)"chal", 4, (const uint8_t *)"auth", 4, b);
+    embed_u8 a[16];
+    embed_u8 b[16];
+    Ntlm.mic(ntlm_work, k1, (const embed_u8 *)"neg", 3, (const embed_u8 *)"chal", 4, (const embed_u8 *)"auth", 4, a);
+    Ntlm.mic(ntlm_work, k2, (const embed_u8 *)"neg", 3, (const embed_u8 *)"chal", 4, (const embed_u8 *)"auth", 4, b);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0);
 
-    Ntlm.mic(ntlm_work, k1, (const uint8_t *)"neg", 3, (const uint8_t *)"chal", 4, (const uint8_t *)"autH", 4, b);
+    Ntlm.mic(ntlm_work, k1, (const embed_u8 *)"neg", 3, (const embed_u8 *)"chal", 4, (const embed_u8 *)"autH", 4, b);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0);
 
-    Ntlm.mic(ntlm_work, k1, (const uint8_t *)"Neg", 3, (const uint8_t *)"chal", 4, (const uint8_t *)"auth", 4, b);
+    Ntlm.mic(ntlm_work, k1, (const embed_u8 *)"Neg", 3, (const embed_u8 *)"chal", 4, (const embed_u8 *)"auth", 4, b);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0);
 }
 
@@ -388,19 +388,19 @@ void test_mic_binds_the_key_and_every_message(void)
 // pair. It does not silently truncate it into a key that the two sides would compute differently.
 void test_ntowfv2_refuses_an_oversized_name_pair(void)
 {
-    uint8_t nt_hash[16];
+    embed_u8 nt_hash[16];
     Ntlm.nt_hash(ntlm_work, PASSWORD, nt_hash);
 
     char long_user[300];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_user), .val = (uint8_t)('a'), .bytes = (sizeof(long_user) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_user), .val = (embed_u8)('a'), .bytes = (sizeof(long_user) - 1));
     long_user[sizeof(long_user) - 1] = '\0';
 
-    uint8_t owf[16];
+    embed_u8 owf[16];
     embed_bool ntlm_ok = Ntlm.ntowfv2(ntlm_work, nt_hash, long_user, DOMAIN_NAME, owf);
     TEST_ASSERT_FALSE(ntlm_ok);
 
     char at_limit[257];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (at_limit), .val = (uint8_t)('a'), .bytes = (256));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (at_limit), .val = (embed_u8)('a'), .bytes = (256));
     at_limit[256] = '\0';
     ntlm_ok = Ntlm.ntowfv2(ntlm_work, nt_hash, at_limit, "", owf);
     TEST_ASSERT_TRUE(ntlm_ok); // exactly 256 chars fits
@@ -412,9 +412,9 @@ void test_ntowfv2_refuses_an_oversized_name_pair(void)
 // the ones of UTF-16LE: U+00FC is FC 00, U+20AC is AC 20.
 void test_the_password_goes_to_utf16_as_characters(void)
 {
-    static const uint8_t UNITS[4] = {0xFCu, 0x00u, 0xACu, 0x20u};
-    EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t digest[IDEMIP_MD4_WORK_BYTES];
-    uint8_t nt_hash[16];
+    static const embed_u8 UNITS[4] = {0xFCu, 0x00u, 0xACu, 0x20u};
+    EMBED_ALIGN(IDEMIP_ALIGN) static embed_u8 digest[IDEMIP_MD4_WORK_BYTES];
+    embed_u8 nt_hash[16];
     md4.begin(digest);
     md4.take(digest, UNITS, sizeof(UNITS));
     TEST_ASSERT_TRUE(Ntlm.nt_hash(ntlm_work, "\xC3\xBC\xE2\x82\xAC", nt_hash));
@@ -425,9 +425,9 @@ void test_the_password_goes_to_utf16_as_characters(void)
 // MS-NLMP sec 3.3.2: the user goes into the key in capital letters. The domain goes in as it is.
 void test_a_user_outside_ascii_has_capital_letters(void)
 {
-    uint8_t nt_hash[16];
-    uint8_t lower[16];
-    uint8_t upper[16];
+    embed_u8 nt_hash[16];
+    embed_u8 lower[16];
+    embed_u8 upper[16];
     TEST_ASSERT_TRUE(Ntlm.nt_hash(ntlm_work, PASSWORD, nt_hash));
     TEST_ASSERT_TRUE(Ntlm.ntowfv2(ntlm_work, nt_hash, "j\xC3\xBCrgen{", DOMAIN_NAME, lower));
     TEST_ASSERT_TRUE(Ntlm.ntowfv2(ntlm_work, nt_hash, "J\xC3\x9CRGEN{", DOMAIN_NAME, upper));
@@ -443,12 +443,12 @@ void test_a_user_outside_ascii_has_capital_letters(void)
 // the list. Thus the call refuses a pair that ends past the list, and a flags pair of another length.
 void test_a_malformed_target_info_is_refused(void)
 {
-    static const uint8_t PAST_END[6] = {0x02, 0x00, 0x03, 0x00, 0x44, 0x00};
-    static const uint8_t SHORT_FLAGS[10] = {0x06, 0x00, 0x02, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00};
-    static const uint8_t CUT_FLAGS[6] = {0x06, 0x00, 0x04, 0x00, 0x01, 0x00};
-    static const uint8_t NO_EOL[6] = {0x02, 0x00, 0x02, 0x00, 0x44, 0x00};
-    static const uint8_t PAIR[8] = {0x06, 0x00, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00};
-    uint8_t out[32];
+    static const embed_u8 PAST_END[6] = {0x02, 0x00, 0x03, 0x00, 0x44, 0x00};
+    static const embed_u8 SHORT_FLAGS[10] = {0x06, 0x00, 0x02, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00};
+    static const embed_u8 CUT_FLAGS[6] = {0x06, 0x00, 0x04, 0x00, 0x01, 0x00};
+    static const embed_u8 NO_EOL[6] = {0x02, 0x00, 0x02, 0x00, 0x44, 0x00};
+    static const embed_u8 PAIR[8] = {0x06, 0x00, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00};
+    embed_u8 out[32];
     TEST_ASSERT_EQUAL_size_t(0u, Ntlm.set_mic_flag(ntlm_work, PAST_END, sizeof(PAST_END), out, sizeof(out)));
     TEST_ASSERT_EQUAL_size_t(0u, Ntlm.set_mic_flag(ntlm_work, SHORT_FLAGS, sizeof(SHORT_FLAGS), out, sizeof(out)));
     TEST_ASSERT_EQUAL_size_t(0u, Ntlm.set_mic_flag(ntlm_work, CUT_FLAGS, sizeof(CUT_FLAGS), out, sizeof(out)));
@@ -467,7 +467,7 @@ static embed_word secure_room(void)
         const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = protocore_secure_guard()->temporary_buf_alloc(mid, protocore_secure_owner());
         protocore_secure_guard()->buf_release(p, protocore_secure_owner());
-        if (p != NULL)
+        if (p != EMBED_NULL)
         {
             lo = mid;
         }
@@ -483,11 +483,11 @@ static embed_word secure_room(void)
 // to the server, and it must not carry octets that no digest wrote.
 void test_a_full_secure_pool_gives_no_response(void)
 {
-    uint8_t nt_hash[16] = {0};
-    uint8_t owf[16] = {0};
-    uint8_t mic[16] = {0};
-    uint8_t session_key[16] = {0};
-    uint8_t out[256] = {0};
+    embed_u8 nt_hash[16] = {0};
+    embed_u8 owf[16] = {0};
+    embed_u8 mic[16] = {0};
+    embed_u8 session_key[16] = {0};
+    embed_u8 out[256] = {0};
     void *const hog = protocore_secure_guard()->temporary_buf_alloc(secure_room(), protocore_secure_owner());
     TEST_ASSERT_NOT_NULL(hog);
     const embed_bool hash_made = Ntlm.nt_hash(ntlm_work, PASSWORD, nt_hash);
@@ -496,7 +496,7 @@ void test_a_full_secure_pool_gives_no_response(void)
                                                TARGET_INFO, sizeof(TARGET_INFO), out, sizeof(out), session_key);
     Ntlm.mic(ntlm_work, owf, SERVER_CHALLENGE, 8, SERVER_CHALLENGE, 8, SERVER_CHALLENGE, 8, mic);
     protocore_secure_guard()->buf_release(hog, protocore_secure_owner());
-    static const uint8_t ZERO[16] = {0};
+    static const embed_u8 ZERO[16] = {0};
     TEST_ASSERT_FALSE(hash_made);
     TEST_ASSERT_FALSE(owf_made);
     TEST_ASSERT_EQUAL_size_t(0u, length);

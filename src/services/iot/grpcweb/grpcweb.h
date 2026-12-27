@@ -63,41 +63,41 @@ EMBED_BEGIN_DECLS
 /** @brief One decoded Length-Prefixed-Message. @c body points INTO the parsed buffer. */
 typedef struct
 {
-    uint8_t flags;         ///< the 1st gRPC frame byte as it arrived
+    embed_u8 flags;        ///< the 1st gRPC frame byte as it arrived
     embed_bool compressed; ///< its Compressed-Flag, bit 0
     embed_bool trailers;   ///< its 8th (MSB) bit: the body is a trailer-section
-    const uint8_t *body;   ///< the Message, or the trailer-section when @c trailers is set
+    const embed_u8 *body;  ///< the Message, or the trailer-section when @c trailers is set
     embed_word body_len;   ///< Message-Length, the octets @c body spans
 } GrpcWebFrame;
 
 /** @brief Where a builder writes the Length-Prefixed-Message it assembles. */
 typedef struct
 {
-    uint8_t *buf;   ///< the octets a builder writes into
+    embed_u8 *buf;  ///< the octets a builder writes into
     embed_word cap; ///< how many octets it may write
 } GrpcWebOutArgs;
 
 /** @brief The frame byte and the Message a data frame carries (PROTOCOL-HTTP2.md "Requests"). */
 typedef struct
 {
-    const uint8_t *body;   ///< Message, the octets Message-Length measures
+    const embed_u8 *body;  ///< Message, the octets Message-Length measures
     embed_word body_len;   ///< Message-Length, capped at what a 4-byte big-endian field expresses
-    uint8_t flags;         ///< the whole 1st gRPC frame byte, when a caller sets it outright
+    embed_u8 flags;        ///< the whole 1st gRPC frame byte, when a caller sets it outright
     embed_bool compressed; ///< Compressed-Flag, the bit a frame_message sets in @c flags
 } GrpcWebMessageArgs;
 
 /** @brief The trailer-section a trailers frame carries (PROTOCOL-HTTP2.md "Responses"). */
 typedef struct
 {
-    int32_t status;      ///< Status, the "grpc-status" value as 1*DIGIT
-    const char *message; ///< Status-Message, the "grpc-message" value; NULL or "" omits the line
+    embed_i32 status;    ///< Status, the "grpc-status" value as 1*DIGIT
+    const char *message; ///< Status-Message, the "grpc-message" value; EMBED_NULL or "" omits the line
 } GrpcWebTrailersArgs;
 
 /** @brief The octets a parse decodes, or a Trailers read scans. */
 typedef struct
 {
-    const uint8_t *data; ///< a frame stream, or one decoded trailer-section
-    embed_word len;      ///< how many octets are buffered there
+    const embed_u8 *data; ///< a frame stream, or one decoded trailer-section
+    embed_word len;       ///< how many octets are buffered there
 } GrpcWebInArgs;
 
 /**
@@ -150,7 +150,7 @@ typedef struct
     embed_bool ok;
     embed_word n;
     GrpcWebFrame parsed;
-    int32_t i32;
+    embed_i32 i32;
     const char *text;
     embed_word text_len;
 } GrpcWebVars;
@@ -161,22 +161,22 @@ extern GrpcWebVars GrpcWebV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const frame)(const uint8_t *work);
-    void (*const frame_message)(const uint8_t *work);
-    void (*const frame_trailers)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
-    void (*const trailers_status)(const uint8_t *work);
-    void (*const trailers_message)(const uint8_t *work);
+    void (*const frame)(const embed_u8 *work);
+    void (*const frame_message)(const embed_u8 *work);
+    void (*const frame_trailers)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
+    void (*const trailers_status)(const embed_u8 *work);
+    void (*const trailers_message)(const embed_u8 *work);
 } GrpcWebNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in GrpcWebV, or a region of the borrow at a fixed offset.
-void protocore_grpc_web_frame(const uint8_t *work);
-void protocore_grpc_web_frame_message(const uint8_t *work);
-void protocore_grpc_web_frame_trailers(const uint8_t *work);
-void protocore_grpc_web_parse(const uint8_t *work);
-void protocore_grpc_web_trailers_status(const uint8_t *work);
-void protocore_grpc_web_trailers_message(const uint8_t *work);
+void protocore_grpc_web_frame(const embed_u8 *work);
+void protocore_grpc_web_frame_message(const embed_u8 *work);
+void protocore_grpc_web_frame_trailers(const embed_u8 *work);
+void protocore_grpc_web_parse(const embed_u8 *work);
+void protocore_grpc_web_trailers_status(const embed_u8 *work);
+void protocore_grpc_web_trailers_message(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `GrpcWeb.frame(work)` resolves to a named function

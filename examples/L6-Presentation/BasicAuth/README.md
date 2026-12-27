@@ -12,10 +12,10 @@ answers `401` with a `WWW-Authenticate` challenge by itself, and you write no au
 the realm, user and password (`digest` is `false` by default, which is Basic):
 
 ```cpp
-on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "public page"); });
+on_http("/", HTTP_GET, [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "public page"); });
 
 on_http("/secret", HTTP_GET,
-          [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "authenticated!"); },
+          [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "authenticated!"); },
           "Restricted", "admin", "s3cret");   // realm, user, pass
 ```
 
@@ -89,15 +89,15 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/", HTTP_GET,
-              [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "public page"); });
+              [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "public page"); });
 
     // Basic auth (digest defaults to false): realm, username, password.
     on_http_auth(
         "/secret", HTTP_GET,
-        [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "authenticated!"); }, "Restricted", "admin",
+        [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "authenticated!"); }, "Restricted", "admin",
         "s3cret", EMBED_FALSE);
 
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

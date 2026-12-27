@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -59,11 +59,11 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    uint32_t uptime_ms;      ///< Milliseconds since the server started.
-    uint32_t requests_total; ///< Responses sent.
-    uint32_t responses_2xx;
-    uint32_t responses_4xx;
-    uint32_t responses_5xx;
+    embed_u32 uptime_ms;      ///< Milliseconds since the server started.
+    embed_u32 requests_total; ///< Responses sent.
+    embed_u32 responses_2xx;
+    embed_u32 responses_4xx;
+    embed_u32 responses_5xx;
 
     // Bit masks, and not counts. The pools already hold the identity of each connection and each listener, and a count
     // discards it. `__builtin_popcount` recovers the count from the mask in one instruction. Nothing recovers the
@@ -71,8 +71,8 @@ typedef struct
     //
     // The pools allocate with the same shape (ConnPool.alloc_free in tcp/protocol/protocol.c, the SFTP handle table).
     // Thus a reader that compares the bucket against the pool compares like with like.
-    uint32_t conns_active; ///< One bit per connection in use.
-    uint32_t listeners_up; ///< One bit per bound listener.
+    embed_u32 conns_active; ///< One bit per connection in use.
+    embed_u32 listeners_up; ///< One bit per bound listener.
 } protocore_signal_snapshot;
 
 EMBED_STATIC_ASSERT(CONN_POOL_SLOTS <= 32,
@@ -83,10 +83,10 @@ EMBED_STATIC_ASSERT(MAX_LISTENERS <= 32,
 /** @brief What one deposit carries: a response's status, or the loop's own figures. */
 typedef struct
 {
-    int code;              ///< the sent status, which selects the class count
-    uint32_t uptime_ms;    ///< the time since the server started
-    uint32_t conns_active; ///< one bit per connection in use
-    uint32_t listeners_up; ///< one bit per listener that is bound
+    int code;               ///< the sent status, which selects the class count
+    embed_u32 uptime_ms;    ///< the time since the server started
+    embed_u32 conns_active; ///< one bit per connection in use
+    embed_u32 listeners_up; ///< one bit per listener that is bound
 } SignalPutArgs;
 
 /**
@@ -129,7 +129,7 @@ typedef struct
 typedef struct
 {
     SignalPutArgs put;
-    uint8_t slot;
+    embed_u8 slot;
     protocore_signal_snapshot *out;
 } SignalVars;
 
@@ -139,20 +139,20 @@ extern SignalVars SignalV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const know)(uint8_t *work);
-    void (*const reset)(uint8_t *work);
-    void (*const put_response)(uint8_t *work);
-    void (*const put_tick)(uint8_t *work);
-    void (*const kill)(const uint8_t *work);
+    void (*const know)(embed_u8 *work);
+    void (*const reset)(embed_u8 *work);
+    void (*const put_response)(embed_u8 *work);
+    void (*const put_tick)(embed_u8 *work);
+    void (*const kill)(const embed_u8 *work);
 } SignalingNs;
 
 // What the table binds, defined one time in the .c, with one parameter each. All other data of an entry is an operand
 // in SignalV, or a region of the borrow at a fixed offset.
-void protocore_signal_know(uint8_t *work);
-void protocore_signal_reset(uint8_t *work);
-void protocore_signal_put_response(uint8_t *work);
-void protocore_signal_put_tick(uint8_t *work);
-void protocore_signal_kill(const uint8_t *work);
+void protocore_signal_know(embed_u8 *work);
+void protocore_signal_reset(embed_u8 *work);
+void protocore_signal_put_response(embed_u8 *work);
+void protocore_signal_put_tick(embed_u8 *work);
+void protocore_signal_kill(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Signal.know(work)` resolves to a named function
@@ -175,7 +175,7 @@ static const SignalingNs Signal __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_signaling_span(void);
+embed_u8 *protocore_signaling_span(void);
 
 EMBED_END_DECLS
 

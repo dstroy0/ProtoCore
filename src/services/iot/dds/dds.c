@@ -23,10 +23,10 @@ EMBED_BEGIN_DECLS
 // SubmessageHeader: submessageId 1 + flags 1 + octetsToNextHeader 2 (sec 9.4.5.1).
 #define RTPS_SUBMESSAGE_HEADER_LEN 4
 
-const uint8_t RTPS_VERSION[2] = {2, 4};
+const embed_u8 RTPS_VERSION[2] = {2, 4};
 
 // Build the 20-octet Header (sec 9.4.4) into ns->out, and report its length in ns->n.
-void protocore_rtps_header(const uint8_t *work)
+void protocore_rtps_header(const embed_u8 *work)
 {
     (void)work;
     RtpsV.n = 0;
@@ -34,7 +34,7 @@ void protocore_rtps_header(const uint8_t *work)
     {
         return;
     }
-    uint8_t *out = RtpsV.out.buf;
+    embed_u8 *out = RtpsV.out.buf;
     // PROTOCOL_RTPS is the octets 'R' 'T' 'P' 'S' (sec 9.3.2.1), then version, vendorId, guidPrefix.
     out[0] = 'R';
     out[1] = 'T';
@@ -49,11 +49,11 @@ void protocore_rtps_header(const uint8_t *work)
 }
 
 // Build one Submessage, its SubmessageHeader then its contents (sec 9.4.5.1), into ns->out.
-void protocore_rtps_submessage(const uint8_t *work)
+void protocore_rtps_submessage(const embed_u8 *work)
 {
     (void)work;
     RtpsV.n = 0;
-    const uint16_t contents_len = RtpsV.sub.contents_len;
+    const embed_u16 contents_len = RtpsV.sub.contents_len;
     if (!RtpsV.out.buf || (contents_len && !RtpsV.sub.contents))
     {
         return;
@@ -63,20 +63,20 @@ void protocore_rtps_submessage(const uint8_t *work)
     {
         return;
     }
-    uint8_t *out = RtpsV.out.buf;
+    embed_u8 *out = RtpsV.out.buf;
     out[0] = RtpsV.sub.submessage_id;
     out[1] = RtpsV.sub.flags;
     // octetsToNextHeader is a CDR ushort in the Submessage's own byte order, the EndiannessFlag in
     // bit 0 of flags deciding it: E=1 little-endian, E=0 big-endian (sec 9.4.5.1).
     if (RtpsV.sub.flags & RTPS_FLAG_ENDIAN)
     {
-        out[2] = (uint8_t)contents_len;
-        out[3] = (uint8_t)(contents_len >> 8);
+        out[2] = (embed_u8)contents_len;
+        out[3] = (embed_u8)(contents_len >> 8);
     }
     else
     {
-        out[2] = (uint8_t)(contents_len >> 8);
-        out[3] = (uint8_t)contents_len;
+        out[2] = (embed_u8)(contents_len >> 8);
+        out[3] = (embed_u8)contents_len;
     }
     if (contents_len)
     {
@@ -87,10 +87,10 @@ void protocore_rtps_submessage(const uint8_t *work)
 }
 
 // Validate the Header and walk the Submessages, reporting the verdict in ns->ok.
-void protocore_rtps_parse(const uint8_t *work)
+void protocore_rtps_parse(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *msg = RtpsV.msg.msg;
+    const embed_u8 *msg = RtpsV.msg.msg;
     const embed_word len = RtpsV.msg.len;
 
     RtpsV.ok = EMBED_FALSE;
@@ -115,12 +115,12 @@ void protocore_rtps_parse(const uint8_t *work)
     // Message, which the check after the loop reports - the loop itself only stops.
     while (off + RTPS_SUBMESSAGE_HEADER_LEN <= len)
     {
-        const uint8_t submessage_id = msg[off];
-        const uint8_t flags = msg[off + 1];
+        const embed_u8 submessage_id = msg[off];
+        const embed_u8 flags = msg[off + 1];
         const embed_word contents_off = off + RTPS_SUBMESSAGE_HEADER_LEN;
-        const uint16_t octets_to_next_header = (flags & RTPS_FLAG_ENDIAN)
-                                                   ? (uint16_t)(msg[off + 2] | (msg[off + 3] << 8))
-                                                   : (uint16_t)((msg[off + 2] << 8) | msg[off + 3]);
+        const embed_u16 octets_to_next_header = (flags & RTPS_FLAG_ENDIAN)
+                                                    ? (embed_u16)(msg[off + 2] | (msg[off + 3] << 8))
+                                                    : (embed_u16)((msg[off + 2] << 8) | msg[off + 3]);
 
         // sec 9.4.5.1: octetsToNextHeader 0 makes the Submessage the last one and runs it to the end
         // of the Message, except on PAD and INFO_TS, where the next SubmessageHeader starts
@@ -137,8 +137,8 @@ void protocore_rtps_parse(const uint8_t *work)
         }
         if (RtpsV.sink.on_submessage)
         {
-            RtpsV.sink.on_submessage(submessage_id, flags, contents_len ? (msg + contents_off) : NULL, contents_len,
-                                     RtpsV.sink.arg);
+            RtpsV.sink.on_submessage(submessage_id, flags, contents_len ? (msg + contents_off) : EMBED_NULL,
+                                     contents_len, RtpsV.sink.arg);
         }
         // A run to the end of the Message lands off at len, which fails the loop test.
         off = contents_off + contents_len;

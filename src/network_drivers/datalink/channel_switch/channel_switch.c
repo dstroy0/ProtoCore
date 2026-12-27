@@ -15,7 +15,7 @@ EMBED_BEGIN_DECLS
 #define CHANNEL_SWITCH_AT_COUNT 4u
 #define CHANNEL_SWITCH_EXTENDED_AT_COUNT 5u
 
-embed_bool protocore_channel_switch_due(const uint8_t *element)
+embed_bool protocore_channel_switch_due(const embed_u8 *element)
 {
     if (element[0] != PROTOCORE_CSA_ELEMENT_ID && element[0] != PROTOCORE_CSA_EXTENDED_ID)
     {

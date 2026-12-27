@@ -22,36 +22,36 @@
 // The whole state of the model, owned by one instance (internal linkage).
 typedef struct
 {
-    uint8_t mode;
-    uint32_t samples;
-    uint32_t generator;
+    embed_u8 mode;
+    embed_u32 samples;
+    embed_u32 generator;
 } HostNoiseModel;
 
 static HostNoiseModel s_noise = {.mode = PROTOCORE_HOST_NOISE_SOUND, .samples = 0u, .generator = 0x9E3779B9u};
 
 // The next octet of the xorshift generator. Its period is 2^32 - 1.
-static uint8_t host_noise_octet(void)
+static embed_u8 host_noise_octet(void)
 {
-    uint32_t state = s_noise.generator;
+    embed_u32 state = s_noise.generator;
     state ^= state << 13;
     state ^= state >> 17;
     state ^= state << 5;
     s_noise.generator = state;
-    return (uint8_t)(state >> 24); // the high octet: the bits that mixed most
+    return (embed_u8)(state >> 24); // the high octet: the bits that mixed most
 }
 
-void protocore_host_noise_mode(uint8_t mode)
+void protocore_host_noise_mode(embed_u8 mode)
 {
     s_noise.mode = mode;
     s_noise.samples = 0u;
 }
 
-uint32_t protocore_host_noise_samples(void)
+embed_u32 protocore_host_noise_samples(void)
 {
     return s_noise.samples;
 }
 
-embed_bool protocore_platform_noise_fill(uint8_t *samples, embed_word count)
+embed_bool protocore_platform_noise_fill(embed_u8 *samples, embed_word count)
 {
     if (s_noise.mode == PROTOCORE_HOST_NOISE_SILENT)
     {
@@ -59,7 +59,7 @@ embed_bool protocore_platform_noise_fill(uint8_t *samples, embed_word count)
     }
     for (embed_word at = 0u; at < count; at++)
     {
-        uint8_t sample = host_noise_octet();
+        embed_u8 sample = host_noise_octet();
         if (s_noise.mode == PROTOCORE_HOST_NOISE_STUCK)
         {
             sample = HOST_NOISE_STUCK_VALUE;

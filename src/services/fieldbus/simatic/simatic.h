@@ -65,10 +65,10 @@ EMBED_ENUM_BYTE(Simatic3964State,
 );
 
 /** @brief Sink for one outbound byte (the state machine writes to the UART through this). */
-typedef void (*Simatic3964TxFn)(void *user, uint8_t byte);
+typedef void (*Simatic3964TxFn)(void *user, embed_u8 byte);
 
 /** @brief Delivery of a fully received, check-valid block payload. */
-typedef void (*Simatic3964RxFn)(void *user, const uint8_t *data, embed_word len);
+typedef void (*Simatic3964RxFn)(void *user, const embed_u8 *data, embed_word len);
 
 /**
  * @brief The owner of a 3964R link. All the state of the link is in this one context, with the buffers of both
@@ -84,16 +84,16 @@ typedef struct
     Simatic3964RxFn rx;       ///< received-block delivery
     void *user;               ///< passed to tx / rx
 
-    uint8_t txbuf[PROTOCORE_SIMATIC_BLOCK_MAX]; ///< the block body that goes out, also for each retry
+    embed_u8 txbuf[PROTOCORE_SIMATIC_BLOCK_MAX]; ///< the block body that goes out, also for each retry
     embed_word txlen;
-    uint8_t rxbuf[PROTOCORE_SIMATIC_BLOCK_MAX]; ///< the inbound block body, with each DLE pair
+    embed_u8 rxbuf[PROTOCORE_SIMATIC_BLOCK_MAX]; ///< the inbound block body, with each DLE pair
     embed_word rxpos;
 
-    uint8_t block_retries; ///< block resends this connection (max 6)
-    uint8_t conn_retries;  ///< connection reattempts (max 6)
-    uint32_t deadline_ms;  ///< QVZ (handshake) / ZVZ (inter-char) expiry
-    embed_bool prev_dle;   ///< rx terminator scan: previous rx byte was an un-paired DLE
-    embed_bool await_bcc;  ///< rx: DLE ETX seen, the next byte is the BCC (R variant)
+    embed_u8 block_retries; ///< block resends this connection (max 6)
+    embed_u8 conn_retries;  ///< connection reattempts (max 6)
+    embed_u32 deadline_ms;  ///< QVZ (handshake) / ZVZ (inter-char) expiry
+    embed_bool prev_dle;    ///< rx terminator scan: previous rx byte was an un-paired DLE
+    embed_bool await_bcc;   ///< rx: DLE ETX seen, the next byte is the BCC (R variant)
 } Simatic3964Ctx;
 
 /** @brief RK512 job / telegram identifier (the "Kennung" command byte). */
@@ -120,24 +120,24 @@ typedef struct
 {
     Rk512Cmd cmd;
     Rk512Area area;
-    uint8_t dbnr;   ///< data-block number (when area is DB/DX)
-    uint16_t addr;  ///< start word offset (DBADR)
-    uint16_t count; ///< word count (ANZ)
+    embed_u8 dbnr;   ///< data-block number (when area is DB/DX)
+    embed_u16 addr;  ///< start word offset (DBADR)
+    embed_u16 count; ///< word count (ANZ)
 } Rk512Header;
 
 /** @brief What bcc_3964r takes: data, len. */
 typedef struct
 {
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word len;
 } SimaticBcc3964rArgs;
 
 /** @brief What build_block_3964r takes: buf, cap, data, len, with_bcc. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word len;
     embed_bool with_bcc;
 } SimaticBuildBlock3964rArgs;
@@ -145,10 +145,10 @@ typedef struct
 /** @brief What parse_block_3964r takes: buf, len, with_bcc, out, ... */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     embed_bool with_bcc;
-    uint8_t *out;        ///< receives the de-stuffed payload
+    embed_u8 *out;       ///< receives the de-stuffed payload
     embed_word out_cap;  ///< capacity of out
     embed_word *out_len; ///< receives the payload length
 } SimaticParseBlock3964rArgs;
@@ -168,24 +168,24 @@ typedef struct
 typedef struct
 {
     Simatic3964Ctx *ctx;
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word len;
-    uint32_t now_ms;
+    embed_u32 now_ms;
 } SimaticSend3964rArgs;
 
 /** @brief What rx_byte_3964r takes: ctx, b, now_ms. */
 typedef struct
 {
     Simatic3964Ctx *ctx;
-    uint8_t b;
-    uint32_t now_ms;
+    embed_u8 b;
+    embed_u32 now_ms;
 } SimaticRxByte3964rArgs;
 
 /** @brief What tick_3964r takes: ctx, now_ms. */
 typedef struct
 {
     Simatic3964Ctx *ctx;
-    uint32_t now_ms;
+    embed_u32 now_ms;
 } SimaticTick3964rArgs;
 
 /** @brief What idle_3964r takes: ctx. */
@@ -197,38 +197,38 @@ typedef struct
 /** @brief What build_send_rk512 takes: buf, cap, area, dbnr, addr, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     Rk512Area area;
-    uint8_t dbnr;
-    uint16_t addr;
-    const uint16_t *words;
-    uint16_t wcount;
+    embed_u8 dbnr;
+    embed_u16 addr;
+    const embed_u16 *words;
+    embed_u16 wcount;
 } SimaticBuildSendRk512Args;
 
 /** @brief What build_fetch_rk512 takes: buf, cap, area, dbnr, addr, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     Rk512Area area;
-    uint8_t dbnr;
-    uint16_t addr;
-    uint16_t wcount;
+    embed_u8 dbnr;
+    embed_u16 addr;
+    embed_u16 wcount;
 } SimaticBuildFetchRk512Args;
 
 /** @brief What build_reaction_rk512 takes: buf, cap, status. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint16_t status;
+    embed_u16 status;
 } SimaticBuildReactionRk512Args;
 
 /** @brief What parse_header_rk512 takes: buf, len, out. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     Rk512Header *out;
 } SimaticParseHeaderRk512Args;
@@ -236,10 +236,10 @@ typedef struct
 /** @brief What parse_reaction_rk512 takes: buf, len, status, data, ... */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
-    uint16_t *status;
-    const uint8_t **data;
+    embed_u16 *status;
+    const embed_u8 **data;
     embed_word *dlen;
 } SimaticParseReactionRk512Args;
 
@@ -335,7 +335,7 @@ typedef struct
     SimaticParseHeaderRk512Args parse_header_rk512_args;
     SimaticParseReactionRk512Args parse_reaction_rk512_args;
     embed_bool ok;
-    uint8_t value;
+    embed_u8 value;
     embed_word n;
 } SimaticVars;
 
@@ -345,36 +345,36 @@ extern SimaticVars SimaticV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const bcc_3964r)(const uint8_t *work);
-    void (*const build_block_3964r)(const uint8_t *work);
-    void (*const parse_block_3964r)(uint8_t *work);
-    void (*const init_3964r)(const uint8_t *work);
-    void (*const send_3964r)(const uint8_t *work);
-    void (*const rx_byte_3964r)(uint8_t *work);
-    void (*const tick_3964r)(const uint8_t *work);
-    void (*const idle_3964r)(const uint8_t *work);
-    void (*const build_send_rk512)(const uint8_t *work);
-    void (*const build_fetch_rk512)(const uint8_t *work);
-    void (*const build_reaction_rk512)(const uint8_t *work);
-    void (*const parse_header_rk512)(const uint8_t *work);
-    void (*const parse_reaction_rk512)(const uint8_t *work);
+    void (*const bcc_3964r)(const embed_u8 *work);
+    void (*const build_block_3964r)(const embed_u8 *work);
+    void (*const parse_block_3964r)(embed_u8 *work);
+    void (*const init_3964r)(const embed_u8 *work);
+    void (*const send_3964r)(const embed_u8 *work);
+    void (*const rx_byte_3964r)(embed_u8 *work);
+    void (*const tick_3964r)(const embed_u8 *work);
+    void (*const idle_3964r)(const embed_u8 *work);
+    void (*const build_send_rk512)(const embed_u8 *work);
+    void (*const build_fetch_rk512)(const embed_u8 *work);
+    void (*const build_reaction_rk512)(const embed_u8 *work);
+    void (*const parse_header_rk512)(const embed_u8 *work);
+    void (*const parse_reaction_rk512)(const embed_u8 *work);
 } SimaticNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SimaticV, or a region of the borrow at a fixed offset.
-void protocore_simatic_bcc_3964r(const uint8_t *work);
-void protocore_simatic_build_block_3964r(const uint8_t *work);
-void protocore_simatic_parse_block_3964r(uint8_t *work);
-void protocore_simatic_init_3964r(const uint8_t *work);
-void protocore_simatic_send_3964r(const uint8_t *work);
-void protocore_simatic_rx_byte_3964r(uint8_t *work);
-void protocore_simatic_tick_3964r(const uint8_t *work);
-void protocore_simatic_idle_3964r(const uint8_t *work);
-void protocore_simatic_build_send_rk512(const uint8_t *work);
-void protocore_simatic_build_fetch_rk512(const uint8_t *work);
-void protocore_simatic_build_reaction_rk512(const uint8_t *work);
-void protocore_simatic_parse_header_rk512(const uint8_t *work);
-void protocore_simatic_parse_reaction_rk512(const uint8_t *work);
+void protocore_simatic_bcc_3964r(const embed_u8 *work);
+void protocore_simatic_build_block_3964r(const embed_u8 *work);
+void protocore_simatic_parse_block_3964r(embed_u8 *work);
+void protocore_simatic_init_3964r(const embed_u8 *work);
+void protocore_simatic_send_3964r(const embed_u8 *work);
+void protocore_simatic_rx_byte_3964r(embed_u8 *work);
+void protocore_simatic_tick_3964r(const embed_u8 *work);
+void protocore_simatic_idle_3964r(const embed_u8 *work);
+void protocore_simatic_build_send_rk512(const embed_u8 *work);
+void protocore_simatic_build_fetch_rk512(const embed_u8 *work);
+void protocore_simatic_build_reaction_rk512(const embed_u8 *work);
+void protocore_simatic_parse_header_rk512(const embed_u8 *work);
+void protocore_simatic_parse_reaction_rk512(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Simatic.bcc_3964r(work)` resolves to a named
@@ -405,7 +405,7 @@ static const SimaticNs Simatic __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_simatic_span(void);
+embed_u8 *protocore_simatic_span(void);
 
 EMBED_END_DECLS
 

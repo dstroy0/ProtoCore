@@ -13,7 +13,7 @@
 
 #include <unity.h>
 
-static uint8_t ip_work[16]; // the borrow an entry takes; Ip never reads it
+static embed_u8 ip_work[16]; // the borrow an entry takes; Ip never reads it
 
 static const protocore_ip *addr(const char *s)
 {
@@ -28,25 +28,25 @@ static const protocore_ip *addr(const char *s)
 #define PORT 5353
 
 static int g_calls;
-static uint8_t g_buf[8][64];
+static embed_u8 g_buf[8][64];
 static embed_word g_len[8];
-static uint16_t g_peer_port[8];
+static embed_u16 g_peer_port[8];
 static char g_peer_ip[8][48];
 
-static uint8_t g_pcap[16384];
+static embed_u8 g_pcap[16384];
 
 void setUp()
 {
     protocore_net_host_udp_reset();
     g_calls = 0;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_len), .val = (uint8_t)(0), .bytes = (sizeof(g_len)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_len), .val = (embed_u8)(0), .bytes = (sizeof(g_len)));
 }
 void tearDown()
 {
     host_peer_udp6_zero_cksum(EMBED_FALSE);
 }
 
-static void on_dgram(const uint8_t *d, embed_word n, const struct protocore_udp_peer *peer, void *ctx)
+static void on_dgram(const embed_u8 *d, embed_word n, const struct protocore_udp_peer *peer, void *ctx)
 {
     (void)ctx;
     if (g_calls < 8)
@@ -70,14 +70,14 @@ static void ensure_listening(void)
     {
         UdpListenerV.port = PORT;
         UdpListenerV.bind.handler = on_dgram;
-        UdpListenerV.bind.handler_ctx = NULL;
+        UdpListenerV.bind.handler_ctx = EMBED_NULL;
         UdpListener.listen(protocore_udp_listener_span());
         TEST_ASSERT_TRUE(UdpListenerV.ok);
         open = 1;
     }
 }
 
-static void deliver(const char *src_ip, uint16_t src_port, const uint8_t *data, uint16_t len)
+static void deliver(const char *src_ip, embed_u16 src_port, const embed_u8 *data, embed_u16 len)
 {
     TEST_ASSERT_TRUE(protocore_net_host_udp_deliver(PORT, src_ip, src_port, (void *)(embed_address)data, len));
 }
@@ -85,8 +85,8 @@ static void deliver(const char *src_ip, uint16_t src_port, const uint8_t *data, 
 void test_listener_delivers_in_order_with_boundaries()
 {
     ensure_listening();
-    const uint8_t a[] = {1, 2, 3};
-    const uint8_t b[] = {9, 8, 7, 6, 5};
+    const embed_u8 a[] = {1, 2, 3};
+    const embed_u8 b[] = {9, 8, 7, 6, 5};
     deliver("10.0.0.5", 1234, a, sizeof(a));
     deliver("10.0.0.6", 4321, b, sizeof(b));
     UdpListener.poll(protocore_udp_listener_span());
@@ -109,9 +109,9 @@ void test_listener_delivers_in_order_with_boundaries()
 // A datagram over IPv6 reaches the binding of the port, and carries its source.
 void test_listener_peer_carries_v6()
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     ensure_listening();
-    const uint8_t d[] = {0xEE};
+    const embed_u8 d[] = {0xEE};
     TEST_ASSERT_EQUAL_INT(1, protocore_net_host_udp_deliver(PORT, "2001:db8::dead:beef", 7777, d, sizeof(d)));
     UdpListener.poll(protocore_udp_listener_span());
 
@@ -123,8 +123,8 @@ void test_listener_peer_carries_v6()
 // RFC 4443 sec 3.1: a datagram over IPv6 to a port with no binding draws Destination Unreachable, code 4.
 void test_a_v6_datagram_to_no_binding_draws_port_unreachable()
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
-    const uint8_t d[] = {0x01};
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
+    const embed_u8 d[] = {0x01};
     TEST_ASSERT_EQUAL_INT(0, protocore_net_host_udp_deliver(39999, "2001:db8::dead:beef", 7777, d, sizeof(d)));
 }
 
@@ -132,10 +132,10 @@ void test_a_v6_datagram_to_no_binding_draws_port_unreachable()
 // datagrams with a zero UDP checksum." No binding of the stack enables the mode, and so the listener gets nothing.
 void test_a_v6_datagram_with_a_zero_checksum_reaches_no_binding()
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     ensure_listening();
     host_peer_udp6_zero_cksum(EMBED_TRUE);
-    const uint8_t d[] = {0x5A};
+    const embed_u8 d[] = {0x5A};
     TEST_ASSERT_EQUAL_INT(1, protocore_net_host_udp_deliver(PORT, "2001:db8::dead:beef", 7777, d, sizeof(d)));
     UdpListener.poll(protocore_udp_listener_span());
     TEST_ASSERT_EQUAL_INT(0, g_calls);
@@ -145,9 +145,9 @@ void test_a_v6_datagram_with_a_zero_checksum_reaches_no_binding()
 // no binding draws no Destination Unreachable.
 void test_a_v6_datagram_with_a_zero_checksum_to_no_binding_draws_no_unreachable()
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     host_peer_udp6_zero_cksum(EMBED_TRUE);
-    const uint8_t d[] = {0x01};
+    const embed_u8 d[] = {0x01};
     TEST_ASSERT_EQUAL_INT(1, protocore_net_host_udp_deliver(39999, "2001:db8::dead:beef", 7777, d, sizeof(d)));
 }
 
@@ -155,8 +155,8 @@ void test_listener_sends_from_a_bound_port()
 {
     ensure_listening();
 
-    uint8_t pay[64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0xAA), .bytes = (sizeof(pay)));
+    embed_u8 pay[64];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0xAA), .bytes = (sizeof(pay)));
 
     for (embed_word i = 1; i <= 8; i++)
     {
@@ -182,8 +182,8 @@ void test_listener_sends_from_a_bound_port()
 
 void test_client_refuses_a_malformed_address_without_sending()
 {
-    uint8_t pay[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0x11), .bytes = (sizeof(pay)));
+    embed_u8 pay[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x11), .bytes = (sizeof(pay)));
     protocore_ip none = {PROTOCORE_IP_NONE, {0}};
     UdpClientV.dst = &none;
     UdpClientV.dst_port = 99;
@@ -191,7 +191,7 @@ void test_client_refuses_a_malformed_address_without_sending()
     UdpClientV.len = sizeof(pay);
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_FALSE(UdpClientV.ok);
-    UdpClientV.dst = NULL;
+    UdpClientV.dst = EMBED_NULL;
     UdpClientV.dst_port = 99;
     UdpClientV.data = pay;
     UdpClientV.len = sizeof(pay);
@@ -202,8 +202,8 @@ void test_client_refuses_a_malformed_address_without_sending()
 
 void test_client_sends_both_families()
 {
-    uint8_t pay[64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0xBB), .bytes = (sizeof(pay)));
+    embed_u8 pay[64];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0xBB), .bytes = (sizeof(pay)));
 
     UdpClientV.dst = addr("10.0.0.9");
     UdpClientV.dst_port = 99;
@@ -212,7 +212,7 @@ void test_client_sends_both_families()
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_TRUE(UdpClientV.ok);
     // The router of the link gives the prefix of 2001:db8::1, and the stack forms its global address from it.
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     UdpClientV.dst = addr("2001:db8::1");
     UdpClientV.dst_port = 99;
     UdpClientV.data = pay;
@@ -229,11 +229,11 @@ void test_client_sends_both_families()
 // into that prefix goes, and a datagram to a destination that no route matches does not.
 void test_a_route_information_option_gives_the_next_hop_off_the_link(void)
 {
-    static const uint8_t route[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0x77u};
-    uint8_t pay[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0x44), .bytes = (sizeof(pay)));
+    static const embed_u8 route[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0x77u};
+    embed_u8 pay[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x44), .bytes = (sizeof(pay)));
     host_peer_ra_route_send(route, 48u);
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     UdpClientV.dst = addr("2001:db8:77::9");
     UdpClientV.dst_port = 99;
     UdpClientV.data = pay;
@@ -253,11 +253,11 @@ void test_a_route_information_option_gives_the_next_hop_off_the_link(void)
 // 5.2 gives IPv6 the same default hop limit. A datagram to one host keeps the default TTL.
 void test_a_datagram_to_a_group_goes_out_with_a_ttl_of_one()
 {
-    uint8_t pay[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0x22), .bytes = (sizeof(pay)));
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    embed_u8 pay[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x22), .bytes = (sizeof(pay)));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     static const char *const destinations[] = {"239.1.2.3", "ff0e::1:3", "10.0.0.9"};
-    static const uint8_t expected_ttl[] = {1u, 1u, 255u};
+    static const embed_u8 expected_ttl[] = {1u, 1u, 255u};
     for (embed_word index = 0u; index < sizeof(expected_ttl); index++)
     {
         UdpClientV.dst = addr(destinations[index]);
@@ -278,18 +278,18 @@ void test_a_datagram_to_a_group_goes_out_with_a_ttl_of_one()
 // A group bind that names a TTL sends to its group with that TTL, as an mDNS responder asks for 255 (RFC 6762 sec 11).
 void test_a_group_bind_sends_with_the_ttl_that_it_names()
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     static const char *const groups[] = {"224.0.0.251", "ff02::fb"};
     for (embed_word index = 0u; index < 2u; index++)
     {
         UdpListenerV.port = 5400;
         UdpListenerV.bind.handler = on_dgram;
-        UdpListenerV.bind.handler_ctx = NULL;
+        UdpListenerV.bind.handler_ctx = EMBED_NULL;
         UdpListenerV.bind.group_ip = groups[index];
         UdpListenerV.bind.multicast_ttl = 255u;
         UdpListener.listen_multicast(protocore_udp_listener_span());
         TEST_ASSERT_TRUE_MESSAGE(UdpListenerV.ok, groups[index]);
-        const uint8_t pay[] = {0x33};
+        const embed_u8 pay[] = {0x33};
         UdpListenerV.port = 5400;
         UdpListenerV.send_args.dst = addr(groups[index]);
         UdpListenerV.send_args.dst_port = 5400;
@@ -303,7 +303,7 @@ void test_a_group_bind_sends_with_the_ttl_that_it_names()
         UdpListener.close(protocore_udp_listener_span());
         TEST_ASSERT_TRUE(UdpListenerV.ok);
     }
-    UdpListenerV.bind.group_ip = NULL;
+    UdpListenerV.bind.group_ip = EMBED_NULL;
     UdpListenerV.bind.multicast_ttl = 0u;
 }
 
@@ -314,11 +314,11 @@ void test_a_group_bind_and_close_send_igmpv3_state_change_reports(void)
 {
     UdpListenerV.port = 5401;
     UdpListenerV.bind.handler = on_dgram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListenerV.bind.group_ip = "239.1.2.3";
     UdpListener.listen_multicast(protocore_udp_listener_span());
     TEST_ASSERT_TRUE(UdpListenerV.ok);
-    uint32_t group = 0u;
+    embed_u32 group = 0u;
     TEST_ASSERT_TRUE_MESSAGE(host_peer_igmp_reports() >= 1u, "the join sent no IGMPv3 Report");
     TEST_ASSERT_EQUAL_UINT8(4u, host_peer_igmp_record(&group));
     TEST_ASSERT_EQUAL_HEX32(0xEF010203u, group);
@@ -330,7 +330,7 @@ void test_a_group_bind_and_close_send_igmpv3_state_change_reports(void)
     TEST_ASSERT_EQUAL_UINT8(3u, host_peer_igmp_record(&group));
     TEST_ASSERT_EQUAL_HEX32(0xEF010203u, group);
     TEST_ASSERT_EQUAL_UINT(0u, host_peer_igmp_malformed());
-    UdpListenerV.bind.group_ip = NULL;
+    UdpListenerV.bind.group_ip = EMBED_NULL;
 }
 
 // RFC 3376 sec 5.2: a General Query draws a Current-State Report within its Max Resp Time. The record of a group that
@@ -339,7 +339,7 @@ void test_a_general_query_draws_an_igmpv3_current_state_report(void)
 {
     UdpListenerV.port = 5402;
     UdpListenerV.bind.handler = on_dgram;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListenerV.bind.group_ip = "239.1.2.4";
     UdpListener.listen_multicast(protocore_udp_listener_span());
     TEST_ASSERT_TRUE(UdpListenerV.ok);
@@ -350,19 +350,19 @@ void test_a_general_query_draws_an_igmpv3_current_state_report(void)
     host_peer_igmp_query();
     host_peer_advance(1500u);
     TEST_ASSERT_TRUE_MESSAGE(host_peer_igmp_reports() > before, "the query drew no IGMPv3 Report");
-    uint32_t group = 0u;
+    embed_u32 group = 0u;
     TEST_ASSERT_EQUAL_UINT8(2u, host_peer_igmp_record(&group));
     TEST_ASSERT_EQUAL_HEX32(0xEF010204u, group);
     TEST_ASSERT_EQUAL_UINT(0u, host_peer_igmp_malformed());
     UdpListenerV.port = 5402;
     UdpListener.close(protocore_udp_listener_span());
-    UdpListenerV.bind.group_ip = NULL;
+    UdpListenerV.bind.group_ip = EMBED_NULL;
 }
 
 void test_a_spent_pbuf_pool_drops_the_datagram()
 {
-    uint8_t pay[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0x22), .bytes = (sizeof(pay)));
+    embed_u8 pay[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x22), .bytes = (sizeof(pay)));
 
     // Each buffer of the pool is out, and the send finds none.
     protocore_pbuf *held[PROTOCORE_NET_PBUFS];
@@ -394,8 +394,8 @@ void test_a_spent_pbuf_pool_drops_the_datagram()
 
 void test_every_send_returns_its_pbuf()
 {
-    uint8_t pay[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0x33), .bytes = (sizeof(pay)));
+    embed_u8 pay[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x33), .bytes = (sizeof(pay)));
     for (int i = 0; i < PROTOCORE_NET_PBUFS * 3; i++)
     {
         UdpClientV.dst = addr("10.0.0.9");
@@ -412,10 +412,10 @@ void test_every_send_returns_its_pbuf()
 
 void test_capture_renders_a_v4_datagram()
 {
-    uint8_t pay[64];
+    embed_u8 pay[64];
     for (int i = 0; i < 64; i++)
     {
-        pay[i] = (uint8_t)(0x40 + i);
+        pay[i] = (embed_u8)(0x40 + i);
     }
     UdpClientV.dst = addr("10.0.0.9");
     UdpClientV.dst_port = 9999;
@@ -429,7 +429,7 @@ void test_capture_renders_a_v4_datagram()
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_PCAP_GLOBAL_HDR_LEN + PROTOCORE_PCAP_REC_HDR_LEN + 20 + 8 + 64, n);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_DLT_RAW, g_pcap[20]);
 
-    const uint8_t *ip = g_pcap + PROTOCORE_PCAP_GLOBAL_HDR_LEN + PROTOCORE_PCAP_REC_HDR_LEN;
+    const embed_u8 *ip = g_pcap + PROTOCORE_PCAP_GLOBAL_HDR_LEN + PROTOCORE_PCAP_REC_HDR_LEN;
     TEST_ASSERT_EQUAL_HEX8(0x45, ip[0]);
     TEST_ASSERT_EQUAL_UINT16(20 + 8 + 64, (ip[2] << 8) | ip[3]);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_NET_PCAP_TTL, ip[8]);
@@ -439,7 +439,7 @@ void test_capture_renders_a_v4_datagram()
 
     TEST_ASSERT_EQUAL_HEX16(0, protocore_net_pcap_fold(protocore_net_pcap_sum(0, ip, 20)));
 
-    const uint8_t *udp = ip + 20;
+    const embed_u8 *udp = ip + 20;
     TEST_ASSERT_EQUAL_UINT16(9999, (udp[2] << 8) | udp[3]);
     TEST_ASSERT_EQUAL_UINT16(8 + 64, (udp[4] << 8) | udp[5]);
     TEST_ASSERT_EQUAL_MEMORY(pay, udp + 8, 64);
@@ -447,9 +447,9 @@ void test_capture_renders_a_v4_datagram()
 
 void test_capture_renders_a_v6_datagram()
 {
-    uint8_t pay[17];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0x5A), .bytes = (sizeof(pay)));
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    embed_u8 pay[17];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x5A), .bytes = (sizeof(pay)));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     UdpClientV.dst = addr("2001:db8::1");
     UdpClientV.dst_port = 5353;
     UdpClientV.data = pay;
@@ -460,7 +460,7 @@ void test_capture_renders_a_v6_datagram()
     embed_word n = protocore_net_pcap_render(g_pcap, sizeof(g_pcap));
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_PCAP_GLOBAL_HDR_LEN + PROTOCORE_PCAP_REC_HDR_LEN + 40 + 8 + 17, n);
 
-    const uint8_t *ip = g_pcap + PROTOCORE_PCAP_GLOBAL_HDR_LEN + PROTOCORE_PCAP_REC_HDR_LEN;
+    const embed_u8 *ip = g_pcap + PROTOCORE_PCAP_GLOBAL_HDR_LEN + PROTOCORE_PCAP_REC_HDR_LEN;
     TEST_ASSERT_EQUAL_HEX8(0x60, ip[0] & 0xF0);
     TEST_ASSERT_EQUAL_UINT16(8 + 17, (ip[4] << 8) | ip[5]);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_NET_PCAP_PROTO_UDP, ip[6]);
@@ -468,7 +468,7 @@ void test_capture_renders_a_v6_datagram()
     TEST_ASSERT_EQUAL_HEX8(0x20, ip[24]);
     TEST_ASSERT_EQUAL_HEX8(0x01, ip[24 + 15]);
 
-    const uint8_t *udp = ip + 40;
+    const embed_u8 *udp = ip + 40;
     TEST_ASSERT_EQUAL_UINT16(5353, (udp[2] << 8) | udp[3]);
     TEST_ASSERT_TRUE(((udp[6] << 8) | udp[7]) != 0);
     TEST_ASSERT_EQUAL_MEMORY(pay, udp + 8, 17);
@@ -476,8 +476,8 @@ void test_capture_renders_a_v6_datagram()
 
 void test_capture_refuses_a_buffer_that_cannot_hold_it()
 {
-    uint8_t pay[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0x44), .bytes = (sizeof(pay)));
+    embed_u8 pay[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x44), .bytes = (sizeof(pay)));
     UdpClientV.dst = addr("10.0.0.9");
     UdpClientV.dst_port = 99;
     UdpClientV.data = pay;
@@ -497,16 +497,16 @@ void test_capture_refuses_a_buffer_that_cannot_hold_it()
 #define NA_FLAG_O 0x20u
 
 // The all-nodes group (RFC 4291 sec 2.7.1).
-static const uint8_t ALL_NODES[16] = {0xFFu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x01u};
+static const embed_u8 ALL_NODES[16] = {0xFFu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x01u};
 
 // An address of the stack in the state @p state: its link-local one when @p link_local is true, and a global one when
 // it is false. EMBED_FALSE where the stack holds none. Ip.classify reads the scope of each address.
-static embed_bool stack_addr6(embed_bool link_local, uint8_t state, uint8_t out[16])
+static embed_bool stack_addr6(embed_bool link_local, embed_u8 state, embed_u8 out[16])
 {
-    for (uint8_t slot = 0u; slot < (uint8_t)IDEMIP_IP6_ADDRESSES; slot++)
+    for (embed_u8 slot = 0u; slot < (embed_u8)IDEMIP_IP6_ADDRESSES; slot++)
     {
         protocore_net_ip held_address;
-        uint8_t held_state = 0u;
+        embed_u8 held_state = 0u;
         const embed_bool held = protocore_net_get_addr6(slot, &held_address, &held_state);
         if (!held || held_state != state)
         {
@@ -524,9 +524,9 @@ static embed_bool stack_addr6(embed_bool link_local, uint8_t state, uint8_t out[
 }
 
 // RFC 4291 sec 2.7.1: the solicited-node group of @p addr, FF02::1:FF00:0/104 and the low 24 bits of @p addr.
-static void solicited_node(const uint8_t addr[16], uint8_t out[16])
+static void solicited_node(const embed_u8 addr[16], embed_u8 out[16])
 {
-    static const uint8_t prefix[13] = {0xFFu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x01u, 0xFFu};
+    static const embed_u8 prefix[13] = {0xFFu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x01u, 0xFFu};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = prefix, .bytes = sizeof(prefix));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 13u, .src = addr + 13u, .bytes = 3u);
 }
@@ -537,9 +537,9 @@ static void solicited_node(const uint8_t addr[16], uint8_t out[16])
 // address can still be tentative then, in the random delay of RFC 4862 sec 5.4.2.
 void test_a_valid_neighbor_solicitation_draws_an_advertisement(void)
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
-    uint8_t own[16];
-    uint8_t group[16];
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
+    embed_u8 own[16];
+    embed_u8 group[16];
     TEST_ASSERT_TRUE(stack_addr6(EMBED_FALSE, PROTOCORE_NET_ADDR6_PREFERRED, own));
     solicited_node(own, group);
     TEST_ASSERT_EQUAL_UINT(1u, host_peer_ns_answers(own, own, EMBED_FALSE, EMBED_TRUE));
@@ -550,9 +550,9 @@ void test_a_valid_neighbor_solicitation_draws_an_advertisement(void)
 // Source Link-Layer Address option. A node MUST silently discard each other one.
 void test_an_invalid_dad_solicitation_draws_no_advertisement(void)
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
-    uint8_t own[16];
-    uint8_t group[16];
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
+    embed_u8 own[16];
+    embed_u8 group[16];
     TEST_ASSERT_TRUE(stack_addr6(EMBED_FALSE, PROTOCORE_NET_ADDR6_PREFERRED, own));
     solicited_node(own, group);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, host_peer_ns_answers(own, group, EMBED_TRUE, EMBED_TRUE),
@@ -569,10 +569,10 @@ void test_a_multicast_solicited_advertisement_is_discarded(void)
     // A fresh stack holds no address. Thus the advertisement gives a new tentative one.
     host_peer_begin();
     host_peer_ra_send(0u);
-    uint8_t tentative[16];
+    embed_u8 tentative[16];
     TEST_ASSERT_TRUE_MESSAGE(stack_addr6(EMBED_FALSE, PROTOCORE_NET_ADDR6_TENTATIVE, tentative),
                              "the advertised prefix gave no tentative address");
-    host_peer_na_inject(tentative, ALL_NODES, (uint8_t)(NA_FLAG_S | NA_FLAG_O));
+    host_peer_na_inject(tentative, ALL_NODES, (embed_u8)(NA_FLAG_S | NA_FLAG_O));
     protocore_net_ip global;
     TEST_ASSERT_TRUE_MESSAGE(host_peer_ipv6_up(&global), "the address did not become preferred");
     TEST_ASSERT_EQUAL_UINT8_ARRAY(tentative, global.bytes, 16u);
@@ -585,7 +585,7 @@ void test_dad_waits_the_retrans_timer_of_the_advertisement(void)
 {
     host_peer_begin();
     host_peer_ra_send(4000u);
-    uint8_t address[16];
+    embed_u8 address[16];
     TEST_ASSERT_TRUE_MESSAGE(stack_addr6(EMBED_FALSE, PROTOCORE_NET_ADDR6_TENTATIVE, address),
                              "the advertised prefix gave no tentative address");
     host_peer_advance(2000u);
@@ -607,7 +607,7 @@ void test_a_reset_returns_retrans_timer_to_the_default(void)
     host_peer_ra_send(4000u);
     host_peer_begin();
     host_peer_ra_send(0u);
-    uint8_t address[16];
+    embed_u8 address[16];
     TEST_ASSERT_TRUE_MESSAGE(stack_addr6(EMBED_FALSE, PROTOCORE_NET_ADDR6_TENTATIVE, address),
                              "the advertised prefix gave no tentative address");
     host_peer_advance(2200u);
@@ -625,14 +625,14 @@ void test_a_reset_returns_retrans_timer_to_the_default(void)
 void test_an_mld_report_for_a_global_group_goes_from_the_link_local_address(void)
 {
     host_peer_begin();
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     host_peer_advance(3000u);
-    uint8_t link_local[16];
+    embed_u8 link_local[16];
     TEST_ASSERT_TRUE_MESSAGE(stack_addr6(EMBED_TRUE, PROTOCORE_NET_ADDR6_PREFERRED, link_local),
                              "the link-local address is not preferred");
     const protocore_ip *const group = addr("ff0e::1:3");
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_mld6_join(NULL, group));
-    uint8_t source[16];
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_mld6_join(EMBED_NULL, group));
+    embed_u8 source[16];
     TEST_ASSERT_TRUE_MESSAGE(host_peer_mld_report_source(group->bytes, source), "the join sent no report");
     TEST_ASSERT_EQUAL_UINT8_ARRAY_MESSAGE(link_local, source, 16u, "the report did not go from the link-local address");
 }
@@ -649,11 +649,11 @@ void test_an_mld_leave_goes_from_the_unspecified_address_before_a_link_local_one
     protocore_host_link_set_up(EMBED_TRUE);
     host_peer_pump();
     const protocore_ip *const group = addr("ff02::1:3");
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_mld6_join(NULL, group));
-    uint8_t link_local[16];
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_mld6_join(EMBED_NULL, group));
+    embed_u8 link_local[16];
     TEST_ASSERT_FALSE_MESSAGE(stack_addr6(EMBED_TRUE, PROTOCORE_NET_ADDR6_PREFERRED, link_local),
                               "the link-local address is already preferred");
     const unsigned before = host_peer_mld_leaves();
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_mld6_leave(NULL, group));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_mld6_leave(EMBED_NULL, group));
     TEST_ASSERT_EQUAL_UINT_MESSAGE(before + 1u, host_peer_mld_leaves(), "the leave sent no report");
 }

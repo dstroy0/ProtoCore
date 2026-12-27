@@ -42,8 +42,8 @@ static const char *SEEDS_ITEM = "seeds";
 static bool make_keys()
 {
     const MaxSecurityGuard *const guard = protocore_secure_guard();
-    uint8_t *const seeds = (uint8_t *)guard->temporary_buf_alloc(PQ_SIGNER_SEED_BYTES, protocore_secure_owner());
-    if (seeds == NULL)
+    embed_u8 *const seeds = (embed_u8 *)guard->temporary_buf_alloc(PQ_SIGNER_SEED_BYTES, protocore_secure_owner());
+    if (seeds == EMBED_NULL)
     {
         return false;
     }
@@ -89,7 +89,7 @@ void setup()
         Serial.println("Keys: the seeds or the keys were not made");
         return;
     }
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin_http() failed (error %d)\n", result);

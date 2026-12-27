@@ -53,29 +53,29 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed COTP header. For DT, @ref data is the user data; for CR/CC, the refs. */
 typedef struct
 {
-    uint8_t code;        ///< TPDU type (high nibble): COTP_DT / COTP_CR / ...
-    uint16_t dst_ref;    ///< CR / CC destination reference
-    uint16_t src_ref;    ///< CR / CC source reference
-    embed_bool eot;      ///< DT end-of-TSDU flag
-    const uint8_t *data; ///< DT user data (points INTO the source buffer)
+    embed_u8 code;        ///< TPDU type (high nibble): COTP_DT / COTP_CR / ...
+    embed_u16 dst_ref;    ///< CR / CC destination reference
+    embed_u16 src_ref;    ///< CR / CC source reference
+    embed_bool eot;       ///< DT end-of-TSDU flag
+    const embed_u8 *data; ///< DT user data (points INTO the source buffer)
     embed_word data_len;
 } CotpHeader;
 
 /** @brief What tpkt_build takes: buf, cap, payload, payload_len. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    const uint8_t *payload;
+    const embed_u8 *payload;
     embed_word payload_len;
 } CotpTpktBuildArgs;
 
 /** @brief What tpkt_parse takes: buf, len, payload, payload_len, ... */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
-    const uint8_t **payload;
+    const embed_u8 **payload;
     embed_word *payload_len;
     embed_word *consumed;
 } CotpTpktParseArgs;
@@ -83,9 +83,9 @@ typedef struct
 /** @brief What build_dt takes: buf, cap, data, data_len, eot. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word data_len;
     embed_bool eot;
 } CotpBuildDtArgs;
@@ -93,30 +93,30 @@ typedef struct
 /** @brief What build_cr takes: buf, cap, src_ref, tpdu_size_code, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint16_t src_ref;
-    uint8_t tpdu_size_code; ///< the TPDU-size exponent (e.g. 0x0A = 1024)
-    const uint8_t *extra_params;
+    embed_u16 src_ref;
+    embed_u8 tpdu_size_code; ///< the TPDU-size exponent (e.g. 0x0A = 1024)
+    const embed_u8 *extra_params;
     embed_word extra_len;
 } CotpBuildCrArgs;
 
 /** @brief What build_cc takes: buf, cap, dst_ref, src_ref, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint16_t dst_ref;       ///< the connecting peer's source reference, echoed back as the destination reference
-    uint16_t src_ref;       ///< this end's source reference
-    uint8_t tpdu_size_code; ///< the negotiated TPDU-size exponent (e.g. 0x0A = 1024)
-    const uint8_t *extra_params;
+    embed_u16 dst_ref;       ///< the connecting peer's source reference, echoed back as the destination reference
+    embed_u16 src_ref;       ///< this end's source reference
+    embed_u8 tpdu_size_code; ///< the negotiated TPDU-size exponent (e.g. 0x0A = 1024)
+    const embed_u8 *extra_params;
     embed_word extra_len;
 } CotpBuildCcArgs;
 
 /** @brief What parse takes: buf, len, out. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     CotpHeader *out;
 } CotpParseArgs;
@@ -188,22 +188,22 @@ extern CotpVars CotpV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const tpkt_build)(const uint8_t *work);
-    void (*const tpkt_parse)(const uint8_t *work);
-    void (*const build_dt)(const uint8_t *work);
-    void (*const build_cr)(const uint8_t *work);
-    void (*const build_cc)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
+    void (*const tpkt_build)(const embed_u8 *work);
+    void (*const tpkt_parse)(const embed_u8 *work);
+    void (*const build_dt)(const embed_u8 *work);
+    void (*const build_cr)(const embed_u8 *work);
+    void (*const build_cc)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
 } CotpNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in CotpV, or a region of the borrow at a fixed offset.
-void protocore_cotp_tpkt_build(const uint8_t *work);
-void protocore_cotp_tpkt_parse(const uint8_t *work);
-void protocore_cotp_build_dt(const uint8_t *work);
-void protocore_cotp_build_cr(const uint8_t *work);
-void protocore_cotp_build_cc(const uint8_t *work);
-void protocore_cotp_parse(const uint8_t *work);
+void protocore_cotp_tpkt_build(const embed_u8 *work);
+void protocore_cotp_tpkt_parse(const embed_u8 *work);
+void protocore_cotp_build_dt(const embed_u8 *work);
+void protocore_cotp_build_cr(const embed_u8 *work);
+void protocore_cotp_build_cc(const embed_u8 *work);
+void protocore_cotp_parse(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Cotp.tpkt_build(work)` resolves to a named

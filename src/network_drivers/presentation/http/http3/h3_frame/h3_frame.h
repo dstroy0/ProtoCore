@@ -73,32 +73,32 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed frame header (payload begins at buf + header_len). */
 typedef struct
 {
-    uint64_t type;         ///< frame type
-    uint64_t length;       ///< payload length
+    embed_u64 type;        ///< frame type
+    embed_u64 length;      ///< payload length
     embed_word header_len; ///< bytes of the type + length varints
 } H3FrameHeader;
 
 /** @brief The settings we track, with defaults after ::H3FrameNs::settings_defaults. */
 typedef struct
 {
-    uint64_t qpack_max_table_capacity; ///< default 0
-    uint64_t max_field_section_size;   ///< default "unlimited"
-    uint64_t qpack_blocked_streams;    ///< default 0
+    embed_u64 qpack_max_table_capacity; ///< default 0
+    embed_u64 max_field_section_size;   ///< default "unlimited"
+    embed_u64 qpack_blocked_streams;    ///< default 0
 } H3Settings;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_bool (*parse_header)(const uint8_t *, const uint8_t *, embed_word, H3FrameHeader *);
-    embed_word (*write_header)(const uint8_t *, uint8_t *, embed_word, uint64_t, uint64_t);
-    embed_bool (*type_reserved)(const uint8_t *, uint64_t);
-    void (*settings_defaults)(const uint8_t *, H3Settings *);
-    embed_bool (*parse_settings)(const uint8_t *, const uint8_t *, embed_word, H3Settings *);
-    embed_word (*build_data)(const uint8_t *, uint8_t *, embed_word, const uint8_t *, embed_word);
-    embed_word (*build_headers)(const uint8_t *, uint8_t *, embed_word, const uint8_t *, embed_word);
-    embed_word (*build_settings)(const uint8_t *, uint8_t *, embed_word, const uint64_t *, const uint64_t *,
+    embed_bool (*parse_header)(const embed_u8 *, const embed_u8 *, embed_word, H3FrameHeader *);
+    embed_word (*write_header)(const embed_u8 *, embed_u8 *, embed_word, embed_u64, embed_u64);
+    embed_bool (*type_reserved)(const embed_u8 *, embed_u64);
+    void (*settings_defaults)(const embed_u8 *, H3Settings *);
+    embed_bool (*parse_settings)(const embed_u8 *, const embed_u8 *, embed_word, H3Settings *);
+    embed_word (*build_data)(const embed_u8 *, embed_u8 *, embed_word, const embed_u8 *, embed_word);
+    embed_word (*build_headers)(const embed_u8 *, embed_u8 *, embed_word, const embed_u8 *, embed_word);
+    embed_word (*build_settings)(const embed_u8 *, embed_u8 *, embed_word, const embed_u64 *, const embed_u64 *,
                                  embed_word);
-    embed_word (*build_goaway)(const uint8_t *, uint8_t *, embed_word, uint64_t);
+    embed_word (*build_goaway)(const embed_u8 *, embed_u8 *, embed_word, embed_u64);
 } H3FrameNs;
 PROTOCORE_NS_LAYOUT(H3FrameNs, parse_header, write_header, type_reserved, settings_defaults, parse_settings, build_data,
                     build_headers, build_settings, build_goaway);
@@ -111,7 +111,8 @@ PROTOCORE_NS_LAYOUT(H3FrameNs, parse_header, write_header, type_reserved, settin
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_h3_frame_parse_header(const uint8_t *work, const uint8_t *buf, embed_word len, H3FrameHeader *out);
+embed_bool protocore_h3_frame_parse_header(const embed_u8 *work, const embed_u8 *buf, embed_word len,
+                                           H3FrameHeader *out);
 /**
  * @brief Write a frame header (type + length varints). bytes written, or 0 .
  * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -121,21 +122,21 @@ embed_bool protocore_h3_frame_parse_header(const uint8_t *work, const uint8_t *b
  * @param length Length
  * @return The embed_word.
  */
-embed_word protocore_h3_frame_write_header(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t type,
-                                           uint64_t length);
+embed_word protocore_h3_frame_write_header(const embed_u8 *work, embed_u8 *out, embed_word cap, embed_u64 type,
+                                           embed_u64 length);
 /**
  * @brief True if type is a reserved HTTP/2 frame type (0x02/0x06/0x08/0x09) .
  * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param type Type
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_h3_frame_type_reserved(const uint8_t *work, uint64_t type);
+embed_bool protocore_h3_frame_type_reserved(const embed_u8 *work, embed_u64 type);
 /**
  * @brief Fill s with the RFC default settings.
  * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param s S
  */
-void protocore_h3_frame_settings_defaults(const uint8_t *work, H3Settings *s);
+void protocore_h3_frame_settings_defaults(const embed_u8 *work, H3Settings *s);
 /**
  * @brief Apply a SETTINGS payload (id, value varint pairs) to s. false if .
  * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -144,7 +145,7 @@ void protocore_h3_frame_settings_defaults(const uint8_t *work, H3Settings *s);
  * @param s S
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_h3_frame_parse_settings(const uint8_t *work, const uint8_t *payload, embed_word len,
+embed_bool protocore_h3_frame_parse_settings(const embed_u8 *work, const embed_u8 *payload, embed_word len,
                                              H3Settings *s);
 /**
  * @brief DATA frame wrapping data.
@@ -155,7 +156,7 @@ embed_bool protocore_h3_frame_parse_settings(const uint8_t *work, const uint8_t 
  * @param len Len
  * @return The embed_word.
  */
-embed_word protocore_h3_frame_build_data(const uint8_t *work, uint8_t *out, embed_word cap, const uint8_t *data,
+embed_word protocore_h3_frame_build_data(const embed_u8 *work, embed_u8 *out, embed_word cap, const embed_u8 *data,
                                          embed_word len);
 /**
  * @brief HEADERS frame wrapping a QPACK-encoded field section block.
@@ -166,7 +167,7 @@ embed_word protocore_h3_frame_build_data(const uint8_t *work, uint8_t *out, embe
  * @param len Len
  * @return The embed_word.
  */
-embed_word protocore_h3_frame_build_headers(const uint8_t *work, uint8_t *out, embed_word cap, const uint8_t *block,
+embed_word protocore_h3_frame_build_headers(const embed_u8 *work, embed_u8 *out, embed_word cap, const embed_u8 *block,
                                             embed_word len);
 /**
  * @brief SETTINGS frame from n (id, value) pairs.
@@ -178,8 +179,8 @@ embed_word protocore_h3_frame_build_headers(const uint8_t *work, uint8_t *out, e
  * @param n N
  * @return The embed_word.
  */
-embed_word protocore_h3_frame_build_settings(const uint8_t *work, uint8_t *out, embed_word cap, const uint64_t *ids,
-                                             const uint64_t *vals, embed_word n);
+embed_word protocore_h3_frame_build_settings(const embed_u8 *work, embed_u8 *out, embed_word cap, const embed_u64 *ids,
+                                             const embed_u64 *vals, embed_word n);
 /**
  * @brief GOAWAY frame carrying stream_id (RFC 9114 sec 7.2.6).
  * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -188,7 +189,7 @@ embed_word protocore_h3_frame_build_settings(const uint8_t *work, uint8_t *out, 
  * @param stream_id Stream id
  * @return The embed_word.
  */
-embed_word protocore_h3_frame_build_goaway(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t stream_id);
+embed_word protocore_h3_frame_build_goaway(const embed_u8 *work, embed_u8 *out, embed_word cap, embed_u64 stream_id);
 
 /** @brief Module namespace. */
 PROTOCORE_NS H3FrameNs H3Frame PROTOCORE_UNUSED = {.parse_header = protocore_h3_frame_parse_header,

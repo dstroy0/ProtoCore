@@ -37,15 +37,15 @@ EMBED_BEGIN_DECLS
 /** @brief The instant a format renders, and where it lands. */
 typedef struct
 {
-    int64_t epoch;    ///< seconds since the Unix epoch; 0 renders empty
-    char *out;        ///< where the date lands
-    uint32_t out_cap; ///< how much room it has; ::PROTOCORE_HTTP_DATE_MAX holds the whole form
+    embed_i64 epoch;   ///< seconds since the Unix epoch; 0 renders empty
+    char *out;         ///< where the date lands
+    embed_u32 out_cap; ///< how much room it has; ::PROTOCORE_HTTP_DATE_MAX holds the whole form
 } HttpDateArgs;
 
 /** @brief What parse takes: the text of a date, and its length. */
 typedef struct
 {
-    const char *text;    ///< the date, which needs no terminator; NULL names no instant
+    const char *text;    ///< the date, which needs no terminator; EMBED_NULL names no instant
     embed_word text_len; ///< its length
 } HttpDateParseArgs;
 
@@ -73,8 +73,8 @@ typedef struct
 {
     HttpDateArgs args;
     HttpDateParseArgs parse_args;
-    int64_t epoch;
-    uint8_t n;
+    embed_i64 epoch;
+    embed_u8 n;
 } HttpDateVars;
 
 /** @brief The operands and the outcome. */
@@ -83,14 +83,14 @@ extern HttpDateVars HttpDateV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const format)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
+    void (*const format)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
 } HttpDateNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in HttpDateV, or a region of the borrow at a fixed offset.
-void protocore_http_date_format(const uint8_t *work);
-void protocore_http_date_parse(const uint8_t *work);
+void protocore_http_date_format(const embed_u8 *work);
+void protocore_http_date_parse(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `HttpDate.format(work)` resolves to a named

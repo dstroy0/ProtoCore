@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_DATALINK_H
@@ -39,7 +39,7 @@ EMBED_BEGIN_DECLS
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_bool (*init)(const uint8_t *);
+    embed_bool (*init)(const embed_u8 *);
 } DatalinkNs;
 PROTOCORE_NS_LAYOUT(DatalinkNs, init);
 
@@ -48,7 +48,7 @@ PROTOCORE_NS_LAYOUT(DatalinkNs, init);
  * @param work PROTOCORE_DATALINK_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_datalink_init(const uint8_t *work);
+embed_bool protocore_datalink_init(const embed_u8 *work);
 
 /** @brief Module namespace. */
 PROTOCORE_NS DatalinkNs Datalink PROTOCORE_UNUSED = {.init = protocore_datalink_init};

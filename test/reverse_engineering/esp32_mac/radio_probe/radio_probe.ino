@@ -51,7 +51,7 @@ void setup()
     // The table holds nothing until the radio has been brought up.
     WiFi.mode(WIFI_STA);
     WiFi.begin(PROBE_SSID, PROBE_PASS);
-    uint32_t start = millis();
+    embed_u32 start = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - start < 15000)
     {
         delay(200);

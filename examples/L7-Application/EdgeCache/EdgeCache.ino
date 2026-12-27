@@ -53,7 +53,7 @@ static const char *ORIGIN = "http://192.168.1.60:8000";
 
 #if PROTOCORE_ENABLE_DBM
 // L2 persistence: a dbm store on a WAL file on the SD card. The file stays open for the store's lifetime.
-static constexpr uint64_t L2_WAL_BYTES = 512 * 1024; // backing file size (holds the persisted cache set)
+static constexpr embed_u64 L2_WAL_BYTES = 512 * 1024; // backing file size (holds the persisted cache set)
 static protocore_wal_fs_ctx g_wal_fs;
 static WalStore g_wal;
 static protocore_dbm g_l2;
@@ -89,23 +89,23 @@ static bool setup_l2()
 #endif
 
 // GET /cache/stats - the cache counters as JSON (not itself cached: it is outside the /cdn/ prefix).
-static void handle_stats(uint8_t slot, HttpReq *req)
+static void handle_stats(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     EdgeCacheStats st;
     EdgeProxy.stats(protocore_edge_cache_proxy_span(), &st);
     char body[288];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"hits\":") - 1u), "{\"hits\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"misses\":") - 1u), ",\"misses\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"revalidations\":") - 1u), ",\"revalidations\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"replaces\":") - 1u), ",\"replaces\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"stores\":") - 1u), ",\"stores\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"evictions\":") - 1u), ",\"evictions\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"purges\":") - 1u), ",\"purges\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"l2_spills\":") - 1u), ",\"l2_spills\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"l2_promotes\":") - 1u), ",\"l2_promotes\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)st.hits)), MMGR_VU64((uint64_t)((unsigned)st.misses)), MMGR_VU64((uint64_t)((unsigned)st.revalidations_304)), MMGR_VU64((uint64_t)((unsigned)st.replaces_200)), MMGR_VU64((uint64_t)((unsigned)st.stores)), MMGR_VU64((uint64_t)((unsigned)st.evictions)), MMGR_VU64((uint64_t)((unsigned)st.purges)), MMGR_VU64((uint64_t)((unsigned)st.l2_spills)), MMGR_VU64((uint64_t)((unsigned)st.l2_promotes))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 9u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"hits\":") - 1u), "{\"hits\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"misses\":") - 1u), ",\"misses\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"revalidations\":") - 1u), ",\"revalidations\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"replaces\":") - 1u), ",\"replaces\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"stores\":") - 1u), ",\"stores\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"evictions\":") - 1u), ",\"evictions\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"purges\":") - 1u), ",\"purges\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"l2_spills\":") - 1u), ",\"l2_spills\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"l2_promotes\":") - 1u), ",\"l2_promotes\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)st.hits)), MMGR_VU64((embed_u64)((unsigned)st.misses)), MMGR_VU64((embed_u64)((unsigned)st.revalidations_304)), MMGR_VU64((embed_u64)((unsigned)st.replaces_200)), MMGR_VU64((embed_u64)((unsigned)st.stores)), MMGR_VU64((embed_u64)((unsigned)st.evictions)), MMGR_VU64((embed_u64)((unsigned)st.purges)), MMGR_VU64((embed_u64)((unsigned)st.l2_spills)), MMGR_VU64((embed_u64)((unsigned)st.l2_promotes))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 9u); }());
     send_text(slot, 200, "application/json", body);
 }
 
 // POST /cache/purge - invalidate everything cached under the mapped prefix.
-static void handle_purge(uint8_t slot, HttpReq *req)
+static void handle_purge(embed_u8 slot, HttpReq *req)
 {
     (void)req;
-    uint32_t n = EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), "/cdn/");
+    embed_u32 n = EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), "/cdn/");
     char body[48];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"purged\":") - 1u), "{\"purged\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"purged\":") - 1u), "{\"purged\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
     send_text(slot, 200, "application/json", body);
 }
 
@@ -133,7 +133,7 @@ void setup()
 #endif
     on_http("/cache/stats", HTTP_GET, handle_stats);
     on_http("/cache/purge", HTTP_POST, handle_purge);
-    begin_http(80, NULL); // serve HTTP on port 80 (begin() with no port opens no listener)
+    begin_http(80, EMBED_NULL); // serve HTTP on port 80 (begin() with no port opens no listener)
 
     Serial.printf("edge cache in front of %s\n", ORIGIN);
     Serial.printf("GET http://%u.%u.%u.%u/cdn/<path> - X-Cache: MISS then HIT\n", PhysicalV.ip[0], PhysicalV.ip[1],
@@ -146,7 +146,7 @@ void loop()
     handle(); // the server poll loop drives the async origin fetch + the cached send
 #if PROTOCORE_ENABLE_DBM
     // Make L2 spills durable on a cadence (batched appends are checkpointed in bulk, per the WAL design).
-    static uint32_t last_sync = 0;
+    static embed_u32 last_sync = 0;
     if (millis() - last_sync > 5000)
     {
         last_sync = millis();

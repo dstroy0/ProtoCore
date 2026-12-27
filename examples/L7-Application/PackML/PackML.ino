@@ -33,86 +33,86 @@ static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 
-static const uint32_t ACTING_DWELL_MS = 800; // how long a transient state "takes" in this simulation
+static const embed_u32 ACTING_DWELL_MS = 800; // how long a transient state "takes" in this simulation
 
 // GET /packml -> the live PackTags as JSON.
-static void handle_status(uint8_t slot, HttpReq *req)
+static void handle_status(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     PackMlStatus st;
     protocore_packml_svc_status(&st);
     char body[256];
-    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"stateCurrent\":") - 1u), "{\"stateCurrent\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"state\":\"") - 1u), ",\"state\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"unitMode\":") - 1u), "\",\"unitMode\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"machSpeedActual\":") - 1u), ",\"machSpeedActual\":"}, {MMGR_FK_FIX, 1u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"prodProcessedCount\":") - 1u), ",\"prodProcessedCount\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"prodDefectiveCount\":") - 1u), ",\"prodDefectiveCount\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"stateCurrentTimeMs\":") - 1u), ",\"stateCurrentTimeMs\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"accTimeSinceResetMs\":") - 1u), ",\"accTimeSinceResetMs\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)st.state_current)), MMGR_VSTR((const char *)(protocore_packml_state_name(st.state_current))), MMGR_VU64((uint64_t)((unsigned)st.unit_mode_current)), MMGR_VFIX((double)((double)st.mach_speed_actual)), MMGR_VU64((uint64_t)((unsigned long)st.prod_processed)), MMGR_VU64((uint64_t)((unsigned long)st.prod_defective)), MMGR_VU64((uint64_t)((unsigned long)st.state_current_ms)), MMGR_VU64((uint64_t)((unsigned long)st.acc_time_since_reset_ms))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 8u); }());
+    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"stateCurrent\":") - 1u), "{\"stateCurrent\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"state\":\"") - 1u), ",\"state\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\",\"unitMode\":") - 1u), "\",\"unitMode\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"machSpeedActual\":") - 1u), ",\"machSpeedActual\":"}, {MMGR_FK_FIX, 1u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"prodProcessedCount\":") - 1u), ",\"prodProcessedCount\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"prodDefectiveCount\":") - 1u), ",\"prodDefectiveCount\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"stateCurrentTimeMs\":") - 1u), ",\"stateCurrentTimeMs\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"accTimeSinceResetMs\":") - 1u), ",\"accTimeSinceResetMs\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)st.state_current)), MMGR_VSTR((const char *)(protocore_packml_state_name(st.state_current))), MMGR_VU64((embed_u64)((unsigned)st.unit_mode_current)), MMGR_VFIX((double)((double)st.mach_speed_actual)), MMGR_VU64((embed_u64)((unsigned long)st.prod_processed)), MMGR_VU64((embed_u64)((unsigned long)st.prod_defective)), MMGR_VU64((embed_u64)((unsigned long)st.state_current_ms)), MMGR_VU64((embed_u64)((unsigned long)st.acc_time_since_reset_ms))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 8u); }());
     if (n < 0)
     {
         n = 0;
     }
-    send_bin(slot, 200, "application/json", (const uint8_t *)body, (embed_word)n);
+    send_bin(slot, 200, "application/json", (const embed_u8 *)body, (embed_word)n);
 }
 
 // Apply a command and answer with the resulting state name.
-static void apply(uint8_t slot, PackMlCommand cmd)
+static void apply(embed_u8 slot, PackMlCommand cmd)
 {
     bool ok = protocore_packml_svc_command(cmd);
     char body[96];
-    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"accepted\":") - 1u), "{\"accepted\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"state\":\"") - 1u), ",\"state\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(ok ? "true" : "false")), MMGR_VSTR((const char *)(protocore_packml_state_name(protocore_packml_svc_state())))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
-    send_bin(slot, ok ? 200 : 409, "application/json", (const uint8_t *)body, (embed_word)(n < 0 ? 0 : n));
+    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"accepted\":") - 1u), "{\"accepted\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"state\":\"") - 1u), ",\"state\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(ok ? "true" : "false")), MMGR_VSTR((const char *)(protocore_packml_state_name(protocore_packml_svc_state())))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
+    send_bin(slot, ok ? 200 : 409, "application/json", (const embed_u8 *)body, (embed_word)(n < 0 ? 0 : n));
 }
 
-static void h_reset(uint8_t s, HttpReq *r)
+static void h_reset(embed_u8 s, HttpReq *r)
 {
     (void)r;
     apply(s, PACK_ML_COMMAND_RESET);
 }
-static void h_start(uint8_t s, HttpReq *r)
+static void h_start(embed_u8 s, HttpReq *r)
 {
     (void)r;
     apply(s, PACK_ML_COMMAND_START);
 }
-static void h_stop(uint8_t s, HttpReq *r)
+static void h_stop(embed_u8 s, HttpReq *r)
 {
     (void)r;
     apply(s, PACK_ML_COMMAND_STOP);
 }
-static void h_hold(uint8_t s, HttpReq *r)
+static void h_hold(embed_u8 s, HttpReq *r)
 {
     (void)r;
     apply(s, PACK_ML_COMMAND_HOLD);
 }
-static void h_unhold(uint8_t s, HttpReq *r)
+static void h_unhold(embed_u8 s, HttpReq *r)
 {
     (void)r;
     apply(s, PACK_ML_COMMAND_UNHOLD);
 }
-static void h_suspend(uint8_t s, HttpReq *r)
+static void h_suspend(embed_u8 s, HttpReq *r)
 {
     (void)r;
     apply(s, PACK_ML_COMMAND_SUSPEND);
 }
-static void h_unsuspend(uint8_t s, HttpReq *r)
+static void h_unsuspend(embed_u8 s, HttpReq *r)
 {
     (void)r;
     apply(s, PACK_ML_COMMAND_UNSUSPEND);
 }
-static void h_abort(uint8_t s, HttpReq *r)
+static void h_abort(embed_u8 s, HttpReq *r)
 {
     (void)r;
     apply(s, PACK_ML_COMMAND_ABORT);
 }
-static void h_clear(uint8_t s, HttpReq *r)
+static void h_clear(embed_u8 s, HttpReq *r)
 {
     (void)r;
     apply(s, PACK_ML_COMMAND_CLEAR);
 }
 
 // End the production run: Execute -> Completing.
-static void h_complete(uint8_t s, HttpReq *r)
+static void h_complete(embed_u8 s, HttpReq *r)
 {
     (void)r;
     bool ok = protocore_packml_svc_complete_run();
     char body[96];
-    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"accepted\":") - 1u), "{\"accepted\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"state\":\"") - 1u), ",\"state\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(ok ? "true" : "false")), MMGR_VSTR((const char *)(protocore_packml_state_name(protocore_packml_svc_state())))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
-    send_bin(s, ok ? 200 : 409, "application/json", (const uint8_t *)body, (embed_word)(n < 0 ? 0 : n));
+    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"accepted\":") - 1u), "{\"accepted\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"state\":\"") - 1u), ",\"state\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(ok ? "true" : "false")), MMGR_VSTR((const char *)(protocore_packml_state_name(protocore_packml_svc_state())))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
+    send_bin(s, ok ? 200 : 409, "application/json", (const embed_u8 *)body, (embed_word)(n < 0 ? 0 : n));
 }
 
 void setup()
@@ -144,7 +144,7 @@ void setup()
     on_http("/packml/abort", HTTP_GET, h_abort);
     on_http("/packml/clear", HTTP_GET, h_clear);
     on_http("/packml/complete", HTTP_GET, h_complete);
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()
@@ -152,7 +152,7 @@ void loop()
     handle();
 
     // Simulate the machine finishing each transient action: an acting state auto-advances after a dwell.
-    static uint32_t acting_since = 0;
+    static embed_u32 acting_since = 0;
     if (protocore_packml_is_acting(protocore_packml_svc_state()))
     {
         if (acting_since == 0)
@@ -171,11 +171,11 @@ void loop()
     }
 
     // Produce one unit per second while executing (1-in-20 flagged defective, for the counters).
-    static uint32_t last_unit = 0;
+    static embed_u32 last_unit = 0;
     if (protocore_packml_svc_state() == PACK_ML_STATE_EXECUTE && millis() - last_unit >= 1000)
     {
         last_unit = millis();
-        static uint32_t made = 0;
+        static embed_u32 made = 0;
         protocore_packml_svc_count((++made % 20) == 0);
     }
 }

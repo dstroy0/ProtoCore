@@ -48,32 +48,32 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed ATT PDU (value points into the input). */
 typedef struct
 {
-    uint8_t opcode;
-    uint16_t handle;      ///< set for opcodes that carry a handle (else 0).
-    uint8_t req_op;       ///< for ERROR_RSP: the failed request opcode.
-    uint8_t error;        ///< for ERROR_RSP: the error code.
-    const uint8_t *value; ///< value payload (null if none).
+    embed_u8 opcode;
+    embed_u16 handle;      ///< set for opcodes that carry a handle (else 0).
+    embed_u8 req_op;       ///< for ERROR_RSP: the failed request opcode.
+    embed_u8 error;        ///< for ERROR_RSP: the error code.
+    const embed_u8 *value; ///< value payload (null if none).
     embed_word value_len;
 } AttPdu;
 
 /** @brief One GATT characteristic for the northbound bridge. */
 typedef struct
 {
-    uint16_t handle;
-    uint16_t uuid; ///< 16-bit UUID (assigned-number form).
-    uint8_t props; ///< GATT_PROP_* bits.
+    embed_u16 handle;
+    embed_u16 uuid; ///< 16-bit UUID (assigned-number form).
+    embed_u8 props; ///< GATT_PROP_* bits.
 } GattChar;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_word (*att_read_req)(const uint8_t *, uint16_t, uint8_t *, embed_word);
-    embed_word (*att_read_rsp)(const uint8_t *, const uint8_t *, embed_word, uint8_t *, embed_word);
-    embed_word (*att_write_req)(const uint8_t *, uint16_t, const uint8_t *, embed_word, uint8_t *, embed_word);
-    embed_word (*att_notify)(const uint8_t *, uint16_t, const uint8_t *, embed_word, uint8_t *, embed_word);
-    embed_word (*att_error_rsp)(const uint8_t *, uint8_t, uint16_t, uint8_t, uint8_t *, embed_word);
-    embed_bool (*att_parse)(const uint8_t *, const uint8_t *, embed_word, AttPdu *);
-    embed_word (*char_json)(const uint8_t *, const GattChar *, embed_word, char *, embed_word);
+    embed_word (*att_read_req)(const embed_u8 *, embed_u16, embed_u8 *, embed_word);
+    embed_word (*att_read_rsp)(const embed_u8 *, const embed_u8 *, embed_word, embed_u8 *, embed_word);
+    embed_word (*att_write_req)(const embed_u8 *, embed_u16, const embed_u8 *, embed_word, embed_u8 *, embed_word);
+    embed_word (*att_notify)(const embed_u8 *, embed_u16, const embed_u8 *, embed_word, embed_u8 *, embed_word);
+    embed_word (*att_error_rsp)(const embed_u8 *, embed_u8, embed_u16, embed_u8, embed_u8 *, embed_word);
+    embed_bool (*att_parse)(const embed_u8 *, const embed_u8 *, embed_word, AttPdu *);
+    embed_word (*char_json)(const embed_u8 *, const GattChar *, embed_word, char *, embed_word);
 } BleGattNs;
 PROTOCORE_NS_LAYOUT(BleGattNs, att_read_req, att_read_rsp, att_write_req, att_notify, att_error_rsp, att_parse,
                     char_json);
@@ -86,7 +86,7 @@ PROTOCORE_NS_LAYOUT(BleGattNs, att_read_req, att_read_rsp, att_write_req, att_no
  * @param cap Cap
  * @return The embed_word.
  */
-embed_word protocore_ble_gatt_att_read_req(const uint8_t *work, uint16_t handle, uint8_t *out, embed_word cap);
+embed_word protocore_ble_gatt_att_read_req(const embed_u8 *work, embed_u16 handle, embed_u8 *out, embed_word cap);
 /**
  * @brief Build a Read Response: [0x0B][value...]. 1+vlen, or 0 on overflow.
  * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -96,7 +96,7 @@ embed_word protocore_ble_gatt_att_read_req(const uint8_t *work, uint16_t handle,
  * @param cap Cap
  * @return The embed_word.
  */
-embed_word protocore_ble_gatt_att_read_rsp(const uint8_t *work, const uint8_t *val, embed_word vlen, uint8_t *out,
+embed_word protocore_ble_gatt_att_read_rsp(const embed_u8 *work, const embed_u8 *val, embed_word vlen, embed_u8 *out,
                                            embed_word cap);
 /**
  * @brief Build a Write Request: [0x12][handle:2 LE][value...]. 3+vlen, or 0 .
@@ -108,8 +108,8 @@ embed_word protocore_ble_gatt_att_read_rsp(const uint8_t *work, const uint8_t *v
  * @param cap Cap
  * @return The embed_word.
  */
-embed_word protocore_ble_gatt_att_write_req(const uint8_t *work, uint16_t handle, const uint8_t *val, embed_word vlen,
-                                            uint8_t *out, embed_word cap);
+embed_word protocore_ble_gatt_att_write_req(const embed_u8 *work, embed_u16 handle, const embed_u8 *val,
+                                            embed_word vlen, embed_u8 *out, embed_word cap);
 /**
  * @brief Build a Handle Value Notification: [0x1B][handle:2 LE][value...]. .
  * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -120,8 +120,8 @@ embed_word protocore_ble_gatt_att_write_req(const uint8_t *work, uint16_t handle
  * @param cap Cap
  * @return The embed_word.
  */
-embed_word protocore_ble_gatt_att_notify(const uint8_t *work, uint16_t handle, const uint8_t *val, embed_word vlen,
-                                         uint8_t *out, embed_word cap);
+embed_word protocore_ble_gatt_att_notify(const embed_u8 *work, embed_u16 handle, const embed_u8 *val, embed_word vlen,
+                                         embed_u8 *out, embed_word cap);
 /**
  * @brief Build an Error Response: [0x01][req-op][handle:2 LE][error]. 5, or .
  * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -132,8 +132,8 @@ embed_word protocore_ble_gatt_att_notify(const uint8_t *work, uint16_t handle, c
  * @param cap Cap
  * @return The embed_word.
  */
-embed_word protocore_ble_gatt_att_error_rsp(const uint8_t *work, uint8_t req_op, uint16_t handle, uint8_t error,
-                                            uint8_t *out, embed_word cap);
+embed_word protocore_ble_gatt_att_error_rsp(const embed_u8 *work, embed_u8 req_op, embed_u16 handle, embed_u8 error,
+                                            embed_u8 *out, embed_word cap);
 /**
  * @brief Parse an ATT PDU into out. true if len >= 1 and the fixed fields fit.
  * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -142,7 +142,7 @@ embed_word protocore_ble_gatt_att_error_rsp(const uint8_t *work, uint8_t req_op,
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_ble_gatt_att_parse(const uint8_t *work, const uint8_t *pdu, embed_word len, AttPdu *out);
+embed_bool protocore_ble_gatt_att_parse(const embed_u8 *work, const embed_u8 *pdu, embed_word len, AttPdu *out);
 /**
  * @brief Serialize a characteristic table as .
  * @param work PROTOCORE_BLE_GATT_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -152,7 +152,7 @@ embed_bool protocore_ble_gatt_att_parse(const uint8_t *work, const uint8_t *pdu,
  * @param cap Cap
  * @return The embed_word.
  */
-embed_word protocore_ble_gatt_char_json(const uint8_t *work, const GattChar *chars, embed_word n, char *out,
+embed_word protocore_ble_gatt_char_json(const embed_u8 *work, const GattChar *chars, embed_word n, char *out,
                                         embed_word cap);
 
 /** @brief Module namespace. */

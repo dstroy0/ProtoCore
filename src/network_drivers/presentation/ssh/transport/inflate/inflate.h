@@ -33,29 +33,29 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    uint8_t *window;                  ///< 32 KB circular back-reference window (SSH_INFLATE_WINDOW bytes).
-    uint32_t wpos;                    ///< next write position in @ref window (0..SSH_INFLATE_WINDOW-1).
-    uint32_t whist;                   ///< bytes of valid history in @ref window (caps at SSH_INFLATE_WINDOW).
-    uint8_t carry[SSH_INFLATE_CARRY]; ///< un-decoded tail bytes from the previous packet (flush block).
-    uint8_t carry_len;                ///< number of valid bytes in @ref carry.
-    uint8_t bit_off;                  ///< bits already consumed from carry[0] at the last block boundary (0..7).
-    embed_bool header_seen;           ///< true after the decoder reads the leading 2-byte RFC 1950 zlib header.
+    embed_u8 *window;                  ///< 32 KB circular back-reference window (SSH_INFLATE_WINDOW bytes).
+    embed_u32 wpos;                    ///< next write position in @ref window (0..SSH_INFLATE_WINDOW-1).
+    embed_u32 whist;                   ///< bytes of valid history in @ref window (caps at SSH_INFLATE_WINDOW).
+    embed_u8 carry[SSH_INFLATE_CARRY]; ///< un-decoded tail bytes from the previous packet (flush block).
+    embed_u8 carry_len;                ///< number of valid bytes in @ref carry.
+    embed_u8 bit_off;                  ///< bits already consumed from carry[0] at the last block boundary (0..7).
+    embed_bool header_seen;            ///< true after the decoder reads the leading 2-byte RFC 1950 zlib header.
 } SshInflate;
 
 /** @brief What init takes: z, window. */
 typedef struct
 {
-    SshInflate *z;   ///< the decompressor to initialize
-    uint8_t *window; ///< back-reference window, >= SSH_INFLATE_WINDOW bytes
+    SshInflate *z;    ///< the decompressor to initialize
+    embed_u8 *window; ///< back-reference window, >= SSH_INFLATE_WINDOW bytes
 } SshInflaterInitArgs;
 
 /** @brief What packet takes: z, src, src_len, dst, dst_cap, out_len. */
 typedef struct
 {
     SshInflate *z; ///< the decompressor
-    const uint8_t *src;
+    const embed_u8 *src;
     embed_word src_len;
-    uint8_t *dst;
+    embed_u8 *dst;
     embed_word dst_cap;
     embed_word *out_len; ///< set to the decompressed length on success (may be 0 if a packet carried only flush bits)
 } SshInflaterPacketArgs;
@@ -102,14 +102,14 @@ extern SshInflaterVars SshInflaterV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(const uint8_t *work);
-    void (*const packet)(const uint8_t *work);
+    void (*const init)(const embed_u8 *work);
+    void (*const packet)(const embed_u8 *work);
 } SshInflaterNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SshInflaterV, or a region of the borrow at a fixed offset.
-void protocore_ssh_inflate_init(const uint8_t *work);
-void protocore_ssh_inflate_packet(const uint8_t *work);
+void protocore_ssh_inflate_init(const embed_u8 *work);
+void protocore_ssh_inflate_packet(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SshInflater.init(work)` resolves to a named

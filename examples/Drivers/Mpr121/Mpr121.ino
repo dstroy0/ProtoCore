@@ -43,14 +43,14 @@ void setup()
 
 void loop()
 {
-    static uint16_t last = 0;
+    static embed_u16 last = 0;
     Mpr121.read_touched(protocore_mpr121_span());
-    uint16_t now = Mpr121V.value;
+    embed_u16 now = Mpr121V.value;
 
     if (now != last)
     {
         // Report each electrode that just changed (press or release).
-        for (uint8_t e = 0; e < MPR121_ELECTRODES; e++)
+        for (embed_u8 e = 0; e < MPR121_ELECTRODES; e++)
         {
             Mpr121V.is_touched_args.electrode_bits = last;
             Mpr121V.is_touched_args.e = e;

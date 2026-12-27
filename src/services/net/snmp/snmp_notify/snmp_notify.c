@@ -22,8 +22,8 @@ EMBED_BEGIN_DECLS
 #endif
 
 // The two mandatory first bindings of every notification (RFC 3416 sec 4.2.6, RFC 3418 sec 2).
-static const uint32_t OID_SYSUPTIME_0[] = {1, 3, 6, 1, 2, 1, 1, 3, 0};
-static const uint32_t OID_SNMPTRAPOID_0[] = {1, 3, 6, 1, 6, 3, 1, 1, 4, 1, 0};
+static const embed_u32 OID_SYSUPTIME_0[] = {1, 3, 6, 1, 2, 1, 1, 3, 0};
+static const embed_u32 OID_SNMPTRAPOID_0[] = {1, 3, 6, 1, 6, 3, 1, 1, 4, 1, 0};
 
 /**
  * @brief The originator's compile-time storage: the request-id counter and the send stage.
@@ -35,8 +35,8 @@ static const uint32_t OID_SNMPTRAPOID_0[] = {1, 3, 6, 1, 6, 3, 1, 1, 4, 1, 0};
  */
 struct SnmpNotifyStorage
 {
-    uint32_t trap_reqid;
-    uint8_t tx[PROTOCORE_SNMP_TRAP_BUF_SIZE];
+    embed_u32 trap_reqid;
+    embed_u8 tx[PROTOCORE_SNMP_TRAP_BUF_SIZE];
 };
 
 // A trap gets no acknowledgement. Thus its request-id only has to differ from the last one. The counter
@@ -53,7 +53,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define SNMP_NOTIFY_CTX(w)                                                                                             \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct SnmpNotifyStorage *)(const void *)((w) + SNMP_NOTIFY_OFF_CTX),                  \
+        const embed_u8 *: (const struct SnmpNotifyStorage *)(const void *)((w) + SNMP_NOTIFY_OFF_CTX),                 \
         default: (struct SnmpNotifyStorage *)(void *)((w) + SNMP_NOTIFY_OFF_CTX))
 
 // One caller binding: SEQUENCE { name, typed value }. It reads the binding of the caller, and it reads no state of the
@@ -61,7 +61,7 @@ EMBED_STATIC_ASSERT(
 static void put_varbind(BerEnc *e, const SnmpVarbind *vb)
 {
     SnmpBerV.enc = e;
-    SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
+    SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(protocore_snmp_notify_span());
     const embed_word t = SnmpBerV.tlv.token;
     SnmpBerV.tlv.arcs = vb->oid;
@@ -69,38 +69,38 @@ static void put_varbind(BerEnc *e, const SnmpVarbind *vb)
     SnmpBer.put_oid(protocore_snmp_notify_span());
     switch (vb->type)
     {
-    case (uint8_t)SNMP_VB_INT:
+    case (embed_u8)SNMP_VB_INT:
         SnmpBerV.tlv.ival = vb->ival;
         SnmpBer.put_integer(protocore_snmp_notify_span());
         break;
-    case (uint8_t)SNMP_VB_STRING:
-        SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_OCTET_STRING;
+    case (embed_u8)SNMP_VB_STRING:
+        SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_BER_OCTET_STRING;
         SnmpBerV.tlv.bytes = vb->bytes;
         SnmpBerV.tlv.len = vb->blen;
         SnmpBer.put_octet_string(protocore_snmp_notify_span());
         break;
-    case (uint8_t)SNMP_VB_OID:
+    case (embed_u8)SNMP_VB_OID:
         SnmpBerV.tlv.arcs = vb->oid_val;
         SnmpBerV.tlv.arc_count = vb->oid_val_len;
         SnmpBer.put_oid(protocore_snmp_notify_span());
         break;
-    case (uint8_t)SNMP_VB_COUNTER32:
-        SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_SNMP_COUNTER32;
-        SnmpBerV.tlv.uval = (uint32_t)vb->ival;
+    case (embed_u8)SNMP_VB_COUNTER32:
+        SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_SNMP_COUNTER32;
+        SnmpBerV.tlv.uval = (embed_u32)vb->ival;
         SnmpBer.put_uint(protocore_snmp_notify_span());
         break;
-    case (uint8_t)SNMP_VB_GAUGE32:
-        SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_SNMP_GAUGE32;
-        SnmpBerV.tlv.uval = (uint32_t)vb->ival;
+    case (embed_u8)SNMP_VB_GAUGE32:
+        SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_SNMP_GAUGE32;
+        SnmpBerV.tlv.uval = (embed_u32)vb->ival;
         SnmpBer.put_uint(protocore_snmp_notify_span());
         break;
-    case (uint8_t)SNMP_VB_TIMETICKS:
-        SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_SNMP_TIMETICKS;
-        SnmpBerV.tlv.uval = (uint32_t)vb->ival;
+    case (embed_u8)SNMP_VB_TIMETICKS:
+        SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_SNMP_TIMETICKS;
+        SnmpBerV.tlv.uval = (embed_u32)vb->ival;
         SnmpBer.put_uint(protocore_snmp_notify_span());
         break;
-    case (uint8_t)SNMP_VB_IPADDR:
-        SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_SNMP_IPADDRESS;
+    case (embed_u8)SNMP_VB_IPADDR:
+        SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_SNMP_IPADDRESS;
         SnmpBerV.tlv.bytes = vb->bytes;
         SnmpBerV.tlv.len = vb->blen;
         SnmpBer.put_octet_string(protocore_snmp_notify_span());
@@ -118,42 +118,42 @@ static void put_varbind(BerEnc *e, const SnmpVarbind *vb)
 // The notification PDU: request-id, error-status 0, error-index 0, then the VarBindList with
 // sysUpTime.0 and snmpTrapOID.0 first (RFC 3416 sec 4.2.6). It reads the PDU members of the handle.
 // Thus it takes ctx, and the encoder that it appends to.
-static void append_pdu(const uint8_t *work, BerEnc *e)
+static void append_pdu(const embed_u8 *work, BerEnc *e)
 {
     SnmpBerV.enc = e;
     SnmpBerV.tlv.tag = SnmpNotifyV.pdu.pdu_tag;
     SnmpBer.seq_begin(work);
     const embed_word pdu = SnmpBerV.tlv.token;
     // The request-id is an Integer32 (RFC 3416 sec 3). Thus the cast keeps its 32 bits on a host with a longer long.
-    SnmpBerV.tlv.ival = (long)(int32_t)SnmpNotifyV.pdu.request_id;
+    SnmpBerV.tlv.ival = (long)(embed_i32)SnmpNotifyV.pdu.request_id;
     SnmpBer.put_integer(work);
     SnmpBerV.tlv.ival = 0; // error-status
     SnmpBer.put_integer(work);
     SnmpBerV.tlv.ival = 0; // error-index
     SnmpBer.put_integer(work);
-    SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
+    SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
     const embed_word vbl = SnmpBerV.tlv.token;
 
     // sysUpTime.0 = TimeTicks
-    SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
+    SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
     const embed_word t0 = SnmpBerV.tlv.token;
     SnmpBerV.tlv.arcs = OID_SYSUPTIME_0;
-    SnmpBerV.tlv.arc_count = sizeof(OID_SYSUPTIME_0) / sizeof(uint32_t);
+    SnmpBerV.tlv.arc_count = sizeof(OID_SYSUPTIME_0) / sizeof(embed_u32);
     SnmpBer.put_oid(work);
-    SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_SNMP_TIMETICKS;
+    SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_SNMP_TIMETICKS;
     SnmpBerV.tlv.uval = SnmpNotifyV.pdu.uptime_ticks;
     SnmpBer.put_uint(work);
     SnmpBerV.tlv.token = t0;
     SnmpBer.seq_end(work);
 
     // snmpTrapOID.0 = OBJECT IDENTIFIER
-    SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
+    SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
     const embed_word t1 = SnmpBerV.tlv.token;
     SnmpBerV.tlv.arcs = OID_SNMPTRAPOID_0;
-    SnmpBerV.tlv.arc_count = sizeof(OID_SNMPTRAPOID_0) / sizeof(uint32_t);
+    SnmpBerV.tlv.arc_count = sizeof(OID_SNMPTRAPOID_0) / sizeof(embed_u32);
     SnmpBer.put_oid(work);
     SnmpBerV.tlv.arcs = SnmpNotifyV.pdu.trap_oid;
     SnmpBerV.tlv.arc_count = SnmpNotifyV.pdu.trap_oid_len;
@@ -180,7 +180,7 @@ static void append_pdu(const uint8_t *work, BerEnc *e)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SNMP_NOTIFY_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SNMP_NOTIFY_BORROW persistent bytes
 } SnmpNotifyOwnCtx;
 static SnmpNotifyOwnCtx s_own;
 
@@ -189,21 +189,21 @@ PROTOCORE_POOL_STORAGE(snmp_notify_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCO
 LocusCarcerum(snmp_notify_span_site, MMGR_MAXIMUM_SECURITY(snmp_notify_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_snmp_notify_span(void)
+embed_u8 *protocore_snmp_notify_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist_from(&snmp_notify_span_site.snmp_notify_span_cells,
-                                                              PROTOCORE_SNMP_NOTIFY_BORROW);
+        s_own.span = (embed_u8 *)protocore_secure_persist_from(&snmp_notify_span_site.snmp_notify_span_cells,
+                                                               PROTOCORE_SNMP_NOTIFY_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         SNMP_NOTIFY_CTX(s_own.span)->trap_reqid = 1;
     }
     return s_own.span;
 }
 
-void protocore_snmp_notify_build_pdu(const uint8_t *work)
+void protocore_snmp_notify_build_pdu(const embed_u8 *work)
 {
-    if (SnmpNotifyV.buf.enc == NULL || SnmpNotifyV.pdu.trap_oid == NULL)
+    if (SnmpNotifyV.buf.enc == EMBED_NULL || SnmpNotifyV.pdu.trap_oid == EMBED_NULL)
     {
         SnmpNotifyV.n = 0;
         SnmpNotifyV.ok = EMBED_FALSE;
@@ -215,7 +215,7 @@ void protocore_snmp_notify_build_pdu(const uint8_t *work)
 
 // SEQUENCE { version 1, community, notification PDU }: the message wrapper of RFC 1157 sec 4, with
 // the version field of SNMPv2c.
-void protocore_snmp_notify_build_v2c(const uint8_t *work)
+void protocore_snmp_notify_build_v2c(const embed_u8 *work)
 {
     SnmpNotifyV.n = 0;
     SnmpNotifyV.ok = EMBED_FALSE;
@@ -234,13 +234,13 @@ void protocore_snmp_notify_build_v2c(const uint8_t *work)
     SnmpBerV.buf.out = SnmpNotifyV.buf.out;
     SnmpBerV.buf.cap = SnmpNotifyV.buf.cap;
     SnmpBer.enc_init(work);
-    SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
+    SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
     const embed_word msg = SnmpBerV.tlv.token;
     SnmpBerV.tlv.ival = 1; // version: SNMPv2c
     SnmpBer.put_integer(work);
-    SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_OCTET_STRING;
-    SnmpBerV.tlv.bytes = (const uint8_t *)SnmpNotifyV.dst.community;
+    SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_BER_OCTET_STRING;
+    SnmpBerV.tlv.bytes = (const embed_u8 *)SnmpNotifyV.dst.community;
     SnmpBerV.tlv.len = community_len;
     SnmpBer.put_octet_string(work);
 
@@ -259,7 +259,7 @@ void protocore_snmp_notify_build_v2c(const uint8_t *work)
 
 #if PROTOCORE_HAS_NET_STACK
 // Build the message into the send stage and hand it to the datagram service.
-static void send_built(uint8_t *work)
+static void send_built(embed_u8 *work)
 {
     SnmpNotifyV.buf.out = SNMP_NOTIFY_CTX(work)->tx;
     SnmpNotifyV.buf.cap = sizeof(SNMP_NOTIFY_CTX(work)->tx);
@@ -291,7 +291,7 @@ static void send_built(uint8_t *work)
 #if PROTOCORE_HAS_NET_STACK
 // The time since boot in hundredths of a second, the unit of sysUpTime.0 (RFC 3418 sec 2). A sketch with no
 // server loop takes no reading of the clock. Thus this call takes one.
-static uint32_t uptime_ticks(void)
+static embed_u32 uptime_ticks(void)
 {
     Clock.millis(Clock.internal);
     return Clock.ms / 10u;
@@ -300,10 +300,10 @@ static uint32_t uptime_ticks(void)
 
 // SNMPv2-Trap-PDU (RFC 3416 sec 4.2.6): unacknowledged. Thus the request-id comes from the module's
 // counter and sysUpTime.0 from the clock.
-void protocore_snmp_notify_trap_v2c(uint8_t *work) // NOSONAR(c:S995): the SnmpNotifyNs table fixes it
+void protocore_snmp_notify_trap_v2c(embed_u8 *work) // NOSONAR(c:S995): the SnmpNotifyNs table fixes it
 {
     (void)work;
-    SnmpNotifyV.pdu.pdu_tag = (uint8_t)SNMP_TAG_SNMP_PDU_TRAPV2;
+    SnmpNotifyV.pdu.pdu_tag = (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2;
 #if PROTOCORE_HAS_NET_STACK
     SnmpNotifyV.pdu.request_id = SNMP_NOTIFY_CTX(work)->trap_reqid++;
     SnmpNotifyV.pdu.uptime_ticks = uptime_ticks();
@@ -316,10 +316,10 @@ void protocore_snmp_notify_trap_v2c(uint8_t *work) // NOSONAR(c:S995): the SnmpN
 
 // InformRequest-PDU (RFC 3416 sec 4.2.7): confirmed. Thus the caller owns the request-id its
 // Response-PDU echoes and retransmits until that Response arrives.
-void protocore_snmp_notify_inform_v2c(uint8_t *work) // NOSONAR(c:S995): the SnmpNotifyNs table fixes it
+void protocore_snmp_notify_inform_v2c(embed_u8 *work) // NOSONAR(c:S995): the SnmpNotifyNs table fixes it
 {
     (void)work;
-    SnmpNotifyV.pdu.pdu_tag = (uint8_t)SNMP_TAG_SNMP_PDU_INFORM;
+    SnmpNotifyV.pdu.pdu_tag = (embed_u8)SNMP_TAG_SNMP_PDU_INFORM;
 #if PROTOCORE_HAS_NET_STACK
     SnmpNotifyV.pdu.uptime_ticks = uptime_ticks();
     send_built(work);

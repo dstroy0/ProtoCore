@@ -12,11 +12,11 @@
 #include "rx_feed.h"
 #include <unity.h>
 
-static uint8_t mnt_work[16]; // the borrow an entry takes; Mnt never reads it
+static embed_u8 mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
 static const char FILE_DATA[] = "0123456789ABCDEFGHIJ";
 
-static void serve_data(uint8_t slot_id, HttpReq *req)
+static void serve_data(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     FileServingV.serve_file_args.slot_id = slot_id;
@@ -26,10 +26,10 @@ static void serve_data(uint8_t slot_id, HttpReq *req)
     FileServing.serve_file(protocore_file_serving_span());
 }
 
-static void serve_data_conn_gone(uint8_t slot_id, HttpReq *req)
+static void serve_data_conn_gone(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
-    conn_pool[slot_id].pcb = NULL;
+    conn_pool[slot_id].pcb = EMBED_NULL;
     FileServingV.serve_file_args.slot_id = slot_id;
     FileServingV.serve_file_args.file_sys = lfsm();
     FileServingV.serve_file_args.fs_path = "/data.bin";
@@ -44,7 +44,7 @@ void setUp()
     for (int i = 0; i < MAX_CONNS; i++)
     {
         conn_pool[i] = (TcpConn){0};
-        conn_pool[i].id = (uint8_t)i;
+        conn_pool[i].id = (embed_u8)i;
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_ACTIVE);
         conn_pool[i].proto = PROTO_HTTP;
@@ -73,7 +73,7 @@ static const char *body_ptr()
     const char *sep = ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
                                                          .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\r\n\r\n"),
                                                          .other_cap = MMGR_CARCER_MAX));
-    return sep ? sep + 4 : NULL;
+    return sep ? sep + 4 : EMBED_NULL;
 }
 
 static embed_word body_len()
@@ -93,10 +93,10 @@ static void request(const char *range_hdr)
     {
         ((int)EMBED_CALL(
             numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET /data HTTP/1.1\r\nRange: ") - 1u),
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("GET /data HTTP/1.1\r\nRange: ") - 1u),
                                           "GET /data HTTP/1.1\r\nRange: "},
                                          MMGR_STR,
-                                         {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                         {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
                                          MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(range_hdr))}, .nvals = 1u));
     }
@@ -104,10 +104,10 @@ static void request(const char *range_hdr)
     {
         ((int)EMBED_CALL(
             numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET /data HTTP/1.1\r\n\r\n") - 1u),
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("GET /data HTTP/1.1\r\n\r\n") - 1u),
                                           "GET /data HTTP/1.1\r\n\r\n"},
                                          MMGR_END},
-            .vals = NULL, .nvals = 0u));
+            .vals = EMBED_NULL, .nvals = 0u));
     }
     push_str(0, req);
     HttpConnV.slot = 0;
@@ -116,19 +116,19 @@ static void request(const char *range_hdr)
 }
 
 // The octets of the head of the response to a plain request, measured on one whole exchange of it.
-static uint16_t head_len(void)
+static embed_u16 head_len(void)
 {
-    request(NULL);
+    request(EMBED_NULL);
     const char *const body = body_ptr();
     TEST_ASSERT_NOT_NULL(body);
-    const uint16_t len = (uint16_t)(body - tcp_captured());
+    const embed_u16 len = (embed_u16)(body - tcp_captured());
     tcp_capture_reset();
     return len;
 }
 
 void test_no_range_full_200()
 {
-    request(NULL);
+    request(EMBED_NULL);
     const char *r = tcp_captured();
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
@@ -349,7 +349,7 @@ void test_file_send_write_fails_then_retries()
 
     // The send storage has room for the head and for the first part of the body. The next part finds none.
     TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, RESP_HDR_BUF_SIZE + 100u));
-    request(NULL);
+    request(EMBED_NULL);
     const char *r = tcp_captured();
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
@@ -373,7 +373,7 @@ void test_file_send_write_fails_then_retries()
 void test_file_send_short_read_stops()
 {
     lfsm_read_budget(8);
-    request(NULL);
+    request(EMBED_NULL);
     const char *r = tcp_captured();
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,

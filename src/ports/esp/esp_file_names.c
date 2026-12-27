@@ -32,11 +32,11 @@ extern char **protocore_esp_file_environment __asm__("environ");
 // Reads the zone of the TZ variable. The zone is UTC with no variable and with a wrong text.
 static void file_zone(EspZone *zone)
 {
-    const char *text = NULL;
+    const char *text = EMBED_NULL;
 
-    if (protocore_esp_file_environment != NULL)
+    if (protocore_esp_file_environment != EMBED_NULL)
     {
-        for (char *const *entry = protocore_esp_file_environment; *entry != NULL && text == NULL; entry++)
+        for (char *const *entry = protocore_esp_file_environment; *entry != EMBED_NULL && text == EMBED_NULL; entry++)
         {
             if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = *entry, .cap = sizeof "TZ=", .other = "TZ="))
             {
@@ -68,9 +68,9 @@ struct tm *protocore_esp_gmtime(const time_t *seconds, struct tm *out)
 {
     EspCivil civil = {0};
 
-    if (!protocore_esp_civil(*seconds, &civil) || civil.year < INT32_MIN + ESP_TM_YEAR_BASE)
+    if (!protocore_esp_civil(*seconds, &civil) || civil.year < (-2147483647 - 1) + ESP_TM_YEAR_BASE)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return file_fields(&civil, out);
 }
@@ -83,9 +83,9 @@ struct tm *protocore_esp_localtime(const time_t *seconds, struct tm *out)
     EspZone zone = {0};
 
     file_zone(&zone);
-    if (!protocore_esp_civil_in(*seconds, &zone, &civil) || civil.year < INT32_MIN + ESP_TM_YEAR_BASE)
+    if (!protocore_esp_civil_in(*seconds, &zone, &civil) || civil.year < (-2147483647 - 1) + ESP_TM_YEAR_BASE)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return file_fields(&civil, out);
 }
@@ -95,9 +95,9 @@ time_t protocore_esp_mktime(struct tm *local) PROTOCORE_ESP_VENDOR_NAME("mktime"
 time_t protocore_esp_mktime(struct tm *local)
 {
     EspZone zone = {0};
-    int64_t epoch = 0;
+    embed_i64 epoch = 0;
 
-    if (local->tm_year > INT32_MAX - ESP_TM_YEAR_BASE)
+    if (local->tm_year > 2147483647 - ESP_TM_YEAR_BASE)
     {
         return -1;
     }
@@ -111,7 +111,7 @@ time_t protocore_esp_mktime(struct tm *local)
         .summer = local->tm_isdst,
     };
     file_zone(&zone);
-    if (!protocore_esp_epoch(&civil, &zone, &epoch) || civil.year < INT32_MIN + ESP_TM_YEAR_BASE)
+    if (!protocore_esp_epoch(&civil, &zone, &epoch) || civil.year < (-2147483647 - 1) + ESP_TM_YEAR_BASE)
     {
         return -1;
     }
@@ -136,7 +136,7 @@ void protocore_esp_tzset_unlocked(void)
 {
 }
 
-/** @brief strdup: a copy of @p text on the heap of the vendor, and NULL for no memory. */
+/** @brief strdup: a copy of @p text on the heap of the vendor, and EMBED_NULL for no memory. */
 char *protocore_esp_text_copy(const char *text) PROTOCORE_ESP_VENDOR_NAME("strdup");
 char *protocore_esp_text_copy(const char *text)
 {
@@ -144,7 +144,7 @@ char *protocore_esp_text_copy(const char *text)
     // Explicit cast gives the block the type of its text
     char *const copy = (char *)heap_caps_malloc(bytes, MALLOC_CAP_DEFAULT);
 
-    if (copy != NULL)
+    if (copy != EMBED_NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = text, .bytes = bytes);
     }
@@ -161,7 +161,7 @@ char *protocore_esp_error_text(int error_number, char *out, size_t size)
     char text[ESP_ERROR_TEXT_MAX] = "error ";
     const embed_bool negative = (embed_bool)(error_number < 0);
     // Explicit cast gives the 32 bits of the number, and the subtraction gives its magnitude
-    const uint32_t bits = (uint32_t)error_number;
+    const embed_u32 bits = (embed_u32)error_number;
 
     (void)protocore_esp_digits(negative ? 0u - bits : bits, negative, text + sizeof "error " - 1u, 10);
     if (size != 0u)

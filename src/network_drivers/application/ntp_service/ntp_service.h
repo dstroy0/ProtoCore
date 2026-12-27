@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -42,15 +42,15 @@ EMBED_BEGIN_DECLS
 /** @brief What begin takes: tz, server1, server2. */
 typedef struct
 {
-    const char *tz;      ///< POSIX TZ string (e.g. "UTC0", "EST5EDT,M3.2.0,M11.1.0"). NULL selects UTC
-    const char *server1; ///< Primary NTP server. NULL selects PROTOCORE_NTP_SERVER1
-    const char *server2; ///< Secondary NTP server. NULL selects PROTOCORE_NTP_SERVER2
+    const char *tz;      ///< POSIX TZ string (e.g. "UTC0", "EST5EDT,M3.2.0,M11.1.0"). EMBED_NULL selects UTC
+    const char *server1; ///< Primary NTP server. EMBED_NULL selects PROTOCORE_NTP_SERVER1
+    const char *server2; ///< Secondary NTP server. EMBED_NULL selects PROTOCORE_NTP_SERVER2
 } NtpServiceBeginArgs;
 
 /** @brief What set_test_epoch takes: epoch. */
 typedef struct
 {
-    int64_t epoch;
+    embed_i64 epoch;
 } NtpServiceSetTestEpochArgs;
 
 /**
@@ -97,8 +97,8 @@ typedef struct
     NtpServiceBeginArgs begin_args;
     NtpServiceSetTestEpochArgs set_test_epoch_args;
     embed_bool ok;
-    int64_t value;
-    uint32_t ms;
+    embed_i64 value;
+    embed_u32 ms;
 } NtpServiceVars;
 
 /** @brief The operands and the outcome. */
@@ -107,20 +107,20 @@ extern NtpServiceVars NtpServiceV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const begin)(uint8_t *work);
-    void (*const synced)(uint8_t *work);
-    void (*const epoch)(uint8_t *work);
-    void (*const time_source)(uint8_t *work);
-    void (*const set_test_epoch)(uint8_t *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const synced)(embed_u8 *work);
+    void (*const epoch)(embed_u8 *work);
+    void (*const time_source)(embed_u8 *work);
+    void (*const set_test_epoch)(embed_u8 *work);
 } NtpServiceNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in NtpServiceV, or a region of the borrow at a fixed offset.
-void protocore_ntp_service_begin(uint8_t *work);
-void protocore_ntp_service_synced(uint8_t *work);
-void protocore_ntp_service_epoch(uint8_t *work);
-void protocore_ntp_service_time_source(uint8_t *work);
-void protocore_ntp_service_set_test_epoch(uint8_t *work);
+void protocore_ntp_service_begin(embed_u8 *work);
+void protocore_ntp_service_synced(embed_u8 *work);
+void protocore_ntp_service_epoch(embed_u8 *work);
+void protocore_ntp_service_time_source(embed_u8 *work);
+void protocore_ntp_service_set_test_epoch(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `NtpService.begin(work)` resolves to a named
@@ -143,7 +143,7 @@ static const NtpServiceNs NtpService __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_ntp_service_span(void);
+embed_u8 *protocore_ntp_service_span(void);
 
 EMBED_END_DECLS
 

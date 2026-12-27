@@ -25,14 +25,14 @@
 #define PROTOCORE_NONE 0xFFFF                      // empty hash entry / chain terminator
 
 // The hash of 3 bytes, into a SSH_ZLIB_HASH_SIZE bucket.
-static inline int hash3(const uint8_t *p)
+static inline int hash3(const embed_u8 *p)
 {
-    return (int)(((uint32_t)p[0] << 10 ^ (uint32_t)p[1] << 5 ^ (uint32_t)p[2]) & PROTOCORE_HASH_MASK);
+    return (int)(((embed_u32)p[0] << 10 ^ (embed_u32)p[1] << 5 ^ (embed_u32)p[2]) & PROTOCORE_HASH_MASK);
 }
 
 // Walk the hash chain from cand (newest-first) for the longest match of buf[i..] within PROTOCORE_WINDOW.
 // Writes the best match length/distance found (both 0 if none).
-static void zlib_chain_match(const SshDeflate *z, const uint8_t *buf, embed_word i, uint16_t cand, int chain,
+static void zlib_chain_match(const SshDeflate *z, const embed_u8 *buf, embed_word i, embed_u16 cand, int chain,
                              embed_word max_len, int *best_len, int *best_dist)
 {
     *best_len = 0;
@@ -62,8 +62,8 @@ static void zlib_chain_match(const SshDeflate *z, const uint8_t *buf, embed_word
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_zlib_init(const uint8_t *work, SshDeflate *z, uint8_t *win, uint16_t *head, uint16_t *prev,
-                         uint16_t *ll_code, uint8_t *ll_len, uint16_t *d_code, uint8_t *d_len)
+void protocore_zlib_init(const embed_u8 *work, SshDeflate *z, embed_u8 *win, embed_u16 *head, embed_u16 *prev,
+                         embed_u16 *ll_code, embed_u8 *ll_len, embed_u16 *d_code, embed_u8 *d_len)
 {
 
     z->work = win;
@@ -82,7 +82,7 @@ void protocore_zlib_init(const uint8_t *work, SshDeflate *z, uint8_t *win, uint1
     Rfc1951.build_fixed(work);
 }
 
-int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src, embed_word src_len, uint8_t *dst,
+int protocore_zlib_packet(const embed_u8 *work, SshDeflate *z, const embed_u8 *src, embed_word src_len, embed_u8 *dst,
                           embed_word dst_cap, embed_word *out_len)
 {
     int n = 0;
@@ -100,7 +100,7 @@ int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = z->work + hist, .src = src, .bytes = src_len);
     embed_word total = hist + src_len;
-    const uint8_t *buf = z->work;
+    const embed_u8 *buf = z->work;
 
     // Rebuild the hash over the history (search-only) so input matches can reference it.
     for (int b = 0; b < SSH_ZLIB_HASH_SIZE; b++)
@@ -111,7 +111,7 @@ int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src
     {
         int h = hash3(buf + p);
         z->prev[p] = z->head[h];
-        z->head[h] = (uint16_t)p;
+        z->head[h] = (embed_u16)p;
     }
 
     mmgr_bitor w = EMBED_CALL(bitio.init, BitorumCfg, .out = dst, .cap = dst_cap);
@@ -138,7 +138,7 @@ int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src
         if (i + PROTOCORE_MIN_MATCH <= total)
         {
             int h = hash3(buf + i);
-            uint16_t cand = z->head[h];
+            embed_u16 cand = z->head[h];
             embed_word max_len = total - i;
             if (max_len > (embed_word)PROTOCORE_MAX_MATCH)
             {
@@ -179,7 +179,7 @@ int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src
             {
                 int h = hash3(buf + i);
                 z->prev[i] = z->head[h];
-                z->head[h] = (uint16_t)i;
+                z->head[h] = (embed_u16)i;
             }
             i++;
         }
@@ -192,7 +192,7 @@ int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 0, .bit_count = 1); // BFINAL=0 (empty stored block)
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 0, .bit_count = 2); // BTYPE=00 (stored)
     EMBED_CALL(bitio.align, BitorumCfg, .writer = &w);
-    static const uint8_t sync_marker[4] = {0x00u, 0x00u, 0xffu, 0xffu};
+    static const embed_u8 sync_marker[4] = {0x00u, 0x00u, 0xffu, 0xffu};
     for (embed_word marker_byte = 0u; marker_byte < sizeof(sync_marker); marker_byte++)
     {
         EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = sync_marker[marker_byte], .bit_count = 8u);

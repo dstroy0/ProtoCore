@@ -20,14 +20,14 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_lonworks_build_nv(const uint8_t *work)
+void protocore_lonworks_build_nv(const embed_u8 *work)
 {
     (void)work;
-    uint8_t msg_code = LonworksV.build_nv_args.msg_code;
-    uint16_t selector = LonworksV.build_nv_args.selector;
-    const uint8_t *value = LonworksV.build_nv_args.value;
+    embed_u8 msg_code = LonworksV.build_nv_args.msg_code;
+    embed_u16 selector = LonworksV.build_nv_args.selector;
+    const embed_u8 *value = LonworksV.build_nv_args.value;
     embed_word value_len = LonworksV.build_nv_args.value_len;
-    uint8_t *out = LonworksV.build_nv_args.out;
+    embed_u8 *out = LonworksV.build_nv_args.out;
     embed_word cap = LonworksV.build_nv_args.cap;
 
     if (!out || (value_len && !value) || selector > LON_NV_SELECTOR_MAX)
@@ -43,8 +43,8 @@ void protocore_lonworks_build_nv(const uint8_t *work)
     }
     // Octet 0 is the message bit and the direction bit off msg_code, then selector bits 13..8;
     // octet 1 is selector bits 7..0.
-    out[0] = (uint8_t)((msg_code & LON_NV_TYPE_MASK) | (uint8_t)(selector >> 8));
-    out[1] = (uint8_t)selector;
+    out[0] = (embed_u8)((msg_code & LON_NV_TYPE_MASK) | (embed_u8)(selector >> 8));
+    out[1] = (embed_u8)selector;
     if (value_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + LON_NV_HDR_LEN, .src = value, .bytes = value_len);
@@ -52,10 +52,10 @@ void protocore_lonworks_build_nv(const uint8_t *work)
     LonworksV.n = n;
 }
 
-void protocore_lonworks_parse_nv(const uint8_t *work)
+void protocore_lonworks_parse_nv(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *pdu = LonworksV.parse_nv_args.pdu;
+    const embed_u8 *pdu = LonworksV.parse_nv_args.pdu;
     embed_word len = LonworksV.parse_nv_args.len;
     LonNv *out = LonworksV.parse_nv_args.out;
 
@@ -64,18 +64,18 @@ void protocore_lonworks_parse_nv(const uint8_t *work)
         LonworksV.ok = EMBED_FALSE;
         return;
     }
-    out->msg_code = (uint8_t)(pdu[0] & LON_NV_TYPE_MASK);
-    out->selector = (uint16_t)(((uint16_t)(pdu[0] & LON_NV_SEL_HI_MASK) << 8) | pdu[1]);
-    out->value = (len > LON_NV_HDR_LEN) ? (pdu + LON_NV_HDR_LEN) : NULL;
+    out->msg_code = (embed_u8)(pdu[0] & LON_NV_TYPE_MASK);
+    out->selector = (embed_u16)(((embed_u16)(pdu[0] & LON_NV_SEL_HI_MASK) << 8) | pdu[1]);
+    out->value = (len > LON_NV_HDR_LEN) ? (pdu + LON_NV_HDR_LEN) : EMBED_NULL;
     out->value_len = len - LON_NV_HDR_LEN;
     LonworksV.ok = EMBED_TRUE;
 }
 
-void protocore_lonworks_snvt_temp_encode(const uint8_t *work)
+void protocore_lonworks_snvt_temp_encode(const embed_u8 *work)
 {
     (void)work;
     double celsius = LonworksV.snvt_temp_encode_args.celsius;
-    uint8_t *out = LonworksV.snvt_temp_encode_args.out;
+    embed_u8 *out = LonworksV.snvt_temp_encode_args.out;
 
     // SNVT_temp: tenths of a degree Celsius above -274, as an unsigned 16-bit big-endian.
     // Scaled value = 1 * 10^-1 * (raw - 2740), raw 0..65535.
@@ -88,28 +88,28 @@ void protocore_lonworks_snvt_temp_encode(const uint8_t *work)
     {
         tenths = 65535.0;
     }
-    uint16_t u = (uint16_t)(tenths + 0.5);
-    out[0] = (uint8_t)(u >> 8);
-    out[1] = (uint8_t)u;
+    embed_u16 u = (embed_u16)(tenths + 0.5);
+    out[0] = (embed_u8)(u >> 8);
+    out[1] = (embed_u8)u;
 }
 
-void protocore_lonworks_snvt_temp_decode(const uint8_t *work)
+void protocore_lonworks_snvt_temp_decode(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *in = LonworksV.snvt_temp_decode_args.in;
+    const embed_u8 *in = LonworksV.snvt_temp_decode_args.in;
 
-    uint16_t v = (uint16_t)(((uint16_t)in[0] << 8) | in[1]);
+    embed_u16 v = (embed_u16)(((embed_u16)in[0] << 8) | in[1]);
     LonworksV.value = ((double)v - 2740.0) / 10.0;
 }
 
-void protocore_lonworks_snvt_switch_encode(const uint8_t *work)
+void protocore_lonworks_snvt_switch_encode(const embed_u8 *work)
 {
     (void)work;
     double percent = LonworksV.snvt_switch_encode_args.percent;
-    uint8_t state = LonworksV.snvt_switch_encode_args.state;
-    uint8_t *out = LonworksV.snvt_switch_encode_args.out;
+    embed_u8 state = LonworksV.snvt_switch_encode_args.state;
+    embed_u8 *out = LonworksV.snvt_switch_encode_args.out;
 
-    // SNVT_switch: value is 0..200 in 0.5 % steps (0..100 %), state is 0 OFF / 1 ON / 0xFF NULL.
+    // SNVT_switch: value is 0..200 in 0.5 % steps (0..100 %), state is 0 OFF / 1 ON / 0xFF EMBED_NULL.
     if (percent < 0)
     {
         percent = 0;
@@ -118,17 +118,17 @@ void protocore_lonworks_snvt_switch_encode(const uint8_t *work)
     {
         percent = 100.0;
     }
-    uint8_t v = (uint8_t)(percent * 2.0 + 0.5);
+    embed_u8 v = (embed_u8)(percent * 2.0 + 0.5);
     out[0] = v;
     out[1] = state;
 }
 
-void protocore_lonworks_snvt_switch_decode(const uint8_t *work)
+void protocore_lonworks_snvt_switch_decode(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *in = LonworksV.snvt_switch_decode_args.in;
+    const embed_u8 *in = LonworksV.snvt_switch_decode_args.in;
     double *percent = LonworksV.snvt_switch_decode_args.percent;
-    uint8_t *state = LonworksV.snvt_switch_decode_args.state;
+    embed_u8 *state = LonworksV.snvt_switch_decode_args.state;
 
     if (percent)
     {

@@ -42,16 +42,16 @@ static const FlowFieldSpecifier RFC_FIELDS[5] = {
 
 // RFC 3954 sec 11.3: its three Flow Records, each 5 * 4 octets in Template order.
 // 198.168.1.12 -> 10.5.12.254 via 192.168.1.1, 5009 packets (0x1391), 5344385 octets (0x518C81)
-static const uint8_t REC1[20] = {0xC6, 0xA8, 0x01, 0x0C, 0x0A, 0x05, 0x0C, 0xFE, 0xC0, 0xA8,
-                                 0x01, 0x01, 0x00, 0x00, 0x13, 0x91, 0x00, 0x51, 0x8C, 0x81};
+static const embed_u8 REC1[20] = {0xC6, 0xA8, 0x01, 0x0C, 0x0A, 0x05, 0x0C, 0xFE, 0xC0, 0xA8,
+                                  0x01, 0x01, 0x00, 0x00, 0x13, 0x91, 0x00, 0x51, 0x8C, 0x81};
 // 192.168.1.27 -> 10.5.12.23 via 192.168.1.1, 748 packets (0x2EC), 388934 octets (0x5EF46)
-static const uint8_t REC2[20] = {0xC0, 0xA8, 0x01, 0x1B, 0x0A, 0x05, 0x0C, 0x17, 0xC0, 0xA8,
-                                 0x01, 0x01, 0x00, 0x00, 0x02, 0xEC, 0x00, 0x05, 0xEF, 0x46};
+static const embed_u8 REC2[20] = {0xC0, 0xA8, 0x01, 0x1B, 0x0A, 0x05, 0x0C, 0x17, 0xC0, 0xA8,
+                                  0x01, 0x01, 0x00, 0x00, 0x02, 0xEC, 0x00, 0x05, 0xEF, 0x46};
 // 192.168.1.56 -> 10.5.12.65 via 192.168.1.1, 5 packets, 6534 octets (0x1986)
-static const uint8_t REC3[20] = {0xC0, 0xA8, 0x01, 0x38, 0x0A, 0x05, 0x0C, 0x41, 0xC0, 0xA8,
-                                 0x01, 0x01, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x19, 0x86};
+static const embed_u8 REC3[20] = {0xC0, 0xA8, 0x01, 0x38, 0x0A, 0x05, 0x0C, 0x41, 0xC0, 0xA8,
+                                  0x01, 0x01, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x19, 0x86};
 
-static uint8_t g_buf[512];
+static embed_u8 g_buf[512];
 
 static void begin_v9(embed_word cap)
 {
@@ -74,7 +74,7 @@ static void begin_ipfix(embed_word cap)
     FlowExport.ipfix_begin(protocore_flow_export_span());
 }
 
-static void emit_template(uint16_t id, const FlowFieldSpecifier *fields, embed_word count)
+static void emit_template(embed_u16 id, const FlowFieldSpecifier *fields, embed_word count)
 {
     FlowExportV.template_id = id;
     FlowExportV.tmpl.fields = fields;
@@ -82,7 +82,7 @@ static void emit_template(uint16_t id, const FlowFieldSpecifier *fields, embed_w
     FlowExport.template_set(protocore_flow_export_span());
 }
 
-static void emit_record(const uint8_t *rec, embed_word len)
+static void emit_record(const embed_u8 *rec, embed_word len)
 {
     FlowExportV.data.record = rec;
     FlowExportV.data.len = len;
@@ -93,7 +93,7 @@ static void emit_record(const uint8_t *rec, embed_word len)
 // every field network byte order. Count is patched at finish.
 void test_v9_packet_header(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(g_buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (embed_u8)(0xAA), .bytes = (sizeof(g_buf)));
     begin_v9(sizeof(g_buf));
     TEST_ASSERT_TRUE(FlowExportV.ok);
     emit_template(256, RFC_FIELDS, 5);
@@ -101,12 +101,12 @@ void test_v9_packet_header(void)
     FlowExport.message_finish(protocore_flow_export_span());
     TEST_ASSERT_TRUE(FlowExportV.ok);
 
-    static const uint8_t WANT[20] = {0x00, 0x09,              // Version 9
-                                     0x00, 0x01,              // Count = the one Template Record
-                                     0x11, 0x22, 0x33, 0x44,  // sysUpTime
-                                     0x55, 0x66, 0x77, 0x88,  // UNIX Secs
-                                     0x99, 0xAA, 0xBB, 0xCC,  // Sequence Number
-                                     0x00, 0x00, 0x00, 0x2A}; // Source ID
+    static const embed_u8 WANT[20] = {0x00, 0x09,              // Version 9
+                                      0x00, 0x01,              // Count = the one Template Record
+                                      0x11, 0x22, 0x33, 0x44,  // sysUpTime
+                                      0x55, 0x66, 0x77, 0x88,  // UNIX Secs
+                                      0x99, 0xAA, 0xBB, 0xCC,  // Sequence Number
+                                      0x00, 0x00, 0x00, 0x2A}; // Source ID
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_buf, sizeof(WANT));
     TEST_ASSERT_EQUAL_size_t(20u + 28u, FlowExportV.n);
 }
@@ -120,15 +120,15 @@ void test_rfc3954_template_flowset_example(void)
     FlowExport.message_finish(protocore_flow_export_span());
     TEST_ASSERT_TRUE(FlowExportV.ok);
 
-    static const uint8_t WANT[28] = {0x00, 0x00,              // FlowSet ID = 0
-                                     0x00, 0x1C,              // Length = 28 bytes
-                                     0x01, 0x00,              // Template ID 256
-                                     0x00, 0x05,              // Field Count = 5
-                                     0x00, 0x08, 0x00, 0x04,  // IP_SRC_ADDR = 8, length 4
-                                     0x00, 0x0C, 0x00, 0x04,  // IP_DST_ADDR = 12, length 4
-                                     0x00, 0x0F, 0x00, 0x04,  // IP_NEXT_HOP = 15, length 4
-                                     0x00, 0x02, 0x00, 0x04,  // IN_PKTS = 2, length 4
-                                     0x00, 0x01, 0x00, 0x04}; // IN_BYTES = 1, length 4
+    static const embed_u8 WANT[28] = {0x00, 0x00,              // FlowSet ID = 0
+                                      0x00, 0x1C,              // Length = 28 bytes
+                                      0x01, 0x00,              // Template ID 256
+                                      0x00, 0x05,              // Field Count = 5
+                                      0x00, 0x08, 0x00, 0x04,  // IP_SRC_ADDR = 8, length 4
+                                      0x00, 0x0C, 0x00, 0x04,  // IP_DST_ADDR = 12, length 4
+                                      0x00, 0x0F, 0x00, 0x04,  // IP_NEXT_HOP = 15, length 4
+                                      0x00, 0x02, 0x00, 0x04,  // IN_PKTS = 2, length 4
+                                      0x00, 0x01, 0x00, 0x04}; // IN_BYTES = 1, length 4
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_buf + 20, sizeof(WANT));
 }
 
@@ -148,8 +148,8 @@ void test_rfc3954_data_flowset_example(void)
     FlowExport.message_finish(protocore_flow_export_span());
     TEST_ASSERT_TRUE(FlowExportV.ok);
 
-    const uint8_t *set = g_buf + 20 + 28;
-    static const uint8_t HDR[4] = {0x01, 0x00, 0x00, 0x40}; // FlowSet ID 256, Length 64
+    const embed_u8 *set = g_buf + 20 + 28;
+    static const embed_u8 HDR[4] = {0x01, 0x00, 0x00, 0x40}; // FlowSet ID 256, Length 64
     TEST_ASSERT_EQUAL_HEX8_ARRAY(HDR, set, sizeof(HDR));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(REC1, set + 4, sizeof(REC1));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(REC2, set + 24, sizeof(REC2));
@@ -173,11 +173,11 @@ void test_ipfix_message_header_and_template_set_id(void)
 
     // 16-octet Message Header, then the 28-octet Template Set
     TEST_ASSERT_EQUAL_size_t(16u + 28u, FlowExportV.n);
-    static const uint8_t WANT[16] = {0x00, 0x0A,              // Version 0x000a
-                                     0x00, 0x2C,              // Length = 44 = 16 + 28
-                                     0x55, 0x66, 0x77, 0x88,  // Export Time
-                                     0x99, 0xAA, 0xBB, 0xCC,  // Sequence Number
-                                     0x00, 0x00, 0x00, 0x2A}; // Observation Domain ID
+    static const embed_u8 WANT[16] = {0x00, 0x0A,              // Version 0x000a
+                                      0x00, 0x2C,              // Length = 44 = 16 + 28
+                                      0x55, 0x66, 0x77, 0x88,  // Export Time
+                                      0x99, 0xAA, 0xBB, 0xCC,  // Sequence Number
+                                      0x00, 0x00, 0x00, 0x2A}; // Observation Domain ID
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_buf, sizeof(WANT));
     TEST_ASSERT_EQUAL_HEX8(0x00, g_buf[16]); // Set ID 2
     TEST_ASSERT_EQUAL_HEX8(0x02, g_buf[17]);
@@ -212,8 +212,8 @@ void test_data_set_id_must_be_256_or_above(void)
 // and the Length covers the padding. A 3-octet record makes a 7-octet Set, padded to 8.
 void test_v9_data_set_is_padded_to_a_four_octet_boundary(void)
 {
-    static const uint8_t REC[3] = {0xDE, 0xAD, 0xBE};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(g_buf)));
+    static const embed_u8 REC[3] = {0xDE, 0xAD, 0xBE};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (embed_u8)(0xAA), .bytes = (sizeof(g_buf)));
     begin_v9(sizeof(g_buf));
     FlowExportV.template_id = 256;
     FlowExport.data_set_begin(protocore_flow_export_span());
@@ -224,10 +224,10 @@ void test_v9_data_set_is_padded_to_a_four_octet_boundary(void)
     TEST_ASSERT_TRUE(FlowExportV.ok);
 
     TEST_ASSERT_EQUAL_size_t(20u + 8u, FlowExportV.n);
-    static const uint8_t WANT[8] = {0x01, 0x00,       // FlowSet ID 256
-                                    0x00, 0x08,       // Length 8: header + 3 + 1 pad
-                                    0xDE, 0xAD, 0xBE, // the record
-                                    0x00};            // RFC 7011 sec 3.3.1: padding is zero
+    static const embed_u8 WANT[8] = {0x01, 0x00,       // FlowSet ID 256
+                                     0x00, 0x08,       // Length 8: header + 3 + 1 pad
+                                     0xDE, 0xAD, 0xBE, // the record
+                                     0x00};            // RFC 7011 sec 3.3.1: padding is zero
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_buf + 20, sizeof(WANT));
 
     // an already-aligned Set gets no padding
@@ -243,7 +243,7 @@ void test_v9_data_set_is_padded_to_a_four_octet_boundary(void)
 // The 4-octet alignment is a v9 rule; an IPFIX Data Set carries the same record with no padding.
 void test_ipfix_data_set_is_not_padded(void)
 {
-    static const uint8_t REC[3] = {0xDE, 0xAD, 0xBE};
+    static const embed_u8 REC[3] = {0xDE, 0xAD, 0xBE};
     begin_ipfix(sizeof(g_buf));
     FlowExportV.template_id = 256;
     FlowExport.data_set_begin(protocore_flow_export_span());
@@ -295,14 +295,14 @@ void test_calls_out_of_order_are_refused(void)
     emit_record(REC1, sizeof(REC1)); // no Data Set open
     TEST_ASSERT_FALSE(FlowExportV.ok);
 
-    emit_template(256, NULL, 5);
+    emit_template(256, EMBED_NULL, 5);
     TEST_ASSERT_FALSE(FlowExportV.ok);
     emit_template(256, RFC_FIELDS, 0);
     TEST_ASSERT_FALSE(FlowExportV.ok);
 
     FlowExportV.template_id = 256;
     FlowExport.data_set_begin(protocore_flow_export_span());
-    emit_record(NULL, 20);
+    emit_record(EMBED_NULL, 20);
     TEST_ASSERT_FALSE(FlowExportV.ok);
     emit_record(REC1, 0);
     TEST_ASSERT_FALSE(FlowExportV.ok);
@@ -314,7 +314,7 @@ void test_calls_out_of_order_are_refused(void)
     TEST_ASSERT_FALSE(FlowExportV.ok);
 
     // and a begin with nowhere to write never starts a message
-    FlowExportV.out.buf = NULL;
+    FlowExportV.out.buf = EMBED_NULL;
     FlowExportV.out.cap = 64;
     FlowExport.v9_begin(protocore_flow_export_span());
     TEST_ASSERT_FALSE(FlowExportV.ok);
@@ -353,7 +353,7 @@ void test_v5_header_is_twenty_four_octets(void)
                                    .engine_type = 0x01,
                                    .engine_id = 0x02,
                                    .sampling_interval = 0x0304};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(g_buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (embed_u8)(0xAA), .bytes = (sizeof(g_buf)));
     FlowExportV.out.buf = g_buf;
     FlowExportV.out.cap = sizeof(g_buf);
     FlowExportV.v5.header = &H;
@@ -361,15 +361,15 @@ void test_v5_header_is_twenty_four_octets(void)
     TEST_ASSERT_TRUE(FlowExportV.ok);
     TEST_ASSERT_EQUAL_size_t((embed_word)FLOW_V5_HEADER_SIZE, FlowExportV.n);
 
-    static const uint8_t WANT[FLOW_V5_HEADER_SIZE] = {0x00, 0x05,             // Version 5
-                                                      0x00, 0x02,             // count
-                                                      0x11, 0x22, 0x33, 0x44, // sys_uptime
-                                                      0x55, 0x66, 0x77, 0x88, // unix_secs
-                                                      0x99, 0xAA, 0xBB, 0xCC, // unix_nsecs
-                                                      0xDD, 0xEE, 0xFF, 0x00, // flow_sequence
-                                                      0x01,                   // engine_type
-                                                      0x02,                   // engine_id
-                                                      0x03, 0x04};            // sampling_interval
+    static const embed_u8 WANT[FLOW_V5_HEADER_SIZE] = {0x00, 0x05,             // Version 5
+                                                       0x00, 0x02,             // count
+                                                       0x11, 0x22, 0x33, 0x44, // sys_uptime
+                                                       0x55, 0x66, 0x77, 0x88, // unix_secs
+                                                       0x99, 0xAA, 0xBB, 0xCC, // unix_nsecs
+                                                       0xDD, 0xEE, 0xFF, 0x00, // flow_sequence
+                                                       0x01,                   // engine_type
+                                                       0x02,                   // engine_id
+                                                       0x03, 0x04};            // sampling_interval
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_buf, sizeof(WANT));
     TEST_ASSERT_EQUAL_HEX8(0xAA, g_buf[FLOW_V5_HEADER_SIZE]); // nothing past the header
 }
@@ -395,7 +395,7 @@ void test_v5_record_is_forty_eight_octets(void)
                                    .dst_as = 2,
                                    .src_mask = 24,
                                    .dst_mask = 24};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(g_buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (embed_u8)(0xAA), .bytes = (sizeof(g_buf)));
     FlowExportV.out.buf = g_buf;
     FlowExportV.out.cap = sizeof(g_buf);
     FlowExportV.v5.record = &R;
@@ -403,26 +403,26 @@ void test_v5_record_is_forty_eight_octets(void)
     TEST_ASSERT_TRUE(FlowExportV.ok);
     TEST_ASSERT_EQUAL_size_t((embed_word)FLOW_V5_RECORD_SIZE, FlowExportV.n);
 
-    static const uint8_t WANT[FLOW_V5_RECORD_SIZE] = {0xC0, 0xA8, 0x01, 0x0C, // src_addr 192.168.1.12
-                                                      0x0A, 0x05, 0x0C, 0xFE, // dst_addr 10.5.12.254
-                                                      0xC0, 0xA8, 0x01, 0x01, // next_hop 192.168.1.1
-                                                      0x00, 0x01,             // input
-                                                      0x00, 0x02,             // output
-                                                      0x00, 0x00, 0x13, 0x91, // d_pkts 5009
-                                                      0x00, 0x51, 0x8C, 0x81, // d_octets 5344385
-                                                      0x00, 0x00, 0x00, 0x64, // first 100
-                                                      0x00, 0x00, 0x00, 0xC8, // last 200
-                                                      0x00, 0x50,             // src_port 80
-                                                      0xC0, 0x00,             // dst_port 49152
-                                                      0x00,                   // pad1
-                                                      0x1B,                   // tcp_flags
-                                                      0x06,                   // prot TCP
-                                                      0x00,                   // tos
-                                                      0x00, 0x01,             // src_as
-                                                      0x00, 0x02,             // dst_as
-                                                      0x18,                   // src_mask 24
-                                                      0x18,                   // dst_mask 24
-                                                      0x00, 0x00};            // pad2
+    static const embed_u8 WANT[FLOW_V5_RECORD_SIZE] = {0xC0, 0xA8, 0x01, 0x0C, // src_addr 192.168.1.12
+                                                       0x0A, 0x05, 0x0C, 0xFE, // dst_addr 10.5.12.254
+                                                       0xC0, 0xA8, 0x01, 0x01, // next_hop 192.168.1.1
+                                                       0x00, 0x01,             // input
+                                                       0x00, 0x02,             // output
+                                                       0x00, 0x00, 0x13, 0x91, // d_pkts 5009
+                                                       0x00, 0x51, 0x8C, 0x81, // d_octets 5344385
+                                                       0x00, 0x00, 0x00, 0x64, // first 100
+                                                       0x00, 0x00, 0x00, 0xC8, // last 200
+                                                       0x00, 0x50,             // src_port 80
+                                                       0xC0, 0x00,             // dst_port 49152
+                                                       0x00,                   // pad1
+                                                       0x1B,                   // tcp_flags
+                                                       0x06,                   // prot TCP
+                                                       0x00,                   // tos
+                                                       0x00, 0x01,             // src_as
+                                                       0x00, 0x02,             // dst_as
+                                                       0x18,                   // src_mask 24
+                                                       0x18,                   // dst_mask 24
+                                                       0x00, 0x00};            // pad2
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_buf, sizeof(WANT));
     TEST_ASSERT_EQUAL_HEX8(0xAA, g_buf[FLOW_V5_RECORD_SIZE]);
 }
@@ -432,7 +432,7 @@ void test_v5_refuses_a_short_span(void)
 {
     static const FlowV5Header H = {0};
     static const FlowV5Record R = {0};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(g_buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (embed_u8)(0xAA), .bytes = (sizeof(g_buf)));
 
     FlowExportV.out.buf = g_buf;
     FlowExportV.out.cap = FLOW_V5_HEADER_SIZE - 1;
@@ -447,15 +447,15 @@ void test_v5_refuses_a_short_span(void)
     TEST_ASSERT_FALSE(FlowExportV.ok);
     TEST_ASSERT_EQUAL_size_t(0u, FlowExportV.n);
 
-    FlowExportV.out.buf = NULL;
+    FlowExportV.out.buf = EMBED_NULL;
     FlowExportV.out.cap = sizeof(g_buf);
     FlowExport.v5_header(protocore_flow_export_span());
     TEST_ASSERT_FALSE(FlowExportV.ok);
     FlowExportV.out.buf = g_buf;
-    FlowExportV.v5.header = NULL;
+    FlowExportV.v5.header = EMBED_NULL;
     FlowExport.v5_header(protocore_flow_export_span());
     TEST_ASSERT_FALSE(FlowExportV.ok);
-    FlowExportV.v5.record = NULL;
+    FlowExportV.v5.record = EMBED_NULL;
     FlowExport.v5_record(protocore_flow_export_span());
     TEST_ASSERT_FALSE(FlowExportV.ok);
 

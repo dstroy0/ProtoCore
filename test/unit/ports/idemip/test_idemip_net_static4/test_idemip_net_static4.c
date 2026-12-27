@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the static IPv4 address of the idemIP adapter (src/ports/idemip/idemip_net.c). The peer of
@@ -26,10 +26,10 @@ void tearDown(void)
 }
 
 // The address that interface 0 holds, or 0 where it holds none.
-static uint32_t held_address(void)
+static embed_u32 held_address(void)
 {
-    uint32_t address = 0u;
-    if (!protocore_net_get_addr4(&address, NULL, NULL))
+    embed_u32 address = 0u;
+    if (!protocore_net_get_addr4(&address, EMBED_NULL, EMBED_NULL))
     {
         return 0u;
     }

@@ -86,42 +86,42 @@ LocusCarcerum(pq_signer_site, MMGR_MINIMUM_SECURITY(pq_signer_public_cells),
 /** @brief The four keys. pq_signer_begin takes their cells once, and the program keeps them. */
 typedef struct
 {
-    uint8_t *mldsa_pk;
-    uint8_t *mldsa_sk;
-    uint8_t *slhdsa_pk;
-    uint8_t *slhdsa_sk;
+    embed_u8 *mldsa_pk;
+    embed_u8 *mldsa_sk;
+    embed_u8 *slhdsa_pk;
+    embed_u8 *slhdsa_sk;
 } PqSignerKeys;
 static PqSignerKeys s_keys;
 
 /** @brief The signature that one connection pages out, and the cursor of the pages. */
 typedef struct
 {
-    uint8_t *sig;   ///< PQ_SIGNER_SIG_MAX octets, taken once
+    embed_u8 *sig;  ///< PQ_SIGNER_SIG_MAX octets, taken once
     embed_word len; ///< the octets of the signature
     embed_word at;  ///< the octets that went out
 } PqSignerReply;
 static PqSignerReply s_replies[MAX_CONNS];
 
-// Takes the work of one call from the secret cellblock. NULL is a take that the cellblock refused.
-static uint8_t *pq_signer_work_take(void)
+// Takes the work of one call from the secret cellblock. EMBED_NULL is a take that the cellblock refused.
+static embed_u8 *pq_signer_work_take(void)
 {
-    return (uint8_t *)pq_signer_site.pq_signer_secret_cells.temporary_buf_alloc(PQ_SIGNER_WORK_BYTES,
-                                                                                protocore_secure_owner());
+    return (embed_u8 *)pq_signer_site.pq_signer_secret_cells.temporary_buf_alloc(PQ_SIGNER_WORK_BYTES,
+                                                                                 protocore_secure_owner());
 }
 
 // Gives the work back. The secret cellblock wipes it.
-static void pq_signer_work_give(uint8_t *work)
+static void pq_signer_work_give(embed_u8 *work)
 {
-    if (work != NULL)
+    if (work != EMBED_NULL)
     {
         pq_signer_site.pq_signer_secret_cells.buf_release(work, protocore_secure_owner());
     }
 }
 
 // The seeds of the SLH-DSA key, in the order that its key generation draws them: SK.seed, SK.prf and PK.seed (FIPS 205
-// Algorithm 21). The pointer moves with each draw, and it is NULL outside pq_signer_begin.
-static const uint8_t *s_slhdsa_seeds;
-static embed_bool pq_signer_seed_octets(uint8_t *out, size_t len)
+// Algorithm 21). The pointer moves with each draw, and it is EMBED_NULL outside pq_signer_begin.
+static const embed_u8 *s_slhdsa_seeds;
+static embed_bool pq_signer_seed_octets(embed_u8 *out, size_t len)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = s_slhdsa_seeds, .bytes = len);
     s_slhdsa_seeds += len;
@@ -130,7 +130,7 @@ static embed_bool pq_signer_seed_octets(uint8_t *out, size_t len)
 
 // The ChunkSource of a signature: the next page of the reply that @p context points at, at most @p cap octets. The
 // result is 0 after the last page.
-static embed_word pq_signer_reply_page(uint8_t *page, embed_word cap, void *context)
+static embed_word pq_signer_reply_page(embed_u8 *page, embed_word cap, void *context)
 {
     PqSignerReply *const reply = (PqSignerReply *)context;
     embed_word count = reply->len - reply->at;
@@ -147,7 +147,7 @@ static embed_word pq_signer_reply_page(uint8_t *page, embed_word cap, void *cont
 }
 
 // Sends the signature in the reply of @p slot, @p len octets, as pages.
-static void pq_signer_reply_send(uint8_t slot, embed_word len)
+static void pq_signer_reply_send(embed_u8 slot, embed_word len)
 {
     s_replies[slot].len = len;
     s_replies[slot].at = 0u;
@@ -155,24 +155,24 @@ static void pq_signer_reply_send(uint8_t slot, embed_word len)
 }
 
 // GET /mldsa/pk: the 1,952 octets of the ML-DSA-65 public key.
-static void pq_signer_mldsa_pk(uint8_t slot, HttpReq *request)
+static void pq_signer_mldsa_pk(embed_u8 slot, HttpReq *request)
 {
     (void)request;
     send_bin(slot, 200, "application/octet-stream", s_keys.mldsa_pk, PQ_SIGNER_MLDSA_PK_BYTES);
 }
 
 // GET /slhdsa/pk: the 32 octets of the SLH-DSA-SHA2-128f public key, PK.seed then PK.root.
-static void pq_signer_slhdsa_pk(uint8_t slot, HttpReq *request)
+static void pq_signer_slhdsa_pk(embed_u8 slot, HttpReq *request)
 {
     (void)request;
     send_bin(slot, 200, "application/octet-stream", s_keys.slhdsa_pk, PQ_SIGNER_SLHDSA_PK_BYTES);
 }
 
 // POST /mldsa/sign: the ML-DSA-65 signature of the body, with an empty context and a fresh rnd.
-static void pq_signer_mldsa_sign(uint8_t slot, HttpReq *request)
+static void pq_signer_mldsa_sign(embed_u8 slot, HttpReq *request)
 {
-    uint8_t *const work = pq_signer_work_take();
-    if (slot >= MAX_CONNS || work == NULL)
+    embed_u8 *const work = pq_signer_work_take();
+    if (slot >= MAX_CONNS || work == EMBED_NULL)
     {
         pq_signer_work_give(work);
         send_text(slot, 500, "text/plain", "the signer has no room for this request\n");
@@ -191,10 +191,10 @@ static void pq_signer_mldsa_sign(uint8_t slot, HttpReq *request)
 }
 
 // POST /slhdsa/sign: the SLH-DSA-SHA2-128f signature of the body, with an empty context and a fresh opt_rand.
-static void pq_signer_slhdsa_sign(uint8_t slot, HttpReq *request)
+static void pq_signer_slhdsa_sign(embed_u8 slot, HttpReq *request)
 {
-    uint8_t *const work = pq_signer_work_take();
-    if (slot >= MAX_CONNS || work == NULL)
+    embed_u8 *const work = pq_signer_work_take();
+    if (slot >= MAX_CONNS || work == EMBED_NULL)
     {
         pq_signer_work_give(work);
         send_text(slot, 500, "text/plain", "the signer has no room for this request\n");
@@ -213,7 +213,7 @@ static void pq_signer_slhdsa_sign(uint8_t slot, HttpReq *request)
 }
 
 // Sends the answer of a verification: 200 when the signature verifies, and 403 when it does not.
-static void pq_signer_verdict(uint8_t slot, embed_bool valid)
+static void pq_signer_verdict(embed_u8 slot, embed_bool valid)
 {
     if (valid)
     {
@@ -226,7 +226,7 @@ static void pq_signer_verdict(uint8_t slot, embed_bool valid)
 }
 
 // POST /mldsa/verify: the body is an ML-DSA-65 public key, a signature, then the message.
-static void pq_signer_mldsa_verify(uint8_t slot, HttpReq *request)
+static void pq_signer_mldsa_verify(embed_u8 slot, HttpReq *request)
 {
     const embed_word head = PQ_SIGNER_MLDSA_PK_BYTES + PQ_SIGNER_MLDSA_SIG_BYTES;
     if (request->body_len < head)
@@ -236,14 +236,14 @@ static void pq_signer_mldsa_verify(uint8_t slot, HttpReq *request)
                   "message\n");
         return;
     }
-    uint8_t *const work = pq_signer_work_take();
-    if (work == NULL)
+    embed_u8 *const work = pq_signer_work_take();
+    if (work == EMBED_NULL)
     {
         send_text(slot, 500, "text/plain", "the signer has no room for this request\n");
         return;
     }
-    const uint8_t *const key = request->body;
-    const uint8_t *const sig = request->body + PQ_SIGNER_MLDSA_PK_BYTES;
+    const embed_u8 *const key = request->body;
+    const embed_u8 *const sig = request->body + PQ_SIGNER_MLDSA_PK_BYTES;
     const MlDsaMessage message = {
         .octets = request->body + head, .len = request->body_len - head, .form = IDEMIP_ML_DSA_PURE};
     const embed_bool valid = ml_dsa.verify(work, PQ_SIGNER_MLDSA_SET, key, PQ_SIGNER_MLDSA_PK_BYTES, &message, sig,
@@ -253,7 +253,7 @@ static void pq_signer_mldsa_verify(uint8_t slot, HttpReq *request)
 }
 
 // POST /slhdsa/verify: the body is an SLH-DSA-SHA2-128f public key, a signature, then the message.
-static void pq_signer_slhdsa_verify(uint8_t slot, HttpReq *request)
+static void pq_signer_slhdsa_verify(embed_u8 slot, HttpReq *request)
 {
     const embed_word head = PQ_SIGNER_SLHDSA_PK_BYTES + PQ_SIGNER_SLHDSA_SIG_BYTES;
     if (request->body_len < head)
@@ -263,14 +263,14 @@ static void pq_signer_slhdsa_verify(uint8_t slot, HttpReq *request)
                   "message\n");
         return;
     }
-    uint8_t *const work = pq_signer_work_take();
-    if (work == NULL)
+    embed_u8 *const work = pq_signer_work_take();
+    if (work == EMBED_NULL)
     {
         send_text(slot, 500, "text/plain", "the signer has no room for this request\n");
         return;
     }
-    const uint8_t *const key = request->body;
-    const uint8_t *const sig = request->body + PQ_SIGNER_SLHDSA_PK_BYTES;
+    const embed_u8 *const key = request->body;
+    const embed_u8 *const sig = request->body + PQ_SIGNER_SLHDSA_PK_BYTES;
     const SlhDsaMessage message = {
         .octets = request->body + head, .len = request->body_len - head, .form = IDEMIP_SLH_DSA_PURE};
     const embed_bool valid = slh_dsa.verify(work, PQ_SIGNER_SLHDSA_SET, key, PQ_SIGNER_SLHDSA_PK_BYTES, &message, sig,
@@ -285,28 +285,28 @@ static void pq_signer_slhdsa_verify(uint8_t slot, HttpReq *request)
 static embed_bool pq_signer_cells_take(void)
 {
     s_keys.mldsa_sk =
-        (uint8_t *)protocore_secure_persist_from(&pq_signer_site.pq_signer_secret_cells, PQ_SIGNER_MLDSA_SK_BYTES);
+        (embed_u8 *)protocore_secure_persist_from(&pq_signer_site.pq_signer_secret_cells, PQ_SIGNER_MLDSA_SK_BYTES);
     s_keys.slhdsa_sk =
-        (uint8_t *)protocore_secure_persist_from(&pq_signer_site.pq_signer_secret_cells, PQ_SIGNER_SLHDSA_SK_BYTES);
+        (embed_u8 *)protocore_secure_persist_from(&pq_signer_site.pq_signer_secret_cells, PQ_SIGNER_SLHDSA_SK_BYTES);
     s_keys.mldsa_pk =
-        (uint8_t *)protocore_plain_persist_from(&pq_signer_site.pq_signer_public_cells, PQ_SIGNER_MLDSA_PK_BYTES);
+        (embed_u8 *)protocore_plain_persist_from(&pq_signer_site.pq_signer_public_cells, PQ_SIGNER_MLDSA_PK_BYTES);
     s_keys.slhdsa_pk =
-        (uint8_t *)protocore_plain_persist_from(&pq_signer_site.pq_signer_public_cells, PQ_SIGNER_SLHDSA_PK_BYTES);
+        (embed_u8 *)protocore_plain_persist_from(&pq_signer_site.pq_signer_public_cells, PQ_SIGNER_SLHDSA_PK_BYTES);
     s_replies[0].sig =
-        (uint8_t *)protocore_plain_persist_from(&pq_signer_site.pq_signer_reply_cells, PQ_SIGNER_SIG_MAX);
-    return s_keys.mldsa_sk != NULL && s_keys.slhdsa_sk != NULL && s_keys.mldsa_pk != NULL && s_keys.slhdsa_pk != NULL &&
-           s_replies[0].sig != NULL;
+        (embed_u8 *)protocore_plain_persist_from(&pq_signer_site.pq_signer_reply_cells, PQ_SIGNER_SIG_MAX);
+    return s_keys.mldsa_sk != EMBED_NULL && s_keys.slhdsa_sk != EMBED_NULL && s_keys.mldsa_pk != EMBED_NULL &&
+           s_keys.slhdsa_pk != EMBED_NULL && s_replies[0].sig != EMBED_NULL;
 }
 
-embed_bool pq_signer_begin(const uint8_t *seeds)
+embed_bool pq_signer_begin(const embed_u8 *seeds)
 {
-    if (seeds == NULL)
+    if (seeds == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
     const embed_bool cells_held = pq_signer_cells_take();
-    uint8_t *const work = pq_signer_work_take();
-    if (!cells_held || work == NULL)
+    embed_u8 *const work = pq_signer_work_take();
+    if (!cells_held || work == EMBED_NULL)
     {
         pq_signer_work_give(work);
         return EMBED_FALSE;
@@ -315,7 +315,7 @@ embed_bool pq_signer_begin(const uint8_t *seeds)
     s_slhdsa_seeds = seeds + IDEMIP_ML_DSA_SEED_LEN;
     const embed_bool slhdsa_made =
         slh_dsa.generate(work, PQ_SIGNER_SLHDSA_SET, pq_signer_seed_octets, s_keys.slhdsa_pk, s_keys.slhdsa_sk);
-    s_slhdsa_seeds = NULL;
+    s_slhdsa_seeds = EMBED_NULL;
     pq_signer_work_give(work);
     if (!mldsa_made || !slhdsa_made)
     {

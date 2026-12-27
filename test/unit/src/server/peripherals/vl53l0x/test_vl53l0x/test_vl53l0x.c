@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the VL53L0X time-of-flight range codec (server/peripherals/vl53l0x/vl53l0x.h).
@@ -29,7 +29,7 @@ void setUp(void)
 {
     protocore_bus_host_reset();
     protocore_bus_host_detach_all();
-    protocore_vl53l0x_dev_place(&s_part, (uint16_t)PROTOCORE_VL53L0X_I2C_ADDR);
+    protocore_vl53l0x_dev_place(&s_part, (embed_u16)PROTOCORE_VL53L0X_I2C_ADDR);
 }
 void tearDown(void)
 {
@@ -71,12 +71,12 @@ void test_range_octets_never_overlap(void)
     {
         for (unsigned lo = 0; lo < 256u; lo += 19u)
         {
-            Vl53l0xV.range_mm_args.hi = (uint8_t)hi;
-            Vl53l0xV.range_mm_args.lo = (uint8_t)lo;
+            Vl53l0xV.range_mm_args.hi = (embed_u8)hi;
+            Vl53l0xV.range_mm_args.lo = (embed_u8)lo;
             Vl53l0x.range_mm(protocore_vl53l0x_span());
-            uint16_t mm = Vl53l0xV.mm;
-            TEST_ASSERT_EQUAL_UINT8((uint8_t)hi, (uint8_t)(mm >> 8));
-            TEST_ASSERT_EQUAL_UINT8((uint8_t)lo, (uint8_t)(mm & 0xFFu));
+            embed_u16 mm = Vl53l0xV.mm;
+            TEST_ASSERT_EQUAL_UINT8((embed_u8)hi, (embed_u8)(mm >> 8));
+            TEST_ASSERT_EQUAL_UINT8((embed_u8)lo, (embed_u8)(mm & 0xFFu));
         }
     }
 }
@@ -119,15 +119,15 @@ void test_data_ready_is_the_low_three_interrupt_bits(void)
 // ST: DeviceRangeStatusInternal = (RESULT_RANGE_STATUS & 0x78) >> 3, and 11 is the good range measurement.
 void test_range_status_is_bits_6_to_3(void)
 {
-    TEST_ASSERT_EQUAL_UINT8(11u, (uint8_t)VL53L0X_RANGE_VALID);
+    TEST_ASSERT_EQUAL_UINT8(11u, (embed_u8)VL53L0X_RANGE_VALID);
 
     for (unsigned code = 0; code < 16u; code++)
     {
         // the field sits in bits 6:3; bits 7, 2, 1 and 0 belong to other fields and must not leak in
-        uint8_t reg = (uint8_t)((code << 3) | 0x87u);
+        embed_u8 reg = (embed_u8)((code << 3) | 0x87u);
         Vl53l0xV.range_status_args.range_status_reg = reg;
         Vl53l0x.range_status(protocore_vl53l0x_span());
-        TEST_ASSERT_EQUAL_UINT8((uint8_t)code, Vl53l0xV.status);
+        TEST_ASSERT_EQUAL_UINT8((embed_u8)code, Vl53l0xV.status);
         if (code == VL53L0X_RANGE_VALID)
         {
             Vl53l0xV.range_valid_args.range_status_reg = reg;
@@ -204,8 +204,8 @@ void test_begin_refuses_a_wrong_model_id(void)
     TEST_ASSERT_FALSE(Vl53l0xV.ok);
 
     // the only octet that went out is the model-id register address, no SYSRANGE_START behind it
-    uint32_t n = 0;
-    const uint8_t *tx = protocore_bus_host_written(&n);
+    embed_u32 n = 0;
+    const embed_u8 *tx = protocore_bus_host_written(&n);
     TEST_ASSERT_EQUAL_UINT32(1u, n);
     TEST_ASSERT_EQUAL_HEX8(VL53L0X_REG_IDENTIFICATION_MODEL_ID, tx[0]);
 }
@@ -217,8 +217,8 @@ void test_begin_arms_continuous_ranging(void)
     Vl53l0x.begin(protocore_vl53l0x_span());
     TEST_ASSERT_TRUE(Vl53l0xV.ok);
 
-    uint32_t n = 0;
-    const uint8_t *tx = protocore_bus_host_written(&n);
+    embed_u32 n = 0;
+    const embed_u8 *tx = protocore_bus_host_written(&n);
     TEST_ASSERT_EQUAL_UINT32(3u, n);
     TEST_ASSERT_EQUAL_HEX8(VL53L0X_REG_IDENTIFICATION_MODEL_ID, tx[0]);
     TEST_ASSERT_EQUAL_HEX8(VL53L0X_REG_SYSRANGE_START, tx[1]);
@@ -231,14 +231,14 @@ void test_read_refuses_when_no_measurement_is_ready(void)
     Vl53l0xV.begin_args.addr = 0x29;
     Vl53l0x.begin(protocore_vl53l0x_span());
     protocore_bus_host_reset(); // The capture below tests the read, and not the bring-up.
-    uint16_t mm = 0xFFFF;
+    embed_u16 mm = 0xFFFF;
     Vl53l0xV.read_mm_args.mm = &mm;
     Vl53l0x.read_mm(protocore_vl53l0x_span());
     TEST_ASSERT_FALSE(Vl53l0xV.ok);
     TEST_ASSERT_EQUAL_UINT16(0xFFFF, mm); // untouched
 
-    uint32_t n = 0;
-    const uint8_t *tx = protocore_bus_host_written(&n);
+    embed_u32 n = 0;
+    const embed_u8 *tx = protocore_bus_host_written(&n);
     TEST_ASSERT_EQUAL_UINT32(1u, n);
     TEST_ASSERT_EQUAL_HEX8(VL53L0X_REG_RESULT_INTERRUPT_STATUS, tx[0]);
 }
@@ -253,14 +253,14 @@ void test_read_takes_the_distance_from_offset_ten(void)
     protocore_vl53l0x_dev_measure(&s_part, 1234u);
     protocore_bus_host_reset(); // The capture below tests the read, and not the bring-up.
 
-    uint16_t mm = 0;
+    embed_u16 mm = 0;
     Vl53l0xV.read_mm_args.mm = &mm;
     Vl53l0x.read_mm(protocore_vl53l0x_span());
     TEST_ASSERT_TRUE(Vl53l0xV.ok);
     TEST_ASSERT_EQUAL_UINT16(1234u, mm);
 
-    uint32_t n = 0;
-    const uint8_t *tx = protocore_bus_host_written(&n);
+    embed_u32 n = 0;
+    const embed_u8 *tx = protocore_bus_host_written(&n);
     TEST_ASSERT_EQUAL_UINT32(4u, n);
     TEST_ASSERT_EQUAL_HEX8(VL53L0X_REG_RESULT_INTERRUPT_STATUS, tx[0]);
     TEST_ASSERT_EQUAL_HEX8(VL53L0X_REG_RESULT_RANGE_STATUS, tx[1]);
@@ -277,7 +277,7 @@ void test_read_refuses_an_invalid_status(void)
     s_part.range_status = 4u; // DeviceRangeStatus 4: signal fail
     protocore_vl53l0x_dev_measure(&s_part, 1234u);
 
-    uint16_t mm = 0;
+    embed_u16 mm = 0;
     Vl53l0xV.read_mm_args.mm = &mm;
     Vl53l0x.read_mm(protocore_vl53l0x_span());
     TEST_ASSERT_FALSE(Vl53l0xV.ok);
@@ -286,7 +286,7 @@ void test_read_refuses_an_invalid_status(void)
 // The driver refuses a null destination, and does not write through it.
 void test_read_refuses_a_null_destination(void)
 {
-    Vl53l0xV.read_mm_args.mm = NULL;
+    Vl53l0xV.read_mm_args.mm = EMBED_NULL;
     Vl53l0x.read_mm(protocore_vl53l0x_span());
     TEST_ASSERT_FALSE(Vl53l0xV.ok);
 }
@@ -300,9 +300,10 @@ void test_read_refuses_a_null_destination(void)
 // and a model that started elsewhere would agree with a wrong driver.
 void test_ds11555_model_reference_registers(void)
 {
-    uint8_t reg = 0xC0u;
-    uint8_t r[3] = {0u, 0u, 0u};
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_VL53L0X_I2C_ADDR, &reg, 1u, r, 3u, 10u));
+    embed_u8 reg = 0xC0u;
+    embed_u8 r[3] = {0u, 0u, 0u};
+    TEST_ASSERT_TRUE(
+        protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_VL53L0X_I2C_ADDR, &reg, 1u, r, 3u, 10u));
     TEST_ASSERT_EQUAL_HEX8(0xEEu, r[0]); // IDENTIFICATION_MODEL_ID
     TEST_ASSERT_EQUAL_HEX8(0xAAu, r[1]); // and the two beside it, read in ascending order
     TEST_ASSERT_EQUAL_HEX8(0x10u, r[2]);
@@ -313,7 +314,7 @@ void test_ds11555_model_reference_registers(void)
 void test_begin_refuses_a_part_that_is_not_a_vl53l0x(void)
 {
     s_part.reg[0xC0u] = 0x12u;
-    Vl53l0xV.begin_args.addr = (uint8_t)PROTOCORE_VL53L0X_I2C_ADDR;
+    Vl53l0xV.begin_args.addr = (embed_u8)PROTOCORE_VL53L0X_I2C_ADDR;
     Vl53l0x.begin(protocore_vl53l0x_span());
     TEST_ASSERT_FALSE(Vl53l0xV.ok);
     TEST_ASSERT_EQUAL_UINT8(0u, s_part.ranging);
@@ -323,7 +324,7 @@ void test_begin_refuses_a_part_that_is_not_a_vl53l0x(void)
 // writes it. Thus the part continues to convert.
 void test_begin_starts_continuous_back_to_back_ranging(void)
 {
-    Vl53l0xV.begin_args.addr = (uint8_t)PROTOCORE_VL53L0X_I2C_ADDR;
+    Vl53l0xV.begin_args.addr = (embed_u8)PROTOCORE_VL53L0X_I2C_ADDR;
     Vl53l0x.begin(protocore_vl53l0x_span());
     TEST_ASSERT_TRUE(Vl53l0xV.ok);
     TEST_ASSERT_EQUAL_HEX8(0x02u, s_part.reg[0x00u]);
@@ -334,14 +335,14 @@ void test_begin_starts_continuous_back_to_back_ranging(void)
 // registers, and takes the pair at +10 / +11 high octet first.
 void test_a_distance_in_front_of_the_sensor_reads_back(void)
 {
-    Vl53l0xV.begin_args.addr = (uint8_t)PROTOCORE_VL53L0X_I2C_ADDR;
+    Vl53l0xV.begin_args.addr = (embed_u8)PROTOCORE_VL53L0X_I2C_ADDR;
     Vl53l0x.begin(protocore_vl53l0x_span());
 
-    static const uint16_t APPLIED[5] = {0u, 30u, 255u, 1000u, 2000u};
-    for (uint32_t i = 0; i < 5u; i++)
+    static const embed_u16 APPLIED[5] = {0u, 30u, 255u, 1000u, 2000u};
+    for (embed_u32 i = 0; i < 5u; i++)
     {
         protocore_vl53l0x_dev_measure(&s_part, APPLIED[i]);
-        uint16_t mm = 0xFFFFu;
+        embed_u16 mm = 0xFFFFu;
         Vl53l0xV.read_mm_args.mm = &mm;
         Vl53l0x.read_mm(protocore_vl53l0x_span());
         TEST_ASSERT_TRUE(Vl53l0xV.ok);
@@ -354,14 +355,14 @@ void test_a_distance_in_front_of_the_sensor_reads_back(void)
 // it either way - but the reading says whether to believe it.
 void test_only_rangecomplete_reports_a_valid_reading(void)
 {
-    Vl53l0xV.begin_args.addr = (uint8_t)PROTOCORE_VL53L0X_I2C_ADDR;
+    Vl53l0xV.begin_args.addr = (embed_u8)PROTOCORE_VL53L0X_I2C_ADDR;
     Vl53l0x.begin(protocore_vl53l0x_span());
 
-    for (uint8_t status = 0u; status < 16u; status++)
+    for (embed_u8 status = 0u; status < 16u; status++)
     {
         s_part.range_status = status;
         protocore_vl53l0x_dev_measure(&s_part, 1234u);
-        uint16_t mm = 0u;
+        embed_u16 mm = 0u;
         Vl53l0xV.read_mm_args.mm = &mm;
         Vl53l0x.read_mm(protocore_vl53l0x_span());
         if (status == 11u)
@@ -380,11 +381,11 @@ void test_only_rangecomplete_reports_a_valid_reading(void)
 // same measurement again. A driver with no clear reads forever.
 void test_the_interrupt_is_cleared_so_a_reading_is_not_served_twice(void)
 {
-    Vl53l0xV.begin_args.addr = (uint8_t)PROTOCORE_VL53L0X_I2C_ADDR;
+    Vl53l0xV.begin_args.addr = (embed_u8)PROTOCORE_VL53L0X_I2C_ADDR;
     Vl53l0x.begin(protocore_vl53l0x_span());
 
     protocore_vl53l0x_dev_measure(&s_part, 500u);
-    uint16_t mm = 0u;
+    embed_u16 mm = 0u;
     Vl53l0xV.read_mm_args.mm = &mm;
     Vl53l0x.read_mm(protocore_vl53l0x_span());
     TEST_ASSERT_TRUE(Vl53l0xV.ok);
@@ -411,7 +412,7 @@ void test_the_interrupt_is_cleared_so_a_reading_is_not_served_twice(void)
 void test_nothing_is_measured_before_ranging_starts(void)
 {
     protocore_vl53l0x_dev_measure(&s_part, 500u);
-    uint16_t mm = 0xFFFFu;
+    embed_u16 mm = 0xFFFFu;
     Vl53l0xV.read_mm_args.mm = &mm;
     Vl53l0x.read_mm(protocore_vl53l0x_span());
     TEST_ASSERT_FALSE(Vl53l0xV.ok);
@@ -437,7 +438,7 @@ void test_begin_sends_later_transfers_to_the_address_it_was_given(void)
 void test_a_refused_transfer_fails_begin(void)
 {
     protocore_bus_host_fail = 1u;
-    Vl53l0xV.begin_args.addr = (uint8_t)PROTOCORE_VL53L0X_I2C_ADDR;
+    Vl53l0xV.begin_args.addr = (embed_u8)PROTOCORE_VL53L0X_I2C_ADDR;
     Vl53l0x.begin(protocore_vl53l0x_span());
     TEST_ASSERT_FALSE(Vl53l0xV.ok);
     TEST_ASSERT_EQUAL_UINT8(0u, s_part.ranging);
@@ -446,11 +447,11 @@ void test_a_refused_transfer_fails_begin(void)
 // The driver reports a refused result-block read, and does not change the millimeters of the caller.
 void test_a_refused_result_read_fails_the_reading(void)
 {
-    Vl53l0xV.begin_args.addr = (uint8_t)PROTOCORE_VL53L0X_I2C_ADDR;
+    Vl53l0xV.begin_args.addr = (embed_u8)PROTOCORE_VL53L0X_I2C_ADDR;
     Vl53l0x.begin(protocore_vl53l0x_span());
     protocore_vl53l0x_dev_measure(&s_part, 500u);
     protocore_bus_host_fail = 2u; // let the interrupt poll through, refuse the block read after it
-    uint16_t mm = 4321u;
+    embed_u16 mm = 4321u;
     Vl53l0xV.read_mm_args.mm = &mm;
     Vl53l0x.read_mm(protocore_vl53l0x_span());
     TEST_ASSERT_FALSE(Vl53l0xV.ok);

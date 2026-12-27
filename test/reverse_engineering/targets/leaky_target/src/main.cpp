@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -55,10 +55,10 @@
 #define LOOP_PERIOD_MS 2 // paces iterations so trigger edges stay individually resolvable
 #endif
 
-static uint32_t g_iteration = 0;
+static embed_u32 g_iteration = 0;
 
 // SubBytes as a table (FIPS 197 sec 5.1.1). The address of each read depends on the key, and that is the leak.
-static const uint8_t AES_SBOX[256] = {
+static const embed_u8 AES_SBOX[256] = {
     0x63, 0x7C, 0x77, 0x7B, 0xF2, 0x6B, 0x6F, 0xC5, 0x30, 0x01, 0x67, 0x2B, 0xFE, 0xD7, 0xAB, 0x76, 0xCA, 0x82, 0xC9,
     0x7D, 0xFA, 0x59, 0x47, 0xF0, 0xAD, 0xD4, 0xA2, 0xAF, 0x9C, 0xA4, 0x72, 0xC0, 0xB7, 0xFD, 0x93, 0x26, 0x36, 0x3F,
     0xF7, 0xCC, 0x34, 0xA5, 0xE5, 0xF1, 0x71, 0xD8, 0x31, 0x15, 0x04, 0xC7, 0x23, 0xC3, 0x18, 0x96, 0x05, 0x9A, 0x07,
@@ -92,11 +92,11 @@ void setup()
 
 void loop()
 {
-    uint8_t plaintext = (uint8_t)(g_iteration & 0xFF);
+    embed_u8 plaintext = (embed_u8)(g_iteration & 0xFF);
 
     digitalWrite(TRIGGER_PIN, HIGH); // the fixed reference edge an external capture arms on
 #if TARGET_HARDENED
-    uint32_t desync_us = esp_random() % DESYNC_WINDOW_US;
+    embed_u32 desync_us = esp_random() % DESYNC_WINDOW_US;
     if (desync_us)
     {
         delayMicroseconds(desync_us); // the hiding countermeasure: move the leak, not remove it
@@ -106,7 +106,7 @@ void loop()
     // (void) below only stop the compiler from optimizing the "dead" result away - on real
     // silicon this line's own CMOS switching current is the actual side channel, physics the
     // firmware cannot fake or suppress by itself (that is what a real probe is for).
-    volatile uint8_t intermediate = AES_SBOX[plaintext ^ KEY_BYTE] ^ plaintext;
+    volatile embed_u8 intermediate = AES_SBOX[plaintext ^ KEY_BYTE] ^ plaintext;
     digitalWrite(TRIGGER_PIN, LOW);
     (void)intermediate;
 

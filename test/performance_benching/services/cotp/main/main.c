@@ -20,17 +20,17 @@
 #include "device_bench.h"
 #include "services/fieldbus/cotp/cotp.h"
 
-static uint8_t cotp_work[16]; // the borrow an entry takes; Cotp never reads it
+static embed_u8 cotp_work[16]; // the borrow an entry takes; Cotp never reads it
 
 void dbench_run(void)
 {
     // TPKT: wrap a 3-octet payload (mirrors test_tpkt_bytes).
-    static const uint8_t tpkt_payload[] = {0xAA, 0xBB, 0xCC};
-    static uint8_t tpkt_buf[16];
+    static const embed_u8 tpkt_payload[] = {0xAA, 0xBB, 0xCC};
+    static embed_u8 tpkt_buf[16];
 
     // COTP Data TPDU: 3-octet user data, EOT set (mirrors test_cotp_dt_bytes).
-    static const uint8_t dt_data[] = {0x41, 0x42, 0x43}; // "ABC"
-    static uint8_t dt_buf[16];
+    static const embed_u8 dt_data[] = {0x41, 0x42, 0x43}; // "ABC"
+    static embed_u8 dt_buf[16];
     CotpV.build_dt_args.buf = dt_buf;
     CotpV.build_dt_args.cap = sizeof(dt_buf);
     CotpV.build_dt_args.data = dt_data;
@@ -40,12 +40,12 @@ void dbench_run(void)
     embed_word dt_len = CotpV.n;
 
     // COTP Connection Request: plain (mirrors test_cotp_cr_bytes).
-    static uint8_t cr_buf[32];
+    static embed_u8 cr_buf[32];
 
     // COTP Connection Request with S7-style src/dst TSAP parameters appended (mirrors
     // test_cotp_cr_with_tsaps).
-    static const uint8_t tsaps[] = {0xC1, 0x02, 0x01, 0x00, 0xC2, 0x02, 0x01, 0x02};
-    static uint8_t cr_tsap_buf[32];
+    static const embed_u8 tsaps[] = {0xC1, 0x02, 0x01, 0x00, 0xC2, 0x02, 0x01, 0x02};
+    static embed_u8 cr_tsap_buf[32];
 
     for (;;)
     {
@@ -59,7 +59,7 @@ void dbench_run(void)
         DBENCH_OP("Cotp.tpkt_build", 100000, sink += (Cotp.tpkt_build(cotp_work), CotpV.n));
 
         {
-            const uint8_t *payload;
+            const embed_u8 *payload;
             embed_word payload_len, consumed;
             const embed_word tpkt_len = TPKT_HEADER_SIZE + sizeof(tpkt_payload); // 4 + 3 = 7
             CotpV.tpkt_parse_args.buf = tpkt_buf;
@@ -81,7 +81,7 @@ void dbench_run(void)
         CotpV.build_cr_args.cap = sizeof(cr_buf);
         CotpV.build_cr_args.src_ref = 0x0001;
         CotpV.build_cr_args.tpdu_size_code = 0x0A;
-        CotpV.build_cr_args.extra_params = NULL;
+        CotpV.build_cr_args.extra_params = EMBED_NULL;
         CotpV.build_cr_args.extra_len = 0;
         DBENCH_OP("Cotp.build_cr", 100000, sink += (Cotp.build_cr(cotp_work), CotpV.n));
 

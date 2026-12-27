@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -20,13 +20,13 @@
 // channel and fire the matching open callback. `req.off` points at the request-specific argument, and the
 // call can move it. The call sets `accept` for an accepted SFTP subsystem. The base accept set has exec.
 
-void protocore_ssh_app_server_classify(const uint8_t *work)
+void protocore_ssh_app_server_classify(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t i = SshAppServerV.slot;
-    const uint32_t channel = SshAppServerV.channel;
-    const uint8_t *rtype = SshAppServerV.req.rtype;
-    const uint32_t rtype_len = SshAppServerV.req.rtype_len;
+    const embed_u8 i = SshAppServerV.slot;
+    const embed_u32 channel = SshAppServerV.channel;
+    const embed_u8 *rtype = SshAppServerV.req.rtype;
+    const embed_u32 rtype_len = SshAppServerV.req.rtype_len;
     // The request payload, from the request-specific argument on. The code below gives its cursor back.
     mmgr_cspan req =
         EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = SshAppServerV.req.payload, .cap = SshAppServerV.req.len);
@@ -37,7 +37,7 @@ void protocore_ssh_app_server_classify(const uint8_t *work)
     // subsystem "sftp": not in the base accept set. Thus accept it here and tag the channel for the SFTP binding.
     if (rtype_len == 9 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = rtype, .other = "subsystem", .bytes = 9) == 0)
     {
-        const uint8_t *arg = NULL;
+        const embed_u8 *arg = EMBED_NULL;
         size_t arg_len = 0;
         if (EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &req, .blob = &arg, .blob_bytes = &arg_len) &&
             arg_len == 4 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = arg, .other = "sftp", .bytes = 4) == 0)
@@ -59,7 +59,7 @@ void protocore_ssh_app_server_classify(const uint8_t *work)
     // exec "scp …": already accepted (exec is in the base set); tag the channel + hand the command to the binding.
     if (rtype_len == 4 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = rtype, .other = "exec", .bytes = 4) == 0)
     {
-        const uint8_t *arg = NULL;
+        const embed_u8 *arg = EMBED_NULL;
         size_t arg_len = 0;
         if (EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &req, .blob = &arg, .blob_bytes = &arg_len) &&
             arg_len >= 4 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = arg, .other = "scp ", .bytes = 4) == 0)
@@ -81,7 +81,7 @@ void protocore_ssh_app_server_classify(const uint8_t *work)
 
 #else
 
-void protocore_ssh_app_server_classify(const uint8_t *work)
+void protocore_ssh_app_server_classify(const embed_u8 *work)
 {
     (void)work;
 }

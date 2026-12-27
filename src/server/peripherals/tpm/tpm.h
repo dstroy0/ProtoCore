@@ -66,25 +66,25 @@ EMBED_BEGIN_DECLS
 /** @brief Where the TPM is. */
 typedef struct
 {
-    uint8_t bus;      ///< PROTOCORE_TPM_BUS_SPI or PROTOCORE_TPM_BUS_I2C
-    uint8_t spi_host; ///< the SPI controller of a TPM on SPI
-    uint8_t cs_pin;   ///< the chip select of a TPM on SPI
-    uint8_t i2c_addr; ///< the address of a TPM on I2C. Zero selects PROTOCORE_TPM_I2C_ADDR.
+    embed_u8 bus;      ///< PROTOCORE_TPM_BUS_SPI or PROTOCORE_TPM_BUS_I2C
+    embed_u8 spi_host; ///< the SPI controller of a TPM on SPI
+    embed_u8 cs_pin;   ///< the chip select of a TPM on SPI
+    embed_u8 i2c_addr; ///< the address of a TPM on I2C. Zero selects PROTOCORE_TPM_I2C_ADDR.
 } TpmLink;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below fix the layout. */
 typedef struct
 {
-    embed_bool (*begin)(uint8_t *, const TpmLink *);
-    embed_bool (*startup)(uint8_t *);
-    embed_bool (*mldsa_primary)(uint8_t *, uint8_t, uint32_t *, uint8_t *, embed_word, embed_word *);
-    embed_bool (*mldsa_public)(uint8_t *, uint32_t, uint8_t, uint8_t *, embed_word, embed_word *);
-    embed_bool (*sign_begin)(uint8_t *, uint32_t, const uint8_t *, embed_word, uint32_t *);
-    embed_bool (*sign_feed)(uint8_t *, uint32_t, const uint8_t *, embed_word);
-    embed_bool (*mldsa_sign_end)(uint8_t *, uint32_t, uint32_t, uint8_t, uint8_t *, embed_word, embed_word *);
-    embed_bool (*flush)(uint8_t *, uint32_t);
-    uint32_t (*response_code)(const uint8_t *);
-    uint32_t (*vendor)(const uint8_t *);
+    embed_bool (*begin)(embed_u8 *, const TpmLink *);
+    embed_bool (*startup)(embed_u8 *);
+    embed_bool (*mldsa_primary)(embed_u8 *, embed_u8, embed_u32 *, embed_u8 *, embed_word, embed_word *);
+    embed_bool (*mldsa_public)(embed_u8 *, embed_u32, embed_u8, embed_u8 *, embed_word, embed_word *);
+    embed_bool (*sign_begin)(embed_u8 *, embed_u32, const embed_u8 *, embed_word, embed_u32 *);
+    embed_bool (*sign_feed)(embed_u8 *, embed_u32, const embed_u8 *, embed_word);
+    embed_bool (*mldsa_sign_end)(embed_u8 *, embed_u32, embed_u32, embed_u8, embed_u8 *, embed_word, embed_word *);
+    embed_bool (*flush)(embed_u8 *, embed_u32);
+    embed_u32 (*response_code)(const embed_u8 *);
+    embed_u32 (*vendor)(const embed_u8 *);
 } TpmNs;
 PROTOCORE_NS_LAYOUT(TpmNs, begin, startup, mldsa_primary, mldsa_public, sign_begin, sign_feed, mldsa_sign_end, flush,
                     response_code, vendor);
@@ -95,14 +95,14 @@ PROTOCORE_NS_LAYOUT(TpmNs, begin, startup, mldsa_primary, mldsa_public, sign_beg
  * @param link  the bus and the address of the TPM
  * @return EMBED_FALSE when no TPM answers. An ID of all zeros or all ones is no TPM.
  */
-embed_bool protocore_tpm_begin(uint8_t *work, const TpmLink *link);
+embed_bool protocore_tpm_begin(embed_u8 *work, const TpmLink *link);
 
 /**
  * @brief TPM2_Startup(TPM_SU_CLEAR). A TPM that already started gives TPM_RC_INITIALIZE, and this entry accepts it.
  * @param work  the borrow of ::protocore_tpm_begin
  * @return EMBED_TRUE when the TPM is ready for commands.
  */
-embed_bool protocore_tpm_startup(uint8_t *work);
+embed_bool protocore_tpm_startup(embed_u8 *work);
 
 /**
  * @brief Make the primary ML-DSA key of @p set in the storage hierarchy, and get its public key.
@@ -117,7 +117,7 @@ embed_bool protocore_tpm_startup(uint8_t *work);
  * @param pk_len  the length of the public key out
  * @return EMBED_FALSE when the TPM refuses, or when the public key is not of @p set or does not fit in @p cap.
  */
-embed_bool protocore_tpm_mldsa_primary(uint8_t *work, uint8_t set, uint32_t *key, uint8_t *pk, embed_word cap,
+embed_bool protocore_tpm_mldsa_primary(embed_u8 *work, embed_u8 set, embed_u32 *key, embed_u8 *pk, embed_word cap,
                                        embed_word *pk_len);
 
 /**
@@ -130,19 +130,20 @@ embed_bool protocore_tpm_mldsa_primary(uint8_t *work, uint8_t set, uint32_t *key
  * @param pk_len  the length of the public key out
  * @return EMBED_FALSE when the TPM refuses, or when the key is not an ML-DSA key of @p set.
  */
-embed_bool protocore_tpm_mldsa_public(uint8_t *work, uint32_t key, uint8_t set, uint8_t *pk, embed_word cap,
+embed_bool protocore_tpm_mldsa_public(embed_u8 *work, embed_u32 key, embed_u8 set, embed_u8 *pk, embed_word cap,
                                       embed_word *pk_len);
 
 /**
  * @brief Start a sequence that signs with the key at @p key under the context @p ctx (TPM2_SignSequenceStart).
  * @param work     the borrow of ::protocore_tpm_begin
  * @param key      the handle of the signature key
- * @param ctx      the context string of FIPS 204 sec 5.2, or NULL when @p ctx_len is zero
+ * @param ctx      the context string of FIPS 204 sec 5.2, or EMBED_NULL when @p ctx_len is zero
  * @param ctx_len  its length, at most PROTOCORE_TPM_CONTEXT_MAX
  * @param seq      the handle of the sequence out
  * @return EMBED_FALSE when the TPM refuses or the context is too long.
  */
-embed_bool protocore_tpm_sign_begin(uint8_t *work, uint32_t key, const uint8_t *ctx, embed_word ctx_len, uint32_t *seq);
+embed_bool protocore_tpm_sign_begin(embed_u8 *work, embed_u32 key, const embed_u8 *ctx, embed_word ctx_len,
+                                    embed_u32 *seq);
 
 /**
  * @brief Give the next @p len bytes of the message to the sequence (TPM2_SequenceUpdate).
@@ -150,11 +151,11 @@ embed_bool protocore_tpm_sign_begin(uint8_t *work, uint32_t key, const uint8_t *
  * The module sends a long part as several commands of PROTOCORE_TPM_BUFFER_MAX bytes or fewer.
  * @param work  the borrow of ::protocore_tpm_begin
  * @param seq   the handle of the sequence
- * @param part  the bytes, or NULL when @p len is zero
+ * @param part  the bytes, or EMBED_NULL when @p len is zero
  * @param len   their length
  * @return EMBED_FALSE when the TPM refuses a part.
  */
-embed_bool protocore_tpm_sign_feed(uint8_t *work, uint32_t seq, const uint8_t *part, embed_word len);
+embed_bool protocore_tpm_sign_feed(embed_u8 *work, embed_u32 seq, const embed_u8 *part, embed_word len);
 
 /**
  * @brief Close the sequence and get the ML-DSA signature on the whole message (TPM2_SignSequenceComplete).
@@ -169,7 +170,7 @@ embed_bool protocore_tpm_sign_feed(uint8_t *work, uint32_t seq, const uint8_t *p
  * @param sig_len  the length of the signature out
  * @return EMBED_FALSE when the TPM refuses, or when the signature is not of @p set or does not fit in @p cap.
  */
-embed_bool protocore_tpm_mldsa_sign_end(uint8_t *work, uint32_t seq, uint32_t key, uint8_t set, uint8_t *sig,
+embed_bool protocore_tpm_mldsa_sign_end(embed_u8 *work, embed_u32 seq, embed_u32 key, embed_u8 set, embed_u8 *sig,
                                         embed_word cap, embed_word *sig_len);
 
 /**
@@ -178,13 +179,13 @@ embed_bool protocore_tpm_mldsa_sign_end(uint8_t *work, uint32_t seq, uint32_t ke
  * @param handle  the handle
  * @return EMBED_FALSE when the TPM refuses.
  */
-embed_bool protocore_tpm_flush(uint8_t *work, uint32_t handle);
+embed_bool protocore_tpm_flush(embed_u8 *work, embed_u32 handle);
 
 /** @brief The response code of the last command, or PROTOCORE_TPM_RC_NONE when no response header came. */
-uint32_t protocore_tpm_response_code(const uint8_t *work);
+embed_u32 protocore_tpm_response_code(const embed_u8 *work);
 
 /** @brief The TPM_DID_VID register that ::protocore_tpm_begin read: the vendor in bits 15:0, the device above. */
-uint32_t protocore_tpm_vendor(const uint8_t *work);
+embed_u32 protocore_tpm_vendor(const embed_u8 *work);
 
 /**
  * @brief The PROTOCORE_TPM_BORROW bytes of this module.
@@ -192,7 +193,7 @@ uint32_t protocore_tpm_vendor(const uint8_t *work);
  * The module takes them one time from the persistent end of its own pool. Thus they last for the life of the program.
  * @return the span.
  */
-uint8_t *protocore_tpm_span(void);
+embed_u8 *protocore_tpm_span(void);
 
 /** @brief Module namespace. */
 PROTOCORE_NS TpmNs Tpm PROTOCORE_UNUSED = {.begin = protocore_tpm_begin,

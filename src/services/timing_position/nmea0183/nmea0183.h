@@ -33,13 +33,13 @@ typedef struct Nmea0183
 {
     char talker[3];                                    ///< 2-char talker id (e.g. "GP") + NUL
     char type[4];                                      ///< 3-char sentence type (e.g. "GGA") + NUL
-    uint8_t field_count;                               ///< number of fields, including field 0 (the address)
+    embed_u8 field_count;                              ///< number of fields, including field 0 (the address)
     const char *fields[PROTOCORE_NMEA0183_MAX_FIELDS]; ///< field 0 is the address; data is 1..n
-    uint8_t field_len[PROTOCORE_NMEA0183_MAX_FIELDS];  ///< each field's length (0 for an empty field)
+    embed_u8 field_len[PROTOCORE_NMEA0183_MAX_FIELDS]; ///< each field's length (0 for an empty field)
 } Nmea0183;
 
 /** @brief XOR checksum over @p len octets (the sentence body between `$` and `*`). */
-uint8_t protocore_nmea0183_checksum(const char *s, embed_word len);
+embed_u8 protocore_nmea0183_checksum(const char *s, embed_word len);
 
 /**
  * @brief Build a sentence from @p body (e.g. "GPGGA,123519,..."): writes `$<body>*HH\r\n` and
@@ -55,10 +55,10 @@ embed_word protocore_nmea0183_build(char *buf, embed_word cap, const char *body)
 embed_bool protocore_nmea0183_parse(const char *s, embed_word len, Nmea0183 *out);
 
 /** @brief Decode field @p idx as a float (false if absent / empty / non-numeric). */
-embed_bool protocore_nmea0183_field_float(const Nmea0183 *m, uint8_t idx, float *out);
+embed_bool protocore_nmea0183_field_float(const Nmea0183 *m, embed_u8 idx, float *out);
 
 /** @brief Decode field @p idx as a long integer (false if absent / empty / non-numeric). */
-embed_bool protocore_nmea0183_field_int(const Nmea0183 *m, uint8_t idx, long *out);
+embed_bool protocore_nmea0183_field_int(const Nmea0183 *m, embed_u8 idx, long *out);
 
 // -- typed decoders for the two common GPS position sentences --
 //
@@ -69,27 +69,27 @@ embed_bool protocore_nmea0183_field_int(const Nmea0183 *m, uint8_t idx, long *ou
 /** @brief Decoded GGA (fix data). */
 typedef struct
 {
-    uint8_t hour;   ///< UTC time of the fix
-    uint8_t minute; ///< UTC time of the fix
+    embed_u8 hour;   ///< UTC time of the fix
+    embed_u8 minute; ///< UTC time of the fix
     float second;
-    double lat_deg;      ///< latitude in signed decimal degrees (+ N, - S); 0 if absent
-    double lon_deg;      ///< longitude in signed decimal degrees (+ E, - W); 0 if absent
-    uint8_t fix_quality; ///< 0 = no fix, 1 = GPS, 2 = DGPS, ... (field 6)
-    uint8_t num_sats;    ///< satellites used in the fix
-    float hdop;          ///< horizontal dilution of precision
-    float alt_m;         ///< altitude above mean sea level (metres)
+    double lat_deg;       ///< latitude in signed decimal degrees (+ N, - S); 0 if absent
+    double lon_deg;       ///< longitude in signed decimal degrees (+ E, - W); 0 if absent
+    embed_u8 fix_quality; ///< 0 = no fix, 1 = GPS, 2 = DGPS, ... (field 6)
+    embed_u8 num_sats;    ///< satellites used in the fix
+    float hdop;           ///< horizontal dilution of precision
+    float alt_m;          ///< altitude above mean sea level (metres)
 } protocore_nmea_gga;
 
 /** @brief Decoded RMC (recommended minimum: position + velocity + date). */
 typedef struct
 {
     embed_bool valid; ///< true when the status field is 'A' (data valid), false for 'V' (warning)
-    uint8_t hour;     ///< UTC time
-    uint8_t minute;   ///< UTC time
+    embed_u8 hour;    ///< UTC time
+    embed_u8 minute;  ///< UTC time
     float second;
-    uint8_t day;       ///< UTC date (year is the 2-digit field value, 0..99)
-    uint8_t month;     ///< UTC date (year is the 2-digit field value, 0..99)
-    uint8_t year;      ///< UTC date (year is the 2-digit field value, 0..99)
+    embed_u8 day;      ///< UTC date (year is the 2-digit field value, 0..99)
+    embed_u8 month;    ///< UTC date (year is the 2-digit field value, 0..99)
+    embed_u8 year;     ///< UTC date (year is the 2-digit field value, 0..99)
     double lat_deg;    ///< latitude in signed decimal degrees
     double lon_deg;    ///< longitude in signed decimal degrees
     float speed_knots; ///< speed over ground (knots)
@@ -111,10 +111,10 @@ embed_bool protocore_nmea0183_parse_rmc(const Nmea0183 *m, protocore_nmea_rmc *o
 /** @brief One satellite record from a GSV sentence. */
 typedef struct
 {
-    uint8_t prn;          ///< satellite PRN / id
-    int16_t elev_deg;     ///< elevation (degrees, 0..90)
-    int16_t azim_deg;     ///< azimuth (degrees true, 0..359)
-    uint8_t snr_db;       ///< signal-to-noise ratio (dB-Hz), valid only when @ref snr_valid
+    embed_u8 prn;         ///< satellite PRN / id
+    embed_i16 elev_deg;   ///< elevation (degrees, 0..90)
+    embed_i16 azim_deg;   ///< azimuth (degrees true, 0..359)
+    embed_u8 snr_db;      ///< signal-to-noise ratio (dB-Hz), valid only when @ref snr_valid
     embed_bool snr_valid; ///< false when the SNR field is blank (the satellite is not being tracked)
 } protocore_nmea_gsv_sat;
 
@@ -122,10 +122,10 @@ typedef struct
  *  view spans @ref total_msgs sentences. */
 typedef struct
 {
-    uint8_t total_msgs;   ///< total GSV sentences in this cycle
-    uint8_t msg_num;      ///< this sentence's number (1-based)
-    uint8_t sats_in_view; ///< total satellites in view across the cycle
-    uint8_t sat_count;    ///< satellite records present in THIS sentence (0..4)
+    embed_u8 total_msgs;   ///< total GSV sentences in this cycle
+    embed_u8 msg_num;      ///< this sentence's number (1-based)
+    embed_u8 sats_in_view; ///< total satellites in view across the cycle
+    embed_u8 sat_count;    ///< satellite records present in THIS sentence (0..4)
     protocore_nmea_gsv_sat sats[4];
 } protocore_nmea_gsv;
 
@@ -139,14 +139,14 @@ embed_bool protocore_nmea0183_parse_gsv(const Nmea0183 *m, protocore_nmea_gsv *o
  *  4-digit year. Thus it is the sentence to read for wall-clock time sync. */
 typedef struct
 {
-    uint8_t hour;   ///< UTC time
-    uint8_t minute; ///< UTC time
+    embed_u8 hour;   ///< UTC time
+    embed_u8 minute; ///< UTC time
     float second;
-    uint8_t day;          ///< UTC date
-    uint8_t month;        ///< UTC date
-    uint16_t year;        ///< UTC year (4-digit)
-    int8_t zone_hours;    ///< local zone offset hours (-13..+13); 0 if the field is absent
-    uint8_t zone_minutes; ///< local zone offset minutes (0..59); 0 if the field is absent
+    embed_u8 day;          ///< UTC date
+    embed_u8 month;        ///< UTC date
+    embed_u16 year;        ///< UTC year (4-digit)
+    embed_i8 zone_hours;   ///< local zone offset hours (-13..+13); 0 if the field is absent
+    embed_u8 zone_minutes; ///< local zone offset minutes (0..59); 0 if the field is absent
 } protocore_nmea_zda;
 
 /**
@@ -176,13 +176,13 @@ embed_bool protocore_nmea0183_parse_vtg(const Nmea0183 *m, protocore_nmea_vtg *o
  *  GGA gives the fix quality, GSA gives the 2D/3D fix mode, which satellites were used, and all three DOPs. */
 typedef struct
 {
-    char mode;         ///< selection mode: 'M' manual, 'A' automatic 2D/3D
-    uint8_t fix_type;  ///< 1 = no fix, 2 = 2D, 3 = 3D
-    uint8_t sat_count; ///< number of satellite PRNs present (0..12)
-    uint8_t sats[12];  ///< PRNs of the satellites used in the fix
-    float pdop;        ///< position (3D) dilution of precision
-    float hdop;        ///< horizontal dilution of precision
-    float vdop;        ///< vertical dilution of precision
+    char mode;          ///< selection mode: 'M' manual, 'A' automatic 2D/3D
+    embed_u8 fix_type;  ///< 1 = no fix, 2 = 2D, 3 = 3D
+    embed_u8 sat_count; ///< number of satellite PRNs present (0..12)
+    embed_u8 sats[12];  ///< PRNs of the satellites used in the fix
+    float pdop;         ///< position (3D) dilution of precision
+    float hdop;         ///< horizontal dilution of precision
+    float vdop;         ///< vertical dilution of precision
 } protocore_nmea_gsa;
 
 /**
@@ -241,10 +241,10 @@ embed_bool protocore_nmea0183_parse_hdg(const Nmea0183 *m, protocore_nmea_hdg *o
  *  GGA carries the full fix quality and RMC adds velocity, GLL is the minimal position report. */
 typedef struct
 {
-    double lat_deg; ///< latitude in signed decimal degrees (+ N, - S); 0 if absent
-    double lon_deg; ///< longitude in signed decimal degrees (+ E, - W); 0 if absent
-    uint8_t hour;   ///< UTC time of the position
-    uint8_t minute; ///< UTC time of the position
+    double lat_deg;  ///< latitude in signed decimal degrees (+ N, - S); 0 if absent
+    double lon_deg;  ///< longitude in signed decimal degrees (+ E, - W); 0 if absent
+    embed_u8 hour;   ///< UTC time of the position
+    embed_u8 minute; ///< UTC time of the position
     float second;
     embed_bool valid; ///< true when the status field is 'A' (data valid), false for 'V' (warning)
     char mode;        ///< FAA mode indicator (NMEA 2.3+), or '\0' if the field is absent

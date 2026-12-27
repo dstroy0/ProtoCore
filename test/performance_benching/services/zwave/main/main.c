@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Z-Wave serial API codec (services/radio/zwave): the data-frame
@@ -9,27 +9,27 @@
 #include "device_bench.h"
 #include "services/radio/zwave/zwave.h"
 
-static uint8_t zwave_work[16]; // the borrow an entry takes; Zwave never reads it
+static embed_u8 zwave_work[16]; // the borrow an entry takes; Zwave never reads it
 
 void dbench_run(void)
 {
-    static const uint8_t data[8] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88};
-    static uint8_t frame[32];
-    uint16_t zwave_value = Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x13, data, sizeof(data), frame, sizeof(frame));
-    uint16_t flen = zwave_value;
+    static const embed_u8 data[8] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88};
+    static embed_u8 frame[32];
+    embed_u16 zwave_value = Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x13, data, sizeof(data), frame, sizeof(frame));
+    embed_u16 flen = zwave_value;
 
     for (;;)
     {
         DBENCH_BANNER("zwave");
-        volatile uint32_t sink = 0;
-        static uint8_t out[32];
+        volatile embed_u32 sink = 0;
+        static embed_u8 out[32];
         DBENCH_OP("protocore_zwave_build_frame", 200000,
                   sink += Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x13, data, sizeof(data), out, sizeof(out)));
         DBENCH_OP("protocore_zwave_parse_frame", 200000, {
-            uint8_t type;
-            uint8_t cmd;
-            const uint8_t *pdata;
-            uint8_t pdata_len;
+            embed_u8 type;
+            embed_u8 cmd;
+            const embed_u8 *pdata;
+            embed_u8 pdata_len;
             int zwave_n = Zwave.parse_frame(zwave_work, frame, flen, &type, &cmd, &pdata, &pdata_len);
             sink += zwave_n >= 0 ? cmd : 0;
         });

@@ -38,7 +38,7 @@ extern const embed_word PROTOCORE_THEME_BLOB_COUNT;
 /** @brief Dispatch table. A caller reads it by offset. PROTOCORE_NS_LAYOUT below asserts its layout. */
 typedef struct
 {
-    const char *(*css)(const uint8_t *, const char *);
+    const char *(*css)(const embed_u8 *, const char *);
 } BinaryAssetBlobsNs;
 PROTOCORE_NS_LAYOUT(BinaryAssetBlobsNs, css);
 
@@ -46,9 +46,9 @@ PROTOCORE_NS_LAYOUT(BinaryAssetBlobsNs, css);
  * @brief Look up a theme's CSS by name (exact match).
  * @param work Bytes the caller holds. Not read.
  * @param name The theme name, NUL-terminated.
- * @return The NUL-terminated minified CSS, or NULL where the build holds no theme by that name.
+ * @return The NUL-terminated minified CSS, or EMBED_NULL where the build holds no theme by that name.
  */
-const char *protocore_binary_asset_blobs_css(const uint8_t *work, const char *name);
+const char *protocore_binary_asset_blobs_css(const embed_u8 *work, const char *name);
 
 /** @brief Module namespace. */
 PROTOCORE_NS BinaryAssetBlobsNs BinaryAssetBlobs PROTOCORE_UNUSED = {.css = protocore_binary_asset_blobs_css};

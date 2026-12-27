@@ -10,7 +10,7 @@
 //
 // PKCS#1 v1.5 verification is a byte-exact comparison with a canonical block. The invalid rows of Wycheproof are the
 // encodings that a lax parser accepts. Some have BER lengths of the padding, or a short padding. Some have extra or
-// altered ASN.1 in the DigestInfo, or no NULL parameter. A verify that parses the block accepts all of them.
+// altered ASN.1 in the DigestInfo, or no EMBED_NULL parameter. A verify that parses the block accepts all of them.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -47,7 +47,7 @@ typedef struct
 
 EMBED_ENUM_BYTE(RsaPadding, RSA_PKCS1_SHA256, RSA_PKCS1_SHA512, RSA_PSS_SHA256, );
 
-EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t g_work[IDEMIP_RSA_SIGN_BYTES];
+EMBED_ALIGN(IDEMIP_ALIGN) static embed_u8 g_work[IDEMIP_RSA_SIGN_BYTES];
 
 void setUp(void)
 {
@@ -56,26 +56,26 @@ void tearDown(void)
 {
 }
 
-static uint8_t nib(char c)
+static embed_u8 nib(char c)
 {
-    return (uint8_t)(c <= '9' ? c - '0' : ((c | 0x20) - 'a' + 10));
+    return (embed_u8)(c <= '9' ? c - '0' : ((c | 0x20) - 'a' + 10));
 }
 
-static embed_word unhex(const char *h, uint8_t *out)
+static embed_word unhex(const char *h, embed_u8 *out)
 {
     embed_word n = 0;
     for (; h[0] && h[1]; h += 2)
     {
-        out[n++] = (uint8_t)((nib(h[0]) << 4) | nib(h[1]));
+        out[n++] = (embed_u8)((nib(h[0]) << 4) | nib(h[1]));
     }
     return n;
 }
 
 // Wycheproof prints the modulus as a DER INTEGER. Thus a 2048-bit one arrives with the sign byte in
 // front. The primitive takes exactly IDEMIP_RSA_LEN_MIN. Thus the leading zeroes come off.
-static void unhex_modulus(const char *h, uint8_t out[IDEMIP_RSA_LEN_MIN])
+static void unhex_modulus(const char *h, embed_u8 out[IDEMIP_RSA_LEN_MIN])
 {
-    uint8_t raw[IDEMIP_RSA_LEN_MIN + 8];
+    embed_u8 raw[IDEMIP_RSA_LEN_MIN + 8];
     embed_word n = unhex(h, raw);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(IDEMIP_RSA_LEN_MIN, (unsigned)n);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (raw + (n - IDEMIP_RSA_LEN_MIN)),
@@ -83,10 +83,10 @@ static void unhex_modulus(const char *h, uint8_t out[IDEMIP_RSA_LEN_MIN])
 }
 
 // One verification under a key of the tables, which has its exponent in hex.
-static embed_bool verify_with(const KatRsaVerify *v, const uint8_t *modulus, RsaPadding alg, const uint8_t *msg,
-                              embed_word msg_len, const uint8_t *sig, embed_word sig_len)
+static embed_bool verify_with(const KatRsaVerify *v, const embed_u8 *modulus, RsaPadding alg, const embed_u8 *msg,
+                              embed_word msg_len, const embed_u8 *sig, embed_word sig_len)
 {
-    uint8_t e[8];
+    embed_u8 e[8];
     const RsaKey key = {
         .modulus = modulus, .modulus_len = IDEMIP_RSA_LEN_MIN, .exponent = e, .exponent_len = unhex(v->e, e)};
     const RsaMessage message = {
@@ -95,10 +95,10 @@ static embed_bool verify_with(const KatRsaVerify *v, const uint8_t *modulus, Rsa
                                  : rsa.pkcs1_verify(g_work, &key, &message, sig, sig_len);
 }
 
-static embed_bool verify_row(const KatRsaVerify *v, RsaPadding alg, const uint8_t *msg, embed_word msg_len)
+static embed_bool verify_row(const KatRsaVerify *v, RsaPadding alg, const embed_u8 *msg, embed_word msg_len)
 {
-    uint8_t n[IDEMIP_RSA_LEN_MIN];
-    uint8_t sig[IDEMIP_RSA_LEN_MIN + 8];
+    embed_u8 n[IDEMIP_RSA_LEN_MIN];
+    embed_u8 sig[IDEMIP_RSA_LEN_MIN + 8];
     unhex_modulus(v->n, n);
     const embed_word sig_len = unhex(v->sig, sig);
     return verify_with(v, n, alg, msg, msg_len, sig, sig_len);
@@ -108,9 +108,9 @@ static embed_bool verify_row(const KatRsaVerify *v, RsaPadding alg, const uint8_
 // exponent 3, and a verify refuses them.
 static embed_bool has_exponent_of_the_standard(const KatRsaVerify *v)
 {
-    uint8_t e[8];
+    embed_u8 e[8];
     const embed_word len = unhex(v->e, e);
-    uint32_t value = 0u;
+    embed_u32 value = 0u;
     TEST_ASSERT_LESS_OR_EQUAL_UINT(4u, (unsigned)len);
     for (embed_word at = 0u; at < len; at++)
     {
@@ -127,7 +127,7 @@ static void run_verify(const KatRsaVerify *rows, embed_word count, RsaPadding al
     for (embed_word i = 0; i < count; i++)
     {
         const KatRsaVerify *v = &rows[i];
-        uint8_t msg[MAXMSG];
+        embed_u8 msg[MAXMSG];
         embed_word msg_len = unhex(v->msg, msg);
         const embed_bool got = verify_row(v, alg, msg, msg_len);
         if (v->valid && has_exponent_of_the_standard(v))
@@ -179,7 +179,7 @@ void test_the_two_padding_modes_do_not_accept_each_other(void)
         {
             continue;
         }
-        uint8_t msg[MAXMSG];
+        embed_u8 msg[MAXMSG];
         const embed_word msg_len = unhex(v->msg, msg);
         TEST_ASSERT_FALSE_MESSAGE(verify_row(v, RSA_PKCS1_SHA256, msg, msg_len),
                                   "a PSS signature verified as PKCS#1 v1.5");
@@ -191,7 +191,7 @@ void test_the_two_padding_modes_do_not_accept_each_other(void)
         {
             continue;
         }
-        uint8_t msg[MAXMSG];
+        embed_u8 msg[MAXMSG];
         const embed_word msg_len = unhex(v->msg, msg);
         TEST_ASSERT_FALSE_MESSAGE(verify_row(v, RSA_PSS_SHA256, msg, msg_len),
                                   "a PKCS#1 v1.5 signature verified as PSS");
@@ -210,7 +210,7 @@ void test_rsa_verify_rejects_the_wrong_digest(void)
         {
             continue;
         }
-        uint8_t msg[MAXMSG];
+        embed_u8 msg[MAXMSG];
         embed_word msg_len = unhex(v->msg, msg);
         TEST_ASSERT_TRUE(verify_row(v, RSA_PKCS1_SHA256, msg, msg_len));
         TEST_ASSERT_FALSE(verify_row(v, RSA_PKCS1_SHA512, msg, msg_len));
@@ -226,7 +226,7 @@ void test_rsa_verify_rejects_a_tampered_message(void)
     for (embed_word i = 0; i < ROWS(KAT_RSA_SHA256); i++)
     {
         const KatRsaVerify *v = &KAT_RSA_SHA256[i];
-        uint8_t msg[MAXMSG];
+        embed_u8 msg[MAXMSG];
         embed_word msg_len = unhex(v->msg, msg);
         if (!v->valid || msg_len == 0 || !has_exponent_of_the_standard(v))
         {
@@ -251,9 +251,9 @@ void test_rsa_verify_rejects_a_signature_at_or_above_the_modulus(void)
         {
             continue;
         }
-        uint8_t n[IDEMIP_RSA_LEN_MIN];
-        uint8_t sig[IDEMIP_RSA_LEN_MIN];
-        uint8_t msg[MAXMSG];
+        embed_u8 n[IDEMIP_RSA_LEN_MIN];
+        embed_u8 sig[IDEMIP_RSA_LEN_MIN];
+        embed_u8 msg[MAXMSG];
         unhex_modulus(v->n, n);
         unhex(v->sig, sig);
         embed_word msg_len = unhex(v->msg, msg);
@@ -264,7 +264,7 @@ void test_rsa_verify_rejects_a_signature_at_or_above_the_modulus(void)
         for (int k = IDEMIP_RSA_LEN_MIN - 1; k >= 0; k--)
         {
             const unsigned t = (unsigned)sig[k] + n[k] + carry;
-            sig[k] = (uint8_t)t;
+            sig[k] = (embed_u8)t;
             carry = t >> 8;
         }
         if (carry)
@@ -282,11 +282,11 @@ void test_rsa_verify_rejects_a_signature_at_or_above_the_modulus(void)
 void test_rsa_verify_refuses_a_signature_of_another_length(void)
 {
     const KatRsaVerify *v = &KAT_RSA_SHA256[0];
-    uint8_t n[IDEMIP_RSA_LEN_MIN];
-    uint8_t sig[IDEMIP_RSA_LEN_MIN + 1] = {0};
+    embed_u8 n[IDEMIP_RSA_LEN_MIN];
+    embed_u8 sig[IDEMIP_RSA_LEN_MIN + 1] = {0};
     unhex_modulus(v->n, n);
     unhex(v->sig, sig);
-    const uint8_t *const msg = (const uint8_t *)"x";
+    const embed_u8 *const msg = (const embed_u8 *)"x";
     TEST_ASSERT_FALSE(verify_with(v, n, RSA_PKCS1_SHA256, msg, 1u, sig, IDEMIP_RSA_LEN_MIN - 1u));
     TEST_ASSERT_FALSE(verify_with(v, n, RSA_PKCS1_SHA256, msg, 1u, sig, IDEMIP_RSA_LEN_MIN + 1u));
 }
@@ -299,12 +299,12 @@ void test_rsa_sign_matches_openssl(void)
     for (embed_word i = 0; i < ROWS(KAT_RSA_SIGN); i++)
     {
         const KatRsaSign *v = &KAT_RSA_SIGN[i];
-        uint8_t n[IDEMIP_RSA_LEN_MIN];
-        uint8_t e[8];
-        uint8_t d[IDEMIP_RSA_LEN_MIN];
-        uint8_t want[IDEMIP_RSA_LEN_MIN];
-        uint8_t got[IDEMIP_RSA_LEN_MIN];
-        uint8_t msg[MAXMSG];
+        embed_u8 n[IDEMIP_RSA_LEN_MIN];
+        embed_u8 e[8];
+        embed_u8 d[IDEMIP_RSA_LEN_MIN];
+        embed_u8 want[IDEMIP_RSA_LEN_MIN];
+        embed_u8 got[IDEMIP_RSA_LEN_MIN];
+        embed_u8 msg[MAXMSG];
         unhex_modulus(v->n, n);
         unhex(v->sig, want);
         const RsaKey key = {

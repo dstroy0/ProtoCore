@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device physical (Layer 1) link bring-up test: exercises the physical/esp backend on real silicon end to end
@@ -38,7 +38,7 @@ void setup()
     delay(2500); // USB-CDC enumeration window on the S3 native port
     Serial.println("LT boot: physical (L1) link-bringup test");
 
-    uint8_t mac[6] = {0};
+    embed_u8 mac[6] = {0};
     PhysicalV.read.mac = mac;
     Physical.wifi_mac(protocore_physical_span()); // WiFi STA MAC (zeros on an Ethernet-only device)
     if (PhysicalV.ok)
@@ -51,7 +51,7 @@ void setup()
     Serial.println("LT link=ethernet (eth_init)");
     Physical.eth_init(protocore_physical_span());
     Serial.printf("LT eth_init=%d\n", (int)PhysicalV.ok);
-    const uint32_t t0 = millis();
+    const embed_u32 t0 = millis();
     while (!protocore_physical_eth_up() && (millis() - t0) < 20000u)
     {
         delay(250);
@@ -63,7 +63,7 @@ void setup()
     PhysicalV.wifi.password = WIFI_PASS;
     Physical.wifi_init(protocore_physical_span());
     Serial.printf("LT wifi_init=%d\n", (int)PhysicalV.ok);
-    const uint32_t t0 = millis();
+    const embed_u32 t0 = millis();
     while (!protocore_physical_wifi_up() && (millis() - t0) < 25000u)
     {
         delay(250);
@@ -81,7 +81,7 @@ void setup()
     }
 #endif
 
-    uint8_t emac[6] = {0}; // the MAC on the wire (Ethernet PHY MAC on the P4, WiFi STA MAC on the S3)
+    embed_u8 emac[6] = {0}; // the MAC on the wire (Ethernet PHY MAC on the P4, WiFi STA MAC on the S3)
     PhysicalV.read.mac = emac;
     Physical.egress_mac(protocore_physical_span());
     if (PhysicalV.ok)

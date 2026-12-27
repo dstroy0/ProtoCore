@@ -27,7 +27,7 @@ _Static_assert(IDEMIP_RX_DESCRIPTORS <= MMGR_RING_LOCULI,
 _Static_assert(IDEMIP_RX_DESCRIPTORS <= 256u, "the byte stream carries the number of a receive buffer in one octet");
 
 /** @brief The octets of one record on the send ring: its length, then the frame. */
-#define HOST_LINK_SENT_HEADER ((embed_word)sizeof(uint16_t))
+#define HOST_LINK_SENT_HEADER ((embed_word)sizeof(embed_u16))
 
 /**
  * @brief The octets of the send ring: a power of two above PROTOCORE_HOST_LINK_FRAMES records of the longest frame.
@@ -41,17 +41,17 @@ _Static_assert(HOST_LINK_SENT_BYTES > (PROTOCORE_HOST_LINK_FRAMES * (HOST_LINK_S
 // The receive ring: its loculi are the receive buffers, and its byte stream holds the number of each filled buffer.
 // The stream has room for each buffer at once, and a power of two of octets.
 static mmgr_ring s_host_link_rx;
-static uint8_t s_host_link_rx_order[2u * IDEMIP_RX_DESCRIPTORS];
+static embed_u8 s_host_link_rx_order[2u * IDEMIP_RX_DESCRIPTORS];
 
 // The send ring and its octets: the frames that the stack sent, which the suite takes.
 static mmgr_ring s_host_link_sent;
-static uint8_t s_host_link_sent_bytes[HOST_LINK_SENT_BYTES];
+static embed_u8 s_host_link_sent_bytes[HOST_LINK_SENT_BYTES];
 
 /** @brief The state of the wire. */
 typedef struct
 {
-    uint32_t tx_next;     ///< the transmit buffer that the next claim gives
-    uint8_t *tx_claimed;  ///< the buffer of the last claim
+    embed_u32 tx_next;    ///< the transmit buffer that the next claim gives
+    embed_u8 *tx_claimed; ///< the buffer of the last claim
     embed_bool down;      ///< a suite took the link down. The zero state and each reset leave it up.
     embed_bool rings_set; ///< both rings were laid
     embed_word rx_window; ///< the frames that the open pass can still claim
@@ -60,7 +60,7 @@ typedef struct
 // The suite resets it between cases.
 static HostLink s_host_link;
 
-static const uint8_t HOST_LINK_MAC[6] = {0x02u, 0x00u, 0x00u, 0x00u, 0x00u, 0x01u};
+static const embed_u8 HOST_LINK_MAC[6] = {0x02u, 0x00u, 0x00u, 0x00u, 0x00u, 0x01u};
 
 // Lays both rings once, and again at each reset. A fresh ring marks each loculus free and empties both streams.
 static void host_link_rings_set(void)
@@ -76,10 +76,10 @@ static void host_link_rings_set(void)
     s_host_link.rings_set = EMBED_TRUE;
 }
 
-embed_bool protocore_host_link_put(const uint8_t *frame, embed_word len)
+embed_bool protocore_host_link_put(const embed_u8 *frame, embed_word len)
 {
     host_link_rings_set();
-    if (frame == NULL || len == 0u || len > IDEMIP_DMA_FRAME_MAX)
+    if (frame == EMBED_NULL || len == 0u || len > IDEMIP_DMA_FRAME_MAX)
     {
         return EMBED_FALSE;
     }
@@ -96,7 +96,7 @@ embed_bool protocore_host_link_put(const uint8_t *frame, embed_word len)
         return EMBED_FALSE;
     }
     // Explicit cast widens the index, which the test above holds at 0 or above
-    uint8_t *const buffer = protocore_net_rx_frames() + ((embed_word)slot * IDEMIP_DMA_BUF_STRIDE);
+    embed_u8 *const buffer = protocore_net_rx_frames() + ((embed_word)slot * IDEMIP_DMA_BUF_STRIDE);
     // Explicit cast widens the index, which the test above holds at 0 or above
     const embed_bool held = EMBED_CALL(anularis.loculus_hold, AnularisCfg, .ring = &s_host_link_rx,
                                        .index = (embed_word)slot, .src = buffer, .bytes = len);
@@ -106,19 +106,20 @@ embed_bool protocore_host_link_put(const uint8_t *frame, embed_word len)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buffer, .src = frame, .bytes = len);
     // Explicit cast narrows the index, which IDEMIP_RX_DESCRIPTORS holds below 256
-    const uint8_t number = (uint8_t)slot;
+    const embed_u8 number = (embed_u8)slot;
     return EMBED_CALL(anularis.put, AnularisCfg, .ring = &s_host_link_rx, .src = &number, .bytes = 1u);
 }
 
-embed_word protocore_host_link_take(uint8_t *out, embed_word cap)
+embed_word protocore_host_link_take(embed_u8 *out, embed_word cap)
 {
     host_link_rings_set();
-    if (out == NULL || EMBED_CALL(anularis.available, AnularisCfg, .ring = &s_host_link_sent) < HOST_LINK_SENT_HEADER)
+    if (out == EMBED_NULL ||
+        EMBED_CALL(anularis.available, AnularisCfg, .ring = &s_host_link_sent) < HOST_LINK_SENT_HEADER)
     {
         return 0u;
     }
-    uint16_t len = 0u;
-    EMBED_CALL(anularis.peek, AnularisCfg, .ring = &s_host_link_sent, .dst = (uint8_t *)&len,
+    embed_u16 len = 0u;
+    EMBED_CALL(anularis.peek, AnularisCfg, .ring = &s_host_link_sent, .dst = (embed_u8 *)&len,
                .bytes = HOST_LINK_SENT_HEADER, .offset = 0u);
     EMBED_CALL(anularis.consume, AnularisCfg, .ring = &s_host_link_sent, .bytes = HOST_LINK_SENT_HEADER);
     const embed_word taken = len < cap ? len : cap;
@@ -133,7 +134,7 @@ void protocore_host_link_set_up(embed_bool up)
     s_host_link.down = (embed_bool)!up;
 }
 
-const uint8_t *protocore_host_link_mac(void)
+const embed_u8 *protocore_host_link_mac(void)
 {
     return HOST_LINK_MAC;
 }
@@ -159,14 +160,14 @@ static void host_link_rx_open(void)
     s_host_link.rx_window = EMBED_CALL(anularis.available, AnularisCfg, .ring = &s_host_link_rx);
 }
 
-static size_t host_link_rx_claim(const uint8_t **frame)
+static size_t host_link_rx_claim(const embed_u8 **frame)
 {
     if (s_host_link.rx_window == 0u)
     {
         return 0u;
     }
     s_host_link.rx_window--;
-    uint8_t number = 0u;
+    embed_u8 number = 0u;
     const embed_bool filled = EMBED_CALL(anularis.read_byte, AnularisCfg, .ring = &s_host_link_rx, .dst = &number);
     if (!filled)
     {
@@ -178,19 +179,19 @@ static size_t host_link_rx_claim(const uint8_t **frame)
     return held->bytes;
 }
 
-static void host_link_rx_release(const uint8_t *frame)
+static void host_link_rx_release(const embed_u8 *frame)
 {
     const embed_word slot = (embed_word)(frame - protocore_net_rx_frames()) / IDEMIP_DMA_BUF_STRIDE;
     EMBED_CALL(anularis.loculus_drop, AnularisCfg, .ring = &s_host_link_rx, .index = slot);
 }
 
-static uint8_t *host_link_tx_claim(size_t len)
+static embed_u8 *host_link_tx_claim(size_t len)
 {
     if (len > IDEMIP_DMA_BUF_STRIDE)
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    const uint32_t slot = s_host_link.tx_next % IDEMIP_TX_DESCRIPTORS;
+    const embed_u32 slot = s_host_link.tx_next % IDEMIP_TX_DESCRIPTORS;
     s_host_link.tx_next++;
     s_host_link.tx_claimed = protocore_net_tx_frames() + ((embed_word)slot * IDEMIP_DMA_BUF_STRIDE);
     return s_host_link.tx_claimed;
@@ -200,20 +201,20 @@ static embed_bool host_link_tx_commit(size_t len)
 {
     host_link_rings_set();
     // A link that is down carries no frame. The commit refuses it, and the send of the stack fails.
-    if (s_host_link.tx_claimed == NULL || s_host_link.down || len > IDEMIP_DMA_FRAME_MAX ||
+    if (s_host_link.tx_claimed == EMBED_NULL || s_host_link.down || len > IDEMIP_DMA_FRAME_MAX ||
         EMBED_CALL(anularis.vacant, AnularisCfg, .ring = &s_host_link_sent) < (HOST_LINK_SENT_HEADER + len))
     {
         return EMBED_FALSE;
     }
     // Explicit cast narrows the length, which the test above holds at IDEMIP_DMA_FRAME_MAX
-    const uint16_t record = (uint16_t)len;
-    (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &s_host_link_sent, .src = (const uint8_t *)&record,
+    const embed_u16 record = (embed_u16)len;
+    (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &s_host_link_sent, .src = (const embed_u8 *)&record,
                      .bytes = HOST_LINK_SENT_HEADER);
     return EMBED_CALL(anularis.put, AnularisCfg, .ring = &s_host_link_sent, .src = s_host_link.tx_claimed,
                       .bytes = len);
 }
 
-static const uint8_t *host_link_mac(void)
+static const embed_u8 *host_link_mac(void)
 {
     return HOST_LINK_MAC;
 }
@@ -224,7 +225,7 @@ static void host_link_cache(const void *p, size_t len)
     (void)len;
 }
 
-static embed_bool host_link_mdio_read(uint8_t phy_addr, uint8_t reg, uint16_t *out)
+static embed_bool host_link_mdio_read(embed_u8 phy_addr, embed_u8 reg, embed_u16 *out)
 {
     (void)phy_addr;
     (void)reg;
@@ -232,7 +233,7 @@ static embed_bool host_link_mdio_read(uint8_t phy_addr, uint8_t reg, uint16_t *o
     return EMBED_FALSE;
 }
 
-static embed_bool host_link_mdio_write(uint8_t phy_addr, uint8_t reg, uint16_t val)
+static embed_bool host_link_mdio_write(embed_u8 phy_addr, embed_u8 reg, embed_u16 val)
 {
     (void)phy_addr;
     (void)reg;

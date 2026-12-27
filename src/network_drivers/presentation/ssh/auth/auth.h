@@ -35,11 +35,11 @@ typedef struct
     embed_bool is_pubkey;            ///< True if the parser found a publickey method-request.
     embed_bool has_signature;        ///< True if the request carried a signature.
     char pk_algo[SSH_AUTH_ALGO_MAX]; ///< Public-key algorithm name.
-    const uint8_t *pk_blob;          ///< Public-key blob (points into the payload).
-    uint32_t pk_blob_len;            ///< Length of pk_blob.
-    const uint8_t *signature;        ///< Raw signature bytes (points into the payload).
-    uint32_t signature_len;          ///< Length of signature.
-    const uint8_t *signed_prefix;    ///< Bytes of the request that the signature covers.
+    const embed_u8 *pk_blob;         ///< Public-key blob (points into the payload).
+    embed_u32 pk_blob_len;           ///< Length of pk_blob.
+    const embed_u8 *signature;       ///< Raw signature bytes (points into the payload).
+    embed_u32 signature_len;         ///< Length of signature.
+    const embed_u8 *signed_prefix;   ///< Bytes of the request that the signature covers.
     embed_word signed_prefix_len;    ///< Length of signed_prefix (payload up to the signature).
 } SshAuthReq;
 
@@ -59,7 +59,7 @@ typedef embed_bool (*SshPasswordCb)(const char *user, const char *password);
  *
  * Thus the SSH worker never waits on the store. The code wipes @p old_password / @p new_password after this returns.
  */
-typedef void (*SshPasswordChangeCb)(uint8_t connection_index, const char *user, const char *old_password,
+typedef void (*SshPasswordChangeCb)(embed_u8 connection_index, const char *user, const char *old_password,
                                     const char *new_password);
 
 /** @brief The password-change state of a connection: idle, with the application, or finished in either way. */
@@ -86,14 +86,14 @@ typedef enum
  * when it answers true.
  */
 
-SshPwChange protocore_ssh_auth_pw_change_take(uint8_t i);
+SshPwChange protocore_ssh_auth_pw_change_take(embed_u8 i);
 
 /**
  * @brief Application callback that decides if @p user has authorization for a public key. @p blob is the "ssh-rsa"
  *        public-key blob.
  * @return true if the key may authenticate this user.
  */
-typedef embed_bool (*SshPubkeyCb)(const char *user, const uint8_t *blob, embed_word blob_len);
+typedef embed_bool (*SshPubkeyCb)(const char *user, const embed_u8 *blob, embed_word blob_len);
 
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
 
@@ -102,14 +102,14 @@ typedef embed_bool (*SshPubkeyCb)(const char *user, const uint8_t *blob, embed_w
 /** @brief RFC 4252 sec 5: the body of one userauth message. */
 typedef struct
 {
-    const uint8_t *payload; ///< the message body
-    embed_word len;         ///< how many bytes it has
+    const embed_u8 *payload; ///< the message body
+    embed_word len;          ///< how many bytes it has
 } SshAuthMsgArgs;
 
 /** @brief The destination of a reply, as a buffer or as a span. */
 typedef struct
 {
-    uint8_t *out;       ///< the destination of a reply
+    embed_u8 *out;      ///< the destination of a reply
     embed_word out_len; ///< the bytes that the call wrote
     embed_word cap;     ///< how much room it has
     mmgr_span *w;       ///< the span of a publickey request build
@@ -118,13 +118,13 @@ typedef struct
 /** @brief RFC 4252 sec 5 / sec 7: the names one USERAUTH_REQUEST carries, and the key it offers. */
 typedef struct
 {
-    const uint8_t *sid;     ///< the session identifier it signs over, or NULL for the request form
-    embed_word sid_len;     ///< its length; ignored when sid is NULL
-    const char *user;       ///< the user name
-    const char *service;    ///< the service name, normally "ssh-connection"
-    const char *pk_algo;    ///< the public key algorithm name
-    const uint8_t *pk_blob; ///< the public key blob
-    embed_word pk_len;      ///< its length
+    const embed_u8 *sid;     ///< the session identifier it signs over, or EMBED_NULL for the request form
+    embed_word sid_len;      ///< its length; ignored when sid is EMBED_NULL
+    const char *user;        ///< the user name
+    const char *service;     ///< the service name, normally "ssh-connection"
+    const char *pk_algo;     ///< the public key algorithm name
+    const embed_u8 *pk_blob; ///< the public key blob
+    embed_word pk_len;       ///< its length
 } SshUserauthArgs;
 
 /** @brief RFC 4252 sec 7 / sec 8: the checks for an attempt of each method. */
@@ -180,7 +180,7 @@ typedef struct
  * @var SshAuthNs::reset
  *                                         clear the authentication state of the connection
  * @var SshAuthNs::user_of
- *                                         the user name of the connection into userauth.user, or NULL (sec 5)
+ *                                         the user name of the connection into userauth.user, or EMBED_NULL (sec 5)
  * @var SshAuthNs::parse_request
  *                                         parse a USERAUTH_REQUEST into req (sec 5)
  * @var SshAuthNs::build_failure
@@ -196,8 +196,8 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t slot;             ///< the SSH connection that a call acts on
-    uint8_t msg_type;         ///< the message a dispatch routes
+    embed_u8 slot;            ///< the SSH connection that a call acts on
+    embed_u8 msg_type;        ///< the message a dispatch routes
     SshAuthReq *req;          ///< where a parse lands the request (sec 5)
     embed_bool partial;       ///< the failure is a partial success (sec 5.1)
     SshAuthMsgArgs msg;       ///< sec 5 the message body of a dispatch
@@ -216,32 +216,32 @@ extern SshAuthVars SshAuthV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const set_password_cb)(const uint8_t *work);
-    void (*const set_password_change_cb)(const uint8_t *work);
-    void (*const set_pubkey_cb)(const uint8_t *work);
-    void (*const pw_change_report)(const uint8_t *work);
-    void (*const pw_change_clear)(const uint8_t *work);
-    void (*const passwd_change_reply)(const uint8_t *work);
-    void (*const write_publickey_request)(const uint8_t *work);
-    void (*const timed_out)(const uint8_t *work);
-    void (*const reset)(const uint8_t *work);
-    void (*const user_of)(const uint8_t *work);
-    void (*const parse_request)(const uint8_t *work);
-    void (*const build_failure)(const uint8_t *work);
-    void (*const build_success)(const uint8_t *work);
-    void (*const handle_request)(const uint8_t *work);
-    void (*const handle_info_response)(const uint8_t *work);
-    void (*const dispatch)(uint8_t *work);
+    void (*const set_password_cb)(const embed_u8 *work);
+    void (*const set_password_change_cb)(const embed_u8 *work);
+    void (*const set_pubkey_cb)(const embed_u8 *work);
+    void (*const pw_change_report)(const embed_u8 *work);
+    void (*const pw_change_clear)(const embed_u8 *work);
+    void (*const passwd_change_reply)(const embed_u8 *work);
+    void (*const write_publickey_request)(const embed_u8 *work);
+    void (*const timed_out)(const embed_u8 *work);
+    void (*const reset)(const embed_u8 *work);
+    void (*const user_of)(const embed_u8 *work);
+    void (*const parse_request)(const embed_u8 *work);
+    void (*const build_failure)(const embed_u8 *work);
+    void (*const build_success)(const embed_u8 *work);
+    void (*const handle_request)(const embed_u8 *work);
+    void (*const handle_info_response)(const embed_u8 *work);
+    void (*const dispatch)(embed_u8 *work);
 } SshAuthNs;
 
 // What the table binds, defined one time in the .c, with one parameter each. All other data of an entry is an operand
 // in SshAuthV, or a region of the borrow at a fixed offset.
 /** @brief Install the password-verification callback (nullptr → all fail). */
-void protocore_ssh_auth_set_password_cb(const uint8_t *work);
+void protocore_ssh_auth_set_password_cb(const embed_u8 *work);
 /** @brief Install the password-change start callback (nullptr → the server refuses change requests as busy). */
-void protocore_ssh_auth_set_password_change_cb(const uint8_t *work);
+void protocore_ssh_auth_set_password_change_cb(const embed_u8 *work);
 /** @brief Install the publickey-authorization callback (nullptr → all fail). */
-void protocore_ssh_auth_set_pubkey_cb(const uint8_t *work);
+void protocore_ssh_auth_set_pubkey_cb(const embed_u8 *work);
 /**
  * @brief Report the outcome of the change that the start callback began for the connection of the call.
  *
@@ -249,16 +249,16 @@ void protocore_ssh_auth_set_pubkey_cb(const uint8_t *work);
  * the next poll drains that into the deferred reply. A no-op when no change is in flight (a stale report after the
  * connection left).
  */
-void protocore_ssh_auth_pw_change_report(const uint8_t *work);
+void protocore_ssh_auth_pw_change_report(const embed_u8 *work);
 /**
  * @brief Drop a parked password change, with no reply to it.
  *
  * RFC 4252 sec 5.1 sends SSH_MSG_USERAUTH_SUCCESS one time. Thus the code discards a change whose answer arrives after
  * another method succeeded, and does not answer it.
  */
-void protocore_ssh_auth_pw_change_clear(const uint8_t *work);
+void protocore_ssh_auth_pw_change_clear(const embed_u8 *work);
 /** @brief Send the deferred reply of a finished password change (RFC 4252 sec 8) on connection @p i. */
-void protocore_ssh_auth_passwd_change_reply(const uint8_t *work);
+void protocore_ssh_auth_passwd_change_reply(const embed_u8 *work);
 /**
  * @brief Write the "publickey" USERAUTH_REQUEST body that RFC 4252 sec 7 signs and sends.
  *
@@ -279,30 +279,30 @@ void protocore_ssh_auth_passwd_change_reply(const uint8_t *work);
  * with the signature appended. Writing it in one place is what keeps the two identical - a
  * verifier hashes what arrived. Thus any divergence here is a signature that never validates.
  */
-void protocore_ssh_auth_write_publickey_request(const uint8_t *work);
-void protocore_ssh_auth_timed_out(const uint8_t *work);
+void protocore_ssh_auth_write_publickey_request(const embed_u8 *work);
+void protocore_ssh_auth_timed_out(const embed_u8 *work);
 /**
  * @brief Drop the half-finished authentication state of connection @p i, and wipe its username.
  *
  * The USERAUTH_REQUEST arms a keyboard-interactive exchange, and the matching INFO_RESPONSE uses it. A connection that
  * leaves between the two ends here.
  */
-void protocore_ssh_auth_reset(const uint8_t *work);
+void protocore_ssh_auth_reset(const embed_u8 *work);
 /**
  * @brief Give the user name of the connection with the number in @c slot (RFC 4252 sec 5).
- * @post SshAuthV.userauth.user: the name of the last request. After the login, it is the user that authenticated. NULL
- *       where the connection named no user.
+ * @post SshAuthV.userauth.user: the name of the last request. After the login, it is the user that authenticated.
+ * EMBED_NULL where the connection named no user.
  */
-void protocore_ssh_auth_user_of(const uint8_t *work);
+void protocore_ssh_auth_user_of(const embed_u8 *work);
 /**
  * @brief Parse an SSH_MSG_USERAUTH_REQUEST into @p req.
  * @post SshAuthV.i32: 0 on success, -1 if malformed.
  */
-void protocore_ssh_auth_parse_request(const uint8_t *work);
+void protocore_ssh_auth_parse_request(const embed_u8 *work);
 /** @brief Build SSH_MSG_USERAUTH_FAILURE, which advertises "password". */
-void protocore_ssh_auth_build_failure(const uint8_t *work);
+void protocore_ssh_auth_build_failure(const embed_u8 *work);
 /** @brief Build SSH_MSG_USERAUTH_SUCCESS. */
-void protocore_ssh_auth_build_success(const uint8_t *work);
+void protocore_ssh_auth_build_success(const embed_u8 *work);
 /**
  * @brief Handle a USERAUTH_REQUEST end-to-end for connection @p i.
  *
@@ -312,7 +312,7 @@ void protocore_ssh_auth_build_success(const uint8_t *work);
  * @post SshAuthV.i32: 0 if the call made a response (check the message type), -1 on parse
  *         error.
  */
-void protocore_ssh_auth_handle_request(const uint8_t *work);
+void protocore_ssh_auth_handle_request(const embed_u8 *work);
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
 /**
  * @brief Handle an SSH_MSG_USERAUTH_INFO_RESPONSE (RFC 4256 §3.4) for connection @p i.
@@ -324,10 +324,10 @@ void protocore_ssh_auth_handle_request(const uint8_t *work);
  *
  * @post SshAuthV.i32: 0 if the call made a response (check the message type), -1 on parse error / no exchange pending.
  */
-void protocore_ssh_auth_handle_info_response(const uint8_t *work);
+void protocore_ssh_auth_handle_info_response(const embed_u8 *work);
 #endif
 /** @brief Dispatch messages 50 to 79; 80 and above need authentication (RFC 4252 sec 6). */
-void protocore_ssh_auth_dispatch(uint8_t *work);
+void protocore_ssh_auth_dispatch(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SshAuth.set_password_cb(work)` resolves to a named
@@ -351,7 +351,7 @@ static const SshAuthNs SshAuth __attribute__((unused)) = {
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
     .handle_info_response = protocore_ssh_auth_handle_info_response,
 #else
-    .handle_info_response = NULL,
+    .handle_info_response = EMBED_NULL,
 #endif
     .dispatch = protocore_ssh_auth_dispatch,
 };
@@ -365,7 +365,7 @@ static const SshAuthNs SshAuth __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_ssh_auth_span(void);
+embed_u8 *protocore_ssh_auth_span(void);
 
 EMBED_END_DECLS
 

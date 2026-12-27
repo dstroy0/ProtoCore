@@ -32,7 +32,7 @@ void dbench_run(void)
     // protocore_config_begin() is deliberately never called - see file header. Every op below therefore
     // takes Preferences' "not started" guard path; NVS flash is never touched.
     static char out_str[4];
-    static uint8_t out_blob[5];
+    static embed_u8 out_blob[5];
 
     for (;;)
     {
@@ -40,7 +40,7 @@ void dbench_run(void)
 
         volatile embed_word sink_sz = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
-        volatile uint32_t sink32 = 0;
+        volatile embed_u32 sink32 = 0;
 
         ConfigStoreV.get_str_args.key = "k";
         ConfigStoreV.get_str_args.out = out_str;

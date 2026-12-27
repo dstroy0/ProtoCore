@@ -7,7 +7,7 @@
  *
  * Straight-line field packing at fixed offsets: every packet is a constant size. Thus each builder
  * checks @p cap once up front and each parser requires the exact length. All integers big-endian
- * through mmgr/endian.h. Floats are IEEE-754 binary32 moved through a uint32_t with
+ * through mmgr/endian.h. Floats are IEEE-754 binary32 moved through a embed_u32 with
  * memcpy (no type punning, no strict-aliasing UB) - the same approach as the OPC UA Variant codec.
  */
 
@@ -23,29 +23,29 @@
 EMBED_BEGIN_DECLS
 
 // --- float <-> big-endian binary32 -----------------------------------------------------------
-static embed_word wr_f32be(uint8_t *p, float v)
+static embed_word wr_f32be(embed_u8 *p, float v)
 {
-    uint32_t u;
+    embed_u32 u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &u, .src = &v, .bytes = 4);
     return EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = p, .val = u, .width = MMGR_ENDIAN_32);
 }
-static float rd_f32be(const uint8_t *p)
+static float rd_f32be(const embed_u8 *p)
 {
-    uint32_t u = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = p, .width = MMGR_ENDIAN_32);
+    embed_u32 u = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = p, .width = MMGR_ENDIAN_32);
     float v;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &v, .src = &u, .bytes = 4);
     return v;
 }
 
 // Pack/unpack a run of @p n consecutive binary32 at @p p.
-static void wr_f32_block(uint8_t *p, const float *src, embed_word n)
+static void wr_f32_block(embed_u8 *p, const float *src, embed_word n)
 {
     for (embed_word k = 0; k < n; k++)
     {
         wr_f32be(p + 4 * k, src[k]);
     }
 }
-static void rd_f32_block(const uint8_t *p, float *dst, embed_word n)
+static void rd_f32_block(const embed_u8 *p, float *dst, embed_word n)
 {
     for (embed_word k = 0; k < n; k++)
     {
@@ -54,24 +54,24 @@ static void rd_f32_block(const uint8_t *p, float *dst, embed_word n)
 }
 
 // Every packet opens with { type, version } - written once here so no builder repeats it.
-static void wr_header(uint8_t *buf, J519Type type, uint32_t version_no)
+static void wr_header(embed_u8 *buf, J519Type type, embed_u32 version_no)
 {
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = buf + 0, .val = (uint32_t)type, .width = MMGR_ENDIAN_32);
+    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = buf + 0, .val = (embed_u32)type, .width = MMGR_ENDIAN_32);
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = buf + 4, .val = version_no, .width = MMGR_ENDIAN_32);
 }
 
 // A parser accepts only its own exact length and type code (the type space is shared per direction,
 // so length is what actually separates Start from Status and Request from Ack).
-static embed_bool hdr_ok(const uint8_t *buf, embed_word len, embed_word want_len, J519Type want_type)
+static embed_bool hdr_ok(const embed_u8 *buf, embed_word len, embed_word want_len, J519Type want_type)
 {
     return buf && len == want_len &&
-           (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 0, .width = MMGR_ENDIAN_32) ==
-               (uint32_t)want_type;
+           (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 0, .width = MMGR_ENDIAN_32) ==
+               (embed_u32)want_type;
 }
 
 // --- header ---------------------------------------------------------------------------------------
 
-embed_bool protocore_j519_peek(const uint8_t *buf, embed_word len, uint32_t *type, uint32_t *version_no)
+embed_bool protocore_j519_peek(const embed_u8 *buf, embed_word len, embed_u32 *type, embed_u32 *version_no)
 {
     if (!buf || len < 8)
     {
@@ -79,18 +79,18 @@ embed_bool protocore_j519_peek(const uint8_t *buf, embed_word len, uint32_t *typ
     }
     if (type)
     {
-        *type = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 0, .width = MMGR_ENDIAN_32);
+        *type = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 0, .width = MMGR_ENDIAN_32);
     }
     if (version_no)
     {
-        *version_no = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 4, .width = MMGR_ENDIAN_32);
+        *version_no = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 4, .width = MMGR_ENDIAN_32);
     }
     return EMBED_TRUE;
 }
 
 // --- PC -> robot: build ---------------------------------------------------------------------------
 
-embed_word protocore_j519_build_start(uint8_t *buf, embed_word cap, uint32_t version_no)
+embed_word protocore_j519_build_start(embed_u8 *buf, embed_word cap, embed_u32 version_no)
 {
     if (!buf || cap < PROTOCORE_J519_LEN_START)
     {
@@ -100,7 +100,7 @@ embed_word protocore_j519_build_start(uint8_t *buf, embed_word cap, uint32_t ver
     return PROTOCORE_J519_LEN_START;
 }
 
-embed_word protocore_j519_build_stop(uint8_t *buf, embed_word cap, uint32_t version_no)
+embed_word protocore_j519_build_stop(embed_u8 *buf, embed_word cap, embed_u32 version_no)
 {
     if (!buf || cap < PROTOCORE_J519_LEN_STOP)
     {
@@ -110,7 +110,7 @@ embed_word protocore_j519_build_stop(uint8_t *buf, embed_word cap, uint32_t vers
     return PROTOCORE_J519_LEN_STOP;
 }
 
-embed_word protocore_j519_build_motion(uint8_t *buf, embed_word cap, const J519MotionCommand *cmd)
+embed_word protocore_j519_build_motion(embed_u8 *buf, embed_word cap, const J519MotionCommand *cmd)
 {
     if (!buf || !cmd || cap < PROTOCORE_J519_LEN_MOTION)
     {
@@ -132,7 +132,7 @@ embed_word protocore_j519_build_motion(uint8_t *buf, embed_word cap, const J519M
     return PROTOCORE_J519_LEN_MOTION;
 }
 
-embed_word protocore_j519_build_request(uint8_t *buf, embed_word cap, const J519Request *req)
+embed_word protocore_j519_build_request(embed_u8 *buf, embed_word cap, const J519Request *req)
 {
     if (!buf || !req || cap < PROTOCORE_J519_LEN_REQUEST)
     {
@@ -146,46 +146,48 @@ embed_word protocore_j519_build_request(uint8_t *buf, embed_word cap, const J519
 
 // --- PC -> robot: parse ---------------------------------------------------------------------------
 
-embed_bool protocore_j519_parse_motion(const uint8_t *buf, embed_word len, J519MotionCommand *out)
+embed_bool protocore_j519_parse_motion(const embed_u8 *buf, embed_word len, J519MotionCommand *out)
 {
     if (!out || !hdr_ok(buf, len, PROTOCORE_J519_LEN_MOTION, J519_MOTION))
     {
         return EMBED_FALSE;
     }
-    out->version_no = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 4, .width = MMGR_ENDIAN_32);
-    out->sequence_no = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 8, .width = MMGR_ENDIAN_32);
+    out->version_no = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 4, .width = MMGR_ENDIAN_32);
+    out->sequence_no = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 8, .width = MMGR_ENDIAN_32);
     out->last_data = buf[12];
     out->read_io_type = buf[13];
-    out->read_io_index = (uint16_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 14, .width = MMGR_ENDIAN_16);
-    out->read_io_mask = (uint16_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 16, .width = MMGR_ENDIAN_16);
+    out->read_io_index =
+        (embed_u16)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 14, .width = MMGR_ENDIAN_16);
+    out->read_io_mask = (embed_u16)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 16, .width = MMGR_ENDIAN_16);
     out->data_style = buf[18];
     out->write_io_type = buf[19];
     out->write_io_index =
-        (uint16_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 20, .width = MMGR_ENDIAN_16);
-    out->write_io_mask = (uint16_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 22, .width = MMGR_ENDIAN_16);
+        (embed_u16)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 20, .width = MMGR_ENDIAN_16);
+    out->write_io_mask =
+        (embed_u16)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 22, .width = MMGR_ENDIAN_16);
     out->write_io_value =
-        (uint16_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 24, .width = MMGR_ENDIAN_16);
+        (embed_u16)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 24, .width = MMGR_ENDIAN_16);
     // octets 26..27 are unused padding - not surfaced
     rd_f32_block(buf + 28, out->joint_data, PROTOCORE_J519_AXES);
     return EMBED_TRUE;
 }
 
-embed_bool protocore_j519_parse_request(const uint8_t *buf, embed_word len, J519Request *out)
+embed_bool protocore_j519_parse_request(const embed_u8 *buf, embed_word len, J519Request *out)
 {
     if (!out || !hdr_ok(buf, len, PROTOCORE_J519_LEN_REQUEST, J519_REQUEST_OR_ACK))
     {
         return EMBED_FALSE;
     }
-    out->version_no = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 4, .width = MMGR_ENDIAN_32);
-    out->axis_no = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 8, .width = MMGR_ENDIAN_32);
+    out->version_no = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 4, .width = MMGR_ENDIAN_32);
+    out->axis_no = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 8, .width = MMGR_ENDIAN_32);
     out->threshold_type =
-        (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 12, .width = MMGR_ENDIAN_32);
+        (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 12, .width = MMGR_ENDIAN_32);
     return EMBED_TRUE;
 }
 
 // --- robot -> PC: build ---------------------------------------------------------------------------
 
-embed_word protocore_j519_build_status(uint8_t *buf, embed_word cap, const J519RobotStatus *st)
+embed_word protocore_j519_build_status(embed_u8 *buf, embed_word cap, const J519RobotStatus *st)
 {
     if (!buf || !st || cap < PROTOCORE_J519_LEN_STATUS)
     {
@@ -205,7 +207,7 @@ embed_word protocore_j519_build_status(uint8_t *buf, embed_word cap, const J519R
     return PROTOCORE_J519_LEN_STATUS;
 }
 
-embed_word protocore_j519_build_ack(uint8_t *buf, embed_word cap, const J519Ack *ack)
+embed_word protocore_j519_build_ack(embed_u8 *buf, embed_word cap, const J519Ack *ack)
 {
     if (!buf || !ack || cap < PROTOCORE_J519_LEN_ACK)
     {
@@ -223,39 +225,41 @@ embed_word protocore_j519_build_ack(uint8_t *buf, embed_word cap, const J519Ack 
 
 // --- robot -> PC: parse ---------------------------------------------------------------------------
 
-embed_bool protocore_j519_parse_status(const uint8_t *buf, embed_word len, J519RobotStatus *out)
+embed_bool protocore_j519_parse_status(const embed_u8 *buf, embed_word len, J519RobotStatus *out)
 {
     if (!out || !hdr_ok(buf, len, PROTOCORE_J519_LEN_STATUS, J519_START_OR_STATUS))
     {
         return EMBED_FALSE;
     }
-    out->version_no = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 4, .width = MMGR_ENDIAN_32);
-    out->sequence_no = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 8, .width = MMGR_ENDIAN_32);
+    out->version_no = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 4, .width = MMGR_ENDIAN_32);
+    out->sequence_no = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 8, .width = MMGR_ENDIAN_32);
     out->status = buf[12];
     out->read_io_type = buf[13];
-    out->read_io_index = (uint16_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 14, .width = MMGR_ENDIAN_16);
-    out->read_io_mask = (uint16_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 16, .width = MMGR_ENDIAN_16);
-    out->read_io_value = (uint16_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 18, .width = MMGR_ENDIAN_16);
-    out->time_stamp = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 20, .width = MMGR_ENDIAN_32);
+    out->read_io_index =
+        (embed_u16)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 14, .width = MMGR_ENDIAN_16);
+    out->read_io_mask = (embed_u16)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 16, .width = MMGR_ENDIAN_16);
+    out->read_io_value =
+        (embed_u16)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 18, .width = MMGR_ENDIAN_16);
+    out->time_stamp = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 20, .width = MMGR_ENDIAN_32);
     rd_f32_block(buf + 24, out->cartesian_pose, PROTOCORE_J519_AXES);
     rd_f32_block(buf + 60, out->joint_pose, PROTOCORE_J519_AXES);
     rd_f32_block(buf + 96, out->motor_current, PROTOCORE_J519_AXES);
     return EMBED_TRUE;
 }
 
-embed_bool protocore_j519_parse_ack(const uint8_t *buf, embed_word len, J519Ack *out)
+embed_bool protocore_j519_parse_ack(const embed_u8 *buf, embed_word len, J519Ack *out)
 {
     if (!out || !hdr_ok(buf, len, PROTOCORE_J519_LEN_ACK, J519_REQUEST_OR_ACK))
     {
         return EMBED_FALSE;
     }
-    out->version_no = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 4, .width = MMGR_ENDIAN_32);
-    out->axis_no = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 8, .width = MMGR_ENDIAN_32);
+    out->version_no = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 4, .width = MMGR_ENDIAN_32);
+    out->axis_no = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 8, .width = MMGR_ENDIAN_32);
     out->threshold_type =
-        (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 12, .width = MMGR_ENDIAN_32);
+        (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 12, .width = MMGR_ENDIAN_32);
     out->max_cart_speed =
-        (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 16, .width = MMGR_ENDIAN_32);
-    out->unknown0 = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 20, .width = MMGR_ENDIAN_32);
+        (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 16, .width = MMGR_ENDIAN_32);
+    out->unknown0 = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 20, .width = MMGR_ENDIAN_32);
     rd_f32_block(buf + 24, out->threshold_no_load, PROTOCORE_J519_THRESHOLDS);
     rd_f32_block(buf + 104, out->threshold_max_load, PROTOCORE_J519_THRESHOLDS);
     return EMBED_TRUE;

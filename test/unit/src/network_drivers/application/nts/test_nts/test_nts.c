@@ -23,7 +23,7 @@
 
 #include <unity.h>
 
-static uint8_t nts_work[16]; // the borrow an entry takes; Nts never reads it
+static embed_u8 nts_work[16]; // the borrow an entry takes; Nts never reads it
 
 void setUp(void)
 {
@@ -32,17 +32,17 @@ void tearDown(void)
 {
 }
 
-static uint16_t be16(const uint8_t *p)
+static embed_u16 be16(const embed_u8 *p)
 {
-    return (uint16_t)((p[0] << 8) | p[1]);
+    return (embed_u16)((p[0] << 8) | p[1]);
 }
 
 // RFC 8915 sec 4: "the critical bit is 'b[0] >> 7' while the record type is '((b[0] & 0x7f) << 8) + b[1]'".
-static uint16_t rec_type(const uint8_t *b)
+static embed_u16 rec_type(const embed_u8 *b)
 {
-    return (uint16_t)(((b[0] & 0x7f) << 8) + b[1]);
+    return (embed_u16)(((b[0] & 0x7f) << 8) + b[1]);
 }
-static int rec_critical(const uint8_t *b)
+static int rec_critical(const embed_u8 *b)
 {
     return b[0] >> 7;
 }
@@ -55,9 +55,9 @@ static int rec_critical(const uint8_t *b)
 //                             Length field = 8, and the two pad octets are zero.
 void test_ke_length_counts_body_only_ef_counts_whole_field(void)
 {
-    static const uint8_t VALUE[2] = {0xA5, 0x5A};
-    uint8_t rec[16];
-    uint8_t ef[16];
+    static const embed_u8 VALUE[2] = {0xA5, 0x5A};
+    embed_u8 rec[16];
+    embed_u8 ef[16];
 
     NtsV.ke_record_args.critical = EMBED_TRUE;
     NtsV.ke_record_args.type = NTS_KE_NEXT_PROTOCOL;
@@ -88,8 +88,8 @@ void test_ke_length_counts_body_only_ef_counts_whole_field(void)
 // second is 0x01. Its body is a sequence of 16-bit Protocol IDs; one ID is two octets. Thus Body Length = 0x0002.
 void test_ke_record_field_layout(void)
 {
-    static const uint8_t NTPV4[2] = {0x00, 0x00};
-    uint8_t out[8];
+    static const embed_u8 NTPV4[2] = {0x00, 0x00};
+    embed_u8 out[8];
     NtsV.ke_record_args.critical = EMBED_TRUE;
     NtsV.ke_record_args.type = NTS_KE_NEXT_PROTOCOL;
     NtsV.ke_record_args.body = NTPV4;
@@ -98,7 +98,7 @@ void test_ke_record_field_layout(void)
     NtsV.ke_record_args.cap = sizeof(out);
     Nts.ke_record(nts_work);
     embed_word n = NtsV.n;
-    static const uint8_t WANT[6] = {0x80, 0x01, 0x00, 0x02, 0x00, 0x00};
+    static const embed_u8 WANT[6] = {0x80, 0x01, 0x00, 0x02, 0x00, 0x00};
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, n);
     TEST_ASSERT_EQUAL_INT(1, rec_critical(out));
@@ -110,10 +110,10 @@ void test_ke_record_field_layout(void)
 // 4-octet header alone with Body Length 0.
 void test_ke_record_critical_bit_is_separable_from_the_type(void)
 {
-    uint8_t out[8];
+    embed_u8 out[8];
     NtsV.ke_record_args.critical = EMBED_FALSE;
     NtsV.ke_record_args.type = NTS_KE_AEAD_ALGORITHM;
-    NtsV.ke_record_args.body = NULL;
+    NtsV.ke_record_args.body = EMBED_NULL;
     NtsV.ke_record_args.body_len = 0;
     NtsV.ke_record_args.out = out;
     NtsV.ke_record_args.cap = sizeof(out);
@@ -130,10 +130,10 @@ void test_ke_record_critical_bit_is_separable_from_the_type(void)
 // subfield may change the other.
 void test_ke_record_type_is_fifteen_bits(void)
 {
-    uint8_t out[8];
+    embed_u8 out[8];
     NtsV.ke_record_args.critical = EMBED_FALSE;
     NtsV.ke_record_args.type = 0x7FFF;
-    NtsV.ke_record_args.body = NULL;
+    NtsV.ke_record_args.body = EMBED_NULL;
     NtsV.ke_record_args.body_len = 0;
     NtsV.ke_record_args.out = out;
     NtsV.ke_record_args.cap = sizeof(out);
@@ -144,7 +144,7 @@ void test_ke_record_type_is_fifteen_bits(void)
 
     NtsV.ke_record_args.critical = EMBED_TRUE;
     NtsV.ke_record_args.type = 0x7FFF;
-    NtsV.ke_record_args.body = NULL;
+    NtsV.ke_record_args.body = EMBED_NULL;
     NtsV.ke_record_args.body_len = 0;
     NtsV.ke_record_args.out = out;
     NtsV.ke_record_args.cap = sizeof(out);
@@ -169,13 +169,13 @@ void test_ke_record_type_is_fifteen_bits(void)
 //   6 + 6 + 4 = 16 octets.
 void test_ke_request_is_the_three_records_the_rfc_requires(void)
 {
-    uint8_t out[32];
+    embed_u8 out[32];
     NtsV.ke_request_args.out = out;
     NtsV.ke_request_args.cap = sizeof(out);
     Nts.ke_request(nts_work);
     embed_word n = NtsV.n;
-    static const uint8_t WANT[16] = {0x80, 0x01, 0x00, 0x02, 0x00, 0x00, 0x80, 0x04,
-                                     0x00, 0x02, 0x00, 0x0F, 0x80, 0x00, 0x00, 0x00};
+    static const embed_u8 WANT[16] = {0x80, 0x01, 0x00, 0x02, 0x00, 0x00, 0x80, 0x04,
+                                      0x00, 0x02, 0x00, 0x0F, 0x80, 0x00, 0x00, 0x00};
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, n);
 }
@@ -183,12 +183,12 @@ void test_ke_request_is_the_three_records_the_rfc_requires(void)
 typedef struct
 {
     int count;
-    uint16_t type[8];
+    embed_u16 type[8];
     embed_bool critical[8];
     embed_word body_len[8];
 } Records;
 
-static void collect(embed_bool critical, uint16_t type, const uint8_t *body, embed_word body_len, void *arg)
+static void collect(embed_bool critical, embed_u16 type, const embed_u8 *body, embed_word body_len, void *arg)
 {
     (void)body;
     Records *r = (Records *)arg;
@@ -205,13 +205,13 @@ static void collect(embed_bool critical, uint16_t type, const uint8_t *body, emb
 // length of each record.
 void test_ke_parse_recovers_the_request_it_was_built_from(void)
 {
-    uint8_t req[32];
+    embed_u8 req[32];
     NtsV.ke_request_args.out = req;
     NtsV.ke_request_args.cap = sizeof(req);
     Nts.ke_request(nts_work);
     embed_word n = NtsV.n;
     Records r;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (uint8_t)(0), .bytes = (sizeof(r)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (embed_u8)(0), .bytes = (sizeof(r)));
     NtsV.ke_parse_args.buf = req;
     NtsV.ke_parse_args.len = n;
     NtsV.ke_parse_args.cb = collect;
@@ -235,34 +235,34 @@ void test_ke_parse_recovers_the_request_it_was_built_from(void)
 // the shortest legal message: 4 octets.
 void test_ke_parse_requires_end_of_message(void)
 {
-    static const uint8_t NO_END[6] = {0x80, 0x01, 0x00, 0x02, 0x00, 0x00};
+    static const embed_u8 NO_END[6] = {0x80, 0x01, 0x00, 0x02, 0x00, 0x00};
     NtsV.ke_parse_args.buf = NO_END;
     NtsV.ke_parse_args.len = sizeof(NO_END);
-    NtsV.ke_parse_args.cb = NULL;
-    NtsV.ke_parse_args.arg = NULL;
+    NtsV.ke_parse_args.cb = EMBED_NULL;
+    NtsV.ke_parse_args.arg = EMBED_NULL;
     Nts.ke_parse(nts_work);
     TEST_ASSERT_FALSE(NtsV.ok);
 
-    static const uint8_t TRUNCATED[5] = {0x80, 0x01, 0x00, 0x02, 0x00};
+    static const embed_u8 TRUNCATED[5] = {0x80, 0x01, 0x00, 0x02, 0x00};
     NtsV.ke_parse_args.buf = TRUNCATED;
     NtsV.ke_parse_args.len = sizeof(TRUNCATED);
-    NtsV.ke_parse_args.cb = NULL;
-    NtsV.ke_parse_args.arg = NULL;
+    NtsV.ke_parse_args.cb = EMBED_NULL;
+    NtsV.ke_parse_args.arg = EMBED_NULL;
     Nts.ke_parse(nts_work);
     TEST_ASSERT_FALSE(NtsV.ok);
 
-    static const uint8_t END_ONLY[4] = {0x80, 0x00, 0x00, 0x00};
+    static const embed_u8 END_ONLY[4] = {0x80, 0x00, 0x00, 0x00};
     NtsV.ke_parse_args.buf = END_ONLY;
     NtsV.ke_parse_args.len = sizeof(END_ONLY);
-    NtsV.ke_parse_args.cb = NULL;
-    NtsV.ke_parse_args.arg = NULL;
+    NtsV.ke_parse_args.cb = EMBED_NULL;
+    NtsV.ke_parse_args.arg = EMBED_NULL;
     Nts.ke_parse(nts_work);
     TEST_ASSERT_TRUE(NtsV.ok);
 
     NtsV.ke_parse_args.buf = END_ONLY;
     NtsV.ke_parse_args.len = 0;
-    NtsV.ke_parse_args.cb = NULL;
-    NtsV.ke_parse_args.arg = NULL;
+    NtsV.ke_parse_args.cb = EMBED_NULL;
+    NtsV.ke_parse_args.arg = EMBED_NULL;
     Nts.ke_parse(nts_work);
     TEST_ASSERT_FALSE(NtsV.ok);
 }
@@ -274,27 +274,27 @@ void test_ke_parse_requires_end_of_message(void)
 // Message tests the "exactly once" half of the same rule.
 void test_ke_parse_refuses_a_record_after_end_of_message(void)
 {
-    static const uint8_t TRAILING[10] = {0x80, 0x00, 0x00, 0x00, 0x80, 0x05, 0x00, 0x02, 0xDE, 0xAD};
+    static const embed_u8 TRAILING[10] = {0x80, 0x00, 0x00, 0x00, 0x80, 0x05, 0x00, 0x02, 0xDE, 0xAD};
     NtsV.ke_parse_args.buf = TRAILING;
     NtsV.ke_parse_args.len = sizeof(TRAILING);
-    NtsV.ke_parse_args.cb = NULL;
-    NtsV.ke_parse_args.arg = NULL;
+    NtsV.ke_parse_args.cb = EMBED_NULL;
+    NtsV.ke_parse_args.arg = EMBED_NULL;
     Nts.ke_parse(nts_work);
     TEST_ASSERT_FALSE(NtsV.ok);
 
-    static const uint8_t TWO_ENDS[8] = {0x80, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00};
+    static const embed_u8 TWO_ENDS[8] = {0x80, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00};
     NtsV.ke_parse_args.buf = TWO_ENDS;
     NtsV.ke_parse_args.len = sizeof(TWO_ENDS);
-    NtsV.ke_parse_args.cb = NULL;
-    NtsV.ke_parse_args.arg = NULL;
+    NtsV.ke_parse_args.cb = EMBED_NULL;
+    NtsV.ke_parse_args.arg = EMBED_NULL;
     Nts.ke_parse(nts_work);
     TEST_ASSERT_FALSE(NtsV.ok);
 
-    static const uint8_t STUB[6] = {0x80, 0x00, 0x00, 0x00, 0x80, 0x05};
+    static const embed_u8 STUB[6] = {0x80, 0x00, 0x00, 0x00, 0x80, 0x05};
     NtsV.ke_parse_args.buf = STUB;
     NtsV.ke_parse_args.len = sizeof(STUB);
-    NtsV.ke_parse_args.cb = NULL;
-    NtsV.ke_parse_args.arg = NULL;
+    NtsV.ke_parse_args.cb = EMBED_NULL;
+    NtsV.ke_parse_args.arg = EMBED_NULL;
     Nts.ke_parse(nts_work);
     TEST_ASSERT_FALSE(NtsV.ok);
 }
@@ -309,10 +309,10 @@ void test_ke_parse_refuses_a_record_after_end_of_message(void)
 //   Cookie, empty value:   4 + 0 = 4, the bare header, Length = 4.
 void test_rfc7822_length_includes_header_and_padding(void)
 {
-    uint8_t out[64];
+    embed_u8 out[64];
 
-    uint8_t uid[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (uid), .val = (uint8_t)(0xAB), .bytes = (sizeof(uid)));
+    embed_u8 uid[32];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (uid), .val = (embed_u8)(0xAB), .bytes = (sizeof(uid)));
     NtsV.ef_unique_id_args.nonce = uid;
     NtsV.ef_unique_id_args.nonce_len = sizeof(uid);
     NtsV.ef_unique_id_args.out = out;
@@ -321,7 +321,7 @@ void test_rfc7822_length_includes_header_and_padding(void)
     TEST_ASSERT_EQUAL_size_t(36, NtsV.n);
     TEST_ASSERT_EQUAL_UINT16(36, be16(out + 2));
 
-    static const uint8_t FIVE[5] = {1, 2, 3, 4, 5};
+    static const embed_u8 FIVE[5] = {1, 2, 3, 4, 5};
     NtsV.ef_args.field_type = NTS_EF_COOKIE;
     NtsV.ef_args.value = FIVE;
     NtsV.ef_args.value_len = sizeof(FIVE);
@@ -336,7 +336,7 @@ void test_rfc7822_length_includes_header_and_padding(void)
     TEST_ASSERT_EQUAL_HEX8(0x00, out[11]);
 
     NtsV.ef_args.field_type = NTS_EF_COOKIE;
-    NtsV.ef_args.value = NULL;
+    NtsV.ef_args.value = EMBED_NULL;
     NtsV.ef_args.value_len = 0;
     NtsV.ef_args.out = out;
     NtsV.ef_args.cap = sizeof(out);
@@ -349,12 +349,12 @@ void test_rfc7822_length_includes_header_and_padding(void)
 // count.
 void test_every_extension_field_is_word_aligned(void)
 {
-    static const uint8_t V[64] = {0};
-    uint8_t out[128];
+    static const embed_u8 V[64] = {0};
+    embed_u8 out[128];
     for (embed_word len = 0; len <= 64; len++)
     {
         NtsV.ef_args.field_type = NTS_EF_COOKIE;
-        NtsV.ef_args.value = len ? V : NULL;
+        NtsV.ef_args.value = len ? V : EMBED_NULL;
         NtsV.ef_args.value_len = len;
         NtsV.ef_args.out = out;
         NtsV.ef_args.cap = sizeof(out);
@@ -363,7 +363,7 @@ void test_every_extension_field_is_word_aligned(void)
         TEST_ASSERT_EQUAL_size_t(0, n & 3u);
         TEST_ASSERT_TRUE(n >= 4 + len);
         TEST_ASSERT_TRUE(n < 4 + len + 4);
-        TEST_ASSERT_EQUAL_UINT16((uint16_t)n, be16(out + 2));
+        TEST_ASSERT_EQUAL_UINT16((embed_u16)n, be16(out + 2));
     }
 }
 
@@ -377,8 +377,8 @@ void test_every_extension_field_is_word_aligned(void)
 // The Field Type is the first 16-bit field of the extension field (RFC 7822 Figure 14).
 void test_extension_field_types_match_the_registry(void)
 {
-    uint8_t out[64];
-    static const uint8_t V[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    embed_u8 out[64];
+    static const embed_u8 V[8] = {1, 2, 3, 4, 5, 6, 7, 8};
 
     TEST_ASSERT_EQUAL_UINT16(0x0104, NTS_EF_UNIQUE_IDENTIFIER);
     TEST_ASSERT_EQUAL_UINT16(0x0204, NTS_EF_COOKIE);
@@ -431,19 +431,19 @@ void test_record_type_numbers_match_the_registry(void)
 // and the builder cannot frame it.
 void test_ke_record_fails_closed(void)
 {
-    static const uint8_t BODY[2] = {0, 0};
-    uint8_t out[8];
+    static const embed_u8 BODY[2] = {0, 0};
+    embed_u8 out[8];
     NtsV.ke_record_args.critical = EMBED_TRUE;
     NtsV.ke_record_args.type = NTS_KE_NEXT_PROTOCOL;
     NtsV.ke_record_args.body = BODY;
     NtsV.ke_record_args.body_len = 2;
-    NtsV.ke_record_args.out = NULL;
+    NtsV.ke_record_args.out = EMBED_NULL;
     NtsV.ke_record_args.cap = sizeof(out);
     Nts.ke_record(nts_work);
     TEST_ASSERT_EQUAL_size_t(0, NtsV.n);
     NtsV.ke_record_args.critical = EMBED_TRUE;
     NtsV.ke_record_args.type = NTS_KE_NEXT_PROTOCOL;
-    NtsV.ke_record_args.body = NULL;
+    NtsV.ke_record_args.body = EMBED_NULL;
     NtsV.ke_record_args.body_len = 2;
     NtsV.ke_record_args.out = out;
     NtsV.ke_record_args.cap = sizeof(out);
@@ -480,7 +480,7 @@ void test_ke_record_fails_closed(void)
 // writes nothing at all and not a truncated message.
 void test_ke_request_needs_all_sixteen_octets(void)
 {
-    uint8_t out[32];
+    embed_u8 out[32];
     NtsV.ke_request_args.out = out;
     NtsV.ke_request_args.cap = 5;
     Nts.ke_request(nts_work);
@@ -509,9 +509,9 @@ void test_ke_request_needs_all_sixteen_octets(void)
 // ```
 void test_extension_field_length_bound(void)
 {
-    static uint8_t big[65536];
-    static uint8_t out[65536];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0x5A), .bytes = (sizeof(big)));
+    static embed_u8 big[65536];
+    static embed_u8 out[65536];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x5A), .bytes = (sizeof(big)));
 
     NtsV.ef_args.field_type = NTS_EF_COOKIE;
     NtsV.ef_args.value = big;
@@ -535,17 +535,17 @@ void test_extension_field_length_bound(void)
 // 12 is exact. A null destination or a null value with a non-zero length writes nothing.
 void test_extension_field_fails_closed(void)
 {
-    uint8_t out[64];
-    static const uint8_t V[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    embed_u8 out[64];
+    static const embed_u8 V[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     NtsV.ef_args.field_type = NTS_EF_COOKIE;
     NtsV.ef_args.value = V;
     NtsV.ef_args.value_len = sizeof(V);
-    NtsV.ef_args.out = NULL;
+    NtsV.ef_args.out = EMBED_NULL;
     NtsV.ef_args.cap = sizeof(out);
     Nts.ef(nts_work);
     TEST_ASSERT_EQUAL_size_t(0, NtsV.n);
     NtsV.ef_args.field_type = NTS_EF_COOKIE;
-    NtsV.ef_args.value = NULL;
+    NtsV.ef_args.value = EMBED_NULL;
     NtsV.ef_args.value_len = 8;
     NtsV.ef_args.out = out;
     NtsV.ef_args.cap = sizeof(out);

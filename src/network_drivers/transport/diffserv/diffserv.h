@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -47,9 +47,9 @@ EMBED_BEGIN_DECLS
 // and network_drivers/transport/tcp/common.h gives it with that field.
 
 /** @brief DSCP (0-63) -> the 8-bit DS field. The low 2 bits are ECN (left 0); TOS = DSCP << 2. */
-static inline uint8_t protocore_dscp_to_tos(uint8_t dscp)
+static inline embed_u8 protocore_dscp_to_tos(embed_u8 dscp)
 {
-    return (uint8_t)((dscp & 0x3F) << 2);
+    return (embed_u8)((dscp & 0x3F) << 2);
 }
 
 /**
@@ -61,10 +61,10 @@ static inline uint8_t protocore_dscp_to_tos(uint8_t dscp)
  * @param dscp the code point, 0 to 63
  * @return The octet with the new code point.
  */
-static inline uint8_t protocore_tos_with_dscp(uint8_t tos, uint8_t dscp)
+static inline embed_u8 protocore_tos_with_dscp(embed_u8 tos, embed_u8 dscp)
 {
     // Explicit cast keeps the octet, which the two masks bound
-    return (uint8_t)(protocore_dscp_to_tos(dscp) | (tos & 0x03u));
+    return (embed_u8)(protocore_dscp_to_tos(dscp) | (tos & 0x03u));
 }
 
 /**
@@ -91,8 +91,8 @@ static inline uint8_t protocore_tos_with_dscp(uint8_t tos, uint8_t dscp)
  */
 typedef struct
 {
-    uint8_t dscp;
-    uint8_t u8;
+    embed_u8 dscp;
+    embed_u8 u8;
 } DiffServVars;
 
 /** @brief The operands and the outcome. */
@@ -101,18 +101,18 @@ extern DiffServVars DiffServV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const set_default)(uint8_t *work);
-    void (*const default_dscp)(uint8_t *work);
-    void (*const set_udp)(uint8_t *work);
-    void (*const udp_dscp)(uint8_t *work);
+    void (*const set_default)(embed_u8 *work);
+    void (*const default_dscp)(embed_u8 *work);
+    void (*const set_udp)(embed_u8 *work);
+    void (*const udp_dscp)(embed_u8 *work);
 } DiffServNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in DiffServV, or a region of the borrow at a fixed offset.
-void protocore_diff_serv_set_default(uint8_t *work);
-void protocore_diff_serv_default_dscp(uint8_t *work);
-void protocore_diff_serv_set_udp(uint8_t *work);
-void protocore_diff_serv_udp_dscp(uint8_t *work);
+void protocore_diff_serv_set_default(embed_u8 *work);
+void protocore_diff_serv_default_dscp(embed_u8 *work);
+void protocore_diff_serv_set_udp(embed_u8 *work);
+void protocore_diff_serv_udp_dscp(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `DiffServ.set_default(work)` resolves to a named
@@ -134,13 +134,13 @@ static const DiffServNs DiffServ __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_diffserv_span(void);
+embed_u8 *protocore_diffserv_span(void);
 
 /** @brief The server-wide default DSCP outbound TCP connections start from. */
-uint8_t protocore_diffserv_default_dscp(void);
+embed_u8 protocore_diffserv_default_dscp(void);
 
 /** @brief The default DSCP mark of outbound UDP datagrams. */
-uint8_t protocore_diffserv_udp_dscp(void);
+embed_u8 protocore_diffserv_udp_dscp(void);
 
 EMBED_END_DECLS
 

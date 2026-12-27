@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -30,12 +30,12 @@ static const mmgr_field RETRY_AFTER[] = {MMGR_U32, MMGR_END};
 typedef struct
 {
     Middleware middleware[MAX_MIDDLEWARE];
-    uint8_t middleware_count;
+    embed_u8 middleware_count;
 
-    uint16_t rl_max;          ///< Max requests per window; 0 = rate limiting off.
-    uint32_t rl_window_ms;    ///< Window length in milliseconds.
-    uint32_t rl_window_start; ///< Start of the current window.
-    uint16_t rl_count;        ///< Requests counted in the current window.
+    embed_u16 rl_max;          ///< Max requests per window; 0 = rate limiting off.
+    embed_u32 rl_window_ms;    ///< Window length in milliseconds.
+    embed_u32 rl_window_start; ///< Start of the current window.
+    embed_u16 rl_count;        ///< Requests counted in the current window.
 } MiddlewareCtx;
 static MiddlewareCtx s_mw;
 
@@ -48,7 +48,7 @@ void protocore_middleware_reset(void)
 
 void use(Middleware mw)
 {
-    if (mw == NULL || s_mw.middleware_count >= MAX_MIDDLEWARE)
+    if (mw == EMBED_NULL || s_mw.middleware_count >= MAX_MIDDLEWARE)
     {
         return;
     }
@@ -57,9 +57,9 @@ void use(Middleware mw)
 
 // Run the chain in registration order. The first middleware to return MW_HALT stops dispatch; it is
 // responsible for having sent a response.
-embed_bool run_middleware(uint8_t slot_id, HttpReq *req)
+embed_bool run_middleware(embed_u8 slot_id, HttpReq *req)
 {
-    for (uint8_t i = 0; i < s_mw.middleware_count; i++)
+    for (embed_u8 i = 0; i < s_mw.middleware_count; i++)
     {
         // s_mw.middleware[i] is never null here: use() is the only writer, and it always stores a
         // non-null entry together with the count increment that admits index i - a slot below
@@ -72,7 +72,7 @@ embed_bool run_middleware(uint8_t slot_id, HttpReq *req)
     return EMBED_FALSE;
 }
 
-void enable_rate_limit(uint16_t max_requests, uint32_t window_ms)
+void enable_rate_limit(embed_u16 max_requests, embed_u32 window_ms)
 {
     s_mw.rl_max = max_requests;
     s_mw.rl_window_ms = window_ms;
@@ -82,14 +82,14 @@ void enable_rate_limit(uint16_t max_requests, uint32_t window_ms)
 
 // Fixed-window counter. Unsigned subtraction is rollover-safe across the millis()
 // wrap. On the request that tips past s_mw.rl_max, reply 429 + Retry-After and stop.
-embed_bool rate_limit_check(uint8_t slot_id)
+embed_bool rate_limit_check(embed_u8 slot_id)
 {
     if (s_mw.rl_max == 0 || s_mw.rl_window_ms == 0)
     {
         return EMBED_FALSE; // disabled
     }
 
-    uint32_t now = Clock.ms;
+    embed_u32 now = Clock.ms;
     if ((now - s_mw.rl_window_start) >= s_mw.rl_window_ms)
     {
         s_mw.rl_window_start = now; // new window
@@ -103,15 +103,15 @@ embed_bool rate_limit_check(uint8_t slot_id)
     }
 
     // Over budget: advertise how long until the window resets, then 429.
-    uint32_t elapsed = (now - s_mw.rl_window_start);
+    embed_u32 elapsed = (now - s_mw.rl_window_start);
     // The ":0" arm is unreachable: the check above either just reset s_mw.rl_window_start to `now`
     // (elapsed == 0) or left it in place because elapsed was already < s_mw.rl_window_ms - either way
     // elapsed < s_mw.rl_window_ms always holds here. Thus the ">" arm always taken.
-    uint32_t remain_ms = (s_mw.rl_window_ms > elapsed) ? (s_mw.rl_window_ms - elapsed) : 0;
+    embed_u32 remain_ms = (s_mw.rl_window_ms > elapsed) ? (s_mw.rl_window_ms - elapsed) : 0;
     char secs[12];
     // Fails closed to an empty string on its own. Thus there is no failure arm to write here.
     EMBED_CALL(numer.build, NumerosCfg, .out = secs, .cap = sizeof(secs), .spec = RETRY_AFTER,
-               .vals = (const mmgr_fval[]){MMGR_VU32((uint32_t)((remain_ms + 999) / 1000))}, .nvals = 1);
+               .vals = (const mmgr_fval[]){MMGR_VU32((embed_u32)((remain_ms + 999) / 1000))}, .nvals = 1);
     proto_add_response_header(slot_id, "Retry-After", secs);
     send_text(slot_id, 429, PROTOCORE_MIME_TEXT_PLAIN, "Too Many Requests");
     return EMBED_TRUE;

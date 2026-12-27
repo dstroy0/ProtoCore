@@ -23,7 +23,7 @@
 EMBED_BEGIN_DECLS
 
 /**
- * @brief Writes @p size bytes to a stream. A NULL stream and the two output streams are the console.
+ * @brief Writes @p size bytes to a stream. A EMBED_NULL stream and the two output streams are the console.
  *
  * @return the bytes that the stream took
  */

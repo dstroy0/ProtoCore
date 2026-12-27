@@ -25,7 +25,7 @@ EMBED_BEGIN_DECLS
 #endif
 
 // sysObjectID.0 value: the private enterprise subtree this device answers under.
-static const uint32_t g_sys_object_id[] = {1, 3, 6, 1, 4, 1, 49374};
+static const embed_u32 g_sys_object_id[] = {1, 3, 6, 1, 4, 1, 49374};
 
 // ---------------------------------------------------------------------------
 // The MIB and the per-request scratch
@@ -34,26 +34,26 @@ static const uint32_t g_sys_object_id[] = {1, 3, 6, 1, 4, 1, 49374};
 /** @brief One registered object instance: its name, its value, and the two access paths. */
 typedef struct
 {
-    uint32_t oid[SNMP_MAX_OID_LEN];
+    embed_u32 oid[SNMP_MAX_OID_LEN];
     embed_word oid_len;
-    SnmpValue val;    ///< the value held here, read when getter is NULL
+    SnmpValue val;    ///< the value held here, read when getter is EMBED_NULL
     SnmpGetFn getter; ///< the value read through a callback instead
-    SnmpSetFn setter; ///< the write path, NULL for a read-only object (RFC 2578 sec 7.3)
+    SnmpSetFn setter; ///< the write path, EMBED_NULL for a read-only object (RFC 2578 sec 7.3)
 } SnmpMibEntry;
 
 /** @brief One decoded request binding: its name, its value, and the OID that value may be. */
 typedef struct
 {
-    uint32_t oid[SNMP_MAX_OID_LEN];
+    embed_u32 oid[SNMP_MAX_OID_LEN];
     embed_word oid_len;
     SnmpValue val;
-    uint32_t valoid[SNMP_MAX_OID_LEN]; ///< backing store when the value is an OBJECT IDENTIFIER
+    embed_u32 valoid[SNMP_MAX_OID_LEN]; ///< backing store when the value is an OBJECT IDENTIFIER
 } InVb;
 
 /** @brief One binding of the Response-PDU: a name that is referenced, and a value that is held. */
 typedef struct
 {
-    const uint32_t *oid;
+    const embed_u32 *oid;
     embed_word oid_len;
     SnmpValue val;
 } OutVb;
@@ -88,12 +88,12 @@ struct SnmpAgentStorage
 
     InVb in[SNMP_MAX_VARBINDS];
     OutVb out[SNMP_MAX_VARBINDS];
-    const uint32_t *cur_oid[SNMP_MAX_VARBINDS];
+    const embed_u32 *cur_oid[SNMP_MAX_VARBINDS];
     embed_word cur_len[SNMP_MAX_VARBINDS];
     embed_bool ended[SNMP_MAX_VARBINDS];
 
-    uint8_t pdu_stage[SNMP_MSG_BUF_SIZE];
-    uint8_t tx[SNMP_MSG_BUF_SIZE];
+    embed_u8 pdu_stage[SNMP_MSG_BUF_SIZE];
+    embed_u8 tx[SNMP_MSG_BUF_SIZE];
 };
 
 // The read-only community is the one field that does not start at zero; static storage zeroes the
@@ -109,7 +109,7 @@ EMBED_STATIC_ASSERT(SNMP_AGENT_OFF_CTX + sizeof(struct SnmpAgentStorage) <= PROT
 // The region, at its offset in the caller's borrow.
 #define SNMP_AGENT_CTX(w)                                                                                              \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct SnmpAgentStorage *)(const void *)((w) + SNMP_AGENT_OFF_CTX),                    \
+        const embed_u8 *: (const struct SnmpAgentStorage *)(const void *)((w) + SNMP_AGENT_OFF_CTX),                   \
         default: (struct SnmpAgentStorage *)(void *)((w) + SNMP_AGENT_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -118,7 +118,7 @@ EMBED_STATIC_ASSERT(SNMP_AGENT_OFF_CTX + sizeof(struct SnmpAgentStorage) <= PROT
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SNMP_AGENT_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SNMP_AGENT_BORROW persistent bytes
 } SnmpAgentOwnCtx;
 static SnmpAgentOwnCtx s_own;
 
@@ -127,12 +127,12 @@ PROTOCORE_POOL_STORAGE(snmp_agent_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCOR
 LocusCarcerum(snmp_agent_span_site, MMGR_MAXIMUM_SECURITY(snmp_agent_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_snmp_agent_span(void)
+embed_u8 *protocore_snmp_agent_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist_from(&snmp_agent_span_site.snmp_agent_span_cells,
-                                                              PROTOCORE_SNMP_AGENT_BORROW);
+        s_own.span = (embed_u8 *)protocore_secure_persist_from(&snmp_agent_span_site.snmp_agent_span_cells,
+                                                               PROTOCORE_SNMP_AGENT_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = SNMP_AGENT_CTX(s_own.span)->ro,
                          .src = PROTOCORE_SNMP_DEFAULT_RO_COMMUNITY, .cap = SNMP_COMMUNITY_MAX);
@@ -151,7 +151,7 @@ _Static_assert(sizeof(PROTOCORE_SNMP_DEFAULT_RO_COMMUNITY) > 1,
 // GetNextRequest-PDU walks (RFC 3416 sec 4.2.2).
 // ---------------------------------------------------------------------------
 
-static int oid_cmp(const uint32_t *a, embed_word an, const uint32_t *b, embed_word bn)
+static int oid_cmp(const embed_u32 *a, embed_word an, const embed_u32 *b, embed_word bn)
 {
     embed_word n = an < bn ? an : bn;
     for (embed_word i = 0; i < n; i++)
@@ -176,8 +176,8 @@ static int oid_cmp(const uint32_t *a, embed_word an, const uint32_t *b, embed_wo
     return 0;
 }
 
-// The entry whose name is exactly (oid, n), or NULL. Reads the MIB. Thus it takes ctx.
-static const SnmpMibEntry *mib_find_exact(uint8_t *work, const uint32_t *oid, embed_word n)
+// The entry whose name is exactly (oid, n), or EMBED_NULL. Reads the MIB. Thus it takes ctx.
+static const SnmpMibEntry *mib_find_exact(embed_u8 *work, const embed_u32 *oid, embed_word n)
 {
     for (embed_word i = 0; i < SNMP_AGENT_CTX(work)->mib_count; i++)
     {
@@ -186,13 +186,13 @@ static const SnmpMibEntry *mib_find_exact(uint8_t *work, const uint32_t *oid, em
             return &SNMP_AGENT_CTX(work)->mib[i];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-// The smallest registered name strictly greater than (oid, n), or NULL at the end of the MIB view.
-static const SnmpMibEntry *mib_find_next(uint8_t *work, const uint32_t *oid, embed_word n)
+// The smallest registered name strictly greater than (oid, n), or EMBED_NULL at the end of the MIB view.
+static const SnmpMibEntry *mib_find_next(embed_u8 *work, const embed_u32 *oid, embed_word n)
 {
-    const SnmpMibEntry *best = NULL;
+    const SnmpMibEntry *best = EMBED_NULL;
     for (embed_word i = 0; i < SNMP_AGENT_CTX(work)->mib_count; i++)
     {
         if (oid_cmp(SNMP_AGENT_CTX(work)->mib[i].oid, SNMP_AGENT_CTX(work)->mib[i].oid_len, oid, n) > 0 &&
@@ -209,7 +209,7 @@ static const SnmpMibEntry *mib_find_next(uint8_t *work, const uint32_t *oid, emb
 // only the instance is absent, noSuchObject when no such object exists. Every entry is a full
 // instance name. Thus its object name is that minus the trailing instance subidentifier, and the
 // request names a known object exactly when that prefix is a prefix of the request.
-static embed_bool mib_object_exists(uint8_t *work, const uint32_t *oid, embed_word n)
+static embed_bool mib_object_exists(embed_u8 *work, const embed_u32 *oid, embed_word n)
 {
     for (embed_word i = 0; i < SNMP_AGENT_CTX(work)->mib_count; i++)
     {
@@ -236,15 +236,15 @@ static embed_bool fetch_value(const SnmpMibEntry *en, SnmpValue *out)
 // Registration
 // ---------------------------------------------------------------------------
 
-// Claim the next table row for the name ns->object names, or NULL when the table is full or the
+// Claim the next table row for the name ns->object names, or EMBED_NULL when the table is full or the
 // name is unusable.
-static SnmpMibEntry *mib_alloc(uint8_t *work)
+static SnmpMibEntry *mib_alloc(embed_u8 *work)
 {
-    const uint32_t *oid = SnmpAgentV.object.oid;
+    const embed_u32 *oid = SnmpAgentV.object.oid;
     const embed_word n = SnmpAgentV.object.oid_len;
     if (SNMP_AGENT_CTX(work)->mib_count >= SNMP_MAX_MIB_ENTRIES || n < 2 || n > SNMP_MAX_OID_LEN)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     SnmpMibEntry *e = &SNMP_AGENT_CTX(work)->mib[SNMP_AGENT_CTX(work)->mib_count++];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = e, .val = 0, .bytes = sizeof(*e));
@@ -256,7 +256,7 @@ static SnmpMibEntry *mib_alloc(uint8_t *work)
     return e;
 }
 
-void protocore_snmp_agent_init(uint8_t *work)
+void protocore_snmp_agent_init(embed_u8 *work)
 {
     SNMP_AGENT_CTX(work)->mib_count = 0;
     SNMP_AGENT_CTX(work)->rw_set = EMBED_FALSE;
@@ -271,7 +271,7 @@ void protocore_snmp_agent_init(uint8_t *work)
     SnmpAgentV.ok = EMBED_TRUE;
 }
 
-void protocore_snmp_agent_set_rw_community(uint8_t *work)
+void protocore_snmp_agent_set_rw_community(embed_u8 *work)
 {
     const char *rw = SnmpAgentV.community.rw;
     if (!rw || !rw[0])
@@ -287,7 +287,7 @@ void protocore_snmp_agent_set_rw_community(uint8_t *work)
     SnmpAgentV.ok = EMBED_TRUE;
 }
 
-void protocore_snmp_agent_add_string(uint8_t *work)
+void protocore_snmp_agent_add_string(embed_u8 *work)
 {
     SnmpMibEntry *e = mib_alloc(work);
     if (!e)
@@ -296,14 +296,14 @@ void protocore_snmp_agent_add_string(uint8_t *work)
         return;
     }
     const char *value = SnmpAgentV.object.text;
-    e->val.type = (uint8_t)SNMP_TAG_BER_OCTET_STRING;
+    e->val.type = (embed_u8)SNMP_TAG_BER_OCTET_STRING;
     e->val.str = value;
     e->val.str_len = value ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = SNMP_MSG_BUF_SIZE) : 0;
     e->setter = SnmpAgentV.object.setter;
     SnmpAgentV.ok = EMBED_TRUE;
 }
 
-void protocore_snmp_agent_add_integer(uint8_t *work)
+void protocore_snmp_agent_add_integer(embed_u8 *work)
 {
     SnmpMibEntry *e = mib_alloc(work);
     if (!e)
@@ -311,13 +311,13 @@ void protocore_snmp_agent_add_integer(uint8_t *work)
         SnmpAgentV.ok = EMBED_FALSE;
         return;
     }
-    e->val.type = (uint8_t)SNMP_TAG_BER_INTEGER;
+    e->val.type = (embed_u8)SNMP_TAG_BER_INTEGER;
     e->val.ival = SnmpAgentV.object.ival;
     e->setter = SnmpAgentV.object.setter;
     SnmpAgentV.ok = EMBED_TRUE;
 }
 
-void protocore_snmp_agent_add_dynamic(uint8_t *work)
+void protocore_snmp_agent_add_dynamic(embed_u8 *work)
 {
     SnmpMibEntry *e = mib_alloc(work);
     if (!e)
@@ -332,10 +332,10 @@ void protocore_snmp_agent_add_dynamic(uint8_t *work)
 
 // sysUpTime.0 is TimeTicks: hundredths of a second since the network management portion of the
 // system was re-initialized (RFC 3418 sec 2, RFC 2578 sec 7.1.8).
-static uint32_t snmp_uptime_cs(void)
+static embed_u32 snmp_uptime_cs(void)
 {
 #if PROTOCORE_HAS_NET_STACK
-    return (uint32_t)(Clock.ms / 10ULL);
+    return (embed_u32)(Clock.ms / 10ULL);
 #else
     return 0; // no clock in this build
 #endif
@@ -343,7 +343,7 @@ static uint32_t snmp_uptime_cs(void)
 
 static embed_bool sys_uptime_get(SnmpValue *out)
 {
-    out->type = (uint8_t)SNMP_TAG_SNMP_TIMETICKS;
+    out->type = (embed_u8)SNMP_TAG_SNMP_TIMETICKS;
     out->uval = snmp_uptime_cs();
     return EMBED_TRUE;
 }
@@ -351,15 +351,15 @@ static embed_bool sys_uptime_get(SnmpValue *out)
 // The system group, 1.3.6.1.2.1.1 (RFC 3418 sec 2): sysDescr.0 through sysServices.0. sysUpTime.0
 // is dynamic; sysObjectID.0 is written straight into its row because no registration call carries
 // an OBJECT IDENTIFIER value.
-void protocore_snmp_agent_set_system(uint8_t *work)
+void protocore_snmp_agent_set_system(embed_u8 *work)
 {
-    static const uint32_t o_descr[] = {1, 3, 6, 1, 2, 1, 1, 1, 0};
-    static const uint32_t o_oid[] = {1, 3, 6, 1, 2, 1, 1, 2, 0};
-    static const uint32_t o_uptime[] = {1, 3, 6, 1, 2, 1, 1, 3, 0};
-    static const uint32_t o_contact[] = {1, 3, 6, 1, 2, 1, 1, 4, 0};
-    static const uint32_t o_name[] = {1, 3, 6, 1, 2, 1, 1, 5, 0};
-    static const uint32_t o_loc[] = {1, 3, 6, 1, 2, 1, 1, 6, 0};
-    static const uint32_t o_svc[] = {1, 3, 6, 1, 2, 1, 1, 7, 0};
+    static const embed_u32 o_descr[] = {1, 3, 6, 1, 2, 1, 1, 1, 0};
+    static const embed_u32 o_oid[] = {1, 3, 6, 1, 2, 1, 1, 2, 0};
+    static const embed_u32 o_uptime[] = {1, 3, 6, 1, 2, 1, 1, 3, 0};
+    static const embed_u32 o_contact[] = {1, 3, 6, 1, 2, 1, 1, 4, 0};
+    static const embed_u32 o_name[] = {1, 3, 6, 1, 2, 1, 1, 5, 0};
+    static const embed_u32 o_loc[] = {1, 3, 6, 1, 2, 1, 1, 6, 0};
+    static const embed_u32 o_svc[] = {1, 3, 6, 1, 2, 1, 1, 7, 0};
 
     const char *descr = SnmpAgentV.system.descr;
     const char *contact = SnmpAgentV.system.contact;
@@ -367,7 +367,7 @@ void protocore_snmp_agent_set_system(uint8_t *work)
     const char *location = SnmpAgentV.system.location;
     const long services = SnmpAgentV.system.services;
 
-    SnmpAgentV.object.setter = NULL;
+    SnmpAgentV.object.setter = EMBED_NULL;
     SnmpAgentV.object.oid = o_descr;
     SnmpAgentV.object.oid_len = 9;
     SnmpAgentV.object.text = descr;
@@ -378,17 +378,17 @@ void protocore_snmp_agent_set_system(uint8_t *work)
     SnmpMibEntry *e = mib_alloc(work);
     if (e)
     {
-        e->val.type = (uint8_t)SNMP_TAG_BER_OID;
+        e->val.type = (embed_u8)SNMP_TAG_BER_OID;
         e->val.oid = g_sys_object_id;
         e->val.oid_len = sizeof(g_sys_object_id) / sizeof(g_sys_object_id[0]);
     }
 
     SnmpAgentV.object.oid = o_uptime;
     SnmpAgentV.object.oid_len = 9;
-    SnmpAgentV.object.type = (uint8_t)SNMP_TAG_SNMP_TIMETICKS;
+    SnmpAgentV.object.type = (embed_u8)SNMP_TAG_SNMP_TIMETICKS;
     SnmpAgentV.object.getter = sys_uptime_get;
     protocore_snmp_agent_add_dynamic(work);
-    SnmpAgentV.object.getter = NULL;
+    SnmpAgentV.object.getter = EMBED_NULL;
 
     SnmpAgentV.object.oid = o_contact;
     SnmpAgentV.object.oid_len = 9;
@@ -421,52 +421,52 @@ static void enc_value(BerEnc *e, const SnmpValue *v)
     SnmpBerV.enc = e;
     switch (v->type)
     {
-    case (uint8_t)SNMP_TAG_BER_INTEGER:
+    case (embed_u8)SNMP_TAG_BER_INTEGER:
         SnmpBerV.tlv.ival = v->ival;
         SnmpBer.put_integer(protocore_snmp_agent_span());
         break;
-    case (uint8_t)SNMP_TAG_BER_OCTET_STRING:
-    case (uint8_t)SNMP_TAG_SNMP_OPAQUE:
+    case (embed_u8)SNMP_TAG_BER_OCTET_STRING:
+    case (embed_u8)SNMP_TAG_SNMP_OPAQUE:
         SnmpBerV.tlv.tag = v->type;
-        SnmpBerV.tlv.bytes = (const uint8_t *)v->str;
+        SnmpBerV.tlv.bytes = (const embed_u8 *)v->str;
         SnmpBerV.tlv.len = v->str_len;
         SnmpBer.put_octet_string(protocore_snmp_agent_span());
         break;
-    case (uint8_t)SNMP_TAG_BER_OID:
+    case (embed_u8)SNMP_TAG_BER_OID:
         SnmpBerV.tlv.arcs = v->oid;
         SnmpBerV.tlv.arc_count = v->oid_len;
         SnmpBer.put_oid(protocore_snmp_agent_span());
         break;
-    case (uint8_t)SNMP_TAG_SNMP_TIMETICKS:
-    case (uint8_t)SNMP_TAG_SNMP_COUNTER32:
-    case (uint8_t)SNMP_TAG_SNMP_GAUGE32:
+    case (embed_u8)SNMP_TAG_SNMP_TIMETICKS:
+    case (embed_u8)SNMP_TAG_SNMP_COUNTER32:
+    case (embed_u8)SNMP_TAG_SNMP_GAUGE32:
         SnmpBerV.tlv.tag = v->type;
         // Explicit cast keeps the low 32 bits, the whole range of these three types (RFC 2578 sec 7.1.6 to 7.1.8)
-        SnmpBerV.tlv.uval = (uint32_t)v->uval;
+        SnmpBerV.tlv.uval = (embed_u32)v->uval;
         SnmpBer.put_uint(protocore_snmp_agent_span());
         break;
-    case (uint8_t)SNMP_TAG_SNMP_COUNTER64:
-        SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_SNMP_COUNTER64;
+    case (embed_u8)SNMP_TAG_SNMP_COUNTER64:
+        SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_SNMP_COUNTER64;
         SnmpBerV.tlv.uval = v->uval;
         SnmpBer.put_uint(protocore_snmp_agent_span());
         break;
-    case (uint8_t)SNMP_TAG_SNMP_IPADDRESS: {
+    case (embed_u8)SNMP_TAG_SNMP_IPADDRESS: {
         // RFC 2578 sec 7.1.5: an OCTET STRING of length 4, network byte order.
-        uint8_t ip[4] = {(uint8_t)(v->uval >> 24), (uint8_t)(v->uval >> 16), (uint8_t)(v->uval >> 8),
-                         (uint8_t)(v->uval)};
-        SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_SNMP_IPADDRESS;
+        embed_u8 ip[4] = {(embed_u8)(v->uval >> 24), (embed_u8)(v->uval >> 16), (embed_u8)(v->uval >> 8),
+                          (embed_u8)(v->uval)};
+        SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_SNMP_IPADDRESS;
         SnmpBerV.tlv.bytes = ip;
         SnmpBerV.tlv.len = 4;
         SnmpBer.put_octet_string(protocore_snmp_agent_span());
         break;
     }
-    case (uint8_t)SNMP_TAG_BER_NULL:
+    case (embed_u8)SNMP_TAG_BER_NULL:
         SnmpBer.put_null(protocore_snmp_agent_span());
         break;
     default:
         // A VarBind exception marker (RFC 3416 sec 3): the tag with a zero-length value.
         SnmpBerV.tlv.tag = v->type;
-        SnmpBerV.tlv.bytes = NULL;
+        SnmpBerV.tlv.bytes = EMBED_NULL;
         SnmpBerV.tlv.len = 0;
         SnmpBer.put_tlv(protocore_snmp_agent_span());
         break;
@@ -475,7 +475,7 @@ static void enc_value(BerEnc *e, const SnmpValue *v)
 
 // One binding value at the decoder cursor into v, with an OBJECT IDENTIFIER value landing in
 // oidbuf. Leaves the cursor past the value.
-static embed_bool dec_value(BerDec *d, SnmpValue *v, uint32_t *oidbuf)
+static embed_bool dec_value(BerDec *d, SnmpValue *v, embed_u32 *oidbuf)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = v, .val = 0, .bytes = sizeof(*v));
     embed_word save = d->pos;
@@ -485,21 +485,21 @@ static embed_bool dec_value(BerDec *d, SnmpValue *v, uint32_t *oidbuf)
     {
         return EMBED_FALSE;
     }
-    const uint8_t tag = SnmpBerV.tag;
+    const embed_u8 tag = SnmpBerV.tag;
     const embed_word len = SnmpBerV.vlen;
     v->type = tag;
     switch (tag)
     {
-    case (uint8_t)SNMP_TAG_BER_INTEGER:
+    case (embed_u8)SNMP_TAG_BER_INTEGER:
         d->pos = save;
         SnmpBer.read_integer(protocore_snmp_agent_span());
         v->ival = SnmpBerV.ival;
         return SnmpBerV.ok;
-    case (uint8_t)SNMP_TAG_SNMP_TIMETICKS:
-    case (uint8_t)SNMP_TAG_SNMP_COUNTER32:
-    case (uint8_t)SNMP_TAG_SNMP_GAUGE32:
-    case (uint8_t)SNMP_TAG_SNMP_IPADDRESS: {
-        uint32_t acc = 0;
+    case (embed_u8)SNMP_TAG_SNMP_TIMETICKS:
+    case (embed_u8)SNMP_TAG_SNMP_COUNTER32:
+    case (embed_u8)SNMP_TAG_SNMP_GAUGE32:
+    case (embed_u8)SNMP_TAG_SNMP_IPADDRESS: {
+        embed_u32 acc = 0;
         for (embed_word i = 0; i < len; i++)
         {
             acc = (acc << 8) | d->buf[d->pos + i];
@@ -508,7 +508,7 @@ static embed_bool dec_value(BerDec *d, SnmpValue *v, uint32_t *oidbuf)
         d->pos += len;
         return EMBED_TRUE;
     }
-    case (uint8_t)SNMP_TAG_SNMP_COUNTER64: {
+    case (embed_u8)SNMP_TAG_SNMP_COUNTER64: {
         // RFC 2578 sec 7.1.10: at most 64 bits. BER sends them in at most 9 octets, and the ninth octet is a zero
         // sign octet at the front.
         if (len > 9u || (len == 9u && d->buf[d->pos] != 0u))
@@ -524,13 +524,13 @@ static embed_bool dec_value(BerDec *d, SnmpValue *v, uint32_t *oidbuf)
         d->pos += len;
         return EMBED_TRUE;
     }
-    case (uint8_t)SNMP_TAG_BER_OCTET_STRING:
-    case (uint8_t)SNMP_TAG_SNMP_OPAQUE:
+    case (embed_u8)SNMP_TAG_BER_OCTET_STRING:
+    case (embed_u8)SNMP_TAG_SNMP_OPAQUE:
         v->str = (const char *)(d->buf + d->pos);
         v->str_len = len;
         d->pos += len;
         return EMBED_TRUE;
-    case (uint8_t)SNMP_TAG_BER_OID:
+    case (embed_u8)SNMP_TAG_BER_OID:
         d->pos = save;
         SnmpBerV.read_args.arc_out = oidbuf;
         SnmpBerV.read_args.arc_cap = SNMP_MAX_OID_LEN;
@@ -542,7 +542,7 @@ static embed_bool dec_value(BerDec *d, SnmpValue *v, uint32_t *oidbuf)
         v->oid_len = SnmpBerV.n;
         v->oid = oidbuf;
         return EMBED_TRUE;
-    default: // NULL, the value a GetRequest-PDU binding carries, and anything else: step past it
+    default: // EMBED_NULL, the value a GetRequest-PDU binding carries, and anything else: step past it
         d->pos += len;
         return EMBED_TRUE;
     }
@@ -555,7 +555,7 @@ static embed_bool dec_value(BerDec *d, SnmpValue *v, uint32_t *oidbuf)
 // Apply each binding of a SetRequest-PDU in order, stopping at the first failure and reporting it
 // as error-status with the 1-based error-index (RFC 3416 sec 4.2.5). Both outputs are left alone
 // when every binding succeeds.
-static void apply_set_all(uint8_t *work, embed_word nvb, embed_bool v2c, long *err_status, long *err_index)
+static void apply_set_all(embed_u8 *work, embed_word nvb, embed_bool v2c, long *err_status, long *err_index)
 {
     for (embed_word i = 0; i < nvb; i++)
     {
@@ -594,15 +594,15 @@ static embed_bool community_match(const char *stored, const char *p, embed_word 
 
 // Response-PDU (RFC 3416 sec 4.2.4): request-id, error-status, error-index, then the first nout
 // bindings of the output scratch. Reads that scratch. Thus it takes ctx.
-static embed_word encode_response(uint8_t *work, long request_id, long err_status, long err_index, embed_word nout,
-                                  uint8_t *buf, embed_word cap)
+static embed_word encode_response(embed_u8 *work, long request_id, long err_status, long err_index, embed_word nout,
+                                  embed_u8 *buf, embed_word cap)
 {
     BerEnc e;
     SnmpBerV.enc = &e;
     SnmpBerV.buf.out = buf;
     SnmpBerV.buf.cap = cap;
     SnmpBer.enc_init(work);
-    SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_SNMP_PDU_RESPONSE;
+    SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_SNMP_PDU_RESPONSE;
     SnmpBer.seq_begin(work);
     const embed_word pdu = SnmpBerV.tlv.token;
     SnmpBerV.tlv.ival = request_id;
@@ -611,13 +611,13 @@ static embed_word encode_response(uint8_t *work, long request_id, long err_statu
     SnmpBer.put_integer(work);
     SnmpBerV.tlv.ival = err_index;
     SnmpBer.put_integer(work);
-    SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
+    SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
     const embed_word vbl = SnmpBerV.tlv.token;
     for (embed_word i = 0; i < nout; i++)
     {
         SnmpBerV.enc = &e;
-        SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
+        SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_BER_SEQUENCE;
         SnmpBer.seq_begin(work);
         const embed_word vb = SnmpBerV.tlv.token;
         SnmpBerV.tlv.arcs = SNMP_AGENT_CTX(work)->out[i].oid;
@@ -638,7 +638,7 @@ static embed_word encode_response(uint8_t *work, long request_id, long err_statu
 
 // Decode the VarBindList of the request into the input scratch. Reports the binding count, or
 // SNMP_MAX_VARBINDS + 1 when the list is malformed or longer than the scratch holds.
-static embed_word decode_varbinds(uint8_t *work, BerDec *d, embed_word vbl_end)
+static embed_word decode_varbinds(embed_u8 *work, BerDec *d, embed_word vbl_end)
 {
     embed_word nvb = 0;
     // Every read inside the loop that could clear d->ok is answered by its own guard first. Thus the
@@ -651,7 +651,7 @@ static embed_word decode_varbinds(uint8_t *work, BerDec *d, embed_word vbl_end)
         }
         SnmpBerV.dec = d;
         SnmpBer.read_header(work);
-        if (!SnmpBerV.ok || SnmpBerV.tag != (uint8_t)SNMP_TAG_BER_SEQUENCE)
+        if (!SnmpBerV.ok || SnmpBerV.tag != (embed_u8)SNMP_TAG_BER_SEQUENCE)
         {
             return SNMP_MAX_VARBINDS + 1;
         }
@@ -674,7 +674,7 @@ static embed_word decode_varbinds(uint8_t *work, BerDec *d, embed_word vbl_end)
 
 // Copy the request bindings into the response unchanged, which is what a v1 error report and every
 // SetRequest-PDU response carry (RFC 1157 sec 4.1.1, RFC 3416 sec 4.2.5).
-static void echo_varbinds(uint8_t *work, embed_word nvb)
+static void echo_varbinds(embed_u8 *work, embed_word nvb)
 {
     for (embed_word k = 0; k < nvb; k++)
     {
@@ -686,10 +686,10 @@ static void echo_varbinds(uint8_t *work, embed_word nvb)
 
 // GetRequest-PDU (RFC 3416 sec 4.2.1) and GetNextRequest-PDU (sec 4.2.2). Reports the binding
 // count written; a v1 name failure stops the walk and reports through err_status/err_index.
-static embed_word run_get(uint8_t *work, uint8_t pdu_tag, embed_word nvb, embed_bool v2c, long *err_status,
+static embed_word run_get(embed_u8 *work, embed_u8 pdu_tag, embed_word nvb, embed_bool v2c, long *err_status,
                           long *err_index)
 {
-    const embed_bool is_next = (pdu_tag == (uint8_t)SNMP_TAG_SNMP_PDU_GETNEXT);
+    const embed_bool is_next = (pdu_tag == (embed_u8)SNMP_TAG_SNMP_PDU_GETNEXT);
     embed_word nout = 0;
     for (embed_word i = 0; i < nvb; i++)
     {
@@ -700,9 +700,9 @@ static embed_word run_get(uint8_t *work, uint8_t pdu_tag, embed_word nvb, embed_
         embed_bool ok = en && fetch_value(en, &val);
         // RFC 3584 sec 4.2.2.1: a v1 response never carries a Counter64. A Get treats the instance as not in view,
         // and a Next steps on to the next instance that is not a Counter64.
-        while (ok && !v2c && val.type == (uint8_t)SNMP_TAG_SNMP_COUNTER64)
+        while (ok && !v2c && val.type == (embed_u8)SNMP_TAG_SNMP_COUNTER64)
         {
-            en = is_next ? mib_find_next(work, en->oid, en->oid_len) : NULL;
+            en = is_next ? mib_find_next(work, en->oid, en->oid_len) : EMBED_NULL;
             ok = en && fetch_value(en, &val);
         }
         if (!ok)
@@ -723,11 +723,11 @@ static embed_word run_get(uint8_t *work, uint8_t pdu_tag, embed_word nvb, embed_
             {
                 embed_bool inst =
                     en || mib_object_exists(work, SNMP_AGENT_CTX(work)->in[i].oid, SNMP_AGENT_CTX(work)->in[i].oid_len);
-                val.type = inst ? (uint8_t)SNMP_TAG_SNMP_NO_SUCH_INSTANCE : (uint8_t)SNMP_TAG_SNMP_NO_SUCH_OBJECT;
+                val.type = inst ? (embed_u8)SNMP_TAG_SNMP_NO_SUCH_INSTANCE : (embed_u8)SNMP_TAG_SNMP_NO_SUCH_OBJECT;
             }
             else
             {
-                val.type = (uint8_t)SNMP_TAG_SNMP_END_OF_MIB_VIEW;
+                val.type = (embed_u8)SNMP_TAG_SNMP_END_OF_MIB_VIEW;
             }
             SNMP_AGENT_CTX(work)->out[nout].oid = en ? en->oid : SNMP_AGENT_CTX(work)->in[i].oid;
             SNMP_AGENT_CTX(work)->out[nout].oid_len = en ? en->oid_len : SNMP_AGENT_CTX(work)->in[i].oid_len;
@@ -747,7 +747,7 @@ static embed_word run_get(uint8_t *work, uint8_t pdu_tag, embed_word nvb, embed_
 // GetBulkRequest-PDU (RFC 3416 sec 4.2.3): the first non-repeaters bindings get one successor
 // each, and each remaining binding is walked for up to max-repetitions successors. Reports the
 // binding count written.
-static embed_word run_bulk(uint8_t *work, embed_word nvb, long non_repeaters, long max_repetitions)
+static embed_word run_bulk(embed_u8 *work, embed_word nvb, long non_repeaters, long max_repetitions)
 {
     long non_rep = non_repeaters < 0 ? 0 : non_repeaters;
     long max_rep = max_repetitions < 0 ? 0 : max_repetitions;
@@ -775,7 +775,7 @@ static embed_word run_bulk(uint8_t *work, embed_word nvb, long non_repeaters, lo
         {
             SNMP_AGENT_CTX(work)->out[nout].oid = SNMP_AGENT_CTX(work)->in[i].oid;
             SNMP_AGENT_CTX(work)->out[nout].oid_len = SNMP_AGENT_CTX(work)->in[i].oid_len;
-            SNMP_AGENT_CTX(work)->out[nout].val.type = (uint8_t)SNMP_TAG_SNMP_END_OF_MIB_VIEW;
+            SNMP_AGENT_CTX(work)->out[nout].val.type = (embed_u8)SNMP_TAG_SNMP_END_OF_MIB_VIEW;
         }
         nout++;
     }
@@ -800,7 +800,7 @@ static embed_word run_bulk(uint8_t *work, embed_word nvb, long non_repeaters, lo
             {
                 SNMP_AGENT_CTX(work)->out[nout].oid = SNMP_AGENT_CTX(work)->cur_oid[r];
                 SNMP_AGENT_CTX(work)->out[nout].oid_len = SNMP_AGENT_CTX(work)->cur_len[r];
-                SNMP_AGENT_CTX(work)->out[nout].val.type = (uint8_t)SNMP_TAG_SNMP_END_OF_MIB_VIEW;
+                SNMP_AGENT_CTX(work)->out[nout].val.type = (embed_u8)SNMP_TAG_SNMP_END_OF_MIB_VIEW;
                 nout++;
                 continue;
             }
@@ -818,7 +818,7 @@ static embed_word run_bulk(uint8_t *work, embed_word nvb, long non_repeaters, lo
             {
                 SNMP_AGENT_CTX(work)->out[nout].oid = SNMP_AGENT_CTX(work)->cur_oid[r];
                 SNMP_AGENT_CTX(work)->out[nout].oid_len = SNMP_AGENT_CTX(work)->cur_len[r];
-                SNMP_AGENT_CTX(work)->out[nout].val.type = (uint8_t)SNMP_TAG_SNMP_END_OF_MIB_VIEW;
+                SNMP_AGENT_CTX(work)->out[nout].val.type = (embed_u8)SNMP_TAG_SNMP_END_OF_MIB_VIEW;
                 SNMP_AGENT_CTX(work)->ended[r] = EMBED_TRUE;
             }
             nout++;
@@ -830,13 +830,13 @@ static embed_word run_bulk(uint8_t *work, embed_word nvb, long non_repeaters, lo
 
 // One request PDU against the MIB, answered by one Response-PDU (RFC 3416 sec 4.2). The v1 and
 // v2c community framing and the v3 USM layer both arrive here.
-void protocore_snmp_agent_dispatch_pdu(uint8_t *work)
+void protocore_snmp_agent_dispatch_pdu(embed_u8 *work)
 {
-    const uint8_t *pdu = SnmpAgentV.pdu.req;
+    const embed_u8 *pdu = SnmpAgentV.pdu.req;
     const embed_word pdu_len = SnmpAgentV.pdu.req_len;
     const embed_bool allow_write = SnmpAgentV.pdu.allow_write;
     const embed_bool v2c = SnmpAgentV.pdu.v2c;
-    uint8_t *out = SnmpAgentV.pdu.out;
+    embed_u8 *out = SnmpAgentV.pdu.out;
     const embed_word out_cap = SnmpAgentV.pdu.out_cap;
     SnmpAgentV.n = 0;
 
@@ -851,7 +851,7 @@ void protocore_snmp_agent_dispatch_pdu(uint8_t *work)
     {
         return;
     }
-    const uint8_t pdu_tag = SnmpBerV.tag;
+    const embed_u8 pdu_tag = SnmpBerV.tag;
 
     // Positions 2 and 3: error-status and error-index in a PDU, non-repeaters and max-repetitions
     // in a BulkPDU (RFC 3416 sec 3).
@@ -875,7 +875,7 @@ void protocore_snmp_agent_dispatch_pdu(uint8_t *work)
     const long field3 = SnmpBerV.ival;
 
     SnmpBer.read_header(work);
-    if (!SnmpBerV.ok || SnmpBerV.tag != (uint8_t)SNMP_TAG_BER_SEQUENCE)
+    if (!SnmpBerV.ok || SnmpBerV.tag != (embed_u8)SNMP_TAG_BER_SEQUENCE)
     {
         return;
     }
@@ -889,7 +889,7 @@ void protocore_snmp_agent_dispatch_pdu(uint8_t *work)
     // RFC 3584 sec 4.2.2.1: a v1 request with a Counter64 value is not well formed. The responder sends nothing.
     for (embed_word i = 0; i < nvb && !v2c; i++)
     {
-        if (SNMP_AGENT_CTX(work)->in[i].val.type == (uint8_t)SNMP_TAG_SNMP_COUNTER64)
+        if (SNMP_AGENT_CTX(work)->in[i].val.type == (embed_u8)SNMP_TAG_SNMP_COUNTER64)
         {
             return;
         }
@@ -899,11 +899,11 @@ void protocore_snmp_agent_dispatch_pdu(uint8_t *work)
     long err_index = 0;
     embed_word nout = 0;
 
-    if (pdu_tag == (uint8_t)SNMP_TAG_SNMP_PDU_GET || pdu_tag == (uint8_t)SNMP_TAG_SNMP_PDU_GETNEXT)
+    if (pdu_tag == (embed_u8)SNMP_TAG_SNMP_PDU_GET || pdu_tag == (embed_u8)SNMP_TAG_SNMP_PDU_GETNEXT)
     {
         nout = run_get(work, pdu_tag, nvb, v2c, &err_status, &err_index);
     }
-    else if (pdu_tag == (uint8_t)SNMP_TAG_SNMP_PDU_GETBULK)
+    else if (pdu_tag == (embed_u8)SNMP_TAG_SNMP_PDU_GETBULK)
     {
         if (!v2c) // the GetBulkRequest-PDU is SNMPv2c and later (RFC 3416 sec 4.2.3)
         {
@@ -911,7 +911,7 @@ void protocore_snmp_agent_dispatch_pdu(uint8_t *work)
         }
         nout = run_bulk(work, nvb, field2, field3);
     }
-    else if (pdu_tag == (uint8_t)SNMP_TAG_SNMP_PDU_SET)
+    else if (pdu_tag == (embed_u8)SNMP_TAG_SNMP_PDU_SET)
     {
         // A SetRequest-PDU reports through error-status in both framings, and its response repeats
         // the request's bindings (RFC 3416 sec 4.2.5).
@@ -947,11 +947,11 @@ void protocore_snmp_agent_dispatch_pdu(uint8_t *work)
 // is the USM layer's.
 // ---------------------------------------------------------------------------
 
-void protocore_snmp_agent_process(uint8_t *work)
+void protocore_snmp_agent_process(embed_u8 *work)
 {
-    const uint8_t *req = SnmpAgentV.msg.req;
+    const embed_u8 *req = SnmpAgentV.msg.req;
     const embed_word req_len = SnmpAgentV.msg.req_len;
-    uint8_t *resp = SnmpAgentV.msg.resp;
+    embed_u8 *resp = SnmpAgentV.msg.resp;
     const embed_word resp_cap = SnmpAgentV.msg.resp_cap;
     SnmpAgentV.n = 0;
 
@@ -962,7 +962,7 @@ void protocore_snmp_agent_process(uint8_t *work)
     SnmpBer.dec_init(work);
 
     SnmpBer.read_header(work);
-    if (!SnmpBerV.ok || SnmpBerV.tag != (uint8_t)SNMP_TAG_BER_SEQUENCE) // the message wrapper
+    if (!SnmpBerV.ok || SnmpBerV.tag != (embed_u8)SNMP_TAG_BER_SEQUENCE) // the message wrapper
     {
         return;
     }
@@ -992,7 +992,7 @@ void protocore_snmp_agent_process(uint8_t *work)
     }
 
     SnmpBer.read_header(work);
-    if (!SnmpBerV.ok || SnmpBerV.tag != (uint8_t)SNMP_TAG_BER_OCTET_STRING)
+    if (!SnmpBerV.ok || SnmpBerV.tag != (embed_u8)SNMP_TAG_BER_OCTET_STRING)
     {
         return;
     }
@@ -1031,13 +1031,13 @@ void protocore_snmp_agent_process(uint8_t *work)
     SnmpBerV.buf.out = resp;
     SnmpBerV.buf.cap = resp_cap;
     SnmpBer.enc_init(work);
-    SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
+    SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
     const embed_word msg = SnmpBerV.tlv.token;
     SnmpBerV.tlv.ival = version;
     SnmpBer.put_integer(work);
-    SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_OCTET_STRING;
-    SnmpBerV.tlv.bytes = (const uint8_t *)community;
+    SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_BER_OCTET_STRING;
+    SnmpBerV.tlv.bytes = (const embed_u8 *)community;
     SnmpBerV.tlv.len = community_len;
     SnmpBer.put_octet_string(work);
     SnmpBerV.tlv.bytes = SNMP_AGENT_CTX(work)->pdu_stage;
@@ -1055,7 +1055,7 @@ void protocore_snmp_agent_process(uint8_t *work)
 #if PROTOCORE_HAS_NET_STACK
 // One received datagram: process it and answer the sender it came from. Runs inside the poll that
 // drains the port. Thus the request scratch and the send stage serve it alone.
-static void snmp_udp_handler(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *cbctx)
+static void snmp_udp_handler(const embed_u8 *data, embed_word len, const struct protocore_udp_peer *peer, void *cbctx)
 {
     (void)cbctx;
     SnmpAgentV.msg.req = data;
@@ -1074,13 +1074,13 @@ static void snmp_udp_handler(const uint8_t *data, embed_word len, const struct p
 }
 #endif // PROTOCORE_HAS_NET_STACK
 
-void protocore_snmp_agent_listen(const uint8_t *work)
+void protocore_snmp_agent_listen(const embed_u8 *work)
 {
     (void)work;
 #if PROTOCORE_HAS_NET_STACK
     UdpListenerV.port = SnmpAgentV.port;
     UdpListenerV.bind.handler = snmp_udp_handler;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
     SnmpAgentV.ok = UdpListenerV.ok;
 #else

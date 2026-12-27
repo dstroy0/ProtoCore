@@ -19,7 +19,7 @@
 
 #include "ssh_rsa_data.inc"
 
-static const uint8_t TEST_MESSAGE[] = {'T', 'e', 's', 't'};
+static const embed_u8 TEST_MESSAGE[] = {'T', 'e', 's', 't'};
 
 // Each case starts with no key in NVS. The load then finds no key, and so the module holds no key.
 void setUp(void)
@@ -33,7 +33,7 @@ void tearDown(void)
 }
 
 // Puts @p der into NVS as the host key, and loads it. Gives the outcome of the load.
-static int load_key(const uint8_t *der, embed_word len)
+static int load_key(const embed_u8 *der, embed_word len)
 {
     TEST_ASSERT_TRUE(protocore_nvs_put_blob(PROTOCORE_SSH_HOST_KEY_NS, PROTOCORE_SSH_HOST_KEY_ITEM, der, len));
     SshRsa.load_pubkey(protocore_ssh_rsa_span());
@@ -41,7 +41,7 @@ static int load_key(const uint8_t *der, embed_word len)
 }
 
 // Signs TEST_MESSAGE with the host key under @p hash into @p sig. Gives the outcome of the signature.
-static int sign_test_message(embed_word hash, uint8_t *sig)
+static int sign_test_message(embed_word hash, embed_u8 *sig)
 {
     SshRsaV.sign_args.msg = TEST_MESSAGE;
     SshRsaV.sign_args.msg_len = sizeof(TEST_MESSAGE);
@@ -52,7 +52,7 @@ static int sign_test_message(embed_word hash, uint8_t *sig)
 }
 
 // Encodes the public key into @p out of @p cap bytes. Gives the outcome, and writes the length to @p out_len.
-static int encode_blob(uint8_t *out, embed_word cap, embed_word *out_len)
+static int encode_blob(embed_u8 *out, embed_word cap, embed_word *out_len)
 {
     SshRsaV.encode_pubkey_args.out = out;
     SshRsaV.encode_pubkey_args.out_len = out_len;
@@ -64,9 +64,9 @@ static int encode_blob(uint8_t *out, embed_word cap, embed_word *out_len)
 // With no key in NVS, the load, the blob and the signature each refuse. The server then offers no RSA host key.
 void test_no_key_in_nvs_refuses_each_call(void)
 {
-    uint8_t blob[SSH_RSA_PUBKEY_BLOB_MAX];
+    embed_u8 blob[SSH_RSA_PUBKEY_BLOB_MAX];
     embed_word blob_len = 0;
-    uint8_t sig[PROTOCORE_RSA_KEY_BYTES];
+    embed_u8 sig[PROTOCORE_RSA_KEY_BYTES];
     SshRsa.load_pubkey(protocore_ssh_rsa_span());
     TEST_ASSERT_EQUAL_INT(-1, SshRsaV.n);
     TEST_ASSERT_FALSE(ssh_host_pubkey.loaded);
@@ -78,7 +78,7 @@ void test_no_key_in_nvs_refuses_each_call(void)
 // modulus and the public exponent out of it.
 void test_a_pkcs8_key_gives_the_modulus_and_the_exponent(void)
 {
-    static const uint8_t exponent[4] = {0x00, 0x01, 0x00, 0x01};
+    static const embed_u8 exponent[4] = {0x00, 0x01, 0x00, 0x01};
     TEST_ASSERT_EQUAL_INT(0, load_key(SSH_RSA_PKCS8_DER, sizeof(SSH_RSA_PKCS8_DER)));
     TEST_ASSERT_TRUE(ssh_host_pubkey.loaded);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SSH_RSA_MODULUS, ssh_host_pubkey.n, PROTOCORE_RSA_KEY_BYTES);
@@ -97,7 +97,7 @@ void test_a_pkcs1_key_gives_the_same_key(void)
 // first (RFC 4251 sec 5). The blob is equal to the blob that ssh-keygen gives for the same key.
 void test_the_public_key_blob_is_the_blob_of_ssh_keygen(void)
 {
-    uint8_t blob[SSH_RSA_PUBKEY_BLOB_MAX];
+    embed_u8 blob[SSH_RSA_PUBKEY_BLOB_MAX];
     embed_word blob_len = 0;
     TEST_ASSERT_EQUAL_INT(0, load_key(SSH_RSA_PKCS8_DER, sizeof(SSH_RSA_PKCS8_DER)));
     TEST_ASSERT_EQUAL_INT(0, encode_blob(blob, sizeof(blob), &blob_len));
@@ -108,7 +108,7 @@ void test_the_public_key_blob_is_the_blob_of_ssh_keygen(void)
 // A buffer that is smaller than the largest blob gets no blob.
 void test_the_blob_refuses_a_short_buffer(void)
 {
-    uint8_t blob[SSH_RSA_PUBKEY_BLOB_MAX];
+    embed_u8 blob[SSH_RSA_PUBKEY_BLOB_MAX];
     embed_word blob_len = 0;
     TEST_ASSERT_EQUAL_INT(0, load_key(SSH_RSA_PKCS8_DER, sizeof(SSH_RSA_PKCS8_DER)));
     TEST_ASSERT_EQUAL_INT(-1, encode_blob(blob, SSH_RSA_PUBKEY_BLOB_MAX - 1u, &blob_len));
@@ -118,7 +118,7 @@ void test_the_blob_refuses_a_short_buffer(void)
 // signature of openssl, octet for octet.
 void test_rsa_sha2_256_signs_as_openssl_does(void)
 {
-    uint8_t sig[PROTOCORE_RSA_KEY_BYTES];
+    embed_u8 sig[PROTOCORE_RSA_KEY_BYTES];
     TEST_ASSERT_EQUAL_INT(0, load_key(SSH_RSA_PKCS8_DER, sizeof(SSH_RSA_PKCS8_DER)));
     TEST_ASSERT_EQUAL_INT(0, sign_test_message(IDEMIP_SHA256_LEN, sig));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SSH_RSA_SIG_SHA256_TEST, sig, sizeof(sig));
@@ -127,7 +127,7 @@ void test_rsa_sha2_256_signs_as_openssl_does(void)
 // RFC 8332 sec 3: rsa-sha2-512 is the same scheme with SHA-512.
 void test_rsa_sha2_512_signs_as_openssl_does(void)
 {
-    uint8_t sig[PROTOCORE_RSA_KEY_BYTES];
+    embed_u8 sig[PROTOCORE_RSA_KEY_BYTES];
     TEST_ASSERT_EQUAL_INT(0, load_key(SSH_RSA_PKCS1_DER, sizeof(SSH_RSA_PKCS1_DER)));
     TEST_ASSERT_EQUAL_INT(0, sign_test_message(IDEMIP_SHA512_LEN, sig));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SSH_RSA_SIG_SHA512_TEST, sig, sizeof(sig));
@@ -136,7 +136,7 @@ void test_rsa_sha2_512_signs_as_openssl_does(void)
 // The signature loads the key from NVS when no load ran before it.
 void test_the_signature_loads_the_key_when_no_load_ran(void)
 {
-    uint8_t sig[PROTOCORE_RSA_KEY_BYTES];
+    embed_u8 sig[PROTOCORE_RSA_KEY_BYTES];
     TEST_ASSERT_TRUE(protocore_nvs_put_blob(PROTOCORE_SSH_HOST_KEY_NS, PROTOCORE_SSH_HOST_KEY_ITEM, SSH_RSA_PKCS8_DER,
                                             sizeof(SSH_RSA_PKCS8_DER)));
     TEST_ASSERT_FALSE(ssh_host_pubkey.loaded);
@@ -146,7 +146,7 @@ void test_the_signature_loads_the_key_when_no_load_ran(void)
 }
 
 // A key that a load refuses leaves no key. Thus a refused key after a good key takes the good key away.
-static void assert_refused(const uint8_t *der, embed_word len, const char *what)
+static void assert_refused(const embed_u8 *der, embed_word len, const char *what)
 {
     TEST_ASSERT_EQUAL_INT_MESSAGE(0, load_key(SSH_RSA_PKCS8_DER, sizeof(SSH_RSA_PKCS8_DER)), what);
     TEST_ASSERT_EQUAL_INT_MESSAGE(-1, load_key(der, len), what);
@@ -156,11 +156,11 @@ static void assert_refused(const uint8_t *der, embed_word len, const char *what)
 // X.690 sec 8.1.3: the length octets. The walk refuses each header that does not fit the key.
 void test_a_malformed_length_refuses_the_key(void)
 {
-    static const uint8_t one_octet[] = {0x30};
-    static const uint8_t no_length_octets[] = {0x30, 0x80, 0x02, 0x01, 0x00};
-    static const uint8_t five_length_octets[] = {0x30, 0x85, 0x00, 0x00, 0x00, 0x00, 0x05};
-    static const uint8_t length_octets_past_the_end[] = {0x30, 0x82, 0x01};
-    static const uint8_t value_past_the_end[] = {0x30, 0x10, 0x02, 0x01, 0x00};
+    static const embed_u8 one_octet[] = {0x30};
+    static const embed_u8 no_length_octets[] = {0x30, 0x80, 0x02, 0x01, 0x00};
+    static const embed_u8 five_length_octets[] = {0x30, 0x85, 0x00, 0x00, 0x00, 0x00, 0x05};
+    static const embed_u8 length_octets_past_the_end[] = {0x30, 0x82, 0x01};
+    static const embed_u8 value_past_the_end[] = {0x30, 0x10, 0x02, 0x01, 0x00};
     assert_refused(one_octet, sizeof(one_octet), "a header of one octet");
     assert_refused(no_length_octets, sizeof(no_length_octets), "the long form with no length octets");
     assert_refused(five_length_octets, sizeof(five_length_octets), "the long form with five length octets");
@@ -171,11 +171,11 @@ void test_a_malformed_length_refuses_the_key(void)
 // RFC 5208 sec 5: version, privateKeyAlgorithm, privateKey. The walk refuses each part that is not there.
 void test_a_short_private_key_info_refuses_the_key(void)
 {
-    static const uint8_t no_version[] = {0x30, 0x00};
-    static const uint8_t algorithm_past_the_end[] = {0x30, 0x04, 0x02, 0x01, 0x00, 0x30};
-    static const uint8_t no_private_key[] = {0x30, 0x05, 0x02, 0x01, 0x00, 0x30, 0x00};
-    static const uint8_t private_key_too_short[] = {0x30, 0x09, 0x02, 0x01, 0x00, 0x30, 0x00, 0x04, 0x02, 0x30, 0x05};
-    static const uint8_t no_inner_version[] = {0x30, 0x09, 0x02, 0x01, 0x00, 0x30, 0x00, 0x04, 0x02, 0x30, 0x00};
+    static const embed_u8 no_version[] = {0x30, 0x00};
+    static const embed_u8 algorithm_past_the_end[] = {0x30, 0x04, 0x02, 0x01, 0x00, 0x30};
+    static const embed_u8 no_private_key[] = {0x30, 0x05, 0x02, 0x01, 0x00, 0x30, 0x00};
+    static const embed_u8 private_key_too_short[] = {0x30, 0x09, 0x02, 0x01, 0x00, 0x30, 0x00, 0x04, 0x02, 0x30, 0x05};
+    static const embed_u8 no_inner_version[] = {0x30, 0x09, 0x02, 0x01, 0x00, 0x30, 0x00, 0x04, 0x02, 0x30, 0x00};
     assert_refused(no_version, sizeof(no_version), "no version");
     assert_refused(algorithm_past_the_end, sizeof(algorithm_past_the_end), "an algorithm past the end");
     assert_refused(no_private_key, sizeof(no_private_key), "no privateKey");
@@ -186,9 +186,9 @@ void test_a_short_private_key_info_refuses_the_key(void)
 // A PKCS#1 key with no modulus, and a modulus of 257 significant octets, are not RSA-2048 keys.
 void test_a_modulus_that_is_absent_or_too_wide_refuses_the_key(void)
 {
-    static const uint8_t no_modulus[] = {0x30, 0x03, 0x02, 0x01, 0x00};
-    static uint8_t too_wide[4 + 3 + 4 + 257];
-    static const uint8_t head[] = {0x30, 0x82, 0x01, 0x08, 0x02, 0x01, 0x00, 0x02, 0x82, 0x01, 0x01};
+    static const embed_u8 no_modulus[] = {0x30, 0x03, 0x02, 0x01, 0x00};
+    static embed_u8 too_wide[4 + 3 + 4 + 257];
+    static const embed_u8 head[] = {0x30, 0x82, 0x01, 0x08, 0x02, 0x01, 0x00, 0x02, 0x82, 0x01, 0x01};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = too_wide, .src = head, .bytes = sizeof(head));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = too_wide + sizeof(head), .bytes = 257u, .val = 0xFFu);
     assert_refused(no_modulus, sizeof(no_modulus), "no modulus");
@@ -198,10 +198,10 @@ void test_a_modulus_that_is_absent_or_too_wide_refuses_the_key(void)
 // A modulus with zero octets first is the same number. The load drops the zeros, and the key is the same key.
 void test_zero_octets_before_the_modulus_give_the_same_modulus(void)
 {
-    static uint8_t padded[sizeof(SSH_RSA_PKCS1_DER) + 2u];
+    static embed_u8 padded[sizeof(SSH_RSA_PKCS1_DER) + 2u];
     // The PKCS#1 key starts 30 82 04 a2, version 02 01 00, then the modulus 02 82 01 01 00 <256 octets>.
     // Two more zero octets before the modulus make its length 0x0103, and the outer length 0x04a4.
-    static const uint8_t head[] = {0x30, 0x82, 0x04, 0xa4, 0x02, 0x01, 0x00, 0x02, 0x82, 0x01, 0x03, 0x00, 0x00};
+    static const embed_u8 head[] = {0x30, 0x82, 0x04, 0xa4, 0x02, 0x01, 0x00, 0x02, 0x82, 0x01, 0x03, 0x00, 0x00};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = padded, .src = head, .bytes = sizeof(head));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = padded + sizeof(head), .src = SSH_RSA_PKCS1_DER + 11u,
                .bytes = sizeof(SSH_RSA_PKCS1_DER) - 11u);

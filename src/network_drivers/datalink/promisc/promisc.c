@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -23,7 +23,7 @@
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_PROMISC_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_PROMISC_BORROW persistent bytes
 } PromiscOwnCtx;
 static PromiscOwnCtx s_own;
 
@@ -32,17 +32,17 @@ PROTOCORE_POOL_STORAGE(promisc_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_P
 LocusCarcerum(promisc_span_site, MMGR_MINIMUM_SECURITY(promisc_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_promisc_span(void)
+embed_u8 *protocore_promisc_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&promisc_span_site.promisc_span_cells, PROTOCORE_PROMISC_BORROW);
+            (embed_u8 *)protocore_plain_persist_from(&promisc_span_site.promisc_span_cells, PROTOCORE_PROMISC_BORROW);
     }
     return s_own.span;
 }
 
-embed_bool protocore_promisc_wifi_frame_parse(const uint8_t *work, const uint8_t *frame, uint16_t len,
+embed_bool protocore_promisc_wifi_frame_parse(const embed_u8 *work, const embed_u8 *frame, embed_u16 len,
                                               WifiFrameInfo *out)
 {
     (void)work;
@@ -53,10 +53,10 @@ embed_bool protocore_promisc_wifi_frame_parse(const uint8_t *work, const uint8_t
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
 
-    const uint8_t fc0 = frame[0];
-    const uint8_t fc1 = frame[1];
+    const embed_u8 fc0 = frame[0];
+    const embed_u8 fc1 = frame[1];
     out->type = (WifiFrameType)((fc0 >> 2) & 0x3);
-    out->subtype = (uint8_t)((fc0 >> 4) & 0xF);
+    out->subtype = (embed_u8)((fc0 >> 4) & 0xF);
     out->to_ds = (fc1 & 0x01) != 0;
     out->from_ds = (fc1 & 0x02) != 0;
     out->protected_frame = (fc1 & 0x40) != 0;
@@ -74,11 +74,11 @@ embed_bool protocore_promisc_wifi_frame_parse(const uint8_t *work, const uint8_t
     {
         return EMBED_FALSE;
     }
-    out->seq = (uint16_t)(((uint16_t)frame[22] | ((uint16_t)frame[23] << 8)) >> 4);
+    out->seq = (embed_u16)(((embed_u16)frame[22] | ((embed_u16)frame[23] << 8)) >> 4);
     out->is_qos = (out->type == WIFI_FT_DATA) && (out->subtype & 0x08) != 0;
 
     const embed_bool has_addr4 = out->to_ds && out->from_ds; // WDS
-    uint16_t hlen = 24;
+    embed_u16 hlen = 24;
     if (has_addr4)
     {
         hlen += 6;
@@ -97,9 +97,9 @@ embed_bool protocore_promisc_wifi_frame_parse(const uint8_t *work, const uint8_t
     }
     out->hdr_len = hlen;
 
-    const uint8_t *a1 = frame + 4;
-    const uint8_t *a2 = frame + 10;
-    const uint8_t *a3 = frame + 16;
+    const embed_u8 *a1 = frame + 4;
+    const embed_u8 *a2 = frame + 10;
+    const embed_u8 *a3 = frame + 16;
     if (!out->to_ds && !out->from_ds) // IBSS / management
     {
         out->dst = a1;
@@ -124,7 +124,7 @@ embed_bool protocore_promisc_wifi_frame_parse(const uint8_t *work, const uint8_t
     {
         out->dst = a3;
         out->src = frame + 24;
-        out->bssid = NULL;
+        out->bssid = EMBED_NULL;
     }
     return EMBED_TRUE;
 }
@@ -160,10 +160,10 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define PROMISC_CTX(w)                                                                                                 \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const PromiscCtx *)(const void *)((w) + PROMISC_OFF_CTX),                                    \
+        const embed_u8 *: (const PromiscCtx *)(const void *)((w) + PROMISC_OFF_CTX),                                   \
         default: (PromiscCtx *)(void *)((w) + PROMISC_OFF_CTX))
 
-embed_bool protocore_promisc_begin(uint8_t *work, uint8_t channel, protocore_promisc_sink_fn sink)
+embed_bool protocore_promisc_begin(embed_u8 *work, embed_u8 channel, protocore_promisc_sink_fn sink)
 {
     if (!sink)
     {
@@ -174,24 +174,24 @@ embed_bool protocore_promisc_begin(uint8_t *work, uint8_t channel, protocore_pro
     // straight down; the platform's received-packet struct is unwrapped in the backend.
     if (!protocore_phy_monitor_begin(channel, sink))
     {
-        PROMISC_CTX(work)->sink = NULL;
+        PROMISC_CTX(work)->sink = EMBED_NULL;
         return EMBED_FALSE;
     }
     return EMBED_TRUE;
 }
 
-void protocore_promisc_set_channel(const uint8_t *work, uint8_t channel)
+void protocore_promisc_set_channel(const embed_u8 *work, embed_u8 channel)
 {
     (void)work;
 
     protocore_phy_monitor_set_channel(channel);
 }
 
-void protocore_promisc_end(uint8_t *work)
+void protocore_promisc_end(embed_u8 *work)
 {
 
     protocore_phy_monitor_end();
-    PROMISC_CTX(work)->sink = NULL;
+    PROMISC_CTX(work)->sink = EMBED_NULL;
 }
 
 #endif // PROTOCORE_ENABLE_PROMISC

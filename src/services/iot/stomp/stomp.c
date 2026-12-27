@@ -7,9 +7,9 @@
  *
  * The community at stomp.github.io publishes the specification of STOMP 1.2.
  *
- * build() writes `command EOL *( header EOL ) EOL *OCTET NULL` (sec 9), with the sec 4.1 form of each header entry.
- * parse() reads the same grammar in place. It gives the command, the header entries and the body as parts of the buffer
- * of the caller. The module holds nothing between calls. Thus it has no storage member.
+ * build() writes `command EOL *( header EOL ) EOL *OCTET EMBED_NULL` (sec 9), with the sec 4.1 form of each header
+ * entry. parse() reads the same grammar in place. It gives the command, the header entries and the body as parts of the
+ * buffer of the caller. The module holds nothing between calls. Thus it has no storage member.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -132,8 +132,8 @@ static embed_bool parse_len(const char *s, embed_word len, embed_word *out)
 static embed_word index_of(const char *buf, embed_word at, embed_word len, char octet)
 {
     const char *const hit = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = buf + at, .bytes = len - at,
-                                                     .val = (uint8_t)octet); // Explicit cast: the same 8 bits
-    return hit == NULL ? len : (embed_word)(hit - buf); // Explicit cast: the hit is at or after the start
+                                                     .val = (embed_u8)octet); // Explicit cast: the same 8 bits
+    return hit == EMBED_NULL ? len : (embed_word)(hit - buf); // Explicit cast: the hit is at or after the start
 }
 
 // Octets of the line from start to the LF at index nl, without a CR at its end (sec 9: EOL = [CR] LF).
@@ -148,7 +148,7 @@ static embed_word line_len(const char *buf, embed_word start, embed_word nl)
 }
 
 // Write one frame (sec 9) into ns->buf.out and report its octet count in ns->n.
-void protocore_stomp_build(const uint8_t *work)
+void protocore_stomp_build(const embed_u8 *work)
 {
     (void)work;
     char *out = StompV.buf.out;
@@ -194,7 +194,7 @@ void protocore_stomp_build(const uint8_t *work)
         }
     }
 
-    // EOL *OCTET NULL: the blank line, the body, the NULL at the end.
+    // EOL *OCTET EMBED_NULL: the blank line, the body, the EMBED_NULL at the end.
     if (!put_octet(out, cap, &pos, '\n'))
     {
         return;
@@ -219,7 +219,7 @@ void protocore_stomp_build(const uint8_t *work)
 
 // Take one frame from the head of ns->buf.in into *ns->frame (sec 9), reporting the octets it
 // occupied in ns->consumed.
-void protocore_stomp_parse(const uint8_t *work)
+void protocore_stomp_parse(const embed_u8 *work)
 {
     (void)work;
     const char *buf = StompV.buf.in;
@@ -240,10 +240,10 @@ void protocore_stomp_parse(const uint8_t *work)
         return;
     }
 
-    f->command = NULL;
+    f->command = EMBED_NULL;
     f->command_len = 0;
     f->header_count = 0;
-    f->body = NULL;
+    f->body = EMBED_NULL;
     f->body_len = 0;
 
     // command EOL.
@@ -276,7 +276,7 @@ void protocore_stomp_parse(const uint8_t *work)
         const embed_word line_end = cur + ll;
         const char *const colon_at =
             (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = buf + cur, .bytes = ll, .val = ':');
-        if (colon_at == NULL)
+        if (colon_at == EMBED_NULL)
         {
             return; // header entry with no colon
         }
@@ -307,18 +307,18 @@ void protocore_stomp_parse(const uint8_t *work)
         cur = nl + 1;
     }
 
-    // *OCTET NULL.
+    // *OCTET EMBED_NULL.
     if (have_content_length)
     {
         // cur <= len here. Thus len - cur is the room left and never wraps. Sec 4.3.1 reads exactly
-        // content_length octets, then the NULL that ends the frame.
+        // content_length octets, then the EMBED_NULL that ends the frame.
         if (content_length >= len - cur)
         {
             return;
         }
         if (buf[cur + content_length] != '\0')
         {
-            return; // the stated count does not land on the NULL
+            return; // the stated count does not land on the EMBED_NULL
         }
         f->body = buf + cur;
         f->body_len = content_length;
@@ -326,11 +326,11 @@ void protocore_stomp_parse(const uint8_t *work)
         StompV.ok = EMBED_TRUE;
         return;
     }
-    // No content-length: the body runs to the first NULL.
+    // No content-length: the body runs to the first EMBED_NULL.
     const embed_word b = index_of(buf, cur, len, '\0');
     if (b >= len)
     {
-        return; // the NULL is not here yet
+        return; // the EMBED_NULL is not here yet
     }
     f->body = buf + cur;
     f->body_len = b - cur;
@@ -340,14 +340,14 @@ void protocore_stomp_parse(const uint8_t *work)
 
 // Find ns->lookup.name among the frame's header entries and report its raw header-value. The walk
 // runs in wire order and stops at the first match (sec 4.4).
-void protocore_stomp_header(const uint8_t *work)
+void protocore_stomp_header(const embed_u8 *work)
 {
     (void)work;
     const StompFrame *f = StompV.frame;
     const char *name = StompV.lookup.name;
 
     StompV.ok = EMBED_FALSE;
-    StompV.value = NULL;
+    StompV.value = EMBED_NULL;
     StompV.value_len = 0;
     if (!f || !name)
     {
@@ -370,7 +370,7 @@ void protocore_stomp_header(const uint8_t *work)
 
 // Decode the sec 4.1 escapes in ns->buf.in into ns->buf.out and report the decoded octet count in
 // ns->n.
-void protocore_stomp_unescape(const uint8_t *work)
+void protocore_stomp_unescape(const embed_u8 *work)
 {
     (void)work;
     char *dst = StompV.buf.out;

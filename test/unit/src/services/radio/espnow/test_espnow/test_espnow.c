@@ -32,8 +32,8 @@ void tearDown(void)
 // The envelope is magic, type, declared length, then the payload verbatim.
 void test_envelope_field_layout(void)
 {
-    static const uint8_t PAYLOAD[4] = {0xDE, 0xAD, 0xBE, 0xEF};
-    uint8_t out[16];
+    static const embed_u8 PAYLOAD[4] = {0xDE, 0xAD, 0xBE, 0xEF};
+    embed_u8 out[16];
     EspnowV.encode_args.type = 0x42;
     EspnowV.encode_args.payload = PAYLOAD;
     EspnowV.encode_args.len = sizeof(PAYLOAD);
@@ -49,7 +49,7 @@ void test_envelope_field_layout(void)
 
     // A message with no payload is the header alone.
     EspnowV.encode_args.type = 0x01;
-    EspnowV.encode_args.payload = NULL;
+    EspnowV.encode_args.payload = EMBED_NULL;
     EspnowV.encode_args.len = 0;
     EspnowV.encode_args.out = out;
     EspnowV.encode_args.cap = sizeof(out);
@@ -62,8 +62,8 @@ void test_envelope_field_layout(void)
 // points into the caller's own buffer and not into a copy.
 void test_encode_decode_round_trip(void)
 {
-    static const uint8_t PAYLOAD[8] = {1, 2, 3, 4, 5, 6, 7, 8};
-    uint8_t wire[32];
+    static const embed_u8 PAYLOAD[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    embed_u8 wire[32];
     for (embed_word len = 0; len <= sizeof(PAYLOAD); len++)
     {
         EspnowV.encode_args.type = 0x7F;
@@ -75,8 +75,8 @@ void test_encode_decode_round_trip(void)
         const embed_word n = EspnowV.n;
         TEST_ASSERT_EQUAL_size_t(PROTOCORE_ESPNOW_HDR + len, n);
 
-        uint8_t type = 0;
-        const uint8_t *payload = NULL;
+        embed_u8 type = 0;
+        const embed_u8 *payload = EMBED_NULL;
         embed_word plen = 99;
         EspnowV.decode_args.buf = wire;
         EspnowV.decode_args.len = n;
@@ -99,8 +99,8 @@ void test_encode_decode_round_trip(void)
 // with anything after the payload are both refused.
 void test_decode_requires_the_declared_length_exactly(void)
 {
-    static const uint8_t PAYLOAD[4] = {1, 2, 3, 4};
-    uint8_t wire[16];
+    static const embed_u8 PAYLOAD[4] = {1, 2, 3, 4};
+    embed_u8 wire[16];
     EspnowV.encode_args.type = 0x10;
     EspnowV.encode_args.payload = PAYLOAD;
     EspnowV.encode_args.len = sizeof(PAYLOAD);
@@ -109,8 +109,8 @@ void test_decode_requires_the_declared_length_exactly(void)
     Espnow.encode(protocore_espnow_span());
     const embed_word n = EspnowV.n;
 
-    uint8_t type;
-    const uint8_t *payload;
+    embed_u8 type;
+    const embed_u8 *payload;
     embed_word plen;
     EspnowV.decode_args.buf = wire;
     EspnowV.decode_args.len = n;
@@ -157,8 +157,8 @@ void test_decode_requires_the_declared_length_exactly(void)
 // it, and does not read it as a different frame.
 void test_decode_requires_the_magic_octet(void)
 {
-    static const uint8_t PAYLOAD[2] = {0xAA, 0xBB};
-    uint8_t wire[16];
+    static const embed_u8 PAYLOAD[2] = {0xAA, 0xBB};
+    embed_u8 wire[16];
     EspnowV.encode_args.type = 0x01;
     EspnowV.encode_args.payload = PAYLOAD;
     EspnowV.encode_args.len = sizeof(PAYLOAD);
@@ -167,12 +167,12 @@ void test_decode_requires_the_magic_octet(void)
     Espnow.encode(protocore_espnow_span());
     const embed_word n = EspnowV.n;
 
-    uint8_t type;
-    const uint8_t *payload;
+    embed_u8 type;
+    const embed_u8 *payload;
     embed_word plen;
     for (unsigned v = 0; v < 256; v++)
     {
-        wire[0] = (uint8_t)v;
+        wire[0] = (embed_u8)v;
         EspnowV.decode_args.buf = wire;
         EspnowV.decode_args.len = n;
         EspnowV.decode_args.type = &type;
@@ -194,9 +194,9 @@ void test_decode_requires_the_magic_octet(void)
 // Fewer octets than the header cannot carry a declared length at all.
 void test_decode_fails_closed(void)
 {
-    static const uint8_t SHORT[2] = {PROTOCORE_ESPNOW_MAGIC, 0x01};
-    uint8_t type;
-    const uint8_t *payload;
+    static const embed_u8 SHORT[2] = {PROTOCORE_ESPNOW_MAGIC, 0x01};
+    embed_u8 type;
+    const embed_u8 *payload;
     embed_word plen;
     EspnowV.decode_args.buf = SHORT;
     EspnowV.decode_args.len = sizeof(SHORT);
@@ -205,7 +205,7 @@ void test_decode_fails_closed(void)
     EspnowV.decode_args.plen = &plen;
     Espnow.decode(protocore_espnow_span());
     TEST_ASSERT_FALSE(EspnowV.ok);
-    EspnowV.decode_args.buf = NULL;
+    EspnowV.decode_args.buf = EMBED_NULL;
     EspnowV.decode_args.len = 8;
     EspnowV.decode_args.type = &type;
     EspnowV.decode_args.payload = &payload;
@@ -214,26 +214,26 @@ void test_decode_fails_closed(void)
     TEST_ASSERT_FALSE(EspnowV.ok);
 
     // Every output is optional: a caller that wants only the verdict passes none of them.
-    static const uint8_t OK3[3] = {PROTOCORE_ESPNOW_MAGIC, 0x05, 0x00};
+    static const embed_u8 OK3[3] = {PROTOCORE_ESPNOW_MAGIC, 0x05, 0x00};
     EspnowV.decode_args.buf = OK3;
     EspnowV.decode_args.len = sizeof(OK3);
-    EspnowV.decode_args.type = NULL;
-    EspnowV.decode_args.payload = NULL;
-    EspnowV.decode_args.plen = NULL;
+    EspnowV.decode_args.type = EMBED_NULL;
+    EspnowV.decode_args.payload = EMBED_NULL;
+    EspnowV.decode_args.plen = EMBED_NULL;
     Espnow.decode(protocore_espnow_span());
     TEST_ASSERT_TRUE(EspnowV.ok);
 }
 
 // Espressif publishes the v1 ESP-NOW data limit as 250 octets. Thus the application payload this
 // envelope can carry is 250 - 3 = 247, and one octet more has no encoding.
-static uint8_t g_max[PROTOCORE_ESPNOW_MAX_PAYLOAD + 1];
-static uint8_t g_frame[PROTOCORE_ESPNOW_MAX_PAYLOAD + PROTOCORE_ESPNOW_HDR + 1];
+static embed_u8 g_max[PROTOCORE_ESPNOW_MAX_PAYLOAD + 1];
+static embed_u8 g_frame[PROTOCORE_ESPNOW_MAX_PAYLOAD + PROTOCORE_ESPNOW_HDR + 1];
 void test_payload_cap_is_the_radio_limit_less_the_header(void)
 {
     TEST_ASSERT_EQUAL_INT(3, PROTOCORE_ESPNOW_HDR);
     TEST_ASSERT_EQUAL_INT(250 - PROTOCORE_ESPNOW_HDR, PROTOCORE_ESPNOW_MAX_PAYLOAD);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_max), .val = (uint8_t)(0x5A), .bytes = (sizeof(g_max)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_max), .val = (embed_u8)(0x5A), .bytes = (sizeof(g_max)));
     EspnowV.encode_args.type = 0x01;
     EspnowV.encode_args.payload = g_max;
     EspnowV.encode_args.len = PROTOCORE_ESPNOW_MAX_PAYLOAD;
@@ -258,12 +258,12 @@ void test_payload_cap_is_the_radio_limit_less_the_header(void)
 // gets nothing, and not a truncated envelope with a false length.
 void test_encode_fails_closed(void)
 {
-    static const uint8_t PAYLOAD[4] = {1, 2, 3, 4};
-    uint8_t out[8];
+    static const embed_u8 PAYLOAD[4] = {1, 2, 3, 4};
+    embed_u8 out[8];
     EspnowV.encode_args.type = 0x01;
     EspnowV.encode_args.payload = PAYLOAD;
     EspnowV.encode_args.len = 4;
-    EspnowV.encode_args.out = NULL;
+    EspnowV.encode_args.out = EMBED_NULL;
     EspnowV.encode_args.cap = sizeof(out);
     Espnow.encode(protocore_espnow_span());
     TEST_ASSERT_EQUAL_size_t(0, EspnowV.n);
@@ -282,7 +282,7 @@ void test_encode_fails_closed(void)
     Espnow.encode(protocore_espnow_span());
     TEST_ASSERT_EQUAL_size_t(7, EspnowV.n);
     // A payload length without a payload is a refusal. The frame then holds no octets that the call did not write.
-    EspnowV.encode_args.payload = NULL;
+    EspnowV.encode_args.payload = EMBED_NULL;
     Espnow.encode(protocore_espnow_span());
     TEST_ASSERT_EQUAL_size_t(0, EspnowV.n);
 }
@@ -290,10 +290,10 @@ void test_encode_fails_closed(void)
 // A membership test or a remove with no address finds nothing.
 void test_a_peer_call_without_an_address_finds_nothing(void)
 {
-    EspnowV.peer_has_args.mac = NULL;
+    EspnowV.peer_has_args.mac = EMBED_NULL;
     Espnow.peer_has(protocore_espnow_span());
     TEST_ASSERT_FALSE(EspnowV.ok);
-    EspnowV.peer_remove_args.mac = NULL;
+    EspnowV.peer_remove_args.mac = EMBED_NULL;
     Espnow.peer_remove(protocore_espnow_span());
     TEST_ASSERT_FALSE(EspnowV.ok);
 }
@@ -302,8 +302,8 @@ void test_a_peer_call_without_an_address_finds_nothing(void)
 // address back on a remove.
 void test_peer_registry_membership(void)
 {
-    static const uint8_t A[6] = {0x24, 0x6F, 0x28, 0x01, 0x02, 0x03};
-    static const uint8_t B[6] = {0x24, 0x6F, 0x28, 0x01, 0x02, 0x04}; // one octet apart
+    static const embed_u8 A[6] = {0x24, 0x6F, 0x28, 0x01, 0x02, 0x03};
+    static const embed_u8 B[6] = {0x24, 0x6F, 0x28, 0x01, 0x02, 0x04}; // one octet apart
 
     Espnow.peer_count(protocore_espnow_span());
     TEST_ASSERT_EQUAL_INT(0, EspnowV.n);
@@ -362,10 +362,10 @@ void test_peer_registry_membership(void)
 // past its size, and a freed entry takes a new address.
 void test_peer_registry_is_bounded(void)
 {
-    uint8_t mac[6] = {0x02, 0, 0, 0, 0, 0};
+    embed_u8 mac[6] = {0x02, 0, 0, 0, 0, 0};
     for (int i = 0; i < PROTOCORE_ESPNOW_MAX_PEERS; i++)
     {
-        mac[5] = (uint8_t)i;
+        mac[5] = (embed_u8)i;
         EspnowV.peer_add_args.mac = mac;
         Espnow.peer_add(protocore_espnow_span());
         TEST_ASSERT_TRUE(EspnowV.ok);
@@ -373,7 +373,7 @@ void test_peer_registry_is_bounded(void)
     Espnow.peer_count(protocore_espnow_span());
     TEST_ASSERT_EQUAL_INT(PROTOCORE_ESPNOW_MAX_PEERS, EspnowV.n);
 
-    mac[5] = (uint8_t)PROTOCORE_ESPNOW_MAX_PEERS;
+    mac[5] = (embed_u8)PROTOCORE_ESPNOW_MAX_PEERS;
     EspnowV.peer_add_args.mac = mac;
     Espnow.peer_add(protocore_espnow_span());
     TEST_ASSERT_FALSE(EspnowV.ok); // full
@@ -382,12 +382,12 @@ void test_peer_registry_is_bounded(void)
     EspnowV.peer_remove_args.mac = mac;
     Espnow.peer_remove(protocore_espnow_span());
     TEST_ASSERT_TRUE(EspnowV.ok);
-    mac[5] = (uint8_t)PROTOCORE_ESPNOW_MAX_PEERS;
+    mac[5] = (embed_u8)PROTOCORE_ESPNOW_MAX_PEERS;
     EspnowV.peer_add_args.mac = mac;
     Espnow.peer_add(protocore_espnow_span());
     TEST_ASSERT_TRUE(EspnowV.ok); // the freed entry takes it
 
-    EspnowV.peer_add_args.mac = NULL;
+    EspnowV.peer_add_args.mac = EMBED_NULL;
     Espnow.peer_add(protocore_espnow_span());
     TEST_ASSERT_FALSE(EspnowV.ok);
 }
@@ -406,10 +406,10 @@ void test_broadcast_address_is_all_ones(void)
 // registry, and the registry has no radio under it.
 void test_radio_binding_reports_no_radio(void)
 {
-    static const uint8_t MAC[6] = {0x24, 0x6F, 0x28, 0x11, 0x22, 0x33};
-    static const uint8_t PAYLOAD[2] = {1, 2};
+    static const embed_u8 MAC[6] = {0x24, 0x6F, 0x28, 0x11, 0x22, 0x33};
+    static const embed_u8 PAYLOAD[2] = {1, 2};
     EspnowV.begin_args.channel = 1;
-    EspnowV.begin_args.cb = NULL;
+    EspnowV.begin_args.cb = EMBED_NULL;
     Espnow.begin(protocore_espnow_span());
     TEST_ASSERT_FALSE(EspnowV.ok);
     EspnowV.send_args.mac = MAC;

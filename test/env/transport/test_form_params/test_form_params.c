@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "network_drivers/transport/tcp/common/common.h"
@@ -11,7 +11,7 @@
 static char g_a[64], g_b[64], g_missing[64];
 static embed_bool g_found_a, g_found_b, g_found_missing;
 
-static void h_form(uint8_t slot, HttpReq *req)
+static void h_form(embed_u8 slot, HttpReq *req)
 {
     embed_bool http_parser_ok = HttpParser.get_form(protocore_http_parser_span(), req, "a", g_a, sizeof(g_a));
     g_found_a = http_parser_ok;
@@ -25,7 +25,7 @@ static void h_form(uint8_t slot, HttpReq *req)
 
 static char g_trunc[4];
 static embed_bool g_found_trunc;
-static void h_form_trunc(uint8_t slot, HttpReq *req)
+static void h_form_trunc(embed_u8 slot, HttpReq *req)
 {
     embed_bool http_parser_ok = HttpParser.get_form(protocore_http_parser_span(), req, "a", g_trunc, sizeof(g_trunc));
     g_found_trunc = http_parser_ok;
@@ -40,7 +40,7 @@ void setUp()
     for (int i = 0; i < MAX_CONNS; i++)
     {
         conn_pool[i] = (TcpConn){0};
-        conn_pool[i].id = (uint8_t)i;
+        conn_pool[i].id = (embed_u8)i;
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_ACTIVE);
         conn_pool[i].proto = PROTO_HTTP;
@@ -58,7 +58,7 @@ void tearDown()
     tcp_capture_disable();
 }
 
-static void feed_and_handle(uint8_t slot, const char *req_str)
+static void feed_and_handle(embed_u8 slot, const char *req_str)
 {
     push_str(slot, req_str);
     HttpConnV.slot = slot;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the hash-chained audit log (server/security/audit_log):
@@ -29,12 +29,12 @@ void dbench_run(void)
     for (;;)
     {
         AuditLog.reset(protocore_audit_log_span());
-        AuditLogV.set_sink_args.sink = NULL;
+        AuditLogV.set_sink_args.sink = EMBED_NULL;
         AuditLog.set_sink(protocore_audit_log_span());
 
         DBENCH_BANNER("audit_log");
 
-        volatile uint32_t sink32 = 0;
+        volatile embed_u32 sink32 = 0;
         AuditLogV.append_args.category = PROTOCORE_AUDIT_ACCESS;
         AuditLogV.append_args.msg = "GET /api/v1/sensors/42 200 OK from 10.0.0.5";
         // Append: SHA-256(prev_hash || seq || ts || category || msg) chained onto the ring
@@ -46,7 +46,7 @@ void dbench_run(void)
         // Verify: recompute the chain hash over the full retained window (by now wrapped to
         // PROTOCORE_AUDIT_LOG_ENTRIES records) - one SHA-256 per retained record.
         volatile embed_bool sinkb = EMBED_FALSE;
-        AuditLogV.verify_args.first_broken_seq = NULL;
+        AuditLogV.verify_args.first_broken_seq = EMBED_NULL;
         DBENCH_OP("protocore_audit_verify (full ring)", 500,
                   (AuditLog.verify(protocore_audit_log_span()), sinkb += AuditLogV.ok));
         (void)sinkb;

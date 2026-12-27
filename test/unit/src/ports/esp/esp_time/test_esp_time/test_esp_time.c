@@ -16,10 +16,10 @@
 typedef struct
 {
     const char *zone;
-    int64_t instant;
-    int32_t before;
-    int32_t after;
-    int32_t summer_after;
+    embed_i64 instant;
+    embed_i32 before;
+    embed_i32 after;
+    embed_i32 summer_after;
 } ChangeCase;
 
 static EspZone s_zone;
@@ -35,7 +35,8 @@ void tearDown(void)
 {
 }
 
-static void expect_civil(int32_t year, int32_t month, int32_t day, int32_t hour, int32_t minute, int32_t second)
+static void expect_civil(embed_i32 year, embed_i32 month, embed_i32 day, embed_i32 hour, embed_i32 minute,
+                         embed_i32 second)
 {
     TEST_ASSERT_EQUAL_INT32(year, s_civil.year);
     TEST_ASSERT_EQUAL_INT32(month, s_civil.month);
@@ -46,13 +47,13 @@ static void expect_civil(int32_t year, int32_t month, int32_t day, int32_t hour,
 }
 
 // The seconds that the local time of @p epoch is ahead of UTC.
-static int64_t ahead_at(int64_t epoch)
+static embed_i64 ahead_at(embed_i64 epoch)
 {
     static const EspZone UTC = {.name = "UTC"};
-    int64_t local = 0;
+    embed_i64 local = 0;
 
     TEST_ASSERT_TRUE(protocore_esp_civil_in(epoch, &s_zone, &s_civil));
-    const int32_t summer = s_civil.summer;
+    const embed_i32 summer = s_civil.summer;
     TEST_ASSERT_TRUE(protocore_esp_epoch(&s_civil, &UTC, &local));
     s_civil.summer = summer;
     return local - epoch;
@@ -62,7 +63,7 @@ void test_an_instant_has_its_fields_in_utc(void)
 {
     static const struct
     {
-        int64_t epoch;
+        embed_i64 epoch;
         EspCivil fields;
     } CASES[] = {
         {0, {1970, 0, 1, 0, 0, 0, 4, 0, 0}},
@@ -89,14 +90,14 @@ void test_an_instant_has_its_fields_in_utc(void)
 void test_a_year_past_its_member_changes_nothing(void)
 {
     static const EspZone UTC = {.name = "UTC"};
-    int64_t epoch = 7;
+    embed_i64 epoch = 7;
 
     s_civil.day = 9;
-    TEST_ASSERT_FALSE(protocore_esp_civil(INT64_MAX / 2, &s_civil));
-    TEST_ASSERT_FALSE(protocore_esp_civil(INT64_MIN / 2, &s_civil));
-    TEST_ASSERT_FALSE(protocore_esp_civil_in(INT64_MAX / 2, &UTC, &s_civil));
+    TEST_ASSERT_FALSE(protocore_esp_civil(9223372036854775807ll / 2, &s_civil));
+    TEST_ASSERT_FALSE(protocore_esp_civil((-9223372036854775807ll - 1) / 2, &s_civil));
+    TEST_ASSERT_FALSE(protocore_esp_civil_in(9223372036854775807ll / 2, &UTC, &s_civil));
     TEST_ASSERT_EQUAL_INT32(9, s_civil.day);
-    s_civil = (EspCivil){.year = INT32_MAX, .month = 12, .day = 9};
+    s_civil = (EspCivil){.year = 2147483647, .month = 12, .day = 9};
     TEST_ASSERT_FALSE(protocore_esp_epoch(&s_civil, &UTC, &epoch));
     TEST_ASSERT_EQUAL_INT32(12, s_civil.month);
     TEST_ASSERT_EQUAL_INT64(7, epoch);
@@ -106,9 +107,9 @@ void test_each_day_of_four_centuries_goes_there_and_back(void)
 {
     static const EspZone UTC = {.name = "UTC"};
 
-    for (int64_t day = -146097; day <= 146097; day++)
+    for (embed_i64 day = -146097; day <= 146097; day++)
     {
-        int64_t epoch = 0;
+        embed_i64 epoch = 0;
 
         TEST_ASSERT_TRUE(protocore_esp_civil(day * 86400 + 86399, &s_civil));
         TEST_ASSERT_TRUE(protocore_esp_epoch(&s_civil, &UTC, &epoch));
@@ -188,7 +189,7 @@ void test_a_wrong_text_gives_utc(void)
         TEST_ASSERT_EQUAL_STRING_MESSAGE("", s_zone.summer_name, WRONG[at]);
         TEST_ASSERT_EQUAL_INT32_MESSAGE(0, s_zone.offset, WRONG[at]);
     }
-    TEST_ASSERT_FALSE(protocore_esp_zone_read(NULL, &s_zone));
+    TEST_ASSERT_FALSE(protocore_esp_zone_read(EMBED_NULL, &s_zone));
     TEST_ASSERT_EQUAL_STRING("UTC", s_zone.name);
 }
 
@@ -204,7 +205,7 @@ void test_a_colon_in_front_and_a_summer_offset_are_read(void)
 void test_a_field_out_of_its_range_moves_to_the_next(void)
 {
     static const EspZone UTC = {.name = "UTC"};
-    int64_t epoch = 0;
+    embed_i64 epoch = 0;
 
     s_civil = (EspCivil){.year = 2025, .month = 13, .day = 32, .hour = 25, .minute = -1, .second = 61};
     TEST_ASSERT_TRUE(protocore_esp_epoch(&s_civil, &UTC, &epoch));
@@ -216,7 +217,7 @@ void test_a_field_out_of_its_range_moves_to_the_next(void)
 
 void test_a_local_time_gives_its_instant(void)
 {
-    int64_t epoch = 0;
+    embed_i64 epoch = 0;
 
     TEST_ASSERT_TRUE(protocore_esp_zone_read(BERLIN, &s_zone));
     // The caller does not know if it is summer time

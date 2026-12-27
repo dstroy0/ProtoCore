@@ -22,7 +22,7 @@
 
 // Append one Uri-Path option (RFC 7252 sec 3.1). The first octet has the delta of the option number and the length. A
 // length of 13 or more goes into one more octet, less 13. An option that does not fit changes nothing and gives false.
-static embed_bool put_segment(uint8_t *out, embed_word *o, embed_word cap, uint8_t delta, const char *segment,
+static embed_bool put_segment(embed_u8 *out, embed_word *o, embed_word cap, embed_u8 delta, const char *segment,
                               embed_word len)
 {
     const embed_word head = len < 13u ? 1u : 2u;
@@ -31,19 +31,19 @@ static embed_bool put_segment(uint8_t *out, embed_word *o, embed_word cap, uint8
         return EMBED_FALSE;
     }
     // The casts narrow values below 256: the test above bounds the length.
-    out[*o] = (uint8_t)((delta << 4) | (head == 1u ? len : 13u));
+    out[*o] = (embed_u8)((delta << 4) | (head == 1u ? len : 13u));
     if (head == 2u)
     {
-        out[*o + 1u] = (uint8_t)(len - 13u);
+        out[*o + 1u] = (embed_u8)(len - 13u);
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + *o + head, .src = segment, .bytes = len);
     *o += head + len;
     return EMBED_TRUE;
 }
 
-embed_word protocore_wisun_build_coap(const uint8_t *work, uint8_t type, uint8_t code, uint16_t msg_id,
-                                      const uint8_t *token, uint8_t tkl, const char *uri_path, const uint8_t *payload,
-                                      embed_word plen, uint8_t *out, embed_word cap)
+embed_word protocore_wisun_build_coap(const embed_u8 *work, embed_u8 type, embed_u8 code, embed_u16 msg_id,
+                                      const embed_u8 *token, embed_u8 tkl, const char *uri_path,
+                                      const embed_u8 *payload, embed_word plen, embed_u8 *out, embed_word cap)
 {
     (void)work;
 
@@ -56,10 +56,10 @@ embed_word protocore_wisun_build_coap(const uint8_t *work, uint8_t type, uint8_t
     {
         return 0;
     }
-    out[o++] = (uint8_t)(0x40 | ((type & 0x03) << 4) | (tkl & 0x0F)); // version 1
+    out[o++] = (embed_u8)(0x40 | ((type & 0x03) << 4) | (tkl & 0x0F)); // version 1
     out[o++] = code;
-    out[o++] = (uint8_t)(msg_id >> 8);
-    out[o++] = (uint8_t)msg_id;
+    out[o++] = (embed_u8)(msg_id >> 8);
+    out[o++] = (embed_u8)msg_id;
     if (tkl)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + o, .src = token, .bytes = tkl);
@@ -67,7 +67,7 @@ embed_word protocore_wisun_build_coap(const uint8_t *work, uint8_t type, uint8_t
     }
 
     // One option for each segment between the slashes. The first one has the delta 11, and each other one 0.
-    uint8_t delta = WISUN_COAP_URI_PATH;
+    embed_u8 delta = WISUN_COAP_URI_PATH;
     const char *at = uri_path ? uri_path : "";
     for (;;)
     {
@@ -99,7 +99,7 @@ embed_word protocore_wisun_build_coap(const uint8_t *work, uint8_t type, uint8_t
     return o;
 }
 
-void protocore_wisun_init(const uint8_t *work, WisunFan *fan, const protocore_ip *border_router, WisunNode *storage,
+void protocore_wisun_init(const embed_u8 *work, WisunFan *fan, const protocore_ip *border_router, WisunNode *storage,
                           embed_word cap)
 {
     (void)work;
@@ -121,7 +121,7 @@ void protocore_wisun_init(const uint8_t *work, WisunFan *fan, const protocore_ip
     fan->count = 0;
 }
 
-int protocore_wisun_node_register(const uint8_t *work, WisunFan *fan, const protocore_ip *addr, uint32_t now)
+int protocore_wisun_node_register(const embed_u8 *work, WisunFan *fan, const protocore_ip *addr, embed_u32 now)
 {
     if (!fan || !fan->nodes || !addr)
     {
@@ -145,7 +145,7 @@ int protocore_wisun_node_register(const uint8_t *work, WisunFan *fan, const prot
     return (int)fan->count++;
 }
 
-embed_bool protocore_wisun_node_find(const uint8_t *work, const WisunFan *fan, const protocore_ip *addr,
+embed_bool protocore_wisun_node_find(const embed_u8 *work, const WisunFan *fan, const protocore_ip *addr,
                                      embed_word *idx)
 {
     if (!fan || !fan->nodes || !addr)
@@ -169,7 +169,7 @@ embed_bool protocore_wisun_node_find(const uint8_t *work, const WisunFan *fan, c
     return EMBED_FALSE;
 }
 
-embed_word protocore_wisun_joined_count(const uint8_t *work, const WisunFan *fan)
+embed_word protocore_wisun_joined_count(const embed_u8 *work, const WisunFan *fan)
 {
     (void)work;
 
@@ -188,7 +188,7 @@ embed_word protocore_wisun_joined_count(const uint8_t *work, const WisunFan *fan
     return c;
 }
 
-embed_word protocore_wisun_nodes_json(const uint8_t *work, const WisunFan *fan, char *out, embed_word cap)
+embed_word protocore_wisun_nodes_json(const embed_u8 *work, const WisunFan *fan, char *out, embed_word cap)
 {
     if (!fan || !out || cap == 0)
     {

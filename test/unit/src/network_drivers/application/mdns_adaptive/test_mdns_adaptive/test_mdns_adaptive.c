@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for adaptive mDNS beacon scheduling
@@ -213,7 +213,7 @@ void test_moderate_contention_holds_the_interval(void)
     MdnsAdaptiveV.beacon_adapt_args.contention = 100u;
     MdnsAdaptive.beacon_adapt(protocore_mdns_adaptive_span());
     (void)MdnsAdaptiveV.ms; // 2000
-    for (uint16_t c = 1; c < 40u; c++)
+    for (embed_u16 c = 1; c < 40u; c++)
     {
         MdnsAdaptiveV.beacon_adapt_args.b = &b;
         MdnsAdaptiveV.beacon_adapt_args.contention = c;
@@ -251,7 +251,7 @@ void test_due_is_wrap_safe_across_the_millis_rollover(void)
 
     // The last announce sits 256 ms before the wrap. Thus the 1000 ms interval expires 744 ms after
     // the counter restarts: 0xFFFFFFFF - 0xFFFFFF00 + 1 = 256, and 1000 - 256 = 744 = 0x2E8.
-    const uint32_t last = 0xFFFFFF00u;
+    const embed_u32 last = 0xFFFFFF00u;
     MdnsAdaptiveV.beacon_due_args.b = &b;
     MdnsAdaptiveV.beacon_due_args.last_ms = last;
     MdnsAdaptiveV.beacon_due_args.now_ms = 0x000002E7u;
@@ -325,7 +325,7 @@ void test_a_sleep_that_would_lapse_the_record_announces_first(void)
 void test_the_sampling_window_reports_the_frames_it_counted(void)
 {
     MdnsContentionWindow w;
-    uint16_t got = 0xAAAA;
+    embed_u16 got = 0xAAAA;
 
     MdnsAdaptiveV.contention_init_args.w = &w;
     MdnsAdaptiveV.contention_init_args.window_ms = 1000u;
@@ -383,7 +383,7 @@ void test_the_sampling_window_reports_the_frames_it_counted(void)
 void test_the_sampling_window_is_wrap_safe(void)
 {
     MdnsContentionWindow w;
-    uint16_t got = 0;
+    embed_u16 got = 0;
 
     // The frame counter wraps inside the window: 0x20 - 0xFFFFFFF0 = 0x30 frames.
     MdnsAdaptiveV.contention_init_args.w = &w;
@@ -424,7 +424,7 @@ void test_the_sampling_window_is_wrap_safe(void)
 // Each entry point reports a null handle, and does not read through it.
 void test_null_handles_are_refused(void)
 {
-    uint16_t got = 0;
+    embed_u16 got = 0;
     MdnsContentionWindow w;
     MdnsAdaptiveV.contention_init_args.w = &w;
     MdnsAdaptiveV.contention_init_args.window_ms = 1000u;
@@ -432,33 +432,33 @@ void test_null_handles_are_refused(void)
     MdnsAdaptiveV.contention_init_args.now_ms = 0u;
     MdnsAdaptive.contention_init(protocore_mdns_adaptive_span());
 
-    MdnsAdaptiveV.beacon_init_args.b = NULL;
+    MdnsAdaptiveV.beacon_init_args.b = EMBED_NULL;
     MdnsAdaptiveV.beacon_init_args.base_ms = 1000u;
     MdnsAdaptiveV.beacon_init_args.max_ms = 8000u;
     MdnsAdaptiveV.beacon_init_args.hi_thresh = 40u;
     MdnsAdaptive.beacon_init(protocore_mdns_adaptive_span());
-    MdnsAdaptiveV.beacon_adapt_args.b = NULL;
+    MdnsAdaptiveV.beacon_adapt_args.b = EMBED_NULL;
     MdnsAdaptiveV.beacon_adapt_args.contention = 100u;
     MdnsAdaptive.beacon_adapt(protocore_mdns_adaptive_span());
     TEST_ASSERT_EQUAL_UINT32(0u, MdnsAdaptiveV.ms);
-    MdnsAdaptiveV.beacon_due_args.b = NULL;
+    MdnsAdaptiveV.beacon_due_args.b = EMBED_NULL;
     MdnsAdaptiveV.beacon_due_args.last_ms = 0u;
     MdnsAdaptiveV.beacon_due_args.now_ms = 100000u;
     MdnsAdaptive.beacon_due(protocore_mdns_adaptive_span());
     TEST_ASSERT_FALSE(MdnsAdaptiveV.ok);
-    MdnsAdaptiveV.beacon_presleep_due_args.b = NULL;
+    MdnsAdaptiveV.beacon_presleep_due_args.b = EMBED_NULL;
     MdnsAdaptiveV.beacon_presleep_due_args.last_ms = 0u;
     MdnsAdaptiveV.beacon_presleep_due_args.now_ms = 0u;
     MdnsAdaptiveV.beacon_presleep_due_args.sleep_ms = 100000u;
     MdnsAdaptive.beacon_presleep_due(protocore_mdns_adaptive_span());
     TEST_ASSERT_FALSE(MdnsAdaptiveV.ok);
 
-    MdnsAdaptiveV.contention_init_args.w = NULL;
+    MdnsAdaptiveV.contention_init_args.w = EMBED_NULL;
     MdnsAdaptiveV.contention_init_args.window_ms = 1000u;
     MdnsAdaptiveV.contention_init_args.frames_now = 0u;
     MdnsAdaptiveV.contention_init_args.now_ms = 0u;
     MdnsAdaptive.contention_init(protocore_mdns_adaptive_span());
-    MdnsAdaptiveV.contention_sample_args.w = NULL;
+    MdnsAdaptiveV.contention_sample_args.w = EMBED_NULL;
     MdnsAdaptiveV.contention_sample_args.frames_now = 100u;
     MdnsAdaptiveV.contention_sample_args.now_ms = 100000u;
     MdnsAdaptiveV.contention_sample_args.out = &got;
@@ -467,7 +467,7 @@ void test_null_handles_are_refused(void)
     MdnsAdaptiveV.contention_sample_args.w = &w;
     MdnsAdaptiveV.contention_sample_args.frames_now = 100u;
     MdnsAdaptiveV.contention_sample_args.now_ms = 100000u;
-    MdnsAdaptiveV.contention_sample_args.out = NULL;
+    MdnsAdaptiveV.contention_sample_args.out = EMBED_NULL;
     MdnsAdaptive.contention_sample(protocore_mdns_adaptive_span());
     TEST_ASSERT_FALSE(MdnsAdaptiveV.ok);
 }
@@ -482,7 +482,7 @@ void test_null_handles_are_refused(void)
 #define LIVE_FLOOR_MS 60000u
 #define LIVE_CEILING_MS 105000u
 
-static const uint8_t LIVE_FRAME[1] = {0x80u};
+static const embed_u8 LIVE_FRAME[1] = {0x80u};
 
 static MdnsAdaptiveCfg live_cfg(void)
 {
@@ -496,7 +496,7 @@ static MdnsAdaptiveCfg live_cfg(void)
     return cfg;
 }
 
-static void live_clock(uint32_t ms)
+static void live_clock(embed_u32 ms)
 {
     set_millis(ms);
     Clock.millis(Clock.internal);
@@ -509,19 +509,19 @@ static embed_bool live_begin(const MdnsAdaptiveCfg *cfg)
     return MdnsAdaptiveV.ok;
 }
 
-static void live_tick(uint32_t ms)
+static void live_tick(embed_u32 ms)
 {
     live_clock(ms);
     MdnsAdaptive.tick(protocore_mdns_adaptive_span());
 }
 
-static uint32_t live_interval(void)
+static embed_u32 live_interval(void)
 {
     MdnsAdaptive.interval_ms(protocore_mdns_adaptive_span());
     return MdnsAdaptiveV.ms;
 }
 
-static uint32_t live_announces(void)
+static embed_u32 live_announces(void)
 {
     MdnsAdaptive.announces(protocore_mdns_adaptive_span());
     return MdnsAdaptiveV.ms;
@@ -531,7 +531,7 @@ static void live_frames(unsigned count)
 {
     for (unsigned i = 0; i < count; i++)
     {
-        TEST_ASSERT_TRUE(protocore_phy_mock_deliver(LIVE_FRAME, (uint16_t)sizeof(LIVE_FRAME), -60, 0));
+        TEST_ASSERT_TRUE(protocore_phy_mock_deliver(LIVE_FRAME, (embed_u16)sizeof(LIVE_FRAME), -60, 0));
     }
 }
 
@@ -540,7 +540,7 @@ void test_begin_needs_a_config_and_a_station_on_a_channel(void)
 {
     const MdnsAdaptiveCfg cfg = live_cfg();
     live_clock(0u);
-    TEST_ASSERT_FALSE(live_begin(NULL));
+    TEST_ASSERT_FALSE(live_begin(EMBED_NULL));
     protocore_phy_mock_radio_down();
     TEST_ASSERT_FALSE(live_begin(&cfg));
 
@@ -601,8 +601,8 @@ void test_a_tick_without_a_channel_keeps_the_schedule(void)
     TEST_ASSERT_TRUE(live_begin(&cfg));
     protocore_phy_mock_radio_down();
     live_tick(1000u);
-    const uint32_t interval = live_interval();
-    const uint32_t announces = live_announces();
+    const embed_u32 interval = live_interval();
+    const embed_u32 announces = live_announces();
     (void)init_wifi_radio_physical(6u);
     MdnsAdaptive.end(protocore_mdns_adaptive_span());
     TEST_ASSERT_EQUAL_UINT32(LIVE_FLOOR_MS, interval);
@@ -657,7 +657,7 @@ void test_end_stops_the_capture_and_the_schedule(void)
     live_clock(0u);
     TEST_ASSERT_TRUE(live_begin(&cfg));
     MdnsAdaptive.end(protocore_mdns_adaptive_span());
-    TEST_ASSERT_FALSE(protocore_phy_mock_deliver(LIVE_FRAME, (uint16_t)sizeof(LIVE_FRAME), -60, 0));
+    TEST_ASSERT_FALSE(protocore_phy_mock_deliver(LIVE_FRAME, (embed_u16)sizeof(LIVE_FRAME), -60, 0));
 
     live_tick(LIVE_FLOOR_MS * 2u);
     TEST_ASSERT_EQUAL_UINT32(0u, live_announces());

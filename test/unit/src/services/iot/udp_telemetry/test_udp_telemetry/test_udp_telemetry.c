@@ -40,21 +40,21 @@ static void tag(const char *k, const char *v)
     UdpTelemetry.tag(protocore_udp_telemetry_span());
 }
 
-static void field_int(const char *k, int64_t v)
+static void field_int(const char *k, embed_i64 v)
 {
     UdpTelemetryV.fields.key = k;
     UdpTelemetryV.fields.i64 = v;
     UdpTelemetry.field_int(protocore_udp_telemetry_span());
 }
 
-static void field_uint(const char *k, uint64_t v)
+static void field_uint(const char *k, embed_u64 v)
 {
     UdpTelemetryV.fields.key = k;
     UdpTelemetryV.fields.u64 = v;
     UdpTelemetry.field_uint(protocore_udp_telemetry_span());
 }
 
-static void field_float(const char *k, float v, uint8_t decimals)
+static void field_float(const char *k, float v, embed_u8 decimals)
 {
     UdpTelemetryV.fields.key = k;
     UdpTelemetryV.fields.f32 = v;
@@ -62,7 +62,7 @@ static void field_float(const char *k, float v, uint8_t decimals)
     UdpTelemetry.field_float(protocore_udp_telemetry_span());
 }
 
-static void stamp(int64_t unix_ns)
+static void stamp(embed_i64 unix_ns)
 {
     UdpTelemetryV.time.unix_ns = unix_ns;
     UdpTelemetry.timestamp(protocore_udp_telemetry_span());
@@ -136,7 +136,7 @@ void test_published_integer_fields(void)
     TEST_ASSERT_EQUAL_STRING("myMeasurement fieldKey=-12485903i", g_line);
 
     open_line("m", sizeof(g_line));
-    field_int("v", (int64_t)-9223372036854775807LL - 1);
+    field_int("v", (embed_i64)-9223372036854775807LL - 1);
     TEST_ASSERT_EQUAL_STRING("m v=-9223372036854775808i", g_line);
 
     open_line("m", sizeof(g_line));
@@ -289,7 +289,7 @@ void test_length_excludes_the_terminator(void)
 // A null buffer has nowhere to build. Thus the line opens already overflowed.
 void test_null_buffer_is_refused(void)
 {
-    UdpTelemetryV.line.buf = NULL;
+    UdpTelemetryV.line.buf = EMBED_NULL;
     UdpTelemetryV.line.cap = 0;
     UdpTelemetryV.line.measurement = "m";
     UdpTelemetry.measurement(protocore_udp_telemetry_span());
@@ -300,10 +300,10 @@ void test_null_buffer_is_refused(void)
     TEST_ASSERT_FALSE(UdpTelemetryV.ok);
 }
 
-// A NULL measurement opens the line with nothing. Thus the point starts at its field set.
+// A EMBED_NULL measurement opens the line with nothing. Thus the point starts at its field set.
 void test_null_measurement_opens_an_empty_line(void)
 {
-    open_line(NULL, sizeof(g_line));
+    open_line(EMBED_NULL, sizeof(g_line));
     field_int("a", 1);
     TEST_ASSERT_TRUE(UdpTelemetryV.ok);
     TEST_ASSERT_EQUAL_STRING(" a=1i", g_line);

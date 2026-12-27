@@ -23,18 +23,18 @@ void tearDown(void)
 {
 }
 
-static void put_u16(uint8_t *p, embed_word off, uint16_t v)
+static void put_u16(embed_u8 *p, embed_word off, embed_u16 v)
 {
-    p[off] = (uint8_t)v;
-    p[off + 1] = (uint8_t)(v >> 8);
+    p[off] = (embed_u8)v;
+    p[off + 1] = (embed_u8)(v >> 8);
 }
 
-static void put_u32(uint8_t *p, embed_word off, uint32_t v)
+static void put_u32(embed_u8 *p, embed_word off, embed_u32 v)
 {
-    p[off] = (uint8_t)v;
-    p[off + 1] = (uint8_t)(v >> 8);
-    p[off + 2] = (uint8_t)(v >> 16);
-    p[off + 3] = (uint8_t)(v >> 24);
+    p[off] = (embed_u8)v;
+    p[off + 1] = (embed_u8)(v >> 8);
+    p[off + 2] = (embed_u8)(v >> 16);
+    p[off + 3] = (embed_u8)(v >> 24);
 }
 
 // The two published poll frames, octet for octet.
@@ -53,9 +53,9 @@ static void put_u32(uint8_t *p, embed_word off, uint32_t v)
 //   -> CK_A 0x06, CK_B 0x18.
 void test_published_poll_frames(void)
 {
-    static const uint8_t MON_VER[] = {0xB5, 0x62, 0x0A, 0x04, 0x00, 0x00, 0x0E, 0x34};
-    static const uint8_t CFG_PRT[] = {0xB5, 0x62, 0x06, 0x00, 0x00, 0x00, 0x06, 0x18};
-    uint8_t buf[16];
+    static const embed_u8 MON_VER[] = {0xB5, 0x62, 0x0A, 0x04, 0x00, 0x00, 0x0E, 0x34};
+    static const embed_u8 CFG_PRT[] = {0xB5, 0x62, 0x06, 0x00, 0x00, 0x00, 0x06, 0x18};
+    embed_u8 buf[16];
 
     TEST_ASSERT_EQUAL_UINT(sizeof(MON_VER), protocore_ubx_build_poll(buf, sizeof(buf), 0x0A, 0x04));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(MON_VER, buf, sizeof(MON_VER));
@@ -67,8 +67,8 @@ void test_published_poll_frames(void)
 // The checksum call on its own, over the same MON-VER span derived above.
 void test_fletcher_checksum_over_the_published_span(void)
 {
-    static const uint8_t BODY[] = {0x0A, 0x04, 0x00, 0x00};
-    uint8_t a = 0xFF, b = 0xFF;
+    static const embed_u8 BODY[] = {0x0A, 0x04, 0x00, 0x00};
+    embed_u8 a = 0xFF, b = 0xFF;
     protocore_ubx_checksum(BODY, sizeof(BODY), &a, &b);
     TEST_ASSERT_EQUAL_HEX8(0x0E, a);
     TEST_ASSERT_EQUAL_HEX8(0x34, b);
@@ -92,10 +92,10 @@ void test_fletcher_checksum_over_the_published_span(void)
 //   b: 06 0D 17 21 2C 3E 51           -> CK_A 0x13, CK_B 0x51
 void test_published_cfg_frames(void)
 {
-    static const uint8_t CFG_RATE_1HZ[] = {0xB5, 0x62, 0x06, 0x08, 0x06, 0x00, 0xE8,
-                                           0x03, 0x01, 0x00, 0x01, 0x00, 0x01, 0x39};
-    static const uint8_t CFG_MSG_PVT[] = {0xB5, 0x62, 0x06, 0x01, 0x03, 0x00, 0x01, 0x07, 0x01, 0x13, 0x51};
-    uint8_t buf[32];
+    static const embed_u8 CFG_RATE_1HZ[] = {0xB5, 0x62, 0x06, 0x08, 0x06, 0x00, 0xE8,
+                                            0x03, 0x01, 0x00, 0x01, 0x00, 0x01, 0x39};
+    static const embed_u8 CFG_MSG_PVT[] = {0xB5, 0x62, 0x06, 0x01, 0x03, 0x00, 0x01, 0x07, 0x01, 0x13, 0x51};
+    embed_u8 buf[32];
 
     TEST_ASSERT_EQUAL_UINT(14u, protocore_ubx_build_cfg_rate(buf, sizeof(buf), 1000, 1, PROTOCORE_UBX_TIME_REF_GPS));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(CFG_RATE_1HZ, buf, sizeof(CFG_RATE_1HZ));
@@ -108,11 +108,11 @@ void test_published_cfg_frames(void)
 // The header is sync1 sync2 class id then a little-endian U2 length: 0x0102 is 02 01 on the wire.
 void test_length_field_is_little_endian(void)
 {
-    uint8_t payload[258];
-    uint8_t buf[512];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0x5A), .bytes = (sizeof(payload)));
+    embed_u8 payload[258];
+    embed_u8 buf[512];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (embed_u8)(0x5A), .bytes = (sizeof(payload)));
 
-    embed_word n = protocore_ubx_build(buf, sizeof(buf), 0x01, 0x07, payload, (uint16_t)sizeof(payload));
+    embed_word n = protocore_ubx_build(buf, sizeof(buf), 0x01, 0x07, payload, (embed_u16)sizeof(payload));
     TEST_ASSERT_EQUAL_UINT(8u + sizeof(payload), n);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_UBX_SYNC1, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_UBX_SYNC2, buf[1]);
@@ -125,8 +125,8 @@ void test_length_field_is_little_endian(void)
 // What build produces, parse accepts, with every header field and the payload recovered.
 void test_build_parse_round_trip(void)
 {
-    static const uint8_t PL[5] = {0xDE, 0xAD, 0xBE, 0xEF, 0x00};
-    uint8_t buf[32];
+    static const embed_u8 PL[5] = {0xDE, 0xAD, 0xBE, 0xEF, 0x00};
+    embed_u8 buf[32];
     protocore_ubx m;
 
     embed_word n = protocore_ubx_build(buf, sizeof(buf), 0x13, 0x40, PL, sizeof(PL));
@@ -142,9 +142,9 @@ void test_build_parse_round_trip(void)
 // The parse must refuse a valid frame with one bit changed, at each bit of the frame.
 void test_parse_refuses_a_corrupted_frame(void)
 {
-    static const uint8_t PL[4] = {0x01, 0x02, 0x03, 0x04};
-    uint8_t good[12];
-    uint8_t bad[12];
+    static const embed_u8 PL[4] = {0x01, 0x02, 0x03, 0x04};
+    embed_u8 good[12];
+    embed_u8 bad[12];
     protocore_ubx m;
 
     embed_word n = protocore_ubx_build(good, sizeof(good), 0x0A, 0x04, PL, sizeof(PL));
@@ -155,7 +155,7 @@ void test_parse_refuses_a_corrupted_frame(void)
         for (int bit = 0; bit < 8; bit++)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (n));
-            bad[i] ^= (uint8_t)(1u << bit);
+            bad[i] ^= (embed_u8)(1u << bit);
             TEST_ASSERT_FALSE(protocore_ubx_parse(bad, n, &m));
         }
     }
@@ -164,8 +164,8 @@ void test_parse_refuses_a_corrupted_frame(void)
 // The parse refuses a short input, one with no sync and one that ends early. It reads no octet past the end.
 void test_parse_refuses_malformed_input(void)
 {
-    static const uint8_t PL[4] = {0x01, 0x02, 0x03, 0x04};
-    uint8_t buf[12];
+    static const embed_u8 PL[4] = {0x01, 0x02, 0x03, 0x04};
+    embed_u8 buf[12];
     protocore_ubx m;
     embed_word n = protocore_ubx_build(buf, sizeof(buf), 0x0A, 0x04, PL, sizeof(PL));
 
@@ -173,26 +173,26 @@ void test_parse_refuses_malformed_input(void)
     {
         TEST_ASSERT_FALSE(protocore_ubx_parse(buf, shorter, &m));
     }
-    TEST_ASSERT_FALSE(protocore_ubx_parse(NULL, n, &m));
-    TEST_ASSERT_FALSE(protocore_ubx_parse(buf, n, NULL));
+    TEST_ASSERT_FALSE(protocore_ubx_parse(EMBED_NULL, n, &m));
+    TEST_ASSERT_FALSE(protocore_ubx_parse(buf, n, EMBED_NULL));
 }
 
 // The call refuses a frame longer than the buffer. A null payload is legal only at length 0.
 void test_build_bounds(void)
 {
-    static const uint8_t PL[4] = {1, 2, 3, 4};
-    uint8_t buf[11]; // one short of 8 + 4
+    static const embed_u8 PL[4] = {1, 2, 3, 4};
+    embed_u8 buf[11]; // one short of 8 + 4
     TEST_ASSERT_EQUAL_UINT(0u, protocore_ubx_build(buf, sizeof(buf), 0x0A, 0x04, PL, sizeof(PL)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_ubx_build(NULL, 16, 0x0A, 0x04, PL, sizeof(PL)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_ubx_build(buf, sizeof(buf), 0x0A, 0x04, NULL, 4));
-    TEST_ASSERT_EQUAL_UINT(8u, protocore_ubx_build(buf, sizeof(buf), 0x0A, 0x04, NULL, 0));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_ubx_build(EMBED_NULL, 16, 0x0A, 0x04, PL, sizeof(PL)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_ubx_build(buf, sizeof(buf), 0x0A, 0x04, EMBED_NULL, 4));
+    TEST_ASSERT_EQUAL_UINT(8u, protocore_ubx_build(buf, sizeof(buf), 0x0A, 0x04, EMBED_NULL, 0));
 }
 
 // UBX-ACK is class 0x05, id 0x01 for ACK and 0x00 for NAK; its payload is the acknowledged class/id.
 void test_ack_helper(void)
 {
-    uint8_t acked_cls = 0, acked_id = 0;
-    static const uint8_t PL[2] = {PROTOCORE_UBX_CLASS_CFG, PROTOCORE_UBX_CFG_MSG};
+    embed_u8 acked_cls = 0, acked_id = 0;
+    static const embed_u8 PL[2] = {PROTOCORE_UBX_CLASS_CFG, PROTOCORE_UBX_CFG_MSG};
     protocore_ubx m = {0x05, 0x01, 2, PL};
 
     TEST_ASSERT_EQUAL_INT(1, protocore_ubx_ack(&m, &acked_cls, &acked_id));
@@ -203,21 +203,21 @@ void test_ack_helper(void)
     TEST_ASSERT_EQUAL_INT(0, protocore_ubx_ack(&m, &acked_cls, &acked_id));
 
     m.id = 0x02; // not an ACK id
-    TEST_ASSERT_EQUAL_INT(-1, protocore_ubx_ack(&m, NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_ubx_ack(&m, EMBED_NULL, EMBED_NULL));
 
     m.cls = 0x01; // NAV, not ACK
     m.id = 0x01;
-    TEST_ASSERT_EQUAL_INT(-1, protocore_ubx_ack(&m, NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_ubx_ack(&m, EMBED_NULL, EMBED_NULL));
 
     m.cls = 0x05;
     m.len = 1; // an ACK payload is two octets
-    TEST_ASSERT_EQUAL_INT(-1, protocore_ubx_ack(&m, NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_ubx_ack(&m, EMBED_NULL, EMBED_NULL));
 }
 
 // UBX integers are little-endian, and the signed readers are the two's-complement reinterpretation.
 void test_little_endian_readers(void)
 {
-    static const uint8_t P[8] = {0x34, 0x12, 0xFF, 0xFF, 0x78, 0x56, 0x34, 0x12};
+    static const embed_u8 P[8] = {0x34, 0x12, 0xFF, 0xFF, 0x78, 0x56, 0x34, 0x12};
     TEST_ASSERT_EQUAL_HEX16(0x1234u, protocore_ubx_u16(P, 0));
     TEST_ASSERT_EQUAL_HEX16(0xFFFFu, protocore_ubx_u16(P, 2));
     TEST_ASSERT_EQUAL_INT16(-1, protocore_ubx_i16(P, 2));
@@ -235,10 +235,10 @@ void test_little_endian_readers(void)
 // ```
 void test_nav_pvt_published_field_offsets(void)
 {
-    uint8_t pl[PROTOCORE_UBX_NAV_PVT_LEN];
+    embed_u8 pl[PROTOCORE_UBX_NAV_PVT_LEN];
     protocore_ubx m = {PROTOCORE_UBX_CLASS_NAV, PROTOCORE_UBX_NAV_PVT, PROTOCORE_UBX_NAV_PVT_LEN, pl};
     protocore_ubx_nav_pvt pvt;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pl), .val = (uint8_t)(0), .bytes = (sizeof(pl)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pl), .val = (embed_u8)(0), .bytes = (sizeof(pl)));
 
     put_u32(pl, 0, 432000000u); // iTOW: noon of the GPS week in ms
     put_u16(pl, 4, 2026u);
@@ -249,21 +249,21 @@ void test_nav_pvt_published_field_offsets(void)
     pl[10] = 59;
     pl[11] = 0x07; // validDate | validTime | fullyResolved
     put_u32(pl, 12, 25000000u);
-    put_u32(pl, 16, (uint32_t)(int32_t)(-500000)); // nano may be negative
+    put_u32(pl, 16, (embed_u32)(embed_i32)(-500000)); // nano may be negative
     pl[20] = PROTOCORE_UBX_FIX_3D;
     pl[21] = PROTOCORE_UBX_PVT_FIX_OK;
     pl[23] = 11;
-    put_u32(pl, 24, (uint32_t)(int32_t)(-1224194000)); // lon -122.4194 deg in 1e-7
-    put_u32(pl, 28, (uint32_t)377749000);              // lat  37.7749 deg in 1e-7
-    put_u32(pl, 32, (uint32_t)(int32_t)(-12345));
-    put_u32(pl, 36, (uint32_t)16000);
+    put_u32(pl, 24, (embed_u32)(embed_i32)(-1224194000)); // lon -122.4194 deg in 1e-7
+    put_u32(pl, 28, (embed_u32)377749000);                // lat  37.7749 deg in 1e-7
+    put_u32(pl, 32, (embed_u32)(embed_i32)(-12345));
+    put_u32(pl, 36, (embed_u32)16000);
     put_u32(pl, 40, 3500u);
     put_u32(pl, 44, 5100u);
-    put_u32(pl, 48, (uint32_t)(int32_t)(-100));
-    put_u32(pl, 52, (uint32_t)200);
-    put_u32(pl, 56, (uint32_t)(int32_t)(-300));
-    put_u32(pl, 60, (uint32_t)224);
-    put_u32(pl, 64, (uint32_t)(int32_t)(-4500000));
+    put_u32(pl, 48, (embed_u32)(embed_i32)(-100));
+    put_u32(pl, 52, (embed_u32)200);
+    put_u32(pl, 56, (embed_u32)(embed_i32)(-300));
+    put_u32(pl, 60, (embed_u32)224);
+    put_u32(pl, 64, (embed_u32)(embed_i32)(-4500000));
     put_u32(pl, 68, 77u);
     put_u32(pl, 72, 1500000u);
     put_u16(pl, 76, 145u);
@@ -312,14 +312,14 @@ void test_nav_pvt_published_field_offsets(void)
 // hour@16, min@17, sec@18, valid@19. Bit 2 of valid is the UTC-valid flag.
 void test_nav_timeutc_published_field_offsets(void)
 {
-    uint8_t pl[PROTOCORE_UBX_NAV_TIMEUTC_LEN];
+    embed_u8 pl[PROTOCORE_UBX_NAV_TIMEUTC_LEN];
     protocore_ubx m = {PROTOCORE_UBX_CLASS_NAV, PROTOCORE_UBX_NAV_TIMEUTC, PROTOCORE_UBX_NAV_TIMEUTC_LEN, pl};
     protocore_ubx_nav_time_utc t;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pl), .val = (uint8_t)(0), .bytes = (sizeof(pl)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pl), .val = (embed_u8)(0), .bytes = (sizeof(pl)));
 
     put_u32(pl, 0, 86400000u);
     put_u32(pl, 4, 30u);
-    put_u32(pl, 8, (uint32_t)(int32_t)(-999999999));
+    put_u32(pl, 8, (embed_u32)(embed_i32)(-999999999));
     put_u16(pl, 12, 2026u);
     pl[14] = 12;
     pl[15] = 31;
@@ -353,30 +353,30 @@ void test_nav_timeutc_published_field_offsets(void)
 // (gnssId@0, svId@1, cno@2, elev@3, azim@4, prRes@6, flags@8).
 void test_nav_sat_header_and_blocks(void)
 {
-    uint8_t pl[PROTOCORE_UBX_NAV_SAT_HDR_LEN + 2 * PROTOCORE_UBX_NAV_SAT_ENTRY_LEN];
-    protocore_ubx m = {PROTOCORE_UBX_CLASS_NAV, PROTOCORE_UBX_NAV_SAT, (uint16_t)sizeof(pl), pl};
+    embed_u8 pl[PROTOCORE_UBX_NAV_SAT_HDR_LEN + 2 * PROTOCORE_UBX_NAV_SAT_ENTRY_LEN];
+    protocore_ubx m = {PROTOCORE_UBX_CLASS_NAV, PROTOCORE_UBX_NAV_SAT, (embed_u16)sizeof(pl), pl};
     protocore_ubx_nav_sat_hdr hdr;
     protocore_ubx_sat sat;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pl), .val = (uint8_t)(0), .bytes = (sizeof(pl)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pl), .val = (embed_u8)(0), .bytes = (sizeof(pl)));
 
     put_u32(pl, 0, 100u);
     pl[4] = 1; // version
     pl[5] = 2; // numSvs
 
-    uint8_t *s0 = pl + PROTOCORE_UBX_NAV_SAT_HDR_LEN;
+    embed_u8 *s0 = pl + PROTOCORE_UBX_NAV_SAT_HDR_LEN;
     s0[0] = 0; // GPS
     s0[1] = 31;
     s0[2] = 44;
-    s0[3] = (uint8_t)(int8_t)(-15);
-    put_u16(s0, 4, (uint16_t)(int16_t)350);
-    put_u16(s0, 6, (uint16_t)(int16_t)(-7));
+    s0[3] = (embed_u8)(embed_i8)(-15);
+    put_u16(s0, 4, (embed_u16)(embed_i16)350);
+    put_u16(s0, 6, (embed_u16)(embed_i16)(-7));
     put_u32(s0, 8, PROTOCORE_UBX_SAT_USED | 0x04u); // used, quality 4
 
-    uint8_t *s1 = s0 + PROTOCORE_UBX_NAV_SAT_ENTRY_LEN;
+    embed_u8 *s1 = s0 + PROTOCORE_UBX_NAV_SAT_ENTRY_LEN;
     s1[0] = 6; // GLONASS
     s1[1] = 12;
     s1[2] = 0;
-    s1[3] = (uint8_t)(int8_t)90;
+    s1[3] = (embed_u8)(embed_i8)90;
     put_u16(s1, 4, 0);
     put_u16(s1, 6, 0);
     put_u32(s1, 8, 0);
@@ -412,19 +412,20 @@ void test_nav_sat_header_and_blocks(void)
 void test_stream_separates_nmea_from_ubx(void)
 {
     static const char NMEA[] = "$GPGGA,";
-    static const uint8_t PL[3] = {0x11, 0x22, 0x33};
-    uint8_t frame[16];
+    static const embed_u8 PL[3] = {0x11, 0x22, 0x33};
+    embed_u8 frame[16];
     protocore_ubx_stream st;
     protocore_ubx out;
-    uint8_t pass = 0;
+    embed_u8 pass = 0;
     embed_word n = protocore_ubx_build(frame, sizeof(frame), 0x01, 0x07, PL, sizeof(PL));
 
     protocore_ubx_stream_init(&st);
     for (embed_word i = 0; i < sizeof(NMEA) - 1; i++)
     {
         pass = 0;
-        TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_PASSTHROUGH, protocore_ubx_stream_feed(&st, (uint8_t)NMEA[i], &out, &pass));
-        TEST_ASSERT_EQUAL_HEX8((uint8_t)NMEA[i], pass);
+        TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_PASSTHROUGH,
+                              protocore_ubx_stream_feed(&st, (embed_u8)NMEA[i], &out, &pass));
+        TEST_ASSERT_EQUAL_HEX8((embed_u8)NMEA[i], pass);
     }
 
     for (embed_word i = 0; i + 1 < n; i++)
@@ -446,11 +447,11 @@ void test_stream_separates_nmea_from_ubx(void)
 // A doubled sync1 still opens a frame: the first 0xB5 was a false start, the second is the real one.
 void test_stream_doubled_sync1_still_opens_a_frame(void)
 {
-    static const uint8_t PL[1] = {0x99};
-    uint8_t frame[16];
+    static const embed_u8 PL[1] = {0x99};
+    embed_u8 frame[16];
     protocore_ubx_stream st;
     protocore_ubx out;
-    uint8_t pass = 0;
+    embed_u8 pass = 0;
     embed_word n = protocore_ubx_build(frame, sizeof(frame), 0x05, 0x01, PL, sizeof(PL));
 
     protocore_ubx_stream_init(&st);
@@ -466,11 +467,11 @@ void test_stream_doubled_sync1_still_opens_a_frame(void)
 // The demux drops a frame with a bad checksum, and does not report it. It then looks for the next sync.
 void test_stream_discards_a_bad_checksum(void)
 {
-    static const uint8_t PL[2] = {0xAA, 0xBB};
-    uint8_t frame[16];
+    static const embed_u8 PL[2] = {0xAA, 0xBB};
+    embed_u8 frame[16];
     protocore_ubx_stream st;
     protocore_ubx out;
-    uint8_t pass = 0;
+    embed_u8 pass = 0;
     embed_word n = protocore_ubx_build(frame, sizeof(frame), 0x01, 0x07, PL, sizeof(PL));
     frame[n - 1] ^= 0xFF;
 
@@ -488,22 +489,22 @@ void test_stream_discards_a_bad_checksum(void)
 // time.
 void test_stream_skips_an_over_long_frame(void)
 {
-    const uint16_t too_long = (uint16_t)(PROTOCORE_UBX_MAX_PAYLOAD + 1);
+    const embed_u16 too_long = (embed_u16)(PROTOCORE_UBX_MAX_PAYLOAD + 1);
     protocore_ubx_stream st;
     protocore_ubx out;
-    uint8_t pass = 0;
+    embed_u8 pass = 0;
 
     protocore_ubx_stream_init(&st);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, PROTOCORE_UBX_SYNC1, &out, &pass));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, PROTOCORE_UBX_SYNC2, &out, &pass));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, 0x01, &out, &pass));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, 0x07, &out, &pass));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, (uint8_t)too_long, &out, &pass));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, (uint8_t)(too_long >> 8), &out, &pass));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, (embed_u8)too_long, &out, &pass));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, (embed_u8)(too_long >> 8), &out, &pass));
 
     // The demux drops the payload and the two checksum octets. Only the last octet reports the overflow.
-    const uint32_t skip = (uint32_t)too_long + 2u;
-    for (uint32_t i = 0; i + 1 < skip; i++)
+    const embed_u32 skip = (embed_u32)too_long + 2u;
+    for (embed_u32 i = 0; i + 1 < skip; i++)
     {
         TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, 0x5A, &out, &pass));
     }
@@ -518,10 +519,10 @@ void test_stream_skips_an_over_long_frame(void)
 // checksum: the poll frames a receiver echoes back look exactly like this.
 void test_stream_accepts_a_zero_length_frame(void)
 {
-    uint8_t frame[8];
+    embed_u8 frame[8];
     protocore_ubx_stream st;
     protocore_ubx out;
-    uint8_t pass = 0;
+    embed_u8 pass = 0;
     embed_word n = protocore_ubx_build_poll(frame, sizeof(frame), 0x0A, 0x04);
     TEST_ASSERT_EQUAL_UINT(8u, n);
 
@@ -539,8 +540,8 @@ void test_stream_accepts_a_zero_length_frame(void)
 // Each reader refuses no message, a message with no payload, no place for the result, another class and another id.
 void test_each_reader_refuses_a_message_that_is_not_its_own(void)
 {
-    uint8_t pl[PROTOCORE_UBX_NAV_PVT_LEN] = {0};
-    static const uint8_t ID[3] = {PROTOCORE_UBX_NAV_PVT, PROTOCORE_UBX_NAV_SAT, PROTOCORE_UBX_NAV_TIMEUTC};
+    embed_u8 pl[PROTOCORE_UBX_NAV_PVT_LEN] = {0};
+    static const embed_u8 ID[3] = {PROTOCORE_UBX_NAV_PVT, PROTOCORE_UBX_NAV_SAT, PROTOCORE_UBX_NAV_TIMEUTC};
     protocore_ubx_nav_pvt pvt;
     protocore_ubx_nav_sat_hdr hdr;
     protocore_ubx_nav_time_utc utc;
@@ -549,41 +550,41 @@ void test_each_reader_refuses_a_message_that_is_not_its_own(void)
     {
         for (embed_word wrong = 0u; wrong < 6u; wrong++)
         {
-            protocore_ubx m = {PROTOCORE_UBX_CLASS_NAV, ID[reader], (uint16_t)sizeof(pl), pl};
-            m.payload = wrong == 1u ? NULL : pl;
+            protocore_ubx m = {PROTOCORE_UBX_CLASS_NAV, ID[reader], (embed_u16)sizeof(pl), pl};
+            m.payload = wrong == 1u ? EMBED_NULL : pl;
             m.cls = wrong == 2u ? PROTOCORE_UBX_CLASS_CFG : PROTOCORE_UBX_CLASS_NAV;
             m.id = wrong == 3u ? 0x7Fu : ID[reader];
-            m.len = wrong == 4u ? 7u : (uint16_t)sizeof(pl);
-            const protocore_ubx *const in = wrong == 5u ? NULL : &m;
+            m.len = wrong == 4u ? 7u : (embed_u16)sizeof(pl);
+            const protocore_ubx *const in = wrong == 5u ? EMBED_NULL : &m;
             const embed_bool ok = reader == 0u   ? protocore_ubx_parse_nav_pvt(in, &pvt)
                                   : reader == 1u ? protocore_ubx_parse_nav_sat(in, &hdr)
                                                  : protocore_ubx_parse_nav_timeutc(in, &utc);
             TEST_ASSERT_EQUAL(wrong == 0u, ok);
         }
     }
-    const protocore_ubx whole = {PROTOCORE_UBX_CLASS_NAV, PROTOCORE_UBX_NAV_SAT, (uint16_t)sizeof(pl), pl};
-    TEST_ASSERT_FALSE(protocore_ubx_parse_nav_pvt(&whole, NULL));
-    TEST_ASSERT_FALSE(protocore_ubx_parse_nav_sat(&whole, NULL));
-    TEST_ASSERT_FALSE(protocore_ubx_parse_nav_timeutc(&whole, NULL));
-    TEST_ASSERT_FALSE(protocore_ubx_nav_sat_get(&whole, 0u, NULL));
-    TEST_ASSERT_FALSE(protocore_ubx_nav_sat_get(NULL, 0u, &sat));
+    const protocore_ubx whole = {PROTOCORE_UBX_CLASS_NAV, PROTOCORE_UBX_NAV_SAT, (embed_u16)sizeof(pl), pl};
+    TEST_ASSERT_FALSE(protocore_ubx_parse_nav_pvt(&whole, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_ubx_parse_nav_sat(&whole, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_ubx_parse_nav_timeutc(&whole, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_ubx_nav_sat_get(&whole, 0u, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_ubx_nav_sat_get(EMBED_NULL, 0u, &sat));
     TEST_ASSERT_FALSE(protocore_ubx_nav_sat_get(&whole, 0u, &sat)); // the message has no satellite
 }
 
 // An acknowledgment needs a message with a payload, and each result is optional.
 void test_an_acknowledgment_with_absent_operands(void)
 {
-    static const uint8_t PL[2] = {PROTOCORE_UBX_CLASS_CFG, PROTOCORE_UBX_CFG_MSG};
+    static const embed_u8 PL[2] = {PROTOCORE_UBX_CLASS_CFG, PROTOCORE_UBX_CFG_MSG};
     protocore_ubx m = {0x05, 0x01, 2, PL};
-    TEST_ASSERT_EQUAL_INT(1, protocore_ubx_ack(&m, NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(-1, protocore_ubx_ack(NULL, NULL, NULL));
-    m.payload = NULL;
-    TEST_ASSERT_EQUAL_INT(-1, protocore_ubx_ack(&m, NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, protocore_ubx_ack(&m, EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_ubx_ack(EMBED_NULL, EMBED_NULL, EMBED_NULL));
+    m.payload = EMBED_NULL;
+    TEST_ASSERT_EQUAL_INT(-1, protocore_ubx_ack(&m, EMBED_NULL, EMBED_NULL));
 
-    uint8_t ck = 0u;
-    protocore_ubx_checksum(PL, sizeof(PL), &ck, NULL);
+    embed_u8 ck = 0u;
+    protocore_ubx_checksum(PL, sizeof(PL), &ck, EMBED_NULL);
     TEST_ASSERT_EQUAL_HEX8(0x07u, ck);
-    protocore_ubx_checksum(PL, sizeof(PL), NULL, &ck);
+    protocore_ubx_checksum(PL, sizeof(PL), EMBED_NULL, &ck);
     TEST_ASSERT_EQUAL_HEX8(0x0Du, ck);
 }
 
@@ -591,17 +592,19 @@ void test_an_acknowledgment_with_absent_operands(void)
 // each half of the checksum must agree.
 void test_a_stream_with_absent_operands(void)
 {
-    uint8_t frame[8];
-    uint8_t pass = 0u;
+    embed_u8 frame[8];
+    embed_u8 pass = 0u;
     protocore_ubx_stream st;
-    protocore_ubx_stream_init(NULL);
+    protocore_ubx_stream_init(EMBED_NULL);
     protocore_ubx_stream_init(&st);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(NULL, 'A', NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_PASSTHROUGH, protocore_ubx_stream_feed(&st, 'A', NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, PROTOCORE_UBX_SYNC1, NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_PASSTHROUGH, protocore_ubx_stream_feed(&st, 'B', NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, PROTOCORE_UBX_SYNC1, NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_PASSTHROUGH, protocore_ubx_stream_feed(&st, 'C', NULL, &pass));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(EMBED_NULL, 'A', EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_PASSTHROUGH, protocore_ubx_stream_feed(&st, 'A', EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE,
+                          protocore_ubx_stream_feed(&st, PROTOCORE_UBX_SYNC1, EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_PASSTHROUGH, protocore_ubx_stream_feed(&st, 'B', EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE,
+                          protocore_ubx_stream_feed(&st, PROTOCORE_UBX_SYNC1, EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_PASSTHROUGH, protocore_ubx_stream_feed(&st, 'C', EMBED_NULL, &pass));
     TEST_ASSERT_EQUAL_HEX8('C', pass);
 
     TEST_ASSERT_EQUAL_UINT(sizeof(frame), protocore_ubx_build_poll(frame, sizeof(frame), 0x0A, 0x04));
@@ -611,13 +614,14 @@ void test_a_stream_with_absent_operands(void)
         {
             // The first pass has the right checksum. Each later pass has one octet of it wrong.
             const embed_bool flip = wrong != 0u && i == sizeof(frame) - wrong;
-            const int got = protocore_ubx_stream_feed(&st, flip ? (uint8_t)(frame[i] ^ 0xFFu) : frame[i], NULL, NULL);
+            const int got =
+                protocore_ubx_stream_feed(&st, flip ? (embed_u8)(frame[i] ^ 0xFFu) : frame[i], EMBED_NULL, EMBED_NULL);
             const embed_bool last = wrong == 0u && i == sizeof(frame) - 1u;
             TEST_ASSERT_EQUAL_INT(last ? PROTOCORE_UBX_FRAME : PROTOCORE_UBX_NONE, got);
         }
     }
 
     st.state = 0xFFu; // a state that no octet gives
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, 'A', NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_PASSTHROUGH, protocore_ubx_stream_feed(&st, 'A', NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, 'A', EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_PASSTHROUGH, protocore_ubx_stream_feed(&st, 'A', EMBED_NULL, EMBED_NULL));
 }

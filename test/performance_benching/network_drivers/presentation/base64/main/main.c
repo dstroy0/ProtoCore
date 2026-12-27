@@ -7,17 +7,17 @@
 #include "device_bench.h"
 #include "network_drivers/presentation/codec/base64/base64.h"
 
-static uint8_t base64_work[16]; // the borrow an entry takes; Base64 never reads it
+static embed_u8 base64_work[16]; // the borrow an entry takes; Base64 never reads it
 
 void dbench_run(void)
 {
-    static uint8_t src[1024];
+    static embed_u8 src[1024];
     for (embed_word i = 0; i < sizeof(src); i++)
     {
-        src[i] = (uint8_t)(i * 31 + 7);
+        src[i] = (embed_u8)(i * 31 + 7);
     }
     static char enc[((1024 + 2) / 3) * 4 + 1];
-    static uint8_t dec[1024];
+    static embed_u8 dec[1024];
     for (;;)
     {
         DBENCH_BANNER("base64");

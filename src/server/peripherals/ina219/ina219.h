@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -50,66 +50,66 @@ EMBED_BEGIN_DECLS
 /** @brief What bus_mv takes: raw. */
 typedef struct
 {
-    uint16_t raw;
+    embed_u16 raw;
 } Ina219BusMvArgs;
 
 /** @brief What shunt_uv takes: raw. */
 typedef struct
 {
-    int16_t raw;
+    embed_i16 raw;
 } Ina219ShuntUvArgs;
 
 /** @brief What calibration takes: current_lsb_ua, shunt_mohm. */
 typedef struct
 {
-    uint32_t current_lsb_ua;
-    uint32_t shunt_mohm;
+    embed_u32 current_lsb_ua;
+    embed_u32 shunt_mohm;
 } Ina219CalibrationArgs;
 
 /** @brief What current_ua takes: raw, current_lsb_ua. */
 typedef struct
 {
-    int16_t raw;
-    uint32_t current_lsb_ua;
+    embed_i16 raw;
+    embed_u32 current_lsb_ua;
 } Ina219CurrentUaArgs;
 
 /** @brief What power_uw takes: raw, current_lsb_ua. */
 typedef struct
 {
-    int16_t raw;
-    uint32_t current_lsb_ua;
+    embed_i16 raw;
+    embed_u32 current_lsb_ua;
 } Ina219PowerUwArgs;
 
 /** @brief What begin takes: addr, current_lsb_ua, shunt_mohm. */
 typedef struct
 {
-    uint8_t addr;
-    uint32_t current_lsb_ua;
-    uint32_t shunt_mohm;
+    embed_u8 addr;
+    embed_u32 current_lsb_ua;
+    embed_u32 shunt_mohm;
 } Ina219BeginArgs;
 
 /** @brief What read_bus_mv takes: millivolts. */
 typedef struct
 {
-    int32_t *millivolts;
+    embed_i32 *millivolts;
 } Ina219ReadBusMvArgs;
 
 /** @brief What read_shunt_uv takes: microvolts. */
 typedef struct
 {
-    int32_t *microvolts;
+    embed_i32 *microvolts;
 } Ina219ReadShuntUvArgs;
 
 /** @brief What read_current_ua takes: microamps. */
 typedef struct
 {
-    int32_t *microamps;
+    embed_i32 *microamps;
 } Ina219ReadCurrentUaArgs;
 
 /** @brief What read_power_uw takes: microwatts. */
 typedef struct
 {
-    int32_t *microwatts;
+    embed_i32 *microwatts;
 } Ina219ReadPowerUwArgs;
 
 /**
@@ -188,8 +188,8 @@ typedef struct
     Ina219ReadCurrentUaArgs read_current_ua_args;
     Ina219ReadPowerUwArgs read_power_uw_args;
     embed_bool ok;
-    int32_t value;
-    uint16_t cal;
+    embed_i32 value;
+    embed_u16 cal;
 } Ina219Vars;
 
 /** @brief The operands and the outcome. */
@@ -198,30 +198,30 @@ extern Ina219Vars Ina219V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const bus_mv)(const uint8_t *work);
-    void (*const shunt_uv)(const uint8_t *work);
-    void (*const calibration)(const uint8_t *work);
-    void (*const current_ua)(const uint8_t *work);
-    void (*const power_uw)(const uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const read_bus_mv)(uint8_t *work);
-    void (*const read_shunt_uv)(uint8_t *work);
-    void (*const read_current_ua)(uint8_t *work);
-    void (*const read_power_uw)(uint8_t *work);
+    void (*const bus_mv)(const embed_u8 *work);
+    void (*const shunt_uv)(const embed_u8 *work);
+    void (*const calibration)(const embed_u8 *work);
+    void (*const current_ua)(const embed_u8 *work);
+    void (*const power_uw)(const embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const read_bus_mv)(embed_u8 *work);
+    void (*const read_shunt_uv)(embed_u8 *work);
+    void (*const read_current_ua)(embed_u8 *work);
+    void (*const read_power_uw)(embed_u8 *work);
 } Ina219Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Ina219V, or a region of the borrow at a fixed offset.
-void protocore_ina219_bus_mv(const uint8_t *work);
-void protocore_ina219_shunt_uv(const uint8_t *work);
-void protocore_ina219_calibration(const uint8_t *work);
-void protocore_ina219_current_ua(const uint8_t *work);
-void protocore_ina219_power_uw(const uint8_t *work);
-void protocore_ina219_begin(uint8_t *work);
-void protocore_ina219_read_bus_mv(uint8_t *work);
-void protocore_ina219_read_shunt_uv(uint8_t *work);
-void protocore_ina219_read_current_ua(uint8_t *work);
-void protocore_ina219_read_power_uw(uint8_t *work);
+void protocore_ina219_bus_mv(const embed_u8 *work);
+void protocore_ina219_shunt_uv(const embed_u8 *work);
+void protocore_ina219_calibration(const embed_u8 *work);
+void protocore_ina219_current_ua(const embed_u8 *work);
+void protocore_ina219_power_uw(const embed_u8 *work);
+void protocore_ina219_begin(embed_u8 *work);
+void protocore_ina219_read_bus_mv(embed_u8 *work);
+void protocore_ina219_read_shunt_uv(embed_u8 *work);
+void protocore_ina219_read_current_ua(embed_u8 *work);
+void protocore_ina219_read_power_uw(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Ina219.bus_mv(work)` resolves to a named function
@@ -249,7 +249,7 @@ static const Ina219Ns Ina219 __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_ina219_span(void);
+embed_u8 *protocore_ina219_span(void);
 
 EMBED_END_DECLS
 

@@ -104,15 +104,15 @@ void test_u32_round_trip(void)
 // the string type.
 void test_blob_round_trip(void)
 {
-    static const uint8_t key[] = {0xDE, 0xAD, 0x00, 0xBE, 0xEF};
+    static const embed_u8 key[] = {0xDE, 0xAD, 0x00, 0xBE, 0xEF};
     ConfigStoreV.set_blob_args.key = "psk";
     ConfigStoreV.set_blob_args.data = key;
     ConfigStoreV.set_blob_args.len = sizeof(key);
     ConfigStore.set_blob(protocore_config_store_span());
     TEST_ASSERT_TRUE(ConfigStoreV.ok);
 
-    uint8_t out[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
+    embed_u8 out[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xAA), .bytes = (sizeof(out)));
     ConfigStoreV.get_blob_args.key = "psk";
     ConfigStoreV.get_blob_args.out = out;
     ConfigStoreV.get_blob_args.out_cap = sizeof(out);
@@ -132,13 +132,13 @@ void test_an_absent_key_reports_the_default(void)
     ConfigStore.get_u32(protocore_config_store_span());
     TEST_ASSERT_EQUAL_UINT32(4242u, ConfigStoreV.ms);
     ConfigStoreV.get_blob_args.key = "nothere";
-    ConfigStoreV.get_blob_args.out = (uint8_t[8]){0};
+    ConfigStoreV.get_blob_args.out = (embed_u8[8]){0};
     ConfigStoreV.get_blob_args.out_cap = 8;
     ConfigStore.get_blob(protocore_config_store_span());
     TEST_ASSERT_EQUAL_size_t(0u, ConfigStoreV.n);
 
     // A null default gives the empty string, and the call does not dereference it.
-    TEST_ASSERT_EQUAL_STRING("", get_str("nothere", NULL));
+    TEST_ASSERT_EQUAL_STRING("", get_str("nothere", EMBED_NULL));
 }
 
 // ESP-IDF's NVS caps a key at 16 bytes including the terminator. A 15-character key is stored; a
@@ -245,7 +245,7 @@ void test_an_unusable_namespace_is_refused(void)
     ConfigStore.set_str(protocore_config_store_span());
     TEST_ASSERT_TRUE(ConfigStoreV.ok);
 
-    ConfigStoreV.begin_args.ns = NULL;
+    ConfigStoreV.begin_args.ns = EMBED_NULL;
     ConfigStore.begin(protocore_config_store_span());
     TEST_ASSERT_FALSE(ConfigStoreV.ok);
     ConfigStoreV.begin_args.ns = "";
@@ -274,7 +274,7 @@ void test_a_short_destination_is_bounded_and_terminated(void)
     TEST_ASSERT_TRUE(ConfigStoreV.ok);
 
     char small[5];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)('Z'), .bytes = (sizeof(small)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('Z'), .bytes = (sizeof(small)));
     ConfigStoreV.get_str_args.key = "ssid";
     ConfigStoreV.get_str_args.out = small;
     ConfigStoreV.get_str_args.out_cap = sizeof(small);
@@ -285,7 +285,7 @@ void test_a_short_destination_is_bounded_and_terminated(void)
     TEST_ASSERT_EQUAL_STRING("0123", small);
 
     // The default is bounded the same way when the key is absent.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)('Z'), .bytes = (sizeof(small)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('Z'), .bytes = (sizeof(small)));
     ConfigStoreV.get_str_args.key = "nothere";
     ConfigStoreV.get_str_args.out = small;
     ConfigStoreV.get_str_args.out_cap = sizeof(small);
@@ -313,14 +313,14 @@ void test_a_read_with_no_room_is_refused(void)
     TEST_ASSERT_EQUAL_size_t(0u, ConfigStoreV.n);
     TEST_ASSERT_EQUAL_CHAR('z', sentinel[0]);
     ConfigStoreV.get_str_args.key = "ssid";
-    ConfigStoreV.get_str_args.out = NULL;
+    ConfigStoreV.get_str_args.out = EMBED_NULL;
     ConfigStoreV.get_str_args.out_cap = 8;
     ConfigStoreV.get_str_args.def = "d";
     ConfigStore.get_str(protocore_config_store_span());
     TEST_ASSERT_EQUAL_size_t(0u, ConfigStoreV.n);
 
     ConfigStoreV.get_blob_args.key = "ssid";
-    ConfigStoreV.get_blob_args.out = NULL;
+    ConfigStoreV.get_blob_args.out = EMBED_NULL;
     ConfigStoreV.get_blob_args.out_cap = 8;
     ConfigStore.get_blob(protocore_config_store_span());
     TEST_ASSERT_EQUAL_size_t(0u, ConfigStoreV.n);
@@ -336,11 +336,11 @@ void test_a_read_with_no_room_is_refused(void)
 void test_a_write_with_no_value_is_refused(void)
 {
     ConfigStoreV.set_str_args.key = "ssid";
-    ConfigStoreV.set_str_args.val = NULL;
+    ConfigStoreV.set_str_args.val = EMBED_NULL;
     ConfigStore.set_str(protocore_config_store_span());
     TEST_ASSERT_FALSE(ConfigStoreV.ok);
     ConfigStoreV.set_blob_args.key = "psk";
-    ConfigStoreV.set_blob_args.data = NULL;
+    ConfigStoreV.set_blob_args.data = EMBED_NULL;
     ConfigStoreV.set_blob_args.len = 4;
     ConfigStore.set_blob(protocore_config_store_span());
     TEST_ASSERT_FALSE(ConfigStoreV.ok);

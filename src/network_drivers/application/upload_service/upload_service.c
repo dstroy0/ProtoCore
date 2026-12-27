@@ -56,7 +56,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define UPLOAD_SERVICE_CTX(w)                                                                                          \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const UploadCtx *)(const void *)((w) + UPLOAD_SERVICE_OFF_CTX),                              \
+        const embed_u8 *: (const UploadCtx *)(const void *)((w) + UPLOAD_SERVICE_OFF_CTX),                             \
         default: (UploadCtx *)(void *)((w) + UPLOAD_SERVICE_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -65,7 +65,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_UPLOAD_SERVICE_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_UPLOAD_SERVICE_BORROW persistent bytes
 } UploadServiceOwnCtx;
 static UploadServiceOwnCtx s_own;
 
@@ -74,12 +74,12 @@ PROTOCORE_POOL_STORAGE(upload_service_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROT
 LocusCarcerum(upload_service_span_site, MMGR_MINIMUM_SECURITY(upload_service_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_upload_service_span(void)
+embed_u8 *protocore_upload_service_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&upload_service_span_site.upload_service_span_cells,
-                                                             PROTOCORE_UPLOAD_SERVICE_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&upload_service_span_site.upload_service_span_cells,
+                                                              PROTOCORE_UPLOAD_SERVICE_BORROW);
     }
     return s_own.span;
 }
@@ -89,7 +89,7 @@ static embed_bool upload_stream_begin(HttpReq *req) // NOSONAR(c:S995): the stre
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_upload_service_span();
+    embed_u8 *work = protocore_upload_service_span();
 
     if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "POST", .cap = sizeof("POST"),
                     .ci = EMBED_FALSE))
@@ -139,11 +139,11 @@ static embed_bool upload_stream_begin(HttpReq *req) // NOSONAR(c:S995): the stre
 }
 
 /// @brief Stream-data hook: write one body chunk to the destination file.
-static void upload_stream_data(HttpReq *req, const uint8_t *data, embed_word len) // NOSONAR(c:S995): hook type
+static void upload_stream_data(HttpReq *req, const embed_u8 *data, embed_word len) // NOSONAR(c:S995): hook type
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_upload_service_span();
+    embed_u8 *work = protocore_upload_service_span();
 
     (void)req; // a single upload streams at a time
     if (UPLOAD_SERVICE_CTX(work)->active && !UPLOAD_SERVICE_CTX(work)->error)
@@ -162,11 +162,11 @@ static void upload_stream_data(HttpReq *req, const uint8_t *data, embed_word len
 }
 
 /// @brief HttpRoute handler (runs at PARSE_COMPLETE): close the file and reply.
-static void upload_handle(uint8_t slot_id, HttpReq *req)
+static void upload_handle(embed_u8 slot_id, HttpReq *req)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_upload_service_span();
+    embed_u8 *work = protocore_upload_service_span();
 
     if (!req->body_streaming)
     {
@@ -190,23 +190,23 @@ static void upload_handle(uint8_t slot_id, HttpReq *req)
     }
     char msg[48];
     EMBED_CALL(numer.build, NumerosCfg, .out = msg, .cap = sizeof(msg), .spec = UPLOAD_OK,
-               .vals = (const mmgr_fval[]){MMGR_VU32((uint32_t)UPLOAD_SERVICE_CTX(work)->written)}, .nvals = 1);
+               .vals = (const mmgr_fval[]){MMGR_VU32((embed_u32)UPLOAD_SERVICE_CTX(work)->written)}, .nvals = 1);
     send_text(slot_id, 200, PROTOCORE_MIME_TEXT_PLAIN, msg);
 }
 
-embed_word protocore_upload_service_last_size(uint8_t *work)
+embed_word protocore_upload_service_last_size(embed_u8 *work)
 {
     return UPLOAD_SERVICE_CTX(work)->written;
 }
 
-void protocore_upload_service_begin(uint8_t *work, const char *path, const char *dest_path)
+void protocore_upload_service_begin(embed_u8 *work, const char *path, const char *dest_path)
 {
 
     UPLOAD_SERVICE_CTX(work)->path = path;
     UPLOAD_SERVICE_CTX(work)->dest = dest_path;
     UPLOAD_SERVICE_CTX(work)->handle = -1;
 
-    HttpParser.set_stream_hooks(protocore_http_parser_span(), upload_stream_begin, upload_stream_data, NULL);
+    HttpParser.set_stream_hooks(protocore_http_parser_span(), upload_stream_begin, upload_stream_data, EMBED_NULL);
     on_http(path, HTTP_POST, upload_handle);
 }
 

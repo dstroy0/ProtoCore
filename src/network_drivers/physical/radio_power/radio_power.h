@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -46,7 +46,7 @@ typedef struct
 /** @brief The transmit power a cap applies (802.11-2020 11.7.6). */
 typedef struct
 {
-    int8_t dbm; ///< maximum transmit power in whole dBm; 802.11-2020 11.7.5 bounds it
+    embed_i8 dbm; ///< maximum transmit power in whole dBm; 802.11-2020 11.7.5 bounds it
 } RadioTxArgs;
 
 /** @brief The radio's own state and the calls that reach it, described only in radio_power.c. */
@@ -97,13 +97,13 @@ typedef struct RadioNs
     protocore_phy_ps mode;
     const char *text;
 
-    void (*const power)(const uint8_t *work);
-    void (*const ps_name)(const uint8_t *work);
-    void (*const busy_hold)(uint8_t *work);
-    void (*const busy_release)(uint8_t *work);
-    void (*const ps_set)(const uint8_t *work);
-    void (*const ps_mode)(const uint8_t *work);
-    void (*const tx_power_set)(const uint8_t *work);
+    void (*const power)(const embed_u8 *work);
+    void (*const ps_name)(const embed_u8 *work);
+    void (*const busy_hold)(embed_u8 *work);
+    void (*const busy_release)(embed_u8 *work);
+    void (*const ps_set)(const embed_u8 *work);
+    void (*const ps_mode)(const embed_u8 *work);
+    void (*const tx_power_set)(const embed_u8 *work);
 
 } RadioNs;
 
@@ -118,7 +118,7 @@ extern RadioNs Radio;
  *
  * @return the span.
  */
-uint8_t *protocore_radio_power_span(void);
+embed_u8 *protocore_radio_power_span(void);
 
 EMBED_END_DECLS
 

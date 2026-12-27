@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for src/network_drivers/transport/net_addr/net_addr.h - the address of the stack as the library's
@@ -18,8 +18,8 @@ static protocore_ip g_lib;
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_stack), .val = (uint8_t)(0), .bytes = (sizeof(g_stack)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_lib), .val = (uint8_t)(0), .bytes = (sizeof(g_lib)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_stack), .val = (embed_u8)(0), .bytes = (sizeof(g_stack)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_lib), .val = (embed_u8)(0), .bytes = (sizeof(g_lib)));
     NetAddr.ok = EMBED_FALSE;
 }
 
@@ -27,8 +27,8 @@ void tearDown(void)
 {
 }
 
-static const uint8_t V6_DOC[16] = {0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00,
-                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01};
+static const embed_u8 V6_DOC[16] = {0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00,
+                                    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01};
 
 // ---------------------------------------------------------------------------
 // Inbound: the address of the stack, read into the library's
@@ -78,7 +78,7 @@ void test_a_null_source_empties_the_destination(void)
 {
     g_lib = protocore_ip_from_v4_octets(10, 0, 0, 1);
 
-    protocore_net_addr_to_ip(NULL, &g_lib);
+    protocore_net_addr_to_ip(EMBED_NULL, &g_lib);
 
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_IP_NONE, g_lib.family);
     TEST_ASSERT_EQUAL_UINT8(0, g_lib.bytes[0]);
@@ -89,7 +89,7 @@ void test_a_null_destination_reads_nothing(void)
 {
     protocore_net_ip4_set(&g_stack, 192, 0, 2, 13);
 
-    protocore_net_addr_to_ip(&g_stack, NULL);
+    protocore_net_addr_to_ip(&g_stack, EMBED_NULL);
 }
 
 // ---------------------------------------------------------------------------
@@ -99,13 +99,13 @@ void test_a_null_destination_reads_nothing(void)
 // The four octets go first, the twelve after them are zero, and the family is v4.
 void test_v4_writes_into_the_stack_address(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_stack), .val = (uint8_t)(0xEE),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_stack), .val = (embed_u8)(0xEE),
                .bytes = (sizeof(g_stack))); // something to overwrite
     g_lib = protocore_ip_from_v4_octets(198, 51, 100, 7);
 
     TEST_ASSERT_TRUE(protocore_net_addr_from_ip(&g_lib, &g_stack));
 
-    static const uint8_t want[16] = {198, 51, 100, 7};
+    static const embed_u8 want[16] = {198, 51, 100, 7};
     TEST_ASSERT_TRUE(protocore_net_ip_is_v4(&g_stack));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(want, g_stack.bytes, 16);
 }
@@ -133,7 +133,7 @@ void test_an_empty_address_cannot_be_written(void)
 // A null source leaves the destination empty.
 void test_a_null_source_cannot_be_written(void)
 {
-    TEST_ASSERT_FALSE(protocore_net_addr_from_ip(NULL, &g_stack));
+    TEST_ASSERT_FALSE(protocore_net_addr_from_ip(EMBED_NULL, &g_stack));
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_IP_NONE, g_stack.family);
 }
 
@@ -142,7 +142,7 @@ void test_a_null_destination_cannot_be_written(void)
 {
     g_lib = protocore_ip_from_v4_octets(198, 51, 100, 7);
 
-    TEST_ASSERT_FALSE(protocore_net_addr_from_ip(&g_lib, NULL));
+    TEST_ASSERT_FALSE(protocore_net_addr_from_ip(&g_lib, EMBED_NULL));
 }
 
 // ---------------------------------------------------------------------------
@@ -156,7 +156,7 @@ void test_the_entry_reads_the_operands_off_the_handle(void)
     NetAddr.in.addr = &g_stack;
     NetAddr.in.out_ip = &g_lib;
 
-    NetAddr.to_ip(NULL);
+    NetAddr.to_ip(EMBED_NULL);
 
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_IP_V4, g_lib.family);
     TEST_ASSERT_EQUAL_UINT8(203, g_lib.bytes[0]);
@@ -172,7 +172,7 @@ void test_the_entry_reports_the_outcome_on_the_handle(void)
     NetAddr.out.ip = &g_lib;
     NetAddr.out.out_addr = &g_stack;
 
-    NetAddr.from_ip(NULL);
+    NetAddr.from_ip(EMBED_NULL);
 
     TEST_ASSERT_TRUE(NetAddr.ok);
     TEST_ASSERT_TRUE(protocore_net_ip_is_v4(&g_stack));
@@ -186,7 +186,7 @@ void test_the_entry_reports_a_refusal_on_the_handle(void)
     NetAddr.out.out_addr = &g_stack;
     NetAddr.ok = EMBED_TRUE;
 
-    NetAddr.from_ip(NULL);
+    NetAddr.from_ip(EMBED_NULL);
 
     TEST_ASSERT_FALSE(NetAddr.ok);
 }
@@ -201,7 +201,7 @@ void test_each_entry_reaches_the_call_its_name_promises(void)
     NetAddr.in.out_ip = &g_lib;
     NetAddr.ok = EMBED_TRUE;
 
-    NetAddr.to_ip(NULL); // reads; leaves ok alone
+    NetAddr.to_ip(EMBED_NULL); // reads; leaves ok alone
 
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_IP_V4, g_lib.family);
     TEST_ASSERT_TRUE(NetAddr.ok);
@@ -210,7 +210,7 @@ void test_each_entry_reaches_the_call_its_name_promises(void)
     NetAddr.out.ip = &g_lib;
     NetAddr.out.out_addr = &other;
 
-    NetAddr.from_ip(NULL); // writes; reports
+    NetAddr.from_ip(EMBED_NULL); // writes; reports
 
     TEST_ASSERT_TRUE(NetAddr.ok);
     TEST_ASSERT_TRUE(protocore_net_ip_is_v4(&other));

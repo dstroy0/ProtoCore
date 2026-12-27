@@ -46,15 +46,15 @@ LocusCarcerum(tpm_signer_site, MMGR_MINIMUM_SECURITY(tpm_signer_public_cells),
 /** @brief The key in the TPM: its handle and its public key. tpm_signer_begin sets both once. */
 typedef struct
 {
-    uint32_t handle;
-    uint8_t *pk;
+    embed_u32 handle;
+    embed_u8 *pk;
 } TpmSignerKey;
 static TpmSignerKey s_key;
 
 /** @brief The signature that one connection pages out, and the cursor of the pages. */
 typedef struct
 {
-    uint8_t *sig;   ///< TPM_SIGNER_SIG_BYTES octets, taken once
+    embed_u8 *sig;  ///< TPM_SIGNER_SIG_BYTES octets, taken once
     embed_word len; ///< the octets of the signature
     embed_word at;  ///< the octets that went out
 } TpmSignerReply;
@@ -62,7 +62,7 @@ static TpmSignerReply s_replies[MAX_CONNS];
 
 // The ChunkSource of a signature: the next page of the reply that @p context points at, at most @p cap octets. The
 // result is 0 after the last page.
-static embed_word tpm_signer_reply_page(uint8_t *page, embed_word cap, void *context)
+static embed_word tpm_signer_reply_page(embed_u8 *page, embed_word cap, void *context)
 {
     TpmSignerReply *const reply = (TpmSignerReply *)context;
     embed_word count = reply->len - reply->at;
@@ -79,7 +79,7 @@ static embed_word tpm_signer_reply_page(uint8_t *page, embed_word cap, void *con
 }
 
 // GET /tpm/pk: the 1,952 octets of the ML-DSA-65 public key.
-static void tpm_signer_pk(uint8_t slot, HttpReq *request)
+static void tpm_signer_pk(embed_u8 slot, HttpReq *request)
 {
     (void)request;
     send_bin(slot, 200, "application/octet-stream", s_key.pk, TPM_SIGNER_PK_BYTES);
@@ -87,11 +87,11 @@ static void tpm_signer_pk(uint8_t slot, HttpReq *request)
 
 // Streams @p len octets of @p message to the TPM, and puts the signature in @p sig. The result is the octets of the
 // signature, or 0 when the TPM refuses. The call flushes a sequence that the TPM refuses.
-static embed_word tpm_signer_sign(const uint8_t *message, embed_word len, uint8_t *sig)
+static embed_word tpm_signer_sign(const embed_u8 *message, embed_word len, embed_u8 *sig)
 {
-    uint8_t *const work = protocore_tpm_span();
-    uint32_t sequence = 0u;
-    const embed_bool begun = Tpm.sign_begin(work, s_key.handle, NULL, 0u, &sequence);
+    embed_u8 *const work = protocore_tpm_span();
+    embed_u32 sequence = 0u;
+    const embed_bool begun = Tpm.sign_begin(work, s_key.handle, EMBED_NULL, 0u, &sequence);
     if (!begun)
     {
         return 0u;
@@ -117,7 +117,7 @@ static embed_word tpm_signer_sign(const uint8_t *message, embed_word len, uint8_
 }
 
 // POST /tpm/sign: the ML-DSA-65 signature of the body, with an empty context, from the key in the TPM.
-static void tpm_signer_sign_route(uint8_t slot, HttpReq *request)
+static void tpm_signer_sign_route(embed_u8 slot, HttpReq *request)
 {
     if (slot >= MAX_CONNS)
     {
@@ -137,19 +137,19 @@ static void tpm_signer_sign_route(uint8_t slot, HttpReq *request)
 
 embed_bool tpm_signer_begin(const TpmLink *link)
 {
-    if (link == NULL)
+    if (link == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
     // The public key and the reply live as long as the program. Both come from the persistent tier, zeroed.
-    s_key.pk = (uint8_t *)protocore_plain_persist_from(&tpm_signer_site.tpm_signer_public_cells, TPM_SIGNER_PK_BYTES);
+    s_key.pk = (embed_u8 *)protocore_plain_persist_from(&tpm_signer_site.tpm_signer_public_cells, TPM_SIGNER_PK_BYTES);
     s_replies[0].sig =
-        (uint8_t *)protocore_plain_persist_from(&tpm_signer_site.tpm_signer_reply_cells, TPM_SIGNER_SIG_BYTES);
-    if (s_key.pk == NULL || s_replies[0].sig == NULL)
+        (embed_u8 *)protocore_plain_persist_from(&tpm_signer_site.tpm_signer_reply_cells, TPM_SIGNER_SIG_BYTES);
+    if (s_key.pk == EMBED_NULL || s_replies[0].sig == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
-    uint8_t *const work = protocore_tpm_span();
+    embed_u8 *const work = protocore_tpm_span();
     const embed_bool found = Tpm.begin(work, link);
     embed_bool started = EMBED_FALSE;
     if (found)
@@ -171,7 +171,7 @@ embed_bool tpm_signer_begin(const TpmLink *link)
     return EMBED_TRUE;
 }
 
-uint32_t tpm_signer_vendor(void)
+embed_u32 tpm_signer_vendor(void)
 {
     return Tpm.vendor(protocore_tpm_span());
 }

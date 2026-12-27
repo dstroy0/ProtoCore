@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Tests for the generators that run openssl and ssh-keygen: gen_ssh_host_key, gen_ssh_test_keys, gen_ssh_rsa_vectors,
@@ -154,7 +154,7 @@ class TheHostKey(unittest.TestCase):
         self.assertEqual(2048, load_der_private_key(der, None).key_size)
         self.assertTrue(read(os.path.join(out, "ssh_host_key.pub")).startswith(b"ssh-rsa "))
         header_text = read(header).decode()
-        self.assertIn("static const uint8_t KEY[] = {", header_text)
+        self.assertIn("static const embed_u8 KEY[] = {", header_text)
         self.assertIn("static const unsigned int KEY_LEN = %d;" % len(der), header_text)
 
     def test_the_ed25519_key_without_a_header(self):
@@ -192,7 +192,7 @@ class TheTestKeys(unittest.TestCase):
 
     def test_an_array_takes_sixteen_octets_on_a_line(self):
         self.assertEqual(
-            "static const uint8_t v[17] = {\n    %s,\n    0x00};\n" % ", ".join(["0x00"] * 16),
+            "static const embed_u8 v[17] = {\n    %s,\n    0x00};\n" % ", ".join(["0x00"] * 16),
             gen_ssh_test_keys.emit("v", bytes(17)),
         )
 

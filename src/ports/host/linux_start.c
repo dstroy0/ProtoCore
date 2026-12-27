@@ -68,13 +68,13 @@ int embed_word_wait(const EmbedWordWaitCfg *args)
     if (args->nanoseconds != 0u)
     {
         // Explicit casts widen the limit, and then give each part the type of the kernel, which holds it
-        const LinuxTime span = {.seconds = (long)((uint64_t)args->nanoseconds / LINUX_SECOND_NS),
-                                .nanoseconds = (long)((uint64_t)args->nanoseconds % LINUX_SECOND_NS)};
+        const LinuxTime span = {.seconds = (long)((embed_u64)args->nanoseconds / LINUX_SECOND_NS),
+                                .nanoseconds = (long)((embed_u64)args->nanoseconds % LINUX_SECOND_NS)};
         const long limit = args->nanoseconds == EMBED_WAIT_INFINITE ? 0L : (long)&span;
 
         // The kernel compares 32 bits of the word. Explicit casts give each operand the width of a register.
         (void)protocore_linux_call(__NR_futex, (long)(embed_address)&args->word->value, LINUX_FUTEX_WAIT_PRIVATE,
-                                   (long)(uint32_t)args->old_value, limit);
+                                   (long)(embed_u32)args->old_value, limit);
     }
     return EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = args->word) != args->old_value;
 }
@@ -93,7 +93,7 @@ embed_word embed_clock_ns(void)
     // Explicit cast gives the address the width of a register
     (void)protocore_linux_call(__NR_clock_gettime, LINUX_CLOCK_MONOTONIC, (long)&now, 0, 0);
     // Explicit casts: no field is below zero, and the clock counts modulo the word
-    return (embed_word)((uint64_t)now.seconds * LINUX_SECOND_NS + (uint64_t)now.nanoseconds);
+    return (embed_word)((embed_u64)now.seconds * LINUX_SECOND_NS + (embed_u64)now.nanoseconds);
 }
 
 embed_u32 embed_thread_place(void)

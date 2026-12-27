@@ -37,13 +37,13 @@ EMBED_BEGIN_DECLS
 #endif
 
 /** @brief Bring up @p unit at @p baud, 8N1, on @p rx_pin / @p tx_pin (-1 = the unit's default). */
-EMBED_INLINE embed_bool protocore_uart_begin(uint8_t unit, uint32_t baud, int rx_pin, int tx_pin)
+EMBED_INLINE embed_bool protocore_uart_begin(embed_u8 unit, embed_u32 baud, int rx_pin, int tx_pin)
 {
     return protocore_platform_uart_begin(unit, baud, rx_pin, tx_pin) != 0;
 }
 
 /** @brief Write @p len bytes to @p unit. @return true if the driver took all of them. */
-EMBED_INLINE embed_bool protocore_uart_write(uint8_t unit, const uint8_t *buf, embed_word len)
+EMBED_INLINE embed_bool protocore_uart_write(embed_u8 unit, const embed_u8 *buf, embed_word len)
 {
     return protocore_platform_uart_write(unit, buf, (int)len) == (int)len;
 }
@@ -52,27 +52,27 @@ EMBED_INLINE embed_bool protocore_uart_write(uint8_t unit, const uint8_t *buf, e
  * @brief Take up to @p len bytes from @p unit's receive ring, waiting at most @p ms for them.
  * @return how many bytes were written into @p buf.
  */
-EMBED_INLINE embed_word protocore_uart_read(uint8_t unit, uint8_t *buf, embed_word len, uint32_t ms)
+EMBED_INLINE embed_word protocore_uart_read(embed_u8 unit, embed_u8 *buf, embed_word len, embed_u32 ms)
 {
-    int n = protocore_platform_uart_read(unit, buf, (uint32_t)len, ms);
+    int n = protocore_platform_uart_read(unit, buf, (embed_u32)len, ms);
     return n > 0 ? (embed_word)n : 0u;
 }
 
 /** @brief Bytes sitting in @p unit's receive ring. */
-EMBED_INLINE embed_word protocore_uart_available(uint8_t unit)
+EMBED_INLINE embed_word protocore_uart_available(embed_u8 unit)
 {
     return (embed_word)protocore_platform_uart_available(unit);
 }
 
 /** @brief Take one byte from @p unit. @return true if one was there. */
-EMBED_INLINE embed_bool protocore_uart_read_byte(uint8_t unit, uint8_t *out)
+EMBED_INLINE embed_bool protocore_uart_read_byte(embed_u8 unit, embed_u8 *out)
 {
     return protocore_uart_read(unit, out, 1, PROTOCORE_UART_TIMEOUT_MS) == 1u;
 }
 
 #else // no bus seam on this build
 
-EMBED_INLINE embed_bool protocore_uart_begin(uint8_t unit, uint32_t baud, int rx_pin, int tx_pin)
+EMBED_INLINE embed_bool protocore_uart_begin(embed_u8 unit, embed_u32 baud, int rx_pin, int tx_pin)
 {
     (void)unit;
     (void)baud;
@@ -81,7 +81,7 @@ EMBED_INLINE embed_bool protocore_uart_begin(uint8_t unit, uint32_t baud, int rx
     return EMBED_TRUE;
 }
 
-EMBED_INLINE embed_bool protocore_uart_write(uint8_t unit, const uint8_t *buf, embed_word len)
+EMBED_INLINE embed_bool protocore_uart_write(embed_u8 unit, const embed_u8 *buf, embed_word len)
 {
     (void)unit;
     (void)buf;
@@ -89,7 +89,7 @@ EMBED_INLINE embed_bool protocore_uart_write(uint8_t unit, const uint8_t *buf, e
     return EMBED_FALSE;
 }
 
-EMBED_INLINE embed_word protocore_uart_read(uint8_t unit, uint8_t *buf, embed_word len, uint32_t ms)
+EMBED_INLINE embed_word protocore_uart_read(embed_u8 unit, embed_u8 *buf, embed_word len, embed_u32 ms)
 {
     (void)unit;
     (void)buf;
@@ -98,13 +98,13 @@ EMBED_INLINE embed_word protocore_uart_read(uint8_t unit, uint8_t *buf, embed_wo
     return 0u;
 }
 
-EMBED_INLINE embed_word protocore_uart_available(uint8_t unit)
+EMBED_INLINE embed_word protocore_uart_available(embed_u8 unit)
 {
     (void)unit;
     return 0u;
 }
 
-EMBED_INLINE embed_bool protocore_uart_read_byte(uint8_t unit, uint8_t *out)
+EMBED_INLINE embed_bool protocore_uart_read_byte(embed_u8 unit, embed_u8 *out)
 {
     return protocore_uart_read(unit, out, 1, PROTOCORE_UART_TIMEOUT_MS) == 1u;
 }

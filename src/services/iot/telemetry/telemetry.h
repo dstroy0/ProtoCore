@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -50,19 +50,19 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    float *buf;     ///< the sample storage the caller bound, cap floats or more
-    uint16_t cap;   ///< how many samples the window holds
-    uint16_t count; ///< how many it holds now, at most cap
-    uint16_t head;  ///< the next write index, and the oldest sample once full
-    double sum;     ///< the running sum of the samples held
-    double sum_sq;  ///< the running sum of their squares
+    float *buf;      ///< the sample storage the caller bound, cap floats or more
+    embed_u16 cap;   ///< how many samples the window holds
+    embed_u16 count; ///< how many it holds now, at most cap
+    embed_u16 head;  ///< the next write index, and the oldest sample once full
+    double sum;      ///< the running sum of the samples held
+    double sum_sq;   ///< the running sum of their squares
 } TelemetryWindow;
 
 /** @brief The first difference between successive samples, in units per second. */
 typedef struct
 {
     float last_value;  ///< the previous sample
-    uint32_t last_ms;  ///< the monotonic millisecond count it arrived at
+    embed_u32 last_ms; ///< the monotonic millisecond count it arrived at
     embed_bool primed; ///< a first sample has been seen
 } TelemetryRate;
 
@@ -71,7 +71,7 @@ typedef struct
 {
     double total;      ///< the accumulated total, in rate units multiplied by seconds
     float last_rate;   ///< the previous rate sample
-    uint32_t last_ms;  ///< the monotonic millisecond count it arrived at
+    embed_u32 last_ms; ///< the monotonic millisecond count it arrived at
     embed_bool primed; ///< a first rate sample has been seen
 } TelemetryTotalizer;
 
@@ -80,7 +80,7 @@ typedef struct
 {
     TelemetryWindow *w; ///< the accumulator every window call names
     float *buf;         ///< the sample storage an init binds
-    uint16_t cap;       ///< how many samples that storage holds
+    embed_u16 cap;      ///< how many samples that storage holds
     float sample;       ///< the sample a push adds
 } TelemetryWindowArgs;
 
@@ -89,7 +89,7 @@ typedef struct
 {
     TelemetryRate *r; ///< the accumulator every rate call names
     float value;      ///< the sample an update differentiates
-    uint32_t now_ms;  ///< the monotonic millisecond count it arrived at
+    embed_u32 now_ms; ///< the monotonic millisecond count it arrived at
 } TelemetryRateArgs;
 
 /** @brief The totalizer a call acts on, and the timed rate an add integrates. */
@@ -97,7 +97,7 @@ typedef struct
 {
     TelemetryTotalizer *t; ///< the accumulator every totalizer call names
     float rate;            ///< the rate an add integrates, in units per second
-    uint32_t now_ms;       ///< the monotonic millisecond count it arrived at
+    embed_u32 now_ms;      ///< the monotonic millisecond count it arrived at
 } TelemetryTotalizerArgs;
 
 /**
@@ -161,7 +161,7 @@ typedef struct
     TelemetryRateArgs rate;           ///< what a rate call acts on and reads
     TelemetryTotalizerArgs totalizer; ///< what a totalizer call acts on and reads
     embed_bool ok;
-    uint16_t u16;
+    embed_u16 u16;
     float f32;
     double f64;
 } TelemetryVars;
@@ -172,37 +172,37 @@ extern TelemetryVars TelemetryV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const window_init)(const uint8_t *work);
-    void (*const window_push)(const uint8_t *work);
-    void (*const window_count)(const uint8_t *work);
-    void (*const window_mean)(const uint8_t *work);
-    void (*const window_variance)(const uint8_t *work);
-    void (*const window_stddev)(const uint8_t *work);
-    void (*const window_min)(const uint8_t *work);
-    void (*const window_max)(const uint8_t *work);
-    void (*const rate_init)(const uint8_t *work);
-    void (*const rate_update)(const uint8_t *work);
-    void (*const totalizer_init)(const uint8_t *work);
-    void (*const totalizer_add)(const uint8_t *work);
-    void (*const totalizer_total)(const uint8_t *work);
-    void (*const totalizer_reset)(const uint8_t *work);
+    void (*const window_init)(const embed_u8 *work);
+    void (*const window_push)(const embed_u8 *work);
+    void (*const window_count)(const embed_u8 *work);
+    void (*const window_mean)(const embed_u8 *work);
+    void (*const window_variance)(const embed_u8 *work);
+    void (*const window_stddev)(const embed_u8 *work);
+    void (*const window_min)(const embed_u8 *work);
+    void (*const window_max)(const embed_u8 *work);
+    void (*const rate_init)(const embed_u8 *work);
+    void (*const rate_update)(const embed_u8 *work);
+    void (*const totalizer_init)(const embed_u8 *work);
+    void (*const totalizer_add)(const embed_u8 *work);
+    void (*const totalizer_total)(const embed_u8 *work);
+    void (*const totalizer_reset)(const embed_u8 *work);
 } TelemetryNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in TelemetryV, or a region of the borrow at a fixed offset.
-void protocore_telemetry_window_init(const uint8_t *work);
-void protocore_telemetry_window_push(const uint8_t *work);
-void protocore_telemetry_window_count(const uint8_t *work);
-void protocore_telemetry_window_mean(const uint8_t *work);
-void protocore_telemetry_window_variance(const uint8_t *work);
-void protocore_telemetry_window_stddev(const uint8_t *work);
-void protocore_telemetry_window_min(const uint8_t *work);
-void protocore_telemetry_window_max(const uint8_t *work);
-void protocore_telemetry_rate_init(const uint8_t *work);
-void protocore_telemetry_rate_update(const uint8_t *work);
-void protocore_telemetry_totalizer_init(const uint8_t *work);
-void protocore_telemetry_totalizer_add(const uint8_t *work);
-void protocore_telemetry_totalizer_total(const uint8_t *work);
+void protocore_telemetry_window_init(const embed_u8 *work);
+void protocore_telemetry_window_push(const embed_u8 *work);
+void protocore_telemetry_window_count(const embed_u8 *work);
+void protocore_telemetry_window_mean(const embed_u8 *work);
+void protocore_telemetry_window_variance(const embed_u8 *work);
+void protocore_telemetry_window_stddev(const embed_u8 *work);
+void protocore_telemetry_window_min(const embed_u8 *work);
+void protocore_telemetry_window_max(const embed_u8 *work);
+void protocore_telemetry_rate_init(const embed_u8 *work);
+void protocore_telemetry_rate_update(const embed_u8 *work);
+void protocore_telemetry_totalizer_init(const embed_u8 *work);
+void protocore_telemetry_totalizer_add(const embed_u8 *work);
+void protocore_telemetry_totalizer_total(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Telemetry.window_init(work)` resolves to a named

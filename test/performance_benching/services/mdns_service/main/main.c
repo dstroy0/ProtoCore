@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark scaffold for services/mdns_service.
@@ -41,11 +41,11 @@ void dbench_run(void)
             PROTOCORE_CONSOLE_OUT,
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("DB note: mdns_service is a pure ESP-IDF mdns pass-through - nothing to bench\n") -
-                            1u),
+                 (embed_u16)(sizeof("DB note: mdns_service is a pure ESP-IDF mdns pass-through - nothing to bench\n") -
+                             1u),
                  "DB note: mdns_service is a pure ESP-IDF mdns pass-through - nothing to bench\n"},
                 MMGR_END},
-            NULL, 0u);
+            EMBED_NULL, 0u);
         DBENCH_DONE();
     }
 }

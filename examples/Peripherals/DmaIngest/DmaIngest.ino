@@ -32,14 +32,14 @@
 // another task can lag past that under load - so the descriptor must own its bytes.
 struct dma_msg
 {
-    uint16_t len;
-    uint16_t seq;
-    uint8_t channel;
-    uint8_t bytes[8];
+    embed_u16 len;
+    embed_u16 seq;
+    embed_u8 channel;
+    embed_u8 bytes[8];
 };
 union pq_item {
     dma_msg msg;
-    uint8_t raw[PROTOCORE_PQ_ITEM_SIZE];
+    embed_u8 raw[PROTOCORE_PQ_ITEM_SIZE];
 };
 
 // Runs in the high-priority processing task (NOT the DMA callback). Thus real work is
@@ -48,7 +48,7 @@ static void on_dma_frame(const void *item, void *)
 {
     const dma_msg *m = &((const pq_item *)item)->msg;
     Serial.printf("RX ch%u seq%u %u bytes: ", m->channel, m->seq, m->len);
-    for (uint16_t i = 0; i < m->len; i++)
+    for (embed_u16 i = 0; i < m->len; i++)
     {
         Serial.printf("%02X ", m->bytes[i]);
     }
@@ -60,9 +60,9 @@ static void on_dma_frame(const void *item, void *)
 // user lane. Thus ingest preempts user work). The post asks the scheduler to switch
 // straight to the processing task the moment we return.
 // The direction a port reports for a completed receive, and the peripheral numbers it is opened on.
-static const uint8_t DMA_DIRECTION_RX = 0u;
-static const uint8_t DMA_PERIPHERAL_UART = 0u;
-static const uint8_t DMA_PERIPHERAL_SPI = 2u;
+static const embed_u8 DMA_DIRECTION_RX = 0u;
+static const embed_u8 DMA_PERIPHERAL_UART = 0u;
+static const embed_u8 DMA_PERIPHERAL_SPI = 2u;
 
 static void on_dma_complete(const mmgr_praet_event *ev, void *)
 {
@@ -74,14 +74,14 @@ static void on_dma_complete(const mmgr_praet_event *ev, void *)
     item.msg.len = ev->bytes;
     item.msg.seq = ev->sequence;
     item.msg.channel = ev->channel;
-    uint16_t n = (ev->bytes < sizeof(item.msg.bytes)) ? ev->bytes : sizeof(item.msg.bytes);
+    embed_u16 n = (ev->bytes < sizeof(item.msg.bytes)) ? ev->bytes : sizeof(item.msg.bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (item.msg.bytes), .src = (ev->data), .bytes = (n));
     PreemptQueueV.queue_lane = protocore_pq_lane::PROTOCORE_PQ_LANE_DMA;
     PreemptQueueV.post_args.item = &item;
     PreemptQueue.post_from_isr(protocore_preempt_queue_span());
 }
 
-static uint8_t g_seq = 0;
+static embed_u8 g_seq = 0;
 
 void setup()
 {
@@ -120,7 +120,7 @@ void loop()
 {
     // Submit one frame per second for egress DMA. On silicon the DMA-complete ISR fires
     // on its own; with the simulator we step the engine with praet.poll.
-    uint8_t frame[4] = {0xDE, 0xAD, g_seq, (uint8_t)(0xB0 + g_seq)};
+    embed_u8 frame[4] = {0xDE, 0xAD, g_seq, (embed_u8)(0xB0 + g_seq)};
     const PraetTransferCfg frame_out = {0u, frame, sizeof(frame)};
     if (praet.tx_submit(&frame_out))
     {

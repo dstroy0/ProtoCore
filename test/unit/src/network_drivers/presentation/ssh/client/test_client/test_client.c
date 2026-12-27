@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // client/client.c (RFC 4253 sec 4, RFC 4252 sec 7) is the role that starts a connection. This suite checks what it
@@ -54,7 +54,7 @@ static void test_the_role_starts_idle(void)
 // a connection it does not have.
 static void test_a_configuration_without_a_host_does_not_start(void)
 {
-    static const uint8_t seed[32] = {1};
+    static const embed_u8 seed[32] = {1};
     protocore_ssh_client_cfg cfg = {0};
     cfg.ipv4 = 0u;
     cfg.user = "device";
@@ -73,7 +73,7 @@ static void test_a_configuration_without_a_key_does_not_start(void)
     protocore_ssh_client_cfg cfg = {0};
     cfg.ipv4 = 0x7F000001u; // 127.0.0.1
     cfg.user = "device";
-    cfg.auth_seed = NULL;
+    cfg.auth_seed = EMBED_NULL;
     cfg.bind_port = 8022;
     cfg.local_port = 80;
 
@@ -84,7 +84,7 @@ static void test_a_configuration_without_a_key_does_not_start(void)
 // A null configuration is not one.
 static void test_a_null_configuration_does_not_start(void)
 {
-    TEST_ASSERT_FALSE(client_begin(NULL));
+    TEST_ASSERT_FALSE(client_begin(EMBED_NULL));
     TEST_ASSERT_FALSE((SshClient.state(protocore_ssh_client_span()), SshClient.state_of == PROTOCORE_SSH_CLIENT_UP));
 }
 
@@ -116,7 +116,7 @@ static void test_polling_an_idle_role_is_inert(void)
 // scratch is there while the pool holds the connection.
 static void test_crypto_work_comes_from_the_slot(void)
 {
-    uint8_t *work = (SshClient.crypto_work(protocore_ssh_client_span()), SshClient.work);
+    embed_u8 *work = (SshClient.crypto_work(protocore_ssh_client_span()), SshClient.work);
     TEST_ASSERT_NOT_NULL(work);
     TEST_ASSERT_EQUAL_PTR(
         work, (SshClient.crypto_work(protocore_ssh_client_span()), SshClient.work)); // the same bytes each time
@@ -126,8 +126,8 @@ static void test_crypto_work_comes_from_the_slot(void)
 // state to know when to dial again. The role keeps no connection after the failure. Thus a later poll does nothing.
 static void test_a_failed_dial_reports_failed(void)
 {
-    static const uint8_t seed[32] = {1};
-    static const uint8_t pin[32] = {2};
+    static const embed_u8 seed[32] = {1};
+    static const embed_u8 pin[32] = {2};
     protocore_ssh_client_cfg cfg = {0};
     cfg.ipv4 = 0x0A4D0001u; // 10.77.0.1: no server answers in this suite
     cfg.port = 2222;
@@ -138,7 +138,7 @@ static void test_a_failed_dial_reports_failed(void)
     cfg.bind_port = 8022;
     cfg.local_port = 80;
 
-    uint32_t now = 1000u;
+    embed_u32 now = 1000u;
     set_millis(now);
     (void)client_begin(&cfg);
     for (int step = 0; step < 40; step++)

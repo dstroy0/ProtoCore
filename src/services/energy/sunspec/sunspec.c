@@ -16,22 +16,22 @@
 
 EMBED_BEGIN_DECLS
 
-static uint16_t be16(const uint8_t *p)
+static embed_u16 be16(const embed_u8 *p)
 {
-    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+    return (embed_u16)(((embed_u16)p[0] << 8) | p[1]);
 }
 
-static uint32_t be32(const uint8_t *p)
+static embed_u32 be32(const embed_u8 *p)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+    return ((embed_u32)p[0] << 24) | ((embed_u32)p[1] << 16) | ((embed_u32)p[2] << 8) | p[3];
 }
 
-embed_bool protocore_sunspec_check_marker(const uint8_t *regs, embed_word len)
+embed_bool protocore_sunspec_check_marker(const embed_u8 *regs, embed_word len)
 {
     return regs && len >= 4 && be32(regs) == SUNSPEC_MARKER;
 }
 
-embed_bool protocore_sunspec_begin(const uint8_t *regs, embed_word len, embed_word *offset)
+embed_bool protocore_sunspec_begin(const embed_u8 *regs, embed_word len, embed_word *offset)
 {
     if (!offset || !protocore_sunspec_check_marker(regs, len))
     {
@@ -41,7 +41,7 @@ embed_bool protocore_sunspec_begin(const uint8_t *regs, embed_word len, embed_wo
     return EMBED_TRUE;
 }
 
-embed_bool protocore_sunspec_next_model(const uint8_t *regs, embed_word len, embed_word *offset, SunSpecModel *out)
+embed_bool protocore_sunspec_next_model(const embed_u8 *regs, embed_word len, embed_word *offset, SunSpecModel *out)
 {
     if (!regs || !offset || !out)
     {
@@ -52,8 +52,8 @@ embed_bool protocore_sunspec_next_model(const uint8_t *regs, embed_word len, emb
     {
         return EMBED_FALSE;
     }
-    uint16_t id = be16(regs + o);
-    uint16_t length = be16(regs + o + 2);
+    embed_u16 id = be16(regs + o);
+    embed_u16 length = be16(regs + o + 2);
     if (id == SUNSPEC_END_MODEL)
     {
         return EMBED_FALSE; // map terminator
@@ -71,27 +71,27 @@ embed_bool protocore_sunspec_next_model(const uint8_t *regs, embed_word len, emb
     return EMBED_TRUE;
 }
 
-uint16_t protocore_sunspec_u16(const uint8_t *body, embed_word reg)
+embed_u16 protocore_sunspec_u16(const embed_u8 *body, embed_word reg)
 {
     return be16(body + reg * 2);
 }
 
-int16_t protocore_sunspec_i16(const uint8_t *body, embed_word reg)
+embed_i16 protocore_sunspec_i16(const embed_u8 *body, embed_word reg)
 {
-    return (int16_t)be16(body + reg * 2);
+    return (embed_i16)be16(body + reg * 2);
 }
 
-uint32_t protocore_sunspec_u32(const uint8_t *body, embed_word reg)
+embed_u32 protocore_sunspec_u32(const embed_u8 *body, embed_word reg)
 {
     return be32(body + reg * 2);
 }
 
-int32_t protocore_sunspec_i32(const uint8_t *body, embed_word reg)
+embed_i32 protocore_sunspec_i32(const embed_u8 *body, embed_word reg)
 {
-    return (int32_t)be32(body + reg * 2);
+    return (embed_i32)be32(body + reg * 2);
 }
 
-embed_bool protocore_sunspec_string(const uint8_t *body, embed_word reg, embed_word nregs, char *out,
+embed_bool protocore_sunspec_string(const embed_u8 *body, embed_word reg, embed_word nregs, char *out,
                                     embed_word out_cap)
 {
     if (!body || !out || out_cap == 0)
@@ -100,7 +100,7 @@ embed_bool protocore_sunspec_string(const uint8_t *body, embed_word reg, embed_w
     }
     embed_word avail = nregs * 2;
     embed_word i = 0;
-    const uint8_t *p = body + reg * 2;
+    const embed_u8 *p = body + reg * 2;
     for (; i < avail && i < out_cap - 1; i++)
     {
         if (p[i] == 0) // NUL padding ends the content
@@ -115,7 +115,7 @@ embed_bool protocore_sunspec_string(const uint8_t *body, embed_word reg, embed_w
 
 // ---- writer ----
 
-void protocore_sunspec_writer_init(SunSpecWriter *w, uint8_t *buf, embed_word cap)
+void protocore_sunspec_writer_init(SunSpecWriter *w, embed_u8 *buf, embed_word cap)
 {
     w->buf = buf;
     w->cap = cap;
@@ -123,7 +123,7 @@ void protocore_sunspec_writer_init(SunSpecWriter *w, uint8_t *buf, embed_word ca
     w->error = EMBED_FALSE;
 }
 
-static embed_bool ss_put(SunSpecWriter *w, const uint8_t *p, embed_word n)
+static embed_bool ss_put(SunSpecWriter *w, const embed_u8 *p, embed_word n)
 {
     if (w->error)
     {
@@ -139,26 +139,26 @@ static embed_bool ss_put(SunSpecWriter *w, const uint8_t *p, embed_word n)
     return EMBED_TRUE;
 }
 
-embed_bool protocore_sunspec_write_u16(SunSpecWriter *w, uint16_t v)
+embed_bool protocore_sunspec_write_u16(SunSpecWriter *w, embed_u16 v)
 {
-    uint8_t b[2] = {(uint8_t)(v >> 8), (uint8_t)v};
+    embed_u8 b[2] = {(embed_u8)(v >> 8), (embed_u8)v};
     return ss_put(w, b, 2);
 }
 
-embed_bool protocore_sunspec_write_i16(SunSpecWriter *w, int16_t v)
+embed_bool protocore_sunspec_write_i16(SunSpecWriter *w, embed_i16 v)
 {
-    return protocore_sunspec_write_u16(w, (uint16_t)v);
+    return protocore_sunspec_write_u16(w, (embed_u16)v);
 }
 
-embed_bool protocore_sunspec_write_u32(SunSpecWriter *w, uint32_t v)
+embed_bool protocore_sunspec_write_u32(SunSpecWriter *w, embed_u32 v)
 {
-    uint8_t b[4] = {(uint8_t)(v >> 24), (uint8_t)(v >> 16), (uint8_t)(v >> 8), (uint8_t)v};
+    embed_u8 b[4] = {(embed_u8)(v >> 24), (embed_u8)(v >> 16), (embed_u8)(v >> 8), (embed_u8)v};
     return ss_put(w, b, 4);
 }
 
-embed_bool protocore_sunspec_write_i32(SunSpecWriter *w, int32_t v)
+embed_bool protocore_sunspec_write_i32(SunSpecWriter *w, embed_i32 v)
 {
-    return protocore_sunspec_write_u32(w, (uint32_t)v);
+    return protocore_sunspec_write_u32(w, (embed_u32)v);
 }
 
 embed_bool protocore_sunspec_write_marker(SunSpecWriter *w)
@@ -166,7 +166,7 @@ embed_bool protocore_sunspec_write_marker(SunSpecWriter *w)
     return protocore_sunspec_write_u32(w, SUNSPEC_MARKER);
 }
 
-embed_bool protocore_sunspec_write_model_header(SunSpecWriter *w, uint16_t id, uint16_t length)
+embed_bool protocore_sunspec_write_model_header(SunSpecWriter *w, embed_u16 id, embed_u16 length)
 {
     return protocore_sunspec_write_u16(w, id) && protocore_sunspec_write_u16(w, length);
 }
@@ -190,7 +190,7 @@ embed_bool protocore_sunspec_write_string(SunSpecWriter *w, const char *s, embed
     embed_word slen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = field);
     for (embed_word i = 0; i < field; i++)
     {
-        w->buf[w->pos + i] = (i < slen) ? (uint8_t)s[i] : 0; // NUL-pad the remainder
+        w->buf[w->pos + i] = (i < slen) ? (embed_u8)s[i] : 0; // NUL-pad the remainder
     }
     w->pos += field;
     return EMBED_TRUE;

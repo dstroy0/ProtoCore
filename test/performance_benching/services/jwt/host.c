@@ -32,7 +32,7 @@ int main(void)
                       "eyJzdWIiOiJyaWciLCJyb2xlIjoiYWRtaW4iLCJleHAiOjE5MDAwMDAwMDB9."
                       "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
     const embed_word tlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (tok), .cap = MMGR_CARCER_MAX);
-    const uint8_t secret[] = "pc-rig-jwt-secret-2026";
+    const embed_u8 secret[] = "pc-rig-jwt-secret-2026";
 
     hbench_header();
 

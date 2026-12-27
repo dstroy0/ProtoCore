@@ -15,7 +15,7 @@
 
 #include <unity.h>
 
-static uint8_t stomp_work[16]; // the borrow an entry takes; Stomp never reads it
+static embed_u8 stomp_work[16]; // the borrow an entry takes; Stomp never reads it
 
 void setUp(void)
 {
@@ -37,14 +37,14 @@ static embed_bool parse(const char *in, embed_word len)
     return StompV.ok;
 }
 
-// The first entry named name, or NULL.
+// The first entry named name, or EMBED_NULL.
 static const char *header(const char *name, embed_word *out_len)
 {
     StompV.frame = &g_frame;
     StompV.lookup.name = name;
     Stomp.header(stomp_work);
     *out_len = StompV.value_len;
-    return StompV.ok ? StompV.value : NULL;
+    return StompV.ok ? StompV.value : EMBED_NULL;
 }
 
 // STOMP 1.2 "ERROR": the specification prints this whole frame. Its body has the 170 octets of the header, from
@@ -67,7 +67,7 @@ void test_published_error_frame(void)
                                 "-----\n"
                                 "Did not contain a destination header, which is REQUIRED\n"
                                 "for message propagation.\n";
-    // sizeof counts the NUL at the end, and that NUL is the NULL octet of the frame (sec 9).
+    // sizeof counts the NUL at the end, and that NUL is the EMBED_NULL octet of the frame (sec 9).
     TEST_ASSERT_TRUE(parse(FRAME, sizeof(FRAME)));
     TEST_ASSERT_EQUAL_UINT(5u, g_frame.command_len);
     TEST_ASSERT_EQUAL_MEMORY("ERROR", g_frame.command, 5);
@@ -85,7 +85,7 @@ void test_published_error_frame(void)
 }
 
 // STOMP 1.2 "Header receipt" prints this SEND frame. With no content-length the body runs to the
-// NULL octet (sec 4.3.1), which here is the string's own terminator.
+// EMBED_NULL octet (sec 4.3.1), which here is the string's own terminator.
 void test_published_send_frame(void)
 {
     static const char FRAME[] = "SEND\n"
@@ -144,7 +144,7 @@ void test_published_connect_frame(void)
     TEST_ASSERT_EQUAL_UINT(3u, n);
 }
 
-// A build writes `command EOL *( header EOL ) EOL body NULL` (sec 9), the EOL a bare LF. The SEND
+// A build writes `command EOL *( header EOL ) EOL body EMBED_NULL` (sec 9), the EOL a bare LF. The SEND
 // frame above, rebuilt octet for octet.
 void test_build_emits_the_published_send_frame(void)
 {
@@ -167,21 +167,21 @@ void test_build_emits_the_published_send_frame(void)
     Stomp.build(stomp_work);
 
     TEST_ASSERT_TRUE(StompV.ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), StompV.n); // the count has the NULL octet
+    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), StompV.n); // the count has the EMBED_NULL octet
     TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, sizeof(WANT));
 }
 
-// A built frame with no headers and no body is `command LF LF NULL`.
+// A built frame with no headers and no body is `command LF LF EMBED_NULL`.
 void test_build_minimal_frame(void)
 {
     static const char WANT[] = "DISCONNECT\n\n";
     StompV.buf.out = g_out;
     StompV.buf.cap = sizeof(g_out);
     StompV.build_args.command = "DISCONNECT";
-    StompV.build_args.header_names = NULL;
-    StompV.build_args.header_values = NULL;
+    StompV.build_args.header_names = EMBED_NULL;
+    StompV.build_args.header_values = EMBED_NULL;
     StompV.build_args.header_count = 0;
-    StompV.build_args.body = NULL;
+    StompV.build_args.body = EMBED_NULL;
     StompV.build_args.body_len = 0;
     Stomp.build(stomp_work);
 
@@ -206,7 +206,7 @@ void test_build_escapes_a_header(void)
     StompV.build_args.header_names = NAMES;
     StompV.build_args.header_values = VALUES;
     StompV.build_args.header_count = 1;
-    StompV.build_args.body = NULL;
+    StompV.build_args.body = EMBED_NULL;
     StompV.build_args.body_len = 0;
     Stomp.build(stomp_work);
 
@@ -287,7 +287,7 @@ void test_a_content_length_past_the_kept_headers_sizes_the_body(void)
     char frame[5u + 4u * PROTOCORE_STOMP_MAX_HEADERS + sizeof(TAIL)];
     embed_word at = 5u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = frame, .src = "SEND\n", .bytes = 5u);
-    for (uint32_t k = 0u; k < PROTOCORE_STOMP_MAX_HEADERS; k++)
+    for (embed_u32 k = 0u; k < PROTOCORE_STOMP_MAX_HEADERS; k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = frame + at, .src = "a:b\n", .bytes = 4u);
         at += 4u;
@@ -313,7 +313,7 @@ void test_a_content_length_that_is_no_count(void)
         TEST_ASSERT_EQUAL_UINT(0u, StompV.consumed);
     }
     TEST_ASSERT_FALSE(parse("SEND", 4u));   // no EOL after the command
-    TEST_ASSERT_FALSE(parse("SEND\n", 5u)); // no blank line and no NULL
+    TEST_ASSERT_FALSE(parse("SEND\n", 5u)); // no blank line and no EMBED_NULL
 }
 
 // An unescape stops at the end of the buffer, and a text with no escape stays as it is.
@@ -336,18 +336,18 @@ void test_a_missing_operand_is_a_refusal(void)
 {
     StompV.buf.out = g_out;
     StompV.buf.cap = sizeof(g_out);
-    StompV.buf.in = NULL;
+    StompV.buf.in = EMBED_NULL;
     StompV.buf.len = 0u;
     Stomp.unescape(stomp_work);
     TEST_ASSERT_FALSE(StompV.ok);
     StompV.buf.in = "a";
     StompV.buf.len = 1u;
-    StompV.buf.out = NULL;
+    StompV.buf.out = EMBED_NULL;
     Stomp.unescape(stomp_work);
     TEST_ASSERT_FALSE(StompV.ok);
 
-    TEST_ASSERT_FALSE(parse(NULL, 0u));
-    StompV.frame = NULL;
+    TEST_ASSERT_FALSE(parse(EMBED_NULL, 0u));
+    StompV.frame = EMBED_NULL;
     StompV.buf.in = "a";
     Stomp.parse(stomp_work);
     TEST_ASSERT_FALSE(StompV.ok);
@@ -355,18 +355,18 @@ void test_a_missing_operand_is_a_refusal(void)
     Stomp.header(stomp_work);
     TEST_ASSERT_FALSE(StompV.ok);
     embed_word len = 0u;
-    TEST_ASSERT_NULL(header(NULL, &len));
+    TEST_ASSERT_NULL(header(EMBED_NULL, &len));
 
-    TEST_ASSERT_FALSE(build_one("SEND", NULL, "b", sizeof(g_out)));
-    TEST_ASSERT_FALSE(build_one("SEND", "a", NULL, sizeof(g_out)));
+    TEST_ASSERT_FALSE(build_one("SEND", EMBED_NULL, "b", sizeof(g_out)));
+    TEST_ASSERT_FALSE(build_one("SEND", "a", EMBED_NULL, sizeof(g_out)));
     TEST_ASSERT_FALSE(build_one("SEND", "a", "b", 0u));
     StompV.buf.cap = sizeof(g_out);
     StompV.build_args.header_names = (const char *const[]){"a"};
-    StompV.build_args.header_values = NULL;
+    StompV.build_args.header_values = EMBED_NULL;
     Stomp.build(stomp_work);
     TEST_ASSERT_FALSE(StompV.ok);
     StompV.build_args.header_count = 0u;
-    StompV.build_args.body = NULL;
+    StompV.build_args.body = EMBED_NULL;
     Stomp.build(stomp_work);
     TEST_ASSERT_FALSE(StompV.ok);
 }
@@ -441,8 +441,8 @@ void test_leading_eols_are_consumed(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(FRAME), StompV.consumed);
 }
 
-// Sec 4.3.1: with a content-length, the body can have NULL octets. Here it has three octets, and the middle one is a
-// NULL.
+// Sec 4.3.1: with a content-length, the body can have EMBED_NULL octets. Here it has three octets, and the middle one
+// is a EMBED_NULL.
 void test_content_length_reads_null_octets(void)
 {
     static const char FRAME[] = "SEND\n"
@@ -455,8 +455,8 @@ void test_content_length_reads_null_octets(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(FRAME), StompV.consumed);
 }
 
-// A content-length that does not lead to the NULL octet of the frame describes another frame. Thus the parse refuses
-// it.
+// A content-length that does not lead to the EMBED_NULL octet of the frame describes another frame. Thus the parse
+// refuses it.
 void test_content_length_must_land_on_the_null(void)
 {
     static const char FRAME[] = "SEND\n"
@@ -471,7 +471,7 @@ void test_content_length_must_land_on_the_null(void)
     TEST_ASSERT_FALSE(parse(BAD_DIGITS, sizeof(BAD_DIGITS)));
 }
 
-// The NULL octet is not here yet. Thus no frame is complete, and the parse consumes no octet.
+// The EMBED_NULL octet is not here yet. Thus no frame is complete, and the parse consumes no octet.
 void test_incomplete_frame_is_refused(void)
 {
     static const char PARTIAL[] = "SEND\ndestination:/queue/a\n\nhello";
@@ -517,8 +517,8 @@ void test_header_lookup_misses(void)
     TEST_ASSERT_NULL(header("destinatiom", &n)); // the same length
 }
 
-// A buffer that cannot hold the whole frame and its NULL gets a refusal. A part of a STOMP frame is another frame for
-// the peer.
+// A buffer that cannot hold the whole frame and its EMBED_NULL gets a refusal. A part of a STOMP frame is another frame
+// for the peer.
 void test_build_refuses_a_short_buffer(void)
 {
     static const char *const NAMES[] = {"destination"};
@@ -531,7 +531,7 @@ void test_build_refuses_a_short_buffer(void)
     StompV.build_args.header_names = NAMES;
     StompV.build_args.header_values = VALUES;
     StompV.build_args.header_count = 1;
-    StompV.build_args.body = NULL;
+    StompV.build_args.body = EMBED_NULL;
     StompV.build_args.body_len = 0;
     Stomp.build(stomp_work);
     TEST_ASSERT_FALSE(StompV.ok);
@@ -544,21 +544,21 @@ void test_build_refuses_missing_arguments(void)
 {
     StompV.buf.out = g_out;
     StompV.buf.cap = sizeof(g_out);
-    StompV.build_args.command = NULL;
+    StompV.build_args.command = EMBED_NULL;
     StompV.build_args.header_count = 0;
-    StompV.build_args.body = NULL;
+    StompV.build_args.body = EMBED_NULL;
     StompV.build_args.body_len = 0;
     Stomp.build(stomp_work);
     TEST_ASSERT_FALSE(StompV.ok);
 
     StompV.build_args.command = "SEND";
-    StompV.buf.out = NULL;
+    StompV.buf.out = EMBED_NULL;
     Stomp.build(stomp_work);
     TEST_ASSERT_FALSE(StompV.ok);
 
     StompV.buf.out = g_out;
-    StompV.build_args.header_names = NULL;
-    StompV.build_args.header_values = NULL;
+    StompV.build_args.header_names = EMBED_NULL;
+    StompV.build_args.header_values = EMBED_NULL;
     StompV.build_args.header_count = 1;
     Stomp.build(stomp_work);
     TEST_ASSERT_FALSE(StompV.ok);
@@ -589,7 +589,7 @@ void test_build_parse_round_trip(void)
     StompV.build_args.header_names = NAMES;
     StompV.build_args.header_values = VALUES;
     StompV.build_args.header_count = 3;
-    StompV.build_args.body = NULL;
+    StompV.build_args.body = EMBED_NULL;
     StompV.build_args.body_len = 0;
     Stomp.build(stomp_work);
     TEST_ASSERT_TRUE(StompV.ok);

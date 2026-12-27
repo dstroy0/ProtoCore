@@ -8,13 +8,13 @@
 #include "device_bench.h"
 #include "services/fieldbus/snp/snp.h"
 
-static uint8_t snp_work[16]; // the borrow an entry takes; Snp never reads it
+static embed_u8 snp_work[16]; // the borrow an entry takes; Snp never reads it
 
 void dbench_run(void)
 {
-    static const uint8_t data[24] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C,
-                                     0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18};
-    static uint8_t frame[64];
+    static const embed_u8 data[24] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C,
+                                      0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18};
+    static embed_u8 frame[64];
     SnpV.build_args.control = 0x03;
     SnpV.build_args.data = data;
     SnpV.build_args.data_len = sizeof(data);
@@ -30,7 +30,7 @@ void dbench_run(void)
         SnpV.bcc_args.bytes = data;
         SnpV.bcc_args.len = sizeof(data);
         DBENCH_BULK("Snp.bcc", 200000, sizeof(data), sink += (Snp.bcc(snp_work), SnpV.value));
-        static uint8_t out[64];
+        static embed_u8 out[64];
         SnpV.build_args.control = 0x03;
         SnpV.build_args.data = data;
         SnpV.build_args.data_len = sizeof(data);

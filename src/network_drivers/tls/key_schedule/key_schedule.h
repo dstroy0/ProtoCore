@@ -100,7 +100,7 @@ extern const Tls13Kdf DTLS13_KDF;
 typedef struct
 {
     const Tls13Kdf *kdf; ///< variant (label prefix) bound by @ref Tls13KsNs::early
-    uint8_t *s;          ///< PROTOCORE_TLS13_KS_BORROW secure bytes: the terms, then the HKDF's own
+    embed_u8 *s;         ///< PROTOCORE_TLS13_KS_BORROW secure bytes: the terms, then the HKDF's own
     embed_word len;      ///< the bound hash's secret length, 32 or 48
     embed_bool is384;    ///< true when the suite's hash is SHA-384
 } Tls13KeySchedule;
@@ -110,50 +110,50 @@ typedef struct
 {
     const Tls13Kdf *kdf;  ///< variant (label prefix) an early step binds
     Tls13KeySchedule *ks; ///< the schedule a step advances
-    uint8_t *s;           ///< PROTOCORE_TLS13_KS_BORROW secure bytes the schedule runs out of
+    embed_u8 *s;          ///< PROTOCORE_TLS13_KS_BORROW secure bytes the schedule runs out of
     embed_bool is384;     ///< the negotiated suite's hash: true for SHA-384, false for SHA-256
 } Tls13KsBind;
 
 /** @brief RFC 8446 sec 7.1 HKDF-Expand-Label / Derive-Secret: one derivation's terms. */
 typedef struct
 {
-    uint8_t *work;                  ///< IDEMIP_HKDF_WORK_BYTES of the caller
-    const uint8_t *secret;          ///< a 32-byte PRK or traffic secret
-    const char *label;              ///< short label without the prefix, e.g. "c hs traffic", "derived"
-    const uint8_t *transcript_hash; ///< Transcript-Hash of the relevant messages; H("") for "derived"
-    uint8_t *out;                   ///< where the derived bytes land
-    embed_word out_len;             ///< how many
+    embed_u8 *work;                  ///< IDEMIP_HKDF_WORK_BYTES of the caller
+    const embed_u8 *secret;          ///< a 32-byte PRK or traffic secret
+    const char *label;               ///< short label without the prefix, e.g. "c hs traffic", "derived"
+    const embed_u8 *transcript_hash; ///< Transcript-Hash of the relevant messages; H("") for "derived"
+    embed_u8 *out;                   ///< where the derived bytes land
+    embed_word out_len;              ///< how many
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     // The length of @c transcript_hash when it is not Hash.length, as for a ticket_nonce (RFC 8446 sec
-    // 4.6.1). A ticket_nonce can be empty. Thus a pointer gives the length, and NULL gives Hash.length.
-    // Derive-Secret reads it, and then sets it to NULL.
-    const embed_word *p_context_length; ///< the context length, or NULL for Hash.length
+    // 4.6.1). A ticket_nonce can be empty. Thus a pointer gives the length, and EMBED_NULL gives Hash.length.
+    // Derive-Secret reads it, and then sets it to EMBED_NULL.
+    const embed_word *p_context_length; ///< the context length, or EMBED_NULL for Hash.length
 #endif
 } Tls13KsDeriveArgs;
 
 /** @brief RFC 8446 sec 7.1 steps 2 and 3: the (EC)DHE input, and the transcript that keys each level. */
 typedef struct
 {
-    const uint8_t *ecdhe;        ///< the (EC)DHE shared secret
-    embed_word ecdhe_len;        ///< 32 for X25519, 64 for the X25519MLKEM768 hybrid
-    const uint8_t *ch_sh_hash;   ///< Transcript-Hash of ClientHello..ServerHello
-    const uint8_t *ch_sfin_hash; ///< Transcript-Hash of ClientHello..server Finished
+    const embed_u8 *ecdhe;        ///< the (EC)DHE shared secret
+    embed_word ecdhe_len;         ///< 32 for X25519, 64 for the X25519MLKEM768 hybrid
+    const embed_u8 *ch_sh_hash;   ///< Transcript-Hash of ClientHello..ServerHello
+    const embed_u8 *ch_sfin_hash; ///< Transcript-Hash of ClientHello..server Finished
 } Tls13KsStepArgs;
 
 /** @brief RFC 8446 sec 4.4.4: the input of the Finished verify_data, and where it goes. */
 typedef struct
 {
-    const uint8_t *base_secret;     ///< the handshake traffic secret of the Finished sender
-    const uint8_t *transcript_hash; ///< the handshake up to this Finished, without it
-    uint8_t *out;                   ///< @ref Tls13KsVars::len bytes of verify_data
+    const embed_u8 *base_secret;     ///< the handshake traffic secret of the Finished sender
+    const embed_u8 *transcript_hash; ///< the handshake up to this Finished, without it
+    embed_u8 *out;                   ///< @ref Tls13KsVars::len bytes of verify_data
 } Tls13FinishedArgs;
 
 /** @brief RFC 8446 sec 4.4.1 Transcript-Hash: the bytes one update absorbs, and where a peek lands. */
 typedef struct
 {
-    const uint8_t *data; ///< the handshake message bytes absorbed, header included
-    embed_word len;      ///< how many
-    uint8_t *out;        ///< where a peek writes @ref Tls13KsVars::len octets of digest
+    const embed_u8 *data; ///< the handshake message bytes absorbed, header included
+    embed_word len;       ///< how many
+    embed_u8 *out;        ///< where a peek writes @ref Tls13KsVars::len octets of digest
 } Tls13TranscriptArgs;
 
 /**
@@ -212,9 +212,9 @@ typedef struct
     embed_bool ok;
     embed_word len;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
-    // The PSK that the early step extracts (RFC 8446 sec 7.1), or NULL for the step with no PSK. The early
-    // step reads it, and then sets it to NULL. Thus a later schedule of another protocol uses no PSK.
-    const uint8_t *psk; ///< the PSK, @c len bytes, or NULL
+    // The PSK that the early step extracts (RFC 8446 sec 7.1), or EMBED_NULL for the step with no PSK. The early
+    // step reads it, and then sets it to EMBED_NULL. Thus a later schedule of another protocol uses no PSK.
+    const embed_u8 *psk; ///< the PSK, @c len bytes, or EMBED_NULL
 #endif
 } Tls13KsVars;
 
@@ -224,28 +224,28 @@ extern Tls13KsVars Tls13KsV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const expand_label)(const uint8_t *work);
-    void (*const derive_secret)(const uint8_t *work);
-    void (*const early)(const uint8_t *work);
-    void (*const handshake)(const uint8_t *work);
-    void (*const master)(const uint8_t *work);
-    void (*const finished_mac)(const uint8_t *work);
-    void (*const transcript_init)(uint8_t *work);
-    void (*const transcript_update)(uint8_t *work);
-    void (*const transcript_peek)(uint8_t *work);
+    void (*const expand_label)(const embed_u8 *work);
+    void (*const derive_secret)(const embed_u8 *work);
+    void (*const early)(const embed_u8 *work);
+    void (*const handshake)(const embed_u8 *work);
+    void (*const master)(const embed_u8 *work);
+    void (*const finished_mac)(const embed_u8 *work);
+    void (*const transcript_init)(embed_u8 *work);
+    void (*const transcript_update)(embed_u8 *work);
+    void (*const transcript_peek)(embed_u8 *work);
 } Tls13KsNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Tls13KsV, or a region of the borrow at a fixed offset.
-void protocore_tls13_ks_expand_label(const uint8_t *work);
-void protocore_tls13_ks_derive_secret(const uint8_t *work);
-void protocore_tls13_ks_early(const uint8_t *work);
-void protocore_tls13_ks_handshake(const uint8_t *work);
-void protocore_tls13_ks_master(const uint8_t *work);
-void protocore_tls13_ks_finished_mac(const uint8_t *work);
-void protocore_tls13_ks_transcript_init(uint8_t *work);
-void protocore_tls13_ks_transcript_update(uint8_t *work);
-void protocore_tls13_ks_transcript_peek(uint8_t *work);
+void protocore_tls13_ks_expand_label(const embed_u8 *work);
+void protocore_tls13_ks_derive_secret(const embed_u8 *work);
+void protocore_tls13_ks_early(const embed_u8 *work);
+void protocore_tls13_ks_handshake(const embed_u8 *work);
+void protocore_tls13_ks_master(const embed_u8 *work);
+void protocore_tls13_ks_finished_mac(const embed_u8 *work);
+void protocore_tls13_ks_transcript_init(embed_u8 *work);
+void protocore_tls13_ks_transcript_update(embed_u8 *work);
+void protocore_tls13_ks_transcript_peek(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Tls13Ks.expand_label(work)` resolves to a named

@@ -16,17 +16,17 @@
 
 #define RECEIVER_PORT 162u
 
-static uint8_t g_ber_work[16]; // the borrow that an entry takes. SnmpBer does not read it.
+static embed_u8 g_ber_work[16]; // the borrow that an entry takes. SnmpBer does not read it.
 static BerDec g_dec;
 
-static const uint32_t TRAP_OID[] = {1, 3, 6, 1, 4, 1, 9999, 2, 0, 1};
+static const embed_u32 TRAP_OID[] = {1, 3, 6, 1, 4, 1, 9999, 2, 0, 1};
 
 void setUp(void)
 {
     protocore_net_host_udp_reset();
     SnmpNotifyV.pdu.trap_oid = TRAP_OID;
     SnmpNotifyV.pdu.trap_oid_len = sizeof(TRAP_OID) / sizeof(TRAP_OID[0]);
-    SnmpNotifyV.pdu.vbs = NULL;
+    SnmpNotifyV.pdu.vbs = EMBED_NULL;
     SnmpNotifyV.pdu.vb_count = 0u;
     SnmpNotifyV.dst.dst_ip = "192.0.2.9";
     SnmpNotifyV.dst.port = RECEIVER_PORT;
@@ -37,7 +37,7 @@ void tearDown(void)
 }
 
 // Open the last datagram and read up to its request-id. The result is the tag of the PDU.
-static uint8_t sent_pdu(long *request_id)
+static embed_u8 sent_pdu(long *request_id)
 {
     const embed_word count = protocore_net_host_udp_count();
     TEST_ASSERT_TRUE(count > 0u);
@@ -57,7 +57,7 @@ static uint8_t sent_pdu(long *request_id)
     SnmpBer.skip(g_ber_work);
     SnmpBer.read_header(g_ber_work); // the PDU
     TEST_ASSERT_TRUE(SnmpBerV.ok);
-    const uint8_t tag = SnmpBerV.tag;
+    const embed_u8 tag = SnmpBerV.tag;
     SnmpBer.read_integer(g_ber_work);
     TEST_ASSERT_TRUE(SnmpBerV.ok);
     *request_id = SnmpBerV.ival;
@@ -71,7 +71,7 @@ void test_a_trap_goes_to_the_receiver(void)
     long second = 0;
     SnmpNotify.trap_v2c(protocore_snmp_notify_span());
     TEST_ASSERT_TRUE(SnmpNotifyV.ok);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)SNMP_TAG_SNMP_PDU_TRAPV2, sent_pdu(&first));
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, sent_pdu(&first));
     SnmpNotify.trap_v2c(protocore_snmp_notify_span());
     TEST_ASSERT_TRUE(SnmpNotifyV.ok);
     (void)sent_pdu(&second);
@@ -86,7 +86,7 @@ void test_an_inform_has_the_request_id_of_the_caller(void)
     SnmpNotifyV.pdu.request_id = 305419896u;
     SnmpNotify.inform_v2c(protocore_snmp_notify_span());
     TEST_ASSERT_TRUE(SnmpNotifyV.ok);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)SNMP_TAG_SNMP_PDU_INFORM, sent_pdu(&id));
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)SNMP_TAG_SNMP_PDU_INFORM, sent_pdu(&id));
     TEST_ASSERT_EQUAL_INT(305419896, id);
 }
 
@@ -110,7 +110,7 @@ void test_a_send_that_cannot_go_out_reports_it(void)
     SnmpNotify.trap_v2c(protocore_snmp_notify_span());
     TEST_ASSERT_FALSE(SnmpNotifyV.ok);
     SnmpNotifyV.dst.dst_ip = "192.0.2.9";
-    SnmpNotifyV.pdu.trap_oid = NULL;
+    SnmpNotifyV.pdu.trap_oid = EMBED_NULL;
     SnmpNotify.inform_v2c(protocore_snmp_notify_span());
     TEST_ASSERT_FALSE(SnmpNotifyV.ok);
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_count());

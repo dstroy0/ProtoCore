@@ -34,7 +34,7 @@ EMBED_BEGIN_DECLS
 /** @brief What http_rfc1123 takes: epoch, out, cap. */
 typedef struct
 {
-    int64_t epoch;
+    embed_i64 epoch;
     char *out;
     embed_word cap;
 } FileServingHttpRfc1123Args;
@@ -42,7 +42,7 @@ typedef struct
 /** @brief What serve_static_request takes: slot_id, req, r. */
 typedef struct
 {
-    uint8_t slot_id;
+    embed_u8 slot_id;
     HttpReq *req;
     const HttpRoute *r;
 } FileServingServeStaticRequestArgs;
@@ -50,7 +50,7 @@ typedef struct
 /** @brief What serve_file_internal takes: slot_id, head, file_sys, ... */
 typedef struct
 {
-    uint8_t slot_id;
+    embed_u8 slot_id;
     embed_bool head;
     const protocore_mnt_backend *file_sys;
     const char *fs_path;
@@ -62,30 +62,32 @@ typedef struct
 /** @brief What file_send_pump takes: slot_id. */
 typedef struct
 {
-    uint8_t slot_id;
+    embed_u8 slot_id;
 } FileServingFileSendPumpArgs;
 
 /** @brief What holds_slot takes: the connection index. */
 typedef struct
 {
-    uint8_t slot;
+    embed_u8 slot;
 } FileServingHoldsSlotArgs;
 
 /** @brief What serve_file takes: slot_id, file_sys, fs_path, ... */
 typedef struct
 {
-    uint8_t slot_id;                       ///< Connection index
-    const protocore_mnt_backend *file_sys; ///< Backend to read from; NULL uses the current mount (that of the board)
-    const char *fs_path;                   ///< Request path to the file, resolved against the mount root
-    const char *content_type;              ///< MIME type string, e.g. "text/html"
+    embed_u8 slot_id; ///< Connection index
+    const protocore_mnt_backend
+        *file_sys;            ///< Backend to read from; EMBED_NULL uses the current mount (that of the board)
+    const char *fs_path;      ///< Request path to the file, resolved against the mount root
+    const char *content_type; ///< MIME type string, e.g. "text/html"
 } FileServingServeFileArgs;
 
 /** @brief What serve_static takes: url_prefix, file_sys, fs_root. */
 typedef struct
 {
-    const char *url_prefix;                ///< URL prefix to mount (with or without a `*` at its end)
-    const protocore_mnt_backend *file_sys; ///< Backend to serve from; NULL uses the current mount (that of the board)
-    const char *fs_root;                   ///< Subtree on that backend (persistent string)
+    const char *url_prefix; ///< URL prefix to mount (with or without a `*` at its end)
+    const protocore_mnt_backend
+        *file_sys;       ///< Backend to serve from; EMBED_NULL uses the current mount (that of the board)
+    const char *fs_root; ///< Subtree on that backend (persistent string)
 } FileServingServeStaticArgs;
 
 /**
@@ -154,24 +156,24 @@ extern FileServingVars FileServingV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const http_rfc1123)(const uint8_t *work);
-    void (*const serve_static_request)(uint8_t *work);
-    void (*const serve_file_internal)(uint8_t *work);
-    void (*const file_send_pump)(const uint8_t *work);
-    void (*const holds_slot)(const uint8_t *work);
-    void (*const serve_file)(uint8_t *work);
-    void (*const serve_static)(const uint8_t *work);
+    void (*const http_rfc1123)(const embed_u8 *work);
+    void (*const serve_static_request)(embed_u8 *work);
+    void (*const serve_file_internal)(embed_u8 *work);
+    void (*const file_send_pump)(const embed_u8 *work);
+    void (*const holds_slot)(const embed_u8 *work);
+    void (*const serve_file)(embed_u8 *work);
+    void (*const serve_static)(const embed_u8 *work);
 } FileServingNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in FileServingV, or a region of the borrow at a fixed offset.
-void protocore_file_serving_http_rfc1123(const uint8_t *work);
-void protocore_file_serving_serve_static_request(uint8_t *work);
-void protocore_file_serving_serve_file_internal(uint8_t *work);
-void protocore_file_serving_file_send_pump(const uint8_t *work);
-void protocore_file_serving_holds_slot(const uint8_t *work);
-void protocore_file_serving_serve_file(uint8_t *work);
-void protocore_file_serving_serve_static(const uint8_t *work);
+void protocore_file_serving_http_rfc1123(const embed_u8 *work);
+void protocore_file_serving_serve_static_request(embed_u8 *work);
+void protocore_file_serving_serve_file_internal(embed_u8 *work);
+void protocore_file_serving_file_send_pump(const embed_u8 *work);
+void protocore_file_serving_holds_slot(const embed_u8 *work);
+void protocore_file_serving_serve_file(embed_u8 *work);
+void protocore_file_serving_serve_static(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `FileServing.http_rfc1123(work)` resolves to a
@@ -196,7 +198,7 @@ static const FileServingNs FileServing __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_file_serving_span(void);
+embed_u8 *protocore_file_serving_span(void);
 
 EMBED_END_DECLS
 

@@ -15,7 +15,7 @@
 
 EMBED_BEGIN_DECLS
 
-static embed_word put_i64(char *out, embed_word cap, embed_word at, int64_t v)
+static embed_word put_i64(char *out, embed_word cap, embed_word at, embed_i64 v)
 {
     if (!EMBED_CALL(verba_finis.ok, VerbaFinisCfg, .cap = cap, .at = at))
     {
@@ -27,7 +27,7 @@ static embed_word put_i64(char *out, embed_word cap, embed_word at, int64_t v)
 static const char *NS = " xmlns=\"urn:ieee:std:2030.5:ns\"";
 static const char *DECL = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
 
-embed_word protocore_sep2_device_capability(uint32_t poll_rate, const char *edev_list_href, const char *derp_list_href,
+embed_word protocore_sep2_device_capability(embed_u32 poll_rate, const char *edev_list_href, const char *derp_list_href,
                                             char *out, embed_word cap)
 {
     if (!out || cap == 0)
@@ -53,7 +53,7 @@ embed_word protocore_sep2_device_capability(uint32_t poll_rate, const char *edev
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = b);
 }
 
-embed_word protocore_sep2_end_device(uint64_t sfdi, const char *lfdi, const char *href, char *out, embed_word cap)
+embed_word protocore_sep2_end_device(embed_u64 sfdi, const char *lfdi, const char *href, char *out, embed_word cap)
 {
     if (!out || cap == 0)
     {
@@ -66,14 +66,14 @@ embed_word protocore_sep2_end_device(uint64_t sfdi, const char *lfdi, const char
     b2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b2, .text = " href=\"");
     b2 = EMBED_CALL(verba_textus.xml, VerbaTextusCfg, .out = out, .cap = cap, .at = b2, .text = href);
     b2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b2, .text = "\"><sFDI>");
-    b2 = put_i64(out, cap, b2, (int64_t)sfdi);
+    b2 = put_i64(out, cap, b2, (embed_i64)sfdi);
     b2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b2, .text = "</sFDI><lFDI>");
     b2 = EMBED_CALL(verba_textus.xml, VerbaTextusCfg, .out = out, .cap = cap, .at = b2, .text = lfdi);
     b2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b2, .text = "</lFDI></EndDevice>");
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = b2);
 }
 
-embed_word protocore_sep2_der_control(const char *mrid, uint32_t start, uint32_t duration, int32_t opmod_target_w,
+embed_word protocore_sep2_der_control(const char *mrid, embed_u32 start, embed_u32 duration, embed_i32 opmod_target_w,
                                       char *out, embed_word cap)
 {
     if (!out || cap == 0)

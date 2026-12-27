@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -36,13 +36,13 @@
  */
 typedef struct
 {
-    const uint32_t *data_load;
-    uint32_t *data_run;
-    uint32_t data_words;
-    uint32_t *bss;
-    uint32_t bss_words;
-    uint32_t *stack_low;
-    uint32_t stack_words;
+    const embed_u32 *data_load;
+    embed_u32 *data_run;
+    embed_u32 data_words;
+    embed_u32 *bss;
+    embed_u32 bss_words;
+    embed_u32 *stack_low;
+    embed_u32 stack_words;
 } protocore_boot_regions;
 
 /** @brief Copy .data to its run address and zero .bss. A null region is skipped, not faulted. */
@@ -54,10 +54,10 @@ void protocore_boot_init_memory(const protocore_boot_regions *r);
  * The stack grows down and this runs on it. Thus the frame address is the ceiling: words at or above
  * it belong to this call and are left alone.
  */
-uint32_t protocore_boot_paint_stack(uint32_t *stack_low, uint32_t stack_words);
+embed_u32 protocore_boot_paint_stack(embed_u32 *stack_low, embed_u32 stack_words);
 
 /** @brief Bytes of stack still carrying the paint, counted up from the low end. */
-uint32_t protocore_boot_stack_unused(const uint32_t *stack_low, uint32_t stack_words);
+embed_u32 protocore_boot_stack_unused(const embed_u32 *stack_low, embed_u32 stack_words);
 
 /**
  * @brief What the last machine-mode trap reported.
@@ -69,16 +69,16 @@ uint32_t protocore_boot_stack_unused(const uint32_t *stack_low, uint32_t stack_w
  */
 typedef struct
 {
-    uint32_t mcause;
-    uint32_t mepc;
-    uint32_t mtval;
-    uint32_t count;
+    embed_u32 mcause;
+    embed_u32 mepc;
+    embed_u32 mtval;
+    embed_u32 count;
 } protocore_trap_record;
 
 /** @brief The last trap's registers. Zero until one is taken. */
 extern protocore_trap_record protocore_last_trap;
 
 /** @brief What a machine-mode trap reaches. Weak; the reset stub stops after it returns. */
-void protocore_platform_trap(uint32_t mcause, uint32_t mepc, uint32_t mtval);
+void protocore_platform_trap(embed_u32 mcause, embed_u32 mepc, embed_u32 mtval);
 
 #endif // PROTOCORE_BOOT_H

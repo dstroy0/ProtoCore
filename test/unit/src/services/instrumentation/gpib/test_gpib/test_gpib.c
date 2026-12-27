@@ -34,9 +34,9 @@ void tearDown(void)
 // appends as the network line terminator.
 void test_prologix_published_escape_example(void)
 {
-    static const uint8_t SRC[] = {0, 1, 2, 13, 3, 10, 4, 27, 5, 43, 6};
-    static const uint8_t WANT[] = {0, 1, 2, 27, 13, 3, 27, 10, 4, 27, 27, 5, 27, 43, 6, '\n'};
-    uint8_t buf[32];
+    static const embed_u8 SRC[] = {0, 1, 2, 13, 3, 10, 4, 27, 5, 43, 6};
+    static const embed_u8 WANT[] = {0, 1, 2, 27, 13, 3, 27, 10, 4, 27, 27, 5, 27, 43, 6, '\n'};
+    embed_u8 buf[32];
     embed_word n = protocore_gpib_build_data(buf, sizeof(buf), SRC, sizeof(SRC));
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
@@ -48,8 +48,8 @@ void test_only_the_four_named_octets_are_escaped(void)
 {
     for (int v = 0; v <= 255; v++)
     {
-        uint8_t src = (uint8_t)v;
-        uint8_t buf[8];
+        embed_u8 src = (embed_u8)v;
+        embed_u8 buf[8];
         embed_word n = protocore_gpib_build_data(buf, sizeof(buf), &src, 1);
         embed_bool named = (v == 13 || v == 10 || v == 27 || v == 43);
         TEST_ASSERT_EQUAL_UINT(named ? 3u : 2u, n);
@@ -69,8 +69,8 @@ void test_only_the_four_named_octets_are_escaped(void)
 // An empty payload still emits the line terminator: the adapter needs a line to act on.
 void test_empty_payload_is_a_bare_terminator(void)
 {
-    uint8_t buf[4];
-    TEST_ASSERT_EQUAL_UINT(1u, protocore_gpib_build_data(buf, sizeof(buf), NULL, 0));
+    embed_u8 buf[4];
+    TEST_ASSERT_EQUAL_UINT(1u, protocore_gpib_build_data(buf, sizeof(buf), EMBED_NULL, 0));
     TEST_ASSERT_EQUAL_HEX8('\n', buf[0]);
 }
 
@@ -185,11 +185,11 @@ void test_command_versus_data_classification(void)
     TEST_ASSERT_FALSE(protocore_gpib_is_command("+x+", 3));
     TEST_ASSERT_FALSE(protocore_gpib_is_command("*IDN?\n", 6));
     TEST_ASSERT_FALSE(protocore_gpib_is_command("", 0));
-    TEST_ASSERT_FALSE(protocore_gpib_is_command(NULL, 2));
+    TEST_ASSERT_FALSE(protocore_gpib_is_command(EMBED_NULL, 2));
 
     // a '+' the codec escaped is preceded by ESC. Thus the line no longer starts with "++"
-    static const uint8_t PLUS[] = {'+', '+'};
-    uint8_t line[8];
+    static const embed_u8 PLUS[] = {'+', '+'};
+    embed_u8 line[8];
     embed_word n = protocore_gpib_build_data(line, sizeof(line), PLUS, sizeof(PLUS));
     TEST_ASSERT_FALSE(protocore_gpib_is_command((const char *)line, n));
 }
@@ -198,7 +198,7 @@ void test_command_versus_data_classification(void)
 // Surrounding spaces and the line terminator are trimmed off first.
 void test_decimal_response_parsing(void)
 {
-    uint32_t v = 0;
+    embed_u32 v = 0;
     TEST_ASSERT_TRUE(protocore_gpib_parse_decimal("0\r\n", 3, &v));
     TEST_ASSERT_EQUAL_UINT32(0u, v);
     TEST_ASSERT_TRUE(protocore_gpib_parse_decimal("1\n", 2, &v));
@@ -216,14 +216,14 @@ void test_decimal_response_parsing(void)
                 BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &v),
             BAD[i]);
     }
-    TEST_ASSERT_FALSE(protocore_gpib_parse_decimal(NULL, 3, &v));
+    TEST_ASSERT_FALSE(protocore_gpib_parse_decimal(EMBED_NULL, 3, &v));
 }
 
 // A queried "++addr" answers with the primary address, or with the primary and secondary the
 // manual's ranges allow. Anything outside those ranges is not a valid response.
 void test_addr_response_parsing(void)
 {
-    uint8_t pad = 0xFF;
+    embed_u8 pad = 0xFF;
     int sad = 0;
 
     TEST_ASSERT_TRUE(protocore_gpib_parse_addr("5\r\n", 3, &pad, &sad));
@@ -252,7 +252,7 @@ void test_addr_response_parsing(void)
                 BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &pad, &sad),
             BAD[i]);
     }
-    TEST_ASSERT_FALSE(protocore_gpib_parse_addr(NULL, 3, &pad, &sad));
+    TEST_ASSERT_FALSE(protocore_gpib_parse_addr(EMBED_NULL, 3, &pad, &sad));
 }
 
 // The manual: "++ver ... returns the version string of the Prologix GPIB-ETHERNET controller."
@@ -260,7 +260,7 @@ void test_addr_response_parsing(void)
 void test_version_response_parsing(void)
 {
     static const char RESP[] = "Prologix GPIB-ETHERNET Controller version 1.6.6\r\n";
-    const char *ver = NULL;
+    const char *ver = EMBED_NULL;
     embed_word vlen = 0;
     TEST_ASSERT_TRUE(protocore_gpib_parse_version(RESP, sizeof(RESP) - 1, &ver, &vlen));
     TEST_ASSERT_EQUAL_UINT(5u, vlen);
@@ -280,7 +280,7 @@ void test_version_response_parsing(void)
                 BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &ver, &vlen),
             BAD[i]);
     }
-    TEST_ASSERT_FALSE(protocore_gpib_parse_version(NULL, 8, &ver, &vlen));
+    TEST_ASSERT_FALSE(protocore_gpib_parse_version(EMBED_NULL, 8, &ver, &vlen));
 }
 
 // The manual gives the raw-socket TCP port and the NetFinder discovery UDP port.
@@ -298,41 +298,41 @@ void test_builders_refuse_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(6u, protocore_gpib_command(buf, 7, "ver"));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_command(buf, 6, "ver"));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_command(buf, 0, "ver"));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_command(NULL, 32, "ver"));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_command(buf, 32, NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_command(EMBED_NULL, 32, "ver"));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_command(buf, 32, EMBED_NULL));
 
     TEST_ASSERT_EQUAL_UINT(9u, protocore_gpib_addr(buf, 10, 5, -1));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_addr(buf, 9, 5, -1));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_addr(NULL, 32, 5, -1));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_addr(EMBED_NULL, 32, 5, -1));
 
     TEST_ASSERT_EQUAL_UINT(7u, protocore_gpib_read(buf, 8, UNTIL_TIMEOUT, 0));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_read(buf, 7, UNTIL_TIMEOUT, 0));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_read(NULL, 32, UNTIL_EOI, 0));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_read(EMBED_NULL, 32, UNTIL_EOI, 0));
 
     TEST_ASSERT_EQUAL_UINT(8u, protocore_gpib_spoll(buf, 9, -1, -1));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_spoll(buf, 8, -1, -1));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_spoll(NULL, 32, -1, -1));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_spoll(EMBED_NULL, 32, -1, -1));
 
     TEST_ASSERT_EQUAL_UINT(8u, protocore_gpib_eos(buf, 9, GPIB_EOS_CRLF));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_eos(buf, 8, GPIB_EOS_CRLF));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_eos(NULL, 32, GPIB_EOS_CRLF));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_eos(EMBED_NULL, 32, GPIB_EOS_CRLF));
 }
 
 // The data builder reserves room for the terminator. Thus a payload that would exactly fill the
 // buffer is refused and not sent without its line ending.
 void test_data_builder_reserves_the_terminator(void)
 {
-    static const uint8_t SRC[] = {'A', 'B', 'C'};
-    uint8_t buf[8];
+    static const embed_u8 SRC[] = {'A', 'B', 'C'};
+    embed_u8 buf[8];
     TEST_ASSERT_EQUAL_UINT(4u, protocore_gpib_build_data(buf, 4, SRC, sizeof(SRC)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(buf, 3, SRC, sizeof(SRC)));
 
     // an escaped octet needs two. Thus the same payload length needs more room
-    static const uint8_t ESCAPED[] = {'A', 13, 'C'};
+    static const embed_u8 ESCAPED[] = {'A', 13, 'C'};
     TEST_ASSERT_EQUAL_UINT(5u, protocore_gpib_build_data(buf, 5, ESCAPED, sizeof(ESCAPED)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(buf, 4, ESCAPED, sizeof(ESCAPED)));
 
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(NULL, 8, SRC, sizeof(SRC)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(EMBED_NULL, 8, SRC, sizeof(SRC)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(buf, 0, SRC, sizeof(SRC)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(buf, 8, NULL, 3));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(buf, 8, EMBED_NULL, 3));
 }

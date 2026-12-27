@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -125,9 +125,9 @@ EMBED_ENUM_BYTE(WsParseState,
  */
 typedef struct
 {
-    uint8_t ws_id;     ///< Index into ws_pool[] (set at init).
-    uint8_t slot_id;   ///< The TCP connection in conn_pool[] that owns this entry.
-    uint8_t route_id;  ///< The handler set of this channel.
+    embed_u8 ws_id;    ///< Index into ws_pool[] (set at init).
+    embed_u8 slot_id;  ///< The TCP connection in conn_pool[] that owns this entry.
+    embed_u8 route_id; ///< The handler set of this channel.
     embed_bool active; ///< True when this entry is in use.
 
     WsParseState parse_state; ///< Current frame parser state.
@@ -135,19 +135,19 @@ typedef struct
     embed_bool fin;           ///< FIN bit of the frame that the parser reads.
     embed_bool masked;        ///< True if client sent a masking key.
 
-    uint8_t mask_key[4];            ///< Client masking key.
-    uint32_t payload_len;           ///< Expected payload byte count (current frame).
-    uint32_t payload_idx;           ///< Bytes received so far (current frame).
-    uint8_t len64_count;            ///< Bytes consumed from 64-bit length.
-    uint8_t buf[WS_FRAME_SIZE + 1]; ///< Reassembled message payload, null-terminated.
+    embed_u8 mask_key[4];            ///< Client masking key.
+    embed_u32 payload_len;           ///< Expected payload byte count (current frame).
+    embed_u32 payload_idx;           ///< Bytes received so far (current frame).
+    embed_u8 len64_count;            ///< Bytes consumed from 64-bit length.
+    embed_u8 buf[WS_FRAME_SIZE + 1]; ///< Reassembled message payload, null-terminated.
 
     // Fragmentation state (RFC 6455 §5.4). A data message can go across multiple frames (first text/binary with FIN=0,
     // then continuation frames). Control frames can come between them. They use a separate buffer, and thus never
     // overwrite the partly assembled data message.
-    embed_bool fragmenting;   ///< True between a non-FIN data frame and its FIN.
-    WsOpcode msg_opcode;      ///< Opcode of the data message that the parser assembles.
-    uint32_t msg_len;         ///< Bytes assembled so far across all fragments.
-    uint8_t ctl_buf[125 + 1]; ///< Control-frame payload (ping/pong/close), null-terminated.
+    embed_bool fragmenting;    ///< True between a non-FIN data frame and its FIN.
+    WsOpcode msg_opcode;       ///< Opcode of the data message that the parser assembles.
+    embed_u32 msg_len;         ///< Bytes assembled so far across all fragments.
+    embed_u8 ctl_buf[125 + 1]; ///< Control-frame payload (ping/pong/close), null-terminated.
 
 #if PROTOCORE_ENABLE_WS_DEFLATE
     embed_bool pmd;            ///< permessage-deflate negotiated on this connection (RFC 7692).
@@ -167,7 +167,7 @@ extern WsConn ws_pool[MAX_WS_CONNS];
  *
  * @param ws_id  Index into ws_pool[] for this connection.
  */
-typedef void (*WsConnectHandler)(uint8_t ws_id);
+typedef void (*WsConnectHandler)(embed_u8 ws_id);
 
 /**
  * @brief Callback fired when a WebSocket text or binary frame arrives.
@@ -177,14 +177,14 @@ typedef void (*WsConnectHandler)(uint8_t ws_id);
  *
  * @param ws_id  Index into ws_pool[].
  */
-typedef void (*WsMessageHandler)(uint8_t ws_id);
+typedef void (*WsMessageHandler)(embed_u8 ws_id);
 
 /**
  * @brief Callback fired when a WebSocket connection closes.
  *
  * @param ws_id  Index into ws_pool[] (the entry stays valid during the callback).
  */
-typedef void (*WsCloseHandler)(uint8_t ws_id);
+typedef void (*WsCloseHandler)(embed_u8 ws_id);
 
 /** @brief The id a route carries when it serves no WebSocket. */
 #define PROTOCORE_WS_NONE 0xFFu
@@ -200,10 +200,10 @@ typedef struct
 /** @brief RFC 6455 sec 5.2 base framing, and the sec 7.4 status a Close carries. */
 typedef struct
 {
-    WsOpcode opcode;        ///< the frame type a send emits
-    const uint8_t *payload; ///< its payload bytes; may be NULL for a zero-length frame
-    uint16_t len;           ///< how many
-    WsCloseCode code;       ///< the status code a close carries
+    WsOpcode opcode;         ///< the frame type a send emits
+    const embed_u8 *payload; ///< its payload bytes; may be EMBED_NULL for a zero-length frame
+    embed_u16 len;           ///< how many
+    WsCloseCode code;        ///< the status code a close carries
 } WsFrameArgs;
 
 /**
@@ -237,15 +237,15 @@ typedef struct
  * @var WsVars::u8
  *                          the route id an add reports, or ::PROTOCORE_WS_NONE when full
  * @var WsVars::text
- *                          the reassembled message payload a lookup reports, or NULL
+ *                          the reassembled message payload a lookup reports, or EMBED_NULL
  * @var WsVars::found
- *                          the socket an alloc or a find reports, or NULL
+ *                          the socket an alloc or a find reports, or EMBED_NULL
  * @var WsVars::connect_handler
- *                               the connect handler an id names, or NULL
+ *                               the connect handler an id names, or EMBED_NULL
  * @var WsVars::message_handler
- *                               the message handler an id names, or NULL
+ *                               the message handler an id names, or EMBED_NULL
  * @var WsVars::close_handler
- *                               the close handler an id names, or NULL
+ *                               the close handler an id names, or EMBED_NULL
  * @var WsNs::route_add
  *                             record one route's handlers
  * @var WsNs::route_reset
@@ -294,12 +294,12 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t slot;       ///< the TCP connection that a call acts on
-    uint8_t ws_id;      ///< the socket a call names
-    uint8_t id;         ///< the route id a lookup names
-    WsConn *conn;       ///< the socket a call acts on, when it takes one by pointer
-    uint8_t byte;       ///< one already-plaintext byte for the frame state machine
-    uint16_t frag_size; ///< the outbound fragmentation size in payload bytes; 0 = off
+    embed_u8 slot;       ///< the TCP connection that a call acts on
+    embed_u8 ws_id;      ///< the socket a call names
+    embed_u8 id;         ///< the route id a lookup names
+    WsConn *conn;        ///< the socket a call acts on, when it takes one by pointer
+    embed_u8 byte;       ///< one already-plaintext byte for the frame state machine
+    embed_u16 frag_size; ///< the outbound fragmentation size in payload bytes; 0 = off
 #if PROTOCORE_ENABLE_WS_DEFLATE
     embed_bool pmd; ///< what an alloc records on the new connection: RFC 7692 permessage-deflate,
                     ///< as the handshake negotiated it. The layer that read the Sec-WebSocket-
@@ -308,7 +308,7 @@ typedef struct
     WsRouteArgs route; ///< the handlers one route records
     WsFrameArgs frame; ///< one frame's type, payload and close status
     embed_bool ok;
-    uint8_t u8;
+    embed_u8 u8;
     const char *text;
     WsConn *found;
     WsConnectHandler connect_handler;
@@ -322,48 +322,48 @@ extern WsVars WsV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const route_add)(uint8_t *work);
-    void (*const route_reset)(uint8_t *work);
-    void (*const route_connect)(uint8_t *work);
-    void (*const route_message)(uint8_t *work);
-    void (*const route_close)(uint8_t *work);
-    void (*const init)(uint8_t *work);
-    void (*const active)(uint8_t *work);
-    void (*const payload_of)(uint8_t *work);
-    void (*const alloc)(uint8_t *work);
-    void (*const find)(uint8_t *work);
-    void (*const free)(uint8_t *work);
-    void (*const channel_open)(uint8_t *work);
-    void (*const channel_close)(uint8_t *work);
-    void (*const parse)(uint8_t *work);
-    void (*const feed_byte)(uint8_t *work);
-    void (*const reset_frame)(uint8_t *work);
-    void (*const send_frame)(uint8_t *work);
-    void (*const set_frag_size)(uint8_t *work);
-    void (*const close)(uint8_t *work);
+    void (*const route_add)(embed_u8 *work);
+    void (*const route_reset)(embed_u8 *work);
+    void (*const route_connect)(embed_u8 *work);
+    void (*const route_message)(embed_u8 *work);
+    void (*const route_close)(embed_u8 *work);
+    void (*const init)(embed_u8 *work);
+    void (*const active)(embed_u8 *work);
+    void (*const payload_of)(embed_u8 *work);
+    void (*const alloc)(embed_u8 *work);
+    void (*const find)(embed_u8 *work);
+    void (*const free)(embed_u8 *work);
+    void (*const channel_open)(embed_u8 *work);
+    void (*const channel_close)(embed_u8 *work);
+    void (*const parse)(embed_u8 *work);
+    void (*const feed_byte)(embed_u8 *work);
+    void (*const reset_frame)(embed_u8 *work);
+    void (*const send_frame)(embed_u8 *work);
+    void (*const set_frag_size)(embed_u8 *work);
+    void (*const close)(embed_u8 *work);
 } WsNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs is an
 // operand in WsV, or a region of the borrow at a fixed offset.
-void protocore_ws_route_add(uint8_t *work);
-void protocore_ws_route_reset(uint8_t *work);
-void protocore_ws_route_connect(uint8_t *work);
-void protocore_ws_route_message(uint8_t *work);
-void protocore_ws_route_close(uint8_t *work);
-void protocore_ws_init(uint8_t *work);
-void protocore_ws_active(uint8_t *work);
-void protocore_ws_payload_of(uint8_t *work);
-void protocore_ws_alloc(uint8_t *work);
-void protocore_ws_find(uint8_t *work);
-void protocore_ws_free(uint8_t *work);
-void protocore_ws_channel_open(uint8_t *work);
-void protocore_ws_channel_close(uint8_t *work);
-void protocore_ws_parse(uint8_t *work);
-void protocore_ws_feed_byte(uint8_t *work);
-void protocore_ws_reset_frame(uint8_t *work);
-void protocore_ws_send_frame(uint8_t *work);
-void protocore_ws_set_frag_size(uint8_t *work);
-void protocore_ws_close(uint8_t *work);
+void protocore_ws_route_add(embed_u8 *work);
+void protocore_ws_route_reset(embed_u8 *work);
+void protocore_ws_route_connect(embed_u8 *work);
+void protocore_ws_route_message(embed_u8 *work);
+void protocore_ws_route_close(embed_u8 *work);
+void protocore_ws_init(embed_u8 *work);
+void protocore_ws_active(embed_u8 *work);
+void protocore_ws_payload_of(embed_u8 *work);
+void protocore_ws_alloc(embed_u8 *work);
+void protocore_ws_find(embed_u8 *work);
+void protocore_ws_free(embed_u8 *work);
+void protocore_ws_channel_open(embed_u8 *work);
+void protocore_ws_channel_close(embed_u8 *work);
+void protocore_ws_parse(embed_u8 *work);
+void protocore_ws_feed_byte(embed_u8 *work);
+void protocore_ws_reset_frame(embed_u8 *work);
+void protocore_ws_send_frame(embed_u8 *work);
+void protocore_ws_set_frag_size(embed_u8 *work);
+void protocore_ws_close(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Ws.route_add(work)` resolves to a named function
@@ -392,7 +392,7 @@ static const WsNs Ws __attribute__((unused)) = {
 };
 
 /** @brief Not an entry. An entry takes a borrow, and that borrow comes from here. */
-uint8_t *protocore_ws_span(void);
+embed_u8 *protocore_ws_span(void);
 
 EMBED_END_DECLS
 

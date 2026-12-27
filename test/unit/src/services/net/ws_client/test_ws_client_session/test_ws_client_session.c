@@ -23,14 +23,14 @@
 // The fields of the answer behind its accept value, and the message sink.
 static const char *g_fields;
 static unsigned g_messages;
-static uint8_t g_opcode;
-static uint8_t g_payload[PROTOCORE_WS_CLIENT_BUF_SIZE];
+static embed_u8 g_opcode;
+static embed_u8 g_payload[PROTOCORE_WS_CLIENT_BUF_SIZE];
 static embed_word g_payload_length;
 static int g_conn;
-static uint16_t g_port;
-static uint8_t g_frame[FRAME_CAP];
+static embed_u16 g_port;
+static embed_u8 g_frame[FRAME_CAP];
 
-static uint8_t *work(void)
+static embed_u8 *work(void)
 {
     return protocore_ws_client_span();
 }
@@ -40,7 +40,7 @@ static embed_word length_of(const char *text)
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MMGR_CARCER_MAX);
 }
 
-static void on_message(uint8_t opcode, const uint8_t *payload, embed_word length)
+static void on_message(embed_u8 opcode, const embed_u8 *payload, embed_word length)
 {
     g_messages++;
     g_opcode = opcode;
@@ -59,7 +59,7 @@ static void server_answers(void)
 {
     host_peer_pump();
     g_conn = host_peer_conn_to(g_port);
-    if (g_conn < 0 || in_capture("\r\n\r\n") == NULL)
+    if (g_conn < 0 || in_capture("\r\n\r\n") == EMBED_NULL)
     {
         return;
     }
@@ -78,12 +78,12 @@ static void server_answers(void)
     (void)host_peer_send(g_conn, HEAD, sizeof(HEAD) - 1u);
     (void)host_peer_send(g_conn, accept, length_of(accept));
     (void)host_peer_send(g_conn, g_fields, length_of(g_fields));
-    protocore_net_host_on_wait = NULL;
+    protocore_net_host_on_wait = EMBED_NULL;
 }
 
 static void client_drop(void)
 {
-    protocore_net_host_on_wait = NULL;
+    protocore_net_host_on_wait = EMBED_NULL;
     WsClient.close(work());
     for (int cid = 0; cid < PROTOCORE_CLIENT_CONNS; cid++)
     {
@@ -117,7 +117,7 @@ static embed_bool connects(void)
 {
     protocore_net_host_on_wait = server_answers;
     WsClient.connect(work());
-    protocore_net_host_on_wait = NULL;
+    protocore_net_host_on_wait = EMBED_NULL;
     return WsClientV.ok;
 }
 
@@ -137,18 +137,18 @@ static embed_bool steps(void)
 }
 
 // Gives the client the octets of the server. The return says that the connection is open after it.
-static embed_bool server_sends(const uint8_t *octets, embed_word length)
+static embed_bool server_sends(const embed_u8 *octets, embed_word length)
 {
     TEST_ASSERT_EQUAL_size_t(length, host_peer_send(g_conn, octets, length));
     return steps();
 }
 
-#define SERVER_SENDS(...) server_sends((const uint8_t[]){__VA_ARGS__}, sizeof((const uint8_t[]){__VA_ARGS__}))
+#define SERVER_SENDS(...) server_sends((const embed_u8[]){__VA_ARGS__}, sizeof((const embed_u8[]){__VA_ARGS__}))
 
 // The client sent one frame with a mask, and this payload under it.
-static void client_sent(uint8_t first, const uint8_t *payload, embed_word length)
+static void client_sent(embed_u8 first, const embed_u8 *payload, embed_word length)
 {
-    const uint8_t *const wire = (const uint8_t *)tcp_captured();
+    const embed_u8 *const wire = (const embed_u8 *)tcp_captured();
     TEST_ASSERT_EQUAL_size_t(6u + length, tcp_captured_len());
     TEST_ASSERT_EQUAL_HEX8(first, wire[0]);
     TEST_ASSERT_EQUAL_HEX8(0x80u | length, wire[1]);
@@ -160,9 +160,9 @@ static void client_sent(uint8_t first, const uint8_t *payload, embed_word length
 }
 
 // The client sent a Close frame with @p code, and it closed the connection.
-static void client_failed(uint16_t code)
+static void client_failed(embed_u16 code)
 {
-    const uint8_t status[2] = {(uint8_t)(code >> 8), (uint8_t)code};
+    const embed_u8 status[2] = {(embed_u8)(code >> 8), (embed_u8)code};
     client_sent(0x88u, status, sizeof(status));
     WsClient.connected(work());
     TEST_ASSERT_FALSE(WsClientV.ok);
@@ -250,10 +250,10 @@ void test_a_server_that_does_not_answer(void)
 // these steps."
 void test_a_connect_with_a_part_that_is_absent(void)
 {
-    WsClientV.handshake.host = NULL;
+    WsClientV.handshake.host = EMBED_NULL;
     TEST_ASSERT_FALSE(connects());
     WsClientV.handshake.host = SERVER;
-    WsClientV.handshake.resource_name = NULL;
+    WsClientV.handshake.resource_name = EMBED_NULL;
     TEST_ASSERT_FALSE(connects());
     WsClient.loop(work());
     TEST_ASSERT_FALSE(WsClientV.ok);
@@ -263,7 +263,7 @@ void test_a_connect_with_a_part_that_is_absent(void)
 }
 
 // Copies the key that the client sent into @p key, and gives its octets back in @p raw.
-static embed_word key_sent(char *key, uint8_t *raw, embed_word cap)
+static embed_word key_sent(char *key, embed_u8 *raw, embed_word cap)
 {
     const char *const field = in_capture(KEY_FIELD);
     TEST_ASSERT_NOT_NULL(field);
@@ -284,7 +284,7 @@ void test_each_connection_has_a_new_key(void)
 {
     static char first[KEY_LENGTH + 1u];
     static char second[KEY_LENGTH + 1u];
-    static uint8_t raw[24];
+    static embed_u8 raw[24];
     TEST_ASSERT_TRUE(connects());
     TEST_ASSERT_EQUAL_UINT32(16u, key_sent(first, raw, sizeof(raw)));
     setUp();
@@ -330,7 +330,7 @@ void test_a_ping_between_two_fragments(void)
 {
     session_up();
     TEST_ASSERT_TRUE(SERVER_SENDS(0x01, 0x02, 'H', 'e', 0x89, 0x01, 'p', 0x80, 0x03, 'l', 'l', 'o'));
-    client_sent(0x8Au, (const uint8_t *)"p", 1u);
+    client_sent(0x8Au, (const embed_u8 *)"p", 1u);
     TEST_ASSERT_EQUAL_UINT(1u, g_messages);
     TEST_ASSERT_EQUAL_HEX8(WSC_OP_TEXT, g_opcode);
     TEST_ASSERT_EQUAL_size_t(5u, g_payload_length);
@@ -347,12 +347,12 @@ void test_the_client_sends_each_message_with_a_mask(void)
     WsClient.send_text(work());
     TEST_ASSERT_TRUE(WsClientV.ok);
     host_peer_pump();
-    client_sent(0x81u, (const uint8_t *)"Hi", 2u);
-    WsClientV.msg.data = (const uint8_t *)"\xFF";
+    client_sent(0x81u, (const embed_u8 *)"Hi", 2u);
+    WsClientV.msg.data = (const embed_u8 *)"\xFF";
     WsClientV.msg.len = 1u;
     WsClient.send_binary(work());
     host_peer_pump();
-    client_sent(0x82u, (const uint8_t *)"\xFF", 1u);
+    client_sent(0x82u, (const embed_u8 *)"\xFF", 1u);
 }
 
 // Two frames with the same text have two masks.
@@ -366,18 +366,19 @@ void test_the_client_sends_each_message_with_a_mask(void)
 // RFC 6455 sec 5.3: "the masking key MUST be derived from a strong source of entropy"
 void test_each_frame_has_a_new_mask(void)
 {
-    static uint8_t first[4];
+    static embed_u8 first[4];
     session_up();
     WsClientV.msg.text = "Hi";
     WsClient.send_text(work());
     host_peer_pump();
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first, .src = (const uint8_t *)tcp_captured() + 2, .bytes = sizeof(first));
-    client_sent(0x81u, (const uint8_t *)"Hi", 2u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first, .src = (const embed_u8 *)tcp_captured() + 2,
+               .bytes = sizeof(first));
+    client_sent(0x81u, (const embed_u8 *)"Hi", 2u);
     WsClient.send_text(work());
     host_peer_pump();
-    TEST_ASSERT_TRUE(EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = (const uint8_t *)tcp_captured() + 2,
+    TEST_ASSERT_TRUE(EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = (const embed_u8 *)tcp_captured() + 2,
                                 .bytes = sizeof(first)) != 0);
-    client_sent(0x81u, (const uint8_t *)"Hi", 2u);
+    client_sent(0x81u, (const embed_u8 *)"Hi", 2u);
 }
 
 // --- frames that end the connection ---------------------------------------------------------------------------------
@@ -400,7 +401,7 @@ void test_a_masked_frame_ends_the_connection(void)
 // proceeding to _Close the WebSocket Connection_."
 void test_a_reserved_bit_ends_the_connection(void)
 {
-    static const uint8_t FIRST[] = {0xC1, 0xA1, 0x91};
+    static const embed_u8 FIRST[] = {0xC1, 0xA1, 0x91};
     for (embed_word index = 0; index < sizeof(FIRST); index++)
     {
         setUp();
@@ -418,7 +419,7 @@ void test_a_reserved_bit_ends_the_connection(void)
 // a Close frame with an appropriate status code (Section 7.4) before proceeding to _Close the WebSocket Connection_."
 void test_an_unknown_opcode_ends_the_connection(void)
 {
-    static const uint8_t FIRST[] = {0x83, 0x87, 0x8B, 0x8F};
+    static const embed_u8 FIRST[] = {0x83, 0x87, 0x8B, 0x8F};
     for (embed_word index = 0; index < sizeof(FIRST); index++)
     {
         setUp();
@@ -480,8 +481,8 @@ void test_a_text_that_is_not_utf8_ends_the_connection(void)
 void test_a_message_past_the_buffer_ends_the_connection(void)
 {
     session_up();
-    TEST_ASSERT_FALSE(
-        SERVER_SENDS(0x82, 0x7E, (uint8_t)(PROTOCORE_WS_CLIENT_BUF_SIZE >> 8), (uint8_t)PROTOCORE_WS_CLIENT_BUF_SIZE));
+    TEST_ASSERT_FALSE(SERVER_SENDS(0x82, 0x7E, (embed_u8)(PROTOCORE_WS_CLIENT_BUF_SIZE >> 8),
+                                   (embed_u8)PROTOCORE_WS_CLIENT_BUF_SIZE));
     client_failed(1009u);
 
     setUp();
@@ -498,11 +499,11 @@ void test_a_message_past_the_buffer_ends_the_connection(void)
     setUp();
     session_up();
     const embed_word half = PROTOCORE_WS_CLIENT_BUF_SIZE / 2u + 8u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_frame, .val = (uint8_t)'z', .bytes = sizeof(g_frame));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_frame, .val = (embed_u8)'z', .bytes = sizeof(g_frame));
     g_frame[0] = 0x02;
     g_frame[1] = 0x7E;
-    g_frame[2] = (uint8_t)(half >> 8);
-    g_frame[3] = (uint8_t)half;
+    g_frame[2] = (embed_u8)(half >> 8);
+    g_frame[3] = (embed_u8)half;
     TEST_ASSERT_TRUE(server_sends(g_frame, half + 4u));
     g_frame[0] = 0x80;
     TEST_ASSERT_FALSE(server_sends(g_frame, half + 4u));
@@ -525,7 +526,7 @@ void test_a_close_frame_gets_its_code_back(void)
     setUp();
     session_up();
     TEST_ASSERT_FALSE(SERVER_SENDS(0x88, 0x00));
-    client_sent(0x88u, NULL, 0u);
+    client_sent(0x88u, EMBED_NULL, 0u);
 }
 
 // RFC 6455 sec 5.5.1: "If there is a body, the first two bytes of the body MUST be a 2-byte unsigned integer (in
@@ -541,7 +542,7 @@ void test_a_close_frame_gets_its_code_back(void)
 // endpoint."
 void test_a_close_frame_with_a_body_that_breaks_a_rule(void)
 {
-    static const uint8_t CASES[][6] = {
+    static const embed_u8 CASES[][6] = {
         {0x88, 0x01, 0x03},       {0x88, 0x02, 0x03, 0xED}, {0x88, 0x02, 0x03, 0xEE},
         {0x88, 0x02, 0x03, 0xF7}, {0x88, 0x02, 0x03, 0xE7}, {0x88, 0x02, 0x13, 0x88},
     };
@@ -576,7 +577,7 @@ void test_no_frame_counts_behind_the_end(void)
 void test_a_message_before_the_end_of_the_transport(void)
 {
     session_up();
-    static const uint8_t LAST[] = {0x81, 0x01, 'x'};
+    static const embed_u8 LAST[] = {0x81, 0x01, 'x'};
     TEST_ASSERT_EQUAL_size_t(sizeof(LAST), host_peer_send(g_conn, LAST, sizeof(LAST)));
     host_peer_close(g_conn);
     (void)steps();
@@ -595,7 +596,7 @@ void test_a_second_connect_ends_the_first_connection(void)
     host_peer_syn_answer(g_port, HOST_PEER_SYN_ACCEPT);
     WsClientV.handshake.port = g_port;
     TEST_ASSERT_TRUE(connects());
-    TEST_ASSERT_EQUAL_HEX8(0x88, ((const uint8_t *)tcp_captured())[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x88, ((const embed_u8 *)tcp_captured())[0]);
     host_peer_pump();
     TEST_ASSERT_TRUE(host_peer_fin_seen(first) || host_peer_conn_to(SERVER_PORT) < 0);
 
@@ -612,7 +613,7 @@ void test_the_client_closes(void)
     session_up();
     WsClient.close(work());
     host_peer_pump();
-    client_sent(0x88u, NULL, 0u);
+    client_sent(0x88u, EMBED_NULL, 0u);
     WsClient.connected(work());
     TEST_ASSERT_FALSE(WsClientV.ok);
 }

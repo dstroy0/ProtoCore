@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -11,13 +11,13 @@
  * transfers. Layered exactly like server/net/relay - the app opens the listener, then publishes a target:
  *
  * @code
- *   int32_t li = server.listen(2323, ProtoConn::PROTO_BRIDGE);          // front port 2323
+ *   embed_i32 li = server.listen(2323, ProtoConn::PROTO_BRIDGE);          // front port 2323
  *   BridgeTarget uart = {BRIDGE_BUS_UART, BRIDGE_MODE_STREAM, 1, 0, 115200, 0, 0};
- *   protocore_iface_bridge_publish((uint8_t)li, 2323, BRIDGE_PROTO_TCP, &uart);     // -> UART1 raw passthrough
+ *   protocore_iface_bridge_publish((embed_u8)li, 2323, BRIDGE_PROTO_TCP, &uart);     // -> UART1 raw passthrough
  *
- *   int32_t ls = server.listen(2324, ProtoConn::PROTO_BRIDGE);
+ *   embed_i32 ls = server.listen(2324, ProtoConn::PROTO_BRIDGE);
  *   BridgeTarget spi = {BRIDGE_BUS_SPI, BRIDGE_MODE_TRANSACTION, 0, 5, 1000000, 0, 0}; // 5 = CS gpio
- *   protocore_iface_bridge_publish((uint8_t)ls, 2324, BRIDGE_PROTO_TCP, &spi);      // -> SPI write-then-read frames
+ *   protocore_iface_bridge_publish((embed_u8)ls, 2324, BRIDGE_PROTO_TCP, &spi);      // -> SPI write-then-read frames
  * @endcode
  *
  * Security: a published port is a direct pipe to the bus. Only expose it on a trusted interface / behind
@@ -46,8 +46,8 @@ struct BridgeTarget;
 /** @brief What publish takes: listener_id, port, proto, target. */
 typedef struct
 {
-    uint8_t listener_id;               ///< the id returned by `server.listen(port, ProtoConn::PROTO_BRIDGE)`
-    uint16_t port;                     ///< the same listen port (the dispatch key into the rule table)
+    embed_u8 listener_id;              ///< the id returned by `server.listen(port, ProtoConn::PROTO_BRIDGE)`
+    embed_u16 port;                    ///< the same listen port (the dispatch key into the rule table)
     BridgeProto proto;                 ///< TCP or UDP (matches how the listener was opened)
     const struct BridgeTarget *target; ///< the UART / SPI / I2C endpoint (copied into the rule)
 } IfaceBridgeHwPublishArgs;
@@ -91,14 +91,14 @@ extern IfaceBridgeHwVars IfaceBridgeHwV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const publish)(uint8_t *work);
-    void (*const reset)(uint8_t *work);
+    void (*const publish)(embed_u8 *work);
+    void (*const reset)(embed_u8 *work);
 } IfaceBridgeHwNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in IfaceBridgeHwV, or a region of the borrow at a fixed offset.
-void protocore_iface_bridge_hw_publish(uint8_t *work);
-void protocore_iface_bridge_hw_reset(uint8_t *work);
+void protocore_iface_bridge_hw_publish(embed_u8 *work);
+void protocore_iface_bridge_hw_reset(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `IfaceBridgeHw.publish(work)` resolves to a named
@@ -118,7 +118,7 @@ static const IfaceBridgeHwNs IfaceBridgeHw __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_iface_bridge_hw_span(void);
+embed_u8 *protocore_iface_bridge_hw_span(void);
 
 EMBED_END_DECLS
 

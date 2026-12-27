@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for Path MTU Discovery over IPv4 in the idemIP adapter (src/ports/idemip/idemip_net.c). The peer of
@@ -33,7 +33,7 @@
 /** @brief The octets of a datagram that fits the link and not the path behind the gateway. */
 #define PMTU4_LONG 1200u
 
-static const uint8_t s_text[PMTU4_WRITE];
+static const embed_u8 s_text[PMTU4_WRITE];
 
 // Each connection comes from HOST_PEER_FAR_IP. RFC 1191 sec 6.2: the estimate is on the row of a destination that a
 // gateway leads to.
@@ -51,20 +51,20 @@ void tearDown(void)
 // One write of PMTU4_WRITE octets on @p pcb, sent at once.
 static void write_text(protocore_pcb *pcb)
 {
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(pcb, s_text, (uint16_t)PMTU4_WRITE, 0u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(pcb, s_text, (embed_u16)PMTU4_WRITE, 0u));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_output(pcb));
 }
 
 // One datagram of @p len octets from PMTU4_UDP_PORT to HOST_PEER_FAR_IP. The result of the send.
-static protocore_net_err send_octets(protocore_udp_pcb *pcb, uint16_t len)
+static protocore_net_err send_octets(protocore_udp_pcb *pcb, embed_u16 len)
 {
     protocore_pbuf *const b = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, len, PROTOCORE_NET_PBUF_RAM);
     TEST_ASSERT_NOT_NULL(b);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->payload, .src = s_text, .bytes = len);
     protocore_net_ip to;
     // Explicit casts take one octet each out of the word
-    protocore_net_ip4_set(&to, (uint8_t)(HOST_PEER_FAR_IP >> 24), (uint8_t)(HOST_PEER_FAR_IP >> 16),
-                          (uint8_t)(HOST_PEER_FAR_IP >> 8), (uint8_t)HOST_PEER_FAR_IP);
+    protocore_net_ip4_set(&to, (embed_u8)(HOST_PEER_FAR_IP >> 24), (embed_u8)(HOST_PEER_FAR_IP >> 16),
+                          (embed_u8)(HOST_PEER_FAR_IP >> 8), (embed_u8)HOST_PEER_FAR_IP);
     const protocore_net_err sent = protocore_net_udp_sendto(pcb, b, &to, 9u);
     protocore_net_pbuf_free(b);
     return sent;
@@ -88,7 +88,7 @@ static protocore_udp_pcb *bound(void)
 // PMTU4_IDENTS datagrams on @p pcb, with no step of the clock. The source then has no value left for one MDL.
 static void spend_idents(protocore_udp_pcb *pcb)
 {
-    for (uint32_t sent = 0u; sent < PMTU4_IDENTS; sent++)
+    for (embed_u32 sent = 0u; sent < PMTU4_IDENTS; sent++)
     {
         TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, send_datagram(pcb));
         host_peer_pump();
@@ -276,7 +276,7 @@ void test_a_held_back_datagram_past_the_path_is_refused(void)
     protocore_udp_pcb *const pcb = bound();
     spend_idents(pcb);
     protocore_net_host_udp_reset();
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_CONN, send_octets(pcb, (uint16_t)PMTU4_LONG));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_CONN, send_octets(pcb, (embed_u16)PMTU4_LONG));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, send_datagram(pcb));
     TEST_ASSERT_TRUE(only_datagram()->df);
     protocore_net_udp_remove(pcb);

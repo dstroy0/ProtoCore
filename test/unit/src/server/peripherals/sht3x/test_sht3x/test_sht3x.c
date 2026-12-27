@@ -27,26 +27,26 @@ void tearDown(void)
 // "Examples  CRC (0xBEEF) = 0x92".
 void test_datasheet_crc_check_value(void)
 {
-    static const uint8_t BEEF[2] = {0xBE, 0xEF};
+    static const embed_u8 BEEF[2] = {0xBE, 0xEF};
     Sht3xV.crc8_args.data = BEEF;
     Sht3xV.crc8_args.len = sizeof(BEEF);
     Sht3x.crc8(protocore_sht3x_span());
     TEST_ASSERT_EQUAL_HEX8(0x92, Sht3xV.crc);
 
     // the CRC covers exactly the two data bytes. Thus a different pair gives a different check byte
-    static const uint8_t OTHER[2] = {0xBE, 0xEE};
+    static const embed_u8 OTHER[2] = {0xBE, 0xEE};
     Sht3xV.crc8_args.data = OTHER;
     Sht3xV.crc8_args.len = sizeof(OTHER);
     Sht3x.crc8(protocore_sht3x_span());
     TEST_ASSERT_NOT_EQUAL(0x92, Sht3xV.crc);
-    static const uint8_t SWAPPED[2] = {0xEF, 0xBE};
+    static const embed_u8 SWAPPED[2] = {0xEF, 0xBE};
     Sht3xV.crc8_args.data = SWAPPED;
     Sht3xV.crc8_args.len = sizeof(SWAPPED);
     Sht3x.crc8(protocore_sht3x_span());
     TEST_ASSERT_NOT_EQUAL(0x92, Sht3xV.crc);
 
     // an initialization of 0xFF and not 0x00 is what makes a zero word check non-zero
-    static const uint8_t ZEROS[2] = {0x00, 0x00};
+    static const embed_u8 ZEROS[2] = {0x00, 0x00};
     Sht3xV.crc8_args.data = ZEROS;
     Sht3xV.crc8_args.len = sizeof(ZEROS);
     Sht3x.crc8(protocore_sht3x_span());
@@ -109,18 +109,18 @@ void test_conversions_stay_inside_the_sensor_range(void)
 {
     Sht3xV.temp_mc_args.raw = 0;
     Sht3x.temp_mc(protocore_sht3x_span());
-    int32_t prev_t = Sht3xV.milli;
+    embed_i32 prev_t = Sht3xV.milli;
     Sht3xV.rh_mpct_args.raw = 0;
     Sht3x.rh_mpct(protocore_sht3x_span());
-    int32_t prev_h = Sht3xV.milli;
-    for (uint32_t raw = 257; raw <= 65535u; raw += 257)
+    embed_i32 prev_h = Sht3xV.milli;
+    for (embed_u32 raw = 257; raw <= 65535u; raw += 257)
     {
-        Sht3xV.temp_mc_args.raw = (uint16_t)raw;
+        Sht3xV.temp_mc_args.raw = (embed_u16)raw;
         Sht3x.temp_mc(protocore_sht3x_span());
-        const int32_t t = Sht3xV.milli;
-        Sht3xV.rh_mpct_args.raw = (uint16_t)raw;
+        const embed_i32 t = Sht3xV.milli;
+        Sht3xV.rh_mpct_args.raw = (embed_u16)raw;
         Sht3x.rh_mpct(protocore_sht3x_span());
-        const int32_t h = Sht3xV.milli;
+        const embed_i32 h = Sht3xV.milli;
         TEST_ASSERT_TRUE(t >= prev_t);
         TEST_ASSERT_TRUE(h >= prev_h);
         TEST_ASSERT_TRUE(t >= -45000 && t <= 130000);
@@ -142,9 +142,9 @@ void test_conversions_stay_inside_the_sensor_range(void)
 // ```
 void test_six_byte_response(void)
 {
-    static const uint8_t RESP[6] = {0xBE, 0xEF, 0x92, 0xBE, 0xEF, 0x92};
-    int32_t t = 0;
-    int32_t h = 0;
+    static const embed_u8 RESP[6] = {0xBE, 0xEF, 0x92, 0xBE, 0xEF, 0x92};
+    embed_i32 t = 0;
+    embed_i32 h = 0;
     Sht3xV.parse_args.resp = RESP;
     Sht3xV.parse_args.temp_mc = &t;
     Sht3xV.parse_args.rh_mpct = &h;
@@ -155,20 +155,20 @@ void test_six_byte_response(void)
 
     // either output is optional; the CRCs are still checked
     Sht3xV.parse_args.resp = RESP;
-    Sht3xV.parse_args.temp_mc = NULL;
+    Sht3xV.parse_args.temp_mc = EMBED_NULL;
     Sht3xV.parse_args.rh_mpct = &h;
     Sht3x.parse(protocore_sht3x_span());
     TEST_ASSERT_TRUE(Sht3xV.ok);
     TEST_ASSERT_EQUAL_INT32(74584, h);
     Sht3xV.parse_args.resp = RESP;
     Sht3xV.parse_args.temp_mc = &t;
-    Sht3xV.parse_args.rh_mpct = NULL;
+    Sht3xV.parse_args.rh_mpct = EMBED_NULL;
     Sht3x.parse(protocore_sht3x_span());
     TEST_ASSERT_TRUE(Sht3xV.ok);
     TEST_ASSERT_EQUAL_INT32(85523, t);
     Sht3xV.parse_args.resp = RESP;
-    Sht3xV.parse_args.temp_mc = NULL;
-    Sht3xV.parse_args.rh_mpct = NULL;
+    Sht3xV.parse_args.temp_mc = EMBED_NULL;
+    Sht3xV.parse_args.rh_mpct = EMBED_NULL;
     Sht3x.parse(protocore_sht3x_span());
     TEST_ASSERT_TRUE(Sht3xV.ok);
 }
@@ -178,11 +178,11 @@ void test_six_byte_response(void)
 // mode worth stopping.
 void test_corrupt_response_is_refused(void)
 {
-    uint8_t bad[6];
-    int32_t t = 0x5A5A5A;
-    int32_t h = 0x5A5A5A;
+    embed_u8 bad[6];
+    embed_i32 t = 0x5A5A5A;
+    embed_i32 h = 0x5A5A5A;
 
-    static const uint8_t GOOD[6] = {0xBE, 0xEF, 0x92, 0xBE, 0xEF, 0x92};
+    static const embed_u8 GOOD[6] = {0xBE, 0xEF, 0x92, 0xBE, 0xEF, 0x92};
     for (embed_word i = 0; i < 6; i++)
     {
         for (embed_word k = 0; k < 6; k++)
@@ -200,7 +200,7 @@ void test_corrupt_response_is_refused(void)
     TEST_ASSERT_EQUAL_INT32(0x5A5A5A, t);
     TEST_ASSERT_EQUAL_INT32(0x5A5A5A, h);
 
-    Sht3xV.parse_args.resp = NULL;
+    Sht3xV.parse_args.resp = EMBED_NULL;
     Sht3xV.parse_args.temp_mc = &t;
     Sht3xV.parse_args.rh_mpct = &h;
     Sht3x.parse(protocore_sht3x_span());

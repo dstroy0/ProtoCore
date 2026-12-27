@@ -82,7 +82,7 @@ static const char kJsonEscapeOctet[] = "\"\\/\b\f\n\r\t";
 static const char kHexDigits[] = "0123456789abcdefABCDEF";
 
 // The lead octet of a UTF-8 sequence of 1 to 4 octets (RFC 3629 sec 3), at the index of its length.
-static const uint8_t kUtf8Lead[5] = {0x00u, 0x00u, 0xC0u, 0xE0u, 0xF0u};
+static const embed_u8 kUtf8Lead[5] = {0x00u, 0x00u, 0xC0u, 0xE0u, 0xF0u};
 
 // The digits of a JSON number (RFC 8259 sec 6). The NUL ends the set.
 static const char kDigits[] = "0123456789";
@@ -106,9 +106,9 @@ static const char *space_skip(const char *p, const char *e)
                           .other_cap = sizeof(kJsonSpace));
 }
 
-// Find the end of the JSON string whose text starts at @p p, inside [p, e). Give the closing quotation mark, or NULL
-// when the string does not close. A reverse solidus and the octet after it are one escape (RFC 8259 sec 7). JSON does
-// not let a string hold a raw NUL. Thus a NUL ends the scan, and the call gives NULL.
+// Find the end of the JSON string whose text starts at @p p, inside [p, e). Give the closing quotation mark, or
+// EMBED_NULL when the string does not close. A reverse solidus and the octet after it are one escape (RFC 8259 sec 7).
+// JSON does not let a string hold a raw NUL. Thus a NUL ends the scan, and the call gives EMBED_NULL.
 static const char *string_end(const char *p, const char *e)
 {
     const char *q = p;
@@ -122,14 +122,14 @@ static const char *string_end(const char *p, const char *e)
         }
         if (!octet_is(q, e, '\\') || e - q < 2)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         q += 2;
     }
 }
 
-// Give the octet after the JSON value at @p p, or NULL when the value does not end in [p, e). A bracket inside a string
-// is no bracket of the value.
+// Give the octet after the JSON value at @p p, or EMBED_NULL when the value does not end in [p, e). A bracket inside a
+// string is no bracket of the value.
 static const char *value_end(const char *p, const char *e)
 {
     embed_word depth = 0u;
@@ -145,7 +145,7 @@ static const char *value_end(const char *p, const char *e)
             const char *const close = string_end(p + 1, e);
             if (!close)
             {
-                return NULL;
+                return EMBED_NULL;
             }
             p = close + 1;
         }
@@ -158,7 +158,7 @@ static const char *value_end(const char *p, const char *e)
         {
             if (!octet_is(p, e, '}') && !octet_is(p, e, ']'))
             {
-                return NULL; // the range ends inside the value
+                return EMBED_NULL; // the range ends inside the value
             }
             depth--;
             p++;
@@ -167,16 +167,16 @@ static const char *value_end(const char *p, const char *e)
         {
             const embed_word scalar = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = (embed_word)(e - p),
                                                  .other = kJsonScalarEnd, .other_cap = sizeof(kJsonScalarEnd));
-            return scalar != 0u ? p + scalar : NULL;
+            return scalar != 0u ? p + scalar : EMBED_NULL;
         }
     } while (depth != 0u);
     return p;
 }
 
 // Find the member @p name of the JSON object that starts [s, e) (RFC 8259 sec 4). Give the first octet of its value.
-// Give NULL when the object does not have the member, and when the text up to it is no JSON. The walk steps over each
-// other value whole. Thus a member of a nested object and a string with the text of a name are never the member. A user
-// can write both of them, for example in the profile that an issuer puts into a token.
+// Give EMBED_NULL when the object does not have the member, and when the text up to it is no JSON. The walk steps over
+// each other value whole. Thus a member of a nested object and a string with the text of a name are never the member. A
+// user can write both of them, for example in the profile that an issuer puts into a token.
 static const char *find_member(const char *s, const char *e, const char *name)
 {
     const embed_word name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = OIDC_NAME_MAX);
@@ -185,16 +185,16 @@ static const char *find_member(const char *s, const char *e, const char *name)
     while (octet_is(p, e, before))
     {
         p = space_skip(p + 1, e);
-        const char *const close = octet_is(p, e, '"') ? string_end(p + 1, e) : NULL;
+        const char *const close = octet_is(p, e, '"') ? string_end(p + 1, e) : EMBED_NULL;
         if (!close)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         const embed_bool same = text_is(p + 1, (embed_word)(close - (p + 1)), name, name_len);
         p = space_skip(close + 1, e);
         if (!octet_is(p, e, ':'))
         {
-            return NULL;
+            return EMBED_NULL;
         }
         p = space_skip(p + 1, e);
         if (same)
@@ -204,12 +204,12 @@ static const char *find_member(const char *s, const char *e, const char *name)
         p = value_end(p, e);
         if (!p)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         p = space_skip(p, e);
         before = ',';
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // Finds the JSON member @p name in [s, e). Where it finds the member, it sets *vstart and *vlen to the
@@ -219,7 +219,7 @@ static embed_bool find_field(const char *s, const char *e, const char *name, con
                              char *type)
 {
     // Set before the first guard. Thus every failure path leaves the out-params defined.
-    *vstart = NULL;
+    *vstart = EMBED_NULL;
     *vlen = 0;
     *type = '\0';
     const char *p = find_member(s, e, name);
@@ -292,13 +292,13 @@ static embed_bool find_field(const char *s, const char *e, const char *name, con
 
 // The value of the four hex digits at @p p (RFC 8259 sec 7). Give false when one of them is not a hex digit. Each digit
 // is a step of the value.
-static embed_bool hex4(const char *p, uint32_t *out)
+static embed_bool hex4(const char *p, embed_u32 *out)
 {
-    uint32_t value = 0u;
+    embed_u32 value = 0u;
     for (embed_word k = 0u; k < 4u; k++)
     {
         const char *const at = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = kHexDigits,
-                                                        .bytes = sizeof(kHexDigits) - 1u, .val = (uint8_t)p[k]);
+                                                        .bytes = sizeof(kHexDigits) - 1u, .val = (embed_u8)p[k]);
         if (!at)
         {
             return EMBED_FALSE;
@@ -308,7 +308,7 @@ static embed_bool hex4(const char *p, uint32_t *out)
         {
             digit -= 6u;
         }
-        value = (value << 4) | (uint32_t)digit;
+        value = (value << 4) | (embed_u32)digit;
     }
     *out = value;
     return EMBED_TRUE;
@@ -318,20 +318,20 @@ static embed_bool hex4(const char *p, uint32_t *out)
 // code point. A \u escape of a high surrogate and a \u escape of a low surrogate give one code point (RFC 8259 sec 7,
 // RFC 2781 sec 2.2). Give the count of octets of the escape, or 0 for an escape that RFC 8259 does not define, a
 // surrogate without its pair, or \u0000. A C string cannot hold a NUL. Thus \u0000 is a refusal.
-static embed_word json_escape(const char *p, embed_word left, uint32_t *cp)
+static embed_word json_escape(const char *p, embed_word left, embed_u32 *cp)
 {
     if (p[1] != 'u')
     {
         const char *const at = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = kJsonEscapeName,
-                                                        .bytes = sizeof(kJsonEscapeName) - 1u, .val = (uint8_t)p[1]);
+                                                        .bytes = sizeof(kJsonEscapeName) - 1u, .val = (embed_u8)p[1]);
         if (!at)
         {
             return 0u;
         }
-        *cp = (uint8_t)kJsonEscapeOctet[at - kJsonEscapeName];
+        *cp = (embed_u8)kJsonEscapeOctet[at - kJsonEscapeName];
         return 2u;
     }
-    uint32_t high = 0u;
+    embed_u32 high = 0u;
     if (left < 6u || !hex4(p + 2, &high) || high == 0u || (high >= 0xDC00u && high <= 0xDFFFu))
     {
         return 0u;
@@ -341,7 +341,7 @@ static embed_word json_escape(const char *p, embed_word left, uint32_t *cp)
         *cp = high;
         return 6u;
     }
-    uint32_t low = 0u;
+    embed_u32 low = 0u;
     if (left < 12u || p[6] != '\\' || p[7] != 'u' || !hex4(p + 8, &low) || low < 0xDC00u || low > 0xDFFFu)
     {
         return 0u;
@@ -352,7 +352,7 @@ static embed_word json_escape(const char *p, embed_word left, uint32_t *cp)
 
 // Write the code point @p cp in UTF-8 (RFC 3629 sec 3) at out[*o], and keep one octet for the terminator. Give false
 // when the octets do not fit in @p cap. Each continuation octet is a step of the encode, from the last to the first.
-static embed_bool utf8_put(char *out, embed_word cap, embed_word *o, uint32_t cp)
+static embed_bool utf8_put(char *out, embed_word cap, embed_word *o, embed_u32 cp)
 {
     embed_word n = 1u;
     if (cp >= 0x80u)
@@ -410,7 +410,7 @@ static embed_bool json_unescape(const char *v, embed_word vl, char *out, embed_w
         {
             return EMBED_FALSE; // a raw control octet
         }
-        uint32_t cp = 0u;
+        embed_u32 cp = 0u;
         const embed_word used = json_escape(v + i, vl - i, &cp);
         if (used == 0u || !utf8_put(out, cap, &o, cp))
         {
@@ -425,7 +425,7 @@ static embed_bool json_unescape(const char *v, embed_word vl, char *out, embed_w
 static embed_bool get_str(const char *s, const char *e, const char *name, char *out, embed_word cap)
 {
     out[0] = '\0';
-    const char *v = NULL;
+    const char *v = EMBED_NULL;
     embed_word vl = 0;
     char t = '\0';
     if (!find_field(s, e, name, &v, &vl, &t) || t != 's')
@@ -443,9 +443,9 @@ static embed_bool get_str(const char *s, const char *e, const char *name, char *
 
 // Read a numeric member as 64-bit: epoch seconds (RFC 7519 sec 2, NumericDate) exceed 32-bit. False
 // if absent, not a number, or past the signed 64-bit range.
-static embed_bool get_int64(const char *s, const char *e, const char *name, int64_t *out)
+static embed_bool get_int64(const char *s, const char *e, const char *name, embed_i64 *out)
 {
-    const char *v = NULL;
+    const char *v = EMBED_NULL;
     embed_word vl = 0;
     char t = '\0';
     if (!find_field(s, e, name, &v, &vl, &t) || t != 'n')
@@ -460,23 +460,23 @@ static embed_bool get_int64(const char *s, const char *e, const char *name, int6
     }
     // The sum has no sign, and a run of digits past the signed range is a refusal. The sign comes after the sum. Each
     // digit is a step of the sum.
-    uint64_t val = 0U;
+    embed_u64 val = 0U;
     for (; i < vl; i++)
     {
-        if (val > (uint64_t)INT64_MAX / 10U)
+        if (val > (embed_u64)9223372036854775807ll / 10U)
         {
             return EMBED_FALSE;
         }
-        val = val * 10U + (uint64_t)(v[i] - '0');
-        if (val > (uint64_t)INT64_MAX)
+        val = val * 10U + (embed_u64)(v[i] - '0');
+        if (val > (embed_u64)9223372036854775807ll)
         {
             return EMBED_FALSE;
         }
     }
-    *out = (int64_t)val;
+    *out = (embed_i64)val;
     if (neg)
     {
-        *out = -(int64_t)val;
+        *out = -(embed_i64)val;
     }
     return EMBED_TRUE;
 }
@@ -501,7 +501,7 @@ static embed_bool json_text_is(const char *v, embed_word vl, const char *want, e
 // 7519 sec 4.1.3 allows, contains it.
 static embed_bool aud_contains(const char *s, const char *e, const char *want)
 {
-    const char *v = NULL;
+    const char *v = EMBED_NULL;
     embed_word vl = 0;
     char t = '\0';
     if (!find_field(s, e, "aud", &v, &vl, &t))
@@ -541,7 +541,7 @@ static embed_bool aud_contains(const char *s, const char *e, const char *want)
 // True when the string member @p name in [s, e) decodes to the text @p want.
 static embed_bool str_member_is(const char *s, const char *e, const char *name, const char *want)
 {
-    const char *v = NULL;
+    const char *v = EMBED_NULL;
     embed_word vl = 0;
     char t = '\0';
     const embed_word wl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = OIDC_NAME_MAX);
@@ -579,7 +579,7 @@ static embed_bool split_compact(const char *tok, embed_word len, OidcCompact *pa
 
 // Decode the @p len base64url characters at @p src into @p dst, which holds @p cap octets. Give the count of octets,
 // or 0 when the text is not base64url or does not fit.
-static embed_word url_decode(const uint8_t *work, const char *src, embed_word len, uint8_t *dst, embed_word cap)
+static embed_word url_decode(const embed_u8 *work, const char *src, embed_word len, embed_u8 *dst, embed_word cap)
 {
     Base64V.url_decode_args.src = src;
     Base64V.url_decode_args.src_len = len;
@@ -592,7 +592,7 @@ static embed_word url_decode(const uint8_t *work, const char *src, embed_word le
 // Right-align @p len decoded bytes into a fixed @p width big-endian field. A Base64urlUInt (RFC 7518
 // sec 2) omits leading zero octets and some encoders emit one. Thus both a short value and a single
 // leading zero fit. False if the value does not.
-static embed_bool right_align(const uint8_t *src, embed_word len, uint8_t *dst, embed_word width)
+static embed_bool right_align(const embed_u8 *src, embed_word len, embed_u8 *dst, embed_word width)
 {
     if (len > width)
     {
@@ -613,8 +613,8 @@ static embed_bool right_align(const uint8_t *src, embed_word len, uint8_t *dst, 
 
 // Decode the base64url string member @p name of one JWK into @p width octets of @p field, right-aligned. The
 // regions of @p cell hold the text and the octets on the way.
-static embed_bool jwk_uint(const uint8_t *work, const char *s, const char *e, const char *name, uint8_t *cell,
-                           uint8_t *octets, embed_word octets_cap, uint8_t *field, embed_word width)
+static embed_bool jwk_uint(const embed_u8 *work, const char *s, const char *e, const char *name, embed_u8 *cell,
+                           embed_u8 *octets, embed_word octets_cap, embed_u8 *field, embed_word width)
 {
     char *const b64 = (char *)cell;
     if (!get_str(s, e, name, b64, OIDC_JWK_B64_LEN))
@@ -628,11 +628,11 @@ static embed_bool jwk_uint(const uint8_t *work, const char *s, const char *e, co
 
 // The `n` and `e` parameters of one RSA JWK (RFC 7518 sec 6.3.1.1 / 6.3.1.2), base64url-decoded and
 // right-aligned into the key.
-static embed_bool parse_rsa_jwk(const uint8_t *work, const char *s, const char *e, protocore_oidc_key *key,
-                                uint8_t *cell)
+static embed_bool parse_rsa_jwk(const embed_u8 *work, const char *s, const char *e, protocore_oidc_key *key,
+                                embed_u8 *cell)
 {
-    uint8_t *const n_octets = cell + OIDC_JWK_B64_LEN;
-    uint8_t *const e_octets = n_octets + OIDC_JWK_N_LEN;
+    embed_u8 *const n_octets = cell + OIDC_JWK_B64_LEN;
+    embed_u8 *const e_octets = n_octets + OIDC_JWK_N_LEN;
     if (!jwk_uint(work, s, e, "n", cell, n_octets, OIDC_JWK_N_LEN, key->n, PROTOCORE_OIDC_RSA_BYTES) ||
         !jwk_uint(work, s, e, "e", cell, e_octets, OIDC_JWK_E_LEN, key->e, sizeof(key->e)))
     {
@@ -654,7 +654,7 @@ static void claims_clear(protocore_oidc_claims *claims)
 // The `kid` Header Parameter (RFC 7515 sec 4.1.4) out of the JOSE Header: split the Compact
 // Serialization, decode the header part, scan it for the member. The decoded header goes into a temporary cell, and
 // the call gives the cell back before it returns.
-void protocore_oidc_token_kid(const uint8_t *work)
+void protocore_oidc_token_kid(const embed_u8 *work)
 {
     OidcV.text[0] = '\0';
     OidcV.ok = EMBED_FALSE;
@@ -663,8 +663,8 @@ void protocore_oidc_token_kid(const uint8_t *work)
     {
         return;
     }
-    uint8_t *const hdr =
-        (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_OIDC_HDR_LEN, protocore_plain_owner());
+    embed_u8 *const hdr =
+        (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_OIDC_HDR_LEN, protocore_plain_owner());
     if (!hdr)
     {
         return;
@@ -681,7 +681,7 @@ void protocore_oidc_token_kid(const uint8_t *work)
 // Walk the "keys" array of the JWK Set (RFC 7517 sec 5.1) for the JWK that @p want_kid names, and load its key. Each
 // element of the array ends where its value ends. An empty @p want_kid takes the first JWK whose `n` and `e`
 // parse. The regions of @p cell hold the text of one JWK on the way.
-static embed_bool jwks_select(const uint8_t *work, const char *want_kid, uint8_t *cell)
+static embed_bool jwks_select(const embed_u8 *work, const char *want_kid, embed_u8 *cell)
 {
     const char *const jwks = OidcV.key.jwks;
     const char *const all_end =
@@ -733,7 +733,7 @@ static embed_bool jwks_select(const uint8_t *work, const char *want_kid, uint8_t
 
 // The RSA JWK the `kid` names, out of the JWK Set (RFC 7517 sec 5.1). The text of one JWK goes into a temporary cell,
 // and the call gives the cell back before it returns.
-void protocore_oidc_jwks_find(const uint8_t *work)
+void protocore_oidc_jwks_find(const embed_u8 *work)
 {
     OidcV.ok = EMBED_FALSE;
     OidcV.key.rsa.loaded = EMBED_FALSE;
@@ -741,8 +741,8 @@ void protocore_oidc_jwks_find(const uint8_t *work)
     {
         return;
     }
-    uint8_t *const cell =
-        (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(OIDC_FIND_WORK, protocore_plain_owner());
+    embed_u8 *const cell =
+        (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(OIDC_FIND_WORK, protocore_plain_owner());
     if (!cell)
     {
         return;
@@ -754,18 +754,18 @@ void protocore_oidc_jwks_find(const uint8_t *work)
 // Step 6 of OIDC Core sec 3.1.3.7: check the signature @p sig over the JWS Signing Input, the header and payload parts
 // with their '.' (RFC 7515 sec 2). RS256 is SHA-256, and the check hashes the input.
 // A pool with no room gives false, and the token fails closed.
-static embed_bool signature_holds(const OidcCompact *parts, const protocore_oidc_key *key, const uint8_t *sig)
+static embed_bool signature_holds(const OidcCompact *parts, const protocore_oidc_key *key, const embed_u8 *sig)
 {
-    uint8_t *const cell =
-        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_RSA_VERIFY_BYTES, protocore_secure_owner());
-    if (cell == NULL)
+    embed_u8 *const cell =
+        (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_RSA_VERIFY_BYTES, protocore_secure_owner());
+    if (cell == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
     const RsaKey rsa_key = {
         .modulus = key->n, .modulus_len = sizeof(key->n), .exponent = key->e, .exponent_len = sizeof(key->e)};
     // Explicit casts: the text of the token is octets, and its end comes after its start.
-    const RsaMessage message = {.text = (const uint8_t *)parts->header,
+    const RsaMessage message = {.text = (const embed_u8 *)parts->header,
                                 .len = (embed_word)(parts->payload + parts->payload_len - parts->header),
                                 .digest = IDEMIP_SHA256_LEN};
     const embed_bool verified = rsa.pkcs1_verify(cell, &rsa_key, &message, sig, PROTOCORE_OIDC_RSA_BYTES);
@@ -775,12 +775,12 @@ static embed_bool signature_holds(const OidcCompact *parts, const protocore_oidc
 
 // OIDC Core sec 3.1.3.7 for the token in @p parts against @p key: steps 6 and 7 (signature and `alg`), then 2, 3 and
 // 9 (`iss`, `aud`, `exp`), then the Claims. The four decode regions are in @p decode at fixed offsets.
-static protocore_oidc_result verify_parts(const uint8_t *work, const OidcCompact *parts, const protocore_oidc_key *key,
-                                          uint8_t *decode)
+static protocore_oidc_result verify_parts(const embed_u8 *work, const OidcCompact *parts, const protocore_oidc_key *key,
+                                          embed_u8 *decode)
 {
-    uint8_t *const hdr = decode;
-    uint8_t *const sig = hdr + PROTOCORE_OIDC_HDR_LEN;
-    uint8_t *const pl = sig + PROTOCORE_OIDC_RSA_BYTES;
+    embed_u8 *const hdr = decode;
+    embed_u8 *const sig = hdr + PROTOCORE_OIDC_HDR_LEN;
+    embed_u8 *const pl = sig + PROTOCORE_OIDC_RSA_BYTES;
     char *const iss = (char *)(pl + PROTOCORE_OIDC_MAX_LEN);
 
     // JOSE Header: require `alg` == RS256 (RFC 7515 sec 4.1.1), which rejects alg:none and the
@@ -845,13 +845,13 @@ static protocore_oidc_result verify_parts(const uint8_t *work, const OidcCompact
 
     // Step 9: now must be before `exp` (RFC 7519 sec 4.1.4), and at or after `nbf` when the token
     // carries one (RFC 7519 sec 4.1.5). An `nbf` that is there and is no number refuses the token also.
-    const int64_t now = (int64_t)OidcV.expect.now_unix;
-    int64_t exp = 0;
+    const embed_i64 now = (embed_i64)OidcV.expect.now_unix;
+    embed_i64 exp = 0;
     if (!get_int64(ps, pe, "exp", &exp) || now >= exp)
     {
         return PROTOCORE_OIDC_ERR_EXPIRED;
     }
-    int64_t nbf = 0;
+    embed_i64 nbf = 0;
     if (find_member(ps, pe, "nbf") && (!get_int64(ps, pe, "nbf", &nbf) || now < nbf))
     {
         return PROTOCORE_OIDC_ERR_NOT_YET;
@@ -867,7 +867,7 @@ static protocore_oidc_result verify_parts(const uint8_t *work, const OidcCompact
 // OIDC Core sec 3.1.3.7 against the key already in ns->key.rsa. The four decode buffers come from one temporary cell
 // of PROTOCORE_OIDC_DECODE_LEN at fixed offsets, because they are live together. The call gives the cell back
 // before it returns. A pool with no room fails closed.
-void protocore_oidc_verify_with_key(const uint8_t *work)
+void protocore_oidc_verify_with_key(const embed_u8 *work)
 {
     claims_clear(&OidcV.claims);
     OidcV.result = PROTOCORE_OIDC_ERR_FORMAT;
@@ -878,8 +878,8 @@ void protocore_oidc_verify_with_key(const uint8_t *work)
     {
         return;
     }
-    uint8_t *const decode =
-        (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_OIDC_DECODE_LEN, protocore_plain_owner());
+    embed_u8 *const decode =
+        (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_OIDC_DECODE_LEN, protocore_plain_owner());
     if (!decode)
     {
         return;
@@ -890,11 +890,11 @@ void protocore_oidc_verify_with_key(const uint8_t *work)
 
 // The whole of OIDC Core sec 3.1.3.7: resolve the signing key from the JWK Set by the token's `kid`,
 // then validate against it. A token with no `kid` takes the first usable RSA JWK.
-void protocore_oidc_verify(const uint8_t *work)
+void protocore_oidc_verify(const embed_u8 *work)
 {
     claims_clear(&OidcV.claims);
     protocore_oidc_token_kid(work);
-    OidcV.key.kid = NULL;
+    OidcV.key.kid = EMBED_NULL;
     if (OidcV.text[0])
     {
         OidcV.key.kid = OidcV.text;

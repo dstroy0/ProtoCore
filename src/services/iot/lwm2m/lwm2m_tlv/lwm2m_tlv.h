@@ -73,30 +73,30 @@ EMBED_ENUM_BYTE(
 /** @brief Where a writer's octets land. */
 typedef struct
 {
-    uint8_t *buf;   ///< the caller buffer every entry is emitted into
+    embed_u8 *buf;  ///< the caller buffer every entry is emitted into
     embed_word cap; ///< how many octets it holds
 } Lwm2mTlvSinkArgs;
 
 /** @brief The octets a reader walks. */
 typedef struct
 {
-    const uint8_t *buf; ///< the TLV array a read decodes, left where it lies
-    embed_word len;     ///< how many octets of it are readable
+    const embed_u8 *buf; ///< the TLV array a read decodes, left where it lies
+    embed_word len;      ///< how many octets of it are readable
 } Lwm2mTlvSourceArgs;
 
 /** @brief The Type and Identifier fields of one entry (LwM2M Core sec 7.4.5 Table 7.4.5.-1). */
 typedef struct
 {
     Lwm2mTlvIdType id_type; ///< Type bits 7-6: the type of Identifier
-    uint16_t id;            ///< the Identifier field: the Object Instance, Resource or Resource Instance ID
+    embed_u16 id;           ///< the Identifier field: the Object Instance, Resource or Resource Instance ID
 } Lwm2mTlvHeaderArgs;
 
 /** @brief The Value field of one entry, in the forms LwM2M Core Appendix C Table C.-2 gives. */
 typedef struct
 {
-    const uint8_t *opaque;    ///< Opaque: the Value octets as they stand, and where a read points
+    const embed_u8 *opaque;   ///< Opaque: the Value octets as they stand, and where a read points
     embed_word len;           ///< the Length field: how many octets the Value is
-    int64_t integer_value;    ///< Integer: staged into 1, 2, 4 or 8 octets, two's complement
+    embed_i64 integer_value;  ///< Integer: staged into 1, 2, 4 or 8 octets, two's complement
     double float_value;       ///< Float: staged as binary64, 8 octets
     embed_bool boolean_value; ///< Boolean: staged as one octet, 0 for False and 1 for True
     const char *string_value; ///< String: UTF-8, measured to its NUL within the sink's capacity
@@ -158,30 +158,30 @@ extern Lwm2mTlvVars Lwm2mTlvV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const open)(uint8_t *work);
-    void (*const write)(uint8_t *work);
-    void (*const write_integer)(uint8_t *work);
-    void (*const write_boolean)(uint8_t *work);
-    void (*const write_string)(uint8_t *work);
-    void (*const write_float)(uint8_t *work);
-    void (*const finish)(uint8_t *work);
-    void (*const parse)(uint8_t *work);
-    void (*const next)(uint8_t *work);
-    void (*const value_integer)(const uint8_t *work);
+    void (*const open)(embed_u8 *work);
+    void (*const write)(embed_u8 *work);
+    void (*const write_integer)(embed_u8 *work);
+    void (*const write_boolean)(embed_u8 *work);
+    void (*const write_string)(embed_u8 *work);
+    void (*const write_float)(embed_u8 *work);
+    void (*const finish)(embed_u8 *work);
+    void (*const parse)(embed_u8 *work);
+    void (*const next)(embed_u8 *work);
+    void (*const value_integer)(const embed_u8 *work);
 } Lwm2mTlvNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Lwm2mTlvV, or a region of the borrow at a fixed offset.
-void protocore_lwm2m_tlv_open(uint8_t *work);
-void protocore_lwm2m_tlv_write(uint8_t *work);
-void protocore_lwm2m_tlv_write_integer(uint8_t *work);
-void protocore_lwm2m_tlv_write_boolean(uint8_t *work);
-void protocore_lwm2m_tlv_write_string(uint8_t *work);
-void protocore_lwm2m_tlv_write_float(uint8_t *work);
-void protocore_lwm2m_tlv_finish(uint8_t *work);
-void protocore_lwm2m_tlv_parse(uint8_t *work);
-void protocore_lwm2m_tlv_next(uint8_t *work);
-void protocore_lwm2m_tlv_value_integer(const uint8_t *work);
+void protocore_lwm2m_tlv_open(embed_u8 *work);
+void protocore_lwm2m_tlv_write(embed_u8 *work);
+void protocore_lwm2m_tlv_write_integer(embed_u8 *work);
+void protocore_lwm2m_tlv_write_boolean(embed_u8 *work);
+void protocore_lwm2m_tlv_write_string(embed_u8 *work);
+void protocore_lwm2m_tlv_write_float(embed_u8 *work);
+void protocore_lwm2m_tlv_finish(embed_u8 *work);
+void protocore_lwm2m_tlv_parse(embed_u8 *work);
+void protocore_lwm2m_tlv_next(embed_u8 *work);
+void protocore_lwm2m_tlv_value_integer(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Lwm2mTlv.open(work)` resolves to a named function
@@ -209,7 +209,7 @@ static const Lwm2mTlvNs Lwm2mTlv __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_lwm2m_tlv_span(void);
+embed_u8 *protocore_lwm2m_tlv_span(void);
 
 EMBED_END_DECLS
 

@@ -20,21 +20,21 @@
 #include "device_bench.h"
 #include "services/fieldbus/lonworks/lonworks.h"
 
-static uint8_t lonworks_work[16]; // the borrow an entry takes; Lonworks never reads it
+static embed_u8 lonworks_work[16]; // the borrow an entry takes; Lonworks never reads it
 
 void dbench_run(void)
 {
     // Known-good, spec-conformant literals lifted from test/test_lonworks/test_lonworks.cpp:
     // an NV-update carrying a 2-byte SNVT value to 14-bit selector 0x1234.
-    static const uint8_t nv_value[2] = {0xAB, 0xCD};
+    static const embed_u8 nv_value[2] = {0xAB, 0xCD};
     // The wire PDU that protocore_lon_build_nv() produces for that update: the message bit and the
     // direction bit off LON_MSG_NV_UPDATE with selector bits 13..8, then bits 7..0, then the value.
     // 0x80 | (0x1234 >> 8) = 0x92.
-    static const uint8_t nv_pdu[4] = {0x92, 0x34, 0xAB, 0xCD};
-    static uint8_t out[16];
+    static const embed_u8 nv_pdu[4] = {0x92, 0x34, 0xAB, 0xCD};
+    static embed_u8 out[16];
     // A SNVT_temp value encoding 25.0 C, and a SNVT_switch value encoding 50% / state 1.
-    static const uint8_t snvt_temp_val[2] = {0x74, 0x77}; // (25 + 273.15)*100 = 29815 = 0x7477
-    static const uint8_t snvt_switch_val[2] = {100, 1};   // 50% * 2 = 100, state 1
+    static const embed_u8 snvt_temp_val[2] = {0x74, 0x77}; // (25 + 273.15)*100 = 29815 = 0x7477
+    static const embed_u8 snvt_switch_val[2] = {100, 1};   // 50% * 2 = 100, state 1
 
     for (;;)
     {
@@ -69,7 +69,7 @@ void dbench_run(void)
         DBENCH_OP("Lonworks.snvt_switch_encode", 100000, Lonworks.snvt_switch_encode(lonworks_work));
         {
             double pct = 0;
-            uint8_t st = 0;
+            embed_u8 st = 0;
             LonworksV.snvt_switch_decode_args.in = snvt_switch_val;
             LonworksV.snvt_switch_decode_args.percent = &pct;
             LonworksV.snvt_switch_decode_args.state = &st;

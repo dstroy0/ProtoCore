@@ -20,7 +20,7 @@
 
 #include <unity.h>
 
-static uint8_t exc_decoder_work[16]; // the borrow an entry takes; Exc never reads it
+static embed_u8 exc_decoder_work[16]; // the borrow an entry takes; Exc never reads it
 
 void setUp(void)
 {
@@ -246,24 +246,24 @@ void test_json_fails_closed_on_a_short_buffer(void)
 
 void test_null_arguments_are_refused(void)
 {
-    ExcV.parse_args.text = NULL;
+    ExcV.parse_args.text = EMBED_NULL;
     ExcV.parse_args.info = &g_info;
     Exc.parse(exc_decoder_work);
     TEST_ASSERT_FALSE(ExcV.ok);
 
     ExcV.parse_args.text = "Backtrace: 0x400d1000:0x3ffb0000\n";
-    ExcV.parse_args.info = NULL;
+    ExcV.parse_args.info = EMBED_NULL;
     Exc.parse(exc_decoder_work);
     TEST_ASSERT_FALSE(ExcV.ok);
 
-    ExcV.parse_args.info = NULL;
+    ExcV.parse_args.info = EMBED_NULL;
     ExcV.out_args.out = g_json;
     ExcV.out_args.cap = sizeof(g_json);
     Exc.json(exc_decoder_work);
     TEST_ASSERT_EQUAL_size_t(0u, ExcV.n);
 
     ExcV.parse_args.info = &g_info;
-    ExcV.out_args.out = NULL;
+    ExcV.out_args.out = EMBED_NULL;
     ExcV.out_args.cap = sizeof(g_json);
     Exc.json(exc_decoder_work);
     TEST_ASSERT_EQUAL_size_t(0u, ExcV.n);
@@ -281,11 +281,11 @@ void test_null_arguments_are_refused(void)
 
 #define IMAGE_LEN (2u * PROTOCORE_EXC_COREDUMP_CHUNK + 100u)
 
-static uint8_t g_image[IMAGE_LEN];
-static uint8_t g_read[IMAGE_LEN];
+static embed_u8 g_image[IMAGE_LEN];
+static embed_u8 g_read[IMAGE_LEN];
 
 // The file backend of a save: one file, its bytes in g_file, a count of the writes, and the write that fails.
-static uint8_t g_file[IMAGE_LEN];
+static embed_u8 g_file[IMAGE_LEN];
 static embed_word g_file_len;
 static int g_file_writes;
 static int g_file_fail_write; // 0 is none, n fails the nth write
@@ -341,10 +341,10 @@ static const protocore_mnt_backend g_file_sys = {
 // Stores an image of IMAGE_LEN bytes, each byte its offset modulo 251, and a summary with three frames.
 static void store_crash(void)
 {
-    static const uint32_t frames[3] = {0x400d1000u, 0x400d2000u, 0x400d3000u};
+    static const embed_u32 frames[3] = {0x400d1000u, 0x400d2000u, 0x400d3000u};
     for (embed_word i = 0; i < IMAGE_LEN; i++)
     {
-        g_image[i] = (uint8_t)(i % 251u);
+        g_image[i] = (embed_u8)(i % 251u);
     }
     protocore_host_set_crashdump(g_image, IMAGE_LEN);
     protocore_host_set_crash_summary(0x400e14edu, 0x3ffb5030u, "loopTask");
@@ -376,7 +376,7 @@ void test_present_reports_the_size_of_a_stored_image(void)
     TEST_ASSERT_TRUE(ExcV.ok);
     TEST_ASSERT_EQUAL_size_t(IMAGE_LEN, img.size);
     TEST_ASSERT_EQUAL_UINT32(0u, img.addr);
-    ExcV.dump.img = NULL;
+    ExcV.dump.img = EMBED_NULL;
     Exc.present(exc_decoder_work);
     TEST_ASSERT_TRUE(ExcV.ok);
 
@@ -403,7 +403,7 @@ void test_summary_decodes_the_stored_summary(void)
     TEST_ASSERT_EQUAL_HEX32(0x400d2000u, g_info.frames[1].pc);
     TEST_ASSERT_EQUAL_HEX32(0u, g_info.frames[1].sp);
 
-    ExcV.parse_args.info = NULL;
+    ExcV.parse_args.info = EMBED_NULL;
     Exc.summary(exc_decoder_work);
     TEST_ASSERT_FALSE(ExcV.ok);
 
@@ -434,7 +434,7 @@ void test_read_gives_a_range_of_the_image(void)
     Exc.read(exc_decoder_work);
     TEST_ASSERT_TRUE(ExcV.ok);
 
-    ExcV.dump.buf = NULL;
+    ExcV.dump.buf = EMBED_NULL;
     ExcV.dump.len = 10u;
     Exc.read(exc_decoder_work);
     TEST_ASSERT_FALSE(ExcV.ok);
@@ -467,8 +467,8 @@ void test_a_short_write_removes_the_file(void)
 void test_save_refuses_what_it_cannot_write(void)
 {
     store_crash();
-    TEST_ASSERT_FALSE(save(NULL, "/crash.bin"));
-    TEST_ASSERT_FALSE(save(&g_file_sys, NULL));
+    TEST_ASSERT_FALSE(save(EMBED_NULL, "/crash.bin"));
+    TEST_ASSERT_FALSE(save(&g_file_sys, EMBED_NULL));
     TEST_ASSERT_FALSE(save(&g_file_sys, ""));
     g_file_open_fails = 1;
     TEST_ASSERT_FALSE(save(&g_file_sys, "/crash.bin"));

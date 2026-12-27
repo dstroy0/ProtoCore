@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -19,9 +19,9 @@
 struct ClockStorage
 {
     protocore_clock_fn ms_fn;
-    uint32_t ms_div;
+    embed_u32 ms_div;
     protocore_clock_fn us_fn;
-    uint32_t us_div;
+    embed_u32 us_div;
 };
 
 /**
@@ -36,13 +36,13 @@ struct ClockInternal
     ServerClockNs *ns;
 };
 
-static struct ClockStorage s_store = {NULL, 1u, NULL, 1u};
+static struct ClockStorage s_store = {EMBED_NULL, 1u, EMBED_NULL, 1u};
 
 static struct ClockInternal s_clock = {.store = &s_store, .ns = &Clock};
 
 static void clock_set_ms(struct ClockInternal *ctx)
 {
-    const uint32_t rate = ctx->ns->src.ticks_per_second;
+    const embed_u32 rate = ctx->ns->src.ticks_per_second;
     ctx->store->ms_fn = ctx->ns->src.fn;
     ctx->store->ms_div = (rate >= 1000u) ? (rate / 1000u) : 1u;
 }
@@ -59,7 +59,7 @@ static void clock_millis(struct ClockInternal *ctx)
 
 static void clock_set_us(struct ClockInternal *ctx)
 {
-    const uint32_t rate = ctx->ns->src.ticks_per_second;
+    const embed_u32 rate = ctx->ns->src.ticks_per_second;
     ctx->store->us_fn = ctx->ns->src.fn;
     ctx->store->us_div = (rate >= 1000000u) ? (rate / 1000000u) : 1u;
 }

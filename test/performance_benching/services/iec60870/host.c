@@ -27,21 +27,21 @@ int main(void)
     ah.count = 1;
     ah.cot = 3; // spontaneous
     ah.common_addr = 1;
-    uint8_t asdu[32];
+    embed_u8 asdu[32];
     embed_word al = protocore_iec_asdu_build_header(asdu, sizeof(asdu), &ah);
     al += protocore_iec_put_ioa(asdu + al, sizeof(asdu) - al, 100);
     asdu[al++] = 0x12; // normalized value LSB
     asdu[al++] = 0x34; // normalized value MSB
     asdu[al++] = 0x00; // quality descriptor
 
-    uint8_t frame[64];
+    embed_u8 frame[64];
     embed_word frame_len = protocore_iec104_build_i(frame, sizeof(frame), 0, 0, asdu, al);
 
     hbench_header();
 
     // protocore_iec104_build_i: frame an ASDU in an I-format APCI (start + length + Ns/Nr) - the transmit op.
     {
-        uint8_t buf[64];
+        embed_u8 buf[64];
         volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(5000000, sink += protocore_iec104_build_i(buf, sizeof(buf), 0, 0, asdu, al), ns);

@@ -22,7 +22,7 @@
 
 #include <unity.h>
 
-static uint8_t radio_sniff_work[16]; // the borrow an entry takes; RadioSniff never reads it
+static embed_u8 radio_sniff_work[16]; // the borrow an entry takes; RadioSniff never reads it
 
 void setUp(void)
 {
@@ -36,7 +36,7 @@ void test_ieee754_binary32_rss_encoding(void)
 {
     // 1 = 1.0 * 2^0 -> exponent field 127 = 0x7F, significand 0
     //     0 01111111 000... = 0x3F800000
-    uint32_t radio_sniff_u32 = RadioSniff.i2f32(radio_sniff_work, 1);
+    embed_u32 radio_sniff_u32 = RadioSniff.i2f32(radio_sniff_work, 1);
     TEST_ASSERT_EQUAL_HEX32(0x3F800000u, radio_sniff_u32);
     radio_sniff_u32 = RadioSniff.i2f32(radio_sniff_work, -1);
     TEST_ASSERT_EQUAL_HEX32(0xBF800000u, radio_sniff_u32); // the same, sign set
@@ -79,7 +79,7 @@ void test_ieee754_binary32_wide_magnitude(void)
 {
     // 2^24 = 1.0 * 2^24 -> exponent field 151 = 0x97, significand 0
     //        151 << 23 = 0x4B800000
-    uint32_t radio_sniff_u32 = RadioSniff.i2f32(radio_sniff_work, 16777216);
+    embed_u32 radio_sniff_u32 = RadioSniff.i2f32(radio_sniff_work, 16777216);
     TEST_ASSERT_EQUAL_HEX32(0x4B800000u, radio_sniff_u32);
 
     // 2^30 -> exponent field 157 = 0x9D, 157 << 23 = 0x4E800000
@@ -88,19 +88,19 @@ void test_ieee754_binary32_wide_magnitude(void)
 
     // -2^31, the most negative int32: magnitude 2^31 -> exponent field 158 = 0x9E,
     // 0x80000000 | (158 << 23) = 0x80000000 | 0x4F000000
-    radio_sniff_u32 = RadioSniff.i2f32(radio_sniff_work, (int32_t)(-2147483647 - 1));
+    radio_sniff_u32 = RadioSniff.i2f32(radio_sniff_work, (embed_i32)(-2147483647 - 1));
     TEST_ASSERT_EQUAL_HEX32(0xCF000000u, radio_sniff_u32);
 }
 
 // The capture file declares its frames are TAP-framed 802.15.4: LINKTYPE_IEEE802_15_4_TAP is 283.
 void test_pcap_global_header_declares_the_tap_link_type(void)
 {
-    uint8_t out[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
+    embed_u8 out[32];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xAA), .bytes = (sizeof(out)));
     embed_word radio_sniff_n = RadioSniff.global_header(radio_sniff_work, out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_PCAP_GLOBAL_HDR_LEN, radio_sniff_n);
 
-    static const uint8_t WANT[24] = {
+    static const embed_u8 WANT[24] = {
         0xd4, 0xc3, 0xb2, 0xa1, // magic 0xa1b2c3d4: microsecond timestamps, writer byte order
         0x02, 0x00, 0x04, 0x00, // version 2.4
         0x00, 0x00, 0x00, 0x00, // thiszone
@@ -113,7 +113,7 @@ void test_pcap_global_header_declares_the_tap_link_type(void)
 
     radio_sniff_n = RadioSniff.global_header(radio_sniff_work, out, PROTOCORE_PCAP_GLOBAL_HDR_LEN - 1);
     TEST_ASSERT_EQUAL_size_t(0, radio_sniff_n);
-    radio_sniff_n = RadioSniff.global_header(radio_sniff_work, NULL, sizeof(out));
+    radio_sniff_n = RadioSniff.global_header(radio_sniff_work, EMBED_NULL, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(0, radio_sniff_n);
 }
 
@@ -124,9 +124,9 @@ void test_pcap_global_header_declares_the_tap_link_type(void)
 // channel number and a channel page - padded to 4. So the whole pseudo-header is 4 + 8 + 8 = 20.
 void test_tap_record_layout(void)
 {
-    static const uint8_t FRAME[5] = {0x41, 0x88, 0x01, 0xCD, 0xAB};
-    uint8_t out[64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xEE), .bytes = (sizeof(out)));
+    static const embed_u8 FRAME[5] = {0x41, 0x88, 0x01, 0xCD, 0xAB};
+    embed_u8 out[64];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xEE), .bytes = (sizeof(out)));
 
     embed_word radio_sniff_n =
         RadioSniff.tap_record(radio_sniff_work, out, sizeof(out), FRAME, sizeof(FRAME), -40, 15, 0x01020304u, 999999u);
@@ -134,7 +134,7 @@ void test_tap_record_layout(void)
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_PCAP_REC_HDR_LEN + RADIO_SNIFF_TAP_LEN + sizeof(FRAME), n);
     TEST_ASSERT_EQUAL_INT(20, RADIO_SNIFF_TAP_LEN);
 
-    static const uint8_t WANT[16 + 20 + 5] = {
+    static const embed_u8 WANT[16 + 20 + 5] = {
         // pcap record header: seconds, microseconds, captured length, wire length
         0x04,
         0x03,
@@ -190,9 +190,9 @@ void test_tap_record_layout(void)
 // and the record total is that plus the 16-octet pcap record header.
 void test_tap_record_lengths_track_the_frame(void)
 {
-    static uint8_t frame[128];
-    uint8_t out[256];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (uint8_t)(0x5A), .bytes = (sizeof(frame)));
+    static embed_u8 frame[128];
+    embed_u8 out[256];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (embed_u8)(0x5A), .bytes = (sizeof(frame)));
 
     for (embed_word flen = 1; flen <= sizeof(frame); flen *= 2)
     {
@@ -201,9 +201,9 @@ void test_tap_record_lengths_track_the_frame(void)
         const embed_word n = radio_sniff_n;
         TEST_ASSERT_EQUAL_size_t(PROTOCORE_PCAP_REC_HDR_LEN + RADIO_SNIFF_TAP_LEN + flen, n);
         // caplen is a little-endian 32-bit field at offset 8 of the record header.
-        const uint32_t caplen =
-            (uint32_t)out[8] | ((uint32_t)out[9] << 8) | ((uint32_t)out[10] << 16) | ((uint32_t)out[11] << 24);
-        TEST_ASSERT_EQUAL_UINT32((uint32_t)(RADIO_SNIFF_TAP_LEN + flen), caplen);
+        const embed_u32 caplen =
+            (embed_u32)out[8] | ((embed_u32)out[9] << 8) | ((embed_u32)out[10] << 16) | ((embed_u32)out[11] << 24);
+        TEST_ASSERT_EQUAL_UINT32((embed_u32)(RADIO_SNIFF_TAP_LEN + flen), caplen);
         // and the TAP length field states the pseudo-header alone, never the frame.
         TEST_ASSERT_EQUAL_HEX8(RADIO_SNIFF_TAP_LEN, out[PROTOCORE_PCAP_REC_HDR_LEN + 2]);
         TEST_ASSERT_EQUAL_HEX8(0x00, out[PROTOCORE_PCAP_REC_HDR_LEN + 3]);
@@ -216,8 +216,8 @@ void test_tap_record_lengths_track_the_frame(void)
 // gives it. Thus both octets carry.
 void test_tap_channel_assignment_is_sixteen_bits(void)
 {
-    static const uint8_t FRAME[1] = {0x00};
-    uint8_t out[64];
+    static const embed_u8 FRAME[1] = {0x00};
+    embed_u8 out[64];
     const embed_word base = PROTOCORE_PCAP_REC_HDR_LEN + 16; // record header, TAP header, RSS TLV, TLV header
 
     // Channel 26, the top of the 2.4 GHz O-QPSK page 0 range.
@@ -238,17 +238,18 @@ void test_tap_channel_assignment_is_sixteen_bits(void)
 // after it, because a reader takes the next record's offset from this one's captured length.
 void test_tap_record_fails_closed(void)
 {
-    static const uint8_t FRAME[4] = {1, 2, 3, 4};
-    uint8_t out[64];
+    static const embed_u8 FRAME[4] = {1, 2, 3, 4};
+    embed_u8 out[64];
     const embed_word need = PROTOCORE_PCAP_REC_HDR_LEN + RADIO_SNIFF_TAP_LEN + sizeof(FRAME);
 
     embed_word radio_sniff_n = RadioSniff.tap_record(radio_sniff_work, out, need, FRAME, sizeof(FRAME), -40, 11, 1, 2);
     TEST_ASSERT_EQUAL_size_t(need, radio_sniff_n);
     radio_sniff_n = RadioSniff.tap_record(radio_sniff_work, out, need - 1, FRAME, sizeof(FRAME), -40, 11, 1, 2);
     TEST_ASSERT_EQUAL_size_t(0, radio_sniff_n);
-    radio_sniff_n = RadioSniff.tap_record(radio_sniff_work, NULL, sizeof(out), FRAME, sizeof(FRAME), -40, 11, 1, 2);
+    radio_sniff_n =
+        RadioSniff.tap_record(radio_sniff_work, EMBED_NULL, sizeof(out), FRAME, sizeof(FRAME), -40, 11, 1, 2);
     TEST_ASSERT_EQUAL_size_t(0, radio_sniff_n);
-    radio_sniff_n = RadioSniff.tap_record(radio_sniff_work, out, sizeof(out), NULL, sizeof(FRAME), -40, 11, 1, 2);
+    radio_sniff_n = RadioSniff.tap_record(radio_sniff_work, out, sizeof(out), EMBED_NULL, sizeof(FRAME), -40, 11, 1, 2);
     TEST_ASSERT_EQUAL_size_t(0, radio_sniff_n);
     radio_sniff_n = RadioSniff.tap_record(radio_sniff_work, out, sizeof(out), FRAME, 0, -40, 11, 1, 2);
     TEST_ASSERT_EQUAL_size_t(0, radio_sniff_n);

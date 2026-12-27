@@ -61,12 +61,12 @@ EMBED_BEGIN_DECLS
 /** @brief The 24-octet encapsulation header. */
 typedef struct
 {
-    uint16_t command;
-    uint16_t length; ///< octets of command-specific data after the header
-    uint32_t session_handle;
-    uint32_t status;
-    uint8_t sender_context[8];
-    uint32_t options;
+    embed_u16 command;
+    embed_u16 length; ///< octets of command-specific data after the header
+    embed_u32 session_handle;
+    embed_u32 status;
+    embed_u8 sender_context[8];
+    embed_u32 options;
 } EipHeader;
 
 /** @brief The device identity decoded from a ListIdentity response item. @ref product_name points INTO the
@@ -74,89 +74,89 @@ typedef struct
  *  network-order, unlike the little-endian encapsulation. Thus this codec does not reinterpret them). */
 typedef struct
 {
-    uint16_t protocol_version; ///< encapsulation protocol version (1)
-    uint16_t vendor_id;
-    uint16_t device_type;
-    uint16_t product_code;
-    uint8_t revision_major;
-    uint8_t revision_minor;
-    uint16_t status;
-    uint32_t serial_number;
+    embed_u16 protocol_version; ///< encapsulation protocol version (1)
+    embed_u16 vendor_id;
+    embed_u16 device_type;
+    embed_u16 product_code;
+    embed_u8 revision_major;
+    embed_u8 revision_minor;
+    embed_u16 status;
+    embed_u32 serial_number;
     const char *product_name; ///< ASCII product name (into the buffer, not NUL-terminated)
-    uint8_t product_name_len;
-    uint8_t state; ///< device state
+    embed_u8 product_name_len;
+    embed_u8 state; ///< device state
 } EipIdentity;
 
 /** @brief What build takes: buf, cap, h, data, data_len. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const EipHeader *h;
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word data_len;
 } EnipBuildArgs;
 
 /** @brief What parse takes: buf, len, out, data, data_len. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     EipHeader *out;
-    const uint8_t **data;
+    const embed_u8 **data;
     embed_word *data_len;
 } EnipParseArgs;
 
 /** @brief What build_register_session takes: buf, cap, sender_context. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    const uint8_t *sender_context; ///< 8 bytes.
+    const embed_u8 *sender_context; ///< 8 bytes.
 } EnipBuildRegisterSessionArgs;
 
 /** @brief What build_unregister_session takes: buf, cap, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint32_t session_handle;
-    const uint8_t *sender_context; ///< 8 bytes.
+    embed_u32 session_handle;
+    const embed_u8 *sender_context; ///< 8 bytes.
 } EnipBuildUnregisterSessionArgs;
 
 /** @brief What build_send_rr_data takes: buf, cap, session_handle, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint32_t session_handle;
-    const uint8_t *sender_context; ///< 8 bytes.
-    uint16_t timeout;
-    const uint8_t *cip;
+    embed_u32 session_handle;
+    const embed_u8 *sender_context; ///< 8 bytes.
+    embed_u16 timeout;
+    const embed_u8 *cip;
     embed_word cip_len;
 } EnipBuildSendRrDataArgs;
 
 /** @brief What parse_send_rr_data takes: data, data_len, cip, cip_len. */
 typedef struct
 {
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word data_len;
-    const uint8_t **cip;
+    const embed_u8 **cip;
     embed_word *cip_len;
 } EnipParseSendRrDataArgs;
 
 /** @brief What build_list_identity takes: buf, cap, sender_context. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    const uint8_t *sender_context; ///< 8 bytes.
+    const embed_u8 *sender_context; ///< 8 bytes.
 } EnipBuildListIdentityArgs;
 
 /** @brief What parse_list_identity takes: data, data_len, out. */
 typedef struct
 {
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word data_len;
     EipIdentity *out;
 } EnipParseListIdentityArgs;
@@ -238,26 +238,26 @@ extern EnipVars EnipV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
-    void (*const build_register_session)(const uint8_t *work);
-    void (*const build_unregister_session)(const uint8_t *work);
-    void (*const build_send_rr_data)(const uint8_t *work);
-    void (*const parse_send_rr_data)(const uint8_t *work);
-    void (*const build_list_identity)(const uint8_t *work);
-    void (*const parse_list_identity)(const uint8_t *work);
+    void (*const build)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
+    void (*const build_register_session)(const embed_u8 *work);
+    void (*const build_unregister_session)(const embed_u8 *work);
+    void (*const build_send_rr_data)(const embed_u8 *work);
+    void (*const parse_send_rr_data)(const embed_u8 *work);
+    void (*const build_list_identity)(const embed_u8 *work);
+    void (*const parse_list_identity)(const embed_u8 *work);
 } EnipNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in EnipV, or a region of the borrow at a fixed offset.
-void protocore_enip_build(const uint8_t *work);
-void protocore_enip_parse(const uint8_t *work);
-void protocore_enip_build_register_session(const uint8_t *work);
-void protocore_enip_build_unregister_session(const uint8_t *work);
-void protocore_enip_build_send_rr_data(const uint8_t *work);
-void protocore_enip_parse_send_rr_data(const uint8_t *work);
-void protocore_enip_build_list_identity(const uint8_t *work);
-void protocore_enip_parse_list_identity(const uint8_t *work);
+void protocore_enip_build(const embed_u8 *work);
+void protocore_enip_parse(const embed_u8 *work);
+void protocore_enip_build_register_session(const embed_u8 *work);
+void protocore_enip_build_unregister_session(const embed_u8 *work);
+void protocore_enip_build_send_rr_data(const embed_u8 *work);
+void protocore_enip_parse_send_rr_data(const embed_u8 *work);
+void protocore_enip_build_list_identity(const embed_u8 *work);
+void protocore_enip_parse_list_identity(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Enip.build(work)` resolves to a named function and

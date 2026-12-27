@@ -28,8 +28,8 @@ EMBED_BEGIN_DECLS
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*begin)(uint8_t *, const char *, const char *);
-    embed_word (*last_size)(uint8_t *);
+    void (*begin)(embed_u8 *, const char *, const char *);
+    embed_word (*last_size)(embed_u8 *);
 } UploadServiceNs;
 PROTOCORE_NS_LAYOUT(UploadServiceNs, begin, last_size);
 
@@ -39,13 +39,13 @@ PROTOCORE_NS_LAYOUT(UploadServiceNs, begin, last_size);
  * @param path the upload URL (e.g. "/upload")
  * @param dest_path destination file path (e.g. "/uploads/data.bin")
  */
-void protocore_upload_service_begin(uint8_t *work, const char *path, const char *dest_path);
+void protocore_upload_service_begin(embed_u8 *work, const char *path, const char *dest_path);
 /**
  * @brief Bytes written by the most recent upload (for handlers / tests).
  * @param work PROTOCORE_UPLOAD_SERVICE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return The embed_word.
  */
-embed_word protocore_upload_service_last_size(uint8_t *work);
+embed_word protocore_upload_service_last_size(embed_u8 *work);
 
 /**
  * @brief The PROTOCORE_UPLOAD_SERVICE_BORROW bytes this module's state lives in.
@@ -56,7 +56,7 @@ embed_word protocore_upload_service_last_size(uint8_t *work);
  *
  * @return the span.
  */
-uint8_t *protocore_upload_service_span(void);
+embed_u8 *protocore_upload_service_span(void);
 
 /** @brief Module namespace. */
 PROTOCORE_NS UploadServiceNs UploadService PROTOCORE_UNUSED = {.begin = protocore_upload_service_begin,

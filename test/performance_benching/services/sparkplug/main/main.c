@@ -23,7 +23,7 @@ static embed_word spb_topic(char *out, embed_word cap)
 }
 
 /** @brief Serialize @p m as one Metric message into @p out; the octets written. */
-static embed_word spb_metric(uint8_t *out, embed_word cap, const SpbMetric *m)
+static embed_word spb_metric(embed_u8 *out, embed_word cap, const SpbMetric *m)
 {
     SparkplugV.out.buf = out;
     SparkplugV.out.cap = cap;
@@ -33,7 +33,8 @@ static embed_word spb_metric(uint8_t *out, embed_word cap, const SpbMetric *m)
 }
 
 /** @brief Serialize a Payload header plus @p n Metrics into @p out; the octets written. */
-static embed_word spb_payload(uint8_t *out, embed_word cap, const SpbMetric *m, embed_word n, uint64_t ts, uint64_t seq)
+static embed_word spb_payload(embed_u8 *out, embed_word cap, const SpbMetric *m, embed_word n, embed_u64 ts,
+                              embed_u64 seq)
 {
     SparkplugV.out.buf = out;
     SparkplugV.out.cap = cap;
@@ -63,7 +64,7 @@ void dbench_run(void)
         volatile embed_word sink = 0;
         static char topic[128];
         DBENCH_OP("Sparkplug.build_topic", 200000, sink += spb_topic(topic, sizeof(topic)));
-        static uint8_t buf[256];
+        static embed_u8 buf[256];
         DBENCH_OP("Sparkplug.build_metric", 200000, sink += spb_metric(buf, sizeof(buf), &metrics[0]));
         DBENCH_OP("Sparkplug.build_payload (3 metrics)", 200000,
                   sink += spb_payload(buf, sizeof(buf), metrics, 3, 1720700000000ull, 1));

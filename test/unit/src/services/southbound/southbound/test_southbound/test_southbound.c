@@ -6,11 +6,11 @@
 
 typedef struct
 {
-    int32_t regs[16];
+    embed_i32 regs[16];
     int fail_next;
 } FakeCtx;
 
-static int fake_read(void *ctx, uint32_t p, int32_t *out)
+static int fake_read(void *ctx, embed_u32 p, embed_i32 *out)
 {
     FakeCtx *f = (FakeCtx *)ctx;
     if (f->fail_next)
@@ -27,7 +27,7 @@ static int fake_read(void *ctx, uint32_t p, int32_t *out)
     return SB_OK;
 }
 
-static int fake_write(void *ctx, uint32_t p, int32_t v)
+static int fake_write(void *ctx, embed_u32 p, embed_i32 v)
 {
     FakeCtx *f = (FakeCtx *)ctx;
     if (p >= 16)
@@ -38,7 +38,7 @@ static int fake_write(void *ctx, uint32_t p, int32_t v)
     return SB_OK;
 }
 
-static int fake_read_block(void *ctx, uint32_t first, int32_t *out, embed_word n)
+static int fake_read_block(void *ctx, embed_u32 first, embed_i32 *out, embed_word n)
 {
     FakeCtx *f = (FakeCtx *)ctx;
     if (first + n > 16)
@@ -52,7 +52,7 @@ static int fake_read_block(void *ctx, uint32_t first, int32_t *out, embed_word n
     return (int)n;
 }
 
-static int fake_write_block(void *ctx, uint32_t first, const int32_t *in, embed_word n)
+static int fake_write_block(void *ctx, embed_u32 first, const embed_i32 *in, embed_word n)
 {
     FakeCtx *f = (FakeCtx *)ctx;
     if (first + n > 16)
@@ -70,7 +70,7 @@ static FakeCtx g_ctx;
 static SouthboundDriver g_full = {"fake", fake_read, fake_write, fake_read_block, fake_write_block, &g_ctx};
 
 // Register one borrowed driver and report the code.
-static int32_t sb_add(const SouthboundDriver *drv)
+static embed_i32 sb_add(const SouthboundDriver *drv)
 {
     SouthboundV.drv = drv;
     Southbound.add(protocore_southbound_span());
@@ -85,7 +85,7 @@ static const SouthboundDriver *sb_find(const char *name)
     return SouthboundV.driver;
 }
 
-static int32_t sb_read(const char *name, uint32_t point, int32_t *value_out)
+static embed_i32 sb_read(const char *name, embed_u32 point, embed_i32 *value_out)
 {
     SouthboundV.name = name;
     SouthboundV.point.point = point;
@@ -94,7 +94,7 @@ static int32_t sb_read(const char *name, uint32_t point, int32_t *value_out)
     return SouthboundV.i32;
 }
 
-static int32_t sb_write(const char *name, uint32_t point, int32_t value)
+static embed_i32 sb_write(const char *name, embed_u32 point, embed_i32 value)
 {
     SouthboundV.name = name;
     SouthboundV.point.point = point;
@@ -103,7 +103,7 @@ static int32_t sb_write(const char *name, uint32_t point, int32_t value)
     return SouthboundV.i32;
 }
 
-static int32_t sb_read_block(const char *name, uint32_t first, int32_t *out, embed_word n)
+static embed_i32 sb_read_block(const char *name, embed_u32 first, embed_i32 *out, embed_word n)
 {
     SouthboundV.name = name;
     SouthboundV.block.first = first;
@@ -113,7 +113,7 @@ static int32_t sb_read_block(const char *name, uint32_t first, int32_t *out, emb
     return SouthboundV.i32;
 }
 
-static int32_t sb_write_block(const char *name, uint32_t first, const int32_t *in, embed_word n)
+static embed_i32 sb_write_block(const char *name, embed_u32 first, const embed_i32 *in, embed_word n)
 {
     SouthboundV.name = name;
     SouthboundV.block.first = first;
@@ -151,15 +151,15 @@ void test_register_and_find(void)
 
     TEST_ASSERT_EQUAL_INT(SB_ERR_DUP, sb_add(&g_full));
 
-    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_add(NULL));
-    SouthboundDriver noname = {NULL, fake_read, NULL, NULL, NULL, NULL};
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_add(EMBED_NULL));
+    SouthboundDriver noname = {EMBED_NULL, fake_read, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_add(&noname));
 }
 
 void test_read_write_dispatch(void)
 {
     sb_add(&g_full);
-    int32_t v = -1;
+    embed_i32 v = -1;
     TEST_ASSERT_EQUAL_INT(SB_OK, sb_read("fake", 3, &v));
     TEST_ASSERT_EQUAL_INT32(30, v);
     TEST_ASSERT_EQUAL_INT(SB_OK, sb_write("fake", 3, 999));
@@ -169,7 +169,7 @@ void test_read_write_dispatch(void)
     TEST_ASSERT_EQUAL_INT(SB_ERR_NOT_FOUND, sb_read("x", 0, &v));
     TEST_ASSERT_EQUAL_INT(SB_ERR_NOT_FOUND, sb_write("x", 0, 0));
 
-    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_read("fake", 0, NULL));
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_read("fake", 0, EMBED_NULL));
 
     g_ctx.fail_next = -42;
     TEST_ASSERT_EQUAL_INT(-42, sb_read("fake", 0, &v));
@@ -178,26 +178,26 @@ void test_read_write_dispatch(void)
 void test_block_atomic(void)
 {
     sb_add(&g_full);
-    int32_t out[4] = {0};
+    embed_i32 out[4] = {0};
     TEST_ASSERT_EQUAL_INT(4, sb_read_block("fake", 2, out, 4));
     TEST_ASSERT_EQUAL_INT32(20, out[0]);
     TEST_ASSERT_EQUAL_INT32(50, out[3]);
-    int32_t in[3] = {7, 8, 9};
+    embed_i32 in[3] = {7, 8, 9};
     TEST_ASSERT_EQUAL_INT(3, sb_write_block("fake", 5, in, 3));
-    int32_t v = 0;
+    embed_i32 v = 0;
     sb_read("fake", 6, &v);
     TEST_ASSERT_EQUAL_INT32(8, v);
 
     TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_read_block("fake", 0, out, 0));
-    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_write_block("fake", 0, NULL, 3));
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_write_block("fake", 0, EMBED_NULL, 3));
 }
 
 void test_unsupported_capability(void)
 {
 
-    SouthboundDriver ro = {"ro", fake_read, NULL, NULL, NULL, &g_ctx};
+    SouthboundDriver ro = {"ro", fake_read, EMBED_NULL, EMBED_NULL, EMBED_NULL, &g_ctx};
     sb_add(&ro);
-    int32_t v = 0, out[2] = {0};
+    embed_i32 v = 0, out[2] = {0};
     TEST_ASSERT_EQUAL_INT(SB_OK, sb_read("ro", 0, &v));
     TEST_ASSERT_EQUAL_INT(SB_ERR_UNSUPPORTED, sb_write("ro", 0, 1));
     TEST_ASSERT_EQUAL_INT(SB_ERR_UNSUPPORTED, sb_read_block("ro", 0, out, 2));
@@ -215,7 +215,7 @@ void test_registry_full(void)
         names[i][0] = 'd';
         names[i][1] = (char)('0' + i);
         names[i][2] = '\0';
-        drv[i] = (SouthboundDriver){names[i], fake_read, NULL, NULL, NULL, &g_ctx};
+        drv[i] = (SouthboundDriver){names[i], fake_read, EMBED_NULL, EMBED_NULL, EMBED_NULL, &g_ctx};
         if (sb_add(&drv[i]) == SB_OK)
         {
             registered++;
@@ -234,7 +234,7 @@ void test_dispatch_not_found_guards()
 {
     Southbound.clear(protocore_southbound_span());
     TEST_ASSERT_NULL(sb_find("nope"));
-    int32_t v = 0;
+    embed_i32 v = 0;
     TEST_ASSERT_EQUAL_INT(SB_ERR_NOT_FOUND, sb_read("nope", 0, &v));
     TEST_ASSERT_EQUAL_INT(SB_ERR_NOT_FOUND, sb_write("nope", 0, 42));
 }
@@ -242,36 +242,36 @@ void test_dispatch_not_found_guards()
 void test_find_null_name(void)
 {
 
-    TEST_ASSERT_NULL(sb_find(NULL));
+    TEST_ASSERT_NULL(sb_find(EMBED_NULL));
 }
 
 void test_read_missing_capability(void)
 {
 
-    SouthboundDriver wo = {"wo", NULL, fake_write, NULL, NULL, &g_ctx};
+    SouthboundDriver wo = {"wo", EMBED_NULL, fake_write, EMBED_NULL, EMBED_NULL, &g_ctx};
     TEST_ASSERT_EQUAL_INT(SB_OK, sb_add(&wo));
-    int32_t v = 0;
+    embed_i32 v = 0;
     TEST_ASSERT_EQUAL_INT(SB_ERR_UNSUPPORTED, sb_read("wo", 0, &v));
 }
 
 void test_find_skips_driver_mutated_name_null(void)
 {
 
-    static SouthboundDriver mutable_drv = {"mutable", fake_read, NULL, NULL, NULL, &g_ctx};
+    static SouthboundDriver mutable_drv = {"mutable", fake_read, EMBED_NULL, EMBED_NULL, EMBED_NULL, &g_ctx};
     TEST_ASSERT_EQUAL_INT(SB_OK, sb_add(&mutable_drv));
-    mutable_drv.name = NULL;
+    mutable_drv.name = EMBED_NULL;
     TEST_ASSERT_NULL(sb_find("mutable"));
 }
 
 void test_block_not_found_and_arg_edges(void)
 {
     sb_add(&g_full);
-    int32_t out[2] = {0};
-    int32_t in[2] = {1, 2};
+    embed_i32 out[2] = {0};
+    embed_i32 in[2] = {1, 2};
 
     TEST_ASSERT_EQUAL_INT(SB_ERR_NOT_FOUND, sb_read_block("nope", 0, out, 2));
     TEST_ASSERT_EQUAL_INT(SB_ERR_NOT_FOUND, sb_write_block("nope", 0, in, 2));
 
-    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_read_block("fake", 0, NULL, 2));
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_read_block("fake", 0, EMBED_NULL, 2));
     TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_write_block("fake", 0, in, 0));
 }

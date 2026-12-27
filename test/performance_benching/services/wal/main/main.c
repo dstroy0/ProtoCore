@@ -12,21 +12,21 @@
 
 void dbench_run(void)
 {
-    static uint8_t src[1024];
+    static embed_u8 src[1024];
     for (embed_word i = 0; i < sizeof(src); i++)
     {
-        src[i] = (uint8_t)(i * 31 + 7);
+        src[i] = (embed_u8)(i * 31 + 7);
     }
 
     for (;;)
     {
         DBENCH_BANNER("wal");
-        volatile uint32_t sink = 0;
+        volatile embed_u32 sink = 0;
         DBENCH_BULK("protocore_wal_crc32 (1 KiB)", 100000, 1024, sink += protocore_wal_crc32(src, 1024));
         DBENCH_BULK("protocore_wal_crc32 (128 B)", 200000, 128, sink += protocore_wal_crc32(src, 128));
-        static uint8_t rec[256];
+        static embed_u8 rec[256];
         DBENCH_OP("protocore_wal_record_encode (128B)", 200000,
-                  sink += (uint32_t)protocore_wal_record_encode(rec, sizeof(rec), 1, src, 128));
+                  sink += (embed_u32)protocore_wal_record_encode(rec, sizeof(rec), 1, src, 128));
         (void)sink;
         DBENCH_DONE();
     }

@@ -25,7 +25,7 @@
 #include "device_bench.h"
 #include "server/core/exc_decoder/exc_decoder.h"
 
-static uint8_t exc_decoder_work[16]; // the borrow an entry takes; Exc never reads it
+static embed_u8 exc_decoder_work[16]; // the borrow an entry takes; Exc never reads it
 
 /** @brief Decode the printed panic dump @p text into @p info. */
 static embed_bool exc_parse(const char *text, ExcInfo *info)

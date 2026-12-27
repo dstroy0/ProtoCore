@@ -68,21 +68,21 @@ typedef enum
 /** @brief A stream. The members up to line_size have the places of struct __sFILE. */
 typedef struct
 {
-    uint8_t *next_byte; ///< _p: no function reads through it
-    int readable;       ///< _r: always 0 between two calls
-    int writable;       ///< _w: always 0 between two calls
-    short flags;        ///< _flags: 0 where the entry is free, else bits of EspFileFlag
-    short number;       ///< _file: the descriptor of the file system
-    uint8_t *buffer;    ///< _bf._base: a stream has no buffer
-    int pushed;         ///< _bf._size: the byte that ungetc put back plus 1, or 0
-    int line_size;      ///< _lbfsize: always 0
+    embed_u8 *next_byte; ///< _p: no function reads through it
+    int readable;        ///< _r: always 0 between two calls
+    int writable;        ///< _w: always 0 between two calls
+    short flags;         ///< _flags: 0 where the entry is free, else bits of EspFileFlag
+    short number;        ///< _file: the descriptor of the file system
+    embed_u8 *buffer;    ///< _bf._base: a stream has no buffer
+    int pushed;          ///< _bf._size: the byte that ungetc put back plus 1, or 0
+    int line_size;       ///< _lbfsize: always 0
 } EspFile;
 
-_Static_assert(offsetof(EspFile, readable) == offsetof(struct __sFILE, _r) &&
-                   offsetof(EspFile, writable) == offsetof(struct __sFILE, _w) &&
-                   offsetof(EspFile, flags) == offsetof(struct __sFILE, _flags) &&
-                   offsetof(EspFile, number) == offsetof(struct __sFILE, _file) &&
-                   offsetof(EspFile, line_size) == offsetof(struct __sFILE, _lbfsize),
+_Static_assert(EMBED_OFFSETOF(EspFile, readable) == EMBED_OFFSETOF(struct __sFILE, _r) &&
+                   EMBED_OFFSETOF(EspFile, writable) == EMBED_OFFSETOF(struct __sFILE, _w) &&
+                   EMBED_OFFSETOF(EspFile, flags) == EMBED_OFFSETOF(struct __sFILE, _flags) &&
+                   EMBED_OFFSETOF(EspFile, number) == EMBED_OFFSETOF(struct __sFILE, _file) &&
+                   EMBED_OFFSETOF(EspFile, line_size) == EMBED_OFFSETOF(struct __sFILE, _lbfsize),
                "a member of a stream is not where the macros of the C library read it");
 
 _Static_assert(PROTOCORE_ESP_OPEN_FILES >= 3, "the start code of the vendor opens three streams");
@@ -101,10 +101,10 @@ embed_word protocore_esp_stream_list[3] PROTOCORE_ESP_VENDOR_DATA("__sglue");
 /** @brief The step that exit does for the streams. A stream has no buffer, and thus it has nothing to write. */
 void (*protocore_esp_exit_step)(void) PROTOCORE_ESP_VENDOR_DATA("__stdio_exit_handler");
 
-// True for the two output streams of the console. A stream that did not open is NULL, and is the console too.
+// True for the two output streams of the console. A stream that did not open is EMBED_NULL, and is the console too.
 static embed_bool file_is_console(const void *stream)
 {
-    return stream == NULL || stream == (const void *)protocore_esp_global_state._stdout ||
+    return stream == EMBED_NULL || stream == (const void *)protocore_esp_global_state._stdout ||
            stream == (const void *)protocore_esp_global_state._stderr;
 }
 
@@ -117,10 +117,10 @@ static void file_flag(EspFile *file, EspFileFlag flag)
 // Takes a free entry. The start code and each task can open a file, and thus the claim is in a critical section.
 static EspFile *file_claim(void)
 {
-    EspFile *claimed = NULL;
+    EspFile *claimed = EMBED_NULL;
 
     portENTER_CRITICAL_SAFE(&s_files_lock);
-    for (embed_word entry = 0u; entry < PROTOCORE_ESP_OPEN_FILES && claimed == NULL; entry++)
+    for (embed_word entry = 0u; entry < PROTOCORE_ESP_OPEN_FILES && claimed == EMBED_NULL; entry++)
     {
         if (s_files[entry].flags == 0)
         {
@@ -135,8 +135,8 @@ static EspFile *file_claim(void)
 static embed_bool file_mode_has(const char *mode, char letter)
 {
     // Explicit cast keeps the bits of the character
-    return EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = mode, .cap = PROTOCORE_WORD_MAX, .byte = (uint8_t)letter) !=
-           NULL;
+    return EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = mode, .cap = PROTOCORE_WORD_MAX, .byte = (embed_u8)letter) !=
+           EMBED_NULL;
 }
 
 // The open flags of a mode text of C11 sec 7.21.5.3, or -1 for a mode that the section does not name.
@@ -167,19 +167,19 @@ void *protocore_esp_fopen(const char *path, const char *mode)
     if (open_flags < 0)
     {
         __getreent()->_errno = ESP_FILE_ERROR_MODE;
-        return NULL;
+        return EMBED_NULL;
     }
     EspFile *const file = file_claim();
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         __getreent()->_errno = ESP_FILE_ERROR_COUNT;
-        return NULL;
+        return EMBED_NULL;
     }
     const int number = esp_vfs_open(__getreent(), path, open_flags, ESP_FILE_RIGHTS);
     if (number < 0)
     {
         file->flags = 0;
-        return NULL;
+        return EMBED_NULL;
     }
     // Explicit cast narrows the descriptor, which the file system holds below its table size
     file->number = (short)number;
@@ -198,7 +198,7 @@ int protocore_esp_fclose_state(struct _reent *state, void *stream)
 {
     EspFile *const file = (EspFile *)stream;
 
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0;
     }
@@ -222,7 +222,7 @@ embed_word protocore_esp_stream_write(void *stream, const char *bytes, embed_wor
     if (file_is_console(stream))
     {
         // Explicit cast keeps the count, because embed_word has 32 bits on each ESP target
-        (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, bytes, (uint32_t)size);
+        (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, bytes, (embed_u32)size);
         return size;
     }
     EspFile *const file = (EspFile *)stream;
@@ -244,18 +244,18 @@ embed_word protocore_esp_stream_write(void *stream, const char *bytes, embed_wor
 }
 
 // Reads at max size bytes, and marks the end or the fault that stopped it.
-static embed_word file_read(EspFile *file, uint8_t *bytes, embed_word size)
+static embed_word file_read(EspFile *file, embed_u8 *bytes, embed_word size)
 {
     embed_word taken = 0u;
 
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return 0u;
     }
     if (file->pushed != 0 && size != 0u)
     {
         // Explicit cast gives back the byte that ungetc took
-        bytes[0] = (uint8_t)(file->pushed - 1);
+        bytes[0] = (embed_u8)(file->pushed - 1);
         file->pushed = 0;
         taken = 1u;
     }
@@ -278,7 +278,7 @@ size_t protocore_esp_fread(void *elements, size_t size, size_t count, void *stre
 size_t protocore_esp_fread(void *elements, size_t size, size_t count, void *stream)
 {
     // The product of the size and the count of elements that exist in memory does not wrap
-    return (size == 0u) ? 0u : (file_read((EspFile *)stream, (uint8_t *)elements, size * count) / size);
+    return (size == 0u) ? 0u : (file_read((EspFile *)stream, (embed_u8 *)elements, size * count) / size);
 }
 
 /** @brief fwrite: writes count elements of size bytes. The answer is the count of whole elements. */
@@ -294,7 +294,7 @@ size_t protocore_esp_fwrite(const void *elements, size_t size, size_t count, voi
 int protocore_esp_fgetc(void *stream) PROTOCORE_ESP_VENDOR_NAME("fgetc");
 int protocore_esp_fgetc(void *stream)
 {
-    uint8_t byte = 0u;
+    embed_u8 byte = 0u;
 
     return (file_read((EspFile *)stream, &byte, 1u) == 1u) ? (int)byte : ESP_FILE_EOF;
 }
@@ -322,15 +322,15 @@ int protocore_esp_getc_state(struct _reent *state, void *stream)
     return protocore_esp_fgetc(stream);
 }
 
-/** @brief fgets: reads a line of at max capacity - 1 bytes with its line end. NULL where no byte came. */
+/** @brief fgets: reads a line of at max capacity - 1 bytes with its line end. EMBED_NULL where no byte came. */
 char *protocore_esp_fgets(char *text, int capacity, void *stream) PROTOCORE_ESP_VENDOR_NAME("fgets");
 char *protocore_esp_fgets(char *text, int capacity, void *stream)
 {
     EspFile *const file = (EspFile *)stream;
 
-    if (file == NULL || capacity < 2)
+    if (file == EMBED_NULL || capacity < 2)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     // A file with a position gives the whole room at one time, and takes back what is past the line end. The console
     // has no position, and gives one byte at a time.
@@ -338,12 +338,12 @@ char *protocore_esp_fgets(char *text, int capacity, void *stream)
     // Explicit cast widens a capacity that the test above holds at 2 or more
     const embed_word room = (embed_word)capacity - 1u;
     embed_word taken = 0u;
-    const char *line_end = NULL;
+    const char *line_end = EMBED_NULL;
 
-    while (taken < room && line_end == NULL)
+    while (taken < room && line_end == EMBED_NULL)
     {
         const embed_word asked = seeks ? (room - taken) : 1u;
-        const embed_word got = file_read(file, (uint8_t *)text + taken, asked);
+        const embed_word got = file_read(file, (embed_u8 *)text + taken, asked);
 
         line_end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = text + taken, .bytes = got, .val = '\n');
         taken += got;
@@ -352,13 +352,13 @@ char *protocore_esp_fgets(char *text, int capacity, void *stream)
             break;
         }
     }
-    if (line_end != NULL)
+    if (line_end != EMBED_NULL)
     {
         // Explicit cast widens the distance to the line end, which is inside the text
         const embed_word kept = (embed_word)(line_end - text) + 1u;
         if (kept < taken)
         {
-            // Explicit cast gives the step back, which the capacity holds below INT_MAX
+            // Explicit cast gives the step back, which the capacity holds below 2147483647
             (void)esp_vfs_lseek(__getreent(), file->number, -(off_t)(taken - kept), SEEK_CUR);
             // Explicit cast narrows the flags. Bytes follow the line, and thus the stream is not at its end
             file->flags = (short)(file->flags & ~(int)ESP_FILE_END);
@@ -366,7 +366,7 @@ char *protocore_esp_fgets(char *text, int capacity, void *stream)
         taken = kept;
     }
     text[taken] = '\0';
-    return (taken == 0u) ? NULL : text;
+    return (taken == 0u) ? EMBED_NULL : text;
 }
 
 /** @brief ungetc: puts one byte back in front of the stream. A second byte is a refusal. */
@@ -375,12 +375,12 @@ int protocore_esp_ungetc(int character, void *stream)
 {
     EspFile *const file = (EspFile *)stream;
 
-    if (character == ESP_FILE_EOF || file == NULL || file->pushed != 0)
+    if (character == ESP_FILE_EOF || file == EMBED_NULL || file->pushed != 0)
     {
         return ESP_FILE_EOF;
     }
     // Explicit cast takes the low byte of the int, as C11 sec 7.21.7.10 asks
-    const uint8_t byte = (uint8_t)character;
+    const embed_u8 byte = (embed_u8)character;
 
     file->pushed = (int)byte + 1;
     // Explicit cast narrows the flags, which have their bits below 0x100
@@ -431,7 +431,7 @@ int protocore_esp_putc(int character, void *stream)
 int protocore_esp_putchar(int character) PROTOCORE_ESP_VENDOR_NAME("putchar");
 int protocore_esp_putchar(int character)
 {
-    return protocore_esp_fputc(character, NULL);
+    return protocore_esp_fputc(character, EMBED_NULL);
 }
 
 /** @brief __swbuf_r: the write that the putc macro calls, because a stream has no room in its count. */
@@ -457,7 +457,7 @@ int protocore_esp_fputs(const char *text, void *stream)
 int protocore_esp_puts(const char *text) PROTOCORE_ESP_VENDOR_NAME("puts");
 int protocore_esp_puts(const char *text)
 {
-    (void)protocore_esp_fputs(text, NULL);
+    (void)protocore_esp_fputs(text, EMBED_NULL);
     return (protocore_esp_putchar('\n') == ESP_FILE_EOF) ? ESP_FILE_EOF : 1;
 }
 
@@ -476,7 +476,7 @@ int protocore_esp_fseeko(void *stream, off_t offset, int origin)
 {
     EspFile *const file = (EspFile *)stream;
 
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return ESP_FILE_EOF;
     }
@@ -506,7 +506,7 @@ off_t protocore_esp_ftello(void *stream)
 {
     EspFile *const file = (EspFile *)stream;
 
-    if (file == NULL)
+    if (file == EMBED_NULL)
     {
         return ESP_FILE_EOF;
     }
@@ -597,7 +597,7 @@ void protocore_esp_perror(const char *text)
 {
     const int error_number = __getreent()->_errno;
 
-    printf("%s: error %d\n", (text == NULL) ? "" : text, error_number);
+    printf("%s: error %d\n", (text == EMBED_NULL) ? "" : text, error_number);
 }
 
 #endif // PROTOCORE_VENDOR_ESP

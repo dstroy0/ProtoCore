@@ -52,7 +52,7 @@ static const mmgr_field HEARTBEAT[] = {{MMGR_FK_LIT, 0, 7, "uptime "},
                                      MMGR_END};
 
 // Browser -> device: handle a typed command line.
-void on_command(const char *line, uint8_t client_id)
+void on_command(const char *line, embed_u8 client_id)
 {
     (void)client_id;
     if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("help"), .ci = EMBED_FALSE)) == 0)
@@ -66,13 +66,13 @@ void on_command(const char *line, uint8_t client_id)
     char out[96];
     if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("heap"), .ci = EMBED_FALSE)) == 0)
     {
-        const mmgr_fval reply_heap_vals[] = {MMGR_VU32((uint32_t)ESP.getFreeHeap())};
+        const mmgr_fval reply_heap_vals[] = {MMGR_VU32((embed_u32)ESP.getFreeHeap())};
         const NumerosCfg reply_heap_build = {out, sizeof(out), 0u, REPLY_HEAP, reply_heap_vals, 1u};
         numer.build(&reply_heap_build);
     }
     else if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("uptime"), .ci = EMBED_FALSE)) == 0)
     {
-        const mmgr_fval reply_uptime_vals[] = {MMGR_VU32((uint32_t)millis())};
+        const mmgr_fval reply_uptime_vals[] = {MMGR_VU32((embed_u32)millis())};
         const NumerosCfg reply_uptime_build = {out, sizeof(out), 0u, REPLY_UPTIME, reply_uptime_vals, 1u};
         numer.build(&reply_uptime_build);
     }
@@ -108,7 +108,7 @@ void setup()
     WebTerminalV.on_command_args.cb = on_command;
     WebTerminal.on_command(protocore_web_terminal_span());
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);
@@ -130,7 +130,7 @@ void loop()
         if (WebTerminalV.value > 0)
         {
             char out[96];
-            const mmgr_fval heartbeat_vals[] = {MMGR_VU32((uint32_t)millis()), MMGR_VU32((uint32_t)ESP.getFreeHeap())};
+            const mmgr_fval heartbeat_vals[] = {MMGR_VU32((embed_u32)millis()), MMGR_VU32((embed_u32)ESP.getFreeHeap())};
             const NumerosCfg heartbeat_build = {out, sizeof(out), 0u, HEARTBEAT, heartbeat_vals, 2u};
             numer.build(&heartbeat_build);
             WebTerminalV.print_args.s = out;

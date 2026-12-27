@@ -26,20 +26,20 @@
 EMBED_BEGIN_DECLS
 
 /** @brief Severity levels (ordered low -> high). Compared (level >= threshold) and passed through the
- *  uint8_t trap-callback ABI. Thus integer constants in a namespacing struct - cast-free. */
+ *  embed_u8 trap-callback ABI. Thus integer constants in a namespacing struct - cast-free. */
 #define PROTOCORE_LOG_DEBUG 0
 #define PROTOCORE_LOG_INFO 1
 #define PROTOCORE_LOG_WARN 2
 #define PROTOCORE_LOG_ERROR 3
 
 /** @brief Trap callback: fired for a line logged at level >= the threshold. */
-typedef void (*protocore_log_trap_fn)(uint8_t level, const char *line);
+typedef void (*protocore_log_trap_fn)(embed_u8 level, const char *line);
 
 /** @brief What one append carries. */
 typedef struct
 {
-    uint8_t level;   ///< severity; the line is stored as `<L> msg`
-    const char *msg; ///< the message; NULL renders empty
+    embed_u8 level;  ///< severity; the line is stored as `<L> msg`
+    const char *msg; ///< the message; EMBED_NULL renders empty
 } LogLineArgs;
 
 /** @brief Where a dump writes, and the line a lookup names. */
@@ -47,14 +47,14 @@ typedef struct
 {
     char *out;      ///< where a dump writes the held lines, oldest-first, newline-separated
     embed_word cap; ///< how much room it has
-    uint16_t i;     ///< the line a lookup names (0 = oldest .. count-1 = newest)
+    embed_u16 i;    ///< the line a lookup names (0 = oldest .. count-1 = newest)
 } LogReadArgs;
 
 /** @brief What a trap fires on. */
 typedef struct
 {
-    uint8_t threshold;        ///< fire for a line logged at this level or above; 0xFF disables
-    protocore_log_trap_fn cb; ///< what fires; NULL leaves the trap off
+    embed_u8 threshold;       ///< fire for a line logged at this level or above; 0xFF disables
+    protocore_log_trap_fn cb; ///< what fires; EMBED_NULL leaves the trap off
 } LogTrapArgs;
 
 /**
@@ -72,7 +72,7 @@ typedef struct
  * @var LogbufVars::count
  *                            lines currently held (0 .. PROTOCORE_LOG_LINES)
  * @var LogbufVars::text
- *                            the line a lookup reports, or NULL when the index is out of range
+ *                            the line a lookup reports, or EMBED_NULL when the index is out of range
  * @var LogbufVars::n
  *                            characters a dump wrote, or 0 when the buffer is too small
  * @var LogbufNs::reset
@@ -95,7 +95,7 @@ typedef struct
     LogLineArgs line;
     LogReadArgs read;
     LogTrapArgs trap;
-    uint16_t count;
+    embed_u16 count;
     const char *text;
     int n;
 } LogbufVars;
@@ -106,22 +106,22 @@ extern LogbufVars LogbufV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const reset)(uint8_t *work);
-    void (*const put)(uint8_t *work);
-    void (*const held)(uint8_t *work);
-    void (*const at)(uint8_t *work);
-    void (*const dump)(uint8_t *work);
-    void (*const set_trap)(uint8_t *work);
+    void (*const reset)(embed_u8 *work);
+    void (*const put)(embed_u8 *work);
+    void (*const held)(embed_u8 *work);
+    void (*const at)(embed_u8 *work);
+    void (*const dump)(embed_u8 *work);
+    void (*const set_trap)(embed_u8 *work);
 } LogbufNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in LogbufV, or a region of the borrow at a fixed offset.
-void protocore_logbuf_reset(uint8_t *work);
-void protocore_logbuf_put(uint8_t *work);
-void protocore_logbuf_held(uint8_t *work);
-void protocore_logbuf_at(uint8_t *work);
-void protocore_logbuf_dump(uint8_t *work);
-void protocore_logbuf_set_trap(uint8_t *work);
+void protocore_logbuf_reset(embed_u8 *work);
+void protocore_logbuf_put(embed_u8 *work);
+void protocore_logbuf_held(embed_u8 *work);
+void protocore_logbuf_at(embed_u8 *work);
+void protocore_logbuf_dump(embed_u8 *work);
+void protocore_logbuf_set_trap(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Logbuf.reset(work)` resolves to a named function
@@ -145,7 +145,7 @@ static const LogbufNs Logbuf __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_logbuf_span(void);
+embed_u8 *protocore_logbuf_span(void);
 
 EMBED_END_DECLS
 

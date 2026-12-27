@@ -22,21 +22,21 @@ EMBED_BEGIN_DECLS
 
 #define PROTOCORE_EDGE_SD_VERSION 2
 
-static void put_u16(uint8_t *p, uint16_t v)
+static void put_u16(embed_u8 *p, embed_u16 v)
 {
-    p[0] = (uint8_t)(v & 0xFF);
-    p[1] = (uint8_t)(v >> 8);
+    p[0] = (embed_u8)(v & 0xFF);
+    p[1] = (embed_u8)(v >> 8);
 }
-static uint16_t get_u16(const uint8_t *p)
+static embed_u16 get_u16(const embed_u8 *p)
 {
-    return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
+    return (embed_u16)((embed_u16)p[0] | ((embed_u16)p[1] << 8));
 }
 
 // Append a u16 length prefix + the NUL-terminated string @p s. False (no write) on overflow.
-static embed_bool put_str(uint8_t *out, embed_word cap, embed_word *pos, const char *s)
+static embed_bool put_str(embed_u8 *out, embed_word cap, embed_word *pos, const char *s)
 {
     // Each string is a terminated field of an EdgeEntry. The asserts hold each field under the 16-bit prefix. Thus the
-    // cast of sl to uint16_t keeps the value.
+    // cast of sl to embed_u16 keeps the value.
     EMBED_STATIC_ASSERT(PROTOCORE_EDGE_KEY_MAX <= 0xFFFFu, "the key must fit the 16-bit length prefix");
     EMBED_STATIC_ASSERT(PROTOCORE_EDGE_VARY_MAX <= 0xFFFFu, "the Vary fields must fit the 16-bit length prefix");
     EMBED_STATIC_ASSERT(PROTOCORE_EDGE_CTYPE_MAX <= 0xFFFFu, "the Content-Type must fit the 16-bit length prefix");
@@ -49,7 +49,7 @@ static embed_bool put_str(uint8_t *out, embed_word cap, embed_word *pos, const c
     {
         return EMBED_FALSE;
     }
-    put_u16(out + *pos, (uint16_t)sl);
+    put_u16(out + *pos, (embed_u16)sl);
     *pos += 2;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + *pos, .src = s, .bytes = sl);
     *pos += sl;
@@ -57,13 +57,13 @@ static embed_bool put_str(uint8_t *out, embed_word cap, embed_word *pos, const c
 }
 
 // Read a u16-prefixed string into @p out (NUL-terminated). False if short or it would not fit (no truncation).
-static embed_bool get_str(const uint8_t *buf, embed_word len, embed_word *pos, char *out, embed_word out_cap)
+static embed_bool get_str(const embed_u8 *buf, embed_word len, embed_word *pos, char *out, embed_word out_cap)
 {
     if (*pos + 2 > len)
     {
         return EMBED_FALSE;
     }
-    uint16_t sl = get_u16(buf + *pos);
+    embed_u16 sl = get_u16(buf + *pos);
     *pos += 2;
     if (*pos + sl > len || sl >= out_cap)
     {
@@ -81,14 +81,14 @@ static embed_bool get_str(const uint8_t *buf, embed_word len, embed_word *pos, c
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_edge_cache_sd_deserialize(const uint8_t *work);
-void protocore_edge_cache_sd_serialize(const uint8_t *work);
+void protocore_edge_cache_sd_deserialize(const embed_u8 *work);
+void protocore_edge_cache_sd_serialize(const embed_u8 *work);
 
-void protocore_edge_cache_sd_serialize(const uint8_t *work)
+void protocore_edge_cache_sd_serialize(const embed_u8 *work)
 {
     (void)work;
     const EdgeEntry *e = EdgeCacheSdV.serialize_args.e;
-    uint8_t *out = EdgeCacheSdV.serialize_args.out;
+    embed_u8 *out = EdgeCacheSdV.serialize_args.out;
     embed_word cap = EdgeCacheSdV.serialize_args.cap;
 
     if (!e || !out || cap < 3)
@@ -98,7 +98,7 @@ void protocore_edge_cache_sd_serialize(const uint8_t *work)
     }
     embed_word pos = 0;
     out[pos++] = PROTOCORE_EDGE_SD_VERSION;
-    put_u16(out + pos, (uint16_t)e->status);
+    put_u16(out + pos, (embed_u16)e->status);
     pos += 2;
     if (!put_str(out, cap, &pos, e->key) || !put_str(out, cap, &pos, e->content_type) ||
         !put_str(out, cap, &pos, e->etag) || !put_str(out, cap, &pos, e->last_modified) ||
@@ -120,11 +120,11 @@ void protocore_edge_cache_sd_serialize(const uint8_t *work)
     EdgeCacheSdV.n = pos;
 }
 
-void protocore_edge_cache_sd_deserialize(const uint8_t *work)
+void protocore_edge_cache_sd_deserialize(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *entry_buf = EdgeCacheSdV.deserialize_args.entry_buf;
-    const uint8_t *buf = EdgeCacheSdV.deserialize_args.buf;
+    embed_u8 *entry_buf = EdgeCacheSdV.deserialize_args.entry_buf;
+    const embed_u8 *buf = EdgeCacheSdV.deserialize_args.buf;
     embed_word len = EdgeCacheSdV.deserialize_args.len;
     EdgeEntry *e = EdgeCacheSdV.deserialize_args.e;
 
@@ -153,7 +153,7 @@ void protocore_edge_cache_sd_deserialize(const uint8_t *work)
         EdgeCacheSdV.ok = EMBED_FALSE;
         return;
     }
-    uint16_t bl = get_u16(buf + pos);
+    embed_u16 bl = get_u16(buf + pos);
     pos += 2;
     if (bl > PROTOCORE_EDGE_BODY_MAX || pos + bl > len)
     {
@@ -192,11 +192,11 @@ static const char *canon_path(const char *canon)
             return p + 1;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // True if @p buf is a valid edge serialization; if so copies its canonical key into @p canon_out.
-static embed_bool peek_canon(const uint8_t *buf, embed_word len, char *canon_out, embed_word cap)
+static embed_bool peek_canon(const embed_u8 *buf, embed_word len, char *canon_out, embed_word cap)
 {
     if (len < 3 || buf[0] != PROTOCORE_EDGE_SD_VERSION)
     {
@@ -213,14 +213,14 @@ typedef struct
     struct protocore_dbm *db;
     const char *prefix; // nullptr = match every edge entry
     embed_word plen;
-    uint8_t *scratch;
+    embed_u8 *scratch;
     embed_word scratch_cap;
-    uint8_t batch[PROTOCORE_EDGE_SD_PURGE_BATCH][32];
+    embed_u8 batch[PROTOCORE_EDGE_SD_PURGE_BATCH][32];
     int count;
     embed_bool full; // the batch is at its cap: the purge needs another pass
 } CollectCtx;
 
-static embed_bool collect_cb(const char *key, uint16_t key_len, void *vctx)
+static embed_bool collect_cb(const char *key, embed_u16 key_len, void *vctx)
 {
     CollectCtx *c = (CollectCtx *)vctx;
     if (key_len != 32)
@@ -255,10 +255,10 @@ static embed_bool collect_cb(const char *key, uint16_t key_len, void *vctx)
     return EMBED_TRUE;
 }
 
-static uint32_t purge_matching(struct protocore_dbm *db, const char *prefix, uint8_t *scratch, embed_word scratch_cap)
+static embed_u32 purge_matching(struct protocore_dbm *db, const char *prefix, embed_u8 *scratch, embed_word scratch_cap)
 {
-    uint32_t total = 0;
-    uint32_t dropped = 0;
+    embed_u32 total = 0;
+    embed_u32 dropped = 0;
     CollectCtx c;
     // A full batch leaves more to read. A full log and a card with a fault refuse each delete, and the next pass
     // then gets the same batch. Thus a pass that drops no record ends the loop.
@@ -285,12 +285,12 @@ static uint32_t purge_matching(struct protocore_dbm *db, const char *prefix, uin
     return total;
 }
 
-void protocore_edge_cache_sd_put(const uint8_t *work)
+void protocore_edge_cache_sd_put(const embed_u8 *work)
 {
     (void)work;
     struct protocore_dbm *db = EdgeCacheSdV.put_args.db;
     const EdgeEntry *e = EdgeCacheSdV.put_args.e;
-    uint8_t *scratch = EdgeCacheSdV.put_args.scratch;
+    embed_u8 *scratch = EdgeCacheSdV.put_args.scratch;
     embed_word scratch_cap = EdgeCacheSdV.put_args.scratch_cap;
 
     if (!db || !e || !scratch)
@@ -315,17 +315,17 @@ void protocore_edge_cache_sd_put(const uint8_t *work)
         EdgeCacheSdV.ok = EMBED_FALSE;
         return; // too large for the L2 value bound -> stays L1-only
     }
-    EdgeCacheSdV.ok = protocore_dbm_put(db, (const char *)e->digest, 32, scratch, (uint32_t)n);
+    EdgeCacheSdV.ok = protocore_dbm_put(db, (const char *)e->digest, 32, scratch, (embed_u32)n);
 }
 
-void protocore_edge_cache_sd_get(const uint8_t *work)
+void protocore_edge_cache_sd_get(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *entry_buf = EdgeCacheSdV.get_args.entry_buf;
+    embed_u8 *entry_buf = EdgeCacheSdV.get_args.entry_buf;
     const struct protocore_dbm *db = EdgeCacheSdV.get_args.db;
-    const uint8_t *digest = EdgeCacheSdV.get_args.digest;
+    const embed_u8 *digest = EdgeCacheSdV.get_args.digest;
     EdgeEntry *e = EdgeCacheSdV.get_args.e;
-    uint8_t *scratch = EdgeCacheSdV.get_args.scratch;
+    embed_u8 *scratch = EdgeCacheSdV.get_args.scratch;
     embed_word scratch_cap = EdgeCacheSdV.get_args.scratch_cap;
 
     if (!db || !digest || !e || !scratch)
@@ -346,21 +346,21 @@ void protocore_edge_cache_sd_get(const uint8_t *work)
     protocore_edge_cache_sd_deserialize(work);
 }
 
-void protocore_edge_cache_sd_del(const uint8_t *work)
+void protocore_edge_cache_sd_del(const embed_u8 *work)
 {
     (void)work;
     struct protocore_dbm *db = EdgeCacheSdV.del_args.db;
-    const uint8_t *digest = EdgeCacheSdV.del_args.digest;
+    const embed_u8 *digest = EdgeCacheSdV.del_args.digest;
 
     EdgeCacheSdV.ok = db && digest && protocore_dbm_del(db, (const char *)digest, 32);
 }
 
-void protocore_edge_cache_sd_purge_prefix(const uint8_t *work)
+void protocore_edge_cache_sd_purge_prefix(const embed_u8 *work)
 {
     (void)work;
     struct protocore_dbm *db = EdgeCacheSdV.purge_prefix_args.db;
     const char *path_prefix = EdgeCacheSdV.purge_prefix_args.path_prefix;
-    uint8_t *scratch = EdgeCacheSdV.purge_prefix_args.scratch;
+    embed_u8 *scratch = EdgeCacheSdV.purge_prefix_args.scratch;
     embed_word scratch_cap = EdgeCacheSdV.purge_prefix_args.scratch_cap;
 
     if (!db || !path_prefix || !scratch)
@@ -371,7 +371,7 @@ void protocore_edge_cache_sd_purge_prefix(const uint8_t *work)
     EdgeCacheSdV.count = purge_matching(db, path_prefix, scratch, scratch_cap);
 }
 
-void protocore_edge_cache_sd_purge_all(const uint8_t *work)
+void protocore_edge_cache_sd_purge_all(const embed_u8 *work)
 {
     (void)work;
     struct protocore_dbm *db = EdgeCacheSdV.purge_all_args.db;
@@ -383,8 +383,8 @@ void protocore_edge_cache_sd_purge_all(const uint8_t *work)
     }
     // purge_all reads each value into a scratch buffer. It deletes the value only when it is an edge serialization.
     // Thus a shared dbm is safe.
-    uint8_t scratch[PROTOCORE_EDGE_SD_VALUE_MAX];
-    EdgeCacheSdV.count = purge_matching(db, NULL, scratch, sizeof(scratch));
+    embed_u8 scratch[PROTOCORE_EDGE_SD_VALUE_MAX];
+    EdgeCacheSdV.count = purge_matching(db, EMBED_NULL, scratch, sizeof(scratch));
 }
 
 #endif // PROTOCORE_ENABLE_DBM

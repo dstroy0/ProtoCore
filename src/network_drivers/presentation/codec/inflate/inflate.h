@@ -56,9 +56,9 @@ EMBED_ENUM_BYTE(InflateResult,
 /** @brief What raw takes: src, src_len, dst, dst_cap, out_len, ... */
 typedef struct
 {
-    const uint8_t *src;
+    const embed_u8 *src;
     embed_word src_len;
-    uint8_t *dst;
+    embed_u8 *dst;
     embed_word dst_cap;
     embed_word *out_len;
     void *scratch;
@@ -108,12 +108,12 @@ extern InflateVars InflateV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const raw)(const uint8_t *work);
+    void (*const raw)(const embed_u8 *work);
 } InflateNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in InflateV, or a region of the borrow at a fixed offset.
-void protocore_inflate_raw(const uint8_t *work);
+void protocore_inflate_raw(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Inflate.raw(work)` resolves to a named function

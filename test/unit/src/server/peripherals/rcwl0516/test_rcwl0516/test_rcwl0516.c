@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the one-GPIO presence facade (server/peripherals/rcwl0516/rcwl0516.h).
@@ -30,7 +30,7 @@ void tearDown(void)
 
 static PresenceCore g_core;
 
-static embed_bool feed(embed_bool level, uint32_t now)
+static embed_bool feed(embed_bool level, embed_u32 now)
 {
     embed_bool rcwl0516_ok = Rcwl0516.presence_update(protocore_rcwl0516_span(), &g_core, level, now);
     return rcwl0516_ok;
@@ -69,8 +69,8 @@ void test_a_level_is_believed_only_after_the_debounce(void)
 void test_chatter_below_the_debounce_is_swallowed(void)
 {
     Rcwl0516.presence_init(protocore_rcwl0516_span(), &g_core, DEBOUNCE, HOLD, 0);
-    const uint32_t step = DEBOUNCE - 10u; // flips before any level can be believed
-    for (uint32_t t = 0; t < 10u * DEBOUNCE; t += step)
+    const embed_u32 step = DEBOUNCE - 10u; // flips before any level can be believed
+    for (embed_u32 t = 0; t < 10u * DEBOUNCE; t += step)
     {
         TEST_ASSERT_FALSE(feed(((t / step) % 2u) == 0u ? EMBED_TRUE : EMBED_FALSE, t));
     }
@@ -91,7 +91,7 @@ void test_hold_bridges_the_retrigger_gap(void)
     TEST_ASSERT_TRUE(rcwl0516_ok);
 
     // OUT drops, and is sampled LOW across a gap well inside the hold
-    for (uint32_t t = 100; t <= 1500; t += 100)
+    for (embed_u32 t = 100; t <= 1500; t += 100)
     {
         TEST_ASSERT_TRUE_MESSAGE(feed(EMBED_FALSE, t), "presence dropped inside the hold");
     }
@@ -192,14 +192,14 @@ void test_zero_hold_still_debounces(void)
 // it and the hold expires 2000 ms after the last believed-HIGH sample, both across the seam.
 void test_timing_survives_the_millis_rollover(void)
 {
-    const uint32_t t0 = 0xFFFFFFF0u; // 16 ms of the 32-bit range left
+    const embed_u32 t0 = 0xFFFFFFF0u; // 16 ms of the 32-bit range left
     Rcwl0516.presence_init(protocore_rcwl0516_span(), &g_core, DEBOUNCE, HOLD, t0);
 
     TEST_ASSERT_FALSE(feed(EMBED_TRUE, t0));
     TEST_ASSERT_FALSE(feed(EMBED_TRUE, t0 + DEBOUNCE - 1)); // 0x00000021, already wrapped
     TEST_ASSERT_TRUE(feed(EMBED_TRUE, t0 + DEBOUNCE));      // 0x00000022
 
-    const uint32_t high = t0 + DEBOUNCE;
+    const embed_u32 high = t0 + DEBOUNCE;
     TEST_ASSERT_TRUE(feed(EMBED_FALSE, high));
     TEST_ASSERT_TRUE(feed(EMBED_FALSE, high + HOLD - 1));
     TEST_ASSERT_FALSE(feed(EMBED_FALSE, high + HOLD));
@@ -239,20 +239,20 @@ void test_repeated_timestamps_are_harmless(void)
 // A null core is reported, not written through.
 void test_null_core_is_refused(void)
 {
-    Rcwl0516.presence_init(protocore_rcwl0516_span(), NULL, DEBOUNCE, HOLD, 0); // must not fault
-    embed_bool rcwl0516_ok = Rcwl0516.presence_update(protocore_rcwl0516_span(), NULL, EMBED_TRUE, 0);
+    Rcwl0516.presence_init(protocore_rcwl0516_span(), EMBED_NULL, DEBOUNCE, HOLD, 0); // must not fault
+    embed_bool rcwl0516_ok = Rcwl0516.presence_update(protocore_rcwl0516_span(), EMBED_NULL, EMBED_TRUE, 0);
     TEST_ASSERT_FALSE(rcwl0516_ok);
-    rcwl0516_ok = Rcwl0516.presence_get(protocore_rcwl0516_span(), NULL);
+    rcwl0516_ok = Rcwl0516.presence_get(protocore_rcwl0516_span(), EMBED_NULL);
     TEST_ASSERT_FALSE(rcwl0516_ok);
-    rcwl0516_ok = Rcwl0516.presence_take_event(protocore_rcwl0516_span(), NULL);
+    rcwl0516_ok = Rcwl0516.presence_take_event(protocore_rcwl0516_span(), EMBED_NULL);
     TEST_ASSERT_FALSE(rcwl0516_ok);
 }
 
 // The binding reads the pin and the clock itself. A poll reports each start and each end of a presence one time.
 void test_the_pin_and_the_clock_drive_the_binding(void)
 {
-    const uint8_t PIN = 7u;
-    uint8_t *const work = protocore_rcwl0516_span();
+    const embed_u8 PIN = 7u;
+    embed_u8 *const work = protocore_rcwl0516_span();
     set_millis(1000u);
     TEST_ASSERT_FALSE(Rcwl0516.poll(work)); // there is no pin before begin()
     TEST_ASSERT_FALSE(Rcwl0516.begin(work, -1));

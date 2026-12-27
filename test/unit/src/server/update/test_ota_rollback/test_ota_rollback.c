@@ -14,11 +14,11 @@
 
 #include <unity.h>
 
-static uint8_t ota_rollback_work[16]; // the borrow an entry takes; OtaRollback never reads it
+static embed_u8 ota_rollback_work[16]; // the borrow an entry takes; OtaRollback never reads it
 
-static uint32_t g_ms_since_boot;
+static embed_u32 g_ms_since_boot;
 
-static uint32_t boot_clock(void)
+static embed_u32 boot_clock(void)
 {
     return g_ms_since_boot;
 }
@@ -35,8 +35,8 @@ void tearDown(void)
 {
 }
 
-static protocore_ota_action decide(uint8_t img_state, embed_bool self_test_ok, uint32_t ms_since_boot,
-                                   uint32_t window_ms)
+static protocore_ota_action decide(embed_u8 img_state, embed_bool self_test_ok, embed_u32 ms_since_boot,
+                                   embed_u32 window_ms)
 {
     OtaRollbackV.decide_args.img_state = img_state;
     OtaRollbackV.decide_args.self_test_ok = self_test_ok;
@@ -83,8 +83,8 @@ void test_a_late_confirmation_still_commits(void)
 // rollback there would undo an update that was already committed.
 void test_only_a_pending_image_is_ever_acted_on(void)
 {
-    static const uint8_t SETTLED[] = {PROTOCORE_OTA_IMG_NEW, PROTOCORE_OTA_IMG_VALID, PROTOCORE_OTA_IMG_INVALID,
-                                      PROTOCORE_OTA_IMG_ABORTED, PROTOCORE_OTA_IMG_UNDEFINED};
+    static const embed_u8 SETTLED[] = {PROTOCORE_OTA_IMG_NEW, PROTOCORE_OTA_IMG_VALID, PROTOCORE_OTA_IMG_INVALID,
+                                       PROTOCORE_OTA_IMG_ABORTED, PROTOCORE_OTA_IMG_UNDEFINED};
     for (embed_word i = 0; i < sizeof(SETTLED) / sizeof(SETTLED[0]); i++)
     {
         TEST_ASSERT_EQUAL_INT(PROTOCORE_OTA_WAIT, decide(SETTLED[i], EMBED_FALSE, 0u, 30000u));

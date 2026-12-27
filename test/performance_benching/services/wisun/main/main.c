@@ -9,11 +9,11 @@
 #include "device_bench.h"
 #include "services/radio/wisun/wisun.h"
 
-static uint8_t wisun_work[16]; // the borrow an entry takes; Wisun never reads it
+static embed_u8 wisun_work[16]; // the borrow an entry takes; Wisun never reads it
 
 void dbench_run(void)
 {
-    static const uint8_t v6[16] = {0xfd, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+    static const embed_u8 v6[16] = {0xfd, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
     protocore_ip br = protocore_ip_from_v6_bytes(v6);
     static WisunNode storage[8];
     static WisunFan fan;
@@ -22,15 +22,15 @@ void dbench_run(void)
     {
         DBENCH_BANNER("wisun");
         volatile embed_word sink = 0;
-        static const uint8_t body[4] = {0x01, 0x02, 0x03, 0x04};
-        static uint8_t out[128];
+        static const embed_u8 body[4] = {0x01, 0x02, 0x03, 0x04};
+        static embed_u8 out[128];
         DBENCH_OP("protocore_wisun_build_coap (CON PUT)", 200000,
-                  sink += Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_PUT, 0x1234, NULL, 0, "led", body,
-                                           sizeof(body), out, sizeof(out)));
+                  sink += Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_PUT, 0x1234, EMBED_NULL, 0, "led",
+                                           body, sizeof(body), out, sizeof(out)));
         Wisun.init(wisun_work, &fan, &br, storage, 8);
-        uint8_t na[16] = {0xfd, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2};
+        embed_u8 na[16] = {0xfd, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2};
         DBENCH_OP("protocore_wisun_node_register", 100000, {
-            na[15] = (uint8_t)(sink & 0x7F) + 2;
+            na[15] = (embed_u8)(sink & 0x7F) + 2;
             protocore_ip addr = protocore_ip_from_v6_bytes(na);
             int wisun_i32 = Wisun.node_register(wisun_work, &fan, &addr, 0);
             sink += (embed_word)(wisun_i32 >= 0 ? 1 : 0);

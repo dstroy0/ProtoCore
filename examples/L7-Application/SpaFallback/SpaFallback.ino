@@ -34,7 +34,7 @@
 #include "server/web/spa_router/spa_router.h"
 #include "shared/mime/mime.h"
 
-static uint8_t spa_router_work[16]; // the borrow an entry takes; SpaRouter never reads it
+static embed_u8 spa_router_work[16]; // the borrow an entry takes; SpaRouter never reads it
 
 static const char *WIFI_SSID = "your-ssid";
 static const char *WIFI_PASS = "your-password";
@@ -76,7 +76,7 @@ static const protocore_ui_fragment HMI_FRAGMENTS[] = {
 static const embed_word HMI_FRAGMENT_COUNT = sizeof(HMI_FRAGMENTS) / sizeof(HMI_FRAGMENTS[0]);
 
 // Stream the fallback page out in small chunks, proving the page never has to fit in one buffer.
-static void send_fallback(uint8_t slot_id)
+static void send_fallback(embed_u8 slot_id)
 {
     char page[512];
     embed_word total = 0;
@@ -113,7 +113,7 @@ static void send_fallback(uint8_t slot_id)
 // call - here an explicit ?nojs=1 for testing. A real build might also weigh the Accept header.
 static bool client_will_script(HttpReq *req)
 {
-    for (uint8_t i = 0; i < req->query_count; i++)
+    for (embed_u8 i = 0; i < req->query_count; i++)
     {
         if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (req->query_params[i].key), .cap = MMGR_CARCER_MAX, .other = ("nojs"), .ci = EMBED_FALSE)) == 0)
         {
@@ -123,7 +123,7 @@ static bool client_will_script(HttpReq *req)
     return true;
 }
 
-static void ui_handler(uint8_t slot_id, HttpReq *req)
+static void ui_handler(embed_u8 slot_id, HttpReq *req)
 {
     protocore_spa_ctx ctx;
     ctx.api_prefix = "/api/";
@@ -156,29 +156,29 @@ static void ui_handler(uint8_t slot_id, HttpReq *req)
     }
 }
 
-static void state_handler(uint8_t slot_id, HttpReq *req)
+static void state_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     char json[128];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"alarm\":") - 1u), "{\"alarm\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"degraded\":") - 1u), ",\"degraded\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"shell\":") - 1u), ",\"shell\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(g_hmi.alarm ? "true" : "false")), MMGR_VSTR((const char *)(g_hmi.degraded ? "true" : "false")), MMGR_VSTR((const char *)(g_hmi.shell_present ? "true" : "false"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(json), .cap = (embed_word)(sizeof(json)), .spec = spec, .vals = values, .nvals = 3u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"alarm\":") - 1u), "{\"alarm\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"degraded\":") - 1u), ",\"degraded\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"shell\":") - 1u), ",\"shell\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(g_hmi.alarm ? "true" : "false")), MMGR_VSTR((const char *)(g_hmi.degraded ? "true" : "false")), MMGR_VSTR((const char *)(g_hmi.shell_present ? "true" : "false"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(json), .cap = (embed_word)(sizeof(json)), .spec = spec, .vals = values, .nvals = 3u); }());
     send_text(slot_id, 200, PROTOCORE_MIME_JSON, json);
 }
 
-static void stop_handler(uint8_t slot_id, HttpReq *req)
+static void stop_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     g_hmi.alarm = !g_hmi.alarm; // stand-in for a real actuation
     send_text(slot_id, 200, PROTOCORE_MIME_TEXT_PLAIN, g_hmi.alarm ? "alarm set\n" : "alarm cleared\n");
 }
 
-static void degrade_handler(uint8_t slot_id, HttpReq *req)
+static void degrade_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     g_hmi.degraded = !g_hmi.degraded;
     send_text(slot_id, 200, PROTOCORE_MIME_TEXT_PLAIN, g_hmi.degraded ? "degraded\n" : "normal\n");
 }
 
-static void shell_handler(uint8_t slot_id, HttpReq *req)
+static void shell_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     g_hmi.shell_present = !g_hmi.shell_present;
@@ -204,7 +204,7 @@ void setup()
     on_http("/api/stop", HTTP_GET, stop_handler);
     on_http("/degrade", HTTP_GET, degrade_handler);
     on_http("/shell", HTTP_GET, shell_handler);
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("http://%u.%u.%u.%u/\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);

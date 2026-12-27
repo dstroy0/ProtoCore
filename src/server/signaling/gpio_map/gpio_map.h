@@ -46,10 +46,10 @@ EMBED_ENUM_BYTE(protocore_gpio_dir,
 /** @brief One mapped GPIO pin. */
 typedef struct
 {
-    uint8_t pin;            ///< GPIO number.
+    embed_u8 pin;           ///< GPIO number.
     const char *label;      ///< human label (null-terminated, caller-owned).
     protocore_gpio_dir dir; ///< pin direction.
-    uint8_t level;          ///< live level (0 / 1); filled by protocore_gpio_read.
+    embed_u8 level;         ///< live level (0 / 1); filled by protocore_gpio_read.
 } protocore_gpio_pin;
 
 // ---------------------------------------------------------------------------
@@ -61,9 +61,9 @@ typedef struct
 {
     const protocore_gpio_pin *pins; ///< the table a call reads
     protocore_gpio_pin *pins_rw;    ///< the same table, where a sample writes levels back into it
-    uint8_t count;                  ///< how many pins it holds
-    uint8_t pin;                    ///< the pin a write or a lookup names
-    uint8_t level;                  ///< the level a write drives
+    embed_u8 count;                 ///< how many pins it holds
+    embed_u8 pin;                   ///< the pin a write or a lookup names
+    embed_u8 level;                 ///< the level a write drives
     protocore_gpio_dir dir;         ///< the direction a name lookup names
     const char *path;               ///< the route the map is served on
 } GpioArgs;
@@ -71,17 +71,17 @@ typedef struct
 /** @brief The request body a set parses, and where its two fields land. */
 typedef struct
 {
-    const char *body;   ///< the submitted body
-    embed_word len;     ///< its length
-    uint8_t *pin_out;   ///< where the parsed pin lands
-    uint8_t *level_out; ///< where the parsed level lands
+    const char *body;    ///< the submitted body
+    embed_word len;      ///< its length
+    embed_u8 *pin_out;   ///< where the parsed pin lands
+    embed_u8 *level_out; ///< where the parsed level lands
 } GpioParseArgs;
 
 /** @brief Where a report is written. */
 typedef struct
 {
-    char *out;    ///< where the JSON lands
-    uint32_t cap; ///< how much room it has
+    char *out;     ///< where the JSON lands
+    embed_u32 cap; ///< how much room it has
 } GpioOutArgs;
 
 /**
@@ -128,7 +128,7 @@ typedef struct
     GpioOutArgs out_args;
     embed_bool ok;
     const char *text;
-    int32_t n;
+    embed_i32 n;
 } GpioMapVars;
 
 /** @brief The operands and the outcome. */
@@ -137,26 +137,26 @@ extern GpioMapVars GpioMapV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const dir_name)(const uint8_t *work);
-    void (*const json)(const uint8_t *work);
-    void (*const parse_set)(const uint8_t *work);
-    void (*const is_output)(const uint8_t *work);
-    void (*const begin_pins)(const uint8_t *work);
-    void (*const sample)(const uint8_t *work);
-    void (*const write)(const uint8_t *work);
-    void (*const begin)(const uint8_t *work);
+    void (*const dir_name)(const embed_u8 *work);
+    void (*const json)(const embed_u8 *work);
+    void (*const parse_set)(const embed_u8 *work);
+    void (*const is_output)(const embed_u8 *work);
+    void (*const begin_pins)(const embed_u8 *work);
+    void (*const sample)(const embed_u8 *work);
+    void (*const write)(const embed_u8 *work);
+    void (*const begin)(const embed_u8 *work);
 } GpioMapNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in GpioMapV, or a region of the borrow at a fixed offset.
-void protocore_gpio_map_dir_name(const uint8_t *work);
-void protocore_gpio_map_json(const uint8_t *work);
-void protocore_gpio_map_parse_set(const uint8_t *work);
-void protocore_gpio_map_is_output(const uint8_t *work);
-void protocore_gpio_map_begin_pins(const uint8_t *work);
-void protocore_gpio_map_sample(const uint8_t *work);
-void protocore_gpio_map_write(const uint8_t *work);
-void protocore_gpio_map_begin(const uint8_t *work);
+void protocore_gpio_map_dir_name(const embed_u8 *work);
+void protocore_gpio_map_json(const embed_u8 *work);
+void protocore_gpio_map_parse_set(const embed_u8 *work);
+void protocore_gpio_map_is_output(const embed_u8 *work);
+void protocore_gpio_map_begin_pins(const embed_u8 *work);
+void protocore_gpio_map_sample(const embed_u8 *work);
+void protocore_gpio_map_write(const embed_u8 *work);
+void protocore_gpio_map_begin(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `GpioMap.dir_name(work)` resolves to a named

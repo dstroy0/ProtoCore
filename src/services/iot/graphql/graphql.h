@@ -99,7 +99,7 @@ typedef struct
 {
     const char *document;               ///< the ExecutableDocument source text (sec 2.2)
     embed_word len;                     ///< how many octets of it there are
-    protocore_gql_resolver_fn resolver; ///< ResolveFieldValue (sec 6.4.2); NULL completes every leaf as null
+    protocore_gql_resolver_fn resolver; ///< ResolveFieldValue (sec 6.4.2); EMBED_NULL completes every leaf as null
 } GraphQLRequestArgs;
 
 /** @brief Where the response map is serialized (spec sec 7.1, in the sec 7.2.1 JSON form). */
@@ -142,7 +142,7 @@ typedef struct
  * @var GraphQLVars::i64
  *                             the Int an arg_int read (sec 3.5.1), 0 when @c ok is false
  * @var GraphQLVars::text
- *                             the String an arg_str read (sec 3.5.3), NULL when @c ok is false
+ *                             the String an arg_str read (sec 3.5.3), EMBED_NULL when @c ok is false
  * @var GraphQLVars::b
  *                             the Boolean an arg_bool read (sec 3.5.4), false when @c ok is false
  * @var GraphQLNs::execute
@@ -174,18 +174,18 @@ extern GraphQLVars GraphQLV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const execute)(uint8_t *work);
-    void (*const arg_int)(uint8_t *work);
-    void (*const arg_str)(uint8_t *work);
-    void (*const arg_bool)(uint8_t *work);
+    void (*const execute)(embed_u8 *work);
+    void (*const arg_int)(embed_u8 *work);
+    void (*const arg_str)(embed_u8 *work);
+    void (*const arg_bool)(embed_u8 *work);
 } GraphQLNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in GraphQLV, or a region of the borrow at a fixed offset.
-void protocore_graph_ql_execute(uint8_t *work);
-void protocore_graph_ql_arg_int(uint8_t *work);
-void protocore_graph_ql_arg_str(uint8_t *work);
-void protocore_graph_ql_arg_bool(uint8_t *work);
+void protocore_graph_ql_execute(embed_u8 *work);
+void protocore_graph_ql_arg_int(embed_u8 *work);
+void protocore_graph_ql_arg_str(embed_u8 *work);
+void protocore_graph_ql_arg_bool(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `GraphQL.execute(work)` resolves to a named
@@ -207,7 +207,7 @@ static const GraphQLNs GraphQL __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_graphql_span(void);
+embed_u8 *protocore_graphql_span(void);
 
 EMBED_END_DECLS
 

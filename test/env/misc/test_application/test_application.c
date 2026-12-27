@@ -16,11 +16,11 @@
 #include "server/storage/mnt/mnt.h"
 #include <unity.h>
 
-static uint8_t mnt_work[16]; // the borrow an entry takes; Mnt never reads it
+static embed_u8 mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
 // The SSE pool, reached through its namespace: set the members a call takes, invoke it, read the
 // outcome off the same handle.
-static SseConn *sse_alloc(uint8_t slot, const char *path)
+static SseConn *sse_alloc(embed_u8 slot, const char *path)
 {
     SseV.slot = slot;
     SseV.route.path = path;
@@ -28,14 +28,14 @@ static SseConn *sse_alloc(uint8_t slot, const char *path)
     return SseV.conn;
 }
 
-static SseConn *sse_find(uint8_t slot)
+static SseConn *sse_find(embed_u8 slot)
 {
     SseV.slot = slot;
     Sse.find(protocore_sse_span());
     return SseV.conn;
 }
 
-static void sse_free(uint8_t slot)
+static void sse_free(embed_u8 slot)
 {
     SseV.slot = slot;
     Sse.free(protocore_sse_span());
@@ -63,28 +63,28 @@ static embed_bool sse_write(SseConn *stream, const char *data, const char *event
 }
 
 static embed_bool handler_called;
-static uint8_t handler_slot;
+static embed_u8 handler_slot;
 
-static void record_handler(uint8_t slot_id, HttpReq *req)
+static void record_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     handler_called = EMBED_TRUE;
     handler_slot = slot_id;
 }
 
-static void arm_slot(uint8_t slot, const char *raw)
+static void arm_slot(embed_u8 slot, const char *raw)
 {
     conn_pool[slot] = (TcpConn){0};
     conn_pool[slot].id = slot;
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[slot].state,
                .value = CONN_ACTIVE);
     conn_pool[slot].proto = PROTO_HTTP;
-    conn_pool[slot].pcb = NULL;
+    conn_pool[slot].pcb = EMBED_NULL;
 
     TcpConn *s = &conn_pool[slot];
     for (embed_word i = 0; raw[i]; i++)
     {
-        rx_put(s, (uint8_t)((uint8_t)raw[i]));
+        rx_put(s, (embed_u8)((embed_u8)raw[i]));
     }
     HttpConnV.slot = slot;
     HttpConn.reset(protocore_http_conn_span());
@@ -96,7 +96,7 @@ static void arm_slot(uint8_t slot, const char *raw)
 static int g_mark[MARK_MAX];
 
 #define MARK_HANDLER(n)                                                                                                \
-    static void mark##n(uint8_t id, HttpReq *req)                                                                      \
+    static void mark##n(embed_u8 id, HttpReq *req)                                                                     \
     {                                                                                                                  \
         (void)id;                                                                                                      \
         (void)req;                                                                                                     \
@@ -111,14 +111,14 @@ MARK_HANDLER(5)
 MARK_HANDLER(6)
 MARK_HANDLER(7)
 
-static void fail_handler(uint8_t id, HttpReq *req)
+static void fail_handler(embed_u8 id, HttpReq *req)
 {
     (void)id;
     (void)req;
     TEST_FAIL_MESSAGE("handler must not be called for Transfer-Encoding request");
 }
 
-static void reset_handler(uint8_t slot_id, HttpReq *req)
+static void reset_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     g_mark[0]++;
@@ -127,7 +127,7 @@ static void reset_handler(uint8_t slot_id, HttpReq *req)
 }
 
 static char g_body_seen[32];
-static void body_handler(uint8_t id, HttpReq *req)
+static void body_handler(embed_u8 id, HttpReq *req)
 {
     (void)id;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_body_seen), .src = ((const char *)req->body),
@@ -135,7 +135,7 @@ static void body_handler(uint8_t id, HttpReq *req)
 }
 
 static char g_query_seen[48];
-static void query_handler(uint8_t id, HttpReq *req)
+static void query_handler(embed_u8 id, HttpReq *req)
 {
     (void)id;
     const char *http_parser_text = HttpParser.get_query(protocore_http_parser_span(), req, "id");
@@ -147,7 +147,7 @@ static void query_handler(uint8_t id, HttpReq *req)
 }
 
 static char g_header_seen[48];
-static void header_handler(uint8_t id, HttpReq *req)
+static void header_handler(embed_u8 id, HttpReq *req)
 {
     (void)id;
     const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "X-Token");
@@ -158,13 +158,13 @@ static void header_handler(uint8_t id, HttpReq *req)
     }
 }
 
-static void hello_handler(uint8_t id, HttpReq *req)
+static void hello_handler(embed_u8 id, HttpReq *req)
 {
     (void)req;
     send_text(id, 200, "text/plain", "hello");
 }
 
-static void stats_handler(uint8_t id, HttpReq *req)
+static void stats_handler(embed_u8 id, HttpReq *req)
 {
     (void)req;
     stats(id);
@@ -172,7 +172,7 @@ static void stats_handler(uint8_t id, HttpReq *req)
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_mark), .val = (uint8_t)(0), .bytes = (sizeof(g_mark)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_mark), .val = (embed_u8)(0), .bytes = (sizeof(g_mark)));
     set_millis(0);
     ConnPoolV.life.conn_timeout_ms = CONN_TIMEOUT_MS;
     ConnPool.init(protocore_conn_pool_span());
@@ -437,8 +437,8 @@ void stress_last_route_dispatched_in_full_table(void)
         char path[16];
         ((int)EMBED_CALL(
             numer.build, NumerosCfg, .out = (char *)(path), .cap = (embed_word)(sizeof(path)),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/r") - 1u), "/r"}, MMGR_I64, MMGR_END},
-            .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("/r") - 1u), "/r"}, MMGR_I64, MMGR_END},
+            .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
         on_http(path, HTTP_GET, mark7);
     }
     on_http("/last", HTTP_GET, mark0);
@@ -535,7 +535,7 @@ void race_conn_freed_after_parse_complete(void)
     TEST_ASSERT_EQUAL(PARSE_COMPLETE, http_pool[0].parse_state);
 
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_FREE);
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
 
     handle();
     TEST_ASSERT_NOT_EQUAL(PARSE_COMPLETE, http_pool[0].parse_state);
@@ -673,7 +673,7 @@ void test_mime_type_detection(void)
     TEST_ASSERT_EQUAL_STRING("application/octet-stream", mime_type("/file.unknownext"));
     TEST_ASSERT_EQUAL_STRING("application/octet-stream", mime_type("/noext"));
     TEST_ASSERT_EQUAL_STRING("application/octet-stream", mime_type("/dir.with.dot/file"));
-    TEST_ASSERT_EQUAL_STRING("application/octet-stream", mime_type(NULL));
+    TEST_ASSERT_EQUAL_STRING("application/octet-stream", mime_type(EMBED_NULL));
 }
 
 void test_serve_static_file_and_mime(void)
@@ -829,13 +829,13 @@ void test_serve_static_wildcard_and_route_full(void)
     }
 }
 
-static void hdr_guard_handler(uint8_t id, HttpReq *req)
+static void hdr_guard_handler(embed_u8 id, HttpReq *req)
 {
     (void)req;
     static char big[512];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('a'), .bytes = (sizeof(big) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('a'), .bytes = (sizeof(big) - 1));
     big[sizeof(big) - 1] = '\0';
-    set_cookie(id, "toobig", big, NULL);
+    set_cookie(id, "toobig", big, EMBED_NULL);
     proto_add_response_header(id, "X-Ok", "1");
     send_text(id, 200, "text/plain", "ok");
 }
@@ -843,9 +843,9 @@ static void hdr_guard_handler(uint8_t id, HttpReq *req)
 void test_response_header_cookie_guards(void)
 {
     proto_add_response_header(MAX_CONNS, "X", "y");
-    proto_add_response_header(0, NULL, "y");
-    set_cookie(MAX_CONNS, "s", "1", NULL);
-    set_cookie(0, NULL, "1", NULL);
+    proto_add_response_header(0, EMBED_NULL, "y");
+    set_cookie(MAX_CONNS, "s", "1", EMBED_NULL);
+    set_cookie(0, EMBED_NULL, "1", EMBED_NULL);
     clear_response_headers(MAX_CONNS);
 
     on_http("/hdrtest", HTTP_GET, hdr_guard_handler);
@@ -969,10 +969,10 @@ void test_serve_static_etag_conditional_get(void)
     ((int)EMBED_CALL(
         numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                      (uint16_t)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: ") - 1u),
+                                      (embed_u16)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: ") - 1u),
                                       "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: "},
                                      MMGR_STR,
-                                     {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
                                      MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(etag))}, .nvals = 1u));
     arm_slot(0, req);
@@ -1038,10 +1038,10 @@ void test_serve_static_inm_star_list_weak(void)
         numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
         .spec =
             (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                  (uint16_t)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: W/") - 1u),
+                                  (embed_u16)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: W/") - 1u),
                                   "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: W/"},
                                  MMGR_STR,
-                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
                                  MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(etag))}, .nvals = 1u));
     arm_slot(0, req);
@@ -1058,10 +1058,10 @@ void test_serve_static_inm_star_list_weak(void)
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: \"nope\", ") - 1u),
+                 (embed_u16)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: \"nope\", ") - 1u),
                  "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: \"nope\", "},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
                 MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(etag))}, .nvals = 1u));
     arm_slot(0, req);
@@ -1123,10 +1123,10 @@ void test_serve_static_last_modified_conditional_get(void)
         numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
         .spec =
             (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                  (uint16_t)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: ") - 1u),
+                                  (embed_u16)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: ") - 1u),
                                   "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: "},
                                  MMGR_STR,
-                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
                                  MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(LM))}, .nvals = 1u));
     arm_slot(0, req);
@@ -1170,12 +1170,12 @@ void test_serve_static_last_modified_conditional_get(void)
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: "
-                                   "\"deadbeef\"\r\nIf-Modified-Since: ") -
-                            1u),
+                 (embed_u16)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: "
+                                    "\"deadbeef\"\r\nIf-Modified-Since: ") -
+                             1u),
                  "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: \"deadbeef\"\r\nIf-Modified-Since: "},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
                 MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(LM))}, .nvals = 1u));
     arm_slot(0, req);
@@ -1215,10 +1215,10 @@ void test_serve_static_ims_field_comparisons(void)
                          .spec =
                              (const mmgr_field[]){
                                  {MMGR_FK_LIT, 0u,
-                                  (uint16_t)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: ") - 1u),
+                                  (embed_u16)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: ") - 1u),
                                   "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: "},
                                  MMGR_STR,
-                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
                                  MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(ims[i]))}, .nvals = 1u));
         arm_slot(0, req);
@@ -1310,10 +1310,10 @@ void test_serve_static_if_modified_since_malformed(void)
                          .spec =
                              (const mmgr_field[]){
                                  {MMGR_FK_LIT, 0u,
-                                  (uint16_t)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: ") - 1u),
+                                  (embed_u16)(sizeof("GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: ") - 1u),
                                   "GET /page.html HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: "},
                                  MMGR_STR,
-                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
                                  MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(bad[i]))}, .nvals = 1u));
         arm_slot(0, req);
@@ -1360,7 +1360,7 @@ void test_request_log_hook_fires(void)
     TEST_ASSERT_EQUAL_STRING("/hi", g_log_path);
     TEST_ASSERT_EQUAL_INT(200, g_log_status);
     TEST_ASSERT_EQUAL_INT(5, g_log_bytes);
-    on_request_log(NULL);
+    on_request_log(EMBED_NULL);
 }
 
 void test_stats_endpoint_emits_json(void)
@@ -1431,7 +1431,7 @@ void test_metrics_emits_prometheus(void)
     for (const char *ln = body; *ln;)
     {
         const char *eol = ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (ln),
-                                                             .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('\n')));
+                                                             .cap = MMGR_CARCER_MAX, .byte = (embed_u8)('\n')));
         embed_word len =
             eol ? (embed_word)(eol - ln) : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ln), .cap = MMGR_CARCER_MAX);
         while (len && (ln[len - 1] == '\r' || ln[len - 1] == ' '))
@@ -1441,7 +1441,7 @@ void test_metrics_emits_prometheus(void)
         if (len && ln[0] != '#')
         {
 
-            const char *sp = NULL;
+            const char *sp = EMBED_NULL;
             for (embed_word i = 0; i < len; i++)
             {
                 if (ln[i] == ' ')
@@ -1468,7 +1468,7 @@ void test_metrics_emits_prometheus(void)
 
 void test_sse_broadcast_after_upgrade_matches_path(void)
 {
-    on_sse("/events", NULL);
+    on_sse("/events", EMBED_NULL);
 
     conn_pool[0] = (TcpConn){0};
     conn_pool[0].id = 0;
@@ -1483,7 +1483,7 @@ void test_sse_broadcast_after_upgrade_matches_path(void)
 
     tcp_capture_reset();
     handle();
-    protocore_sse_broadcast("/events", "hello", "msg", NULL);
+    protocore_sse_broadcast("/events", "hello", "msg", EMBED_NULL);
     const char *out = tcp_captured();
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
@@ -1513,19 +1513,19 @@ void test_ws_send_api(void)
     tcp_capture_reset();
     ws_send_text(MAX_WS_CONNS, "x");
     ws_send_text(1, "x");
-    ws_send_binary(MAX_WS_CONNS, (const uint8_t *)"x", 1);
+    ws_send_binary(MAX_WS_CONNS, (const embed_u8 *)"x", 1);
     TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());
 
     tcp_capture_reset();
     ws_send_text(0, "hello");
     TEST_ASSERT_TRUE(tcp_captured_len() >= 2);
-    TEST_ASSERT_EQUAL_HEX8(0x81, (uint8_t)tcp_captured()[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x81, (embed_u8)tcp_captured()[0]);
 
     tcp_capture_reset();
-    const uint8_t payload[3] = {1, 2, 3};
+    const embed_u8 payload[3] = {1, 2, 3};
     ws_send_binary(0, payload, sizeof(payload));
     TEST_ASSERT_TRUE(tcp_captured_len() >= 2);
-    TEST_ASSERT_EQUAL_HEX8(0x82, (uint8_t)tcp_captured()[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x82, (embed_u8)tcp_captured()[0]);
 
     ws->parse_state = WS_CLOSED;
     tcp_capture_reset();
@@ -1538,7 +1538,7 @@ void test_ws_send_api(void)
     ws_disconnect(MAX_WS_CONNS);
     ws_disconnect(0);
     TEST_ASSERT_TRUE(tcp_captured_len() >= 2);
-    TEST_ASSERT_EQUAL_HEX8(0x88, (uint8_t)tcp_captured()[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x88, (embed_u8)tcp_captured()[0]);
     tcp_capture_disable();
 }
 #endif
@@ -1557,8 +1557,8 @@ void test_sse_send_api(void)
     TEST_ASSERT_NOT_NULL(sse);
 
     tcp_capture_reset();
-    protocore_sse_send(MAX_SSE_CONNS, "x", NULL, NULL);
-    protocore_sse_send(1, "x", NULL, NULL);
+    protocore_sse_send(MAX_SSE_CONNS, "x", EMBED_NULL, EMBED_NULL);
+    protocore_sse_send(1, "x", EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());
 
     tcp_capture_reset();
@@ -1575,7 +1575,7 @@ void test_sse_send_api(void)
                                            .other = ("data: hi"), .other_cap = MMGR_CARCER_MAX)));
 
     tcp_capture_reset();
-    protocore_sse_broadcast("/other", "skip", NULL, NULL);
+    protocore_sse_broadcast("/other", "skip", EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());
     tcp_capture_disable();
 }
@@ -1630,13 +1630,13 @@ void test_status_text_reason_phrases(void)
         char want[48];
         ((int)EMBED_CALL(
             numer.build, NumerosCfg, .out = (char *)(want), .cap = (embed_word)(sizeof(want)),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HTTP/1.1 ") - 1u), "HTTP/1.1 "},
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("HTTP/1.1 ") - 1u), "HTTP/1.1 "},
                                          MMGR_I64,
-                                         {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "},
+                                         {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" ") - 1u), " "},
                                          MMGR_STR,
                                          MMGR_END},
             .vals =
-                (const mmgr_fval[]){MMGR_VI64((int64_t)(cases[i].code)), MMGR_VSTR((const char *)(cases[i].reason))},
+                (const mmgr_fval[]){MMGR_VI64((embed_i64)(cases[i].code)), MMGR_VSTR((const char *)(cases[i].reason))},
             .nvals = 2u));
         TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
                                                                 .cap = PROTOCORE_NET_HOST_TXCAP, .other = (want),
@@ -1653,7 +1653,7 @@ void test_send_binary_body_with_nul(void)
     conn_pool[0].pcb = protocore_net_host_pcb();
     HttpConnV.slot = 0;
     HttpConn.reset(protocore_http_conn_span());
-    const uint8_t body[] = {0x00, 0x00, 0x00, 0x00, 0x05, 'h', 'e', 0x00, 'l', 'o'};
+    const embed_u8 body[] = {0x00, 0x00, 0x00, 0x00, 0x05, 'h', 'e', 0x00, 'l', 'o'};
     tcp_capture_reset();
     send_bin(0, 200, "application/grpc-web+proto", body, sizeof(body));
     const char *out = tcp_captured();
@@ -1716,38 +1716,38 @@ void test_allow_header_lists_methods(void)
 void test_listen_and_begin(void)
 {
 
-    TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_NO_LISTENERS, proto_begin(NULL));
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_NO_LISTENERS, proto_begin(EMBED_NULL));
 
     for (int i = 0; i < MAX_LISTENERS; i++)
     {
-        TEST_ASSERT_EQUAL_INT32(i, listen((uint16_t)(9100 + i), PROTO_HTTP));
+        TEST_ASSERT_EQUAL_INT32(i, listen((embed_u16)(9100 + i), PROTO_HTTP));
     }
     TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_LISTENER_FULL, listen(9999, PROTO_HTTP));
 
-    TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, proto_begin(NULL));
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, proto_begin(EMBED_NULL));
     TcpListener.stop_all(protocore_tcp_listener_span());
 }
 
 void test_begin_port_convenience(void)
 {
-    TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, begin_http((uint16_t)8080, NULL));
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, begin_http((embed_u16)8080, EMBED_NULL));
     TcpListener.stop_all(protocore_tcp_listener_span());
 
     for (int i = 0; i < MAX_LISTENERS; i++)
     {
-        listen((uint16_t)(9300 + i), PROTO_HTTP);
+        listen((embed_u16)(9300 + i), PROTO_HTTP);
     }
-    TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_LISTENER_FULL, begin_http((uint16_t)9999, NULL));
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_LISTENER_FULL, begin_http((embed_u16)9999, EMBED_NULL));
 }
 
 void test_restart_and_stop(void)
 {
 
-    TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_NO_LISTENERS, restart(NULL));
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_NO_LISTENERS, restart(EMBED_NULL));
 
-    TEST_ASSERT_EQUAL_INT32(0, listen((uint16_t)9500, PROTO_HTTP));
-    TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, proto_begin(NULL));
-    TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, restart(NULL));
+    TEST_ASSERT_EQUAL_INT32(0, listen((embed_u16)9500, PROTO_HTTP));
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, proto_begin(EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, restart(EMBED_NULL));
 
     stop();
     stop();
@@ -1767,10 +1767,10 @@ void test_route_registration_variants_table_full(void)
     on_http_auth("/a", HTTP_GET, record_handler, "realm", "u", "p", EMBED_FALSE);
 #endif
 #if PROTOCORE_ENABLE_WEBSOCKET
-    on_ws("/ws", NULL, NULL, NULL);
+    on_ws("/ws", EMBED_NULL, EMBED_NULL, EMBED_NULL);
 #endif
 #if PROTOCORE_ENABLE_SSE
-    on_sse("/sse", NULL);
+    on_sse("/sse", EMBED_NULL);
 #endif
 
     arm_slot(0, "GET /i HTTP/1.1\r\n\r\n");
@@ -1782,14 +1782,14 @@ void test_route_registration_variants_table_full(void)
 void test_send_family_slot_and_conn_gone_guards(void)
 {
     redirect(MAX_CONNS, 302, "/x");
-    send_template(MAX_CONNS, 200, "text/html", "hi", NULL);
-    send_chunked(MAX_CONNS, 200, "text/plain", NULL, NULL);
+    send_template(MAX_CONNS, 200, "text/html", "hi", EMBED_NULL);
+    send_chunked(MAX_CONNS, 200, "text/plain", EMBED_NULL, EMBED_NULL);
 
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_FREE);
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     redirect(0, 302, "/x");
-    send_template(0, 200, "text/html", "hi", NULL);
-    send_chunked(0, 200, "text/plain", NULL, NULL);
+    send_template(0, 200, "text/html", "hi", EMBED_NULL);
+    send_chunked(0, 200, "text/plain", EMBED_NULL, EMBED_NULL);
     TEST_PASS();
 }
 
@@ -1827,7 +1827,7 @@ void test_request_error_paths_te_method_ws(void)
 {
     on_http("/only-get", HTTP_GET, record_handler);
 #if PROTOCORE_ENABLE_WEBSOCKET
-    on_ws("/ws", NULL, NULL, NULL);
+    on_ws("/ws", EMBED_NULL, EMBED_NULL, EMBED_NULL);
 #endif
 
     arm_slot(0, "POST /only-get HTTP/1.1\r\nHost: x\r\n\r\n");
@@ -1866,7 +1866,7 @@ void test_request_error_paths_te_method_ws(void)
 void test_ws_sse_upgrade_failure_paths(void)
 {
 #if PROTOCORE_ENABLE_WEBSOCKET
-    on_ws("/ws", NULL, NULL, NULL);
+    on_ws("/ws", EMBED_NULL, EMBED_NULL, EMBED_NULL);
 
     arm_slot(0, "GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                 "Sec-WebSocket-Key: dGVzdA==\r\nSec-WebSocket-Version: 13\r\n\r\n");
@@ -1895,7 +1895,7 @@ void test_response_headers_that_do_not_fit_are_refused(void)
 {
 
     char bigct[800];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bigct), .val = (uint8_t)('a'), .bytes = (750));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bigct), .val = (embed_u8)('a'), .bytes = (750));
     bigct[750] = '\0';
     arm_slot(0, "GET /x HTTP/1.1\r\nHost: x\r\n\r\n");
     conn_pool[0].pcb = protocore_net_host_pcb();
@@ -1917,10 +1917,10 @@ void test_response_headers_that_do_not_fit_are_refused(void)
     tcp_capture_disable();
 
     char midct[600];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (midct), .val = (uint8_t)('b'), .bytes = (500));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (midct), .val = (embed_u8)('b'), .bytes = (500));
     midct[500] = '\0';
     char hv[250];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (hv), .val = (uint8_t)('c'), .bytes = (240));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (hv), .val = (embed_u8)('c'), .bytes = (240));
     hv[240] = '\0';
     arm_slot(0, "GET /y HTTP/1.1\r\nHost: x\r\n\r\n");
     conn_pool[0].pcb = protocore_net_host_pcb();
@@ -1936,7 +1936,7 @@ void test_response_headers_that_do_not_fit_are_refused(void)
     tcp_capture_disable();
 }
 
-static void live_slot(uint8_t slot)
+static void live_slot(embed_u8 slot)
 {
     conn_pool[slot] = (TcpConn){0};
     conn_pool[slot].id = slot;
@@ -1950,8 +1950,8 @@ static void live_slot(uint8_t slot)
 }
 
 static QueryParam g_seen_params[MAX_PATH_PARAMS];
-static uint8_t g_seen_param_count;
-static void capture_params_handler(uint8_t id, HttpReq *req)
+static embed_u8 g_seen_param_count;
+static void capture_params_handler(embed_u8 id, HttpReq *req)
 {
     (void)id;
     handler_called = EMBED_TRUE;
@@ -1994,7 +1994,7 @@ void test_response_trailer_cors_block_and_null_disable(void)
         cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP,
         .other = ("Access-Control-Allow-Origin: https://a.example\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
-    set_cors(NULL);
+    set_cors(EMBED_NULL);
     live_slot(0);
     tcp_capture_reset();
     send_text(0, 200, "text/plain", "ok");
@@ -2017,7 +2017,7 @@ void test_cache_control_null_clears_header(void)
     FileServing.serve_static(protocore_file_serving_span());
 
     set_cache_control("max-age=60");
-    set_cache_control(NULL);
+    set_cache_control(EMBED_NULL);
     arm_slot(0, "GET /c.txt HTTP/1.1\r\nHost: x\r\n\r\n");
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
@@ -2062,16 +2062,16 @@ void test_path_param_capture_limits(void)
     on_http("/k/:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", HTTP_GET, capture_params_handler);
     char req[160];
     char big[60];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('v'), .bytes = (sizeof(big) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('v'), .bytes = (sizeof(big) - 1));
     big[sizeof(big) - 1] = '\0';
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
-                     .spec =
-                         (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET /k/") - 1u), "GET /k/"},
-                                              MMGR_STR,
-                                              {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" HTTP/1.1\r\nHost: x\r\n\r\n") - 1u),
-                                               " HTTP/1.1\r\nHost: x\r\n\r\n"},
-                                              MMGR_END},
-                     .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(big))}, .nvals = 1u));
+    ((int)EMBED_CALL(
+        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("GET /k/") - 1u), "GET /k/"},
+                                     MMGR_STR,
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" HTTP/1.1\r\nHost: x\r\n\r\n") - 1u),
+                                      " HTTP/1.1\r\nHost: x\r\n\r\n"},
+                                     MMGR_END},
+        .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(big))}, .nvals = 1u));
     arm_slot(0, req);
     conn_pool[0].pcb = protocore_net_host_pcb();
     handle();
@@ -2142,7 +2142,7 @@ void test_slot_poll_requires_registered_handler_with_poll(void)
     handle();
     TEST_ASSERT_FALSE(handler_called);
 
-    static const ProtoHandler no_poll = {NULL, NULL, NULL, NULL};
+    static const ProtoHandler no_poll = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     ProtocolsV.proto = PROTO_TELNET;
     ProtocolsV.h = &no_poll;
     Protocols.add(protocore_session_span());
@@ -2150,7 +2150,7 @@ void test_slot_poll_requires_registered_handler_with_poll(void)
     TEST_ASSERT_FALSE(handler_called);
 
     ProtocolsV.proto = PROTO_TELNET;
-    ProtocolsV.h = NULL;
+    ProtocolsV.h = EMBED_NULL;
     Protocols.add(protocore_session_span());
     conn_pool[0].proto = PROTO_HTTP;
     handle();
@@ -2227,23 +2227,24 @@ void test_transfer_encoding_on_semantic_ingress_is_501(void)
     live_slot(0);
     HttpReq *r = &http_pool[0];
     ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(r->method), .cap = (embed_word)(sizeof(r->method)),
-                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("POST") - 1u), "POST"}, MMGR_END},
-                     .vals = NULL, .nvals = 0u));
+                     .spec =
+                         (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("POST") - 1u), "POST"}, MMGR_END},
+                     .vals = EMBED_NULL, .nvals = 0u));
     ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(r->path), .cap = (embed_word)(sizeof(r->path)),
-                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/te") - 1u), "/te"}, MMGR_END},
-                     .vals = NULL, .nvals = 0u));
+                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("/te") - 1u), "/te"}, MMGR_END},
+                     .vals = EMBED_NULL, .nvals = 0u));
     r->path_idx = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (r->path), .cap = MMGR_CARCER_MAX);
     r->version = HTTP_11;
     ((int)EMBED_CALL(
         numer.build, NumerosCfg, .out = (char *)(r->headers[0].key), .cap = (embed_word)(sizeof(r->headers[0].key)),
         .spec =
-            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("transfer-encoding") - 1u), "transfer-encoding"},
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("transfer-encoding") - 1u), "transfer-encoding"},
                                  MMGR_END},
-        .vals = NULL, .nvals = 0u));
+        .vals = EMBED_NULL, .nvals = 0u));
     ((int)EMBED_CALL(
         numer.build, NumerosCfg, .out = (char *)(r->headers[0].val), .cap = (embed_word)(sizeof(r->headers[0].val)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("chunked") - 1u), "chunked"}, MMGR_END},
-        .vals = NULL, .nvals = 0u));
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("chunked") - 1u), "chunked"}, MMGR_END},
+        .vals = EMBED_NULL, .nvals = 0u));
     r->header_count = 1;
     r->parse_state = PARSE_COMPLETE;
 
@@ -2293,7 +2294,7 @@ void test_send_null_payload_and_slot_bounds(void)
     TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());
 
     tcp_capture_reset();
-    send_text(0, 200, "text/plain", (const char *)NULL);
+    send_text(0, 200, "text/plain", (const char *)EMBED_NULL);
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP,
         .other = ("Content-Length: 0\r\n"), .other_cap = MMGR_CARCER_MAX)));
@@ -2304,10 +2305,10 @@ void test_send_body_framing_paths(void)
 {
 
     live_slot(0);
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(http_pool[0].method),
-                     .cap = (embed_word)(sizeof(http_pool[0].method)),
-                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HEAD") - 1u), "HEAD"}, MMGR_END},
-                     .vals = NULL, .nvals = 0u));
+    ((int)EMBED_CALL(
+        numer.build, NumerosCfg, .out = (char *)(http_pool[0].method), .cap = (embed_word)(sizeof(http_pool[0].method)),
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("HEAD") - 1u), "HEAD"}, MMGR_END},
+        .vals = EMBED_NULL, .nvals = 0u));
     tcp_capture_reset();
     send_text(0, 200, "text/plain", "abcdef");
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
@@ -2325,20 +2326,20 @@ void test_send_body_framing_paths(void)
         .other = ("Content-Length: 0\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     static char big[RESP_HDR_BUF_SIZE + 64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('B'), .bytes = (sizeof(big) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('B'), .bytes = (sizeof(big) - 1));
     big[sizeof(big) - 1] = '\0';
     live_slot(0);
     tcp_capture_reset();
     send_text(0, 200, "text/plain", big);
     const char *out = tcp_captured();
     char want[40];
-    ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(want), .cap = (embed_word)(sizeof(want)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Content-Length: ") - 1u), "Content-Length: "},
-                                     MMGR_U64,
-                                     {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n") - 1u), "\r\n"},
-                                     MMGR_END},
-        .vals = (const mmgr_fval[]){MMGR_VU64((uint64_t)((unsigned)(sizeof(big) - 1)))}, .nvals = 1u));
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(want), .cap = (embed_word)(sizeof(want)),
+                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("Content-Length: ") - 1u),
+                                                   "Content-Length: "},
+                                                  MMGR_U64,
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n") - 1u), "\r\n"},
+                                                  MMGR_END},
+                     .vals = (const mmgr_fval[]){MMGR_VU64((embed_u64)((unsigned)(sizeof(big) - 1)))}, .nvals = 1u));
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
                                            .other = (want), .other_cap = MMGR_CARCER_MAX)));
@@ -2365,7 +2366,7 @@ void test_send_empty_and_redirect_dead_connection_guards(void)
     TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());
 
     live_slot(0);
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     tcp_capture_reset();
     send_empty(0, 204);
     redirect(0, 302, "/x");
@@ -2380,7 +2381,7 @@ static const char *tmpl_resolver(const char *name)
     return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = ("who"), .cap = MMGR_CARCER_MAX,
                         .ci = EMBED_FALSE)) == 0
                ? "world"
-               : NULL;
+               : EMBED_NULL;
 }
 
 void test_send_template_placeholder_edges(void)
@@ -2406,7 +2407,7 @@ void test_send_chunked_without_source(void)
 {
     live_slot(0);
     tcp_capture_reset();
-    send_chunked(0, 200, "text/plain", NULL, NULL);
+    send_chunked(0, 200, "text/plain", EMBED_NULL, EMBED_NULL);
     const char *out = tcp_captured();
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
@@ -2419,7 +2420,7 @@ void test_send_chunked_without_source(void)
 }
 
 static int g_chunk_calls;
-static embed_word chunk_src_fill(uint8_t *buf, embed_word cap, void *ctx)
+static embed_word chunk_src_fill(embed_u8 *buf, embed_word cap, void *ctx)
 {
     (void)ctx;
     if (g_chunk_calls++ >= 2)
@@ -2427,7 +2428,7 @@ static embed_word chunk_src_fill(uint8_t *buf, embed_word cap, void *ctx)
         return 0;
     }
     embed_word n = cap < 40 ? cap : 40;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)('q'), .bytes = (n));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)('q'), .bytes = (n));
     return n;
 }
 
@@ -2437,21 +2438,21 @@ void test_chunked_pump_small_window_and_connection_lost(void)
     g_chunk_calls = 0;
     live_slot(0);
     tcp_capture_reset();
-    send_chunked(0, 200, "text/plain", chunk_src_fill, NULL);
+    send_chunked(0, 200, "text/plain", chunk_src_fill, EMBED_NULL);
     const char *const head_end = ((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\r\n\r\n"),
         .other_cap = MMGR_CARCER_MAX));
     TEST_ASSERT_NOT_NULL(head_end);
-    const uint16_t head_len = (uint16_t)(head_end + 4 - tcp_captured());
+    const embed_u16 head_len = (embed_u16)(head_end + 4 - tcp_captured());
     TEST_ASSERT_FALSE(protocore_resp_holds_slot(0));
 
     // A small window: the peer holds its ACKs back, and the send storage takes the head and 64 octets, one framed chunk
     // of 40. The rest waits for room, and the response ends once the peer acknowledges.
     g_chunk_calls = 0;
     live_slot(0);
-    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, (uint16_t)(head_len + 64u)));
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, (embed_u16)(head_len + 64u)));
     tcp_capture_reset();
-    send_chunked(0, 200, "text/plain", chunk_src_fill, NULL);
+    send_chunked(0, 200, "text/plain", chunk_src_fill, EMBED_NULL);
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP,
         .other = ("Transfer-Encoding: chunked\r\n"), .other_cap = MMGR_CARCER_MAX)));
@@ -2471,11 +2472,11 @@ void test_chunked_pump_small_window_and_connection_lost(void)
     live_slot(0);
     TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, head_len));
     tcp_capture_reset();
-    send_chunked(0, 200, "text/plain", chunk_src_fill, NULL);
+    send_chunked(0, 200, "text/plain", chunk_src_fill, EMBED_NULL);
     TEST_ASSERT_TRUE(protocore_resp_holds_slot(0));
 
     protocore_pcb *const lost = conn_pool[0].pcb;
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     handle();
     TEST_ASSERT_FALSE(protocore_resp_holds_slot(0));
     TEST_ASSERT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
@@ -2491,15 +2492,15 @@ void test_response_header_null_value_empty_attrs_and_overflow(void)
     live_slot(0);
     clear_response_headers(0);
     proto_add_response_header(0, "X-Keep", "1");
-    proto_add_response_header(0, "X-Null", NULL);
-    set_cookie(0, "c-null", NULL, NULL);
+    proto_add_response_header(0, "X-Null", EMBED_NULL);
+    set_cookie(0, "c-null", EMBED_NULL, EMBED_NULL);
     set_cookie(0, "sid", "abc", "");
 
     char filler[EXTRA_HDR_BUF_SIZE];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (filler), .val = (uint8_t)('f'), .bytes = (sizeof(filler) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (filler), .val = (embed_u8)('f'), .bytes = (sizeof(filler) - 1));
     filler[sizeof(filler) - 1] = '\0';
     proto_add_response_header(0, "X-Too-Big", filler);
-    set_cookie(0, "big", filler, NULL);
+    set_cookie(0, "big", filler, EMBED_NULL);
 
     tcp_capture_reset();
     send_text(0, 200, "text/plain", "ok");
@@ -2536,19 +2537,19 @@ void test_mime_type_extension_edges(void)
 
 #if PROTOCORE_ENABLE_WEBSOCKET
 
-static void push_ws_text_frame(uint8_t slot, const char *text)
+static void push_ws_text_frame(embed_u8 slot, const char *text)
 {
-    const uint8_t mask[4] = {0x11, 0x22, 0x33, 0x44};
+    const embed_u8 mask[4] = {0x11, 0x22, 0x33, 0x44};
     embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
-    uint8_t hdr[6] = {0x81, (uint8_t)(0x80 | n), mask[0], mask[1], mask[2], mask[3]};
+    embed_u8 hdr[6] = {0x81, (embed_u8)(0x80 | n), mask[0], mask[1], mask[2], mask[3]};
     TcpConn *c = &conn_pool[slot];
     for (embed_word i = 0; i < sizeof(hdr); i++)
     {
-        rx_put(c, (uint8_t)(hdr[i]));
+        rx_put(c, (embed_u8)(hdr[i]));
     }
     for (embed_word i = 0; i < n; i++)
     {
-        rx_put(c, (uint8_t)((uint8_t)(text[i] ^ mask[i % 4])));
+        rx_put(c, (embed_u8)((embed_u8)(text[i] ^ mask[i % 4])));
     }
 }
 
@@ -2558,13 +2559,13 @@ static void ws_upgrade_slot0(const char *path)
     ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
                      .spec =
                          (const mmgr_field[]){
-                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET ") - 1u), "GET "},
+                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("GET ") - 1u), "GET "},
                              MMGR_STR,
                              {MMGR_FK_LIT, 0u,
-                              (uint16_t)(sizeof(" HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: "
-                                                "Upgrade\r\nSec-WebSocket-Key: "
-                                                "dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n") -
-                                         1u),
+                              (embed_u16)(sizeof(" HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: "
+                                                 "Upgrade\r\nSec-WebSocket-Key: "
+                                                 "dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n") -
+                                          1u),
                               " HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: "
                               "dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"},
                              MMGR_END},
@@ -2577,7 +2578,7 @@ static void ws_upgrade_slot0(const char *path)
 void test_ws_upgrade_without_connect_handler(void)
 {
     Ws.init(protocore_ws_span());
-    on_ws("/wsn", NULL, NULL, NULL);
+    on_ws("/wsn", EMBED_NULL, EMBED_NULL, EMBED_NULL);
     tcp_capture_reset();
     ws_upgrade_slot0("/wsn");
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
@@ -2594,7 +2595,7 @@ void test_ws_dispatch_without_message_or_close_handler(void)
 {
     Ws.init(protocore_ws_span());
     on_http("/plain", HTTP_GET, record_handler);
-    on_ws("/wsq", NULL, NULL, NULL);
+    on_ws("/wsq", EMBED_NULL, EMBED_NULL, EMBED_NULL);
     ws_upgrade_slot0("/wsq");
     WsV.slot = 0;
     Ws.find(protocore_ws_span());
@@ -2620,13 +2621,13 @@ static unsigned g_ws_first;  // the messages of the route "/wsa"
 static unsigned g_ws_second; // the messages of the route "/wsb"
 static unsigned g_ws_closed; // the closes of the route "/wsb"
 
-static void ws_first_message(uint8_t ws_id)
+static void ws_first_message(embed_u8 ws_id)
 {
     (void)ws_id;
     g_ws_first++;
 }
 
-static void ws_second_message(uint8_t ws_id)
+static void ws_second_message(embed_u8 ws_id)
 {
     g_ws_second++;
     if (ws_pool[ws_id].buf[0] == 'q')
@@ -2635,7 +2636,7 @@ static void ws_second_message(uint8_t ws_id)
     }
 }
 
-static void ws_second_close(uint8_t ws_id)
+static void ws_second_close(embed_u8 ws_id)
 {
     (void)ws_id;
     g_ws_closed++;
@@ -2649,8 +2650,8 @@ void test_ws_each_message_goes_to_its_own_route(void)
     g_ws_first = 0u;
     g_ws_second = 0u;
     g_ws_closed = 0u;
-    on_ws("/wsa", NULL, ws_first_message, NULL);
-    on_ws("/wsb", NULL, ws_second_message, ws_second_close);
+    on_ws("/wsa", EMBED_NULL, ws_first_message, EMBED_NULL);
+    on_ws("/wsb", EMBED_NULL, ws_second_message, ws_second_close);
     ws_upgrade_slot0("/wsb");
     push_ws_text_frame(0, "one");
     push_ws_text_frame(0, "two");
@@ -2676,13 +2677,13 @@ void test_ws_each_message_goes_to_its_own_route(void)
 void test_ws_upgrade_with_a_full_table_gets_503(void)
 {
     Ws.init(protocore_ws_span());
-    for (uint8_t i = 0u; i < MAX_WS_CONNS; i++)
+    for (embed_u8 i = 0u; i < MAX_WS_CONNS; i++)
     {
-        WsV.slot = (uint8_t)(i + 1u);
+        WsV.slot = (embed_u8)(i + 1u);
         Ws.alloc(protocore_ws_span());
         TEST_ASSERT_NOT_NULL(WsV.found);
     }
-    on_ws("/wsfull", NULL, NULL, NULL);
+    on_ws("/wsfull", EMBED_NULL, EMBED_NULL, EMBED_NULL);
     tcp_capture_reset();
     ws_upgrade_slot0("/wsfull");
     TEST_ASSERT_NOT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(),
@@ -2706,7 +2707,7 @@ void test_ws_upgrade_with_a_full_table_gets_503(void)
 // |Sec-WebSocket-Version| header field"
 void test_ws_upgrade_handshake_gate(void)
 {
-    on_ws("/wsg", NULL, NULL, NULL);
+    on_ws("/wsg", EMBED_NULL, EMBED_NULL, EMBED_NULL);
     const char *bad[] = {
         "POST /wsg HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n",
         "GET /wsg HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\n\r\n",
@@ -2743,7 +2744,7 @@ void test_upgrade_entry_points_on_dead_slot(void)
 #if PROTOCORE_ENABLE_WEBSOCKET
     arm_slot(0, "GET /w HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                 "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n");
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     tcp_capture_reset();
     ws_send_version_required(0);
     TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());
@@ -2751,14 +2752,14 @@ void test_upgrade_entry_points_on_dead_slot(void)
 
     arm_slot(0, "GET /w HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                 "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n");
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     tcp_capture_reset();
     TEST_ASSERT_EQUAL_INT(400, ws_do_upgrade(protocore_http_span(), 0, &http_pool[0], 0));
     TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());
 #endif
 #if PROTOCORE_ENABLE_SSE
     arm_slot(0, "GET /e HTTP/1.1\r\nHost: x\r\n\r\n");
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     tcp_capture_reset();
     TEST_ASSERT_FALSE(protocore_sse_do_upgrade(protocore_http_span(), 0, &http_pool[0], 0));
     TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());
@@ -2771,11 +2772,11 @@ void test_upgrade_entry_points_on_dead_slot(void)
 void test_sse_request_with_a_full_table_gets_503(void)
 {
     Sse.init(protocore_sse_span());
-    for (uint8_t i = 0u; i < MAX_SSE_CONNS; i++)
+    for (embed_u8 i = 0u; i < MAX_SSE_CONNS; i++)
     {
-        TEST_ASSERT_NOT_NULL(sse_alloc((uint8_t)(i + 1u), "/full"));
+        TEST_ASSERT_NOT_NULL(sse_alloc((embed_u8)(i + 1u), "/full"));
     }
-    on_sse("/full", NULL);
+    on_sse("/full", EMBED_NULL);
     arm_slot(0, "GET /full HTTP/1.1\r\nHost: x\r\n\r\n");
     conn_pool[0].pcb = protocore_net_host_pcb();
     tcp_capture_reset();
@@ -2794,9 +2795,9 @@ void test_sse_request_with_a_full_table_gets_503(void)
     Sse.init(protocore_sse_span());
 }
 
-static uint8_t g_sse_connected_id;
+static embed_u8 g_sse_connected_id;
 static int g_sse_connect_calls;
-static void sse_on_connect(uint8_t id)
+static void sse_on_connect(embed_u8 id)
 {
     g_sse_connected_id = id;
     g_sse_connect_calls++;
@@ -2828,11 +2829,11 @@ void test_sse_send_on_dead_slot_writes_nothing(void)
     live_slot(0);
     SseConn *sse = sse_alloc(0, "/events");
     TEST_ASSERT_NOT_NULL(sse);
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
 
     tcp_capture_reset();
-    protocore_sse_send(sse->protocore_sse_id, "x", NULL, NULL);
-    protocore_sse_broadcast("/events", "x", NULL, NULL);
+    protocore_sse_send(sse->protocore_sse_id, "x", EMBED_NULL, EMBED_NULL);
+    protocore_sse_broadcast("/events", "x", EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());
     tcp_capture_disable();
     Sse.init(protocore_sse_span());
@@ -2852,14 +2853,14 @@ void test_ws_send_api_inactive_error_state_and_dead_slot(void)
     TEST_ASSERT_NOT_NULL(ws);
 
     tcp_capture_reset();
-    ws_send_binary(1, (const uint8_t *)"x", 1);
+    ws_send_binary(1, (const embed_u8 *)"x", 1);
     ws_disconnect(1);
     TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());
 
     ws->parse_state = WS_ERROR;
     tcp_capture_reset();
     ws_send_text(ws->ws_id, "nope");
-    ws_send_binary(ws->ws_id, (const uint8_t *)"x", 1);
+    ws_send_binary(ws->ws_id, (const embed_u8 *)"x", 1);
     ws_disconnect(ws->ws_id);
     ws->parse_state = WS_CLOSED;
     ws_send_text(ws->ws_id, "nope");
@@ -2867,10 +2868,10 @@ void test_ws_send_api_inactive_error_state_and_dead_slot(void)
     TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());
 
     ws->parse_state = WS_HEADER1;
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     tcp_capture_reset();
     ws_send_text(ws->ws_id, "nope");
-    ws_send_binary(ws->ws_id, (const uint8_t *)"x", 1);
+    ws_send_binary(ws->ws_id, (const embed_u8 *)"x", 1);
     ws_disconnect(ws->ws_id);
     TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());
     tcp_capture_disable();

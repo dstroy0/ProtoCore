@@ -31,9 +31,9 @@
 typedef struct
 {
     embed_bool active;
-    uint8_t listener_id;
+    embed_u8 listener_id;
     char host[PROTOCORE_RELAY_HOST_MAX];
-    uint16_t port;
+    embed_u16 port;
 } RelayBind;
 
 // One live relayed connection: an inbound conn slot bridged to an origin protocore_client.
@@ -41,7 +41,7 @@ typedef struct
 {
     embed_bool active;
     embed_bool dialing; ///< the name of the origin resolves; each pass asks the dial again
-    uint8_t conn_slot;
+    embed_u8 conn_slot;
     int origin_cid;
     const RelayBind *bind; ///< the origin that the bridge dials
     protocore_relay relay;
@@ -77,10 +77,10 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define RELAY_LISTENER_CTX(w)                                                                                          \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const RelayListenerCtx *)(const void *)((w) + RELAY_LISTENER_OFF_CTX),                       \
+        const embed_u8 *: (const RelayListenerCtx *)(const void *)((w) + RELAY_LISTENER_OFF_CTX),                      \
         default: (RelayListenerCtx *)(void *)((w) + RELAY_LISTENER_OFF_CTX))
 
-static RelayBind *bind_by_listener(uint8_t *work, uint8_t lid)
+static RelayBind *bind_by_listener(embed_u8 *work, embed_u8 lid)
 {
     for (int i = 0; i < PROTOCORE_RELAY_MAX_PUBLISH; i++)
     {
@@ -89,10 +89,10 @@ static RelayBind *bind_by_listener(uint8_t *work, uint8_t lid)
             return &RELAY_LISTENER_CTX(work)->binds[i];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-static RelayBridge *bridge_by_conn(uint8_t *work, uint8_t slot)
+static RelayBridge *bridge_by_conn(embed_u8 *work, embed_u8 slot)
 {
     for (int i = 0; i < PROTOCORE_RELAY_MAX_CONNS; i++)
     {
@@ -101,10 +101,10 @@ static RelayBridge *bridge_by_conn(uint8_t *work, uint8_t slot)
             return &RELAY_LISTENER_CTX(work)->bridges[i];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-static int bridge_find_free(uint8_t *work)
+static int bridge_find_free(embed_u8 *work)
 {
     for (int i = 0; i < PROTOCORE_RELAY_MAX_CONNS; i++)
     {
@@ -118,7 +118,7 @@ static int bridge_find_free(uint8_t *work)
 
 // --- Relay seams (ctx = the RelayBridge). ---
 // Inbound (a) = the accepted server connection; its EOF arrives out of band via relay_on_close.
-static int a_recv(void *c, uint8_t *buf, embed_word cap)
+static int a_recv(void *c, embed_u8 *buf, embed_word cap)
 {
     RelayBridge *br = (RelayBridge *)c;
     ConnPoolV.slot = br->conn_slot;
@@ -133,7 +133,7 @@ static int a_recv(void *c, uint8_t *buf, embed_word cap)
     }
     return 0;
 }
-static int a_send(void *c, const uint8_t *buf, embed_word len)
+static int a_send(void *c, const embed_u8 *buf, embed_word len)
 {
     RelayBridge *br = (RelayBridge *)c;
     // Send as much as the inbound TCP send window currently allows (partial), not all-or-nothing: a
@@ -163,7 +163,7 @@ static int a_send(void *c, const uint8_t *buf, embed_word len)
     return (int)n;
 }
 // Origin (b) = the outbound protocore_client; it reports EOF through the recv seam.
-static int b_recv(void *c, uint8_t *buf, embed_word cap)
+static int b_recv(void *c, embed_u8 *buf, embed_word cap)
 {
     RelayBridge *br = (RelayBridge *)c;
     TcpClientV.cid = br->origin_cid;
@@ -183,7 +183,7 @@ static int b_recv(void *c, uint8_t *buf, embed_word cap)
     }
     return 0;
 }
-static int b_send(void *c, const uint8_t *buf, embed_word len)
+static int b_send(void *c, const embed_u8 *buf, embed_word len)
 {
     RelayBridge *br = (RelayBridge *)c;
     TcpClientV.cid = br->origin_cid;
@@ -216,7 +216,7 @@ static void teardown(RelayBridge *br, embed_bool close_inbound)
 
 // The name of the origin resolves, then its connection opens, and the relay starts. While the query is out, the dial
 // reports busy, and the next pass asks again. The bytes of the inbound connection wait in its receive ring.
-static void dial_step(uint8_t *work, RelayBridge *br)
+static void dial_step(embed_u8 *work, RelayBridge *br)
 {
     DialV.dial.host = br->bind->host;
     DialV.dial.port = br->bind->port;
@@ -236,8 +236,8 @@ static void dial_step(uint8_t *work, RelayBridge *br)
     // A send before the connection is up reads as backpressure, and the pump tries it again. PROTOCORE_RELAY_CONNECT_MS
     // ends an origin that never answers.
     br->origin_cid = DialV.i32;
-    protocore_relay_end a = {a_recv, a_send, NULL, br};
-    protocore_relay_end b = {b_recv, b_send, NULL, br};
+    protocore_relay_end a = {a_recv, a_send, EMBED_NULL, br};
+    protocore_relay_end b = {b_recv, b_send, EMBED_NULL, br};
     RelayV.init_args.r = &br->relay;
     RelayV.init_args.client = &a;
     RelayV.init_args.origin = &b;
@@ -245,7 +245,7 @@ static void dial_step(uint8_t *work, RelayBridge *br)
 }
 
 // Pump the bridge one pass and tear it down if the origin ended or the pump errored.
-static void service(uint8_t *work, uint8_t slot)
+static void service(embed_u8 *work, embed_u8 slot)
 {
     RelayBridge *br = bridge_by_conn(work, slot);
     if (!br)
@@ -262,7 +262,7 @@ static void service(uint8_t *work, uint8_t slot)
     // PROTOCORE_RELAY_BUF chunk. Bounded by PROTOCORE_RELAY_DRAIN_MAX so one busy bridge cannot starve others.
     for (int pass = 0; pass < PROTOCORE_RELAY_DRAIN_MAX; pass++)
     {
-        uint32_t moved = br->relay.bytes_a2b + br->relay.bytes_b2a;
+        embed_u32 moved = br->relay.bytes_a2b + br->relay.bytes_b2a;
         RelayV.step_args.r = &br->relay;
         Relay.step(work);
         protocore_relay_status st = RelayV.status;
@@ -288,11 +288,11 @@ static void service(uint8_t *work, uint8_t slot)
     }
 }
 
-static void relay_on_accept(uint8_t slot)
+static void relay_on_accept(embed_u8 slot)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_relay_listener_span();
+    embed_u8 *work = protocore_relay_listener_span();
 
     ConnPoolV.slot = slot;
     ConnPool.listener_id(protocore_conn_pool_span());
@@ -322,20 +322,20 @@ static void relay_on_accept(uint8_t slot)
     dial_step(work, br); // a dotted quad opens here, in the accept
 }
 
-static void relay_on_data(uint8_t slot)
+static void relay_on_data(embed_u8 slot)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_relay_listener_span();
+    embed_u8 *work = protocore_relay_listener_span();
 
     service(work, slot);
 }
 
-static void relay_on_poll(uint8_t slot)
+static void relay_on_poll(embed_u8 slot)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_relay_listener_span();
+    embed_u8 *work = protocore_relay_listener_span();
 
     ConnPoolV.slot = slot;
     ConnPool.active(protocore_conn_pool_span());
@@ -346,11 +346,11 @@ static void relay_on_poll(uint8_t slot)
     service(work, slot);
 }
 
-static void relay_on_close(uint8_t slot)
+static void relay_on_close(embed_u8 slot)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_relay_listener_span();
+    embed_u8 *work = protocore_relay_listener_span();
 
     RelayBridge *br = bridge_by_conn(work, slot);
     if (br)
@@ -370,7 +370,7 @@ static const ProtoHandler s_relay_handler = {
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_RELAY_LISTENER_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_RELAY_LISTENER_BORROW persistent bytes
 } RelayListenerOwnCtx;
 static RelayListenerOwnCtx s_own;
 
@@ -379,18 +379,18 @@ PROTOCORE_POOL_STORAGE(relay_listener_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROT
 LocusCarcerum(relay_listener_span_site, MMGR_MAXIMUM_SECURITY(relay_listener_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_relay_listener_span(void)
+embed_u8 *protocore_relay_listener_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist_from(&relay_listener_span_site.relay_listener_span_cells,
-                                                              PROTOCORE_RELAY_LISTENER_BORROW);
+        s_own.span = (embed_u8 *)protocore_secure_persist_from(&relay_listener_span_site.relay_listener_span_cells,
+                                                               PROTOCORE_RELAY_LISTENER_BORROW);
     }
     return s_own.span;
 }
 
-embed_bool protocore_relay_listener_publish(uint8_t *work, uint8_t listener_id, const char *origin_host,
-                                            uint16_t origin_port)
+embed_bool protocore_relay_listener_publish(embed_u8 *work, embed_u8 listener_id, const char *origin_host,
+                                            embed_u16 origin_port)
 {
     if (!origin_host)
     {
@@ -429,7 +429,7 @@ embed_bool protocore_relay_listener_publish(uint8_t *work, uint8_t listener_id, 
     return EMBED_TRUE;
 }
 
-void protocore_relay_listener_reset(uint8_t *work)
+void protocore_relay_listener_reset(embed_u8 *work)
 {
     for (int i = 0; i < PROTOCORE_RELAY_MAX_PUBLISH; i++)
     {

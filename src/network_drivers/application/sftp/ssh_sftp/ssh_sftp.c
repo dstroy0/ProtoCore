@@ -61,18 +61,18 @@ typedef struct
     // The root that this server works through, bound once in begin(). It is a handle, and not a path. This file cannot
     // name where storage begins. The handle lets SCP land on a card while SFTP serves a RAM pool.
     int root;
-    uint8_t out[SSH_PKT_BUF_SIZE];         ///< response-build scratch (sends are synchronous, one at a time)
-    uint8_t rbuf[PROTOCORE_SFTP_MAX_READ]; ///< The READ scratch.
+    embed_u8 out[SSH_PKT_BUF_SIZE];         ///< response-build scratch (sends are synchronous, one at a time)
+    embed_u8 rbuf[PROTOCORE_SFTP_MAX_READ]; ///< The READ scratch.
 
     // Two request paths, because two operations need two at once: RENAME (source and destination) and
     // REALPATH (the client's path and its canonical form). Each is one byte over the accepted request
     // length, because the canonical form can add one byte. REALPATH answers against "/", and a request
     // need not carry the leading separator itself.
     char req[2][PROTOCORE_FILESYSTEM_PATH_MAX + 1];
-    uint8_t ent[PROTOCORE_SFTP_ENTRY_MAX];  ///< one serialized READDIR entry
+    embed_u8 ent[PROTOCORE_SFTP_ENTRY_MAX]; ///< one serialized READDIR entry
     char ln[PROTOCORE_SFTP_ENTRY_MAX];      ///< its `ls -l` longname
     char nm[PROTOCORE_FILESYSTEM_PATH_MAX]; ///< the entry's own name, as the accessor reports it
-    uint8_t hb[4];                          ///< a handle, big-endian, on its way into a HANDLE response
+    embed_u8 hb[4];                         ///< a handle, big-endian, on its way into a HANDLE response
 } SshSftpCtx;
 
 // -1 until bound, not the 0 static storage would give: root 0 is a valid root. Thus a zeroed field
@@ -97,7 +97,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define SSH_SFTP_CTX(w)                                                                                                \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const SshSftpCtx *)(const void *)((w) + SSH_SFTP_OFF_CTX),                                   \
+        const embed_u8 *: (const SshSftpCtx *)(const void *)((w) + SSH_SFTP_OFF_CTX),                                  \
         default: (SshSftpCtx *)(void *)((w) + SSH_SFTP_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -106,7 +106,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SSH_SFTP_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SSH_SFTP_BORROW persistent bytes
 } SshSftpOwnCtx;
 static SshSftpOwnCtx s_own;
 
@@ -115,12 +115,12 @@ PROTOCORE_POOL_STORAGE(ssh_sftp_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_
 LocusCarcerum(ssh_sftp_span_site, MMGR_MINIMUM_SECURITY(ssh_sftp_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_ssh_sftp_span(void)
+embed_u8 *protocore_ssh_sftp_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&ssh_sftp_span_site.ssh_sftp_span_cells, PROTOCORE_SSH_SFTP_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&ssh_sftp_span_site.ssh_sftp_span_cells,
+                                                              PROTOCORE_SSH_SFTP_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         SSH_SFTP_CTX(s_own.span)->root = -1;
     }
@@ -130,7 +130,7 @@ uint8_t *protocore_ssh_sftp_span(void)
 // --- handle table ---------------------------------------------------------------------------------
 EMBED_STATIC_ASSERT(PROTOCORE_SFTP_MAX_HANDLES > 0 && PROTOCORE_SFTP_MAX_HANDLES <= 32,
                     "the open-handle set is one 32-bit word, one bit per handle");
-#define PROTOCORE_SFTP_HANDLE_BITS ((uint32_t)(((uint64_t)1 << PROTOCORE_SFTP_MAX_HANDLES) - 1u))
+#define PROTOCORE_SFTP_HANDLE_BITS ((embed_u32)(((embed_u64)1 << PROTOCORE_SFTP_MAX_HANDLES) - 1u))
 
 static embed_bool handle_open(const SftpSession *s, int h)
 {
@@ -154,17 +154,17 @@ static void free_all_handles(SftpSession *s)
 }
 static int alloc_handle(const SftpSession *s)
 {
-    uint32_t free_bits = ~s->open_mask & PROTOCORE_SFTP_HANDLE_BITS;
+    embed_u32 free_bits = ~s->open_mask & PROTOCORE_SFTP_HANDLE_BITS;
     return (free_bits == 0) ? -1 : __builtin_ctz(free_bits);
 }
 // A handle string is our 4-byte big-endian table index. @return the valid index, or -1.
-static int handle_index(const SftpSession *s, const uint8_t *h, uint32_t hl)
+static int handle_index(const SftpSession *s, const embed_u8 *h, embed_u32 hl)
 {
     if (hl != 4)
     {
         return -1;
     }
-    uint32_t idx = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = h, .width = MMGR_ENDIAN_32);
+    embed_u32 idx = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = h, .width = MMGR_ENDIAN_32);
     return handle_open(s, (int)idx) ? (int)idx : -1;
 }
 
@@ -172,12 +172,12 @@ static int handle_index(const SftpSession *s, const uint8_t *h, uint32_t hl)
 
 // Take a wire path (length-prefixed, not NUL-terminated) into request entry @p slot as a C string. "" and "."
 // both name the mount root. This call resolves nothing; the string that comes back is the client's own bytes. The
-// caller read the path from the request with no error. Thus @p p is not NULL.
-static const char *req_path(uint8_t *work, int slot, const uint8_t *p, uint32_t plen)
+// caller read the path from the request with no error. Thus @p p is not EMBED_NULL.
+static const char *req_path(embed_u8 *work, int slot, const embed_u8 *p, embed_u32 plen)
 {
     if (plen >= PROTOCORE_FILESYSTEM_PATH_MAX)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = SSH_SFTP_CTX(work)->req[slot], .src = p, .bytes = plen);
     SSH_SFTP_CTX(work)->req[slot][plen] = '\0';
@@ -201,7 +201,7 @@ static void attrs_from_stat(const protocore_mnt_stat *st, SftpAttrs *a)
 
 // A refused send means that the peer left, and a peer that left sends nothing back. End the session, and write no more
 // responses into a channel that nobody reads. The asserts at the top of this file prove that each answer fits.
-static void send_resp(uint8_t *work, SftpSession *s, embed_word n)
+static void send_resp(embed_u8 *work, SftpSession *s, embed_word n)
 {
     SshConnectionV.chan.slot = s->slot;
     SshConnectionV.chan.channel = s->channel;
@@ -216,7 +216,7 @@ static void send_resp(uint8_t *work, SftpSession *s, embed_word n)
         s->active = EMBED_FALSE;
     }
 }
-static void send_status(uint8_t *work, SftpSession *s, uint32_t id, uint32_t code, const char *msg)
+static void send_status(embed_u8 *work, SftpSession *s, embed_u32 id, embed_u32 code, const char *msg)
 {
     SftpV.build_status_args.id = id;
     SftpV.build_status_args.code = code;
@@ -227,22 +227,22 @@ static void send_status(uint8_t *work, SftpSession *s, uint32_t id, uint32_t cod
     Sftp.build_status(work);
     send_resp(work, s, SftpV.n);
 }
-static void send_handle(uint8_t *work, SftpSession *s, uint32_t id, int hi)
+static void send_handle(embed_u8 *work, SftpSession *s, embed_u32 id, int hi)
 {
     // The serializer returns the width it wrote. That width is the length that the HANDLE string carries.
-    embed_word n = EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = SSH_SFTP_CTX(work)->hb, .val = (uint32_t)hi,
+    embed_word n = EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = SSH_SFTP_CTX(work)->hb, .val = (embed_u32)hi,
                               .width = MMGR_ENDIAN_32);
     SftpV.build_handle_args.id = id;
     SftpV.build_handle_args.handle = SSH_SFTP_CTX(work)->hb;
     // Explicit cast narrows the width, which MMGR_ENDIAN_32 holds at four octets
-    SftpV.build_handle_args.hlen = (uint32_t)n;
+    SftpV.build_handle_args.hlen = (embed_u32)n;
     SftpV.build_handle_args.out = SSH_SFTP_CTX(work)->out;
     SftpV.build_handle_args.cap = PROTOCORE_SFTP_RESP_CAP;
     Sftp.build_handle(work);
     send_resp(work, s, SftpV.n);
 }
 // --- write streaming ------------------------------------------------------------------------------
-static void write_stream_bytes(SftpSession *s, const uint8_t *data, embed_word n)
+static void write_stream_bytes(SftpSession *s, const embed_u8 *data, embed_word n)
 {
     if (n == 0)
     {
@@ -260,9 +260,9 @@ static void write_stream_bytes(SftpSession *s, const uint8_t *data, embed_word n
         }
     }
     s->wr_off += n;
-    s->wr_remaining -= (uint32_t)n;
+    s->wr_remaining -= (embed_u32)n;
 }
-static void finish_write(uint8_t *work, SftpSession *s)
+static void finish_write(embed_u8 *work, SftpSession *s)
 {
     send_status(work, s, s->wr_id, s->wr_err ? PROTOCORE_SSH_FX_FAILURE : PROTOCORE_SSH_FX_OK,
                 s->wr_err ? "write failed" : "");
@@ -272,7 +272,7 @@ static void finish_write(uint8_t *work, SftpSession *s)
 // --- READDIR --------------------------------------------------------------------------------------
 // Serialize one directory entry (filename + longname + attrs) into the entry buffer; @return its length. The buffer has
 // room for the longest name.
-static embed_word build_entry(uint8_t *work, const protocore_mnt_stat *st, const char *name, embed_word name_len)
+static embed_word build_entry(embed_u8 *work, const protocore_mnt_stat *st, const char *name, embed_word name_len)
 {
     SftpAttrs a = {0};
     attrs_from_stat(st, &a);
@@ -293,11 +293,11 @@ static embed_word build_entry(uint8_t *work, const protocore_mnt_stat *st, const
     Sftp.wr_init(work); // reserves a 4-byte length prefix we discard below
     SftpV.wr_string_args.w = &w;
     SftpV.wr_string_args.s = name;
-    SftpV.wr_string_args.n = (uint32_t)name_len;
+    SftpV.wr_string_args.n = (embed_u32)name_len;
     Sftp.wr_string(work);
     SftpV.wr_string_args.w = &w;
     SftpV.wr_string_args.s = SSH_SFTP_CTX(work)->ln;
-    SftpV.wr_string_args.n = (uint32_t)ln_len;
+    SftpV.wr_string_args.n = (embed_u32)ln_len;
     Sftp.wr_string(work);
     SftpV.wr_attrs_args.w = &w;
     SftpV.wr_attrs_args.a = &a;
@@ -308,7 +308,7 @@ static embed_word build_entry(uint8_t *work, const protocore_mnt_stat *st, const
     return el;
 }
 
-static void do_readdir(uint8_t *work, SftpSession *s, uint32_t id, SftpHandle *H)
+static void do_readdir(embed_u8 *work, SftpSession *s, embed_u32 id, SftpHandle *H)
 {
     if (H->readdir_done) // a stashed entry keeps the list open
     {
@@ -332,7 +332,7 @@ static void do_readdir(uint8_t *work, SftpSession *s, uint32_t id, SftpHandle *H
     SftpV.wr_u32_args.w = &w;
     SftpV.wr_u32_args.v = 0;
     Sftp.wr_u32(work); // count placeholder
-    uint32_t count = 0;
+    embed_u32 count = 0;
 
     if (H->has_pending) // an entry that did not fit last call
     {
@@ -365,7 +365,7 @@ static void do_readdir(uint8_t *work, SftpSession *s, uint32_t id, SftpHandle *H
         if (SftpV.n + el > PROTOCORE_SFTP_RESP_CAP - 8) // does not fit this answer: stash it for the next READDIR
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = H->pend, .src = SSH_SFTP_CTX(work)->ent, .bytes = el);
-            H->pend_len = (uint16_t)el; // Explicit cast narrows the length, which PROTOCORE_SFTP_ENTRY_MAX bounds
+            H->pend_len = (embed_u16)el; // Explicit cast narrows the length, which PROTOCORE_SFTP_ENTRY_MAX bounds
             H->has_pending = EMBED_TRUE;
             response_full = EMBED_TRUE;
         }
@@ -405,7 +405,7 @@ static void keep_req(SftpHandle *H, const char *req)
 }
 
 // --- one complete non-WRITE request ---------------------------------------------------------------
-static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, embed_word total)
+static void handle_packet(embed_u8 *work, SftpSession *s, const embed_u8 *buf, embed_word total)
 {
     SftpReader r;
     SftpV.rd_init_args.r = &r;
@@ -414,7 +414,7 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
     Sftp.rd_init(work);
     SftpV.rd_u8_args.r = &r;
     Sftp.rd_u8(work);
-    uint8_t type = SftpV.value;
+    embed_u8 type = SftpV.value;
 
     if (type == PROTOCORE_SSH_FXP_INIT)
     {
@@ -437,7 +437,7 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
 
     SftpV.rd_u32_args.r = &r;
     Sftp.rd_u32(work);
-    uint32_t id = SftpV.u32;
+    embed_u32 id = SftpV.u32;
     if (!r.ok)
     {
         return;
@@ -446,8 +446,8 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
     switch (type)
     {
     case PROTOCORE_SSH_FXP_OPEN: {
-        const uint8_t *p = NULL;
-        uint32_t pl = 0;
+        const embed_u8 *p = EMBED_NULL;
+        embed_u32 pl = 0;
         SftpV.rd_string_args.r = &r;
         SftpV.rd_string_args.out = &p;
         SftpV.rd_string_args.out_len = &pl;
@@ -459,14 +459,14 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
         }
         SftpV.rd_u32_args.r = &r;
         Sftp.rd_u32(work);
-        uint32_t pflags = SftpV.u32;
+        embed_u32 pflags = SftpV.u32;
         SftpAttrs a = {0};
         SftpV.rd_attrs_args.r = &r;
         SftpV.rd_attrs_args.a = &a;
         Sftp.rd_attrs(work);
         (void)SftpV.ok; // read to advance the reader past the attrs; the open flags decide the mode
         const char *req = req_path(work, 0, p, pl);
-        if (req == NULL)
+        if (req == EMBED_NULL)
         {
             send_status(work, s, id, PROTOCORE_SSH_FX_PERMISSION_DENIED, "bad path");
             return;
@@ -514,8 +514,8 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
         return;
     }
     case PROTOCORE_SSH_FXP_CLOSE: {
-        const uint8_t *h = NULL;
-        uint32_t hl = 0;
+        const embed_u8 *h = EMBED_NULL;
+        embed_u32 hl = 0;
         SftpV.rd_string_args.r = &r;
         SftpV.rd_string_args.out = &h;
         SftpV.rd_string_args.out_len = &hl;
@@ -536,8 +536,8 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
         return;
     }
     case PROTOCORE_SSH_FXP_READ: {
-        const uint8_t *h = NULL;
-        uint32_t hl = 0;
+        const embed_u8 *h = EMBED_NULL;
+        embed_u32 hl = 0;
         SftpV.rd_string_args.r = &r;
         SftpV.rd_string_args.out = &h;
         SftpV.rd_string_args.out_len = &hl;
@@ -549,10 +549,10 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
         }
         SftpV.rd_u64_args.r = &r;
         Sftp.rd_u64(work);
-        uint64_t off = SftpV.u64;
+        embed_u64 off = SftpV.u64;
         SftpV.rd_u32_args.r = &r;
         Sftp.rd_u32(work);
-        uint32_t rlen = SftpV.u32;
+        embed_u32 rlen = SftpV.u32;
         int hi = handle_index(s, h, hl);
         if (!r.ok || hi < 0 || s->handles[hi].is_dir)
         {
@@ -567,7 +567,7 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
             send_status(work, s, id, PROTOCORE_SSH_FX_FAILURE, "seek");
             return;
         }
-        uint32_t want = rlen < PROTOCORE_SFTP_MAX_READ ? rlen : PROTOCORE_SFTP_MAX_READ;
+        embed_u32 want = rlen < PROTOCORE_SFTP_MAX_READ ? rlen : PROTOCORE_SFTP_MAX_READ;
         Fs.io.handle = s->handles[hi].fh;
         Fs.io.buf = SSH_SFTP_CTX(work)->rbuf;
         Fs.io.n = want;
@@ -580,7 +580,7 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
         }
         SftpV.build_data_args.id = id;
         SftpV.build_data_args.data = SSH_SFTP_CTX(work)->rbuf;
-        SftpV.build_data_args.dlen = (uint32_t)got;
+        SftpV.build_data_args.dlen = (embed_u32)got;
         SftpV.build_data_args.out = SSH_SFTP_CTX(work)->out;
         SftpV.build_data_args.cap = PROTOCORE_SFTP_RESP_CAP;
         Sftp.build_data(work);
@@ -588,14 +588,14 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
         return;
     }
     case PROTOCORE_SSH_FXP_OPENDIR: {
-        const uint8_t *p = NULL;
-        uint32_t pl = 0;
+        const embed_u8 *p = EMBED_NULL;
+        embed_u32 pl = 0;
         SftpV.rd_string_args.r = &r;
         SftpV.rd_string_args.out = &p;
         SftpV.rd_string_args.out_len = &pl;
         Sftp.rd_string(work);
-        const char *req = r.ok ? req_path(work, 0, p, pl) : NULL;
-        if (req == NULL)
+        const char *req = r.ok ? req_path(work, 0, p, pl) : EMBED_NULL;
+        if (req == EMBED_NULL)
         {
             send_status(work, s, id, PROTOCORE_SSH_FX_PERMISSION_DENIED, "bad path");
             return;
@@ -626,8 +626,8 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
         return;
     }
     case PROTOCORE_SSH_FXP_READDIR: {
-        const uint8_t *h = NULL;
-        uint32_t hl = 0;
+        const embed_u8 *h = EMBED_NULL;
+        embed_u32 hl = 0;
         SftpV.rd_string_args.r = &r;
         SftpV.rd_string_args.out = &h;
         SftpV.rd_string_args.out_len = &hl;
@@ -648,14 +648,14 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
     }
     case PROTOCORE_SSH_FXP_STAT:
     case PROTOCORE_SSH_FXP_LSTAT: {
-        const uint8_t *p = NULL;
-        uint32_t pl = 0;
+        const embed_u8 *p = EMBED_NULL;
+        embed_u32 pl = 0;
         SftpV.rd_string_args.r = &r;
         SftpV.rd_string_args.out = &p;
         SftpV.rd_string_args.out_len = &pl;
         Sftp.rd_string(work);
-        const char *req = r.ok ? req_path(work, 0, p, pl) : NULL;
-        if (req == NULL)
+        const char *req = r.ok ? req_path(work, 0, p, pl) : EMBED_NULL;
+        if (req == EMBED_NULL)
         {
             send_status(work, s, id, PROTOCORE_SSH_FX_PERMISSION_DENIED, "bad path");
             return;
@@ -682,8 +682,8 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
         return;
     }
     case PROTOCORE_SSH_FXP_FSTAT: {
-        const uint8_t *h = NULL;
-        uint32_t hl = 0;
+        const embed_u8 *h = EMBED_NULL;
+        embed_u32 hl = 0;
         SftpV.rd_string_args.r = &r;
         SftpV.rd_string_args.out = &h;
         SftpV.rd_string_args.out_len = &hl;
@@ -721,14 +721,14 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
         return;
     }
     case PROTOCORE_SSH_FXP_REMOVE: {
-        const uint8_t *p = NULL;
-        uint32_t pl = 0;
+        const embed_u8 *p = EMBED_NULL;
+        embed_u32 pl = 0;
         SftpV.rd_string_args.r = &r;
         SftpV.rd_string_args.out = &p;
         SftpV.rd_string_args.out_len = &pl;
         Sftp.rd_string(work);
-        const char *req = r.ok ? req_path(work, 0, p, pl) : NULL;
-        if (req == NULL)
+        const char *req = r.ok ? req_path(work, 0, p, pl) : EMBED_NULL;
+        if (req == EMBED_NULL)
         {
             send_status(work, s, id, PROTOCORE_SSH_FX_PERMISSION_DENIED, "bad path");
             return;
@@ -741,14 +741,14 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
         return;
     }
     case PROTOCORE_SSH_FXP_MKDIR: {
-        const uint8_t *p = NULL;
-        uint32_t pl = 0;
+        const embed_u8 *p = EMBED_NULL;
+        embed_u32 pl = 0;
         SftpV.rd_string_args.r = &r;
         SftpV.rd_string_args.out = &p;
         SftpV.rd_string_args.out_len = &pl;
         Sftp.rd_string(work);
-        const char *req = r.ok ? req_path(work, 0, p, pl) : NULL;
-        if (req == NULL)
+        const char *req = r.ok ? req_path(work, 0, p, pl) : EMBED_NULL;
+        if (req == EMBED_NULL)
         {
             send_status(work, s, id, PROTOCORE_SSH_FX_PERMISSION_DENIED, "bad path");
             return;
@@ -761,14 +761,14 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
         return;
     }
     case PROTOCORE_SSH_FXP_RMDIR: {
-        const uint8_t *p = NULL;
-        uint32_t pl = 0;
+        const embed_u8 *p = EMBED_NULL;
+        embed_u32 pl = 0;
         SftpV.rd_string_args.r = &r;
         SftpV.rd_string_args.out = &p;
         SftpV.rd_string_args.out_len = &pl;
         Sftp.rd_string(work);
-        const char *req = r.ok ? req_path(work, 0, p, pl) : NULL;
-        if (req == NULL)
+        const char *req = r.ok ? req_path(work, 0, p, pl) : EMBED_NULL;
+        if (req == EMBED_NULL)
         {
             send_status(work, s, id, PROTOCORE_SSH_FX_PERMISSION_DENIED, "bad path");
             return;
@@ -787,10 +787,10 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
             send_status(work, s, id, PROTOCORE_SSH_FX_OP_UNSUPPORTED, "unsupported");
             return;
         }
-        const uint8_t *op = NULL;
-        uint32_t ol = 0;
-        const uint8_t *np = NULL;
-        uint32_t nl = 0;
+        const embed_u8 *op = EMBED_NULL;
+        embed_u32 ol = 0;
+        const embed_u8 *np = EMBED_NULL;
+        embed_u32 nl = 0;
         SftpV.rd_string_args.r = &r;
         SftpV.rd_string_args.out = &op;
         SftpV.rd_string_args.out_len = &ol;
@@ -799,9 +799,9 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
         SftpV.rd_string_args.out = &np;
         SftpV.rd_string_args.out_len = &nl;
         Sftp.rd_string(work);
-        const char *from = r.ok ? req_path(work, 0, op, ol) : NULL;
-        const char *to = (from != NULL) ? req_path(work, 1, np, nl) : NULL;
-        if (to == NULL)
+        const char *from = r.ok ? req_path(work, 0, op, ol) : EMBED_NULL;
+        const char *to = (from != EMBED_NULL) ? req_path(work, 1, np, nl) : EMBED_NULL;
+        if (to == EMBED_NULL)
         {
             send_status(work, s, id, PROTOCORE_SSH_FX_PERMISSION_DENIED, "bad path");
             return;
@@ -816,8 +816,8 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
         return;
     }
     case PROTOCORE_SSH_FXP_REALPATH: {
-        const uint8_t *p = NULL;
-        uint32_t pl = 0;
+        const embed_u8 *p = EMBED_NULL;
+        embed_u32 pl = 0;
         SftpV.rd_string_args.r = &r;
         SftpV.rd_string_args.out = &p;
         SftpV.rd_string_args.out_len = &pl;
@@ -828,7 +828,7 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
             return;
         }
         const char *req = req_path(work, 0, p, pl);
-        if (req == NULL)
+        if (req == EMBED_NULL)
         {
             send_status(work, s, id, PROTOCORE_SSH_FX_FAILURE, "path too long");
             return;
@@ -881,7 +881,7 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, emb
 // --- framing loop ---------------------------------------------------------------------------------
 // Consume complete packets from the accumulator. A WRITE switches to streaming mode. @return false to tear the
 // channel down (malformed / oversized non-WRITE packet).
-static embed_bool process_acc(uint8_t *work, SftpSession *s)
+static embed_bool process_acc(embed_u8 *work, SftpSession *s)
 {
     for (;;)
     {
@@ -889,12 +889,12 @@ static embed_bool process_acc(uint8_t *work, SftpSession *s)
         {
             return EMBED_TRUE; // need the length prefix + the type byte
         }
-        uint32_t plen = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = s->acc, .width = MMGR_ENDIAN_32);
+        embed_u32 plen = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = s->acc, .width = MMGR_ENDIAN_32);
         if (plen == 0)
         {
             return EMBED_FALSE; // malformed
         }
-        uint8_t type = s->acc[4];
+        embed_u8 type = s->acc[4];
 
         if (type == PROTOCORE_SSH_FXP_WRITE)
         {
@@ -907,9 +907,9 @@ static embed_bool process_acc(uint8_t *work, SftpSession *s)
             Sftp.rd_u8(work); // type
             SftpV.rd_u32_args.r = &r;
             Sftp.rd_u32(work);
-            uint32_t id = SftpV.u32;
-            const uint8_t *h = NULL;
-            uint32_t hl = 0;
+            embed_u32 id = SftpV.u32;
+            const embed_u8 *h = EMBED_NULL;
+            embed_u32 hl = 0;
             SftpV.rd_string_args.r = &r;
             SftpV.rd_string_args.out = &h;
             SftpV.rd_string_args.out_len = &hl;
@@ -920,10 +920,10 @@ static embed_bool process_acc(uint8_t *work, SftpSession *s)
             }
             SftpV.rd_u64_args.r = &r;
             Sftp.rd_u64(work);
-            uint64_t off = SftpV.u64;
+            embed_u64 off = SftpV.u64;
             SftpV.rd_u32_args.r = &r;
             Sftp.rd_u32(work);
-            uint32_t datalen = SftpV.u32;
+            embed_u32 datalen = SftpV.u32;
             if (!r.ok)
             {
                 return EMBED_TRUE; // the WRITE header has not fully arrived - wait
@@ -957,7 +957,7 @@ static embed_bool process_acc(uint8_t *work, SftpSession *s)
             embed_word consumed = hdr + chunk;
             EMBED_CALL(memor.move_down, MemoriaCfg, .dst = s->acc, .src = s->acc + consumed,
                        .bytes = s->acc_len - consumed);
-            s->acc_len -= (uint16_t)consumed;
+            s->acc_len -= (embed_u16)consumed;
             if (s->wr_remaining == 0)
             {
                 finish_write(work, s); // all data was already in the accumulator
@@ -982,13 +982,13 @@ static embed_bool process_acc(uint8_t *work, SftpSession *s)
         }
         handle_packet(work, s, s->acc, total);
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = s->acc, .src = s->acc + total, .bytes = s->acc_len - total);
-        s->acc_len -= (uint16_t)total;
+        s->acc_len -= (embed_u16)total;
     }
 }
 
 // --- channel callbacks ----------------------------------------------------------------------------
 // The SSH connection of this index closes. Thus the session closes each handle that it holds open.
-static void protocore_sftp_on_close(uint8_t slot)
+static void protocore_sftp_on_close(embed_u8 slot)
 {
     if (slot >= MAX_SSH_CONNS)
     {
@@ -998,7 +998,7 @@ static void protocore_sftp_on_close(uint8_t slot)
     sftp_sess[slot].active = EMBED_FALSE;
 }
 
-static void protocore_sftp_on_open(uint8_t slot, uint32_t channel)
+static void protocore_sftp_on_open(embed_u8 slot, embed_u32 channel)
 {
     if (slot >= MAX_SSH_CONNS)
     {
@@ -1048,11 +1048,11 @@ static embed_word acc_wants(const SftpSession *s)
 
 // The server answers a request in the pass that takes it. Thus it takes no byte while the wire has no room for an
 // answer. SshConnectionV.chan.taken then gives the count that it took, and the rest comes again.
-static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len)
+static void protocore_sftp_on_data(embed_u8 slot, embed_u32 channel, const embed_u8 *data, embed_word len)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_ssh_sftp_span();
+    embed_u8 *work = protocore_ssh_sftp_span();
 
     if (slot >= MAX_SSH_CONNS)
     {
@@ -1071,7 +1071,7 @@ static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t
         if (SshNetworkV.ok)
         {
             // Explicit cast narrows the count, which one message bounds
-            SshConnectionV.chan.taken = (uint32_t)(all - len);
+            SshConnectionV.chan.taken = (embed_u32)(all - len);
             return;
         }
         if (s->writing)
@@ -1099,7 +1099,7 @@ static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t
         embed_word take = want < space ? want : space;
         take = len < take ? len : take;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s->acc + s->acc_len, .src = data, .bytes = take);
-        s->acc_len += (uint16_t)take;
+        s->acc_len += (embed_u16)take;
         data += take;
         len -= take;
         if (!process_acc(work, s))
@@ -1114,7 +1114,7 @@ static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t
 }
 
 // --- public API -----------------------------------------------------------------------------------
-void protocore_ssh_sftp_begin(uint8_t *work)
+void protocore_ssh_sftp_begin(embed_u8 *work)
 {
     // Bind the root that this server answers from. The accessor maps the name. Two servers that name the same root
     // share it, and cost one entry. Two servers that name different roots go over different storage, and neither can

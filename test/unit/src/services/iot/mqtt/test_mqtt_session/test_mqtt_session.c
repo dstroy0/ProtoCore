@@ -29,12 +29,12 @@ typedef enum
 static SinkAction g_action;
 static unsigned g_messages;
 static char g_topic[PROTOCORE_MQTT_MAX_TOPIC];
-static uint8_t g_payload[PROTOCORE_MQTT_BUF_SIZE];
+static embed_u8 g_payload[PROTOCORE_MQTT_BUF_SIZE];
 static embed_word g_payload_len;
-static uint8_t g_big[PROTOCORE_MQTT_BUF_SIZE];
+static embed_u8 g_big[PROTOCORE_MQTT_BUF_SIZE];
 static int g_conn;
 
-static uint8_t *work(void)
+static embed_u8 *work(void)
 {
     return protocore_mqtt_span();
 }
@@ -52,21 +52,21 @@ static void server_set(void)
     MqttV.will = (MqttWillArgs){0};
 }
 
-static embed_bool publish(const char *topic, const void *payload, embed_word length, uint8_t qos)
+static embed_bool publish(const char *topic, const void *payload, embed_word length, embed_u8 qos)
 {
     MqttV.message = (MqttPublishArgs){.topic_name = topic, .payload = payload, .payload_len = length, .qos = qos};
     Mqtt.publish(work());
     return MqttV.ok;
 }
 
-static embed_bool subscribe(const char *filter, uint8_t qos)
+static embed_bool subscribe(const char *filter, embed_u8 qos)
 {
     MqttV.filter = (MqttFilterArgs){.topic_filter = filter, .qos = qos};
     Mqtt.subscribe(work());
     return MqttV.ok;
 }
 
-static void on_message(const char *topic, const uint8_t *payload, embed_word length)
+static void on_message(const char *topic, const embed_u8 *payload, embed_word length)
 {
     g_messages++;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_topic, .src = topic, .bytes = sizeof(g_topic));
@@ -124,7 +124,7 @@ void setUp(void)
     g_action = SINK_COUNT;
     g_messages = 0u;
     g_conn = -1;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_big, .val = (uint8_t)'b', .bytes = sizeof(g_big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_big, .val = (embed_u8)'b', .bytes = sizeof(g_big));
     server_set();
     MqttV.delivery.on_message = on_message;
     Mqtt.on_message(work());
@@ -145,7 +145,7 @@ static void server_sends(const void *octets, embed_word length)
 #define SERVER_SENDS(...)                                                                                              \
     do                                                                                                                 \
     {                                                                                                                  \
-        static const uint8_t octets_[] = {__VA_ARGS__};                                                                \
+        static const embed_u8 octets_[] = {__VA_ARGS__};                                                               \
         server_sends(octets_, sizeof(octets_));                                                                        \
     } while (0)
 
@@ -153,7 +153,7 @@ static void server_sends(const void *octets, embed_word length)
 #define WIRE_IS(...)                                                                                                   \
     do                                                                                                                 \
     {                                                                                                                  \
-        static const uint8_t octets_[] = {__VA_ARGS__};                                                                \
+        static const embed_u8 octets_[] = {__VA_ARGS__};                                                               \
         TEST_ASSERT_EQUAL_size_t(sizeof(octets_), tcp_captured_len());                                                 \
         TEST_ASSERT_EQUAL_UINT8_ARRAY(octets_, tcp_captured(), sizeof(octets_));                                       \
         tcp_capture_reset();                                                                                           \
@@ -184,33 +184,33 @@ static void session_up(void)
 }
 
 // Read the Packet Identifier @p at octets into the wire, and clear the capture.
-static uint16_t id_at(embed_word at)
+static embed_u16 id_at(embed_word at)
 {
     TEST_ASSERT_TRUE(tcp_captured_len() >= at + 2u);
-    const uint8_t *const octets = (const uint8_t *)tcp_captured();
-    const uint16_t packet_id = (uint16_t)((octets[at] << 8) | octets[at + 1u]);
+    const embed_u8 *const octets = (const embed_u8 *)tcp_captured();
+    const embed_u16 packet_id = (embed_u16)((octets[at] << 8) | octets[at + 1u]);
     tcp_capture_reset();
     return packet_id;
 }
 
 // Send an acknowledgement of four octets for @p packet_id.
-static void server_acks(uint8_t byte1, uint16_t packet_id)
+static void server_acks(embed_u8 byte1, embed_u16 packet_id)
 {
-    const uint8_t ack[4] = {byte1, 0x02, (uint8_t)(packet_id >> 8), (uint8_t)packet_id};
+    const embed_u8 ack[4] = {byte1, 0x02, (embed_u8)(packet_id >> 8), (embed_u8)packet_id};
     server_sends(ack, sizeof(ack));
 }
 
 // The Client sent this acknowledgement, and no other octet.
-static void wire_is_ack(uint8_t byte1, uint16_t packet_id)
+static void wire_is_ack(embed_u8 byte1, embed_u16 packet_id)
 {
-    const uint8_t ack[4] = {byte1, 0x02, (uint8_t)(packet_id >> 8), (uint8_t)packet_id};
+    const embed_u8 ack[4] = {byte1, 0x02, (embed_u8)(packet_id >> 8), (embed_u8)packet_id};
     TEST_ASSERT_EQUAL_size_t(sizeof(ack), tcp_captured_len());
     TEST_ASSERT_EQUAL_UINT8_ARRAY(ack, tcp_captured(), sizeof(ack));
     tcp_capture_reset();
 }
 
 // Publish @p text to "t" at @p qos. The return is the Packet Identifier on the wire.
-static uint16_t publish_sent(const char *text, uint8_t qos)
+static embed_u16 publish_sent(const char *text, embed_u8 qos)
 {
     TEST_ASSERT_TRUE(publish("t", text, 1u, qos));
     steps();
@@ -252,7 +252,7 @@ void test_an_answer_that_is_not_an_accepted_connack_closes(void)
 {
     struct
     {
-        uint8_t octets[4];
+        embed_u8 octets[4];
         embed_word length;
     } static const CASES[] = {
         {{0x20, 0x02, 0x00, 0x05}, 4u}, // not authorized
@@ -279,7 +279,7 @@ void test_a_second_connack_closes(void)
 
 void test_a_connect_that_cannot_start_reports_it(void)
 {
-    MqttV.server.host = NULL;
+    MqttV.server.host = EMBED_NULL;
     Mqtt.connect(work());
     TEST_ASSERT_FALSE(MqttV.ok);
 
@@ -375,7 +375,7 @@ void test_a_qos_0_message_goes_out_once(void)
 void test_a_qos_1_message_goes_again_until_its_puback(void)
 {
     session_up();
-    const uint16_t packet_id = publish_sent("1", 1);
+    const embed_u16 packet_id = publish_sent("1", 1);
     host_peer_advance(PROTOCORE_MQTT_RETRANSMIT_MS - 100u);
     steps();
     WIRE_IS_EMPTY();
@@ -398,7 +398,7 @@ void test_a_qos_1_message_goes_again_until_its_puback(void)
 void test_a_resend_is_the_publish_and_not_the_last_packet(void)
 {
     session_up();
-    const uint16_t packet_id = publish_sent("1", 1);
+    const embed_u16 packet_id = publish_sent("1", 1);
     TEST_ASSERT_TRUE(subscribe("other/#", 2));
     MqttV.filter.topic_filter = "other/#";
     Mqtt.unsubscribe(work());
@@ -416,7 +416,7 @@ void test_a_resend_is_the_publish_and_not_the_last_packet(void)
 void test_a_qos_2_message_runs_its_four_packets(void)
 {
     session_up();
-    const uint16_t packet_id = publish_sent("2", 2);
+    const embed_u16 packet_id = publish_sent("2", 2);
     server_acks(0x70, packet_id); // a PUBCOMP before the PUBREC ends nothing
     server_acks(0x40, packet_id); // and neither does a PUBACK
     host_peer_advance(PROTOCORE_MQTT_RETRANSMIT_MS);
@@ -442,7 +442,7 @@ void test_a_qos_2_message_runs_its_four_packets(void)
 void test_the_window_is_bounded_and_keeps_its_order(void)
 {
     static const char *const TEXT[] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"};
-    uint16_t packet_id[PROTOCORE_MQTT_MAX_INFLIGHT];
+    embed_u16 packet_id[PROTOCORE_MQTT_MAX_INFLIGHT];
     session_up();
     for (embed_word index = 0; index < PROTOCORE_MQTT_MAX_INFLIGHT; index++)
     {
@@ -455,7 +455,7 @@ void test_the_window_is_bounded_and_keeps_its_order(void)
     server_acks(0x40, packet_id[1]);
     host_peer_advance(PROTOCORE_MQTT_RETRANSMIT_MS);
     steps();
-    const uint8_t *const wire = (const uint8_t *)tcp_captured();
+    const embed_u8 *const wire = (const embed_u8 *)tcp_captured();
     TEST_ASSERT_EQUAL_size_t(8u * (PROTOCORE_MQTT_MAX_INFLIGHT - 1u), tcp_captured_len());
     TEST_ASSERT_EQUAL_CHAR('0', wire[7]);
     TEST_ASSERT_EQUAL_HEX8(0x3A, wire[8]);
@@ -480,20 +480,20 @@ void test_a_full_store_refuses_a_message(void)
 void test_the_packet_identifiers_wrap_past_zero(void)
 {
     session_up();
-    const uint16_t kept = publish_sent("1", 1);
-    const uint16_t second = publish_sent("2", 2);
+    const embed_u16 kept = publish_sent("1", 1);
+    const embed_u16 second = publish_sent("2", 2);
     TEST_ASSERT_TRUE(second > kept);
-    for (uint32_t count = second; count < 0xFFFFu; count++)
+    for (embed_u32 count = second; count < 0xFFFFu; count++)
     {
         TEST_ASSERT_FALSE(subscribe("a/#/b", 0));
     }
     // The count goes back to 1, and goes on to the identifiers of the two exchanges.
-    uint16_t before = 0u;
-    for (uint16_t count = 1u; count <= second; count++)
+    embed_u16 before = 0u;
+    for (embed_u16 count = 1u; count <= second; count++)
     {
         TEST_ASSERT_TRUE(subscribe("s", 0));
         steps();
-        const uint16_t packet_id = id_at(2u);
+        const embed_u16 packet_id = id_at(2u);
         TEST_ASSERT_TRUE(packet_id > before);
         TEST_ASSERT_TRUE(packet_id != kept && packet_id != second);
         before = packet_id;
@@ -532,7 +532,7 @@ void test_a_message_of_each_qos_goes_to_the_sink(void)
 
 void test_no_sink_still_acknowledges(void)
 {
-    MqttV.delivery.on_message = NULL;
+    MqttV.delivery.on_message = EMBED_NULL;
     Mqtt.on_message(work());
     session_up();
     SERVER_SENDS(0x32, 0x05, 0x00, 0x01, 'q', 0x00, 0x09);
@@ -555,7 +555,7 @@ void test_several_packets_in_one_segment_each_get_an_answer(void)
 // A packet comes octet by octet, and the Client publishes between the octets. Both messages stay whole.
 void test_a_packet_in_parts_survives_a_publish(void)
 {
-    static const uint8_t PACKET[] = {0x32, 0x09, 0x00, 0x03, 'a', '/', 'b', 0x00, 0x07, 'h', 'i'};
+    static const embed_u8 PACKET[] = {0x32, 0x09, 0x00, 0x03, 'a', '/', 'b', 0x00, 0x07, 'h', 'i'};
     session_up();
     for (embed_word index = 0; index < sizeof(PACKET); index++)
     {
@@ -577,7 +577,7 @@ void test_a_packet_that_breaks_a_rule_closes(void)
 {
     struct
     {
-        uint8_t octets[8];
+        embed_u8 octets[8];
         embed_word length;
     } static const CASES[] = {
         {{0x00, 0x00}, 2u},
@@ -613,9 +613,9 @@ void test_a_packet_that_breaks_a_rule_closes(void)
 void test_too_many_qos_2_messages_close(void)
 {
     session_up();
-    for (uint16_t packet_id = 1u; packet_id <= PROTOCORE_MQTT_RX_QOS2_SLOTS; packet_id++)
+    for (embed_u16 packet_id = 1u; packet_id <= PROTOCORE_MQTT_RX_QOS2_SLOTS; packet_id++)
     {
-        const uint8_t message[7] = {0x34, 0x05, 0x00, 0x01, 'q', 0x00, (uint8_t)packet_id};
+        const embed_u8 message[7] = {0x34, 0x05, 0x00, 0x01, 'q', 0x00, (embed_u8)packet_id};
         server_sends(message, sizeof(message));
     }
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_MQTT_RX_QOS2_SLOTS, g_messages);
@@ -630,8 +630,8 @@ void test_the_subscription_answers_leave_the_session_up(void)
     session_up();
     TEST_ASSERT_TRUE(subscribe("a/b", 1));
     steps();
-    const uint16_t packet_id = id_at(2u);
-    const uint8_t suback[5] = {0x90, 0x03, (uint8_t)(packet_id >> 8), (uint8_t)packet_id, 0x01};
+    const embed_u16 packet_id = id_at(2u);
+    const embed_u8 suback[5] = {0x90, 0x03, (embed_u8)(packet_id >> 8), (embed_u8)packet_id, 0x01};
     server_sends(suback, sizeof(suback));
     TEST_ASSERT_TRUE(connected());
     TEST_ASSERT_FALSE(subscribe("a/b", 3));
@@ -748,7 +748,7 @@ void test_a_full_queue_refuses_and_damages_nothing(void)
     }
     TEST_ASSERT_TRUE(connected());
     TEST_ASSERT_EQUAL_UINT(1u, g_messages);
-    const uint8_t *const wire = (const uint8_t *)tcp_captured();
+    const embed_u8 *const wire = (const embed_u8 *)tcp_captured();
     embed_word at = 0u;
     unsigned seen = 0u;
     unsigned kept = 0u;
@@ -770,12 +770,12 @@ void test_a_full_queue_refuses_and_damages_nothing(void)
 void test_a_pubrel_waits_for_room_in_the_queue(void)
 {
     session_up();
-    const uint16_t packet_id = publish_sent("2", 2);
+    const embed_u16 packet_id = publish_sent("2", 2);
     server_acks(0x50, packet_id);
     wire_is_ack(0x62, packet_id);
     host_peer_stall(g_conn, EMBED_TRUE);
     (void)queue_fill();
-    while (publish("t", NULL, 0u, 0))
+    while (publish("t", EMBED_NULL, 0u, 0))
     {
     }
     set_millis(millis() + PROTOCORE_MQTT_RETRANSMIT_MS);
@@ -786,7 +786,7 @@ void test_a_pubrel_waits_for_room_in_the_queue(void)
     {
         steps();
     }
-    const uint8_t *const wire = (const uint8_t *)tcp_captured();
+    const embed_u8 *const wire = (const embed_u8 *)tcp_captured();
     const embed_word length = tcp_captured_len();
     TEST_ASSERT_TRUE(length > 4u);
     TEST_ASSERT_EQUAL_HEX8(0x62, wire[length - 4u]);
@@ -798,7 +798,7 @@ void test_a_server_that_never_reads_ends_the_session(void)
     session_up();
     host_peer_stall(g_conn, EMBED_TRUE);
     (void)queue_fill();
-    while (publish("t", NULL, 0u, 0))
+    while (publish("t", EMBED_NULL, 0u, 0))
     {
     }
     set_millis(millis() + KEEP_ALIVE_S * 1000u);
@@ -843,7 +843,7 @@ void test_a_disconnect_goes_on_until_the_server_reads(void)
     {
         steps();
     }
-    const uint8_t *const wire = (const uint8_t *)tcp_captured();
+    const embed_u8 *const wire = (const embed_u8 *)tcp_captured();
     TEST_ASSERT_EQUAL_HEX8(0xE0, wire[tcp_captured_len() - 2u]);
     TEST_ASSERT_TRUE(host_peer_fin_seen(g_conn));
 }
@@ -886,8 +886,8 @@ void test_a_kept_session_sends_its_messages_again(void)
 {
     MqttV.session.clean_session = EMBED_FALSE;
     session_up();
-    const uint16_t first = publish_sent("1", 1);
-    const uint16_t second = publish_sent("2", 2);
+    const embed_u16 first = publish_sent("1", 1);
+    const embed_u16 second = publish_sent("2", 2);
     server_acks(0x50, second);
     wire_is_ack(0x62, second);
     SERVER_SENDS(0x34, 0x05, 0x00, 0x01, 'q', 0x00, 0x05); // a QoS 2 message of the Server, with no PUBREL yet
@@ -902,19 +902,19 @@ void test_a_kept_session_sends_its_messages_again(void)
     connect_sent();
     SERVER_SENDS(0x20, 0x02, 0x01, 0x00); // Session Present
     TEST_ASSERT_TRUE(connected());
-    const uint8_t want[12] = {
+    const embed_u8 want[12] = {
         0x3A,
         0x06,
         0x00,
         0x01,
         't',
-        (uint8_t)(first >> 8),
-        (uint8_t)first,
+        (embed_u8)(first >> 8),
+        (embed_u8)first,
         '1',
         0x62,
         0x02,
-        (uint8_t)(second >> 8),
-        (uint8_t)second,
+        (embed_u8)(second >> 8),
+        (embed_u8)second,
     };
     TEST_ASSERT_EQUAL_size_t(sizeof(want), tcp_captured_len());
     TEST_ASSERT_EQUAL_UINT8_ARRAY(want, tcp_captured(), sizeof(want));
@@ -944,7 +944,7 @@ void test_a_clean_session_drops_its_messages(void)
 
 // Send copies of @p message from the octet @p from of the stream, up to @p end or the end of the receive window. Gives
 // the place in the stream after the last octet that went out.
-static embed_word messages_send(const uint8_t *message, embed_word length, embed_word from, embed_word end)
+static embed_word messages_send(const embed_u8 *message, embed_word length, embed_word from, embed_word end)
 {
     embed_word at = from;
     embed_word taken = 1u;
@@ -961,7 +961,7 @@ static embed_word messages_send(const uint8_t *message, embed_word length, embed
 // each packet. Each message gets its answer after the Server reads again.
 void test_a_full_queue_holds_the_packets_of_the_server_back(void)
 {
-    static const uint8_t MESSAGE[7] = {0x32, 0x05, 0x00, 0x01, 'q', 0x00, 0x01};
+    static const embed_u8 MESSAGE[7] = {0x32, 0x05, 0x00, 0x01, 'q', 0x00, 0x01};
     session_up();
     host_peer_stall(g_conn, EMBED_TRUE);
     (void)queue_fill();
@@ -972,7 +972,7 @@ void test_a_full_queue_holds_the_packets_of_the_server_back(void)
     steps();
     TEST_ASSERT_TRUE(connected());
     TEST_ASSERT_TRUE(g_messages < count);
-    TEST_ASSERT_FALSE(publish("t", NULL, 0u, 0)); // the answers took the last room
+    TEST_ASSERT_FALSE(publish("t", EMBED_NULL, 0u, 0)); // the answers took the last room
     host_peer_stall(g_conn, EMBED_FALSE);
     for (int step = 0; step < 100; step++)
     {
@@ -987,7 +987,7 @@ void test_a_full_queue_holds_the_packets_of_the_server_back(void)
 // The answers can take the room that a PINGREQ needs. The connection then ends after two intervals with no send.
 void test_a_queue_with_no_room_for_a_ping_ends_the_session(void)
 {
-    static const uint8_t MESSAGE[7] = {0x32, 0x05, 0x00, 0x01, 'q', 0x00, 0x01};
+    static const embed_u8 MESSAGE[7] = {0x32, 0x05, 0x00, 0x01, 'q', 0x00, 0x01};
     for (embed_word extra = 0u; extra < 4u; extra++)
     {
         server_set();
@@ -995,7 +995,7 @@ void test_a_queue_with_no_room_for_a_ping_ends_the_session(void)
         host_peer_stall(g_conn, EMBED_TRUE);
         (void)queue_fill();
         TEST_ASSERT_TRUE(publish("t", g_big, extra, 0)); // each case leaves another number of octets
-        while (publish("t", NULL, 0u, 0))
+        while (publish("t", EMBED_NULL, 0u, 0))
         {
         }
         for (int count = 0; count < 8; count++)

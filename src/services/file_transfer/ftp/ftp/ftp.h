@@ -60,8 +60,8 @@ typedef struct
 {
     char *buf;
     embed_word cap;
-    const uint8_t *ip; ///< 4 bytes.
-    uint16_t port;
+    const embed_u8 *ip; ///< 4 bytes.
+    embed_u16 port;
 } FtpBuildPortArgs;
 
 /** @brief What build_eprt takes: buf, cap, ip_str, ipv6, port. */
@@ -71,7 +71,7 @@ typedef struct
     embed_word cap;
     const char *ip_str; ///< dotted-decimal IPv4 or RFC 4291 IPv6 text (copied verbatim)
     embed_bool ipv6;    ///< false => net-prt 1 (IPv4), true => net-prt 2 (IPv6)
-    uint16_t port;
+    embed_u16 port;
 } FtpBuildEprtArgs;
 
 /** @brief What parse_reply takes: buf, len, code, consumed. */
@@ -88,8 +88,8 @@ typedef struct
 {
     const char *buf;
     embed_word len;
-    uint8_t *ip; ///< 4 bytes.
-    uint16_t *port;
+    embed_u8 *ip; ///< 4 bytes.
+    embed_u16 *port;
 } FtpParsePasvArgs;
 
 /** @brief What parse_epsv takes: buf, len, port. */
@@ -97,7 +97,7 @@ typedef struct
 {
     const char *buf;
     embed_word len;
-    uint16_t *port;
+    embed_u16 *port;
 } FtpParseEpsvArgs;
 
 /**
@@ -165,22 +165,22 @@ extern FtpVars FtpV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_command)(const uint8_t *work);
-    void (*const build_port)(const uint8_t *work);
-    void (*const build_eprt)(const uint8_t *work);
-    void (*const parse_reply)(const uint8_t *work);
-    void (*const parse_pasv)(const uint8_t *work);
-    void (*const parse_epsv)(const uint8_t *work);
+    void (*const build_command)(const embed_u8 *work);
+    void (*const build_port)(const embed_u8 *work);
+    void (*const build_eprt)(const embed_u8 *work);
+    void (*const parse_reply)(const embed_u8 *work);
+    void (*const parse_pasv)(const embed_u8 *work);
+    void (*const parse_epsv)(const embed_u8 *work);
 } FtpNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in FtpV, or a region of the borrow at a fixed offset.
-void protocore_ftp_build_command(const uint8_t *work);
-void protocore_ftp_build_port(const uint8_t *work);
-void protocore_ftp_build_eprt(const uint8_t *work);
-void protocore_ftp_parse_reply(const uint8_t *work);
-void protocore_ftp_parse_pasv(const uint8_t *work);
-void protocore_ftp_parse_epsv(const uint8_t *work);
+void protocore_ftp_build_command(const embed_u8 *work);
+void protocore_ftp_build_port(const embed_u8 *work);
+void protocore_ftp_build_eprt(const embed_u8 *work);
+void protocore_ftp_parse_reply(const embed_u8 *work);
+void protocore_ftp_parse_pasv(const embed_u8 *work);
+void protocore_ftp_parse_epsv(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Ftp.build_command(work)` resolves to a named

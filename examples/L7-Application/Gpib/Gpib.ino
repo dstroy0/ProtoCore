@@ -35,10 +35,10 @@ static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 static const char *ADAPTER_IP = "192.168.1.70"; // a Prologix GPIB-Ethernet adapter
-static const uint8_t INSTRUMENT_ADDR = 9;       // the instrument's primary GPIB address
+static const embed_u8 INSTRUMENT_ADDR = 9;       // the instrument's primary GPIB address
 
 static char c_cmd[64];
-static uint8_t c_data[96];
+static embed_u8 c_data[96];
 
 // Read one newline-terminated line into out (CR stripped); return its length (0 on timeout).
 static embed_word read_line(int cid, char *out, embed_word cap)
@@ -53,7 +53,7 @@ static embed_word read_line(int cid, char *out, embed_word cap)
         {
             continue;
         }
-        uint8_t ch = 0;
+        embed_u8 ch = 0;
         TcpClientV.cid = cid;
         TcpClientV.io.buf = &ch;
         TcpClientV.io.cap = 1;
@@ -121,7 +121,7 @@ static void run_session(const char *host)
     // Send "*IDN?" as (escaped) data, then request a read until EOI.
     TcpClientV.cid = cid;
     TcpClientV.io.data = c_data;
-    TcpClientV.io.len = protocore_gpib_build_data(c_data, sizeof(c_data), (const uint8_t *)"*IDN?", 5);
+    TcpClientV.io.len = protocore_gpib_build_data(c_data, sizeof(c_data), (const embed_u8 *)"*IDN?", 5);
     TcpClient.send(protocore_tcp_client_span());
     TcpClientV.cid = cid;
     TcpClientV.io.data = c_cmd;

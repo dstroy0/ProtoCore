@@ -259,20 +259,20 @@ void test_stream_response_is_one_complete_message_per_revision(void)
 
     embed_word n1 = protocore_ntrip_build_stream_response(v1, sizeof(v1), NTRIP_V1);
     embed_word n2 = protocore_ntrip_build_stream_response(v2, sizeof(v2), NTRIP_V2);
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n1);
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n2);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)n1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)n2);
 
     TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (v1), .other = (v2),
                                           .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
     TEST_ASSERT_EQUAL_MEMORY("\r\n\r\n", v1 + n1 - 4, 4);
     TEST_ASSERT_EQUAL_MEMORY("\r\n\r\n", v2 + n2 - 4, 4);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (v1), .cap = MMGR_CARCER_MAX),
-                             (uint32_t)n1);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (v2), .cap = MMGR_CARCER_MAX),
-                             (uint32_t)n2);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (v1), .cap = MMGR_CARCER_MAX),
+                             (embed_u32)n1);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (v2), .cap = MMGR_CARCER_MAX),
+                             (embed_u32)n2);
 
-    TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_ntrip_build_stream_response(v1, 4, NTRIP_V1));
-    TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_ntrip_build_stream_response(v2, 8, NTRIP_V2));
+    TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)protocore_ntrip_build_stream_response(v1, 4, NTRIP_V1));
+    TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)protocore_ntrip_build_stream_response(v2, 8, NTRIP_V2));
 }
 
 // A rover must be able to tell a stream from a source-table, with no parse of the body. Thus the
@@ -285,13 +285,13 @@ void test_a_stream_response_is_not_a_sourcetable_response(void)
     char a[64];
     char b[64];
     NtripMount m;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (uint8_t)(0), .bytes = (sizeof(m)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (embed_u8)(0), .bytes = (sizeof(m)));
     m.mountpoint = "BASE1";
 
     TEST_ASSERT_GREATER_THAN_UINT32(0,
-                                    (uint32_t)protocore_ntrip_build_stream_response(stream, sizeof(stream), NTRIP_V2));
-    TEST_ASSERT_GREATER_THAN_UINT32(0,
-                                    (uint32_t)protocore_ntrip_build_sourcetable(table, sizeof(table), NTRIP_V2, &m, 1));
+                                    (embed_u32)protocore_ntrip_build_stream_response(stream, sizeof(stream), NTRIP_V2));
+    TEST_ASSERT_GREATER_THAN_UINT32(
+        0, (embed_u32)protocore_ntrip_build_sourcetable(table, sizeof(table), NTRIP_V2, &m, 1));
 
     header_value_of(stream, "Content-Type", a, sizeof(a));
     header_value_of(table, "Content-Type", b, sizeof(b));
@@ -325,25 +325,25 @@ void test_rfc9110_error_and_unauthorized_responses(void)
     char v1_401[256];
 
     embed_word n = protocore_ntrip_build_error_response(out, sizeof(out), NTRIP_V2);
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)n);
     TEST_ASSERT_EQUAL_MEMORY("HTTP/1.1 404 ", out, 13);
 
     n = protocore_ntrip_build_unauthorized_response(out, sizeof(out), NTRIP_V2);
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)n);
     TEST_ASSERT_EQUAL_MEMORY("HTTP/1.1 401 ", out, 13);
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
                                            .other = ("\r\nWWW-Authenticate: Basic"), .other_cap = MMGR_CARCER_MAX)));
 
     TEST_ASSERT_GREATER_THAN_UINT32(0,
-                                    (uint32_t)protocore_ntrip_build_error_response(v1_err, sizeof(v1_err), NTRIP_V1));
+                                    (embed_u32)protocore_ntrip_build_error_response(v1_err, sizeof(v1_err), NTRIP_V1));
     TEST_ASSERT_GREATER_THAN_UINT32(
-        0, (uint32_t)protocore_ntrip_build_unauthorized_response(v1_401, sizeof(v1_401), NTRIP_V1));
+        0, (embed_u32)protocore_ntrip_build_unauthorized_response(v1_401, sizeof(v1_401), NTRIP_V1));
     TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (v1_err), .other = (v1_401),
                                           .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
 
-    TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_ntrip_build_error_response(out, 4, NTRIP_V2));
-    TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_ntrip_build_unauthorized_response(out, 4, NTRIP_V2));
+    TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)protocore_ntrip_build_error_response(out, 4, NTRIP_V2));
+    TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)protocore_ntrip_build_unauthorized_response(out, 4, NTRIP_V2));
 }
 
 // [N1] sec 6: the semicolon character ';' is the field delimiter of all data fields in the
@@ -445,7 +445,7 @@ void test_str_record_field_positions(void)
     static const char *const FEE[] = {"Y", "N"};
 
     NtripMount m;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (uint8_t)(0), .bytes = (sizeof(m)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (embed_u8)(0), .bytes = (sizeof(m)));
     m.mountpoint = "BASE1";
     m.identifier = "Lab roof";
     m.format_details = "1005(1),1006(10)";
@@ -458,9 +458,9 @@ void test_str_record_field_positions(void)
 
     char rec[256];
     embed_word n = protocore_ntrip_build_str_record(rec, sizeof(rec), &m);
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (rec), .cap = MMGR_CARCER_MAX),
-                             (uint32_t)n);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)n);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (rec), .cap = MMGR_CARCER_MAX),
+                             (embed_u32)n);
     TEST_ASSERT_EQUAL_UINT32(19, fields_in(rec));
 
     assert_field(rec, 0, "STR");              // field 1, "Content: STR"
@@ -480,15 +480,15 @@ void test_str_record_field_positions(void)
     // field 12 nmea: "Caster requires NMEA input (1) or not (0)". Thus the flag is the digit.
     assert_field(rec, 11, "0");
     m.nmea_required = EMBED_TRUE;
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)protocore_ntrip_build_str_record(rec, sizeof(rec), &m));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)protocore_ntrip_build_str_record(rec, sizeof(rec), &m));
     assert_field(rec, 11, "1");
 
     // A record with no mountpoint names no stream. The codec does not write half of a record that
     // does not fit, because a truncated record shifts every field after the cut.
-    m.mountpoint = NULL;
-    TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_ntrip_build_str_record(rec, sizeof(rec), &m));
+    m.mountpoint = EMBED_NULL;
+    TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)protocore_ntrip_build_str_record(rec, sizeof(rec), &m));
     m.mountpoint = "BASE1";
-    TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_ntrip_build_str_record(rec, 8, &m));
+    TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)protocore_ntrip_build_str_record(rec, 8, &m));
 }
 
 // [N1] Table 1 fields 10 and 11, and [N2]: latitude and longitude are a decimal number with two
@@ -503,25 +503,25 @@ void test_str_record_field_positions(void)
 void test_str_record_latitude_and_longitude_carry_two_decimals(void)
 {
     NtripMount m;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (uint8_t)(0), .bytes = (sizeof(m)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (embed_u8)(0), .bytes = (sizeof(m)));
     m.mountpoint = "M";
     char rec[256];
 
     m.lat_deg = 50.12;
     m.lon_deg = 8.68;
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)protocore_ntrip_build_str_record(rec, sizeof(rec), &m));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)protocore_ntrip_build_str_record(rec, sizeof(rec), &m));
     assert_field(rec, 9, "50.12");
     assert_field(rec, 10, "8.68");
 
     m.lat_deg = -33.92;
     m.lon_deg = 151.23;
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)protocore_ntrip_build_str_record(rec, sizeof(rec), &m));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)protocore_ntrip_build_str_record(rec, sizeof(rec), &m));
     assert_field(rec, 9, "-33.92");
     assert_field(rec, 10, "151.23");
 
     m.lat_deg = 44.069;
     m.lon_deg = 8.6;
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)protocore_ntrip_build_str_record(rec, sizeof(rec), &m));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)protocore_ntrip_build_str_record(rec, sizeof(rec), &m));
     assert_field(rec, 9, "44.07");
     assert_field(rec, 10, "8.60");
 }
@@ -541,11 +541,11 @@ void test_str_record_latitude_and_longitude_carry_two_decimals(void)
 void test_str_record_unset_fields_keep_the_layout(void)
 {
     NtripMount m;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (uint8_t)(0), .bytes = (sizeof(m)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (embed_u8)(0), .bytes = (sizeof(m)));
     m.mountpoint = "M";
 
     char rec[256];
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)protocore_ntrip_build_str_record(rec, sizeof(rec), &m));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)protocore_ntrip_build_str_record(rec, sizeof(rec), &m));
     TEST_ASSERT_EQUAL_UINT32(19, fields_in(rec));
 
     assert_field(rec, 0, "STR");
@@ -601,7 +601,7 @@ static long content_length_of(const char *s)
 void test_ntrip_sourcetable_frames_its_body(void)
 {
     NtripMount mounts[3];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (mounts), .val = (uint8_t)(0), .bytes = (sizeof(mounts)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (mounts), .val = (embed_u8)(0), .bytes = (sizeof(mounts)));
     mounts[0].mountpoint = "BASE1";
     mounts[0].identifier = "Roof";
     mounts[0].lat_deg = 44.07;
@@ -617,9 +617,9 @@ void test_ntrip_sourcetable_frames_its_body(void)
     char ctype[64];
 
     embed_word n = protocore_ntrip_build_sourcetable(out, sizeof(out), NTRIP_V1, mounts, 3);
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX),
-                             (uint32_t)n);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)n);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX),
+                             (embed_u32)n);
     TEST_ASSERT_EQUAL_MEMORY("SOURCETABLE 200 OK\r\n", out, 20);
     header_value_of(out, "Content-Type", ctype, sizeof(ctype));
     TEST_ASSERT_EQUAL_STRING("text/plain", ctype);
@@ -629,13 +629,13 @@ void test_ntrip_sourcetable_frames_its_body(void)
                                            .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX));
     TEST_ASSERT_NOT_NULL(body);
     body += 4;
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX),
-                             (uint32_t)content_length_of(out));
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX),
+                             (embed_u32)content_length_of(out));
 
     unsigned records = 0;
     for (const char *p = body;
          (p = ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX,
-                                                 .other = ("STR;"), .other_cap = MMGR_CARCER_MAX))) != NULL;
+                                                 .other = ("STR;"), .other_cap = MMGR_CARCER_MAX))) != EMBED_NULL;
          p += 4)
     {
         records++;
@@ -665,13 +665,13 @@ void test_ntrip_sourcetable_frames_its_body(void)
                              16);
 
     n = protocore_ntrip_build_sourcetable(out, sizeof(out), NTRIP_V2, mounts, 3);
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)n);
     TEST_ASSERT_EQUAL_MEMORY("HTTP/1.1 200 ", out, 13);
     body = ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
                                               .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)) +
            4;
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX),
-                             (uint32_t)content_length_of(out));
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX),
+                             (embed_u32)content_length_of(out));
     TEST_ASSERT_EQUAL_MEMORY("ENDSOURCETABLE\r\n",
                              body + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX) - 16,
                              16);
@@ -689,16 +689,16 @@ void test_ntrip_sourcetable_frames_its_body(void)
 void test_ntrip_v1_sourcetable_server_field(void)
 {
     NtripMount m;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (uint8_t)(0), .bytes = (sizeof(m)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&m), .val = (embed_u8)(0), .bytes = (sizeof(m)));
     m.mountpoint = "BASE1";
 
     char out[1024];
     char server[64];
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)protocore_ntrip_build_sourcetable(out, sizeof(out), NTRIP_V1, &m, 1));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)protocore_ntrip_build_sourcetable(out, sizeof(out), NTRIP_V1, &m, 1));
     header_value_of(out, "Server", server, sizeof(server));
 
     const char *slash = ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (server),
-                                                           .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('/')));
+                                                           .cap = MMGR_CARCER_MAX, .byte = (embed_u8)('/')));
     TEST_ASSERT_NOT_NULL_MESSAGE(slash, server);
     TEST_ASSERT_TRUE_MESSAGE(slash > server, server);
     TEST_ASSERT_TRUE_MESSAGE(slash[1] != '\0', server);
@@ -713,20 +713,20 @@ void test_ntrip_v1_sourcetable_server_field(void)
 void test_ntrip_sourcetable_empty_and_overflow(void)
 {
     NtripMount mounts[3];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (mounts), .val = (uint8_t)(0), .bytes = (sizeof(mounts)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (mounts), .val = (embed_u8)(0), .bytes = (sizeof(mounts)));
     mounts[0].mountpoint = "BASE1";
     mounts[1].mountpoint = "BASE2";
     mounts[2].mountpoint = "BASE3";
 
     char out[2048];
-    embed_word n = protocore_ntrip_build_sourcetable(out, sizeof(out), NTRIP_V2, NULL, 0);
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
+    embed_word n = protocore_ntrip_build_sourcetable(out, sizeof(out), NTRIP_V2, EMBED_NULL, 0);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)n);
     const char *body =
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
                                            .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)) +
         4;
     TEST_ASSERT_EQUAL_STRING("ENDSOURCETABLE\r\n", body);
-    TEST_ASSERT_EQUAL_UINT32(16, (uint32_t)content_length_of(out));
+    TEST_ASSERT_EQUAL_UINT32(16, (embed_u32)content_length_of(out));
 
-    TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_ntrip_build_sourcetable(out, 64, NTRIP_V2, mounts, 3));
+    TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)protocore_ntrip_build_sourcetable(out, 64, NTRIP_V2, mounts, 3));
 }

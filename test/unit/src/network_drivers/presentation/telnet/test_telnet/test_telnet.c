@@ -23,7 +23,7 @@
 static char g_last_cmd[TELNET_BUF_SIZE];
 static int g_cmd_count;
 
-static void cmd_cb(const char *line, uint8_t id)
+static void cmd_cb(const char *line, embed_u8 id)
 {
     (void)id;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_last_cmd), .src = (line), .cap = (sizeof(g_last_cmd)));
@@ -36,7 +36,7 @@ void setUp()
     for (int i = 0; i < MAX_CONNS; i++)
     {
         conn_pool[i] = (TcpConn){0};
-        conn_pool[i].id = (uint8_t)i;
+        conn_pool[i].id = (embed_u8)i;
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_ACTIVE);
         conn_pool[i].pcb = protocore_net_host_pcb();
@@ -51,18 +51,18 @@ void setUp()
 
 void tearDown()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.close(protocore_telnet_span());
     tcp_capture_disable();
 }
 
 void test_accept_negotiates_echo_and_sga()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
-    const uint8_t *out = (const uint8_t *)tcp_captured();
+    const embed_u8 *out = (const embed_u8 *)tcp_captured();
 
-    const uint8_t neg[6] = {IAC, WILL, OPT_ECHO, IAC, WILL, OPT_SGA};
+    const embed_u8 neg[6] = {IAC, WILL, OPT_ECHO, IAC, WILL, OPT_SGA};
     const char greet[] = "PC Telnet ready\r\n> ";
     TEST_ASSERT_EQUAL_UINT(sizeof(neg) + sizeof(greet) - 1, tcp_captured_len());
     TEST_ASSERT_EQUAL_HEX8_ARRAY(neg, out, sizeof(neg));
@@ -73,11 +73,11 @@ void test_accept_negotiates_echo_and_sga()
 
 void test_line_echoed_and_dispatched()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
     push_str(0, "hello\n");
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_STRING("hello", g_last_cmd);
     TEST_ASSERT_EQUAL_INT(1, g_cmd_count);
@@ -90,73 +90,73 @@ void test_line_echoed_and_dispatched()
 
 void test_backspace_first_line()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
     push_str(0, "ab\x08\n");
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_STRING("a", g_last_cmd);
 }
 
 void test_iac_will_gets_dont()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
-    const uint8_t seq[3] = {IAC, WILL, 24};
+    const embed_u8 seq[3] = {IAC, WILL, 24};
     push_bytes(0, seq, 3);
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
-    const uint8_t *out = (const uint8_t *)tcp_captured();
+    const embed_u8 *out = (const embed_u8 *)tcp_captured();
     TEST_ASSERT_EQUAL_UINT(3, tcp_captured_len());
-    const uint8_t expect[3] = {IAC, DONT, 24};
+    const embed_u8 expect[3] = {IAC, DONT, 24};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expect, out, 3);
 }
 
 void test_iac_do_unsupported_gets_wont()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
-    const uint8_t seq[3] = {IAC, DO, 31};
+    const embed_u8 seq[3] = {IAC, DO, 31};
     push_bytes(0, seq, 3);
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
-    const uint8_t *out = (const uint8_t *)tcp_captured();
+    const embed_u8 *out = (const embed_u8 *)tcp_captured();
     TEST_ASSERT_EQUAL_UINT(3, tcp_captured_len());
-    const uint8_t expect[3] = {IAC, WONT, 31};
+    const embed_u8 expect[3] = {IAC, WONT, 31};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expect, out, 3);
 }
 
 void test_iac_do_echo_is_silent()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
-    const uint8_t seq[3] = {IAC, DO, OPT_ECHO};
+    const embed_u8 seq[3] = {IAC, DO, OPT_ECHO};
     push_bytes(0, seq, 3);
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_UINT(0, tcp_captured_len());
 }
 
 void test_iac_stripped_from_data()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
 
-    const uint8_t seq[] = {'a', IAC, 241, 'b', '\n'};
+    const embed_u8 seq[] = {'a', IAC, 241, 'b', '\n'};
     push_bytes(0, seq, sizeof(seq));
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_STRING("ab", g_last_cmd);
 }
 
 void test_print_broadcast()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
     TelnetV.out.text = "hi there";
@@ -172,12 +172,12 @@ void test_print_broadcast()
 
 void test_unknown_slot_is_noop()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
-    TelnetV.slot = (uint8_t)(1);
+    TelnetV.slot = (embed_u8)(1);
     Telnet.rx(protocore_telnet_span());
-    TelnetV.slot = (uint8_t)(1);
+    TelnetV.slot = (embed_u8)(1);
     Telnet.close(protocore_telnet_span());
     TEST_ASSERT_EQUAL_UINT(0, tcp_captured_len());
     Telnet.client_count(protocore_telnet_span());
@@ -186,97 +186,97 @@ void test_unknown_slot_is_noop()
 
 void test_cr_and_control_ignored()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
-    const uint8_t seq[] = {'a', '\r', 0x01, 'b', '\n'};
+    const embed_u8 seq[] = {'a', '\r', 0x01, 'b', '\n'};
     push_bytes(0, seq, sizeof(seq));
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_STRING("ab", g_last_cmd);
 }
 
 void test_cr_nul_dispatches_line()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
     g_last_cmd[0] = '\0';
-    const uint8_t seq[] = {'h', 'i', '\r', 0x00};
+    const embed_u8 seq[] = {'h', 'i', '\r', 0x00};
     push_bytes(0, seq, sizeof(seq));
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_STRING("hi", g_last_cmd);
 }
 
 void test_iac_escaped_literal()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
-    const uint8_t seq[] = {'x', IAC, IAC, '\n'};
+    const embed_u8 seq[] = {'x', IAC, IAC, '\n'};
     push_bytes(0, seq, sizeof(seq));
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
-    TEST_ASSERT_EQUAL_UINT8('x', (uint8_t)g_last_cmd[0]);
-    TEST_ASSERT_EQUAL_HEX8(0xFF, (uint8_t)g_last_cmd[1]);
-    TEST_ASSERT_EQUAL_UINT8(0, (uint8_t)g_last_cmd[2]);
+    TEST_ASSERT_EQUAL_UINT8('x', (embed_u8)g_last_cmd[0]);
+    TEST_ASSERT_EQUAL_HEX8(0xFF, (embed_u8)g_last_cmd[1]);
+    TEST_ASSERT_EQUAL_UINT8(0, (embed_u8)g_last_cmd[2]);
 }
 
 void test_subnegotiation_consumed()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
-    const uint8_t seq[] = {IAC, 250, 24, 'a', 'b', IAC, 240, 'h', 'i', '\n'};
+    const embed_u8 seq[] = {IAC, 250, 24, 'a', 'b', IAC, 240, 'h', 'i', '\n'};
     push_bytes(0, seq, sizeof(seq));
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_STRING("hi", g_last_cmd);
 }
 
 void test_subnegotiation_bare_se_does_not_inject()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
-    const uint8_t seq[] = {IAC, 250, 24, 'a', 240, 'X', IAC, 240, 'h', 'i', '\n'};
+    const embed_u8 seq[] = {IAC, 250, 24, 'a', 240, 'X', IAC, 240, 'h', 'i', '\n'};
     push_bytes(0, seq, sizeof(seq));
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_STRING("hi", g_last_cmd);
 }
 
 void test_accept_no_capacity()
 {
-    for (uint8_t s = 0; s < MAX_TELNET_CONNS; s++)
+    for (embed_u8 s = 0; s < MAX_TELNET_CONNS; s++)
     {
-        TelnetV.slot = (uint8_t)(s);
+        TelnetV.slot = (embed_u8)(s);
         Telnet.accept(protocore_telnet_span());
     }
     Telnet.client_count(protocore_telnet_span());
     TEST_ASSERT_EQUAL_UINT8(MAX_TELNET_CONNS, TelnetV.u8);
-    TelnetV.slot = (uint8_t)(MAX_TELNET_CONNS);
+    TelnetV.slot = (embed_u8)(MAX_TELNET_CONNS);
     Telnet.accept(protocore_telnet_span());
     Telnet.client_count(protocore_telnet_span());
     TEST_ASSERT_EQUAL_UINT8(MAX_TELNET_CONNS, TelnetV.u8);
-    for (uint8_t s = 0; s < MAX_TELNET_CONNS; s++)
+    for (embed_u8 s = 0; s < MAX_TELNET_CONNS; s++)
     {
-        TelnetV.slot = (uint8_t)(s);
+        TelnetV.slot = (embed_u8)(s);
         Telnet.close(protocore_telnet_span());
     }
 }
 
 void test_output_escaping_and_printf()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
     TelnetV.out.text = "a\xff"
                        "b";
     Telnet.print(protocore_telnet_span());
-    const uint8_t *out = (const uint8_t *)tcp_captured();
-    const uint8_t expect[] = {'a', 0xFF, 0xFF, 'b'};
+    const embed_u8 *out = (const embed_u8 *)tcp_captured();
+    const embed_u8 expect[] = {'a', 0xFF, 0xFF, 'b'};
     TEST_ASSERT_EQUAL_UINT(4, tcp_captured_len());
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expect, out, 4);
 
@@ -293,14 +293,14 @@ void test_output_escaping_and_printf()
 
 void test_inactive_conn_sends_nothing()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     tcp_capture_reset();
     TelnetV.out.text = "\xff";
     Telnet.print(protocore_telnet_span());
     push_str(0, "x\n");
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_UINT(0, tcp_captured_len());
     TEST_ASSERT_EQUAL_STRING("x", g_last_cmd);
@@ -308,43 +308,43 @@ void test_inactive_conn_sends_nothing()
 
 void test_iac_wont_and_dont_are_silent()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
-    const uint8_t wont[3] = {IAC, WONT, 24};
+    const embed_u8 wont[3] = {IAC, WONT, 24};
     push_bytes(0, wont, 3);
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_UINT(0, tcp_captured_len());
 
-    const uint8_t dont[3] = {IAC, DONT, 24};
+    const embed_u8 dont[3] = {IAC, DONT, 24};
     push_bytes(0, dont, 3);
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_UINT(0, tcp_captured_len());
 }
 
 void test_iac_do_sga_is_silent()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
-    const uint8_t seq[3] = {IAC, DO, OPT_SGA};
+    const embed_u8 seq[3] = {IAC, DO, OPT_SGA};
     push_bytes(0, seq, 3);
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_UINT(0, tcp_captured_len());
 }
 
 void test_line_no_cmd_cb_is_noop()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
-    TelnetV.cb = NULL;
+    TelnetV.cb = EMBED_NULL;
     Telnet.on_command(protocore_telnet_span());
     tcp_capture_reset();
     push_str(0, "hello\n");
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_INT(0, g_cmd_count);
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
@@ -354,18 +354,18 @@ void test_line_no_cmd_cb_is_noop()
 
 void test_backspace_del_and_empty_noop()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
-    const uint8_t seq[] = {0x08, 'a', 0x7F, '\n'};
+    const embed_u8 seq[] = {0x08, 'a', 0x7F, '\n'};
     push_bytes(0, seq, sizeof(seq));
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_STRING("", g_last_cmd);
 }
 
 // Counts the line, and asks the pool for the bytes that wait, as an application can.
-static void pool_query_cb(const char *line, uint8_t id)
+static void pool_query_cb(const char *line, embed_u8 id)
 {
     (void)line;
     (void)id;
@@ -375,7 +375,7 @@ static void pool_query_cb(const char *line, uint8_t id)
 }
 
 // Counts the line, and ends the connection.
-static void end_cb(const char *line, uint8_t id)
+static void end_cb(const char *line, embed_u8 id)
 {
     (void)line;
     (void)id;
@@ -427,17 +427,17 @@ void test_a_segment_longer_than_one_piece_is_read_whole()
 
 void test_line_buffer_overflow_truncates()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
     tcp_capture_reset();
-    uint8_t seq[TELNET_BUF_SIZE + 10];
+    embed_u8 seq[TELNET_BUF_SIZE + 10];
     for (int i = 0; i < TELNET_BUF_SIZE + 9; i++)
     {
         seq[i] = 'a';
     }
     seq[TELNET_BUF_SIZE + 9] = '\n';
     push_bytes(0, seq, sizeof(seq));
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_UINT(TELNET_BUF_SIZE - 1,
                            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_last_cmd), .cap = MMGR_CARCER_MAX));
@@ -445,11 +445,11 @@ void test_line_buffer_overflow_truncates()
 
 void test_print_println_null_and_printf_empty()
 {
-    TelnetV.slot = (uint8_t)(0);
+    TelnetV.slot = (embed_u8)(0);
     Telnet.accept(protocore_telnet_span());
 
     tcp_capture_reset();
-    TelnetV.out.text = NULL;
+    TelnetV.out.text = EMBED_NULL;
     Telnet.print(protocore_telnet_span());
     TEST_ASSERT_EQUAL_UINT(0, tcp_captured_len());
 
@@ -459,14 +459,14 @@ void test_print_println_null_and_printf_empty()
     TEST_ASSERT_EQUAL_UINT(0, tcp_captured_len());
 
     tcp_capture_reset();
-    TelnetV.out.text = NULL;
+    TelnetV.out.text = EMBED_NULL;
     Telnet.println(protocore_telnet_span());
     TEST_ASSERT_EQUAL_STRING("\r\n", tcp_captured());
 
     tcp_capture_reset();
     static const mmgr_field EMPTY[] = {MMGR_END};
     TelnetV.out.spec = EMPTY;
-    TelnetV.out.val = NULL;
+    TelnetV.out.val = EMBED_NULL;
     TelnetV.out.nv = 0;
     Telnet.frame(protocore_telnet_span());
     TEST_ASSERT_EQUAL_UINT(0, tcp_captured_len());

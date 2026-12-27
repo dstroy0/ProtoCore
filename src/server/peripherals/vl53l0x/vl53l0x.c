@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -29,7 +29,7 @@ EMBED_BEGIN_DECLS
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_I2C_DEVICE_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_I2C_DEVICE_BORROW persistent bytes
 } Vl53l0xOwnCtx;
 static Vl53l0xOwnCtx s_own;
 
@@ -38,48 +38,48 @@ PROTOCORE_POOL_STORAGE(vl53l0x_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_I
 LocusCarcerum(vl53l0x_span_site, MMGR_MINIMUM_SECURITY(vl53l0x_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_vl53l0x_span(void)
+embed_u8 *protocore_vl53l0x_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&vl53l0x_span_site.vl53l0x_span_cells, PROTOCORE_I2C_DEVICE_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&vl53l0x_span_site.vl53l0x_span_cells,
+                                                              PROTOCORE_I2C_DEVICE_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_vl53l0x_range_mm(const uint8_t *work);
-void protocore_vl53l0x_range_status(const uint8_t *work);
-void protocore_vl53l0x_range_valid(const uint8_t *work);
+void protocore_vl53l0x_range_mm(const embed_u8 *work);
+void protocore_vl53l0x_range_status(const embed_u8 *work);
+void protocore_vl53l0x_range_valid(const embed_u8 *work);
 
-void protocore_vl53l0x_range_mm(const uint8_t *work)
+void protocore_vl53l0x_range_mm(const embed_u8 *work)
 {
     (void)work;
-    uint8_t hi = Vl53l0xV.range_mm_args.hi;
-    uint8_t lo = Vl53l0xV.range_mm_args.lo;
+    embed_u8 hi = Vl53l0xV.range_mm_args.hi;
+    embed_u8 lo = Vl53l0xV.range_mm_args.lo;
 
-    Vl53l0xV.mm = (uint16_t)((hi << 8) | lo);
+    Vl53l0xV.mm = (embed_u16)((hi << 8) | lo);
 }
 
-void protocore_vl53l0x_data_ready(const uint8_t *work)
+void protocore_vl53l0x_data_ready(const embed_u8 *work)
 {
     (void)work;
-    uint8_t interrupt_status = Vl53l0xV.data_ready_args.interrupt_status;
+    embed_u8 interrupt_status = Vl53l0xV.data_ready_args.interrupt_status;
 
     Vl53l0xV.ok = (interrupt_status & 0x07) != 0;
 }
 
-void protocore_vl53l0x_range_status(const uint8_t *work)
+void protocore_vl53l0x_range_status(const embed_u8 *work)
 {
     (void)work;
-    uint8_t range_status_reg = Vl53l0xV.range_status_args.range_status_reg;
+    embed_u8 range_status_reg = Vl53l0xV.range_status_args.range_status_reg;
 
-    Vl53l0xV.status = (uint8_t)((range_status_reg >> 3) & 0x0F);
+    Vl53l0xV.status = (embed_u8)((range_status_reg >> 3) & 0x0F);
 }
 
-void protocore_vl53l0x_range_valid(const uint8_t *work)
+void protocore_vl53l0x_range_valid(const embed_u8 *work)
 {
-    uint8_t range_status_reg = Vl53l0xV.range_valid_args.range_status_reg;
+    embed_u8 range_status_reg = Vl53l0xV.range_valid_args.range_status_reg;
 
     Vl53l0xV.range_status_args.range_status_reg = range_status_reg;
     protocore_vl53l0x_range_status(work);
@@ -93,9 +93,9 @@ void protocore_vl53l0x_range_valid(const uint8_t *work)
 // registers from RESULT_RANGE_STATUS onward.
 typedef struct
 {
-    uint8_t addr;
-    uint8_t frame[2];
-    uint8_t result[12];
+    embed_u8 addr;
+    embed_u8 frame[2];
+    embed_u8 result[12];
 } Vl53l0xCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -117,41 +117,41 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define VL53L0X_CTX(w)                                                                                                 \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const Vl53l0xCtx *)(const void *)((w) + VL53L0X_OFF_CTX),                                    \
+        const embed_u8 *: (const Vl53l0xCtx *)(const void *)((w) + VL53L0X_OFF_CTX),                                   \
         default: (Vl53l0xCtx *)(void *)((w) + VL53L0X_OFF_CTX))
 
 // Zero is "no address set yet", which is the address the part answers to out of reset - stated
 // here and not on the declaration so the context carries no initializer and can live in a
 // borrow that arrives zeroed. begin() applies the same default to the address it is handed.
-static uint8_t dev_addr(uint8_t *work)
+static embed_u8 dev_addr(embed_u8 *work)
 {
-    return VL53L0X_CTX(work)->addr ? VL53L0X_CTX(work)->addr : (uint8_t)PROTOCORE_VL53L0X_I2C_ADDR;
+    return VL53L0X_CTX(work)->addr ? VL53L0X_CTX(work)->addr : (embed_u8)PROTOCORE_VL53L0X_I2C_ADDR;
 }
 
-static embed_bool w8(uint8_t *work, uint8_t reg, uint8_t val)
+static embed_bool w8(embed_u8 *work, embed_u8 reg, embed_u8 val)
 {
     VL53L0X_CTX(work)->frame[0] = reg;
     VL53L0X_CTX(work)->frame[1] = val;
     return protocore_i2c_write(dev_addr(work), VL53L0X_CTX(work)->frame, sizeof(VL53L0X_CTX(work)->frame));
 }
 
-static embed_bool r8(uint8_t *work, uint8_t reg, uint8_t *val)
+static embed_bool r8(embed_u8 *work, embed_u8 reg, embed_u8 *val)
 {
     return protocore_i2c_write_read(dev_addr(work), &reg, 1, val, 1);
 }
 
-static embed_bool rn(uint8_t *work, uint8_t reg, uint8_t *buf, uint8_t n)
+static embed_bool rn(embed_u8 *work, embed_u8 reg, embed_u8 *buf, embed_u8 n)
 {
     return protocore_i2c_write_read(dev_addr(work), &reg, 1, buf, n);
 }
 
-void protocore_vl53l0x_begin(uint8_t *work)
+void protocore_vl53l0x_begin(embed_u8 *work)
 {
-    uint8_t addr = Vl53l0xV.begin_args.addr;
+    embed_u8 addr = Vl53l0xV.begin_args.addr;
 
     protocore_i2c_begin();
-    VL53L0X_CTX(work)->addr = addr ? addr : (uint8_t)PROTOCORE_VL53L0X_I2C_ADDR;
-    uint8_t id = 0;
+    VL53L0X_CTX(work)->addr = addr ? addr : (embed_u8)PROTOCORE_VL53L0X_I2C_ADDR;
+    embed_u8 id = 0;
     if (!r8(work, VL53L0X_REG_IDENTIFICATION_MODEL_ID, &id) || id != VL53L0X_MODEL_ID)
     {
         Vl53l0xV.ok = EMBED_FALSE;
@@ -160,9 +160,9 @@ void protocore_vl53l0x_begin(uint8_t *work)
     Vl53l0xV.ok = w8(work, VL53L0X_REG_SYSRANGE_START, 0x02); // continuous back-to-back ranging
 }
 
-void protocore_vl53l0x_read_mm(uint8_t *work)
+void protocore_vl53l0x_read_mm(embed_u8 *work)
 {
-    uint16_t *mm = Vl53l0xV.read_mm_args.mm;
+    embed_u16 *mm = Vl53l0xV.read_mm_args.mm;
 
     if (!mm)
     {
@@ -171,7 +171,7 @@ void protocore_vl53l0x_read_mm(uint8_t *work)
     }
     // The read fills irq and the test reads it. Thus the two are separate statements: staged above
     // the transfer, data_ready would run on the byte from before it.
-    uint8_t irq = 0;
+    embed_u8 irq = 0;
     if (!r8(work, VL53L0X_REG_RESULT_INTERRUPT_STATUS, &irq))
     {
         Vl53l0xV.ok = EMBED_FALSE;
@@ -185,7 +185,7 @@ void protocore_vl53l0x_read_mm(uint8_t *work)
         return;
     }
     if (!rn(work, VL53L0X_REG_RESULT_RANGE_STATUS, VL53L0X_CTX(work)->result,
-            (uint8_t)sizeof(VL53L0X_CTX(work)->result)))
+            (embed_u8)sizeof(VL53L0X_CTX(work)->result)))
     {
         Vl53l0xV.ok = EMBED_FALSE;
         return;

@@ -16,7 +16,7 @@
 EMBED_BEGIN_DECLS
 
 // Append a short-form TLV (value length < 128). Returns bytes written at out, or 0 on overflow.
-static embed_word tlv(uint8_t tag, const uint8_t *val, embed_word val_len, uint8_t *out, embed_word cap)
+static embed_word tlv(embed_u8 tag, const embed_u8 *val, embed_word val_len, embed_u8 *out, embed_word cap)
 {
     if (val_len > 0x7F || 2 + val_len > cap)
     {
@@ -24,7 +24,7 @@ static embed_word tlv(uint8_t tag, const uint8_t *val, embed_word val_len, uint8
                   // file) pass val_len<=15 (RealQ's line-99 wrap) - never near 0x7F.
     }
     out[0] = tag;
-    out[1] = (uint8_t)val_len;
+    out[1] = (embed_u8)val_len;
     if (val_len)
     {
         // 1/4-byte field, int_content's >=1 result, or n built from those).
@@ -34,14 +34,14 @@ static embed_word tlv(uint8_t tag, const uint8_t *val, embed_word val_len, uint8
 }
 
 // Minimal signed INTEGER content (two's complement, minimal length). Returns length in buf (<= 5).
-static embed_word int_content(int32_t v, uint8_t *buf)
+static embed_word int_content(embed_i32 v, embed_u8 *buf)
 {
     // Build big-endian, then trim redundant sign bytes.
-    uint8_t tmp[4];
-    tmp[0] = (uint8_t)(v >> 24);
-    tmp[1] = (uint8_t)(v >> 16);
-    tmp[2] = (uint8_t)(v >> 8);
-    tmp[3] = (uint8_t)v;
+    embed_u8 tmp[4];
+    tmp[0] = (embed_u8)(v >> 24);
+    tmp[1] = (embed_u8)(v >> 16);
+    tmp[2] = (embed_u8)(v >> 8);
+    tmp[3] = (embed_u8)v;
     embed_word start = 0;
     // Trim leading 0x00 (positive) or 0xFF (negative) while the sign bit is preserved.
     while (start < 3 && ((tmp[start] == 0x00 && (tmp[start + 1] & 0x80) == 0) ||
@@ -57,16 +57,16 @@ static embed_word int_content(int32_t v, uint8_t *buf)
     return n;
 }
 
-embed_word protocore_iccp_state_q(uint8_t state, uint8_t flags, const uint8_t time[4], uint8_t *out, embed_word cap)
+embed_word protocore_iccp_state_q(embed_u8 state, embed_u8 flags, const embed_u8 time[4], embed_u8 *out, embed_word cap)
 {
     if (!out)
     {
         return 0;
     }
     // Inner: stateAndQuality byte [85], optional time [17].
-    uint8_t inner[16];
+    embed_u8 inner[16];
     embed_word n = 0;
-    uint8_t sq = (uint8_t)(((state & 0x3) << 6) | (flags & ICCP_QUAL_MASK)); // state in high bits + quality
+    embed_u8 sq = (embed_u8)(((state & 0x3) << 6) | (flags & ICCP_QUAL_MASK)); // state in high bits + quality
     embed_word r = tlv(0x85, &sq, 1, inner + n, sizeof(inner) - n);
     if (!r)
     {
@@ -86,15 +86,15 @@ embed_word protocore_iccp_state_q(uint8_t state, uint8_t flags, const uint8_t ti
     return tlv(0xA2, inner, n, out, cap);
 }
 
-embed_word protocore_iccp_real_q(int32_t milli, uint8_t flags, const uint8_t time[4], uint8_t *out, embed_word cap)
+embed_word protocore_iccp_real_q(embed_i32 milli, embed_u8 flags, const embed_u8 time[4], embed_u8 *out, embed_word cap)
 {
     if (!out)
     {
         return 0;
     }
-    uint8_t inner[24];
+    embed_u8 inner[24];
     embed_word n = 0;
-    uint8_t ic[5];
+    embed_u8 ic[5];
     embed_word il = int_content(milli, ic);
     embed_word r = tlv(0x02, ic, il, inner + n, sizeof(inner) - n); // INTEGER value
     if (!r)
@@ -102,7 +102,7 @@ embed_word protocore_iccp_real_q(int32_t milli, uint8_t flags, const uint8_t tim
         return 0;
     }
     n += r;
-    uint8_t q = (uint8_t)(flags & ICCP_QUAL_MASK);
+    embed_u8 q = (embed_u8)(flags & ICCP_QUAL_MASK);
     r = tlv(0x85, &q, 1, inner + n, sizeof(inner) - n); // quality
     if (!r)
     {

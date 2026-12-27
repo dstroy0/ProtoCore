@@ -36,35 +36,35 @@
     (PROTOCORE_NET_PCAP_IP6_HDR + PROTOCORE_NET_PCAP_UDP_HDR + PROTOCORE_NET_HOST_DGRAM_LEN)
 
 // Sum @p n bytes into a running one's-complement accumulator, big-endian pairs, odd tail padded.
-static inline uint32_t protocore_net_pcap_sum(uint32_t acc, const uint8_t *p, embed_word n)
+static inline embed_u32 protocore_net_pcap_sum(embed_u32 acc, const embed_u8 *p, embed_word n)
 {
     embed_word i = 0;
     while (i + 1 < n)
     {
-        acc += ((uint32_t)p[i] << 8) | (uint32_t)p[i + 1];
+        acc += ((embed_u32)p[i] << 8) | (embed_u32)p[i + 1];
         i += 2;
     }
     if (i < n)
     {
-        acc += (uint32_t)p[i] << 8;
+        acc += (embed_u32)p[i] << 8;
     }
     return acc;
 }
 
 // Fold the carries down and complement: the checksum as it goes on the wire.
-static inline uint16_t protocore_net_pcap_fold(uint32_t acc)
+static inline embed_u16 protocore_net_pcap_fold(embed_u32 acc)
 {
     while (acc >> 16)
     {
         acc = (acc & 0xFFFFu) + (acc >> 16);
     }
-    return (uint16_t)(~acc & 0xFFFFu);
+    return (embed_u16)(~acc & 0xFFFFu);
 }
 
-static inline void protocore_net_pcap_put16(uint8_t *p, uint16_t v)
+static inline void protocore_net_pcap_put16(embed_u8 *p, embed_u16 v)
 {
-    p[0] = (uint8_t)(v >> 8);
-    p[1] = (uint8_t)v;
+    p[0] = (embed_u8)(v >> 8);
+    p[1] = (embed_u8)v;
 }
 
 /**
@@ -74,7 +74,7 @@ static inline void protocore_net_pcap_put16(uint8_t *p, uint16_t v)
  * on the wire as 0xFFFF, which is what RFC 768 reserves it to mean.
  * @return the packet length, or 0 if @p d is null, its family is unset, or @p cap is too small.
  */
-static inline embed_word protocore_net_pcap_packet(const protocore_net_host_dgram *d, uint8_t *out, embed_word cap)
+static inline embed_word protocore_net_pcap_packet(const protocore_net_host_dgram *d, embed_u8 *out, embed_word cap)
 {
     if (!d || !out)
     {
@@ -92,14 +92,14 @@ static inline embed_word protocore_net_pcap_packet(const protocore_net_host_dgra
     {
         return 0;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (total));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (total));
 
-    const uint8_t *src = out + (v6 ? 8 : 12); // the zeroed source, for the pseudo-header
+    const embed_u8 *src = out + (v6 ? 8 : 12); // the zeroed source, for the pseudo-header
     if (v6)
     {
-        out[0] = 0x60u | (uint8_t)(d->tos >> 4);
-        out[1] = (uint8_t)((d->tos & 0x0Fu) << 4);
-        protocore_net_pcap_put16(out + 4, (uint16_t)udp_len);
+        out[0] = 0x60u | (embed_u8)(d->tos >> 4);
+        out[1] = (embed_u8)((d->tos & 0x0Fu) << 4);
+        protocore_net_pcap_put16(out + 4, (embed_u16)udp_len);
         out[6] = PROTOCORE_NET_PCAP_PROTO_UDP;
         out[7] = PROTOCORE_NET_PCAP_TTL;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + 24), .src = (d->addr), .bytes = (16));
@@ -108,7 +108,7 @@ static inline embed_word protocore_net_pcap_packet(const protocore_net_host_dgra
     {
         out[0] = 0x45u; // version 4, 5 words of header
         out[1] = d->tos;
-        protocore_net_pcap_put16(out + 2, (uint16_t)total);
+        protocore_net_pcap_put16(out + 2, (embed_u16)total);
         out[8] = PROTOCORE_NET_PCAP_TTL;
         out[9] = PROTOCORE_NET_PCAP_PROTO_UDP;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + 16), .src = (d->addr), .bytes = (4));
@@ -116,18 +116,18 @@ static inline embed_word protocore_net_pcap_packet(const protocore_net_host_dgra
                                  protocore_net_pcap_fold(protocore_net_pcap_sum(0, out, PROTOCORE_NET_PCAP_IP4_HDR)));
     }
 
-    uint8_t *udp = out + ip_len;
+    embed_u8 *udp = out + ip_len;
     protocore_net_pcap_put16(udp + 0, d->src_port);
     protocore_net_pcap_put16(udp + 2, d->dst_port);
-    protocore_net_pcap_put16(udp + 4, (uint16_t)udp_len);
+    protocore_net_pcap_put16(udp + 4, (embed_u16)udp_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (udp + PROTOCORE_NET_PCAP_UDP_HDR), .src = (d->data), .bytes = (d->len));
 
     embed_word addr_len = v6 ? 16u : 4u;
-    uint32_t acc = protocore_net_pcap_sum(0, src, addr_len);
+    embed_u32 acc = protocore_net_pcap_sum(0, src, addr_len);
     acc = protocore_net_pcap_sum(acc, v6 ? out + 24 : out + 16, addr_len);
-    acc += (uint32_t)udp_len + (uint32_t)PROTOCORE_NET_PCAP_PROTO_UDP;
+    acc += (embed_u32)udp_len + (embed_u32)PROTOCORE_NET_PCAP_PROTO_UDP;
     acc = protocore_net_pcap_sum(acc, udp, udp_len);
-    uint16_t ck = protocore_net_pcap_fold(acc);
+    embed_u16 ck = protocore_net_pcap_fold(acc);
     if (ck == 0)
     {
         ck = 0xFFFFu;
@@ -140,9 +140,9 @@ static inline embed_word protocore_net_pcap_packet(const protocore_net_host_dgra
  * @brief Render the whole log as a .pcap: the global header, then one record per datagram.
  * @return bytes written, or 0 if @p cap cannot hold the capture.
  */
-static inline embed_word protocore_net_pcap_render(uint8_t *out, embed_word cap)
+static inline embed_word protocore_net_pcap_render(embed_u8 *out, embed_word cap)
 {
-    uint8_t pcap_work[16]; // the borrow an entry takes; Pcap never reads it
+    embed_u8 pcap_work[16]; // the borrow an entry takes; Pcap never reads it
     if (!out)
     {
         return 0;
@@ -173,8 +173,8 @@ static inline embed_word protocore_net_pcap_render(uint8_t *out, embed_word cap)
         PcapV.args.cap = cap - w;
         PcapV.rec.ts_sec = d->ms / 1000u;
         PcapV.rec.ts_usec = (d->ms % 1000u) * 1000u;
-        PcapV.rec.caplen = (uint32_t)n;
-        PcapV.rec.origlen = (uint32_t)n;
+        PcapV.rec.caplen = (embed_u32)n;
+        PcapV.rec.origlen = (embed_u32)n;
         Pcap.record_header(pcap_work);
         w += PROTOCORE_PCAP_REC_HDR_LEN + n;
     }

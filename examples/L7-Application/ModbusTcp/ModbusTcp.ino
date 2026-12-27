@@ -34,7 +34,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 
 // Notified whenever a client writes a coil or holding register.
-static void on_write(uint8_t fc, uint16_t start, uint16_t count)
+static void on_write(embed_u8 fc, embed_u16 start, embed_u16 count)
 {
     Serial.printf("client write: fc=0x%02X start=%u count=%u\n", fc, start, count);
 }
@@ -66,7 +66,7 @@ void setup()
     Modbus.on_write(protocore_modbus_span());
 
     listen(502, PROTO_MODBUS);
-    proto_begin(NULL);
+    proto_begin(EMBED_NULL);
     Serial.println("Modbus TCP slave on :502");
 }
 
@@ -75,12 +75,12 @@ void loop()
     handle();
 
     // Publish a live value into an input register the client can poll.
-    static uint32_t last = 0;
+    static embed_u32 last = 0;
     if (millis() - last >= 1000)
     {
         last = millis();
         ModbusV.set_input_reg_args.addr = 0;
-        ModbusV.set_input_reg_args.value = (uint16_t)(millis() / 1000);
+        ModbusV.set_input_reg_args.value = (embed_u16)(millis() / 1000);
         Modbus.set_input_reg(protocore_modbus_span()); // uptime seconds
     }
 }

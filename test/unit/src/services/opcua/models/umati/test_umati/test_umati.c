@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the umati / OPC UA for Machine Tools model (services/opcua/models/umati/umati.h).
@@ -32,7 +32,7 @@
 #define REF_MAX 16
 
 // The index that the server gave this model. The nodes of the model use it.
-static uint16_t model_ns(void)
+static embed_u16 model_ns(void)
 {
     return protocore_opcua_namespace_index(UMATI_NS_URI);
 }
@@ -42,8 +42,8 @@ static OpcUaReference g_ref[REF_MAX];
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_mt), .val = (uint8_t)(0), .bytes = (sizeof(g_mt)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ref), .val = (uint8_t)(0), .bytes = (sizeof(g_ref)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_mt), .val = (embed_u8)(0), .bytes = (sizeof(g_mt)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ref), .val = (embed_u8)(0), .bytes = (sizeof(g_ref)));
     g_mt.name = "VMC-1";
     g_mt.ident.manufacturer = "Acme";
     g_mt.ident.model = "VMC-500";
@@ -72,20 +72,20 @@ void setUp(void)
 
 void tearDown(void)
 {
-    Umati.bind(protocore_umati_span(), NULL);
+    Umati.bind(protocore_umati_span(), EMBED_NULL);
 }
 
 // Browses (ns, id) with a window from index 0 that holds @p capacity references, and gives the count of all of them.
-static int32_t browse_first(uint16_t ns, uint32_t id, OpcUaReference *entries, uint32_t capacity)
+static embed_i32 browse_first(embed_u16 ns, embed_u32 id, OpcUaReference *entries, embed_u32 capacity)
 {
     const OpcUaBrowseWindow window = {entries, 0u, capacity};
     return umati_browse(ns, id, &window);
 }
 
 // Browse a node and require exactly @p want references back.
-static int32_t browse(uint32_t id, int32_t want)
+static embed_i32 browse(embed_u32 id, embed_i32 want)
 {
-    int32_t n = browse_first(model_ns(), id, g_ref, REF_MAX);
+    embed_i32 n = browse_first(model_ns(), id, g_ref, REF_MAX);
     TEST_ASSERT_EQUAL_INT32(want, n);
     return n;
 }
@@ -93,7 +93,7 @@ static int32_t browse(uint32_t id, int32_t want)
 // One reference: its BrowseName and NodeClass, and the reference and TypeDefinition that the NodeSet publishes for
 // that edge. Everything under Identification has HasProperty to PropertyType. The leaves of the `Monitoring` types
 // have HasComponent to BaseDataVariableType.
-static void assert_ref_as(int32_t i, const char *name, uint32_t node_class, uint32_t ref_type, uint32_t type_def)
+static void assert_ref_as(embed_i32 i, const char *name, embed_u32 node_class, embed_u32 ref_type, embed_u32 type_def)
 {
     TEST_ASSERT_EQUAL_STRING_MESSAGE(name, g_ref[i].browse_name, name);
     TEST_ASSERT_EQUAL_STRING_MESSAGE(name, g_ref[i].display_name, name);
@@ -105,13 +105,13 @@ static void assert_ref_as(int32_t i, const char *name, uint32_t node_class, uint
 }
 
 // A property leaf, as MachineryItemIdentificationType reaches every one of its.
-static void assert_prop(int32_t i, const char *name)
+static void assert_prop(embed_i32 i, const char *name)
 {
     assert_ref_as(i, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_PROPERTY, OPCUA_TYPEDEF_PROPERTY);
 }
 
 // A component leaf, as the `Monitoring` types reach theirs.
-static void assert_ref(int32_t i, const char *name, uint32_t node_class)
+static void assert_ref(embed_i32 i, const char *name, embed_u32 node_class)
 {
     assert_ref_as(i, name, node_class, OPCUA_REFTYPE_HAS_COMPONENT,
                   node_class == OPCUA_NODECLASS_VARIABLE ? OPCUA_TYPEDEF_BASE_DATA_VARIABLE
@@ -125,10 +125,10 @@ static void assert_f64(double want, double got)
     TEST_ASSERT_EQUAL_FLOAT((float)want, (float)got);
 }
 
-static OpcUaVariant read_ok(uint32_t id)
+static OpcUaVariant read_ok(embed_u32 id)
 {
     OpcUaVariant v;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v), .val = (uint8_t)(0), .bytes = (sizeof(v)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v), .val = (embed_u8)(0), .bytes = (sizeof(v)));
     TEST_ASSERT_TRUE(umati_read(model_ns(), id, OPCUA_ATTR_VALUE, &v));
     return v;
 }
@@ -145,7 +145,7 @@ void test_objects_folder_organizes_the_machine_tool(void)
     TEST_ASSERT_EQUAL_UINT16(model_ns(), g_ref[0].target_ns);
 
     // an unnamed machine still browses, under the type's own name
-    g_mt.name = NULL;
+    g_mt.name = EMBED_NULL;
     TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));
     TEST_ASSERT_EQUAL_STRING("MachineTool", g_ref[0].browse_name);
 }
@@ -154,14 +154,14 @@ void test_objects_folder_organizes_the_machine_tool(void)
 void test_machine_tool_components(void)
 {
     TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));
-    uint32_t root = g_ref[0].target_id; // whatever id the Objects folder pointed at
+    embed_u32 root = g_ref[0].target_id; // whatever id the Objects folder pointed at
 
     browse(root, 4);
     TEST_ASSERT_EQUAL_STRING("Identification", g_ref[0].browse_name);
     TEST_ASSERT_EQUAL_STRING("Monitoring", g_ref[1].browse_name);
     TEST_ASSERT_EQUAL_STRING("Production", g_ref[2].browse_name);
     TEST_ASSERT_EQUAL_STRING("Notification", g_ref[3].browse_name);
-    for (int32_t i = 0; i < 4; i++)
+    for (embed_i32 i = 0; i < 4; i++)
     {
         TEST_ASSERT_EQUAL_UINT32(OPCUA_NODECLASS_OBJECT, g_ref[i].node_class);
         // Identification is an add-in (Part 3), and Machinery and MachineTool both attach it as an add-in; the other
@@ -176,14 +176,14 @@ void test_machine_tool_components(void)
 void test_identification_variables(void)
 {
     browse_first(0, 85, g_ref, REF_MAX);
-    uint32_t root = g_ref[0].target_id;
+    embed_u32 root = g_ref[0].target_id;
     browse(root, 4);
-    uint32_t ident = g_ref[0].target_id;
+    embed_u32 ident = g_ref[0].target_id;
 
     browse(ident, 6);
     static const char *const NAMES[6] = {
         "Manufacturer", "Model", "SerialNumber", "YearOfConstruction", "SoftwareRevision", "ProductInstanceUri"};
-    for (int32_t i = 0; i < 6; i++)
+    for (embed_i32 i = 0; i < 6; i++)
     {
         assert_prop(i, NAMES[i]);
     }
@@ -204,14 +204,14 @@ void test_identification_variables(void)
 void test_monitoring_sub_objects(void)
 {
     browse_first(0, 85, g_ref, REF_MAX);
-    uint32_t root = g_ref[0].target_id;
+    embed_u32 root = g_ref[0].target_id;
     browse(root, 4);
-    uint32_t mon = g_ref[1].target_id;
+    embed_u32 mon = g_ref[1].target_id;
 
     browse(mon, 6);
     static const char *const NAMES[6] = {"MachineTool", "Channel", "Spindle", "Axis_X", "Axis_Y", "Axis_Z"};
-    uint32_t ids[6];
-    for (int32_t i = 0; i < 6; i++)
+    embed_u32 ids[6];
+    for (embed_i32 i = 0; i < 6; i++)
     {
         TEST_ASSERT_EQUAL_STRING(NAMES[i], g_ref[i].browse_name);
         TEST_ASSERT_EQUAL_UINT32(OPCUA_NODECLASS_OBJECT, g_ref[i].node_class);
@@ -224,7 +224,7 @@ void test_monitoring_sub_objects(void)
     TEST_ASSERT_EQUAL_STRING("PowerOnDuration", g_ref[1].browse_name);
     OpcUaVariant mode = read_ok(g_ref[0].target_id);
     TEST_ASSERT_EQUAL_INT(OPCUA_VAR_INT32, mode.type);
-    TEST_ASSERT_EQUAL_INT32((int32_t)UMATI_OP_AUTOMATIC, mode.i32);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)UMATI_OP_AUTOMATIC, mode.i32);
     OpcUaVariant pod = read_ok(g_ref[1].target_id);
     TEST_ASSERT_EQUAL_INT(OPCUA_VAR_DOUBLE, pod.type);
     assert_f64(1234.5, pod.f64);
@@ -235,7 +235,7 @@ void test_monitoring_sub_objects(void)
     TEST_ASSERT_EQUAL_STRING("FeedOverride", g_ref[1].browse_name);
     TEST_ASSERT_EQUAL_STRING("RapidOverride", g_ref[2].browse_name);
     TEST_ASSERT_EQUAL_STRING("ActiveProgram", g_ref[3].browse_name);
-    TEST_ASSERT_EQUAL_INT32((int32_t)UMATI_CH_RUNNING, read_ok(g_ref[0].target_id).i32);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)UMATI_CH_RUNNING, read_ok(g_ref[0].target_id).i32);
     assert_f64(87.5, read_ok(g_ref[1].target_id).f64);
     assert_f64(50.0, read_ok(g_ref[2].target_id).f64);
     TEST_ASSERT_EQUAL_STRING("O1234.NC", read_ok(g_ref[3].target_id).str);
@@ -255,11 +255,11 @@ void test_monitoring_sub_objects(void)
 void test_axes_expose_one_position_each(void)
 {
     browse_first(0, 85, g_ref, REF_MAX);
-    uint32_t root = g_ref[0].target_id;
+    embed_u32 root = g_ref[0].target_id;
     browse(root, 4);
-    uint32_t mon = g_ref[1].target_id;
+    embed_u32 mon = g_ref[1].target_id;
     browse(mon, 6);
-    uint32_t ax[3] = {g_ref[3].target_id, g_ref[4].target_id, g_ref[5].target_id};
+    embed_u32 ax[3] = {g_ref[3].target_id, g_ref[4].target_id, g_ref[5].target_id};
 
     static const double WANT[3] = {10.25, -3.5, 0.125};
     for (int i = 0; i < 3; i++)
@@ -277,10 +277,10 @@ void test_axes_expose_one_position_each(void)
 void test_production_and_notification(void)
 {
     browse_first(0, 85, g_ref, REF_MAX);
-    uint32_t root = g_ref[0].target_id;
+    embed_u32 root = g_ref[0].target_id;
     browse(root, 4);
-    uint32_t prod = g_ref[2].target_id;
-    uint32_t notif = g_ref[3].target_id;
+    embed_u32 prod = g_ref[2].target_id;
+    embed_u32 notif = g_ref[3].target_id;
 
     // ProductionType has two Objects, and not two values: ActiveProgram is a ProductionActiveProgramType whose Name
     // carries the program, and the part counter is Statistics/PartsProducedInLifetime.
@@ -289,8 +289,8 @@ void test_production_and_notification(void)
     TEST_ASSERT_EQUAL_UINT32(OPCUA_NODECLASS_OBJECT, g_ref[0].node_class);
     TEST_ASSERT_EQUAL_STRING("Statistics", g_ref[1].browse_name);
     TEST_ASSERT_EQUAL_UINT32(OPCUA_NODECLASS_OBJECT, g_ref[1].node_class);
-    uint32_t active_program = g_ref[0].target_id;
-    uint32_t statistics = g_ref[1].target_id;
+    embed_u32 active_program = g_ref[0].target_id;
+    embed_u32 statistics = g_ref[1].target_id;
 
     browse(active_program, 1);
     TEST_ASSERT_EQUAL_STRING("Name", g_ref[0].browse_name);
@@ -313,11 +313,11 @@ void test_production_and_notification(void)
 // The server gives a null model string as an empty String, and never as a null pointer that a client follows.
 void test_null_strings_read_as_empty(void)
 {
-    g_mt.ident.manufacturer = NULL;
+    g_mt.ident.manufacturer = EMBED_NULL;
     browse_first(0, 85, g_ref, REF_MAX);
-    uint32_t root = g_ref[0].target_id;
+    embed_u32 root = g_ref[0].target_id;
     browse(root, 4);
-    uint32_t ident = g_ref[0].target_id;
+    embed_u32 ident = g_ref[0].target_id;
     browse(ident, 6);
 
     OpcUaVariant v = read_ok(g_ref[0].target_id);
@@ -333,17 +333,17 @@ void test_reads_outside_the_model_are_refused(void)
 {
     OpcUaVariant v;
     browse_first(0, 85, g_ref, REF_MAX);
-    uint32_t root = g_ref[0].target_id;
+    embed_u32 root = g_ref[0].target_id;
 
     TEST_ASSERT_FALSE(umati_read(model_ns(), 1u, OPCUA_ATTR_VALUE, &v));
     TEST_ASSERT_FALSE(umati_read(model_ns(), root, OPCUA_ATTR_VALUE, &v)); // an Object, not a value
-    TEST_ASSERT_FALSE(umati_read((uint16_t)(model_ns() + 1), root + 101u, OPCUA_ATTR_VALUE, &v));
+    TEST_ASSERT_FALSE(umati_read((embed_u16)(model_ns() + 1), root + 101u, OPCUA_ATTR_VALUE, &v));
     TEST_ASSERT_FALSE(umati_read(model_ns(), root + 101u, OPCUA_ATTR_VALUE + 1u, &v));
 
     // a leaf Variable has no children, and an unknown node is not in the model
     TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), root + 101u, g_ref, REF_MAX));
     TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), 1u, g_ref, REF_MAX));
-    TEST_ASSERT_EQUAL_INT32(-1, browse_first((uint16_t)(model_ns() + 1), root, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(-1, browse_first((embed_u16)(model_ns() + 1), root, g_ref, REF_MAX));
 }
 
 // Before a bind, the model serves nothing, and the Objects folder holds nothing of it.
@@ -351,9 +351,9 @@ void test_nothing_is_served_before_bind(void)
 {
     OpcUaVariant v;
     browse_first(0, 85, g_ref, REF_MAX);
-    uint32_t root = g_ref[0].target_id;
+    embed_u32 root = g_ref[0].target_id;
 
-    Umati.bind(protocore_umati_span(), NULL);
+    Umati.bind(protocore_umati_span(), EMBED_NULL);
     TEST_ASSERT_EQUAL_INT32(-1, browse_first(0, 85, g_ref, REF_MAX));
     TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), root, g_ref, REF_MAX));
     TEST_ASSERT_FALSE(umati_read(model_ns(), root + 101u, OPCUA_ATTR_VALUE, &v));
@@ -363,7 +363,7 @@ void test_nothing_is_served_before_bind(void)
 void test_browse_respects_the_reference_cap(void)
 {
     browse_first(0, 85, g_ref, REF_MAX);
-    uint32_t root = g_ref[0].target_id;
+    embed_u32 root = g_ref[0].target_id;
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = g_ref, .val = 0, .bytes = sizeof(g_ref));
     const OpcUaBrowseWindow front = {g_ref, 0u, 2u};
@@ -387,22 +387,22 @@ void test_browse_respects_the_reference_cap(void)
 // yields children, and every Variable reads.
 void test_every_reference_resolves(void)
 {
-    uint32_t queue[64];
-    uint32_t head = 0;
-    uint32_t tail = 0;
-    uint32_t variables = 0;
+    embed_u32 queue[64];
+    embed_u32 head = 0;
+    embed_u32 tail = 0;
+    embed_u32 variables = 0;
 
     TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));
     queue[tail++] = g_ref[0].target_id;
 
     while (head < tail)
     {
-        uint32_t id = queue[head++];
-        int32_t n = browse_first(model_ns(), id, g_ref, REF_MAX);
+        embed_u32 id = queue[head++];
+        embed_i32 n = browse_first(model_ns(), id, g_ref, REF_MAX);
         TEST_ASSERT_TRUE(n > 0);
         OpcUaReference kids[REF_MAX];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (kids), .src = (g_ref), .bytes = (sizeof(kids)));
-        for (int32_t i = 0; i < n; i++)
+        for (embed_i32 i = 0; i < n; i++)
         {
             if (kids[i].node_class == OPCUA_NODECLASS_VARIABLE)
             {

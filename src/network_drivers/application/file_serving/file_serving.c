@@ -80,7 +80,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define FILE_SERVING_CTX(w)                                                                                            \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const FileCtx *)(const void *)((w) + FILE_SERVING_OFF_CTX),                                  \
+        const embed_u8 *: (const FileCtx *)(const void *)((w) + FILE_SERVING_OFF_CTX),                                 \
         default: (FileCtx *)(void *)((w) + FILE_SERVING_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -89,7 +89,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_FILE_SERVING_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_FILE_SERVING_BORROW persistent bytes
 } FileServingOwnCtx;
 static FileServingOwnCtx s_own;
 
@@ -98,12 +98,12 @@ PROTOCORE_POOL_STORAGE(file_serving_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOC
 LocusCarcerum(file_serving_span_site, MMGR_MINIMUM_SECURITY(file_serving_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_file_serving_span(void)
+embed_u8 *protocore_file_serving_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&file_serving_span_site.file_serving_span_cells,
-                                                             PROTOCORE_FILE_SERVING_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&file_serving_span_site.file_serving_span_cells,
+                                                              PROTOCORE_FILE_SERVING_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         FILE_SERVING_CTX(s_own.span)->root = -1;
     }
@@ -118,11 +118,11 @@ uint8_t *protocore_file_serving_span(void)
 // Bound on first use, because the file service has no begin(). A caller can register a route before or after the mount
 // setup, and can call serve_file() with no serve_static(). A new bind of a name already bound gives back the same
 // handle. Thus this settles after the first call.
-static int file_root(uint8_t *work, const protocore_mnt_backend *backend)
+static int file_root(embed_u8 *work, const protocore_mnt_backend *backend)
 {
     // The mounted store has the root of this file also where the caller names it. Another store has a root of its own.
     Mnt.active(work);
-    if (backend != NULL && backend != MntV.backend)
+    if (backend != EMBED_NULL && backend != MntV.backend)
     {
         Fs.mount = "/";
         Fs.backend = backend;
@@ -151,7 +151,7 @@ typedef struct
     embed_word range_start;       ///< the first octet of a 206
     embed_word range_end;         ///< the last octet of a 206
     const char *content_type;     ///< the media type
-    const char *content_encoding; ///< the content coding, or NULL
+    const char *content_encoding; ///< the content coding, or EMBED_NULL
     const char *etag;             ///< the entity-tag with its quotes, or ""
     const char *date;             ///< the time of change as an IMF-fixdate, or ""
     embed_bool negotiated;        ///< the Accept-Encoding of a request selects between the forms of this file
@@ -168,14 +168,14 @@ EMBED_STATIC_ASSERT(MAX_PATH_LEN + sizeof(FileTexts) + (2u * PROTOCORE_CELL_COST
                     "PROTOCORE_PLAIN_WORK_FILE must cover the path and the texts of an answer");
 
 // The entries that this file calls before their definitions.
-void protocore_file_serving_file_send_pump(const uint8_t *work);
-void protocore_file_serving_http_rfc1123(const uint8_t *work);
-void protocore_file_serving_serve_file_internal(uint8_t *work);
+void protocore_file_serving_file_send_pump(const embed_u8 *work);
+void protocore_file_serving_http_rfc1123(const embed_u8 *work);
+void protocore_file_serving_serve_file_internal(embed_u8 *work);
 
-void protocore_file_serving_holds_slot(const uint8_t *work)
+void protocore_file_serving_holds_slot(const embed_u8 *work)
 {
     (void)work;
-    uint8_t slot = FileServingV.holds_slot_args.slot;
+    embed_u8 slot = FileServingV.holds_slot_args.slot;
 
     FileServingV.ok = file_send[slot].active;
 }
@@ -184,10 +184,10 @@ void protocore_file_serving_holds_slot(const uint8_t *work)
 // WebDAV's getlastmodified / creationdate). WEBDAV requires FILE_SERVING. Thus this is
 // the single home for both. Format an epoch as an RFC 1123 GMT date; leaves @p out
 // empty when the timestamp is zero/unavailable.
-void protocore_file_serving_http_rfc1123(const uint8_t *work)
+void protocore_file_serving_http_rfc1123(const embed_u8 *work)
 {
     (void)work;
-    int64_t epoch = FileServingV.http_rfc1123_args.epoch;
+    embed_i64 epoch = FileServingV.http_rfc1123_args.epoch;
     char *out = FileServingV.http_rfc1123_args.out;
     embed_word cap = FileServingV.http_rfc1123_args.cap;
 
@@ -200,7 +200,7 @@ void protocore_file_serving_http_rfc1123(const uint8_t *work)
     HttpDateV.args.epoch = epoch;
     HttpDateV.args.out = out;
     // Explicit cast narrows the room of the caller, which an HTTP date never reaches past 32 bits
-    HttpDateV.args.out_cap = (uint32_t)cap;
+    HttpDateV.args.out_cap = (embed_u32)cap;
     HttpDate.format(work);
 }
 
@@ -208,9 +208,9 @@ void protocore_file_serving_http_rfc1123(const uint8_t *work)
 // True when a file with the time of change @p mtime is not newer than the If-Modified-Since date @p ims. Then a
 // conditional GET answers 304 (RFC 9110 sec 13.1.3). A file with no time, no date, and a text that is no date give
 // false, and the whole file goes out.
-static embed_bool http_not_modified_since(const uint8_t *work, int64_t mtime, const char *ims)
+static embed_bool http_not_modified_since(const embed_u8 *work, embed_i64 mtime, const char *ims)
 {
-    if (mtime <= 0 || ims == NULL)
+    if (mtime <= 0 || ims == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -283,7 +283,7 @@ static embed_bool inm_matches(const char *inm, const char *etag)
 // is no match. A file with no date has no validator that changes with each change of the file.
 static embed_bool range_is_for_this_file(const char *if_range, const FileHead *head)
 {
-    if (if_range == NULL)
+    if (if_range == EMBED_NULL)
     {
         return EMBED_TRUE;
     }
@@ -309,7 +309,7 @@ static embed_word head_number(char *out, embed_word at, embed_word value)
 {
     // Explicit cast widens the size of a file, which a store keeps below 2^63
     return EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = out, .cap = RESP_HDR_BUF_SIZE, .at = at,
-                      .sval = (int64_t)value);
+                      .sval = (embed_i64)value);
 }
 
 // Append one line, "name: value", to the head at @p out. An empty value gives no line.
@@ -324,7 +324,7 @@ static embed_word head_line(char *out, embed_word at, const char *name, const ch
 
 // Write the head @p head to the RESP_HDR_BUF_SIZE octets at @p out. @p connection is its Connection line. The result is
 // the length, or 0 when the head does not fit.
-static int file_head_build(char *out, uint8_t slot_id, const FileHead *head, const char *connection)
+static int file_head_build(char *out, embed_u8 slot_id, const FileHead *head, const char *connection)
 {
     HttpV.code = head->status;
     Http.status_text(protocore_http_span());
@@ -352,7 +352,7 @@ static int file_head_build(char *out, uint8_t slot_id, const FileHead *head, con
     if (head->status == 200 || head->status == 206)
     {
         at = head_line(out, at, "Content-Type", head->content_type);
-        at = head_line(out, at, "Content-Encoding", head->content_encoding != NULL ? head->content_encoding : "");
+        at = head_line(out, at, "Content-Encoding", head->content_encoding != EMBED_NULL ? head->content_encoding : "");
         at = head_put(out, at, "Content-Length: ");
         at = head_number(out, at, head->body_len);
         at = head_put(out, at, "\r\n");
@@ -379,7 +379,7 @@ static int file_head_build(char *out, uint8_t slot_id, const FileHead *head, con
 // Write the head @p head to the RESP_HDR_BUF_SIZE octets at @p text and send it. No body follows when @p last is true,
 // and then the send has a flush. False when it does not go out. The connection
 // then closes, because the client cannot read a body with no head in front of it.
-static embed_bool file_head_send(char *text, uint8_t slot_id, const FileHead *head, const char *connection,
+static embed_bool file_head_send(char *text, embed_u8 slot_id, const FileHead *head, const char *connection,
                                  embed_bool last)
 {
     const int length = file_head_build(text, slot_id, head, connection);
@@ -397,9 +397,9 @@ static embed_bool file_head_send(char *text, uint8_t slot_id, const FileHead *he
 }
 
 // Answer with the file in FileServingV. @p texts is the cell of the answer.
-static void file_answer(uint8_t *work, FileTexts *texts)
+static void file_answer(embed_u8 *work, FileTexts *texts)
 {
-    const uint8_t slot_id = FileServingV.serve_file_internal_args.slot_id;
+    const embed_u8 slot_id = FileServingV.serve_file_internal_args.slot_id;
     const embed_bool head_only = FileServingV.serve_file_internal_args.head;
     const char *const fs_path = FileServingV.serve_file_internal_args.fs_path;
     FileHead head = {.status = 200,
@@ -456,7 +456,7 @@ static void file_answer(uint8_t *work, FileTexts *texts)
     at = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at, .val = st.mtime,
                     .min = 1);
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at,
-                    .text = head.content_encoding != NULL ? "-gz\"" : "\"");
+                    .text = head.content_encoding != EMBED_NULL ? "-gz\"" : "\"");
     (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at);
     head.etag = etag;
 
@@ -470,7 +470,7 @@ static void file_answer(uint8_t *work, FileTexts *texts)
     const char *const inm = HttpParser.get_header(protocore_http_parser_span(), &http_pool[slot_id], "If-None-Match");
     const char *const ims =
         HttpParser.get_header(protocore_http_parser_span(), &http_pool[slot_id], "If-Modified-Since");
-    if (inm != NULL ? inm_matches(inm, etag) : http_not_modified_since(work, st.mtime, ims))
+    if (inm != EMBED_NULL ? inm_matches(inm, etag) : http_not_modified_since(work, st.mtime, ims))
     {
         head.status = 304;
         head.body_len = 0u;
@@ -480,7 +480,7 @@ static void file_answer(uint8_t *work, FileTexts *texts)
 #if PROTOCORE_ENABLE_RANGE
     // RFC 9110 sec 14.2: a Range counts for a GET only, and after the conditions of the request
     const char *const range = HttpParser.get_header(protocore_http_parser_span(), &http_pool[slot_id], "Range");
-    if (range != NULL && head.status == 200 && !head_only &&
+    if (range != EMBED_NULL && head.status == 200 && !head_only &&
         range_is_for_this_file(HttpParser.get_header(protocore_http_parser_span(), &http_pool[slot_id], "If-Range"),
                                &head))
     {
@@ -495,7 +495,7 @@ static void file_answer(uint8_t *work, FileTexts *texts)
         {
             // A store that cannot seek serves the whole file. RFC 9110 sec 14.2 lets a server ignore a Range.
             Fs.io.handle = fh;
-            Fs.io.off = (uint64_t)head.range_start;
+            Fs.io.off = (embed_u64)head.range_start;
             Fs.seek(protocore_filesystem_span());
             if (Fs.ok)
             {
@@ -535,12 +535,12 @@ static void file_answer(uint8_t *work, FileTexts *texts)
     protocore_file_serving_file_send_pump(work);
 }
 
-void protocore_file_serving_serve_file_internal(uint8_t *work)
+void protocore_file_serving_serve_file_internal(embed_u8 *work)
 {
     // Explicit cast gives the cell its type. The pool aligns each cell for every type.
     FileTexts *const texts =
         (FileTexts *)protocore_plain_guard()->temporary_buf_alloc(sizeof(FileTexts), protocore_plain_owner());
-    if (texts == NULL)
+    if (texts == EMBED_NULL)
     {
         send_text(FileServingV.serve_file_internal_args.slot_id, 503, PROTOCORE_MIME_TEXT_PLAIN, "Service Unavailable");
         return;
@@ -552,10 +552,10 @@ void protocore_file_serving_serve_file_internal(uint8_t *work)
 // Page out a pending file response across worker loops: send up to ConnPool.sndbuf() bytes now, and return. The sent
 // callback wakes the next loop, and it continues until the whole body is in the queue. Then finish the response.
 // Bounded per loop, never truncates, and never blocks the worker.
-void protocore_file_serving_file_send_pump(const uint8_t *work)
+void protocore_file_serving_file_send_pump(const embed_u8 *work)
 {
     (void)work;
-    uint8_t slot_id = FileServingV.file_send_pump_args.slot_id;
+    embed_u8 slot_id = FileServingV.file_send_pump_args.slot_id;
 
     FileSend *s = &file_send[slot_id];
     if (!s->active)
@@ -563,7 +563,7 @@ void protocore_file_serving_file_send_pump(const uint8_t *work)
         return;
     }
 
-    uint8_t chunk[FILE_CHUNK_SIZE];
+    embed_u8 chunk[FILE_CHUNK_SIZE];
     while (s->remaining > 0)
     {
         embed_word avail = 0u;
@@ -627,9 +627,9 @@ void protocore_file_serving_file_send_pump(const uint8_t *work)
     protocore_resp_end(slot_id, s->status, s->total, s->keep, /*pre_flushed=*/EMBED_FALSE);
 }
 
-void protocore_file_serving_serve_file(uint8_t *work)
+void protocore_file_serving_serve_file(embed_u8 *work)
 {
-    uint8_t slot_id = FileServingV.serve_file_args.slot_id;
+    embed_u8 slot_id = FileServingV.serve_file_args.slot_id;
     const protocore_mnt_backend *file_sys = FileServingV.serve_file_args.file_sys;
     const char *fs_path = FileServingV.serve_file_args.fs_path;
     const char *content_type = FileServingV.serve_file_args.content_type;
@@ -641,12 +641,12 @@ void protocore_file_serving_serve_file(uint8_t *work)
     FileServingV.serve_file_internal_args.file_sys = file_sys;
     FileServingV.serve_file_internal_args.fs_path = fs_path;
     FileServingV.serve_file_internal_args.content_type = content_type;
-    FileServingV.serve_file_internal_args.content_encoding = NULL;
+    FileServingV.serve_file_internal_args.content_encoding = EMBED_NULL;
     FileServingV.serve_file_internal_args.negotiated = EMBED_FALSE;
     protocore_file_serving_serve_file_internal(work);
 }
 
-void protocore_file_serving_serve_static(const uint8_t *work)
+void protocore_file_serving_serve_static(const embed_u8 *work)
 {
     (void)work;
     const char *url_prefix = FileServingV.serve_static_args.url_prefix;
@@ -655,7 +655,7 @@ void protocore_file_serving_serve_static(const uint8_t *work)
 
     HttpRoute *http_routes_ptr = HttpRoutes.add(protocore_http_route_span());
     HttpRoute *r = http_routes_ptr;
-    if (r == NULL)
+    if (r == EMBED_NULL)
     {
         return;
     }
@@ -694,7 +694,7 @@ static embed_bool weight_is_zero(const char *item, embed_word item_len)
 {
     const char *const weight = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = item, .cap = item_len,
                                           .other = "q=", .other_cap = sizeof("q="), .ci = EMBED_TRUE);
-    if (weight == NULL)
+    if (weight == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -717,7 +717,7 @@ static embed_bool coding_is(const char *name, embed_word name_len, const char *c
 // (sec 8.4.1.3). A star in the field stands for each coding that the field does not name.
 static embed_bool gzip_accepted(const char *field)
 {
-    if (field == NULL)
+    if (field == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -747,9 +747,9 @@ static embed_bool gzip_accepted(const char *field)
 
 // Answer the static request in FileServingV. @p plain has room for MAX_PATH_LEN characters, and it takes the path
 // without its escapes.
-static void serve_static_plain(uint8_t *work, char *plain)
+static void serve_static_plain(embed_u8 *work, char *plain)
 {
-    uint8_t slot_id = FileServingV.serve_static_request_args.slot_id;
+    embed_u8 slot_id = FileServingV.serve_static_request_args.slot_id;
     const HttpReq *req = FileServingV.serve_static_request_args.req;
     const HttpRoute *r = FileServingV.serve_static_request_args.r;
 
@@ -768,7 +768,7 @@ static void serve_static_plain(uint8_t *work, char *plain)
     // A browser sends the escape of each octet that a URL cannot have, such as a space (RFC 3986 sec 2.1).
     HexV.io.text = sub;
     // Explicit cast narrows the length, which MAX_PATH_LEN bounds
-    HexV.io.n = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sub, .cap = MAX_PATH_LEN);
+    HexV.io.n = (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sub, .cap = MAX_PATH_LEN);
     HexV.io.out = plain;
     HexV.io.cap = MAX_PATH_LEN;
     Hex.uri_decode(work);
@@ -836,7 +836,7 @@ static void serve_static_plain(uint8_t *work, char *plain)
     FileServingV.serve_file_internal_args.file_sys = MntV.backend;
     FileServingV.serve_file_internal_args.fs_path = fs_path;
     FileServingV.serve_file_internal_args.content_type = ctype;
-    FileServingV.serve_file_internal_args.content_encoding = NULL;
+    FileServingV.serve_file_internal_args.content_encoding = EMBED_NULL;
     // RFC 9110 sec 12.5.5: the Vary goes on each form of the file. A cache that has one form then asks for the other.
     FileServingV.serve_file_internal_args.negotiated = EMBED_TRUE;
 
@@ -863,10 +863,10 @@ static void serve_static_plain(uint8_t *work, char *plain)
     protocore_file_serving_serve_file_internal(work);
 }
 
-void protocore_file_serving_serve_static_request(uint8_t *work)
+void protocore_file_serving_serve_static_request(embed_u8 *work)
 {
     char *const plain = (char *)protocore_plain_guard()->temporary_buf_alloc(MAX_PATH_LEN, protocore_plain_owner());
-    if (plain == NULL)
+    if (plain == EMBED_NULL)
     {
         send_text(FileServingV.serve_static_request_args.slot_id, 503, PROTOCORE_MIME_TEXT_PLAIN,
                   "Service Unavailable");

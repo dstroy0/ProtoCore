@@ -52,7 +52,7 @@ part for each vendor, and it allows `.cpp` there.
 
 7. **Explicit initialization at the declaration** (Rule 9.1)
     - Rule: every object is given its value where it is declared.
-      A cast with a bound is allowed. `ex: **void->**uint32_t` is fine if you know the width.
+      A cast with a bound is allowed. `ex: **void->**embed_u32` is fine if you know the width.
       In general, memory is bound by a secure/plaintext pool, and the mmgr will return unavailable
       on out of bounds read/write.
 
@@ -66,7 +66,7 @@ part for each vendor, and it allows `.cpp` there.
       short list a reviewer can read.
 
 9. **No implicit test of a pointer as a boolean**
-    - Rule: `if (dev_ptr)` is banned. Comparisons are written out against `NULL`.
+    - Rule: `if (dev_ptr)` is banned. Comparisons are written out against `EMBED_NULL`.
     - Rationale: removes type ambiguity at the branch.
 
 10. **An explicit discard of each return value that the code does not use** (Rule 17.7)

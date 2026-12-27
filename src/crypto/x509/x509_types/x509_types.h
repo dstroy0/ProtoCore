@@ -64,8 +64,8 @@ EMBED_ENUM_BYTE(protocore_x509_key_alg,
 /** @brief A run of the caller's bytes: where a field is, and how much of it there is. */
 typedef struct
 {
-    const uint8_t *p; ///< into the caller's encoding
-    embed_word len;   ///< how many octets
+    const embed_u8 *p; ///< into the caller's encoding
+    embed_word len;    ///< how many octets
 } X509Bytes;
 
 /**
@@ -126,15 +126,15 @@ typedef struct
     X509Bytes sig;
     X509Bytes san;
 
-    uint64_t not_before;
-    uint64_t not_after;
+    embed_u64 not_before;
+    embed_u64 not_after;
 
     protocore_x509_sig_alg sig_alg;
     protocore_x509_key_alg key_alg;
-    uint16_t key_usage;
-    uint32_t path_len;
-    uint8_t version;
-    uint8_t ext_key_usage;
+    embed_u16 key_usage;
+    embed_u32 path_len;
+    embed_u8 version;
+    embed_u8 ext_key_usage;
     embed_bool is_ca;
     embed_bool has_bc;
     embed_bool has_ku;

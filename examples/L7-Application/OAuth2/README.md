@@ -102,7 +102,7 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    on_http("/callback", HTTP_GET, [](uint8_t id, HttpReq *req) {
+    on_http("/callback", HTTP_GET, [](embed_u8 id, HttpReq *req) {
         const char *code = HttpParser.get_query(protocore_http_parser_span(), req, "code");
         if (!code)
         {
@@ -122,17 +122,17 @@ void setup()
         if (st != 200)
         {
             char b[48];
-            ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"error\":\"exchange failed\",\"status\":") - 1u), "{\"error\":\"exchange failed\",\"status\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(st))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
+            ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"error\":\"exchange failed\",\"status\":") - 1u), "{\"error\":\"exchange failed\",\"status\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((embed_i64)(st))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
             send_text(id, 502, "application/json", b);
             return;
         }
         // t.access_token / t.id_token / t.refresh_token are now populated.
         char b[96];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"token_type\":\"") - 1u), "{\"token_type\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"expires_in\":") - 1u), "\",\"expires_in\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(t.token_type)), MMGR_VI64((int64_t)(t.expires_in))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 2u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"token_type\":\"") - 1u), "{\"token_type\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\",\"expires_in\":") - 1u), "\",\"expires_in\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(t.token_type)), MMGR_VI64((embed_i64)(t.expires_in))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 2u); }());
         send_text(id, 200, "application/json", b);
     });
 
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

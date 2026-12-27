@@ -27,7 +27,7 @@
 #include "server/peripherals/ld2410/ld2410.h"
 
 // A basic (target) report frame: moving target, moving 250cm/80, static 300cm/40, detect 250cm.
-static const uint8_t BASIC[] = {
+static const embed_u8 BASIC[] = {
     0xF4, 0xF3, 0xF2, 0xF1, // header
     0x0D, 0x00,             // length = 13
     0x02, 0xAA, 0x01,       // type basic, head, state = moving
@@ -39,7 +39,7 @@ static const uint8_t BASIC[] = {
 };
 
 // An engineering report frame: both targets, with per-gate energies and light/out.
-static const uint8_t ENG[] = {
+static const embed_u8 ENG[] = {
     0xF4, 0xF3, 0xF2, 0xF1,                     //
     0x23, 0x00,                                 // length = 35
     0x01, 0xAA, 0x03,                           // type engineering, head, state = both
@@ -55,13 +55,13 @@ static const uint8_t ENG[] = {
 };
 
 // A get-MAC command-ACK frame (word 0x01A5, status 0, 6-octet MAC payload).
-static const uint8_t MAC_ACK[] = {0xFD, 0xFC, 0xFB, 0xFA, 0x0A, 0x00, 0xA5, 0x01, 0x00, 0x00,
-                                  0x8F, 0x27, 0x2E, 0xB8, 0x0F, 0x65, 0x04, 0x03, 0x02, 0x01};
+static const embed_u8 MAC_ACK[] = {0xFD, 0xFC, 0xFB, 0xFA, 0x0A, 0x00, 0xA5, 0x01, 0x00, 0x00,
+                                   0x8F, 0x27, 0x2E, 0xB8, 0x0F, 0x65, 0x04, 0x03, 0x02, 0x01};
 
 // Drive the byte-by-byte stream reassembler over a whole frame. Returns true if it completed one.
 // protocore_ld2410_stream_push resets the stream itself on completion. Thus feeding a frame repeatedly is
 // safe. Kept out-of-line so the loop body is a single expression for DBENCH_BULK.
-static embed_bool feed_frame(Ld2410Stream *s, const uint8_t *f, embed_word n, Ld2410Report *out)
+static embed_bool feed_frame(Ld2410Stream *s, const embed_u8 *f, embed_word n, Ld2410Report *out)
 {
     embed_bool got = EMBED_FALSE;
     for (embed_word i = 0; i < n; i++)
@@ -83,7 +83,7 @@ void dbench_run(void)
     static Ld2410Report rep;
     static Ld2410Ack ack;
     static Ld2410Stream stream;
-    static uint8_t cmd[32];
+    static embed_u8 cmd[32];
     Ld2410.stream_reset_args.s = &stream;
     Ld2410.stream_reset(protocore_ld2410_span());
 

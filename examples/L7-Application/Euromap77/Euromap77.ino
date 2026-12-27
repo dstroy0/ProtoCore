@@ -78,9 +78,9 @@ void setup()
     Euromap77V.install_args.imm = &imm; // bind + register the OPC UA Browse/Read resolvers
     Euromap77.install(protocore_euromap77_span());
     on_http("/", HTTP_GET,
-              [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "EUROMAP 77 IMM on :4840"); });
+              [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "EUROMAP 77 IMM on :4840"); });
     listen(4840, PROTO_OPCUA); // OPC UA / EUROMAP endpoint - before begin()
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
     Serial.println("EUROMAP 77 (OPC UA for IMM): opc.tcp://<ip>:4840  - browse IMM_MES_Interface, read live counters");
 }
 
@@ -90,14 +90,14 @@ void loop()
 
     // Simulate a running IMM: a new cycle every ~2 s, ~4 good parts per cycle (4-cavity mould), the
     // occasional reject. The 64-bit counters climb; LastCycleTime jitters around ExpectedCycleTime.
-    static uint32_t last = 0;
-    uint32_t now = millis();
+    static embed_u32 last = 0;
+    embed_u32 now = millis();
     if (now - last >= 2000)
     {
         last = now;
         imm.active_job_values.job_cycle_counter++;
         imm.active_job_values.machine_cycle_counter++;
-        uint64_t good = imm.active_job.num_cavities;
+        embed_u64 good = imm.active_job.num_cavities;
         bool reject = (imm.active_job_values.job_cycle_counter % 25) == 0; // one short-shot every 25 cycles
         if (reject)
         {
@@ -108,7 +108,7 @@ void loop()
         imm.active_job_values.job_parts_counter += imm.active_job.num_cavities;
         double t = now / 1000.0;
         imm.active_job_values.last_cycle_time = 12.5 + 0.5 * arith_sin(t / 5.0);
-        uint64_t cyc = imm.active_job_values.job_cycle_counter;
+        embed_u64 cyc = imm.active_job_values.job_cycle_counter;
         imm.active_job_values.average_cycle_time =
             (imm.active_job_values.average_cycle_time * (double)(cyc - 1) + imm.active_job_values.last_cycle_time) /
             (double)cyc;

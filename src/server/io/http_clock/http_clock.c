@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -33,7 +33,7 @@ EMBED_STATIC_ASSERT(HTTP_CLOCK_OFF_IMF + PROTOCORE_HTTP_DATE_MAX <= PROTOCORE_HT
 // char. Thus alignment is 1 by the standard and the offset needs no alignment assert.
 #define HTTP_CLOCK_IMF(w)                                                                                              \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const char *)(const void *)((w) + HTTP_CLOCK_OFF_IMF),                                       \
+        const embed_u8 *: (const char *)(const void *)((w) + HTTP_CLOCK_OFF_IMF),                                      \
         default: (char *)(void *)((w) + HTTP_CLOCK_OFF_IMF))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -42,7 +42,7 @@ EMBED_STATIC_ASSERT(HTTP_CLOCK_OFF_IMF + PROTOCORE_HTTP_DATE_MAX <= PROTOCORE_HT
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_HTTP_CLOCK_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_HTTP_CLOCK_BORROW persistent bytes
 } HttpClockOwnCtx;
 static HttpClockOwnCtx s_own;
 
@@ -51,26 +51,26 @@ PROTOCORE_POOL_STORAGE(http_clock_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCOR
 LocusCarcerum(http_clock_span_site, MMGR_MINIMUM_SECURITY(http_clock_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_http_clock_span(void)
+embed_u8 *protocore_http_clock_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&http_clock_span_site.http_clock_span_cells,
-                                                             PROTOCORE_HTTP_CLOCK_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&http_clock_span_site.http_clock_span_cells,
+                                                              PROTOCORE_HTTP_CLOCK_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_http_clock_date(uint8_t *work)
+void protocore_http_clock_date(embed_u8 *work)
 {
     // Zero is what both arms below produce before a sync. It is what HttpDate.format renders as
     // an empty string - so a clock-less boot emits no Date and not a wrong one.
-    int64_t epoch = 0;
+    embed_i64 epoch = 0;
 
 #if PROTOCORE_ENABLE_TIME_SOURCE
     // The registry answers from whichever of NTP / GPS / RTC / ... is registered and has valid
     // time, by priority. It subsumes the NTP-only arm. Thus it is asked first.
-    epoch = (int64_t)protocore_time_now();
+    epoch = (embed_i64)protocore_time_now();
 #elif PROTOCORE_ENABLE_NTP
     // NtpService.epoch DEREFERENCES the borrow it is handed - it reads the sync instant out of
     // NTP_SERVICE_CTX - so it gets that module's own span, not this one's.

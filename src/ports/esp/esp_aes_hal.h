@@ -45,10 +45,10 @@ EMBED_BEGIN_DECLS
 // byte-swapped access cannot be a dereference. On silicon both are the direct volatile access. The
 // SHA and RSA HALs state the same pair. Thus a build that pulls in several agrees on it.
 #ifndef PROTOCORE_HW_RD
-#define PROTOCORE_HW_RD(a) (*(volatile const uint32_t *)(embed_address)(a))
+#define PROTOCORE_HW_RD(a) (*(volatile const embed_u32 *)(embed_address)(a))
 #endif
 #ifndef PROTOCORE_HW_WR
-#define PROTOCORE_HW_WR(a, v) ((*(volatile uint32_t *)(embed_address)(a)) = (uint32_t)(v))
+#define PROTOCORE_HW_WR(a, v) ((*(volatile embed_u32 *)(embed_address)(a)) = (embed_u32)(v))
 #endif
 
 // -- Block register offsets (identical on every die with the unified AES peripheral) ---------------
@@ -87,7 +87,7 @@ void protocore_aes_hw_release(void);
  * @param key        the key bytes, @p key_bytes of them.
  * @param key_bytes  16 for AES-128, 24 for AES-192, 32 for AES-256.
  */
-static inline void protocore_aes_hw_setkey(const uint8_t *key, unsigned key_bytes)
+static inline void protocore_aes_hw_setkey(const embed_u8 *key, unsigned key_bytes)
 {
     const unsigned words = key_bytes / 4u;
     for (unsigned i = 0; i < words; i++)
@@ -110,14 +110,14 @@ void protocore_aes_hw_stuck(void);
  * @param in   PROTOCORE_AES_HW_BLOCK_LEN input bytes.
  * @param out  PROTOCORE_AES_HW_BLOCK_LEN output bytes; may alias @p in.
  */
-static inline void protocore_aes_hw_block(const uint8_t *in, uint8_t *out)
+static inline void protocore_aes_hw_block(const embed_u8 *in, embed_u8 *out)
 {
     for (unsigned i = 0; i < 4u; i++)
     {
         PROTOCORE_HW_WR(PROTOCORE_AES_TEXT_IN + 4u * i, EMBED_CALL(proxim.load32, ProximusCfg, .at = in + 4u * i));
     }
     PROTOCORE_HW_WR(PROTOCORE_AES_TRIGGER, 1u);
-    uint32_t spins = 0u;
+    embed_u32 spins = 0u;
     while (PROTOCORE_HW_RD(PROTOCORE_AES_STATE) != 0u)
     {
         spins++;

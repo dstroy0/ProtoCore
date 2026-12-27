@@ -1,4 +1,4 @@
-<!-- ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com> -->
+<!-- ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com> -->
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception -->
 
 # Put a large static pool in PSRAM (no heap): a complete guide, step by step
@@ -37,7 +37,7 @@ static buffer (`dram0_0_seg`) is only about **122 KB**, after the ROM takes its 
 **8 MB PSRAM**) add a large external RAM chip, the **PSRAM**. A pool in PSRAM leaves the internal RAM free.
 
 **`.bss` and static memory.** The program does not get the memory of a global array such
-as `static uint8_t pool[48000];` at run time. The linker gives space for it before the program starts, in a
+as `static embed_u8 pool[48000];` at run time. The linker gives space for it before the program starts, in a
 section with the name `.bss`. That is the opposite of `malloc`/`ps_malloc` (the heap). This library is
 **deterministic, with no heap**. Thus each pool must be a static `.bss` array, and never a heap
 allocation.
@@ -45,7 +45,7 @@ allocation.
 **How to put a static array in PSRAM.** Espressif gives a macro, `EXT_RAM_BSS_ATTR`. You write:
 
 ```c
-EXT_RAM_BSS_ATTR static uint8_t pool[48000];   // "put this in PSRAM, please"
+EXT_RAM_BSS_ATTR static embed_u8 pool[48000];   // "put this in PSRAM, please"
 ```
 
 Then, _if the build of the framework allows it_, the linker puts `pool` in a special section,

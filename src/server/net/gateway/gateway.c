@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -25,10 +25,10 @@ typedef struct
 {
     protocore_gateway_tx_fn tx;
     void *ctx;
-    uint32_t window_start; // ms of the current uplink rate window
-    uint16_t rate_cap;     // uplink frames per second (0 = unlimited)
-    uint16_t count;        // uplinks in the current window
-    uint8_t id;
+    embed_u32 window_start; // ms of the current uplink rate window
+    embed_u16 rate_cap;     // uplink frames per second (0 = unlimited)
+    embed_u16 count;        // uplinks in the current window
+    embed_u8 id;
     protocore_gateway_kind kind;
     embed_bool used;
 } port;
@@ -42,7 +42,7 @@ typedef struct
     protocore_gateway_uplink_fn uplink;
     void *uplink_ctx;
     const char *prefix;
-    uint32_t seq;
+    embed_u32 seq;
     protocore_gateway_stats stats;
 } GatewayCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
@@ -65,28 +65,28 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define GATEWAY_CTX(w)                                                                                                 \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const GatewayCtx *)(const void *)((w) + GATEWAY_OFF_CTX),                                    \
+        const embed_u8 *: (const GatewayCtx *)(const void *)((w) + GATEWAY_OFF_CTX),                                   \
         default: (GatewayCtx *)(void *)((w) + GATEWAY_OFF_CTX))
 
 // The one time source (server/clock/clock.h). A caller that needs to drive the rate window - a
 // test stepping it - installs its own clock with protocore_set_clock(), which governs every module.
-static uint32_t gw_now()
+static embed_u32 gw_now()
 {
     Clock.millis(Clock.internal); // take a reading; Clock.ms is where the last one landed
     return Clock.ms;
 }
 
 // Returns a mutable port (callers mutate it). Thus it takes the owner by non-const reference.
-static port *find_port(GatewayCtx *g, uint8_t id)
+static port *find_port(GatewayCtx *g, embed_u8 id)
 {
-    for (uint8_t i = 0; i < PROTOCORE_GW_MAX_PORTS; i++)
+    for (embed_u8 i = 0; i < PROTOCORE_GW_MAX_PORTS; i++)
     {
         if (g->ports[i].used && g->ports[i].id == id)
         {
             return &g->ports[i];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // Fixed 1-second window uplink rate cap; fail-closed (true = drop) once the cap is hit.
@@ -96,7 +96,7 @@ static embed_bool rate_exceeded(port *p)
     {
         return EMBED_FALSE;
     }
-    uint32_t now = gw_now();
+    embed_u32 now = gw_now();
     if ((now - p->window_start) >= 1000)
     {
         p->window_start = now;
@@ -110,9 +110,9 @@ static embed_bool rate_exceeded(port *p)
     return EMBED_FALSE;
 }
 
-static embed_bool put_ch(char *buf, uint16_t *pos, uint16_t cap, char c)
+static embed_bool put_ch(char *buf, embed_u16 *pos, embed_u16 cap, char c)
 {
-    if ((uint16_t)(*pos + 1) >= cap) // keep room for the NUL
+    if ((embed_u16)(*pos + 1) >= cap) // keep room for the NUL
     {
         return EMBED_FALSE;
     }
@@ -120,10 +120,10 @@ static embed_bool put_ch(char *buf, uint16_t *pos, uint16_t cap, char c)
     return EMBED_TRUE;
 }
 
-static embed_bool put_u32(char *buf, uint16_t *pos, uint16_t cap, uint32_t v)
+static embed_bool put_u32(char *buf, embed_u16 *pos, embed_u16 cap, embed_u32 v)
 {
     char tmp[10];
-    uint8_t n = 0;
+    embed_u8 n = 0;
     if (v == 0)
     {
         tmp[n++] = '0';
@@ -149,7 +149,7 @@ static embed_bool put_u32(char *buf, uint16_t *pos, uint16_t cap, uint32_t v)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_GATEWAY_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_GATEWAY_BORROW persistent bytes
 } GatewayOwnCtx;
 static GatewayOwnCtx s_own;
 
@@ -158,36 +158,36 @@ PROTOCORE_POOL_STORAGE(gateway_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_G
 LocusCarcerum(gateway_span_site, MMGR_MAXIMUM_SECURITY(gateway_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_gateway_span(void)
+embed_u8 *protocore_gateway_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_secure_persist_from(&gateway_span_site.gateway_span_cells, PROTOCORE_GATEWAY_BORROW);
+            (embed_u8 *)protocore_secure_persist_from(&gateway_span_site.gateway_span_cells, PROTOCORE_GATEWAY_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_gateway_reset(uint8_t *work)
+void protocore_gateway_reset(embed_u8 *work)
 {
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = GATEWAY_CTX(work)->ports, .val = 0,
                .bytes = sizeof(GATEWAY_CTX(work)->ports));
-    GATEWAY_CTX(work)->uplink = NULL;
-    GATEWAY_CTX(work)->uplink_ctx = NULL;
+    GATEWAY_CTX(work)->uplink = EMBED_NULL;
+    GATEWAY_CTX(work)->uplink_ctx = EMBED_NULL;
     GATEWAY_CTX(work)->prefix = PROTOCORE_GW_DEFAULT_PREFIX;
     GATEWAY_CTX(work)->seq = 0;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &GATEWAY_CTX(work)->stats, .val = 0,
                .bytes = sizeof(GATEWAY_CTX(work)->stats));
 }
 
-embed_bool protocore_gateway_add_port(uint8_t *work, const protocore_gateway_port_config *cfg)
+embed_bool protocore_gateway_add_port(embed_u8 *work, const protocore_gateway_port_config *cfg)
 {
     if (!cfg || find_port(GATEWAY_CTX(work), cfg->port_id))
     {
         return EMBED_FALSE;
     }
-    for (uint8_t i = 0; i < PROTOCORE_GW_MAX_PORTS; i++)
+    for (embed_u8 i = 0; i < PROTOCORE_GW_MAX_PORTS; i++)
     {
         if (GATEWAY_CTX(work)->ports[i].used)
         {
@@ -206,21 +206,21 @@ embed_bool protocore_gateway_add_port(uint8_t *work, const protocore_gateway_por
     return EMBED_FALSE; // table full
 }
 
-void protocore_gateway_set_uplink_cb(uint8_t *work, protocore_gateway_uplink_fn fn, void *ctx)
+void protocore_gateway_set_uplink_cb(embed_u8 *work, protocore_gateway_uplink_fn fn, void *ctx)
 {
 
     GATEWAY_CTX(work)->uplink = fn;
     GATEWAY_CTX(work)->uplink_ctx = ctx;
 }
 
-void protocore_gateway_set_topic_prefix(uint8_t *work, const char *prefix)
+void protocore_gateway_set_topic_prefix(embed_u8 *work, const char *prefix)
 {
 
     GATEWAY_CTX(work)->prefix = prefix ? prefix : PROTOCORE_GW_DEFAULT_PREFIX;
 }
 
-embed_bool protocore_gateway_uplink(uint8_t *work, uint8_t port_id, uint16_t src_addr, const uint8_t *payload,
-                                    uint16_t len, int16_t rssi)
+embed_bool protocore_gateway_uplink(embed_u8 *work, embed_u8 port_id, embed_u16 src_addr, const embed_u8 *payload,
+                                    embed_u16 len, embed_i16 rssi)
 {
     GATEWAY_CTX(work)->stats.up_in++;
     port *p = find_port(GATEWAY_CTX(work), port_id);
@@ -246,8 +246,8 @@ embed_bool protocore_gateway_uplink(uint8_t *work, uint8_t port_id, uint16_t src
     return EMBED_FALSE;
 }
 
-embed_bool protocore_gateway_downlink(uint8_t *work, uint8_t port_id, uint16_t dst_addr, const uint8_t *payload,
-                                      uint16_t len)
+embed_bool protocore_gateway_downlink(embed_u8 *work, embed_u8 port_id, embed_u16 dst_addr, const embed_u8 *payload,
+                                      embed_u16 len)
 {
     GATEWAY_CTX(work)->stats.down_in++;
     port *p = find_port(GATEWAY_CTX(work), port_id);
@@ -260,13 +260,13 @@ embed_bool protocore_gateway_downlink(uint8_t *work, uint8_t port_id, uint16_t d
     return EMBED_TRUE;
 }
 
-uint16_t protocore_gateway_topic(uint8_t *work, const protocore_gateway_msg *msg, char *buf, uint16_t buflen)
+embed_u16 protocore_gateway_topic(embed_u8 *work, const protocore_gateway_msg *msg, char *buf, embed_u16 buflen)
 {
     if (!msg || !buf || buflen == 0)
     {
         return 0;
     }
-    uint16_t pos = 0;
+    embed_u16 pos = 0;
     // Null is "never set", which is the default - stated here and not on the declaration so
     // the context carries no initializer and can live in a borrow that arrives zeroed.
     const char *prefix = GATEWAY_CTX(work)->prefix ? GATEWAY_CTX(work)->prefix : PROTOCORE_GW_DEFAULT_PREFIX;
@@ -300,7 +300,7 @@ uint16_t protocore_gateway_topic(uint8_t *work, const protocore_gateway_msg *msg
     return pos;
 }
 
-void protocore_gateway_get_stats(uint8_t *work, protocore_gateway_stats *out)
+void protocore_gateway_get_stats(embed_u8 *work, protocore_gateway_stats *out)
 {
 
     if (out)

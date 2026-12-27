@@ -78,7 +78,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 // Where the telemetry datagrams go (your collector's UDP host + port).
 static const char *COLLECTOR_IP = "192.168.1.10";
-static const uint16_t COLLECTOR_PORT = 8094;
+static const embed_u16 COLLECTOR_PORT = 8094;
 
 void setup()
 {
@@ -102,7 +102,7 @@ void setup()
 
 void loop()
 {
-    static uint32_t last = 0;
+    static embed_u32 last = 0;
     if (millis() - last >= 1000)
     {
         last = millis();

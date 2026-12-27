@@ -51,14 +51,14 @@ static int g_led_state = 0;
 static void coap_info(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
-    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)millis())), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)resp->payload), .cap = (embed_word)(resp->payload_cap), .spec = spec, .vals = values, .nvals = 2u); }());
+    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned long)millis())), MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)resp->payload), .cap = (embed_word)(resp->payload_cap), .spec = spec, .vals = values, .nvals = 2u); }());
     if (n < 0)
     {
         n = 0;
     }
     resp->payload_len = (embed_word)n;
     resp->content_format = COAP_CF_JSON;
-    resp->code = (uint8_t)COAP_RSP_CONTENT;
+    resp->code = (embed_u8)COAP_RSP_CONTENT;
 }
 
 // GET/PUT /led -> read or drive the on-board LED.
@@ -69,14 +69,14 @@ static void coap_led(const CoapRequest *req, CoapResponse *resp)
         // Treat any payload beginning with a non-'0' character as "on".
         g_led_state = (req->payload_len && req->payload[0] != '0') ? 1 : 0;
         digitalWrite(LED_BUILTIN, g_led_state ? HIGH : LOW);
-        resp->code = (uint8_t)COAP_RSP_CHANGED;
+        resp->code = (embed_u8)COAP_RSP_CHANGED;
         resp->payload_len = 0;
         return;
     }
     resp->payload[0] = g_led_state ? '1' : '0';
     resp->payload_len = 1;
     resp->content_format = COAP_CF_TEXT;
-    resp->code = (uint8_t)COAP_RSP_CONTENT;
+    resp->code = (embed_u8)COAP_RSP_CONTENT;
 }
 
 // GET /hello -> a constant greeting.
@@ -92,7 +92,7 @@ static void coap_hello(const CoapRequest *req, CoapResponse *resp)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (resp->payload), .src = (msg), .bytes = (n));
     resp->payload_len = n;
     resp->content_format = COAP_CF_TEXT;
-    resp->code = (uint8_t)COAP_RSP_CONTENT;
+    resp->code = (embed_u8)COAP_RSP_CONTENT;
 }
 
 void setup()
@@ -130,7 +130,7 @@ void setup()
     Coap.begin(protocore_coap_span());
     Serial.println("CoAP server listening on UDP/5683 (try: coap-client -m get coap://<ip>/info)");
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

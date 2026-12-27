@@ -21,25 +21,25 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_df1_bcc(const uint8_t *work);
+void protocore_df1_bcc(const embed_u8 *work);
 
-void protocore_df1_bcc(const uint8_t *work)
+void protocore_df1_bcc(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *data = Df1V.bcc_args.data;
+    const embed_u8 *data = Df1V.bcc_args.data;
     embed_word len = Df1V.bcc_args.len;
 
-    uint8_t s = 0;
+    embed_u8 s = 0;
     for (embed_word i = 0; i < len; i++)
     {
-        s = (uint8_t)(s + data[i]);
+        s = (embed_u8)(s + data[i]);
     }
-    Df1V.value = (uint8_t)(0u - s); // 2's complement (modulo 256)
+    Df1V.value = (embed_u8)(0u - s); // 2's complement (modulo 256)
 }
 
 // DF1's block check is the reflected CRC-16 (poly 0xA001 = reflect(0x8005), init 0, no final XOR), cataloged
 // as CRC-16/ARC. The data and the ETX are two runs, folded into one register.
-static uint16_t df1_crc_data_plus_etx(const uint8_t *work, const uint8_t *data, embed_word len, uint8_t etx)
+static embed_u16 df1_crc_data_plus_etx(const embed_u8 *work, const embed_u8 *data, embed_word len, embed_u8 etx)
 {
     CrcV.args.params = &PROTOCORE_CRC16_ARC;
     Crc.begin(work);
@@ -53,27 +53,27 @@ static uint16_t df1_crc_data_plus_etx(const uint8_t *work, const uint8_t *data, 
     Crc.update(work);
     CrcV.args.crc = CrcV.value;
     Crc.final(work);
-    return (uint16_t)CrcV.value;
+    return (embed_u16)CrcV.value;
 }
 
-void protocore_df1_crc(const uint8_t *work)
+void protocore_df1_crc(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *data = Df1V.crc_args.data;
+    const embed_u8 *data = Df1V.crc_args.data;
     embed_word len = Df1V.crc_args.len;
 
     CrcV.args.params = &PROTOCORE_CRC16_ARC;
     CrcV.args.data = data;
     CrcV.args.len = len;
     Crc.compute(work);
-    Df1V.u16 = (uint16_t)CrcV.value;
+    Df1V.u16 = (embed_u16)CrcV.value;
 }
 
-void protocore_df1_build_frame(const uint8_t *work)
+void protocore_df1_build_frame(const embed_u8 *work)
 {
-    uint8_t *buf = Df1V.build_frame_args.buf;
+    embed_u8 *buf = Df1V.build_frame_args.buf;
     embed_word cap = Df1V.build_frame_args.cap;
-    const uint8_t *data = Df1V.build_frame_args.data;
+    const embed_u8 *data = Df1V.build_frame_args.data;
     embed_word data_len = Df1V.build_frame_args.data_len;
     Df1Check check = Df1V.build_frame_args.check;
 
@@ -114,9 +114,9 @@ void protocore_df1_build_frame(const uint8_t *work)
 
     if (check == DF1_CHECK_CRC)
     {
-        uint16_t c = df1_crc_data_plus_etx(work, data, data_len, DF1_ETX);
-        buf[p++] = (uint8_t)(c & 0xFF); // low byte first
-        buf[p++] = (uint8_t)(c >> 8);
+        embed_u16 c = df1_crc_data_plus_etx(work, data, data_len, DF1_ETX);
+        buf[p++] = (embed_u8)(c & 0xFF); // low byte first
+        buf[p++] = (embed_u8)(c >> 8);
     }
     else
     {
@@ -128,12 +128,12 @@ void protocore_df1_build_frame(const uint8_t *work)
     Df1V.n = p;
 }
 
-void protocore_df1_parse_frame(const uint8_t *work)
+void protocore_df1_parse_frame(const embed_u8 *work)
 {
-    const uint8_t *buf = Df1V.parse_frame_args.buf;
+    const embed_u8 *buf = Df1V.parse_frame_args.buf;
     embed_word len = Df1V.parse_frame_args.len;
     Df1Check check = Df1V.parse_frame_args.check;
-    uint8_t *out = Df1V.parse_frame_args.out;
+    embed_u8 *out = Df1V.parse_frame_args.out;
     embed_word out_cap = Df1V.parse_frame_args.out_cap;
     embed_word *out_len = Df1V.parse_frame_args.out_len;
 
@@ -157,7 +157,7 @@ void protocore_df1_parse_frame(const uint8_t *work)
         // A DLE starts a pair. DLE DLE is one 0x10 data byte, and DLE ETX ends the data. Any other symbol after a DLE,
         // or a DLE at the end of the frame, is an error.
         const embed_bool dle = buf[i] == DF1_DLE;
-        const uint8_t next = (dle && i + 1u < len) ? buf[i + 1u] : 0u;
+        const embed_u8 next = (dle && i + 1u < len) ? buf[i + 1u] : 0u;
         if (dle && next != DF1_DLE && next != DF1_ETX)
         {
             Df1V.ok = EMBED_FALSE;
@@ -189,8 +189,8 @@ void protocore_df1_parse_frame(const uint8_t *work)
             Df1V.ok = EMBED_FALSE;
             return;
         }
-        uint16_t c = df1_crc_data_plus_etx(work, out, o, DF1_ETX);
-        uint16_t got = (uint16_t)(buf[i] | ((uint16_t)buf[i + 1] << 8)); // low byte first
+        embed_u16 c = df1_crc_data_plus_etx(work, out, o, DF1_ETX);
+        embed_u16 got = (embed_u16)(buf[i] | ((embed_u16)buf[i + 1] << 8)); // low byte first
         if (c != got)
         {
             Df1V.ok = EMBED_FALSE;

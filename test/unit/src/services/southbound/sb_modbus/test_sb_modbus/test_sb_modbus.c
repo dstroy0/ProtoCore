@@ -6,9 +6,9 @@
 #include "services/southbound/southbound/southbound.h"
 #include <unity.h>
 
-static uint8_t sb_modbus_work[16]; // the borrow an entry takes; SbModbus never reads it
+static embed_u8 sb_modbus_work[16]; // the borrow an entry takes; SbModbus never reads it
 
-static int loopback_txn(void *io, const uint8_t *req, embed_word req_len, uint8_t *resp, embed_word resp_cap)
+static int loopback_txn(void *io, const embed_u8 *req, embed_word req_len, embed_u8 *resp, embed_word resp_cap)
 {
     (void)io;
     ModbusV.process_adu_args.req = req;
@@ -20,7 +20,7 @@ static int loopback_txn(void *io, const uint8_t *req, embed_word req_len, uint8_
     return (pn == 0) ? -1 : (int)pn;
 }
 
-static int fail_txn(void *io, const uint8_t *req, embed_word req_len, uint8_t *resp, embed_word resp_cap)
+static int fail_txn(void *io, const embed_u8 *req, embed_word req_len, embed_u8 *resp, embed_word resp_cap)
 {
     (void)io;
     (void)req;
@@ -34,8 +34,8 @@ static protocore_sb_modbus_ctx g_ctx;
 static SouthboundDriver g_drv;
 
 // Fill a driver instance from the transport seam and the slave it addresses.
-static int32_t sbm_init(protocore_sb_modbus_ctx *ctx, protocore_sb_modbus_txn txn, void *io, ModbusFunction fc,
-                        uint8_t unit)
+static embed_i32 sbm_init(protocore_sb_modbus_ctx *ctx, protocore_sb_modbus_txn txn, void *io, ModbusFunction fc,
+                          embed_u8 unit)
 {
     SbModbusV.ctx = ctx;
     SbModbusV.txn = txn;
@@ -47,7 +47,7 @@ static int32_t sbm_init(protocore_sb_modbus_ctx *ctx, protocore_sb_modbus_txn tx
 }
 
 // Bind a vtable to an instance.
-static int32_t sbm_driver(SouthboundDriver *drv_out, const char *name, protocore_sb_modbus_ctx *ctx)
+static embed_i32 sbm_driver(SouthboundDriver *drv_out, const char *name, protocore_sb_modbus_ctx *ctx)
 {
     SbModbusV.drv_out = drv_out;
     SbModbusV.name = name;
@@ -56,14 +56,14 @@ static int32_t sbm_driver(SouthboundDriver *drv_out, const char *name, protocore
     return SbModbusV.i32;
 }
 
-static int32_t sb_add(const SouthboundDriver *drv)
+static embed_i32 sb_add(const SouthboundDriver *drv)
 {
     SouthboundV.drv = drv;
     Southbound.add(protocore_southbound_span());
     return SouthboundV.i32;
 }
 
-static int32_t sb_read(const char *name, uint32_t point, int32_t *value_out)
+static embed_i32 sb_read(const char *name, embed_u32 point, embed_i32 *value_out)
 {
     SouthboundV.name = name;
     SouthboundV.point.point = point;
@@ -72,7 +72,7 @@ static int32_t sb_read(const char *name, uint32_t point, int32_t *value_out)
     return SouthboundV.i32;
 }
 
-static int32_t sb_write(const char *name, uint32_t point, int32_t value)
+static embed_i32 sb_write(const char *name, embed_u32 point, embed_i32 value)
 {
     SouthboundV.name = name;
     SouthboundV.point.point = point;
@@ -81,7 +81,7 @@ static int32_t sb_write(const char *name, uint32_t point, int32_t value)
     return SouthboundV.i32;
 }
 
-static int32_t sb_read_block(const char *name, uint32_t first, int32_t *out, embed_word n)
+static embed_i32 sb_read_block(const char *name, embed_u32 first, embed_i32 *out, embed_word n)
 {
     SouthboundV.name = name;
     SouthboundV.block.first = first;
@@ -91,7 +91,7 @@ static int32_t sb_read_block(const char *name, uint32_t first, int32_t *out, emb
     return SouthboundV.i32;
 }
 
-static int32_t sb_write_block(const char *name, uint32_t first, const int32_t *in, embed_word n)
+static embed_i32 sb_write_block(const char *name, embed_u32 first, const embed_i32 *in, embed_word n)
 {
     SouthboundV.name = name;
     SouthboundV.block.first = first;
@@ -115,28 +115,28 @@ void test_read_single_holding()
     ModbusV.set_holding_reg_args.addr = 10;
     ModbusV.set_holding_reg_args.value = 0xBEEF;
     Modbus.set_holding_reg(protocore_modbus_span());
-    TEST_ASSERT_EQUAL_INT(SB_OK, sbm_init(&g_ctx, loopback_txn, NULL, MODBUS_FC_READ_HOLDING_REGS, 1));
+    TEST_ASSERT_EQUAL_INT(SB_OK, sbm_init(&g_ctx, loopback_txn, EMBED_NULL, MODBUS_FC_READ_HOLDING_REGS, 1));
     TEST_ASSERT_EQUAL_INT(SB_OK, sbm_driver(&g_drv, "plc", &g_ctx));
     TEST_ASSERT_EQUAL_INT(SB_OK, sb_add(&g_drv));
 
-    int32_t v = 0;
+    embed_i32 v = 0;
     TEST_ASSERT_EQUAL_INT(SB_OK, sb_read("plc", 10, &v));
     TEST_ASSERT_EQUAL_INT32(0xBEEF, v);
 }
 
 void test_read_block_matrix()
 {
-    for (uint16_t i = 0; i < 4; i++)
+    for (embed_u16 i = 0; i < 4; i++)
     {
-        ModbusV.set_holding_reg_args.addr = (uint16_t)(20 + i);
-        ModbusV.set_holding_reg_args.value = (uint16_t)(0x1000 + i);
+        ModbusV.set_holding_reg_args.addr = (embed_u16)(20 + i);
+        ModbusV.set_holding_reg_args.value = (embed_u16)(0x1000 + i);
         Modbus.set_holding_reg(protocore_modbus_span());
     }
-    sbm_init(&g_ctx, loopback_txn, NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
+    sbm_init(&g_ctx, loopback_txn, EMBED_NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
     sbm_driver(&g_drv, "plc", &g_ctx);
     sb_add(&g_drv);
 
-    int32_t vals[4] = {0, 0, 0, 0};
+    embed_i32 vals[4] = {0, 0, 0, 0};
     TEST_ASSERT_EQUAL_INT(4, sb_read_block("plc", 20, vals, 4));
     TEST_ASSERT_EQUAL_INT32(0x1000, vals[0]);
     TEST_ASSERT_EQUAL_INT32(0x1001, vals[1]);
@@ -149,22 +149,22 @@ void test_read_input_registers()
     ModbusV.set_input_reg_args.addr = 5;
     ModbusV.set_input_reg_args.value = 0x0777;
     Modbus.set_input_reg(protocore_modbus_span());
-    sbm_init(&g_ctx, loopback_txn, NULL, MODBUS_FC_READ_INPUT_REGS, 1);
+    sbm_init(&g_ctx, loopback_txn, EMBED_NULL, MODBUS_FC_READ_INPUT_REGS, 1);
     sbm_driver(&g_drv, "sensor", &g_ctx);
     sb_add(&g_drv);
 
-    int32_t v = 0;
+    embed_i32 v = 0;
     TEST_ASSERT_EQUAL_INT(SB_OK, sb_read("sensor", 5, &v));
     TEST_ASSERT_EQUAL_INT32(0x0777, v);
 }
 
 void test_modbus_exception_surfaces()
 {
-    sbm_init(&g_ctx, loopback_txn, NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
+    sbm_init(&g_ctx, loopback_txn, EMBED_NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
     sbm_driver(&g_drv, "plc", &g_ctx);
     sb_add(&g_drv);
 
-    int32_t v = 123;
+    embed_i32 v = 123;
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SB_MODBUS_EXCEPTION, sb_read("plc", 60000, &v));
     TEST_ASSERT_EQUAL_UINT8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, g_ctx.last_exception);
     TEST_ASSERT_EQUAL_INT32(123, v);
@@ -172,19 +172,19 @@ void test_modbus_exception_surfaces()
 
 void test_transport_error_propagates()
 {
-    sbm_init(&g_ctx, fail_txn, NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
+    sbm_init(&g_ctx, fail_txn, EMBED_NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
     sbm_driver(&g_drv, "plc", &g_ctx);
     sb_add(&g_drv);
 
-    int32_t v = 0;
+    embed_i32 v = 0;
     TEST_ASSERT_EQUAL_INT(-42, sb_read("plc", 0, &v));
-    int32_t blk[2] = {0, 0};
+    embed_i32 blk[2] = {0, 0};
     TEST_ASSERT_EQUAL_INT(-42, sb_read_block("plc", 0, blk, 2));
 }
 
 void test_write_single_round_trip()
 {
-    sbm_init(&g_ctx, loopback_txn, NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
+    sbm_init(&g_ctx, loopback_txn, EMBED_NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
     sbm_driver(&g_drv, "plc", &g_ctx);
     sb_add(&g_drv);
 
@@ -192,20 +192,20 @@ void test_write_single_round_trip()
     ModbusV.get_holding_reg_args.addr = 8;
     Modbus.get_holding_reg(protocore_modbus_span());
     TEST_ASSERT_EQUAL_HEX16(0x4242, ModbusV.value);
-    int32_t v = 0;
+    embed_i32 v = 0;
     TEST_ASSERT_EQUAL_INT(SB_OK, sb_read("plc", 8, &v));
     TEST_ASSERT_EQUAL_INT32(0x4242, v);
 }
 
 void test_write_block_round_trip()
 {
-    sbm_init(&g_ctx, loopback_txn, NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
+    sbm_init(&g_ctx, loopback_txn, EMBED_NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
     sbm_driver(&g_drv, "plc", &g_ctx);
     sb_add(&g_drv);
 
-    int32_t in[3] = {0x0A0A, 0x0B0B, 0x0C0C};
+    embed_i32 in[3] = {0x0A0A, 0x0B0B, 0x0C0C};
     TEST_ASSERT_EQUAL_INT(3, sb_write_block("plc", 40, in, 3));
-    int32_t back[3] = {0, 0, 0};
+    embed_i32 back[3] = {0, 0, 0};
     TEST_ASSERT_EQUAL_INT(3, sb_read_block("plc", 40, back, 3));
     TEST_ASSERT_EQUAL_INT32(0x0A0A, back[0]);
     TEST_ASSERT_EQUAL_INT32(0x0B0B, back[1]);
@@ -214,51 +214,51 @@ void test_write_block_round_trip()
 
 void test_input_registers_read_only()
 {
-    sbm_init(&g_ctx, loopback_txn, NULL, MODBUS_FC_READ_INPUT_REGS, 1);
+    sbm_init(&g_ctx, loopback_txn, EMBED_NULL, MODBUS_FC_READ_INPUT_REGS, 1);
     sbm_driver(&g_drv, "sensor", &g_ctx);
     sb_add(&g_drv);
 
     TEST_ASSERT_NULL(g_drv.write);
     TEST_ASSERT_NULL(g_drv.write_block);
     TEST_ASSERT_EQUAL_INT(SB_ERR_UNSUPPORTED, sb_write("sensor", 0, 1));
-    int32_t in[2] = {1, 2};
+    embed_i32 in[2] = {1, 2};
     TEST_ASSERT_EQUAL_INT(SB_ERR_UNSUPPORTED, sb_write_block("sensor", 0, in, 2));
 }
 
 void test_write_bounds()
 {
-    sbm_init(&g_ctx, loopback_txn, NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
+    sbm_init(&g_ctx, loopback_txn, EMBED_NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
     sbm_driver(&g_drv, "plc", &g_ctx);
     sb_add(&g_drv);
 
     TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_write("plc", 0, 0x10000));
     TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_write("plc", 0, -1));
-    int32_t big[124];
+    embed_i32 big[124];
     for (int i = 0; i < 124; i++)
     {
         big[i] = 1;
     }
     TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_write_block("plc", 0, big, 124));
-    int32_t bad[2] = {0, 0x10000};
+    embed_i32 bad[2] = {0, 0x10000};
     TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_write_block("plc", 0, bad, 2));
 }
 
 void test_init_rejects_bad_args()
 {
-    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sbm_init(&g_ctx, NULL, NULL, MODBUS_FC_READ_HOLDING_REGS, 1));
-    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sbm_init(&g_ctx, loopback_txn, NULL, MODBUS_FC_WRITE_SINGLE_REG, 1));
-    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sbm_init(NULL, loopback_txn, NULL, MODBUS_FC_READ_HOLDING_REGS, 1));
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sbm_init(&g_ctx, EMBED_NULL, EMBED_NULL, MODBUS_FC_READ_HOLDING_REGS, 1));
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sbm_init(&g_ctx, loopback_txn, EMBED_NULL, MODBUS_FC_WRITE_SINGLE_REG, 1));
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sbm_init(EMBED_NULL, loopback_txn, EMBED_NULL, MODBUS_FC_READ_HOLDING_REGS, 1));
 }
 
 void test_read_bounds()
 {
-    sbm_init(&g_ctx, loopback_txn, NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
+    sbm_init(&g_ctx, loopback_txn, EMBED_NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
     sbm_driver(&g_drv, "plc", &g_ctx);
     sb_add(&g_drv);
 
-    int32_t v = 0;
+    embed_i32 v = 0;
     TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_read("plc", 0x10000, &v));
-    int32_t blk[130];
+    embed_i32 blk[130];
     TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_read_block("plc", 0, blk, 126));
 
     TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_read_block("plc", 0xFFFF, blk, 2));
@@ -269,11 +269,11 @@ void test_txid_increments()
     ModbusV.set_holding_reg_args.addr = 0;
     ModbusV.set_holding_reg_args.value = 0x0001;
     Modbus.set_holding_reg(protocore_modbus_span());
-    sbm_init(&g_ctx, loopback_txn, NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
+    sbm_init(&g_ctx, loopback_txn, EMBED_NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
     sbm_driver(&g_drv, "plc", &g_ctx);
     sb_add(&g_drv);
 
-    int32_t v = 0;
+    embed_i32 v = 0;
     TEST_ASSERT_EQUAL_UINT16(0, g_ctx.txid);
     sb_read("plc", 0, &v);
     TEST_ASSERT_EQUAL_UINT16(1, g_ctx.txid);
@@ -285,14 +285,14 @@ void test_txid_increments()
 typedef struct
 {
     embed_word at; ///< the octet that changes
-    uint8_t bits;  ///< the bits that change in it
+    embed_u8 bits; ///< the bits that change in it
     int length;    ///< the length that the transport reports, or 0 for the length of the reply
 } ReplyFault;
 
-static int faulty_txn(void *io, const uint8_t *req, embed_word req_len, uint8_t *resp, embed_word resp_cap)
+static int faulty_txn(void *io, const embed_u8 *req, embed_word req_len, embed_u8 *resp, embed_word resp_cap)
 {
     const ReplyFault *const fault = (const ReplyFault *)io;
-    const int pn = loopback_txn(NULL, req, req_len, resp, resp_cap);
+    const int pn = loopback_txn(EMBED_NULL, req, req_len, resp, resp_cap);
     TEST_ASSERT_TRUE(pn > 0);
     resp[fault->at] ^= fault->bits;
     return fault->length ? fault->length : pn;
@@ -305,7 +305,7 @@ void test_a_reply_to_another_request_is_refused()
     static const ReplyFault READ_FAULTS[] = {
         {0, 0x01, 0}, {1, 0x01, 0}, {6, 0x02, 0}, {7, 0x07, 0}, {2, 0x01, 0},
         {8, 0x02, 0}, {0, 0x00, 8}, {0, 0x00, 5}, {0, 0x00, 9}, {0, 0x00, MODBUS_ADU_MAX + 1}};
-    int32_t v[2] = {-7, -7};
+    embed_i32 v[2] = {-7, -7};
     for (embed_word i = 0; i < sizeof(READ_FAULTS) / sizeof(READ_FAULTS[0]); i++)
     {
         Southbound.clear(protocore_southbound_span());
@@ -320,7 +320,7 @@ void test_a_reply_to_another_request_is_refused()
 
     // A write reply repeats the address at 8 and the value, or the count, at 10.
     static const ReplyFault WRITE_FAULTS[] = {{0, 0x01, 0}, {6, 0x02, 0}, {9, 0x01, 0}, {11, 0x01, 0}, {0, 0x00, 11}};
-    const int32_t in[2] = {1, 2};
+    const embed_i32 in[2] = {1, 2};
     for (embed_word i = 0; i < sizeof(WRITE_FAULTS) / sizeof(WRITE_FAULTS[0]); i++)
     {
         Southbound.clear(protocore_southbound_span());
@@ -335,8 +335,8 @@ void test_a_reply_to_another_request_is_refused()
 // The error of the transport and the exception of the slave get to the caller, for the writes also.
 void test_a_write_reports_the_transport_and_the_exception()
 {
-    const int32_t in[2] = {1, 2};
-    sbm_init(&g_ctx, fail_txn, NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
+    const embed_i32 in[2] = {1, 2};
+    sbm_init(&g_ctx, fail_txn, EMBED_NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
     sbm_driver(&g_drv, "plc", &g_ctx);
     sb_add(&g_drv);
     TEST_ASSERT_EQUAL_INT(-42, sb_write("plc", 0, 1));
@@ -353,16 +353,16 @@ void test_a_write_reports_the_transport_and_the_exception()
 // The driver refuses each argument out of its range. It needs an instance with a transport, a name and an output.
 void test_each_argument_out_of_range()
 {
-    const int32_t in[2] = {1, -2};
-    int32_t v[2];
-    sbm_init(&g_ctx, loopback_txn, NULL, MODBUS_FC_READ_INPUT_REGS, 1);
-    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sbm_driver(NULL, "plc", &g_ctx));
-    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sbm_driver(&g_drv, NULL, &g_ctx));
-    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sbm_driver(&g_drv, "plc", NULL));
-    g_ctx.txn = NULL;
+    const embed_i32 in[2] = {1, -2};
+    embed_i32 v[2];
+    sbm_init(&g_ctx, loopback_txn, EMBED_NULL, MODBUS_FC_READ_INPUT_REGS, 1);
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sbm_driver(EMBED_NULL, "plc", &g_ctx));
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sbm_driver(&g_drv, EMBED_NULL, &g_ctx));
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sbm_driver(&g_drv, "plc", EMBED_NULL));
+    g_ctx.txn = EMBED_NULL;
     TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sbm_driver(&g_drv, "plc", &g_ctx));
 
-    sbm_init(&g_ctx, loopback_txn, NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
+    sbm_init(&g_ctx, loopback_txn, EMBED_NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
     TEST_ASSERT_EQUAL_INT(SB_OK, sbm_driver(&g_drv, "plc", &g_ctx));
     TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, g_drv.write(&g_ctx, 0x10000u, 1));
     TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, g_drv.write_block(&g_ctx, 0, in, 0));

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "server/clock/clock.h"
@@ -6,45 +6,45 @@
 #include <unity.h>
 
 // The library's microsecond clock, read through the namespace.
-static uint32_t clock_us(void)
+static embed_u32 clock_us(void)
 {
     Clock.micros(Clock.internal);
     return Clock.us;
 }
 
 // The library's millisecond clock, read through the namespace.
-static uint32_t clock_ms(void)
+static embed_u32 clock_ms(void)
 {
     Clock.millis(Clock.internal);
     return Clock.ms;
 }
 
-static uint32_t g_fake = 0;
-static uint32_t fake_clock()
+static embed_u32 g_fake = 0;
+static embed_u32 fake_clock()
 {
     return g_fake;
 }
-static uint32_t g_fake_us = 0;
-static uint32_t fake_us()
+static embed_u32 g_fake_us = 0;
+static embed_u32 fake_us()
 {
     return g_fake_us;
 }
 
 void setUp()
 {
-    Clock.src.fn = NULL;
+    Clock.src.fn = EMBED_NULL;
     Clock.src.ticks_per_second = 0;
     Clock.set_ms(Clock.internal);
-    Clock.src.fn = NULL;
+    Clock.src.fn = EMBED_NULL;
     Clock.src.ticks_per_second = 0;
     Clock.set_us(Clock.internal);
 }
 void tearDown()
 {
-    Clock.src.fn = NULL;
+    Clock.src.fn = EMBED_NULL;
     Clock.src.ticks_per_second = 0;
     Clock.set_ms(Clock.internal);
-    Clock.src.fn = NULL;
+    Clock.src.fn = EMBED_NULL;
     Clock.src.ticks_per_second = 0;
     Clock.set_us(Clock.internal);
 }
@@ -90,7 +90,7 @@ void test_revert_to_default()
     Clock.set_ms(Clock.internal);
     g_fake = 42;
     TEST_ASSERT_EQUAL_UINT32(42, clock_ms());
-    Clock.src.fn = NULL;
+    Clock.src.fn = EMBED_NULL;
     Clock.src.ticks_per_second = 0;
     Clock.set_ms(Clock.internal);
     set_millis(777);
@@ -118,7 +118,7 @@ void test_latency_stat_records_and_budgets()
     TEST_ASSERT_EQUAL_UINT32(0, protocore_lat_avg_us(&s));
 
     g_fake_us = 1000;
-    uint32_t t = protocore_lat_begin();
+    embed_u32 t = protocore_lat_begin();
     g_fake_us = 1010;
     protocore_lat_end(&s, t, 50);
 
@@ -147,7 +147,7 @@ void test_latency_budget_zero_disables()
     protocore_latency_stat s;
     protocore_lat_reset(&s);
     g_fake_us = 0;
-    uint32_t t = protocore_lat_begin();
+    embed_u32 t = protocore_lat_begin();
     g_fake_us = 99999;
     protocore_lat_end(&s, t, 0);
     TEST_ASSERT_EQUAL_UINT32(1, s.count);

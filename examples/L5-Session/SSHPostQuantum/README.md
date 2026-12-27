@@ -31,7 +31,7 @@ seed and puts it in NVS. Each later boot reads the same seed. Thus a client sees
 board:
 
 ```cpp
-uint8_t seed[32];
+embed_u8 seed[32];
 if (protocore_nvs_get_blob(HOST_KEY_NS, HOST_KEY_ITEM, seed, sizeof(seed)) != sizeof(seed))
 {
     RngV.fill_args.out = seed;

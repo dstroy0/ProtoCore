@@ -39,7 +39,7 @@ static embed_word words_span(const char *text, const char *set, embed_word set_s
 static embed_bool words_has(const char *set, embed_word set_size, char byte)
 {
     // Explicit cast keeps the bits of the character
-    return EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = set, .cap = set_size, .byte = (uint8_t)byte) != NULL;
+    return EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = set, .cap = set_size, .byte = (embed_u8)byte) != EMBED_NULL;
 }
 
 // True where the conversion takes 64 bits. A double always does, and an integer does after ll, j, q or L.
@@ -81,7 +81,7 @@ static embed_bool words_copy(const EspFormatWords *args, EspWordsPlace *place, e
     return EMBED_TRUE;
 }
 
-// The next percent sign of the text at @p text, or NULL.
+// The next percent sign of the text at @p text, or EMBED_NULL.
 static const char *words_percent(const char *text)
 {
     return EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PROTOCORE_WORD_MAX, .byte = '%');
@@ -93,7 +93,7 @@ void protocore_esp_words_align(const EspFormatWords *args)
     embed_bool room = EMBED_TRUE;
     const char *percent = words_percent(args->format);
 
-    while (room && percent != NULL)
+    while (room && percent != EMBED_NULL)
     {
         const char *cursor = percent + 1u;
         cursor += words_span(cursor, ESP_WORDS_FLAGS, sizeof ESP_WORDS_FLAGS - 1u);

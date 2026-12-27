@@ -36,8 +36,8 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 static const char *INSTRUMENT_IP = "192.168.1.60"; // a VXI-11 instrument
 
-static uint8_t c_req[256];
-static uint8_t c_resp[512];
+static embed_u8 c_req[256];
+static embed_u8 c_resp[512];
 
 // Write one record-marked RPC call, read one single-fragment RPC reply (the bytes after the record
 // mark) into c_resp. Returns the reply length, or 0 on timeout / overflow.
@@ -55,7 +55,7 @@ static embed_word rpc_call(int cid, embed_word req_len)
     {
         return 0;
     }
-    uint8_t rm[4];
+    embed_u8 rm[4];
     embed_word got = 0;
     unsigned long deadline = millis() + 3000;
     while (got < 4 && millis() < deadline)
@@ -72,7 +72,7 @@ static embed_word rpc_call(int cid, embed_word req_len)
         }
     }
     bool last = false;
-    uint32_t frag = 0;
+    embed_u32 frag = 0;
     if (got < 4 || !protocore_rpc_parse_record_mark(rm, 4, &last, &frag) || frag > sizeof(c_resp))
     {
         return 0;
@@ -117,7 +117,7 @@ static void run_session(const char *host)
     }
     embed_word n =
         protocore_vxi11_build_getport(c_req, sizeof(c_req), 1, PROTOCORE_VXI11_CORE_PROG, PROTOCORE_VXI11_CORE_VERS, PROTOCORE_RPC_PROTO_TCP);
-    uint32_t core_port = 0;
+    embed_u32 core_port = 0;
     if (!protocore_vxi11_parse_getport_resp(c_resp, rpc_call(pmap_cid, n), &core_port) || core_port == 0)
     {
         Serial.println("[vxi11] GETPORT failed");
@@ -131,7 +131,7 @@ static void run_session(const char *host)
 
     // 2) Open the core channel and create a link to "inst0".
     DialV.dial.host = host;
-    DialV.dial.port = (uint16_t)core_port;
+    DialV.dial.port = (embed_u16)core_port;
     DialV.dial.timeout_ms = 8000;
     for (;;)
     {
@@ -161,7 +161,7 @@ static void run_session(const char *host)
 
     // 3) Write "*IDN?" (END-terminated), then read the identity back.
     n = protocore_vxi11_build_device_write(c_req, sizeof(c_req), 3, link.lid, 10000, 0, PROTOCORE_VXI11_FLAG_END,
-                                    (const uint8_t *)"*IDN?\n", 6);
+                                    (const embed_u8 *)"*IDN?\n", 6);
     Vxi11WriteResp wr;
     protocore_vxi11_parse_write_resp(c_resp, rpc_call(core_cid, n), &wr);
 
@@ -178,7 +178,7 @@ static void run_session(const char *host)
 
     // 4) Close the link.
     n = protocore_vxi11_build_destroy_link(c_req, sizeof(c_req), 5, link.lid);
-    int32_t err = 0;
+    embed_i32 err = 0;
     protocore_vxi11_parse_error_resp(c_resp, rpc_call(core_cid, n), &err);
     TcpClientV.cid = core_cid;
     TcpClient.close(protocore_tcp_client_span());

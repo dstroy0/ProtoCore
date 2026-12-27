@@ -30,7 +30,7 @@ EMBED_BEGIN_DECLS
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_I2C_DEVICE_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_I2C_DEVICE_BORROW persistent bytes
 } Fdc2214OwnCtx;
 static Fdc2214OwnCtx s_own;
 
@@ -39,52 +39,52 @@ PROTOCORE_POOL_STORAGE(fdc2214_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_I
 LocusCarcerum(fdc2214_span_site, MMGR_MINIMUM_SECURITY(fdc2214_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_fdc2214_span(void)
+embed_u8 *protocore_fdc2214_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&fdc2214_span_site.fdc2214_span_cells, PROTOCORE_I2C_DEVICE_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&fdc2214_span_site.fdc2214_span_cells,
+                                                              PROTOCORE_I2C_DEVICE_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_fdc2214_build_config(const uint8_t *work);
-void protocore_fdc2214_data(const uint8_t *work);
+void protocore_fdc2214_build_config(const embed_u8 *work);
+void protocore_fdc2214_data(const embed_u8 *work);
 
-void protocore_fdc2214_data(const uint8_t *work)
+void protocore_fdc2214_data(const embed_u8 *work)
 {
     (void)work;
-    uint16_t msb_reg = Fdc2214V.data_args.msb_reg;
-    uint16_t lsb_reg = Fdc2214V.data_args.lsb_reg;
+    embed_u16 msb_reg = Fdc2214V.data_args.msb_reg;
+    embed_u16 lsb_reg = Fdc2214V.data_args.lsb_reg;
 
-    Fdc2214V.value = ((uint32_t)(msb_reg & 0x0FFF) << 16) | lsb_reg;
+    Fdc2214V.value = ((embed_u32)(msb_reg & 0x0FFF) << 16) | lsb_reg;
 }
 
-void protocore_fdc2214_error(const uint8_t *work)
+void protocore_fdc2214_error(const embed_u8 *work)
 {
     (void)work;
-    uint16_t msb_reg = Fdc2214V.error_args.msb_reg;
+    embed_u16 msb_reg = Fdc2214V.error_args.msb_reg;
 
-    Fdc2214V.flags = (uint8_t)((msb_reg >> 12) & 0x0F);
+    Fdc2214V.flags = (embed_u8)((msb_reg >> 12) & 0x0F);
 }
 
-void protocore_fdc2214_sensor_freq_hz(const uint8_t *work)
+void protocore_fdc2214_sensor_freq_hz(const embed_u8 *work)
 {
     (void)work;
-    uint32_t data28 = Fdc2214V.sensor_freq_hz_args.data28;
-    uint32_t fref_hz = Fdc2214V.sensor_freq_hz_args.fref_hz;
+    embed_u32 data28 = Fdc2214V.sensor_freq_hz_args.data28;
+    embed_u32 fref_hz = Fdc2214V.sensor_freq_hz_args.fref_hz;
 
-    Fdc2214V.hz = ((uint64_t)data28 * fref_hz) >> 28;
+    Fdc2214V.hz = ((embed_u64)data28 * fref_hz) >> 28;
 }
 
-void protocore_fdc2214_build_config(const uint8_t *work)
+void protocore_fdc2214_build_config(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = Fdc2214V.build_config_args.buf;
+    embed_u8 *buf = Fdc2214V.build_config_args.buf;
     embed_word cap = Fdc2214V.build_config_args.cap;
-    uint16_t rcount = Fdc2214V.build_config_args.rcount;
-    uint16_t settlecount = Fdc2214V.build_config_args.settlecount;
+    embed_u16 rcount = Fdc2214V.build_config_args.rcount;
+    embed_u16 settlecount = Fdc2214V.build_config_args.settlecount;
 
     if (!buf || cap < FDC2214_CONFIG_MAX)
     {
@@ -92,7 +92,7 @@ void protocore_fdc2214_build_config(const uint8_t *work)
         return;
     }
     // (register, value) writes; CONFIG is written last because it starts the conversion.
-    const uint16_t seq[][2] = {
+    const embed_u16 seq[][2] = {
         {FDC2214_REG_RCOUNT_CH0, rcount},
         {FDC2214_REG_SETTLECOUNT_CH0, settlecount},
         {FDC2214_REG_CLOCK_DIVIDERS_CH0, 0x1001}, // FIN_SEL=1, FREF_DIVIDER=1
@@ -104,9 +104,9 @@ void protocore_fdc2214_build_config(const uint8_t *work)
     embed_word o = 0;
     for (embed_word i = 0; i < sizeof(seq) / sizeof(seq[0]); i++)
     {
-        buf[o++] = (uint8_t)seq[i][0];
-        buf[o++] = (uint8_t)(seq[i][1] >> 8);
-        buf[o++] = (uint8_t)seq[i][1];
+        buf[o++] = (embed_u8)seq[i][0];
+        buf[o++] = (embed_u8)(seq[i][1] >> 8);
+        buf[o++] = (embed_u8)seq[i][1];
     }
     Fdc2214V.n = o;
 }
@@ -118,9 +118,9 @@ void protocore_fdc2214_build_config(const uint8_t *work)
 // the (register, msb, lsb) triples protocore_fdc2214_build_config lays down.
 typedef struct
 {
-    uint8_t addr;
-    uint8_t frame[3];
-    uint8_t config[FDC2214_CONFIG_MAX];
+    embed_u8 addr;
+    embed_u8 frame[3];
+    embed_u8 config[FDC2214_CONFIG_MAX];
 } Fdc2214Ctx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -142,29 +142,29 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define FDC2214_CTX(w)                                                                                                 \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const Fdc2214Ctx *)(const void *)((w) + FDC2214_OFF_CTX),                                    \
+        const embed_u8 *: (const Fdc2214Ctx *)(const void *)((w) + FDC2214_OFF_CTX),                                   \
         default: (Fdc2214Ctx *)(void *)((w) + FDC2214_OFF_CTX))
 
 // Zero is "no address set yet", which is the address the ADDR pin selects when it is low - stated
 // here and not on the declaration so the context carries no initializer and can live in a
 // borrow that arrives zeroed. begin() applies the same default to the address it is handed.
-static uint8_t dev_addr(uint8_t *work)
+static embed_u8 dev_addr(embed_u8 *work)
 {
-    return FDC2214_CTX(work)->addr ? FDC2214_CTX(work)->addr : (uint8_t)PROTOCORE_FDC2214_I2C_ADDR;
+    return FDC2214_CTX(work)->addr ? FDC2214_CTX(work)->addr : (embed_u8)PROTOCORE_FDC2214_I2C_ADDR;
 }
 
-static embed_bool read16(uint8_t *work, uint8_t reg, uint16_t *out)
+static embed_bool read16(embed_u8 *work, embed_u8 reg, embed_u16 *out)
 {
     if (!protocore_i2c_write_read(dev_addr(work), &reg, 1, FDC2214_CTX(work)->frame, 2))
     {
         return EMBED_FALSE;
     }
     *out =
-        (uint16_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = FDC2214_CTX(work)->frame, .width = MMGR_ENDIAN_16);
+        (embed_u16)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = FDC2214_CTX(work)->frame, .width = MMGR_ENDIAN_16);
     return EMBED_TRUE;
 }
 
-static embed_bool write16(uint8_t *work, uint8_t reg, uint16_t val)
+static embed_bool write16(embed_u8 *work, embed_u8 reg, embed_u16 val)
 {
     FDC2214_CTX(work)->frame[0] = reg;
     (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = &FDC2214_CTX(work)->frame[1], .val = val,
@@ -172,15 +172,15 @@ static embed_bool write16(uint8_t *work, uint8_t reg, uint16_t val)
     return protocore_i2c_write(dev_addr(work), FDC2214_CTX(work)->frame, sizeof(FDC2214_CTX(work)->frame));
 }
 
-void protocore_fdc2214_begin(uint8_t *work)
+void protocore_fdc2214_begin(embed_u8 *work)
 {
-    uint8_t addr = Fdc2214V.begin_args.addr;
-    uint16_t rcount = Fdc2214V.begin_args.rcount;
-    uint16_t settlecount = Fdc2214V.begin_args.settlecount;
+    embed_u8 addr = Fdc2214V.begin_args.addr;
+    embed_u16 rcount = Fdc2214V.begin_args.rcount;
+    embed_u16 settlecount = Fdc2214V.begin_args.settlecount;
 
     protocore_i2c_begin();
-    FDC2214_CTX(work)->addr = addr ? addr : (uint8_t)PROTOCORE_FDC2214_I2C_ADDR;
-    uint16_t id = 0;
+    FDC2214_CTX(work)->addr = addr ? addr : (embed_u8)PROTOCORE_FDC2214_I2C_ADDR;
+    embed_u16 id = 0;
     if (!read16(work, FDC2214_REG_DEVICE_ID, &id))
     {
         Fdc2214V.ok = EMBED_FALSE;
@@ -200,8 +200,8 @@ void protocore_fdc2214_begin(uint8_t *work)
     for (embed_word i = 0; i + 3 <= n; i += 3)
     {
         if (!write16(work, FDC2214_CTX(work)->config[i],
-                     (uint16_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = &FDC2214_CTX(work)->config[i + 1],
-                                          .width = MMGR_ENDIAN_16)))
+                     (embed_u16)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = &FDC2214_CTX(work)->config[i + 1],
+                                           .width = MMGR_ENDIAN_16)))
         {
             Fdc2214V.ok = EMBED_FALSE;
             return;
@@ -210,17 +210,17 @@ void protocore_fdc2214_begin(uint8_t *work)
     Fdc2214V.ok = EMBED_TRUE;
 }
 
-void protocore_fdc2214_read_ch0(uint8_t *work)
+void protocore_fdc2214_read_ch0(embed_u8 *work)
 {
-    uint32_t *out = Fdc2214V.read_ch0_args.out;
+    embed_u32 *out = Fdc2214V.read_ch0_args.out;
 
     if (!out)
     {
         Fdc2214V.ok = EMBED_FALSE;
         return;
     }
-    uint16_t msb = 0;
-    uint16_t lsb = 0;
+    embed_u16 msb = 0;
+    embed_u16 lsb = 0;
     if (!read16(work, FDC2214_REG_DATA_CH0_MSB, &msb) || !read16(work, FDC2214_REG_DATA_CH0_LSB, &lsb))
     {
         Fdc2214V.ok = EMBED_FALSE;

@@ -16,23 +16,23 @@
 
 EMBED_BEGIN_DECLS
 
-static const uint8_t kV2Sig[PROXY_V2_SIG_LEN] = {0x0D, 0x0A, 0x0D, 0x0A, 0x00, 0x0D,
-                                                 0x0A, 0x51, 0x55, 0x49, 0x54, 0x0A};
+static const embed_u8 kV2Sig[PROXY_V2_SIG_LEN] = {0x0D, 0x0A, 0x0D, 0x0A, 0x00, 0x0D,
+                                                  0x0A, 0x51, 0x55, 0x49, 0x54, 0x0A};
 
-static uint16_t rd16(const uint8_t *p)
+static embed_u16 rd16(const embed_u8 *p)
 {
-    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+    return (embed_u16)(((embed_u16)p[0] << 8) | p[1]);
 }
 
-static uint32_t rd32(const uint8_t *p)
+static embed_u32 rd32(const embed_u8 *p)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+    return ((embed_u32)p[0] << 24) | ((embed_u32)p[1] << 16) | ((embed_u32)p[2] << 8) | p[3];
 }
 
 // Parse a dotted-quad IPv4 in [s, s+n) into a host-order uint32; false on malformed.
-static embed_bool parse_ipv4(const char *s, embed_word n, uint32_t *out)
+static embed_bool parse_ipv4(const char *s, embed_word n, embed_u32 *out)
 {
-    uint32_t v = 0;
+    embed_u32 v = 0;
     int octets = 0;
     embed_word i = 0;
     while (octets < 4)
@@ -41,12 +41,12 @@ static embed_bool parse_ipv4(const char *s, embed_word n, uint32_t *out)
         {
             return EMBED_FALSE;
         }
-        uint32_t o = 0;
+        embed_u32 o = 0;
         embed_word digits = 0;
         const embed_bool zero_first = s[i] == '0';
         while (i < n && s[i] >= '0' && s[i] <= '9')
         {
-            o = o * 10 + (uint32_t)(s[i] - '0');
+            o = o * 10 + (embed_u32)(s[i] - '0');
             i++;
             if (++digits > 3 || o > 255)
             {
@@ -76,7 +76,7 @@ static embed_bool parse_ipv4(const char *s, embed_word n, uint32_t *out)
     return EMBED_TRUE;
 }
 
-static embed_bool parse_u16(const char *s, embed_word n, uint16_t *out)
+static embed_bool parse_u16(const char *s, embed_word n, embed_u16 *out)
 {
     // n == 0 is never true here. Both call sites (below, in parse_v1) pass a token from the
     // space-delimited tokenizer of parse_v1. That tokenizer records only tokens of length >= 1.
@@ -84,25 +84,25 @@ static embed_bool parse_u16(const char *s, embed_word n, uint16_t *out)
     {
         return EMBED_FALSE;
     }
-    uint32_t v = 0;
+    embed_u32 v = 0;
     for (embed_word i = 0; i < n; i++)
     {
         if (s[i] < '0' || s[i] > '9')
         {
             return EMBED_FALSE;
         }
-        v = v * 10 + (uint32_t)(s[i] - '0');
+        v = v * 10 + (embed_u32)(s[i] - '0');
     }
     if (v > 0xFFFF)
     {
         return EMBED_FALSE;
     }
-    *out = (uint16_t)v;
+    *out = (embed_u16)v;
     return EMBED_TRUE;
 }
 
 // Parse the v1 text header (already known to start with "PROXY ").
-static embed_bool parse_v1(const uint8_t *buf, embed_word len, ProxyInfo *out, embed_word *consumed)
+static embed_bool parse_v1(const embed_u8 *buf, embed_word len, ProxyInfo *out, embed_word *consumed)
 {
     // Find the CRLF at the end of the line. The line has 107 octets at most.
     embed_word crlf = len;
@@ -186,10 +186,10 @@ static embed_bool parse_v1(const uint8_t *buf, embed_word len, ProxyInfo *out, e
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_proxy_protocol_parse(const uint8_t *work)
+void protocore_proxy_protocol_parse(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *buf = ProxyProtocolV.parse_args.buf;
+    const embed_u8 *buf = ProxyProtocolV.parse_args.buf;
     embed_word len = ProxyProtocolV.parse_args.len;
     ProxyInfo *out = ProxyProtocolV.parse_args.out;
     embed_word *consumed = ProxyProtocolV.parse_args.consumed;
@@ -209,9 +209,9 @@ void protocore_proxy_protocol_parse(const uint8_t *work)
             ProxyProtocolV.ok = EMBED_FALSE;
             return;
         }
-        uint8_t ver_cmd = buf[12];
-        uint8_t fam = buf[13];
-        uint16_t addr_len = rd16(buf + 14);
+        embed_u8 ver_cmd = buf[12];
+        embed_u8 fam = buf[13];
+        embed_u16 addr_len = rd16(buf + 14);
         embed_word total = 16 + (embed_word)addr_len;
         if (total > len)
         {
@@ -263,15 +263,15 @@ void protocore_proxy_protocol_parse(const uint8_t *work)
     ProxyProtocolV.ok = EMBED_FALSE; // no PROXY header present
 }
 
-void protocore_proxy_protocol_v1_build(const uint8_t *work)
+void protocore_proxy_protocol_v1_build(const embed_u8 *work)
 {
     (void)work;
     char *buf = ProxyProtocolV.v1_build_args.buf;
     embed_word cap = ProxyProtocolV.v1_build_args.cap;
-    uint32_t src_addr = ProxyProtocolV.v1_build_args.src_addr;
-    uint32_t dst_addr = ProxyProtocolV.v1_build_args.dst_addr;
-    uint16_t src_port = ProxyProtocolV.v1_build_args.src_port;
-    uint16_t dst_port = ProxyProtocolV.v1_build_args.dst_port;
+    embed_u32 src_addr = ProxyProtocolV.v1_build_args.src_addr;
+    embed_u32 dst_addr = ProxyProtocolV.v1_build_args.dst_addr;
+    embed_u16 src_port = ProxyProtocolV.v1_build_args.src_port;
+    embed_u16 dst_port = ProxyProtocolV.v1_build_args.dst_port;
 
     if (!buf)
     {
@@ -281,34 +281,34 @@ void protocore_proxy_protocol_v1_build(const uint8_t *work)
     embed_word sb_buf = 0;
     sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_buf, .text = "PROXY TCP4 ");
     sb_buf = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_buf,
-                        .val = (uint32_t)((unsigned)((src_addr >> 24) & 0xFF)));
+                        .val = (embed_u32)((unsigned)((src_addr >> 24) & 0xFF)));
     sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_buf, .text = ".");
     sb_buf = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_buf,
-                        .val = (uint32_t)((unsigned)((src_addr >> 16) & 0xFF)));
+                        .val = (embed_u32)((unsigned)((src_addr >> 16) & 0xFF)));
     sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_buf, .text = ".");
     sb_buf = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_buf,
-                        .val = (uint32_t)((unsigned)((src_addr >> 8) & 0xFF)));
+                        .val = (embed_u32)((unsigned)((src_addr >> 8) & 0xFF)));
     sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_buf, .text = ".");
     sb_buf = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_buf,
-                        .val = (uint32_t)((unsigned)(src_addr & 0xFF)));
+                        .val = (embed_u32)((unsigned)(src_addr & 0xFF)));
     sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_buf, .text = " ");
     sb_buf = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_buf,
-                        .val = (uint32_t)((unsigned)((dst_addr >> 24) & 0xFF)));
+                        .val = (embed_u32)((unsigned)((dst_addr >> 24) & 0xFF)));
     sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_buf, .text = ".");
     sb_buf = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_buf,
-                        .val = (uint32_t)((unsigned)((dst_addr >> 16) & 0xFF)));
+                        .val = (embed_u32)((unsigned)((dst_addr >> 16) & 0xFF)));
     sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_buf, .text = ".");
     sb_buf = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_buf,
-                        .val = (uint32_t)((unsigned)((dst_addr >> 8) & 0xFF)));
+                        .val = (embed_u32)((unsigned)((dst_addr >> 8) & 0xFF)));
     sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_buf, .text = ".");
     sb_buf = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_buf,
-                        .val = (uint32_t)((unsigned)(dst_addr & 0xFF)));
+                        .val = (embed_u32)((unsigned)(dst_addr & 0xFF)));
     sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_buf, .text = " ");
     sb_buf = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_buf,
-                        .val = (uint32_t)((unsigned)src_port));
+                        .val = (embed_u32)((unsigned)src_port));
     sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_buf, .text = " ");
     sb_buf = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_buf,
-                        .val = (uint32_t)((unsigned)dst_port));
+                        .val = (embed_u32)((unsigned)dst_port));
     sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_buf, .text = "\r\n");
     int n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = cap, .at = sb_buf);
     // n < 0 is never true here: the format string uses only %u conversions (no wide/multibyte
@@ -321,15 +321,15 @@ void protocore_proxy_protocol_v1_build(const uint8_t *work)
     ProxyProtocolV.n = (embed_word)n;
 }
 
-void protocore_proxy_protocol_v2_build(const uint8_t *work)
+void protocore_proxy_protocol_v2_build(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = ProxyProtocolV.v2_build_args.buf;
+    embed_u8 *buf = ProxyProtocolV.v2_build_args.buf;
     embed_word cap = ProxyProtocolV.v2_build_args.cap;
-    uint32_t src_addr = ProxyProtocolV.v2_build_args.src_addr;
-    uint32_t dst_addr = ProxyProtocolV.v2_build_args.dst_addr;
-    uint16_t src_port = ProxyProtocolV.v2_build_args.src_port;
-    uint16_t dst_port = ProxyProtocolV.v2_build_args.dst_port;
+    embed_u32 src_addr = ProxyProtocolV.v2_build_args.src_addr;
+    embed_u32 dst_addr = ProxyProtocolV.v2_build_args.dst_addr;
+    embed_u16 src_port = ProxyProtocolV.v2_build_args.src_port;
+    embed_u16 dst_port = ProxyProtocolV.v2_build_args.dst_port;
 
     const embed_word total = 16 + 12; // header + TCP/IPv4 address block
     if (!buf || cap < total)
@@ -342,18 +342,18 @@ void protocore_proxy_protocol_v2_build(const uint8_t *work)
     buf[13] = PROXY_V2_FAM_TCP4;
     buf[14] = 0x00; // address-block length (12), big-endian
     buf[15] = 0x0C;
-    buf[16] = (uint8_t)(src_addr >> 24);
-    buf[17] = (uint8_t)(src_addr >> 16);
-    buf[18] = (uint8_t)(src_addr >> 8);
-    buf[19] = (uint8_t)(src_addr);
-    buf[20] = (uint8_t)(dst_addr >> 24);
-    buf[21] = (uint8_t)(dst_addr >> 16);
-    buf[22] = (uint8_t)(dst_addr >> 8);
-    buf[23] = (uint8_t)(dst_addr);
-    buf[24] = (uint8_t)(src_port >> 8);
-    buf[25] = (uint8_t)(src_port);
-    buf[26] = (uint8_t)(dst_port >> 8);
-    buf[27] = (uint8_t)(dst_port);
+    buf[16] = (embed_u8)(src_addr >> 24);
+    buf[17] = (embed_u8)(src_addr >> 16);
+    buf[18] = (embed_u8)(src_addr >> 8);
+    buf[19] = (embed_u8)(src_addr);
+    buf[20] = (embed_u8)(dst_addr >> 24);
+    buf[21] = (embed_u8)(dst_addr >> 16);
+    buf[22] = (embed_u8)(dst_addr >> 8);
+    buf[23] = (embed_u8)(dst_addr);
+    buf[24] = (embed_u8)(src_port >> 8);
+    buf[25] = (embed_u8)(src_port);
+    buf[26] = (embed_u8)(dst_port >> 8);
+    buf[27] = (embed_u8)(dst_port);
     ProxyProtocolV.n = total;
 }
 

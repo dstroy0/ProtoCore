@@ -22,29 +22,29 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_snp_bcc(const uint8_t *work);
+void protocore_snp_bcc(const embed_u8 *work);
 
-void protocore_snp_bcc(const uint8_t *work)
+void protocore_snp_bcc(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *bytes = SnpV.bcc_args.bytes;
+    const embed_u8 *bytes = SnpV.bcc_args.bytes;
     embed_word len = SnpV.bcc_args.len;
 
-    uint8_t bcc = 0;
+    embed_u8 bcc = 0;
     for (embed_word i = 0; i < len; i++)
     {
-        bcc = (uint8_t)(bcc ^ bytes[i]);
-        bcc = (uint8_t)((bcc << 1) | (bcc >> 7));
+        bcc = (embed_u8)(bcc ^ bytes[i]);
+        bcc = (embed_u8)((bcc << 1) | (bcc >> 7));
     }
     SnpV.value = bcc;
 }
 
-void protocore_snp_build(const uint8_t *work)
+void protocore_snp_build(const embed_u8 *work)
 {
-    uint8_t control = SnpV.build_args.control;
-    const uint8_t *data = SnpV.build_args.data;
+    embed_u8 control = SnpV.build_args.control;
+    const embed_u8 *data = SnpV.build_args.data;
     embed_word data_len = SnpV.build_args.data_len;
-    uint8_t *out = SnpV.build_args.out;
+    embed_u8 *out = SnpV.build_args.out;
     embed_word cap = SnpV.build_args.cap;
 
     if (!out || (data_len && !data) || data_len > 255)
@@ -59,7 +59,7 @@ void protocore_snp_build(const uint8_t *work)
         return;
     }
     out[0] = control;
-    out[1] = (uint8_t)data_len;
+    out[1] = (embed_u8)data_len;
     if (data_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 2, .src = data, .bytes = data_len);
@@ -71,9 +71,9 @@ void protocore_snp_build(const uint8_t *work)
     SnpV.n = n;
 }
 
-void protocore_snp_parse(const uint8_t *work)
+void protocore_snp_parse(const embed_u8 *work)
 {
-    const uint8_t *frame = SnpV.parse_args.frame;
+    const embed_u8 *frame = SnpV.parse_args.frame;
     embed_word len = SnpV.parse_args.len;
     SnpFrame *out = SnpV.parse_args.out;
 
@@ -82,7 +82,7 @@ void protocore_snp_parse(const uint8_t *work)
         SnpV.ok = EMBED_FALSE;
         return;
     }
-    uint8_t data_len = frame[1];
+    embed_u8 data_len = frame[1];
     embed_word expect = 2 + (embed_word)data_len + 1;
     if (len < expect)
     {
@@ -98,7 +98,7 @@ void protocore_snp_parse(const uint8_t *work)
         return;
     }
     out->control = frame[0];
-    out->data = data_len ? (frame + 2) : NULL;
+    out->data = data_len ? (frame + 2) : EMBED_NULL;
     out->data_len = data_len;
     SnpV.ok = EMBED_TRUE;
 }

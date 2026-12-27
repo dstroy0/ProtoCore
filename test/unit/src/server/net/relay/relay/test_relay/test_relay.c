@@ -6,7 +6,7 @@
 
 #include <unity.h>
 
-static uint8_t relay_work[16]; // the borrow an entry takes; Relay never reads it
+static embed_u8 relay_work[16]; // the borrow an entry takes; Relay never reads it
 
 void setUp()
 {
@@ -17,17 +17,17 @@ void tearDown()
 
 typedef struct
 {
-    uint8_t in[4096];
+    embed_u8 in[4096];
     embed_word in_len, in_pos;
     embed_bool in_eof;
-    uint8_t out[4096];
+    embed_u8 out[4096];
     embed_word out_len;
     embed_word send_cap;
     embed_bool fail_send;
     embed_bool shutdown_called;
 } MockSock;
 
-static int msock_recv(void *c, uint8_t *buf, embed_word cap)
+static int msock_recv(void *c, embed_u8 *buf, embed_word cap)
 {
     MockSock *s = (MockSock *)c;
     if (s->in_pos < s->in_len)
@@ -44,7 +44,7 @@ static int msock_recv(void *c, uint8_t *buf, embed_word cap)
     return s->in_eof ? -1 : 0;
 }
 
-static int msock_send(void *c, const uint8_t *buf, embed_word len)
+static int msock_send(void *c, const embed_u8 *buf, embed_word len)
 {
     MockSock *s = (MockSock *)c;
     if (s->fail_send)
@@ -72,7 +72,7 @@ static void msock_shutdown(void *c)
 
 static void sock_init(MockSock *s, const void *in, embed_word in_len, embed_bool eof)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (s), .val = (uint8_t)(0), .bytes = (sizeof(*s)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (s), .val = (embed_u8)(0), .bytes = (sizeof(*s)));
     if (in_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s->in), .src = (in), .bytes = (in_len));
@@ -129,14 +129,14 @@ void test_bidirectional()
 
 void test_backpressure()
 {
-    uint8_t data[1000];
+    embed_u8 data[1000];
     for (int i = 0; i < 1000; i++)
     {
-        data[i] = (uint8_t)(i * 37 + 11);
+        data[i] = (embed_u8)(i * 37 + 11);
     }
     MockSock a, b;
     sock_init(&a, data, sizeof(data), EMBED_TRUE);
-    sock_init(&b, NULL, 0, EMBED_TRUE);
+    sock_init(&b, EMBED_NULL, 0, EMBED_TRUE);
     b.send_cap = 7;
     protocore_relay_end ea = end_of(&a), eb = end_of(&b);
     protocore_relay r;
@@ -152,10 +152,10 @@ void test_backpressure()
 
 void test_half_close_shutdown()
 {
-    uint8_t resp[800];
+    embed_u8 resp[800];
     for (int i = 0; i < 800; i++)
     {
-        resp[i] = (uint8_t)(i ^ 0x3C);
+        resp[i] = (embed_u8)(i ^ 0x3C);
     }
     MockSock a, b;
     sock_init(&a, "req", 3, EMBED_TRUE);
@@ -191,7 +191,7 @@ void test_send_error()
 {
     MockSock a, b;
     sock_init(&a, "data", 4, EMBED_TRUE);
-    sock_init(&b, NULL, 0, EMBED_TRUE);
+    sock_init(&b, EMBED_NULL, 0, EMBED_TRUE);
     b.fail_send = EMBED_TRUE;
     protocore_relay_end ea = end_of(&a), eb = end_of(&b);
     protocore_relay r;
@@ -215,7 +215,7 @@ void test_one_way_idle_then_close()
 
     MockSock a, b;
     sock_init(&a, "GET / HTTP/1.0\r\n\r\n", 18, EMBED_TRUE);
-    sock_init(&b, NULL, 0, EMBED_TRUE);
+    sock_init(&b, EMBED_NULL, 0, EMBED_TRUE);
     protocore_relay_end ea = end_of(&a), eb = end_of(&b);
     protocore_relay r;
     RelayV.init_args.r = &r;
@@ -260,8 +260,8 @@ void test_note_eof_out_of_band()
 void test_zero_length_read_no_progress()
 {
     MockSock a, b;
-    sock_init(&a, NULL, 0, EMBED_FALSE);
-    sock_init(&b, NULL, 0, EMBED_FALSE);
+    sock_init(&a, EMBED_NULL, 0, EMBED_FALSE);
+    sock_init(&b, EMBED_NULL, 0, EMBED_FALSE);
     protocore_relay_end ea = end_of(&a), eb = end_of(&b);
     protocore_relay r;
     RelayV.init_args.r = &r;
@@ -291,14 +291,14 @@ void test_zero_length_read_no_progress()
 
 void test_flush_send_error()
 {
-    uint8_t data[50];
+    embed_u8 data[50];
     for (int i = 0; i < 50; i++)
     {
-        data[i] = (uint8_t)(i + 1);
+        data[i] = (embed_u8)(i + 1);
     }
     MockSock a, b;
     sock_init(&a, data, sizeof(data), EMBED_TRUE);
-    sock_init(&b, NULL, 0, EMBED_TRUE);
+    sock_init(&b, EMBED_NULL, 0, EMBED_TRUE);
     b.send_cap = 10;
     protocore_relay_end ea = end_of(&a), eb = end_of(&b);
     protocore_relay r;
@@ -321,7 +321,7 @@ void test_flush_send_error()
 void test_send_error_reverse_direction()
 {
     MockSock a, b;
-    sock_init(&a, NULL, 0, EMBED_TRUE);
+    sock_init(&a, EMBED_NULL, 0, EMBED_TRUE);
     sock_init(&b, "resp", 4, EMBED_TRUE);
     a.fail_send = EMBED_TRUE;
     protocore_relay_end ea = end_of(&a), eb = end_of(&b);
@@ -339,29 +339,29 @@ void test_send_error_reverse_direction()
 void test_null_argument_guards()
 {
     MockSock a, b;
-    sock_init(&a, NULL, 0, EMBED_TRUE);
-    sock_init(&b, NULL, 0, EMBED_TRUE);
+    sock_init(&a, EMBED_NULL, 0, EMBED_TRUE);
+    sock_init(&b, EMBED_NULL, 0, EMBED_TRUE);
     protocore_relay_end ea = end_of(&a), eb = end_of(&b);
     protocore_relay r;
 
-    RelayV.init_args.r = NULL;
+    RelayV.init_args.r = EMBED_NULL;
     RelayV.init_args.client = &ea;
     RelayV.init_args.origin = &eb;
     Relay.init(relay_work);
     RelayV.init_args.r = &r;
-    RelayV.init_args.client = NULL;
+    RelayV.init_args.client = EMBED_NULL;
     RelayV.init_args.origin = &eb;
     Relay.init(relay_work);
     RelayV.init_args.r = &r;
     RelayV.init_args.client = &ea;
-    RelayV.init_args.origin = NULL;
+    RelayV.init_args.origin = EMBED_NULL;
     Relay.init(relay_work);
 
-    RelayV.step_args.r = NULL;
+    RelayV.step_args.r = EMBED_NULL;
     Relay.step(relay_work);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_RELAY_ERROR, RelayV.status);
 
-    RelayV.note_eof_args.r = NULL;
+    RelayV.note_eof_args.r = EMBED_NULL;
     RelayV.note_eof_args.origin = EMBED_FALSE;
     Relay.note_eof(relay_work);
 }
@@ -370,10 +370,10 @@ void test_shutdown_null_seam()
 {
     MockSock a, b;
     sock_init(&a, "hi", 2, EMBED_TRUE);
-    sock_init(&b, NULL, 0, EMBED_TRUE);
+    sock_init(&b, EMBED_NULL, 0, EMBED_TRUE);
     protocore_relay_end ea = end_of(&a);
     protocore_relay_end eb = end_of(&b);
-    eb.shutdown = NULL;
+    eb.shutdown = EMBED_NULL;
     protocore_relay r;
     RelayV.init_args.r = &r;
     RelayV.init_args.client = &ea;
@@ -389,14 +389,14 @@ void test_shutdown_null_seam()
 
 void test_note_eof_with_backlog_pending()
 {
-    uint8_t data[20];
+    embed_u8 data[20];
     for (int i = 0; i < 20; i++)
     {
-        data[i] = (uint8_t)(i + 100);
+        data[i] = (embed_u8)(i + 100);
     }
     MockSock a, b;
     sock_init(&a, data, sizeof(data), EMBED_FALSE);
-    sock_init(&b, NULL, 0, EMBED_TRUE);
+    sock_init(&b, EMBED_NULL, 0, EMBED_TRUE);
     b.send_cap = 5;
     protocore_relay_end ea = end_of(&a), eb = end_of(&b);
     protocore_relay r;

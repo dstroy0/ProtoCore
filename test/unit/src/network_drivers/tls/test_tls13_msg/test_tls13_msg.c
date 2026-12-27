@@ -20,14 +20,14 @@
 
 #include <unity.h>
 
-static uint8_t tls13_rpk_work[16]; // the borrow an entry takes; Tls13Rpk never reads it
+static embed_u8 tls13_rpk_work[16]; // the borrow an entry takes; Tls13Rpk never reads it
 
-static uint8_t tls13_msg_work[16]; // the borrow an entry takes; Tls13Msg never reads it
+static embed_u8 tls13_msg_work[16]; // the borrow an entry takes; Tls13Msg never reads it
 
 // ed25519.sign, .verify and .public_key are what this suite calls, directly and through
 // protocore_tls13_build_cert_verify. Thus the span is theirs. IDEMIP_ED25519_WORK_BYTES already
 // carries the SHA-512 context they hash with.
-static uint8_t g_work[IDEMIP_ED25519_WORK_BYTES] __attribute__((aligned(8)));
+static embed_u8 g_work[IDEMIP_ED25519_WORK_BYTES] __attribute__((aligned(8)));
 
 void setUp(void)
 {
@@ -37,17 +37,17 @@ void tearDown(void)
 }
 
 // RFC 8448 sec 3, "{server} create an ephemeral x25519 key pair": the server's public key.
-static const uint8_t RFC8448_SERVER_SHARE[32] = {0xc9, 0x82, 0x88, 0x76, 0x11, 0x20, 0x95, 0xfe, 0x66, 0x76, 0x2b,
-                                                 0xdb, 0xf7, 0xc6, 0x72, 0xe1, 0x56, 0xd6, 0xcc, 0x25, 0x3b, 0x83,
-                                                 0x3d, 0xf1, 0xdd, 0x69, 0xb1, 0xb0, 0x4e, 0x75, 0x1f, 0x0f};
+static const embed_u8 RFC8448_SERVER_SHARE[32] = {0xc9, 0x82, 0x88, 0x76, 0x11, 0x20, 0x95, 0xfe, 0x66, 0x76, 0x2b,
+                                                  0xdb, 0xf7, 0xc6, 0x72, 0xe1, 0x56, 0xd6, 0xcc, 0x25, 0x3b, 0x83,
+                                                  0x3d, 0xf1, 0xdd, 0x69, 0xb1, 0xb0, 0x4e, 0x75, 0x1f, 0x0f};
 
 // The 32-byte Random of the same trace's ServerHello.
-static const uint8_t RFC8448_SERVER_RANDOM[32] = {0xa6, 0xaf, 0x06, 0xa4, 0x12, 0x18, 0x60, 0xdc, 0x5e, 0x6e, 0x60,
-                                                  0x24, 0x9c, 0xd3, 0x4c, 0x95, 0x93, 0x0c, 0x8a, 0xc5, 0xcb, 0x14,
-                                                  0x34, 0xda, 0xc1, 0x55, 0x77, 0x2e, 0xd3, 0xe2, 0x69, 0x28};
+static const embed_u8 RFC8448_SERVER_RANDOM[32] = {0xa6, 0xaf, 0x06, 0xa4, 0x12, 0x18, 0x60, 0xdc, 0x5e, 0x6e, 0x60,
+                                                   0x24, 0x9c, 0xd3, 0x4c, 0x95, 0x93, 0x0c, 0x8a, 0xc5, 0xcb, 0x14,
+                                                   0x34, 0xda, 0xc1, 0x55, 0x77, 0x2e, 0xd3, 0xe2, 0x69, 0x28};
 
 // RFC 8448 sec 3: "ServerHello (90 octets)", copied from the trace verbatim.
-static const uint8_t RFC8448_SERVER_HELLO[90] = {
+static const embed_u8 RFC8448_SERVER_HELLO[90] = {
     0x02, 0x00, 0x00, 0x56,                                                                         // ServerHello, 86
     0x03, 0x03,                                                                                     // legacy_version
     0xa6, 0xaf, 0x06, 0xa4, 0x12, 0x18, 0x60, 0xdc, 0x5e, 0x6e, 0x60, 0x24, 0x9c, 0xd3, 0x4c, 0x95, // Random
@@ -63,7 +63,7 @@ static const uint8_t RFC8448_SERVER_HELLO[90] = {
 };
 
 // RFC 8448 sec 3: "ClientHello (196 octets)", copied from the trace verbatim.
-static const uint8_t RFC8448_CLIENT_HELLO[196] = {
+static const embed_u8 RFC8448_CLIENT_HELLO[196] = {
     0x01, 0x00, 0x00, 0xc0, 0x03, 0x03, 0xcb, 0x34, 0xec, 0xb1, 0xe7, 0x81, 0x63, 0xba, 0x1c, 0x38, 0xc6, 0xda,
     0xcb, 0x19, 0x6a, 0x6d, 0xff, 0xa2, 0x1a, 0x8d, 0x99, 0x12, 0xec, 0x18, 0xa2, 0xef, 0x62, 0x83, 0x02, 0x4d,
     0xec, 0xe7, 0x00, 0x00, 0x06, 0x13, 0x01, 0x13, 0x03, 0x13, 0x02, 0x01, 0x00, 0x00, 0x91, 0x00, 0x00, 0x00,
@@ -78,26 +78,26 @@ static const uint8_t RFC8448_CLIENT_HELLO[196] = {
 };
 
 // RFC 8448 sec 3: the same trace's client x25519 key_share, inside the ClientHello above.
-static const uint8_t RFC8448_CLIENT_SHARE[32] = {0x99, 0x38, 0x1d, 0xe5, 0x60, 0xe4, 0xbd, 0x43, 0xd2, 0x3d, 0x8e,
-                                                 0x43, 0x5a, 0x7d, 0xba, 0xfe, 0xb3, 0xc0, 0x6e, 0x51, 0xc1, 0x3c,
-                                                 0xae, 0x4d, 0x54, 0x13, 0x69, 0x1e, 0x52, 0x9a, 0xaf, 0x2c};
+static const embed_u8 RFC8448_CLIENT_SHARE[32] = {0x99, 0x38, 0x1d, 0xe5, 0x60, 0xe4, 0xbd, 0x43, 0xd2, 0x3d, 0x8e,
+                                                  0x43, 0x5a, 0x7d, 0xba, 0xfe, 0xb3, 0xc0, 0x6e, 0x51, 0xc1, 0x3c,
+                                                  0xae, 0x4d, 0x54, 0x13, 0x69, 0x1e, 0x52, 0x9a, 0xaf, 0x2c};
 
 // A new build of RFC 8448's ServerHello from its inputs must reproduce its octets: same random, same 32-byte X25519
 // share, empty legacy_session_id_echo, TLS_AES_128_GCM_SHA256, TLS 1.3.
 void test_rfc8448_server_hello_bytes(void)
 {
-    uint8_t out[128];
+    embed_u8 out[128];
     Tls13MsgV.build_server_hello_args.out = out;
     Tls13MsgV.build_server_hello_args.cap = sizeof(out);
     Tls13MsgV.build_server_hello_args.random = RFC8448_SERVER_RANDOM;
-    Tls13MsgV.build_server_hello_args.session_id = NULL;
+    Tls13MsgV.build_server_hello_args.session_id = EMBED_NULL;
     Tls13MsgV.build_server_hello_args.session_id_len = 0;
     Tls13MsgV.build_server_hello_args.share = RFC8448_SERVER_SHARE;
     Tls13MsgV.build_server_hello_args.share_len = sizeof(RFC8448_SERVER_SHARE);
     Tls13MsgV.build_server_hello_args.group = TLS_GROUP_X25519;
     Tls13MsgV.build_server_hello_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
     Tls13MsgV.build_server_hello_args.dtls = EMBED_FALSE;
-    Tls13MsgV.build_server_hello_args.conn_id = NULL;
+    Tls13MsgV.build_server_hello_args.conn_id = EMBED_NULL;
     Tls13MsgV.build_server_hello_args.conn_id_len = 0;
     Tls13Msg.build_server_hello(tls13_msg_work);
     embed_word n = Tls13MsgV.n;
@@ -109,10 +109,10 @@ void test_rfc8448_server_hello_bytes(void)
 // echo. The 24-bit handshake length grows by exactly the length of the echo.
 void test_server_hello_echoes_the_session_id(void)
 {
-    static const uint8_t SID[32] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a,
-                                    0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15,
-                                    0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f};
-    uint8_t out[160];
+    static const embed_u8 SID[32] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a,
+                                     0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15,
+                                     0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f};
+    embed_u8 out[160];
     Tls13MsgV.build_server_hello_args.out = out;
     Tls13MsgV.build_server_hello_args.cap = sizeof(out);
     Tls13MsgV.build_server_hello_args.random = RFC8448_SERVER_RANDOM;
@@ -123,7 +123,7 @@ void test_server_hello_echoes_the_session_id(void)
     Tls13MsgV.build_server_hello_args.group = TLS_GROUP_X25519;
     Tls13MsgV.build_server_hello_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
     Tls13MsgV.build_server_hello_args.dtls = EMBED_FALSE;
-    Tls13MsgV.build_server_hello_args.conn_id = NULL;
+    Tls13MsgV.build_server_hello_args.conn_id = EMBED_NULL;
     Tls13MsgV.build_server_hello_args.conn_id_len = 0;
     Tls13Msg.build_server_hello(tls13_msg_work);
     embed_word n = Tls13MsgV.n;
@@ -131,8 +131,8 @@ void test_server_hello_echoes_the_session_id(void)
 
     // Handshake header: msg_type then a 24-bit length of everything after it.
     TEST_ASSERT_EQUAL_HEX8(TLS_HS_SERVER_HELLO, out[0]);
-    uint32_t hs_len = ((uint32_t)out[1] << 16) | ((uint32_t)out[2] << 8) | out[3];
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)(n - 4), hs_len);
+    embed_u32 hs_len = ((embed_u32)out[1] << 16) | ((embed_u32)out[2] << 8) | out[3];
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)(n - 4), hs_len);
 
     TEST_ASSERT_EQUAL_UINT8(sizeof(SID), out[4 + 2 + 32]);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(SID, out + 4 + 2 + 32 + 1, sizeof(SID));
@@ -178,7 +178,7 @@ void test_rfc8448_client_hello_parse(void)
 // message is not a ClientHello at all.
 void test_malformed_client_hello_is_refused(void)
 {
-    uint8_t buf[sizeof(RFC8448_CLIENT_HELLO)];
+    embed_u8 buf[sizeof(RFC8448_CLIENT_HELLO)];
     Tls13ClientHello ch;
 
     // Wrong handshake type.
@@ -255,10 +255,10 @@ void test_malformed_client_hello_is_refused(void)
 // ```
 void test_rfc8446_4_4_3_signed_content(void)
 {
-    static const uint8_t HASH[32] = {0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
-                                     0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
-                                     0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01};
-    static const uint8_t WANT[130] = {
+    static const embed_u8 HASH[32] = {0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+                                      0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+                                      0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01};
+    static const embed_u8 WANT[130] = {
         0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,
         0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,
         0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,
@@ -268,7 +268,7 @@ void test_rfc8446_4_4_3_signed_content(void)
         0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
         0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
     };
-    uint8_t out[160];
+    embed_u8 out[160];
     Tls13MsgV.cert_verify_content_args.out = out;
     Tls13MsgV.cert_verify_content_args.cap = sizeof(out);
     Tls13MsgV.cert_verify_content_args.transcript_hash = HASH;
@@ -281,7 +281,7 @@ void test_rfc8446_4_4_3_signed_content(void)
 
     // sec 4.4.3: "The context string for a client signature is 'TLS 1.3, client CertificateVerify'". Thus the two
     // contexts differ in exactly one word and never produce the same signed content.
-    uint8_t cli[160];
+    embed_u8 cli[160];
     Tls13MsgV.cert_verify_content_args.out = cli;
     Tls13MsgV.cert_verify_content_args.cap = sizeof(cli);
     Tls13MsgV.cert_verify_content_args.transcript_hash = HASH;
@@ -310,13 +310,13 @@ void test_rfc8446_4_4_3_signed_content(void)
 // key of the same seed.
 void test_cert_verify_signature_round_trip(void)
 {
-    static const uint8_t SEED[32] = {0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a,
-                                     0xf4, 0x92, 0xec, 0x2c, 0xc4, 0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32,
-                                     0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60};
-    static const uint8_t HASH[32] = {0xde, 0xad, 0xbe, 0xef, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66,
-                                     0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x01, 0x23,
-                                     0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x0f, 0x1e, 0x2d, 0x3c};
-    uint8_t msg[128];
+    static const embed_u8 SEED[32] = {0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a,
+                                      0xf4, 0x92, 0xec, 0x2c, 0xc4, 0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32,
+                                      0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60};
+    static const embed_u8 HASH[32] = {0xde, 0xad, 0xbe, 0xef, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66,
+                                      0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x01, 0x23,
+                                      0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x0f, 0x1e, 0x2d, 0x3c};
+    embed_u8 msg[128];
     Tls13MsgV.build_cert_verify_args.sign_work = g_work;
     Tls13MsgV.build_cert_verify_args.out = msg;
     Tls13MsgV.build_cert_verify_args.cap = sizeof(msg);
@@ -328,12 +328,12 @@ void test_cert_verify_signature_round_trip(void)
     TEST_ASSERT_EQUAL_UINT(4u + 2u + 2u + (embed_word)IDEMIP_ED25519_SIG_LEN, n);
 
     TEST_ASSERT_EQUAL_HEX8(TLS_HS_CERTIFICATE_VERIFY, msg[0]);
-    uint32_t hs_len = ((uint32_t)msg[1] << 16) | ((uint32_t)msg[2] << 8) | msg[3];
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)(n - 4), hs_len);
-    TEST_ASSERT_EQUAL_HEX16(TLS_SIG_ED25519, (uint16_t)((msg[4] << 8) | msg[5]));
-    TEST_ASSERT_EQUAL_HEX16(IDEMIP_ED25519_SIG_LEN, (uint16_t)((msg[6] << 8) | msg[7]));
+    embed_u32 hs_len = ((embed_u32)msg[1] << 16) | ((embed_u32)msg[2] << 8) | msg[3];
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)(n - 4), hs_len);
+    TEST_ASSERT_EQUAL_HEX16(TLS_SIG_ED25519, (embed_u16)((msg[4] << 8) | msg[5]));
+    TEST_ASSERT_EQUAL_HEX16(IDEMIP_ED25519_SIG_LEN, (embed_u16)((msg[6] << 8) | msg[7]));
 
-    uint8_t content[160];
+    embed_u8 content[160];
     Tls13MsgV.cert_verify_content_args.out = content;
     Tls13MsgV.cert_verify_content_args.cap = sizeof(content);
     Tls13MsgV.cert_verify_content_args.transcript_hash = HASH;
@@ -341,13 +341,13 @@ void test_cert_verify_signature_round_trip(void)
     Tls13MsgV.cert_verify_content_args.is_server = EMBED_TRUE;
     Tls13Msg.cert_verify_content(tls13_msg_work);
     embed_word clen = Tls13MsgV.n;
-    uint8_t pub[IDEMIP_ED25519_KEY_LEN];
+    embed_u8 pub[IDEMIP_ED25519_KEY_LEN];
     ed25519.public_key(g_work, SEED, pub);
     embed_bool ed25519_ok = ed25519.verify(g_work, pub, content, clen, msg + 8);
     TEST_ASSERT_TRUE(ed25519_ok);
 
     // The signature covers only that content: a different transcript hash does not verify under the same signature.
-    uint8_t other[32];
+    embed_u8 other[32];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (other), .src = (HASH), .bytes = (32));
     other[0] ^= 0x01;
     Tls13MsgV.cert_verify_content_args.out = content;
@@ -366,8 +366,8 @@ void test_cert_verify_signature_round_trip(void)
 // empty context, no entry extensions.
 void test_rfc8446_4_4_2_certificate_layout(void)
 {
-    static const uint8_t DER[5] = {0x30, 0x03, 0x02, 0x01, 0x00};
-    uint8_t out[64];
+    static const embed_u8 DER[5] = {0x30, 0x03, 0x02, 0x01, 0x00};
+    embed_u8 out[64];
     Tls13MsgV.build_certificate_args.out = out;
     Tls13MsgV.build_certificate_args.cap = sizeof(out);
     Tls13MsgV.build_certificate_args.cert_der = DER;
@@ -378,24 +378,24 @@ void test_rfc8446_4_4_2_certificate_layout(void)
     // 4 header + 1 context + 3 list length + 3 cert length + 5 cert + 2 extensions.
     TEST_ASSERT_EQUAL_UINT(4u + 1u + 3u + 3u + sizeof(DER) + 2u, n);
     TEST_ASSERT_EQUAL_HEX8(TLS_HS_CERTIFICATE, out[0]);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)(n - 4), ((uint32_t)out[1] << 16) | ((uint32_t)out[2] << 8) | out[3]);
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)(n - 4), ((embed_u32)out[1] << 16) | ((embed_u32)out[2] << 8) | out[3]);
     TEST_ASSERT_EQUAL_UINT8(0u, out[4]); // empty certificate_request_context
-    uint32_t list_len = ((uint32_t)out[5] << 16) | ((uint32_t)out[6] << 8) | out[7];
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)(3 + sizeof(DER) + 2), list_len);
-    uint32_t cert_len = ((uint32_t)out[8] << 16) | ((uint32_t)out[9] << 8) | out[10];
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)sizeof(DER), cert_len);
+    embed_u32 list_len = ((embed_u32)out[5] << 16) | ((embed_u32)out[6] << 8) | out[7];
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)(3 + sizeof(DER) + 2), list_len);
+    embed_u32 cert_len = ((embed_u32)out[8] << 16) | ((embed_u32)out[9] << 8) | out[10];
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)sizeof(DER), cert_len);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(DER, out + 11, sizeof(DER));
-    TEST_ASSERT_EQUAL_HEX16(0, (uint16_t)((out[11 + sizeof(DER)] << 8) | out[12 + sizeof(DER)]));
+    TEST_ASSERT_EQUAL_HEX16(0, (embed_u16)((out[11 + sizeof(DER)] << 8) | out[12 + sizeof(DER)]));
 }
 
 // RFC 8446 sec 4.4.4: "Finished { opaque verify_data[Hash.length]; }". For SHA-256 that is 32 octets. The message is
 // only those octets, behind the 4-byte handshake header.
 void test_rfc8446_4_4_4_finished(void)
 {
-    static const uint8_t VD[32] = {0xa8, 0xec, 0x43, 0x6d, 0x67, 0x76, 0x34, 0xae, 0x52, 0x5a, 0xc1,
-                                   0xfc, 0xeb, 0xe1, 0x1a, 0x03, 0x9e, 0xc1, 0x76, 0x94, 0xfa, 0xc6,
-                                   0xe9, 0x85, 0x27, 0xb6, 0x42, 0xf2, 0xed, 0xd5, 0xce, 0x61};
-    uint8_t out[64];
+    static const embed_u8 VD[32] = {0xa8, 0xec, 0x43, 0x6d, 0x67, 0x76, 0x34, 0xae, 0x52, 0x5a, 0xc1,
+                                    0xfc, 0xeb, 0xe1, 0x1a, 0x03, 0x9e, 0xc1, 0x76, 0x94, 0xfa, 0xc6,
+                                    0xe9, 0x85, 0x27, 0xb6, 0x42, 0xf2, 0xed, 0xd5, 0xce, 0x61};
+    embed_u8 out[64];
     Tls13MsgV.build_finished_args.out = out;
     Tls13MsgV.build_finished_args.cap = sizeof(out);
     Tls13MsgV.build_finished_args.verify_data = VD;
@@ -404,7 +404,7 @@ void test_rfc8446_4_4_4_finished(void)
     embed_word n = Tls13MsgV.n;
     TEST_ASSERT_EQUAL_UINT(4u + 32u, n);
     TEST_ASSERT_EQUAL_HEX8(TLS_HS_FINISHED, out[0]);
-    TEST_ASSERT_EQUAL_UINT32(32u, ((uint32_t)out[1] << 16) | ((uint32_t)out[2] << 8) | out[3]);
+    TEST_ASSERT_EQUAL_UINT32(32u, ((embed_u32)out[1] << 16) | ((embed_u32)out[2] << 8) | out[3]);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(VD, out + 4, 32);
 }
 
@@ -412,10 +412,10 @@ void test_rfc8446_4_4_4_finished(void)
 // Hash(ClientHello1)" in place of ClientHello1. The value of message_hash is 254.
 void test_rfc8446_4_4_1_message_hash(void)
 {
-    static const uint8_t CH1[32] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb,
-                                    0xcc, 0xdd, 0xee, 0xff, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66,
-                                    0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x00};
-    uint8_t out[48];
+    static const embed_u8 CH1[32] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb,
+                                     0xcc, 0xdd, 0xee, 0xff, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66,
+                                     0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x00};
+    embed_u8 out[48];
     Tls13MsgV.build_message_hash_args.out = out;
     Tls13MsgV.build_message_hash_args.cap = sizeof(out);
     Tls13MsgV.build_message_hash_args.ch1_hash = CH1;
@@ -438,16 +438,16 @@ void test_rfc8446_4_4_1_message_hash(void)
 // ```
 void test_rfc8446_4_1_3_hello_retry_request(void)
 {
-    static const uint8_t HRR_RANDOM[32] = {0xCF, 0x21, 0xAD, 0x74, 0xE5, 0x9A, 0x61, 0x11, 0xBE, 0x1D, 0x8C,
-                                           0x02, 0x1E, 0x65, 0xB8, 0x91, 0xC2, 0xA2, 0x11, 0x16, 0x7A, 0xBB,
-                                           0x8C, 0x5E, 0x07, 0x9E, 0x09, 0xE2, 0xC8, 0xA8, 0x33, 0x9C};
+    static const embed_u8 HRR_RANDOM[32] = {0xCF, 0x21, 0xAD, 0x74, 0xE5, 0x9A, 0x61, 0x11, 0xBE, 0x1D, 0x8C,
+                                            0x02, 0x1E, 0x65, 0xB8, 0x91, 0xC2, 0xA2, 0x11, 0x16, 0x7A, 0xBB,
+                                            0x8C, 0x5E, 0x07, 0x9E, 0x09, 0xE2, 0xC8, 0xA8, 0x33, 0x9C};
     TEST_ASSERT_EQUAL_UINT8_ARRAY(HRR_RANDOM, protocore_tls13_hrr_random, 32);
 
-    static const uint8_t COOKIE[8] = {0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7};
-    uint8_t out[128];
+    static const embed_u8 COOKIE[8] = {0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7};
+    embed_u8 out[128];
     Tls13MsgV.build_hello_retry_request_args.out = out;
     Tls13MsgV.build_hello_retry_request_args.cap = sizeof(out);
-    Tls13MsgV.build_hello_retry_request_args.session_id = NULL;
+    Tls13MsgV.build_hello_retry_request_args.session_id = EMBED_NULL;
     Tls13MsgV.build_hello_retry_request_args.session_id_len = 0;
     Tls13MsgV.build_hello_retry_request_args.selected_group = TLS_GROUP_X25519;
     Tls13MsgV.build_hello_retry_request_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
@@ -458,17 +458,17 @@ void test_rfc8446_4_1_3_hello_retry_request(void)
     embed_word n = Tls13MsgV.n;
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_EQUAL_HEX8(TLS_HS_SERVER_HELLO, out[0]); // sec 4.1.4: it IS a ServerHello on the wire
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)(n - 4), ((uint32_t)out[1] << 16) | ((uint32_t)out[2] << 8) | out[3]);
-    TEST_ASSERT_EQUAL_HEX16(0x0303, (uint16_t)((out[4] << 8) | out[5]));
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)(n - 4), ((embed_u32)out[1] << 16) | ((embed_u32)out[2] << 8) | out[3]);
+    TEST_ASSERT_EQUAL_HEX16(0x0303, (embed_u16)((out[4] << 8) | out[5]));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(HRR_RANDOM, out + 6, 32);
     TEST_ASSERT_EQUAL_UINT8(0u, out[38]); // legacy_session_id_echo
-    TEST_ASSERT_EQUAL_HEX16(PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256, (uint16_t)((out[39] << 8) | out[40]));
+    TEST_ASSERT_EQUAL_HEX16(PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256, (embed_u16)((out[39] << 8) | out[40]));
     TEST_ASSERT_EQUAL_UINT8(0u, out[41]); // legacy_compression_method
 
     // The builder refuses a cookie wider than a 16-bit extension body can name, and does not truncate it.
     Tls13MsgV.build_hello_retry_request_args.out = out;
     Tls13MsgV.build_hello_retry_request_args.cap = sizeof(out);
-    Tls13MsgV.build_hello_retry_request_args.session_id = NULL;
+    Tls13MsgV.build_hello_retry_request_args.session_id = EMBED_NULL;
     Tls13MsgV.build_hello_retry_request_args.session_id_len = 0;
     Tls13MsgV.build_hello_retry_request_args.selected_group = TLS_GROUP_X25519;
     Tls13MsgV.build_hello_retry_request_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
@@ -484,8 +484,8 @@ void test_rfc8446_4_1_3_hello_retry_request(void)
 // well formed, because the parser reads the same extension vector.
 void test_encrypted_extensions_carries_alpn_and_transport_params(void)
 {
-    static const uint8_t TP[6] = {0x0b, 0x01, 0x0a, 0x0e, 0x01, 0x02};
-    uint8_t out[128];
+    static const embed_u8 TP[6] = {0x0b, 0x01, 0x0a, 0x0e, 0x01, 0x02};
+    embed_u8 out[128];
     Tls13MsgV.build_encrypted_extensions_args.out = out;
     Tls13MsgV.build_encrypted_extensions_args.cap = sizeof(out);
     Tls13MsgV.build_encrypted_extensions_args.quic_tp = TP;
@@ -497,32 +497,32 @@ void test_encrypted_extensions_carries_alpn_and_transport_params(void)
     // 4 header + 2 extensions length + (4 + 5) ALPN + (4 + 6) transport params.
     TEST_ASSERT_EQUAL_UINT(4u + 2u + 9u + 4u + sizeof(TP), n);
     TEST_ASSERT_EQUAL_HEX8(TLS_HS_ENCRYPTED_EXTENSIONS, out[0]);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)(n - 4), ((uint32_t)out[1] << 16) | ((uint32_t)out[2] << 8) | out[3]);
-    TEST_ASSERT_EQUAL_HEX16((uint16_t)(n - 6), (uint16_t)((out[4] << 8) | out[5]));
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)(n - 4), ((embed_u32)out[1] << 16) | ((embed_u32)out[2] << 8) | out[3]);
+    TEST_ASSERT_EQUAL_HEX16((embed_u16)(n - 6), (embed_u16)((out[4] << 8) | out[5]));
 
     // ALPN (0x0010) with a ProtocolNameList holding one 2-octet name, "h3".
-    TEST_ASSERT_EQUAL_HEX16(0x0010, (uint16_t)((out[6] << 8) | out[7]));
-    TEST_ASSERT_EQUAL_HEX16(5, (uint16_t)((out[8] << 8) | out[9]));
-    TEST_ASSERT_EQUAL_HEX16(3, (uint16_t)((out[10] << 8) | out[11]));
+    TEST_ASSERT_EQUAL_HEX16(0x0010, (embed_u16)((out[6] << 8) | out[7]));
+    TEST_ASSERT_EQUAL_HEX16(5, (embed_u16)((out[8] << 8) | out[9]));
+    TEST_ASSERT_EQUAL_HEX16(3, (embed_u16)((out[10] << 8) | out[11]));
     TEST_ASSERT_EQUAL_UINT8(2u, out[12]);
     TEST_ASSERT_EQUAL_UINT8_ARRAY("h3", out + 13, 2);
 
     // quic_transport_parameters (RFC 9001 sec 8.2, codepoint 0x39) with the bytes from the caller.
-    TEST_ASSERT_EQUAL_HEX16(TLS_EXT_QUIC_TRANSPORT_PARAMS, (uint16_t)((out[15] << 8) | out[16]));
-    TEST_ASSERT_EQUAL_HEX16((uint16_t)sizeof(TP), (uint16_t)((out[17] << 8) | out[18]));
+    TEST_ASSERT_EQUAL_HEX16(TLS_EXT_QUIC_TRANSPORT_PARAMS, (embed_u16)((out[15] << 8) | out[16]));
+    TEST_ASSERT_EQUAL_HEX16((embed_u16)sizeof(TP), (embed_u16)((out[17] << 8) | out[18]));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(TP, out + 19, sizeof(TP));
 
     // The DTLS profile of the same message carries no extensions at all.
     Tls13MsgV.build_encrypted_extensions_empty_args.out = out;
     Tls13MsgV.build_encrypted_extensions_empty_args.cap = sizeof(out);
     Tls13MsgV.build_encrypted_extensions_empty_args.rpk_server_cert = EMBED_FALSE;
-    Tls13MsgV.build_encrypted_extensions_empty_args.alpn = NULL;
+    Tls13MsgV.build_encrypted_extensions_empty_args.alpn = EMBED_NULL;
     Tls13Msg.build_encrypted_extensions_empty(tls13_msg_work);
     embed_word m = Tls13MsgV.n;
     TEST_ASSERT_EQUAL_UINT(6u, m);
     TEST_ASSERT_EQUAL_HEX8(TLS_HS_ENCRYPTED_EXTENSIONS, out[0]);
-    TEST_ASSERT_EQUAL_UINT32(2u, ((uint32_t)out[1] << 16) | ((uint32_t)out[2] << 8) | out[3]);
-    TEST_ASSERT_EQUAL_HEX16(0, (uint16_t)((out[4] << 8) | out[5]));
+    TEST_ASSERT_EQUAL_UINT32(2u, ((embed_u32)out[1] << 16) | ((embed_u32)out[2] << 8) | out[3]);
+    TEST_ASSERT_EQUAL_HEX16(0, (embed_u16)((out[4] << 8) | out[5]));
 }
 
 // A ClientHello with the extensions that a QUIC/HTTP3 server needs. The parser must surface ALPN "h3" (RFC 7301), and
@@ -530,7 +530,7 @@ void test_encrypted_extensions_carries_alpn_and_transport_params(void)
 // sec 4.2.3, scheme 0x0807).
 void test_quic_client_hello_extensions(void)
 {
-    static const uint8_t CH[] = {
+    static const embed_u8 CH[] = {
         0x01, 0x00, 0x00, 0x5a,                         // ClientHello, body 90 octets
         0x03, 0x03,                                     // legacy_version
         0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, // Random
@@ -574,23 +574,23 @@ void test_quic_client_hello_extensions(void)
 // hash and to the peer as if it were whole.
 void test_builders_refuse_a_short_buffer(void)
 {
-    uint8_t small[8];
-    uint8_t vd[32];
-    uint8_t der[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (vd), .val = (uint8_t)(0), .bytes = (sizeof(vd)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (der), .val = (uint8_t)(0), .bytes = (sizeof(der)));
+    embed_u8 small[8];
+    embed_u8 vd[32];
+    embed_u8 der[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (vd), .val = (embed_u8)(0), .bytes = (sizeof(vd)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (der), .val = (embed_u8)(0), .bytes = (sizeof(der)));
 
     Tls13MsgV.build_server_hello_args.out = small;
     Tls13MsgV.build_server_hello_args.cap = sizeof(small);
     Tls13MsgV.build_server_hello_args.random = RFC8448_SERVER_RANDOM;
-    Tls13MsgV.build_server_hello_args.session_id = NULL;
+    Tls13MsgV.build_server_hello_args.session_id = EMBED_NULL;
     Tls13MsgV.build_server_hello_args.session_id_len = 0;
     Tls13MsgV.build_server_hello_args.share = RFC8448_SERVER_SHARE;
     Tls13MsgV.build_server_hello_args.share_len = 32;
     Tls13MsgV.build_server_hello_args.group = TLS_GROUP_X25519;
     Tls13MsgV.build_server_hello_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
     Tls13MsgV.build_server_hello_args.dtls = EMBED_FALSE;
-    Tls13MsgV.build_server_hello_args.conn_id = NULL;
+    Tls13MsgV.build_server_hello_args.conn_id = EMBED_NULL;
     Tls13MsgV.build_server_hello_args.conn_id_len = 0;
     Tls13Msg.build_server_hello(tls13_msg_work);
     TEST_ASSERT_EQUAL_UINT(0u, Tls13MsgV.n);
@@ -628,18 +628,18 @@ void test_builders_refuse_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(0u, Tls13MsgV.n);
     Tls13MsgV.build_hello_retry_request_args.out = small;
     Tls13MsgV.build_hello_retry_request_args.cap = sizeof(small);
-    Tls13MsgV.build_hello_retry_request_args.session_id = NULL;
+    Tls13MsgV.build_hello_retry_request_args.session_id = EMBED_NULL;
     Tls13MsgV.build_hello_retry_request_args.session_id_len = 0;
     Tls13MsgV.build_hello_retry_request_args.selected_group = TLS_GROUP_X25519;
     Tls13MsgV.build_hello_retry_request_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
-    Tls13MsgV.build_hello_retry_request_args.cookie = NULL;
+    Tls13MsgV.build_hello_retry_request_args.cookie = EMBED_NULL;
     Tls13MsgV.build_hello_retry_request_args.cookie_len = 0;
     Tls13MsgV.build_hello_retry_request_args.dtls = EMBED_FALSE;
     Tls13Msg.build_hello_retry_request(tls13_msg_work);
     TEST_ASSERT_EQUAL_UINT(0u, Tls13MsgV.n);
 
     // Exactly the message's own length is enough.
-    uint8_t exact[40];
+    embed_u8 exact[40];
     Tls13MsgV.build_finished_args.out = exact;
     Tls13MsgV.build_finished_args.cap = 36;
     Tls13MsgV.build_finished_args.verify_data = vd;
@@ -700,27 +700,27 @@ void test_server_hello_parse_refuses_truncation(void)
 // legacy_session_id, cipher_suite and legacy_compression_method.
 #define SH_HEAD_LEN 42u
 
-static uint8_t g_sh[160];
+static embed_u8 g_sh[160];
 
 // Put a ServerHello in g_sh: the RFC 8448 head with @p random, then the extensions in @p exts. The lengths of the
 // header and of the extension block agree with what follows. The function gives the length of the message.
-static embed_word server_hello_with(const uint8_t *random, const uint8_t *exts, embed_word exts_len)
+static embed_word server_hello_with(const embed_u8 *random, const embed_u8 *exts, embed_word exts_len)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_sh, .src = RFC8448_SERVER_HELLO, .bytes = SH_HEAD_LEN);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_sh + 6, .src = random, .bytes = 32);
-    g_sh[SH_HEAD_LEN] = (uint8_t)(exts_len >> 8);
-    g_sh[SH_HEAD_LEN + 1u] = (uint8_t)exts_len;
+    g_sh[SH_HEAD_LEN] = (embed_u8)(exts_len >> 8);
+    g_sh[SH_HEAD_LEN + 1u] = (embed_u8)exts_len;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_sh + SH_HEAD_LEN + 2u, .src = exts, .bytes = exts_len);
     const embed_word body = SH_HEAD_LEN + 2u + exts_len - 4u;
-    g_sh[1] = (uint8_t)(body >> 16);
-    g_sh[2] = (uint8_t)(body >> 8);
-    g_sh[3] = (uint8_t)body;
+    g_sh[1] = (embed_u8)(body >> 16);
+    g_sh[2] = (embed_u8)(body >> 8);
+    g_sh[3] = (embed_u8)body;
     return 4u + body;
 }
 
 static embed_bool g_dtls; // the ServerHello is one of DTLS
 
-static embed_bool server_hello_parses(const uint8_t *msg, embed_word len)
+static embed_bool server_hello_parses(const embed_u8 *msg, embed_word len)
 {
     Tls13ServerHello sh;
     Tls13MsgV.parse_server_hello_args.msg = msg;
@@ -739,8 +739,8 @@ void test_server_hello_parse_refuses_a_body_that_ends_in_a_field(void)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_sh, .src = RFC8448_SERVER_HELLO, .bytes = n);
         g_sh[1] = 0;
-        g_sh[2] = (uint8_t)((n - 4u) >> 8);
-        g_sh[3] = (uint8_t)(n - 4u);
+        g_sh[2] = (embed_u8)((n - 4u) >> 8);
+        g_sh[3] = (embed_u8)(n - 4u);
         TEST_ASSERT_FALSE(server_hello_parses(g_sh, n));
     }
 }
@@ -760,7 +760,7 @@ void test_server_hello_parse_refuses_bad_legacy_fields(void)
 // RFC 8446 sec 4.2: the parser refuses an extension that claims more octets than its block holds.
 void test_server_hello_parse_refuses_an_extension_past_its_block(void)
 {
-    static const uint8_t EXTS[] = {0x00, 0x2b, 0x00, 0x03, 0x03, 0x04}; // supported_versions, 3 claimed, 2 there
+    static const embed_u8 EXTS[] = {0x00, 0x2b, 0x00, 0x03, 0x03, 0x04}; // supported_versions, 3 claimed, 2 there
     TEST_ASSERT_FALSE(server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, EXTS, sizeof(EXTS))));
 }
 
@@ -768,11 +768,11 @@ void test_server_hello_parse_refuses_an_extension_past_its_block(void)
 // KeyShareHelloRetryRequest is the selected_group alone.
 void test_server_hello_parse_refuses_a_bad_key_share(void)
 {
-    static const uint8_t SHORT[] = {0x00, 0x33, 0x00, 0x03, 0x00, 0x1d, 0x00}; // three octets: no key_exchange length
+    static const embed_u8 SHORT[] = {0x00, 0x33, 0x00, 0x03, 0x00, 0x1d, 0x00}; // three octets: no key_exchange length
     TEST_ASSERT_FALSE(server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, SHORT, sizeof(SHORT))));
-    static const uint8_t LONGER[] = {0x00, 0x33, 0x00, 0x05, 0x00, 0x1d, 0x00, 0x02, 0xaa}; // 2 claimed, 1 there
+    static const embed_u8 LONGER[] = {0x00, 0x33, 0x00, 0x05, 0x00, 0x1d, 0x00, 0x02, 0xaa}; // 2 claimed, 1 there
     TEST_ASSERT_FALSE(server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, LONGER, sizeof(LONGER))));
-    static const uint8_t HRR_SHARE[] = {0x00, 0x33, 0x00, 0x04, 0x00, 0x1d, 0x00, 0x00}; // a group and a length
+    static const embed_u8 HRR_SHARE[] = {0x00, 0x33, 0x00, 0x04, 0x00, 0x1d, 0x00, 0x00}; // a group and a length
     TEST_ASSERT_FALSE(
         server_hello_parses(g_sh, server_hello_with(protocore_tls13_hrr_random, HRR_SHARE, sizeof(HRR_SHARE))));
 }
@@ -780,10 +780,10 @@ void test_server_hello_parse_refuses_a_bad_key_share(void)
 // RFC 8446 sec 4.2.2: a Cookie is a vector of 1 to 2^16-1 octets with a 2-octet length that fills the extension.
 void test_server_hello_parse_refuses_a_bad_cookie(void)
 {
-    static const uint8_t NO_LENGTH[] = {0x00, 0x2c, 0x00, 0x01, 0x00};
+    static const embed_u8 NO_LENGTH[] = {0x00, 0x2c, 0x00, 0x01, 0x00};
     TEST_ASSERT_FALSE(
         server_hello_parses(g_sh, server_hello_with(protocore_tls13_hrr_random, NO_LENGTH, sizeof(NO_LENGTH))));
-    static const uint8_t SHORT[] = {0x00, 0x2c, 0x00, 0x03, 0x00, 0x02, 0xaa}; // 2 claimed, 1 there
+    static const embed_u8 SHORT[] = {0x00, 0x2c, 0x00, 0x03, 0x00, 0x02, 0xaa}; // 2 claimed, 1 there
     TEST_ASSERT_FALSE(server_hello_parses(g_sh, server_hello_with(protocore_tls13_hrr_random, SHORT, sizeof(SHORT))));
 }
 
@@ -791,7 +791,7 @@ void test_server_hello_parse_refuses_a_bad_cookie(void)
 // empty cid is legal. RFC 9147 sec 9: the extension is for DTLS, and a HelloRetryRequest does not have it.
 void test_server_hello_parse_reads_the_connection_id(void)
 {
-    static const uint8_t CID[] = {0x00, 0x36, 0x00, 0x03, 0x02, 0xc1, 0xd2};
+    static const embed_u8 CID[] = {0x00, 0x36, 0x00, 0x03, 0x02, 0xc1, 0xd2};
     Tls13ServerHello sh;
     Tls13MsgV.parse_server_hello_args.msg = g_sh;
     Tls13MsgV.parse_server_hello_args.len = server_hello_with(RFC8448_SERVER_RANDOM, CID, sizeof(CID));
@@ -804,26 +804,26 @@ void test_server_hello_parse_reads_the_connection_id(void)
     TEST_ASSERT_EQUAL_HEX8(0xc1, sh.conn_id[0]);
     TEST_ASSERT_EQUAL_HEX8(0xd2, sh.conn_id[1]);
 
-    static const uint8_t EMPTY[] = {0x00, 0x36, 0x00, 0x01, 0x00};
+    static const embed_u8 EMPTY[] = {0x00, 0x36, 0x00, 0x01, 0x00};
     TEST_ASSERT_FALSE(server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, EMPTY, sizeof(EMPTY))));
     TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_ILLEGAL_PARAMETER, Tls13MsgV.alert);
     g_dtls = EMBED_TRUE;
     TEST_ASSERT_FALSE(server_hello_parses(g_sh, server_hello_with(protocore_tls13_hrr_random, EMPTY, sizeof(EMPTY))));
     TEST_ASSERT_TRUE(server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, EMPTY, sizeof(EMPTY))));
-    static const uint8_t NO_LENGTH[] = {0x00, 0x36, 0x00, 0x00};
+    static const embed_u8 NO_LENGTH[] = {0x00, 0x36, 0x00, 0x00};
     TEST_ASSERT_FALSE(
         server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, NO_LENGTH, sizeof(NO_LENGTH))));
-    static const uint8_t SHORT[] = {0x00, 0x36, 0x00, 0x02, 0x02, 0xc1}; // 2 claimed, 1 there
+    static const embed_u8 SHORT[] = {0x00, 0x36, 0x00, 0x02, 0x02, 0xc1}; // 2 claimed, 1 there
     TEST_ASSERT_FALSE(server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, SHORT, sizeof(SHORT))));
     g_dtls = EMBED_FALSE;
 }
 
 // Write @p value as a 24-bit big-endian length at @p at.
-static void put_u24(uint8_t *at, embed_word value)
+static void put_u24(embed_u8 *at, embed_word value)
 {
-    at[0] = (uint8_t)(value >> 16);
-    at[1] = (uint8_t)(value >> 8);
-    at[2] = (uint8_t)value;
+    at[0] = (embed_u8)(value >> 16);
+    at[1] = (embed_u8)(value >> 8);
+    at[2] = (embed_u8)value;
 }
 
 // The offset of the extensions length in RFC8448_CLIENT_HELLO, after the header, legacy_version, random, the empty
@@ -835,7 +835,7 @@ static void put_u24(uint8_t *at, embed_word value)
 // case steps over it.
 void test_client_hello_parse_refuses_a_body_that_ends_in_a_field(void)
 {
-    static uint8_t buf[sizeof(RFC8448_CLIENT_HELLO)];
+    static embed_u8 buf[sizeof(RFC8448_CLIENT_HELLO)];
     static embed_bool whole[sizeof(RFC8448_CLIENT_HELLO) + 1u];
     for (embed_word at = CH_EXTS_LEN_AT + 2u; at <= sizeof(RFC8448_CLIENT_HELLO);)
     {
@@ -858,8 +858,8 @@ void test_client_hello_parse_refuses_a_body_that_ends_in_a_field(void)
         if (n >= CH_EXTS_LEN_AT + 2u)
         {
             const embed_word exts = n - CH_EXTS_LEN_AT - 2u;
-            buf[CH_EXTS_LEN_AT] = (uint8_t)(exts >> 8);
-            buf[CH_EXTS_LEN_AT + 1u] = (uint8_t)exts;
+            buf[CH_EXTS_LEN_AT] = (embed_u8)(exts >> 8);
+            buf[CH_EXTS_LEN_AT + 1u] = (embed_u8)exts;
         }
         Tls13MsgV.parse_client_hello_args.msg = buf;
         Tls13MsgV.parse_client_hello_args.len = n;
@@ -875,7 +875,7 @@ void test_client_hello_parse_refuses_a_body_that_ends_in_a_field(void)
 // that runs past the body also fails.
 void test_client_hello_parse_refuses_extensions_that_do_not_end_the_body(void)
 {
-    static uint8_t buf[sizeof(RFC8448_CLIENT_HELLO)];
+    static embed_u8 buf[sizeof(RFC8448_CLIENT_HELLO)];
     Tls13ClientHello ch;
     Tls13MsgV.parse_client_hello_args.msg = buf;
     Tls13MsgV.parse_client_hello_args.len = sizeof(buf);
@@ -884,13 +884,13 @@ void test_client_hello_parse_refuses_extensions_that_do_not_end_the_body(void)
 
     const embed_word exts = sizeof(RFC8448_CLIENT_HELLO) - CH_EXTS_LEN_AT - 2u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = RFC8448_CLIENT_HELLO, .bytes = sizeof(buf));
-    buf[CH_EXTS_LEN_AT] = (uint8_t)((exts - 1u) >> 8);
-    buf[CH_EXTS_LEN_AT + 1u] = (uint8_t)(exts - 1u);
+    buf[CH_EXTS_LEN_AT] = (embed_u8)((exts - 1u) >> 8);
+    buf[CH_EXTS_LEN_AT + 1u] = (embed_u8)(exts - 1u);
     Tls13Msg.parse_client_hello(tls13_msg_work);
     TEST_ASSERT_FALSE_MESSAGE(Tls13MsgV.ok, "the last extension ran past the extensions block");
 
-    buf[CH_EXTS_LEN_AT] = (uint8_t)((exts + 1u) >> 8);
-    buf[CH_EXTS_LEN_AT + 1u] = (uint8_t)(exts + 1u);
+    buf[CH_EXTS_LEN_AT] = (embed_u8)((exts + 1u) >> 8);
+    buf[CH_EXTS_LEN_AT + 1u] = (embed_u8)(exts + 1u);
     Tls13Msg.parse_client_hello(tls13_msg_work);
     TEST_ASSERT_FALSE_MESSAGE(Tls13MsgV.ok, "the extensions block ran past the body");
 
@@ -930,13 +930,13 @@ static embed_bool ch_field_set(const Tls13ClientHello *ch, ChField field)
     case CH_FIELD_KEY_SHARE:
         return ch->has_key_share;
     case CH_FIELD_ALPN:
-        return ch->alpn_list != NULL || ch->offers_h3_alpn;
+        return ch->alpn_list != EMBED_NULL || ch->offers_h3_alpn;
     case CH_FIELD_SNI:
-        return ch->sni != NULL;
+        return ch->sni != EMBED_NULL;
     case CH_FIELD_CERT_TYPE:
         return ch->has_server_cert_type;
     case CH_FIELD_COOKIE:
-        return ch->cookie != NULL;
+        return ch->cookie != EMBED_NULL;
     default:
         return ch->has_conn_id;
     }
@@ -945,9 +945,9 @@ static embed_bool ch_field_set(const Tls13ClientHello *ch, ChField field)
 // One extension with a body that does not hold together, and the field that it must not set.
 typedef struct
 {
-    uint16_t type;
-    uint8_t body[12];
-    uint8_t len;
+    embed_u16 type;
+    embed_u8 body[12];
+    embed_u8 len;
     ChField field;
     const char *what;
 } BadExtension;
@@ -982,18 +982,18 @@ static const BadExtension BAD_EXTENSIONS[] = {
 // client did not send it: RFC 8446 sec 4.2.8, RFC 7301 sec 3.1, RFC 6066 sec 3, RFC 7250 sec 4.2 and RFC 9146 sec 3.
 void test_client_hello_parse_drops_an_extension_with_a_bad_body(void)
 {
-    static uint8_t buf[CH_EXTS_LEN_AT + 2u + 4u + 12u];
+    static embed_u8 buf[CH_EXTS_LEN_AT + 2u + 4u + 12u];
     Tls13ClientHello ch;
     for (embed_word k = 0u; k < sizeof(BAD_EXTENSIONS) / sizeof(BAD_EXTENSIONS[0]); k++)
     {
         const BadExtension *const bad = &BAD_EXTENSIONS[k];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = RFC8448_CLIENT_HELLO, .bytes = CH_EXTS_LEN_AT);
         const embed_word exts = 4u + bad->len;
-        buf[CH_EXTS_LEN_AT] = (uint8_t)(exts >> 8);
-        buf[CH_EXTS_LEN_AT + 1u] = (uint8_t)exts;
-        uint8_t *const ext = buf + CH_EXTS_LEN_AT + 2u;
-        ext[0] = (uint8_t)(bad->type >> 8);
-        ext[1] = (uint8_t)bad->type;
+        buf[CH_EXTS_LEN_AT] = (embed_u8)(exts >> 8);
+        buf[CH_EXTS_LEN_AT + 1u] = (embed_u8)exts;
+        embed_u8 *const ext = buf + CH_EXTS_LEN_AT + 2u;
+        ext[0] = (embed_u8)(bad->type >> 8);
+        ext[1] = (embed_u8)bad->type;
         ext[2] = 0u;
         ext[3] = bad->len;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ext + 4, .src = bad->body, .bytes = bad->len);
@@ -1013,8 +1013,8 @@ void test_client_hello_parse_drops_an_extension_with_a_bad_body(void)
 // certificate_list length give the cut length. Thus the check of each field sees the end.
 void test_certificate_parse_refuses_a_body_that_ends_in_a_field(void)
 {
-    static const uint8_t DER[5] = {0x30, 0x03, 0x02, 0x01, 0x00};
-    uint8_t whole[64];
+    static const embed_u8 DER[5] = {0x30, 0x03, 0x02, 0x01, 0x00};
+    embed_u8 whole[64];
     Tls13MsgV.build_certificate_args.out = whole;
     Tls13MsgV.build_certificate_args.cap = sizeof(whole);
     Tls13MsgV.build_certificate_args.cert_der = DER;
@@ -1023,8 +1023,8 @@ void test_certificate_parse_refuses_a_body_that_ends_in_a_field(void)
     const embed_word len = Tls13MsgV.n;
     TEST_ASSERT_NOT_EQUAL(0u, len);
 
-    uint8_t buf[64];
-    const uint8_t *cert = NULL;
+    embed_u8 buf[64];
+    const embed_u8 *cert = EMBED_NULL;
     embed_word cert_len = 0;
     for (embed_word n = 4; n < len; n++)
     {
@@ -1060,11 +1060,11 @@ void test_certificate_parse_refuses_a_body_that_ends_in_a_field(void)
 void test_cert_verify_parse_refuses_a_bad_signature_length(void)
 {
     // SignatureScheme ed25519 (0x0807), and a signature of 3 octets.
-    static const uint8_t WHOLE[] = {
+    static const embed_u8 WHOLE[] = {
         TLS_HS_CERTIFICATE_VERIFY, 0x00, 0x00, 0x07, 0x08, 0x07, 0x00, 0x03, 0xa1, 0xa2, 0xa3};
-    uint8_t buf[sizeof(WHOLE) + 1u];
-    uint16_t scheme = 0;
-    const uint8_t *sig = NULL;
+    embed_u8 buf[sizeof(WHOLE) + 1u];
+    embed_u16 scheme = 0;
+    const embed_u8 *sig = EMBED_NULL;
     embed_word sig_len = 0;
     Tls13MsgV.parse_cert_verify_args.scheme = &scheme;
     Tls13MsgV.parse_cert_verify_args.sig = &sig;
@@ -1096,12 +1096,12 @@ void test_cert_verify_parse_refuses_a_bad_signature_length(void)
 // set, the selected_group in place of a share, and the cookie to echo.
 void test_hello_retry_request_parses_as_a_server_hello(void)
 {
-    static const uint8_t COOKIE[19] = {0xc0, 0x01, 0xc0, 0x02, 0xc0, 0x03, 0xc0, 0x04, 0xc0, 0x05,
-                                       0xc0, 0x06, 0xc0, 0x07, 0xc0, 0x08, 0xc0, 0x09, 0xc0};
-    uint8_t out[160];
+    static const embed_u8 COOKIE[19] = {0xc0, 0x01, 0xc0, 0x02, 0xc0, 0x03, 0xc0, 0x04, 0xc0, 0x05,
+                                        0xc0, 0x06, 0xc0, 0x07, 0xc0, 0x08, 0xc0, 0x09, 0xc0};
+    embed_u8 out[160];
     Tls13MsgV.build_hello_retry_request_args.out = out;
     Tls13MsgV.build_hello_retry_request_args.cap = sizeof(out);
-    Tls13MsgV.build_hello_retry_request_args.session_id = NULL;
+    Tls13MsgV.build_hello_retry_request_args.session_id = EMBED_NULL;
     Tls13MsgV.build_hello_retry_request_args.session_id_len = 0;
     Tls13MsgV.build_hello_retry_request_args.selected_group = TLS_GROUP_X25519;
     Tls13MsgV.build_hello_retry_request_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
@@ -1132,17 +1132,17 @@ void test_hello_retry_request_parses_as_a_server_hello(void)
 // and this file does not state it a second time.
 void test_client_hello_round_trips_through_the_server_parser(void)
 {
-    static const uint8_t CLIENT_RANDOM[32] = {0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0x9b,
-                                              0x9c, 0x9d, 0x9e, 0x9f, 0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6,
-                                              0xa7, 0xa8, 0xa9, 0xaa, 0xab, 0xac, 0xad, 0xae, 0xaf, 0xb0};
-    static const uint8_t SHARE[32] = {0x99, 0x38, 0x1d, 0xe5, 0x60, 0xe4, 0xbd, 0x43, 0xd2, 0x3d, 0x8e,
-                                      0x43, 0x5a, 0x7d, 0xba, 0xfe, 0xb3, 0xc0, 0x6e, 0x51, 0xc1, 0x3c,
-                                      0xae, 0x4d, 0x54, 0x13, 0x69, 0x1e, 0x52, 0x9a, 0xaf, 0x2c};
-    uint8_t out[512];
+    static const embed_u8 CLIENT_RANDOM[32] = {0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0x9b,
+                                               0x9c, 0x9d, 0x9e, 0x9f, 0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6,
+                                               0xa7, 0xa8, 0xa9, 0xaa, 0xab, 0xac, 0xad, 0xae, 0xaf, 0xb0};
+    static const embed_u8 SHARE[32] = {0x99, 0x38, 0x1d, 0xe5, 0x60, 0xe4, 0xbd, 0x43, 0xd2, 0x3d, 0x8e,
+                                       0x43, 0x5a, 0x7d, 0xba, 0xfe, 0xb3, 0xc0, 0x6e, 0x51, 0xc1, 0x3c,
+                                       0xae, 0x4d, 0x54, 0x13, 0x69, 0x1e, 0x52, 0x9a, 0xaf, 0x2c};
+    embed_u8 out[512];
     Tls13MsgV.build_client_hello_args.out = out;
     Tls13MsgV.build_client_hello_args.cap = sizeof(out);
     Tls13MsgV.build_client_hello_args.random = CLIENT_RANDOM;
-    Tls13MsgV.build_client_hello_args.session_id = NULL;
+    Tls13MsgV.build_client_hello_args.session_id = EMBED_NULL;
     Tls13MsgV.build_client_hello_args.session_id_len = 0;
     Tls13MsgV.build_client_hello_args.share = SHARE;
     Tls13MsgV.build_client_hello_args.share_len = sizeof(SHARE);
@@ -1150,7 +1150,7 @@ void test_client_hello_round_trips_through_the_server_parser(void)
     Tls13MsgV.build_client_hello_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
     Tls13MsgV.build_client_hello_args.sni = "example.com";
     Tls13MsgV.build_client_hello_args.alpn = "h2";
-    Tls13MsgV.build_client_hello_args.cookie = NULL;
+    Tls13MsgV.build_client_hello_args.cookie = EMBED_NULL;
     Tls13MsgV.build_client_hello_args.cookie_len = 0;
     Tls13MsgV.build_client_hello_args.rpk_server_cert = EMBED_TRUE;
     Tls13MsgV.build_client_hello_args.dtls = EMBED_FALSE;
@@ -1160,8 +1160,8 @@ void test_client_hello_round_trips_through_the_server_parser(void)
 
     // Handshake header: msg_type then a 24-bit length of everything after it.
     TEST_ASSERT_EQUAL_HEX8(TLS_HS_CLIENT_HELLO, out[0]);
-    uint32_t hs_len = ((uint32_t)out[1] << 16) | ((uint32_t)out[2] << 8) | out[3];
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)(n - 4), hs_len);
+    embed_u32 hs_len = ((embed_u32)out[1] << 16) | ((embed_u32)out[2] << 8) | out[3];
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)(n - 4), hs_len);
 
     Tls13ClientHello ch;
     Tls13MsgV.parse_client_hello_args.msg = out;
@@ -1185,21 +1185,21 @@ void test_client_hello_round_trips_through_the_server_parser(void)
 // The server reads back the ALPN that the builder writes.
 void test_client_hello_offers_the_alpn_it_was_given(void)
 {
-    static const uint8_t R[32] = {0};
-    static const uint8_t SHARE[32] = {0};
-    uint8_t out[512];
+    static const embed_u8 R[32] = {0};
+    static const embed_u8 SHARE[32] = {0};
+    embed_u8 out[512];
     Tls13MsgV.build_client_hello_args.out = out;
     Tls13MsgV.build_client_hello_args.cap = sizeof(out);
     Tls13MsgV.build_client_hello_args.random = R;
-    Tls13MsgV.build_client_hello_args.session_id = NULL;
+    Tls13MsgV.build_client_hello_args.session_id = EMBED_NULL;
     Tls13MsgV.build_client_hello_args.session_id_len = 0;
     Tls13MsgV.build_client_hello_args.share = SHARE;
     Tls13MsgV.build_client_hello_args.share_len = sizeof(SHARE);
     Tls13MsgV.build_client_hello_args.group = TLS_GROUP_X25519;
     Tls13MsgV.build_client_hello_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
-    Tls13MsgV.build_client_hello_args.sni = NULL;
+    Tls13MsgV.build_client_hello_args.sni = EMBED_NULL;
     Tls13MsgV.build_client_hello_args.alpn = "h3";
-    Tls13MsgV.build_client_hello_args.cookie = NULL;
+    Tls13MsgV.build_client_hello_args.cookie = EMBED_NULL;
     Tls13MsgV.build_client_hello_args.cookie_len = 0;
     Tls13MsgV.build_client_hello_args.rpk_server_cert = EMBED_FALSE;
     Tls13MsgV.build_client_hello_args.dtls = EMBED_FALSE;
@@ -1222,21 +1222,21 @@ void test_client_hello_offers_the_alpn_it_was_given(void)
 // A cookie from a HelloRetryRequest rides the retried ClientHello (sec 4.1.2).
 void test_client_hello_echoes_a_cookie(void)
 {
-    static const uint8_t R[32] = {0};
-    static const uint8_t SHARE[32] = {0};
-    static const uint8_t COOKIE[7] = {0xde, 0xad, 0xbe, 0xef, 0x01, 0x02, 0x03};
-    uint8_t out[512];
+    static const embed_u8 R[32] = {0};
+    static const embed_u8 SHARE[32] = {0};
+    static const embed_u8 COOKIE[7] = {0xde, 0xad, 0xbe, 0xef, 0x01, 0x02, 0x03};
+    embed_u8 out[512];
     Tls13MsgV.build_client_hello_args.out = out;
     Tls13MsgV.build_client_hello_args.cap = sizeof(out);
     Tls13MsgV.build_client_hello_args.random = R;
-    Tls13MsgV.build_client_hello_args.session_id = NULL;
+    Tls13MsgV.build_client_hello_args.session_id = EMBED_NULL;
     Tls13MsgV.build_client_hello_args.session_id_len = 0;
     Tls13MsgV.build_client_hello_args.share = SHARE;
     Tls13MsgV.build_client_hello_args.share_len = sizeof(SHARE);
     Tls13MsgV.build_client_hello_args.group = TLS_GROUP_X25519;
     Tls13MsgV.build_client_hello_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
-    Tls13MsgV.build_client_hello_args.sni = NULL;
-    Tls13MsgV.build_client_hello_args.alpn = NULL;
+    Tls13MsgV.build_client_hello_args.sni = EMBED_NULL;
+    Tls13MsgV.build_client_hello_args.alpn = EMBED_NULL;
     Tls13MsgV.build_client_hello_args.cookie = COOKIE;
     Tls13MsgV.build_client_hello_args.cookie_len = sizeof(COOKIE);
     Tls13MsgV.build_client_hello_args.rpk_server_cert = EMBED_FALSE;
@@ -1259,40 +1259,40 @@ void test_client_hello_echoes_a_cookie(void)
 // A buffer one byte short of the message writes nothing and not a truncated one.
 void test_client_hello_refuses_a_short_buffer(void)
 {
-    static const uint8_t R[32] = {0};
-    static const uint8_t SHARE[32] = {0};
-    uint8_t out[512];
+    static const embed_u8 R[32] = {0};
+    static const embed_u8 SHARE[32] = {0};
+    embed_u8 out[512];
     Tls13MsgV.build_client_hello_args.out = out;
     Tls13MsgV.build_client_hello_args.cap = sizeof(out);
     Tls13MsgV.build_client_hello_args.random = R;
-    Tls13MsgV.build_client_hello_args.session_id = NULL;
+    Tls13MsgV.build_client_hello_args.session_id = EMBED_NULL;
     Tls13MsgV.build_client_hello_args.session_id_len = 0;
     Tls13MsgV.build_client_hello_args.share = SHARE;
     Tls13MsgV.build_client_hello_args.share_len = sizeof(SHARE);
     Tls13MsgV.build_client_hello_args.group = TLS_GROUP_X25519;
     Tls13MsgV.build_client_hello_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
-    Tls13MsgV.build_client_hello_args.sni = NULL;
-    Tls13MsgV.build_client_hello_args.alpn = NULL;
-    Tls13MsgV.build_client_hello_args.cookie = NULL;
+    Tls13MsgV.build_client_hello_args.sni = EMBED_NULL;
+    Tls13MsgV.build_client_hello_args.alpn = EMBED_NULL;
+    Tls13MsgV.build_client_hello_args.cookie = EMBED_NULL;
     Tls13MsgV.build_client_hello_args.cookie_len = 0;
     Tls13MsgV.build_client_hello_args.rpk_server_cert = EMBED_FALSE;
     Tls13MsgV.build_client_hello_args.dtls = EMBED_FALSE;
     Tls13Msg.build_client_hello(tls13_msg_work);
     embed_word n = Tls13MsgV.n;
     TEST_ASSERT_NOT_EQUAL(0u, n);
-    uint8_t small[512];
+    embed_u8 small[512];
     Tls13MsgV.build_client_hello_args.out = small;
     Tls13MsgV.build_client_hello_args.cap = n - 1;
     Tls13MsgV.build_client_hello_args.random = R;
-    Tls13MsgV.build_client_hello_args.session_id = NULL;
+    Tls13MsgV.build_client_hello_args.session_id = EMBED_NULL;
     Tls13MsgV.build_client_hello_args.session_id_len = 0;
     Tls13MsgV.build_client_hello_args.share = SHARE;
     Tls13MsgV.build_client_hello_args.share_len = sizeof(SHARE);
     Tls13MsgV.build_client_hello_args.group = TLS_GROUP_X25519;
     Tls13MsgV.build_client_hello_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
-    Tls13MsgV.build_client_hello_args.sni = NULL;
-    Tls13MsgV.build_client_hello_args.alpn = NULL;
-    Tls13MsgV.build_client_hello_args.cookie = NULL;
+    Tls13MsgV.build_client_hello_args.sni = EMBED_NULL;
+    Tls13MsgV.build_client_hello_args.alpn = EMBED_NULL;
+    Tls13MsgV.build_client_hello_args.cookie = EMBED_NULL;
     Tls13MsgV.build_client_hello_args.cookie_len = 0;
     Tls13MsgV.build_client_hello_args.rpk_server_cert = EMBED_FALSE;
     Tls13MsgV.build_client_hello_args.dtls = EMBED_FALSE;
@@ -1304,21 +1304,21 @@ void test_client_hello_refuses_a_short_buffer(void)
 // DTLS-mode parser expects and the TLS-mode one does not.
 void test_dtls_client_hello_carries_the_legacy_cookie(void)
 {
-    static const uint8_t R[32] = {0};
-    static const uint8_t SHARE[32] = {0};
-    uint8_t out[512];
+    static const embed_u8 R[32] = {0};
+    static const embed_u8 SHARE[32] = {0};
+    embed_u8 out[512];
     Tls13MsgV.build_client_hello_args.out = out;
     Tls13MsgV.build_client_hello_args.cap = sizeof(out);
     Tls13MsgV.build_client_hello_args.random = R;
-    Tls13MsgV.build_client_hello_args.session_id = NULL;
+    Tls13MsgV.build_client_hello_args.session_id = EMBED_NULL;
     Tls13MsgV.build_client_hello_args.session_id_len = 0;
     Tls13MsgV.build_client_hello_args.share = SHARE;
     Tls13MsgV.build_client_hello_args.share_len = sizeof(SHARE);
     Tls13MsgV.build_client_hello_args.group = TLS_GROUP_X25519;
     Tls13MsgV.build_client_hello_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
-    Tls13MsgV.build_client_hello_args.sni = NULL;
-    Tls13MsgV.build_client_hello_args.alpn = NULL;
-    Tls13MsgV.build_client_hello_args.cookie = NULL;
+    Tls13MsgV.build_client_hello_args.sni = EMBED_NULL;
+    Tls13MsgV.build_client_hello_args.alpn = EMBED_NULL;
+    Tls13MsgV.build_client_hello_args.cookie = EMBED_NULL;
     Tls13MsgV.build_client_hello_args.cookie_len = 0;
     Tls13MsgV.build_client_hello_args.rpk_server_cert = EMBED_FALSE;
     Tls13MsgV.build_client_hello_args.dtls = EMBED_TRUE;
@@ -1350,16 +1350,16 @@ void test_dtls_client_hello_carries_the_legacy_cookie(void)
 // ---------------------------------------------------------------------------
 
 // RFC 8032 sec 7.1 TEST 1 secret key, the same seed the CertificateVerify test signs with.
-static const uint8_t RFC8032_SEED[32] = {0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a,
-                                         0xf4, 0x92, 0xec, 0x2c, 0xc4, 0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32,
-                                         0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60};
+static const embed_u8 RFC8032_SEED[32] = {0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a,
+                                          0xf4, 0x92, 0xec, 0x2c, 0xc4, 0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32,
+                                          0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60};
 
 void test_cert_verify_round_trip(void)
 {
-    static const uint8_t HASH[32] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb,
-                                     0xcc, 0xdd, 0xee, 0xff, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66,
-                                     0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x00};
-    uint8_t msg[128];
+    static const embed_u8 HASH[32] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb,
+                                      0xcc, 0xdd, 0xee, 0xff, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66,
+                                      0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x00};
+    embed_u8 msg[128];
     Tls13MsgV.build_cert_verify_args.sign_work = g_work;
     Tls13MsgV.build_cert_verify_args.out = msg;
     Tls13MsgV.build_cert_verify_args.cap = sizeof(msg);
@@ -1370,8 +1370,8 @@ void test_cert_verify_round_trip(void)
     embed_word n = Tls13MsgV.n;
     TEST_ASSERT_NOT_EQUAL(0u, n);
 
-    uint16_t scheme = 0;
-    const uint8_t *sig = NULL;
+    embed_u16 scheme = 0;
+    const embed_u8 *sig = EMBED_NULL;
     embed_word sig_len = 0;
     Tls13MsgV.parse_cert_verify_args.msg = msg;
     Tls13MsgV.parse_cert_verify_args.len = n;
@@ -1385,9 +1385,9 @@ void test_cert_verify_round_trip(void)
 
     // What the parser handed back verifies over the sec 4.4.3 content. Thus it is the real signature
     // and not a view of the wrong bytes.
-    uint8_t pub[IDEMIP_ED25519_KEY_LEN];
+    embed_u8 pub[IDEMIP_ED25519_KEY_LEN];
     ed25519.public_key(g_work, RFC8032_SEED, pub);
-    uint8_t content[160];
+    embed_u8 content[160];
     Tls13MsgV.cert_verify_content_args.out = content;
     Tls13MsgV.cert_verify_content_args.cap = sizeof(content);
     Tls13MsgV.cert_verify_content_args.transcript_hash = HASH;
@@ -1401,10 +1401,10 @@ void test_cert_verify_round_trip(void)
 
 void test_finished_round_trip(void)
 {
-    static const uint8_t VD[32] = {0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7, 0xa8, 0xa9, 0xaa,
-                                   0xab, 0xac, 0xad, 0xae, 0xaf, 0xb0, 0xb1, 0xb2, 0xb3, 0xb4, 0xb5,
-                                   0xb6, 0xb7, 0xb8, 0xb9, 0xba, 0xbb, 0xbc, 0xbd, 0xbe, 0xbf};
-    uint8_t msg[64];
+    static const embed_u8 VD[32] = {0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7, 0xa8, 0xa9, 0xaa,
+                                    0xab, 0xac, 0xad, 0xae, 0xaf, 0xb0, 0xb1, 0xb2, 0xb3, 0xb4, 0xb5,
+                                    0xb6, 0xb7, 0xb8, 0xb9, 0xba, 0xbb, 0xbc, 0xbd, 0xbe, 0xbf};
+    embed_u8 msg[64];
     Tls13MsgV.build_finished_args.out = msg;
     Tls13MsgV.build_finished_args.cap = sizeof(msg);
     Tls13MsgV.build_finished_args.verify_data = VD;
@@ -1413,7 +1413,7 @@ void test_finished_round_trip(void)
     embed_word n = Tls13MsgV.n;
     TEST_ASSERT_EQUAL_UINT(36u, n);
 
-    const uint8_t *vd = NULL;
+    const embed_u8 *vd = EMBED_NULL;
     Tls13MsgV.parse_finished_args.msg = msg;
     Tls13MsgV.parse_finished_args.len = n;
     Tls13MsgV.parse_finished_args.vd = &vd;
@@ -1441,14 +1441,14 @@ void test_finished_round_trip(void)
 // Every flight parser refuses each truncation and not reading past its own buffer.
 void test_flight_parsers_refuse_truncation(void)
 {
-    uint8_t pub[IDEMIP_ED25519_KEY_LEN];
+    embed_u8 pub[IDEMIP_ED25519_KEY_LEN];
     ed25519.public_key(g_work, RFC8032_SEED, pub);
 
-    uint8_t cert_msg[128];
+    embed_u8 cert_msg[128];
     embed_word tls13_rpk_n = Tls13Rpk.build_certificate(tls13_rpk_work, cert_msg, sizeof(cert_msg), pub);
     embed_word cn = tls13_rpk_n;
-    static const uint8_t HASH[32] = {0};
-    uint8_t cv_msg[128];
+    static const embed_u8 HASH[32] = {0};
+    embed_u8 cv_msg[128];
     Tls13MsgV.build_cert_verify_args.sign_work = g_work;
     Tls13MsgV.build_cert_verify_args.out = cv_msg;
     Tls13MsgV.build_cert_verify_args.cap = sizeof(cv_msg);
@@ -1458,9 +1458,9 @@ void test_flight_parsers_refuse_truncation(void)
     Tls13Msg.build_cert_verify(tls13_msg_work);
     embed_word vn = Tls13MsgV.n;
 
-    const uint8_t *p = NULL;
+    const embed_u8 *p = EMBED_NULL;
     embed_word plen = 0;
-    uint16_t scheme = 0;
+    embed_u16 scheme = 0;
     for (embed_word k = 0; k < cn; k++)
     {
         Tls13MsgV.parse_certificate_args.msg = cert_msg;

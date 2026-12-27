@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -30,14 +30,14 @@
 // Public API
 // ---------------------------------------------------------------------------
 
-void protocore_ssh_app_client_state_get(const uint8_t *work)
+void protocore_ssh_app_client_state_get(const embed_u8 *work)
 {
     (void)work;
     SshClient.state(protocore_ssh_client_span());
     SshAppClientV.state = SshClient.state_of;
 }
 
-void protocore_ssh_app_client_up(const uint8_t *work)
+void protocore_ssh_app_client_up(const embed_u8 *work)
 {
     (void)work;
     SshClient.state(protocore_ssh_client_span());
@@ -45,13 +45,13 @@ void protocore_ssh_app_client_up(const uint8_t *work)
 }
 
 // Key derivation for provisioning: the seed's public half, without a connection.
-void protocore_ssh_app_client_pubkey(const uint8_t *work)
+void protocore_ssh_app_client_pubkey(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *seed = SshAppClientV.seed;
-    uint8_t *pub = SshAppClientV.pub;
-    uint8_t *const crypto_work = protocore_ssh_work_take(IDEMIP_ED25519_WORK_BYTES);
-    if (crypto_work == NULL)
+    const embed_u8 *seed = SshAppClientV.seed;
+    embed_u8 *pub = SshAppClientV.pub;
+    embed_u8 *const crypto_work = protocore_ssh_work_take(IDEMIP_ED25519_WORK_BYTES);
+    if (crypto_work == EMBED_NULL)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = pub, .bytes = 32, .val = 0);
         return;
@@ -62,19 +62,19 @@ void protocore_ssh_app_client_pubkey(const uint8_t *work)
 
 #else
 
-void protocore_ssh_app_client_state_get(const uint8_t *work)
+void protocore_ssh_app_client_state_get(const embed_u8 *work)
 {
     (void)work;
     SshAppClientV.state = PROTOCORE_SSH_CLIENT_IDLE;
 }
 
-void protocore_ssh_app_client_up(const uint8_t *work)
+void protocore_ssh_app_client_up(const embed_u8 *work)
 {
     (void)work;
     SshAppClientV.ok = EMBED_FALSE;
 }
 
-void protocore_ssh_app_client_pubkey(const uint8_t *work)
+void protocore_ssh_app_client_pubkey(const embed_u8 *work)
 {
     (void)work;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = SshAppClientV.pub, .bytes = 32, .val = 0);

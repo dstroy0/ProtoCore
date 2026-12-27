@@ -20,13 +20,13 @@
 #include <unity.h>
 
 // The borrow the entries take. Without the state this module keeps behind PROTOCORE_HAS_NET_STACK it has no
-// span, and NULL is what a short pool hands over too, which every entry already refuses on.
-static uint8_t *ws_client_work(void)
+// span, and EMBED_NULL is what a short pool hands over too, which every entry already refuses on.
+static embed_u8 *ws_client_work(void)
 {
 #if PROTOCORE_HAS_NET_STACK
     return protocore_ws_client_span();
 #else
-    return NULL;
+    return EMBED_NULL;
 #endif
 }
 
@@ -48,8 +48,8 @@ static const char *accept_for(const char *key, char *out, embed_word cap)
     return out;
 }
 
-static embed_word build_handshake(uint8_t *out, embed_word cap, const char *host, const char *resource, const char *key,
-                                  const char *subprotocol)
+static embed_word build_handshake(embed_u8 *out, embed_word cap, const char *host, const char *resource,
+                                  const char *key, const char *subprotocol)
 {
     WsClientV.handshake.host = host;
     WsClientV.handshake.resource_name = resource;
@@ -67,7 +67,7 @@ static char g_expect[64];
 
 static embed_bool check_response(const char *response, const char *accept)
 {
-    WsClientV.buf.in = (const uint8_t *)response;
+    WsClientV.buf.in = (const embed_u8 *)response;
     WsClientV.buf.avail = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (response), .cap = MMGR_CARCER_MAX);
     if (accept)
     {
@@ -78,13 +78,13 @@ static embed_bool check_response(const char *response, const char *accept)
         }
         g_expect[i] = '\0';
     }
-    WsClientV.handshake.accept = accept ? g_expect : NULL;
+    WsClientV.handshake.accept = accept ? g_expect : EMBED_NULL;
     WsClient.check_server_handshake(ws_client_work());
     return WsClientV.ok;
 }
 
-static embed_word build_frame(uint8_t *out, embed_word cap, uint8_t opcode, const uint8_t *payload, embed_word len,
-                              const uint8_t *mask)
+static embed_word build_frame(embed_u8 *out, embed_word cap, embed_u8 opcode, const embed_u8 *payload, embed_word len,
+                              const embed_u8 *mask)
 {
     WsClientV.buf.out = out;
     WsClientV.buf.cap = cap;
@@ -96,7 +96,7 @@ static embed_word build_frame(uint8_t *out, embed_word cap, uint8_t opcode, cons
     return WsClientV.n;
 }
 
-static embed_bool parse_frame(const uint8_t *in, embed_word avail)
+static embed_bool parse_frame(const embed_u8 *in, embed_word avail)
 {
     WsClientV.buf.in = in;
     WsClientV.buf.avail = avail;
@@ -147,8 +147,9 @@ void test_rfc6455_accept_for_the_published_key(void)
 // RFC 6455 sec 4.1: "The request MUST include a header field with the name |Sec-WebSocket-Version|."
 void test_rfc6455_opening_handshake_fields(void)
 {
-    uint8_t buf[256];
-    const embed_word n = build_handshake(buf, sizeof(buf), "example.com", "/chat", "dGhlIHNhbXBsZSBub25jZQ==", NULL);
+    embed_u8 buf[256];
+    const embed_word n =
+        build_handshake(buf, sizeof(buf), "example.com", "/chat", "dGhlIHNhbXBsZSBub25jZQ==", EMBED_NULL);
     TEST_ASSERT_TRUE(n > 0);
     buf[n] = '\0';
     const char *s = (const char *)buf;
@@ -179,7 +180,7 @@ void test_rfc6455_opening_handshake_fields(void)
 // a subprotocol. A pointer to an empty string names none.
 void test_subprotocol_is_offered_only_when_named(void)
 {
-    uint8_t buf[256];
+    embed_u8 buf[256];
     embed_word n =
         build_handshake(buf, sizeof(buf), "router.example", "/ws", "dGhlIHNhbXBsZSBub25jZQ==", "wamp.2.json");
     TEST_ASSERT_TRUE(n > 0);
@@ -188,7 +189,7 @@ void test_subprotocol_is_offered_only_when_named(void)
         cellul.find, CatenaFinitaCfg, .src = ((const char *)buf), .cap = MMGR_CARCER_MAX,
         .other = ("\r\nSec-WebSocket-Protocol: wamp.2.json\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
-    n = build_handshake(buf, sizeof(buf), "example.com", "/chat", "dGhlIHNhbXBsZSBub25jZQ==", NULL);
+    n = build_handshake(buf, sizeof(buf), "example.com", "/chat", "dGhlIHNhbXBsZSBub25jZQ==", EMBED_NULL);
     buf[n] = '\0';
     TEST_ASSERT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ((const char *)buf),
                                                         .cap = MMGR_CARCER_MAX, .other = ("Sec-WebSocket-Protocol"),
@@ -267,10 +268,10 @@ void test_rfc6455_server_handshake_is_verified(void)
 // value from Section 5.2 for data that is to be interpreted by the recipient as text or binary data."
 void test_rfc6455_masked_text_frame(void)
 {
-    static const uint8_t MASK[4] = {0x37, 0xfa, 0x21, 0x3d};
-    static const uint8_t WANT[] = {0x81, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58};
-    uint8_t buf[32];
-    const embed_word n = build_frame(buf, sizeof(buf), (uint8_t)WSC_OP_TEXT, (const uint8_t *)"Hello", 5, MASK);
+    static const embed_u8 MASK[4] = {0x37, 0xfa, 0x21, 0x3d};
+    static const embed_u8 WANT[] = {0x81, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58};
+    embed_u8 buf[32];
+    const embed_word n = build_frame(buf, sizeof(buf), (embed_u8)WSC_OP_TEXT, (const embed_u8 *)"Hello", 5, MASK);
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
 }
@@ -280,9 +281,9 @@ void test_rfc6455_masked_text_frame(void)
 // A server frame carries no Masking-key (sec 5.1). Thus Payload data starts at octet 2.
 void test_rfc6455_parse_unmasked_text_frame(void)
 {
-    static const uint8_t FRAME[] = {0x81, 0x05, 0x48, 0x65, 0x6c, 0x6c, 0x6f};
+    static const embed_u8 FRAME[] = {0x81, 0x05, 0x48, 0x65, 0x6c, 0x6c, 0x6f};
     TEST_ASSERT_TRUE(parse_frame(FRAME, sizeof(FRAME)));
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)WSC_OP_TEXT, WsClientV.frame.opcode);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)WSC_OP_TEXT, WsClientV.frame.opcode);
     TEST_ASSERT_TRUE(WsClientV.frame.fin);
     TEST_ASSERT_EQUAL_size_t(2, WsClientV.frame.payload_off);
     TEST_ASSERT_EQUAL_size_t(5, WsClientV.frame.payload_len);
@@ -297,16 +298,16 @@ void test_rfc6455_parse_unmasked_text_frame(void)
 // opcode 0 (Continuation) with FIN set.
 void test_rfc6455_fragmented_message(void)
 {
-    static const uint8_t FIRST[] = {0x01, 0x03, 0x48, 0x65, 0x6c};
+    static const embed_u8 FIRST[] = {0x01, 0x03, 0x48, 0x65, 0x6c};
     TEST_ASSERT_TRUE(parse_frame(FIRST, sizeof(FIRST)));
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)WSC_OP_TEXT, WsClientV.frame.opcode);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)WSC_OP_TEXT, WsClientV.frame.opcode);
     TEST_ASSERT_FALSE(WsClientV.frame.fin);
     TEST_ASSERT_EQUAL_size_t(3, WsClientV.frame.payload_len);
     TEST_ASSERT_EQUAL_size_t(5, WsClientV.frame.consumed);
 
-    static const uint8_t LAST[] = {0x80, 0x02, 0x6c, 0x6f};
+    static const embed_u8 LAST[] = {0x80, 0x02, 0x6c, 0x6f};
     TEST_ASSERT_TRUE(parse_frame(LAST, sizeof(LAST)));
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)WSC_OP_CONT, WsClientV.frame.opcode);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)WSC_OP_CONT, WsClientV.frame.opcode);
     TEST_ASSERT_TRUE(WsClientV.frame.fin);
     TEST_ASSERT_EQUAL_size_t(2, WsClientV.frame.payload_len);
     TEST_ASSERT_EQUAL_size_t(4, WsClientV.frame.consumed);
@@ -318,21 +319,21 @@ void test_rfc6455_fragmented_message(void)
 // sec 5.5: control frames have opcode 0x8 (Close), 0x9 (Ping) or 0xA (Pong).
 void test_rfc6455_control_frames(void)
 {
-    static const uint8_t PING[] = {0x89, 0x05, 0x48, 0x65, 0x6c, 0x6c, 0x6f};
+    static const embed_u8 PING[] = {0x89, 0x05, 0x48, 0x65, 0x6c, 0x6c, 0x6f};
     TEST_ASSERT_TRUE(parse_frame(PING, sizeof(PING)));
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)WSC_OP_PING, WsClientV.frame.opcode);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)WSC_OP_PING, WsClientV.frame.opcode);
     TEST_ASSERT_TRUE(WsClientV.frame.fin);
 
     // This end builds the masked Pong that the RFC pairs with it for opcode 0xA.
-    static const uint8_t MASK[4] = {0x37, 0xfa, 0x21, 0x3d};
-    static const uint8_t PONG[] = {0x8a, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58};
-    uint8_t buf[32];
-    const embed_word n = build_frame(buf, sizeof(buf), (uint8_t)WSC_OP_PONG, (const uint8_t *)"Hello", 5, MASK);
+    static const embed_u8 MASK[4] = {0x37, 0xfa, 0x21, 0x3d};
+    static const embed_u8 PONG[] = {0x8a, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58};
+    embed_u8 buf[32];
+    const embed_word n = build_frame(buf, sizeof(buf), (embed_u8)WSC_OP_PONG, (const embed_u8 *)"Hello", 5, MASK);
     TEST_ASSERT_EQUAL_size_t(sizeof(PONG), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PONG, buf, sizeof(PONG));
 
     // A Close frame with no Application data: sec 5.5.1 allows an empty body.
-    const embed_word c = build_frame(buf, sizeof(buf), (uint8_t)WSC_OP_CLOSE, NULL, 0, MASK);
+    const embed_word c = build_frame(buf, sizeof(buf), (embed_u8)WSC_OP_CLOSE, EMBED_NULL, 0, MASK);
     TEST_ASSERT_EQUAL_size_t(6, c); // 2 header octets and the 4-octet Masking-key
     TEST_ASSERT_EQUAL_HEX8(0x88, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0x80, buf[1]);
@@ -345,19 +346,19 @@ void test_rfc6455_control_frames(void)
 // RFC 6455 sec 5.2: "Note that in all cases, the minimal number of bytes MUST be used to encode the length"
 void test_rfc6455_payload_length_forms(void)
 {
-    static const uint8_t MASK[4] = {0, 0, 0, 0};
-    static uint8_t payload[126];
-    uint8_t buf[256];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)('a'), .bytes = (sizeof(payload)));
+    static const embed_u8 MASK[4] = {0, 0, 0, 0};
+    static embed_u8 payload[126];
+    embed_u8 buf[256];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (embed_u8)('a'), .bytes = (sizeof(payload)));
 
     // 125 octets: the last length that fits the 7-bit field.
-    embed_word n = build_frame(buf, sizeof(buf), (uint8_t)WSC_OP_BINARY, payload, 125, MASK);
+    embed_word n = build_frame(buf, sizeof(buf), (embed_u8)WSC_OP_BINARY, payload, 125, MASK);
     TEST_ASSERT_EQUAL_size_t(2 + 4 + 125, n);
     TEST_ASSERT_EQUAL_HEX8(0x82, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0x80 | 125, buf[1]);
 
     // 126 octets: the first length that needs the 16-bit form.
-    n = build_frame(buf, sizeof(buf), (uint8_t)WSC_OP_BINARY, payload, 126, MASK);
+    n = build_frame(buf, sizeof(buf), (embed_u8)WSC_OP_BINARY, payload, 126, MASK);
     TEST_ASSERT_EQUAL_size_t(2 + 2 + 4 + 126, n);
     TEST_ASSERT_EQUAL_HEX8(0x80 | 126, buf[1]);
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[2]);
@@ -368,13 +369,13 @@ void test_rfc6455_payload_length_forms(void)
 //     0x82 0x7E 0x0100 [256 bytes of binary data]"
 // The client end sets MASK (sec 5.3). Thus its second octet is 0x80|0x7E; the two length octets are
 // the RFC's 0x01 0x00.
-static uint8_t g_pl256[256];
+static embed_u8 g_pl256[256];
 void test_rfc6455_256_octet_frame(void)
 {
-    static const uint8_t MASK[4] = {0, 0, 0, 0};
-    static uint8_t out[300];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_pl256), .val = (uint8_t)(0x5A), .bytes = (sizeof(g_pl256)));
-    const embed_word n = build_frame(out, sizeof(out), (uint8_t)WSC_OP_BINARY, g_pl256, sizeof(g_pl256), MASK);
+    static const embed_u8 MASK[4] = {0, 0, 0, 0};
+    static embed_u8 out[300];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_pl256), .val = (embed_u8)(0x5A), .bytes = (sizeof(g_pl256)));
+    const embed_word n = build_frame(out, sizeof(out), (embed_u8)WSC_OP_BINARY, g_pl256, sizeof(g_pl256), MASK);
     TEST_ASSERT_EQUAL_size_t(2 + 2 + 4 + 256, n);
     TEST_ASSERT_EQUAL_HEX8(0x82, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0xFE, out[1]);
@@ -382,12 +383,12 @@ void test_rfc6455_256_octet_frame(void)
     TEST_ASSERT_EQUAL_HEX8(0x00, out[3]);
 
     // The RFC's own unmasked form parses to the same 256 octets, four into the frame.
-    static uint8_t server[4 + 256];
+    static embed_u8 server[4 + 256];
     server[0] = 0x82;
     server[1] = 0x7E;
     server[2] = 0x01;
     server[3] = 0x00;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (server + 4), .val = (uint8_t)(0x5A), .bytes = (256));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (server + 4), .val = (embed_u8)(0x5A), .bytes = (256));
     TEST_ASSERT_TRUE(parse_frame(server, sizeof(server)));
     TEST_ASSERT_EQUAL_size_t(4, WsClientV.frame.payload_off);
     TEST_ASSERT_EQUAL_size_t(256, WsClientV.frame.payload_len);
@@ -396,15 +397,15 @@ void test_rfc6455_256_octet_frame(void)
 
 // RFC 6455 sec 5.7: "64KiB binary message in a single unmasked frame
 //     0x82 0x7F 0x0000000000010000 [65536 bytes of binary data]"
-static uint8_t g_pl64k[65536];
-static uint8_t g_out64k[65536 + 14];
+static embed_u8 g_pl64k[65536];
+static embed_u8 g_out64k[65536 + 14];
 void test_rfc6455_64kib_frame(void)
 {
-    static const uint8_t MASK[4] = {1, 2, 3, 4};
-    static const uint8_t LEN64[8] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_pl64k), .val = (uint8_t)(0x11), .bytes = (sizeof(g_pl64k)));
+    static const embed_u8 MASK[4] = {1, 2, 3, 4};
+    static const embed_u8 LEN64[8] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_pl64k), .val = (embed_u8)(0x11), .bytes = (sizeof(g_pl64k)));
     const embed_word n =
-        build_frame(g_out64k, sizeof(g_out64k), (uint8_t)WSC_OP_BINARY, g_pl64k, sizeof(g_pl64k), MASK);
+        build_frame(g_out64k, sizeof(g_out64k), (embed_u8)WSC_OP_BINARY, g_pl64k, sizeof(g_pl64k), MASK);
     TEST_ASSERT_EQUAL_size_t(2 + 8 + 4 + 65536, n);
     TEST_ASSERT_EQUAL_HEX8(0x82, g_out64k[0]);
     TEST_ASSERT_EQUAL_HEX8(0xFF, g_out64k[1]); // MASK set, Payload len 127
@@ -414,7 +415,7 @@ void test_rfc6455_64kib_frame(void)
     g_out64k[0] = 0x82;
     g_out64k[1] = 0x7F;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_out64k + 2), .src = (LEN64), .bytes = (8));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out64k + 10), .val = (uint8_t)(0x11), .bytes = (65536));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out64k + 10), .val = (embed_u8)(0x11), .bytes = (65536));
     TEST_ASSERT_TRUE(parse_frame(g_out64k, 10 + 65536));
     TEST_ASSERT_EQUAL_size_t(10, WsClientV.frame.payload_off);
     TEST_ASSERT_EQUAL_size_t(65536, WsClientV.frame.payload_len);
@@ -425,20 +426,20 @@ void test_rfc6455_64kib_frame(void)
 // present is refused, in the short form and in both extended forms.
 void test_parse_refuses_an_incomplete_frame(void)
 {
-    static const uint8_t SHORT[] = {0x81, 0x05, 'h', 'e'}; // says 5 octets, 2 present
+    static const embed_u8 SHORT[] = {0x81, 0x05, 'h', 'e'}; // says 5 octets, 2 present
     TEST_ASSERT_FALSE(parse_frame(SHORT, sizeof(SHORT)));
 
-    static const uint8_t ONE[] = {0x81};
+    static const embed_u8 ONE[] = {0x81};
     TEST_ASSERT_FALSE(parse_frame(ONE, sizeof(ONE))); // no Payload len octet at all
-    TEST_ASSERT_FALSE(parse_frame(NULL, 2));
+    TEST_ASSERT_FALSE(parse_frame(EMBED_NULL, 2));
 
-    static const uint8_t NO_LEN16[] = {0x82, 126}; // 16-bit length announced, absent
+    static const embed_u8 NO_LEN16[] = {0x82, 126}; // 16-bit length announced, absent
     TEST_ASSERT_FALSE(parse_frame(NO_LEN16, sizeof(NO_LEN16)));
 
-    static const uint8_t NO_LEN64[] = {0x82, 127}; // 64-bit length announced, absent
+    static const embed_u8 NO_LEN64[] = {0x82, 127}; // 64-bit length announced, absent
     TEST_ASSERT_FALSE(parse_frame(NO_LEN64, sizeof(NO_LEN64)));
 
-    static const uint8_t LEN64_NO_BODY[] = {0x82, 127, 0, 0, 0, 0, 0, 0, 0, 100};
+    static const embed_u8 LEN64_NO_BODY[] = {0x82, 127, 0, 0, 0, 0, 0, 0, 0, 100};
     TEST_ASSERT_FALSE(parse_frame(LEN64_NO_BODY, sizeof(LEN64_NO_BODY)));
 }
 
@@ -447,7 +448,7 @@ void test_parse_refuses_an_incomplete_frame(void)
 // than truncated into an embed_word.
 void test_parse_refuses_an_oversized_payload_length(void)
 {
-    static const uint8_t OVERSIZE[] = {0x82, 127, 0x00, 0x00, 0x00, 0x01, 0, 0, 0, 0}; // 2^32
+    static const embed_u8 OVERSIZE[] = {0x82, 127, 0x00, 0x00, 0x00, 0x01, 0, 0, 0, 0}; // 2^32
     TEST_ASSERT_FALSE(parse_frame(OVERSIZE, sizeof(OVERSIZE)));
 }
 
@@ -455,7 +456,7 @@ void test_parse_refuses_an_oversized_payload_length(void)
 // 4-octet Masking-key. Thus Payload data starts four octets later.
 void test_parse_stays_aligned_past_a_masking_key(void)
 {
-    static const uint8_t MASKED[] = {0x81, 0x82, 0, 0, 0, 0, 'a', 'b'};
+    static const embed_u8 MASKED[] = {0x81, 0x82, 0, 0, 0, 0, 'a', 'b'};
     TEST_ASSERT_TRUE(parse_frame(MASKED, sizeof(MASKED)));
     TEST_ASSERT_EQUAL_size_t(6, WsClientV.frame.payload_off);
     TEST_ASSERT_EQUAL_size_t(2, WsClientV.frame.payload_len);
@@ -466,13 +467,15 @@ void test_parse_stays_aligned_past_a_masking_key(void)
 // end, and a buffer that cannot hold header plus Payload data yields nothing.
 void test_build_frame_fails_closed(void)
 {
-    static const uint8_t MASK[4] = {1, 2, 3, 4};
-    uint8_t buf[16];
-    TEST_ASSERT_EQUAL_size_t(0, build_frame(NULL, sizeof(buf), (uint8_t)WSC_OP_TEXT, (const uint8_t *)"x", 1, MASK));
-    TEST_ASSERT_EQUAL_size_t(0, build_frame(buf, sizeof(buf), (uint8_t)WSC_OP_TEXT, (const uint8_t *)"x", 1, NULL));
-    TEST_ASSERT_EQUAL_size_t(0, build_frame(buf, 4, (uint8_t)WSC_OP_TEXT, (const uint8_t *)"hello", 5, MASK));
+    static const embed_u8 MASK[4] = {1, 2, 3, 4};
+    embed_u8 buf[16];
+    TEST_ASSERT_EQUAL_size_t(
+        0, build_frame(EMBED_NULL, sizeof(buf), (embed_u8)WSC_OP_TEXT, (const embed_u8 *)"x", 1, MASK));
+    TEST_ASSERT_EQUAL_size_t(
+        0, build_frame(buf, sizeof(buf), (embed_u8)WSC_OP_TEXT, (const embed_u8 *)"x", 1, EMBED_NULL));
+    TEST_ASSERT_EQUAL_size_t(0, build_frame(buf, 4, (embed_u8)WSC_OP_TEXT, (const embed_u8 *)"hello", 5, MASK));
     // Exactly enough room is enough: 2 header octets, the key, and the data.
-    TEST_ASSERT_EQUAL_size_t(11, build_frame(buf, 11, (uint8_t)WSC_OP_TEXT, (const uint8_t *)"hello", 5, MASK));
+    TEST_ASSERT_EQUAL_size_t(11, build_frame(buf, 11, (embed_u8)WSC_OP_TEXT, (const embed_u8 *)"hello", 5, MASK));
 }
 
 // The accept computation fails closed and not leaving a stale or partial value: no key, no
@@ -482,17 +485,17 @@ void test_accept_for_key_fails_closed(void)
 {
     char out[64];
     out[0] = 'x';
-    TEST_ASSERT_EQUAL_STRING("", accept_for(NULL, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_STRING("", accept_for(EMBED_NULL, out, sizeof(out)));
 
-    (void)accept_for("key", NULL, 10); // no destination to write
-    (void)accept_for("key", out, 0);   // no room at all
+    (void)accept_for("key", EMBED_NULL, 10); // no destination to write
+    (void)accept_for("key", out, 0);         // no room at all
 
     char small[PROTOCORE_WS_ACCEPT_CAP - 1];
     small[0] = 'x';
     TEST_ASSERT_EQUAL_STRING("", accept_for("dGhlIHNhbXBsZSBub25jZQ==", small, sizeof(small)));
 
     char long_key[80];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_key), .val = (uint8_t)('a'), .bytes = (sizeof(long_key) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_key), .val = (embed_u8)('a'), .bytes = (sizeof(long_key) - 1));
     long_key[sizeof(long_key) - 1] = '\0';
     out[0] = 'x';
     TEST_ASSERT_EQUAL_STRING("", accept_for(long_key, out, sizeof(out)));
@@ -502,12 +505,12 @@ void test_accept_for_key_fails_closed(void)
 // less writes nothing.
 void test_build_handshake_fails_closed(void)
 {
-    uint8_t out[256];
-    TEST_ASSERT_EQUAL_size_t(0, build_handshake(NULL, sizeof(out), "h", "/", "k", NULL));
-    TEST_ASSERT_EQUAL_size_t(0, build_handshake(out, sizeof(out), NULL, "/", "k", NULL));
-    TEST_ASSERT_EQUAL_size_t(0, build_handshake(out, sizeof(out), "h", NULL, "k", NULL));
-    TEST_ASSERT_EQUAL_size_t(0, build_handshake(out, sizeof(out), "h", "/", NULL, NULL));
-    TEST_ASSERT_EQUAL_size_t(0, build_handshake(out, 10, "host", "/path", "key", NULL));
+    embed_u8 out[256];
+    TEST_ASSERT_EQUAL_size_t(0, build_handshake(EMBED_NULL, sizeof(out), "h", "/", "k", EMBED_NULL));
+    TEST_ASSERT_EQUAL_size_t(0, build_handshake(out, sizeof(out), EMBED_NULL, "/", "k", EMBED_NULL));
+    TEST_ASSERT_EQUAL_size_t(0, build_handshake(out, sizeof(out), "h", EMBED_NULL, "k", EMBED_NULL));
+    TEST_ASSERT_EQUAL_size_t(0, build_handshake(out, sizeof(out), "h", "/", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_size_t(0, build_handshake(out, 10, "host", "/path", "key", EMBED_NULL));
 }
 
 // RFC 6455 sec 4.1: "The components of the WebSocket URI passed into this algorithm (/host/, /port/, /resource name/,
@@ -519,25 +522,25 @@ void test_build_handshake_fails_closed(void)
 // A part with a line end in it would put a field of its own into the request.
 void test_a_request_with_a_bad_part_is_not_built(void)
 {
-    uint8_t out[256];
+    embed_u8 out[256];
     static const char *const HOSTS[] = {"", "a b", "h\r\nX: y", "h/p", "h\x80"};
     static const char *const PATHS[] = {"", "chat", "/a b", "/a#b", "/a\r\nX: y", "/\xC3\xA9"};
     for (embed_word index = 0u; index < sizeof(HOSTS) / sizeof(HOSTS[0]); index++)
     {
-        TEST_ASSERT_EQUAL_size_t(0u, build_handshake(out, sizeof(out), HOSTS[index], "/", "k", NULL));
+        TEST_ASSERT_EQUAL_size_t(0u, build_handshake(out, sizeof(out), HOSTS[index], "/", "k", EMBED_NULL));
     }
     for (embed_word index = 0u; index < sizeof(PATHS) / sizeof(PATHS[0]); index++)
     {
-        TEST_ASSERT_EQUAL_size_t(0u, build_handshake(out, sizeof(out), "h", PATHS[index], "k", NULL));
+        TEST_ASSERT_EQUAL_size_t(0u, build_handshake(out, sizeof(out), "h", PATHS[index], "k", EMBED_NULL));
     }
-    TEST_ASSERT_TRUE(build_handshake(out, sizeof(out), "[2001:db8::1]", "/a%23b?c=d&e", "k", NULL) != 0u);
+    TEST_ASSERT_TRUE(build_handshake(out, sizeof(out), "[2001:db8::1]", "/a%23b?c=d&e", "k", EMBED_NULL) != 0u);
 }
 
 // RFC 6455 sec 4.1: "The elements that comprise this value MUST be non-empty strings with characters in the range
 // U+0021 to U+007E not including separator characters as defined in [RFC2616] and MUST all be unique strings."
 void test_a_list_of_subprotocols_that_breaks_a_rule_is_not_sent(void)
 {
-    uint8_t out[256];
+    embed_u8 out[256];
     static const char *const LISTS[] = {"a,,b", "a,", ",a", "a b", "a;b", "a\r\nX: y", "chat, mqtt, chat", " "};
     for (embed_word index = 0u; index < sizeof(LISTS) / sizeof(LISTS[0]); index++)
     {
@@ -550,15 +553,15 @@ void test_a_list_of_subprotocols_that_breaks_a_rule_is_not_sent(void)
 // no line ending, or no accept value to compare against.
 void test_check_server_handshake_fails_closed(void)
 {
-    WsClientV.buf.in = NULL;
+    WsClientV.buf.in = EMBED_NULL;
     WsClientV.buf.avail = 100;
     WsClientV.handshake.accept = g_accept;
     WsClient.check_server_handshake(ws_client_work());
     TEST_ASSERT_FALSE(WsClientV.ok);
 
-    TEST_ASSERT_FALSE(check_response("abcd", "acc"));                   // shorter than "HTTP/1.1 101"
-    TEST_ASSERT_FALSE(check_response("HTTP/1.1 101 Switching", "acc")); // no line ending
-    TEST_ASSERT_FALSE(check_response("HTTP/1.1 101 x\r\n\r\n", NULL));  // nothing to compare against
+    TEST_ASSERT_FALSE(check_response("abcd", "acc"));                        // shorter than "HTTP/1.1 101"
+    TEST_ASSERT_FALSE(check_response("HTTP/1.1 101 Switching", "acc"));      // no line ending
+    TEST_ASSERT_FALSE(check_response("HTTP/1.1 101 x\r\n\r\n", EMBED_NULL)); // nothing to compare against
     TEST_ASSERT_FALSE(check_response("HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept:   ", "x"));
 }
 
@@ -566,7 +569,7 @@ void test_check_server_handshake_fails_closed(void)
 // the codec's buffers.
 void test_transport_reports_no_connection(void)
 {
-    WsClientV.msg.on_message = NULL;
+    WsClientV.msg.on_message = EMBED_NULL;
     WsClient.on_message(ws_client_work());
 
     WsClientV.handshake.host = "example.com";
@@ -580,7 +583,7 @@ void test_transport_reports_no_connection(void)
     WsClient.send_text(ws_client_work());
     TEST_ASSERT_FALSE(WsClientV.ok);
 
-    WsClientV.msg.data = (const uint8_t *)"x";
+    WsClientV.msg.data = (const embed_u8 *)"x";
     WsClientV.msg.len = 1;
     WsClient.send_binary(ws_client_work());
     TEST_ASSERT_FALSE(WsClientV.ok);

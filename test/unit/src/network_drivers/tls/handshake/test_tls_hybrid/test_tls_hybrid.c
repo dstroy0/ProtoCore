@@ -26,20 +26,20 @@
 
 #include <unity.h>
 
-static uint8_t tls13_msg_work[16]; // the borrow an entry takes; Tls13Msg never reads it
+static embed_u8 tls13_msg_work[16]; // the borrow an entry takes; Tls13Msg never reads it
 
 // RFC 8032 sec 7.1 TEST 1: SECRET KEY and the PUBLIC KEY it produces.
-static const uint8_t SERVER_ED_SEED[32] = {0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a,
-                                           0xf4, 0x92, 0xec, 0x2c, 0xc4, 0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32,
-                                           0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60};
-static const uint8_t SERVER_ED_PUB[32] = {0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a, 0xb7, 0xd5, 0x4b, 0xfe,
-                                          0xd3, 0xc9, 0x64, 0x07, 0x3a, 0x0e, 0xe1, 0x72, 0xf3, 0xda, 0xa6,
-                                          0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a};
+static const embed_u8 SERVER_ED_SEED[32] = {0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a,
+                                            0xf4, 0x92, 0xec, 0x2c, 0xc4, 0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32,
+                                            0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60};
+static const embed_u8 SERVER_ED_PUB[32] = {0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a, 0xb7, 0xd5, 0x4b, 0xfe,
+                                           0xd3, 0xc9, 0x64, 0x07, 0x3a, 0x0e, 0xe1, 0x72, 0xf3, 0xda, 0xa6,
+                                           0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a};
 
 // RFC 8446 sec 4.1.3: the Random of a HelloRetryRequest is SHA-256("HelloRetryRequest").
-static const uint8_t HRR_RANDOM[32] = {0xCF, 0x21, 0xAD, 0x74, 0xE5, 0x9A, 0x61, 0x11, 0xBE, 0x1D, 0x8C,
-                                       0x02, 0x1E, 0x65, 0xB8, 0x91, 0xC2, 0xA2, 0x11, 0x16, 0x7A, 0xBB,
-                                       0x8C, 0x5E, 0x07, 0x9E, 0x09, 0xE2, 0xC8, 0xA8, 0x33, 0x9C};
+static const embed_u8 HRR_RANDOM[32] = {0xCF, 0x21, 0xAD, 0x74, 0xE5, 0x9A, 0x61, 0x11, 0xBE, 0x1D, 0x8C,
+                                        0x02, 0x1E, 0x65, 0xB8, 0x91, 0xC2, 0xA2, 0x11, 0x16, 0x7A, 0xBB,
+                                        0x8C, 0x5E, 0x07, 0x9E, 0x09, 0xE2, 0xC8, 0xA8, 0x33, 0x9C};
 
 // RFC 8446 sec 6.2 AlertDescription code points.
 #define ALERT_UNEXPECTED_MESSAGE 10
@@ -58,32 +58,32 @@ static const uint8_t HRR_RANDOM[32] = {0xCF, 0x21, 0xAD, 0x74, 0xE5, 0x9A, 0x61,
 
 static TlsConn g_conn;
 static TlsConnConfig g_cfg;
-static uint8_t g_server_priv[32];
-static uint8_t g_server_random[32];
-static uint8_t g_srv_out[PROTOCORE_TLS_SEAM_OUT_CAP];
+static embed_u8 g_server_priv[32];
+static embed_u8 g_server_random[32];
+static embed_u8 g_srv_out[PROTOCORE_TLS_SEAM_OUT_CAP];
 
 // The client: the ML-KEM-768 pair, the X25519 key of the hybrid, and the X25519 key of the classical share.
-static uint8_t g_mlkem_ek[IDEMIP_ML_KEM_PUBLIC_LEN];
-static uint8_t g_mlkem_dk[IDEMIP_ML_KEM_SECRET_LEN];
-static uint8_t g_mlkem_work[IDEMIP_ML_KEM_WORK_BYTES];
-static uint8_t g_hybrid_priv[32];
-static uint8_t g_hybrid_pub[32];
-static uint8_t g_classical_priv[32];
-static uint8_t g_classical_pub[32];
-static uint8_t g_curve_work[IDEMIP_X25519_WORK_BYTES];
+static embed_u8 g_mlkem_ek[IDEMIP_ML_KEM_PUBLIC_LEN];
+static embed_u8 g_mlkem_dk[IDEMIP_ML_KEM_SECRET_LEN];
+static embed_u8 g_mlkem_work[IDEMIP_ML_KEM_WORK_BYTES];
+static embed_u8 g_hybrid_priv[32];
+static embed_u8 g_hybrid_pub[32];
+static embed_u8 g_classical_priv[32];
+static embed_u8 g_classical_pub[32];
+static embed_u8 g_curve_work[IDEMIP_X25519_WORK_BYTES];
 
-static uint8_t g_cli_ks_bytes[PROTOCORE_TLS13_KS_BORROW] __attribute__((aligned(8)));
-static uint8_t g_cli_hash_work[IDEMIP_SHA256_STREAM_BYTES] __attribute__((aligned(4)));
+static embed_u8 g_cli_ks_bytes[PROTOCORE_TLS13_KS_BORROW] __attribute__((aligned(8)));
+static embed_u8 g_cli_hash_work[IDEMIP_SHA256_STREAM_BYTES] __attribute__((aligned(4)));
 static Tls13KeySchedule g_cli_ks;
 static TlsRecordKeys g_cli_hs_rx;
 static TlsRecordKeys g_cli_hs_tx;
 
-static uint8_t g_ch[2048];
-static uint8_t g_rec[2048];
-static uint8_t g_pt[2048];
+static embed_u8 g_ch[2048];
+static embed_u8 g_rec[2048];
+static embed_u8 g_pt[2048];
 
 // The octets that ML-KEM draws in this suite. Each call gives the same ones, thus a run repeats.
-static embed_bool fixed_octets(uint8_t *out, size_t len)
+static embed_bool fixed_octets(embed_u8 *out, size_t len)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0x3Cu, .bytes = len);
     return EMBED_TRUE;
@@ -105,8 +105,8 @@ void setUp(void)
 #if PROTOCORE_ENABLE_PQC_KEX
     g_cfg.draw = fixed_octets;
 
-    uint8_t d[32];
-    uint8_t z[32];
+    embed_u8 d[32];
+    embed_u8 z[32];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = d, .val = 0x11u, .bytes = sizeof(d));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = z, .val = 0x22u, .bytes = sizeof(z));
     TEST_ASSERT_TRUE(ml_kem.generate(g_mlkem_work, fixed_octets, g_mlkem_ek, g_mlkem_dk));
@@ -121,27 +121,27 @@ void tearDown(void)
 {
 }
 
-static void put16(uint8_t *out, embed_word *at, uint16_t value)
+static void put16(embed_u8 *out, embed_word *at, embed_u16 value)
 {
-    out[*at] = (uint8_t)(value >> 8);
-    out[*at + 1u] = (uint8_t)value;
+    out[*at] = (embed_u8)(value >> 8);
+    out[*at + 1u] = (embed_u8)value;
     *at += 2u;
 }
 
-static void put_bytes(uint8_t *out, embed_word *at, const uint8_t *bytes, embed_word len)
+static void put_bytes(embed_u8 *out, embed_word *at, const embed_u8 *bytes, embed_word len)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + *at, .src = bytes, .bytes = len);
     *at += len;
 }
 
-static uint16_t be16(const uint8_t *p)
+static embed_u16 be16(const embed_u8 *p)
 {
-    return (uint16_t)(((uint16_t)p[0] << 8) | (uint16_t)p[1]);
+    return (embed_u16)(((embed_u16)p[0] << 8) | (embed_u16)p[1]);
 }
 
 // A ClientHello of RFC 8446 sec 4.1.2, with the parts that @p parts names. Each hello offers x25519 and ed25519, and
 // TLS_AES_128_GCM_SHA256.
-static embed_word build_client_hello(uint8_t *out, unsigned parts)
+static embed_word build_client_hello(embed_u8 *out, unsigned parts)
 {
     embed_word at = 0u;
     out[at++] = TLS_HS_CLIENT_HELLO;
@@ -150,7 +150,7 @@ static embed_word build_client_hello(uint8_t *out, unsigned parts)
     put16(out, &at, 0x0303u);
     for (embed_word k = 0u; k < 32u; k++)
     {
-        out[at++] = (uint8_t)(0xA0u + k);
+        out[at++] = (embed_u8)(0xA0u + k);
     }
     out[at++] = 0u;
     put16(out, &at, 2u);
@@ -189,13 +189,13 @@ static embed_word build_client_hello(uint8_t *out, unsigned parts)
     if (hybrid_entry + classical_entry > 0u)
     {
         put16(out, &at, 0x0033u); // key_share (sec 4.2.8)
-        put16(out, &at, (uint16_t)(2u + hybrid_entry + classical_entry));
-        put16(out, &at, (uint16_t)(hybrid_entry + classical_entry));
+        put16(out, &at, (embed_u16)(2u + hybrid_entry + classical_entry));
+        put16(out, &at, (embed_u16)(hybrid_entry + classical_entry));
     }
     if (hybrid_entry > 0u)
     {
         put16(out, &at, TLS_GROUP_X25519MLKEM768);
-        put16(out, &at, (uint16_t)(IDEMIP_ML_KEM_PUBLIC_LEN + 32u));
+        put16(out, &at, (embed_u16)(IDEMIP_ML_KEM_PUBLIC_LEN + 32u));
         const embed_word ek_at = at;
         put_bytes(out, &at, g_mlkem_ek, IDEMIP_ML_KEM_PUBLIC_LEN);
         if ((parts & CH_BAD_EK) != 0u)
@@ -214,12 +214,12 @@ static embed_word build_client_hello(uint8_t *out, unsigned parts)
     }
 
     const embed_word ext_len = at - ext_at - 2u;
-    out[ext_at] = (uint8_t)(ext_len >> 8);
-    out[ext_at + 1u] = (uint8_t)ext_len;
+    out[ext_at] = (embed_u8)(ext_len >> 8);
+    out[ext_at + 1u] = (embed_u8)ext_len;
     const embed_word body_len = at - body_at - 3u;
-    out[body_at] = (uint8_t)(body_len >> 16);
-    out[body_at + 1u] = (uint8_t)(body_len >> 8);
-    out[body_at + 2u] = (uint8_t)body_len;
+    out[body_at] = (embed_u8)(body_len >> 16);
+    out[body_at + 1u] = (embed_u8)(body_len >> 8);
+    out[body_at + 2u] = (embed_u8)body_len;
     return at;
 }
 
@@ -228,20 +228,20 @@ static void init_server(void)
     TlsConnectionV.conn = &g_conn;
     TlsConnectionV.init_args.role = TLS_ROLE_SERVER;
     TlsConnectionV.init_args.cfg = &g_cfg;
-    TlsConnection.init(NULL);
+    TlsConnection.init(EMBED_NULL);
     TEST_ASSERT_TRUE(TlsConnectionV.ok);
 }
 
 // Wraps @p msg in a TLSPlaintext record (sec 5.1), and gives the record to the server. The result is the count of
 // octets that the server wrote to g_srv_out, 0, or -1 for a failure.
-static int feed_handshake(const uint8_t *msg, embed_word len)
+static int feed_handshake(const embed_u8 *msg, embed_word len)
 {
     TlsRecordV.content_type = PROTOCORE_TLS_CT_HANDSHAKE;
     TlsRecordV.plain.fragment = msg;
     TlsRecordV.plain.frag_len = len;
     TlsRecordV.out_args.out = g_rec;
     TlsRecordV.out_args.out_cap = sizeof(g_rec);
-    TlsRecord.plaintext_build(NULL);
+    TlsRecord.plaintext_build(EMBED_NULL);
     TEST_ASSERT_TRUE(TlsRecordV.n > 0u);
     TEST_ASSERT_TRUE(TlsRecordV.n <= PROTOCORE_TLS_CONN_REC_CAP);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_conn.rx, .src = g_rec, .bytes = TlsRecordV.n);
@@ -249,25 +249,25 @@ static int feed_handshake(const uint8_t *msg, embed_word len)
     TlsConnectionV.io.rx_len = TlsRecordV.n;
     TlsConnectionV.out_args.out = g_srv_out;
     TlsConnectionV.out_args.out_cap = sizeof(g_srv_out);
-    TlsConnection.process(NULL);
+    TlsConnection.process(EMBED_NULL);
     return TlsConnectionV.i32;
 }
 
-static uint8_t server_alert(void)
+static embed_u8 server_alert(void)
 {
     TlsConnectionV.conn = &g_conn;
-    TlsConnection.alert(NULL);
+    TlsConnection.alert(EMBED_NULL);
     return TlsConnectionV.u8;
 }
 
 // The first record of g_srv_out, in the clear: its fragment and the length of the whole record.
-static const uint8_t *first_plaintext(embed_word *frag_len, embed_word *rec_len)
+static const embed_u8 *first_plaintext(embed_word *frag_len, embed_word *rec_len)
 {
     static TlsPlaintext view;
     TlsRecordV.sealed.rec = g_srv_out;
     TlsRecordV.sealed.rec_len = sizeof(g_srv_out);
     TlsRecordV.plain.view = &view;
-    TlsRecord.plaintext_parse(NULL);
+    TlsRecord.plaintext_parse(EMBED_NULL);
     TEST_ASSERT_TRUE(TlsRecordV.n > 0u);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TLS_CT_HANDSHAKE, view.content_type);
     *frag_len = view.frag_len;
@@ -275,7 +275,7 @@ static const uint8_t *first_plaintext(embed_word *frag_len, embed_word *rec_len)
     return view.fragment;
 }
 
-static void parse_server_hello(const uint8_t *msg, embed_word len, Tls13ServerHello *out)
+static void parse_server_hello(const embed_u8 *msg, embed_word len, Tls13ServerHello *out)
 {
     Tls13MsgV.parse_server_hello_args.msg = msg;
     Tls13MsgV.parse_server_hello_args.len = len;
@@ -285,12 +285,12 @@ static void parse_server_hello(const uint8_t *msg, embed_word len, Tls13ServerHe
     TEST_ASSERT_TRUE_MESSAGE(Tls13MsgV.ok, "the server sent a ServerHello that does not parse");
 }
 
-static void cli_keys(TlsRecordKeys *keys, const uint8_t *secret)
+static void cli_keys(TlsRecordKeys *keys, const embed_u8 *secret)
 {
     TlsRecordV.key.keys = keys;
     TlsRecordV.key.cipher = TLS_CIPHER_AES_128_GCM_SHA256;
     TlsRecordV.key.secret = secret;
-    TlsRecord.keys_derive(NULL);
+    TlsRecord.keys_derive(EMBED_NULL);
 }
 
 #if PROTOCORE_ENABLE_PQC_KEX
@@ -302,28 +302,28 @@ static void client_opens_the_flight(const Tls13ServerHello *sh, embed_word off, 
 {
     TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519MLKEM768, sh->group);
     TEST_ASSERT_EQUAL_UINT(IDEMIP_ML_KEM_CIPHER_LEN + 32u, sh->share_len);
-    uint8_t ecdhe[IDEMIP_ML_KEM_SHARED_LEN + 32u];
+    embed_u8 ecdhe[IDEMIP_ML_KEM_SHARED_LEN + 32u];
     TEST_ASSERT_TRUE(
         ml_kem.decaps(g_mlkem_work, g_mlkem_dk, IDEMIP_ML_KEM_SECRET_LEN, sh->share, IDEMIP_ML_KEM_CIPHER_LEN, ecdhe));
     TEST_ASSERT_TRUE(x25519.shared(g_curve_work, g_hybrid_priv, sh->share + IDEMIP_ML_KEM_CIPHER_LEN,
                                    ecdhe + IDEMIP_ML_KEM_SHARED_LEN));
 
-    uint8_t ch_sh_hash[32];
+    embed_u8 ch_sh_hash[32];
     EMBED_CALL(proxim.read, ProximusCfg, .dst = ch_sh_hash, .at = sha256.finish(g_cli_hash_work),
                .size = (embed_word)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.ks = &g_cli_ks;
     Tls13KsV.bind.s = g_cli_ks_bytes;
-    Tls13Ks.early(NULL);
+    Tls13Ks.early(EMBED_NULL);
     TEST_ASSERT_TRUE(Tls13KsV.ok);
     Tls13KsV.step.ecdhe = ecdhe;
     Tls13KsV.step.ecdhe_len = sizeof(ecdhe);
     Tls13KsV.step.ch_sh_hash = ch_sh_hash;
-    Tls13Ks.handshake(NULL);
+    Tls13Ks.handshake(EMBED_NULL);
     cli_keys(&g_cli_hs_rx, g_cli_ks.s + TLS13_KS_SERVER_HS);
 
-    static const uint8_t FLIGHT[4] = {TLS_HS_ENCRYPTED_EXTENSIONS, TLS_HS_CERTIFICATE, TLS_HS_CERTIFICATE_VERIFY,
-                                      TLS_HS_FINISHED};
+    static const embed_u8 FLIGHT[4] = {TLS_HS_ENCRYPTED_EXTENSIONS, TLS_HS_CERTIFICATE, TLS_HS_CERTIFICATE_VERIFY,
+                                       TLS_HS_FINISHED};
     embed_word seen = 0u;
     while (off < wrote)
     {
@@ -336,7 +336,7 @@ static void client_opens_the_flight(const Tls13ServerHello *sh, embed_word off, 
         TlsRecordV.sealed.info = &info;
         TlsRecordV.out_args.out = g_pt;
         TlsRecordV.out_args.out_cap = sizeof(g_pt);
-        TlsRecord.unprotect(NULL);
+        TlsRecord.unprotect(EMBED_NULL);
         TEST_ASSERT_TRUE_MESSAGE(TlsRecordV.ok, "the two ends hold other handshake keys");
         TEST_ASSERT_TRUE(seen < sizeof(FLIGHT));
         TEST_ASSERT_EQUAL_HEX8(FLIGHT[seen], g_pt[0]);
@@ -360,7 +360,7 @@ void test_a_hybrid_share_gives_the_same_keys_on_both_ends(void)
 
     embed_word sh_len = 0u;
     embed_word rec_len = 0u;
-    const uint8_t *const sh_msg = first_plaintext(&sh_len, &rec_len);
+    const embed_u8 *const sh_msg = first_plaintext(&sh_len, &rec_len);
     Tls13ServerHello sh;
     parse_server_hello(sh_msg, sh_len, &sh);
     TEST_ASSERT_FALSE(sh.is_hrr);
@@ -381,15 +381,15 @@ void test_a_hybrid_offer_with_no_hybrid_share_gets_a_retry_for_it(void)
 {
 #if PROTOCORE_ENABLE_PQC_KEX
     init_server();
-    static uint8_t ch1[2048];
+    static embed_u8 ch1[2048];
     const embed_word ch1_len = build_client_hello(ch1, CH_HYBRID_GROUP | CH_X25519_SHARE);
     const int hrr_wrote = feed_handshake(ch1, ch1_len);
     TEST_ASSERT_TRUE_MESSAGE(hrr_wrote > 0, "the server owed a HelloRetryRequest");
     embed_word hrr_len = 0u;
     embed_word hrr_rec_len = 0u;
-    const uint8_t *const hrr_msg = first_plaintext(&hrr_len, &hrr_rec_len);
+    const embed_u8 *const hrr_msg = first_plaintext(&hrr_len, &hrr_rec_len);
     TEST_ASSERT_EQUAL_UINT((embed_word)hrr_wrote, hrr_rec_len);
-    static uint8_t hrr[512];
+    static embed_u8 hrr[512];
     TEST_ASSERT_TRUE(hrr_len <= sizeof(hrr));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hrr, .src = hrr_msg, .bytes = hrr_len);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(HRR_RANDOM, hrr + 6, 32);
@@ -403,13 +403,13 @@ void test_a_hybrid_offer_with_no_hybrid_share_gets_a_retry_for_it(void)
     TEST_ASSERT_TRUE_MESSAGE(wrote > 0, "the server owed a flight after the retry");
     embed_word sh_len = 0u;
     embed_word rec_len = 0u;
-    const uint8_t *const sh_msg = first_plaintext(&sh_len, &rec_len);
+    const embed_u8 *const sh_msg = first_plaintext(&sh_len, &rec_len);
     Tls13ServerHello sh;
     parse_server_hello(sh_msg, sh_len, &sh);
     TEST_ASSERT_FALSE(sh.is_hrr);
 
     // message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1).
-    uint8_t message_hash[4u + 32u] = {254u, 0u, 0u, 32u};
+    embed_u8 message_hash[4u + 32u] = {254u, 0u, 0u, 32u};
     sha256.begin(g_cli_hash_work);
     sha256.take(g_cli_hash_work, ch1, ch1_len);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = message_hash + 4, .at = sha256.finish(g_cli_hash_work),
@@ -464,16 +464,16 @@ void test_a_classical_client_gets_x25519(void)
     TEST_ASSERT_TRUE_MESSAGE(wrote > 0, "the server owed a flight");
     embed_word sh_len = 0u;
     embed_word rec_len = 0u;
-    const uint8_t *const sh_msg = first_plaintext(&sh_len, &rec_len);
+    const embed_u8 *const sh_msg = first_plaintext(&sh_len, &rec_len);
     Tls13ServerHello sh;
     parse_server_hello(sh_msg, sh_len, &sh);
     TEST_ASSERT_FALSE(sh.is_hrr);
     TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519, sh.group);
     TEST_ASSERT_EQUAL_UINT(32u, sh.share_len);
 
-    uint8_t ecdhe[32];
+    embed_u8 ecdhe[32];
     TEST_ASSERT_TRUE(x25519.shared(g_curve_work, g_classical_priv, sh.share, ecdhe));
-    uint8_t ch_sh_hash[32];
+    embed_u8 ch_sh_hash[32];
     sha256.begin(g_cli_hash_work);
     sha256.take(g_cli_hash_work, g_ch, ch_len);
     sha256.take(g_cli_hash_work, sh_msg, sh_len);
@@ -482,11 +482,11 @@ void test_a_classical_client_gets_x25519(void)
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.ks = &g_cli_ks;
     Tls13KsV.bind.s = g_cli_ks_bytes;
-    Tls13Ks.early(NULL);
+    Tls13Ks.early(EMBED_NULL);
     Tls13KsV.step.ecdhe = ecdhe;
     Tls13KsV.step.ecdhe_len = sizeof(ecdhe);
     Tls13KsV.step.ch_sh_hash = ch_sh_hash;
-    Tls13Ks.handshake(NULL);
+    Tls13Ks.handshake(EMBED_NULL);
     cli_keys(&g_cli_hs_rx, g_cli_ks.s + TLS13_KS_SERVER_HS);
 
     TlsCiphertext info;
@@ -497,7 +497,7 @@ void test_a_classical_client_gets_x25519(void)
     TlsRecordV.sealed.info = &info;
     TlsRecordV.out_args.out = g_pt;
     TlsRecordV.out_args.out_cap = sizeof(g_pt);
-    TlsRecord.unprotect(NULL);
+    TlsRecord.unprotect(EMBED_NULL);
     TEST_ASSERT_TRUE_MESSAGE(TlsRecordV.ok, "the two ends hold other handshake keys");
     TEST_ASSERT_EQUAL_HEX8(TLS_HS_ENCRYPTED_EXTENSIONS, g_pt[0]);
 }

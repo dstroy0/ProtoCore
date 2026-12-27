@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -21,7 +21,7 @@
  * **divides it down to its internal 1000 Hz**. Thus timeouts and polling keep the
  * exact 1 ms granularity the tests verify regardless of how fast your clock runs.
  * Pass a rate >= 1000, ideally a multiple of 1000 for exact division (e.g. a
- * 1 MHz timer -> ticks_per_second = 1000000, divided by 1000). Pass `NULL` to
+ * 1 MHz timer -> ticks_per_second = 1000000, divided by 1000). Pass `EMBED_NULL` to
  * revert to the platform default. One source covers everything - swap it once and
  * every subsystem follows.
  *
@@ -43,18 +43,18 @@
 EMBED_BEGIN_DECLS
 
 /** @brief User clock: returns a free-running monotonic tick count. */
-typedef uint32_t (*protocore_clock_fn)(void);
+typedef embed_u32 (*protocore_clock_fn)(void);
 
 /**
  * @brief Install a custom clock running at @p ticks_per_second; the library divides
- *        it down to its internal 1000 Hz. Pass (NULL, 0) to revert to the
+ *        it down to its internal 1000 Hz. Pass (EMBED_NULL, 0) to revert to the
  *        platform default.
  */
 /** @brief A time source and the rate it counts at. */
 typedef struct
 {
-    protocore_clock_fn fn;     ///< the source; NULL falls back to the platform's own
-    uint32_t ticks_per_second; ///< its rate, divided down to the library's
+    protocore_clock_fn fn;      ///< the source; EMBED_NULL falls back to the platform's own
+    embed_u32 ticks_per_second; ///< its rate, divided down to the library's
 } ClockSrcArgs;
 
 /** @brief The installed clocks and the calls that read them, described only in clock.c. */
@@ -94,9 +94,9 @@ typedef struct
 {
     ClockSrcArgs src;
 
-    uint32_t ms;
-    uint32_t us;
-    uint32_t cyc;
+    embed_u32 ms;
+    embed_u32 us;
+    embed_u32 cyc;
 
     void (*set_ms)(struct ClockInternal *ctx);
     void (*millis)(struct ClockInternal *ctx);
@@ -117,7 +117,7 @@ extern ServerClockNs Clock;
  *
  * Hands the core back for @p ms ticks. A tick is a millisecond, and zero is a bare yield.
  */
-EMBED_INLINE void pcdelay(uint32_t ms)
+EMBED_INLINE void pcdelay(embed_u32 ms)
 {
     protocore_platform_task_delay(ms);
 }
@@ -133,7 +133,7 @@ EMBED_INLINE void pcdelay(uint32_t ms)
 
 /**
  * @brief Install a custom microsecond clock running at @p ticks_per_second; the
- *        library divides it down to 1 MHz. Pass (NULL, 0) for the platform
+ *        library divides it down to 1 MHz. Pass (EMBED_NULL, 0) for the platform
  *        default.
  */
 
@@ -160,9 +160,9 @@ EMBED_INLINE void pcdelay(uint32_t ms)
  * where the wait is part of bringing a device up. On the request path it stalls handle() for its
  * whole duration, which the pump's latency budget then records.
  */
-EMBED_INLINE void protocore_delay_us(uint32_t us)
+EMBED_INLINE void protocore_delay_us(embed_u32 us)
 {
-    uint32_t start = protocore_platform_micros();
+    embed_u32 start = protocore_platform_micros();
     while (protocore_platform_micros() - start < us)
     {
         // The wait does no work. The loop only reads the clock until the delay ends.
@@ -181,11 +181,11 @@ EMBED_INLINE void protocore_delay_us(uint32_t us)
  */
 typedef struct
 {
-    uint32_t count;
-    uint32_t over_budget; ///< samples whose latency exceeded the budget
-    uint32_t min_us;
-    uint32_t max_us;
-    uint64_t sum_us;
+    embed_u32 count;
+    embed_u32 over_budget; ///< samples whose latency exceeded the budget
+    embed_u32 min_us;
+    embed_u32 max_us;
+    embed_u64 sum_us;
 } protocore_latency_stat;
 
 /** @brief Zero a stat (min seeded high so the first sample sets it). */
@@ -199,7 +199,7 @@ EMBED_INLINE void protocore_lat_reset(protocore_latency_stat *s)
 }
 
 /** @brief Start of a measured span: capture the current microsecond time. */
-EMBED_INLINE uint32_t protocore_lat_begin(void)
+EMBED_INLINE embed_u32 protocore_lat_begin(void)
 {
     Clock.micros(Clock.internal);
     return Clock.us;
@@ -209,10 +209,10 @@ EMBED_INLINE uint32_t protocore_lat_begin(void)
  * @brief End of a span started at @p start_us: record its latency, counting it as
  *        over-budget when @p budget_us is non-zero and exceeded. Wrap-safe.
  */
-EMBED_INLINE void protocore_lat_end(protocore_latency_stat *s, uint32_t start_us, uint32_t budget_us)
+EMBED_INLINE void protocore_lat_end(protocore_latency_stat *s, embed_u32 start_us, embed_u32 budget_us)
 {
     Clock.micros(Clock.internal);
-    uint32_t lat = Clock.us - start_us; // wrap-safe unsigned delta
+    embed_u32 lat = Clock.us - start_us; // wrap-safe unsigned delta
     s->count++;
     s->sum_us += lat;
     if (lat < s->min_us)
@@ -230,9 +230,9 @@ EMBED_INLINE void protocore_lat_end(protocore_latency_stat *s, uint32_t start_us
 }
 
 /** @brief Mean latency (us) over the recorded samples, 0 if none. */
-EMBED_INLINE uint32_t protocore_lat_avg_us(const protocore_latency_stat *s)
+EMBED_INLINE embed_u32 protocore_lat_avg_us(const protocore_latency_stat *s)
 {
-    return s->count ? (uint32_t)(s->sum_us / s->count) : 0u;
+    return s->count ? (embed_u32)(s->sum_us / s->count) : 0u;
 }
 
 // ---------------------------------------------------------------------------
@@ -262,9 +262,9 @@ EMBED_INLINE uint32_t protocore_lat_avg_us(const protocore_latency_stat *s)
  *        frequency, as the platform reports it). @p delta_cycles must come
  *        from a wrap-safe unsigned subtraction of two protocore_cycles() reads.
  */
-EMBED_INLINE uint32_t protocore_cycles_to_ns(uint32_t delta_cycles, uint32_t cpu_mhz)
+EMBED_INLINE embed_u32 protocore_cycles_to_ns(embed_u32 delta_cycles, embed_u32 cpu_mhz)
 {
-    return cpu_mhz ? (uint32_t)(((uint64_t)delta_cycles * 1000u) / cpu_mhz) : 0u;
+    return cpu_mhz ? (embed_u32)(((embed_u64)delta_cycles * 1000u) / cpu_mhz) : 0u;
 }
 
 EMBED_END_DECLS

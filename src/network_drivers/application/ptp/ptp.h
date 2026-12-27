@@ -54,77 +54,77 @@ enum protocore_ptp_msg_type
 /** @brief A PTP timestamp: 48-bit seconds + 32-bit nanoseconds. */
 typedef struct
 {
-    uint64_t seconds;     ///< seconds (only the low 48 bits are on the wire)
-    uint32_t nanoseconds; ///< nanoseconds within the second (0 .. 999999999)
+    embed_u64 seconds;     ///< seconds (only the low 48 bits are on the wire)
+    embed_u32 nanoseconds; ///< nanoseconds within the second (0 .. 999999999)
 } protocore_ptp_timestamp;
 
 /** @brief The 34-octet PTPv2 common header. */
 typedef struct
 {
-    uint8_t message_type;       ///< protocore_ptp_msg_type (octet 0 low nibble)
-    uint8_t transport_specific; ///< octet 0 high nibble (majorSdoId)
-    uint8_t version;            ///< PTP version (octet 1 low nibble); 2 for PTPv2
-    uint16_t message_length;    ///< total message length in octets
-    uint8_t domain;             ///< domainNumber
-    uint16_t flags;             ///< flagField
-    int64_t correction;         ///< correctionField (nanoseconds scaled by 2^16)
-    uint8_t clock_identity[8];  ///< sourcePortIdentity clockIdentity
-    uint16_t port_number;       ///< sourcePortIdentity portNumber
-    uint16_t sequence_id;       ///< sequenceId
-    uint8_t control;            ///< controlField
-    int8_t log_interval;        ///< logMessageInterval
+    embed_u8 message_type;       ///< protocore_ptp_msg_type (octet 0 low nibble)
+    embed_u8 transport_specific; ///< octet 0 high nibble (majorSdoId)
+    embed_u8 version;            ///< PTP version (octet 1 low nibble); 2 for PTPv2
+    embed_u16 message_length;    ///< total message length in octets
+    embed_u8 domain;             ///< domainNumber
+    embed_u16 flags;             ///< flagField
+    embed_i64 correction;        ///< correctionField (nanoseconds scaled by 2^16)
+    embed_u8 clock_identity[8];  ///< sourcePortIdentity clockIdentity
+    embed_u16 port_number;       ///< sourcePortIdentity portNumber
+    embed_u16 sequence_id;       ///< sequenceId
+    embed_u8 control;            ///< controlField
+    embed_i8 log_interval;       ///< logMessageInterval
 } protocore_ptp_header;
 
 /** @brief Parsed Delay_Resp body. */
 typedef struct
 {
     protocore_ptp_timestamp receive; ///< receiveTimestamp (t4, when the master got our Delay_Req)
-    uint8_t req_clock_id[8];         ///< requestingPortIdentity clockIdentity (echoes our clock id)
-    uint16_t req_port;               ///< requestingPortIdentity portNumber
+    embed_u8 req_clock_id[8];        ///< requestingPortIdentity clockIdentity (echoes our clock id)
+    embed_u16 req_port;              ///< requestingPortIdentity portNumber
 } protocore_ptp_delay_resp;
 
 /** @brief Parsed Pdelay_Resp / Pdelay_Resp_Follow_Up body (P2P peer-delay mechanism). */
 typedef struct
 {
     protocore_ptp_timestamp
-        timestamp;           ///< Pdelay_Resp: requestReceiptTimestamp (t2); Follow_Up: responseOriginTimestamp (t3)
-    uint8_t req_clock_id[8]; ///< requestingPortIdentity clockIdentity (echoes the Pdelay_Req sender)
-    uint16_t req_port;       ///< requestingPortIdentity portNumber
+        timestamp;            ///< Pdelay_Resp: requestReceiptTimestamp (t2); Follow_Up: responseOriginTimestamp (t3)
+    embed_u8 req_clock_id[8]; ///< requestingPortIdentity clockIdentity (echoes the Pdelay_Req sender)
+    embed_u16 req_port;       ///< requestingPortIdentity portNumber
 } protocore_ptp_pdelay_resp;
 
 /** @brief Parsed Announce body (the master's quality, for best-master selection / display). */
 typedef struct
 {
     protocore_ptp_timestamp origin; ///< originTimestamp
-    int16_t utc_offset;             ///< currentUtcOffset (TAI - UTC, seconds)
-    uint8_t gm_priority1;           ///< grandmasterPriority1
-    uint8_t gm_clock_class;         ///< grandmasterClockQuality.clockClass
-    uint8_t gm_clock_accuracy;      ///< grandmasterClockQuality.clockAccuracy
-    uint16_t gm_variance;           ///< grandmasterClockQuality.offsetScaledLogVariance
-    uint8_t gm_priority2;           ///< grandmasterPriority2
-    uint8_t gm_identity[8];         ///< grandmasterIdentity
-    uint16_t steps_removed;         ///< stepsRemoved
-    uint8_t time_source;            ///< timeSource
+    embed_i16 utc_offset;           ///< currentUtcOffset (TAI - UTC, seconds)
+    embed_u8 gm_priority1;          ///< grandmasterPriority1
+    embed_u8 gm_clock_class;        ///< grandmasterClockQuality.clockClass
+    embed_u8 gm_clock_accuracy;     ///< grandmasterClockQuality.clockAccuracy
+    embed_u16 gm_variance;          ///< grandmasterClockQuality.offsetScaledLogVariance
+    embed_u8 gm_priority2;          ///< grandmasterPriority2
+    embed_u8 gm_identity[8];        ///< grandmasterIdentity
+    embed_u16 steps_removed;        ///< stepsRemoved
+    embed_u8 time_source;           ///< timeSource
 } protocore_ptp_announce;
 
 /** @brief Slave sync result: offset from master and mean path delay, in nanoseconds. */
 typedef struct
 {
-    int64_t offset_ns; ///< offsetFromMaster (local - master); subtract to correct the local clock
-    int64_t delay_ns;  ///< meanPathDelay
+    embed_i64 offset_ns; ///< offsetFromMaster (local - master); subtract to correct the local clock
+    embed_i64 delay_ns;  ///< meanPathDelay
 } protocore_ptp_sync;
 
 /** @brief What ts_write takes: p, ts. */
 typedef struct
 {
-    uint8_t *p;
+    embed_u8 *p;
     const protocore_ptp_timestamp *ts;
 } PtpTsWriteArgs;
 
 /** @brief What ts_read takes: p, ts. */
 typedef struct
 {
-    const uint8_t *p;
+    const embed_u8 *p;
     protocore_ptp_timestamp *ts;
 } PtpTsReadArgs;
 
@@ -137,23 +137,23 @@ typedef struct
 /** @brief What ts_from_ns takes: ns, ts. */
 typedef struct
 {
-    int64_t ns;
+    embed_i64 ns;
     protocore_ptp_timestamp *ts;
 } PtpTsFromNsArgs;
 
 /** @brief What build_header takes: buf, cap, h, body_len. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const protocore_ptp_header *h;
-    uint16_t body_len;
+    embed_u16 body_len;
 } PtpBuildHeaderArgs;
 
 /** @brief What parse_header takes: s, len, h. */
 typedef struct
 {
-    const uint8_t *s;
+    const embed_u8 *s;
     embed_word len;
     protocore_ptp_header *h;
 } PtpParseHeaderArgs;
@@ -161,7 +161,7 @@ typedef struct
 /** @brief What build_sync takes: buf, cap, h, origin. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const protocore_ptp_header *h;
     const protocore_ptp_timestamp *origin;
@@ -170,7 +170,7 @@ typedef struct
 /** @brief What build_delay_req takes: buf, cap, h, origin. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const protocore_ptp_header *h;
     const protocore_ptp_timestamp *origin;
@@ -179,7 +179,7 @@ typedef struct
 /** @brief What build_follow_up takes: buf, cap, h, precise. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const protocore_ptp_header *h;
     const protocore_ptp_timestamp *precise;
@@ -188,18 +188,18 @@ typedef struct
 /** @brief What build_delay_resp takes: buf, cap, h, recv, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const protocore_ptp_header *h;
     const protocore_ptp_timestamp *recv;
-    const uint8_t *req_clock_id;
-    uint16_t req_port;
+    const embed_u8 *req_clock_id;
+    embed_u16 req_port;
 } PtpBuildDelayRespArgs;
 
 /** @brief What build_announce takes: buf, cap, h, a. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const protocore_ptp_header *h;
     const protocore_ptp_announce *a;
@@ -208,7 +208,7 @@ typedef struct
 /** @brief What build_pdelay_req takes: buf, cap, h, origin. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const protocore_ptp_header *h;
     const protocore_ptp_timestamp *origin;
@@ -217,29 +217,29 @@ typedef struct
 /** @brief What build_pdelay_resp takes: buf, cap, h, recv, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const protocore_ptp_header *h;
     const protocore_ptp_timestamp *recv;
-    const uint8_t *req_clock_id;
-    uint16_t req_port;
+    const embed_u8 *req_clock_id;
+    embed_u16 req_port;
 } PtpBuildPdelayRespArgs;
 
 /** @brief What build_pdelay_resp_follow_up takes: buf, cap, h, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
     const protocore_ptp_header *h;
     const protocore_ptp_timestamp *origin;
-    const uint8_t *req_clock_id;
-    uint16_t req_port;
+    const embed_u8 *req_clock_id;
+    embed_u16 req_port;
 } PtpBuildPdelayRespFollowUpArgs;
 
 /** @brief What parse_timestamp_msg takes: s, len, h, ts. */
 typedef struct
 {
-    const uint8_t *s;
+    const embed_u8 *s;
     embed_word len;
     protocore_ptp_header *h;
     protocore_ptp_timestamp *ts;
@@ -248,7 +248,7 @@ typedef struct
 /** @brief What parse_delay_resp takes: s, len, h, out. */
 typedef struct
 {
-    const uint8_t *s;
+    const embed_u8 *s;
     embed_word len;
     protocore_ptp_header *h;
     protocore_ptp_delay_resp *out;
@@ -257,7 +257,7 @@ typedef struct
 /** @brief What parse_announce takes: s, len, h, out. */
 typedef struct
 {
-    const uint8_t *s;
+    const embed_u8 *s;
     embed_word len;
     protocore_ptp_header *h;
     protocore_ptp_announce *out;
@@ -266,7 +266,7 @@ typedef struct
 /** @brief What parse_pdelay_req takes: s, len, h, ts. */
 typedef struct
 {
-    const uint8_t *s;
+    const embed_u8 *s;
     embed_word len;
     protocore_ptp_header *h;
     protocore_ptp_timestamp *ts;
@@ -275,7 +275,7 @@ typedef struct
 /** @brief What parse_pdelay_resp takes: s, len, h, out. */
 typedef struct
 {
-    const uint8_t *s;
+    const embed_u8 *s;
     embed_word len;
     protocore_ptp_header *h;
     protocore_ptp_pdelay_resp *out;
@@ -284,7 +284,7 @@ typedef struct
 /** @brief What parse_pdelay_resp_follow_up takes: s, len, h, out. */
 typedef struct
 {
-    const uint8_t *s;
+    const embed_u8 *s;
     embed_word len;
     protocore_ptp_header *h;
     protocore_ptp_pdelay_resp *out;
@@ -293,20 +293,20 @@ typedef struct
 /** @brief What compute takes: t1, t2, t3, t4, out. */
 typedef struct
 {
-    int64_t t1;
-    int64_t t2;
-    int64_t t3;
-    int64_t t4;
+    embed_i64 t1;
+    embed_i64 t2;
+    embed_i64 t3;
+    embed_i64 t4;
     protocore_ptp_sync *out;
 } PtpComputeArgs;
 
 /** @brief What compute_link_delay takes: t1, t2, t3, t4. */
 typedef struct
 {
-    int64_t t1;
-    int64_t t2;
-    int64_t t3;
-    int64_t t4;
+    embed_i64 t1;
+    embed_i64 t2;
+    embed_i64 t3;
+    embed_i64 t4;
 } PtpComputeLinkDelayArgs;
 
 /**
@@ -444,7 +444,7 @@ typedef struct
     PtpComputeArgs compute_args;
     PtpComputeLinkDelayArgs compute_link_delay_args;
     embed_bool ok;
-    int64_t value;
+    embed_i64 value;
     embed_word n;
 } PtpVars;
 
@@ -454,54 +454,54 @@ extern PtpVars PtpV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const ts_write)(const uint8_t *work);
-    void (*const ts_read)(const uint8_t *work);
-    void (*const ts_to_ns)(const uint8_t *work);
-    void (*const ts_from_ns)(const uint8_t *work);
-    void (*const build_header)(const uint8_t *work);
-    void (*const parse_header)(const uint8_t *work);
-    void (*const build_sync)(const uint8_t *work);
-    void (*const build_delay_req)(const uint8_t *work);
-    void (*const build_follow_up)(const uint8_t *work);
-    void (*const build_delay_resp)(const uint8_t *work);
-    void (*const build_announce)(const uint8_t *work);
-    void (*const build_pdelay_req)(const uint8_t *work);
-    void (*const build_pdelay_resp)(const uint8_t *work);
-    void (*const build_pdelay_resp_follow_up)(const uint8_t *work);
-    void (*const parse_timestamp_msg)(const uint8_t *work);
-    void (*const parse_delay_resp)(const uint8_t *work);
-    void (*const parse_announce)(const uint8_t *work);
-    void (*const parse_pdelay_req)(const uint8_t *work);
-    void (*const parse_pdelay_resp)(const uint8_t *work);
-    void (*const parse_pdelay_resp_follow_up)(const uint8_t *work);
-    void (*const compute)(const uint8_t *work);
-    void (*const compute_link_delay)(const uint8_t *work);
+    void (*const ts_write)(const embed_u8 *work);
+    void (*const ts_read)(const embed_u8 *work);
+    void (*const ts_to_ns)(const embed_u8 *work);
+    void (*const ts_from_ns)(const embed_u8 *work);
+    void (*const build_header)(const embed_u8 *work);
+    void (*const parse_header)(const embed_u8 *work);
+    void (*const build_sync)(const embed_u8 *work);
+    void (*const build_delay_req)(const embed_u8 *work);
+    void (*const build_follow_up)(const embed_u8 *work);
+    void (*const build_delay_resp)(const embed_u8 *work);
+    void (*const build_announce)(const embed_u8 *work);
+    void (*const build_pdelay_req)(const embed_u8 *work);
+    void (*const build_pdelay_resp)(const embed_u8 *work);
+    void (*const build_pdelay_resp_follow_up)(const embed_u8 *work);
+    void (*const parse_timestamp_msg)(const embed_u8 *work);
+    void (*const parse_delay_resp)(const embed_u8 *work);
+    void (*const parse_announce)(const embed_u8 *work);
+    void (*const parse_pdelay_req)(const embed_u8 *work);
+    void (*const parse_pdelay_resp)(const embed_u8 *work);
+    void (*const parse_pdelay_resp_follow_up)(const embed_u8 *work);
+    void (*const compute)(const embed_u8 *work);
+    void (*const compute_link_delay)(const embed_u8 *work);
 } PtpNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in PtpV, or a region of the borrow at a fixed offset.
-void protocore_ptp_ts_write(const uint8_t *work);
-void protocore_ptp_ts_read(const uint8_t *work);
-void protocore_ptp_ts_to_ns(const uint8_t *work);
-void protocore_ptp_ts_from_ns(const uint8_t *work);
-void protocore_ptp_build_header(const uint8_t *work);
-void protocore_ptp_parse_header(const uint8_t *work);
-void protocore_ptp_build_sync(const uint8_t *work);
-void protocore_ptp_build_delay_req(const uint8_t *work);
-void protocore_ptp_build_follow_up(const uint8_t *work);
-void protocore_ptp_build_delay_resp(const uint8_t *work);
-void protocore_ptp_build_announce(const uint8_t *work);
-void protocore_ptp_build_pdelay_req(const uint8_t *work);
-void protocore_ptp_build_pdelay_resp(const uint8_t *work);
-void protocore_ptp_build_pdelay_resp_follow_up(const uint8_t *work);
-void protocore_ptp_parse_timestamp_msg(const uint8_t *work);
-void protocore_ptp_parse_delay_resp(const uint8_t *work);
-void protocore_ptp_parse_announce(const uint8_t *work);
-void protocore_ptp_parse_pdelay_req(const uint8_t *work);
-void protocore_ptp_parse_pdelay_resp(const uint8_t *work);
-void protocore_ptp_parse_pdelay_resp_follow_up(const uint8_t *work);
-void protocore_ptp_compute(const uint8_t *work);
-void protocore_ptp_compute_link_delay(const uint8_t *work);
+void protocore_ptp_ts_write(const embed_u8 *work);
+void protocore_ptp_ts_read(const embed_u8 *work);
+void protocore_ptp_ts_to_ns(const embed_u8 *work);
+void protocore_ptp_ts_from_ns(const embed_u8 *work);
+void protocore_ptp_build_header(const embed_u8 *work);
+void protocore_ptp_parse_header(const embed_u8 *work);
+void protocore_ptp_build_sync(const embed_u8 *work);
+void protocore_ptp_build_delay_req(const embed_u8 *work);
+void protocore_ptp_build_follow_up(const embed_u8 *work);
+void protocore_ptp_build_delay_resp(const embed_u8 *work);
+void protocore_ptp_build_announce(const embed_u8 *work);
+void protocore_ptp_build_pdelay_req(const embed_u8 *work);
+void protocore_ptp_build_pdelay_resp(const embed_u8 *work);
+void protocore_ptp_build_pdelay_resp_follow_up(const embed_u8 *work);
+void protocore_ptp_parse_timestamp_msg(const embed_u8 *work);
+void protocore_ptp_parse_delay_resp(const embed_u8 *work);
+void protocore_ptp_parse_announce(const embed_u8 *work);
+void protocore_ptp_parse_pdelay_req(const embed_u8 *work);
+void protocore_ptp_parse_pdelay_resp(const embed_u8 *work);
+void protocore_ptp_parse_pdelay_resp_follow_up(const embed_u8 *work);
+void protocore_ptp_compute(const embed_u8 *work);
+void protocore_ptp_compute_link_delay(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Ptp.ts_write(work)` resolves to a named function

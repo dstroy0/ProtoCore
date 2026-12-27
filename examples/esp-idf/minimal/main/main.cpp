@@ -11,7 +11,7 @@
 static const char *WIFI_SSID = "YOUR_SSID";
 static const char *WIFI_PASS = "YOUR_PASSWORD";
 
-static void handle_root(uint8_t slot, HttpReq *)
+static void handle_root(embed_u8 slot, HttpReq *)
 {
     send_text(slot, 200, "text/plain", "Hello from ESP-IDF + ProtoCore\n");
 }
@@ -24,7 +24,7 @@ void setup()
     PhysicalV.wifi.password = WIFI_PASS;
     Physical.wifi_init(protocore_physical_span());
     Serial.print("WiFi connecting");
-    uint32_t t0 = millis();
+    embed_u32 t0 = millis();
     while (!protocore_physical_wifi_up() && millis() - t0 < 20000)
     {
         delay(250);
@@ -39,7 +39,7 @@ void setup()
     Serial.printf("IP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/", HTTP_GET, handle_root);
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
     Serial.println("server ready on :80");
 }
 

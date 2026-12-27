@@ -75,11 +75,11 @@ def compress(packets):
 
 
 def c_array(name, data):
-    """A static const uint8_t array of data, twelve octets on each line. An empty array holds one zero."""
+    """A static const embed_u8 array of data, twelve octets on each line. An empty array holds one zero."""
     if not data:
-        return "static const uint8_t %s[1] = {0x00};\n" % name
+        return "static const embed_u8 %s[1] = {0x00};\n" % name
     rows = [", ".join("0x%02x" % b for b in data[i : i + 12]) for i in range(0, len(data), 12)]
-    return "static const uint8_t %s[%d] = {\n    %s,\n};\n" % (name, len(data), ",\n    ".join(rows))
+    return "static const embed_u8 %s[%d] = {\n    %s,\n};\n" % (name, len(data), ",\n    ".join(rows))
 
 
 def render(packets):
@@ -95,11 +95,11 @@ def render(packets):
     for index, (plain, packed) in enumerate(zip(packets, comp)):
         out += [c_array("vec_plain_%d" % index, plain), c_array("vec_comp_%d" % index, packed), "\n"]
     names = ", ".join("vec_plain_%d" % index for index in range(count))
-    out.append("static const uint8_t *const vec_plain[SSH_INFLATE_NVEC] = {%s};\n" % names)
+    out.append("static const embed_u8 *const vec_plain[SSH_INFLATE_NVEC] = {%s};\n" % names)
     lengths = ", ".join("%du" % len(plain) for plain in packets)
     out.append("static const embed_word vec_plain_len[SSH_INFLATE_NVEC] = {%s};\n" % lengths)
     names = ", ".join("vec_comp_%d" % index for index in range(count))
-    out.append("static const uint8_t *const vec_comp[SSH_INFLATE_NVEC] = {%s};\n" % names)
+    out.append("static const embed_u8 *const vec_comp[SSH_INFLATE_NVEC] = {%s};\n" % names)
     lengths = ", ".join("%du" % len(packed) for packed in comp)
     out.append("static const embed_word vec_comp_len[SSH_INFLATE_NVEC] = {%s};\n" % lengths)
     out.append("// clang-format on\n")

@@ -9,12 +9,12 @@
 #include "device_bench.h"
 #include "server/storage/wearlevel/wearlevel.h"
 
-static uint8_t wearlevel_work[16]; // the borrow an entry takes; Wearlevel never reads it
+static embed_u8 wearlevel_work[16]; // the borrow an entry takes; Wearlevel never reads it
 
 #define SLOTS 16
 
 /** @brief The least-worn slot of the @p n counts at @p counts. */
-static embed_word wear_pick(const uint32_t *counts, embed_word n)
+static embed_word wear_pick(const embed_u32 *counts, embed_word n)
 {
     WearlevelV.args.counts = counts;
     WearlevelV.args.n = n;
@@ -23,7 +23,7 @@ static embed_word wear_pick(const uint32_t *counts, embed_word n)
 }
 
 /** @brief Record a write to slot @p idx of the @p n counts at @p counts. */
-static void wear_mark(uint32_t *counts, embed_word n, embed_word idx)
+static void wear_mark(embed_u32 *counts, embed_word n, embed_word idx)
 {
     WearlevelV.args.counts_rw = counts;
     WearlevelV.args.n = n;
@@ -32,7 +32,7 @@ static void wear_mark(uint32_t *counts, embed_word n, embed_word idx)
 }
 
 /** @brief Max count - min count across the @p n counts at @p counts. */
-static uint32_t wear_spread(const uint32_t *counts, embed_word n)
+static embed_u32 wear_spread(const embed_u32 *counts, embed_word n)
 {
     WearlevelV.args.counts = counts;
     WearlevelV.args.n = n;
@@ -42,17 +42,17 @@ static uint32_t wear_spread(const uint32_t *counts, embed_word n)
 
 void dbench_run(void)
 {
-    static uint32_t counts[SLOTS];
+    static embed_u32 counts[SLOTS];
 
     for (;;)
     {
         DBENCH_BANNER("wearlevel");
         for (int i = 0; i < SLOTS; i++)
         {
-            counts[i] = (uint32_t)(i * 3 + 1);
+            counts[i] = (embed_u32)(i * 3 + 1);
         }
-        volatile uint32_t sink = 0;
-        DBENCH_OP("Wearlevel.pick (16 slots)", 200000, sink += (uint32_t)wear_pick(counts, SLOTS));
+        volatile embed_u32 sink = 0;
+        DBENCH_OP("Wearlevel.pick (16 slots)", 200000, sink += (embed_u32)wear_pick(counts, SLOTS));
         DBENCH_OP("Wearlevel.mark", 200000, {
             wear_mark(counts, SLOTS, sink % SLOTS);
             sink += 1;

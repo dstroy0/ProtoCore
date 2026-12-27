@@ -23,9 +23,9 @@ EMBED_BEGIN_DECLS
 /** @brief One dynamic-table entry descriptor (its bytes live in the table's byte ring). */
 typedef struct
 {
-    uint16_t name_len; ///< header name length
-    uint16_t val_len;  ///< header value length
-    uint16_t ring_pos; ///< start of name||value in the byte ring
+    embed_u16 name_len; ///< header name length
+    embed_u16 val_len;  ///< header value length
+    embed_u16 ring_pos; ///< start of name||value in the byte ring
 } HpackEntry;
 
 /**
@@ -34,12 +34,12 @@ typedef struct
  */
 typedef struct
 {
-    uint32_t max_size; ///< negotiated maximum size in bytes (RFC 7541 sec 4.2)
-    uint32_t used;     ///< current size = sum of (name_len + val_len + 32) over entries
-    uint16_t ehead;    ///< descriptor ring: index one past the newest entry
-    uint16_t ecount;   ///< number of live entries
-    uint16_t rtail;    ///< byte ring: start of the oldest entry's bytes
-    uint16_t rused;    ///< byte ring: bytes in use
+    embed_u32 max_size; ///< negotiated maximum size in bytes (RFC 7541 sec 4.2)
+    embed_u32 used;     ///< current size = sum of (name_len + val_len + 32) over entries
+    embed_u16 ehead;    ///< descriptor ring: index one past the newest entry
+    embed_u16 ecount;   ///< number of live entries
+    embed_u16 rtail;    ///< byte ring: start of the oldest entry's bytes
+    embed_u16 rused;    ///< byte ring: bytes in use
     HpackEntry ent[PROTOCORE_HPACK_MAX_ENTRIES];
     char ring[PROTOCORE_HPACK_TABLE_BYTES];
 } HpackDynTable;
@@ -63,7 +63,7 @@ EMBED_STATIC_ASSERT(HPACK_OFF_CTX % _Alignof(HpackDynTable) == 0,
 // The region, at its offset in the caller's borrow.
 #define HPACK_CTX(w)                                                                                                   \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const HpackDynTable *)(const void *)((w) + HPACK_OFF_CTX),                                   \
+        const embed_u8 *: (const HpackDynTable *)(const void *)((w) + HPACK_OFF_CTX),                                  \
         default: (HpackDynTable *)(void *)((w) + HPACK_OFF_CTX))
 
 #define HPACK_BYTES PROTOCORE_HPACK_TABLE_BYTES
@@ -139,7 +139,7 @@ static const char *const STATIC[62][2] = {
 
 // A run of bytes can pass the end of the ring. Thus a copy is two runs at most: the bytes up to the end of the ring,
 // and the rest from its start. Each caller gives a pos below HPACK_BYTES and a run that the ring holds.
-static void ring_write(HpackDynTable *t, uint16_t pos, const char *src, embed_word n)
+static void ring_write(HpackDynTable *t, embed_u16 pos, const char *src, embed_word n)
 {
     embed_word head = HPACK_BYTES - (embed_word)pos;
     if (head > n)
@@ -149,7 +149,7 @@ static void ring_write(HpackDynTable *t, uint16_t pos, const char *src, embed_wo
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = t->ring + pos, .src = src, .bytes = head);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = t->ring, .src = src + head, .bytes = n - head);
 }
-static void ring_read(const HpackDynTable *t, uint16_t pos, char *dst, embed_word n)
+static void ring_read(const HpackDynTable *t, embed_u16 pos, char *dst, embed_word n)
 {
     embed_word head = HPACK_BYTES - (embed_word)pos;
     if (head > n)
@@ -163,30 +163,30 @@ static void ring_read(const HpackDynTable *t, uint16_t pos, char *dst, embed_wor
 // Descriptor for the k-th newest live entry (k = 1 is newest); null if out of range.
 // k<1 is dead: both callers pass idx-61 with idx>61 already established (idx<=61 takes the static
 // branch in resolve_name/emit_indexed). Thus k>=1 always holds here.
-static const HpackEntry *dyn_entry(const HpackDynTable *t, uint32_t k)
+static const HpackEntry *dyn_entry(const HpackDynTable *t, embed_u32 k)
 {
     if (k < 1 || k > t->ecount)
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    uint16_t di = (uint16_t)((t->ehead + HPACK_ENTS - k) % HPACK_ENTS);
+    embed_u16 di = (embed_u16)((t->ehead + HPACK_ENTS - k) % HPACK_ENTS);
     return &t->ent[di];
 }
 
 // Each caller runs this only in a loop that holds while the table has an entry.
 static void dyn_evict_oldest(HpackDynTable *t)
 {
-    uint16_t oi = (uint16_t)((t->ehead + HPACK_ENTS - t->ecount) % HPACK_ENTS);
+    embed_u16 oi = (embed_u16)((t->ehead + HPACK_ENTS - t->ecount) % HPACK_ENTS);
     const HpackEntry *e = &t->ent[oi];
-    uint16_t bytes = (uint16_t)(e->name_len + e->val_len);
-    t->rtail = (uint16_t)((t->rtail + bytes) % HPACK_BYTES);
-    t->rused = (uint16_t)(t->rused - bytes);
-    t->used -= (uint32_t)e->name_len + e->val_len + 32;
+    embed_u16 bytes = (embed_u16)(e->name_len + e->val_len);
+    t->rtail = (embed_u16)((t->rtail + bytes) % HPACK_BYTES);
+    t->rused = (embed_u16)(t->rused - bytes);
+    t->used -= (embed_u32)e->name_len + e->val_len + 32;
     t->ecount--;
 }
 
 // The caller refuses a maximum past HPACK_BYTES as a decoding error (RFC 7541 sec 6.3). Thus new_max is in bounds.
-static void dyn_set_max(HpackDynTable *t, uint32_t new_max)
+static void dyn_set_max(HpackDynTable *t, embed_u32 new_max)
 {
     t->max_size = new_max;
     // ecount>0 is dead here: ecount==0 implies used==0 (dyn_insert/dyn_evict_oldest keep that
@@ -199,7 +199,7 @@ static void dyn_set_max(HpackDynTable *t, uint32_t new_max)
 
 static void dyn_insert(HpackDynTable *t, const char *name, embed_word nlen, const char *val, embed_word vlen)
 {
-    uint32_t entry_size = (uint32_t)nlen + (uint32_t)vlen + 32;
+    embed_u32 entry_size = (embed_u32)nlen + (embed_u32)vlen + 32;
     if (entry_size > t->max_size)
     { // RFC 7541 sec 4.4: clears the table, entry not added
         t->ecount = 0;
@@ -217,15 +217,15 @@ static void dyn_insert(HpackDynTable *t, const char *name, embed_word nlen, cons
     {
         dyn_evict_oldest(t);
     }
-    uint16_t rpos = (uint16_t)((t->rtail + t->rused) % HPACK_BYTES);
+    embed_u16 rpos = (embed_u16)((t->rtail + t->rused) % HPACK_BYTES);
     HpackEntry *e = &t->ent[t->ehead];
-    e->name_len = (uint16_t)nlen;
-    e->val_len = (uint16_t)vlen;
+    e->name_len = (embed_u16)nlen;
+    e->val_len = (embed_u16)vlen;
     e->ring_pos = rpos;
     ring_write(t, rpos, name, nlen);
-    ring_write(t, (uint16_t)((rpos + nlen) % HPACK_BYTES), val, vlen);
-    t->rused = (uint16_t)(t->rused + nlen + vlen);
-    t->ehead = (uint16_t)((t->ehead + 1) % HPACK_ENTS);
+    ring_write(t, (embed_u16)((rpos + nlen) % HPACK_BYTES), val, vlen);
+    t->rused = (embed_u16)(t->rused + nlen + vlen);
+    t->ehead = (embed_u16)((t->ehead + 1) % HPACK_ENTS);
     t->ecount++;
     t->used += entry_size;
 }
@@ -233,7 +233,7 @@ static void dyn_insert(HpackDynTable *t, const char *name, embed_word nlen, cons
 // Copy an indexed header's name (idx>=1) into out; false if idx invalid / too big.
 // idx>=1 is always true here: the only caller (decode_literal) routes name_idx==0 to the inline-name
 // path and never calls resolve_name with it.
-static embed_bool resolve_name(const HpackDynTable *t, uint32_t idx, char *out, embed_word cap, embed_word *out_len)
+static embed_bool resolve_name(const HpackDynTable *t, embed_u32 idx, char *out, embed_word cap, embed_word *out_len)
 {
     if (idx >= 1 && idx <= 61)
     {
@@ -259,7 +259,7 @@ static embed_bool resolve_name(const HpackDynTable *t, uint32_t idx, char *out, 
 // Emit a fully-indexed field (idx resolves to name+value). Copies both into scratch.
 // idx>=1 is always true here: the only caller (protocore_hpack_decode's 6.1 Indexed Header Field case)
 // already rejects idx==0 before calling emit_indexed.
-static embed_bool emit_indexed(const HpackDynTable *t, uint32_t idx, char *scratch, embed_word cap, HpackEmitFn emit,
+static embed_bool emit_indexed(const HpackDynTable *t, embed_u32 idx, char *scratch, embed_word cap, HpackEmitFn emit,
                                void *ctx)
 {
     embed_word nl;
@@ -289,18 +289,18 @@ static embed_bool emit_indexed(const HpackDynTable *t, uint32_t idx, char *scrat
             return EMBED_FALSE;
         }
         ring_read(t, e->ring_pos, scratch, nl);
-        ring_read(t, (uint16_t)((e->ring_pos + nl) % HPACK_BYTES), scratch + nl, vl);
+        ring_read(t, (embed_u16)((e->ring_pos + nl) % HPACK_BYTES), scratch + nl, vl);
     }
     return emit(ctx, scratch, nl, scratch + nl, vl);
 }
 
 // Decode a literal representation (name via index or inline, value inline; optional indexing).
-static embed_bool decode_literal(const uint8_t *work, HpackDynTable *t, const uint8_t *block, embed_word len,
-                                 embed_word *pos, uint8_t prefix_bits, embed_bool do_index, char *scratch,
+static embed_bool decode_literal(const embed_u8 *work, HpackDynTable *t, const embed_u8 *block, embed_word len,
+                                 embed_word *pos, embed_u8 prefix_bits, embed_bool do_index, char *scratch,
                                  embed_word cap, HpackEmitFn emit, void *ctx)
 {
     embed_word c = 0;
-    uint32_t name_idx = 0;
+    embed_u32 name_idx = 0;
     embed_bool hpack_prim_ok = HpackPrim.decode_int(work, block + *pos, len - *pos, prefix_bits, &c, &name_idx);
     if (!hpack_prim_ok)
     {
@@ -336,10 +336,10 @@ static embed_bool decode_literal(const uint8_t *work, HpackDynTable *t, const ui
 
 // --- Public API ------------------------------------------------------------------------------
 
-static void hpack_dyn_init_run(HpackDynTable *t, uint32_t max_bytes)
+static void hpack_dyn_init_run(HpackDynTable *t, embed_u32 max_bytes)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = t, .val = 0, .bytes = sizeof(*t));
-    t->max_size = (uint32_t)HPACK_BYTES; // a maximum of zero takes the storage of the table
+    t->max_size = (embed_u32)HPACK_BYTES; // a maximum of zero takes the storage of the table
     if (max_bytes != 0u)
     {
         t->max_size = max_bytes;
@@ -350,17 +350,17 @@ static void hpack_dyn_init_run(HpackDynTable *t, uint32_t max_bytes)
     }
 }
 
-static embed_bool hpack_decode_run(const uint8_t *work, HpackDynTable *t, const uint8_t *block, embed_word len,
+static embed_bool hpack_decode_run(const embed_u8 *work, HpackDynTable *t, const embed_u8 *block, embed_word len,
                                    char *scratch, embed_word scratch_cap, HpackEmitFn emit, void *ctx)
 {
     embed_word pos = 0;
     while (pos < len)
     {
-        uint8_t b = block[pos];
+        embed_u8 b = block[pos];
         if (b & 0x80)
         { // 6.1 Indexed Header Field
             embed_word c = 0;
-            uint32_t idx = 0;
+            embed_u32 idx = 0;
             embed_bool hpack_prim_ok = HpackPrim.decode_int(work, block + pos, len - pos, 7, &c, &idx);
             if (!hpack_prim_ok || idx == 0)
             {
@@ -382,7 +382,7 @@ static embed_bool hpack_decode_run(const uint8_t *work, HpackDynTable *t, const 
         else if ((b & 0xE0) == 0x20)
         { // 6.3 Dynamic table size update (prefix 5)
             embed_word c = 0;
-            uint32_t nm = 0;
+            embed_u32 nm = 0;
             embed_bool hpack_prim_ok = HpackPrim.decode_int(work, block + pos, len - pos, 5, &c, &nm);
             if (!hpack_prim_ok)
             {
@@ -410,7 +410,7 @@ static embed_bool hpack_decode_run(const uint8_t *work, HpackDynTable *t, const 
     return EMBED_TRUE;
 }
 
-static embed_word hpack_encode_header_run(const uint8_t *work, uint8_t *out, embed_word cap, const char *name,
+static embed_word hpack_encode_header_run(const embed_u8 *work, embed_u8 *out, embed_word cap, const char *name,
                                           embed_word name_len, const char *value, embed_word value_len)
 {
     int name_idx = 0;
@@ -434,11 +434,11 @@ static embed_word hpack_encode_header_run(const uint8_t *work, uint8_t *out, emb
     }
     if (full_idx)
     {
-        embed_word hpack_prim_n = HpackPrim.encode_int(work, out, cap, 7, 0x80, (uint32_t)full_idx);
+        embed_word hpack_prim_n = HpackPrim.encode_int(work, out, cap, 7, 0x80, (embed_u32)full_idx);
         return hpack_prim_n;
     }
     // Literal without indexing (top nibble 0000), name prefix 4.
-    embed_word hpack_prim_n2 = HpackPrim.encode_int(work, out, cap, 4, 0x00, (uint32_t)name_idx);
+    embed_word hpack_prim_n2 = HpackPrim.encode_int(work, out, cap, 4, 0x00, (embed_u32)name_idx);
     embed_word o = hpack_prim_n2;
     if (!o)
     {
@@ -465,19 +465,19 @@ static embed_word hpack_encode_header_run(const uint8_t *work, uint8_t *out, emb
 
 // --- the entries ---
 
-void protocore_hpack_dyn_init(uint8_t *work)
+void protocore_hpack_dyn_init(embed_u8 *work)
 {
     hpack_dyn_init_run(HPACK_CTX(work), HpackV.init_args.max_bytes);
 }
 
-void protocore_hpack_decode(uint8_t *work)
+void protocore_hpack_decode(embed_u8 *work)
 {
     HpackV.ok = hpack_decode_run(work, HPACK_CTX(work), HpackV.decode_args.block, HpackV.decode_args.len,
                                  HpackV.decode_args.scratch, HpackV.decode_args.scratch_cap, HpackV.decode_args.emit,
                                  HpackV.decode_args.ctx);
 }
 
-void protocore_hpack_encode_header(const uint8_t *work)
+void protocore_hpack_encode_header(const embed_u8 *work)
 {
     HpackV.n =
         hpack_encode_header_run(work, HpackV.encode_args.out, HpackV.encode_args.cap, HpackV.encode_args.name,

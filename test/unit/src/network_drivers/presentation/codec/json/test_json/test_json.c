@@ -14,7 +14,7 @@
 
 #include <unity.h>
 
-static uint8_t json_work[16]; // the borrow an entry takes; Json never reads it
+static embed_u8 json_work[16]; // the borrow an entry takes; Json never reads it
 
 void setUp(void)
 {
@@ -418,7 +418,7 @@ void test_reader_refuses_a_mismatched_type(void)
     TEST_ASSERT_FALSE(JsonV.ok);
 }
 
-// An absent member, a document that is no object, and a NULL argument each give ok false.
+// An absent member, a document that is no object, and a EMBED_NULL argument each give ok false.
 void test_reader_guards(void)
 {
     char out[8];
@@ -436,21 +436,21 @@ void test_reader_guards(void)
     JsonV.get_str_args.out_cap = sizeof(out);
     Json.get_str(json_work);
     TEST_ASSERT_FALSE(JsonV.ok);
-    JsonV.get_str_args.json = NULL;
+    JsonV.get_str_args.json = EMBED_NULL;
     JsonV.get_str_args.key = "a";
     JsonV.get_str_args.out = out;
     JsonV.get_str_args.out_cap = sizeof(out);
     Json.get_str(json_work);
     TEST_ASSERT_FALSE(JsonV.ok);
     JsonV.get_str_args.json = "{\"a\":\"x\"}";
-    JsonV.get_str_args.key = NULL;
+    JsonV.get_str_args.key = EMBED_NULL;
     JsonV.get_str_args.out = out;
     JsonV.get_str_args.out_cap = sizeof(out);
     Json.get_str(json_work);
     TEST_ASSERT_FALSE(JsonV.ok);
     JsonV.get_str_args.json = "{\"a\":\"x\"}";
     JsonV.get_str_args.key = "a";
-    JsonV.get_str_args.out = NULL;
+    JsonV.get_str_args.out = EMBED_NULL;
     JsonV.get_str_args.out_cap = sizeof(out);
     Json.get_str(json_work);
     TEST_ASSERT_FALSE(JsonV.ok);
@@ -462,12 +462,12 @@ void test_reader_guards(void)
     TEST_ASSERT_FALSE(JsonV.ok);
     JsonV.get_int_args.json = "{\"a\":1}";
     JsonV.get_int_args.key = "a";
-    JsonV.get_int_args.out = NULL;
+    JsonV.get_int_args.out = EMBED_NULL;
     Json.get_int(json_work);
     TEST_ASSERT_FALSE(JsonV.ok);
     JsonV.get_bool_args.json = "{\"a\":true}";
     JsonV.get_bool_args.key = "a";
-    JsonV.get_bool_args.out = NULL;
+    JsonV.get_bool_args.out = EMBED_NULL;
     Json.get_bool(json_work);
     TEST_ASSERT_FALSE(JsonV.ok);
     JsonV.get_str_args.json = "{\"a\" \"x\"}";
@@ -669,7 +669,7 @@ void test_a_writer_keeps_whole_pieces(void)
         }
     }
     TEST_ASSERT_EQUAL_STRING(sizeof(long) == 8u ? "[18446744073709551615" : "[4294967295", buffer);
-    static const char *const NONE[2] = {NULL, ""};
+    static const char *const NONE[2] = {EMBED_NULL, ""};
     for (embed_word row = 0u; row < 2u; row++)
     {
         protocore_json_writer *raw = wr();
@@ -678,10 +678,10 @@ void test_a_writer_keeps_whole_pieces(void)
         Json.put_raw(json_work);
         TEST_ASSERT_FALSE(protocore_json_ok(raw));
     }
-    // A NULL text is an empty string
+    // A EMBED_NULL text is an empty string
     protocore_json_writer *empty = wr();
     JsonV.put_str_args.w = empty;
-    JsonV.put_str_args.v = NULL;
+    JsonV.put_str_args.v = EMBED_NULL;
     Json.put_str(json_work);
     TEST_ASSERT_EQUAL_STRING("\"\"", protocore_json_c_str(empty));
 }
@@ -744,7 +744,7 @@ void test_writer_without_storage(void)
 {
     protocore_json_writer w;
     JsonV.init_args.w = &w;
-    JsonV.init_args.buf = NULL;
+    JsonV.init_args.buf = EMBED_NULL;
     JsonV.init_args.cap = 64;
     Json.init(json_work);
     TEST_ASSERT_FALSE(protocore_json_ok(&w));
@@ -816,7 +816,7 @@ void test_rfc8259_s6_get_double_takes_each_form_of_a_number(void)
         TEST_ASSERT_FALSE_MESSAGE(get_double(REFUSED[row], &got), REFUSED[row]);
         TEST_ASSERT_TRUE_MESSAGE(got == 7.0, REFUSED[row]);
     }
-    TEST_ASSERT_FALSE(get_double("{\"n\":1}", NULL));
+    TEST_ASSERT_FALSE(get_double("{\"n\":1}", EMBED_NULL));
 }
 
 static embed_bool lacks(const char *doc, const char *key)
@@ -843,6 +843,6 @@ void test_lacks_needs_a_whole_object(void)
     {
         TEST_ASSERT_FALSE_MESSAGE(lacks(OTHER[row], "n"), OTHER[row]);
     }
-    TEST_ASSERT_FALSE(lacks(NULL, "n"));
-    TEST_ASSERT_FALSE(lacks("{}", NULL));
+    TEST_ASSERT_FALSE(lacks(EMBED_NULL, "n"));
+    TEST_ASSERT_FALSE(lacks("{}", EMBED_NULL));
 }

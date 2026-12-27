@@ -12,11 +12,11 @@
 #include <unity.h>
 
 static int g_calls;
-static uint8_t g_slot;
+static embed_u8 g_slot;
 static ConnState g_old, g_new;
 static protocore_conn_reason g_reason;
 
-static void on_event(uint8_t slot, ConnState olds, ConnState news, protocore_conn_reason reason)
+static void on_event(embed_u8 slot, ConnState olds, ConnState news, protocore_conn_reason reason)
 {
     g_calls++;
     g_slot = slot;
@@ -28,7 +28,7 @@ static void on_event(uint8_t slot, ConnState olds, ConnState news, protocore_con
 // The clock part of one pass. service_once() stamps Clock.ms before each reader of the time, and Session.tick calls
 // check_timeouts after it. A suite that drives check_timeouts directly takes the stamp itself. If not, the sweep
 // measures no elapsed time.
-static void advance_to(uint32_t ms)
+static void advance_to(embed_u32 ms)
 {
     set_millis(ms);
     Clock.millis(Clock.internal);
@@ -52,7 +52,7 @@ void setUp()
 
 void tearDown()
 {
-    ConnPoolV.obs.event_cb_in = NULL;
+    ConnPoolV.obs.event_cb_in = EMBED_NULL;
     ConnPool.on_event(protocore_conn_pool_span());
 }
 
@@ -129,7 +129,7 @@ void test_reset_clears_cumulative_not_derived_gauge()
 
 void test_no_hook_after_unregister()
 {
-    ConnPoolV.obs.event_cb_in = NULL;
+    ConnPoolV.obs.event_cb_in = EMBED_NULL;
     ConnPool.on_event(protocore_conn_pool_span());
     protocore_obs_transition(0, CONN_FREE, CONN_ACTIVE, PROTOCORE_CONN_R_ACCEPT);
     TEST_ASSERT_EQUAL(0, g_calls);
@@ -139,7 +139,7 @@ void test_no_hook_after_unregister()
 
 void test_notice_without_hook_still_counts()
 {
-    ConnPoolV.obs.event_cb_in = NULL;
+    ConnPoolV.obs.event_cb_in = EMBED_NULL;
     ConnPool.on_event(protocore_conn_pool_span());
     protocore_obs_notice(0, CONN_ACTIVE, PROTOCORE_CONN_R_BACKPRESSURE);
     TEST_ASSERT_EQUAL(0, g_calls);
@@ -152,7 +152,7 @@ void test_recv_fin_counts_remote_close()
     protocore_pcb pcb;
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
     conn_pool[0].pcb = &pcb;
-    lowlevel_recv_cb(&conn_pool[0], &pcb, NULL, PROTOCORE_NET_OK);
+    lowlevel_recv_cb(&conn_pool[0], &pcb, EMBED_NULL, PROTOCORE_NET_OK);
     ConnPool.counters_get(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT32(1, ConnPoolV.obs.counters.closes_remote);
     TEST_ASSERT_EQUAL(PROTOCORE_CONN_R_CLOSE_REMOTE, g_reason);
@@ -161,7 +161,7 @@ void test_recv_fin_counts_remote_close()
 void test_err_cb_counts_error_close()
 {
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     lowlevel_err_cb(&conn_pool[0], PROTOCORE_NET_ERR_ABRT);
     ConnPool.counters_get(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT32(1, ConnPoolV.obs.counters.closes_error);
@@ -171,7 +171,7 @@ void test_err_cb_counts_error_close()
 void test_timeout_sweep_counts_timeout()
 {
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     conn_pool[0].owner = 0;
     conn_pool[0].last_activity_ms = 0;
     advance_to(CONN_TIMEOUT_MS + 1);
@@ -223,7 +223,7 @@ void test_abort_slot_counts_abort_and_frees()
 void test_abort_slot_noop_on_free_slot()
 {
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_FREE);
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     ConnPoolV.slot = 0;
     ConnPool.abort_slot(protocore_conn_pool_span());
     ConnPool.counters_get(protocore_conn_pool_span());
@@ -234,12 +234,12 @@ void test_abort_slot_noop_on_free_slot()
 void test_backpressure_counts_when_ring_full()
 {
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     rx_reset(&conn_pool[0]);
     protocore_pbuf p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
     p.tot_len = RX_BUF_SIZE * 2;
-    protocore_net_err rc = lowlevel_recv_cb(&conn_pool[0], NULL, &p, PROTOCORE_NET_OK);
+    protocore_net_err rc = lowlevel_recv_cb(&conn_pool[0], EMBED_NULL, &p, PROTOCORE_NET_OK);
     TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_MEM, rc);
     ConnPool.counters_get(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT32(1, ConnPoolV.obs.counters.backpressure);
@@ -376,9 +376,9 @@ void test_enqueue_failure_from_recv_cb_counts_defer_drop()
     conn_pool[0].listener_id = 1;
     listener_pool[1].active = EMBED_FALSE;
 
-    uint8_t byte = 'x';
+    embed_u8 byte = 'x';
     protocore_pbuf p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
     p.payload = &byte;
     p.len = 1;
     p.tot_len = 1;
@@ -421,7 +421,7 @@ void test_recv_during_closing_is_reset_not_processed()
                                                           .word = &conn_pool[0].state));
 
     protocore_pbuf p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
     p.tot_len = 8;
     protocore_net_err rc = lowlevel_recv_cb(&conn_pool[0], &pcb, &p, PROTOCORE_NET_OK);
     TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_ABRT, rc);

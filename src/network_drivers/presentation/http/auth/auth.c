@@ -48,7 +48,7 @@ static embed_bool digest_field(const char *hdr, embed_word hdr_cap, const char *
     {
         p = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = p, .cap = (embed_word)(end - p), .other = key,
                        .other_cap = klen + 1u, .ci = EMBED_FALSE);
-        if (p == NULL)
+        if (p == EMBED_NULL)
         {
             return EMBED_FALSE;
         }
@@ -121,9 +121,9 @@ typedef struct
 // route. Thus a route entry carries an id, and not a copy of the credential.
 struct AuthStorage
 {
-    uint8_t digest_secret[16]; ///< the Digest key secret; never leaves this file
-    AuthCred cred[MAX_ROUTES]; ///< every credential set, indexed by the id a route carries
-    uint8_t count;             ///< the count of recorded rows
+    embed_u8 digest_secret[16]; ///< the Digest key secret; never leaves this file
+    AuthCred cred[MAX_ROUTES];  ///< every credential set, indexed by the id a route carries
+    embed_u8 count;             ///< the count of recorded rows
 };
 
 // The caller's borrow, split: the credential table, then the bytes SHA-256 runs out of. The table persists between
@@ -138,12 +138,12 @@ EMBED_STATIC_ASSERT(AUTH_OFF_SHA + IDEMIP_SHA256_STREAM_BYTES <= PROTOCORE_HTTP_
 // The regions, at their offsets in the caller's borrow.
 #define AUTH_TABLE(w)                                                                                                  \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct AuthStorage *)(const void *)((w) + AUTH_OFF_TABLE),                             \
+        const embed_u8 *: (const struct AuthStorage *)(const void *)((w) + AUTH_OFF_TABLE),                            \
         default: (struct AuthStorage *)(void *)((w) + AUTH_OFF_TABLE))
 #define AUTH_SHA(w) ((w) + AUTH_OFF_SHA)
 
 // The SHA-256 digest of @p data, in the region of the digest.
-static const uint8_t *sha256_of(uint8_t *work, const uint8_t *data, embed_word len)
+static const embed_u8 *sha256_of(embed_u8 *work, const embed_u8 *data, embed_word len)
 {
     sha256.begin(AUTH_SHA(work));
     sha256.take(AUTH_SHA(work), data, len);
@@ -152,7 +152,7 @@ static const uint8_t *sha256_of(uint8_t *work, const uint8_t *data, embed_word l
 
 // One-shot SHA-256 of @p data, written as 64 lowercase hex chars + NUL. Takes the module span: the
 // hash runs on its own region of it.
-static void sha256_hex(uint8_t *work, const uint8_t *data, embed_word len, char out[65])
+static void sha256_hex(embed_u8 *work, const embed_u8 *data, embed_word len, char out[65])
 {
     HexV.io.in = sha256_of(work, data, len);
     HexV.io.n = IDEMIP_SHA256_LEN;
@@ -162,7 +162,7 @@ static void sha256_hex(uint8_t *work, const uint8_t *data, embed_word len, char 
 }
 
 // The one owned instance, private to this TU: the pointer to the bytes taken for the table.
-static uint8_t *s_span;
+static embed_u8 *s_span;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
 PROTOCORE_POOL_STORAGE(http_auth_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_AUTH_BORROW));
@@ -171,31 +171,31 @@ LocusCarcerum(http_auth_span_site, MMGR_MAXIMUM_SECURITY(http_auth_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow. Registration, the rekey
 // and every request read one table. Thus the bytes are the module's and not any one caller's. Taken from the persistent
 // end, which no mark walks and no release reclaims, and it comes back zeroed.
-uint8_t *protocore_http_auth_span(void)
+embed_u8 *protocore_http_auth_span(void)
 {
-    if (s_span == NULL)
+    if (s_span == EMBED_NULL)
     {
-        s_span = (uint8_t *)protocore_secure_persist_from(&http_auth_span_site.http_auth_span_cells,
-                                                          PROTOCORE_HTTP_AUTH_BORROW);
+        s_span = (embed_u8 *)protocore_secure_persist_from(&http_auth_span_site.http_auth_span_cells,
+                                                           PROTOCORE_HTTP_AUTH_BORROW);
     }
     return s_span;
 }
 
-// The set that ns->id names, or NULL when it names nothing. That is an unregistered id, or a pool with no bytes for the
-// borrow. Every caller fails closed on NULL.
-static const AuthCred *cred_at(uint8_t *work, uint8_t id)
+// The set that ns->id names, or EMBED_NULL when it names nothing. That is an unregistered id, or a pool with no bytes
+// for the borrow. Every caller fails closed on EMBED_NULL.
+static const AuthCred *cred_at(embed_u8 *work, embed_u8 id)
 {
     const struct AuthStorage *a = AUTH_TABLE(work);
     if (id >= a->count)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return &a->cred[id];
 }
 
 // Record one credential set and return the id that names it, or PROTOCORE_AUTH_NONE when the table is full.
 // Registration runs at setup. Thus there is no release path, and the module offers none.
-void protocore_auth_add(uint8_t *work)
+void protocore_auth_add(embed_u8 *work)
 {
     struct AuthStorage *a = AUTH_TABLE(work);
     if (a->count >= MAX_ROUTES)
@@ -211,23 +211,23 @@ void protocore_auth_add(uint8_t *work)
     AuthV.u8 = a->count++;
 }
 
-void protocore_auth_rekey(uint8_t *work)
+void protocore_auth_rekey(embed_u8 *work)
 {
     struct AuthStorage *a = AUTH_TABLE(work);
     // Seed a 128-bit key secret from the hardware CSPRNG: protocore_platform_rand_u32() on ESP32, and a non-crypto mock
     // on native test builds. SHA-256 folds it with a counter + millis(). Thus even a weak host RNG gives distinct
     // values across calls. The secret is the key of every timestamped nonce that this server issues. It lives only in
     // the secure pool, and never goes on the wire.
-    static uint32_t counter = 0;
+    static embed_u32 counter = 0;
     counter++;
-    uint8_t seed[24];
+    embed_u8 seed[24];
     for (int i = 0; i < 4; i++)
     {
-        uint32_t r = protocore_platform_rand_u32();
+        embed_u32 r = protocore_platform_rand_u32();
         EMBED_CALL(proxim.put32, ProximusCfg, .dst = seed + i * 4, .val = r);
     }
-    uint32_t c = counter;
-    uint32_t t = (uint32_t)Clock.ms;
+    embed_u32 c = counter;
+    embed_u32 t = (embed_u32)Clock.ms;
     EMBED_CALL(proxim.put32, ProximusCfg, .dst = seed + 16, .val = c);
     EMBED_CALL(proxim.put32, ProximusCfg, .dst = seed + 20, .val = t);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = a->digest_secret, .at = sha256_of(work, seed, sizeof(seed)),
@@ -238,9 +238,9 @@ void protocore_auth_rekey(uint8_t *work)
 // truncated to 128 bits. The server keeps no per-nonce state. It computes the MAC again to authenticate a returned
 // nonce, and reads the issue time in it to get its age. Thus the scheme is safe under the worker model, where workers
 // share nothing. The begin() call sets the secret once, and it is read-only after that.
-static uint32_t digest_nonce_mac(uint8_t *work, const uint8_t *secret, uint32_t issue, char *mac_hex)
+static embed_u32 digest_nonce_mac(embed_u8 *work, const embed_u8 *secret, embed_u32 issue, char *mac_hex)
 {
-    uint8_t material[20];
+    embed_u8 material[20];
     EMBED_CALL(proxim.read, ProximusCfg, .dst = material, .at = secret, .size = 16);
     EMBED_CALL(proxim.put32, ProximusCfg, .dst = material + 16,
                .val = issue); // endian-symmetric: minted and verified the same way
@@ -252,13 +252,13 @@ static uint32_t digest_nonce_mac(uint8_t *work, const uint8_t *secret, uint32_t 
     return issue;
 }
 
-void protocore_auth_mint_nonce(uint8_t *work)
+void protocore_auth_mint_nonce(embed_u8 *work)
 {
     char *out = AuthV.nonce_args.out;
     const embed_word cap = AuthV.nonce_args.cap;
-    uint32_t issue = Clock.ms;
+    embed_u32 issue = Clock.ms;
     char issue_hex[9];
-    HexV.io.in = (const uint8_t *)&issue;
+    HexV.io.in = (const embed_u8 *)&issue;
     HexV.io.n = 4;
     HexV.io.out = issue_hex;
     HexV.args.upper = EMBED_FALSE;
@@ -275,7 +275,7 @@ void protocore_auth_mint_nonce(uint8_t *work)
     }
 }
 
-void protocore_auth_verify_nonce(uint8_t *work)
+void protocore_auth_verify_nonce(embed_u8 *work)
 {
     const char *nonce = AuthV.nonce_args.nonce;
     AuthV.expired = EMBED_FALSE;
@@ -285,10 +285,10 @@ void protocore_auth_verify_nonce(uint8_t *work)
     {
         return;
     }
-    uint32_t issue;
+    embed_u32 issue;
     HexV.io.text = nonce;
     HexV.io.n = 8;
-    HexV.io.bytes = (uint8_t *)&issue;
+    HexV.io.bytes = (embed_u8 *)&issue;
     HexV.io.cap = 4;
     Hex.decode(work);
     if (HexV.i32 != 4)
@@ -300,26 +300,26 @@ void protocore_auth_verify_nonce(uint8_t *work)
     // Constant-time compare of the 32 MAC hex chars: a forged nonce never reveals
     // how many leading characters matched.
     const char *got = nonce + 9;
-    uint8_t diff = 0;
+    embed_u8 diff = 0;
     for (int i = 0; i < 32; i++)
     {
-        diff |= (uint8_t)(mac_hex[i] ^ got[i]);
+        diff |= (embed_u8)(mac_hex[i] ^ got[i]);
     }
     if (diff != 0)
     {
         return; // not a nonce this server minted
     }
-    uint32_t age = Clock.ms - issue; // unsigned: tolerant of the 32-bit millis wrap
+    embed_u32 age = Clock.ms - issue; // unsigned: tolerant of the 32-bit millis wrap
     AuthV.expired = (age > PROTOCORE_DIGEST_NONCE_LIFETIME_MS);
     AuthV.ok = EMBED_TRUE;
 }
 
-void protocore_auth_challenge(uint8_t *work)
+void protocore_auth_challenge(embed_u8 *work)
 {
-    const uint8_t slot_id = AuthV.slot;
+    const embed_u8 slot_id = AuthV.slot;
     const embed_bool stale = AuthV.nonce_args.stale;
     const AuthCred *c = cred_at(work, AuthV.id);
-    if (c == NULL)
+    if (c == EMBED_NULL)
     {
         HttpConnV.slot = slot_id;
         HttpConn.reset(protocore_http_conn_span());
@@ -391,7 +391,7 @@ void protocore_auth_challenge(uint8_t *work)
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
                            .text = "Content-Type: text/plain\r\nContent-Length: ");
     sb_header = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .sval = (int64_t)((int)(sizeof(body) - 1)));
+                           .sval = (embed_i64)((int)(sizeof(body) - 1)));
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
                            .text = "\r\n");
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
@@ -421,7 +421,7 @@ void protocore_auth_challenge(uint8_t *work)
     protocore_resp_end(slot_id, 401, (int)(sizeof(body) - 1), (embed_bool)(keep && sent), /*pre_flushed=*/EMBED_TRUE);
 }
 
-static embed_bool check_basic(uint8_t slot_id, HttpReq *req, const AuthCred *c)
+static embed_bool check_basic(embed_u8 slot_id, HttpReq *req, const AuthCred *c)
 {
     (void)slot_id;
     const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Authorization");
@@ -432,7 +432,7 @@ static embed_bool check_basic(uint8_t slot_id, HttpReq *req, const AuthCred *c)
         return EMBED_FALSE;
     }
 
-    uint8_t decoded[MAX_AUTH_LEN * 2 + 2];
+    embed_u8 decoded[MAX_AUTH_LEN * 2 + 2];
     // Bound the write to leave room for the null terminator at decoded[n]. An over-long Authorization value fails the
     // decode, and does not overrun.
     Base64V.decode_args.src = auth_hdr + 6;
@@ -460,15 +460,15 @@ static embed_bool check_basic(uint8_t slot_id, HttpReq *req, const AuthCred *c)
     // must not truncate the submitted password ("pass\0junk" must not equal "pass"). The byte compare must run to
     // completion. Thus it does not leak how many leading bytes matched.
     embed_bool user_ok = (ulen == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = c->user, .cap = MAX_AUTH_LEN)) &&
-                         span.eq(decoded, (const uint8_t *)c->user, ulen); // the octets of the text
+                         span.eq(decoded, (const embed_u8 *)c->user, ulen); // the octets of the text
     embed_bool pass_ok = (plen == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = c->pass, .cap = MAX_AUTH_LEN)) &&
-                         span.eq((const uint8_t *)pass, (const uint8_t *)c->pass, plen); // the octets of the texts
+                         span.eq((const embed_u8 *)pass, (const embed_u8 *)c->pass, plen); // the octets of the texts
     return user_ok && pass_ok;
 }
 
 // Validate an Authorization: Digest header (RFC 7616, SHA-256, qop=auth). HA1 = `SHA256(user:realm:pass)`, HA2 =
 // `SHA256(method:uri)`, response = `SHA256(HA1:nonce:nc:cnonce:qop:HA2)`.
-static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, const AuthCred *c, embed_bool *stale)
+static embed_bool check_digest(embed_u8 *work, embed_u8 slot_id, HttpReq *req, const AuthCred *c, embed_bool *stale)
 {
     (void)slot_id;
     // Use the full-length Authorization capture. MAX_VAL_LEN caps the scratch header value, which is far shorter than a
@@ -567,7 +567,7 @@ static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, con
     sb_tmp =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp, .cap = sizeof(tmp), .at = sb_tmp, .text = c->pass);
     int n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = tmp, .cap = sizeof(tmp), .at = sb_tmp);
-    sha256_hex(work, (const uint8_t *)tmp, (embed_word)n, ha1);
+    sha256_hex(work, (const embed_u8 *)tmp, (embed_word)n, ha1);
 
     char tmp2[sizeof(uri) + 16];
     embed_word sb_tmp2 = 0;
@@ -578,7 +578,7 @@ static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, con
     sb_tmp2 =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp2, .cap = sizeof(tmp2), .at = sb_tmp2, .text = uri);
     n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = tmp2, .cap = sizeof(tmp2), .at = sb_tmp2);
-    sha256_hex(work, (const uint8_t *)tmp2, (embed_word)n, ha2);
+    sha256_hex(work, (const embed_u8 *)tmp2, (embed_word)n, ha2);
 
     char tmp3[65 + 48 + 16 + 64 + 8 + 65 + 8];
     embed_word sb_tmp3 = 0;
@@ -604,13 +604,13 @@ static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, con
     sb_tmp3 =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3, .text = ha2);
     n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3);
-    sha256_hex(work, (const uint8_t *)tmp3, (embed_word)n, expected);
+    sha256_hex(work, (const embed_u8 *)tmp3, (embed_word)n, expected);
 
     // RFC 7616 sec 3.4.1: the response is the digest in lower-case hexadecimal. It is an authentication tag. Thus the
     // compare reads each character, and its time does not show the first one that differs.
     const embed_word tag_len = sizeof(expected) - 1u;
     if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = response, .cap = sizeof(response)) != tag_len ||
-        !span.eq((const uint8_t *)expected, (const uint8_t *)response, tag_len)) // the octets of the texts
+        !span.eq((const embed_u8 *)expected, (const embed_u8 *)response, tag_len)) // the octets of the texts
     {
         return EMBED_FALSE; // wrong credentials - leave *stale untouched (no transparent retry)
     }
@@ -626,10 +626,10 @@ static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, con
 
 // The scheme belongs to the credential. Thus the caller states which credential set applies and
 // nothing above this file has to know whether that set is Basic or Digest.
-void protocore_auth_check(uint8_t *work)
+void protocore_auth_check(embed_u8 *work)
 {
     const AuthCred *c = cred_at(work, AuthV.id);
-    if (c == NULL)
+    if (c == EMBED_NULL)
     {
         AuthV.ok = EMBED_FALSE;
         return;
@@ -645,7 +645,7 @@ void protocore_auth_check(uint8_t *work)
 // The count is the table, and the hand-out of a row wipes it. Thus nothing below the count can carry a previous
 // tenant's credential, and there is nothing to wipe here. The key secret survives. It belongs to the server and not to
 // a route, and rekey() replaces it.
-void protocore_auth_reset(uint8_t *work)
+void protocore_auth_reset(embed_u8 *work)
 {
     AUTH_TABLE(work)->count = 0;
 }

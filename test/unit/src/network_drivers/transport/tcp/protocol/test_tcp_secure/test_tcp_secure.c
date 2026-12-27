@@ -24,7 +24,7 @@ static unsigned s_ends;
 static unsigned s_frees;
 static unsigned s_writes;
 
-static int layer_write(uint8_t slot, const void *data, embed_word len)
+static int layer_write(embed_u8 slot, const void *data, embed_word len)
 {
     (void)slot;
     (void)data;
@@ -38,14 +38,14 @@ static embed_word layer_room(embed_word wire)
     return wire > 22u ? wire - 22u : 0u;
 }
 
-static void layer_end(uint8_t slot)
+static void layer_end(embed_u8 slot)
 {
     TEST_ASSERT_EQUAL_UINT8(0u, slot);
     TEST_ASSERT_NOT_NULL_MESSAGE(conn_pool[slot].pcb, "the alert has no block to go out on");
     s_ends++;
 }
 
-static void layer_free(uint8_t slot)
+static void layer_free(embed_u8 slot)
 {
     // The stop of the pool releases each entry. The cases count entry 0, which has the connection.
     if (slot == 0u)
@@ -57,7 +57,7 @@ static void layer_free(uint8_t slot)
 static const TcpSecureLayer LAYER = {
     .write = layer_write, .room = layer_room, .conn_end = layer_end, .conn_free = layer_free};
 
-static void advance_to(uint32_t ms)
+static void advance_to(embed_u32 ms)
 {
     set_millis(ms);
     Clock.millis(Clock.internal);
@@ -69,7 +69,7 @@ static void layer_install(const TcpSecureLayer *layer)
     ConnPool.secure_install(protocore_conn_pool_span());
 }
 
-static ConnState state_of(uint8_t slot)
+static ConnState state_of(embed_u8 slot)
 {
     // Explicit cast narrows the word, which holds one ConnState value
     return (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[slot].state);
@@ -99,7 +99,7 @@ void tearDown(void)
 {
     TcpListenerV.idx = 0;
     TcpListener.stop(protocore_tcp_listener_span());
-    layer_install(NULL);
+    layer_install(EMBED_NULL);
 }
 
 // A peer connects to the port, and takes entry 0 with tls set.
@@ -154,7 +154,7 @@ void test_the_security_layer_gives_the_send_room(void)
     (void)secure_open();
     ConnPool.sndbuf(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT16(protocore_net_sndbuf(conn_pool[0].pcb) - 22u, ConnPoolV.u16);
-    layer_install(NULL);
+    layer_install(EMBED_NULL);
     ConnPoolV.slot = 0;
     ConnPool.sndbuf(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT16(0u, ConnPoolV.u16);
@@ -235,7 +235,7 @@ void test_the_worker_releases_the_session_of_an_ended_connection(void)
 // With no security layer, each end of the connection frees the entry, and a send fails.
 void test_the_pool_ends_a_connection_with_no_security_layer(void)
 {
-    layer_install(NULL);
+    layer_install(EMBED_NULL);
     (void)secure_open();
     ConnPoolV.io.data = "text";
     ConnPoolV.io.len = 4u;

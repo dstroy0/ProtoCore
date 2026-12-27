@@ -27,23 +27,23 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_sftp_rd_string(const uint8_t *work);
-void protocore_sftp_rd_u32(const uint8_t *work);
-void protocore_sftp_rd_u64(const uint8_t *work);
-void protocore_sftp_wr_attrs(const uint8_t *work);
-void protocore_sftp_wr_bytes(const uint8_t *work);
-void protocore_sftp_wr_finish(const uint8_t *work);
-void protocore_sftp_wr_init(const uint8_t *work);
-void protocore_sftp_wr_string(const uint8_t *work);
-void protocore_sftp_wr_u32(const uint8_t *work);
-void protocore_sftp_wr_u64(const uint8_t *work);
-void protocore_sftp_wr_u8(const uint8_t *work);
+void protocore_sftp_rd_string(const embed_u8 *work);
+void protocore_sftp_rd_u32(const embed_u8 *work);
+void protocore_sftp_rd_u64(const embed_u8 *work);
+void protocore_sftp_wr_attrs(const embed_u8 *work);
+void protocore_sftp_wr_bytes(const embed_u8 *work);
+void protocore_sftp_wr_finish(const embed_u8 *work);
+void protocore_sftp_wr_init(const embed_u8 *work);
+void protocore_sftp_wr_string(const embed_u8 *work);
+void protocore_sftp_wr_u32(const embed_u8 *work);
+void protocore_sftp_wr_u64(const embed_u8 *work);
+void protocore_sftp_wr_u8(const embed_u8 *work);
 
-void protocore_sftp_rd_init(const uint8_t *work)
+void protocore_sftp_rd_init(const embed_u8 *work)
 {
     (void)work;
     SftpReader *r = SftpV.rd_init_args.r;
-    const uint8_t *payload = SftpV.rd_init_args.payload;
+    const embed_u8 *payload = SftpV.rd_init_args.payload;
     embed_word len = SftpV.rd_init_args.len;
 
     r->p = payload;
@@ -52,7 +52,7 @@ void protocore_sftp_rd_init(const uint8_t *work)
     r->ok = EMBED_TRUE;
 }
 
-void protocore_sftp_rd_u8(const uint8_t *work)
+void protocore_sftp_rd_u8(const embed_u8 *work)
 {
     (void)work;
     SftpReader *r = SftpV.rd_u8_args.r;
@@ -66,7 +66,7 @@ void protocore_sftp_rd_u8(const uint8_t *work)
     SftpV.value = r->p[r->off++];
 }
 
-void protocore_sftp_rd_u32(const uint8_t *work)
+void protocore_sftp_rd_u32(const embed_u8 *work)
 {
     (void)work;
     SftpReader *r = SftpV.rd_u32_args.r;
@@ -77,13 +77,13 @@ void protocore_sftp_rd_u32(const uint8_t *work)
         SftpV.u32 = 0;
         return;
     }
-    uint32_t v = ((uint32_t)r->p[r->off] << 24) | ((uint32_t)r->p[r->off + 1] << 16) |
-                 ((uint32_t)r->p[r->off + 2] << 8) | (uint32_t)r->p[r->off + 3];
+    embed_u32 v = ((embed_u32)r->p[r->off] << 24) | ((embed_u32)r->p[r->off + 1] << 16) |
+                  ((embed_u32)r->p[r->off + 2] << 8) | (embed_u32)r->p[r->off + 3];
     r->off += 4;
     SftpV.u32 = v;
 }
 
-void protocore_sftp_rd_u64(const uint8_t *work)
+void protocore_sftp_rd_u64(const embed_u8 *work)
 {
     (void)work;
     SftpReader *r = SftpV.rd_u64_args.r;
@@ -94,7 +94,7 @@ void protocore_sftp_rd_u64(const uint8_t *work)
         SftpV.u64 = 0;
         return;
     }
-    uint64_t v = 0;
+    embed_u64 v = 0;
     for (int i = 0; i < 8; i++)
     {
         v = (v << 8) | r->p[r->off + i];
@@ -103,15 +103,15 @@ void protocore_sftp_rd_u64(const uint8_t *work)
     SftpV.u64 = v;
 }
 
-void protocore_sftp_rd_string(const uint8_t *work)
+void protocore_sftp_rd_string(const embed_u8 *work)
 {
     SftpReader *r = SftpV.rd_string_args.r;
-    const uint8_t **out = SftpV.rd_string_args.out;
-    uint32_t *out_len = SftpV.rd_string_args.out_len;
+    const embed_u8 **out = SftpV.rd_string_args.out;
+    embed_u32 *out_len = SftpV.rd_string_args.out_len;
 
     SftpV.rd_u32_args.r = r;
     protocore_sftp_rd_u32(work);
-    uint32_t n = SftpV.u32;
+    embed_u32 n = SftpV.u32;
     // The peer gives the length. A sum with it can wrap where embed_word has 32 bits, and the difference cannot.
     if (!r->ok || n > r->len - r->off)
     {
@@ -131,7 +131,7 @@ void protocore_sftp_rd_string(const uint8_t *work)
     SftpV.ok = EMBED_TRUE;
 }
 
-void protocore_sftp_rd_attrs(const uint8_t *work)
+void protocore_sftp_rd_attrs(const embed_u8 *work)
 {
     SftpReader *r = SftpV.rd_attrs_args.r;
     SftpAttrs *a = SftpV.rd_attrs_args.a;
@@ -175,16 +175,16 @@ void protocore_sftp_rd_attrs(const uint8_t *work)
     {
         SftpV.rd_u32_args.r = r;
         protocore_sftp_rd_u32(work);
-        uint32_t ec = SftpV.u32;
-        for (uint32_t i = 0; i < ec && r->ok; i++)
+        embed_u32 ec = SftpV.u32;
+        for (embed_u32 i = 0; i < ec && r->ok; i++)
         {
             SftpV.rd_string_args.r = r;
-            SftpV.rd_string_args.out = NULL;
-            SftpV.rd_string_args.out_len = NULL;
+            SftpV.rd_string_args.out = EMBED_NULL;
+            SftpV.rd_string_args.out_len = EMBED_NULL;
             protocore_sftp_rd_string(work); // extended type
             SftpV.rd_string_args.r = r;
-            SftpV.rd_string_args.out = NULL;
-            SftpV.rd_string_args.out_len = NULL;
+            SftpV.rd_string_args.out = EMBED_NULL;
+            SftpV.rd_string_args.out_len = EMBED_NULL;
             protocore_sftp_rd_string(work); // extended data
         }
     }
@@ -193,11 +193,11 @@ void protocore_sftp_rd_attrs(const uint8_t *work)
 
 // --- writer --------------------------------------------------------------------------------------
 
-void protocore_sftp_wr_init(const uint8_t *work)
+void protocore_sftp_wr_init(const embed_u8 *work)
 {
     (void)work;
     SftpWriter *w = SftpV.wr_init_args.w;
-    uint8_t *out = SftpV.wr_init_args.out;
+    embed_u8 *out = SftpV.wr_init_args.out;
     embed_word cap = SftpV.wr_init_args.cap;
 
     w->p = out;
@@ -206,11 +206,11 @@ void protocore_sftp_wr_init(const uint8_t *work)
     w->ovf = (cap < 4);
 }
 
-void protocore_sftp_wr_u8(const uint8_t *work)
+void protocore_sftp_wr_u8(const embed_u8 *work)
 {
     (void)work;
     SftpWriter *w = SftpV.wr_u8_args.w;
-    uint8_t v = SftpV.wr_u8_args.v;
+    embed_u8 v = SftpV.wr_u8_args.v;
 
     if (w->ovf || w->off + 1 > w->cap)
     {
@@ -220,28 +220,28 @@ void protocore_sftp_wr_u8(const uint8_t *work)
     w->p[w->off++] = v;
 }
 
-void protocore_sftp_wr_u32(const uint8_t *work)
+void protocore_sftp_wr_u32(const embed_u8 *work)
 {
     (void)work;
     SftpWriter *w = SftpV.wr_u32_args.w;
-    uint32_t v = SftpV.wr_u32_args.v;
+    embed_u32 v = SftpV.wr_u32_args.v;
 
     if (w->ovf || w->off + 4 > w->cap)
     {
         w->ovf = EMBED_TRUE;
         return;
     }
-    w->p[w->off++] = (uint8_t)(v >> 24);
-    w->p[w->off++] = (uint8_t)(v >> 16);
-    w->p[w->off++] = (uint8_t)(v >> 8);
-    w->p[w->off++] = (uint8_t)v;
+    w->p[w->off++] = (embed_u8)(v >> 24);
+    w->p[w->off++] = (embed_u8)(v >> 16);
+    w->p[w->off++] = (embed_u8)(v >> 8);
+    w->p[w->off++] = (embed_u8)v;
 }
 
-void protocore_sftp_wr_u64(const uint8_t *work)
+void protocore_sftp_wr_u64(const embed_u8 *work)
 {
     (void)work;
     SftpWriter *w = SftpV.wr_u64_args.w;
-    uint64_t v = SftpV.wr_u64_args.v;
+    embed_u64 v = SftpV.wr_u64_args.v;
 
     if (w->ovf || w->off + 8 > w->cap)
     {
@@ -250,11 +250,11 @@ void protocore_sftp_wr_u64(const uint8_t *work)
     }
     for (int i = 7; i >= 0; i--)
     {
-        w->p[w->off++] = (uint8_t)(v >> (8 * i));
+        w->p[w->off++] = (embed_u8)(v >> (8 * i));
     }
 }
 
-void protocore_sftp_wr_bytes(const uint8_t *work)
+void protocore_sftp_wr_bytes(const embed_u8 *work)
 {
     (void)work;
     SftpWriter *w = SftpV.wr_bytes_args.w;
@@ -270,11 +270,11 @@ void protocore_sftp_wr_bytes(const uint8_t *work)
     w->off += n;
 }
 
-void protocore_sftp_wr_string(const uint8_t *work)
+void protocore_sftp_wr_string(const embed_u8 *work)
 {
     SftpWriter *w = SftpV.wr_string_args.w;
     const void *s = SftpV.wr_string_args.s;
-    uint32_t n = SftpV.wr_string_args.n;
+    embed_u32 n = SftpV.wr_string_args.n;
 
     SftpV.wr_u32_args.w = w;
     SftpV.wr_u32_args.v = n;
@@ -284,12 +284,12 @@ void protocore_sftp_wr_string(const uint8_t *work)
     SftpV.wr_bytes_args.n = n;
     protocore_sftp_wr_bytes(work);
     // The writer belongs to the caller. The operands thus keep no pointer to it after this call.
-    SftpV.wr_u32_args.w = NULL;
-    SftpV.wr_bytes_args.w = NULL;
-    SftpV.wr_bytes_args.b = NULL;
+    SftpV.wr_u32_args.w = EMBED_NULL;
+    SftpV.wr_bytes_args.w = EMBED_NULL;
+    SftpV.wr_bytes_args.b = EMBED_NULL;
 }
 
-void protocore_sftp_wr_attrs(const uint8_t *work)
+void protocore_sftp_wr_attrs(const embed_u8 *work)
 {
     SftpWriter *w = SftpV.wr_attrs_args.w;
     const SftpAttrs *a = SftpV.wr_attrs_args.a;
@@ -328,11 +328,11 @@ void protocore_sftp_wr_attrs(const uint8_t *work)
         protocore_sftp_wr_u32(work);
     }
     // The writer belongs to the caller. The operands thus keep no pointer to it after this call.
-    SftpV.wr_u32_args.w = NULL;
-    SftpV.wr_u64_args.w = NULL;
+    SftpV.wr_u32_args.w = EMBED_NULL;
+    SftpV.wr_u64_args.w = EMBED_NULL;
 }
 
-void protocore_sftp_wr_finish(const uint8_t *work)
+void protocore_sftp_wr_finish(const embed_u8 *work)
 {
     (void)work;
     SftpWriter *w = SftpV.wr_finish_args.w;
@@ -342,15 +342,15 @@ void protocore_sftp_wr_finish(const uint8_t *work)
         SftpV.n = 0;
         return;
     }
-    uint32_t plen = (uint32_t)(w->off - 4);
-    w->p[0] = (uint8_t)(plen >> 24);
-    w->p[1] = (uint8_t)(plen >> 16);
-    w->p[2] = (uint8_t)(plen >> 8);
-    w->p[3] = (uint8_t)plen;
+    embed_u32 plen = (embed_u32)(w->off - 4);
+    w->p[0] = (embed_u8)(plen >> 24);
+    w->p[1] = (embed_u8)(plen >> 16);
+    w->p[2] = (embed_u8)(plen >> 8);
+    w->p[3] = (embed_u8)plen;
     SftpV.n = w->off;
 }
 
-void protocore_sftp_wr_pos(const uint8_t *work)
+void protocore_sftp_wr_pos(const embed_u8 *work)
 {
     (void)work;
     const SftpWriter *w = SftpV.wr_pos_args.w;
@@ -358,29 +358,29 @@ void protocore_sftp_wr_pos(const uint8_t *work)
     SftpV.n = w->off;
 }
 
-void protocore_sftp_wr_patch_u32(const uint8_t *work)
+void protocore_sftp_wr_patch_u32(const embed_u8 *work)
 {
     (void)work;
     SftpWriter *w = SftpV.wr_patch_u32_args.w;
     embed_word at = SftpV.wr_patch_u32_args.at;
-    uint32_t v = SftpV.wr_patch_u32_args.v;
+    embed_u32 v = SftpV.wr_patch_u32_args.v;
 
     if (at + 4 > w->cap)
     {
         return;
     }
-    w->p[at] = (uint8_t)(v >> 24);
-    w->p[at + 1] = (uint8_t)(v >> 16);
-    w->p[at + 2] = (uint8_t)(v >> 8);
-    w->p[at + 3] = (uint8_t)v;
+    w->p[at] = (embed_u8)(v >> 24);
+    w->p[at + 1] = (embed_u8)(v >> 16);
+    w->p[at + 2] = (embed_u8)(v >> 8);
+    w->p[at + 3] = (embed_u8)v;
 }
 
 // --- framing -------------------------------------------------------------------------------------
 
-void protocore_sftp_frame_len(const uint8_t *work)
+void protocore_sftp_frame_len(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *buf = SftpV.frame_len_args.buf;
+    const embed_u8 *buf = SftpV.frame_len_args.buf;
     embed_word have = SftpV.frame_len_args.have;
     embed_word max = SftpV.frame_len_args.max;
 
@@ -389,7 +389,8 @@ void protocore_sftp_frame_len(const uint8_t *work)
         SftpV.n = 0; // need at least the length prefix
         return;
     }
-    uint32_t plen = ((uint32_t)buf[0] << 24) | ((uint32_t)buf[1] << 16) | ((uint32_t)buf[2] << 8) | (uint32_t)buf[3];
+    embed_u32 plen =
+        ((embed_u32)buf[0] << 24) | ((embed_u32)buf[1] << 16) | ((embed_u32)buf[2] << 8) | (embed_u32)buf[3];
     // The peer gives the length. A sum with it can wrap where embed_word has 32 bits, and the difference cannot.
     if (plen == 0 || max < 4u || plen > max - 4u)
     {
@@ -402,9 +403,9 @@ void protocore_sftp_frame_len(const uint8_t *work)
 
 // --- response builders ---------------------------------------------------------------------------
 
-void protocore_sftp_build_version(const uint8_t *work)
+void protocore_sftp_build_version(const embed_u8 *work)
 {
-    uint8_t *out = SftpV.build_version_args.out;
+    embed_u8 *out = SftpV.build_version_args.out;
     embed_word cap = SftpV.build_version_args.cap;
 
     SftpWriter w;
@@ -420,18 +421,18 @@ void protocore_sftp_build_version(const uint8_t *work)
     protocore_sftp_wr_u32(work);
     SftpV.wr_finish_args.w = &w;
     protocore_sftp_wr_finish(work);
-    SftpV.wr_finish_args.w = NULL;
-    SftpV.wr_init_args.w = NULL;
-    SftpV.wr_u32_args.w = NULL;
-    SftpV.wr_u8_args.w = NULL;
+    SftpV.wr_finish_args.w = EMBED_NULL;
+    SftpV.wr_init_args.w = EMBED_NULL;
+    SftpV.wr_u32_args.w = EMBED_NULL;
+    SftpV.wr_u8_args.w = EMBED_NULL;
 }
 
-void protocore_sftp_build_status(const uint8_t *work)
+void protocore_sftp_build_status(const embed_u8 *work)
 {
-    uint32_t id = SftpV.build_status_args.id;
-    uint32_t code = SftpV.build_status_args.code;
+    embed_u32 id = SftpV.build_status_args.id;
+    embed_u32 code = SftpV.build_status_args.code;
     const char *msg = SftpV.build_status_args.msg;
-    uint8_t *out = SftpV.build_status_args.out;
+    embed_u8 *out = SftpV.build_status_args.out;
     embed_word cap = SftpV.build_status_args.cap;
 
     SftpWriter w;
@@ -454,7 +455,7 @@ void protocore_sftp_build_status(const uint8_t *work)
         embed_word ml = msg ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = msg, .cap = cap) : 0;
         SftpV.wr_string_args.w = &w;
         SftpV.wr_string_args.s = msg ? msg : "";
-        SftpV.wr_string_args.n = (uint32_t)ml;
+        SftpV.wr_string_args.n = (embed_u32)ml;
         protocore_sftp_wr_string(work);
         SftpV.wr_string_args.w = &w;
         SftpV.wr_string_args.s = "";
@@ -463,19 +464,19 @@ void protocore_sftp_build_status(const uint8_t *work)
     }
     SftpV.wr_finish_args.w = &w;
     protocore_sftp_wr_finish(work);
-    SftpV.wr_finish_args.w = NULL;
-    SftpV.wr_init_args.w = NULL;
-    SftpV.wr_string_args.w = NULL;
-    SftpV.wr_u32_args.w = NULL;
-    SftpV.wr_u8_args.w = NULL;
+    SftpV.wr_finish_args.w = EMBED_NULL;
+    SftpV.wr_init_args.w = EMBED_NULL;
+    SftpV.wr_string_args.w = EMBED_NULL;
+    SftpV.wr_u32_args.w = EMBED_NULL;
+    SftpV.wr_u8_args.w = EMBED_NULL;
 }
 
-void protocore_sftp_build_handle(const uint8_t *work)
+void protocore_sftp_build_handle(const embed_u8 *work)
 {
-    uint32_t id = SftpV.build_handle_args.id;
+    embed_u32 id = SftpV.build_handle_args.id;
     const void *handle = SftpV.build_handle_args.handle;
-    uint32_t hlen = SftpV.build_handle_args.hlen;
-    uint8_t *out = SftpV.build_handle_args.out;
+    embed_u32 hlen = SftpV.build_handle_args.hlen;
+    embed_u8 *out = SftpV.build_handle_args.out;
     embed_word cap = SftpV.build_handle_args.cap;
 
     SftpWriter w;
@@ -495,18 +496,18 @@ void protocore_sftp_build_handle(const uint8_t *work)
     protocore_sftp_wr_string(work);
     SftpV.wr_finish_args.w = &w;
     protocore_sftp_wr_finish(work);
-    SftpV.wr_finish_args.w = NULL;
-    SftpV.wr_init_args.w = NULL;
-    SftpV.wr_string_args.w = NULL;
-    SftpV.wr_u32_args.w = NULL;
-    SftpV.wr_u8_args.w = NULL;
+    SftpV.wr_finish_args.w = EMBED_NULL;
+    SftpV.wr_init_args.w = EMBED_NULL;
+    SftpV.wr_string_args.w = EMBED_NULL;
+    SftpV.wr_u32_args.w = EMBED_NULL;
+    SftpV.wr_u8_args.w = EMBED_NULL;
 }
 
-void protocore_sftp_build_attrs(const uint8_t *work)
+void protocore_sftp_build_attrs(const embed_u8 *work)
 {
-    uint32_t id = SftpV.build_attrs_args.id;
+    embed_u32 id = SftpV.build_attrs_args.id;
     const SftpAttrs *a = SftpV.build_attrs_args.a;
-    uint8_t *out = SftpV.build_attrs_args.out;
+    embed_u8 *out = SftpV.build_attrs_args.out;
     embed_word cap = SftpV.build_attrs_args.cap;
 
     SftpWriter w;
@@ -525,19 +526,19 @@ void protocore_sftp_build_attrs(const uint8_t *work)
     protocore_sftp_wr_attrs(work);
     SftpV.wr_finish_args.w = &w;
     protocore_sftp_wr_finish(work);
-    SftpV.wr_finish_args.w = NULL;
-    SftpV.wr_attrs_args.w = NULL;
-    SftpV.wr_init_args.w = NULL;
-    SftpV.wr_u32_args.w = NULL;
-    SftpV.wr_u8_args.w = NULL;
+    SftpV.wr_finish_args.w = EMBED_NULL;
+    SftpV.wr_attrs_args.w = EMBED_NULL;
+    SftpV.wr_init_args.w = EMBED_NULL;
+    SftpV.wr_u32_args.w = EMBED_NULL;
+    SftpV.wr_u8_args.w = EMBED_NULL;
 }
 
-void protocore_sftp_build_data(const uint8_t *work)
+void protocore_sftp_build_data(const embed_u8 *work)
 {
-    uint32_t id = SftpV.build_data_args.id;
+    embed_u32 id = SftpV.build_data_args.id;
     const void *data = SftpV.build_data_args.data;
-    uint32_t dlen = SftpV.build_data_args.dlen;
-    uint8_t *out = SftpV.build_data_args.out;
+    embed_u32 dlen = SftpV.build_data_args.dlen;
+    embed_u8 *out = SftpV.build_data_args.out;
     embed_word cap = SftpV.build_data_args.cap;
 
     SftpWriter w;
@@ -557,20 +558,20 @@ void protocore_sftp_build_data(const uint8_t *work)
     protocore_sftp_wr_string(work);
     SftpV.wr_finish_args.w = &w;
     protocore_sftp_wr_finish(work);
-    SftpV.wr_finish_args.w = NULL;
-    SftpV.wr_init_args.w = NULL;
-    SftpV.wr_string_args.w = NULL;
-    SftpV.wr_u32_args.w = NULL;
-    SftpV.wr_u8_args.w = NULL;
+    SftpV.wr_finish_args.w = EMBED_NULL;
+    SftpV.wr_init_args.w = EMBED_NULL;
+    SftpV.wr_string_args.w = EMBED_NULL;
+    SftpV.wr_u32_args.w = EMBED_NULL;
+    SftpV.wr_u8_args.w = EMBED_NULL;
 }
 
-void protocore_sftp_build_name1(const uint8_t *work)
+void protocore_sftp_build_name1(const embed_u8 *work)
 {
-    uint32_t id = SftpV.build_name1_args.id;
+    embed_u32 id = SftpV.build_name1_args.id;
     const char *name = SftpV.build_name1_args.name;
     const char *longname = SftpV.build_name1_args.longname;
     const SftpAttrs *a = SftpV.build_name1_args.a;
-    uint8_t *out = SftpV.build_name1_args.out;
+    embed_u8 *out = SftpV.build_name1_args.out;
     embed_word cap = SftpV.build_name1_args.cap;
 
     SftpWriter w;
@@ -589,32 +590,32 @@ void protocore_sftp_build_name1(const uint8_t *work)
     protocore_sftp_wr_u32(work); // one entry
     SftpV.wr_string_args.w = &w;
     SftpV.wr_string_args.s = name;
-    SftpV.wr_string_args.n = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = cap);
+    SftpV.wr_string_args.n = (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = cap);
     protocore_sftp_wr_string(work);
     SftpV.wr_string_args.w = &w;
     SftpV.wr_string_args.s = longname;
-    SftpV.wr_string_args.n = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = longname, .cap = cap);
+    SftpV.wr_string_args.n = (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = longname, .cap = cap);
     protocore_sftp_wr_string(work);
     SftpV.wr_attrs_args.w = &w;
     SftpV.wr_attrs_args.a = a;
     protocore_sftp_wr_attrs(work);
     SftpV.wr_finish_args.w = &w;
     protocore_sftp_wr_finish(work);
-    SftpV.wr_finish_args.w = NULL;
-    SftpV.wr_attrs_args.w = NULL;
-    SftpV.wr_init_args.w = NULL;
-    SftpV.wr_string_args.w = NULL;
-    SftpV.wr_u32_args.w = NULL;
-    SftpV.wr_u8_args.w = NULL;
+    SftpV.wr_finish_args.w = EMBED_NULL;
+    SftpV.wr_attrs_args.w = EMBED_NULL;
+    SftpV.wr_init_args.w = EMBED_NULL;
+    SftpV.wr_string_args.w = EMBED_NULL;
+    SftpV.wr_u32_args.w = EMBED_NULL;
+    SftpV.wr_u8_args.w = EMBED_NULL;
 }
 
-void protocore_sftp_format_longname(const uint8_t *work)
+void protocore_sftp_format_longname(const embed_u8 *work)
 {
     (void)work;
     embed_bool is_dir = SftpV.format_longname_args.is_dir;
-    uint32_t perms = SftpV.format_longname_args.perms;
-    uint64_t size = SftpV.format_longname_args.size;
-    uint32_t mtime = SftpV.format_longname_args.mtime;
+    embed_u32 perms = SftpV.format_longname_args.perms;
+    embed_u64 size = SftpV.format_longname_args.size;
+    embed_u32 mtime = SftpV.format_longname_args.mtime;
     const char *name = SftpV.format_longname_args.name;
     char *out = SftpV.format_longname_args.out;
     embed_word cap = SftpV.format_longname_args.cap;
@@ -632,10 +633,10 @@ void protocore_sftp_format_longname(const uint8_t *work)
 
     TimeCompatCivil tmv;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &tmv, .val = 0, .bytes = sizeof(tmv));
-    TimeCompatV.args.epoch = (int64_t)mtime; // mtime==0 -> epoch, a harmless placeholder date
+    TimeCompatV.args.epoch = (embed_i64)mtime; // mtime==0 -> epoch, a harmless placeholder date
     TimeCompatV.args.out = &tmv;
     TimeCompat.gmtime(work);
-    // mtime is a uint32_t. Thus the instant is always inside the range of the conversion, and the month
+    // mtime is a embed_u32. Thus the instant is always inside the range of the conversion, and the month
     // is 0 to 11 by definition. The code above sets tmv to zero. Thus a failed conversion leaves month 0.
     // The range test only guards the kMonths[] index below.
     const unsigned mon = (tmv.month < 12u) ? tmv.month : 0u;
@@ -651,16 +652,16 @@ void protocore_sftp_format_longname(const uint8_t *work)
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = mode);
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = " 1 0 0 ");
     sb_out = EMBED_CALL(verba_numerus.u64_clip, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
-                        .val = (uint64_t)size, .columns = 0);
+                        .val = (embed_u64)size, .columns = 0);
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = " ");
     sb_out =
         EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = kMonths[mon]);
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = " ");
     sb_out = EMBED_CALL(verba_numerus.u64_clip, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
-                        .val = (uint64_t)tmv.mday, .columns = 2);
+                        .val = (embed_u64)tmv.mday, .columns = 2);
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = " ");
     sb_out = EMBED_CALL(verba_numerus.u64_clip, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
-                        .val = (uint64_t)tmv.year, .columns = 5);
+                        .val = (embed_u64)tmv.year, .columns = 5);
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = " ");
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = name);
     SftpV.n = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);

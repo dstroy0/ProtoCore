@@ -44,7 +44,7 @@ extern "C"
      * @param nvals  the count of @p vals
      * @return       the octets of the line, or 0 where it did not build
      */
-    static inline embed_word protocore_console_put(uint8_t stream, const mmgr_field *spec, const mmgr_fval *vals,
+    static inline embed_word protocore_console_put(embed_u8 stream, const mmgr_field *spec, const mmgr_fval *vals,
                                                    embed_word nvals)
     {
         EMBED_STATIC_ASSERT(PROTOCORE_CONSOLE_LINE_MAX + (2u * sizeof(mmgr_fval)) + (2u * PROTOCORE_CELL_COST) <=
@@ -52,7 +52,7 @@ extern "C"
                             "PROTOCORE_PLAIN_WORK_CONSOLE must cover a line and two values");
         char *const line =
             (char *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_CONSOLE_LINE_MAX, protocore_plain_owner());
-        if (line == NULL)
+        if (line == EMBED_NULL)
         {
             return 0u;
         }
@@ -61,7 +61,7 @@ extern "C"
         if (n != 0u)
         {
             // Explicit cast narrows the length, which PROTOCORE_CONSOLE_LINE_MAX holds far below 2^32
-            (void)protocore_platform_console_write(stream, line, (uint32_t)n);
+            (void)protocore_platform_console_write(stream, line, (embed_u32)n);
         }
         protocore_plain_guard()->buf_release(line, protocore_plain_owner());
         return n;
@@ -83,15 +83,15 @@ extern "C"
         {
             return at;
         }
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = out + at, .bytes = end - at, .val = (uint8_t)' ');
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = out + at, .bytes = end - at, .val = (embed_u8)' ');
         return end;
     }
 
     /** @brief Write @p len octets of the text @p out to the console stream @p stream. */
-    static inline void protocore_console_write(uint8_t stream, const char *out, embed_word len)
+    static inline void protocore_console_write(embed_u8 stream, const char *out, embed_word len)
     {
         // Explicit cast narrows the length, which a caller holds to its line buffer, far below 2^32
-        (void)protocore_platform_console_write(stream, out, (uint32_t)len);
+        (void)protocore_platform_console_write(stream, out, (embed_u32)len);
     }
 
     /** @brief Write "@p what: error @p code" and a newline to the error stream, for a call of the OS that failed. */
@@ -101,12 +101,12 @@ extern "C"
             MMGR_STR, {MMGR_FK_LIT, 0u, 8u, ": error "}, MMGR_I64, {MMGR_FK_LIT, 0u, 1u, "\n"}, MMGR_END};
         mmgr_fval *const vals =
             (mmgr_fval *)protocore_plain_guard()->temporary_buf_alloc(2u * sizeof(mmgr_fval), protocore_plain_owner());
-        if (vals == NULL)
+        if (vals == EMBED_NULL)
         {
             return;
         }
         const mmgr_fval what_value = MMGR_VSTR(what);
-        const mmgr_fval code_value = MMGR_VI64((int64_t)code);
+        const mmgr_fval code_value = MMGR_VI64((embed_i64)code);
         vals[0] = what_value;
         vals[1] = code_value;
         (void)protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, vals, 2u);

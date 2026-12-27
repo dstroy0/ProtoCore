@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the IEC 61784-3 black-channel Safety Communication Layer primitives
@@ -38,7 +38,7 @@ static void arm(SclConn *c)
 void test_init_starts_in_init_with_no_fault(void)
 {
     SclConn c;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (uint8_t)(0xEE), .bytes = (sizeof(c)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (embed_u8)(0xEE), .bytes = (sizeof(c)));
     arm(&c);
     TEST_ASSERT_EQUAL_INT(SCL_STATE_INIT, protocore_scl_state(&c));
     TEST_ASSERT_EQUAL_INT(SCL_FAULT_PROTOCORE_NONE, protocore_scl_fault(&c));
@@ -209,8 +209,8 @@ void test_counter_wraps_at_the_modulus(void)
 {
     SclConn c;
     protocore_scl_init(&c, 0, 4, 0, 0);
-    uint32_t sender = 0;
-    for (uint32_t i = 0; i < 9; i++) // more than two full cycles of a modulus-4 counter
+    embed_u32 sender = 0;
+    for (embed_u32 i = 0; i < 9; i++) // more than two full cycles of a modulus-4 counter
     {
         TEST_ASSERT_TRUE_MESSAGE(protocore_scl_on_frame(&c, EMBED_TRUE, sender, i), "wrapped counter refused");
         sender = protocore_scl_next_counter(sender, 4);
@@ -274,13 +274,13 @@ void test_reset_re_establishes_and_keeps_the_tallies(void)
 // A null connection is never a usable one, and no call writes through the null.
 void test_a_null_connection_is_not_usable(void)
 {
-    TEST_ASSERT_FALSE(protocore_scl_ok(NULL));
-    TEST_ASSERT_EQUAL_INT(SCL_STATE_FAILSAFE, protocore_scl_state(NULL));
-    TEST_ASSERT_EQUAL_INT(SCL_FAULT_PROTOCORE_NONE, protocore_scl_fault(NULL));
-    TEST_ASSERT_FALSE(protocore_scl_on_frame(NULL, EMBED_TRUE, 1, 0));
-    TEST_ASSERT_FALSE(protocore_scl_poll(NULL, 0));
-    protocore_scl_init(NULL, 1, 0, 100, 0); // no crash
-    protocore_scl_reset(NULL, 1, 0);
+    TEST_ASSERT_FALSE(protocore_scl_ok(EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(SCL_STATE_FAILSAFE, protocore_scl_state(EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(SCL_FAULT_PROTOCORE_NONE, protocore_scl_fault(EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_scl_on_frame(EMBED_NULL, EMBED_TRUE, 1, 0));
+    TEST_ASSERT_FALSE(protocore_scl_poll(EMBED_NULL, 0));
+    protocore_scl_init(EMBED_NULL, 1, 0, 100, 0); // no crash
+    protocore_scl_reset(EMBED_NULL, 1, 0);
 }
 
 // The reset arms the counter through the same modulus as the init of the connection.

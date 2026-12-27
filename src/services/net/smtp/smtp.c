@@ -54,7 +54,7 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     int cid;               ///< the ::TcpClient connection that this session uses
-    uint32_t deadline;     ///< the protocore_millis() value the current read gives up at
+    embed_u32 deadline;    ///< the protocore_millis() value the current read gives up at
     const char *host;      ///< the server name; the SNI an upgrade offers
     embed_bool tls_active; ///< TLS encrypts every later record on this channel
 } SmtpChannel;
@@ -86,7 +86,7 @@ EMBED_STATIC_ASSERT(SMTP_OFF_CTX + sizeof(struct SmtpStorage) <= PROTOCORE_SMTP_
 // The region, at its offset in the caller's borrow.
 #define SMTP_CTX(w)                                                                                                    \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct SmtpStorage *)(const void *)((w) + SMTP_OFF_CTX),                               \
+        const embed_u8 *: (const struct SmtpStorage *)(const void *)((w) + SMTP_OFF_CTX),                              \
         default: (struct SmtpStorage *)(void *)((w) + SMTP_OFF_CTX))
 
 // ---------------------------------------------------------------------------
@@ -190,24 +190,24 @@ static embed_bool ehlo_has_keyword(const char *buf, embed_word len, const char *
 // ---------------------------------------------------------------------------
 
 // Publish one session's outcome on the handle.
-static void finish(const uint8_t *work, SmtpResult r)
+static void finish(const embed_u8 *work, SmtpResult r)
 {
     SmtpV.result = r;
     SmtpV.ok = (r == SMTP_OK);
-    SmtpV.code = (int16_t)SMTP_CTX(work)->code;
+    SmtpV.code = (embed_i16)SMTP_CTX(work)->code;
 }
 
 // Write a whole command line; true only when every octet went out.
-static embed_bool send_line(const uint8_t *work, const char *line)
+static embed_bool send_line(const embed_u8 *work, const char *line)
 {
     (void)work;
     embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PROTOCORE_SMTP_LINE_MAX + 1);
-    return n == 0 || SmtpV.transport.send(SmtpV.transport.ctx, (const uint8_t *)line, n) == (int)n;
+    return n == 0 || SmtpV.transport.send(SmtpV.transport.ctx, (const embed_u8 *)line, n) == (int)n;
 }
 
 // Read one reply, continuation lines included, into store->reply and record its code. With
 // @p keyword given, store->keyword_seen reports whether that ehlo-keyword appeared.
-static SmtpResult read_reply(uint8_t *work, const char *keyword)
+static SmtpResult read_reply(embed_u8 *work, const char *keyword)
 {
     embed_word len = 0;
     for (;;)
@@ -224,7 +224,7 @@ static SmtpResult read_reply(uint8_t *work, const char *keyword)
         {
             return SMTP_ERR_OVERFLOW;
         }
-        int n = SmtpV.transport.recv(SmtpV.transport.ctx, (uint8_t *)SMTP_CTX(work)->reply + len,
+        int n = SmtpV.transport.recv(SmtpV.transport.ctx, (embed_u8 *)SMTP_CTX(work)->reply + len,
                                      sizeof(SMTP_CTX(work)->reply) - len);
         if (n <= 0)
         {
@@ -236,17 +236,17 @@ static SmtpResult read_reply(uint8_t *work, const char *keyword)
 
 // Send one CRLF-terminated command and read its reply. RFC 5321 sec 4.2: every command generates
 // exactly one reply. The code lands in store->code.
-static SmtpResult command(uint8_t *work, const char *line)
+static SmtpResult command(embed_u8 *work, const char *line)
 {
     if (!send_line(work, line))
     {
         return SMTP_ERR_IO;
     }
-    return read_reply(work, NULL);
+    return read_reply(work, EMBED_NULL);
 }
 
 // Send @p line and require reply code @p want; report @p bad for any other code.
-static SmtpResult command_expect(uint8_t *work, const char *line, int want, SmtpResult bad)
+static SmtpResult command_expect(embed_u8 *work, const char *line, int want, SmtpResult bad)
 {
     SmtpResult r = command(work, line);
     if (r != SMTP_OK)
@@ -259,9 +259,9 @@ static SmtpResult command_expect(uint8_t *work, const char *line, int want, Smtp
 // The 220 reply, then EHLO. RFC 5321 sec 3.1 and sec 3.2: the server opens with a 220 reply, and the client answers
 // with EHLO. EHLO requests the list of extensions that the server supports. The command stays in store->line, which the
 // STARTTLS path sends again verbatim.
-static SmtpResult initiate_session(uint8_t *work)
+static SmtpResult initiate_session(embed_u8 *work)
 {
-    SmtpResult r = read_reply(work, NULL);
+    SmtpResult r = read_reply(work, EMBED_NULL);
     if (r != SMTP_OK)
     {
         return SMTP_ERR_IO;
@@ -296,7 +296,7 @@ static SmtpResult initiate_session(uint8_t *work)
 }
 
 // STARTTLS (RFC 3207 sec 4): the 220, the handshake, then the session starts over.
-static SmtpResult upgrade_starttls(uint8_t *work)
+static SmtpResult upgrade_starttls(embed_u8 *work)
 {
     // RFC 3207 sec 3: the keyword is how a server states that it can negotiate TLS. Without it, the exchange stops
     // here, and AUTH credentials do not go over a cleartext channel.
@@ -325,7 +325,7 @@ static SmtpResult upgrade_starttls(uint8_t *work)
 
 // One client response of the AUTH exchange: base64 of @p secret on a line of its own
 // (RFC 4954 sec 4; RFC 4648 sec 4 is the encoding). The reply code lands in store->code.
-static SmtpResult auth_response(uint8_t *work, const char *secret)
+static SmtpResult auth_response(embed_u8 *work, const char *secret)
 {
     embed_word slen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = secret, .cap = sizeof(SMTP_CTX(work)->b64));
     embed_word elen = ((slen + 2) / 3) * 4; // base64 encodes three octets into four characters
@@ -333,7 +333,7 @@ static SmtpResult auth_response(uint8_t *work, const char *secret)
     {
         return SMTP_ERR_OVERFLOW; // the encoding plus CRLF plus NUL must fit
     }
-    Base64V.encode_args.src = (const uint8_t *)secret;
+    Base64V.encode_args.src = (const embed_u8 *)secret;
     Base64V.encode_args.src_len = slen;
     Base64V.encode_args.dst = SMTP_CTX(work)->b64;
     Base64.encode(work);
@@ -345,7 +345,7 @@ static SmtpResult auth_response(uint8_t *work, const char *secret)
 
 // AUTH LOGIN: the username, then the password, each one the answer to a 334 challenge, and 235 on success (RFC 4954 sec
 // 4 and sec 6). No RFC defines LOGIN itself. Refer to the SmtpAuthArgs doc.
-static SmtpResult authenticate(uint8_t *work)
+static SmtpResult authenticate(embed_u8 *work)
 {
     SmtpResult r = command_expect(work, "AUTH LOGIN\r\n", SMTP_REPLY_AUTH_CONTINUE, SMTP_ERR_AUTH);
     if (r != SMTP_OK)
@@ -374,7 +374,7 @@ static SmtpResult authenticate(uint8_t *work)
 // mail data indication (RFC 5321 sec 4.1.1.4). RFC 5321 sec 4.5.2: before the client sends a line of mail text, it
 // checks the first character. A leading period gets one more period in front of it. Returns the length, or a negative
 // ::SmtpResult.
-static int build_content(uint8_t *work)
+static int build_content(embed_u8 *work)
 {
     char *out = SMTP_CTX(work)->content;
     const embed_word cap = sizeof(SMTP_CTX(work)->content);
@@ -457,7 +457,7 @@ static int build_content(uint8_t *work)
 // MAIL then RCPT, both built into store->line. RFC 5321 sec 4.1.1.2 gives MAIL the reverse-path and
 // sec 4.1.1.3 gives RCPT the forward-path; sec 4.2.3 lists 251 as "User not local; will forward to
 // <forward-path>", which accepts the recipient as surely as 250 does.
-static SmtpResult mail_transaction(uint8_t *work)
+static SmtpResult mail_transaction(embed_u8 *work)
 {
     char *const sb_mail_out = SMTP_CTX(work)->line;
     const embed_word sb_mail_cap = sizeof(SMTP_CTX(work)->line);
@@ -508,7 +508,7 @@ static SmtpResult mail_transaction(uint8_t *work)
 // DATA, the assembled content, then the reply that accepts or refuses the message. RFC 5321 sec 4.1.1.4: the receiver
 // normally sends 354 to DATA. It then treats the lines that follow as mail data. On the end of mail data indication, it
 // MUST send an OK reply or a failure reply.
-static SmtpResult data_transfer(uint8_t *work)
+static SmtpResult data_transfer(embed_u8 *work)
 {
     SmtpResult r = command_expect(work, "DATA\r\n", SMTP_REPLY_START_INPUT, SMTP_ERR_PROTOCOL);
     if (r != SMTP_OK)
@@ -520,11 +520,11 @@ static SmtpResult data_transfer(uint8_t *work)
     {
         return (SmtpResult)mlen;
     }
-    if (SmtpV.transport.send(SmtpV.transport.ctx, (const uint8_t *)SMTP_CTX(work)->content, (embed_word)mlen) != mlen)
+    if (SmtpV.transport.send(SmtpV.transport.ctx, (const embed_u8 *)SMTP_CTX(work)->content, (embed_word)mlen) != mlen)
     {
         return SMTP_ERR_IO;
     }
-    if (read_reply(work, NULL) != SMTP_OK)
+    if (read_reply(work, EMBED_NULL) != SMTP_OK)
     {
         return SMTP_ERR_IO;
     }
@@ -537,7 +537,7 @@ static SmtpResult data_transfer(uint8_t *work)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SMTP_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SMTP_BORROW persistent bytes
 } SmtpOwnCtx;
 static SmtpOwnCtx s_own;
 
@@ -546,16 +546,16 @@ PROTOCORE_POOL_STORAGE(smtp_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SMTP
 LocusCarcerum(smtp_span_site, MMGR_MAXIMUM_SECURITY(smtp_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_smtp_span(void)
+embed_u8 *protocore_smtp_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist_from(&smtp_span_site.smtp_span_cells, PROTOCORE_SMTP_BORROW);
+        s_own.span = (embed_u8 *)protocore_secure_persist_from(&smtp_span_site.smtp_span_cells, PROTOCORE_SMTP_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_smtp_run(uint8_t *work)
+void protocore_smtp_run(embed_u8 *work)
 {
     SMTP_CTX(work)->code = 0;
     SMTP_CTX(work)->keyword_seen = EMBED_FALSE;
@@ -622,7 +622,7 @@ void protocore_smtp_run(uint8_t *work)
 
 // Cleartext write. TcpClient clamps one send to 0xFFFF octets. Thus a longer buffer walks out in
 // chunks and the call reports success only when all of it went.
-static int plain_send(void *ctx, const uint8_t *data, embed_word len)
+static int plain_send(void *ctx, const embed_u8 *data, embed_word len)
 {
     SmtpChannel *chan = (SmtpChannel *)ctx;
     embed_word sent = 0;
@@ -647,7 +647,7 @@ static int plain_send(void *ctx, const uint8_t *data, embed_word len)
 }
 
 // The time now. Clock.ms alone is the time of the last reading, and a wait on it does not end.
-static uint32_t now_ms(void)
+static embed_u32 now_ms(void)
 {
     Clock.millis(Clock.internal);
     return Clock.ms;
@@ -655,11 +655,11 @@ static uint32_t now_ms(void)
 
 // Cleartext read. Each read sets a new deadline here. Thus PROTOCORE_SMTP_TIMEOUT_MS bounds one reply and not the whole
 // session.
-static int plain_recv(void *ctx, uint8_t *buf, embed_word cap)
+static int plain_recv(void *ctx, embed_u8 *buf, embed_word cap)
 {
     SmtpChannel *chan = (SmtpChannel *)ctx;
     chan->deadline = now_ms() + PROTOCORE_SMTP_TIMEOUT_MS;
-    while ((int32_t)(chan->deadline - now_ms()) > 0)
+    while ((embed_i32)(chan->deadline - now_ms()) > 0)
     {
         TcpClientV.cid = chan->cid;
         TcpClientV.io.buf = buf;
@@ -687,12 +687,12 @@ static int plain_recv(void *ctx, uint8_t *buf, embed_word cap)
 
 // The seam the engine holds for the whole session. A STARTTLS upgrade flips what these reach. Thus
 // the engine never swaps transports mid-session and cannot keep writing cleartext after the switch.
-static int wire_send(void *ctx, const uint8_t *data, embed_word len)
+static int wire_send(void *ctx, const embed_u8 *data, embed_word len)
 {
     return plain_send(ctx, data, len);
 }
 
-static int wire_recv(void *ctx, uint8_t *buf, embed_word cap)
+static int wire_recv(void *ctx, embed_u8 *buf, embed_word cap)
 {
     return plain_recv(ctx, buf, cap);
 }
@@ -706,7 +706,7 @@ static embed_bool wire_starttls(void *ctx)
 }
 
 // Dial the server, step the open to a connection, walk the session, close.
-void protocore_smtp_send(uint8_t *work)
+void protocore_smtp_send(embed_u8 *work)
 {
     SMTP_CTX(work)->code = 0;
     if (!SmtpV.session.host)
@@ -730,7 +730,7 @@ void protocore_smtp_send(uint8_t *work)
         {
             break;
         }
-        if ((int32_t)(chan->deadline - now_ms()) <= 0)
+        if ((embed_i32)(chan->deadline - now_ms()) <= 0)
         {
             finish(work, SMTP_ERR_CONNECT);
             return;
@@ -758,7 +758,7 @@ void protocore_smtp_send(uint8_t *work)
         }
         TcpClientV.cid = chan->cid;
         TcpClient.is_closed(protocore_tcp_client_span());
-        if (TcpClientV.ok || (int32_t)(chan->deadline - now_ms()) <= 0)
+        if (TcpClientV.ok || (embed_i32)(chan->deadline - now_ms()) <= 0)
         {
             TcpClientV.cid = chan->cid;
             TcpClient.close(protocore_tcp_client_span());
@@ -792,7 +792,7 @@ void protocore_smtp_send(uint8_t *work)
 
 #else // the build has no outbound transport: run() over a caller's seam still works, send() cannot dial.
 
-void protocore_smtp_send(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
+void protocore_smtp_send(embed_u8 *work) // NOSONAR(c:S995): the network arm writes through it
 {
     finish(work, SMTP_ERR_CONNECT);
 }

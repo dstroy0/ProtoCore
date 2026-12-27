@@ -74,16 +74,16 @@ typedef struct
 {
     protocore_pq_handler handler; ///< Called once per dequeued item (required).
     void *ctx;                    ///< Opaque, forwarded to @ref handler.
-    uint8_t priority;             ///< Lane priority; 0 = the lane's default (internal ranks above user).
-    uint8_t core;                 ///< Core to pin the lane's worker to; ignored where there is one.
-    const char *name;             ///< Lane name (debug); may be NULL.
+    embed_u8 priority;            ///< Lane priority; 0 = the lane's default (internal ranks above user).
+    embed_u8 core;                ///< Core to pin the lane's worker to; ignored where there is one.
+    const char *name;             ///< Lane name (debug); may be EMBED_NULL.
 } protocore_pq_config;
 
 /** @brief What one post carries, and how long it may wait for room. */
 typedef struct
 {
-    const void *item;       ///< PROTOCORE_PQ_ITEM_SIZE bytes to copy onto the lane
-    uint32_t timeout_ticks; ///< how long a post may block; 0 returns at once when the lane is full
+    const void *item;        ///< PROTOCORE_PQ_ITEM_SIZE bytes to copy onto the lane
+    embed_u32 timeout_ticks; ///< how long a post may block; 0 returns at once when the lane is full
 } PqPostArgs;
 
 /**
@@ -130,7 +130,7 @@ typedef struct
     PqPostArgs post_args;
     embed_bool ok;
     embed_word n;
-    uint8_t u8;
+    embed_u8 u8;
 } PreemptQueueVars;
 
 /** @brief The operands and the outcome. */
@@ -139,28 +139,28 @@ extern PreemptQueueVars PreemptQueueV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const post_from_isr)(uint8_t *work);
-    void (*const post_urgent)(uint8_t *work);
-    void (*const high_water)(uint8_t *work);
-    void (*const priority)(const uint8_t *work);
-    void (*const running)(uint8_t *work);
-    void (*const start)(uint8_t *work);
-    void (*const post)(uint8_t *work);
-    void (*const drain)(const uint8_t *work);
-    void (*const stop)(uint8_t *work);
+    void (*const post_from_isr)(embed_u8 *work);
+    void (*const post_urgent)(embed_u8 *work);
+    void (*const high_water)(embed_u8 *work);
+    void (*const priority)(const embed_u8 *work);
+    void (*const running)(embed_u8 *work);
+    void (*const start)(embed_u8 *work);
+    void (*const post)(embed_u8 *work);
+    void (*const drain)(const embed_u8 *work);
+    void (*const stop)(embed_u8 *work);
 } PreemptQueueNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in PreemptQueueV, or a region of the borrow at a fixed offset.
-void protocore_preempt_queue_post_from_isr(uint8_t *work);
-void protocore_preempt_queue_post_urgent(uint8_t *work);
-void protocore_preempt_queue_high_water(uint8_t *work);
-void protocore_preempt_queue_priority(const uint8_t *work);
-void protocore_preempt_queue_running(uint8_t *work);
-void protocore_preempt_queue_start(uint8_t *work);
-void protocore_preempt_queue_post(uint8_t *work);
-void protocore_preempt_queue_drain(const uint8_t *work);
-void protocore_preempt_queue_stop(uint8_t *work);
+void protocore_preempt_queue_post_from_isr(embed_u8 *work);
+void protocore_preempt_queue_post_urgent(embed_u8 *work);
+void protocore_preempt_queue_high_water(embed_u8 *work);
+void protocore_preempt_queue_priority(const embed_u8 *work);
+void protocore_preempt_queue_running(embed_u8 *work);
+void protocore_preempt_queue_start(embed_u8 *work);
+void protocore_preempt_queue_post(embed_u8 *work);
+void protocore_preempt_queue_drain(const embed_u8 *work);
+void protocore_preempt_queue_stop(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `PreemptQueue.post_from_isr(work)` resolves to a
@@ -187,7 +187,7 @@ static const PreemptQueueNs PreemptQueue __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_preempt_queue_span(void);
+embed_u8 *protocore_preempt_queue_span(void);
 
 // --- User-lane API (drives PROTOCORE_PQ_LANE_USER) --------------------------------------------
 
@@ -200,7 +200,7 @@ EMBED_INLINE embed_bool protocore_pq_start(const protocore_pq_config *cfg)
     return PreemptQueueV.ok;
 }
 /** @brief Post to the back of the USER lane. */
-EMBED_INLINE embed_bool protocore_pq_post(const void *item, uint32_t timeout_ticks)
+EMBED_INLINE embed_bool protocore_pq_post(const void *item, embed_u32 timeout_ticks)
 {
     PreemptQueueV.queue_lane = PROTOCORE_PQ_LANE_USER;
     PreemptQueueV.post_args.item = item;
@@ -209,7 +209,7 @@ EMBED_INLINE embed_bool protocore_pq_post(const void *item, uint32_t timeout_tic
     return PreemptQueueV.ok;
 }
 /** @brief Post to the front of the USER lane (urgent). */
-EMBED_INLINE embed_bool protocore_pq_post_urgent(const void *item, uint32_t timeout_ticks)
+EMBED_INLINE embed_bool protocore_pq_post_urgent(const void *item, embed_u32 timeout_ticks)
 {
     PreemptQueueV.queue_lane = PROTOCORE_PQ_LANE_USER;
     PreemptQueueV.post_args.item = item;

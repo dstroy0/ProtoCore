@@ -27,7 +27,7 @@ void tearDown(void)
 // The published check value for CRC-16/IBM-3740, the parameter set that C37.118 calls CRC-CCITT.
 void test_crc_ccitt_published_check_value(void)
 {
-    static const uint8_t CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    static const embed_u8 CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
     TEST_ASSERT_EQUAL_HEX16(0x29B1u, protocore_c37118_crc(CHECK, sizeof(CHECK)));
     // init 0xFFFF. Thus the CRC of the empty message is the initial register, and not 0.
     TEST_ASSERT_EQUAL_HEX16(0xFFFFu, protocore_c37118_crc(CHECK, 0));
@@ -37,7 +37,7 @@ void test_crc_ccitt_published_check_value(void)
 // 2-octet DATA word, and the CHK. Each octet position below comes from the frame layout.
 void test_command_frame_field_layout(void)
 {
-    uint8_t buf[64];
+    embed_u8 buf[64];
     embed_word n =
         protocore_c37118_build_command(buf, sizeof(buf), 0x0007u, 0x11223344u, 0x00A0B0C0u, C37118_CMD_DATA_ON);
 
@@ -60,21 +60,21 @@ void test_command_frame_field_layout(void)
     TEST_ASSERT_EQUAL_HEX8(0x02u, buf[15]);
 
     // CHK covers each octet before it, and the build writes it big-endian.
-    uint16_t chk = protocore_c37118_crc(buf, 16);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(chk >> 8), buf[16]);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)chk, buf[17]);
+    embed_u16 chk = protocore_c37118_crc(buf, 16);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)(chk >> 8), buf[16]);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)chk, buf[17]);
 }
 
 // Build then parse returns every header field unchanged, for each frame type the SYNC nibble names.
 void test_frame_round_trip(void)
 {
-    static const uint8_t TYPES[] = {C37118_TYPE_DATA, C37118_TYPE_HEADER, C37118_TYPE_CFG1,
-                                    C37118_TYPE_CFG2, C37118_TYPE_CMD,    C37118_TYPE_CFG3};
-    static const uint8_t PAYLOAD[5] = {0xDE, 0xAD, 0xBE, 0xEF, 0x01};
+    static const embed_u8 TYPES[] = {C37118_TYPE_DATA, C37118_TYPE_HEADER, C37118_TYPE_CFG1,
+                                     C37118_TYPE_CFG2, C37118_TYPE_CMD,    C37118_TYPE_CFG3};
+    static const embed_u8 PAYLOAD[5] = {0xDE, 0xAD, 0xBE, 0xEF, 0x01};
 
     for (embed_word i = 0; i < sizeof(TYPES) / sizeof(TYPES[0]); i++)
     {
-        uint8_t buf[64];
+        embed_u8 buf[64];
         C37118Frame f;
         embed_word n = protocore_c37118_build_frame(buf, sizeof(buf), TYPES[i], C37118_VERSION_2011, 0xBEEFu,
                                                     0x5F5E1000u, 0x00FFFFFFu, PAYLOAD, sizeof(PAYLOAD));
@@ -91,10 +91,10 @@ void test_frame_round_trip(void)
     }
 
     // The version nibble goes through independently of the type field.
-    uint8_t buf[32];
+    embed_u8 buf[32];
     C37118Frame f;
-    embed_word n =
-        protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_DATA, C37118_VERSION_2005, 1u, 0u, 0u, NULL, 0);
+    embed_word n = protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_DATA, C37118_VERSION_2005, 1u, 0u, 0u,
+                                                EMBED_NULL, 0);
     TEST_ASSERT_EQUAL_UINT(16u, n);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
     TEST_ASSERT_EQUAL_UINT8(C37118_VERSION_2005, f.version);
@@ -104,13 +104,13 @@ void test_frame_round_trip(void)
 // Every command code the standard assigns survives the trip; the parse refuses a non-Command frame.
 void test_command_word_round_trip(void)
 {
-    static const uint16_t CMDS[] = {C37118_CMD_DATA_OFF,  C37118_CMD_DATA_ON,   C37118_CMD_SEND_HDR,
-                                    C37118_CMD_SEND_CFG1, C37118_CMD_SEND_CFG2, C37118_CMD_SEND_CFG3};
+    static const embed_u16 CMDS[] = {C37118_CMD_DATA_OFF,  C37118_CMD_DATA_ON,   C37118_CMD_SEND_HDR,
+                                     C37118_CMD_SEND_CFG1, C37118_CMD_SEND_CFG2, C37118_CMD_SEND_CFG3};
     for (embed_word i = 0; i < sizeof(CMDS) / sizeof(CMDS[0]); i++)
     {
-        uint8_t buf[32];
+        embed_u8 buf[32];
         C37118Frame f;
-        uint16_t got = 0;
+        embed_u16 got = 0;
         embed_word n = protocore_c37118_build_command(buf, sizeof(buf), 42u, 0u, 0u, CMDS[i]);
         TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
         TEST_ASSERT_EQUAL_UINT8(C37118_TYPE_CMD, f.type);
@@ -118,11 +118,11 @@ void test_command_word_round_trip(void)
         TEST_ASSERT_EQUAL_HEX16(CMDS[i], got);
     }
 
-    uint8_t data[32];
+    embed_u8 data[32];
     C37118Frame df;
-    uint16_t cmd = 0;
+    embed_u16 cmd = 0;
     embed_word n = protocore_c37118_build_frame(data, sizeof(data), C37118_TYPE_DATA, C37118_VERSION_2011, 1u, 0u, 0u,
-                                                (const uint8_t *)"\x00\x02", 2);
+                                                (const embed_u8 *)"\x00\x02", 2);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(data, n, &df));
     TEST_ASSERT_FALSE(protocore_c37118_parse_command(&df, &cmd));
 }
@@ -130,15 +130,15 @@ void test_command_word_round_trip(void)
 // A single flipped bit anywhere in the frame fails the CHK. The CHK is in the frame for this purpose.
 void test_parse_rejects_a_corrupted_frame(void)
 {
-    uint8_t buf[32];
+    embed_u8 buf[32];
     C37118Frame f;
     embed_word n = protocore_c37118_build_command(buf, sizeof(buf), 7u, 0x11223344u, 0u, C37118_CMD_DATA_ON);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
 
     for (embed_word i = 0; i < n; i++)
     {
-        uint8_t saved = buf[i];
-        buf[i] = (uint8_t)(saved ^ 0x01u);
+        embed_u8 saved = buf[i];
+        buf[i] = (embed_u8)(saved ^ 0x01u);
         if (i == 2 || i == 3)
         {
             buf[i] = saved; // FRAMESIZE is a length. Thus a flip there is a case of a short frame
@@ -154,16 +154,16 @@ void test_parse_rejects_a_corrupted_frame(void)
 // does the same for the length in the buffer and for the FRAMESIZE field.
 void test_parse_rejects_malformed_framing(void)
 {
-    uint8_t buf[32];
+    embed_u8 buf[32];
     C37118Frame f;
     embed_word n = protocore_c37118_build_command(buf, sizeof(buf), 7u, 0u, 0u, C37118_CMD_DATA_ON);
 
     TEST_ASSERT_FALSE(protocore_c37118_parse_frame(buf, n - 1, &f)); // not fully buffered
     TEST_ASSERT_FALSE(protocore_c37118_parse_frame(buf, C37118_MIN_FRAME - 1, &f));
-    TEST_ASSERT_FALSE(protocore_c37118_parse_frame(NULL, n, &f));
-    TEST_ASSERT_FALSE(protocore_c37118_parse_frame(buf, n, NULL));
+    TEST_ASSERT_FALSE(protocore_c37118_parse_frame(EMBED_NULL, n, &f));
+    TEST_ASSERT_FALSE(protocore_c37118_parse_frame(buf, n, EMBED_NULL));
 
-    uint8_t bad_sync = buf[0];
+    embed_u8 bad_sync = buf[0];
     buf[0] = 0xAB;
     TEST_ASSERT_FALSE(protocore_c37118_parse_frame(buf, n, &f));
     buf[0] = bad_sync;
@@ -179,15 +179,15 @@ void test_parse_rejects_malformed_framing(void)
 // A buffer that cannot hold the whole frame writes nothing and reports 0.
 void test_build_refuses_an_undersized_buffer(void)
 {
-    uint8_t buf[64];
+    embed_u8 buf[64];
     TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_frame(buf, C37118_MIN_FRAME - 1, C37118_TYPE_DATA,
-                                                            C37118_VERSION_2011, 1u, 0u, 0u, NULL, 0));
+                                                            C37118_VERSION_2011, 1u, 0u, 0u, EMBED_NULL, 0));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_command(buf, 17u, 1u, 0u, 0u, C37118_CMD_DATA_ON));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_frame(NULL, sizeof(buf), C37118_TYPE_DATA, C37118_VERSION_2011,
-                                                            1u, 0u, 0u, NULL, 0));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_frame(EMBED_NULL, sizeof(buf), C37118_TYPE_DATA,
+                                                            C37118_VERSION_2011, 1u, 0u, 0u, EMBED_NULL, 0));
     // A payload length needs a payload pointer.
-    TEST_ASSERT_EQUAL_UINT(
-        0u, protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_DATA, C37118_VERSION_2011, 1u, 0u, 0u, NULL, 4));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_DATA, C37118_VERSION_2011, 1u,
+                                                            0u, 0u, EMBED_NULL, 4));
     TEST_ASSERT_EQUAL_UINT(18u, protocore_c37118_build_command(buf, 18u, 1u, 0u, 0u, C37118_CMD_DATA_ON));
 }
 
@@ -195,7 +195,7 @@ void test_build_refuses_an_undersized_buffer(void)
 // refuses on the size alone and never reads the payload.
 void test_build_refuses_a_frame_over_the_size_field(void)
 {
-    uint8_t buf[C37118_MIN_FRAME];
+    embed_u8 buf[C37118_MIN_FRAME];
     TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_frame(buf, (embed_word)-1, C37118_TYPE_DATA, C37118_VERSION_2011,
                                                             1u, 0u, 0u, buf, 0x10000u));
 }
@@ -204,32 +204,32 @@ void test_build_refuses_a_frame_over_the_size_field(void)
 // gives a place for it.
 void test_parse_command_needs_a_whole_command_frame(void)
 {
-    uint8_t buf[32];
+    embed_u8 buf[32];
     C37118Frame f;
-    uint16_t cmd = 0xEEEEu;
-    TEST_ASSERT_FALSE(protocore_c37118_parse_command(NULL, &cmd));
+    embed_u16 cmd = 0xEEEEu;
+    TEST_ASSERT_FALSE(protocore_c37118_parse_command(EMBED_NULL, &cmd));
 
     embed_word n = protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_CMD, C37118_VERSION_2011, 1u, 0u, 0u,
-                                                (const uint8_t *)"\x00", 1);
+                                                (const embed_u8 *)"\x00", 1);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
     TEST_ASSERT_FALSE(protocore_c37118_parse_command(&f, &cmd));
     TEST_ASSERT_EQUAL_HEX16(0xEEEEu, cmd);
 
     n = protocore_c37118_build_command(buf, sizeof(buf), 1u, 0u, 0u, C37118_CMD_DATA_ON);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
-    TEST_ASSERT_TRUE(protocore_c37118_parse_command(&f, NULL));
+    TEST_ASSERT_TRUE(protocore_c37118_parse_command(&f, EMBED_NULL));
 }
 
 // --- the DATA frame STAT word (C37.118.2-2011 Table 6) --------------------------------------------
 
 // Build a data frame whose payload is the 16-bit STAT word, then decode it.
-static void decode_stat(uint16_t stat, C37118Stat *out)
+static void decode_stat(embed_u16 stat, C37118Stat *out)
 {
-    uint8_t buf[32];
-    uint8_t payload[2];
+    embed_u8 buf[32];
+    embed_u8 payload[2];
     C37118Frame f;
-    payload[0] = (uint8_t)(stat >> 8);
-    payload[1] = (uint8_t)stat;
+    payload[0] = (embed_u8)(stat >> 8);
+    payload[1] = (embed_u8)stat;
     embed_word n = protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_DATA, C37118_VERSION_2011, 1u, 0u, 0u,
                                                 payload, sizeof(payload));
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
@@ -311,22 +311,22 @@ void test_stat_multi_bit_fields(void)
 {
     C37118Stat s;
 
-    decode_stat((uint16_t)(5u << 6), &s);
+    decode_stat((embed_u16)(5u << 6), &s);
     TEST_ASSERT_EQUAL_UINT8(5u, s.time_quality);
     TEST_ASSERT_EQUAL_UINT8(0u, s.unlocked_time);
     TEST_ASSERT_EQUAL_UINT8(0u, s.trigger_reason);
 
-    decode_stat((uint16_t)(C37118_UNLOCKED_100_1000S << 4), &s);
+    decode_stat((embed_u16)(C37118_UNLOCKED_100_1000S << 4), &s);
     TEST_ASSERT_EQUAL_UINT8(C37118_UNLOCKED_100_1000S, s.unlocked_time);
     TEST_ASSERT_EQUAL_UINT8(0u, s.time_quality);
     TEST_ASSERT_EQUAL_UINT8(0u, s.trigger_reason);
 
-    decode_stat((uint16_t)C37118_TRIGGER_DFDT, &s);
+    decode_stat((embed_u16)C37118_TRIGGER_DFDT, &s);
     TEST_ASSERT_EQUAL_UINT8(C37118_TRIGGER_DFDT, s.trigger_reason);
     TEST_ASSERT_EQUAL_UINT8(0u, s.unlocked_time);
 
     // All three at once, still separate: quality 3, unlocked over 1000 s, frequency trigger.
-    decode_stat((uint16_t)((3u << 6) | (C37118_UNLOCKED_OVER_1000S << 4) | C37118_TRIGGER_FREQ), &s);
+    decode_stat((embed_u16)((3u << 6) | (C37118_UNLOCKED_OVER_1000S << 4) | C37118_TRIGGER_FREQ), &s);
     TEST_ASSERT_EQUAL_UINT8(3u, s.time_quality);
     TEST_ASSERT_EQUAL_UINT8(C37118_UNLOCKED_OVER_1000S, s.unlocked_time);
     TEST_ASSERT_EQUAL_UINT8(C37118_TRIGGER_FREQ, s.trigger_reason);
@@ -335,7 +335,7 @@ void test_stat_multi_bit_fields(void)
 // STAT only exists in a data frame, and only when the payload actually carries the word.
 void test_stat_is_refused_outside_a_data_frame(void)
 {
-    uint8_t buf[32];
+    embed_u8 buf[32];
     C37118Frame f;
     C37118Stat s;
 
@@ -343,10 +343,10 @@ void test_stat_is_refused_outside_a_data_frame(void)
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
     TEST_ASSERT_FALSE(protocore_c37118_decode_stat(&f, &s));
 
-    static const uint8_t ONE[1] = {0x55};
+    static const embed_u8 ONE[1] = {0x55};
     n = protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_DATA, C37118_VERSION_2011, 1u, 0u, 0u, ONE, 1);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
     TEST_ASSERT_FALSE(protocore_c37118_decode_stat(&f, &s)); // a 1-octet payload is not a STAT word
-    TEST_ASSERT_FALSE(protocore_c37118_decode_stat(NULL, &s));
-    TEST_ASSERT_FALSE(protocore_c37118_decode_stat(&f, NULL));
+    TEST_ASSERT_FALSE(protocore_c37118_decode_stat(EMBED_NULL, &s));
+    TEST_ASSERT_FALSE(protocore_c37118_decode_stat(&f, EMBED_NULL));
 }

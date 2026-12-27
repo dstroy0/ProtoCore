@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -17,7 +17,7 @@
 EMBED_BEGIN_DECLS
 
 // The milliseconds since boot, from a reading of this moment.
-static uint32_t now_ms(void)
+static embed_u32 now_ms(void)
 {
     Clock.millis(Clock.internal);
     return Clock.ms;
@@ -236,10 +236,10 @@ typedef struct
     PackMlState state;
     PackMlMode mode;
     float mach_speed_cmd;
-    uint32_t prod_processed;
-    uint32_t prod_defective;
-    uint32_t reset_ms;       // the clock at the last Reset -> AccTimeSinceReset base
-    uint32_t state_entry_ms; // the clock at the last state change -> StateCurrentTime base
+    embed_u32 prod_processed;
+    embed_u32 prod_defective;
+    embed_u32 reset_ms;       // the clock at the last Reset -> AccTimeSinceReset base
+    embed_u32 state_entry_ms; // the clock at the last state change -> StateCurrentTime base
 } PackMlSvcCtx;
 // mode is the only member whose default is not the zero fill: PACK_ML_MODE_PRODUCING is 1, and
 // nothing sets it before a read (protocore_packml_set_mode is a caller-driven setter).
@@ -342,7 +342,7 @@ void protocore_packml_svc_status(PackMlStatus *out)
     {
         return;
     }
-    uint32_t now = now_ms();
+    embed_u32 now = now_ms();
     out->state_current = s_pml.state;
     out->unit_mode_current = s_pml.mode;
     // MachSpeedActual is the commanded speed while producing, otherwise zero.

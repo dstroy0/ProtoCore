@@ -46,7 +46,7 @@
 
 #include <unity.h>
 
-static uint8_t http_delivery_work[16]; // the borrow an entry takes; HttpDelivery never reads it
+static embed_u8 http_delivery_work[16]; // the borrow an entry takes; HttpDelivery never reads it
 
 void setUp(void)
 {
@@ -158,11 +158,11 @@ void test_rfc5861_published_totals(void)
 // max-age, the response is fresh. One second after it, the response is not fresh.
 void test_the_second_past_max_age_is_never_fresh(void)
 {
-    static const uint32_t MAX_AGE[] = {1u, 2u, 60u, 600u, 86400u, 2147483648u, 4294967294u};
+    static const embed_u32 MAX_AGE[] = {1u, 2u, 60u, 600u, 86400u, 2147483648u, 4294967294u};
 
     for (embed_word i = 0; i < sizeof(MAX_AGE) / sizeof(MAX_AGE[0]); i++)
     {
-        const uint32_t m = MAX_AGE[i];
+        const embed_u32 m = MAX_AGE[i];
         HttpDeliveryV.swr_args.age_s = m - 1u;
         HttpDeliveryV.swr_args.max_age_s = m;
         HttpDeliveryV.swr_args.swr_s = 10u;
@@ -215,7 +215,7 @@ void test_a_zero_stale_window_has_no_stale_band(void)
 void test_verdict_is_monotonic_in_age(void)
 {
     DeliveryVerdict prev = DELIVERY_FRESH;
-    for (uint32_t age = 0; age <= 200; age++)
+    for (embed_u32 age = 0; age <= 200; age++)
     {
         HttpDeliveryV.swr_args.age_s = age;
         HttpDeliveryV.swr_args.max_age_s = 100;
@@ -232,7 +232,7 @@ void test_verdict_is_monotonic_in_age(void)
 // total a small number, and both of these then read EXPIRED.
 void test_the_window_sum_does_not_wrap(void)
 {
-    const uint32_t huge = 0xFFFFFFFFu;
+    const embed_u32 huge = 0xFFFFFFFFu;
     HttpDeliveryV.swr_args.age_s = huge;
     HttpDeliveryV.swr_args.max_age_s = huge - 1u;
     HttpDeliveryV.swr_args.swr_s = 2u;
@@ -338,7 +338,7 @@ void test_cache_control_needs_room_for_the_terminator(void)
     TEST_ASSERT_EQUAL_UINT(0u, HttpDeliveryV.n);
     HttpDeliveryV.cache_control_args.max_age_s = 600;
     HttpDeliveryV.cache_control_args.swr_s = 30;
-    HttpDeliveryV.cache_control_args.out = NULL;
+    HttpDeliveryV.cache_control_args.out = EMBED_NULL;
     HttpDeliveryV.cache_control_args.cap = sizeof(out);
     HttpDelivery.cache_control(http_delivery_work);
     TEST_ASSERT_EQUAL_UINT(0u, HttpDeliveryV.n);
@@ -362,7 +362,7 @@ void test_manifest_documented_shape(void)
     TEST_ASSERT_EQUAL_STRING("{\"version\":\"v1.2.3\",\"precache\":[\"/\",\"/app.js\",\"/app.css\"]}", out);
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
 
-    HttpDeliveryV.sw_manifest_args.paths = NULL;
+    HttpDeliveryV.sw_manifest_args.paths = EMBED_NULL;
     HttpDeliveryV.sw_manifest_args.n = 0;
     HttpDeliveryV.sw_manifest_args.version = "v1";
     HttpDeliveryV.sw_manifest_args.out = out;
@@ -477,7 +477,7 @@ void test_manifest_refuses_rather_than_truncating(void)
     char big[PROTOCORE_DELIVERY_MANIFEST_BUF];
     char exact[PROTOCORE_DELIVERY_MANIFEST_BUF];
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)('Z'), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)('Z'), .bytes = (sizeof(out)));
     HttpDeliveryV.sw_manifest_args.paths = PATHS;
     HttpDeliveryV.sw_manifest_args.n = 3;
     HttpDeliveryV.sw_manifest_args.version = "v1";
@@ -522,7 +522,7 @@ void test_manifest_refuses_bad_arguments(void)
     HttpDeliveryV.sw_manifest_args.paths = PATHS;
     HttpDeliveryV.sw_manifest_args.n = 1;
     HttpDeliveryV.sw_manifest_args.version = "v1";
-    HttpDeliveryV.sw_manifest_args.out = NULL;
+    HttpDeliveryV.sw_manifest_args.out = EMBED_NULL;
     HttpDeliveryV.sw_manifest_args.cap = sizeof(out);
     HttpDelivery.sw_manifest(http_delivery_work);
     TEST_ASSERT_EQUAL_UINT(0u, HttpDeliveryV.n);
@@ -533,7 +533,7 @@ void test_manifest_refuses_bad_arguments(void)
     HttpDeliveryV.sw_manifest_args.cap = 0;
     HttpDelivery.sw_manifest(http_delivery_work);
     TEST_ASSERT_EQUAL_UINT(0u, HttpDeliveryV.n);
-    HttpDeliveryV.sw_manifest_args.paths = NULL;
+    HttpDeliveryV.sw_manifest_args.paths = EMBED_NULL;
     HttpDeliveryV.sw_manifest_args.n = 1;
     HttpDeliveryV.sw_manifest_args.version = "v1";
     HttpDeliveryV.sw_manifest_args.out = out;
@@ -543,7 +543,7 @@ void test_manifest_refuses_bad_arguments(void)
 
     HttpDeliveryV.sw_manifest_args.paths = PATHS;
     HttpDeliveryV.sw_manifest_args.n = 1;
-    HttpDeliveryV.sw_manifest_args.version = NULL;
+    HttpDeliveryV.sw_manifest_args.version = EMBED_NULL;
     HttpDeliveryV.sw_manifest_args.out = out;
     HttpDeliveryV.sw_manifest_args.cap = sizeof(out);
     HttpDelivery.sw_manifest(http_delivery_work);

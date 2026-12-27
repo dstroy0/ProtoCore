@@ -29,7 +29,7 @@
 #include "server/core/preempt_queue/preempt_queue.h"
 
 
-static const uint8_t RADIO_PORT = 0; // DMA channel 0 == the LoRa module
+static const embed_u8 RADIO_PORT = 0; // DMA channel 0 == the LoRa module
 
 // Northbound publish: a real build calls mqtt.publish(topic, payload, len). We format the
 // routing key and print it.
@@ -42,7 +42,7 @@ static bool northbound_publish(const protocore_gateway_msg *m, void *)
 }
 
 // Southbound transmit (downlink): a real build calls the radio's send(dst, payload).
-static bool radio_tx(uint8_t port, uint16_t dst, const uint8_t *, uint16_t len, void *)
+static bool radio_tx(embed_u8 port, embed_u16 dst, const embed_u8 *, embed_u16 len, void *)
 {
     Serial.printf("  TX port%u -> node %u (%u bytes)\n", port, dst, len);
     return true;
@@ -51,13 +51,13 @@ static bool radio_tx(uint8_t port, uint16_t dst, const uint8_t *, uint16_t len, 
 // FORWARD-lane item: a self-contained copy of the radio frame (DmaIngest explains why).
 struct radio_frame
 {
-    uint16_t len;
-    uint8_t port;
-    uint8_t bytes[24];
+    embed_u16 len;
+    embed_u8 port;
+    embed_u8 bytes[24];
 };
 union pq_item {
     radio_frame f;
-    uint8_t raw[PROTOCORE_PQ_ITEM_SIZE];
+    embed_u8 raw[PROTOCORE_PQ_ITEM_SIZE];
 };
 
 // FORWARD lane task (high priority): the per-radio codec + the northbound bridge, off the
@@ -69,15 +69,15 @@ static void on_forward(const void *item, void *)
     {
         return; // need the 2-byte node address header
     }
-    uint16_t addr = ((uint16_t)f->bytes[0] << 8) | f->bytes[1];
-    Gateway.uplink(protocore_gateway_span(), f->port, addr, f->bytes + 2, (uint16_t)(f->len - 2), /*rssi*/ -60);
+    embed_u16 addr = ((embed_u16)f->bytes[0] << 8) | f->bytes[1];
+    Gateway.uplink(protocore_gateway_span(), f->port, addr, f->bytes + 2, (embed_u16)(f->len - 2), /*rssi*/ -60);
 }
 
 // DMA-complete on the radio port: copy the frame and post it onto the FORWARD lane.
 // The direction a port reports for a completed receive, and the peripheral numbers it is opened on.
-static const uint8_t DMA_DIRECTION_RX = 0u;
-static const uint8_t DMA_PERIPHERAL_UART = 0u;
-static const uint8_t DMA_PERIPHERAL_SPI = 2u;
+static const embed_u8 DMA_DIRECTION_RX = 0u;
+static const embed_u8 DMA_PERIPHERAL_UART = 0u;
+static const embed_u8 DMA_PERIPHERAL_SPI = 2u;
 
 static void on_dma_complete(const mmgr_praet_event *ev, void *)
 {
@@ -88,7 +88,7 @@ static void on_dma_complete(const mmgr_praet_event *ev, void *)
     pq_item it = {};
     it.f.port = RADIO_PORT;
     it.f.len = ev->bytes;
-    uint16_t n = (ev->bytes < sizeof(it.f.bytes)) ? ev->bytes : sizeof(it.f.bytes);
+    embed_u16 n = (ev->bytes < sizeof(it.f.bytes)) ? ev->bytes : sizeof(it.f.bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (it.f.bytes), .src = (ev->data), .bytes = (n));
     PreemptQueueV.queue_lane = protocore_pq_lane::PROTOCORE_PQ_LANE_FORWARD;
     PreemptQueueV.post_args.item = &it;
@@ -127,13 +127,13 @@ void setup()
     Serial.println("gateway: LoRa RX -> DMA -> FORWARD lane -> codec -> publish (lora/port/addr)");
 }
 
-static uint8_t g_seq = 0;
+static embed_u8 g_seq = 0;
 
 void loop()
 {
     // A radio frame arrives from one of four nodes (0x40..0x43): [addr_hi][addr_lo][0xAB][seq].
-    uint16_t addr = 0x0040 + (g_seq & 0x03);
-    uint8_t frame[4] = {(uint8_t)(addr >> 8), (uint8_t)(addr & 0xFF), 0xAB, g_seq};
+    embed_u16 addr = 0x0040 + (g_seq & 0x03);
+    embed_u8 frame[4] = {(embed_u8)(addr >> 8), (embed_u8)(addr & 0xFF), 0xAB, g_seq};
     const PraetTransferCfg frame_out = {RADIO_PORT, frame, sizeof(frame)};
     praet.tx_submit(&frame_out);
     static const PraetCfg poll_all = {0u, 0u, false, nullptr};
@@ -142,7 +142,7 @@ void loop()
 
     if ((g_seq & 0x07) == 0)
     {
-        uint8_t cmd[2] = {0x01, g_seq};
+        embed_u8 cmd[2] = {0x01, g_seq};
         Gateway.downlink(protocore_gateway_span(), RADIO_PORT, 0x0040, cmd, sizeof(cmd)); // command node 0x40
         protocore_gateway_stats st;
         Gateway.get_stats(protocore_gateway_span(), &st);

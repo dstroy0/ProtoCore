@@ -21,28 +21,28 @@
 #include "device_bench.h"
 #include "services/fieldbus/profinet/profinet.h"
 
-static uint8_t profinet_work[16]; // the borrow an entry takes; Profinet never reads it
+static embed_u8 profinet_work[16]; // the borrow an entry takes; Profinet never reads it
 
 // No-op block sink for protocore_pn_dcp_walk: counts into a volatile so the walk is not optimized away.
 // Mirrors the host test's `collect` callback but without the bookkeeping (nothing here touches the
 // wire or any transport - the walk is pure CPU work).
-static volatile uint32_t g_walk_sink = 0;
-static void walk_sink(uint8_t option, uint8_t suboption, const uint8_t *value, embed_word value_len, void *arg)
+static volatile embed_u32 g_walk_sink = 0;
+static void walk_sink(embed_u8 option, embed_u8 suboption, const embed_u8 *value, embed_word value_len, void *arg)
 {
     (void)value;
     (void)arg;
-    g_walk_sink += (uint32_t)option + (uint32_t)suboption + (uint32_t)value_len;
+    g_walk_sink += (embed_u32)option + (embed_u32)suboption + (embed_u32)value_len;
 }
 
 void dbench_run(void)
 {
     // A two-block DCP body to walk, built once with the real block builder (spec-conformant, straight
     // from test/test_profinet: DEVICE/NameOfStation "plc" (odd -> even-padded) + IP/IPParameter "ABCD").
-    static uint8_t body[64];
+    static embed_u8 body[64];
     embed_word body_len = 0;
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_DEVICE;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_DEV_NAME_OF_STATION;
-    ProfinetV.dcp_block_args.value = (const uint8_t *)"plc";
+    ProfinetV.dcp_block_args.value = (const embed_u8 *)"plc";
     ProfinetV.dcp_block_args.value_len = 3;
     ProfinetV.dcp_block_args.out = body + body_len;
     ProfinetV.dcp_block_args.cap = sizeof(body) - body_len;
@@ -50,7 +50,7 @@ void dbench_run(void)
     body_len += ProfinetV.n;
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_IP;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_IP_PARAM;
-    ProfinetV.dcp_block_args.value = (const uint8_t *)"ABCD";
+    ProfinetV.dcp_block_args.value = (const embed_u8 *)"ABCD";
     ProfinetV.dcp_block_args.value_len = 4;
     ProfinetV.dcp_block_args.out = body + body_len;
     ProfinetV.dcp_block_args.cap = sizeof(body) - body_len;
@@ -58,10 +58,10 @@ void dbench_run(void)
     body_len += ProfinetV.n;
 
     // A known-good Identify-request header (from test/test_profinet test_header_roundtrip) to parse.
-    static const uint8_t ident_hdr[] = {0xFE, 0xFE, 0x05, 0x00, 0x11, 0x22, 0x33, 0x44, 0x00, 0x00, 0x00, 0x08};
+    static const embed_u8 ident_hdr[] = {0xFE, 0xFE, 0x05, 0x00, 0x11, 0x22, 0x33, 0x44, 0x00, 0x00, 0x00, 0x08};
 
-    static uint8_t hdr_out[16];
-    static uint8_t blk_out[16];
+    static embed_u8 hdr_out[16];
+    static embed_u8 blk_out[16];
 
     for (;;)
     {
@@ -80,7 +80,7 @@ void dbench_run(void)
         DBENCH_OP("Profinet.dcp_header (Identify)", 200000, sink += (Profinet.dcp_header(profinet_work), ProfinetV.n));
         ProfinetV.dcp_block_args.option = PN_DCP_OPT_DEVICE;
         ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_DEV_NAME_OF_STATION;
-        ProfinetV.dcp_block_args.value = (const uint8_t *)"plc";
+        ProfinetV.dcp_block_args.value = (const embed_u8 *)"plc";
         ProfinetV.dcp_block_args.value_len = 3;
         ProfinetV.dcp_block_args.out = blk_out;
         ProfinetV.dcp_block_args.cap = sizeof(blk_out);
@@ -94,7 +94,7 @@ void dbench_run(void)
         ProfinetV.dcp_walk_args.blocks = body;
         ProfinetV.dcp_walk_args.len = body_len;
         ProfinetV.dcp_walk_args.cb = walk_sink;
-        ProfinetV.dcp_walk_args.arg = NULL;
+        ProfinetV.dcp_walk_args.arg = EMBED_NULL;
         DBENCH_OP("Profinet.dcp_walk (2 blocks)", 100000,
                   sink += (embed_word)(Profinet.dcp_walk(profinet_work), ProfinetV.ok));
 

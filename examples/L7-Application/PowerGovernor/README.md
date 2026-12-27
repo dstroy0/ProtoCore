@@ -98,7 +98,7 @@ policy that it gives the result to.
 | `PROTOCORE_POWER_TEMP_COOL_C` | 70      | release at/below - keep the band wide (see above) |
 | `PROTOCORE_POWER_RECOVER_MS`  | 10000   | floor-clock hold after a brownout reset           |
 
-A part with no usable internal sensor (classic ESP32) reports `INT16_MIN`. The governor reads that as "no
+A part with no usable internal sensor (classic ESP32) reports `(-32767 - 1)`. The governor reads that as "no
 value", and not as very cold. Thus it never starts a throttle, and never stops one with no signal.
 
 ## Build footprint

@@ -10,9 +10,9 @@
 #include "network_drivers/presentation/codec/deflate/deflate/deflate.h"
 #include "network_drivers/presentation/codec/inflate/inflate.h"
 
-static uint8_t inflate_work[16]; // the borrow an entry takes; Inflate never reads it
+static embed_u8 inflate_work[16]; // the borrow an entry takes; Inflate never reads it
 
-static uint8_t deflate_work[16]; // the borrow an entry takes; Deflate never reads it
+static embed_u8 deflate_work[16]; // the borrow an entry takes; Deflate never reads it
 
 static const char *MSG = "{\"type\":\"telemetry\",\"ts\":1720700000,\"sensors\":["
                          "{\"id\":1,\"name\":\"temp\",\"unit\":\"C\",\"value\":21.4},"
@@ -20,12 +20,12 @@ static const char *MSG = "{\"type\":\"telemetry\",\"ts\":1720700000,\"sensors\":
 
 void dbench_run(void)
 {
-    static uint8_t dscratch[DEFLATE_SCRATCH_SIZE];
-    static uint8_t iscratch[INFLATE_SCRATCH_SIZE];
+    static embed_u8 dscratch[DEFLATE_SCRATCH_SIZE];
+    static embed_u8 iscratch[INFLATE_SCRATCH_SIZE];
     const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (MSG), .cap = MMGR_CARCER_MAX);
-    static uint8_t comp[512], plain[512];
+    static embed_u8 comp[512], plain[512];
     embed_word clen = 0;
-    Deflate.raw(deflate_work, (const uint8_t *)MSG, n, comp, sizeof(comp), &clen, dscratch, DEFLATE_SCRATCH_SIZE);
+    Deflate.raw(deflate_work, (const embed_u8 *)MSG, n, comp, sizeof(comp), &clen, dscratch, DEFLATE_SCRATCH_SIZE);
     comp[clen] = 0x00;
     comp[clen + 1] = 0x00;
     comp[clen + 2] = 0xFF;
@@ -36,7 +36,7 @@ void dbench_run(void)
         volatile int sink = 0;
         DBENCH_BULK("Deflate.raw (json msg)", 20000, n, {
             embed_word o = 0;
-            DeflateResult deflate_value = Deflate.raw(deflate_work, (const uint8_t *)MSG, n, comp, sizeof(comp), &o,
+            DeflateResult deflate_value = Deflate.raw(deflate_work, (const embed_u8 *)MSG, n, comp, sizeof(comp), &o,
                                                       dscratch, DEFLATE_SCRATCH_SIZE);
             sink += (int)deflate_value;
         });

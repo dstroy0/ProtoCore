@@ -81,9 +81,9 @@ typedef struct
     embed_word sid_len;      ///< its length
     const char *reply_to;    ///< MSG / HMSG reply-to subject, absent when the field was not written
     embed_word reply_to_len; ///< its length, 0 when absent
-    const char *headers;     ///< HMSG header section, NULL for a header-less MSG
+    const char *headers;     ///< HMSG header section, EMBED_NULL for a header-less MSG
     embed_word header_bytes; ///< the `#header` bytes field, with the last CR LF CR LF in it
-    const uint8_t *payload;  ///< MSG payload, the header section excluded
+    const embed_u8 *payload; ///< MSG payload, the header section excluded
     embed_word payload_len;  ///< its length: `#bytes` for a MSG, `#total` bytes less `#header` bytes for an HMSG
     const char *arg;         ///< the INFO options JSON or the -ERR error message
     embed_word arg_len;      ///< its length
@@ -105,10 +105,10 @@ typedef struct
 /** @brief What a PUB or an HPUB publishes. */
 typedef struct
 {
-    const char *subject;    ///< the subject it publishes to
-    const char *reply_to;   ///< the reply-to subject; NULL leaves the optional field off
-    const uint8_t *payload; ///< the payload octets
-    embed_word payload_len; ///< how many, the `#bytes` a PUB writes
+    const char *subject;     ///< the subject it publishes to
+    const char *reply_to;    ///< the reply-to subject; EMBED_NULL leaves the optional field off
+    const embed_u8 *payload; ///< the payload octets
+    embed_word payload_len;  ///< how many, the `#bytes` a PUB writes
 } NatsPublishArgs;
 
 /** @brief The header section an HPUB carries (NATS Protocol, HPUB). */
@@ -122,9 +122,9 @@ typedef struct
 typedef struct
 {
     const char *subject;     ///< SUB: the subject the subscription matches
-    const char *queue_group; ///< SUB: the queue group; NULL leaves the optional field off
+    const char *queue_group; ///< SUB: the queue group; EMBED_NULL leaves the optional field off
     const char *sid;         ///< the alphanumeric subscription id the client generates
-    uint32_t max_msgs;       ///< UNSUB: messages to deliver before the subscription ends
+    embed_u32 max_msgs;      ///< UNSUB: messages to deliver before the subscription ends
     embed_bool with_max;     ///< UNSUB: write max_msgs; false ends the subscription at once
 } NatsSubscriptionArgs;
 
@@ -211,26 +211,26 @@ extern NatsVars NatsV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const connect)(const uint8_t *work);
-    void (*const pub)(const uint8_t *work);
-    void (*const hpub)(const uint8_t *work);
-    void (*const sub)(const uint8_t *work);
-    void (*const unsub)(const uint8_t *work);
-    void (*const ping)(const uint8_t *work);
-    void (*const pong)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
+    void (*const connect)(const embed_u8 *work);
+    void (*const pub)(const embed_u8 *work);
+    void (*const hpub)(const embed_u8 *work);
+    void (*const sub)(const embed_u8 *work);
+    void (*const unsub)(const embed_u8 *work);
+    void (*const ping)(const embed_u8 *work);
+    void (*const pong)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
 } NatsNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in NatsV, or a region of the borrow at a fixed offset.
-void protocore_nats_connect(const uint8_t *work);
-void protocore_nats_pub(const uint8_t *work);
-void protocore_nats_hpub(const uint8_t *work);
-void protocore_nats_sub(const uint8_t *work);
-void protocore_nats_unsub(const uint8_t *work);
-void protocore_nats_ping(const uint8_t *work);
-void protocore_nats_pong(const uint8_t *work);
-void protocore_nats_parse(const uint8_t *work);
+void protocore_nats_connect(const embed_u8 *work);
+void protocore_nats_pub(const embed_u8 *work);
+void protocore_nats_hpub(const embed_u8 *work);
+void protocore_nats_sub(const embed_u8 *work);
+void protocore_nats_unsub(const embed_u8 *work);
+void protocore_nats_ping(const embed_u8 *work);
+void protocore_nats_pong(const embed_u8 *work);
+void protocore_nats_parse(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Nats.connect(work)` resolves to a named function

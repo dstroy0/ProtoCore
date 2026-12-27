@@ -45,10 +45,10 @@ EMBED_BEGIN_DECLS
 // byte-swapped access cannot be a dereference. On silicon both are the direct volatile access. The
 // AES and RSA HALs state the same pair. Thus a build that pulls in several agrees on it.
 #ifndef PROTOCORE_HW_RD
-#define PROTOCORE_HW_RD(a) (*(volatile const uint32_t *)(embed_address)(a))
+#define PROTOCORE_HW_RD(a) (*(volatile const embed_u32 *)(embed_address)(a))
 #endif
 #ifndef PROTOCORE_HW_WR
-#define PROTOCORE_HW_WR(a, v) ((*(volatile uint32_t *)(embed_address)(a)) = (uint32_t)(v))
+#define PROTOCORE_HW_WR(a, v) ((*(volatile embed_u32 *)(embed_address)(a)) = (embed_u32)(v))
 #endif
 
 // ── Block register offsets (identical on every die with the unified SHA peripheral) ──────────────
@@ -107,13 +107,13 @@ void protocore_sha_hw_stuck(void);
 // The H bank holds the state in the byte order of the digest: each word big-endian, and the high half of a 64-bit
 // lane before its low half. The caller holds each word as a number, and each 64-bit lane as two words in the order
 // of memory. Thus this gives the register place of word @p i, and the write and the read swap its bytes.
-static inline unsigned protocore_sha_hw_h_place(uint32_t mode, unsigned i)
+static inline unsigned protocore_sha_hw_h_place(embed_u32 mode, unsigned i)
 {
     const embed_bool lanes64 = mode == PROTOCORE_SHA_MODE_384 || mode == PROTOCORE_SHA_MODE_512;
     return lanes64 ? (i ^ 1u) : i;
 }
 
-static inline void protocore_sha_hw_run(uint32_t mode, uint32_t *h, unsigned hwords, const uint8_t *blk,
+static inline void protocore_sha_hw_run(embed_u32 mode, embed_u32 *h, unsigned hwords, const embed_u8 *blk,
                                         unsigned bwords, embed_word blocks)
 {
     PROTOCORE_HW_WR(PROTOCORE_SHA_MODE, mode);
@@ -122,7 +122,7 @@ static inline void protocore_sha_hw_run(uint32_t mode, uint32_t *h, unsigned hwo
         // The bank keeps the state from one block to the next, because the lock is for the run.
         PROTOCORE_HW_WR(PROTOCORE_SHA_H_MEM + 4u * protocore_sha_hw_h_place(mode, i), __builtin_bswap32(h[i]));
     }
-    const uint8_t *at = blk;
+    const embed_u8 *at = blk;
     for (embed_word block = 0u; block < blocks; block++)
     {
         for (unsigned i = 0; i < bwords; i++)
@@ -131,7 +131,7 @@ static inline void protocore_sha_hw_run(uint32_t mode, uint32_t *h, unsigned hwo
         }
         PROTOCORE_HW_WR(PROTOCORE_SHA_CLEAR_IRQ, 1u); // clear any stale completion flag before starting
         PROTOCORE_HW_WR(PROTOCORE_SHA_CONTINUE, 1u);
-        uint32_t spins = 0u;
+        embed_u32 spins = 0u;
         while (PROTOCORE_HW_RD(PROTOCORE_SHA_BUSY) != 0u)
         {
             spins++;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the OPC UA for Robotics model (services/opcua/models/robotics/robotics.h).
@@ -34,7 +34,7 @@
 #define REF_MAX 16
 
 // The index that the server gave this model. The nodes of the model use it.
-static uint16_t model_ns(void)
+static embed_u16 model_ns(void)
 {
     return protocore_opcua_namespace_index(ROBOTICS_NS_URI);
 }
@@ -44,8 +44,8 @@ static OpcUaReference g_ref[REF_MAX];
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_mds), .val = (uint8_t)(0), .bytes = (sizeof(g_mds)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ref), .val = (uint8_t)(0), .bytes = (sizeof(g_ref)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_mds), .val = (embed_u8)(0), .bytes = (sizeof(g_mds)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ref), .val = (embed_u8)(0), .bytes = (sizeof(g_ref)));
     g_mds.name = "Cell-1";
     g_mds.device.manufacturer = "Acme Robotics";
     g_mds.device.model = "AR-6";
@@ -56,7 +56,7 @@ void setUp(void)
     g_mds.device.in_control = EMBED_TRUE;
     g_mds.device.speed_override = 75.0;
     g_mds.device.axis_count = 3;
-    for (uint32_t k = 0; k < 3; k++)
+    for (embed_u32 k = 0; k < 3; k++)
     {
         g_mds.device.axes[k].actual_position = 10.0 + (double)k;
         g_mds.device.axes[k].actual_speed = 100.0 + (double)k;
@@ -78,19 +78,19 @@ void setUp(void)
 
 void tearDown(void)
 {
-    Robotics.bind(protocore_robotics_span(), NULL);
+    Robotics.bind(protocore_robotics_span(), EMBED_NULL);
 }
 
 // Browses (ns, id) with a window from index 0 that holds @p capacity references, and gives the count of all of them.
-static int32_t browse_first(uint16_t ns, uint32_t id, OpcUaReference *entries, uint32_t capacity)
+static embed_i32 browse_first(embed_u16 ns, embed_u32 id, OpcUaReference *entries, embed_u32 capacity)
 {
     const OpcUaBrowseWindow window = {entries, 0u, capacity};
     return robotics_browse(ns, id, &window);
 }
 
-static int32_t browse(uint32_t id, int32_t want)
+static embed_i32 browse(embed_u32 id, embed_i32 want)
 {
-    int32_t n = browse_first(model_ns(), id, g_ref, REF_MAX);
+    embed_i32 n = browse_first(model_ns(), id, g_ref, REF_MAX);
     TEST_ASSERT_EQUAL_INT32(want, n);
     return n;
 }
@@ -102,16 +102,16 @@ static void assert_f64(double want, double got)
     TEST_ASSERT_EQUAL_FLOAT((float)want, (float)got);
 }
 
-static OpcUaVariant read_ok(uint32_t id)
+static OpcUaVariant read_ok(embed_u32 id)
 {
     OpcUaVariant v;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v), .val = (uint8_t)(0), .bytes = (sizeof(v)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v), .val = (embed_u8)(0), .bytes = (sizeof(v)));
     TEST_ASSERT_TRUE(robotics_read(model_ns(), id, OPCUA_ATTR_VALUE, &v));
     return v;
 }
 
 // The MotionDeviceSystem node id, found the way a client finds it.
-static uint32_t root(void)
+static embed_u32 root(void)
 {
     TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));
     return g_ref[0].target_id;
@@ -128,7 +128,7 @@ void test_objects_folder_organizes_the_motion_device_system(void)
     TEST_ASSERT_EQUAL_UINT16(model_ns(), g_ref[0].target_ns);
     TEST_ASSERT_EQUAL_STRING("Cell-1", g_ref[0].browse_name);
 
-    g_mds.name = NULL;
+    g_mds.name = EMBED_NULL;
     TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));
     TEST_ASSERT_EQUAL_STRING("MotionDeviceSystem", g_ref[0].browse_name);
 }
@@ -142,7 +142,7 @@ void test_motion_device_system_components(void)
     TEST_ASSERT_EQUAL_STRING("SafetyStates", g_ref[2].browse_name);
     // Opc.Ua.Robotics.NodeSet2.xml types all three FolderType (61), not BaseObjectType (58):
     // MotionDeviceSystemType reaches each by HasComponent to a FolderType node.
-    for (int32_t i = 0; i < 3; i++)
+    for (embed_i32 i = 0; i < 3; i++)
     {
         TEST_ASSERT_EQUAL_UINT32(OPCUA_NODECLASS_OBJECT, g_ref[i].node_class);
         TEST_ASSERT_EQUAL_UINT32(OPCUA_TYPEDEF_FOLDER, g_ref[i].type_def_id);
@@ -153,9 +153,9 @@ void test_motion_device_system_components(void)
 void test_folders_organize_their_members(void)
 {
     browse(root(), 3);
-    uint32_t devices = g_ref[0].target_id;
-    uint32_t controllers = g_ref[1].target_id;
-    uint32_t safety_states = g_ref[2].target_id;
+    embed_u32 devices = g_ref[0].target_id;
+    embed_u32 controllers = g_ref[1].target_id;
+    embed_u32 safety_states = g_ref[2].target_id;
 
     browse(devices, 1);
     TEST_ASSERT_EQUAL_STRING("MotionDevice", g_ref[0].browse_name);
@@ -175,18 +175,18 @@ void test_motion_device_identity(void)
 {
     browse(root(), 3);
     browse(g_ref[0].target_id, 1);
-    uint32_t device = g_ref[0].target_id;
+    embed_u32 device = g_ref[0].target_id;
 
     browse(device, 7);
     static const char *const NAMES[7] = {"Manufacturer",         "Model",        "ProductCode", "SerialNumber",
                                          "MotionDeviceCategory", "ParameterSet", "Axes"};
-    for (int32_t i = 0; i < 7; i++)
+    for (embed_i32 i = 0; i < 7; i++)
     {
         TEST_ASSERT_EQUAL_STRING(NAMES[i], g_ref[i].browse_name);
     }
     // MotionDeviceType reaches each nameplate leaf by HasProperty (46) to a PropertyType (68) node, as
     // Opc.Ua.Robotics.NodeSet2.xml gives it. A client that browses for a property finds nothing with another pair.
-    for (int32_t i = 0; i < 5; i++)
+    for (embed_i32 i = 0; i < 5; i++)
     {
         TEST_ASSERT_EQUAL_UINT32(OPCUA_NODECLASS_VARIABLE, g_ref[i].node_class);
         TEST_ASSERT_EQUAL_UINT32(OPCUA_REFTYPE_HAS_PROPERTY, g_ref[i].ref_type_id);
@@ -201,7 +201,7 @@ void test_motion_device_identity(void)
     TEST_ASSERT_EQUAL_STRING("SN-6", read_ok(g_ref[3].target_id).str);
     OpcUaVariant cat = read_ok(g_ref[4].target_id);
     TEST_ASSERT_EQUAL_INT(OPCUA_VAR_INT32, cat.type);
-    TEST_ASSERT_EQUAL_INT32((int32_t)ROBOTICS_CAT_ARTICULATED_ROBOT, cat.i32);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)ROBOTICS_CAT_ARTICULATED_ROBOT, cat.i32);
 }
 
 // ParameterSet: OnPath and InControl as Booleans, SpeedOverride as a Double.
@@ -210,7 +210,7 @@ void test_parameter_set_values(void)
     browse(root(), 3);
     browse(g_ref[0].target_id, 1);
     browse(g_ref[0].target_id, 7);
-    uint32_t paramset = g_ref[5].target_id;
+    embed_u32 paramset = g_ref[5].target_id;
 
     browse(paramset, 3);
     TEST_ASSERT_EQUAL_STRING("OnPath", g_ref[0].browse_name);
@@ -232,7 +232,7 @@ void test_axes_folder_follows_the_bound_axis_count(void)
     browse(root(), 3);
     browse(g_ref[0].target_id, 1);
     browse(g_ref[0].target_id, 7);
-    uint32_t axes = g_ref[6].target_id;
+    embed_u32 axes = g_ref[6].target_id;
 
     browse(axes, 3);
     TEST_ASSERT_EQUAL_STRING("Axis_1", g_ref[0].browse_name);
@@ -242,7 +242,7 @@ void test_axes_folder_follows_the_bound_axis_count(void)
 
     // widen the machine and the folder widens with it, up to the build's axis cap
     g_mds.device.axis_count = PROTOCORE_ROBOTICS_AXES;
-    browse(axes, (int32_t)PROTOCORE_ROBOTICS_AXES);
+    browse(axes, (embed_i32)PROTOCORE_ROBOTICS_AXES);
     TEST_ASSERT_EQUAL_STRING("Axis_1", g_ref[0].browse_name);
 
     // and a machine with no axes lists none
@@ -257,11 +257,11 @@ void test_axis_variables_read_their_own_axis(void)
     browse(root(), 3);
     browse(g_ref[0].target_id, 1);
     browse(g_ref[0].target_id, 7);
-    uint32_t axes = g_ref[6].target_id;
+    embed_u32 axes = g_ref[6].target_id;
     browse(axes, 3);
-    uint32_t axis_id[3] = {g_ref[0].target_id, g_ref[1].target_id, g_ref[2].target_id};
+    embed_u32 axis_id[3] = {g_ref[0].target_id, g_ref[1].target_id, g_ref[2].target_id};
 
-    for (uint32_t k = 0; k < 3; k++)
+    for (embed_u32 k = 0; k < 3; k++)
     {
         browse(axis_id[k], 4);
         TEST_ASSERT_EQUAL_STRING("ActualPosition", g_ref[0].browse_name);
@@ -276,7 +276,7 @@ void test_axis_variables_read_their_own_axis(void)
         assert_f64(1000.0 + (double)k, read_ok(g_ref[2].target_id).f64);
         OpcUaVariant profile = read_ok(g_ref[3].target_id);
         TEST_ASSERT_EQUAL_INT(OPCUA_VAR_INT32, profile.type);
-        TEST_ASSERT_EQUAL_INT32((int32_t)ROBOTICS_PROFILE_ROTARY, profile.i32);
+        TEST_ASSERT_EQUAL_INT32((embed_i32)ROBOTICS_PROFILE_ROTARY, profile.i32);
     }
 }
 
@@ -286,10 +286,10 @@ void test_axis_beyond_the_bound_count_is_absent(void)
     browse(root(), 3);
     browse(g_ref[0].target_id, 1);
     browse(g_ref[0].target_id, 7);
-    uint32_t axes = g_ref[6].target_id;
+    embed_u32 axes = g_ref[6].target_id;
     browse(axes, 3);
-    uint32_t axis3 = g_ref[2].target_id;
-    uint32_t axis4 = axis3 + 10u; // the id axis 4 would have
+    embed_u32 axis3 = g_ref[2].target_id;
+    embed_u32 axis4 = axis3 + 10u; // the id axis 4 would have
 
     OpcUaVariant v;
     TEST_ASSERT_TRUE(robotics_read(model_ns(), axis3 + 1u, OPCUA_ATTR_VALUE, &v));
@@ -304,9 +304,9 @@ void test_axis_beyond_the_bound_count_is_absent(void)
 void test_controller_and_software(void)
 {
     browse(root(), 3);
-    uint32_t controllers = g_ref[1].target_id;
+    embed_u32 controllers = g_ref[1].target_id;
     browse(controllers, 1);
-    uint32_t controller = g_ref[0].target_id;
+    embed_u32 controller = g_ref[0].target_id;
 
     browse(controller, 5);
     TEST_ASSERT_EQUAL_STRING("Manufacturer", g_ref[0].browse_name);
@@ -317,7 +317,7 @@ void test_controller_and_software(void)
     TEST_ASSERT_EQUAL_UINT32(OPCUA_NODECLASS_OBJECT, g_ref[4].node_class);
     TEST_ASSERT_EQUAL_STRING("Acme Control", read_ok(g_ref[0].target_id).str);
     TEST_ASSERT_EQUAL_STRING("CSN-1", read_ok(g_ref[3].target_id).str);
-    uint32_t software = g_ref[4].target_id;
+    embed_u32 software = g_ref[4].target_id;
 
     browse(software, 3);
     TEST_ASSERT_EQUAL_STRING("Manufacturer", g_ref[0].browse_name);
@@ -333,11 +333,11 @@ void test_safety_state(void)
 {
     browse(root(), 3);
     browse(g_ref[2].target_id, 1);
-    uint32_t safety = g_ref[0].target_id;
+    embed_u32 safety = g_ref[0].target_id;
 
     browse(safety, 1);
     TEST_ASSERT_EQUAL_STRING("ParameterSet", g_ref[0].browse_name);
-    uint32_t paramset = g_ref[0].target_id;
+    embed_u32 paramset = g_ref[0].target_id;
 
     browse(paramset, 3);
     TEST_ASSERT_EQUAL_STRING("OperationalMode", g_ref[0].browse_name);
@@ -346,7 +346,7 @@ void test_safety_state(void)
 
     OpcUaVariant mode = read_ok(g_ref[0].target_id);
     TEST_ASSERT_EQUAL_INT(OPCUA_VAR_INT32, mode.type);
-    TEST_ASSERT_EQUAL_INT32((int32_t)ROBOTICS_MODE_AUTOMATIC, mode.i32);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)ROBOTICS_MODE_AUTOMATIC, mode.i32);
     OpcUaVariant estop = read_ok(g_ref[1].target_id);
     TEST_ASSERT_EQUAL_INT(OPCUA_VAR_BOOL, estop.type);
     TEST_ASSERT_FALSE(estop.b);
@@ -356,7 +356,7 @@ void test_safety_state(void)
 // The server gives a null model string as an empty String, and never as a null pointer that a client follows.
 void test_null_strings_read_as_empty(void)
 {
-    g_mds.controller.sw_revision = NULL;
+    g_mds.controller.sw_revision = EMBED_NULL;
     browse(root(), 3);
     browse(g_ref[1].target_id, 1);
     browse(g_ref[0].target_id, 5);
@@ -373,34 +373,34 @@ void test_null_strings_read_as_empty(void)
 void test_reads_outside_the_model_are_refused(void)
 {
     OpcUaVariant v;
-    uint32_t r = root();
+    embed_u32 r = root();
     browse(r, 3);
     browse(g_ref[0].target_id, 1);
-    uint32_t device = g_ref[0].target_id;
+    embed_u32 device = g_ref[0].target_id;
     browse(device, 7);
-    uint32_t manufacturer = g_ref[0].target_id;
+    embed_u32 manufacturer = g_ref[0].target_id;
 
     TEST_ASSERT_FALSE(robotics_read(model_ns(), 1u, OPCUA_ATTR_VALUE, &v));
     TEST_ASSERT_FALSE(robotics_read(model_ns(), r, OPCUA_ATTR_VALUE, &v)); // an Object
-    TEST_ASSERT_FALSE(robotics_read((uint16_t)(model_ns() + 1), manufacturer, OPCUA_ATTR_VALUE, &v));
+    TEST_ASSERT_FALSE(robotics_read((embed_u16)(model_ns() + 1), manufacturer, OPCUA_ATTR_VALUE, &v));
     TEST_ASSERT_FALSE(robotics_read(model_ns(), manufacturer, OPCUA_ATTR_VALUE + 1u, &v));
 
     TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), manufacturer, g_ref, REF_MAX));
     TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), 1u, g_ref, REF_MAX));
-    TEST_ASSERT_EQUAL_INT32(-1, browse_first((uint16_t)(model_ns() + 1), r, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(-1, browse_first((embed_u16)(model_ns() + 1), r, g_ref, REF_MAX));
 }
 
 // Before a bind, the model serves nothing, and the Objects folder holds nothing of it.
 void test_nothing_is_served_before_bind(void)
 {
     OpcUaVariant v;
-    uint32_t r = root();
+    embed_u32 r = root();
     browse(r, 3);
     browse(g_ref[0].target_id, 1);
     browse(g_ref[0].target_id, 7);
-    uint32_t manufacturer = g_ref[0].target_id;
+    embed_u32 manufacturer = g_ref[0].target_id;
 
-    Robotics.bind(protocore_robotics_span(), NULL);
+    Robotics.bind(protocore_robotics_span(), EMBED_NULL);
     TEST_ASSERT_EQUAL_INT32(-1, browse_first(0, 85, g_ref, REF_MAX));
     TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), r, g_ref, REF_MAX));
     TEST_ASSERT_FALSE(robotics_read(model_ns(), manufacturer, OPCUA_ATTR_VALUE, &v));
@@ -409,7 +409,7 @@ void test_nothing_is_served_before_bind(void)
 // A Browse fills only the entries of its window, and it gives the count of all the references of the node.
 void test_browse_respects_the_reference_cap(void)
 {
-    uint32_t r = root();
+    embed_u32 r = root();
     EMBED_CALL(memor.set, MemoriaCfg, .dst = g_ref, .val = 0, .bytes = sizeof(g_ref));
     const OpcUaBrowseWindow front = {g_ref, 0u, 2u};
     TEST_ASSERT_EQUAL_INT32(3, robotics_browse(model_ns(), r, &front));
@@ -433,20 +433,20 @@ void test_browse_respects_the_reference_cap(void)
 // + 3 software + 3 safety = 30 variables.
 void test_every_reference_resolves(void)
 {
-    uint32_t queue[64];
-    uint32_t head = 0;
-    uint32_t tail = 0;
-    uint32_t variables = 0;
+    embed_u32 queue[64];
+    embed_u32 head = 0;
+    embed_u32 tail = 0;
+    embed_u32 variables = 0;
 
     queue[tail++] = root();
     while (head < tail)
     {
-        uint32_t id = queue[head++];
-        int32_t n = browse_first(model_ns(), id, g_ref, REF_MAX);
+        embed_u32 id = queue[head++];
+        embed_i32 n = browse_first(model_ns(), id, g_ref, REF_MAX);
         TEST_ASSERT_TRUE(n > 0);
         OpcUaReference kids[REF_MAX];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (kids), .src = (g_ref), .bytes = (sizeof(kids)));
-        for (int32_t i = 0; i < n; i++)
+        for (embed_i32 i = 0; i < n; i++)
         {
             if (kids[i].node_class == OPCUA_NODECLASS_VARIABLE)
             {

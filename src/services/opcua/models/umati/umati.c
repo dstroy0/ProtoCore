@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -25,8 +25,8 @@
 // ---------------------------------------------------------------------------
 // The nodes are in namespace PROTOCORE_UMATI_NS. The id of an Object ends in 0, and the ids of its variables count
 // up from it.
-enum : uint32_t // NOSONAR(cpp:S3642): the node ids are bare uint32_t values in arithmetic and in wire compares.
-                // An enum class would force a cast at each use.
+enum : embed_u32 // NOSONAR(cpp:S3642): the node ids are bare embed_u32 values in arithmetic and in wire compares.
+                 // An enum class would force a cast at each use.
 {
     MACHINETOOL = 5000,
 
@@ -72,7 +72,7 @@ enum : uint32_t // NOSONAR(cpp:S3642): the node ids are bare uint32_t values in 
 // The ObjectTypes that Opc.Ua.MachineTool.NodeSet2.xml publishes for the containers above, at their ids in the
 // MachineTool namespace. The <MonitoredElement> placeholder of MonitoringType has the type ElementMonitoringType.
 // It is the nearest published base for an axis.
-enum : uint32_t // NOSONAR(cpp:S3642): as above, node ids used as bare uint32_t
+enum : embed_u32 // NOSONAR(cpp:S3642): as above, node ids used as bare embed_u32
 {
     MT_NOTIFICATION_TYPE = 7,
     MT_IDENTIFICATION_TYPE = 11,
@@ -92,7 +92,7 @@ enum : uint32_t // NOSONAR(cpp:S3642): as above, node ids used as bare uint32_t
 typedef struct
 {
     const UmatiMachineTool *mt;
-    uint16_t ns; // the index the server gave UMATI_NS_URI
+    embed_u16 ns; // the index the server gave UMATI_NS_URI
 } UmatiCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -113,7 +113,7 @@ EMBED_STATIC_ASSERT(UMATI_OFF_CTX % _Alignof(UmatiCtx) == 0,
 // The region, at its offset in the caller's borrow.
 #define UMATI_CTX(w)                                                                                                   \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const UmatiCtx *)(const void *)((w) + UMATI_OFF_CTX),                                        \
+        const embed_u8 *: (const UmatiCtx *)(const void *)((w) + UMATI_OFF_CTX),                                       \
         default: (UmatiCtx *)(void *)((w) + UMATI_OFF_CTX))
 
 // --- Variant fillers (leaf values) -----------------------------------------
@@ -121,15 +121,15 @@ static void set_str(OpcUaVariant *o, const char *s)
 {
     o->type = OPCUA_VAR_STRING;
     o->str = s ? s : "";
-    o->str_len = (int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = o->str,
-                                     .cap = 0xFFFF); // bound the scan: a model string is a caller-owned C string
+    o->str_len = (embed_i32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = o->str,
+                                       .cap = 0xFFFF); // bound the scan: a model string is a caller-owned C string
 }
-static void set_u32(OpcUaVariant *o, uint32_t v)
+static void set_u32(OpcUaVariant *o, embed_u32 v)
 {
     o->type = OPCUA_VAR_UINT32;
     o->u32 = v;
 }
-static void set_i32(OpcUaVariant *o, int32_t v)
+static void set_i32(OpcUaVariant *o, embed_i32 v)
 {
     o->type = OPCUA_VAR_INT32;
     o->i32 = v;
@@ -149,11 +149,12 @@ static void set_bool(OpcUaVariant *o, embed_bool v)
 // Lists the ReferenceDescription at index @p n in @p window when the index is inside it, and gives the next index.
 // BrowseName + DisplayName share @p name; every reference is a forward HasComponent (containment) unless @p organizes
 // (the Objects->MachineTool link).
-static int32_t add_ref(const UmatiCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t target_id,
-                       const char *name, uint32_t node_class, uint32_t ref_type, uint16_t type_ns, uint32_t type_def)
+static embed_i32 add_ref(const UmatiCtx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 target_id,
+                         const char *name, embed_u32 node_class, embed_u32 ref_type, embed_u16 type_ns,
+                         embed_u32 type_def)
 {
     // Explicit cast: the index of a reference is not negative
-    OpcUaReference *const r = protocore_opcua_browse_entry(window, (uint32_t)n);
+    OpcUaReference *const r = protocore_opcua_browse_entry(window, (embed_u32)n);
     if (!r)
     {
         return n + 1;
@@ -171,30 +172,33 @@ static int32_t add_ref(const UmatiCtx *c, const OpcUaBrowseWindow *window, int32
     return n + 1;
 }
 // A container MachineTool gives a type of its own, at that type's id in this model's namespace.
-static int32_t add_typed_obj(const UmatiCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id,
-                             const char *name, uint32_t type_id)
+static embed_i32 add_typed_obj(const UmatiCtx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 id,
+                               const char *name, embed_u32 type_id)
 {
     return add_ref(c, window, n, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT, c->ns, type_id);
 }
 // Identification is an add-in, and not a component. Machinery and MachineTool both put it on the machine by
 // HasAddIn (Part 3). Thus a client that follows HasComponent never reaches it.
-static int32_t add_addin(const UmatiCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name,
-                         uint32_t type_id)
+static embed_i32 add_addin(const UmatiCtx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 id,
+                           const char *name, embed_u32 type_id)
 {
     return add_ref(c, window, n, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_ADDIN, c->ns, type_id);
 }
 // A nameplate leaf: MachineryItemIdentificationType reaches every one of its by HasProperty.
-static int32_t add_prop(const UmatiCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name)
+static embed_i32 add_prop(const UmatiCtx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 id,
+                          const char *name)
 {
     return add_ref(c, window, n, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_PROPERTY, 0,
                    OPCUA_TYPEDEF_PROPERTY);
 }
-static int32_t add_obj(const UmatiCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name)
+static embed_i32 add_obj(const UmatiCtx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 id,
+                         const char *name)
 {
     return add_ref(c, window, n, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT, 0,
                    OPCUA_TYPEDEF_BASE_OBJECT);
 }
-static int32_t add_var(const UmatiCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name)
+static embed_i32 add_var(const UmatiCtx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 id,
+                         const char *name)
 {
     return add_ref(c, window, n, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_COMPONENT, 0,
                    OPCUA_TYPEDEF_BASE_DATA_VARIABLE);
@@ -211,7 +215,7 @@ static int32_t add_var(const UmatiCtx *c, const OpcUaBrowseWindow *window, int32
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_UMATI_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_UMATI_BORROW persistent bytes
 } UmatiOwnCtx;
 static UmatiOwnCtx s_own;
 
@@ -220,16 +224,17 @@ PROTOCORE_POOL_STORAGE(umati_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_UMA
 LocusCarcerum(umati_span_site, MMGR_MINIMUM_SECURITY(umati_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_umati_span(void)
+embed_u8 *protocore_umati_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&umati_span_site.umati_span_cells, PROTOCORE_UMATI_BORROW);
+        s_own.span =
+            (embed_u8 *)protocore_plain_persist_from(&umati_span_site.umati_span_cells, PROTOCORE_UMATI_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_umati_bind(uint8_t *work, const UmatiMachineTool *mt)
+void protocore_umati_bind(embed_u8 *work, const UmatiMachineTool *mt)
 {
 
     UMATI_CTX(work)->mt = mt;
@@ -240,11 +245,11 @@ void protocore_umati_bind(uint8_t *work, const UmatiMachineTool *mt)
 
 // OPC UA Part 4 sec 5.11.2: Read is a Server service over the Server's AddressSpace. Thus this is the
 // server's OpcUaReadHandler contract and not an entry of this module's own.
-static embed_bool umati_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaVariant *out)
+static embed_bool umati_read(embed_u16 ns, embed_u32 id, embed_u32 attribute, OpcUaVariant *out)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the accessor
     // and not a parameter.
-    uint8_t *work = protocore_umati_span();
+    embed_u8 *work = protocore_umati_span();
     const UmatiMachineTool *mt = UMATI_CTX(work)->mt;
     if (!mt || ns != UMATI_CTX(work)->ns || attribute != OPCUA_ATTR_VALUE)
     {
@@ -273,14 +278,14 @@ static embed_bool umati_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUa
         return EMBED_TRUE;
     // `Monitoring` / MachineTool
     case MON_OPMODE:
-        set_i32(out, (int32_t)mt->operation_mode);
+        set_i32(out, (embed_i32)mt->operation_mode);
         return EMBED_TRUE;
     case MON_POWERON:
         set_f64(out, mt->power_on_duration_s);
         return EMBED_TRUE;
     // `Monitoring` / Channel
     case CH_STATE:
-        set_i32(out, (int32_t)mt->channel.state);
+        set_i32(out, (embed_i32)mt->channel.state);
         return EMBED_TRUE;
     case CH_FEEDOVR:
         set_f64(out, mt->channel.feed_override);
@@ -333,11 +338,11 @@ static embed_bool umati_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUa
 
 // OPC UA Part 4 sec 5.9.2: Browse is a Server service that discovers a Node's References. Thus this is
 // the server's OpcUaBrowseHandler contract and not an entry of this module's own.
-static int32_t umati_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
+static embed_i32 umati_browse(embed_u16 ns, embed_u32 id, const OpcUaBrowseWindow *window)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the accessor
     // and not a parameter.
-    uint8_t *work = protocore_umati_span();
+    embed_u8 *work = protocore_umati_span();
     const UmatiCtx *c = UMATI_CTX(work);
     const UmatiMachineTool *mt = c->mt;
     if (!mt)
@@ -357,7 +362,7 @@ static int32_t umati_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *w
         return -1;
     }
 
-    int32_t n = 0;
+    embed_i32 n = 0;
     switch (id)
     {
     case MACHINETOOL:
@@ -423,7 +428,7 @@ static int32_t umati_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *w
     }
 }
 
-void protocore_umati_install(uint8_t *work, const UmatiMachineTool *mt)
+void protocore_umati_install(embed_u8 *work, const UmatiMachineTool *mt)
 {
 
     Umati.bind(work, mt);

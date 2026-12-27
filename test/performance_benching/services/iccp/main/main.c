@@ -25,8 +25,8 @@
 void dbench_run(void)
 {
     // 4-octet TASE.2 TimeStamp (big-endian seconds since 1970), matching test_state_q_with_time.
-    static const uint8_t time4[4] = {0x66, 0x00, 0x00, 0x00};
-    static uint8_t out[32];
+    static const embed_u8 time4[4] = {0x66, 0x00, 0x00, 0x00};
+    static embed_u8 out[32];
 
     for (;;)
     {
@@ -35,13 +35,13 @@ void dbench_run(void)
 
         // StateQ without timestamp: A2 { 85 01 <state<<6 | quality> } - the minimal indication point.
         DBENCH_OP("protocore_iccp_state_q no-time", 200000,
-                  sink += protocore_iccp_state_q(ICCP_STATE_ON, ICCP_QUAL_VALID, NULL, out, sizeof(out)));
+                  sink += protocore_iccp_state_q(ICCP_STATE_ON, ICCP_QUAL_VALID, EMBED_NULL, out, sizeof(out)));
         // StateQ with the optional 4-octet TimeStamp TLV appended.
         DBENCH_OP("protocore_iccp_state_q +time", 200000,
                   sink += protocore_iccp_state_q(ICCP_STATE_OFF, ICCP_QUAL_SUSPECT, time4, out, sizeof(out)));
         // RealQ, small positive value: exercises the minimal-length signed-INTEGER content path.
         DBENCH_OP("protocore_iccp_real_q +12345", 200000,
-                  sink += protocore_iccp_real_q(12345, ICCP_QUAL_VALID, NULL, out, sizeof(out)));
+                  sink += protocore_iccp_real_q(12345, ICCP_QUAL_VALID, EMBED_NULL, out, sizeof(out)));
         // RealQ, negative value + timestamp: two's-complement trimming plus the time TLV (worst case).
         DBENCH_OP("protocore_iccp_real_q -256 +time", 200000,
                   sink += protocore_iccp_real_q(-256, ICCP_QUAL_SUSPECT, time4, out, sizeof(out)));

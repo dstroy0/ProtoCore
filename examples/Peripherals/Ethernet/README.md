@@ -11,7 +11,7 @@ layer gains `Physical.eth_init` alongside `Physical.wifi_init`:
 ```cpp
 Physical.eth_init(protocore_physical_span());          // ETH.begin() with the ETH_PHY_* build-flag config
 while (!protocore_physical_eth_up()) delay(250);
-// ... begin_http(80, NULL) - now serving over Ethernet
+// ... begin_http(80, EMBED_NULL) - now serving over Ethernet
 ```
 
 It is a thin wrapper over the Arduino **ETH** library, for an RMII PHY (LAN8720 / TLK110 / RTL8201 /

@@ -37,13 +37,13 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    uint8_t *work;          ///< history+input work buffer, capacity SSH_ZLIB_WORK_SIZE.
-    uint16_t *head;         ///< hash bucket heads, SSH_ZLIB_HASH_SIZE entries.
-    uint16_t *prev;         ///< hash chain (absolute-position indexed), SSH_ZLIB_WORK_SIZE entries.
-    uint16_t *ll_code;      ///< fixed literal/length Huffman codes (bit-reversed), 288 entries.
-    uint8_t *ll_len;        ///< their bit lengths, 288 entries.
-    uint16_t *d_code;       ///< fixed distance Huffman codes (bit-reversed), 30 entries.
-    uint8_t *d_len;         ///< their bit lengths, 30 entries.
+    embed_u8 *work;         ///< history+input work buffer, capacity SSH_ZLIB_WORK_SIZE.
+    embed_u16 *head;        ///< hash bucket heads, SSH_ZLIB_HASH_SIZE entries.
+    embed_u16 *prev;        ///< hash chain (absolute-position indexed), SSH_ZLIB_WORK_SIZE entries.
+    embed_u16 *ll_code;     ///< fixed literal/length Huffman codes (bit-reversed), 288 entries.
+    embed_u8 *ll_len;       ///< their bit lengths, 288 entries.
+    embed_u16 *d_code;      ///< fixed distance Huffman codes (bit-reversed), 30 entries.
+    embed_u8 *d_len;        ///< their bit lengths, 30 entries.
     embed_word hist;        ///< bytes of history currently at the front of @ref work.
     embed_bool header_sent; ///< true after the compressor sends the leading 2-byte zlib header.
 } SshDeflate;
@@ -62,9 +62,9 @@ static inline embed_word ssh_deflate_bound(embed_word src_len)
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*init)(const uint8_t *, SshDeflate *, uint8_t *, uint16_t *, uint16_t *, uint16_t *, uint8_t *, uint16_t *,
-                 uint8_t *);
-    int (*packet)(const uint8_t *, SshDeflate *, const uint8_t *, embed_word, uint8_t *, embed_word, embed_word *);
+    void (*init)(const embed_u8 *, SshDeflate *, embed_u8 *, embed_u16 *, embed_u16 *, embed_u16 *, embed_u8 *,
+                 embed_u16 *, embed_u8 *);
+    int (*packet)(const embed_u8 *, SshDeflate *, const embed_u8 *, embed_word, embed_u8 *, embed_word, embed_word *);
 } ZlibNs;
 PROTOCORE_NS_LAYOUT(ZlibNs, init, packet);
 
@@ -80,8 +80,8 @@ PROTOCORE_NS_LAYOUT(ZlibNs, init, packet);
  * @param d_code D code
  * @param d_len D len
  */
-void protocore_zlib_init(const uint8_t *work, SshDeflate *z, uint8_t *win, uint16_t *head, uint16_t *prev,
-                         uint16_t *ll_code, uint8_t *ll_len, uint16_t *d_code, uint8_t *d_len);
+void protocore_zlib_init(const embed_u8 *work, SshDeflate *z, embed_u8 *win, embed_u16 *head, embed_u16 *prev,
+                         embed_u16 *ll_code, embed_u8 *ll_len, embed_u16 *d_code, embed_u8 *d_len);
 /**
  * @brief Compress one packet payload into the zlib stream of the session.
  * @param work PROTOCORE_ZLIB_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -93,7 +93,7 @@ void protocore_zlib_init(const uint8_t *work, SshDeflate *z, uint8_t *win, uint1
  * @param out_len set to the compressed length on success
  * @return The int.
  */
-int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src, embed_word src_len, uint8_t *dst,
+int protocore_zlib_packet(const embed_u8 *work, SshDeflate *z, const embed_u8 *src, embed_word src_len, embed_u8 *dst,
                           embed_word dst_cap, embed_word *out_len);
 
 /** @brief Module namespace. */

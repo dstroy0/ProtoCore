@@ -20,23 +20,23 @@
 // Move the virtual clock, and take the stamp of a pass. The function service_once() reads the source one time in each
 // pass. Each module measures against that stamp. A case that drives a module directly does the work of the pass. Thus
 // it takes the stamp too.
-static void set_now_ms(uint32_t ms)
+static void set_now_ms(embed_u32 ms)
 {
     set_millis(ms);
     Clock.millis(Clock.internal);
 }
 
-static void push(uint8_t slot, const char *data)
+static void push(embed_u8 slot, const char *data)
 {
     TcpConn *s = &conn_pool[slot];
     for (embed_word i = 0; data[i]; i++)
     {
-        rx_put(s, (uint8_t)((uint8_t)data[i]));
+        rx_put(s, (embed_u8)((embed_u8)data[i]));
     }
 }
 
 // The received bytes that wait in the ring of connection @p slot.
-static embed_word ring_bytes(uint8_t slot)
+static embed_word ring_bytes(embed_u8 slot)
 {
     ConnPoolV.slot = slot;
     ConnPool.available(protocore_conn_pool_span());
@@ -413,12 +413,12 @@ void test_body_over_buf_size_is_413()
     int big = BODY_BUF_SIZE + 10;
     ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
                      .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                                   (uint16_t)(sizeof("POST /big HTTP/1.1\r\nContent-Length: ") - 1u),
+                                                   (embed_u16)(sizeof("POST /big HTTP/1.1\r\nContent-Length: ") - 1u),
                                                    "POST /big HTTP/1.1\r\nContent-Length: "},
                                                   MMGR_I64,
-                                                  {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
                                                   MMGR_END},
-                     .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(big))}, .nvals = 1u));
+                     .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(big))}, .nvals = 1u));
     push(0, req);
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
@@ -653,17 +653,17 @@ void stress_body_exactly_buf_size_all_stored()
     char hdr[128];
     ((int)EMBED_CALL(
         numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(sizeof(hdr)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("POST /b HTTP/1.1\r\nContent-Length: ") - 1u),
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("POST /b HTTP/1.1\r\nContent-Length: ") - 1u),
                                       "POST /b HTTP/1.1\r\nContent-Length: "},
                                      MMGR_I64,
-                                     {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
                                      MMGR_END},
-        .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(BODY_BUF_SIZE))}, .nvals = 1u));
+        .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(BODY_BUF_SIZE))}, .nvals = 1u));
     push(0, hdr);
     TcpConn *s = &conn_pool[0];
     for (int i = 0; i < BODY_BUF_SIZE; i++)
     {
-        rx_put(s, (uint8_t)((uint8_t)('A' + (i % 26))));
+        rx_put(s, (embed_u8)((embed_u8)('A' + (i % 26))));
     }
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
@@ -708,7 +708,7 @@ void stress_incremental_byte_by_byte_no_error()
 
     for (embed_word i = 0; req[i]; i++)
     {
-        rx_put(s, (uint8_t)((uint8_t)req[i]));
+        rx_put(s, (embed_u8)((embed_u8)req[i]));
         HttpConnV.slot = 0;
         HttpConn.parse(protocore_http_conn_span());
         TEST_ASSERT_NOT_EQUAL_MESSAGE(PARSE_ERROR, http_pool[0].parse_state,
@@ -751,22 +751,22 @@ void race_interleaved_producer_consumer_ring_buffer()
 
     for (int i = 0; i < 100; i++)
     {
-        rx_put(s, (uint8_t)((uint8_t)i));
+        rx_put(s, (embed_u8)((embed_u8)i));
     }
 
     for (int i = 0; i < 50; i++)
     {
-        TEST_ASSERT_EQUAL((uint8_t)i, rx_take(s));
+        TEST_ASSERT_EQUAL((embed_u8)i, rx_take(s));
     }
 
     for (int i = 100; i < 150; i++)
     {
-        rx_put(s, (uint8_t)((uint8_t)i));
+        rx_put(s, (embed_u8)((embed_u8)i));
     }
 
     for (int i = 50; i < 150; i++)
     {
-        TEST_ASSERT_EQUAL((uint8_t)i, rx_take(s));
+        TEST_ASSERT_EQUAL((embed_u8)i, rx_take(s));
     }
 
     TEST_ASSERT_EQUAL(0u, rx_used(s));
@@ -784,7 +784,7 @@ void race_ring_buffer_full_prevents_write()
         {
             break;
         }
-        rx_put(s, (uint8_t)((uint8_t)(written & 0xFF)));
+        rx_put(s, (embed_u8)((embed_u8)(written & 0xFF)));
         written++;
     }
 
@@ -794,12 +794,12 @@ void race_ring_buffer_full_prevents_write()
 
 void race_aba_slot_reuse_fresh_timestamp()
 {
-    const uint32_t T_OLD = 0;
-    const uint32_t T_DEAD = CONN_TIMEOUT_MS;
-    const uint32_t T_NEW = CONN_TIMEOUT_MS + 1;
+    const embed_u32 T_OLD = 0;
+    const embed_u32 T_DEAD = CONN_TIMEOUT_MS;
+    const embed_u32 T_NEW = CONN_TIMEOUT_MS + 1;
 
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     conn_pool[0].last_activity_ms = T_OLD;
 
     set_now_ms(T_DEAD);
@@ -953,8 +953,8 @@ void test_fn_parse_is_nop_on_ws_upgraded_slot()
 }
 #endif
 
-static uint8_t s_poll_seen_slot = 0xFF;
-static void test_poll_fn(uint8_t slot)
+static embed_u8 s_poll_seen_slot = 0xFF;
+static void test_poll_fn(embed_u8 slot)
 {
     s_poll_seen_slot = slot;
 }

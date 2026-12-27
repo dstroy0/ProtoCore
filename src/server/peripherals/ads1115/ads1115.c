@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -24,14 +24,14 @@
 EMBED_BEGIN_DECLS
 
 // Config-register field values (per the ADS1115 datasheet).
-static const uint16_t OS_SINGLE = 0x8000;   // start a single conversion
-static const uint16_t MUX_SINGLE0 = 0x4000; // single-ended AIN0; AINx = this | (channel << 12)
-static const uint16_t MODE_SINGLE = 0x0100; // single-shot
-static const uint16_t COMP_DISABLE = 0x0003;
+static const embed_u16 OS_SINGLE = 0x8000;   // start a single conversion
+static const embed_u16 MUX_SINGLE0 = 0x4000; // single-ended AIN0; AINx = this | (channel << 12)
+static const embed_u16 MODE_SINGLE = 0x0100; // single-shot
+static const embed_u16 COMP_DISABLE = 0x0003;
 
 // PGA bits and the matching full-scale range in microvolts, indexed by gain code.
-static const uint16_t PGA_BITS[6] = {0x0000, 0x0200, 0x0400, 0x0600, 0x0800, 0x0A00};
-static const int32_t FSR_UV[6] = {6144000, 4096000, 2048000, 1024000, 512000, 256000};
+static const embed_u16 PGA_BITS[6] = {0x0000, 0x0200, 0x0400, 0x0600, 0x0800, 0x0A00};
+static const embed_i32 FSR_UV[6] = {6144000, 4096000, 2048000, 1024000, 512000, 256000};
 
 // The entries that this file calls before their definitions.
 
@@ -41,7 +41,7 @@ static const int32_t FSR_UV[6] = {6144000, 4096000, 2048000, 1024000, 512000, 25
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_I2C_DEVICE_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_I2C_DEVICE_BORROW persistent bytes
 } Ads1115OwnCtx;
 static Ads1115OwnCtx s_own;
 
@@ -50,26 +50,26 @@ PROTOCORE_POOL_STORAGE(ads1115_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_I
 LocusCarcerum(ads1115_span_site, MMGR_MINIMUM_SECURITY(ads1115_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_ads1115_span(void)
+embed_u8 *protocore_ads1115_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&ads1115_span_site.ads1115_span_cells, PROTOCORE_I2C_DEVICE_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&ads1115_span_site.ads1115_span_cells,
+                                                              PROTOCORE_I2C_DEVICE_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_ads1115_config_single(const uint8_t *work);
-void protocore_ads1115_raw_to_uv(const uint8_t *work);
-void protocore_ads1115_read_raw(uint8_t *work);
+void protocore_ads1115_config_single(const embed_u8 *work);
+void protocore_ads1115_raw_to_uv(const embed_u8 *work);
+void protocore_ads1115_read_raw(embed_u8 *work);
 
-void protocore_ads1115_config_single(const uint8_t *work)
+void protocore_ads1115_config_single(const embed_u8 *work)
 {
     (void)work;
-    uint8_t channel = Ads1115V.config_single_args.channel;
-    uint8_t gain = Ads1115V.config_single_args.gain;
-    uint8_t dr = Ads1115V.config_single_args.dr;
+    embed_u8 channel = Ads1115V.config_single_args.channel;
+    embed_u8 gain = Ads1115V.config_single_args.gain;
+    embed_u8 dr = Ads1115V.config_single_args.dr;
 
     if (channel > 3)
     {
@@ -77,36 +77,36 @@ void protocore_ads1115_config_single(const uint8_t *work)
     }
     if (gain > ADS1115_GAIN_16)
     {
-        gain = (uint8_t)PROTOCORE_ADS1115_GAIN;
+        gain = (embed_u8)PROTOCORE_ADS1115_GAIN;
     }
     if (dr > ADS1115_DR_860)
     {
-        dr = (uint8_t)PROTOCORE_ADS1115_DR;
+        dr = (embed_u8)PROTOCORE_ADS1115_DR;
     }
-    uint16_t cfg = OS_SINGLE;
+    embed_u16 cfg = OS_SINGLE;
 #if PROTOCORE_ADS1115_DIFFERENTIAL
-    cfg |= (uint16_t)((uint16_t)channel << 12); // differential pair: MUX 0=AIN0-1, 1=AIN0-3, 2=AIN1-3, 3=AIN2-3
+    cfg |= (embed_u16)((embed_u16)channel << 12); // differential pair: MUX 0=AIN0-1, 1=AIN0-3, 2=AIN1-3, 3=AIN2-3
 #else
-    cfg |= (uint16_t)(MUX_SINGLE0 | ((uint16_t)channel << 12)); // single-ended AINx
+    cfg |= (embed_u16)(MUX_SINGLE0 | ((embed_u16)channel << 12)); // single-ended AINx
 #endif
     cfg |= PGA_BITS[gain];
     cfg |= MODE_SINGLE;
-    cfg |= (uint16_t)((uint16_t)dr << 5); // data-rate bits [7:5]
+    cfg |= (embed_u16)((embed_u16)dr << 5); // data-rate bits [7:5]
     cfg |= COMP_DISABLE;
     Ads1115V.word = cfg;
 }
 
-void protocore_ads1115_raw_to_uv(const uint8_t *work)
+void protocore_ads1115_raw_to_uv(const embed_u8 *work)
 {
     (void)work;
-    int16_t raw = Ads1115V.raw_to_uv_args.raw;
-    uint8_t gain = Ads1115V.raw_to_uv_args.gain;
+    embed_i16 raw = Ads1115V.raw_to_uv_args.raw;
+    embed_u8 gain = Ads1115V.raw_to_uv_args.gain;
 
     if (gain > ADS1115_GAIN_16)
     {
-        gain = (uint8_t)PROTOCORE_ADS1115_GAIN;
+        gain = (embed_u8)PROTOCORE_ADS1115_GAIN;
     }
-    Ads1115V.uv = (int32_t)((int64_t)raw * FSR_UV[gain] / 32768);
+    Ads1115V.uv = (embed_i32)((embed_i64)raw * FSR_UV[gain] / 32768);
 }
 
 // ---------------------------------------------------------------------------
@@ -119,8 +119,8 @@ void protocore_ads1115_raw_to_uv(const uint8_t *work)
 // widest this part moves, a register byte plus a 16-bit register value.
 typedef struct
 {
-    uint8_t addr;
-    uint8_t frame[3];
+    embed_u8 addr;
+    embed_u8 frame[3];
 } Ads1115Ctx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -142,18 +142,18 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define ADS1115_CTX(w)                                                                                                 \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const Ads1115Ctx *)(const void *)((w) + ADS1115_OFF_CTX),                                    \
+        const embed_u8 *: (const Ads1115Ctx *)(const void *)((w) + ADS1115_OFF_CTX),                                   \
         default: (Ads1115Ctx *)(void *)((w) + ADS1115_OFF_CTX))
 
 // Zero is "no address set yet", which is the default address - stated here and not on the
 // declaration so the context carries no initializer and can live in a borrow that arrives zeroed.
 // begin() applies the same default to the address it is handed.
-static uint8_t dev_addr(uint8_t *work)
+static embed_u8 dev_addr(embed_u8 *work)
 {
-    return ADS1115_CTX(work)->addr ? ADS1115_CTX(work)->addr : (uint8_t)PROTOCORE_ADS1115_I2C_ADDR;
+    return ADS1115_CTX(work)->addr ? ADS1115_CTX(work)->addr : (embed_u8)PROTOCORE_ADS1115_I2C_ADDR;
 }
 
-static embed_bool wr16(uint8_t *work, uint8_t reg, uint16_t v)
+static embed_bool wr16(embed_u8 *work, embed_u8 reg, embed_u16 v)
 {
     ADS1115_CTX(work)->frame[0] = reg;
     (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = &ADS1115_CTX(work)->frame[1], .val = v,
@@ -161,38 +161,39 @@ static embed_bool wr16(uint8_t *work, uint8_t reg, uint16_t v)
     return protocore_i2c_write(dev_addr(work), ADS1115_CTX(work)->frame, sizeof(ADS1115_CTX(work)->frame));
 }
 
-static embed_bool rd16(uint8_t *work, uint8_t reg, uint16_t *v)
+static embed_bool rd16(embed_u8 *work, embed_u8 reg, embed_u16 *v)
 {
     if (!protocore_i2c_write_read(dev_addr(work), &reg, 1, ADS1115_CTX(work)->frame, 2))
     {
         return EMBED_FALSE;
     }
-    *v = (uint16_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = ADS1115_CTX(work)->frame, .width = MMGR_ENDIAN_16);
+    *v =
+        (embed_u16)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = ADS1115_CTX(work)->frame, .width = MMGR_ENDIAN_16);
     return EMBED_TRUE;
 }
 
-void protocore_ads1115_begin(uint8_t *work)
+void protocore_ads1115_begin(embed_u8 *work)
 {
-    uint8_t addr = Ads1115V.begin_args.addr;
+    embed_u8 addr = Ads1115V.begin_args.addr;
 
-    ADS1115_CTX(work)->addr = addr ? addr : (uint8_t)PROTOCORE_ADS1115_I2C_ADDR;
+    ADS1115_CTX(work)->addr = addr ? addr : (embed_u8)PROTOCORE_ADS1115_I2C_ADDR;
     protocore_i2c_begin();
     Ads1115V.ok = EMBED_TRUE;
 }
 
-void protocore_ads1115_read_raw(uint8_t *work)
+void protocore_ads1115_read_raw(embed_u8 *work)
 {
     (void)work;
-    uint8_t channel = Ads1115V.read_raw_args.channel;
-    uint8_t gain = Ads1115V.read_raw_args.gain;
-    int16_t *raw = Ads1115V.read_raw_args.raw;
+    embed_u8 channel = Ads1115V.read_raw_args.channel;
+    embed_u8 gain = Ads1115V.read_raw_args.gain;
+    embed_i16 *raw = Ads1115V.read_raw_args.raw;
 
     if (!raw)
     {
         Ads1115V.ok = EMBED_FALSE;
         return;
     }
-    uint8_t dr = (uint8_t)PROTOCORE_ADS1115_DR;
+    embed_u8 dr = (embed_u8)PROTOCORE_ADS1115_DR;
     if (dr > ADS1115_DR_860)
     {
         dr = ADS1115_DR_128;
@@ -207,26 +208,26 @@ void protocore_ads1115_read_raw(uint8_t *work)
         return;
     }
     // Single-shot conversion time tracks the data rate (~1000/SPS ms); wait it out plus a 1 ms margin.
-    static const uint16_t protocore_ads1115_sps[8] = {8, 16, 32, 64, 128, 250, 475, 860};
+    static const embed_u16 protocore_ads1115_sps[8] = {8, 16, 32, 64, 128, 250, 475, 860};
     pcdelay(1000u / protocore_ads1115_sps[dr] + 1);
-    uint16_t v = 0;
+    embed_u16 v = 0;
     if (!rd16(work, ADS1115_REG_CONVERSION, &v))
     {
         Ads1115V.ok = EMBED_FALSE;
         return;
     }
-    *raw = (int16_t)v;
+    *raw = (embed_i16)v;
     Ads1115V.ok = EMBED_TRUE;
 }
 
-void protocore_ads1115_read_uv(uint8_t *work)
+void protocore_ads1115_read_uv(embed_u8 *work)
 {
     (void)work;
-    uint8_t channel = Ads1115V.read_uv_args.channel;
-    uint8_t gain = Ads1115V.read_uv_args.gain;
-    int32_t *microvolts = Ads1115V.read_uv_args.microvolts;
+    embed_u8 channel = Ads1115V.read_uv_args.channel;
+    embed_u8 gain = Ads1115V.read_uv_args.gain;
+    embed_i32 *microvolts = Ads1115V.read_uv_args.microvolts;
 
-    int16_t raw = 0;
+    embed_i16 raw = 0;
     Ads1115V.read_raw_args.channel = channel;
     Ads1115V.read_raw_args.gain = gain;
     Ads1115V.read_raw_args.raw = &raw;

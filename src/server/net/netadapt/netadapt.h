@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -36,17 +36,17 @@ typedef struct
 {
     embed_word free_heap; ///< current free heap (bytes)
     embed_word reserve;   ///< heap to leave untouched for everything else (bytes)
-    uint32_t min_win;     ///< floor for the returned window (always usable)
-    uint32_t max_win;     ///< ceiling for the returned window
+    embed_u32 min_win;    ///< floor for the returned window (always usable)
+    embed_u32 max_win;    ///< ceiling for the returned window
 } NetadaptWindowArgs;
 
 /** @brief What dhcp_fallback takes: elapsed_ms, attempts, timeout_ms, ... */
 typedef struct
 {
-    uint32_t elapsed_ms;   ///< time since the DHCP attempt started (ms)
-    uint32_t attempts;     ///< DHCP attempts made so far
-    uint32_t timeout_ms;   ///< per-run wait budget before falling back (ms)
-    uint32_t max_attempts; ///< attempt budget before falling back (0 = ignore the attempt count)
+    embed_u32 elapsed_ms;   ///< time since the DHCP attempt started (ms)
+    embed_u32 attempts;     ///< DHCP attempts made so far
+    embed_u32 timeout_ms;   ///< per-run wait budget before falling back (ms)
+    embed_u32 max_attempts; ///< attempt budget before falling back (0 = ignore the attempt count)
 } NetadaptDhcpFallbackArgs;
 
 /**
@@ -85,7 +85,7 @@ typedef struct
     NetadaptWindowArgs window_args;
     NetadaptDhcpFallbackArgs dhcp_fallback_args;
     embed_bool ok;
-    uint32_t u32;
+    embed_u32 u32;
 } NetadaptVars;
 
 /** @brief The operands and the outcome. */
@@ -94,14 +94,14 @@ extern NetadaptVars NetadaptV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const window)(const uint8_t *work);
-    void (*const dhcp_fallback)(const uint8_t *work);
+    void (*const window)(const embed_u8 *work);
+    void (*const dhcp_fallback)(const embed_u8 *work);
 } NetadaptNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in NetadaptV, or a region of the borrow at a fixed offset.
-void protocore_netadapt_window(const uint8_t *work);
-void protocore_netadapt_dhcp_fallback(const uint8_t *work);
+void protocore_netadapt_window(const embed_u8 *work);
+void protocore_netadapt_dhcp_fallback(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Netadapt.window(work)` resolves to a named

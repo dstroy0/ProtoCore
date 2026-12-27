@@ -44,11 +44,11 @@
 #define SOCKET_EVENT_CLOSED 0x0800
 
 // --- IP address. Field names match the CycloneTCP layout the tree references. ---
-typedef uint32_t Ipv4Addr;
+typedef embed_u32 Ipv4Addr;
 
 typedef struct
 {
-    uint8_t b[16];
+    embed_u8 b[16];
 } Ipv6Addr;
 
 typedef struct
@@ -95,13 +95,13 @@ extern "C"
     Socket *socketOpenEx(NetContext *netContext, uint_t type, uint_t protocol);
     error_t socketSetTimeout(Socket *socket, systime_t timeout);
     error_t socketBindToInterface(Socket *socket, NetInterface *interface);
-    error_t socketConnect(Socket *socket, const IpAddr *remoteIpAddr, uint16_t remotePort);
+    error_t socketConnect(Socket *socket, const IpAddr *remoteIpAddr, embed_u16 remotePort);
     error_t socketSend(Socket *socket, const void *data, embed_word length, embed_word *written, uint_t flags);
     error_t socketReceive(Socket *socket, void *data, embed_word size, embed_word *received, uint_t flags);
     error_t socketPoll(SocketEventDesc *eventDesc, uint_t size, OsEvent *extEvent, systime_t timeout);
     error_t socketShutdown(Socket *socket, uint_t how);
     void socketClose(Socket *socket);
-    error_t socketGetRemoteAddr(Socket *socket, IpAddr *ipAddr, uint16_t *port);
+    error_t socketGetRemoteAddr(Socket *socket, IpAddr *ipAddr, embed_u16 *port);
     error_t ipStringToAddr(const char_t *str, IpAddr *ipAddr);
 
 #ifdef __cplusplus

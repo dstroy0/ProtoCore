@@ -33,18 +33,18 @@
 /** @brief One call: the place of the function, its least time in nanoseconds, and the two functions at the outside. */
 typedef struct
 {
-    uint32_t place;
-    uint32_t least;
-    uint32_t outer[2];
+    embed_u32 place;
+    embed_u32 least;
+    embed_u32 outer[2];
 } HooksRow;
 
 /** @brief The head of the two files: the rows, the calls that were not the same, the step of the clock, the depth. */
 typedef struct
 {
-    uint64_t count;
-    uint64_t other;
-    uint64_t step;
-    uint64_t depth;
+    embed_u64 count;
+    embed_u64 other;
+    embed_u64 step;
+    embed_u64 depth;
 } HooksHead;
 
 extern char __executable_start; // the linker gives it: the place that each offset counts from
@@ -52,11 +52,11 @@ static HooksRow s_rows[HOOKS_CALLS];
 static HooksRow s_most[HOOKS_PLACES];
 static HooksHead s_head;
 static embed_bool s_on;
-static uint64_t s_before; ///< the rows of the runs before this one
-static uint64_t s_began;  ///< the start of the call that the clock measures
-static uint32_t s_outer[2];
+static embed_u64 s_before; ///< the rows of the runs before this one
+static embed_u64 s_began;  ///< the start of the call that the clock measures
+static embed_u32 s_outer[2];
 static void *s_places[HOOKS_DEPTH]; ///< the functions that are open
-static uint32_t s_depth;
+static embed_u32 s_depth;
 
 void __cyg_profile_func_enter(void *place, void *from);
 void __cyg_profile_func_exit(void *place, void *from);
@@ -131,18 +131,18 @@ static HOOKS_QUIET void hooks_clock_find(char *const *environment)
     }
 }
 
-static HOOKS_QUIET uint64_t hooks_now(void)
+static HOOKS_QUIET embed_u64 hooks_now(void)
 {
     long at[2] = {0, 0};
     // The clock 1 is the monotonic one. Explicit casts take a time that is never below zero
     (void)s_clock(1L, at);
-    return (uint64_t)at[0] * 1000000000u + (uint64_t)at[1];
+    return (embed_u64)at[0] * 1000000000u + (embed_u64)at[1];
 }
 
 static HOOKS_QUIET __attribute__((noinline)) void hooks_open(void *place)
 {
     // Explicit cast narrows the distance, which is below the size of a test program
-    const uint32_t offset = (uint32_t)((char *)place - &__executable_start);
+    const embed_u32 offset = (embed_u32)((char *)place - &__executable_start);
     if (s_head.count < HOOKS_CALLS)
     {
         HooksRow *const row = &s_rows[s_head.count];
@@ -159,9 +159,9 @@ static HOOKS_QUIET __attribute__((noinline)) void hooks_open(void *place)
 
 static HOOKS_QUIET __attribute__((noinline)) void hooks_close(void)
 {
-    const uint64_t took = hooks_now() - s_began;
+    const embed_u64 took = hooks_now() - s_began;
     // Explicit cast narrows the time, which the compare holds below 2^32
-    const uint32_t least = took > 0xFFFFFFFFu ? 0xFFFFFFFFu : (uint32_t)took;
+    const embed_u32 least = took > 0xFFFFFFFFu ? 0xFFFFFFFFu : (embed_u32)took;
     if (s_head.count < HOOKS_CALLS && (s_head.count >= s_before || least < s_rows[s_head.count].least))
     {
         s_rows[s_head.count].least = least;
@@ -172,7 +172,7 @@ static HOOKS_QUIET __attribute__((noinline)) void hooks_close(void)
 HOOKS_QUIET void __cyg_profile_func_enter(void *place, void *from)
 {
     (void)from;
-    const uint32_t depth = s_depth;
+    const embed_u32 depth = s_depth;
     s_depth++;
     if (depth < HOOKS_DEPTH)
     {
@@ -180,7 +180,7 @@ HOOKS_QUIET void __cyg_profile_func_enter(void *place, void *from)
     }
     if (depth == 1u || depth == 2u)
     {
-        s_outer[depth - 1u] = (uint32_t)((char *)place - &__executable_start);
+        s_outer[depth - 1u] = (embed_u32)((char *)place - &__executable_start);
         s_outer[1] = depth == 1u ? 0u : s_outer[1];
     }
     if (depth == s_head.depth && s_on)
@@ -228,13 +228,13 @@ static HOOKS_QUIET void hooks_write(int file, const void *bytes, embed_word size
 }
 
 // The least step of the clock.
-static HOOKS_QUIET uint64_t hooks_step(void)
+static HOOKS_QUIET embed_u64 hooks_step(void)
 {
-    uint64_t step = ~(uint64_t)0u;
+    embed_u64 step = ~(embed_u64)0u;
     for (int turn = 0; turn < 200; turn++)
     {
-        const uint64_t first = hooks_now();
-        uint64_t next = first;
+        const embed_u64 first = hooks_now();
+        embed_u64 next = first;
         while (next == first)
         {
             next = hooks_now();
@@ -286,8 +286,8 @@ static HOOKS_QUIET __attribute__((destructor)) void hooks_end(void)
     hooks_write(sheet, &s_head, sizeof(s_head));
     hooks_write(sheet, s_rows, (embed_word)s_head.count * sizeof(s_rows[0]));
     protocore_linux_close(sheet);
-    uint32_t top = 0u;
-    for (uint64_t at = 0u; at < s_head.count; at++)
+    embed_u32 top = 0u;
+    for (embed_u64 at = 0u; at < s_head.count; at++)
     {
         const HooksRow *const row = &s_rows[at];
         if (row->place < HOOKS_PLACES && (s_most[row->place].place == 0u || row->least > s_most[row->place].least))
@@ -298,7 +298,7 @@ static HOOKS_QUIET __attribute__((destructor)) void hooks_end(void)
     }
     const int most = protocore_linux_open("wcet.most", O_WRONLY | O_CREAT | O_TRUNC, 0600);
     hooks_write(most, &s_head, sizeof(s_head));
-    for (uint32_t at = 0u; at <= top; at++)
+    for (embed_u32 at = 0u; at <= top; at++)
     {
         if (s_most[at].place != 0u)
         {

@@ -38,7 +38,7 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed frame; @ref text points INTO the source buffer (after the header, before the FCS). */
 typedef struct
 {
-    uint8_t node;
+    embed_u8 node;
     char header_code[3]; ///< 2 chars + NUL
     const char *text;
     embed_word text_len;
@@ -56,7 +56,7 @@ typedef struct
 {
     char *buf;
     embed_word cap;
-    uint8_t node;            ///< unit/node number (0-99, rendered as 2 BCD-style digits)
+    embed_u8 node;           ///< unit/node number (0-99, rendered as 2 BCD-style digits)
     const char *header_code; ///< the 2-character header code (e.g. "RD"); must be 2 chars
     const char *text;
     embed_word text_len;
@@ -74,7 +74,7 @@ typedef struct
 typedef struct
 {
     const HostlinkFrame *f;
-    uint8_t *code;
+    embed_u8 *code;
 } HostlinkEndCodeArgs;
 
 /** @brief What build_read takes: buf, cap, node, address, count. */
@@ -82,9 +82,9 @@ typedef struct
 {
     char *buf;
     embed_word cap;
-    uint8_t node;
-    uint16_t address;
-    uint16_t count;
+    embed_u8 node;
+    embed_u16 address;
+    embed_u16 count;
 } HostlinkBuildReadArgs;
 
 /** @brief What read_word takes: f, index, out. */
@@ -92,7 +92,7 @@ typedef struct
 {
     const HostlinkFrame *f;
     embed_word index;
-    uint16_t *out;
+    embed_u16 *out;
 } HostlinkReadWordArgs;
 
 /** @brief What build_write takes: buf, cap, node, address, words, ... */
@@ -100,9 +100,9 @@ typedef struct
 {
     char *buf;
     embed_word cap;
-    uint8_t node;
-    uint16_t address;
-    const uint16_t *words;
+    embed_u8 node;
+    embed_u16 address;
+    const embed_u16 *words;
     embed_word word_count;
 } HostlinkBuildWriteArgs;
 
@@ -168,7 +168,7 @@ typedef struct
     HostlinkReadWordArgs read_word_args;
     HostlinkBuildWriteArgs build_write_args;
     embed_bool ok;
-    uint8_t value;
+    embed_u8 value;
     embed_word n;
 } HostlinkVars;
 
@@ -178,24 +178,24 @@ extern HostlinkVars HostlinkV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const fcs)(const uint8_t *work);
-    void (*const build)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
-    void (*const end_code)(const uint8_t *work);
-    void (*const build_read)(const uint8_t *work);
-    void (*const read_word)(const uint8_t *work);
-    void (*const build_write)(const uint8_t *work);
+    void (*const fcs)(const embed_u8 *work);
+    void (*const build)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
+    void (*const end_code)(const embed_u8 *work);
+    void (*const build_read)(const embed_u8 *work);
+    void (*const read_word)(const embed_u8 *work);
+    void (*const build_write)(const embed_u8 *work);
 } HostlinkNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in HostlinkV, or a region of the borrow at a fixed offset.
-void protocore_hostlink_fcs(const uint8_t *work);
-void protocore_hostlink_build(const uint8_t *work);
-void protocore_hostlink_parse(const uint8_t *work);
-void protocore_hostlink_end_code(const uint8_t *work);
-void protocore_hostlink_build_read(const uint8_t *work);
-void protocore_hostlink_read_word(const uint8_t *work);
-void protocore_hostlink_build_write(const uint8_t *work);
+void protocore_hostlink_fcs(const embed_u8 *work);
+void protocore_hostlink_build(const embed_u8 *work);
+void protocore_hostlink_parse(const embed_u8 *work);
+void protocore_hostlink_end_code(const embed_u8 *work);
+void protocore_hostlink_build_read(const embed_u8 *work);
+void protocore_hostlink_read_word(const embed_u8 *work);
+void protocore_hostlink_build_write(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Hostlink.fcs(work)` resolves to a named function

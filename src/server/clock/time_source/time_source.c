@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -13,7 +13,7 @@
 
 #if PROTOCORE_ENABLE_TIME_SOURCE
 
-static uint8_t http_date_work[16]; // the borrow an entry takes; HttpDate never reads it
+static embed_u8 http_date_work[16]; // the borrow an entry takes; HttpDate never reads it
 
 EMBED_BEGIN_DECLS
 
@@ -21,7 +21,7 @@ typedef struct
 {
     const char *name;
     TimeSourceFn fn;
-    uint8_t priority;
+    embed_u8 priority;
     embed_bool used;
 } Src;
 
@@ -34,7 +34,7 @@ typedef struct
 } TimeSourceCtx;
 static TimeSourceCtx s_ts;
 
-embed_bool protocore_time_source_add(const char *name, uint8_t priority, TimeSourceFn fn)
+embed_bool protocore_time_source_add(const char *name, embed_u8 priority, TimeSourceFn fn)
 {
     if (!fn)
     {
@@ -54,15 +54,15 @@ embed_bool protocore_time_source_add(const char *name, uint8_t priority, TimeSou
     return EMBED_FALSE; // table full
 }
 
-uint32_t protocore_time_now(void)
+embed_u32 protocore_time_now(void)
 {
-    s_ts.active = NULL;
+    s_ts.active = EMBED_NULL;
 
     // Query sources in ascending priority (lowest value first); stop at the first
     // that returns a nonzero epoch. A selection scan avoids sorting and, more
     // importantly, does not invoke lower-priority callbacks once a higher-priority
     // source answered (reading an RTC / GPS can be costly).
-    uint32_t queried = 0; // bitmask of sources already tried
+    embed_u32 queried = 0; // bitmask of sources already tried
     for (int pass = 0; pass < PROTOCORE_TIME_SOURCE_MAX; pass++)
     {
         int sel = -1;
@@ -83,7 +83,7 @@ uint32_t protocore_time_now(void)
         }
 
         queried |= (1u << sel);
-        uint32_t epoch = s_ts.sources[sel].fn();
+        embed_u32 epoch = s_ts.sources[sel].fn();
         if (epoch != 0)
         {
             s_ts.active = s_ts.sources[sel].name;
@@ -105,25 +105,25 @@ void protocore_time_source_reset(void)
     {
         s_ts.sources[i] = blank;
     }
-    s_ts.active = NULL;
+    s_ts.active = EMBED_NULL;
 }
 
 #else // PROTOCORE_ENABLE_TIME_SOURCE == 0 -> no-op stubs
 
-embed_bool protocore_time_source_add(const char *name, uint8_t priority, TimeSourceFn fn)
+embed_bool protocore_time_source_add(const char *name, embed_u8 priority, TimeSourceFn fn)
 {
     (void)name;
     (void)priority;
     (void)fn;
     return EMBED_FALSE;
 }
-uint32_t protocore_time_now(void)
+embed_u32 protocore_time_now(void)
 {
     return 0;
 }
 const char *protocore_time_source_active(void)
 {
-    return NULL;
+    return EMBED_NULL;
 }
 void protocore_time_source_reset(void)
 {

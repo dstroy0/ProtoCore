@@ -19,26 +19,26 @@
 
 #include <unity.h>
 
-static uint8_t inflate_work[16]; // the borrow an entry takes; Inflate never reads it
+static embed_u8 inflate_work[16]; // the borrow an entry takes; Inflate never reads it
 
-static uint8_t deflate_work[16]; // the borrow an entry takes; Deflate never reads it
+static embed_u8 deflate_work[16]; // the borrow an entry takes; Deflate never reads it
 
-static uint8_t g_dscratch[DEFLATE_SCRATCH_SIZE];
-static uint8_t g_iscratch[INFLATE_SCRATCH_SIZE];
-static uint8_t g_comp[2048];
-static uint8_t g_plain[2048];
+static embed_u8 g_dscratch[DEFLATE_SCRATCH_SIZE];
+static embed_u8 g_iscratch[INFLATE_SCRATCH_SIZE];
+static embed_u8 g_comp[2048];
+static embed_u8 g_plain[2048];
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_comp), .val = (uint8_t)(0), .bytes = (sizeof(g_comp)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_plain), .val = (uint8_t)(0), .bytes = (sizeof(g_plain)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_comp), .val = (embed_u8)(0), .bytes = (sizeof(g_comp)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_plain), .val = (embed_u8)(0), .bytes = (sizeof(g_plain)));
 }
 
 void tearDown(void)
 {
 }
 
-static embed_word compress(const uint8_t *src, embed_word src_len)
+static embed_word compress(const embed_u8 *src, embed_word src_len)
 {
     embed_word clen = 0;
     DeflateResult deflate_value =
@@ -49,7 +49,7 @@ static embed_word compress(const uint8_t *src, embed_word src_len)
 
 // Compress, append the marker the sender strips (RFC 7692 sec 7.2.2), inflate, require the input
 // back. Returns the compressed length so a case can also assert on the ratio.
-static embed_word round_trip(const uint8_t *src, embed_word src_len)
+static embed_word round_trip(const embed_u8 *src, embed_word src_len)
 {
     embed_word clen = compress(src, src_len);
 
@@ -93,8 +93,8 @@ static embed_word round_trip(const uint8_t *src, embed_word src_len)
 // those three octets.
 void test_rfc1951_fixed_block_bytes(void)
 {
-    static const uint8_t WANT_A[] = {0x72, 0x04, 0x00};
-    embed_word n = compress((const uint8_t *)"A", 1);
+    static const embed_u8 WANT_A[] = {0x72, 0x04, 0x00};
+    embed_word n = compress((const embed_u8 *)"A", 1);
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT_A), n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT_A, g_comp, sizeof(WANT_A));
 
@@ -103,8 +103,8 @@ void test_rfc1951_fixed_block_bytes(void)
     //   bits  8..15 = 0,0,0,1,0,0,1,1 -> 0xc8
     //   bits 16..23 = 0,0,1,0,0,0,0,0 -> 0x04
     //   bits 24..31 = 0                -> 0x00
-    static const uint8_t WANT_HI[] = {0xf2, 0xc8, 0x04, 0x00};
-    n = compress((const uint8_t *)"Hi", 2);
+    static const embed_u8 WANT_HI[] = {0xf2, 0xc8, 0x04, 0x00};
+    n = compress((const embed_u8 *)"Hi", 2);
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT_HI), n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT_HI, g_comp, sizeof(WANT_HI));
 
@@ -118,8 +118,8 @@ void test_rfc1951_fixed_block_bytes(void)
     //   bits 16..23 = 0,1,0,0,0,0,0,0 -> 0x02
     //   bits 24..31 = 0                -> 0x00
     //   bit  32     = 0                -> 0x00
-    static const uint8_t WANT_AAAA[] = {0x72, 0x04, 0x02, 0x00, 0x00};
-    n = compress((const uint8_t *)"AAAA", 4);
+    static const embed_u8 WANT_AAAA[] = {0x72, 0x04, 0x02, 0x00, 0x00};
+    n = compress((const embed_u8 *)"AAAA", 4);
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT_AAAA), n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT_AAAA, g_comp, sizeof(WANT_AAAA));
 }
@@ -128,7 +128,7 @@ void test_rfc1951_fixed_block_bytes(void)
 // keeps reading (RFC 7692 sec 7.2.1). Thus bit 0 of the first octet is 0 and bits 1..2 are BTYPE=01.
 void test_payload_is_a_non_final_fixed_block(void)
 {
-    embed_word n = compress((const uint8_t *)"whatever", 8);
+    embed_word n = compress((const embed_u8 *)"whatever", 8);
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_EQUAL_HEX8(0x00, g_comp[0] & 0x01u); // BFINAL clear
     TEST_ASSERT_EQUAL_HEX8(0x02, g_comp[0] & 0x06u); // BTYPE = 01, fixed Huffman
@@ -138,7 +138,7 @@ void test_payload_is_a_non_final_fixed_block(void)
 // what makes the payload a complete stream again. Nothing is written past the reported length.
 void test_marker_is_stripped_from_the_reported_length(void)
 {
-    embed_word clen = compress((const uint8_t *)"marker", 6);
+    embed_word clen = compress((const embed_u8 *)"marker", 6);
     // Deflate wrote clen + 4 octets and reported clen; the four past it are the marker itself.
     TEST_ASSERT_EQUAL_HEX8(0x00, g_comp[clen + 0]);
     TEST_ASSERT_EQUAL_HEX8(0x00, g_comp[clen + 1]);
@@ -150,17 +150,17 @@ void test_marker_is_stripped_from_the_reported_length(void)
 void test_round_trip_text(void)
 {
     const char *s = "Hello, World! Hello, World! Hello, World!";
-    round_trip((const uint8_t *)s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX));
+    round_trip((const embed_u8 *)s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX));
 }
 
 void test_round_trip_empty(void)
 {
-    round_trip((const uint8_t *)"", 0);
+    round_trip((const embed_u8 *)"", 0);
 }
 
 void test_round_trip_single_byte(void)
 {
-    static const uint8_t ONE = 'Z';
+    static const embed_u8 ONE = 'Z';
     round_trip(&ONE, 1);
 }
 
@@ -168,10 +168,10 @@ void test_round_trip_single_byte(void)
 // is emitted at its own width.
 void test_round_trip_every_octet_value(void)
 {
-    uint8_t buf[256];
+    embed_u8 buf[256];
     for (int i = 0; i < 256; i++)
     {
-        buf[i] = (uint8_t)i;
+        buf[i] = (embed_u8)i;
     }
     round_trip(buf, sizeof(buf));
 }
@@ -180,10 +180,10 @@ void test_round_trip_every_octet_value(void)
 // finds back-references at all and not emitting literals forever.
 void test_repetitive_input_shrinks(void)
 {
-    uint8_t buf[512];
+    embed_u8 buf[512];
     for (embed_word i = 0; i < sizeof(buf); i++)
     {
-        buf[i] = (uint8_t)('A' + (i % 4));
+        buf[i] = (embed_u8)('A' + (i % 4));
     }
     embed_word clen = round_trip(buf, sizeof(buf));
     TEST_ASSERT_TRUE(clen < sizeof(buf) / 4);
@@ -194,7 +194,7 @@ void test_json_frame_shrinks(void)
 {
     const char *s = "{\"type\":\"telemetry\",\"temp\":21.5,\"hum\":48,\"temp\":21.5,\"hum\":48,\"temp\":21.5}";
     embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX);
-    TEST_ASSERT_TRUE(round_trip((const uint8_t *)s, n) < n);
+    TEST_ASSERT_TRUE(round_trip((const embed_u8 *)s, n) < n);
 }
 
 // Far more positions than the bounded chain walk visits, all sharing one three-octet prefix and
@@ -202,13 +202,13 @@ void test_json_frame_shrinks(void)
 // allows and the walk exhausts its budget and not exiting early.
 void test_hash_chain_exhaustion_round_trips(void)
 {
-    uint8_t buf[480];
+    embed_u8 buf[480];
     for (int k = 0; k < 120; k++)
     {
         buf[k * 4 + 0] = 'A';
         buf[k * 4 + 1] = 'B';
         buf[k * 4 + 2] = 'C';
-        buf[k * 4 + 3] = (uint8_t)k;
+        buf[k * 4 + 3] = (embed_u8)k;
     }
     round_trip(buf, sizeof(buf));
 }
@@ -218,8 +218,8 @@ void test_hash_chain_exhaustion_round_trips(void)
 // as a distance the decoder would read as something else.
 void test_match_past_the_window_is_not_used(void)
 {
-    uint8_t buf[600];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
+    embed_u8 buf[600];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (sizeof(buf)));
     buf[0] = 'Q';
     buf[1] = 'R';
     buf[2] = 'S';
@@ -233,14 +233,14 @@ void test_match_past_the_window_is_not_used(void)
 // which have to come back byte for byte.
 void test_longest_match_round_trips(void)
 {
-    uint8_t buf[600];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)('x'), .bytes = (sizeof(buf)));
+    embed_u8 buf[600];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)('x'), .bytes = (sizeof(buf)));
     round_trip(buf, sizeof(buf));
 }
 
-static uint32_t g_rng = 0x1234abcdu;
+static embed_u32 g_rng = 0x1234abcdu;
 
-static uint32_t rng(void)
+static embed_u32 rng(void)
 {
     g_rng ^= g_rng << 13;
     g_rng ^= g_rng >> 17;
@@ -252,13 +252,13 @@ static uint32_t rng(void)
 // the 9-bit literals that make the output longer than the input.
 void test_random_input_round_trips(void)
 {
-    uint8_t buf[512];
+    embed_u8 buf[512];
     for (int iter = 0; iter < 200; iter++)
     {
         embed_word n = rng() % (sizeof(buf) + 1);
         for (embed_word i = 0; i < n; i++)
         {
-            buf[i] = (uint8_t)rng();
+            buf[i] = (embed_u8)rng();
         }
         round_trip(buf, n);
     }
@@ -267,13 +267,13 @@ void test_random_input_round_trips(void)
 // A small alphabet makes matches everywhere. Thus the chain walk runs deep on every position.
 void test_low_entropy_input_round_trips(void)
 {
-    uint8_t buf[512];
+    embed_u8 buf[512];
     for (int iter = 0; iter < 100; iter++)
     {
         embed_word n = 1 + (rng() % sizeof(buf));
         for (embed_word i = 0; i < n; i++)
         {
-            buf[i] = (uint8_t)('a' + (rng() % 5));
+            buf[i] = (embed_u8)('a' + (rng() % 5));
         }
         round_trip(buf, n);
     }
@@ -282,12 +282,12 @@ void test_low_entropy_input_round_trips(void)
 // Output that will not fit is reported and not written past the caller's buffer.
 void test_output_overflow_fails_closed(void)
 {
-    uint8_t buf[256];
+    embed_u8 buf[256];
     for (embed_word i = 0; i < sizeof(buf); i++)
     {
-        buf[i] = (uint8_t)rng();
+        buf[i] = (embed_u8)rng();
     }
-    uint8_t tiny[16];
+    embed_u8 tiny[16];
     embed_word clen = 0;
     DeflateResult deflate_value =
         Deflate.raw(deflate_work, buf, sizeof(buf), tiny, sizeof(tiny), &clen, g_dscratch, sizeof(g_dscratch));
@@ -297,9 +297,9 @@ void test_output_overflow_fails_closed(void)
 // Working memory one octet short of what the tables need is refused before anything is written.
 void test_scratch_too_small_fails_closed(void)
 {
-    uint8_t small[DEFLATE_SCRATCH_SIZE - 1];
+    embed_u8 small[DEFLATE_SCRATCH_SIZE - 1];
     embed_word clen = 0;
     DeflateResult deflate_value =
-        Deflate.raw(deflate_work, (const uint8_t *)"anything", 8, g_comp, sizeof(g_comp), &clen, small, sizeof(small));
+        Deflate.raw(deflate_work, (const embed_u8 *)"anything", 8, g_comp, sizeof(g_comp), &clen, small, sizeof(small));
     TEST_ASSERT_EQUAL_INT(DEFLATE_ERR_SCRATCH, deflate_value);
 }

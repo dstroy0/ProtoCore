@@ -11,22 +11,22 @@
 #include "shared/ip/ip.h"
 #include <unity.h>
 
-static uint8_t ip_work[16]; // the borrow an entry takes; Ip never reads it
+static embed_u8 ip_work[16]; // the borrow an entry takes; Ip never reads it
 
 // The library's millisecond clock, read through the namespace.
-static uint32_t clock_ms(void)
+static embed_u32 clock_ms(void)
 {
     Clock.millis(Clock.internal);
     return Clock.ms;
 }
 
-static uint32_t g_fake_ticks = 0;
-static uint32_t fake_ticks(void)
+static embed_u32 g_fake_ticks = 0;
+static embed_u32 fake_ticks(void)
 {
     return g_fake_ticks;
 }
 
-static protocore_ip v4(uint8_t a, uint8_t b, uint8_t c, uint8_t d)
+static protocore_ip v4(embed_u8 a, embed_u8 b, embed_u8 c, embed_u8 d)
 {
     return protocore_ip_from_v4_octets(a, b, c, d);
 }
@@ -97,7 +97,7 @@ void test_accept_throttle_window()
 void test_accept_throttle_rollover()
 {
     TcpListener.accept_throttle_reset(protocore_tcp_listener_span());
-    uint32_t base = 0xFFFFFE00u;
+    embed_u32 base = 0xFFFFFE00u;
     TcpListenerV.gate.now_ms = base;
     TcpListener.accept_allowed(protocore_tcp_listener_span());
     TEST_ASSERT_TRUE(TcpListenerV.ok);
@@ -201,7 +201,7 @@ void test_per_ip_unspecified_defers()
     TcpListener.per_ip_throttle_reset(protocore_tcp_listener_span());
     protocore_ip none;
     none.family = PROTOCORE_IP_NONE;
-    for (uint32_t i = 0; i < 10; i++)
+    for (embed_u32 i = 0; i < 10; i++)
     {
         TcpListenerV.gate.addr = &none;
         TcpListenerV.gate.now_ms = i;
@@ -214,9 +214,9 @@ void test_per_ip_eviction_bounded()
 {
     TcpListener.per_ip_throttle_reset(protocore_tcp_listener_span());
 
-    for (uint32_t i = 0; i < 4; i++)
+    for (embed_u32 i = 0; i < 4; i++)
     {
-        protocore_ip ip = v4(10, 0, 0, (uint8_t)(i + 1));
+        protocore_ip ip = v4(10, 0, 0, (embed_u8)(i + 1));
         TcpListenerV.gate.addr = &ip;
         TcpListenerV.gate.now_ms = i * 100;
         TcpListener.accept_allowed_ip(protocore_tcp_listener_span());
@@ -372,7 +372,7 @@ void test_ip_allowlist_rejects_bad_and_full()
     TEST_ASSERT_FALSE(TcpListenerV.ok);
     for (int i = 0; i < 4; i++)
     {
-        protocore_ip r = v4(10, 0, 0, (uint8_t)i);
+        protocore_ip r = v4(10, 0, 0, (embed_u8)i);
         TcpListenerV.gate.addr = &r;
         TcpListenerV.gate.prefix_len = 32;
         TcpListener.ip_allow_add(protocore_tcp_listener_span());
@@ -398,7 +398,7 @@ void test_protocore_register_builtins_installs_http(void)
 
 void test_clock_default_is_platform_millis(void)
 {
-    Clock.src.fn = NULL;
+    Clock.src.fn = EMBED_NULL;
     Clock.src.ticks_per_second = 0;
     Clock.set_ms(Clock.internal);
     set_millis(4242);
@@ -415,7 +415,7 @@ void test_clock_custom_and_revert(void)
     g_fake_ticks = 16000;
     TEST_ASSERT_EQUAL_UINT32(2000, clock_ms());
 
-    Clock.src.fn = NULL;
+    Clock.src.fn = EMBED_NULL;
     Clock.src.ticks_per_second = 0;
     Clock.set_ms(Clock.internal);
     set_millis(777);

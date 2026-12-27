@@ -40,32 +40,32 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed SNP frame (data points into the input). */
 typedef struct
 {
-    uint8_t control;
-    const uint8_t *data;
+    embed_u8 control;
+    const embed_u8 *data;
     embed_word data_len;
 } SnpFrame;
 
 /** @brief What bcc takes: bytes, len. */
 typedef struct
 {
-    const uint8_t *bytes;
+    const embed_u8 *bytes;
     embed_word len;
 } SnpBccArgs;
 
 /** @brief What build takes: control, data, data_len, out, cap. */
 typedef struct
 {
-    uint8_t control;
-    const uint8_t *data;
+    embed_u8 control;
+    const embed_u8 *data;
     embed_word data_len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } SnpBuildArgs;
 
 /** @brief What parse takes: frame, len, out. */
 typedef struct
 {
-    const uint8_t *frame;
+    const embed_u8 *frame;
     embed_word len;
     SnpFrame *out;
 } SnpParseArgs;
@@ -111,7 +111,7 @@ typedef struct
     SnpBuildArgs build_args;
     SnpParseArgs parse_args;
     embed_bool ok;
-    uint8_t value;
+    embed_u8 value;
     embed_word n;
 } SnpVars;
 
@@ -121,16 +121,16 @@ extern SnpVars SnpV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const bcc)(const uint8_t *work);
-    void (*const build)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
+    void (*const bcc)(const embed_u8 *work);
+    void (*const build)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
 } SnpNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SnpV, or a region of the borrow at a fixed offset.
-void protocore_snp_bcc(const uint8_t *work);
-void protocore_snp_build(const uint8_t *work);
-void protocore_snp_parse(const uint8_t *work);
+void protocore_snp_bcc(const embed_u8 *work);
+void protocore_snp_build(const embed_u8 *work);
+void protocore_snp_parse(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Snp.bcc(work)` resolves to a named function and

@@ -27,21 +27,21 @@ void dbench_run(void)
 {
     // Known-good sample vectors lifted straight from test/test_ldc1614/test_ldc1614.cpp:
     // MSB reg 0xF123 (error nibble 0xF, data MSB 0x123) + LSB reg 0x4567 -> 28-bit 0x01234567.
-    const uint16_t msb_reg = 0xF123;
-    const uint16_t lsb_reg = 0x4567;
+    const embed_u16 msb_reg = 0xF123;
+    const embed_u16 lsb_reg = 0x4567;
     // A quarter-scale result (1<<27) against a 40 MHz reference clock scales to 20 MHz.
-    const uint32_t data28 = 1u << 27;
-    const uint32_t fref_hz = 40000000u;
-    static uint8_t cfg[LDC1614_CONFIG_MAX];
+    const embed_u32 data28 = 1u << 27;
+    const embed_u32 fref_hz = 40000000u;
+    static embed_u8 cfg[LDC1614_CONFIG_MAX];
     // The bytes of the module, taken once. Every entry below gets them.
-    uint8_t *w = protocore_ldc1614_span();
+    embed_u8 *w = protocore_ldc1614_span();
 
     for (;;)
     {
         DBENCH_BANNER("ldc1614");
-        volatile uint32_t sink32 = 0;
-        volatile uint8_t sink8 = 0;
-        volatile uint64_t sink64 = 0;
+        volatile embed_u32 sink32 = 0;
+        volatile embed_u8 sink8 = 0;
+        volatile embed_u64 sink64 = 0;
         volatile embed_word sinksz = 0;
 
         // The bench sets the arguments outside the timed expression and calls the entry inside it. Thus the time is the

@@ -66,7 +66,7 @@ EMBED_ENUM_BYTE(SnmpTag,
  */
 typedef struct BerEnc
 {
-    uint8_t *buf;   ///< the buffer that takes the octets
+    embed_u8 *buf;  ///< the buffer that takes the octets
     embed_word cap; ///< how many it holds
     embed_word len; ///< the count written
     embed_bool ok;  ///< no write ran past cap
@@ -75,37 +75,37 @@ typedef struct BerEnc
 /** @brief A decoder's cursor: the octets that the read takes, and how far the read walked. */
 typedef struct
 {
-    const uint8_t *buf; ///< the octets that the read takes
-    embed_word len;     ///< how many
-    embed_word pos;     ///< the next octet a read takes
-    embed_bool ok;      ///< no read ran past len
+    const embed_u8 *buf; ///< the octets that the read takes
+    embed_word len;      ///< how many
+    embed_word pos;      ///< the next octet a read takes
+    embed_bool ok;       ///< no read ran past len
 } BerDec;
 
 /** @brief The caller buffer a codec runs over. */
 typedef struct
 {
-    uint8_t *out;      ///< where an encoder writes its octets
-    const uint8_t *in; ///< the octets a decoder reads
-    embed_word cap;    ///< octets available at @c out, or in @c in
+    embed_u8 *out;      ///< where an encoder writes its octets
+    const embed_u8 *in; ///< the octets a decoder reads
+    embed_word cap;     ///< octets available at @c out, or in @c in
 } SnmpBerBufArgs;
 
 /** @brief The TLV a write carries: its identifier octet and the value under it. */
 typedef struct
 {
-    uint8_t tag;          ///< the identifier octet the write emits
-    long ival;            ///< the INTEGER value
-    embed_u64 uval;       ///< the non-negative application-type value (RFC 2578 sec 7.1.6 through 7.1.10)
-    const uint8_t *bytes; ///< OCTET STRING octets, or pre-encoded octets a raw append copies
-    embed_word len;       ///< how many
-    const uint32_t *arcs; ///< the OBJECT IDENTIFIER subidentifiers
-    embed_word arc_count; ///< how many, at least 2
-    embed_word token;     ///< in: the constructed type a close back-patches; out: the one an open reserved
+    embed_u8 tag;          ///< the identifier octet the write emits
+    long ival;             ///< the INTEGER value
+    embed_u64 uval;        ///< the non-negative application-type value (RFC 2578 sec 7.1.6 through 7.1.10)
+    const embed_u8 *bytes; ///< OCTET STRING octets, or pre-encoded octets a raw append copies
+    embed_word len;        ///< how many
+    const embed_u32 *arcs; ///< the OBJECT IDENTIFIER subidentifiers
+    embed_word arc_count;  ///< how many, at least 2
+    embed_word token;      ///< in: the constructed type a close back-patches; out: the one an open reserved
 } SnmpBerTlvArgs;
 
 /** @brief Where a read lands what it took. */
 typedef struct
 {
-    uint32_t *arc_out;  ///< where an OBJECT IDENTIFIER read lands its subidentifiers
+    embed_u32 *arc_out; ///< where an OBJECT IDENTIFIER read lands its subidentifiers
     embed_word arc_cap; ///< how many that holds, at least 2
     embed_word skip;    ///< value octets a skip steps over
 } SnmpBerReadArgs;
@@ -149,7 +149,7 @@ typedef struct
  * @var SnmpBerNs::put_octet_string
  *                                   write @c tlv.bytes under @c tlv.tag
  * @var SnmpBerNs::put_null
- *                                   write NULL, the value a GetRequest-PDU binding carries
+ *                                   write EMBED_NULL, the value a GetRequest-PDU binding carries
  * @var SnmpBerNs::put_oid
  *                                   write an OBJECT IDENTIFIER from @c tlv.arcs
  * @var SnmpBerNs::put_tlv
@@ -179,7 +179,7 @@ typedef struct
     SnmpBerTlvArgs tlv;        ///< what a write carries
     SnmpBerReadArgs read_args; ///< where a read lands
     embed_bool ok;
-    uint8_t tag;
+    embed_u8 tag;
     embed_word vlen;
     long ival;
     embed_word n;
@@ -191,39 +191,39 @@ extern SnmpBerVars SnmpBerV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const enc_init)(const uint8_t *work);
-    void (*const put_integer)(const uint8_t *work);
-    void (*const put_uint)(const uint8_t *work);
-    void (*const put_octet_string)(const uint8_t *work);
-    void (*const put_null)(const uint8_t *work);
-    void (*const put_oid)(const uint8_t *work);
-    void (*const put_tlv)(const uint8_t *work);
-    void (*const put_raw)(const uint8_t *work);
-    void (*const seq_begin)(const uint8_t *work);
-    void (*const seq_end)(const uint8_t *work);
-    void (*const dec_init)(const uint8_t *work);
-    void (*const read_header)(const uint8_t *work);
-    void (*const read_integer)(const uint8_t *work);
-    void (*const read_oid)(const uint8_t *work);
-    void (*const skip)(const uint8_t *work);
+    void (*const enc_init)(const embed_u8 *work);
+    void (*const put_integer)(const embed_u8 *work);
+    void (*const put_uint)(const embed_u8 *work);
+    void (*const put_octet_string)(const embed_u8 *work);
+    void (*const put_null)(const embed_u8 *work);
+    void (*const put_oid)(const embed_u8 *work);
+    void (*const put_tlv)(const embed_u8 *work);
+    void (*const put_raw)(const embed_u8 *work);
+    void (*const seq_begin)(const embed_u8 *work);
+    void (*const seq_end)(const embed_u8 *work);
+    void (*const dec_init)(const embed_u8 *work);
+    void (*const read_header)(const embed_u8 *work);
+    void (*const read_integer)(const embed_u8 *work);
+    void (*const read_oid)(const embed_u8 *work);
+    void (*const skip)(const embed_u8 *work);
 } SnmpBerNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SnmpBerV, or a region of the borrow at a fixed offset.
-void protocore_snmp_ber_enc_init(const uint8_t *work);
-void protocore_snmp_ber_put_integer(const uint8_t *work);
-void protocore_snmp_ber_put_uint(const uint8_t *work);
-void protocore_snmp_ber_put_octet_string(const uint8_t *work);
-void protocore_snmp_ber_put_null(const uint8_t *work);
-void protocore_snmp_ber_put_oid(const uint8_t *work);
-void protocore_snmp_ber_put_raw(const uint8_t *work);
-void protocore_snmp_ber_seq_begin(const uint8_t *work);
-void protocore_snmp_ber_seq_end(const uint8_t *work);
-void protocore_snmp_ber_dec_init(const uint8_t *work);
-void protocore_snmp_ber_read_header(const uint8_t *work);
-void protocore_snmp_ber_read_integer(const uint8_t *work);
-void protocore_snmp_ber_read_oid(const uint8_t *work);
-void protocore_snmp_ber_skip(const uint8_t *work);
+void protocore_snmp_ber_enc_init(const embed_u8 *work);
+void protocore_snmp_ber_put_integer(const embed_u8 *work);
+void protocore_snmp_ber_put_uint(const embed_u8 *work);
+void protocore_snmp_ber_put_octet_string(const embed_u8 *work);
+void protocore_snmp_ber_put_null(const embed_u8 *work);
+void protocore_snmp_ber_put_oid(const embed_u8 *work);
+void protocore_snmp_ber_put_raw(const embed_u8 *work);
+void protocore_snmp_ber_seq_begin(const embed_u8 *work);
+void protocore_snmp_ber_seq_end(const embed_u8 *work);
+void protocore_snmp_ber_dec_init(const embed_u8 *work);
+void protocore_snmp_ber_read_header(const embed_u8 *work);
+void protocore_snmp_ber_read_integer(const embed_u8 *work);
+void protocore_snmp_ber_read_oid(const embed_u8 *work);
+void protocore_snmp_ber_skip(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SnmpBer.enc_init(work)` resolves to a named

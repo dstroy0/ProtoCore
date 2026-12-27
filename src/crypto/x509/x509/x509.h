@@ -34,8 +34,8 @@ EMBED_BEGIN_DECLS
 /** @brief The encoding a parse reads. */
 typedef struct
 {
-    const uint8_t *der; ///< one Certificate, DER
-    embed_word len;     ///< how many octets
+    const embed_u8 *der; ///< one Certificate, DER
+    embed_word len;      ///< how many octets
 } X509ParseArgs;
 
 /** @brief What a name match judges: the presented certificate, and the name asked for. */
@@ -85,14 +85,14 @@ extern X509Vars X509V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const parse)(const uint8_t *work);
-    void (*const name_match)(const uint8_t *work);
+    void (*const parse)(const embed_u8 *work);
+    void (*const name_match)(const embed_u8 *work);
 } X509Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in X509V, or a region of the borrow at a fixed offset.
-void protocore_x509_parse(const uint8_t *work);
-void protocore_x509_name_match(const uint8_t *work);
+void protocore_x509_parse(const embed_u8 *work);
+void protocore_x509_name_match(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `X509.parse(work)` resolves to a named function and

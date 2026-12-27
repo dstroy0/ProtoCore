@@ -21,11 +21,11 @@
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
 #include "network_drivers/presentation/http/http_head/http_head.h" // the fields of an answer
 
-static uint8_t qpack_work[16]; // the borrow an entry takes; Qpack never reads it
+static embed_u8 qpack_work[16]; // the borrow an entry takes; Qpack never reads it
 
-static uint8_t h3_frame_work[16]; // the borrow an entry takes; H3Frame never reads it
+static embed_u8 h3_frame_work[16]; // the borrow an entry takes; H3Frame never reads it
 
-static uint8_t quic_varint_work[16]; // the borrow an entry takes; QuicVarint never reads it
+static embed_u8 quic_varint_work[16]; // the borrow an entry takes; QuicVarint never reads it
 
 EMBED_BEGIN_DECLS
 
@@ -42,12 +42,12 @@ EMBED_ENUM_BYTE(H3StreamRole, H3_ROLE_FREE = 0,
 // not derivable lives here.
 typedef struct
 {
-    uint64_t id;          ///< stream id (UINT64_MAX = free)
+    embed_u64 id;         ///< stream id (0xFFFFFFFFFFFFFFFFull = free)
     H3StreamRole role;    ///< stream role
     embed_bool type_read; ///< the type varint of a unidirectional stream came
     embed_bool responded; ///< this request stream has its response
     embed_bool whole;     ///< the request is here from its first byte to its end, and has no answer yet
-    uint8_t *buf;         ///< PROTOCORE_H3_STREAM_BUF bytes of the connection's span
+    embed_u8 *buf;        ///< PROTOCORE_H3_STREAM_BUF bytes of the connection's span
     embed_word buf_len;
 } H3Stream;
 
@@ -55,8 +55,8 @@ typedef struct
 // never leaves this file and no consumer can name it.
 typedef struct
 {
-    uint8_t *b;  ///< the connection's span, for its whole life
-    uint8_t *qc; ///< the QUIC connection's context span, under this one
+    embed_u8 *b;  ///< the connection's span, for its whole life
+    embed_u8 *qc; ///< the QUIC connection's context span, under this one
     H3FieldFn on_field;
     H3RequestFn on_request;
     H3ReadyFn ready;
@@ -64,7 +64,7 @@ typedef struct
     H3Settings peer_settings;
     embed_bool control_opened;     ///< our control and QPACK streams are open
     embed_bool peer_settings_seen; ///< the peer's one SETTINGS frame arrived (sec 6.2.1)
-    uint64_t next_uni_id;          ///< next server-initiated unidirectional stream id (3, 7, 11, ...)
+    embed_u64 next_uni_id;         ///< next server-initiated unidirectional stream id (3, 7, 11, ...)
     H3Stream streams[PROTOCORE_H3_MAX_STREAMS];
 } H3ConnCtx;
 
@@ -108,17 +108,18 @@ EMBED_STATIC_ASSERT(H3_OFF_CTX % _Alignof(H3ConnCtx) == 0,
 // The regions, at their offsets in the caller's span.
 #define H3_CTX(w)                                                                                                      \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const H3ConnCtx *)(const void *)((w) + H3_OFF_CTX),                                          \
+        const embed_u8 *: (const H3ConnCtx *)(const void *)((w) + H3_OFF_CTX),                                         \
         default: (H3ConnCtx *)(void *)((w) + H3_OFF_CTX))
 // H3_OFF_CTX is 0. Thus a callback gets the same span that the caller bound.
-#define H3_SPAN(c) _Generic((c), const uint8_t *: (const uint8_t *)(const void *)(c), default: (uint8_t *)(void *)(c))
+#define H3_SPAN(c)                                                                                                     \
+    _Generic((c), const embed_u8 *: (const embed_u8 *)(const void *)(c), default: (embed_u8 *)(void *)(c))
 
 // The connection's bytes, split by offset over its streams. A second init keeps the borrow of the first one, because
 // the persistent end takes nothing back.
 static embed_bool h3_conn_slot_storage(H3ConnCtx *h3)
 {
-    uint8_t *base = h3->b;
-    if (base == NULL)
+    embed_u8 *base = h3->b;
+    if (base == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -129,9 +130,9 @@ static embed_bool h3_conn_slot_storage(H3ConnCtx *h3)
     return EMBED_TRUE;
 }
 
-static H3Stream *protocore_h3_stream_get(H3ConnCtx *h3, uint64_t id, embed_bool create)
+static H3Stream *protocore_h3_stream_get(H3ConnCtx *h3, embed_u64 id, embed_bool create)
 {
-    H3Stream *free_slot = NULL;
+    H3Stream *free_slot = EMBED_NULL;
     for (embed_word i = 0; i < PROTOCORE_H3_MAX_STREAMS; i++)
     {
         if (h3->streams[i].role != H3_ROLE_FREE && h3->streams[i].id == id)
@@ -145,9 +146,9 @@ static H3Stream *protocore_h3_stream_get(H3ConnCtx *h3, uint64_t id, embed_bool 
     }
     if (!create || !free_slot)
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    uint8_t *buf = free_slot->buf;
+    embed_u8 *buf = free_slot->buf;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = free_slot, .val = 0, .bytes = sizeof(*free_slot));
     free_slot->buf = buf;
     free_slot->id = id;
@@ -158,7 +159,7 @@ static H3Stream *protocore_h3_stream_get(H3ConnCtx *h3, uint64_t id, embed_bool 
 typedef struct
 {
     H3ConnCtx *h3;
-    uint64_t stream_id;
+    embed_u64 stream_id;
     embed_bool malformed; ///< a trailer section has a pseudo-header
 } FieldSink;
 
@@ -184,7 +185,7 @@ static embed_bool judge_trailer(void *ctx, const char *name, embed_word nlen, co
 
 // Close the connection with an error code of RFC 9114 sec 8.1. An HTTP/3 error is one of the application. Thus it goes
 // in a CONNECTION_CLOSE of type 0x1d. The same number in the transport type names another error.
-static void h3_fail(H3ConnCtx *h3, uint64_t error_code)
+static void h3_fail(H3ConnCtx *h3, embed_u64 error_code)
 {
     if (h3->qc)
     {
@@ -193,11 +194,12 @@ static void h3_fail(H3ConnCtx *h3, uint64_t error_code)
     }
 }
 
-static embed_bool answer_head(H3ConnCtx *h3, uint64_t stream_id, const char *head, embed_word head_len, embed_bool end);
+static embed_bool answer_head(H3ConnCtx *h3, embed_u64 stream_id, const char *head, embed_word head_len,
+                              embed_bool end);
 
 // RFC 9114 sec 7.2.4 to 7.2.8: the frames that a client must not send on a request stream. The last four are types of
 // HTTP/2 that HTTP/3 keeps reserved.
-static embed_bool frame_forbidden(uint64_t type)
+static embed_bool frame_forbidden(embed_u64 type)
 {
     switch (type)
     {
@@ -219,14 +221,14 @@ static embed_bool frame_forbidden(uint64_t type)
 // What the frames of one request give.
 typedef struct
 {
-    const uint8_t *section; ///< the encoded header section, or NULL before the HEADERS frame
+    const embed_u8 *section; ///< the encoded header section, or EMBED_NULL before the HEADERS frame
     embed_word section_len;
     embed_word body_len; ///< the DATA payloads, at H3_OFF_BODY
     FieldSink sink;
 } H3Message;
 
 // Decode a field section, and close the connection when it does not decode (RFC 9204 sec 2.2).
-static embed_bool decode_section(H3ConnCtx *h3, const uint8_t *section, embed_word len, QpackEmitFn emit,
+static embed_bool decode_section(H3ConnCtx *h3, const embed_u8 *section, embed_word len, QpackEmitFn emit,
                                  FieldSink *sink)
 {
     char *const scratch = (char *)(h3->b + H3_OFF_QPACK); // Explicit cast reads the region as text
@@ -241,7 +243,7 @@ static embed_bool decode_section(H3ConnCtx *h3, const uint8_t *section, embed_wo
 // Take one whole frame of the request at @p payload. RFC 9114 sec 4.1: one HEADERS frame, then DATA frames, then one
 // HEADERS frame at most with the trailers. The function closes the connection on another order, and gives false.
 static embed_bool take_frame(H3ConnCtx *h3, H3Message *msg, embed_bool *trailers, const H3FrameHeader *fr,
-                             const uint8_t *payload)
+                             const embed_u8 *payload)
 {
     const embed_word len = (embed_word)fr->length; // Explicit cast narrows a length that the stream buffer bounds
     if (frame_forbidden(fr->type))
@@ -253,7 +255,7 @@ static embed_bool take_frame(H3ConnCtx *h3, H3Message *msg, embed_bool *trailers
     {
         return EMBED_TRUE; // sec 9: a frame of an unknown type has no effect
     }
-    if (*trailers || (fr->type == H3_DATA && msg->section == NULL))
+    if (*trailers || (fr->type == H3_DATA && msg->section == EMBED_NULL))
     {
         h3_fail(h3, H3_FRAME_UNEXPECTED);
         return EMBED_FALSE;
@@ -269,7 +271,7 @@ static embed_bool take_frame(H3ConnCtx *h3, H3Message *msg, embed_bool *trailers
         msg->body_len += len;
         return EMBED_TRUE;
     }
-    if (msg->section == NULL)
+    if (msg->section == EMBED_NULL)
     {
         msg->section = payload;
         msg->section_len = len;
@@ -323,12 +325,12 @@ static void dispatch_request(H3ConnCtx *h3, const H3Stream *st)
         off += fr.header_len + (embed_word)fr.length;
     }
     // RFC 9114 sec 4.1.2: a server can answer a malformed request with a 400.
-    if (msg.section == NULL || msg.sink.malformed)
+    if (msg.section == EMBED_NULL || msg.sink.malformed)
     {
         refuse_request(h3, st, 400);
         return;
     }
-    if (h3->on_request != NULL && h3->on_field != NULL &&
+    if (h3->on_request != EMBED_NULL && h3->on_field != EMBED_NULL &&
         decode_section(h3, msg.section, msg.section_len, give_field, &msg.sink))
     {
         h3->on_request(h3->app, H3_SPAN(h3), st->id, h3->b + H3_OFF_BODY, msg.body_len);
@@ -342,7 +344,7 @@ static void dispatch_whole(H3ConnCtx *h3)
     for (embed_word i = 0u; i < PROTOCORE_H3_MAX_STREAMS; i++)
     {
         H3Stream *const st = &h3->streams[i];
-        if (st->role == H3_ROLE_REQUEST && st->whole && (h3->ready == NULL || h3->ready(h3->app)))
+        if (st->role == H3_ROLE_REQUEST && st->whole && (h3->ready == EMBED_NULL || h3->ready(h3->app)))
         {
             st->whole = EMBED_FALSE;
             dispatch_request(h3, st);
@@ -351,7 +353,7 @@ static void dispatch_whole(H3ConnCtx *h3)
 }
 
 // Append the bytes to the stream. False when they do not fit, and the stream then does not change.
-static embed_bool append(H3Stream *st, const uint8_t *data, embed_word len)
+static embed_bool append(H3Stream *st, const embed_u8 *data, embed_word len)
 {
     if (len > PROTOCORE_H3_STREAM_BUF - st->buf_len)
     {
@@ -379,7 +381,7 @@ static int excess_status(const H3Stream *st)
 // buffer. FALSE: the varint is not whole, and the buffer keeps its bytes.
 static embed_bool protocore_h3_classify_uni_stream(H3ConnCtx *h3, H3Stream *st)
 {
-    uint64_t type = 0;
+    embed_u64 type = 0;
     embed_word c = 0;
     embed_bool quic_varint_ok = QuicVarint.decode(quic_varint_work, st->buf, st->buf_len, &type, &c);
     if (!quic_varint_ok)
@@ -460,7 +462,7 @@ static void protocore_h3_consume_control(H3ConnCtx *h3, H3Stream *st)
     st->buf_len -= off;
 }
 
-static void on_stream_data(void *app, uint8_t *, uint64_t stream_id, const uint8_t *data, embed_word len,
+static void on_stream_data(void *app, embed_u8 *, embed_u64 stream_id, const embed_u8 *data, embed_word len,
                            embed_bool fin)
 {
     H3ConnCtx *h3 = (H3ConnCtx *)app;
@@ -523,7 +525,7 @@ static void on_stream_data(void *app, uint8_t *, uint64_t stream_id, const uint8
 
 // The stream ended, and its entry is free. RFC 9114 sec 6.2.1 and RFC 9204 sec 4.2: a control stream and a QPACK stream
 // stay open for the life of the connection.
-static void on_stream_closed(void *app, uint8_t *, uint64_t stream_id)
+static void on_stream_closed(void *app, embed_u8 *, embed_u64 stream_id)
 {
     H3ConnCtx *h3 = (H3ConnCtx *)app;
     H3Stream *const st = protocore_h3_stream_get(h3, stream_id, EMBED_FALSE);
@@ -533,14 +535,14 @@ static void on_stream_closed(void *app, uint8_t *, uint64_t stream_id)
     }
     const H3StreamRole role = st->role;
     st->role = H3_ROLE_FREE;
-    st->id = UINT64_MAX;
+    st->id = 0xFFFFFFFFFFFFFFFFull;
     if (role == H3_ROLE_CONTROL || role == H3_ROLE_QPACK_ENC || role == H3_ROLE_QPACK_DEC)
     {
         h3_fail(h3, H3_CLOSED_CRITICAL_STREAM);
     }
 }
 
-static void on_handshake_done(void *app, uint8_t *qc)
+static void on_handshake_done(void *app, embed_u8 *qc)
 {
     H3ConnCtx *h3 = (H3ConnCtx *)app;
     if (h3->control_opened)
@@ -550,11 +552,11 @@ static void on_handshake_done(void *app, uint8_t *qc)
     h3->control_opened = EMBED_TRUE;
 
     // Server control stream (id 3): stream type 0x00 + SETTINGS.
-    uint8_t buf[64];
+    embed_u8 buf[64];
     embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, buf, sizeof(buf), 0x00);
     embed_word p = quic_varint_n;
-    static const uint64_t ids[] = {H3_SETTINGS_QPACK_MAX_TABLE_CAPACITY, H3_SETTINGS_QPACK_BLOCKED_STREAMS};
-    static const uint64_t vals[] = {0, 0};
+    static const embed_u64 ids[] = {H3_SETTINGS_QPACK_MAX_TABLE_CAPACITY, H3_SETTINGS_QPACK_BLOCKED_STREAMS};
+    static const embed_u64 vals[] = {0, 0};
     embed_word h3_frame_n = H3Frame.build_settings(h3_frame_work, buf + p, sizeof(buf) - p, ids, vals, 2);
     p += h3_frame_n;
     QuicConnV.stream_send_args.stream_id = 3;
@@ -564,7 +566,7 @@ static void on_handshake_done(void *app, uint8_t *qc)
     QuicConn.stream_send(qc);
 
     // QPACK encoder (id 7, type 0x02) and decoder (id 11, type 0x03) streams: type byte only.
-    uint8_t t;
+    embed_u8 t;
     quic_varint_n = QuicVarint.encode(quic_varint_work, &t, 1, 0x02);
     embed_word n = quic_varint_n;
     QuicConnV.stream_send_args.stream_id = 7;
@@ -582,9 +584,9 @@ static void on_handshake_done(void *app, uint8_t *qc)
     h3->next_uni_id = 15;
 }
 
-static void h3_conn_open(const uint8_t *work, H3ConnCtx *h3, uint8_t *qc, const H3ConnAppArgs *app)
+static void h3_conn_open(const embed_u8 *work, H3ConnCtx *h3, embed_u8 *qc, const H3ConnAppArgs *app)
 {
-    uint8_t *base = h3->b; // the span is the connection's, bound before this call
+    embed_u8 *base = h3->b; // the span is the connection's, bound before this call
     EMBED_CALL(memor.set, MemoriaCfg, .dst = h3, .val = 0, .bytes = sizeof(*h3));
     h3->b = base;
     if (!h3_conn_slot_storage(h3))
@@ -603,7 +605,7 @@ static void h3_conn_open(const uint8_t *work, H3ConnCtx *h3, uint8_t *qc, const 
     h3->next_uni_id = 3;
     for (embed_word i = 0; i < PROTOCORE_H3_MAX_STREAMS; i++)
     {
-        h3->streams[i].id = UINT64_MAX;
+        h3->streams[i].id = 0xFFFFFFFFFFFFFFFFull;
     }
     H3Frame.settings_defaults(work, &h3->peer_settings);
 
@@ -613,7 +615,7 @@ static void h3_conn_open(const uint8_t *work, H3ConnCtx *h3, uint8_t *qc, const 
 }
 
 // Put one whole frame of a response on its stream, and never a part of it.
-static embed_bool answer_frame_send(H3ConnCtx *h3, uint64_t stream_id, embed_word len, embed_bool end)
+static embed_bool answer_frame_send(H3ConnCtx *h3, embed_u64 stream_id, embed_word len, embed_bool end)
 {
     QuicConnV.stream_send_args.stream_id = stream_id;
     QuicConn.stream_room(h3->qc);
@@ -630,14 +632,14 @@ static embed_bool answer_frame_send(H3ConnCtx *h3, uint64_t stream_id, embed_wor
 
 // Send the fields of an HTTP/1.1 head as the header section of the response (RFC 9114 sec 4.3.2). @p end also ends the
 // stream. FALSE sends nothing: the stream has no entry, the head is malformed, or the frame does not fit.
-static embed_bool answer_head(H3ConnCtx *h3, uint64_t stream_id, const char *head, embed_word head_len, embed_bool end)
+static embed_bool answer_head(H3ConnCtx *h3, embed_u64 stream_id, const char *head, embed_word head_len, embed_bool end)
 {
     H3Stream *const st = protocore_h3_stream_get(h3, stream_id, EMBED_FALSE);
     if (st)
     {
         st->responded = EMBED_TRUE;
     }
-    uint8_t *const block = h3->b + H3_OFF_BLOCK;
+    embed_u8 *const block = h3->b + H3_OFF_BLOCK;
     embed_word used = Qpack.encode_prefix(qpack_work, block, PROTOCORE_H3_QPACK_BLOCK);
     HttpHeadCursor cursor = {.text = head, .len = head_len};
     HttpHeadStep step = protocore_http_head_next(&cursor);
@@ -665,7 +667,7 @@ static embed_bool answer_head(H3ConnCtx *h3, uint64_t stream_id, const char *hea
 #define H3_DATA_PART (PROTOCORE_H3_STREAM_BUF - H3_FRAME_ADDS)
 
 // The bytes of a body that the stream takes now. FALSE: our side of the stream ended.
-static embed_bool answer_room(H3ConnCtx *h3, uint64_t stream_id, embed_word *bytes)
+static embed_bool answer_room(H3ConnCtx *h3, embed_u64 stream_id, embed_word *bytes)
 {
     QuicConnV.stream_send_args.stream_id = stream_id;
     QuicConn.stream_room(h3->qc);
@@ -676,7 +678,7 @@ static embed_bool answer_room(H3ConnCtx *h3, uint64_t stream_id, embed_word *byt
 
 // Send bytes of the body in DATA frames. @p end ends the stream with the last one. More bytes than the room send
 // nothing, and give FALSE.
-static embed_bool answer_data(H3ConnCtx *h3, uint64_t stream_id, const uint8_t *data, embed_word len, embed_bool end)
+static embed_bool answer_data(H3ConnCtx *h3, embed_u64 stream_id, const embed_u8 *data, embed_word len, embed_bool end)
 {
     embed_word room = 0u;
     if (!answer_room(h3, stream_id, &room) || len > room)
@@ -704,12 +706,12 @@ static embed_bool answer_data(H3ConnCtx *h3, uint64_t stream_id, const uint8_t *
 // --- the entries -----------------------------------------------------------
 
 // The bound span, as this file's connection. Every entry starts here.
-static H3ConnCtx *h3_bound(uint8_t *work)
+static H3ConnCtx *h3_bound(embed_u8 *work)
 {
-    return work ? H3_CTX(work) : NULL;
+    return work ? H3_CTX(work) : EMBED_NULL;
 }
 
-void protocore_h3_conn_init(uint8_t *work)
+void protocore_h3_conn_init(embed_u8 *work)
 {
     H3ConnCtx *h3 = h3_bound(work);
     H3ConnV.ok = EMBED_FALSE;
@@ -719,41 +721,43 @@ void protocore_h3_conn_init(uint8_t *work)
     }
     h3->b = work; // survives the wipe inside h3_conn_open
     h3_conn_open(work, h3, H3ConnV.bind.qc, &H3ConnV.app_args);
-    H3ConnV.ok = (h3->b != NULL);
+    H3ConnV.ok = (h3->b != EMBED_NULL);
 }
 
-void protocore_h3_conn_resume(uint8_t *work)
+void protocore_h3_conn_resume(embed_u8 *work)
 {
     H3ConnCtx *h3 = h3_bound(work);
-    H3ConnV.ok = (embed_bool)(h3 != NULL);
+    H3ConnV.ok = (embed_bool)(h3 != EMBED_NULL);
     if (h3)
     {
         dispatch_whole(h3);
     }
 }
 
-void protocore_h3_conn_respond_head(uint8_t *work)
+void protocore_h3_conn_respond_head(embed_u8 *work)
 {
     H3ConnCtx *h3 = h3_bound(work);
-    H3ConnV.ok = (embed_bool)(h3 != NULL && answer_head(h3, H3ConnV.respond_args.stream_id, H3ConnV.respond_args.head,
-                                                        H3ConnV.respond_args.head_len, H3ConnV.respond_args.end));
+    H3ConnV.ok =
+        (embed_bool)(h3 != EMBED_NULL && answer_head(h3, H3ConnV.respond_args.stream_id, H3ConnV.respond_args.head,
+                                                     H3ConnV.respond_args.head_len, H3ConnV.respond_args.end));
 }
 
-void protocore_h3_conn_respond_room(uint8_t *work)
+void protocore_h3_conn_respond_room(embed_u8 *work)
 {
     H3ConnCtx *h3 = h3_bound(work);
     H3ConnV.n = 0u;
-    H3ConnV.ok = (embed_bool)(h3 != NULL && answer_room(h3, H3ConnV.respond_args.stream_id, &H3ConnV.n));
+    H3ConnV.ok = (embed_bool)(h3 != EMBED_NULL && answer_room(h3, H3ConnV.respond_args.stream_id, &H3ConnV.n));
 }
 
-void protocore_h3_conn_respond_data(uint8_t *work)
+void protocore_h3_conn_respond_data(embed_u8 *work)
 {
     H3ConnCtx *h3 = h3_bound(work);
-    H3ConnV.ok = (embed_bool)(h3 != NULL && answer_data(h3, H3ConnV.respond_args.stream_id, H3ConnV.respond_args.data,
-                                                        H3ConnV.respond_args.data_len, H3ConnV.respond_args.end));
+    H3ConnV.ok =
+        (embed_bool)(h3 != EMBED_NULL && answer_data(h3, H3ConnV.respond_args.stream_id, H3ConnV.respond_args.data,
+                                                     H3ConnV.respond_args.data_len, H3ConnV.respond_args.end));
 }
 
-void protocore_h3_conn_respond_reset(uint8_t *work)
+void protocore_h3_conn_respond_reset(embed_u8 *work)
 {
     H3ConnCtx *h3 = h3_bound(work);
     H3ConnV.ok = EMBED_FALSE;

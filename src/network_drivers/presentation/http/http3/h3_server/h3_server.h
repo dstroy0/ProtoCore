@@ -29,8 +29,8 @@ EMBED_BEGIN_DECLS
 /** @brief RFC 9114: the QUIC connection and stream one request occupies. */
 typedef struct
 {
-    uint32_t conn_id;   ///< the QUIC connection a response routes back on
-    uint64_t stream_id; ///< the stream of the request and of its response
+    embed_u32 conn_id;   ///< the QUIC connection a response routes back on
+    embed_u64 stream_id; ///< the stream of the request and of its response
 } H3StreamRef;
 
 /** @brief One field of a request, a pseudo-header or an ordinary one (RFC 9114 sec 4.2). */
@@ -45,14 +45,14 @@ typedef struct
 /** @brief The body of a request, which ends it. */
 typedef struct
 {
-    const uint8_t *body; ///< its bytes
-    embed_word body_len; ///< how many
+    const embed_u8 *body; ///< its bytes
+    embed_word body_len;  ///< how many
 } H3ReqArgs;
 
 /** @brief The destination of random bytes. */
 typedef struct
 {
-    uint8_t *out;   ///< where rng writes
+    embed_u8 *out;  ///< where rng writes
     embed_word len; ///< how many bytes it draws
 } H3RngArgs;
 
@@ -86,10 +86,10 @@ typedef struct
     H3ReqArgs req;          ///< the body of the request
     H3RngArgs rng_args;     ///< the destination of random bytes
 
-    void (*const field)(const uint8_t *work);
-    void (*const request)(const uint8_t *work);
-    void (*const poll)(const uint8_t *work);
-    void (*const rng)(const uint8_t *work);
+    void (*const field)(const embed_u8 *work);
+    void (*const request)(const embed_u8 *work);
+    void (*const poll)(const embed_u8 *work);
+    void (*const rng)(const embed_u8 *work);
 } H3ServerNs;
 
 /** @brief The one symbol this module exports. */
@@ -108,7 +108,7 @@ embed_bool protocore_h3_server_ready(void);
  * Thus
  * @p app has no use.
  */
-void protocore_h3_server_field(void *app, uint32_t conn_id, uint64_t stream_id, const char *name, embed_word name_len,
+void protocore_h3_server_field(void *app, embed_u32 conn_id, embed_u64 stream_id, const char *name, embed_word name_len,
                                const char *value, embed_word value_len);
 
 /**
@@ -117,7 +117,7 @@ void protocore_h3_server_field(void *app, uint32_t conn_id, uint64_t stream_id, 
  * Ends the request with @p body and runs the route table, or sends the refusal. The slot is free after the return. Thus
  * a handler that sends nothing leaves the stream open.
  */
-void protocore_h3_server_request(void *app, uint32_t conn_id, uint64_t stream_id, const uint8_t *body,
+void protocore_h3_server_request(void *app, embed_u32 conn_id, embed_u64 stream_id, const embed_u8 *body,
                                  embed_word body_len);
 
 /**
@@ -126,7 +126,7 @@ void protocore_h3_server_request(void *app, uint32_t conn_id, uint64_t stream_id
  * The hardware TRNG on device, a deterministic PRNG on host. Keys the ephemeral X25519 exchange,
  * the ServerHello random, and the connection ids.
  */
-void protocore_h3_server_rng(uint8_t *out, embed_word len);
+void protocore_h3_server_rng(embed_u8 *out, embed_word len);
 
 EMBED_END_DECLS
 

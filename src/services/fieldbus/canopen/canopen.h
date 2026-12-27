@@ -101,35 +101,35 @@ EMBED_ENUM_BYTE(CanopenType, CANOPEN_T_UNKNOWN = 0, CANOPEN_T_NMT, CANOPEN_T_SYN
 typedef struct
 {
     CanopenType type;
-    uint8_t node_id; ///< 1..127, or 0 for a broadcast (NMT / SYNC / TIME)
-    uint8_t pdo_num; ///< 1..4 for TPDO / RPDO, else 0
+    embed_u8 node_id; ///< 1..127, or 0 for a broadcast (NMT / SYNC / TIME)
+    embed_u8 pdo_num; ///< 1..4 for TPDO / RPDO, else 0
 } CanopenMsg;
 
 /** @brief A decoded SDO initiate response (from protocore_canopen_parse_sdo_response). */
 typedef struct
 {
-    uint16_t index;       ///< object index echoed by the server
-    uint8_t sub;          ///< sub-index echoed by the server
+    embed_u16 index;      ///< object index echoed by the server
+    embed_u8 sub;         ///< sub-index echoed by the server
     embed_bool is_abort;  ///< true => the server aborted the transfer
-    uint32_t abort_code;  ///< valid when is_abort
+    embed_u32 abort_code; ///< valid when is_abort
     embed_bool is_upload; ///< true => upload (read) response; false => download (write) ack
     embed_bool expedited; ///< true => the payload is inline in data[0..len-1]
-    uint8_t data[4];      ///< expedited upload payload
-    uint8_t len;          ///< expedited payload length 0..4
+    embed_u8 data[4];     ///< expedited upload payload
+    embed_u8 len;         ///< expedited payload length 0..4
 } CanopenSdoResponse;
 
 /** @brief Decoded CANopen TIME_OF_DAY (the TIME message payload, CiA 301 §7.2.6). The CANopen epoch is
  *  January 1, 1984. Thus @c days_since_1984 plus @c ms_since_midnight locate an absolute instant. */
 typedef struct
 {
-    uint32_t ms_since_midnight; ///< milliseconds after midnight (28-bit; 0..86'399'999)
-    uint16_t days_since_1984;   ///< days since January 1, 1984
+    embed_u32 ms_since_midnight; ///< milliseconds after midnight (28-bit; 0..86'399'999)
+    embed_u16 days_since_1984;   ///< days since January 1, 1984
 } CanopenTime;
 
 /** @brief Segmented-upload reassembly state (accumulates segment data into a caller buffer). */
 typedef struct
 {
-    uint8_t *buf;             ///< caller-provided accumulation buffer
+    embed_u8 *buf;            ///< caller-provided accumulation buffer
     embed_word cap;           ///< its capacity
     embed_word len;           ///< octets accumulated so far
     embed_bool expect_toggle; ///< the toggle the next segment must carry (starts false)
@@ -140,8 +140,8 @@ typedef struct
 typedef struct
 {
     CanFrame *out;
-    uint8_t command;
-    uint8_t node_id;
+    embed_u8 command;
+    embed_u8 node_id;
 } CanopenBuildNmtArgs;
 
 /** @brief What build_sync takes: out. */
@@ -154,76 +154,76 @@ typedef struct
 typedef struct
 {
     CanFrame *out;
-    uint32_t ms_since_midnight;
-    uint16_t days_since_1984;
+    embed_u32 ms_since_midnight;
+    embed_u16 days_since_1984;
 } CanopenBuildTimeArgs;
 
 /** @brief What build_heartbeat takes: out, node_id, state. */
 typedef struct
 {
     CanFrame *out;
-    uint8_t node_id;
-    uint8_t state;
+    embed_u8 node_id;
+    embed_u8 state;
 } CanopenBuildHeartbeatArgs;
 
 /** @brief What build_emcy takes: out, node_id, error_code, error_reg, ... */
 typedef struct
 {
     CanFrame *out;
-    uint8_t node_id;
-    uint16_t error_code;
-    uint8_t error_reg;
-    const uint8_t *msef; ///< 5 bytes.
+    embed_u8 node_id;
+    embed_u16 error_code;
+    embed_u8 error_reg;
+    const embed_u8 *msef; ///< 5 bytes.
 } CanopenBuildEmcyArgs;
 
 /** @brief What build_tpdo takes: out, pdo_num, node_id, data, len. */
 typedef struct
 {
     CanFrame *out;
-    uint8_t pdo_num;
-    uint8_t node_id;
-    const uint8_t *data;
-    uint8_t len;
+    embed_u8 pdo_num;
+    embed_u8 node_id;
+    const embed_u8 *data;
+    embed_u8 len;
 } CanopenBuildTpdoArgs;
 
 /** @brief What build_rpdo takes: out, pdo_num, node_id, data, len. */
 typedef struct
 {
     CanFrame *out;
-    uint8_t pdo_num;
-    uint8_t node_id;
-    const uint8_t *data;
-    uint8_t len;
+    embed_u8 pdo_num;
+    embed_u8 node_id;
+    const embed_u8 *data;
+    embed_u8 len;
 } CanopenBuildRpdoArgs;
 
 /** @brief What build_sdo_read takes: out, node_id, index, sub. */
 typedef struct
 {
     CanFrame *out;
-    uint8_t node_id;
-    uint16_t index;
-    uint8_t sub;
+    embed_u8 node_id;
+    embed_u16 index;
+    embed_u8 sub;
 } CanopenBuildSdoReadArgs;
 
 /** @brief What build_sdo_write takes: out, node_id, index, sub, data, ... */
 typedef struct
 {
     CanFrame *out;
-    uint8_t node_id;
-    uint16_t index;
-    uint8_t sub;
-    const uint8_t *data;
-    uint8_t len;
+    embed_u8 node_id;
+    embed_u16 index;
+    embed_u8 sub;
+    const embed_u8 *data;
+    embed_u8 len;
 } CanopenBuildSdoWriteArgs;
 
 /** @brief What build_sdo_abort takes: out, node_id, index, sub, ... */
 typedef struct
 {
     CanFrame *out;
-    uint8_t node_id;
-    uint16_t index;
-    uint8_t sub;
-    uint32_t abort_code;
+    embed_u8 node_id;
+    embed_u16 index;
+    embed_u8 sub;
+    embed_u32 abort_code;
     embed_bool to_server;
 } CanopenBuildSdoAbortArgs;
 
@@ -238,18 +238,18 @@ typedef struct
 typedef struct
 {
     const CanFrame *f;
-    uint8_t *node_id;
-    uint16_t *error_code;
-    uint8_t *error_reg;
-    uint8_t *msef; ///< 5 bytes.
+    embed_u8 *node_id;
+    embed_u16 *error_code;
+    embed_u8 *error_reg;
+    embed_u8 *msef; ///< 5 bytes.
 } CanopenParseEmcyArgs;
 
 /** @brief What parse_heartbeat takes: f, node_id, state. */
 typedef struct
 {
     const CanFrame *f;
-    uint8_t *node_id;
-    uint8_t *state;
+    embed_u8 *node_id;
+    embed_u8 *state;
 } CanopenParseHeartbeatArgs;
 
 /** @brief What parse_time takes: f, out. */
@@ -270,20 +270,20 @@ typedef struct
 typedef struct
 {
     CanFrame *out;
-    uint8_t node_id;
-    uint16_t index;
-    uint8_t sub;
-    uint32_t total_size;
+    embed_u8 node_id;
+    embed_u16 index;
+    embed_u8 sub;
+    embed_u32 total_size;
 } CanopenBuildSdoDownloadInitArgs;
 
 /** @brief What build_sdo_download_segment takes: out, node_id, ... */
 typedef struct
 {
     CanFrame *out;
-    uint8_t node_id;
+    embed_u8 node_id;
     embed_bool toggle; ///< the toggle bit for this segment (0 for the first, then alternating)
-    const uint8_t *data;
-    uint8_t len;
+    const embed_u8 *data;
+    embed_u8 len;
     embed_bool last; ///< true on the final segment
 } CanopenBuildSdoDownloadSegmentArgs;
 
@@ -291,7 +291,7 @@ typedef struct
 typedef struct
 {
     CanFrame *out;
-    uint8_t node_id;
+    embed_u8 node_id;
     embed_bool toggle;
 } CanopenBuildSdoUploadSegmentReqArgs;
 
@@ -300,8 +300,8 @@ typedef struct
 {
     const CanFrame *f;
     embed_bool *toggle;
-    uint8_t *data;
-    uint8_t *len;
+    embed_u8 *data;
+    embed_u8 *len;
     embed_bool *last;
 } CanopenParseSdoSegmentArgs;
 
@@ -309,7 +309,7 @@ typedef struct
 typedef struct
 {
     CanopenSdoReasm *r;
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
 } CanopenSdoReasmInitArgs;
 
@@ -317,8 +317,8 @@ typedef struct
 typedef struct
 {
     CanopenSdoReasm *r;
-    const uint8_t *data;
-    uint8_t len;
+    const embed_u8 *data;
+    embed_u8 len;
     embed_bool toggle;
     embed_bool last;
 } CanopenSdoReasmFeedArgs;
@@ -459,52 +459,52 @@ extern CanopenVars CanopenV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_nmt)(const uint8_t *work);
-    void (*const build_sync)(const uint8_t *work);
-    void (*const build_time)(const uint8_t *work);
-    void (*const build_heartbeat)(const uint8_t *work);
-    void (*const build_emcy)(const uint8_t *work);
-    void (*const build_tpdo)(const uint8_t *work);
-    void (*const build_rpdo)(const uint8_t *work);
-    void (*const build_sdo_read)(const uint8_t *work);
-    void (*const build_sdo_write)(const uint8_t *work);
-    void (*const build_sdo_abort)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
-    void (*const parse_emcy)(const uint8_t *work);
-    void (*const parse_heartbeat)(const uint8_t *work);
-    void (*const parse_time)(const uint8_t *work);
-    void (*const parse_sdo_response)(const uint8_t *work);
-    void (*const build_sdo_download_init)(const uint8_t *work);
-    void (*const build_sdo_download_segment)(const uint8_t *work);
-    void (*const build_sdo_upload_segment_req)(const uint8_t *work);
-    void (*const parse_sdo_segment)(const uint8_t *work);
-    void (*const sdo_reasm_init)(const uint8_t *work);
-    void (*const sdo_reasm_feed)(const uint8_t *work);
+    void (*const build_nmt)(const embed_u8 *work);
+    void (*const build_sync)(const embed_u8 *work);
+    void (*const build_time)(const embed_u8 *work);
+    void (*const build_heartbeat)(const embed_u8 *work);
+    void (*const build_emcy)(const embed_u8 *work);
+    void (*const build_tpdo)(const embed_u8 *work);
+    void (*const build_rpdo)(const embed_u8 *work);
+    void (*const build_sdo_read)(const embed_u8 *work);
+    void (*const build_sdo_write)(const embed_u8 *work);
+    void (*const build_sdo_abort)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
+    void (*const parse_emcy)(const embed_u8 *work);
+    void (*const parse_heartbeat)(const embed_u8 *work);
+    void (*const parse_time)(const embed_u8 *work);
+    void (*const parse_sdo_response)(const embed_u8 *work);
+    void (*const build_sdo_download_init)(const embed_u8 *work);
+    void (*const build_sdo_download_segment)(const embed_u8 *work);
+    void (*const build_sdo_upload_segment_req)(const embed_u8 *work);
+    void (*const parse_sdo_segment)(const embed_u8 *work);
+    void (*const sdo_reasm_init)(const embed_u8 *work);
+    void (*const sdo_reasm_feed)(const embed_u8 *work);
 } CanopenNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in CanopenV, or a region of the borrow at a fixed offset.
-void protocore_canopen_build_nmt(const uint8_t *work);
-void protocore_canopen_build_sync(const uint8_t *work);
-void protocore_canopen_build_time(const uint8_t *work);
-void protocore_canopen_build_heartbeat(const uint8_t *work);
-void protocore_canopen_build_emcy(const uint8_t *work);
-void protocore_canopen_build_tpdo(const uint8_t *work);
-void protocore_canopen_build_rpdo(const uint8_t *work);
-void protocore_canopen_build_sdo_read(const uint8_t *work);
-void protocore_canopen_build_sdo_write(const uint8_t *work);
-void protocore_canopen_build_sdo_abort(const uint8_t *work);
-void protocore_canopen_parse(const uint8_t *work);
-void protocore_canopen_parse_emcy(const uint8_t *work);
-void protocore_canopen_parse_heartbeat(const uint8_t *work);
-void protocore_canopen_parse_time(const uint8_t *work);
-void protocore_canopen_parse_sdo_response(const uint8_t *work);
-void protocore_canopen_build_sdo_download_init(const uint8_t *work);
-void protocore_canopen_build_sdo_download_segment(const uint8_t *work);
-void protocore_canopen_build_sdo_upload_segment_req(const uint8_t *work);
-void protocore_canopen_parse_sdo_segment(const uint8_t *work);
-void protocore_canopen_sdo_reasm_init(const uint8_t *work);
-void protocore_canopen_sdo_reasm_feed(const uint8_t *work);
+void protocore_canopen_build_nmt(const embed_u8 *work);
+void protocore_canopen_build_sync(const embed_u8 *work);
+void protocore_canopen_build_time(const embed_u8 *work);
+void protocore_canopen_build_heartbeat(const embed_u8 *work);
+void protocore_canopen_build_emcy(const embed_u8 *work);
+void protocore_canopen_build_tpdo(const embed_u8 *work);
+void protocore_canopen_build_rpdo(const embed_u8 *work);
+void protocore_canopen_build_sdo_read(const embed_u8 *work);
+void protocore_canopen_build_sdo_write(const embed_u8 *work);
+void protocore_canopen_build_sdo_abort(const embed_u8 *work);
+void protocore_canopen_parse(const embed_u8 *work);
+void protocore_canopen_parse_emcy(const embed_u8 *work);
+void protocore_canopen_parse_heartbeat(const embed_u8 *work);
+void protocore_canopen_parse_time(const embed_u8 *work);
+void protocore_canopen_parse_sdo_response(const embed_u8 *work);
+void protocore_canopen_build_sdo_download_init(const embed_u8 *work);
+void protocore_canopen_build_sdo_download_segment(const embed_u8 *work);
+void protocore_canopen_build_sdo_upload_segment_req(const embed_u8 *work);
+void protocore_canopen_parse_sdo_segment(const embed_u8 *work);
+void protocore_canopen_sdo_reasm_init(const embed_u8 *work);
+void protocore_canopen_sdo_reasm_feed(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Canopen.build_nmt(work)` resolves to a named

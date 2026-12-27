@@ -37,13 +37,13 @@ const protocore_crc_params PROTOCORE_CRC32_BZIP2 = {32,          0x04C11DB7u, 0x
                                                     EMBED_FALSE, EMBED_FALSE, 0xFFFFFFFFu};
 
 // Mask of width low bits. Width 32 is handled without a 32-bit shift, which is undefined.
-static uint32_t crc_mask(uint8_t width)
+static embed_u32 crc_mask(embed_u8 width)
 {
     return (width >= 32) ? 0xFFFFFFFFu : ((1u << width) - 1u);
 }
 
 // Clamp a register width to the supported 8..32 range.
-static uint8_t crc_clamp_width(uint8_t width)
+static embed_u8 crc_clamp_width(embed_u8 width)
 {
     if (width < 8)
     {
@@ -57,19 +57,19 @@ static uint8_t crc_clamp_width(uint8_t width)
 }
 
 // Reverse the 8 bits of b.
-static uint8_t crc_rev8(uint8_t b)
+static embed_u8 crc_rev8(embed_u8 b)
 {
-    b = (uint8_t)(((b & 0xF0u) >> 4) | ((b & 0x0Fu) << 4));
-    b = (uint8_t)(((b & 0xCCu) >> 2) | ((b & 0x33u) << 2));
-    b = (uint8_t)(((b & 0xAAu) >> 1) | ((b & 0x55u) << 1));
+    b = (embed_u8)(((b & 0xF0u) >> 4) | ((b & 0x0Fu) << 4));
+    b = (embed_u8)(((b & 0xCCu) >> 2) | ((b & 0x33u) << 2));
+    b = (embed_u8)(((b & 0xAAu) >> 1) | ((b & 0x55u) << 1));
     return b;
 }
 
 // Reverse the low width bits of v.
-static uint32_t crc_revN(uint32_t v, uint8_t width)
+static embed_u32 crc_revN(embed_u32 v, embed_u8 width)
 {
-    uint32_t r = 0;
-    for (uint8_t i = 0; i < width; i++)
+    embed_u32 r = 0;
+    for (embed_u8 i = 0; i < width; i++)
     {
         r = (r << 1) | (v & 1u);
         v >>= 1;
@@ -78,26 +78,26 @@ static uint32_t crc_revN(uint32_t v, uint8_t width)
 }
 
 // The register value a start produces. Thus the three steps and the one-shot share one definition.
-static uint32_t crc_start(const protocore_crc_params *p)
+static embed_u32 crc_start(const protocore_crc_params *p)
 {
     return p ? (p->init & crc_mask(p->width)) : 0u;
 }
 
 // Fold len octets at data into the running register crc.
-static uint32_t crc_fold(const protocore_crc_params *p, uint32_t crc, const uint8_t *data, embed_word len)
+static embed_u32 crc_fold(const protocore_crc_params *p, embed_u32 crc, const embed_u8 *data, embed_word len)
 {
     if (!p || (!data && len))
     {
         return crc;
     }
-    const uint8_t width = crc_clamp_width(p->width);
-    const uint32_t m = crc_mask(width);
-    const uint32_t top = 1u << (width - 1);
+    const embed_u8 width = crc_clamp_width(p->width);
+    const embed_u32 m = crc_mask(width);
+    const embed_u32 top = 1u << (width - 1);
 
     for (embed_word i = 0; i < len; i++)
     {
-        uint8_t b = p->refin ? crc_rev8(data[i]) : data[i];
-        crc ^= ((uint32_t)b) << (width - 8);
+        embed_u8 b = p->refin ? crc_rev8(data[i]) : data[i];
+        crc ^= ((embed_u32)b) << (width - 8);
         for (int k = 0; k < 8; k++)
         {
             crc = (crc & top) ? (((crc << 1) ^ p->poly) & m) : ((crc << 1) & m);
@@ -107,14 +107,14 @@ static uint32_t crc_fold(const protocore_crc_params *p, uint32_t crc, const uint
 }
 
 // Apply the output reflection and the final XOR.
-static uint32_t crc_finish(const protocore_crc_params *p, uint32_t crc)
+static embed_u32 crc_finish(const protocore_crc_params *p, embed_u32 crc)
 {
     if (!p)
     {
         return 0u;
     }
-    const uint8_t width = crc_clamp_width(p->width);
-    const uint32_t m = crc_mask(width);
+    const embed_u8 width = crc_clamp_width(p->width);
+    const embed_u32 m = crc_mask(width);
     if (p->refout)
     {
         crc = crc_revN(crc & m, width);
@@ -122,25 +122,25 @@ static uint32_t crc_finish(const protocore_crc_params *p, uint32_t crc)
     return (crc ^ p->xorout) & m;
 }
 
-void protocore_crc_begin(const uint8_t *work)
+void protocore_crc_begin(const embed_u8 *work)
 {
     (void)work;
     CrcV.value = crc_start(CrcV.args.params);
 }
 
-void protocore_crc_update(const uint8_t *work)
+void protocore_crc_update(const embed_u8 *work)
 {
     (void)work;
     CrcV.value = crc_fold(CrcV.args.params, CrcV.args.crc, CrcV.args.data, CrcV.args.len);
 }
 
-void protocore_crc_final(const uint8_t *work)
+void protocore_crc_final(const embed_u8 *work)
 {
     (void)work;
     CrcV.value = crc_finish(CrcV.args.params, CrcV.args.crc);
 }
 
-void protocore_crc_compute(const uint8_t *work)
+void protocore_crc_compute(const embed_u8 *work)
 {
     (void)work;
     const protocore_crc_params *p = CrcV.args.params;

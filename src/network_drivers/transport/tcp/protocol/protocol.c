@@ -31,8 +31,8 @@ EMBED_STATIC_ASSERT(MMGR_RING_POW2(RX_BUF_SIZE), "RX_BUF_SIZE must be a power of
 TcpConn conn_pool[CONN_POOL_SLOTS] PROTOCORE_POOL_PLACEMENT;
 const TcpSecureLayer *protocore_tcp_secure_layer;
 mmgr_ring protocore_conn_slots;
-static uint8_t s_conn_slots_bytes[1]; // the entry ring moves no bytes; it exists only for its loculi
-uint32_t protocore_ap_ip = 0;
+static embed_u8 s_conn_slots_bytes[1]; // the entry ring moves no bytes; it exists only for its loculi
+embed_u32 protocore_ap_ip = 0;
 
 /**
  * @brief The pool's compile-time storage.
@@ -42,7 +42,7 @@ struct ConnPoolStorage
 #if PROTOCORE_ENABLE_OBSERVABILITY
     embed_atomic_u32 ctr[9]; ///< one per protocore_conn_reason, indexed by the reason itself
 #endif
-    uint32_t conn_timeout_ms; ///< the idle deadline the sweep measures against; init loads it
+    embed_u32 conn_timeout_ms; ///< the idle deadline the sweep measures against; init loads it
 #if PROTOCORE_ENABLE_OBSERVABILITY
     protocore_conn_event_cb event_cb; ///< the installed observer
 #endif
@@ -59,7 +59,7 @@ EMBED_STATIC_ASSERT(CONN_POOL_OFF_CTX + sizeof(struct ConnPoolStorage) <= PROTOC
 // The region, at its offset in the caller's borrow.
 #define CONN_POOL_CTX(w)                                                                                               \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct ConnPoolStorage *)(const void *)((w) + CONN_POOL_OFF_CTX),                      \
+        const embed_u8 *: (const struct ConnPoolStorage *)(const void *)((w) + CONN_POOL_OFF_CTX),                     \
         default: (struct ConnPoolStorage *)(void *)((w) + CONN_POOL_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -68,7 +68,7 @@ EMBED_STATIC_ASSERT(CONN_POOL_OFF_CTX + sizeof(struct ConnPoolStorage) <= PROTOC
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_CONN_POOL_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_CONN_POOL_BORROW persistent bytes
 } ConnPoolOwnCtx;
 static ConnPoolOwnCtx s_own;
 
@@ -77,12 +77,12 @@ PROTOCORE_POOL_STORAGE(conn_pool_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE
 LocusCarcerum(conn_pool_span_site, MMGR_MINIMUM_SECURITY(conn_pool_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_conn_pool_span(void)
+embed_u8 *protocore_conn_pool_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&conn_pool_span_site.conn_pool_span_cells,
-                                                             PROTOCORE_CONN_POOL_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&conn_pool_span_site.conn_pool_span_cells,
+                                                              PROTOCORE_CONN_POOL_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         CONN_POOL_CTX(s_own.span)->conn_timeout_ms = CONN_TIMEOUT_MS;
     }
@@ -98,7 +98,7 @@ uint8_t *protocore_conn_pool_span(void)
 
 // The counters use relaxed atomics. The callback context of the stack and the workers both increment them. Thus the
 // increments must not tear, but nothing orders other operations against them.
-void protocore_conn_pool_obs_bump(uint8_t *work)
+void protocore_conn_pool_obs_bump(embed_u8 *work)
 {
     // DRAINED is gauge-only: the close reason that entered the dwell was already counted.
     if (ConnPoolV.obs.reason != PROTOCORE_CONN_R_DRAINED)
@@ -109,12 +109,12 @@ void protocore_conn_pool_obs_bump(uint8_t *work)
 }
 
 // Install the observer that a call carries. Null unregisters.
-void protocore_conn_pool_on_event(uint8_t *work)
+void protocore_conn_pool_on_event(embed_u8 *work)
 {
     CONN_POOL_CTX(work)->event_cb = ConnPoolV.obs.event_cb_in;
 }
 
-void protocore_conn_pool_counters_get(uint8_t *work)
+void protocore_conn_pool_counters_get(embed_u8 *work)
 {
     protocore_conn_counters c;
     c.accepts = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
@@ -145,7 +145,7 @@ void protocore_conn_pool_counters_get(uint8_t *work)
     ConnPoolV.obs.counters = c;
 }
 
-void protocore_conn_pool_counters_reset(uint8_t *work)
+void protocore_conn_pool_counters_reset(embed_u8 *work)
 {
     for (int i = 0; i < 9; i++)
     {
@@ -155,26 +155,26 @@ void protocore_conn_pool_counters_reset(uint8_t *work)
 }
 
 // A real state transition: bump the reason counter and fire the callback.
-void protocore_conn_pool_obs_transition(uint8_t *work)
+void protocore_conn_pool_obs_transition(embed_u8 *work)
 {
     protocore_conn_pool_obs_bump(work);
-    if (CONN_POOL_CTX(work)->event_cb != NULL)
+    if (CONN_POOL_CTX(work)->event_cb != EMBED_NULL)
     {
         CONN_POOL_CTX(work)->event_cb(ConnPoolV.slot, ConnPoolV.obs.olds, ConnPoolV.obs.news, ConnPoolV.obs.reason);
     }
 }
 
 // A non-transition notice (backpressure / defer-drop): bump and fire with old == new.
-void protocore_conn_pool_obs_notice(uint8_t *work)
+void protocore_conn_pool_obs_notice(embed_u8 *work)
 {
     protocore_conn_pool_obs_bump(work);
-    if (CONN_POOL_CTX(work)->event_cb != NULL)
+    if (CONN_POOL_CTX(work)->event_cb != EMBED_NULL)
     {
         CONN_POOL_CTX(work)->event_cb(ConnPoolV.slot, ConnPoolV.st, ConnPoolV.st, ConnPoolV.obs.reason);
     }
 }
 
-void protocore_obs_transition(uint8_t slot, ConnState olds, ConnState news, protocore_conn_reason reason)
+void protocore_obs_transition(embed_u8 slot, ConnState olds, ConnState news, protocore_conn_reason reason)
 {
     ConnPoolV.slot = slot;
     ConnPoolV.obs.olds = olds;
@@ -183,7 +183,7 @@ void protocore_obs_transition(uint8_t slot, ConnState olds, ConnState news, prot
     protocore_conn_pool_obs_transition(protocore_conn_pool_span());
 }
 
-void protocore_obs_notice(uint8_t slot, ConnState st, protocore_conn_reason reason)
+void protocore_obs_notice(embed_u8 slot, ConnState st, protocore_conn_reason reason)
 {
     ConnPoolV.slot = slot;
     ConnPoolV.st = st;
@@ -202,7 +202,7 @@ void protocore_obs_notice(uint8_t slot, ConnState st, protocore_conn_reason reas
 // in the middle of a claim.
 //
 // The bit ops are atomic, because the stack callbacks and the worker both write CONN_FREE.
-static void conn_state_store(uint8_t slot, ConnState st)
+static void conn_state_store(embed_u8 slot, ConnState st)
 {
     // Bound every write to the real array size. Thus the setter is memory-safe on its own, and does not need a caller
     // that never indexes past the end.
@@ -233,7 +233,7 @@ static void conn_state_store(uint8_t slot, ConnState st)
     }
 }
 
-void protocore_conn_pool_set_state(const uint8_t *work)
+void protocore_conn_pool_set_state(const embed_u8 *work)
 {
     (void)work;
     conn_state_store(ConnPoolV.slot, ConnPoolV.st);
@@ -241,7 +241,7 @@ void protocore_conn_pool_set_state(const uint8_t *work)
 
 // The stack task sets a state from its callbacks while the worker writes ConnPoolV for its own calls. Thus the setter
 // takes its operands as parameters, and writes no member of ConnPoolV.
-static void protocore_conn_set_state(uint8_t slot, ConnState st)
+static void protocore_conn_set_state(embed_u8 slot, ConnState st)
 {
     conn_state_store(slot, st);
 }
@@ -249,19 +249,19 @@ static void protocore_conn_set_state(uint8_t slot, ConnState st)
 EMBED_STATIC_ASSERT(EVT_DISCONNECT != 0 && EVT_ERROR != 0, "0 in TcpConn::end is a connection that did not end");
 
 // How the connection on entry @p slot ended, or 0.
-static uint32_t conn_end_of(uint8_t slot)
+static embed_u32 conn_end_of(embed_u8 slot)
 {
     return EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[slot].end);
 }
 
-static void conn_end_set(uint8_t slot, uint32_t end)
+static void conn_end_set(embed_u8 slot, embed_u32 end)
 {
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[slot].end, .value = end);
 }
 
 // End the connection on entry @p slot, and wake its worker. The first end stands, and a later one changes nothing. The
 // caller posted each event of the connection before this call, and no task posts one after it.
-static void conn_ended(uint8_t slot, EvtType end)
+static void conn_ended(embed_u8 slot, EvtType end)
 {
     if (conn_end_of(slot) == 0u)
     {
@@ -272,7 +272,7 @@ static void conn_ended(uint8_t slot, EvtType end)
 
 // Free entry @p slot, unless its connection ended. The worker then frees it, after the protocol heard of the end
 // (protocore_conn_pool_end). The caller detached the block first. Thus no task posts another event for the connection.
-static void conn_free_unless_ended(uint8_t slot)
+static void conn_free_unless_ended(embed_u8 slot)
 {
     if (conn_end_of(slot) == 0u)
     {
@@ -282,7 +282,7 @@ static void conn_free_unless_ended(uint8_t slot)
 
 // The first free connection, as one ctz on the bitmask. Reports -1 when the pool is full. It must be free AND have no
 // hold. A connection whose bytes the wire still uses is not available, also when its state says free.
-int32_t protocore_conn_pool_free_slot(void)
+embed_i32 protocore_conn_pool_free_slot(void)
 {
     embed_word accept_slots = ~(embed_word)0u;
     if (MAX_CONNS < EMBED_WORD_BITS)
@@ -290,21 +290,21 @@ int32_t protocore_conn_pool_free_slot(void)
         accept_slots = ((embed_word)1u << MAX_CONNS) - 1u;
     }
     const embed_word ready = EMBED_CALL(anularis.loculus_ready, AnularisCfg, .ring = &protocore_conn_slots);
-    return (int32_t)EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = ready & accept_slots);
+    return (embed_i32)EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = ready & accept_slots);
 }
 
-void protocore_conn_pool_alloc_free(const uint8_t *work)
+void protocore_conn_pool_alloc_free(const embed_u8 *work)
 {
     (void)work;
     ConnPoolV.i32 = protocore_conn_pool_free_slot();
 }
 
-void protocore_conn_pool_set_state_at(uint8_t slot, ConnState st)
+void protocore_conn_pool_set_state_at(embed_u8 slot, ConnState st)
 {
     conn_state_store(slot, st);
 }
 
-void protocore_conn_pool_timeout_ms(uint8_t *work)
+void protocore_conn_pool_timeout_ms(embed_u8 *work)
 {
     ConnPoolV.u32 = CONN_POOL_CTX(work)->conn_timeout_ms;
 }
@@ -317,7 +317,7 @@ void protocore_conn_pool_timeout_ms(uint8_t *work)
 
 // The write target is always the own control block of the connection. Thus it cannot disagree with the ingress reads
 // that find it in the same way.
-void protocore_conn_pool_send(const uint8_t *work)
+void protocore_conn_pool_send(const embed_u8 *work)
 {
     (void)work;
     TcpLowerV.op = PROTOCORE_OP_SEND;
@@ -333,7 +333,7 @@ void protocore_conn_pool_send(const uint8_t *work)
 // Terminal single-shot write: the bytes and their push occur in one round trip into the context of the stack. Thus a
 // small response costs one marshal, and not a send and a flush. For a TLS connection, this is the same as send, because
 // the record BIO already pushes ciphertext for each record.
-void protocore_conn_pool_send_flush(const uint8_t *work)
+void protocore_conn_pool_send_flush(const embed_u8 *work)
 {
     (void)work;
     TcpLowerV.op = PROTOCORE_OP_SEND;
@@ -346,11 +346,11 @@ void protocore_conn_pool_send_flush(const uint8_t *work)
     ConnPoolV.ok = TcpLowerV.result == PROTOCORE_NET_OK;
 }
 
-void protocore_conn_pool_sndbuf(const uint8_t *work)
+void protocore_conn_pool_sndbuf(const embed_u8 *work)
 {
     (void)work;
     const protocore_pcb *pcb = conn_pool[ConnPoolV.slot].pcb;
-    if (pcb == NULL)
+    if (pcb == EMBED_NULL)
     {
         ConnPoolV.u16 = 0;
         return;
@@ -361,13 +361,13 @@ void protocore_conn_pool_sndbuf(const uint8_t *work)
     if (conn_pool[ConnPoolV.slot].tls)
     {
         // Explicit cast: the count is never above avail
-        avail = protocore_tcp_secure_layer != NULL ? (embed_u16)protocore_tcp_secure_layer->room(avail) : 0u;
+        avail = protocore_tcp_secure_layer != EMBED_NULL ? (embed_u16)protocore_tcp_secure_layer->room(avail) : 0u;
     }
 #endif
     ConnPoolV.u16 = avail;
 }
 
-void protocore_conn_pool_flush(const uint8_t *work)
+void protocore_conn_pool_flush(const embed_u8 *work)
 {
     (void)work;
 #if PROTOCORE_ENABLE_TLS
@@ -381,7 +381,7 @@ void protocore_conn_pool_flush(const uint8_t *work)
     TcpLowerV.op = PROTOCORE_OP_OUTPUT;
     TcpLowerV.slot = ConnPoolV.slot;
     TcpLowerV.pcb = conn_pool[ConnPoolV.slot].pcb;
-    TcpLowerV.data = NULL;
+    TcpLowerV.data = EMBED_NULL;
     TcpLowerV.len = 0;
     TcpLowerV.flush = EMBED_FALSE;
     TcpLower.marshal(protocore_tcp_lower_span());
@@ -394,7 +394,7 @@ void protocore_conn_pool_flush(const uint8_t *work)
 
 // Reopen the receive window by exactly what the reader took (ack-on-consume). Thus the advertised
 // window tracks ring occupancy and a slow consumer cannot overflow it.
-void protocore_conn_pool_ack_consumed(const uint8_t *work)
+void protocore_conn_pool_ack_consumed(const embed_u8 *work)
 {
     (void)work;
     if (ConnPoolV.slot >= MAX_CONNS)
@@ -405,7 +405,7 @@ void protocore_conn_pool_ack_consumed(const uint8_t *work)
     // Only the worker that owns the connection calls this, and only it drains the ring. Thus the read of the unacked
     // count has no race. Ack nothing for a connection that does not receive now.
     if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &c->state) != CONN_ACTIVE ||
-        c->pcb == NULL)
+        c->pcb == EMBED_NULL)
     {
         return;
     }
@@ -418,7 +418,7 @@ void protocore_conn_pool_ack_consumed(const uint8_t *work)
     TcpLowerV.op = PROTOCORE_OP_RECVED;
     TcpLowerV.slot = ConnPoolV.slot;
     TcpLowerV.pcb = c->pcb;
-    TcpLowerV.data = NULL;
+    TcpLowerV.data = EMBED_NULL;
     TcpLowerV.len = (embed_u16)consumed;
     TcpLowerV.flush = EMBED_FALSE;
     TcpLower.marshal(protocore_tcp_lower_span());
@@ -426,10 +426,10 @@ void protocore_conn_pool_ack_consumed(const uint8_t *work)
 
 // A raw write of already-encrypted bytes, for a control block without its connection index. The seam owns the context
 // choice, and checks again that the block is still bound.
-void protocore_conn_pool_raw_send(const uint8_t *work)
+void protocore_conn_pool_raw_send(const embed_u8 *work)
 {
     (void)work;
-    if (ConnPoolV.pcb == NULL)
+    if (ConnPoolV.pcb == EMBED_NULL)
     {
         ConnPoolV.ok = EMBED_FALSE;
         return;
@@ -444,7 +444,7 @@ void protocore_conn_pool_raw_send(const uint8_t *work)
     ConnPoolV.ok = TcpLowerV.result == PROTOCORE_NET_OK;
 }
 
-void protocore_conn_pool_secure_install(const uint8_t *work)
+void protocore_conn_pool_secure_install(const embed_u8 *work)
 {
     (void)work;
     protocore_tcp_secure_layer = ConnPoolV.secure;
@@ -452,9 +452,9 @@ void protocore_conn_pool_secure_install(const uint8_t *work)
 
 #if PROTOCORE_ENABLE_TLS
 // The abort of the security layer of a TLS connection: release the context, with no close_notify.
-static void secure_conn_free(uint8_t slot)
+static void secure_conn_free(embed_u8 slot)
 {
-    if (conn_pool[slot].tls && protocore_tcp_secure_layer != NULL)
+    if (conn_pool[slot].tls && protocore_tcp_secure_layer != EMBED_NULL)
     {
         protocore_tcp_secure_layer->conn_free(slot);
     }
@@ -463,9 +463,9 @@ static void secure_conn_free(uint8_t slot)
 
 // Close the block of connection @p slot. The entry stays taken. False when the entry has no block. The code sees a
 // remote FIN, an error and a timeout close at their own sites. Thus this one is only local.
-static embed_bool conn_close_block(uint8_t slot)
+static embed_bool conn_close_block(embed_u8 slot)
 {
-    if (slot >= MAX_CONNS || conn_pool[slot].pcb == NULL)
+    if (slot >= MAX_CONNS || conn_pool[slot].pcb == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -487,52 +487,52 @@ static embed_bool conn_close_block(uint8_t slot)
     TcpLowerV.op = PROTOCORE_OP_CLOSE;
     TcpLowerV.pcb = pcb;
     TcpLowerV.slot = slot;
-    TcpLowerV.data = NULL;
+    TcpLowerV.data = EMBED_NULL;
     TcpLowerV.len = 0;
     TcpLowerV.flush = EMBED_FALSE;
     TcpLower.marshal(protocore_tcp_lower_span()); // TLS teardown and FIN, in the stack's context
-    c->pcb = NULL;
+    c->pcb = EMBED_NULL;
     return EMBED_TRUE;
 }
 
-void protocore_conn_pool_close(const uint8_t *work)
+void protocore_conn_pool_close(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t slot = ConnPoolV.slot;
+    const embed_u8 slot = ConnPoolV.slot;
     if (conn_close_block(slot))
     {
         conn_free_unless_ended(slot);
     }
 }
 
-void protocore_conn_pool_hang_up(const uint8_t *work)
+void protocore_conn_pool_hang_up(const embed_u8 *work)
 {
     (void)work;
     // The detach comes first. Thus the stack task posts no event after the end.
-    const uint8_t slot = ConnPoolV.slot;
+    const embed_u8 slot = ConnPoolV.slot;
     if (conn_close_block(slot))
     {
         conn_ended(slot, EVT_DISCONNECT);
     }
 }
 
-void protocore_conn_pool_ended(const uint8_t *work)
+void protocore_conn_pool_ended(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t slot = ConnPoolV.slot;
+    const embed_u8 slot = ConnPoolV.slot;
     const embed_bool own = (embed_bool)(slot < MAX_CONNS && conn_pool[slot].owner == ConnPoolV.life.worker_id);
     // Explicit cast narrows the word, which holds 0 or one EvtType value
-    ConnPoolV.u8 = own ? (uint8_t)conn_end_of(slot) : 0u;
+    ConnPoolV.u8 = own ? (embed_u8)conn_end_of(slot) : 0u;
 }
 
-void protocore_conn_pool_end(const uint8_t *work)
+void protocore_conn_pool_end(const embed_u8 *work)
 {
     // The protocol heard of the end, and no event of the connection waits. Thus the entry goes free. The FIN of the
     // peer leaves the block in place. The entry then goes free after the close, which also releases the security
     // context. Each other end took the block, and this call releases the context.
     const TcpConn *const c = &conn_pool[ConnPoolV.slot];
     conn_end_set(c->id, 0u);
-    if (c->pcb != NULL)
+    if (c->pcb != EMBED_NULL)
     {
         protocore_conn_pool_close(work);
         return;
@@ -543,7 +543,7 @@ void protocore_conn_pool_end(const uint8_t *work)
     protocore_conn_set_state(c->id, CONN_FREE);
 }
 
-void protocore_conn_pool_abort_slot(const uint8_t *work)
+void protocore_conn_pool_abort_slot(const embed_u8 *work)
 {
     (void)work;
     if (ConnPoolV.slot >= MAX_CONNS)
@@ -552,7 +552,7 @@ void protocore_conn_pool_abort_slot(const uint8_t *work)
     }
     TcpConn *c = &conn_pool[ConnPoolV.slot];
     protocore_pcb *pcb = c->pcb;
-    if (pcb == NULL)
+    if (pcb == EMBED_NULL)
     {
         return;
     }
@@ -565,14 +565,14 @@ void protocore_conn_pool_abort_slot(const uint8_t *work)
     secure_conn_free(ConnPoolV.slot); // abrupt: free the per-conn context, no close_notify
 #endif
     // As in the close above: the detach, then the abort, and the entry goes free after both.
-    const uint8_t slot = ConnPoolV.slot;
+    const embed_u8 slot = ConnPoolV.slot;
     TcpLowerV.pcb = pcb;
     TcpLowerV.slot = slot;
     TcpLower.detach(protocore_tcp_lower_span());
     TcpLowerV.pcb = pcb;
     TcpLowerV.slot = slot;
     TcpLower.abort(protocore_tcp_lower_span());
-    c->pcb = NULL;
+    c->pcb = EMBED_NULL;
     conn_free_unless_ended(slot);
 }
 
@@ -582,32 +582,32 @@ void protocore_conn_pool_abort_slot(const uint8_t *work)
 // These run in the stack's context. So they touch the control block directly.
 
 // Remove the connection, and free its entry.
-static void conn_remove_at(uint8_t slot, protocore_pcb *pcb)
+static void conn_remove_at(embed_u8 slot, protocore_pcb *pcb)
 {
     TcpConn *c = &conn_pool[slot];
 #if PROTOCORE_ENABLE_TLS
-    if (c->tls && protocore_tcp_secure_layer != NULL)
+    if (c->tls && protocore_tcp_secure_layer != EMBED_NULL)
     {
         protocore_tcp_secure_layer->conn_end(slot); // close_notify and free the context, in-thread
     }
 #endif
-    c->pcb = NULL;
-    if (pcb != NULL)
+    c->pcb = EMBED_NULL;
+    if (pcb != EMBED_NULL)
     {
-        protocore_net_arg(pcb, NULL);
+        protocore_net_arg(pcb, EMBED_NULL);
         protocore_net_close(pcb);
     }
     conn_free_unless_ended(slot);
 }
 
-void protocore_conn_pool_closing_check_at(uint8_t slot, protocore_pcb *pcb)
+void protocore_conn_pool_closing_check_at(embed_u8 slot, protocore_pcb *pcb)
 {
     if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[slot].state) != CONN_CLOSING)
     {
         return;
     }
     // A connection that drops the rest of a request stays until the FIN of the peer, or until the sweep
-    if (pcb != NULL && (pcb->snd_queuelen != 0 || conn_pool[slot].drops))
+    if (pcb != EMBED_NULL && (pcb->snd_queuelen != 0 || conn_pool[slot].drops))
     {
         return;
     }
@@ -616,7 +616,7 @@ void protocore_conn_pool_closing_check_at(uint8_t slot, protocore_pcb *pcb)
 }
 
 // The start of the dwell for connection @p index. @p drops keeps the read side open for the rest of a request.
-static void conn_close_begin(uint8_t index, embed_bool drops)
+static void conn_close_begin(embed_u8 index, embed_bool drops)
 {
     if (index >= MAX_CONNS)
     {
@@ -630,7 +630,7 @@ static void conn_close_begin(uint8_t index, embed_bool drops)
         return;
     }
     protocore_pcb *pcb = c->pcb;
-    c->drops = (embed_bool)(drops && pcb != NULL && conn_end_of(index) == 0u);
+    c->drops = (embed_bool)(drops && pcb != EMBED_NULL && conn_end_of(index) == 0u);
     if (c->drops)
     {
         // The octets of the ring go too. The window opens for them, and the peer can send the rest.
@@ -646,13 +646,13 @@ static void conn_close_begin(uint8_t index, embed_bool drops)
     TcpLowerV.op = PROTOCORE_OP_CLOSE_CHECK;
     TcpLowerV.slot = ConnPoolV.slot;
     TcpLowerV.pcb = pcb;
-    TcpLowerV.data = NULL;
+    TcpLowerV.data = EMBED_NULL;
     TcpLowerV.len = 0;
     TcpLowerV.flush = EMBED_FALSE;
     TcpLower.marshal(protocore_tcp_lower_span());
 }
 
-void protocore_conn_pool_begin_close(const uint8_t *work)
+void protocore_conn_pool_begin_close(const embed_u8 *work)
 {
     (void)work;
     conn_close_begin(ConnPoolV.slot, EMBED_FALSE);
@@ -660,7 +660,7 @@ void protocore_conn_pool_begin_close(const uint8_t *work)
 
 // RFC 9112 sec 9.6: a server that closes at once, while the client still sends, makes TCP reset the connection. The
 // reset can erase the answer before the client reads it. Thus the server reads on and drops what it reads.
-void protocore_conn_pool_begin_refuse(const uint8_t *work)
+void protocore_conn_pool_begin_refuse(const embed_u8 *work)
 {
     (void)work;
     conn_close_begin(ConnPoolV.slot, EMBED_TRUE);
@@ -687,7 +687,7 @@ static embed_bool protocore_conn_enqueue(const TcpConn *slot, const TcpEvt *evt)
 // Pool lifecycle
 // ---------------------------------------------------------------------------
 
-void protocore_conn_pool_init(uint8_t *work)
+void protocore_conn_pool_init(embed_u8 *work)
 {
     CONN_POOL_CTX(work)->conn_timeout_ms = ConnPoolV.life.conn_timeout_ms;
     (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &protocore_conn_slots, .buf = s_conn_slots_bytes,
@@ -697,11 +697,11 @@ void protocore_conn_pool_init(uint8_t *work)
     for (int i = 0; i < MAX_CONNS; i++)
     {
         // The serial goes on. A body or a fetch of a connection before the stop can still hold the last one.
-        const uint32_t serial = conn_pool[i].serial;
+        const embed_u32 serial = conn_pool[i].serial;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &conn_pool[i], .val = 0, .bytes = sizeof(conn_pool[i]));
         conn_pool[i].serial = serial;
-        conn_pool[i].id = (uint8_t)i;
-        protocore_conn_set_state((uint8_t)i, CONN_FREE);
+        conn_pool[i].id = (embed_u8)i;
+        protocore_conn_set_state((embed_u8)i, CONN_FREE);
     }
     for (int i = 0; i < CONN_POOL_SLOTS; i++)
     {
@@ -712,7 +712,7 @@ void protocore_conn_pool_init(uint8_t *work)
 
 // Abort every live connection. The listen control blocks and queues belong to the server half, and the code must remove
 // them through it first.
-void protocore_conn_pool_stop(const uint8_t *work)
+void protocore_conn_pool_stop(const embed_u8 *work)
 {
     (void)work;
     for (int i = 0; i < MAX_CONNS; i++)
@@ -723,24 +723,24 @@ void protocore_conn_pool_stop(const uint8_t *work)
 #if PROTOCORE_ENABLE_TLS
         // The keys of a connection end with it. Otherwise the next connection on this entry opens its first record with
         // the old keys.
-        secure_conn_free((uint8_t)i); // explicit cast narrows the index, which is below MAX_CONNS
+        secure_conn_free((embed_u8)i); // explicit cast narrows the index, which is below MAX_CONNS
 #endif
-        if ((st == CONN_ACTIVE || st == CONN_CLOSING) && conn_pool[i].pcb != NULL)
+        if ((st == CONN_ACTIVE || st == CONN_CLOSING) && conn_pool[i].pcb != EMBED_NULL)
         {
             protocore_pcb *pcb = conn_pool[i].pcb;
-            protocore_conn_set_state((uint8_t)i, CONN_FREE);
-            conn_pool[i].pcb = NULL;
+            protocore_conn_set_state((embed_u8)i, CONN_FREE);
+            conn_pool[i].pcb = EMBED_NULL;
             TcpLowerV.pcb = pcb;
-            TcpLowerV.slot = (uint8_t)i;
+            TcpLowerV.slot = (embed_u8)i;
             TcpLower.detach(protocore_tcp_lower_span());
             TcpLowerV.pcb = pcb;
-            TcpLowerV.slot = (uint8_t)i;
+            TcpLowerV.slot = (embed_u8)i;
             TcpLower.abort(protocore_tcp_lower_span());
-            PROTOCORE_OBS_TRANSITION((uint8_t)i, st, CONN_FREE, PROTOCORE_CONN_R_ABORT);
+            PROTOCORE_OBS_TRANSITION((embed_u8)i, st, CONN_FREE, PROTOCORE_CONN_R_ABORT);
         }
-        conn_end_set((uint8_t)i, 0u);
-        protocore_conn_set_state((uint8_t)i, CONN_FREE);
-        conn_pool[i].pcb = NULL;
+        conn_end_set((embed_u8)i, 0u);
+        protocore_conn_set_state((embed_u8)i, CONN_FREE);
+        conn_pool[i].pcb = EMBED_NULL;
     }
 }
 
@@ -755,14 +755,14 @@ void protocore_conn_pool_stop(const uint8_t *work)
 // memoria_anularis ring of the connection, and this layer never writes the ring math again. The calls that drain count
 // what they took, toward the next window update.
 
-void protocore_conn_pool_available(const uint8_t *work)
+void protocore_conn_pool_available(const embed_u8 *work)
 {
     (void)work;
     TcpConn *c = &conn_pool[ConnPoolV.slot];
     ConnPoolV.n = EMBED_CALL(anularis.available, AnularisCfg, .ring = &c->rx);
 }
 
-void protocore_conn_pool_read_byte(const uint8_t *work)
+void protocore_conn_pool_read_byte(const embed_u8 *work)
 {
     (void)work;
     TcpConn *c = &conn_pool[ConnPoolV.slot];
@@ -773,7 +773,7 @@ void protocore_conn_pool_read_byte(const uint8_t *work)
     }
 }
 
-void protocore_conn_pool_peek(const uint8_t *work)
+void protocore_conn_pool_peek(const embed_u8 *work)
 {
     (void)work;
     TcpConn *c = &conn_pool[ConnPoolV.slot];
@@ -781,7 +781,7 @@ void protocore_conn_pool_peek(const uint8_t *work)
                .offset = ConnPoolV.io.off);
 }
 
-void protocore_conn_pool_consume(const uint8_t *work)
+void protocore_conn_pool_consume(const embed_u8 *work)
 {
     (void)work;
     TcpConn *c = &conn_pool[ConnPoolV.slot];
@@ -789,7 +789,7 @@ void protocore_conn_pool_consume(const uint8_t *work)
     c->rx_unacked += ConnPoolV.io.count;
 }
 
-void protocore_conn_pool_read(const uint8_t *work)
+void protocore_conn_pool_read(const embed_u8 *work)
 {
     (void)work;
     TcpConn *c = &conn_pool[ConnPoolV.slot];
@@ -798,55 +798,55 @@ void protocore_conn_pool_read(const uint8_t *work)
     c->rx_unacked += ConnPoolV.n;
 }
 
-void protocore_conn_pool_active(const uint8_t *work)
+void protocore_conn_pool_active(const embed_u8 *work)
 {
     (void)work;
     const TcpConn *c = &conn_pool[ConnPoolV.slot];
     ConnPoolV.ok = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &c->state) == CONN_ACTIVE &&
-                   c->pcb != NULL;
+                   c->pcb != EMBED_NULL;
 }
 
-void protocore_conn_pool_iface(const uint8_t *work)
+void protocore_conn_pool_iface(const embed_u8 *work)
 {
     (void)work;
     ConnPoolV.if_kind = conn_pool[ConnPoolV.slot].iface;
 }
 
-void protocore_conn_pool_listener_id(const uint8_t *work)
+void protocore_conn_pool_listener_id(const embed_u8 *work)
 {
     (void)work;
     ConnPoolV.u8 = conn_pool[ConnPoolV.slot].listener_id;
 }
 
-void protocore_conn_pool_tls(const uint8_t *work)
+void protocore_conn_pool_tls(const embed_u8 *work)
 {
     (void)work;
     ConnPoolV.ok = conn_pool[ConnPoolV.slot].tls != 0;
 }
 
-void protocore_conn_pool_owner(const uint8_t *work)
+void protocore_conn_pool_owner(const embed_u8 *work)
 {
     (void)work;
     ConnPoolV.u8 = conn_pool[ConnPoolV.slot].owner;
 }
 
-void protocore_conn_pool_proto_of(const uint8_t *work)
+void protocore_conn_pool_proto_of(const embed_u8 *work)
 {
     (void)work;
     ConnPoolV.proto = conn_pool[ConnPoolV.slot].proto;
 }
 
-void protocore_conn_pool_pcb_of(const uint8_t *work)
+void protocore_conn_pool_pcb_of(const embed_u8 *work)
 {
     (void)work;
     ConnPoolV.pcb = conn_pool[ConnPoolV.slot].pcb;
 }
 
-void protocore_conn_pool_active_count(const uint8_t *work)
+void protocore_conn_pool_active_count(const embed_u8 *work)
 {
     (void)work;
-    uint8_t n = 0;
-    for (uint8_t i = 0; i < MAX_CONNS; i++)
+    embed_u8 n = 0;
+    for (embed_u8 i = 0; i < MAX_CONNS; i++)
     {
         if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[i].state) == CONN_ACTIVE)
         {
@@ -856,7 +856,7 @@ void protocore_conn_pool_active_count(const uint8_t *work)
     ConnPoolV.u8 = n;
 }
 
-void protocore_conn_pool_remote_ip(const uint8_t *work)
+void protocore_conn_pool_remote_ip(const embed_u8 *work)
 {
     (void)work;
     ConnPoolV.u32 = 0;
@@ -866,27 +866,27 @@ void protocore_conn_pool_remote_ip(const uint8_t *work)
     }
     const TcpConn *conn = &conn_pool[ConnPoolV.slot];
     if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn->state) == CONN_ACTIVE &&
-        conn->pcb != NULL)
+        conn->pcb != EMBED_NULL)
     {
         ConnPoolV.u32 = protocore_net_ip4_u32(protocore_net_ip_as_v4(&conn->pcb->remote_ip));
     }
 }
 
-void protocore_conn_pool_remote_addr(const uint8_t *work)
+void protocore_conn_pool_remote_addr(const embed_u8 *work)
 {
     (void)work;
-    if (ConnPoolV.out != NULL)
+    if (ConnPoolV.out != EMBED_NULL)
     {
         ConnPoolV.out->family = PROTOCORE_IP_NONE;
     }
-    if (ConnPoolV.out == NULL || ConnPoolV.slot >= MAX_CONNS)
+    if (ConnPoolV.out == EMBED_NULL || ConnPoolV.slot >= MAX_CONNS)
     {
         ConnPoolV.ok = EMBED_FALSE;
         return;
     }
     const TcpConn *conn = &conn_pool[ConnPoolV.slot];
     if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn->state) != CONN_ACTIVE ||
-        conn->pcb == NULL)
+        conn->pcb == EMBED_NULL)
     {
         ConnPoolV.ok = EMBED_FALSE;
         return;
@@ -900,7 +900,7 @@ void protocore_conn_pool_remote_addr(const uint8_t *work)
 // for a short time on a full send window. It is NOT idle. Thus the sweep must not reap it during the transfer, and
 // truncate a body larger than one window. The retransmission timers of the stack remove a dead peer for an in-flight
 // response, and abort through the error callback.
-void protocore_conn_pool_touch_active(const uint8_t *work)
+void protocore_conn_pool_touch_active(const embed_u8 *work)
 {
     (void)work;
     if (ConnPoolV.slot >= MAX_CONNS)
@@ -914,9 +914,9 @@ void protocore_conn_pool_touch_active(const uint8_t *work)
     }
 }
 
-void protocore_conn_pool_check_timeouts(uint8_t *work)
+void protocore_conn_pool_check_timeouts(embed_u8 *work)
 {
-    uint32_t now = Clock.ms;
+    embed_u32 now = Clock.ms;
     for (int i = 0; i < MAX_CONNS; i++)
     {
         TcpConn *slot = &conn_pool[i];
@@ -947,13 +947,13 @@ void protocore_conn_pool_check_timeouts(uint8_t *work)
                 TcpLowerV.op = PROTOCORE_OP_CLOSE_CHECK;
                 TcpLowerV.slot = slot->id;
                 TcpLowerV.pcb = cpcb;
-                TcpLowerV.data = NULL;
+                TcpLowerV.data = EMBED_NULL;
                 TcpLowerV.len = 0;
                 TcpLowerV.flush = EMBED_FALSE;
                 TcpLower.marshal(protocore_tcp_lower_span());
                 continue;
             }
-            if (cpcb != NULL)
+            if (cpcb != EMBED_NULL)
             {
                 // The dwell ended with data that has no ACK yet. RFC 9293 sec 3.9.1.4 makes that close an abort. Thus
                 // this resets, and does not send a FIN. The code frees the TLS context while it still owns the
@@ -968,11 +968,11 @@ void protocore_conn_pool_check_timeouts(uint8_t *work)
                 TcpLowerV.slot = slot->id;
                 TcpLower.abort(protocore_tcp_lower_span());
             }
-            slot->pcb = NULL;
+            slot->pcb = EMBED_NULL;
             conn_free_unless_ended(slot->id);
             // The dwell expired; this is not the clean drain DRAINED records, and the counters have
             // to tell them apart.
-            PROTOCORE_OBS_TRANSITION((uint8_t)i, CONN_CLOSING, CONN_FREE, PROTOCORE_CONN_R_TIMEOUT);
+            PROTOCORE_OBS_TRANSITION((embed_u8)i, CONN_CLOSING, CONN_FREE, PROTOCORE_CONN_R_TIMEOUT);
             continue;
         }
 
@@ -982,7 +982,7 @@ void protocore_conn_pool_check_timeouts(uint8_t *work)
         }
         // The listener of the connection can set its own idle limit, as an SSH port does. Zero takes the limit of the
         // pool.
-        const uint32_t limit_ms = slot->idle_ms != 0u ? slot->idle_ms : CONN_POOL_CTX(work)->conn_timeout_ms;
+        const embed_u32 limit_ms = slot->idle_ms != 0u ? slot->idle_ms : CONN_POOL_CTX(work)->conn_timeout_ms;
         if ((now - slot->last_activity_ms) < limit_ms)
         {
             continue;
@@ -992,7 +992,7 @@ void protocore_conn_pool_check_timeouts(uint8_t *work)
         // the abort finds a null arg. It then exits, and does not touch freed memory. After the detach, the stack task
         // posts no other event for the connection.
         protocore_pcb *pcb = slot->pcb;
-        if (pcb != NULL)
+        if (pcb != EMBED_NULL)
         {
             TcpLowerV.pcb = pcb;
             TcpLowerV.slot = slot->id;
@@ -1001,8 +1001,8 @@ void protocore_conn_pool_check_timeouts(uint8_t *work)
             TcpLowerV.slot = slot->id;
             TcpLower.abort(protocore_tcp_lower_span());
         }
-        slot->pcb = NULL;
-        PROTOCORE_OBS_TRANSITION((uint8_t)i, CONN_ACTIVE, CONN_FREE, PROTOCORE_CONN_R_TIMEOUT);
+        slot->pcb = EMBED_NULL;
+        PROTOCORE_OBS_TRANSITION((embed_u8)i, CONN_ACTIVE, CONN_FREE, PROTOCORE_CONN_R_TIMEOUT);
         // The stack task can end the connection before the detach. That end then stands.
         conn_ended(slot->id, EVT_ERROR);
     }
@@ -1017,12 +1017,12 @@ protocore_net_err lowlevel_recv_cb(void *arg, protocore_pcb *tpcb, protocore_pbu
 {
     (void)err;
     TcpConn *slot = (TcpConn *)arg;
-    if (slot == NULL)
+    if (slot == EMBED_NULL)
     {
         // The pool detached the block, and no entry reads it. The callback takes data and drops it. The FIN of the peer
         // closes the block (RFC 9293 sec 3.10.4 CLOSE in CLOSE-WAIT). If not, a peer that closed first leaves the TCB
         // in CLOSE-WAIT with no owner to close it, and the TCB stays taken.
-        if (p == NULL)
+        if (p == EMBED_NULL)
         {
             protocore_net_close(tpcb);
             return PROTOCORE_NET_OK;
@@ -1043,7 +1043,7 @@ protocore_net_err lowlevel_recv_cb(void *arg, protocore_pcb *tpcb, protocore_pbu
     // open. The FIN of the peer ends that.
     if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &slot->state) == CONN_CLOSING)
     {
-        if (slot->drops && p != NULL)
+        if (slot->drops && p != EMBED_NULL)
         {
             protocore_net_recved(tpcb, p->tot_len);
             protocore_net_pbuf_free(p);
@@ -1055,9 +1055,9 @@ protocore_net_err lowlevel_recv_cb(void *arg, protocore_pcb *tpcb, protocore_pbu
             protocore_conn_pool_closing_check_at(slot->id, tpcb);
             return PROTOCORE_NET_OK;
         }
-        if (p == NULL || p->tot_len == 0)
+        if (p == EMBED_NULL || p->tot_len == 0)
         {
-            if (p != NULL)
+            if (p != EMBED_NULL)
             {
                 protocore_net_pbuf_free(p);
             }
@@ -1068,8 +1068,8 @@ protocore_net_err lowlevel_recv_cb(void *arg, protocore_pcb *tpcb, protocore_pbu
         secure_conn_free(slot->id); // abrupt: no close_notify precedes a reset
 #endif
         // Detach the block before the reset. Thus a late callback for this block finds a null arg.
-        slot->pcb = NULL;
-        protocore_net_arg(tpcb, NULL);
+        slot->pcb = EMBED_NULL;
+        protocore_net_arg(tpcb, EMBED_NULL);
         protocore_net_abort(tpcb);
         conn_free_unless_ended(slot->id);
         PROTOCORE_OBS_TRANSITION(slot->id, CONN_CLOSING, CONN_FREE, PROTOCORE_CONN_R_ABORT);
@@ -1081,7 +1081,7 @@ protocore_net_err lowlevel_recv_cb(void *arg, protocore_pcb *tpcb, protocore_pbu
         return PROTOCORE_NET_ERR_VAL;
     }
 
-    if (p == NULL)
+    if (p == EMBED_NULL)
     {
         // A null segment is a graceful remote close. The worker consumes the events of the connection first, and then
         // takes its end. Thus the entry stays ACTIVE, with its block, until the worker closes the connection.
@@ -1114,9 +1114,9 @@ protocore_net_err lowlevel_recv_cb(void *arg, protocore_pcb *tpcb, protocore_pbu
 
     // Move the segment into the ring one chain link at a time. The free-space check above guarantees
     // each link fits, and this is the ring's sole producer.
-    for (protocore_pbuf *q = p; q != NULL; q = q->next)
+    for (protocore_pbuf *q = p; q != EMBED_NULL; q = q->next)
     {
-        (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &slot->rx, .src = (const uint8_t *)q->payload,
+        (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &slot->rx, .src = (const embed_u8 *)q->payload,
                          .bytes = q->len);
     }
     embed_word bytes_copied = p->tot_len; // the whole segment fit, checked above
@@ -1141,7 +1141,7 @@ protocore_net_err lowlevel_sent_cb(void *arg, protocore_pcb *tpcb, embed_u16 len
 {
     (void)len;
     TcpConn *slot = (TcpConn *)arg;
-    if (slot != NULL)
+    if (slot != EMBED_NULL)
     {
         slot->last_activity_ms = Clock.ms;
         if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &slot->state) == CONN_CLOSING)
@@ -1163,7 +1163,7 @@ void lowlevel_err_cb(void *arg, protocore_net_err err)
 {
     (void)err;
     TcpConn *slot = (TcpConn *)arg;
-    if (slot == NULL)
+    if (slot == EMBED_NULL)
     {
         return;
     }
@@ -1172,7 +1172,7 @@ void lowlevel_err_cb(void *arg, protocore_net_err err)
     const ConnState old =
         (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &slot->state);
     // The stack freed the block before this call. Thus the entry names no block from here.
-    slot->pcb = NULL;
+    slot->pcb = EMBED_NULL;
 
     // For the session, a connection with an error in the dwell is already done. Its response is out, and the protocol
     // state is reset. Release the connection, and do not post a close event again.

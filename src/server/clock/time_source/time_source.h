@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -34,7 +34,7 @@
  * Sits outside the feature gate: the disabled build still defines the no-op registry entry points,
  * so it has to be able to spell their argument type.
  */
-typedef uint32_t (*TimeSourceFn)(void);
+typedef embed_u32 (*TimeSourceFn)(void);
 
 #if PROTOCORE_ENABLE_TIME_SOURCE
 
@@ -49,7 +49,7 @@ EMBED_BEGIN_DECLS
  * @param fn        the source callback.
  * @return true if registered; false if @p fn is null or the table is full.
  */
-embed_bool protocore_time_source_add(const char *name, uint8_t priority, TimeSourceFn fn);
+embed_bool protocore_time_source_add(const char *name, embed_u8 priority, TimeSourceFn fn);
 
 /**
  * @brief Current best time.
@@ -57,7 +57,7 @@ embed_bool protocore_time_source_add(const char *name, uint8_t priority, TimeSou
  * Queries registered sources in ascending priority and returns the first nonzero
  * epoch (stopping at the first valid source). Returns 0 if none have valid time.
  */
-uint32_t protocore_time_now(void);
+embed_u32 protocore_time_now(void);
 
 /** @brief Name of the source that satisfied the last protocore_time_now(), or nullptr. */
 const char *protocore_time_source_active(void);

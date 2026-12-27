@@ -88,8 +88,8 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_LSV2_LOGIN_PLCDEBUG "PLCDEBUG" ///< PLC debug
 
 /** @brief Run-info selectors for @ref protocore_lsv2_build_run_info (the 2-byte `R_RI` argument). */
-enum Lsv2RunInfo : uint16_t // NOSONAR(cpp:S3642): unscoped so a selector converts to the 2-byte R_RI
-                            // argument without a cast. No other enum in this header shares its value space
+enum Lsv2RunInfo : embed_u16 // NOSONAR(cpp:S3642): unscoped so a selector converts to the 2-byte R_RI
+                             // argument without a cast. No other enum in this header shares its value space
 {
     LSV2_RI_EXEC_STATE = 23,   ///< program execution state (running / stopped / ...)
     LSV2_RI_SELECTED_PGM = 24, ///< currently selected program
@@ -102,7 +102,7 @@ enum Lsv2RunInfo : uint16_t // NOSONAR(cpp:S3642): unscoped so a selector conver
 typedef struct
 {
     char mnemonic[PROTOCORE_LSV2_MNEMONIC_LEN];
-    const uint8_t *payload;
+    const embed_u8 *payload;
     embed_word payload_len;
 } Lsv2Telegram;
 
@@ -111,7 +111,7 @@ typedef struct
  *        payload. @p mnemonic must point at (at least) four characters. Exactly four are copied.
  * @return total bytes written (`PROTOCORE_LSV2_HEADER_LEN + payload_len`), or 0 on overflow / bad input.
  */
-embed_word protocore_lsv2_build(uint8_t *buf, embed_word cap, const char *mnemonic, const uint8_t *payload,
+embed_word protocore_lsv2_build(embed_u8 *buf, embed_word cap, const char *mnemonic, const embed_u8 *payload,
                                 embed_word payload_len);
 
 /**
@@ -121,7 +121,7 @@ embed_word protocore_lsv2_build(uint8_t *buf, embed_word cap, const char *mnemon
  * @return true if a complete telegram was found; false if fewer than `8 + payload_len` bytes are
  *         available yet (the caller should accumulate more).
  */
-embed_bool protocore_lsv2_parse(const uint8_t *buf, embed_word len, Lsv2Telegram *out, embed_word *consumed);
+embed_bool protocore_lsv2_parse(const embed_u8 *buf, embed_word len, Lsv2Telegram *out, embed_word *consumed);
 
 /**
  * @brief True if the parsed telegram's mnemonic equals the four characters at @p mnemonic4.
@@ -137,28 +137,28 @@ embed_bool protocore_lsv2_is(const Lsv2Telegram *t, const char *mnemonic4);
  * @param password pass nullptr for a group that needs no password.
  * @return total bytes written, or 0 on overflow / bad input.
  */
-embed_word protocore_lsv2_build_login(uint8_t *buf, embed_word cap, const char *login, const char *password);
+embed_word protocore_lsv2_build_login(embed_u8 *buf, embed_word cap, const char *login, const char *password);
 
 /**
  * @brief Build a logout telegram (`A_LO`): payload is the NUL-terminated privilege group to drop, or
  *        empty when @p login is nullptr (log out of everything).
  * @return total bytes written, or 0 on overflow / bad input.
  */
-embed_word protocore_lsv2_build_logout(uint8_t *buf, embed_word cap, const char *login);
+embed_word protocore_lsv2_build_logout(embed_u8 *buf, embed_word cap, const char *login);
 
 /**
  * @brief Build a filename-argument command: the 4-char @p mnemonic (`R_FL` / `C_FL` / `C_FD` / `C_DC` /
  *        `C_DM` / `C_DD` / `R_FI`) followed by the NUL-terminated @p filename as the payload.
  * @return total bytes written, or 0 on overflow / bad input.
  */
-embed_word protocore_lsv2_build_filename(uint8_t *buf, embed_word cap, const char *mnemonic, const char *filename);
+embed_word protocore_lsv2_build_filename(embed_u8 *buf, embed_word cap, const char *mnemonic, const char *filename);
 
 /**
  * @brief Build a run-info request (`R_RI`) with @p info_code (an @ref Lsv2RunInfo selector) as a 2-byte
  *        big-endian payload.
  * @return total bytes written (always `PROTOCORE_LSV2_HEADER_LEN + 2` on success), or 0 on overflow.
  */
-embed_word protocore_lsv2_build_run_info(uint8_t *buf, embed_word cap, uint16_t info_code);
+embed_word protocore_lsv2_build_run_info(embed_u8 *buf, embed_word cap, embed_u16 info_code);
 
 /**
  * @brief True if the response is `T_OK` (transaction completed).
@@ -174,7 +174,7 @@ embed_bool protocore_lsv2_is_error(const Lsv2Telegram *t);
  * @brief Decode an error response's two-byte payload into @p err_class and @p err_code.
  * @return true on an error mnemonic (`T_ER` / `T_BD`) carrying exactly two payload bytes.
  */
-embed_bool protocore_lsv2_error(const Lsv2Telegram *t, uint8_t *err_class, uint8_t *err_code);
+embed_bool protocore_lsv2_error(const Lsv2Telegram *t, embed_u8 *err_class, embed_u8 *err_code);
 
 EMBED_END_DECLS
 

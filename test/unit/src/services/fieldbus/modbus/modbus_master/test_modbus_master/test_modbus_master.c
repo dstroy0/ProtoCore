@@ -6,7 +6,7 @@
 #include "services/fieldbus/modbus/modbus_master/modbus_master.h"
 #include <unity.h>
 
-static uint8_t modbus_master_work[16]; // the borrow an entry takes; ModbusMaster never reads it
+static embed_u8 modbus_master_work[16]; // the borrow an entry takes; ModbusMaster never reads it
 
 void setUp()
 {
@@ -18,18 +18,18 @@ void tearDown()
 
 void test_build_read_bytes()
 {
-    uint8_t adu[16];
-    embed_word modbus_master_n =
-        ModbusMaster.build_read(modbus_master_work, (uint8_t)MODBUS_FC_READ_HOLDING_REGS, 1, 1, 0, 2, adu, sizeof(adu));
+    embed_u8 adu[16];
+    embed_word modbus_master_n = ModbusMaster.build_read(modbus_master_work, (embed_u8)MODBUS_FC_READ_HOLDING_REGS, 1,
+                                                         1, 0, 2, adu, sizeof(adu));
     embed_word n = modbus_master_n;
     TEST_ASSERT_EQUAL_size_t(12, n);
-    const uint8_t expect[12] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x02};
+    const embed_u8 expect[12] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x02};
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expect, adu, 12);
 }
 
 void test_build_rejects_bad_args()
 {
-    uint8_t adu[16];
+    embed_u8 adu[16];
     embed_word modbus_master_n = ModbusMaster.build_read(modbus_master_work, 0x06, 1, 1, 0, 2, adu, sizeof(adu));
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
     modbus_master_n = ModbusMaster.build_read(modbus_master_work, 0x03, 1, 1, 0, 0, adu, sizeof(adu));
@@ -49,13 +49,13 @@ void test_round_trip_holding_regs()
     ModbusV.set_holding_reg_args.value = 0xABCD;
     Modbus.set_holding_reg(protocore_modbus_span());
 
-    uint8_t req[16];
-    embed_word modbus_master_n =
-        ModbusMaster.build_read(modbus_master_work, (uint8_t)MODBUS_FC_READ_HOLDING_REGS, 7, 1, 0, 2, req, sizeof(req));
+    embed_u8 req[16];
+    embed_word modbus_master_n = ModbusMaster.build_read(modbus_master_work, (embed_u8)MODBUS_FC_READ_HOLDING_REGS, 7,
+                                                         1, 0, 2, req, sizeof(req));
     embed_word rn = modbus_master_n;
     TEST_ASSERT_EQUAL_size_t(12, rn);
 
-    uint8_t resp[MODBUS_ADU_MAX];
+    embed_u8 resp[MODBUS_ADU_MAX];
     ModbusV.process_adu_args.req = req;
     ModbusV.process_adu_args.req_len = rn;
     ModbusV.process_adu_args.resp = resp;
@@ -64,8 +64,8 @@ void test_round_trip_holding_regs()
     embed_word pn = ModbusV.n;
     TEST_ASSERT_TRUE(pn > 0);
 
-    uint16_t regs[4];
-    uint8_t ex = 0xFF;
+    embed_u16 regs[4];
+    embed_u8 ex = 0xFF;
     int modbus_master_i32 = ModbusMaster.parse_response(modbus_master_work, resp, pn, regs, 4, &ex);
     int got = modbus_master_i32;
     TEST_ASSERT_EQUAL_INT(2, got);
@@ -77,11 +77,11 @@ void test_round_trip_holding_regs()
 void test_round_trip_exception()
 {
 
-    uint8_t req[16];
-    embed_word modbus_master_n = ModbusMaster.build_read(modbus_master_work, (uint8_t)MODBUS_FC_READ_HOLDING_REGS, 9, 1,
-                                                         60000, 1, req, sizeof(req));
+    embed_u8 req[16];
+    embed_word modbus_master_n = ModbusMaster.build_read(modbus_master_work, (embed_u8)MODBUS_FC_READ_HOLDING_REGS, 9,
+                                                         1, 60000, 1, req, sizeof(req));
     embed_word rn = modbus_master_n;
-    uint8_t resp[MODBUS_ADU_MAX];
+    embed_u8 resp[MODBUS_ADU_MAX];
     ModbusV.process_adu_args.req = req;
     ModbusV.process_adu_args.req_len = rn;
     ModbusV.process_adu_args.resp = resp;
@@ -90,8 +90,8 @@ void test_round_trip_exception()
     embed_word pn = ModbusV.n;
     TEST_ASSERT_TRUE(pn > 0);
 
-    uint16_t regs[4];
-    uint8_t ex = 0;
+    embed_u16 regs[4];
+    embed_u8 ex = 0;
     int modbus_master_i32 = ModbusMaster.parse_response(modbus_master_work, resp, pn, regs, 4, &ex);
     int got = modbus_master_i32;
     TEST_ASSERT_EQUAL_INT(0, got);
@@ -100,15 +100,16 @@ void test_round_trip_exception()
 
 void test_parse_short_frame_fails()
 {
-    uint8_t buf[4] = {0, 1, 0, 0};
-    int modbus_master_i32 = ModbusMaster.parse_response(modbus_master_work, buf, sizeof(buf), NULL, 0, NULL);
+    embed_u8 buf[4] = {0, 1, 0, 0};
+    int modbus_master_i32 =
+        ModbusMaster.parse_response(modbus_master_work, buf, sizeof(buf), EMBED_NULL, 0, EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(-1, modbus_master_i32);
 }
 
 void test_build_null_out_and_input_fc()
 {
-    uint8_t adu[16];
-    embed_word modbus_master_n = ModbusMaster.build_read(modbus_master_work, 0x03, 1, 1, 0, 2, NULL, 16);
+    embed_u8 adu[16];
+    embed_word modbus_master_n = ModbusMaster.build_read(modbus_master_work, 0x03, 1, 1, 0, 2, EMBED_NULL, 16);
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
     modbus_master_n = ModbusMaster.build_read(modbus_master_work, 0x04, 1, 1, 0, 2, adu, sizeof(adu));
     embed_word n = modbus_master_n;
@@ -118,17 +119,17 @@ void test_build_null_out_and_input_fc()
 
 void test_parse_null_adu()
 {
-    uint16_t regs[4];
-    uint8_t ex = 0xFF;
-    int modbus_master_i32 = ModbusMaster.parse_response(modbus_master_work, NULL, 12, regs, 4, &ex);
+    embed_u16 regs[4];
+    embed_u8 ex = 0xFF;
+    int modbus_master_i32 = ModbusMaster.parse_response(modbus_master_work, EMBED_NULL, 12, regs, 4, &ex);
     TEST_ASSERT_EQUAL_INT(-1, modbus_master_i32);
 }
 
 void test_parse_bad_protocol_id()
 {
-    uint16_t regs[4];
-    uint8_t ex = 0xFF;
-    uint8_t adu[13] = {0, 7, 0, 1, 0, 7, 1, 3, 4, 0, 0, 0, 0};
+    embed_u16 regs[4];
+    embed_u8 ex = 0xFF;
+    embed_u8 adu[13] = {0, 7, 0, 1, 0, 7, 1, 3, 4, 0, 0, 0, 0};
     int modbus_master_i32 = ModbusMaster.parse_response(modbus_master_work, adu, sizeof(adu), regs, 4, &ex);
     TEST_ASSERT_EQUAL_INT(-1, modbus_master_i32);
     adu[2] = 1;
@@ -139,55 +140,55 @@ void test_parse_bad_protocol_id()
 
 void test_parse_unexpected_function()
 {
-    uint16_t regs[4];
-    uint8_t ex = 0xFF;
-    uint8_t adu[13] = {0, 7, 0, 0, 0, 7, 1, 0x06, 4, 0, 0, 0, 0};
+    embed_u16 regs[4];
+    embed_u8 ex = 0xFF;
+    embed_u8 adu[13] = {0, 7, 0, 0, 0, 7, 1, 0x06, 4, 0, 0, 0, 0};
     int modbus_master_i32 = ModbusMaster.parse_response(modbus_master_work, adu, sizeof(adu), regs, 4, &ex);
     TEST_ASSERT_EQUAL_INT(-1, modbus_master_i32);
 }
 
 void test_parse_exception_null_out()
 {
-    uint16_t regs[4];
-    uint8_t adu[9] = {0, 9, 0, 0, 0, 3, 1, 0x83, 0x02};
-    int modbus_master_i32 = ModbusMaster.parse_response(modbus_master_work, adu, sizeof(adu), regs, 4, NULL);
+    embed_u16 regs[4];
+    embed_u8 adu[9] = {0, 9, 0, 0, 0, 3, 1, 0x83, 0x02};
+    int modbus_master_i32 = ModbusMaster.parse_response(modbus_master_work, adu, sizeof(adu), regs, 4, EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(0, modbus_master_i32);
 }
 
 void test_parse_bad_byte_count()
 {
-    uint16_t regs[4];
-    uint8_t ex = 0xFF;
-    uint8_t odd[13] = {0, 7, 0, 0, 0, 7, 1, 3, 3, 0, 0, 0, 0};
+    embed_u16 regs[4];
+    embed_u8 ex = 0xFF;
+    embed_u8 odd[13] = {0, 7, 0, 0, 0, 7, 1, 3, 3, 0, 0, 0, 0};
     int modbus_master_i32 = ModbusMaster.parse_response(modbus_master_work, odd, sizeof(odd), regs, 4, &ex);
     TEST_ASSERT_EQUAL_INT(-1, modbus_master_i32);
-    uint8_t truncated[11] = {0, 7, 0, 0, 0, 7, 1, 3, 4, 0, 0};
+    embed_u8 truncated[11] = {0, 7, 0, 0, 0, 7, 1, 3, 4, 0, 0};
     modbus_master_i32 = ModbusMaster.parse_response(modbus_master_work, truncated, sizeof(truncated), regs, 4, &ex);
     TEST_ASSERT_EQUAL_INT(-1, modbus_master_i32);
 }
 
 void test_parse_max_regs_and_null_out()
 {
-    uint8_t ex = 0xFF;
+    embed_u8 ex = 0xFF;
 
-    uint8_t adu[17] = {0, 7, 0, 0, 0, 11, 1, 3, 8, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88};
-    uint16_t regs[2];
+    embed_u8 adu[17] = {0, 7, 0, 0, 0, 11, 1, 3, 8, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88};
+    embed_u16 regs[2];
     int modbus_master_i32 = ModbusMaster.parse_response(modbus_master_work, adu, sizeof(adu), regs, 2, &ex);
     int got = modbus_master_i32;
     TEST_ASSERT_EQUAL_INT(2, got);
     TEST_ASSERT_EQUAL_HEX16(0x1122, regs[0]);
     TEST_ASSERT_EQUAL_HEX16(0x3344, regs[1]);
 
-    modbus_master_i32 = ModbusMaster.parse_response(modbus_master_work, adu, sizeof(adu), NULL, 8, &ex);
+    modbus_master_i32 = ModbusMaster.parse_response(modbus_master_work, adu, sizeof(adu), EMBED_NULL, 8, &ex);
     int got2 = modbus_master_i32;
     TEST_ASSERT_EQUAL_INT(4, got2);
 }
 
 void test_parse_accepts_input_regs_function()
 {
-    uint16_t regs[4];
-    uint8_t ex = 0xFF;
-    uint8_t adu[11] = {0, 7, 0, 0, 0, 5, 1, 0x04, 2, 0x12, 0x34};
+    embed_u16 regs[4];
+    embed_u8 ex = 0xFF;
+    embed_u8 adu[11] = {0, 7, 0, 0, 0, 5, 1, 0x04, 2, 0x12, 0x34};
     int modbus_master_i32 = ModbusMaster.parse_response(modbus_master_work, adu, sizeof(adu), regs, 4, &ex);
     int got = modbus_master_i32;
     TEST_ASSERT_EQUAL_INT(1, got);
@@ -197,21 +198,21 @@ void test_parse_accepts_input_regs_function()
 
 void test_build_write_single_bytes()
 {
-    uint8_t adu[16];
+    embed_u8 adu[16];
     embed_word modbus_master_n =
         ModbusMaster.build_write_single(modbus_master_work, 0x0102, 1, 0x0013, 0xABCD, adu, sizeof(adu));
     embed_word n = modbus_master_n;
     TEST_ASSERT_EQUAL_size_t(12, n);
-    const uint8_t expect[12] = {0x01, 0x02, 0x00, 0x00, 0x00, 0x06, 0x01, 0x06, 0x00, 0x13, 0xAB, 0xCD};
+    const embed_u8 expect[12] = {0x01, 0x02, 0x00, 0x00, 0x00, 0x06, 0x01, 0x06, 0x00, 0x13, 0xAB, 0xCD};
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expect, adu, 12);
 }
 
 void test_round_trip_write_single()
 {
-    uint8_t req[16];
+    embed_u8 req[16];
     embed_word modbus_master_n = ModbusMaster.build_write_single(modbus_master_work, 3, 1, 7, 0x5A5A, req, sizeof(req));
     embed_word rn = modbus_master_n;
-    uint8_t resp[MODBUS_ADU_MAX];
+    embed_u8 resp[MODBUS_ADU_MAX];
     ModbusV.process_adu_args.req = req;
     ModbusV.process_adu_args.req_len = rn;
     ModbusV.process_adu_args.resp = resp;
@@ -220,8 +221,8 @@ void test_round_trip_write_single()
     embed_word pn = ModbusV.n;
     TEST_ASSERT_TRUE(pn > 0);
 
-    uint16_t addr = 0;
-    uint8_t ex = 0xFF;
+    embed_u16 addr = 0;
+    embed_u8 ex = 0xFF;
     int modbus_master_i32 = ModbusMaster.parse_write_response(modbus_master_work, resp, pn, &addr, &ex);
     int w = modbus_master_i32;
     TEST_ASSERT_EQUAL_INT(1, w);
@@ -234,26 +235,26 @@ void test_round_trip_write_single()
 
 void test_build_write_multiple_bytes()
 {
-    uint8_t adu[32];
-    const uint16_t vals[2] = {0x1111, 0x2222};
+    embed_u8 adu[32];
+    const embed_u16 vals[2] = {0x1111, 0x2222};
     embed_word modbus_master_n =
         ModbusMaster.build_write_multiple(modbus_master_work, 0x0102, 1, 0x0000, vals, 2, adu, sizeof(adu));
     embed_word n = modbus_master_n;
     TEST_ASSERT_EQUAL_size_t(17, n);
 
-    const uint8_t expect[17] = {0x01, 0x02, 0x00, 0x00, 0x00, 0x0B, 0x01, 0x10, 0x00,
-                                0x00, 0x00, 0x02, 0x04, 0x11, 0x11, 0x22, 0x22};
+    const embed_u8 expect[17] = {0x01, 0x02, 0x00, 0x00, 0x00, 0x0B, 0x01, 0x10, 0x00,
+                                 0x00, 0x00, 0x02, 0x04, 0x11, 0x11, 0x22, 0x22};
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expect, adu, 17);
 }
 
 void test_round_trip_write_multiple()
 {
-    const uint16_t vals[3] = {0xDEAD, 0xBEEF, 0xF00D};
-    uint8_t req[32];
+    const embed_u16 vals[3] = {0xDEAD, 0xBEEF, 0xF00D};
+    embed_u8 req[32];
     embed_word modbus_master_n =
         ModbusMaster.build_write_multiple(modbus_master_work, 5, 1, 30, vals, 3, req, sizeof(req));
     embed_word rn = modbus_master_n;
-    uint8_t resp[MODBUS_ADU_MAX];
+    embed_u8 resp[MODBUS_ADU_MAX];
     ModbusV.process_adu_args.req = req;
     ModbusV.process_adu_args.req_len = rn;
     ModbusV.process_adu_args.resp = resp;
@@ -262,8 +263,8 @@ void test_round_trip_write_multiple()
     embed_word pn = ModbusV.n;
     TEST_ASSERT_TRUE(pn > 0);
 
-    uint16_t start = 0;
-    uint8_t ex = 0xFF;
+    embed_u16 start = 0;
+    embed_u8 ex = 0xFF;
     int modbus_master_i32 = ModbusMaster.parse_write_response(modbus_master_work, resp, pn, &start, &ex);
     int w = modbus_master_i32;
     TEST_ASSERT_EQUAL_INT(3, w);
@@ -282,15 +283,15 @@ void test_round_trip_write_multiple()
 
 void test_build_write_rejects_bad_args()
 {
-    uint8_t adu[300];
-    const uint16_t vals[2] = {1, 2};
-    embed_word modbus_master_n = ModbusMaster.build_write_single(modbus_master_work, 1, 1, 0, 5, NULL, 16);
+    embed_u8 adu[300];
+    const embed_u16 vals[2] = {1, 2};
+    embed_word modbus_master_n = ModbusMaster.build_write_single(modbus_master_work, 1, 1, 0, 5, EMBED_NULL, 16);
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
     modbus_master_n = ModbusMaster.build_write_single(modbus_master_work, 1, 1, 0, 5, adu, 4);
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
-    modbus_master_n = ModbusMaster.build_write_multiple(modbus_master_work, 1, 1, 0, vals, 2, NULL, 32);
+    modbus_master_n = ModbusMaster.build_write_multiple(modbus_master_work, 1, 1, 0, vals, 2, EMBED_NULL, 32);
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
-    modbus_master_n = ModbusMaster.build_write_multiple(modbus_master_work, 1, 1, 0, NULL, 2, adu, 32);
+    modbus_master_n = ModbusMaster.build_write_multiple(modbus_master_work, 1, 1, 0, EMBED_NULL, 2, adu, 32);
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
     modbus_master_n = ModbusMaster.build_write_multiple(modbus_master_work, 1, 1, 0, vals, 0, adu, 32);
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
@@ -302,26 +303,26 @@ void test_build_write_rejects_bad_args()
 
 void test_parse_write_response_edges()
 {
-    uint16_t addr = 0xFFFF;
-    uint8_t ex = 0;
+    embed_u16 addr = 0xFFFF;
+    embed_u8 ex = 0;
 
-    uint8_t exc[9] = {0, 3, 0, 0, 0, 3, 1, 0x86, 0x02};
+    embed_u8 exc[9] = {0, 3, 0, 0, 0, 3, 1, 0x86, 0x02};
     int modbus_master_i32 = ModbusMaster.parse_write_response(modbus_master_work, exc, sizeof(exc), &addr, &ex);
     TEST_ASSERT_EQUAL_INT(0, modbus_master_i32);
     TEST_ASSERT_EQUAL_UINT8(0x02, ex);
     TEST_ASSERT_EQUAL_HEX16(0, addr);
 
-    uint8_t shortf[11] = {0, 3, 0, 0, 0, 5, 1, 0x06, 0, 7, 0};
+    embed_u8 shortf[11] = {0, 3, 0, 0, 0, 5, 1, 0x06, 0, 7, 0};
     modbus_master_i32 = ModbusMaster.parse_write_response(modbus_master_work, shortf, sizeof(shortf), &addr, &ex);
     TEST_ASSERT_EQUAL_INT(-1, modbus_master_i32);
-    uint8_t badfc[12] = {0, 3, 0, 0, 0, 6, 1, 0x03, 0, 7, 0, 1};
+    embed_u8 badfc[12] = {0, 3, 0, 0, 0, 6, 1, 0x03, 0, 7, 0, 1};
     modbus_master_i32 = ModbusMaster.parse_write_response(modbus_master_work, badfc, sizeof(badfc), &addr, &ex);
     TEST_ASSERT_EQUAL_INT(-1, modbus_master_i32);
 
-    uint8_t badproto[12] = {0, 3, 0, 1, 0, 6, 1, 0x06, 0, 7, 0xAB, 0xCD};
+    embed_u8 badproto[12] = {0, 3, 0, 1, 0, 6, 1, 0x06, 0, 7, 0xAB, 0xCD};
     modbus_master_i32 = ModbusMaster.parse_write_response(modbus_master_work, badproto, sizeof(badproto), &addr, &ex);
     TEST_ASSERT_EQUAL_INT(-1, modbus_master_i32);
-    modbus_master_i32 = ModbusMaster.parse_write_response(modbus_master_work, NULL, 12, &addr, &ex);
+    modbus_master_i32 = ModbusMaster.parse_write_response(modbus_master_work, EMBED_NULL, 12, &addr, &ex);
     TEST_ASSERT_EQUAL_INT(-1, modbus_master_i32);
 }
 
@@ -340,14 +341,14 @@ void test_round_trip_read_coils()
     ModbusV.set_coil_args.on = EMBED_TRUE;
     Modbus.set_coil(protocore_modbus_span());
 
-    uint8_t req[16];
+    embed_u8 req[16];
     embed_word modbus_master_n =
-        ModbusMaster.build_read_bits(modbus_master_work, (uint8_t)MODBUS_FC_READ_COILS, 7, 1, 0, 10, req, sizeof(req));
+        ModbusMaster.build_read_bits(modbus_master_work, (embed_u8)MODBUS_FC_READ_COILS, 7, 1, 0, 10, req, sizeof(req));
     embed_word rn = modbus_master_n;
     TEST_ASSERT_EQUAL_size_t(12, rn);
     TEST_ASSERT_EQUAL_HEX8(0x01, req[7]);
 
-    uint8_t resp[MODBUS_ADU_MAX];
+    embed_u8 resp[MODBUS_ADU_MAX];
     ModbusV.process_adu_args.req = req;
     ModbusV.process_adu_args.req_len = rn;
     ModbusV.process_adu_args.resp = resp;
@@ -356,8 +357,8 @@ void test_round_trip_read_coils()
     embed_word pn = ModbusV.n;
     TEST_ASSERT_TRUE(pn > 0);
 
-    uint8_t bits[10];
-    uint8_t ex = 0xFF;
+    embed_u8 bits[10];
+    embed_u8 ex = 0xFF;
     int modbus_master_i32 =
         ModbusMaster.parse_read_bits_response(modbus_master_work, resp, pn, 10, bits, sizeof(bits), &ex);
     int got = modbus_master_i32;
@@ -379,20 +380,20 @@ void test_round_trip_read_discrete_inputs()
     ModbusV.set_discrete_input_args.on = EMBED_TRUE;
     Modbus.set_discrete_input(protocore_modbus_span());
 
-    uint8_t req[16];
+    embed_u8 req[16];
     embed_word modbus_master_n = ModbusMaster.build_read_bits(
-        modbus_master_work, (uint8_t)MODBUS_FC_READ_DISCRETE_INPUTS, 8, 1, 0, 6, req, sizeof(req));
+        modbus_master_work, (embed_u8)MODBUS_FC_READ_DISCRETE_INPUTS, 8, 1, 0, 6, req, sizeof(req));
     embed_word rn = modbus_master_n;
     TEST_ASSERT_EQUAL_HEX8(0x02, req[7]);
-    uint8_t resp[MODBUS_ADU_MAX];
+    embed_u8 resp[MODBUS_ADU_MAX];
     ModbusV.process_adu_args.req = req;
     ModbusV.process_adu_args.req_len = rn;
     ModbusV.process_adu_args.resp = resp;
     ModbusV.process_adu_args.protocore_resp_cap = sizeof(resp);
     Modbus.process_adu(protocore_modbus_span());
     embed_word pn = ModbusV.n;
-    uint8_t bits[6];
-    uint8_t ex = 0xFF;
+    embed_u8 bits[6];
+    embed_u8 ex = 0xFF;
     int modbus_master_i32 =
         ModbusMaster.parse_read_bits_response(modbus_master_work, resp, pn, 6, bits, sizeof(bits), &ex);
     int got = modbus_master_i32;
@@ -407,7 +408,7 @@ void test_round_trip_write_single_coil()
     ModbusV.set_coil_args.addr = 5;
     ModbusV.set_coil_args.on = EMBED_FALSE;
     Modbus.set_coil(protocore_modbus_span());
-    uint8_t req[16];
+    embed_u8 req[16];
     embed_word modbus_master_n =
         ModbusMaster.build_write_single_coil(modbus_master_work, 11, 1, 5, EMBED_TRUE, req, sizeof(req));
     embed_word rn = modbus_master_n;
@@ -416,15 +417,15 @@ void test_round_trip_write_single_coil()
     TEST_ASSERT_EQUAL_HEX8(0xFF, req[10]);
     TEST_ASSERT_EQUAL_HEX8(0x00, req[11]);
 
-    uint8_t resp[MODBUS_ADU_MAX];
+    embed_u8 resp[MODBUS_ADU_MAX];
     ModbusV.process_adu_args.req = req;
     ModbusV.process_adu_args.req_len = rn;
     ModbusV.process_adu_args.resp = resp;
     ModbusV.process_adu_args.protocore_resp_cap = sizeof(resp);
     Modbus.process_adu(protocore_modbus_span());
     embed_word pn = ModbusV.n;
-    uint16_t addr = 0xFFFF;
-    uint8_t ex = 0xFF;
+    embed_u16 addr = 0xFFFF;
+    embed_u8 ex = 0xFF;
     int modbus_master_i32 = ModbusMaster.parse_write_response(modbus_master_work, resp, pn, &addr, &ex);
     int wrote = modbus_master_i32;
     TEST_ASSERT_EQUAL_INT(1, wrote);
@@ -438,15 +439,15 @@ void test_round_trip_write_single_coil()
 void test_round_trip_write_multiple_coils()
 {
 
-    for (uint16_t a = 0; a < 12; a++)
+    for (embed_u16 a = 0; a < 12; a++)
     {
         ModbusV.set_coil_args.addr = a;
         ModbusV.set_coil_args.on = EMBED_FALSE;
         Modbus.set_coil(protocore_modbus_span());
     }
-    const uint8_t pattern[12] = {1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1};
+    const embed_u8 pattern[12] = {1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1};
 
-    uint8_t req[24];
+    embed_u8 req[24];
     embed_word modbus_master_n =
         ModbusMaster.build_write_multiple_coils(modbus_master_work, 12, 1, 0, pattern, 12, req, sizeof(req));
     embed_word rn = modbus_master_n;
@@ -456,20 +457,20 @@ void test_round_trip_write_multiple_coils()
     TEST_ASSERT_EQUAL_HEX8(0x55, req[13]);
     TEST_ASSERT_EQUAL_HEX8(0x0B, req[14]);
 
-    uint8_t resp[MODBUS_ADU_MAX];
+    embed_u8 resp[MODBUS_ADU_MAX];
     ModbusV.process_adu_args.req = req;
     ModbusV.process_adu_args.req_len = rn;
     ModbusV.process_adu_args.resp = resp;
     ModbusV.process_adu_args.protocore_resp_cap = sizeof(resp);
     Modbus.process_adu(protocore_modbus_span());
     embed_word pn = ModbusV.n;
-    uint16_t addr = 0xFFFF;
-    uint8_t ex = 0xFF;
+    embed_u16 addr = 0xFFFF;
+    embed_u8 ex = 0xFF;
     int modbus_master_i32 = ModbusMaster.parse_write_response(modbus_master_work, resp, pn, &addr, &ex);
     int wrote = modbus_master_i32;
     TEST_ASSERT_EQUAL_INT(12, wrote);
     TEST_ASSERT_EQUAL_HEX16(0, addr);
-    for (uint16_t a = 0; a < 12; a++)
+    for (embed_u16 a = 0; a < 12; a++)
     {
         ModbusV.get_coil_args.addr = a;
         Modbus.get_coil(protocore_modbus_span());
@@ -479,7 +480,7 @@ void test_round_trip_write_multiple_coils()
 
 void test_bit_build_and_parse_guards()
 {
-    uint8_t adu[16];
+    embed_u8 adu[16];
 
     embed_word modbus_master_n = ModbusMaster.build_read_bits(modbus_master_work, 0x03, 1, 1, 0, 8, adu, sizeof(adu));
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
@@ -487,13 +488,14 @@ void test_bit_build_and_parse_guards()
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
     modbus_master_n = ModbusMaster.build_read_bits(modbus_master_work, 0x01, 1, 1, 0, 2001, adu, sizeof(adu));
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
-    modbus_master_n = ModbusMaster.build_read_bits(modbus_master_work, 0x01, 1, 1, 0, 8, NULL, 16);
+    modbus_master_n = ModbusMaster.build_read_bits(modbus_master_work, 0x01, 1, 1, 0, 8, EMBED_NULL, 16);
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
 
-    modbus_master_n = ModbusMaster.build_write_single_coil(modbus_master_work, 1, 1, 0, EMBED_TRUE, NULL, 16);
+    modbus_master_n = ModbusMaster.build_write_single_coil(modbus_master_work, 1, 1, 0, EMBED_TRUE, EMBED_NULL, 16);
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
-    const uint8_t bits[4] = {1, 0, 1, 1};
-    modbus_master_n = ModbusMaster.build_write_multiple_coils(modbus_master_work, 1, 1, 0, NULL, 4, adu, sizeof(adu));
+    const embed_u8 bits[4] = {1, 0, 1, 1};
+    modbus_master_n =
+        ModbusMaster.build_write_multiple_coils(modbus_master_work, 1, 1, 0, EMBED_NULL, 4, adu, sizeof(adu));
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
     modbus_master_n = ModbusMaster.build_write_multiple_coils(modbus_master_work, 1, 1, 0, bits, 0, adu, sizeof(adu));
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
@@ -501,14 +503,14 @@ void test_bit_build_and_parse_guards()
         ModbusMaster.build_write_multiple_coils(modbus_master_work, 1, 1, 0, bits, 1969, adu, sizeof(adu));
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
 
-    uint8_t resp[16] = {0, 7, 0, 0, 0, 4, 1, 0x01, 2, 0x05, 0x00};
-    uint8_t out[8];
-    uint8_t ex = 0;
+    embed_u8 resp[16] = {0, 7, 0, 0, 0, 4, 1, 0x01, 2, 0x05, 0x00};
+    embed_u8 out[8];
+    embed_u8 ex = 0;
     int modbus_master_i32 =
         ModbusMaster.parse_read_bits_response(modbus_master_work, resp, 11, 4, out, sizeof(out), &ex);
     TEST_ASSERT_EQUAL_INT(-1, modbus_master_i32);
 
-    uint8_t exc[9] = {0, 7, 0, 0, 0, 3, 1, 0x81, 0x02};
+    embed_u8 exc[9] = {0, 7, 0, 0, 0, 3, 1, 0x81, 0x02};
     modbus_master_i32 =
         ModbusMaster.parse_read_bits_response(modbus_master_work, exc, sizeof(exc), 4, out, sizeof(out), &ex);
     TEST_ASSERT_EQUAL_INT(0, modbus_master_i32);
@@ -521,22 +523,22 @@ void test_round_trip_mask_write()
     ModbusV.set_holding_reg_args.value = 0x1234;
     Modbus.set_holding_reg(protocore_modbus_span());
 
-    uint8_t req[16];
+    embed_u8 req[16];
     embed_word modbus_master_n =
         ModbusMaster.build_mask_write(modbus_master_work, 5, 1, 10, 0xF0FF, 0x0500, req, sizeof(req));
     embed_word rn = modbus_master_n;
     TEST_ASSERT_EQUAL_size_t(14, rn);
     TEST_ASSERT_EQUAL_HEX8(0x16, req[7]);
 
-    uint8_t resp[MODBUS_ADU_MAX];
+    embed_u8 resp[MODBUS_ADU_MAX];
     ModbusV.process_adu_args.req = req;
     ModbusV.process_adu_args.req_len = rn;
     ModbusV.process_adu_args.resp = resp;
     ModbusV.process_adu_args.protocore_resp_cap = sizeof(resp);
     Modbus.process_adu(protocore_modbus_span());
     embed_word pn = ModbusV.n;
-    uint16_t addr = 0, andm = 0, orm = 0;
-    uint8_t ex = 0xFF;
+    embed_u16 addr = 0, andm = 0, orm = 0;
+    embed_u8 ex = 0xFF;
     int modbus_master_i32 =
         ModbusMaster.parse_mask_write_response(modbus_master_work, resp, pn, &addr, &andm, &orm, &ex);
     int r = modbus_master_i32;
@@ -559,23 +561,23 @@ void test_round_trip_read_write_multiple()
     ModbusV.set_holding_reg_args.value = 0x2222;
     Modbus.set_holding_reg(protocore_modbus_span());
 
-    const uint16_t wvals[2] = {0xAAAA, 0xBBBB};
-    uint8_t req[32];
+    const embed_u16 wvals[2] = {0xAAAA, 0xBBBB};
+    embed_u8 req[32];
     embed_word modbus_master_n =
         ModbusMaster.build_read_write_multiple(modbus_master_work, 9, 1, 20, 2, 20, wvals, 2, req, sizeof(req));
     embed_word rn = modbus_master_n;
     TEST_ASSERT_EQUAL_size_t(7 + 10 + 4, rn);
     TEST_ASSERT_EQUAL_HEX8(0x17, req[7]);
 
-    uint8_t resp[MODBUS_ADU_MAX];
+    embed_u8 resp[MODBUS_ADU_MAX];
     ModbusV.process_adu_args.req = req;
     ModbusV.process_adu_args.req_len = rn;
     ModbusV.process_adu_args.resp = resp;
     ModbusV.process_adu_args.protocore_resp_cap = sizeof(resp);
     Modbus.process_adu(protocore_modbus_span());
     embed_word pn = ModbusV.n;
-    uint16_t regs[2];
-    uint8_t ex = 0xFF;
+    embed_u16 regs[2];
+    embed_u8 ex = 0xFF;
     int modbus_master_i32 = ModbusMaster.parse_response(modbus_master_work, resp, pn, regs, 2, &ex);
     int got = modbus_master_i32;
     TEST_ASSERT_EQUAL_INT(2, got);
@@ -589,16 +591,16 @@ void test_round_trip_read_write_multiple()
 
 void test_fc16_17_guards()
 {
-    uint8_t adu[32];
-    const uint16_t vals[2] = {1, 2};
+    embed_u8 adu[32];
+    const embed_u16 vals[2] = {1, 2};
 
-    embed_word modbus_master_n = ModbusMaster.build_mask_write(modbus_master_work, 1, 1, 0, 0, 0, NULL, 16);
+    embed_word modbus_master_n = ModbusMaster.build_mask_write(modbus_master_work, 1, 1, 0, 0, 0, EMBED_NULL, 16);
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
     modbus_master_n = ModbusMaster.build_mask_write(modbus_master_work, 1, 1, 0, 0, 0, adu, 8);
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
 
     modbus_master_n =
-        ModbusMaster.build_read_write_multiple(modbus_master_work, 1, 1, 0, 2, 0, NULL, 2, adu, sizeof(adu));
+        ModbusMaster.build_read_write_multiple(modbus_master_work, 1, 1, 0, 2, 0, EMBED_NULL, 2, adu, sizeof(adu));
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
     modbus_master_n =
         ModbusMaster.build_read_write_multiple(modbus_master_work, 1, 1, 0, 0, 0, vals, 2, adu, sizeof(adu));
@@ -613,28 +615,29 @@ void test_fc16_17_guards()
         ModbusMaster.build_read_write_multiple(modbus_master_work, 1, 1, 0, 2, 0, vals, 122, adu, sizeof(adu));
     TEST_ASSERT_EQUAL_size_t(0, modbus_master_n);
 
-    uint8_t req[16];
+    embed_u8 req[16];
     modbus_master_n = ModbusMaster.build_mask_write(modbus_master_work, 1, 1, 60000, 0xFFFF, 0, req, sizeof(req));
     embed_word rn = modbus_master_n;
-    uint8_t resp[MODBUS_ADU_MAX];
+    embed_u8 resp[MODBUS_ADU_MAX];
     ModbusV.process_adu_args.req = req;
     ModbusV.process_adu_args.req_len = rn;
     ModbusV.process_adu_args.resp = resp;
     ModbusV.process_adu_args.protocore_resp_cap = sizeof(resp);
     Modbus.process_adu(protocore_modbus_span());
     embed_word pn = ModbusV.n;
-    uint8_t ex = 0;
-    int modbus_master_i32 = ModbusMaster.parse_mask_write_response(modbus_master_work, resp, pn, NULL, NULL, NULL, &ex);
+    embed_u8 ex = 0;
+    int modbus_master_i32 =
+        ModbusMaster.parse_mask_write_response(modbus_master_work, resp, pn, EMBED_NULL, EMBED_NULL, EMBED_NULL, &ex);
     TEST_ASSERT_EQUAL_INT(0, modbus_master_i32);
     TEST_ASSERT_EQUAL_UINT8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, ex);
 
-    uint8_t shortf[10] = {0, 1, 0, 0, 0, 8, 1, 0x16, 0, 0};
-    modbus_master_i32 =
-        ModbusMaster.parse_mask_write_response(modbus_master_work, shortf, sizeof(shortf), NULL, NULL, NULL, &ex);
+    embed_u8 shortf[10] = {0, 1, 0, 0, 0, 8, 1, 0x16, 0, 0};
+    modbus_master_i32 = ModbusMaster.parse_mask_write_response(modbus_master_work, shortf, sizeof(shortf), EMBED_NULL,
+                                                               EMBED_NULL, EMBED_NULL, &ex);
     TEST_ASSERT_EQUAL_INT(-1, modbus_master_i32);
-    uint8_t badfc[14] = {0, 1, 0, 0, 0, 8, 1, 0x06, 0, 0, 0, 0, 0, 0};
-    modbus_master_i32 =
-        ModbusMaster.parse_mask_write_response(modbus_master_work, badfc, sizeof(badfc), NULL, NULL, NULL, &ex);
+    embed_u8 badfc[14] = {0, 1, 0, 0, 0, 8, 1, 0x06, 0, 0, 0, 0, 0, 0};
+    modbus_master_i32 = ModbusMaster.parse_mask_write_response(modbus_master_work, badfc, sizeof(badfc), EMBED_NULL,
+                                                               EMBED_NULL, EMBED_NULL, &ex);
     TEST_ASSERT_EQUAL_INT(-1, modbus_master_i32);
 }
 
@@ -645,12 +648,12 @@ void test_fc16_17_guards()
 static const embed_word BUILT[BUILDERS] = {12u, 12u, 12u, 15u, 12u, 17u, 14u, 21u};
 
 // Makes the request of one kind. A count of 0 takes the count that BUILT is for.
-static embed_word build_one(embed_word which, uint8_t *out, embed_word cap, embed_bool data, uint16_t count)
+static embed_word build_one(embed_word which, embed_u8 *out, embed_word cap, embed_bool data, embed_u16 count)
 {
-    static const uint16_t WORDS[2] = {1u, 2u};
-    static const uint8_t BITS[9] = {1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 1u};
-    const uint16_t *const words = data ? WORDS : NULL;
-    const uint8_t *const bits = data ? BITS : NULL;
+    static const embed_u16 WORDS[2] = {1u, 2u};
+    static const embed_u8 BITS[9] = {1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 1u};
+    const embed_u16 *const words = data ? WORDS : EMBED_NULL;
+    const embed_u8 *const bits = data ? BITS : EMBED_NULL;
     switch (which)
     {
     case 0:
@@ -678,13 +681,13 @@ static embed_word build_one(embed_word which, uint8_t *out, embed_word cap, embe
 // No buffer, a buffer one octet short, a list that is absent and a count past the limit of the function give 0.
 void test_each_builder_refuses_a_wrong_operand(void)
 {
-    static const uint16_t PAST[BUILDERS] = {126u, 2001u, 0u, 1969u, 0u, 124u, 0u, 122u};
-    static uint8_t out[512];
+    static const embed_u16 PAST[BUILDERS] = {126u, 2001u, 0u, 1969u, 0u, 124u, 0u, 122u};
+    static embed_u8 out[512];
     for (embed_word which = 0u; which < BUILDERS; which++)
     {
         TEST_ASSERT_EQUAL_size_t(BUILT[which], build_one(which, out, BUILT[which], EMBED_TRUE, 0u));
         TEST_ASSERT_EQUAL_size_t(0u, build_one(which, out, BUILT[which] - 1u, EMBED_TRUE, 0u));
-        TEST_ASSERT_EQUAL_size_t(0u, build_one(which, NULL, sizeof(out), EMBED_TRUE, 0u));
+        TEST_ASSERT_EQUAL_size_t(0u, build_one(which, EMBED_NULL, sizeof(out), EMBED_TRUE, 0u));
         if (PAST[which] != 0u)
         {
             TEST_ASSERT_EQUAL_size_t(0u, build_one(which, out, sizeof(out), EMBED_TRUE, PAST[which]));
@@ -696,7 +699,7 @@ void test_each_builder_refuses_a_wrong_operand(void)
 
 #define PARSERS 4
 // A whole response of each kind.
-static const uint8_t RESPONSE[PARSERS][14] = {
+static const embed_u8 RESPONSE[PARSERS][14] = {
     {0, 1, 0, 0, 0, 7, 1, 0x03, 4, 0, 1, 0, 2, 0},
     {0, 1, 0, 0, 0, 4, 1, 0x01, 1, 0x05, 0, 0, 0, 0},
     {0, 1, 0, 0, 0, 6, 1, 0x10, 0, 9, 0, 2, 0, 0},
@@ -704,18 +707,19 @@ static const uint8_t RESPONSE[PARSERS][14] = {
 };
 
 // Reads a response with no place for any result.
-static int parse_one(embed_word which, const uint8_t *adu, embed_word len)
+static int parse_one(embed_word which, const embed_u8 *adu, embed_word len)
 {
     switch (which)
     {
     case 0:
-        return ModbusMaster.parse_response(modbus_master_work, adu, len, NULL, 4u, NULL);
+        return ModbusMaster.parse_response(modbus_master_work, adu, len, EMBED_NULL, 4u, EMBED_NULL);
     case 1:
-        return ModbusMaster.parse_read_bits_response(modbus_master_work, adu, len, 3u, NULL, 8u, NULL);
+        return ModbusMaster.parse_read_bits_response(modbus_master_work, adu, len, 3u, EMBED_NULL, 8u, EMBED_NULL);
     case 2:
-        return ModbusMaster.parse_write_response(modbus_master_work, adu, len, NULL, NULL);
+        return ModbusMaster.parse_write_response(modbus_master_work, adu, len, EMBED_NULL, EMBED_NULL);
     default:
-        return ModbusMaster.parse_mask_write_response(modbus_master_work, adu, len, NULL, NULL, NULL, NULL);
+        return ModbusMaster.parse_mask_write_response(modbus_master_work, adu, len, EMBED_NULL, EMBED_NULL, EMBED_NULL,
+                                                      EMBED_NULL);
     }
 }
 
@@ -724,12 +728,12 @@ static int parse_one(embed_word which, const uint8_t *adu, embed_word len)
 void test_each_parser_refuses_a_wrong_response(void)
 {
     static const int WANT[PARSERS] = {2, 3, 2, 1};
-    uint8_t adu[14];
+    embed_u8 adu[14];
     for (embed_word which = 0u; which < PARSERS; which++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = adu, .src = RESPONSE[which], .bytes = sizeof(adu));
         TEST_ASSERT_EQUAL_INT(WANT[which], parse_one(which, adu, sizeof(adu)));
-        TEST_ASSERT_EQUAL_INT(-1, parse_one(which, NULL, sizeof(adu)));
+        TEST_ASSERT_EQUAL_INT(-1, parse_one(which, EMBED_NULL, sizeof(adu)));
         TEST_ASSERT_EQUAL_INT(-1, parse_one(which, adu, 8u));
         TEST_ASSERT_EQUAL_INT(-1, parse_one(which, adu, 9u));
         for (embed_word octet = 2u; octet < 4u; octet++)
@@ -738,7 +742,7 @@ void test_each_parser_refuses_a_wrong_response(void)
             TEST_ASSERT_EQUAL_INT(-1, parse_one(which, adu, sizeof(adu)));
             adu[octet] = 0u;
         }
-        const uint8_t function = adu[7];
+        const embed_u8 function = adu[7];
         adu[7] = 0x2B;
         TEST_ASSERT_EQUAL_INT(-1, parse_one(which, adu, sizeof(adu)));
         adu[7] = function | 0x80u;
@@ -750,7 +754,7 @@ void test_each_parser_refuses_a_wrong_response(void)
 // length past the octets that arrived, and one with no room for a function code and one octet more, are not valid.
 void test_the_length_field_bounds_the_response(void)
 {
-    uint8_t adu[14];
+    embed_u8 adu[14];
     for (embed_word which = 0u; which < PARSERS; which++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = adu, .src = RESPONSE[which], .bytes = sizeof(adu));
@@ -758,7 +762,7 @@ void test_the_length_field_bounds_the_response(void)
         const embed_word whole = 6u + (embed_word)adu[5];
         TEST_ASSERT_TRUE(parse_one(which, adu, whole) > 0);
         TEST_ASSERT_EQUAL_INT(-1, parse_one(which, adu, whole - 1u));
-        static const uint8_t WRONG[3] = {0u, 2u, 9u};
+        static const embed_u8 WRONG[3] = {0u, 2u, 9u};
         for (embed_word k = 0u; k < 3u; k++)
         {
             adu[5] = WRONG[k];
@@ -778,12 +782,12 @@ void test_the_length_field_bounds_the_response(void)
 // function are those of the request too, and an exception sets the high bit of the function.
 void test_a_response_matches_its_request_only(void)
 {
-    uint8_t req[12];
+    embed_u8 req[12];
     TEST_ASSERT_EQUAL_size_t(12u,
                              ModbusMaster.build_read(modbus_master_work, 3u, 0x0102u, 7u, 0u, 1u, req, sizeof(req)));
-    uint8_t resp[11] = {1, 2, 0, 0, 0, 5, 7, 3, 2, 0x12, 0x34};
+    embed_u8 resp[11] = {1, 2, 0, 0, 0, 5, 7, 3, 2, 0x12, 0x34};
     TEST_ASSERT_TRUE(ModbusMaster.response_matches(modbus_master_work, req, resp, sizeof(resp)));
-    static const uint8_t PLACES[] = {0u, 1u, 2u, 3u, 4u, 6u, 7u};
+    static const embed_u8 PLACES[] = {0u, 1u, 2u, 3u, 4u, 6u, 7u};
     for (embed_word k = 0u; k < sizeof(PLACES); k++)
     {
         resp[PLACES[k]] ^= 1u;
@@ -791,29 +795,29 @@ void test_a_response_matches_its_request_only(void)
         resp[PLACES[k]] ^= 1u;
     }
     TEST_ASSERT_FALSE(ModbusMaster.response_matches(modbus_master_work, req, resp, sizeof(resp) - 1u));
-    TEST_ASSERT_FALSE(ModbusMaster.response_matches(modbus_master_work, req, NULL, sizeof(resp)));
-    TEST_ASSERT_FALSE(ModbusMaster.response_matches(modbus_master_work, NULL, resp, sizeof(resp)));
-    static const uint8_t EXCEPTION[9] = {1, 2, 0, 0, 0, 3, 7, 0x83, 2};
+    TEST_ASSERT_FALSE(ModbusMaster.response_matches(modbus_master_work, req, EMBED_NULL, sizeof(resp)));
+    TEST_ASSERT_FALSE(ModbusMaster.response_matches(modbus_master_work, EMBED_NULL, resp, sizeof(resp)));
+    static const embed_u8 EXCEPTION[9] = {1, 2, 0, 0, 0, 3, 7, 0x83, 2};
     TEST_ASSERT_TRUE(ModbusMaster.response_matches(modbus_master_work, req, EXCEPTION, sizeof(EXCEPTION)));
 }
 
 // The count of bits comes from the request, and a count that no request has is wrong.
 void test_a_bit_count_that_no_request_has_is_refused(void)
 {
-    static const uint16_t BAD[2] = {0u, 2001u};
+    static const embed_u16 BAD[2] = {0u, 2001u};
     for (embed_word i = 0u; i < 2u; i++)
     {
-        TEST_ASSERT_EQUAL_INT(
-            -1, ModbusMaster.parse_read_bits_response(modbus_master_work, RESPONSE[1], 14u, BAD[i], NULL, 8u, NULL));
+        TEST_ASSERT_EQUAL_INT(-1, ModbusMaster.parse_read_bits_response(modbus_master_work, RESPONSE[1], 14u, BAD[i],
+                                                                        EMBED_NULL, 8u, EMBED_NULL));
     }
 }
 
 // The caller's list has fewer places than the response has bits. The parse fills the places and stops.
 void test_a_short_list_takes_the_first_bits(void)
 {
-    uint8_t bits[3] = {9u, 9u, 9u};
+    embed_u8 bits[3] = {9u, 9u, 9u};
     TEST_ASSERT_EQUAL_INT(
-        2, ModbusMaster.parse_read_bits_response(modbus_master_work, RESPONSE[1], 14u, 3u, bits, 2u, NULL));
+        2, ModbusMaster.parse_read_bits_response(modbus_master_work, RESPONSE[1], 14u, 3u, bits, 2u, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT8(1u, bits[0]);
     TEST_ASSERT_EQUAL_UINT8(0u, bits[1]);
     TEST_ASSERT_EQUAL_UINT8(9u, bits[2]);

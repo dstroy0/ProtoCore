@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the PID control law (services/system/control/control.h).
@@ -15,7 +15,7 @@
 
 #include <unity.h>
 
-static uint8_t control_work[16]; // the borrow an entry takes; Control never reads it
+static embed_u8 control_work[16]; // the borrow an entry takes; Control never reads it
 
 void setUp(void)
 {
@@ -259,7 +259,7 @@ void test_non_positive_dt_is_not_a_step(void)
     TEST_ASSERT_TRUE(pid_update(&p, 5.0f, 0.0f, -1.0f) == 0.0f);
     TEST_ASSERT_TRUE(p.integ == 0.0f);
     TEST_ASSERT_FALSE(p.primed);
-    TEST_ASSERT_TRUE(pid_update(NULL, 5.0f, 0.0f, 1.0f) == 0.0f);
+    TEST_ASSERT_TRUE(pid_update(EMBED_NULL, 5.0f, 0.0f, 1.0f) == 0.0f);
 }
 
 // The fixed-rate entry point is the same law with the cached period, and it refuses to run before
@@ -297,7 +297,7 @@ void test_fixed_rate_matches_the_variable_rate_law(void)
     {
         TEST_ASSERT_TRUE(pid_update_fixed(&fixed, 8.0f, MEAS[i]) == pid_update(&variable, 8.0f, MEAS[i], 0.5f));
     }
-    TEST_ASSERT_TRUE(pid_update_fixed(NULL, 1.0f, 0.0f) == 0.0f);
+    TEST_ASSERT_TRUE(pid_update_fixed(EMBED_NULL, 1.0f, 0.0f) == 0.0f);
 }
 
 // A reset clears the integrator, the derivative memory and the prime flag. Thus the next step behaves
@@ -402,7 +402,7 @@ void test_batched_update_matches_the_single_loop(void)
     }
     // A null array does nothing, and the call does not write through it.
     out[0] = 42.0f;
-    ControlV.pid_update_n_args.p = NULL;
+    ControlV.pid_update_n_args.p = EMBED_NULL;
     ControlV.pid_update_n_args.setpoint = SP;
     ControlV.pid_update_n_args.measurement = meas;
     ControlV.pid_update_n_args.dt = 0.25f;
@@ -410,7 +410,7 @@ void test_batched_update_matches_the_single_loop(void)
     ControlV.pid_update_n_args.n = 3;
     Control.pid_update_n(control_work);
     ControlV.pid_update_n_args.p = batch;
-    ControlV.pid_update_n_args.setpoint = NULL;
+    ControlV.pid_update_n_args.setpoint = EMBED_NULL;
     ControlV.pid_update_n_args.measurement = meas;
     ControlV.pid_update_n_args.dt = 0.25f;
     ControlV.pid_update_n_args.out = out;
@@ -418,7 +418,7 @@ void test_batched_update_matches_the_single_loop(void)
     Control.pid_update_n(control_work);
     ControlV.pid_update_n_args.p = batch;
     ControlV.pid_update_n_args.setpoint = SP;
-    ControlV.pid_update_n_args.measurement = NULL;
+    ControlV.pid_update_n_args.measurement = EMBED_NULL;
     ControlV.pid_update_n_args.dt = 0.25f;
     ControlV.pid_update_n_args.out = out;
     ControlV.pid_update_n_args.n = 3;
@@ -427,7 +427,7 @@ void test_batched_update_matches_the_single_loop(void)
     ControlV.pid_update_n_args.setpoint = SP;
     ControlV.pid_update_n_args.measurement = meas;
     ControlV.pid_update_n_args.dt = 0.25f;
-    ControlV.pid_update_n_args.out = NULL;
+    ControlV.pid_update_n_args.out = EMBED_NULL;
     ControlV.pid_update_n_args.n = 3;
     Control.pid_update_n(control_work);
     TEST_ASSERT_TRUE(out[0] == 42.0f);
@@ -478,17 +478,17 @@ void test_slew_reaches_the_target_without_overshoot(void)
 }
 
 // Little-endian float readback. Thus the log assertions can be stated in the values that were logged.
-static float f32le(const uint8_t *p)
+static float f32le(const embed_u8 *p)
 {
-    uint32_t u = (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+    embed_u32 u = (embed_u32)p[0] | ((embed_u32)p[1] << 8) | ((embed_u32)p[2] << 16) | ((embed_u32)p[3] << 24);
     float f;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&f), .src = (&u), .bytes = (4));
     return f;
 }
 
-static uint32_t u32le(const uint8_t *p)
+static embed_u32 u32le(const embed_u8 *p)
 {
-    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+    return (embed_u32)p[0] | ((embed_u32)p[1] << 8) | ((embed_u32)p[2] << 16) | ((embed_u32)p[3] << 24);
 }
 
 // The dense-binary log header, field by field against the layout control.h publishes:
@@ -510,15 +510,15 @@ void test_log_header_layout(void)
     ControlV.pid_set_output_limits_args.hi = 8.0f;
     Control.pid_set_output_limits(control_work);
 
-    uint8_t buf[PID_LOG_HEADER_LEN + 4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(buf)));
+    embed_u8 buf[PID_LOG_HEADER_LEN + 4];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (sizeof(buf)));
     ControlV.pid_log_header_args.buf = buf;
     ControlV.pid_log_header_args.cap = sizeof(buf);
     ControlV.pid_log_header_args.p = &p;
     ControlV.pid_log_header_args.dt = 0.5f;
     Control.pid_log_header(control_work);
-    TEST_ASSERT_EQUAL_UINT32(PID_LOG_HEADER_LEN, (uint32_t)ControlV.n);
-    TEST_ASSERT_EQUAL_UINT32(36u, (uint32_t)PID_LOG_HEADER_LEN);
+    TEST_ASSERT_EQUAL_UINT32(PID_LOG_HEADER_LEN, (embed_u32)ControlV.n);
+    TEST_ASSERT_EQUAL_UINT32(36u, (embed_u32)PID_LOG_HEADER_LEN);
 
     TEST_ASSERT_EQUAL_MEMORY(PID_LOG_MAGIC, buf, 4);
     TEST_ASSERT_EQUAL_UINT8(PID_LOG_VERSION, buf[4]);
@@ -542,34 +542,34 @@ void test_log_header_layout(void)
     TEST_ASSERT_EQUAL_HEX8(0x3F, buf[11]);
 
     // A buffer one octet short of the fixed width writes nothing.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (sizeof(buf)));
     ControlV.pid_log_header_args.buf = buf;
     ControlV.pid_log_header_args.cap = PID_LOG_HEADER_LEN - 1;
     ControlV.pid_log_header_args.p = &p;
     ControlV.pid_log_header_args.dt = 0.5f;
     Control.pid_log_header(control_work);
-    TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)ControlV.n);
+    TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)ControlV.n);
     TEST_ASSERT_EQUAL_UINT8(0xAA, buf[0]);
-    ControlV.pid_log_header_args.buf = NULL;
+    ControlV.pid_log_header_args.buf = EMBED_NULL;
     ControlV.pid_log_header_args.cap = sizeof(buf);
     ControlV.pid_log_header_args.p = &p;
     ControlV.pid_log_header_args.dt = 0.5f;
     Control.pid_log_header(control_work);
-    TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)ControlV.n);
+    TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)ControlV.n);
     ControlV.pid_log_header_args.buf = buf;
     ControlV.pid_log_header_args.cap = sizeof(buf);
-    ControlV.pid_log_header_args.p = NULL;
+    ControlV.pid_log_header_args.p = EMBED_NULL;
     ControlV.pid_log_header_args.dt = 0.5f;
     Control.pid_log_header(control_work);
-    TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)ControlV.n);
+    TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)ControlV.n);
 }
 
 // One log record: setpoint | measurement | output | status, 16 octets, with bit 0 of status marking
 // a saturated step.
 void test_log_record_layout(void)
 {
-    uint8_t buf[PID_LOG_RECORD_LEN + 4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(buf)));
+    embed_u8 buf[PID_LOG_RECORD_LEN + 4];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (sizeof(buf)));
     ControlV.pid_log_record_args.buf = buf;
     ControlV.pid_log_record_args.cap = sizeof(buf);
     ControlV.pid_log_record_args.setpoint = 4.0f;
@@ -577,8 +577,8 @@ void test_log_record_layout(void)
     ControlV.pid_log_record_args.output = 2.25f;
     ControlV.pid_log_record_args.saturated = EMBED_TRUE;
     Control.pid_log_record(control_work);
-    TEST_ASSERT_EQUAL_UINT32(PID_LOG_RECORD_LEN, (uint32_t)ControlV.n);
-    TEST_ASSERT_EQUAL_UINT32(16u, (uint32_t)PID_LOG_RECORD_LEN);
+    TEST_ASSERT_EQUAL_UINT32(PID_LOG_RECORD_LEN, (embed_u32)ControlV.n);
+    TEST_ASSERT_EQUAL_UINT32(16u, (embed_u32)PID_LOG_RECORD_LEN);
     TEST_ASSERT_TRUE(f32le(buf + 0) == 4.0f);
     TEST_ASSERT_TRUE(f32le(buf + 4) == -1.5f);
     TEST_ASSERT_TRUE(f32le(buf + 8) == 2.25f);
@@ -593,10 +593,10 @@ void test_log_record_layout(void)
     ControlV.pid_log_record_args.output = 2.25f;
     ControlV.pid_log_record_args.saturated = EMBED_FALSE;
     Control.pid_log_record(control_work);
-    TEST_ASSERT_EQUAL_UINT32(PID_LOG_RECORD_LEN, (uint32_t)ControlV.n);
+    TEST_ASSERT_EQUAL_UINT32(PID_LOG_RECORD_LEN, (embed_u32)ControlV.n);
     TEST_ASSERT_EQUAL_HEX32(0u, u32le(buf + 12));
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (sizeof(buf)));
     ControlV.pid_log_record_args.buf = buf;
     ControlV.pid_log_record_args.cap = PID_LOG_RECORD_LEN - 1;
     ControlV.pid_log_record_args.setpoint = 0.0f;
@@ -604,16 +604,16 @@ void test_log_record_layout(void)
     ControlV.pid_log_record_args.output = 0.0f;
     ControlV.pid_log_record_args.saturated = EMBED_FALSE;
     Control.pid_log_record(control_work);
-    TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)ControlV.n);
+    TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)ControlV.n);
     TEST_ASSERT_EQUAL_UINT8(0xAA, buf[0]);
-    ControlV.pid_log_record_args.buf = NULL;
+    ControlV.pid_log_record_args.buf = EMBED_NULL;
     ControlV.pid_log_record_args.cap = sizeof(buf);
     ControlV.pid_log_record_args.setpoint = 0.0f;
     ControlV.pid_log_record_args.measurement = 0.0f;
     ControlV.pid_log_record_args.output = 0.0f;
     ControlV.pid_log_record_args.saturated = EMBED_FALSE;
     Control.pid_log_record(control_work);
-    TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)ControlV.n);
+    TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)ControlV.n);
 }
 
 // A closed loop over a first-order plant must settle at the setpoint: with an integral term the

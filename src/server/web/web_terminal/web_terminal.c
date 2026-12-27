@@ -59,12 +59,12 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define WEB_TERMINAL_CTX(w)                                                                                            \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const WebTerminalCtx *)(const void *)((w) + WEB_TERMINAL_OFF_CTX),                           \
+        const embed_u8 *: (const WebTerminalCtx *)(const void *)((w) + WEB_TERMINAL_OFF_CTX),                          \
         default: (WebTerminalCtx *)(void *)((w) + WEB_TERMINAL_OFF_CTX))
 
 // ---- internal route handlers ----------------------------------------------
 
-static void term_page_handler(uint8_t slot_id, HttpReq *req)
+static void term_page_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     // This route only exists once protocore_web_terminal_begin() installed it. Thus there is nothing to
@@ -72,11 +72,11 @@ static void term_page_handler(uint8_t slot_id, HttpReq *req)
     send_text(slot_id, 200, PROTOCORE_MIME_TEXT_HTML, PROTOCORE_TERMINAL_PAGE);
 }
 
-static void term_ws_connect(uint8_t ws_id)
+static void term_ws_connect(embed_u8 ws_id)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the accessor
     // and not a parameter.
-    uint8_t *work = protocore_web_terminal_span();
+    embed_u8 *work = protocore_web_terminal_span();
     // ws_id always addresses a real pool slot: the WebSocket layer numbers ws_pool[i].ws_id = i for
     // i < MAX_WS_CONNS and dispatches every route callback as cb(ws->ws_id). Thus the bound check
     // cannot fail. Same reasoning for the ws_id checks in term_ws_message / term_ws_close below.
@@ -88,11 +88,11 @@ static void term_ws_connect(uint8_t ws_id)
     ws_send_text(ws_id, "ProtoCore terminal ready\n");
 }
 
-static void term_ws_message(uint8_t ws_id)
+static void term_ws_message(embed_u8 ws_id)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the accessor
     // and not a parameter.
-    uint8_t *work = protocore_web_terminal_span();
+    embed_u8 *work = protocore_web_terminal_span();
     // Branch-excluded for the ws_id bound only (see term_ws_connect); the cb arms are both
     // exercised by the suite (with and without a registered command callback).
     if (WEB_TERMINAL_CTX(work)->cb && ws_id < MAX_WS_CONNS)
@@ -103,11 +103,11 @@ static void term_ws_message(uint8_t ws_id)
     }
 }
 
-static void term_ws_close(uint8_t ws_id)
+static void term_ws_close(embed_u8 ws_id)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the accessor
     // and not a parameter.
-    uint8_t *work = protocore_web_terminal_span();
+    embed_u8 *work = protocore_web_terminal_span();
     if (ws_id < MAX_WS_CONNS)
     {
         WEB_TERMINAL_CTX(work)->is_client[ws_id] = EMBED_FALSE;
@@ -122,7 +122,7 @@ static void term_ws_close(uint8_t ws_id)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_WEB_TERMINAL_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_WEB_TERMINAL_BORROW persistent bytes
 } WebTerminalOwnCtx;
 static WebTerminalOwnCtx s_own;
 
@@ -131,22 +131,22 @@ PROTOCORE_POOL_STORAGE(web_terminal_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOC
 LocusCarcerum(web_terminal_span_site, MMGR_MAXIMUM_SECURITY(web_terminal_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_web_terminal_span(void)
+embed_u8 *protocore_web_terminal_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist_from(&web_terminal_span_site.web_terminal_span_cells,
-                                                              PROTOCORE_WEB_TERMINAL_BORROW);
+        s_own.span = (embed_u8 *)protocore_secure_persist_from(&web_terminal_span_site.web_terminal_span_cells,
+                                                               PROTOCORE_WEB_TERMINAL_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_web_terminal_begin(uint8_t *work)
+void protocore_web_terminal_begin(embed_u8 *work)
 {
     (void)work;
     const char *path = WebTerminalV.begin_args.path;
 
-    for (uint8_t i = 0; i < MAX_WS_CONNS; i++)
+    for (embed_u8 i = 0; i < MAX_WS_CONNS; i++)
     {
         WEB_TERMINAL_CTX(work)->is_client[i] = EMBED_FALSE;
     }
@@ -172,7 +172,7 @@ void protocore_web_terminal_begin(uint8_t *work)
     on_ws(WEB_TERMINAL_CTX(work)->ws_path, term_ws_connect, term_ws_message, term_ws_close);
 }
 
-void protocore_web_terminal_on_command(uint8_t *work)
+void protocore_web_terminal_on_command(embed_u8 *work)
 {
     (void)work;
     TermCommandCb cb = WebTerminalV.on_command_args.cb;
@@ -180,7 +180,7 @@ void protocore_web_terminal_on_command(uint8_t *work)
     WEB_TERMINAL_CTX(work)->cb = cb;
 }
 
-void protocore_web_terminal_print(uint8_t *work)
+void protocore_web_terminal_print(embed_u8 *work)
 {
     (void)work;
     const char *s = WebTerminalV.print_args.s;
@@ -189,7 +189,7 @@ void protocore_web_terminal_print(uint8_t *work)
     {
         return;
     }
-    for (uint8_t i = 0; i < MAX_WS_CONNS; i++)
+    for (embed_u8 i = 0; i < MAX_WS_CONNS; i++)
     {
         if (WEB_TERMINAL_CTX(work)->is_client[i])
         {
@@ -203,14 +203,14 @@ void protocore_web_terminal_print(uint8_t *work)
     }
 }
 
-void protocore_web_terminal_println(uint8_t *work)
+void protocore_web_terminal_println(embed_u8 *work)
 {
     (void)work;
     const char *s = WebTerminalV.println_args.s;
 
     // The line borrows its bytes, and gives them back after the print. The print operand then names no text.
     char *const buf = (char *)protocore_plain_guard()->temporary_buf_alloc(TERM_TX_BUF_SIZE, protocore_plain_owner());
-    if (buf == NULL)
+    if (buf == EMBED_NULL)
     {
         return;
     }
@@ -226,17 +226,17 @@ void protocore_web_terminal_println(uint8_t *work)
     }
     WebTerminalV.print_args.s = buf;
     protocore_web_terminal_print(work);
-    WebTerminalV.print_args.s = NULL;
+    WebTerminalV.print_args.s = EMBED_NULL;
     protocore_plain_guard()->buf_release(buf, protocore_plain_owner());
 }
 
-void protocore_web_terminal_client_count(uint8_t *work)
+void protocore_web_terminal_client_count(embed_u8 *work)
 {
     (void)work;
     WebTerminalV.value = 0;
 
-    uint8_t n = 0;
-    for (uint8_t i = 0; i < MAX_WS_CONNS; i++)
+    embed_u8 n = 0;
+    for (embed_u8 i = 0; i < MAX_WS_CONNS; i++)
     {
         if (WEB_TERMINAL_CTX(work)->is_client[i])
         {

@@ -25,7 +25,7 @@ EMBED_BEGIN_DECLS
 #if IDEMIP_SHA_ENGINE
 
 // Compress @p blocks blocks into the state. The lock is for the run. Thus two tasks can hash at the same time.
-static void sha_engine_run(uint32_t mode, uint32_t *state, unsigned state_words, const uint8_t *block,
+static void sha_engine_run(embed_u32 mode, embed_u32 *state, unsigned state_words, const embed_u8 *block,
                            unsigned block_words, embed_word blocks)
 {
     protocore_sha_hw_acquire();
@@ -33,20 +33,20 @@ static void sha_engine_run(uint32_t mode, uint32_t *state, unsigned state_words,
     protocore_sha_hw_release();
 }
 
-static void sha_engine_block1(uint32_t *state, const uint8_t *block, size_t blocks)
+static void sha_engine_block1(embed_u32 *state, const embed_u8 *block, size_t blocks)
 {
     sha_engine_run(PROTOCORE_SHA_MODE_1, state, 5u, block, 16u, blocks);
 }
 
-static void sha_engine_block256(uint32_t *state, const uint8_t *block, size_t blocks)
+static void sha_engine_block256(embed_u32 *state, const embed_u8 *block, size_t blocks)
 {
     sha_engine_run(PROTOCORE_SHA_MODE_256, state, 8u, block, 16u, blocks);
 }
 
-static void sha_engine_block512(embed_stored_u64 *state, const uint8_t *block, size_t blocks)
+static void sha_engine_block512(embed_stored_u64 *state, const embed_u8 *block, size_t blocks)
 {
     // The stored form of a 64-bit word is two words of 32 bits in the order of memory
-    sha_engine_run(PROTOCORE_SHA_MODE_512, (uint32_t *)(void *)state, 16u, block, 32u, blocks);
+    sha_engine_run(PROTOCORE_SHA_MODE_512, (embed_u32 *)(void *)state, 16u, block, 32u, blocks);
 }
 
 const ShaEngine idemip_sha_engine = {
@@ -59,7 +59,7 @@ const ShaEngine idemip_sha_engine = {
 
 #if IDEMIP_AES_ENGINE
 
-static void aes_engine_encrypt(const uint8_t *key, size_t key_len, const uint8_t *in, uint8_t *out, size_t blocks)
+static void aes_engine_encrypt(const embed_u8 *key, size_t key_len, const embed_u8 *in, embed_u8 *out, size_t blocks)
 {
     protocore_aes_hw_acquire();
     protocore_aes_hw_setkey(key, (unsigned)key_len); // 16 or 32: the cast narrows nothing
@@ -86,10 +86,10 @@ static void modn_engine_end(void)
     protocore_rsa_hw_release();
 }
 
-static void modn_engine_mul(uint32_t *out, const uint32_t *left, const uint32_t *right, const ModnModulus *modulus)
+static void modn_engine_mul(embed_u32 *out, const embed_u32 *left, const embed_u32 *right, const ModnModulus *modulus)
 {
 #ifdef PROTOCORE_RSA_CLASSIC
-    const uint32_t top =
+    const embed_u32 top =
         protocore_rsa_montmul(out, left, right, modulus->value, modulus->inverse, (unsigned)modulus->words);
     idemip_modn_once(out, top, modulus);
 #else

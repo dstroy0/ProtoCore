@@ -56,81 +56,81 @@ struct QuicTlsConfig;
 /** @brief The two spans one connection runs out of. */
 typedef struct
 {
-    uint8_t *b; ///< PROTOCORE_QUIC_CONN_BORROW plaintext bytes; stream TX and CRYPTO RX
+    embed_u8 *b; ///< PROTOCORE_QUIC_CONN_BORROW plaintext bytes; stream TX and CRYPTO RX
 } QuicConnBind;
 
 /** @brief HTTP/3 (or test) hooks the engine drives. All nullable. */
 typedef struct
 {
     /** @brief In-order stream bytes arrived on @p stream_id (@p fin marks the final bytes). */
-    void (*on_stream_data)(void *app, uint8_t *qc, uint64_t stream_id, const uint8_t *data, embed_word len,
+    void (*on_stream_data)(void *app, embed_u8 *qc, embed_u64 stream_id, const embed_u8 *data, embed_word len,
                            embed_bool fin);
     /** @brief The handshake completed (client Finished verified), and the 1-RTT keys work. */
-    void (*on_handshake_done)(void *app, uint8_t *qc);
+    void (*on_handshake_done)(void *app, embed_u8 *qc);
     void *app; ///< opaque, passed back to the callbacks
     /** @brief The stream @p stream_id of the client ended on both sides, or the client reset it. Its entry is free. */
-    void (*on_stream_closed)(void *app, uint8_t *qc, uint64_t stream_id);
+    void (*on_stream_closed)(void *app, embed_u8 *qc, embed_u64 stream_id);
 } QuicConnCallbacks;
 
 /** @brief The client's first Initial packet, which opens a connection. */
 typedef struct
 {
     const struct QuicTlsConfig *cfg; ///< cert / key / transport params; the engine fills the two connection ids
-    const uint8_t *odcid;            ///< the Destination Connection ID from that Initial (Initial keys)
-    uint8_t odcid_len;               ///< its length
-    const uint8_t *peer_scid;        ///< the client's Source Connection ID (our DCID toward it)
-    uint8_t peer_scid_len;           ///< its length
-    const uint8_t *our_scid;         ///< the connection ID we choose for ourselves (its DCID toward us)
-    uint8_t our_scid_len;            ///< its length
+    const embed_u8 *odcid;           ///< the Destination Connection ID from that Initial (Initial keys)
+    embed_u8 odcid_len;              ///< its length
+    const embed_u8 *peer_scid;       ///< the client's Source Connection ID (our DCID toward it)
+    embed_u8 peer_scid_len;          ///< its length
+    const embed_u8 *our_scid;        ///< the connection ID we choose for ourselves (its DCID toward us)
+    embed_u8 our_scid_len;           ///< its length
 } QuicConnInitArgs;
 
 /** @brief One received datagram (one or more coalesced QUIC packets). */
 typedef struct
 {
-    const uint8_t *datagram; ///< the bytes as they arrived
-    embed_word len;          ///< how many
+    const embed_u8 *datagram; ///< the bytes as they arrived
+    embed_word len;           ///< how many
 } QuicConnRecvArgs;
 
 /** @brief Where the next outbound datagram lands. */
 typedef struct
 {
-    uint8_t *out;   ///< the buffer
+    embed_u8 *out;  ///< the buffer
     embed_word cap; ///< its capacity
 } QuicConnSendArgs;
 
 /** @brief The caller's monotonic clock, read for loss recovery. */
 typedef struct
 {
-    uint32_t now_ms; ///< milliseconds; this engine keeps no clock of its own
+    embed_u32 now_ms; ///< milliseconds; this engine keeps no clock of its own
 } QuicConnTimeoutArgs;
 
 /** @brief A stream of the client that must end. */
 typedef struct
 {
-    uint64_t stream_id;  ///< the stream
-    uint64_t error_code; ///< the application error code of the STOP_SENDING frame
+    embed_u64 stream_id;  ///< the stream
+    embed_u64 error_code; ///< the application error code of the STOP_SENDING frame
 } QuicConnStreamStopArgs;
 
 /** @brief Bytes queued to send on one stream. */
 typedef struct
 {
-    uint64_t stream_id;  ///< the stream
-    const uint8_t *data; ///< the bytes
-    embed_word len;      ///< how many
-    embed_bool fin;      ///< finish the stream after these bytes
+    embed_u64 stream_id;  ///< the stream
+    const embed_u8 *data; ///< the bytes
+    embed_word len;       ///< how many
+    embed_bool fin;       ///< finish the stream after these bytes
 } QuicConnStreamSendArgs;
 
 /** @brief A received Destination Connection ID, asked of a connection. */
 typedef struct
 {
-    const uint8_t *dcid; ///< the DCID the datagram carries
-    uint8_t dcid_len;    ///< its length; a short header's is the server's own SCID length
+    const embed_u8 *dcid; ///< the DCID the datagram carries
+    embed_u8 dcid_len;    ///< its length; a short header's is the server's own SCID length
 } QuicConnOwnsArgs;
 
 /** @brief The error a close reports. */
 typedef struct
 {
-    uint64_t error_code; ///< RFC 9000 sec 20.1, or the application's own space for close_app
+    embed_u64 error_code; ///< RFC 9000 sec 20.1, or the application's own space for close_app
 } QuicConnCloseArgs;
 
 /**
@@ -237,38 +237,38 @@ extern QuicConnVars QuicConnV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(uint8_t *work);
-    void (*const callbacks)(uint8_t *work);
-    void (*const recv)(uint8_t *work);
-    void (*const send)(uint8_t *work);
-    void (*const on_timeout)(uint8_t *work);
-    void (*const stream_send)(uint8_t *work);
-    void (*const stream_room)(uint8_t *work);
-    void (*const stream_reset)(uint8_t *work);
-    void (*const stream_stop)(uint8_t *work);
-    void (*const owns)(uint8_t *work);
-    void (*const close)(uint8_t *work);
-    void (*const close_app)(uint8_t *work);
-    void (*const is_established)(uint8_t *work);
-    void (*const is_closed)(uint8_t *work);
+    void (*const init)(embed_u8 *work);
+    void (*const callbacks)(embed_u8 *work);
+    void (*const recv)(embed_u8 *work);
+    void (*const send)(embed_u8 *work);
+    void (*const on_timeout)(embed_u8 *work);
+    void (*const stream_send)(embed_u8 *work);
+    void (*const stream_room)(embed_u8 *work);
+    void (*const stream_reset)(embed_u8 *work);
+    void (*const stream_stop)(embed_u8 *work);
+    void (*const owns)(embed_u8 *work);
+    void (*const close)(embed_u8 *work);
+    void (*const close_app)(embed_u8 *work);
+    void (*const is_established)(embed_u8 *work);
+    void (*const is_closed)(embed_u8 *work);
 } QuicConnNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in QuicConnV, or a region of the borrow at a fixed offset.
-void protocore_quic_conn_init(uint8_t *work);
-void protocore_quic_conn_callbacks(uint8_t *work);
-void protocore_quic_conn_recv(uint8_t *work);
-void protocore_quic_conn_send(uint8_t *work);
-void protocore_quic_conn_on_timeout(uint8_t *work);
-void protocore_quic_conn_stream_send(uint8_t *work);
-void protocore_quic_conn_stream_room(uint8_t *work);
-void protocore_quic_conn_stream_reset(uint8_t *work);
-void protocore_quic_conn_stream_stop(uint8_t *work);
-void protocore_quic_conn_owns(uint8_t *work);
-void protocore_quic_conn_close(uint8_t *work);
-void protocore_quic_conn_close_app(uint8_t *work);
-void protocore_quic_conn_is_established(uint8_t *work);
-void protocore_quic_conn_is_closed(uint8_t *work);
+void protocore_quic_conn_init(embed_u8 *work);
+void protocore_quic_conn_callbacks(embed_u8 *work);
+void protocore_quic_conn_recv(embed_u8 *work);
+void protocore_quic_conn_send(embed_u8 *work);
+void protocore_quic_conn_on_timeout(embed_u8 *work);
+void protocore_quic_conn_stream_send(embed_u8 *work);
+void protocore_quic_conn_stream_room(embed_u8 *work);
+void protocore_quic_conn_stream_reset(embed_u8 *work);
+void protocore_quic_conn_stream_stop(embed_u8 *work);
+void protocore_quic_conn_owns(embed_u8 *work);
+void protocore_quic_conn_close(embed_u8 *work);
+void protocore_quic_conn_close_app(embed_u8 *work);
+void protocore_quic_conn_is_established(embed_u8 *work);
+void protocore_quic_conn_is_closed(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `QuicConn.init(work)` resolves to a named function

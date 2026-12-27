@@ -31,7 +31,7 @@
 // decides if it must close, and not the stream.
 struct SshNetworkStorage
 {
-    uint8_t conn_for_ssh[MAX_SSH_CONNS];
+    embed_u8 conn_for_ssh[MAX_SSH_CONNS];
     // The pool that conn_for_ssh[] indexes for this connection. An accepted socket and a dialed one have numbers in
     // separate arrays. Thus the handle alone does not identify the stream.
     SshStreamKind kind[MAX_SSH_CONNS];
@@ -54,7 +54,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define SSH_NETWORK_CTX(w)                                                                                             \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct SshNetworkStorage *)(const void *)((w) + SSH_NETWORK_OFF_CTX),                  \
+        const embed_u8 *: (const struct SshNetworkStorage *)(const void *)((w) + SSH_NETWORK_OFF_CTX),                 \
         default: (struct SshNetworkStorage *)(void *)((w) + SSH_NETWORK_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -63,7 +63,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SSH_NETWORK_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SSH_NETWORK_BORROW persistent bytes
 } SshNetworkOwnCtx;
 static SshNetworkOwnCtx s_own;
 
@@ -72,12 +72,12 @@ PROTOCORE_POOL_STORAGE(ssh_network_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCO
 LocusCarcerum(ssh_network_span_site, MMGR_MINIMUM_SECURITY(ssh_network_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_ssh_network_span(void)
+embed_u8 *protocore_ssh_network_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&ssh_network_span_site.ssh_network_span_cells,
-                                                             PROTOCORE_SSH_NETWORK_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&ssh_network_span_site.ssh_network_span_cells,
+                                                              PROTOCORE_SSH_NETWORK_BORROW);
     }
     return s_own.span;
 }
@@ -90,13 +90,13 @@ uint8_t *protocore_ssh_network_span(void)
 // each write site does not.
 
 /** @brief True while the stream of connection @p i can still carry bytes. */
-static embed_bool stream_live(uint8_t i)
+static embed_bool stream_live(embed_u8 i)
 {
     if (i >= MAX_SSH_CONNS || SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[i] == 0xFF)
     {
         return EMBED_FALSE;
     }
-    const uint8_t h = SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[i];
+    const embed_u8 h = SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[i];
 #if PROTOCORE_ENABLE_TCP_CLIENT
     if (SSH_NETWORK_CTX(protocore_ssh_network_span())->kind[i] == SSH_STREAM_DIALED)
     {
@@ -116,7 +116,7 @@ static embed_bool stream_live(uint8_t i)
 // frames into the same wire. Thus the packet that waits there goes out first. It took the lower sequence number, and
 // the peer reads the packets in the order of their numbers (RFC 4253 sec 6.4). False where the packet cannot go out
 // whole now: the wire then keeps it, and the direct write must not take the wire.
-static embed_bool wire_clear(uint8_t i)
+static embed_bool wire_clear(embed_u8 i)
 {
     SshPacketState *const pkt = &ssh_pkt[i];
     if (!pkt->tx_ready)
@@ -126,7 +126,7 @@ static embed_bool wire_clear(uint8_t i)
     const embed_word n = pkt->tx_len - pkt->tx_off;
     if (n != 0u)
     {
-        const uint8_t h = SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[i];
+        const embed_u8 h = SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[i];
 #if PROTOCORE_ENABLE_TCP_CLIENT
         if (SSH_NETWORK_CTX(protocore_ssh_network_span())->kind[i] == SSH_STREAM_DIALED)
         {
@@ -167,7 +167,7 @@ static embed_bool wire_clear(uint8_t i)
 // get to the peer. If not, the peer checks each later packet with the wrong number (RFC 4253 sec 6.4). The wire keeps
 // the packet as it keeps one of the emit path. The packet goes out now when the send window takes all of it. Else the
 // drain of a later pass sends it, and wire_clear holds each new packet back until then.
-static void wire_queue(uint8_t i, uint8_t *wire, embed_word wlen)
+static void wire_queue(embed_u8 i, embed_u8 *wire, embed_word wlen)
 {
     SshPacketState *const pkt = &ssh_pkt[i];
     pkt->tx_wire = wire;
@@ -183,7 +183,7 @@ static void ensure_init(void)
     {
         return;
     }
-    for (uint8_t j = 0; j < MAX_SSH_CONNS; j++)
+    for (embed_u8 j = 0; j < MAX_SSH_CONNS; j++)
     {
         SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[j] = 0xFF;
         for (int k = 0; k < PROTOCORE_SSH_MAX_CHANNELS; k++)
@@ -198,11 +198,11 @@ static void ensure_init(void)
 // Outbound: frame + (encrypt/MAC) one SSH message and write it to the socket.
 // ---------------------------------------------------------------------------
 
-void protocore_ssh_network_emit(const uint8_t *work)
+void protocore_ssh_network_emit(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t i = SshNetworkV.ssh_slot;
-    const uint8_t *payload = SshNetworkV.msg.payload;
+    const embed_u8 i = SshNetworkV.ssh_slot;
+    const embed_u8 *payload = SshNetworkV.msg.payload;
     const embed_word len = SshNetworkV.msg.len;
     // The receive path checks the connection map, and never checks if the stream is live. Thus a stream that died
     // between the inbound read and this reply comes here with a map but no life. Drop the reply, and do not frame it.
@@ -234,11 +234,11 @@ void protocore_ssh_network_emit(const uint8_t *work)
 
 // Put the packet that the codec flagged on the wire. Send the bytes that the send window takes now, and the rest on a
 // later pass. When the last byte is out, do the release, which wipes the packet.
-void protocore_ssh_network_tx_drain(const uint8_t *work)
+void protocore_ssh_network_tx_drain(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t conn_slot = SshNetworkV.conn_slot;
-    const uint8_t j = SshNetworkV.ssh_slot;
+    const embed_u8 conn_slot = SshNetworkV.conn_slot;
+    const embed_u8 j = SshNetworkV.ssh_slot;
 #if PROTOCORE_ENABLE_TCP_CLIENT
     // A dialed stream has no entry in the connection pool, and its owner drains it from its own poll. The call
     // wire_clear sends the packets that wait in its wire, all of them or none.
@@ -281,18 +281,18 @@ void protocore_ssh_network_tx_drain(const uint8_t *work)
 
 // Frame one built SSH message into its own binary packet (RFC 4253 sec 6: one SSH message per packet). Put it on the
 // socket of the connection. The wire is the own span of the connection at SSH_OFF_WIRE.
-void protocore_ssh_network_write_msg(const uint8_t *work)
+void protocore_ssh_network_write_msg(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t ssh_slot = SshNetworkV.ssh_slot;
-    const uint8_t *msg = SshNetworkV.msg.payload;
+    const embed_u8 ssh_slot = SshNetworkV.ssh_slot;
+    const embed_u8 *msg = SshNetworkV.msg.payload;
     const embed_word len = SshNetworkV.msg.len;
     if (!stream_live(ssh_slot))
     {
         SshNetworkV.i32 = -1;
         return;
     }
-    uint8_t *const slot = Ssh.conn_slot(protocore_ssh_span(), ssh_slot); // the claim proved that it has storage
+    embed_u8 *const slot = Ssh.conn_slot(protocore_ssh_span(), ssh_slot); // the claim proved that it has storage
 
     // The packet that waits in the wire goes out before this one overwrites it.
     if (!wire_clear(ssh_slot))
@@ -300,7 +300,7 @@ void protocore_ssh_network_write_msg(const uint8_t *work)
         SshNetworkV.i32 = -1;
         return;
     }
-    uint8_t *wire = slot + SSH_OFF_WIRE;
+    embed_u8 *wire = slot + SSH_OFF_WIRE;
     embed_word wlen = 0;
     if (ssh_pkt_send(ssh_slot, msg, len, wire, &wlen, SSH_WIRE_CAP, &ssh_sess[ssh_slot].out) != 0)
     {
@@ -312,7 +312,7 @@ void protocore_ssh_network_write_msg(const uint8_t *work)
 }
 
 // True from the KEXINIT of this end to its NEWKEYS, when no answer of a channel can go out (RFC 4253 sec 7.1).
-static embed_bool kex_window_open(uint8_t i)
+static embed_bool kex_window_open(embed_u8 i)
 {
     PhaseMachineV.window_open_args.i = i;
     PhaseMachine.window_open(protocore_ssh_network_span());
@@ -321,23 +321,23 @@ static embed_bool kex_window_open(uint8_t i)
 
 // The span where the caller can build a message, so that the framer wraps it and does not move it. Null when the
 // connection has no stream. The capacity is the rest of the wire after the framing header.
-void protocore_ssh_network_payload_region(const uint8_t *work)
+void protocore_ssh_network_payload_region(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t ssh_slot = SshNetworkV.ssh_slot;
+    const embed_u8 ssh_slot = SshNetworkV.ssh_slot;
     embed_word *cap = &SshNetworkV.read_args.cap;
     if (!stream_live(ssh_slot))
     {
-        SshNetworkV.region = NULL;
+        SshNetworkV.region = EMBED_NULL;
         return;
     }
-    uint8_t *const slot = Ssh.conn_slot(protocore_ssh_span(), ssh_slot); // the claim proved that it has storage
+    embed_u8 *const slot = Ssh.conn_slot(protocore_ssh_span(), ssh_slot); // the claim proved that it has storage
     // The callers build messages of the connection protocol. RFC 4253 sec 7.1 permits none of them between the KEXINIT
     // of this end and its NEWKEYS. The packet that waits in the wire goes out before the build. In each of the two
     // cases, the caller gets no region, and tries on a later pass.
     if (kex_window_open(ssh_slot) || !wire_clear(ssh_slot))
     {
-        SshNetworkV.region = NULL;
+        SshNetworkV.region = EMBED_NULL;
         return;
     }
     *cap = SSH_WIRE_CAP - SSH_WIRE_PAYLOAD_OFF;
@@ -352,10 +352,10 @@ void protocore_ssh_network_payload_region(const uint8_t *work)
 // True while a live stream cannot take an answer. A packet waits in the wire, or the send window is short. A key
 // exchange of this end also stops the answers (RFC 4253 sec 7.1). A stream that is not live is not busy, and a send on
 // it fails.
-void protocore_ssh_network_wire_busy(const uint8_t *work)
+void protocore_ssh_network_wire_busy(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t i = SshNetworkV.ssh_slot;
+    const embed_u8 i = SshNetworkV.ssh_slot;
     if (!stream_live(i))
     {
         SshNetworkV.ok = EMBED_FALSE;
@@ -372,18 +372,18 @@ void protocore_ssh_network_wire_busy(const uint8_t *work)
 }
 
 // Frame the @p plen bytes that are already in the region above, and write them with no copy.
-void protocore_ssh_network_write_msg_at(const uint8_t *work)
+void protocore_ssh_network_write_msg_at(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t ssh_slot = SshNetworkV.ssh_slot;
+    const embed_u8 ssh_slot = SshNetworkV.ssh_slot;
     const embed_word plen = SshNetworkV.msg.plen;
     if (!stream_live(ssh_slot))
     {
         SshNetworkV.i32 = -1;
         return;
     }
-    uint8_t *const slot = Ssh.conn_slot(protocore_ssh_span(), ssh_slot); // the claim proved that it has storage
-    uint8_t *wire = slot + SSH_OFF_WIRE;
+    embed_u8 *const slot = Ssh.conn_slot(protocore_ssh_span(), ssh_slot); // the claim proved that it has storage
+    embed_u8 *wire = slot + SSH_OFF_WIRE;
     embed_word wlen = 0;
     if (ssh_pkt_send_at(ssh_slot, wire, plen, &wlen, SSH_WIRE_CAP, &ssh_sess[ssh_slot].out) != 0)
     {
@@ -395,31 +395,31 @@ void protocore_ssh_network_write_msg_at(const uint8_t *work)
     SshNetworkV.i32 = 0;
 }
 
-void protocore_ssh_network_claim(const uint8_t *work)
+void protocore_ssh_network_claim(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t ssh_slot = SshNetworkV.ssh_slot;
+    const embed_u8 ssh_slot = SshNetworkV.ssh_slot;
     const int handle = SshNetworkV.handle;
     const SshStreamKind kind = SshNetworkV.stream.kind;
     ensure_init();
     // An index past the pool has no storage. Each later step of the connection uses the storage with no check.
     // 0xFF is the free marker. Thus no claim takes a handle that would collide with it.
-    if (Ssh.conn_slot(protocore_ssh_span(), ssh_slot) == NULL || handle < 0 || handle >= 0xFF ||
+    if (Ssh.conn_slot(protocore_ssh_span(), ssh_slot) == EMBED_NULL || handle < 0 || handle >= 0xFF ||
         SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[ssh_slot] != 0xFF)
     {
         SshNetworkV.i32 = -1;
         return;
     }
-    SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[ssh_slot] = (uint8_t)handle;
+    SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[ssh_slot] = (embed_u8)handle;
     SSH_NETWORK_CTX(protocore_ssh_network_span())->kind[ssh_slot] = kind;
     SshNetworkV.i32 = 0;
     return;
 }
 
-void protocore_ssh_network_release(const uint8_t *work)
+void protocore_ssh_network_release(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t ssh_slot = SshNetworkV.ssh_slot;
+    const embed_u8 ssh_slot = SshNetworkV.ssh_slot;
     ensure_init();
     if (ssh_slot >= MAX_SSH_CONNS)
     {
@@ -430,11 +430,11 @@ void protocore_ssh_network_release(const uint8_t *work)
 }
 
 // The lowest SSH connection index that no socket owns, or 0xFF when no index is free.
-void protocore_ssh_network_slot_free(const uint8_t *work)
+void protocore_ssh_network_slot_free(const embed_u8 *work)
 {
     (void)work;
     ensure_init();
-    for (uint8_t j = 0; j < MAX_SSH_CONNS; j++)
+    for (embed_u8 j = 0; j < MAX_SSH_CONNS; j++)
     {
         if (SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[j] == 0xFF)
         {
@@ -448,11 +448,11 @@ void protocore_ssh_network_slot_free(const uint8_t *work)
 
 // True when the pair is still the pair that claim() recorded. If the socket of a connection index went to a new use,
 // the index is not this connection. The caller must then not touch it.
-void protocore_ssh_network_owns(const uint8_t *work)
+void protocore_ssh_network_owns(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t ssh_slot = SshNetworkV.ssh_slot;
-    const uint8_t conn_slot = SshNetworkV.conn_slot;
+    const embed_u8 ssh_slot = SshNetworkV.ssh_slot;
+    const embed_u8 conn_slot = SshNetworkV.conn_slot;
     ensure_init();
     SshNetworkV.ok =
         ssh_slot < MAX_SSH_CONNS && SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[ssh_slot] == conn_slot;
@@ -465,9 +465,9 @@ void protocore_ssh_network_owns(const uint8_t *work)
 // Put the server identification string on the wire, raw, before each binary packet. RFC 4253 sec 4.2 runs this exchange
 // before the binary packet protocol. Thus the wire span of the connection is idle, and holds it. The caller claimed
 // the entry @p i first.
-void ssh_net_version_exchange_send(uint8_t i, uint8_t conn_slot)
+void ssh_net_version_exchange_send(embed_u8 i, embed_u8 conn_slot)
 {
-    uint8_t *ident = Ssh.conn_slot(protocore_ssh_span(), i) + SSH_OFF_WIRE;
+    embed_u8 *ident = Ssh.conn_slot(protocore_ssh_span(), i) + SSH_OFF_WIRE;
     embed_word ilen = 0;
     ConnPoolV.slot = conn_slot;
     ConnPool.active(protocore_conn_pool_span());
@@ -494,27 +494,27 @@ void ssh_net_version_exchange_send(uint8_t i, uint8_t conn_slot)
 // Tcp.client under the same condition.
 #if PROTOCORE_ENABLE_TCP_CLIENT
 
-static int *chan_cid_of(uint8_t ssh_slot, uint32_t channel)
+static int *chan_cid_of(embed_u8 ssh_slot, embed_u32 channel)
 {
     ensure_init(); // the handle 0 is valid. Thus a table that no call filled names no socket
     if (ssh_slot >= MAX_SSH_CONNS || channel >= PROTOCORE_SSH_MAX_CHANNELS)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return &SSH_NETWORK_CTX(protocore_ssh_network_span())->chan_cid[ssh_slot][channel];
 }
 
 // Record a client connection for a channel. The direct-tcpip open of network_drivers/application/ssh_forward dials it,
 // and a forwarded port accepts it.
-void protocore_ssh_network_chan_adopt(uint8_t *work)
+void protocore_ssh_network_chan_adopt(embed_u8 *work)
 {
     (void)work;
-    const uint8_t ssh_slot = SshNetworkV.ssh_slot;
-    const uint32_t channel = SshNetworkV.stream.channel;
+    const embed_u8 ssh_slot = SshNetworkV.ssh_slot;
+    const embed_u32 channel = SshNetworkV.stream.channel;
     const int cid = SshNetworkV.dial.cid;
     ensure_init();
     int *slot = chan_cid_of(ssh_slot, channel);
-    if (slot == NULL || cid < 0)
+    if (slot == EMBED_NULL || cid < 0)
     {
         SshNetworkV.i32 = -1;
         return;
@@ -526,21 +526,21 @@ void protocore_ssh_network_chan_adopt(uint8_t *work)
 
 // The channel of a socket. The callbacks of the transport arrive with the socket as key. This is the only location of
 // that map.
-void protocore_ssh_network_chan_by_cid(uint8_t *work)
+void protocore_ssh_network_chan_by_cid(embed_u8 *work)
 {
     (void)work;
     const int cid = SshNetworkV.dial.cid;
-    uint8_t *ssh_slot = &SshNetworkV.ssh_slot;
-    uint32_t *channel = &SshNetworkV.stream.channel;
+    embed_u8 *ssh_slot = &SshNetworkV.ssh_slot;
+    embed_u32 *channel = &SshNetworkV.stream.channel;
     ensure_init();
     if (cid < 0)
     {
         SshNetworkV.ok = EMBED_FALSE;
         return;
     }
-    for (uint8_t j = 0; j < MAX_SSH_CONNS; j++)
+    for (embed_u8 j = 0; j < MAX_SSH_CONNS; j++)
     {
-        for (uint32_t k = 0; k < PROTOCORE_SSH_MAX_CHANNELS; k++)
+        for (embed_u32 k = 0; k < PROTOCORE_SSH_MAX_CHANNELS; k++)
         {
             if (SSH_NETWORK_CTX(protocore_ssh_network_span())->chan_cid[j][k] == cid)
             {
@@ -558,11 +558,11 @@ void protocore_ssh_network_chan_by_cid(uint8_t *work)
 // Reports the connect of the socket of the channel in i32. PROTOCORE_SSH_FORWARD_OPENING: it runs. 0: the handshake is
 // complete. The negative of SSH_OPEN_CONNECT_FAILED: it failed (RFC 4254 sec 5.1). The outcome ok is false for a
 // channel with no socket.
-void protocore_ssh_network_chan_connect(uint8_t *work)
+void protocore_ssh_network_chan_connect(embed_u8 *work)
 {
     (void)work;
     const int *const slot = chan_cid_of(SshNetworkV.ssh_slot, SshNetworkV.stream.channel);
-    SshNetworkV.ok = (embed_bool)(slot != NULL && *slot >= 0);
+    SshNetworkV.ok = (embed_bool)(slot != EMBED_NULL && *slot >= 0);
     if (!SshNetworkV.ok)
     {
         return;
@@ -578,15 +578,15 @@ void protocore_ssh_network_chan_connect(uint8_t *work)
 }
 
 // The write takes all of the bytes, or it takes none and gives -1.
-void protocore_ssh_network_chan_write(uint8_t *work)
+void protocore_ssh_network_chan_write(embed_u8 *work)
 {
     (void)work;
-    const uint8_t ssh_slot = SshNetworkV.ssh_slot;
-    const uint32_t channel = SshNetworkV.stream.channel;
-    const uint8_t *data = SshNetworkV.msg.payload;
+    const embed_u8 ssh_slot = SshNetworkV.ssh_slot;
+    const embed_u32 channel = SshNetworkV.stream.channel;
+    const embed_u8 *data = SshNetworkV.msg.payload;
     const embed_word len = SshNetworkV.msg.len;
     int *slot = chan_cid_of(ssh_slot, channel);
-    if (slot == NULL || *slot < 0)
+    if (slot == EMBED_NULL || *slot < 0)
     {
         SshNetworkV.i32 = -1;
         return;
@@ -599,13 +599,13 @@ void protocore_ssh_network_chan_write(uint8_t *work)
 }
 
 // The bytes that the socket of the channel takes now, in n. The outcome ok is false when it takes no more bytes.
-void protocore_ssh_network_chan_room(uint8_t *work)
+void protocore_ssh_network_chan_room(embed_u8 *work)
 {
     (void)work;
     const int *const slot = chan_cid_of(SshNetworkV.ssh_slot, SshNetworkV.stream.channel);
     SshNetworkV.n = 0u;
     SshNetworkV.ok = EMBED_FALSE;
-    if (slot == NULL || *slot < 0)
+    if (slot == EMBED_NULL || *slot < 0)
     {
         return;
     }
@@ -615,15 +615,15 @@ void protocore_ssh_network_chan_room(uint8_t *work)
     SshNetworkV.ok = TcpClientV.ok;
 }
 
-void protocore_ssh_network_chan_read(uint8_t *work)
+void protocore_ssh_network_chan_read(embed_u8 *work)
 {
     (void)work;
-    const uint8_t ssh_slot = SshNetworkV.ssh_slot;
-    const uint32_t channel = SshNetworkV.stream.channel;
-    uint8_t *out = SshNetworkV.read_args.out;
+    const embed_u8 ssh_slot = SshNetworkV.ssh_slot;
+    const embed_u32 channel = SshNetworkV.stream.channel;
+    embed_u8 *out = SshNetworkV.read_args.out;
     const embed_word cap = SshNetworkV.read_args.cap;
     int *slot = chan_cid_of(ssh_slot, channel);
-    if (slot == NULL || *slot < 0)
+    if (slot == EMBED_NULL || *slot < 0)
     {
         SshNetworkV.n = 0;
         return;
@@ -637,13 +637,13 @@ void protocore_ssh_network_chan_read(uint8_t *work)
 }
 
 // True when the bridged socket closed, and the reader has all its bytes.
-void protocore_ssh_network_chan_drained(uint8_t *work)
+void protocore_ssh_network_chan_drained(embed_u8 *work)
 {
     (void)work;
-    const uint8_t ssh_slot = SshNetworkV.ssh_slot;
-    const uint32_t channel = SshNetworkV.stream.channel;
+    const embed_u8 ssh_slot = SshNetworkV.ssh_slot;
+    const embed_u32 channel = SshNetworkV.stream.channel;
     int *slot = chan_cid_of(ssh_slot, channel);
-    if (slot == NULL || *slot < 0)
+    if (slot == EMBED_NULL || *slot < 0)
     {
         SshNetworkV.ok = EMBED_TRUE;
         return;
@@ -655,13 +655,13 @@ void protocore_ssh_network_chan_drained(uint8_t *work)
     SshNetworkV.ok = gone && TcpClientV.n == 0;
 }
 
-void protocore_ssh_network_chan_avail(uint8_t *work)
+void protocore_ssh_network_chan_avail(embed_u8 *work)
 {
     (void)work;
-    const uint8_t ssh_slot = SshNetworkV.ssh_slot;
-    const uint32_t channel = SshNetworkV.stream.channel;
+    const embed_u8 ssh_slot = SshNetworkV.ssh_slot;
+    const embed_u32 channel = SshNetworkV.stream.channel;
     int *slot = chan_cid_of(ssh_slot, channel);
-    if (slot == NULL || *slot < 0)
+    if (slot == EMBED_NULL || *slot < 0)
     {
         SshNetworkV.n = 0;
         return;
@@ -672,13 +672,13 @@ void protocore_ssh_network_chan_avail(uint8_t *work)
     return;
 }
 
-void protocore_ssh_network_chan_close(uint8_t *work)
+void protocore_ssh_network_chan_close(embed_u8 *work)
 {
     (void)work;
-    const uint8_t ssh_slot = SshNetworkV.ssh_slot;
-    const uint32_t channel = SshNetworkV.stream.channel;
+    const embed_u8 ssh_slot = SshNetworkV.ssh_slot;
+    const embed_u32 channel = SshNetworkV.stream.channel;
     int *slot = chan_cid_of(ssh_slot, channel);
-    if (slot == NULL || *slot < 0)
+    if (slot == EMBED_NULL || *slot < 0)
     {
         return;
     }
@@ -687,14 +687,14 @@ void protocore_ssh_network_chan_close(uint8_t *work)
     *slot = -1;
 }
 
-void protocore_ssh_network_chan_close_all(uint8_t *work)
+void protocore_ssh_network_chan_close_all(embed_u8 *work)
 {
-    const uint8_t ssh_slot = SshNetworkV.ssh_slot;
+    const embed_u8 ssh_slot = SshNetworkV.ssh_slot;
     if (ssh_slot >= MAX_SSH_CONNS)
     {
         return;
     }
-    for (uint32_t k = 0; k < PROTOCORE_SSH_MAX_CHANNELS; k++)
+    for (embed_u32 k = 0; k < PROTOCORE_SSH_MAX_CHANNELS; k++)
     {
         SshNetworkV.stream.channel = k;
         protocore_ssh_network_chan_close(work);

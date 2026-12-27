@@ -22,7 +22,7 @@
 
 #include <unity.h>
 
-static uint8_t oidc_work[16]; // the borrow an entry takes; Oidc never reads it
+static embed_u8 oidc_work[16]; // the borrow an entry takes; Oidc never reads it
 
 void setUp(void)
 {
@@ -58,10 +58,10 @@ static const char JWKS[] = "{\"keys\":[{\"kty\":\"RSA\",\"kid\":\"rfc7515-a2\",\
 // The appendix's `exp` is 1300819380. Thus anything before that instant is inside the window.
 #define BEFORE_EXP 1300819000u
 
-static protocore_oidc_result verify_a2(const char *token, const char *iss, const char *aud, uint32_t now)
+static protocore_oidc_result verify_a2(const char *token, const char *iss, const char *aud, embed_u32 now)
 {
     OidcV.key.jwks = JWKS;
-    OidcV.key.kid = NULL;
+    OidcV.key.kid = EMBED_NULL;
     Oidc.jwks_find(oidc_work);
     TEST_ASSERT_TRUE(OidcV.ok);
 
@@ -77,7 +77,7 @@ static protocore_oidc_result verify_a2(const char *token, const char *iss, const
 // The RFC's token against the RFC's key. Nothing else in this file proves the RSA verification.
 void test_rfc7515_a2_signature(void)
 {
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, "joe", NULL, BEFORE_EXP));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, "joe", EMBED_NULL, BEFORE_EXP));
     TEST_ASSERT_EQUAL_INT64(1300819380LL, OidcV.claims.exp);
 }
 
@@ -90,7 +90,7 @@ void test_jwks_find_loads_the_rsa_key(void)
     Oidc.jwks_find(oidc_work);
     TEST_ASSERT_TRUE(OidcV.ok);
     TEST_ASSERT_TRUE(OidcV.key.rsa.loaded);
-    static const uint8_t E[4] = {0x00, 0x01, 0x00, 0x01};
+    static const embed_u8 E[4] = {0x00, 0x01, 0x00, 0x01};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(E, OidcV.key.rsa.e, 4);
     // The modulus of a 2048-bit key has its top bit set. Thus the leading octet is not zero.
     TEST_ASSERT_TRUE(OidcV.key.rsa.n[0] >= 0x80);
@@ -106,12 +106,12 @@ void test_jwks_find_loads_the_rsa_key(void)
     Oidc.jwks_find(oidc_work);
     TEST_ASSERT_TRUE(OidcV.ok);
 
-    OidcV.key.jwks = NULL;
+    OidcV.key.jwks = EMBED_NULL;
     Oidc.jwks_find(oidc_work);
     TEST_ASSERT_FALSE(OidcV.ok);
 
     OidcV.key.jwks = "{\"keys\":[]}";
-    OidcV.key.kid = NULL;
+    OidcV.key.kid = EMBED_NULL;
     Oidc.jwks_find(oidc_work);
     TEST_ASSERT_FALSE(OidcV.ok);
 }
@@ -134,7 +134,7 @@ void test_token_kid(void)
     TEST_ASSERT_TRUE(OidcV.ok);
     TEST_ASSERT_EQUAL_STRING("2011-04-29", OidcV.text);
 
-    OidcV.token = NULL;
+    OidcV.token = EMBED_NULL;
     OidcV.token_len = 0;
     Oidc.token_kid(oidc_work);
     TEST_ASSERT_FALSE(OidcV.ok);
@@ -148,7 +148,7 @@ void test_verify_resolves_the_key_itself(void)
     OidcV.token = RFC7515_A2;
     OidcV.token_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A2), .cap = MMGR_CARCER_MAX);
     OidcV.expect.iss = "joe";
-    OidcV.expect.aud = NULL;
+    OidcV.expect.aud = EMBED_NULL;
     OidcV.expect.now_unix = BEFORE_EXP;
     Oidc.verify(oidc_work);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, OidcV.result);
@@ -182,24 +182,24 @@ void test_tampered_token_fails_the_signature(void)
     // The last character of the signature segment.
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RFC7515_A2), .bytes = (n + 1));
     bad[n - 1] = (bad[n - 1] == 'A') ? 'B' : 'A';
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_SIGNATURE, verify_a2(bad, "joe", NULL, BEFORE_EXP));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_SIGNATURE, verify_a2(bad, "joe", EMBED_NULL, BEFORE_EXP));
 
     // A character of the payload segment: the signing input changes. Thus the digest does.
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RFC7515_A2), .bytes = (n + 1));
     bad[30] = (bad[30] == 'A') ? 'B' : 'A';
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_SIGNATURE, verify_a2(bad, "joe", NULL, BEFORE_EXP));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_SIGNATURE, verify_a2(bad, "joe", EMBED_NULL, BEFORE_EXP));
 
     // A signature under a different modulus is not this signature. One flipped bit in the modulus is enough, and the
     // next find restores the key.
     OidcV.key.jwks = JWKS;
-    OidcV.key.kid = NULL;
+    OidcV.key.kid = EMBED_NULL;
     Oidc.jwks_find(oidc_work);
     TEST_ASSERT_TRUE(OidcV.ok);
-    OidcV.key.rsa.n[255] = (uint8_t)(OidcV.key.rsa.n[255] ^ 0x01);
+    OidcV.key.rsa.n[255] = (embed_u8)(OidcV.key.rsa.n[255] ^ 0x01);
     OidcV.token = RFC7515_A2;
     OidcV.token_len = n;
     OidcV.expect.iss = "joe";
-    OidcV.expect.aud = NULL;
+    OidcV.expect.aud = EMBED_NULL;
     OidcV.expect.now_unix = BEFORE_EXP;
     Oidc.verify_with_key(oidc_work);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_SIGNATURE, OidcV.result);
@@ -216,7 +216,7 @@ void test_alg_must_be_rs256(void)
         "eyJ0eXAiOiJKV1QifQ",   // {"typ":"JWT"}, no alg at all
     };
     const char *rest = ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (RFC7515_A2),
-                                                          .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
+                                                          .cap = MMGR_CARCER_MAX, .byte = (embed_u8)('.')));
     for (embed_word i = 0; i < sizeof(HEADERS) / sizeof(HEADERS[0]); i++)
     {
         char token[640];
@@ -226,7 +226,8 @@ void test_alg_must_be_rs256(void)
                    .src = (rest),
                    .cap =
                        sizeof(token) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = sizeof(token)));
-        TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_OIDC_ERR_ALG, verify_a2(token, "joe", NULL, BEFORE_EXP), HEADERS[i]);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_OIDC_ERR_ALG, verify_a2(token, "joe", EMBED_NULL, BEFORE_EXP),
+                                      HEADERS[i]);
     }
 }
 
@@ -248,7 +249,7 @@ void test_malformed_tokens(void)
     };
     for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        const protocore_oidc_result r = verify_a2(BAD[i], "joe", NULL, BEFORE_EXP);
+        const protocore_oidc_result r = verify_a2(BAD[i], "joe", EMBED_NULL, BEFORE_EXP);
         TEST_ASSERT_TRUE_MESSAGE(r == PROTOCORE_OIDC_ERR_FORMAT || r == PROTOCORE_OIDC_ERR_ALG, BAD[i]);
     }
 
@@ -269,15 +270,15 @@ void test_malformed_tokens(void)
 // OIDC Core sec 3.1.3.7 step 2: `iss` must equal the Issuer Identifier. The claim here is "joe".
 void test_issuer_must_match(void)
 {
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, "joe", NULL, BEFORE_EXP));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_ISS, verify_a2(RFC7515_A2, "Joe", NULL, BEFORE_EXP));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_ISS, verify_a2(RFC7515_A2, "jo", NULL, BEFORE_EXP));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_ISS, verify_a2(RFC7515_A2, "joel", NULL, BEFORE_EXP));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_ISS, verify_a2(RFC7515_A2, "https://example.com", NULL, BEFORE_EXP));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, "joe", EMBED_NULL, BEFORE_EXP));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_ISS, verify_a2(RFC7515_A2, "Joe", EMBED_NULL, BEFORE_EXP));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_ISS, verify_a2(RFC7515_A2, "jo", EMBED_NULL, BEFORE_EXP));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_ISS, verify_a2(RFC7515_A2, "joel", EMBED_NULL, BEFORE_EXP));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_ISS, verify_a2(RFC7515_A2, "https://example.com", EMBED_NULL, BEFORE_EXP));
 
     // A null or empty Issuer Identifier states the caller is not checking it.
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, NULL, NULL, BEFORE_EXP));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, "", NULL, BEFORE_EXP));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, EMBED_NULL, EMBED_NULL, BEFORE_EXP));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, "", EMBED_NULL, BEFORE_EXP));
 }
 
 // OIDC Core sec 3.1.3.7 step 3: `aud` must contain the client_id. Appendix A.2's token carries no
@@ -292,28 +293,28 @@ void test_audience_must_contain_the_client_id(void)
 // appendix's token expires at 1300819380.
 void test_expiry(void)
 {
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, "joe", NULL, 1300819379u));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_EXPIRED, verify_a2(RFC7515_A2, "joe", NULL, 1300819380u));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_EXPIRED, verify_a2(RFC7515_A2, "joe", NULL, 1300819381u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, "joe", EMBED_NULL, 1300819379u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_EXPIRED, verify_a2(RFC7515_A2, "joe", EMBED_NULL, 1300819380u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_EXPIRED, verify_a2(RFC7515_A2, "joe", EMBED_NULL, 1300819381u));
 }
 
 // The verify reports the Claims only after each check passes. It clears the buffers before each validation. Thus a
 // refused token cannot leave the `sub` of a previous token.
 void test_claims_are_cleared_before_each_validation(void)
 {
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, "joe", NULL, BEFORE_EXP));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, "joe", EMBED_NULL, BEFORE_EXP));
     TEST_ASSERT_EQUAL_INT64(1300819380LL, OidcV.claims.exp);
     TEST_ASSERT_EQUAL_STRING("", OidcV.claims.sub);   // the appendix's payload carries no `sub`
     TEST_ASSERT_EQUAL_STRING("", OidcV.claims.email); // nor an `email`
     TEST_ASSERT_EQUAL_INT64(0LL, OidcV.claims.iat);   // nor an `iat`
 
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_EXPIRED, verify_a2(RFC7515_A2, "joe", NULL, 1300819381u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_EXPIRED, verify_a2(RFC7515_A2, "joe", EMBED_NULL, 1300819381u));
     TEST_ASSERT_EQUAL_INT64(0LL, OidcV.claims.exp);
     TEST_ASSERT_EQUAL_STRING("", OidcV.claims.sub);
 }
 
 // The octets that a decode gives, and the token that a case builds.
-static uint8_t g_octets[PROTOCORE_OIDC_RSA_BYTES + 8];
+static embed_u8 g_octets[PROTOCORE_OIDC_RSA_BYTES + 8];
 static char g_token[640];
 static embed_word g_token_n;
 static char g_jwks[1200];
@@ -354,7 +355,7 @@ static void token_put(const char *text)
 static void token_put_b64(const void *src, embed_word len)
 {
     TEST_ASSERT_TRUE(g_token_n + (len + 2u) / 3u * 4u < sizeof(g_token));
-    Base64V.url_encode_args.src = (const uint8_t *)src;
+    Base64V.url_encode_args.src = (const embed_u8 *)src;
     Base64V.url_encode_args.src_len = len;
     Base64V.url_encode_args.dst = g_token + g_token_n;
     Base64.url_encode(oidc_work);
@@ -414,11 +415,11 @@ void test_each_token_carries_its_payload(void)
         const char *const token = SIGNED[i].token;
         const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = MMGR_CARCER_MAX);
         const char *const d1 =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = (token), .bytes = (len), .val = (uint8_t)('.'));
+            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = (token), .bytes = (len), .val = (embed_u8)('.'));
         TEST_ASSERT_NOT_NULL(d1);
         const char *const d2 =
             (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = (d1 + 1),
-                                     .bytes = (len - (embed_word)(d1 + 1 - token)), .val = (uint8_t)('.'));
+                                     .bytes = (len - (embed_word)(d1 + 1 - token)), .val = (embed_u8)('.'));
         TEST_ASSERT_NOT_NULL(d2);
         const embed_word n = decode_b64_n(d1 + 1, (embed_word)(d2 - d1 - 1));
         const embed_word want =
@@ -444,7 +445,7 @@ void test_the_claims_of_a_valid_token(void)
 // has 64 octets. The `email` has 95 octets and then an escape.
 void test_a_claim_past_its_buffer_is_empty(void)
 {
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_LONG_CLAIMS, NULL, NULL, NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_LONG_CLAIMS, EMBED_NULL, EMBED_NULL, NOW));
     TEST_ASSERT_EQUAL_STRING("", OidcV.claims.sub);
     TEST_ASSERT_EQUAL_STRING("", OidcV.claims.email);
 }
@@ -453,9 +454,9 @@ void test_a_claim_past_its_buffer_is_empty(void)
 // form of the member is a refusal.
 void test_audience_in_its_string_and_array_forms(void)
 {
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_STRING, NULL, "client-1", NOW));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_AUD_STRING, NULL, "client-", NOW));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ARRAY, NULL, "client-1", NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_STRING, EMBED_NULL, "client-1", NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_AUD_STRING, EMBED_NULL, "client-", NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ARRAY, EMBED_NULL, "client-1", NOW));
 
     static const char *const REFUSED[] = {
         TOKEN_AUD_ARRAY_OTHER, TOKEN_AUD_ARRAY_EMPTY, TOKEN_AUD_ARRAY_OPEN_STRING,
@@ -464,28 +465,30 @@ void test_audience_in_its_string_and_array_forms(void)
     };
     for (embed_word i = 0; i < sizeof(REFUSED) / sizeof(REFUSED[0]); i++)
     {
-        TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_OIDC_ERR_AUD, verify_a2(REFUSED[i], NULL, "client-1", NOW), REFUSED[i]);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_OIDC_ERR_AUD, verify_a2(REFUSED[i], EMBED_NULL, "client-1", NOW),
+                                      REFUSED[i]);
     }
 }
 
 // RFC 7519 sec 4.1.5: a token is not valid before its `nbf`, and is valid at it. A NumericDate can be negative.
 void test_not_before(void)
 {
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_NOT_YET, verify_a2(TOKEN_NBF, NULL, NULL, 1949999999u));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_NBF, NULL, NULL, 1950000000u));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_NBF_NEGATIVE, NULL, NULL, NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_NOT_YET, verify_a2(TOKEN_NBF, EMBED_NULL, EMBED_NULL, 1949999999u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_NBF, EMBED_NULL, EMBED_NULL, 1950000000u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_NBF_NEGATIVE, EMBED_NULL, EMBED_NULL, NOW));
 }
 
 // RFC 7519 sec 2: a NumericDate in this module is a signed 64-bit count of seconds. An `exp` past that range, or an
 // `exp` that is not a number, is a refusal of the time.
 void test_an_exp_past_the_signed_64_bit_range_fails(void)
 {
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_EXP_MAX, NULL, NULL, NOW));
-    TEST_ASSERT_EQUAL_INT64(INT64_MAX, OidcV.claims.exp);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_EXP_MAX, EMBED_NULL, EMBED_NULL, NOW));
+    TEST_ASSERT_EQUAL_INT64(9223372036854775807ll, OidcV.claims.exp);
     static const char *const REFUSED[] = {TOKEN_EXP_PAST, TOKEN_EXP_PAST_LONG, TOKEN_EXP_STRING};
     for (embed_word i = 0; i < sizeof(REFUSED) / sizeof(REFUSED[0]); i++)
     {
-        TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_OIDC_ERR_EXPIRED, verify_a2(REFUSED[i], NULL, NULL, NOW), REFUSED[i]);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_OIDC_ERR_EXPIRED, verify_a2(REFUSED[i], EMBED_NULL, EMBED_NULL, NOW),
+                                      REFUSED[i]);
     }
 }
 
@@ -493,9 +496,11 @@ void test_an_exp_past_the_signed_64_bit_range_fails(void)
 // signature of the last token holds, and its payload part does not decode.
 void test_parts_that_do_not_decode(void)
 {
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_FORMAT, verify_a2("eyJhbGciOiJSUzI1NiJ9.e30.AAAA.AAAA", NULL, NULL, NOW));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_FORMAT, verify_a2("*.e30.AAAA", NULL, NULL, NOW));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_FORMAT, verify_a2(TOKEN_PAYLOAD_NOT_BASE64URL, NULL, NULL, NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_FORMAT,
+                          verify_a2("eyJhbGciOiJSUzI1NiJ9.e30.AAAA.AAAA", EMBED_NULL, EMBED_NULL, NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_FORMAT, verify_a2("*.e30.AAAA", EMBED_NULL, EMBED_NULL, NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_FORMAT,
+                          verify_a2(TOKEN_PAYLOAD_NOT_BASE64URL, EMBED_NULL, EMBED_NULL, NOW));
 }
 
 // Give the JOSE Header @p header to token_kid() in a token, and give the outcome of the call.
@@ -568,11 +573,11 @@ static embed_bool find_in(const char *jwks, const char *kid)
 }
 
 // Build g_jwks as a set of one RSA JWK whose `n` is the A.2 modulus after the octet @p lead.
-static void jwks_with_lead(uint8_t lead)
+static void jwks_with_lead(embed_u8 lead)
 {
     const embed_word n = decode_b64(A2_N);
     char text[400];
-    static uint8_t longer[PROTOCORE_OIDC_RSA_BYTES + 1];
+    static embed_u8 longer[PROTOCORE_OIDC_RSA_BYTES + 1];
     longer[0] = lead;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (longer + 1), .src = (g_octets), .bytes = (n));
     Base64V.url_encode_args.src = longer;
@@ -589,17 +594,17 @@ static void jwks_with_lead(uint8_t lead)
 void test_a_modulus_with_one_leading_zero_octet_loads(void)
 {
     jwks_with_lead(0x00u);
-    TEST_ASSERT_TRUE(find_in(g_jwks, NULL));
+    TEST_ASSERT_TRUE(find_in(g_jwks, EMBED_NULL));
     OidcV.token = RFC7515_A2;
     OidcV.token_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A2), .cap = MMGR_CARCER_MAX);
     OidcV.expect.iss = "joe";
-    OidcV.expect.aud = NULL;
+    OidcV.expect.aud = EMBED_NULL;
     OidcV.expect.now_unix = BEFORE_EXP;
     Oidc.verify_with_key(oidc_work);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, OidcV.result);
 
     jwks_with_lead(0x01u);
-    TEST_ASSERT_FALSE(find_in(g_jwks, NULL));
+    TEST_ASSERT_FALSE(find_in(g_jwks, EMBED_NULL));
 }
 
 // RFC 7517 sec 5.1 and RFC 7518 sec 6.3.1: a JWK Set is an object with a "keys" array, and an RSA JWK has `n` and `e`.
@@ -619,7 +624,7 @@ void test_a_jwks_without_a_usable_key_loads_nothing(void)
     };
     for (embed_word i = 0; i < sizeof(REFUSED) / sizeof(REFUSED[0]); i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(find_in(REFUSED[i], NULL), REFUSED[i]);
+        TEST_ASSERT_FALSE_MESSAGE(find_in(REFUSED[i], EMBED_NULL), REFUSED[i]);
         TEST_ASSERT_FALSE_MESSAGE(OidcV.key.rsa.loaded, REFUSED[i]);
     }
 }
@@ -635,7 +640,7 @@ void test_the_kid_selects_one_jwk(void)
     TEST_ASSERT_TRUE(find_in(SET, ""));
 
     char kid[PROTOCORE_OIDC_KID_LEN + 1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (kid), .val = (uint8_t)('k'), .bytes = (PROTOCORE_OIDC_KID_LEN));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (kid), .val = (embed_u8)('k'), .bytes = (PROTOCORE_OIDC_KID_LEN));
     kid[PROTOCORE_OIDC_KID_LEN] = '\0';
     jwks_start("{\"keys\":[{\"kid\":\"");
     jwks_put(kid);
@@ -655,7 +660,7 @@ static embed_word pool_room(void *(*take)(size_t, const CellOwner *), void (*giv
         const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = take(mid, owner);
         give(p, owner);
-        if (p != NULL)
+        if (p != EMBED_NULL)
         {
             lo = mid;
         }
@@ -671,7 +676,7 @@ static embed_word pool_room(void *(*take)(size_t, const CellOwner *), void (*giv
 // cellblock leaves no room for the RSA borrow. Each call fails closed, and the claims stay empty.
 void test_a_full_pool_fails_closed(void)
 {
-    TEST_ASSERT_TRUE(find_in(JWKS, NULL));
+    TEST_ASSERT_TRUE(find_in(JWKS, EMBED_NULL));
     const MinimumSecurityGuard *const plain = protocore_plain_guard();
     void *const plain_hog = plain->temporary_buf_alloc(
         pool_room(plain->temporary_buf_alloc, plain->buf_release, plain->buf_available, protocore_plain_owner()),
@@ -680,16 +685,16 @@ void test_a_full_pool_fails_closed(void)
     OidcV.token = RFC7515_A2;
     OidcV.token_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A2), .cap = MMGR_CARCER_MAX);
     OidcV.expect.iss = "joe";
-    OidcV.expect.aud = NULL;
+    OidcV.expect.aud = EMBED_NULL;
     OidcV.expect.now_unix = BEFORE_EXP;
     Oidc.verify_with_key(oidc_work);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_FORMAT, OidcV.result);
     TEST_ASSERT_TRUE(kid_of("{\"kid\":\"k1\"}") == EMBED_FALSE);
-    const embed_bool found = find_in(JWKS, NULL);
+    const embed_bool found = find_in(JWKS, EMBED_NULL);
     plain->buf_release(plain_hog, protocore_plain_owner());
     TEST_ASSERT_FALSE(found);
 
-    TEST_ASSERT_TRUE(find_in(JWKS, NULL));
+    TEST_ASSERT_TRUE(find_in(JWKS, EMBED_NULL));
     const MaxSecurityGuard *const secure = protocore_secure_guard();
     void *const secure_hog = secure->temporary_buf_alloc(
         pool_room(secure->temporary_buf_alloc, secure->buf_release, secure->buf_available, protocore_secure_owner()),
@@ -749,14 +754,14 @@ void test_a_kid_escape_past_its_buffer(void)
 {
     static char header[PROTOCORE_OIDC_KID_LEN + 32u];
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = header, .src = "{\"kid\":\"", .cap = sizeof(header));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = header + 8, .val = (uint8_t)'x', .bytes = PROTOCORE_OIDC_KID_LEN - 4u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = header + 8, .val = (embed_u8)'x', .bytes = PROTOCORE_OIDC_KID_LEN - 4u);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = header + 8 + PROTOCORE_OIDC_KID_LEN - 4u, .src = "\\u20AC\"}",
                .cap = 16u);
     TEST_ASSERT_TRUE(kid_of(header));
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_OIDC_KID_LEN - 1u,
                              EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = OidcV.text, .cap = PROTOCORE_OIDC_KID_LEN));
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = header + 8, .val = (uint8_t)'x', .bytes = PROTOCORE_OIDC_KID_LEN - 3u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = header + 8, .val = (embed_u8)'x', .bytes = PROTOCORE_OIDC_KID_LEN - 3u);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = header + 8 + PROTOCORE_OIDC_KID_LEN - 3u, .src = "\\u20AC\"}",
                .cap = 16u);
     TEST_ASSERT_FALSE(kid_of(header));
@@ -768,12 +773,12 @@ void test_a_kid_escape_past_its_buffer(void)
 // refusal.
 void test_alg_and_aud_compare_decoded_strings(void)
 {
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_ALG_ESCAPED, "joe", NULL, NOW));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ESCAPED, NULL, "client-1", NOW));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, NULL, "client-1", NOW));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, NULL, "a]\"b", NOW));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, NULL, "a]\\\"b", NOW));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_AUD_BAD_ESCAPE, NULL, "client-1", NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_ALG_ESCAPED, "joe", EMBED_NULL, NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ESCAPED, EMBED_NULL, "client-1", NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, EMBED_NULL, "client-1", NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, EMBED_NULL, "a]\"b", NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, EMBED_NULL, "a]\\\"b", NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_AUD_BAD_ESCAPE, EMBED_NULL, "client-1", NOW));
 }
 
 // The largest cell that leaves room in the plaintext cellblock for one more cell of @p keep octets, found by a
@@ -787,7 +792,7 @@ static embed_word plain_room_less(embed_word keep)
     {
         const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const hog = plain->temporary_buf_alloc(mid, protocore_plain_owner());
-        void *kept = NULL;
+        void *kept = EMBED_NULL;
         if (hog)
         {
             kept = plain->temporary_buf_alloc(keep, protocore_plain_owner());
@@ -813,29 +818,30 @@ void test_an_alg_compare_with_no_room_fails_closed(void)
     const MinimumSecurityGuard *const plain = protocore_plain_guard();
     void *const hog = plain->temporary_buf_alloc(plain_room_less(PROTOCORE_OIDC_DECODE_LEN), protocore_plain_owner());
     TEST_ASSERT_NOT_NULL(hog);
-    const protocore_oidc_result result = verify_a2(RFC7515_A2, "joe", NULL, BEFORE_EXP);
+    const protocore_oidc_result result = verify_a2(RFC7515_A2, "joe", EMBED_NULL, BEFORE_EXP);
     plain->buf_release(hog, protocore_plain_owner());
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_ALG, result);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, "joe", NULL, BEFORE_EXP));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, "joe", EMBED_NULL, BEFORE_EXP));
 }
 
 // RFC 7519 sec 4: a claim is a member of the outer object. A nested object in front of the claims has members with the
 // same names, and none of them is a claim. A user can write such an object where an issuer gives a profile.
 void test_a_nested_member_is_no_claim(void)
 {
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_NESTED_FIRST, NULL, "client-2", NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_NESTED_FIRST, EMBED_NULL, "client-2", NOW));
     TEST_ASSERT_EQUAL_STRING("user-7", OidcV.claims.sub);
     TEST_ASSERT_EQUAL_STRING("", OidcV.claims.email);
     TEST_ASSERT_EQUAL_INT64(2000000000LL, OidcV.claims.exp);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_NESTED_FIRST, NULL, "client-1", NOW));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_EXPIRED, verify_a2(TOKEN_NESTED_FIRST, NULL, NULL, 2000000000u));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_EXPIRED, verify_a2(TOKEN_NESTED_ONLY, NULL, NULL, NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_NESTED_FIRST, EMBED_NULL, "client-1", NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_EXPIRED,
+                          verify_a2(TOKEN_NESTED_FIRST, EMBED_NULL, EMBED_NULL, 2000000000u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_EXPIRED, verify_a2(TOKEN_NESTED_ONLY, EMBED_NULL, EMBED_NULL, NOW));
 }
 
 // A string value can have the text of a claim name. It hides no claim.
 void test_a_value_with_the_text_of_a_name_is_no_claim(void)
 {
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_VALUE_IS_A_NAME, NULL, NULL, NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_VALUE_IS_A_NAME, EMBED_NULL, EMBED_NULL, NOW));
     TEST_ASSERT_EQUAL_STRING("exp", OidcV.claims.sub);
     TEST_ASSERT_EQUAL_STRING("nbf", OidcV.claims.email);
 }
@@ -843,8 +849,8 @@ void test_a_value_with_the_text_of_a_name_is_no_claim(void)
 // An `nbf` that is no number refuses the token. RFC 7515 sec 4.1.11: a `crit` that names an unknown extension does too.
 void test_an_nbf_string_and_a_crit_header_are_refused(void)
 {
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_NOT_YET, verify_a2(TOKEN_NBF_STRING, NULL, NULL, NOW));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_FORMAT, verify_a2(TOKEN_CRIT, NULL, NULL, NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_NOT_YET, verify_a2(TOKEN_NBF_STRING, EMBED_NULL, EMBED_NULL, NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_FORMAT, verify_a2(TOKEN_CRIT, EMBED_NULL, EMBED_NULL, NOW));
 }
 
 // Each header is no JSON object up to its `kid`. Thus the module does not take that `kid`.
@@ -879,7 +885,7 @@ void test_a_jwk_ends_where_its_object_ends(void)
 {
     TEST_ASSERT_TRUE(
         find_in("{\"keys\":[7,{\"use\":\"}\",\"x5c\":[\"a\"],\"kid\":\"k\",\"e\":\"AQAB\",\"n\":\"" A2_N "\"}]}", "k"));
-    TEST_ASSERT_FALSE(find_in("{\"a\":{\"keys\":[{\"e\":\"AQAB\",\"n\":\"" A2_N "\"}]}}", NULL));
+    TEST_ASSERT_FALSE(find_in("{\"a\":{\"keys\":[{\"e\":\"AQAB\",\"n\":\"" A2_N "\"}]}}", EMBED_NULL));
 }
 
 // The reader knows strings, numbers and arrays, and it refuses each other value. A raw NUL ends an array.
@@ -908,18 +914,18 @@ void test_a_value_with_no_type_is_refused(void)
 void test_a_value_of_the_caller_past_its_buffer_matches_nothing(void)
 {
     static char iss[PROTOCORE_OIDC_ISS_LEN + 1];
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_ISS, verify_a2(TOKEN_AUD_STRING, "joe", NULL, NOW));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (iss), .val = (uint8_t)('i'), .bytes = (PROTOCORE_OIDC_ISS_LEN));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_ISS, verify_a2(TOKEN_A2, iss, NULL, BEFORE_EXP));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_ISS, verify_a2(TOKEN_AUD_STRING, "joe", EMBED_NULL, NOW));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (iss), .val = (embed_u8)('i'), .bytes = (PROTOCORE_OIDC_ISS_LEN));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_ISS, verify_a2(TOKEN_A2, iss, EMBED_NULL, BEFORE_EXP));
     iss[PROTOCORE_OIDC_KID_LEN] = '\0';
     TEST_ASSERT_FALSE(find_in(JWKS, iss));
 
-    TEST_ASSERT_TRUE(find_in(JWKS, NULL));
+    TEST_ASSERT_TRUE(find_in(JWKS, EMBED_NULL));
     OidcV.token = RFC7515_A2;
     OidcV.token_len = 0u;
     Oidc.verify_with_key(oidc_work);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_FORMAT, OidcV.result);
-    OidcV.token = NULL;
+    OidcV.token = EMBED_NULL;
     Oidc.verify_with_key(oidc_work);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_FORMAT, OidcV.result);
 }
@@ -927,7 +933,7 @@ void test_a_value_of_the_caller_past_its_buffer_matches_nothing(void)
 // RFC 7518 sec 2: `n` with two octets more than the key does not fit, also when the first one is zero.
 void test_a_modulus_with_two_octets_more_is_refused(void)
 {
-    static uint8_t longer[PROTOCORE_OIDC_RSA_BYTES + 2];
+    static embed_u8 longer[PROTOCORE_OIDC_RSA_BYTES + 2];
     static char n_text[400];
     longer[2] = 1u;
     Base64V.url_encode_args.src = longer;
@@ -937,5 +943,5 @@ void test_a_modulus_with_two_octets_more_is_refused(void)
     jwks_start("{\"keys\":[{\"e\":\"AQAB\",\"n\":\"");
     jwks_put(n_text);
     jwks_put("\"}]}");
-    TEST_ASSERT_FALSE(find_in(g_jwks, NULL));
+    TEST_ASSERT_FALSE(find_in(g_jwks, EMBED_NULL));
 }

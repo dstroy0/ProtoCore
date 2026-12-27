@@ -27,7 +27,7 @@ SseConn protocore_sse_pool[MAX_SSE_CONNS];
 typedef struct
 {
     SseConnectHandler on_connect[MAX_ROUTES]; ///< one subscribe handler per route
-    uint8_t count;                            ///< how many routes recorded one
+    embed_u8 count;                           ///< how many routes recorded one
     char buf[SSE_BUF_SIZE];                   ///< where a write frames its record
 } SseCtx;
 
@@ -50,10 +50,10 @@ EMBED_STATIC_ASSERT(SSE_OFF_CTX % _Alignof(SseCtx) == 0,
 // The region, at its offset in the caller's borrow.
 #define SSE_CTX(w)                                                                                                     \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const SseCtx *)(const void *)((w) + SSE_OFF_CTX),                                            \
+        const embed_u8 *: (const SseCtx *)(const void *)((w) + SSE_OFF_CTX),                                           \
         default: (SseCtx *)(void *)((w) + SSE_OFF_CTX))
 
-void protocore_sse_route_add(uint8_t *work)
+void protocore_sse_route_add(embed_u8 *work)
 {
     if (SSE_CTX(work)->count >= MAX_ROUTES)
     {
@@ -66,36 +66,36 @@ void protocore_sse_route_add(uint8_t *work)
 
 // Empty the handler table. A route has the id that an add gave. Thus this call goes with the call that empties the
 // routes. Without it, each new set of routes adds handlers that nothing can reach, until the table has no free row.
-void protocore_sse_route_reset(uint8_t *work)
+void protocore_sse_route_reset(embed_u8 *work)
 {
     SSE_CTX(work)->count = 0;
 }
 
-void protocore_sse_route_connect(uint8_t *work)
+void protocore_sse_route_connect(embed_u8 *work)
 {
-    SseV.handler = (SseV.id >= SSE_CTX(work)->count) ? NULL : SSE_CTX(work)->on_connect[SseV.id];
+    SseV.handler = (SseV.id >= SSE_CTX(work)->count) ? EMBED_NULL : SSE_CTX(work)->on_connect[SseV.id];
 }
 
-void protocore_sse_init(uint8_t *work)
+void protocore_sse_init(embed_u8 *work)
 {
     (void)work;
     for (int i = 0; i < MAX_SSE_CONNS; i++)
     {
         protocore_sse_pool[i] = (SseConn){0};
-        protocore_sse_pool[i].protocore_sse_id = (uint8_t)i;
+        protocore_sse_pool[i].protocore_sse_id = (embed_u8)i;
     }
 }
 
-void protocore_sse_alloc(uint8_t *work)
+void protocore_sse_alloc(embed_u8 *work)
 {
     (void)work;
-    SseV.conn = NULL;
+    SseV.conn = EMBED_NULL;
     for (int i = 0; i < MAX_SSE_CONNS; i++)
     {
         if (!protocore_sse_pool[i].active)
         {
             protocore_sse_pool[i] = (SseConn){0};
-            protocore_sse_pool[i].protocore_sse_id = (uint8_t)i;
+            protocore_sse_pool[i].protocore_sse_id = (embed_u8)i;
             protocore_sse_pool[i].slot_id = SseV.slot;
             protocore_sse_pool[i].active = EMBED_TRUE;
             EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = protocore_sse_pool[i].path, .src = SseV.route.path,
@@ -107,10 +107,10 @@ void protocore_sse_alloc(uint8_t *work)
     }
 }
 
-void protocore_sse_find(uint8_t *work)
+void protocore_sse_find(embed_u8 *work)
 {
     (void)work;
-    SseV.conn = NULL;
+    SseV.conn = EMBED_NULL;
     for (int i = 0; i < MAX_SSE_CONNS; i++)
     {
         if (protocore_sse_pool[i].active && protocore_sse_pool[i].slot_id == SseV.slot)
@@ -121,7 +121,7 @@ void protocore_sse_find(uint8_t *work)
     }
 }
 
-void protocore_sse_free(uint8_t *work)
+void protocore_sse_free(embed_u8 *work)
 {
     (void)work;
     for (int i = 0; i < MAX_SSE_CONNS; i++)
@@ -129,7 +129,7 @@ void protocore_sse_free(uint8_t *work)
         if (protocore_sse_pool[i].active && protocore_sse_pool[i].slot_id == SseV.slot)
         {
             protocore_sse_pool[i] = (SseConn){0};
-            protocore_sse_pool[i].protocore_sse_id = (uint8_t)i;
+            protocore_sse_pool[i].protocore_sse_id = (embed_u8)i;
             return;
         }
     }
@@ -137,16 +137,16 @@ void protocore_sse_free(uint8_t *work)
 
 // Run the connect of the route for the stream that Sse.alloc took. The caller sends the header fields between the two.
 // Thus a full table refuses the request, and the first event of a connect handler comes behind the header fields.
-void protocore_sse_stream_open(uint8_t *work)
+void protocore_sse_stream_open(embed_u8 *work)
 {
     Sse.find(work);
-    SseV.ok = SseV.conn != NULL;
+    SseV.ok = SseV.conn != EMBED_NULL;
     if (!SseV.ok)
     {
         return; // no stream on this connection
     }
     Sse.route_connect(work);
-    if (SseV.handler != NULL)
+    if (SseV.handler != EMBED_NULL)
     {
         SseV.handler(SseV.conn->protocore_sse_id);
     }
@@ -154,10 +154,10 @@ void protocore_sse_stream_open(uint8_t *work)
 
 // Release the stream of the connection that the caller named. RFC 4254 sec 5.3: after the close, the number is free
 // for a new stream.
-void protocore_sse_stream_close(uint8_t *work)
+void protocore_sse_stream_close(embed_u8 *work)
 {
     Sse.find(work);
-    SseV.ok = SseV.conn != NULL;
+    SseV.ok = SseV.conn != EMBED_NULL;
     if (!SseV.ok)
     {
         return; // no stream on this connection: nothing to release
@@ -211,7 +211,7 @@ static embed_bool sse_append_lines(char *buf, embed_word n, embed_word *pos, con
     return EMBED_TRUE;
 }
 
-void protocore_sse_format(uint8_t *work)
+void protocore_sse_format(embed_u8 *work)
 {
     (void)work;
     SseV.n = 0;
@@ -252,7 +252,7 @@ void protocore_sse_format(uint8_t *work)
     SseV.n = (int)pos;
 }
 
-void protocore_sse_write(uint8_t *work)
+void protocore_sse_write(embed_u8 *work)
 {
     SseV.ok = EMBED_FALSE;
     ConnPoolV.slot = SseV.stream->slot_id;
@@ -283,12 +283,12 @@ PROTOCORE_POOL_STORAGE(sse_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSE_B
 LocusCarcerum(sse_span_site, MMGR_MAXIMUM_SECURITY(sse_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_sse_span(void)
+embed_u8 *protocore_sse_span(void)
 {
-    static uint8_t *s_span;
-    if (s_span == NULL)
+    static embed_u8 *s_span;
+    if (s_span == EMBED_NULL)
     {
-        s_span = (uint8_t *)protocore_secure_persist_from(&sse_span_site.sse_span_cells, PROTOCORE_SSE_BORROW);
+        s_span = (embed_u8 *)protocore_secure_persist_from(&sse_span_site.sse_span_cells, PROTOCORE_SSE_BORROW);
     }
     return s_span;
 }

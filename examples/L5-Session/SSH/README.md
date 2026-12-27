@@ -14,7 +14,7 @@ listener with `listen(port, PROTO_SSH)`, and then call `proto_begin()`:
 
 ```cpp
 listen(22, PROTO_SSH);
-int32_t result = proto_begin(NULL);
+embed_i32 result = proto_begin(EMBED_NULL);
 ```
 
 **The host key is in NVS.** `SshRsa.load_pubkey()` reads the DER key from NVS once, at startup. It reads
@@ -59,13 +59,13 @@ Two steps turn it on. The build has no forward code by default, and the code doe
 host, as an open proxy. Put a limit on the targets with a policy callback:
 
 ```cpp
-static bool protocore_ssh_forward_policy(const char *host, uint16_t port)
+static bool protocore_ssh_forward_policy(const char *host, embed_u16 port)
 {
     return port == 80 || port == 443; // allow only outbound web
 }
 SshConnectionV.forward_policy_cb = protocore_ssh_forward_policy;
 SshConnection.set_forward_policy_cb(protocore_ssh_connection_span());
-SshForward.begin(NULL);
+SshForward.begin(EMBED_NULL);
 ```
 
 Then `ssh -L 8080:example.com:80 admin@<ip>` and `curl localhost:8080` get to `example.com` through the
@@ -184,7 +184,7 @@ static bool ssh_password_auth(const char *user, const char *pass)
 // Return true if (user, public-key blob) is authorized. Compare the raw blob
 // against your authorized_keys (the server verifies the client's signature
 // itself once you accept the key here).
-static bool ssh_pubkey_auth(const char *user, const uint8_t *blob, embed_word blob_len)
+static bool ssh_pubkey_auth(const char *user, const embed_u8 *blob, embed_word blob_len)
 {
     (void)blob;
     (void)blob_len;
@@ -194,7 +194,7 @@ static bool ssh_pubkey_auth(const char *user, const uint8_t *blob, embed_word bl
 
 // --- Channel data: echo received bytes back to the client -------------------
 
-static void ssh_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len)
+static void ssh_on_data(embed_u8 slot, embed_u32 channel, const embed_u8 *data, embed_word len)
 {
     SshConnectionV.chan.slot = slot; // echo back on the same channel
     SshConnectionV.chan.channel = channel;
@@ -207,7 +207,7 @@ static void ssh_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, emb
 // --- Forward policy: which ssh -L targets are allowed --------------------------
 // Any authenticated client can otherwise ask the board to connect anywhere (an
 // open proxy). Return true to permit a target; restrict it to what you intend.
-static bool protocore_ssh_forward_policy(const char *host, uint16_t port)
+static bool protocore_ssh_forward_policy(const char *host, embed_u16 port)
 {
     return port == 80 || port == 443; // demo: allow only outbound web
 }
@@ -248,7 +248,7 @@ void setup()
 
     // Listen for SSH on port 22 (and, optionally, HTTP on 80 alongside it).
     listen(22, PROTO_SSH);
-    int32_t result = proto_begin(NULL);
+    embed_i32 result = proto_begin(EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);
@@ -262,7 +262,7 @@ void setup()
     // if you expect concurrent tunnels, PROTOCORE_SSH_RFWD_MAX / PROTOCORE_SSH_RFWD_BRIDGE_MAX.
     SshConnectionV.forward_policy_cb = protocore_ssh_forward_policy;
     SshConnection.set_forward_policy_cb(protocore_ssh_connection_span());
-    SshForward.begin(NULL);
+    SshForward.begin(EMBED_NULL);
     Serial.println("SSH port forwarding enabled (ssh -L to 80/443; ssh -R listeners)");
 #endif
 

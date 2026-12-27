@@ -75,11 +75,11 @@ static const mmgr_field CL_LOG_MSG[] = {
  */
 struct HttpClientStorage
 {
-    uint8_t rx[PROTOCORE_HTTP_CLIENT_BUF_SIZE]; ///< the received message, start-line first (RFC 9112 sec 2.1)
-    char host[HTTP_CLIENT_HOST_CAP];            ///< the uri-host a split writes (RFC 9110 sec 4)
-    char path[HTTP_CLIENT_PATH_CAP];            ///< the origin-form request target (RFC 9112 sec 3.2.1)
-    char req[HTTP_CLIENT_REQ_CAP];              ///< the request message a build writes
-    int cid;                                    ///< the outbound connection id, -1 when none
+    embed_u8 rx[PROTOCORE_HTTP_CLIENT_BUF_SIZE]; ///< the received message, start-line first (RFC 9112 sec 2.1)
+    char host[HTTP_CLIENT_HOST_CAP];             ///< the uri-host a split writes (RFC 9110 sec 4)
+    char path[HTTP_CLIENT_PATH_CAP];             ///< the origin-form request target (RFC 9112 sec 3.2.1)
+    char req[HTTP_CLIENT_REQ_CAP];               ///< the request message a build writes
+    int cid;                                     ///< the outbound connection id, -1 when none
 };
 
 // ---------------------------------------------------------------------------
@@ -98,7 +98,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define HTTP_CLIENT_CTX(w)                                                                                             \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct HttpClientStorage *)(const void *)((w) + HTTP_CLIENT_OFF_CTX),                  \
+        const embed_u8 *: (const struct HttpClientStorage *)(const void *)((w) + HTTP_CLIENT_OFF_CTX),                 \
         default: (struct HttpClientStorage *)(void *)((w) + HTTP_CLIENT_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -107,7 +107,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_HTTP_CLIENT_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_HTTP_CLIENT_BORROW persistent bytes
 } HttpClientOwnCtx;
 static HttpClientOwnCtx s_own;
 
@@ -116,12 +116,12 @@ PROTOCORE_POOL_STORAGE(http_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCO
 LocusCarcerum(http_client_span_site, MMGR_MAXIMUM_SECURITY(http_client_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_http_client_span(void)
+embed_u8 *protocore_http_client_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist_from(&http_client_span_site.http_client_span_cells,
-                                                              PROTOCORE_HTTP_CLIENT_BORROW);
+        s_own.span = (embed_u8 *)protocore_secure_persist_from(&http_client_span_site.http_client_span_cells,
+                                                               PROTOCORE_HTTP_CLIENT_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         HTTP_CLIENT_CTX(s_own.span)->cid = -1;
     }
@@ -145,7 +145,7 @@ uint8_t *protocore_http_client_span(void)
 // Split the target URI into the authority to dial and the origin-form request target to send.
 // Scheme defaults are RFC 9110 sec 4.2.1 (http, port 80) and sec 4.2.2 (https, port 443); an empty
 // path component sends "/" (RFC 9112 sec 3.2.1).
-void protocore_http_client_parse_target_uri(const uint8_t *work)
+void protocore_http_client_parse_target_uri(const embed_u8 *work)
 {
     (void)work;
     HttpClientVars *ns = &HttpClientV;
@@ -205,13 +205,13 @@ void protocore_http_client_parse_target_uri(const uint8_t *work)
         {
             return;
         }
-        const embed_word value = EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = port, .end = NULL);
-        if (value > UINT16_MAX)
+        const embed_word value = EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = port, .end = EMBED_NULL);
+        if (value > 0xFFFFu)
         {
             return;
         }
         // Explicit cast narrows a value that the test above bounds to 16 bits
-        ns->target.port = (uint16_t)value;
+        ns->target.port = (embed_u16)value;
     }
 
     // absolute-path [ "?" query ]. An empty path sends "/" (RFC 9112 sec 3.2.1). The fragment stays with the user agent
@@ -240,7 +240,7 @@ void protocore_http_client_parse_target_uri(const uint8_t *work)
 
 // Write "method SP request-target SP HTTP/1.1" and the field lines, then the content. Host carries
 // the port only when it is not the scheme's default (RFC 9110 sec 7.2, sec 4.2.1 / 4.2.2).
-void protocore_http_client_build_request(const uint8_t *work)
+void protocore_http_client_build_request(const embed_u8 *work)
 {
     (void)work;
     HttpClientVars *ns = &HttpClientV;
@@ -261,14 +261,14 @@ void protocore_http_client_build_request(const uint8_t *work)
         sb_host = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hosthdr, .cap = sizeof(hosthdr), .at = sb_host,
                              .text = ":");
         sb_host = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = hosthdr, .cap = sizeof(hosthdr), .at = sb_host,
-                             .val = (uint32_t)ns->target.port);
+                             .val = (embed_u32)ns->target.port);
     }
     if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = hosthdr, .cap = sizeof(hosthdr), .at = sb_host) == 0)
     {
         return; // the Host field does not hold the name, and a request with another name is not this one
     }
 
-    const embed_bool has_content = (ns->request.body != NULL) && (ns->request.body_len != 0);
+    const embed_bool has_content = (ns->request.body != EMBED_NULL) && (ns->request.body_len != 0);
     char *const sb_out_out = ns->request.out;
     const embed_word sb_out_cap = ns->request.cap;
     embed_word sb_out = 0;
@@ -293,7 +293,7 @@ void protocore_http_client_build_request(const uint8_t *work)
         sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out_out, .cap = sb_out_cap, .at = sb_out,
                             .text = "\r\nContent-Length: ");
         sb_out = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = sb_out_out, .cap = sb_out_cap, .at = sb_out,
-                            .val = (uint32_t)ns->request.body_len);
+                            .val = (embed_u32)ns->request.body_len);
     }
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out_out, .cap = sb_out_cap, .at = sb_out,
                         .text = "\r\nConnection: close\r\n\r\n");
@@ -334,9 +334,9 @@ EMBED_STATIC_ASSERT(999999999ULL <= (unsigned long long)(embed_word)-1,
                     "HTTP_CLIENT_LENGTH_DIGITS must fit an embed_word");
 
 // The offset of the first LF in @p b[at..n), or @p n when there is none. The caller holds @p at below @p n.
-static embed_word line_feed_at(const uint8_t *b, embed_word n, embed_word at)
+static embed_word line_feed_at(const embed_u8 *b, embed_word n, embed_word at)
 {
-    const uint8_t *const lf = EMBED_CALL(memor.chr, MemoriaCfg, .src = b + at, .bytes = n - at, .val = '\n');
+    const embed_u8 *const lf = EMBED_CALL(memor.chr, MemoriaCfg, .src = b + at, .bytes = n - at, .val = '\n');
     if (!lf)
     {
         return n;
@@ -346,7 +346,7 @@ static embed_word line_feed_at(const uint8_t *b, embed_word n, embed_word at)
 
 // The offset of the CR of the CRLFCRLF that ends the field section (RFC 9112 sec 2.1), or @p n when the section is not
 // whole.
-static embed_word field_section_end(const uint8_t *b, embed_word n)
+static embed_word field_section_end(const embed_u8 *b, embed_word n)
 {
     embed_word at = 0u;
     for (;;)
@@ -367,9 +367,9 @@ static embed_word field_section_end(const uint8_t *b, embed_word n)
 }
 
 // The field-line value for @p name in the field section [buf, end), past the colon and the leading
-// OWS, or NULL. RFC 9112 sec 5.1 allows no whitespace between field-name and colon. Thus the colon
+// OWS, or EMBED_NULL. RFC 9112 sec 5.1 allows no whitespace between field-name and colon. Thus the colon
 // must sit immediately after the name. Field names are case-insensitive (sec 5).
-static const char *field_value(const uint8_t *buf, const uint8_t *end, const char *name)
+static const char *field_value(const embed_u8 *buf, const embed_u8 *end, const char *name)
 {
     const embed_word n = (embed_word)(end - buf);
     const embed_word nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = n + 1u);
@@ -388,7 +388,7 @@ static const char *field_value(const uint8_t *buf, const uint8_t *end, const cha
         }
         at = line_feed_at(buf, n, at) + 1u;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // RFC 9112 sec 6.3 item 4: chunked frames the body only when it is the final transfer coding. The test takes the
@@ -415,15 +415,15 @@ static embed_bool chunked_is_final(const char *value, const char *end)
 
 // The value of the chunk-size of @p digits hex digits at @p text. The caller counts the run with cellul.span, and
 // bounds it by HTTP_CLIENT_CHUNK_DIGITS. Thus the value does not wrap.
-static embed_word chunk_size_value(const uint8_t *text, embed_word digits)
+static embed_word chunk_size_value(const embed_u8 *text, embed_word digits)
 {
     embed_word value = 0u;
     for (embed_word i = 0u; i < digits; i++)
     {
         // Each digit is a step of the value. Thus this loop reads each byte, and makes no class test.
-        const uint8_t lower = EMBED_CALL(ascii.lower, AsciiCfg, .byte = text[i]);
+        const embed_u8 lower = EMBED_CALL(ascii.lower, AsciiCfg, .byte = text[i]);
         embed_word nibble = (embed_word)lower - (embed_word)'a' + 10u;
-        if (lower <= (uint8_t)'9')
+        if (lower <= (embed_u8)'9')
         {
             nibble = (embed_word)lower - (embed_word)'0';
         }
@@ -444,7 +444,7 @@ typedef enum
 // a chunk-ext, BWS or the CR of the line follows it (sec 7.1.1). CRLF follows the chunk-data. On HTTP_CHUNK_NEXT the
 // call sets @p *in to the next chunk. A message that ends early keeps the octets that arrived, as a short
 // Content-Length body does.
-static HttpChunkStep decode_chunk(uint8_t *buf, embed_word len, embed_word *in, embed_word *out)
+static HttpChunkStep decode_chunk(embed_u8 *buf, embed_word len, embed_word *in, embed_word *out)
 {
     const embed_word at = *in;
     // Explicit cast reads the octets of the message as the text of the chunk-size line
@@ -454,7 +454,7 @@ static HttpChunkStep decode_chunk(uint8_t *buf, embed_word len, embed_word *in, 
     {
         return HTTP_CHUNK_END; // the message ends in the chunk-size
     }
-    const uint8_t after = buf[at + digits];
+    const embed_u8 after = buf[at + digits];
     if (digits == 0u || digits > HTTP_CLIENT_CHUNK_DIGITS ||
         !(after == '\r' || after == ';' || after == ' ' || after == '\t'))
     {
@@ -490,7 +490,7 @@ static HttpChunkStep decode_chunk(uint8_t *buf, embed_word len, embed_word *in, 
 // RFC 9112 sec 7.1: decode the chunked coding in place from @p off, chunk after chunk, until the last-chunk. It writes
 // the decoded octet count to @p decoded. A chunk that breaks the grammar gives FALSE, and the call writes nothing to
 // @p decoded.
-static embed_bool decode_chunked(uint8_t *buf, embed_word len, embed_word off, embed_word *decoded)
+static embed_bool decode_chunked(embed_u8 *buf, embed_word len, embed_word off, embed_word *decoded)
 {
     embed_word in = off;
     embed_word out = off;
@@ -528,7 +528,7 @@ static embed_bool content_length_read(const char *value, const char *end, embed_
         return EMBED_TRUE;
     }
     // Explicit cast puts the word, which holds a count of octets, into an embed_word
-    *want = (embed_word)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = value, .end = NULL);
+    *want = (embed_word)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = value, .end = EMBED_NULL);
     return EMBED_TRUE;
 }
 
@@ -542,21 +542,21 @@ static embed_bool content_length_read(const char *value, const char *end, embed_
 
 // The status code of the response that starts at @p head, or HTTP_CLIENT_NO_STATUS.
 // status-line = HTTP-version SP status-code SP [ reason-phrase ], status-code = 3DIGIT (RFC 9112 sec 4).
-static int32_t status_line_code(const uint8_t *head, embed_word len)
+static embed_i32 status_line_code(const embed_u8 *head, embed_word len)
 {
     if (len < 12u || EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = "HTTP/1.", .bytes = 7) != 0)
     {
         return HTTP_CLIENT_NO_STATUS;
     }
     // The version has 8 octets, and the test above holds 4 octets after it.
-    const uint8_t *const sp = head + sizeof("HTTP/1.1") - 1u;
+    const embed_u8 *const sp = head + sizeof("HTTP/1.1") - 1u;
     if (*sp != ' ' || !EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = (const char *)sp, .at = 1) ||
         !EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = (const char *)sp, .at = 2) ||
         !EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = (const char *)sp, .at = 3))
     {
         return HTTP_CLIENT_NO_STATUS;
     }
-    const int32_t status = (sp[1] - '0') * 100 + (sp[2] - '0') * 10 + (sp[3] - '0');
+    const embed_i32 status = (sp[1] - '0') * 100 + (sp[2] - '0') * 10 + (sp[3] - '0');
     // RFC 9110 sec 15: every valid status code is in 100..599
     return status < 100 || status > 599 ? HTTP_CLIENT_NO_STATUS : status;
 }
@@ -564,23 +564,23 @@ static int32_t status_line_code(const uint8_t *head, embed_word len)
 // Read the status-line and frame the message body (RFC 9112 sec 6.3). Item 1: a 1xx, a 204 and a 304 end at the empty
 // line. Items 4, 6 and 8: chunked frames the body when it is the final coding. Else Content-Length frames it. Else it
 // is the octets that came before the close.
-void protocore_http_client_parse_response(const uint8_t *work)
+void protocore_http_client_parse_response(const embed_u8 *work)
 {
     (void)work;
     HttpClientVars *ns = &HttpClientV;
     ns->body_off = 0;
     ns->body_len = 0;
-    uint8_t *buf = ns->message.buf;
+    embed_u8 *buf = ns->message.buf;
     const embed_word len = ns->message.len;
     if (!buf)
     {
-        ns->status = (int32_t)HTTP_CLIENT_ERR_RESPONSE;
+        ns->status = (embed_i32)HTTP_CLIENT_ERR_RESPONSE;
         return;
     }
 
     // The empty line that ends the field section (RFC 9112 sec 2.1).
-    const uint8_t *head = buf;
-    int32_t status = status_line_code(head, len);
+    const embed_u8 *head = buf;
+    embed_i32 status = status_line_code(head, len);
     embed_word section_end = status == HTTP_CLIENT_NO_STATUS ? len : field_section_end(buf, len);
     // RFC 9110 sec 15.2: a server can send interim responses before the final one, and the client steps over them. A
     // 101 is the last response of HTTP on the connection (sec 15.2.2).
@@ -593,10 +593,10 @@ void protocore_http_client_parse_response(const uint8_t *work)
     }
     if (section_end == len)
     {
-        ns->status = (int32_t)HTTP_CLIENT_ERR_RESPONSE;
+        ns->status = (embed_i32)HTTP_CLIENT_ERR_RESPONSE;
         return;
     }
-    const uint8_t *const hdr_end = buf + section_end;
+    const embed_u8 *const hdr_end = buf + section_end;
 
     const embed_word off = section_end + 4u;
     const embed_word avail = len - off;
@@ -616,7 +616,7 @@ void protocore_http_client_parse_response(const uint8_t *work)
         embed_word decoded = 0u;
         if (!decode_chunked(buf, len, off, &decoded))
         {
-            ns->status = (int32_t)HTTP_CLIENT_ERR_RESPONSE;
+            ns->status = (embed_i32)HTTP_CLIENT_ERR_RESPONSE;
             return;
         }
         ns->body_len = decoded;
@@ -631,7 +631,7 @@ void protocore_http_client_parse_response(const uint8_t *work)
         embed_word want = 0u;
         if (!content_length_read(cl, (const char *)hdr_end + 1, &want))
         {
-            ns->status = (int32_t)HTTP_CLIENT_ERR_RESPONSE;
+            ns->status = (embed_i32)HTTP_CLIENT_ERR_RESPONSE;
             return;
         }
         ns->body_len = avail;
@@ -654,7 +654,7 @@ void protocore_http_client_parse_response(const uint8_t *work)
 
 // The library's monotonic millisecond count. Clock.ms is where the last reading landed, and every
 // loop below runs with no dispatch pass in it. Thus this call takes the reading.
-static uint32_t now_ms(void)
+static embed_u32 now_ms(void)
 {
     Clock.millis(Clock.internal);
     return Clock.ms;
@@ -662,7 +662,7 @@ static uint32_t now_ms(void)
 
 // The peer closed and its wire ring has no octets: no further octet can arrive (RFC 9112 sec 6.3
 // item 8, the close-delimited body).
-static embed_bool peer_done(uint8_t *work)
+static embed_bool peer_done(embed_u8 *work)
 {
     TcpClientV.cid = HTTP_CLIENT_CTX(work)->cid;
     TcpClient.is_closed(protocore_tcp_client_span());
@@ -677,7 +677,7 @@ static embed_bool peer_done(uint8_t *work)
 
 // Tear the connection down and free its id (RFC 9112 sec 9.6: the "close" connection option the
 // request carried).
-static void close_conn(uint8_t *work)
+static void close_conn(embed_u8 *work)
 {
     if (HTTP_CLIENT_CTX(work)->cid >= 0)
     {
@@ -689,11 +689,11 @@ static void close_conn(uint8_t *work)
 
 // One exchange: split the target URI, build the request message, open the connection, and send. Then
 // read until the parse frames the body or the deadline passes. Fills status, body and body_len.
-static void exchange(uint8_t *work)
+static void exchange(embed_u8 *work)
 {
     HttpClientVars *ns = &HttpClientV;
     ns->status = 0;
-    ns->body = NULL;
+    ns->body = EMBED_NULL;
     ns->body_len = 0;
     ns->body_off = 0;
 
@@ -704,7 +704,7 @@ static void exchange(uint8_t *work)
     protocore_http_client_parse_target_uri(work);
     if (!ns->ok)
     {
-        ns->status = (int32_t)HTTP_CLIENT_ERR_URL;
+        ns->status = (embed_i32)HTTP_CLIENT_ERR_URL;
         return;
     }
     PROTOCORE_LOGD(CL_LOG_TARGET,
@@ -713,7 +713,7 @@ static void exchange(uint8_t *work)
                    4);
     if (ns->target.https)
     {
-        ns->status = (int32_t)HTTP_CLIENT_ERR_TLS;
+        ns->status = (embed_i32)HTTP_CLIENT_ERR_TLS;
         return;
     }
 
@@ -723,11 +723,11 @@ static void exchange(uint8_t *work)
     const embed_word reqlen = ns->n;
     if (reqlen == 0)
     {
-        ns->status = (int32_t)HTTP_CLIENT_ERR_URL;
+        ns->status = (embed_i32)HTTP_CLIENT_ERR_URL;
         return;
     }
 
-    const uint32_t deadline = now_ms() + PROTOCORE_HTTP_CLIENT_TIMEOUT_MS;
+    const embed_u32 deadline = now_ms() + PROTOCORE_HTTP_CLIENT_TIMEOUT_MS;
 
     // The name resolves first, a step at a time, inside the same deadline. Then the dial makes the active OPEN (RFC
     // 9293 sec 3.9.1.1) through the shared transport. The host lives in the storage of this module. Thus it outlives
@@ -742,9 +742,9 @@ static void exchange(uint8_t *work)
         {
             break;
         }
-        if ((int32_t)(deadline - now_ms()) <= 0)
+        if ((embed_i32)(deadline - now_ms()) <= 0)
         {
-            ns->status = (int32_t)HTTP_CLIENT_ERR_TIMEOUT;
+            ns->status = (embed_i32)HTTP_CLIENT_ERR_TIMEOUT;
             return;
         }
         pcdelay(5);
@@ -753,7 +753,7 @@ static void exchange(uint8_t *work)
     PROTOCORE_LOGD(CL_LOG_OPEN, ((const mmgr_fval[]){MMGR_VI64(HTTP_CLIENT_CTX(work)->cid)}), 1);
     if (HTTP_CLIENT_CTX(work)->cid < 0)
     {
-        ns->status = (int32_t)HTTP_CLIENT_ERR_CONNECT;
+        ns->status = (embed_i32)HTTP_CLIENT_ERR_CONNECT;
         return;
     }
 
@@ -768,10 +768,10 @@ static void exchange(uint8_t *work)
         }
         // The transport ends an open with no answer at the same limit. Thus the deadline comes first, and an end
         // before it is a refusal.
-        if ((int32_t)(deadline - now_ms()) <= 0)
+        if ((embed_i32)(deadline - now_ms()) <= 0)
         {
             close_conn(work);
-            ns->status = (int32_t)HTTP_CLIENT_ERR_TIMEOUT;
+            ns->status = (embed_i32)HTTP_CLIENT_ERR_TIMEOUT;
             return;
         }
         TcpClientV.cid = HTTP_CLIENT_CTX(work)->cid;
@@ -779,7 +779,7 @@ static void exchange(uint8_t *work)
         if (TcpClientV.ok)
         {
             close_conn(work);
-            ns->status = (int32_t)HTTP_CLIENT_ERR_CONNECT;
+            ns->status = (embed_i32)HTTP_CLIENT_ERR_CONNECT;
             return;
         }
         pcdelay(5);
@@ -795,10 +795,10 @@ static void exchange(uint8_t *work)
         if (!TcpClientV.ok)
         {
             close_conn(work);
-            ns->status = (int32_t)HTTP_CLIENT_ERR_SEND;
+            ns->status = (embed_i32)HTTP_CLIENT_ERR_SEND;
             return;
         }
-        while ((int32_t)(deadline - now_ms()) > 0)
+        while ((embed_i32)(deadline - now_ms()) > 0)
         {
             TcpClientV.cid = HTTP_CLIENT_CTX(work)->cid;
             TcpClientV.io.buf = HTTP_CLIENT_CTX(work)->rx + msg_len;
@@ -822,12 +822,12 @@ static void exchange(uint8_t *work)
     }
 
     // Explicit cast narrows the length, which the message buffer holds below 2^32
-    PROTOCORE_LOGD(CL_LOG_MSG, ((const mmgr_fval[]){MMGR_VU32((uint32_t)msg_len)}), 1);
+    PROTOCORE_LOGD(CL_LOG_MSG, ((const mmgr_fval[]){MMGR_VU32((embed_u32)msg_len)}), 1);
     close_conn(work);
 
     if (msg_len == 0)
     {
-        ns->status = (int32_t)HTTP_CLIENT_ERR_TIMEOUT;
+        ns->status = (embed_i32)HTTP_CLIENT_ERR_TIMEOUT;
         return;
     }
 
@@ -843,17 +843,17 @@ static void exchange(uint8_t *work)
 
 // RFC 9110 sec 9.3.1: GET requests a transfer of the target resource's selected representation. Thus
 // the request encloses no content.
-void protocore_http_client_get(uint8_t *work)
+void protocore_http_client_get(embed_u8 *work)
 {
     HttpClientV.request.method = "GET";
-    HttpClientV.request.content_type = NULL;
-    HttpClientV.request.body = NULL;
+    HttpClientV.request.content_type = EMBED_NULL;
+    HttpClientV.request.body = EMBED_NULL;
     HttpClientV.request.body_len = 0;
     exchange(work);
 }
 
 // RFC 9110 sec 9.3.3: POST asks the target resource to process the enclosed representation.
-void protocore_http_client_post(uint8_t *work)
+void protocore_http_client_post(embed_u8 *work)
 {
     HttpClientV.request.method = "POST";
     exchange(work);
@@ -861,19 +861,19 @@ void protocore_http_client_post(uint8_t *work)
 
 #else // no network stack: the exchange refuses and the pure calls stand alone
 
-void protocore_http_client_get(uint8_t *work) // NOSONAR(c:S995): the HttpClientNs table fixes it
+void protocore_http_client_get(embed_u8 *work) // NOSONAR(c:S995): the HttpClientNs table fixes it
 {
     (void)work;
-    HttpClientV.status = (int32_t)HTTP_CLIENT_ERR_CONNECT;
-    HttpClientV.body = NULL;
+    HttpClientV.status = (embed_i32)HTTP_CLIENT_ERR_CONNECT;
+    HttpClientV.body = EMBED_NULL;
     HttpClientV.body_len = 0;
 }
 
-void protocore_http_client_post(uint8_t *work) // NOSONAR(c:S995): the HttpClientNs table fixes it
+void protocore_http_client_post(embed_u8 *work) // NOSONAR(c:S995): the HttpClientNs table fixes it
 {
     (void)work;
-    HttpClientV.status = (int32_t)HTTP_CLIENT_ERR_CONNECT;
-    HttpClientV.body = NULL;
+    HttpClientV.status = (embed_i32)HTTP_CLIENT_ERR_CONNECT;
+    HttpClientV.body = EMBED_NULL;
     HttpClientV.body_len = 0;
 }
 

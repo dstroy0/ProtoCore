@@ -27,7 +27,7 @@ The callback receives a bitmask of the minimum values that the resources went be
 snapshot:
 
 ```cpp
-static void on_breach(uint8_t breaches, const protocore_health *h) {
+static void on_breach(embed_u8 breaches, const protocore_health *h) {
     Serial.printf("[guardrail] breach=0x%02x heap=%u frag=%u stack=%u\n",
                   breaches, (unsigned)h->free_heap, (unsigned)h->largest_free_block, (unsigned)h->stack_free);
     // Real app: shed load, drop to a safe state, or ESP.restart().
@@ -83,7 +83,7 @@ static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 
-static void on_breach(uint8_t breaches, const protocore_health *h)
+static void on_breach(embed_u8 breaches, const protocore_health *h)
 {
     Serial.printf("[guardrail] breach=0x%02x heap=%u frag=%u stack=%u\n", breaches, (unsigned)h->free_heap,
                   (unsigned)h->largest_free_block, (unsigned)h->stack_free);
@@ -106,7 +106,7 @@ void setup()
     GuardrailsV.cb = on_breach;
     Guardrails.begin(protocore_guardrails_span());
 
-    on_http("/health", HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/health", HTTP_GET, [](embed_u8 id, HttpReq *) {
         protocore_health h;
         GuardrailsV.health = &h;
         Guardrails.sample(protocore_guardrails_span());
@@ -116,12 +116,12 @@ void setup()
         Guardrails.json(protocore_guardrails_span());
         send_text(id, 200, "application/json", buf);
     });
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()
 {
-    static uint32_t last = 0;
+    static embed_u32 last = 0;
     if (millis() - last >= 1000)
     {
         last = millis();

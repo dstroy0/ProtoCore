@@ -20,15 +20,15 @@
 #include "device_bench.h"
 #include "services/fieldbus/melsec/melsec.h"
 
-static uint8_t melsec_work[16]; // the borrow an entry takes; Melsec never reads it
+static embed_u8 melsec_work[16]; // the borrow an entry takes; Melsec never reads it
 
 void dbench_run(void)
 {
-    static uint8_t req[32];
+    static embed_u8 req[32];
 
     // Known-good 0xD000 response (5 word values), copied verbatim from test/test_melsec (test_parse_response_ok):
     // subheader D0 00, routing, data length = 12 (end code + 10 data), end code 0x0000 success, 5 LE words.
-    static const uint8_t resp_ok[] = {
+    static const embed_u8 resp_ok[] = {
         0xD0, 0x00,                                                // subheader (response)
         0x00, 0xFF, 0xFF, 0x03, 0x00,                              // routing
         0x0C, 0x00,                                                // data length = 12 (end code + 10 data)

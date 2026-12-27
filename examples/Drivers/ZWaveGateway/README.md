@@ -20,10 +20,10 @@ A Serial API **data frame** is `SOF | LEN | Type | Command | Data | Checksum`. T
 single **ACK** byte (or NAK / CAN). `services/radio/zwave` makes the frames and verifies them:
 
 ```cpp
-uint8_t type, cmd, pdlen; const uint8_t *pd;
+embed_u8 type, cmd, pdlen; const embed_u8 *pd;
 int n = protocore_zwave_parse_frame(buf, len, &type, &cmd, &pd, &pdlen);  // >0 / need-more / -1
 if (n > 0) {
-    Serial2.write((uint8_t)ZWAVE_ACK);              // acknowledge the frame
+    Serial2.write((embed_u8)ZWAVE_ACK);              // acknowledge the frame
     if (cmd == 0x04 /* ApplicationCommandHandler */)
         protocore_gateway_uplink(0, pd[1] /* node */, &pd[3], pdlen - 3, 0);
 }

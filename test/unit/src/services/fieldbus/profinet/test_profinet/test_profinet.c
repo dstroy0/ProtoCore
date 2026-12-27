@@ -17,7 +17,7 @@
 
 #include <unity.h>
 
-static uint8_t profinet_work[16]; // the borrow an entry takes; Profinet never reads it
+static embed_u8 profinet_work[16]; // the borrow an entry takes; Profinet never reads it
 
 void setUp(void)
 {
@@ -54,7 +54,7 @@ void test_dcp_constants(void)
 // DCPDataLength(2), every multi-octet field big-endian.
 void test_dcp_header_layout(void)
 {
-    uint8_t out[16];
+    embed_u8 out[16];
     ProfinetV.dcp_header_args.frame_id = PN_FRAMEID_DCP_IDENT_REQ;
     ProfinetV.dcp_header_args.service_id = PN_DCP_SERVICE_IDENTIFY;
     ProfinetV.dcp_header_args.service_type = PN_DCP_TYPE_REQUEST;
@@ -66,7 +66,7 @@ void test_dcp_header_layout(void)
     Profinet.dcp_header(profinet_work);
     embed_word n = ProfinetV.n;
     TEST_ASSERT_EQUAL_UINT(PN_DCP_HDR_LEN, n);
-    static const uint8_t WANT[12] = {
+    static const embed_u8 WANT[12] = {
         0xFE, 0xFE,             // FrameID, DCP Identify request
         0x05,                   // ServiceID Identify
         0x00,                   // ServiceType Request
@@ -93,7 +93,7 @@ void test_dcp_header_layout(void)
 // Each header field has its full width. Thus the extremes of each survive the round trip.
 void test_dcp_header_field_widths(void)
 {
-    uint8_t out[16];
+    embed_u8 out[16];
     PnDcpHeader h;
 
     ProfinetV.dcp_header_args.frame_id = 0xFFFF;
@@ -142,24 +142,24 @@ void test_dcp_header_field_widths(void)
 // odd-length value makes a block one octet longer than the length field says.
 void test_dcp_block_layout_and_padding(void)
 {
-    uint8_t out[64];
+    embed_u8 out[64];
 
     // "et200sp" is seven octets. Thus the block declares 7 and occupies 4 + 7 + 1 = 12
     const char *name = "et200sp";
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_DEVICE;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_DEV_NAME_OF_STATION;
-    ProfinetV.dcp_block_args.value = (const uint8_t *)name;
+    ProfinetV.dcp_block_args.value = (const embed_u8 *)name;
     ProfinetV.dcp_block_args.value_len = 7;
     ProfinetV.dcp_block_args.out = out;
     ProfinetV.dcp_block_args.cap = sizeof(out);
     Profinet.dcp_block(profinet_work);
     embed_word n = ProfinetV.n;
     TEST_ASSERT_EQUAL_UINT(12u, n);
-    static const uint8_t WANT[12] = {0x02, 0x02, 0x00, 0x07, 'e', 't', '2', '0', '0', 's', 'p', 0x00};
+    static const embed_u8 WANT[12] = {0x02, 0x02, 0x00, 0x07, 'e', 't', '2', '0', '0', 's', 'p', 0x00};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, 12);
 
     // an even-length value needs no pad: an IPParameter block is 12 octets of IP + mask + gateway
-    static const uint8_t IPPARAM[12] = {192, 168, 1, 85, 255, 255, 255, 0, 192, 168, 1, 1};
+    static const embed_u8 IPPARAM[12] = {192, 168, 1, 85, 255, 255, 255, 0, 192, 168, 1, 1};
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_IP;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_IP_PARAM;
     ProfinetV.dcp_block_args.value = IPPARAM;
@@ -178,14 +178,14 @@ void test_dcp_block_layout_and_padding(void)
     // an empty value block (the AllSelector an Identify-All request carries) is the 4 header octets
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_ALL;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_ALL;
-    ProfinetV.dcp_block_args.value = NULL;
+    ProfinetV.dcp_block_args.value = EMBED_NULL;
     ProfinetV.dcp_block_args.value_len = 0;
     ProfinetV.dcp_block_args.out = out;
     ProfinetV.dcp_block_args.cap = sizeof(out);
     Profinet.dcp_block(profinet_work);
     n = ProfinetV.n;
     TEST_ASSERT_EQUAL_UINT(4u, n);
-    static const uint8_t ALL[4] = {0xFF, 0xFF, 0x00, 0x00};
+    static const embed_u8 ALL[4] = {0xFF, 0xFF, 0x00, 0x00};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(ALL, out, 4);
 }
 
@@ -194,13 +194,13 @@ void test_dcp_block_layout_and_padding(void)
 static struct
 {
     int n;
-    uint8_t option[4];
-    uint8_t suboption[4];
+    embed_u8 option[4];
+    embed_u8 suboption[4];
     embed_word len[4];
-    uint8_t first[4];
+    embed_u8 first[4];
 } g_walk;
 
-static void collect(uint8_t option, uint8_t suboption, const uint8_t *value, embed_word value_len, void *arg)
+static void collect(embed_u8 option, embed_u8 suboption, const embed_u8 *value, embed_word value_len, void *arg)
 {
     (void)arg;
     if (g_walk.n < 4)
@@ -215,18 +215,18 @@ static void collect(uint8_t option, uint8_t suboption, const uint8_t *value, emb
 
 void test_dcp_walk_steps_over_the_pad(void)
 {
-    uint8_t blocks[64];
+    embed_u8 blocks[64];
     embed_word off = 0;
     const char *name = "plc1"; // even
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_DEVICE;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_DEV_NAME_OF_STATION;
-    ProfinetV.dcp_block_args.value = (const uint8_t *)name;
+    ProfinetV.dcp_block_args.value = (const embed_u8 *)name;
     ProfinetV.dcp_block_args.value_len = 4;
     ProfinetV.dcp_block_args.out = blocks + off;
     ProfinetV.dcp_block_args.cap = sizeof(blocks) - off;
     Profinet.dcp_block(profinet_work);
     off += ProfinetV.n;
-    static const uint8_t DEVID[5] = {0x01, 0x2A, 0x03, 0x04, 0x05}; // odd. Thus this block has a pad
+    static const embed_u8 DEVID[5] = {0x01, 0x2A, 0x03, 0x04, 0x05}; // odd. Thus this block has a pad
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_DEVICE;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_DEV_ID;
     ProfinetV.dcp_block_args.value = DEVID;
@@ -235,7 +235,7 @@ void test_dcp_walk_steps_over_the_pad(void)
     ProfinetV.dcp_block_args.cap = sizeof(blocks) - off;
     Profinet.dcp_block(profinet_work);
     off += ProfinetV.n;
-    static const uint8_t IPPARAM[12] = {10, 0, 0, 5, 255, 255, 255, 0, 10, 0, 0, 1};
+    static const embed_u8 IPPARAM[12] = {10, 0, 0, 5, 255, 255, 255, 0, 10, 0, 0, 1};
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_IP;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_IP_PARAM;
     ProfinetV.dcp_block_args.value = IPPARAM;
@@ -246,11 +246,11 @@ void test_dcp_walk_steps_over_the_pad(void)
     off += ProfinetV.n;
     TEST_ASSERT_EQUAL_UINT(8u + 10u + 16u, off);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_walk), .val = (uint8_t)(0), .bytes = (sizeof(g_walk)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_walk), .val = (embed_u8)(0), .bytes = (sizeof(g_walk)));
     ProfinetV.dcp_walk_args.blocks = blocks;
     ProfinetV.dcp_walk_args.len = off;
     ProfinetV.dcp_walk_args.cb = collect;
-    ProfinetV.dcp_walk_args.arg = NULL;
+    ProfinetV.dcp_walk_args.arg = EMBED_NULL;
     Profinet.dcp_walk(profinet_work);
     TEST_ASSERT_TRUE(ProfinetV.ok);
     TEST_ASSERT_EQUAL_INT(3, g_walk.n);
@@ -273,8 +273,8 @@ void test_dcp_walk_steps_over_the_pad(void)
 // with no value pointer.
 void test_dcp_block_length_bounds_and_an_empty_block_in_a_walk(void)
 {
-    static const uint8_t ONE[1] = {0u};
-    uint8_t out[16];
+    static const embed_u8 ONE[1] = {0u};
+    embed_u8 out[16];
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_DEVICE;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_DEV_ID;
     ProfinetV.dcp_block_args.value = ONE;
@@ -284,12 +284,12 @@ void test_dcp_block_length_bounds_and_an_empty_block_in_a_walk(void)
     Profinet.dcp_block(profinet_work);
     TEST_ASSERT_EQUAL_UINT(0u, ProfinetV.n);
 
-    static const uint8_t ALL[4] = {0xFF, 0xFF, 0x00, 0x00};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_walk), .val = (uint8_t)(0), .bytes = (sizeof(g_walk)));
+    static const embed_u8 ALL[4] = {0xFF, 0xFF, 0x00, 0x00};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_walk), .val = (embed_u8)(0), .bytes = (sizeof(g_walk)));
     ProfinetV.dcp_walk_args.blocks = ALL;
     ProfinetV.dcp_walk_args.len = sizeof(ALL);
     ProfinetV.dcp_walk_args.cb = collect;
-    ProfinetV.dcp_walk_args.arg = NULL;
+    ProfinetV.dcp_walk_args.arg = EMBED_NULL;
     Profinet.dcp_walk(profinet_work);
     TEST_ASSERT_TRUE(ProfinetV.ok);
     TEST_ASSERT_EQUAL_INT(1, g_walk.n);
@@ -300,15 +300,15 @@ void test_dcp_block_length_bounds_and_an_empty_block_in_a_walk(void)
 // exactly the blocks after it, and the walk over those blocks reads exactly them.
 void test_identify_response_frame(void)
 {
-    uint8_t frame[128];
+    embed_u8 frame[128];
     const char *name = "et200sp";
-    static const uint8_t IPPARAM[12] = {192, 168, 1, 85, 255, 255, 255, 0, 192, 168, 1, 1};
+    static const embed_u8 IPPARAM[12] = {192, 168, 1, 85, 255, 255, 255, 0, 192, 168, 1, 1};
 
-    uint8_t blocks[64];
+    embed_u8 blocks[64];
     embed_word blen = 0;
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_DEVICE;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_DEV_NAME_OF_STATION;
-    ProfinetV.dcp_block_args.value = (const uint8_t *)name;
+    ProfinetV.dcp_block_args.value = (const embed_u8 *)name;
     ProfinetV.dcp_block_args.value_len = 7;
     ProfinetV.dcp_block_args.out = blocks + blen;
     ProfinetV.dcp_block_args.cap = sizeof(blocks) - blen;
@@ -328,7 +328,7 @@ void test_identify_response_frame(void)
     ProfinetV.dcp_header_args.service_type = PN_DCP_TYPE_RESPONSE_SUCCESS;
     ProfinetV.dcp_header_args.xid = 0x12345678u;
     ProfinetV.dcp_header_args.response_delay = 0;
-    ProfinetV.dcp_header_args.data_length = (uint16_t)blen;
+    ProfinetV.dcp_header_args.data_length = (embed_u16)blen;
     ProfinetV.dcp_header_args.out = frame;
     ProfinetV.dcp_header_args.cap = sizeof(frame);
     Profinet.dcp_header(profinet_work);
@@ -346,14 +346,14 @@ void test_identify_response_frame(void)
     TEST_ASSERT_EQUAL_HEX8(PN_DCP_TYPE_RESPONSE_SUCCESS, h.service_type);
     TEST_ASSERT_EQUAL_HEX32(0x12345678u, h.xid);
     TEST_ASSERT_EQUAL_UINT16(0, h.response_delay); // zero on a response
-    TEST_ASSERT_EQUAL_UINT16((uint16_t)blen, h.data_length);
+    TEST_ASSERT_EQUAL_UINT16((embed_u16)blen, h.data_length);
     TEST_ASSERT_EQUAL_UINT(hlen + h.data_length, hlen + blen);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_walk), .val = (uint8_t)(0), .bytes = (sizeof(g_walk)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_walk), .val = (embed_u8)(0), .bytes = (sizeof(g_walk)));
     ProfinetV.dcp_walk_args.blocks = frame + hlen;
     ProfinetV.dcp_walk_args.len = h.data_length;
     ProfinetV.dcp_walk_args.cb = collect;
-    ProfinetV.dcp_walk_args.arg = NULL;
+    ProfinetV.dcp_walk_args.arg = EMBED_NULL;
     Profinet.dcp_walk(profinet_work);
     TEST_ASSERT_TRUE(ProfinetV.ok);
     TEST_ASSERT_EQUAL_INT(2, g_walk.n);
@@ -364,21 +364,21 @@ void test_identify_response_frame(void)
 // The walk refuses a block whose length runs past the end of the data, and does not read past it.
 void test_dcp_walk_refuses_an_overrun(void)
 {
-    static const uint8_t OVERRUN[8] = {0x02, 0x02, 0x00, 0x10, 'a', 'b', 'c', 'd'}; // claims 16, carries 4
+    static const embed_u8 OVERRUN[8] = {0x02, 0x02, 0x00, 0x10, 'a', 'b', 'c', 'd'}; // claims 16, carries 4
     ProfinetV.dcp_walk_args.blocks = OVERRUN;
     ProfinetV.dcp_walk_args.len = sizeof(OVERRUN);
     ProfinetV.dcp_walk_args.cb = collect;
-    ProfinetV.dcp_walk_args.arg = NULL;
+    ProfinetV.dcp_walk_args.arg = EMBED_NULL;
     Profinet.dcp_walk(profinet_work);
     TEST_ASSERT_FALSE(ProfinetV.ok);
 
     // a last fragment shorter than a block header is simply the end of the blocks
-    static const uint8_t TRAILING[10] = {0x02, 0x02, 0x00, 0x04, 'p', 'l', 'c', '1', 0x02, 0x03};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_walk), .val = (uint8_t)(0), .bytes = (sizeof(g_walk)));
+    static const embed_u8 TRAILING[10] = {0x02, 0x02, 0x00, 0x04, 'p', 'l', 'c', '1', 0x02, 0x03};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_walk), .val = (embed_u8)(0), .bytes = (sizeof(g_walk)));
     ProfinetV.dcp_walk_args.blocks = TRAILING;
     ProfinetV.dcp_walk_args.len = sizeof(TRAILING);
     ProfinetV.dcp_walk_args.cb = collect;
-    ProfinetV.dcp_walk_args.arg = NULL;
+    ProfinetV.dcp_walk_args.arg = EMBED_NULL;
     Profinet.dcp_walk(profinet_work);
     TEST_ASSERT_TRUE(ProfinetV.ok);
     TEST_ASSERT_EQUAL_INT(1, g_walk.n);
@@ -386,14 +386,14 @@ void test_dcp_walk_refuses_an_overrun(void)
     // a null callback still validates the block chain
     ProfinetV.dcp_walk_args.blocks = TRAILING;
     ProfinetV.dcp_walk_args.len = 8;
-    ProfinetV.dcp_walk_args.cb = NULL;
-    ProfinetV.dcp_walk_args.arg = NULL;
+    ProfinetV.dcp_walk_args.cb = EMBED_NULL;
+    ProfinetV.dcp_walk_args.arg = EMBED_NULL;
     Profinet.dcp_walk(profinet_work);
     TEST_ASSERT_TRUE(ProfinetV.ok);
     ProfinetV.dcp_walk_args.blocks = OVERRUN;
     ProfinetV.dcp_walk_args.len = sizeof(OVERRUN);
-    ProfinetV.dcp_walk_args.cb = NULL;
-    ProfinetV.dcp_walk_args.arg = NULL;
+    ProfinetV.dcp_walk_args.cb = EMBED_NULL;
+    ProfinetV.dcp_walk_args.arg = EMBED_NULL;
     Profinet.dcp_walk(profinet_work);
     TEST_ASSERT_FALSE(ProfinetV.ok);
 }
@@ -402,9 +402,9 @@ void test_dcp_walk_refuses_an_overrun(void)
 // nothing.
 void test_bounds_refusals(void)
 {
-    uint8_t out[16];
+    embed_u8 out[16];
     PnDcpHeader h;
-    static const uint8_t VALUE[4] = {1, 2, 3, 4};
+    static const embed_u8 VALUE[4] = {1, 2, 3, 4};
 
     for (embed_word cap = 0; cap < PN_DCP_HDR_LEN; cap++)
     {
@@ -425,7 +425,7 @@ void test_bounds_refusals(void)
     ProfinetV.dcp_header_args.xid = 0;
     ProfinetV.dcp_header_args.response_delay = 0;
     ProfinetV.dcp_header_args.data_length = 0;
-    ProfinetV.dcp_header_args.out = NULL;
+    ProfinetV.dcp_header_args.out = EMBED_NULL;
     ProfinetV.dcp_header_args.cap = sizeof(out);
     Profinet.dcp_header(profinet_work);
     TEST_ASSERT_EQUAL_UINT(0u, ProfinetV.n);
@@ -451,7 +451,7 @@ void test_bounds_refusals(void)
     TEST_ASSERT_EQUAL_UINT(8u, ProfinetV.n);
     ProfinetV.dcp_block_args.option = 2;
     ProfinetV.dcp_block_args.suboption = 2;
-    ProfinetV.dcp_block_args.value = NULL;
+    ProfinetV.dcp_block_args.value = EMBED_NULL;
     ProfinetV.dcp_block_args.value_len = 4;
     ProfinetV.dcp_block_args.out = out;
     ProfinetV.dcp_block_args.cap = sizeof(out);
@@ -461,13 +461,13 @@ void test_bounds_refusals(void)
     ProfinetV.dcp_block_args.suboption = 2;
     ProfinetV.dcp_block_args.value = VALUE;
     ProfinetV.dcp_block_args.value_len = sizeof(VALUE);
-    ProfinetV.dcp_block_args.out = NULL;
+    ProfinetV.dcp_block_args.out = EMBED_NULL;
     ProfinetV.dcp_block_args.cap = sizeof(out);
     Profinet.dcp_block(profinet_work);
     TEST_ASSERT_EQUAL_UINT(0u, ProfinetV.n);
 
-    uint8_t frame[PN_DCP_HDR_LEN];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (uint8_t)(0), .bytes = (sizeof(frame)));
+    embed_u8 frame[PN_DCP_HDR_LEN];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (embed_u8)(0), .bytes = (sizeof(frame)));
     for (embed_word n = 0; n < PN_DCP_HDR_LEN; n++)
     {
         ProfinetV.dcp_parse_header_args.frame = frame;
@@ -481,14 +481,14 @@ void test_bounds_refusals(void)
     ProfinetV.dcp_parse_header_args.out = &h;
     Profinet.dcp_parse_header(profinet_work);
     TEST_ASSERT_TRUE(ProfinetV.ok);
-    ProfinetV.dcp_parse_header_args.frame = NULL;
+    ProfinetV.dcp_parse_header_args.frame = EMBED_NULL;
     ProfinetV.dcp_parse_header_args.len = PN_DCP_HDR_LEN;
     ProfinetV.dcp_parse_header_args.out = &h;
     Profinet.dcp_parse_header(profinet_work);
     TEST_ASSERT_FALSE(ProfinetV.ok);
     ProfinetV.dcp_parse_header_args.frame = frame;
     ProfinetV.dcp_parse_header_args.len = PN_DCP_HDR_LEN;
-    ProfinetV.dcp_parse_header_args.out = NULL;
+    ProfinetV.dcp_parse_header_args.out = EMBED_NULL;
     Profinet.dcp_parse_header(profinet_work);
     TEST_ASSERT_FALSE(ProfinetV.ok);
 }

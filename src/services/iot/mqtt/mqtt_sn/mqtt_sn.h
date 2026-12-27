@@ -107,18 +107,18 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     embed_bool dup;           ///< DUP: the message is a retransmission
-    uint8_t qos;              ///< QoS: 0, 1, 2, or 3 for QoS level -1 (sec 6.8)
+    embed_u8 qos;             ///< QoS: 0, 1, 2, or 3 for QoS level -1 (sec 6.8)
     embed_bool retain;        ///< Retain
     embed_bool will;          ///< Will: the client asks for Will prompting (CONNECT, sec 5.4.4)
     embed_bool clean_session; ///< CleanSession (sec 6.3)
-    uint8_t topic_id_type;    ///< TopicIdType: MQTTSN_TOPIC_NORMAL, _PREDEFINED or _SHORT
-    uint8_t octet;            ///< the packed Flags octet a compose writes and a parse reports
+    embed_u8 topic_id_type;   ///< TopicIdType: MQTTSN_TOPIC_NORMAL, _PREDEFINED or _SHORT
+    embed_u8 octet;           ///< the packed Flags octet a compose writes and a parse reports
 } MqttsnFlagsArgs;
 
 /** @brief MQTT-SN v1.2 sec 5.3.11, sec 5.3.12: how a message names its topic. */
 typedef struct
 {
-    uint16_t topic_id;         ///< TopicId; 0x0000 and 0xFFFF are reserved (sec 5.3.11)
+    embed_u16 topic_id;        ///< TopicId; 0x0000 and 0xFFFF are reserved (sec 5.3.11)
     const char *topic_name;    ///< TopicName a build writes, or where a parse found it (sec 5.3.12)
     embed_word topic_name_len; ///< its octet count as a parse reports it
 } MqttsnTopicArgs;
@@ -127,26 +127,26 @@ typedef struct
 typedef struct
 {
     const char *client_id;    ///< ClientId, 1 to 23 characters (sec 5.3.1)
-    uint16_t duration;        ///< Duration in seconds (sec 5.3.3)
+    embed_u16 duration;       ///< Duration in seconds (sec 5.3.3)
     embed_bool with_duration; ///< a DISCONNECT carries the sleep Duration (sec 5.4.21, sec 6.14)
-    uint16_t msg_id;          ///< MsgId, matching a message to its acknowledgment (sec 5.3.7)
-    uint8_t radius;           ///< Radius; 0x00 broadcasts to all nodes (sec 5.3.9)
-    uint8_t return_code;      ///< ReturnCode (sec 5.3.10)
+    embed_u16 msg_id;         ///< MsgId, matching a message to its acknowledgment (sec 5.3.7)
+    embed_u8 radius;          ///< Radius; 0x00 broadcasts to all nodes (sec 5.3.9)
+    embed_u8 return_code;     ///< ReturnCode (sec 5.3.10)
 } MqttsnFieldArgs;
 
 /** @brief MQTT-SN v1.2 sec 5.3.2: the Data a PUBLISH carries. */
 typedef struct
 {
-    const uint8_t *data; ///< the application data a build writes, or where a parse found it
-    embed_word data_len; ///< its octet count
+    const embed_u8 *data; ///< the application data a build writes, or where a parse found it
+    embed_word data_len;  ///< its octet count
 } MqttsnDataArgs;
 
 /** @brief MQTT-SN v1.2 sec 5.2: the Length and MsgType header, and the Variable Part behind it. */
 typedef struct
 {
-    uint8_t msg_type;        ///< MsgType (sec 5.2.2)
-    const uint8_t *variable; ///< the Message Variable Part, pointing into @c in (sec 5.3)
-    embed_word variable_len; ///< its octet count
+    embed_u8 msg_type;        ///< MsgType (sec 5.2.2)
+    const embed_u8 *variable; ///< the Message Variable Part, pointing into @c in (sec 5.3)
+    embed_word variable_len;  ///< its octet count
 } MqttsnHeaderArgs;
 
 /**
@@ -157,10 +157,10 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t *out;      ///< where a build writes the whole message
-    embed_word cap;    ///< its room
-    const uint8_t *in; ///< the octets a parse reads
-    embed_word avail;  ///< how many are readable there
+    embed_u8 *out;      ///< where a build writes the whole message
+    embed_word cap;     ///< its room
+    const embed_u8 *in; ///< the octets a parse reads
+    embed_word avail;   ///< how many are readable there
 } MqttsnBufArgs;
 
 /**
@@ -252,46 +252,46 @@ extern MqttsnVars MqttsnV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const make_flags)(const uint8_t *work);
-    void (*const build_connect)(const uint8_t *work);
-    void (*const build_register)(const uint8_t *work);
-    void (*const build_regack)(const uint8_t *work);
-    void (*const build_publish)(const uint8_t *work);
-    void (*const build_puback)(const uint8_t *work);
-    void (*const build_subscribe_name)(const uint8_t *work);
-    void (*const build_subscribe_id)(const uint8_t *work);
-    void (*const build_pingreq)(const uint8_t *work);
-    void (*const build_disconnect)(const uint8_t *work);
-    void (*const build_searchgw)(const uint8_t *work);
-    void (*const parse_header)(const uint8_t *work);
-    void (*const parse_connack)(const uint8_t *work);
-    void (*const parse_regack)(const uint8_t *work);
-    void (*const parse_puback)(const uint8_t *work);
-    void (*const parse_suback)(const uint8_t *work);
-    void (*const parse_publish)(const uint8_t *work);
-    void (*const parse_register)(const uint8_t *work);
+    void (*const make_flags)(const embed_u8 *work);
+    void (*const build_connect)(const embed_u8 *work);
+    void (*const build_register)(const embed_u8 *work);
+    void (*const build_regack)(const embed_u8 *work);
+    void (*const build_publish)(const embed_u8 *work);
+    void (*const build_puback)(const embed_u8 *work);
+    void (*const build_subscribe_name)(const embed_u8 *work);
+    void (*const build_subscribe_id)(const embed_u8 *work);
+    void (*const build_pingreq)(const embed_u8 *work);
+    void (*const build_disconnect)(const embed_u8 *work);
+    void (*const build_searchgw)(const embed_u8 *work);
+    void (*const parse_header)(const embed_u8 *work);
+    void (*const parse_connack)(const embed_u8 *work);
+    void (*const parse_regack)(const embed_u8 *work);
+    void (*const parse_puback)(const embed_u8 *work);
+    void (*const parse_suback)(const embed_u8 *work);
+    void (*const parse_publish)(const embed_u8 *work);
+    void (*const parse_register)(const embed_u8 *work);
 } MqttsnNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in MqttsnV, or a region of the borrow at a fixed offset.
-void protocore_mqttsn_make_flags(const uint8_t *work);
-void protocore_mqttsn_build_connect(const uint8_t *work);
-void protocore_mqttsn_build_register(const uint8_t *work);
-void protocore_mqttsn_build_regack(const uint8_t *work);
-void protocore_mqttsn_build_publish(const uint8_t *work);
-void protocore_mqttsn_build_puback(const uint8_t *work);
-void protocore_mqttsn_build_subscribe_name(const uint8_t *work);
-void protocore_mqttsn_build_subscribe_id(const uint8_t *work);
-void protocore_mqttsn_build_pingreq(const uint8_t *work);
-void protocore_mqttsn_build_disconnect(const uint8_t *work);
-void protocore_mqttsn_build_searchgw(const uint8_t *work);
-void protocore_mqttsn_parse_header(const uint8_t *work);
-void protocore_mqttsn_parse_connack(const uint8_t *work);
-void protocore_mqttsn_parse_regack(const uint8_t *work);
-void protocore_mqttsn_parse_puback(const uint8_t *work);
-void protocore_mqttsn_parse_suback(const uint8_t *work);
-void protocore_mqttsn_parse_publish(const uint8_t *work);
-void protocore_mqttsn_parse_register(const uint8_t *work);
+void protocore_mqttsn_make_flags(const embed_u8 *work);
+void protocore_mqttsn_build_connect(const embed_u8 *work);
+void protocore_mqttsn_build_register(const embed_u8 *work);
+void protocore_mqttsn_build_regack(const embed_u8 *work);
+void protocore_mqttsn_build_publish(const embed_u8 *work);
+void protocore_mqttsn_build_puback(const embed_u8 *work);
+void protocore_mqttsn_build_subscribe_name(const embed_u8 *work);
+void protocore_mqttsn_build_subscribe_id(const embed_u8 *work);
+void protocore_mqttsn_build_pingreq(const embed_u8 *work);
+void protocore_mqttsn_build_disconnect(const embed_u8 *work);
+void protocore_mqttsn_build_searchgw(const embed_u8 *work);
+void protocore_mqttsn_parse_header(const embed_u8 *work);
+void protocore_mqttsn_parse_connack(const embed_u8 *work);
+void protocore_mqttsn_parse_regack(const embed_u8 *work);
+void protocore_mqttsn_parse_puback(const embed_u8 *work);
+void protocore_mqttsn_parse_suback(const embed_u8 *work);
+void protocore_mqttsn_parse_publish(const embed_u8 *work);
+void protocore_mqttsn_parse_register(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Mqttsn.make_flags(work)` resolves to a named

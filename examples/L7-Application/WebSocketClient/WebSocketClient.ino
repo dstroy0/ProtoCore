@@ -31,10 +31,10 @@ static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 static const char *HOST = "ws.postman-echo.com"; // public WebSocket echo
-static const uint16_t PORT = 80;
+static const embed_u16 PORT = 80;
 static const char *PATH = "/raw";
 
-void on_message(uint8_t opcode, const uint8_t *payload, embed_word len)
+void on_message(embed_u8 opcode, const embed_u8 *payload, embed_word len)
 {
     Serial.printf("RX (op %u): %.*s\n", opcode, (int)len, (const char *)payload);
 }
@@ -76,14 +76,14 @@ void loop()
 {
     WsClient.loop(protocore_ws_client_span());
 
-    static uint32_t last = 0;
-    static uint32_t n = 0;
+    static embed_u32 last = 0;
+    static embed_u32 n = 0;
     WsClient.connected(protocore_ws_client_span());
     if (WsClientV.ok && millis() - last >= 1000)
     {
         last = millis();
         char msg[48];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("hello from esp32 #") - 1u), "hello from esp32 #"}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("hello from esp32 #") - 1u), "hello from esp32 #"}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned long)n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         WsClientV.msg.text = msg;
         WsClient.send_text(protocore_ws_client_span());
     }

@@ -20,10 +20,10 @@ void tearDown(void)
 
 typedef struct
 {
-    uint8_t *buf;
-    uint64_t size;
+    embed_u8 *buf;
+    embed_u64 size;
 } RamDisk;
-static embed_word ram_read(void *ctx, uint64_t off, uint8_t *buf, embed_word len)
+static embed_word ram_read(void *ctx, embed_u64 off, embed_u8 *buf, embed_word len)
 {
     RamDisk *d = (RamDisk *)ctx;
     if (off + len > d->size)
@@ -33,7 +33,7 @@ static embed_word ram_read(void *ctx, uint64_t off, uint8_t *buf, embed_word len
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (d->buf + off), .bytes = (len));
     return len;
 }
-static embed_word ram_write(void *ctx, uint64_t off, const uint8_t *buf, embed_word len)
+static embed_word ram_write(void *ctx, embed_u64 off, const embed_u8 *buf, embed_word len)
 {
     RamDisk *d = (RamDisk *)ctx;
     if (off + len > d->size)
@@ -48,7 +48,7 @@ static embed_bool ram_sync(void *)
     return EMBED_TRUE;
 }
 
-static uint8_t g_disk[64 * 1024];
+static embed_u8 g_disk[64 * 1024];
 static RamDisk g_d;
 static WalDev g_dev;
 static WalStore g_wal;
@@ -92,15 +92,15 @@ static embed_bool reboot(void)
 static embed_bool put_doc(const char *id, const char *json)
 {
     return protocore_docstore_put(
-        &g_ds, id, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (id), .cap = MMGR_CARCER_MAX),
-        (const uint8_t *)json,
-        (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX));
+        &g_ds, id, (embed_u16)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (id), .cap = MMGR_CARCER_MAX),
+        (const embed_u8 *)json,
+        (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX));
 }
 static embed_bool get_eq(const char *id, const char *expect)
 {
-    uint8_t buf[PROTOCORE_DBM_VAL_MAX + 1];
+    embed_u8 buf[PROTOCORE_DBM_VAL_MAX + 1];
     long n = protocore_docstore_get(
-        &g_ds, id, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (id), .cap = MMGR_CARCER_MAX), buf,
+        &g_ds, id, (embed_u16)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (id), .cap = MMGR_CARCER_MAX), buf,
         sizeof(buf));
     if (n < 0)
     {
@@ -115,7 +115,7 @@ typedef struct
     int n;
     char ids[8][16];
 } Collected;
-static embed_bool collect(const char *id, uint16_t id_len, const uint8_t *json, uint32_t json_len, void *ctx)
+static embed_bool collect(const char *id, embed_u16 id_len, const embed_u8 *json, embed_u32 json_len, void *ctx)
 {
     (void)json;
     (void)json_len;
@@ -165,7 +165,7 @@ void test_find_by_field(void)
     put_doc("u3", "{\"name\":\"carol\",\"age\":25,\"city\":\"lyon\"}");
 
     Collected c = {0};
-    uint32_t m = protocore_docstore_find_str(&g_ds, "city", "paris", collect, &c);
+    embed_u32 m = protocore_docstore_find_str(&g_ds, "city", "paris", collect, &c);
     TEST_ASSERT_EQUAL_UINT32(2, m);
     TEST_ASSERT_EQUAL_INT(2, c.n);
     TEST_ASSERT_TRUE(has_id(&c, "u1"));
@@ -191,7 +191,7 @@ void test_find_bool(void)
     put_doc("b", "{\"on\":false,\"n\":2}");
     put_doc("c", "{\"on\":true,\"n\":3}");
     Collected c = {0};
-    uint32_t m = protocore_docstore_find_bool(&g_ds, "on", EMBED_TRUE, collect, &c);
+    embed_u32 m = protocore_docstore_find_bool(&g_ds, "on", EMBED_TRUE, collect, &c);
     TEST_ASSERT_EQUAL_UINT32(2, m);
     TEST_ASSERT_TRUE(has_id(&c, "a"));
     TEST_ASSERT_TRUE(has_id(&c, "c"));
@@ -210,7 +210,7 @@ void test_persist_and_query_across_reboot(void)
     TEST_ASSERT_TRUE(get_eq("u2", "{\"name\":\"bob\",\"role\":\"user\"}"));
 
     Collected c = {0};
-    uint32_t m = protocore_docstore_find_str(&g_ds, "role", "admin", collect, &c);
+    embed_u32 m = protocore_docstore_find_str(&g_ds, "role", "admin", collect, &c);
     TEST_ASSERT_EQUAL_UINT32(2, m);
     TEST_ASSERT_TRUE(has_id(&c, "u1"));
     TEST_ASSERT_TRUE(has_id(&c, "u3"));
@@ -220,7 +220,7 @@ typedef struct
 {
     int seen;
 } Once;
-static embed_bool stop_after_one(const char *name, uint16_t nlen, const uint8_t *doc, uint32_t len, void *ctx)
+static embed_bool stop_after_one(const char *name, embed_u16 nlen, const embed_u8 *doc, embed_u32 len, void *ctx)
 {
     (void)name;
     (void)nlen;
@@ -238,21 +238,21 @@ void test_find_early_stop(void)
         char id[8], doc[48];
         ((int)EMBED_CALL(
             numer.build, NumerosCfg, .out = (char *)(id), .cap = (embed_word)(sizeof(id)),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("d") - 1u), "d"}, MMGR_I64, MMGR_END},
-            .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("d") - 1u), "d"}, MMGR_I64, MMGR_END},
+            .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
         ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(doc), .cap = (embed_word)(sizeof(doc)),
                          .spec =
-                             (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"grp\":\"x\",\"i\":") - 1u),
+                             (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"grp\":\"x\",\"i\":") - 1u),
                                                    "{\"grp\":\"x\",\"i\":"},
                                                   MMGR_I64,
-                                                  {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
                                                   MMGR_END},
-                         .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
+                         .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
         put_doc(id, doc);
     }
 
     Once once = {0};
-    uint32_t m = protocore_docstore_find_str(&g_ds, "grp", "x", stop_after_one, &once);
+    embed_u32 m = protocore_docstore_find_str(&g_ds, "grp", "x", stop_after_one, &once);
     TEST_ASSERT_EQUAL_UINT32(1, m);
     TEST_ASSERT_EQUAL_INT(1, once.seen);
 }
@@ -283,9 +283,9 @@ void test_find_count_only_null_cb(void)
     put_doc("u1", "{\"grp\":\"x\"}");
     put_doc("u2", "{\"grp\":\"x\"}");
     put_doc("u3", "{\"grp\":\"y\"}");
-    TEST_ASSERT_EQUAL_UINT32(2, protocore_docstore_find_str(&g_ds, "grp", "x", NULL, NULL));
-    TEST_ASSERT_EQUAL_UINT32(1, protocore_docstore_find_str(&g_ds, "grp", "y", NULL, NULL));
-    TEST_ASSERT_EQUAL_UINT32(0, protocore_docstore_find_str(&g_ds, "grp", "z", NULL, NULL));
+    TEST_ASSERT_EQUAL_UINT32(2, protocore_docstore_find_str(&g_ds, "grp", "x", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT32(1, protocore_docstore_find_str(&g_ds, "grp", "y", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT32(0, protocore_docstore_find_str(&g_ds, "grp", "z", EMBED_NULL, EMBED_NULL));
 }
 
 void test_find_skips_unreadable_document(void)
@@ -297,7 +297,7 @@ void test_find_skips_unreadable_document(void)
     g_d.size = 4;
 
     Collected c = {0};
-    uint32_t m = protocore_docstore_find_str(&g_ds, "grp", "x", collect, &c);
+    embed_u32 m = protocore_docstore_find_str(&g_ds, "grp", "x", collect, &c);
     TEST_ASSERT_EQUAL_UINT32(0, m);
     TEST_ASSERT_EQUAL_INT(0, c.n);
 }

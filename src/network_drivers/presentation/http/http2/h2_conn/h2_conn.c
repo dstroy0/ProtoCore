@@ -27,13 +27,13 @@ EMBED_ENUM_BYTE(H2StreamState, H2_ST_IDLE = 0,
 
 typedef struct
 {
-    uint32_t id;                   ///< stream identifier (0 = free entry)
+    embed_u32 id;                  ///< stream identifier (0 = free entry)
     H2StreamState state;           ///< lifecycle state
-    int32_t send_window;           ///< our DATA flow window that stays for this stream
+    embed_i32 send_window;         ///< our DATA flow window that stays for this stream
     embed_bool has_content_length; ///< the request declared a content-length
     embed_bool content_length_bad; ///< that declaration was not a plain decimal number
-    uint32_t content_length;       ///< the declared value
-    uint32_t data_seen;            ///< DATA payload octets received on this stream
+    embed_u32 content_length;      ///< the declared value
+    embed_u32 data_seen;           ///< DATA payload octets received on this stream
 } H2Stream;
 
 // The engine state of one connection. Only the state that the code cannot derive. The frame buffer, the header block,
@@ -41,27 +41,27 @@ typedef struct
 // compute them from the pointer, and not from the context.
 typedef struct
 {
-    uint8_t phase; ///< 0 = waits for the preface, 1 = running, 2 = closed
+    embed_u8 phase; ///< 0 = waits for the preface, 1 = running, 2 = closed
     H2Callbacks cb;
 
     embed_word fhave; ///< bytes buffered for the current frame, header included
     embed_word pre;   ///< preface bytes matched so far
 
     embed_word hblock_len;
-    uint32_t hblock_stream;
+    embed_u32 hblock_stream;
     embed_bool hblock_end_stream;
     embed_bool hblock_trailers; ///< the block is a sec 8.1 trailer section, not the request
     embed_bool hblock_refused;  ///< the stream table was full; the block decodes, and the stream gets REFUSED_STREAM
-    uint8_t hblock_frames;      ///< CONTINUATION frames this block spanned
+    embed_u8 hblock_frames;     ///< CONTINUATION frames this block spanned
     embed_bool in_header_block; ///< between a non-END_HEADERS HEADERS and its END_HEADERS CONTINUATION
 
-    EMBED_ALIGN(8) uint8_t hdec[PROTOCORE_HPACK_BORROW]; ///< HPACK decoder table, on the alignment of its words
+    EMBED_ALIGN(8) embed_u8 hdec[PROTOCORE_HPACK_BORROW]; ///< HPACK decoder table, on the alignment of its words
 
-    H2Settings peer;          ///< the peer's settings (affect how we send)
-    int32_t conn_send_window; ///< our connection-level DATA flow window
+    H2Settings peer;            ///< the peer's settings (affect how we send)
+    embed_i32 conn_send_window; ///< our connection-level DATA flow window
 
     H2Stream streams[PROTOCORE_H2_MAX_STREAMS];
-    uint32_t last_peer_stream; ///< highest client (odd) stream id accepted
+    embed_u32 last_peer_stream; ///< highest client (odd) stream id accepted
 } H2ConnCtx;
 
 // The caller's borrow, split: the context, then the regions it works out of. One pointer arrives
@@ -91,23 +91,23 @@ EMBED_STATIC_ASSERT(H2_CONN_OFF_CTX % _Alignof(H2ConnCtx) == 0,
 // The regions, at their offsets in the caller's borrow.
 #define H2_CONN_CTX(w)                                                                                                 \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const H2ConnCtx *)(const void *)((w) + H2_CONN_OFF_CTX),                                     \
+        const embed_u8 *: (const H2ConnCtx *)(const void *)((w) + H2_CONN_OFF_CTX),                                    \
         default: (H2ConnCtx *)(void *)((w) + H2_CONN_OFF_CTX))
 #define H2_CONN_FBUF(w) ((w) + H2_CONN_OFF_FBUF)
 #define H2_CONN_HBLOCK(w) ((w) + H2_CONN_OFF_HBLOCK)
 #define H2_CONN_HSCRATCH(w)                                                                                            \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const char *)(const void *)((w) + H2_CONN_OFF_HSCRATCH),                                     \
+        const embed_u8 *: (const char *)(const void *)((w) + H2_CONN_OFF_HSCRATCH),                                    \
         default: (char *)(void *)((w) + H2_CONN_OFF_HSCRATCH))
 #define H2_CONN_FHDR(w) ((w) + H2_CONN_OFF_FHDR)
 #define H2_CONN_CTL(w) ((w) + H2_CONN_OFF_CTL)
 
-static uint32_t rd32(const uint8_t *p)
+static embed_u32 rd32(const embed_u8 *p)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+    return ((embed_u32)p[0] << 24) | ((embed_u32)p[1] << 16) | ((embed_u32)p[2] << 8) | p[3];
 }
 
-static void wr(const uint8_t *work, const uint8_t *data, embed_word len)
+static void wr(const embed_u8 *work, const embed_u8 *data, embed_word len)
 {
     if (H2_CONN_CTX(work)->cb.write)
     {
@@ -117,7 +117,7 @@ static void wr(const uint8_t *work, const uint8_t *data, embed_word len)
 
 // Offsets into the one borrow. Each region is a power of two. Thus each offset is a multiple of one.
 
-static H2Stream *find_stream(uint8_t *work, uint32_t id)
+static H2Stream *find_stream(embed_u8 *work, embed_u32 id)
 {
     for (int i = 0; i < PROTOCORE_H2_MAX_STREAMS; i++)
     {
@@ -126,10 +126,10 @@ static H2Stream *find_stream(uint8_t *work, uint32_t id)
             return &H2_CONN_CTX(work)->streams[i];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-static H2Stream *alloc_stream(uint8_t *work, uint32_t id)
+static H2Stream *alloc_stream(embed_u8 *work, embed_u32 id)
 {
     for (int i = 0; i < PROTOCORE_H2_MAX_STREAMS; i++)
     {
@@ -139,40 +139,40 @@ static H2Stream *alloc_stream(uint8_t *work, uint32_t id)
                        .bytes = sizeof H2_CONN_CTX(work)->streams[i]);
             H2_CONN_CTX(work)->streams[i].id = id;
             H2_CONN_CTX(work)->streams[i].state = H2_ST_OPEN;
-            H2_CONN_CTX(work)->streams[i].send_window = (int32_t)H2_CONN_CTX(work)->peer.initial_window_size;
+            H2_CONN_CTX(work)->streams[i].send_window = (embed_i32)H2_CONN_CTX(work)->peer.initial_window_size;
             return &H2_CONN_CTX(work)->streams[i];
         }
     }
-    return NULL; // at MAX_CONCURRENT_STREAMS
+    return EMBED_NULL; // at MAX_CONCURRENT_STREAMS
 }
 
 // RFC 9113 sec 6.9.2: a new SETTINGS_INITIAL_WINDOW_SIZE moves the window of each open stream by its difference. A
 // window can go below zero. A window above 2^31-1 is a connection error, and gives EMBED_FALSE.
-static embed_bool stream_windows_move(uint8_t *work, uint32_t before)
+static embed_bool stream_windows_move(embed_u8 *work, embed_u32 before)
 {
     // Explicit casts: each size has 31 bits. Thus 64 bits hold each sum and each difference with their signs.
-    const int64_t step = (int64_t)H2_CONN_CTX(work)->peer.initial_window_size - (int64_t)before;
+    const embed_i64 step = (embed_i64)H2_CONN_CTX(work)->peer.initial_window_size - (embed_i64)before;
     for (int i = 0; i < PROTOCORE_H2_MAX_STREAMS; i++)
     {
         H2Stream *const stream = &H2_CONN_CTX(work)->streams[i];
-        const int64_t window = (int64_t)stream->send_window + step;
-        if (stream->id != 0u && window > INT32_MAX)
+        const embed_i64 window = (embed_i64)stream->send_window + step;
+        if (stream->id != 0u && window > 2147483647)
         {
             return EMBED_FALSE;
         }
         // Explicit cast narrows: the test above bounds the window from above, and two sizes of 31 bits from below. The
         // window of a free entry has no use.
-        stream->send_window = (int32_t)window;
+        stream->send_window = (embed_i32)window;
     }
     return EMBED_TRUE;
 }
 
-static void send_our_settings(const uint8_t *work)
+static void send_our_settings(const embed_u8 *work)
 {
-    static const uint16_t ids[4] = {H2_SETTINGS_ENABLE_PUSH, H2_SETTINGS_MAX_CONCURRENT_STREAMS,
-                                    H2_SETTINGS_INITIAL_WINDOW_SIZE, H2_SETTINGS_MAX_FRAME_SIZE};
-    static const uint32_t vals[4] = {0, PROTOCORE_H2_MAX_STREAMS, 65535, PROTOCORE_H2_MAX_FRAME};
-    uint8_t buf[H2_FRAME_HEADER_LEN + 4 * 6];
+    static const embed_u16 ids[4] = {H2_SETTINGS_ENABLE_PUSH, H2_SETTINGS_MAX_CONCURRENT_STREAMS,
+                                     H2_SETTINGS_INITIAL_WINDOW_SIZE, H2_SETTINGS_MAX_FRAME_SIZE};
+    static const embed_u32 vals[4] = {0, PROTOCORE_H2_MAX_STREAMS, 65535, PROTOCORE_H2_MAX_FRAME};
+    embed_u8 buf[H2_FRAME_HEADER_LEN + 4 * 6];
     H2FrameV.build_settings_args.buf = buf;
     H2FrameV.build_settings_args.cap = sizeof buf;
     H2FrameV.build_settings_args.ids = ids;
@@ -188,7 +188,7 @@ static void send_our_settings(const uint8_t *work)
 // The borrow is the FIRST parameter, and the builder type of send_control carries it, because the builder goes to
 // send_control BY ADDRESS. A borrow parameter that the type does not carry gives a pointer mismatch. The code then
 // compiles with a warning, and reads its arguments from the wrong places.
-static embed_word build_settings_ack(uint8_t *work, uint8_t *out, embed_word cap)
+static embed_word build_settings_ack(embed_u8 *work, embed_u8 *out, embed_word cap)
 {
     H2FrameV.ack_args.buf = out;
     H2FrameV.ack_args.cap = cap;
@@ -196,9 +196,9 @@ static embed_word build_settings_ack(uint8_t *work, uint8_t *out, embed_word cap
     return H2FrameV.n;
 }
 
-static void send_control(uint8_t *work, embed_word (*build)(uint8_t *, uint8_t *, embed_word))
+static void send_control(embed_u8 *work, embed_word (*build)(embed_u8 *, embed_u8 *, embed_word))
 {
-    uint8_t buf[H2_FRAME_HEADER_LEN + 16];
+    embed_u8 buf[H2_FRAME_HEADER_LEN + 16];
     embed_word n = build(work, buf, sizeof buf);
     // The builder here (SETTINGS ACK, 9 bytes) fits this 25-byte buffer. Thus the code never gets to the zero return.
     // It stays for a builder that can fail. Such a builder must not write a short frame with no error.
@@ -212,7 +212,7 @@ static void send_control(uint8_t *work, embed_word (*build)(uint8_t *, uint8_t *
 // 8-byte opaque payload. RST_STREAM and WINDOW_UPDATE carry 4, and a SETTINGS ACK none.
 
 // Tells the application that a stream has a reset, sent or received. The application drops the request on it.
-static void stream_reset_tell(uint8_t *work, uint32_t stream_id)
+static void stream_reset_tell(embed_u8 *work, embed_u32 stream_id)
 {
     if (H2_CONN_CTX(work)->cb.on_stream_reset)
     {
@@ -222,7 +222,7 @@ static void stream_reset_tell(uint8_t *work, uint32_t stream_id)
 
 // Reset one stream (RFC 9113 sec 5.4.2: a stream error stops the stream, and not the connection). The code builds the
 // frame in the borrow of the dispatcher, the stage of every outbound control frame.
-static void send_rst(uint8_t *work, uint32_t stream_id, uint32_t err)
+static void send_rst(embed_u8 *work, embed_u32 stream_id, embed_u32 err)
 {
     H2FrameV.rst_args.buf = H2_CONN_CTL(work);
     H2FrameV.rst_args.cap = H2_CTL_FRAME_MAX;
@@ -242,7 +242,7 @@ static void send_rst(uint8_t *work, uint32_t stream_id, uint32_t err)
 
 // RFC 9113 sec 6.9: a WINDOW_UPDATE that gives back @p increment octets of the window of @p stream_id. Stream 0 is the
 // connection. A zero increment is a PROTOCOL_ERROR at the peer (sec 6.9). Thus the engine sends none.
-static void window_give(uint8_t *work, uint32_t stream_id, uint32_t increment)
+static void window_give(embed_u8 *work, embed_u32 stream_id, embed_u32 increment)
 {
     if (increment == 0u)
     {
@@ -259,7 +259,7 @@ static void window_give(uint8_t *work, uint32_t stream_id, uint32_t increment)
 // RFC 9113 sec 8.1.1: a declared content-length must equal the sum of the DATA payloads, and must be a number. A body
 // past the declared length settles at the moment that it goes over. A short one settles when the stream ends. In both
 // cases the request is malformed, and that is a stream error. @return false after a reset of the stream.
-static embed_bool content_length_holds(uint8_t *work, const H2Stream *s, embed_bool end_stream)
+static embed_bool content_length_holds(embed_u8 *work, const H2Stream *s, embed_bool end_stream)
 {
     if (!s->has_content_length)
     {
@@ -289,8 +289,8 @@ static embed_bool content_length_holds(uint8_t *work, const H2Stream *s, embed_b
 // if a pseudo-header appeared in one.
 typedef struct
 {
-    uint8_t *work; ///< the borrow of the connection that this block goes into
-    uint32_t stream_id;
+    embed_u8 *work; ///< the borrow of the connection that this block goes into
+    embed_u32 stream_id;
     embed_bool end_stream;
     embed_bool trailers;
     embed_bool refused; ///< the stream table was full: the block decodes for HPACK (sec 4.3), and reaches no callback
@@ -303,7 +303,7 @@ typedef struct
 // Records the declared content-length of a request on its stream. Its sec 8.1.1 measures it against the DATA that
 // follows. Thus the code keeps the value here, and settles it when the stream ends. A value that is not a plain decimal
 // number, or does not fit 32 bits, is malformed.
-static void note_content_length(uint8_t *work, uint32_t stream_id, const char *val, embed_word vl)
+static void note_content_length(embed_u8 *work, embed_u32 stream_id, const char *val, embed_word vl)
 {
     H2Stream *s = find_stream(work, stream_id);
     if (!s)
@@ -321,10 +321,10 @@ static void note_content_length(uint8_t *work, uint32_t stream_id, const char *v
         s->content_length_bad = EMBED_TRUE;
         return;
     }
-    uint32_t n = 0;
+    embed_u32 n = 0;
     for (embed_word i = 0; i < vl; i++)
     {
-        const uint8_t d = (uint8_t)(val[i] - '0');
+        const embed_u8 d = (embed_u8)(val[i] - '0');
         if (d > 9u || n > (0xFFFFFFFFu - d) / 10u)
         {
             s->content_length_bad = EMBED_TRUE;
@@ -362,9 +362,9 @@ static embed_bool emit_header(void *ctx, const char *name, embed_word nl, const 
 }
 
 // Decode a complete request header block and deliver it to the application.
-static embed_bool decode_block(H2Block *b, const uint8_t *block, embed_word len)
+static embed_bool decode_block(H2Block *b, const embed_u8 *block, embed_word len)
 {
-    uint8_t *work = b->work;
+    embed_u8 *work = b->work;
     HpackV.decode_args.block = block;
     HpackV.decode_args.len = len;
     HpackV.decode_args.scratch = H2_CONN_HSCRATCH(work);
@@ -405,7 +405,7 @@ static embed_bool decode_block(H2Block *b, const uint8_t *block, embed_word len)
             const embed_bool holds = content_length_holds(work, s, EMBED_TRUE);
             if (holds && b->trailers && H2_CONN_CTX(work)->cb.on_data)
             {
-                H2_CONN_CTX(work)->cb.on_data(H2_CONN_CTX(work)->cb.app, b->stream_id, NULL, 0u, EMBED_TRUE);
+                H2_CONN_CTX(work)->cb.on_data(H2_CONN_CTX(work)->cb.app, b->stream_id, EMBED_NULL, 0u, EMBED_TRUE);
             }
         }
         else
@@ -416,15 +416,15 @@ static embed_bool decode_block(H2Block *b, const uint8_t *block, embed_word len)
     return EMBED_TRUE;
 }
 
-static embed_bool handle_headers(uint8_t *work, const H2FrameHeader *h, const uint8_t *payload)
+static embed_bool handle_headers(embed_u8 *work, const H2FrameHeader *h, const embed_u8 *payload)
 {
     if (h->stream_id == 0 || (h->stream_id & 1) == 0)
     {
         return EMBED_FALSE; // clients start requests on odd stream ids (RFC 9113 sec 5.1.1)
     }
-    const uint8_t *p = payload;
+    const embed_u8 *p = payload;
     embed_word plen = h->length;
-    uint8_t pad = 0;
+    embed_u8 pad = 0;
     if (h->flags & H2_FLAG_PADDED)
     {
         if (plen < 1)
@@ -474,7 +474,7 @@ static embed_bool handle_headers(uint8_t *work, const H2FrameHeader *h, const ui
         H2_CONN_CTX(work)->last_peer_stream = h->stream_id;
         // RFC 9113 sec 5.1.2: a stream past the advertised limit gets REFUSED_STREAM. Its block still goes through the
         // HPACK decoder, because each block changes the dynamic table that the peer shares (sec 4.3).
-        refused = alloc_stream(work, h->stream_id) == NULL;
+        refused = alloc_stream(work, h->stream_id) == EMBED_NULL;
     }
 
     if (h->flags & H2_FLAG_END_HEADERS)
@@ -503,7 +503,7 @@ static embed_bool handle_headers(uint8_t *work, const H2FrameHeader *h, const ui
     return EMBED_TRUE;
 }
 
-static embed_bool handle_continuation(uint8_t *work, const H2FrameHeader *h, const uint8_t *payload)
+static embed_bool handle_continuation(embed_u8 *work, const H2FrameHeader *h, const embed_u8 *payload)
 {
     if (!H2_CONN_CTX(work)->in_header_block || h->stream_id != H2_CONN_CTX(work)->hblock_stream)
     {
@@ -535,15 +535,15 @@ static embed_bool handle_continuation(uint8_t *work, const H2FrameHeader *h, con
     return EMBED_TRUE;
 }
 
-static embed_bool handle_data(uint8_t *work, const H2FrameHeader *h, const uint8_t *payload)
+static embed_bool handle_data(embed_u8 *work, const H2FrameHeader *h, const embed_u8 *payload)
 {
     if (h->stream_id == 0)
     {
         return EMBED_FALSE;
     }
-    const uint8_t *p = payload;
+    const embed_u8 *p = payload;
     embed_word plen = h->length;
-    uint8_t pad = 0;
+    embed_u8 pad = 0;
     if (h->flags & H2_FLAG_PADDED)
     {
         if (plen < 1)
@@ -586,7 +586,7 @@ static embed_bool handle_data(uint8_t *work, const H2FrameHeader *h, const uint8
     embed_bool end_stream = (h->flags & H2_FLAG_END_STREAM) != 0;
     // The code measures the body against the declared content-length before it delivers any of it. A request whose two
     // lengths disagree has the shape of a smuggling attempt.
-    s->data_seen += (uint32_t)plen;
+    s->data_seen += (embed_u32)plen;
     if (!content_length_holds(work, s, end_stream))
     {
         return EMBED_TRUE;
@@ -606,7 +606,7 @@ static embed_bool handle_data(uint8_t *work, const H2FrameHeader *h, const uint8
 }
 
 // the dispatcher below takes for this frame.
-static embed_bool dispatch_frame(uint8_t *work, H2FrameHeader h, const uint8_t *payload)
+static embed_bool dispatch_frame(embed_u8 *work, H2FrameHeader h, const embed_u8 *payload)
 {
     switch (h.type)
     {
@@ -619,7 +619,7 @@ static embed_bool dispatch_frame(uint8_t *work, H2FrameHeader h, const uint8_t *
         {
             return h.length == 0; // ACK of our settings
         }
-        const uint32_t before = H2_CONN_CTX(work)->peer.initial_window_size;
+        const embed_u32 before = H2_CONN_CTX(work)->peer.initial_window_size;
         H2FrameV.settings_args.payload = payload;
         H2FrameV.settings_args.len = h.length;
         H2FrameV.settings_args.s = &H2_CONN_CTX(work)->peer;
@@ -658,18 +658,18 @@ static embed_bool dispatch_frame(uint8_t *work, H2FrameHeader h, const uint8_t *
         {
             return EMBED_FALSE;
         }
-        uint32_t inc = rd32(payload) & 0x7FFFFFFF;
+        embed_u32 inc = rd32(payload) & 0x7FFFFFFF;
         // RFC 9113 sec 6.9: a zero increment is an error. Its sec 6.9.1 caps a window at 2^31-1, and a WINDOW_UPDATE
         // that moves it past that is a FLOW_CONTROL_ERROR. Both are connection errors on the connection window, and
         // stream errors on the window of a stream. The test of the cap subtracts from the ceiling, and does not add to
         // the window. Thus the test cannot overflow.
         if (h.stream_id == 0)
         {
-            if (inc == 0 || H2_CONN_CTX(work)->conn_send_window > (int32_t)(0x7FFFFFFFu - inc))
+            if (inc == 0 || H2_CONN_CTX(work)->conn_send_window > (embed_i32)(0x7FFFFFFFu - inc))
             {
                 return EMBED_FALSE;
             }
-            H2_CONN_CTX(work)->conn_send_window += (int32_t)inc;
+            H2_CONN_CTX(work)->conn_send_window += (embed_i32)inc;
         }
         else
         {
@@ -681,14 +681,14 @@ static embed_bool dispatch_frame(uint8_t *work, H2FrameHeader h, const uint8_t *
                 return EMBED_FALSE;
             }
             H2Stream *s = find_stream(work, h.stream_id);
-            if (s && (inc == 0 || s->send_window > (int32_t)(0x7FFFFFFFu - inc)))
+            if (s && (inc == 0 || s->send_window > (embed_i32)(0x7FFFFFFFu - inc)))
             {
                 send_rst(work, h.stream_id, inc == 0 ? H2_PROTOCOL_ERROR : H2_FLOW_CONTROL_ERROR);
                 return EMBED_TRUE; // the stream dies, the connection lives
             }
             if (s)
             {
-                s->send_window += (int32_t)inc;
+                s->send_window += (embed_i32)inc;
             }
         }
         return EMBED_TRUE;
@@ -740,14 +740,14 @@ static embed_bool dispatch_frame(uint8_t *work, H2FrameHeader h, const uint8_t *
     }
 }
 
-static embed_bool process_frame(uint8_t *work)
+static embed_bool process_frame(embed_u8 *work)
 {
     H2FrameHeader h;
     H2FrameV.parse_args.buf = H2_CONN_FHDR(work);
     H2FrameV.parse_args.len = H2_FRAME_HEADER_LEN;
     H2Frame.parse_header(work);
     h = H2FrameV.header;
-    const uint8_t *payload = H2_CONN_FBUF(work);
+    const embed_u8 *payload = H2_CONN_FBUF(work);
 
     // Only CONTINUATION on the same stream can continue a header block (sec 6.10).
     if (H2_CONN_CTX(work)->in_header_block && h.type != H2_CONTINUATION)
@@ -761,7 +761,7 @@ static embed_bool process_frame(uint8_t *work)
     return ok;
 }
 
-void protocore_h2_conn_init(uint8_t *work)
+void protocore_h2_conn_init(embed_u8 *work)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = H2_CONN_CTX(work), .val = 0, .bytes = sizeof(H2ConnCtx));
     H2_CONN_CTX(work)->cb = *H2ConnV.init_args.cb;
@@ -774,14 +774,14 @@ void protocore_h2_conn_init(uint8_t *work)
     send_our_settings(work);
 }
 
-static embed_bool h2_recv_run(uint8_t *work, const uint8_t *data, embed_word len)
+static embed_bool h2_recv_run(embed_u8 *work, const embed_u8 *data, embed_word len)
 {
     embed_word off = 0;
     if (H2_CONN_CTX(work)->phase == 0)
     {
         while (off < len && H2_CONN_CTX(work)->pre < H2_PREFACE_LEN)
         {
-            if (data[off] != (uint8_t)H2_PREFACE[H2_CONN_CTX(work)->pre])
+            if (data[off] != (embed_u8)H2_PREFACE[H2_CONN_CTX(work)->pre])
             {
                 return EMBED_FALSE; // malformed preface
             }
@@ -817,8 +817,8 @@ static embed_bool h2_recv_run(uint8_t *work, const uint8_t *data, embed_word len
                 return EMBED_TRUE;
             }
         }
-        uint32_t plen =
-            ((uint32_t)H2_CONN_FHDR(work)[0] << 16) | ((uint32_t)H2_CONN_FHDR(work)[1] << 8) | H2_CONN_FHDR(work)[2];
+        embed_u32 plen =
+            ((embed_u32)H2_CONN_FHDR(work)[0] << 16) | ((embed_u32)H2_CONN_FHDR(work)[1] << 8) | H2_CONN_FHDR(work)[2];
         if (plen > PROTOCORE_H2_MAX_FRAME)
         {
             return EMBED_FALSE; // FRAME_SIZE_ERROR
@@ -853,13 +853,14 @@ EMBED_STATIC_ASSERT(PROTOCORE_H2_HDR_BLOCK > H2_FRAME_HEADER_LEN && PROTOCORE_H2
 
 // Put the header of a frame in front of the payload in the region, and send both in one write. Thus TLS puts them in
 // one record.
-static void answer_frame_send(uint8_t *work, uint8_t type, uint8_t flags, uint32_t stream_id, embed_word payload_len)
+static void answer_frame_send(embed_u8 *work, embed_u8 type, embed_u8 flags, embed_u32 stream_id,
+                              embed_word payload_len)
 {
     // Explicit cast gives the text region its octets
-    uint8_t *const frame = (uint8_t *)H2_CONN_HSCRATCH(work);
+    embed_u8 *const frame = (embed_u8 *)H2_CONN_HSCRATCH(work);
     H2FrameV.write_args.buf = frame;
     H2FrameV.write_args.cap = H2_FRAME_HEADER_LEN;
-    H2FrameV.write_args.length = (uint32_t)payload_len; // explicit cast: H2_ANSWER_PART bounds the length
+    H2FrameV.write_args.length = (embed_u32)payload_len; // explicit cast: H2_ANSWER_PART bounds the length
     H2FrameV.write_args.type = type;
     H2FrameV.write_args.flags = flags;
     H2FrameV.write_args.stream_id = stream_id;
@@ -869,7 +870,7 @@ static void answer_frame_send(uint8_t *work, uint8_t type, uint8_t flags, uint32
 
 // Send the fields of an HTTP/1.1 head as the header section of the answer (RFC 9113 sec 8.3.2). @p end also ends the
 // stream. FALSE sends nothing: the stream has no entry, the head is malformed, or its fields do not fit one frame.
-static embed_bool h2_respond_head_run(uint8_t *work, uint32_t stream_id, const char *head, embed_word head_len,
+static embed_bool h2_respond_head_run(embed_u8 *work, embed_u32 stream_id, const char *head, embed_word head_len,
                                       embed_bool end)
 {
     H2Stream *const stream = find_stream(work, stream_id);
@@ -877,7 +878,7 @@ static embed_bool h2_respond_head_run(uint8_t *work, uint32_t stream_id, const c
     {
         return EMBED_FALSE;
     }
-    uint8_t *const block = (uint8_t *)H2_CONN_HSCRATCH(work) + H2_FRAME_HEADER_LEN;
+    embed_u8 *const block = (embed_u8 *)H2_CONN_HSCRATCH(work) + H2_FRAME_HEADER_LEN;
     embed_word used = 0u;
     HttpHeadCursor cursor = {.text = head, .len = head_len};
     HttpHeadStep step = protocore_http_head_next(&cursor);
@@ -902,7 +903,7 @@ static embed_bool h2_respond_head_run(uint8_t *work, uint32_t stream_id, const c
         return EMBED_FALSE;
     }
     // Explicit cast joins two flags of one octet
-    const uint8_t flags = (uint8_t)(H2_FLAG_END_HEADERS | (end ? H2_FLAG_END_STREAM : 0));
+    const embed_u8 flags = (embed_u8)(H2_FLAG_END_HEADERS | (end ? H2_FLAG_END_STREAM : 0));
     answer_frame_send(work, H2_HEADERS, flags, stream_id, used);
     if (end)
     {
@@ -913,23 +914,23 @@ static embed_bool h2_respond_head_run(uint8_t *work, uint32_t stream_id, const c
 
 // The octets of DATA that the peer takes now: the smaller one of the two windows (RFC 9113 sec 5.2.1). A SETTINGS
 // frame can make the window of a stream negative (sec 6.9.2).
-static embed_word answer_room(const uint8_t *work, const H2Stream *stream)
+static embed_word answer_room(const embed_u8 *work, const H2Stream *stream)
 {
-    const int32_t connection = H2_CONN_CTX(work)->conn_send_window;
-    const int32_t least = stream->send_window < connection ? stream->send_window : connection;
+    const embed_i32 connection = H2_CONN_CTX(work)->conn_send_window;
+    const embed_i32 least = stream->send_window < connection ? stream->send_window : connection;
     return least > 0 ? (embed_word)least : 0u; // explicit cast: the count is positive
 }
 
-static embed_bool h2_respond_room_run(uint8_t *work, uint32_t stream_id, embed_word *octets)
+static embed_bool h2_respond_room_run(embed_u8 *work, embed_u32 stream_id, embed_word *octets)
 {
     const H2Stream *const stream = find_stream(work, stream_id);
     *octets = stream ? answer_room(work, stream) : 0u;
-    return (embed_bool)(stream != NULL);
+    return (embed_bool)(stream != EMBED_NULL);
 }
 
 // Send the octets in DATA frames. @p end puts END_STREAM on the last one. RFC 9113 sec 6.9.1: a sender must not send
 // more than the windows have. Thus a call with more octets sends nothing, and gives FALSE.
-static embed_bool h2_respond_data_run(uint8_t *work, uint32_t stream_id, const uint8_t *data, embed_word len,
+static embed_bool h2_respond_data_run(embed_u8 *work, embed_u32 stream_id, const embed_u8 *data, embed_word len,
                                       embed_bool end)
 {
     H2Stream *const stream = find_stream(work, stream_id);
@@ -937,7 +938,7 @@ static embed_bool h2_respond_data_run(uint8_t *work, uint32_t stream_id, const u
     {
         return EMBED_FALSE;
     }
-    uint8_t *const payload = (uint8_t *)H2_CONN_HSCRATCH(work) + H2_FRAME_HEADER_LEN;
+    embed_u8 *const payload = (embed_u8 *)H2_CONN_HSCRATCH(work) + H2_FRAME_HEADER_LEN;
     embed_word done = 0u;
     embed_bool more = (embed_bool)(len > 0u || end);
     while (more)
@@ -952,8 +953,8 @@ static embed_bool h2_respond_data_run(uint8_t *work, uint32_t stream_id, const u
         more = (embed_bool)(done < len);
         answer_frame_send(work, H2_DATA, (!more && end) ? H2_FLAG_END_STREAM : 0u, stream_id, part);
         // Explicit casts: the room bounds each part, and the room is below 2^31
-        H2_CONN_CTX(work)->conn_send_window -= (int32_t)part;
-        stream->send_window -= (int32_t)part;
+        H2_CONN_CTX(work)->conn_send_window -= (embed_i32)part;
+        stream->send_window -= (embed_i32)part;
     }
     if (end)
     {
@@ -962,9 +963,9 @@ static embed_bool h2_respond_data_run(uint8_t *work, uint32_t stream_id, const u
     return EMBED_TRUE;
 }
 
-static void h2_goaway_run(uint8_t *work, uint32_t error)
+static void h2_goaway_run(embed_u8 *work, embed_u32 error)
 {
-    uint8_t buf[H2_FRAME_HEADER_LEN + 8];
+    embed_u8 buf[H2_FRAME_HEADER_LEN + 8];
     H2FrameV.goaway_args.buf = buf;
     H2FrameV.goaway_args.cap = sizeof buf;
     H2FrameV.goaway_args.last_stream_id = H2_CONN_CTX(work)->last_peer_stream;
@@ -977,38 +978,38 @@ static void h2_goaway_run(uint8_t *work, uint32_t error)
 
 // --- the entries ---
 
-void protocore_h2_conn_recv(uint8_t *work)
+void protocore_h2_conn_recv(embed_u8 *work)
 {
     H2ConnV.ok = h2_recv_run(work, H2ConnV.recv_args.data, H2ConnV.recv_args.len);
 }
 
-void protocore_h2_conn_respond_head(uint8_t *work)
+void protocore_h2_conn_respond_head(embed_u8 *work)
 {
     H2ConnV.ok = h2_respond_head_run(work, H2ConnV.respond_args.stream_id, H2ConnV.respond_args.head,
                                      H2ConnV.respond_args.head_len, H2ConnV.respond_args.end);
 }
 
-void protocore_h2_conn_respond_room(uint8_t *work)
+void protocore_h2_conn_respond_room(embed_u8 *work)
 {
     H2ConnV.ok = h2_respond_room_run(work, H2ConnV.respond_args.stream_id, &H2ConnV.n);
 }
 
-void protocore_h2_conn_respond_data(uint8_t *work)
+void protocore_h2_conn_respond_data(embed_u8 *work)
 {
     H2ConnV.ok = h2_respond_data_run(work, H2ConnV.respond_args.stream_id, H2ConnV.respond_args.data,
                                      H2ConnV.respond_args.data_len, H2ConnV.respond_args.end);
 }
 
-void protocore_h2_conn_respond_reset(uint8_t *work)
+void protocore_h2_conn_respond_reset(embed_u8 *work)
 {
-    H2ConnV.ok = (embed_bool)(find_stream(work, H2ConnV.respond_args.stream_id) != NULL);
+    H2ConnV.ok = (embed_bool)(find_stream(work, H2ConnV.respond_args.stream_id) != EMBED_NULL);
     if (H2ConnV.ok)
     {
         send_rst(work, H2ConnV.respond_args.stream_id, H2ConnV.respond_args.error);
     }
 }
 
-void protocore_h2_conn_goaway(uint8_t *work)
+void protocore_h2_conn_goaway(embed_u8 *work)
 {
     h2_goaway_run(work, H2ConnV.goaway_args.error);
     H2ConnV.ok = EMBED_TRUE;

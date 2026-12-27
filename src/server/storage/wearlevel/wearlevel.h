@@ -28,10 +28,10 @@ EMBED_BEGIN_DECLS
 /** @brief The slot table a call reads, and the slot it names. */
 typedef struct
 {
-    const uint32_t *counts; ///< per-slot write/erase counts; the app persists these across boots
-    uint32_t *counts_rw;    ///< the same table, where a mark writes to it
-    embed_word n;           ///< number of slots
-    embed_word idx;         ///< the slot a mark records a write to
+    const embed_u32 *counts; ///< per-slot write/erase counts; the app persists these across boots
+    embed_u32 *counts_rw;    ///< the same table, where a mark writes to it
+    embed_word n;            ///< number of slots
+    embed_word idx;          ///< the slot a mark records a write to
 } WearArgs;
 
 /**
@@ -64,7 +64,7 @@ typedef struct
 {
     WearArgs args;
     embed_word n_out;
-    uint32_t spread;
+    embed_u32 spread;
 } WearlevelVars;
 
 /** @brief The operands and the outcome. */
@@ -73,16 +73,16 @@ extern WearlevelVars WearlevelV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const pick)(const uint8_t *work);
-    void (*const mark)(const uint8_t *work);
-    void (*const imbalance)(const uint8_t *work);
+    void (*const pick)(const embed_u8 *work);
+    void (*const mark)(const embed_u8 *work);
+    void (*const imbalance)(const embed_u8 *work);
 } WearlevelNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in WearlevelV, or a region of the borrow at a fixed offset.
-void protocore_wearlevel_pick(const uint8_t *work);
-void protocore_wearlevel_mark(const uint8_t *work);
-void protocore_wearlevel_imbalance(const uint8_t *work);
+void protocore_wearlevel_pick(const embed_u8 *work);
+void protocore_wearlevel_mark(const embed_u8 *work);
+void protocore_wearlevel_imbalance(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Wearlevel.pick(work)` resolves to a named function

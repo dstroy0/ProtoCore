@@ -20,7 +20,7 @@
 
 #include <unity.h>
 
-static uint8_t pmbus_work[16]; // the borrow an entry takes; Pmbus never reads it
+static embed_u8 pmbus_work[16]; // the borrow an entry takes; Pmbus never reads it
 
 // The power part on the bus: a conformant SMBus slave at the address that the cases name.
 #define TEST_PMBUS_ADDR 0x40u
@@ -73,13 +73,13 @@ void test_linear11_field_layout(void)
     Pmbus.l11_exponent_args.word = 0x0000;
     Pmbus.l11_exponent(pmbus_work);
     TEST_ASSERT_EQUAL_INT8(0, Pmbus.exp);
-    Pmbus.l11_exponent_args.word = (uint16_t)(15u << 11);
+    Pmbus.l11_exponent_args.word = (embed_u16)(15u << 11);
     Pmbus.l11_exponent(pmbus_work);
     TEST_ASSERT_EQUAL_INT8(15, Pmbus.exp); // b01111
-    Pmbus.l11_exponent_args.word = (uint16_t)(16u << 11);
+    Pmbus.l11_exponent_args.word = (embed_u16)(16u << 11);
     Pmbus.l11_exponent(pmbus_work);
     TEST_ASSERT_EQUAL_INT8(-16, Pmbus.exp); // b10000
-    Pmbus.l11_exponent_args.word = (uint16_t)(31u << 11);
+    Pmbus.l11_exponent_args.word = (embed_u16)(31u << 11);
     Pmbus.l11_exponent(pmbus_work);
     TEST_ASSERT_EQUAL_INT8(-1, Pmbus.exp); // b11111
 }
@@ -118,15 +118,15 @@ void test_linear11_decode(void)
 void test_linear11_out_of_range_is_refused(void)
 {
     // Y = 1023 at N = 15 is 1023 * 32768 = 33 521 664, which past the micro scaling is ~3.35e13.
-    Pmbus.linear11_micro_args.word = (uint16_t)((15u << 11) | 1023u);
+    Pmbus.linear11_micro_args.word = (embed_u16)((15u << 11) | 1023u);
     Pmbus.linear11_micro(pmbus_work);
     TEST_ASSERT_EQUAL_INT32(PROTOCORE_PMBUS_INVALID, Pmbus.micro);
     // and the same at the negative end
-    Pmbus.linear11_micro_args.word = (uint16_t)((15u << 11) | 0x400u);
+    Pmbus.linear11_micro_args.word = (embed_u16)((15u << 11) | 0x400u);
     Pmbus.linear11_micro(pmbus_work);
     TEST_ASSERT_EQUAL_INT32(PROTOCORE_PMBUS_INVALID, Pmbus.micro);
     // 2147 A would fit; 2148 A would not. Thus the boundary is real and not a blanket refusal
-    Pmbus.linear11_micro_args.word = (uint16_t)((1u << 11) | 1023u);
+    Pmbus.linear11_micro_args.word = (embed_u16)((1u << 11) | 1023u);
     Pmbus.linear11_micro(pmbus_work);
     TEST_ASSERT_EQUAL_INT32(2046000000, Pmbus.micro);
 }
@@ -135,24 +135,24 @@ void test_linear11_out_of_range_is_refused(void)
 // returns the value to within the 11 signed bits the format has - not to some coarser step.
 void test_linear11_round_trip_keeps_the_mantissa_resolution(void)
 {
-    static const int32_t VALS[8] = {12000000, 1000000, 3300000, -5000000, 250000, 0, 48000000, -125000};
+    static const embed_i32 VALS[8] = {12000000, 1000000, 3300000, -5000000, 250000, 0, 48000000, -125000};
     for (embed_word i = 0; i < 8; i++)
     {
         Pmbus.linear11_encode_args.micro = VALS[i];
         Pmbus.linear11_encode(pmbus_work);
-        const uint16_t w = Pmbus.word;
+        const embed_u16 w = Pmbus.word;
         Pmbus.linear11_micro_args.word = w;
         Pmbus.linear11_micro(pmbus_work);
-        const int32_t back = Pmbus.micro;
-        const int32_t err = back > VALS[i] ? back - VALS[i] : VALS[i] - back;
-        const int32_t mag = VALS[i] < 0 ? -VALS[i] : VALS[i];
+        const embed_i32 back = Pmbus.micro;
+        const embed_i32 err = back > VALS[i] ? back - VALS[i] : VALS[i] - back;
+        const embed_i32 mag = VALS[i] < 0 ? -VALS[i] : VALS[i];
         TEST_ASSERT_TRUE_MESSAGE(err <= mag / 512 + 1, "round trip lost more than the mantissa resolution");
     }
     // exactly representable values come back exactly: 12 = 768 * 2^-6 is one of them. The case keeps the encoded
     // word first, because the two calls report through the same namespace.
     Pmbus.linear11_encode_args.micro = 12000000;
     Pmbus.linear11_encode(pmbus_work);
-    const uint16_t exact = Pmbus.word;
+    const embed_u16 exact = Pmbus.word;
     Pmbus.linear11_micro_args.word = exact;
     Pmbus.linear11_micro(pmbus_work);
     TEST_ASSERT_EQUAL_INT32(12000000, Pmbus.micro);
@@ -246,18 +246,18 @@ void test_ulinear16_decode(void)
 // exponent, which at 2^-9 is 1953 micro-volts.
 void test_ulinear16_round_trip(void)
 {
-    static const int32_t VALS[5] = {1000000, 1200000, 3300000, 5000000, 12000000};
+    static const embed_i32 VALS[5] = {1000000, 1200000, 3300000, 5000000, 12000000};
     for (embed_word i = 0; i < 5; i++)
     {
         Pmbus.linear16_encode_args.micro = VALS[i];
         Pmbus.linear16_encode_args.exponent = -9;
         Pmbus.linear16_encode(pmbus_work);
-        const uint16_t w = Pmbus.word;
+        const embed_u16 w = Pmbus.word;
         Pmbus.linear16_micro_args.word = w;
         Pmbus.linear16_micro_args.exponent = -9;
         Pmbus.linear16_micro(pmbus_work);
-        const int32_t back = Pmbus.micro;
-        const int32_t err = back > VALS[i] ? back - VALS[i] : VALS[i] - back;
+        const embed_i32 back = Pmbus.micro;
+        const embed_i32 err = back > VALS[i] ? back - VALS[i] : VALS[i] - back;
         TEST_ASSERT_TRUE_MESSAGE(err <= 1953, "round trip lost more than one mantissa step");
     }
     // 1.0 V at 2^-9 is exactly mantissa 512
@@ -337,10 +337,10 @@ void test_status_byte_bits(void)
     TEST_ASSERT_EQUAL_HEX8(0x80, PROTOCORE_PMBUS_ST_BUSY);
 
     // the eight are different single bits, and together they fill the byte
-    const uint8_t all =
-        (uint8_t)(PROTOCORE_PMBUS_ST_NONE_ABOVE | PROTOCORE_PMBUS_ST_CML | PROTOCORE_PMBUS_ST_TEMPERATURE |
-                  PROTOCORE_PMBUS_ST_VIN_UV | PROTOCORE_PMBUS_ST_IOUT_OC | PROTOCORE_PMBUS_ST_VOUT_OV |
-                  PROTOCORE_PMBUS_ST_OFF | PROTOCORE_PMBUS_ST_BUSY);
+    const embed_u8 all =
+        (embed_u8)(PROTOCORE_PMBUS_ST_NONE_ABOVE | PROTOCORE_PMBUS_ST_CML | PROTOCORE_PMBUS_ST_TEMPERATURE |
+                   PROTOCORE_PMBUS_ST_VIN_UV | PROTOCORE_PMBUS_ST_IOUT_OC | PROTOCORE_PMBUS_ST_VOUT_OV |
+                   PROTOCORE_PMBUS_ST_OFF | PROTOCORE_PMBUS_ST_BUSY);
     TEST_ASSERT_EQUAL_HEX8(0xFF, all);
 }
 
@@ -450,7 +450,7 @@ void test_direct_refuses_a_value_past_the_range(void)
 // PAGE (0x00) is a Write Byte. VOUT_MODE (0x20) is a Read Byte. Section 8.2: 0x17 is the LINEAR16 mode with N = -9.
 void test_page_and_vout_mode_go_over_the_bus(void)
 {
-    uint8_t mode = 0;
+    embed_u8 mode = 0;
     Pmbus.begin(pmbus_work);
     TEST_ASSERT_TRUE(Pmbus.ok);
     Pmbus.set_page_args.addr = TEST_PMBUS_ADDR;
@@ -470,7 +470,7 @@ void test_page_and_vout_mode_go_over_the_bus(void)
 // READ_VIN (0x88) is a Read Word in LINEAR11. 0xD300 is N = -6 and Y = 768, and so 768 / 64 = 12 V.
 void test_read_linear11_decodes_the_word_of_the_part(void)
 {
-    int32_t micro = 0;
+    embed_i32 micro = 0;
     s_part.reg[PROTOCORE_PMBUS_READ_VIN] = 0xD300u;
     Pmbus.read_linear11_args.addr = TEST_PMBUS_ADDR;
     Pmbus.read_linear11_args.cmd = PROTOCORE_PMBUS_READ_VIN;
@@ -479,7 +479,7 @@ void test_read_linear11_decodes_the_word_of_the_part(void)
     TEST_ASSERT_TRUE(Pmbus.ok);
     TEST_ASSERT_EQUAL_INT32(12000000, micro);
 
-    Pmbus.read_linear11_args.micro = NULL;
+    Pmbus.read_linear11_args.micro = EMBED_NULL;
     Pmbus.read_linear11(pmbus_work);
     TEST_ASSERT_FALSE(Pmbus.ok);
 
@@ -493,7 +493,7 @@ void test_read_linear11_decodes_the_word_of_the_part(void)
 // READ_VOUT (0x8B) is a Read Word in LINEAR16, at the exponent of VOUT_MODE. 2560 at N = -9 is 5 V.
 void test_read_linear16_decodes_at_the_exponent_of_the_part(void)
 {
-    int32_t micro = 0;
+    embed_i32 micro = 0;
     s_part.reg[PROTOCORE_PMBUS_READ_VOUT] = 2560u;
     Pmbus.read_linear16_args.addr = TEST_PMBUS_ADDR;
     Pmbus.read_linear16_args.cmd = PROTOCORE_PMBUS_READ_VOUT;
@@ -503,7 +503,7 @@ void test_read_linear16_decodes_at_the_exponent_of_the_part(void)
     TEST_ASSERT_TRUE(Pmbus.ok);
     TEST_ASSERT_EQUAL_INT32(5000000, micro);
 
-    Pmbus.read_linear16_args.micro = NULL;
+    Pmbus.read_linear16_args.micro = EMBED_NULL;
     Pmbus.read_linear16(pmbus_work);
     TEST_ASSERT_FALSE(Pmbus.ok);
 
@@ -531,8 +531,8 @@ void test_write_linear16_commands_the_output_voltage(void)
 // command code alone.
 void test_status_and_clear_faults_go_over_the_bus(void)
 {
-    uint8_t status = 0;
-    uint16_t word = 0;
+    embed_u8 status = 0;
+    embed_u16 word = 0;
     s_part.reg[PROTOCORE_PMBUS_STATUS_BYTE] = PROTOCORE_PMBUS_ST_OFF | PROTOCORE_PMBUS_ST_CML;
     s_part.reg[PROTOCORE_PMBUS_STATUS_WORD] = 0x0842u;
     Pmbus.status_byte_args.addr = TEST_PMBUS_ADDR;
@@ -555,12 +555,12 @@ void test_status_and_clear_faults_go_over_the_bus(void)
 // MFR_ID (0x99) is a Block Read: a count, then that many octets of text.
 void test_read_mfr_string_reads_the_block_of_the_part(void)
 {
-    static const uint8_t id[] = {'A', 'C', 'M', 'E'};
-    uint8_t out[16] = {0};
+    static const embed_u8 id[] = {'A', 'C', 'M', 'E'};
+    embed_u8 out[16] = {0};
     embed_word len = 0;
     s_part.block_cmd = PROTOCORE_PMBUS_MFR_ID;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_part.block, .src = id, .bytes = sizeof(id));
-    s_part.block_len = (uint8_t)sizeof(id);
+    s_part.block_len = (embed_u8)sizeof(id);
     Pmbus.read_mfr_string_args.addr = TEST_PMBUS_ADDR;
     Pmbus.read_mfr_string_args.cmd = PROTOCORE_PMBUS_MFR_ID;
     Pmbus.read_mfr_string_args.out = out;

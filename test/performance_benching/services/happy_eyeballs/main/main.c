@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the dual-stack Happy Eyeballs selection layer
@@ -25,7 +25,7 @@
 #include "network_drivers/transport/happy_eyeballs/happy_eyeballs.h"
 #include "shared/ip/ip.h"
 
-static uint8_t ip_work[16]; // the borrow an entry takes; Ip never reads it
+static embed_u8 ip_work[16]; // the borrow an entry takes; Ip never reads it
 
 void dbench_run(void)
 {
@@ -64,13 +64,13 @@ void dbench_run(void)
     protocore_ip work5[5];
 
     // The bytes this module's one operand rides in; every entry takes them.
-    uint8_t *he = protocore_happy_eyeballs_span();
+    embed_u8 *he = protocore_happy_eyeballs_span();
 
     for (;;)
     {
         DBENCH_BANNER("happy_eyeballs");
         volatile int sinki = 0;
-        volatile uint8_t sink8 = 0;
+        volatile embed_u8 sink8 = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
 
         // RFC 6724 preference score - the innermost comparator, called O(n^2) times by the sort.

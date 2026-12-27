@@ -33,7 +33,7 @@
 
 #include <unity.h>
 
-static uint8_t lonworks_work[16]; // the borrow an entry takes; Lonworks never reads it
+static embed_u8 lonworks_work[16]; // the borrow an entry takes; Lonworks never reads it
 
 void setUp(void)
 {
@@ -48,8 +48,8 @@ void tearDown(void)
 // The selector is 14 bits. Thus it counts 0 .. 2^14 - 1 = 16383 = 0x3FFF.
 void test_lontalk_nv_message_bit_and_selector_width(void)
 {
-    TEST_ASSERT_EQUAL_HEX8(0x80u, (uint8_t)(LON_MSG_NV_UPDATE & 0x80u));
-    TEST_ASSERT_EQUAL_HEX8(0x80u, (uint8_t)(LON_MSG_NV_POLL & 0x80u));
+    TEST_ASSERT_EQUAL_HEX8(0x80u, (embed_u8)(LON_MSG_NV_UPDATE & 0x80u));
+    TEST_ASSERT_EQUAL_HEX8(0x80u, (embed_u8)(LON_MSG_NV_POLL & 0x80u));
     TEST_ASSERT_EQUAL_HEX16(0x3FFFu, LON_NV_SELECTOR_MAX);
 }
 
@@ -67,8 +67,8 @@ void test_lontalk_nv_message_bit_and_selector_width(void)
 // selector.
 void test_lontalk_nv_header_is_two_octets(void)
 {
-    static const uint8_t VALUE[3] = {0xAA, 0xBB, 0xCC};
-    uint8_t out[16];
+    static const embed_u8 VALUE[3] = {0xAA, 0xBB, 0xCC};
+    embed_u8 out[16];
 
     LonworksV.build_nv_args.msg_code = LON_MSG_NV_UPDATE;
     LonworksV.build_nv_args.selector = 0x1234u;
@@ -78,8 +78,8 @@ void test_lontalk_nv_header_is_two_octets(void)
     LonworksV.build_nv_args.cap = sizeof(out);
     Lonworks.build_nv(lonworks_work);
     TEST_ASSERT_EQUAL_size_t(2u + sizeof(VALUE), LonworksV.n);
-    TEST_ASSERT_EQUAL_HEX8(0x80u, (uint8_t)(out[0] & 0x80u));
-    TEST_ASSERT_EQUAL_HEX16(0x1234u, (uint16_t)(((uint16_t)(out[0] & 0x3Fu) << 8) | out[1]));
+    TEST_ASSERT_EQUAL_HEX8(0x80u, (embed_u8)(out[0] & 0x80u));
+    TEST_ASSERT_EQUAL_HEX16(0x1234u, (embed_u16)(((embed_u16)(out[0] & 0x3Fu) << 8) | out[1]));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(VALUE, out + 2, sizeof(VALUE));
 }
 
@@ -87,9 +87,9 @@ void test_lontalk_nv_header_is_two_octets(void)
 // bits 13..8, and 0x34 carries bits 7..0. Thus the selector is 0x1234, and every octet after the second is the value.
 void test_lontalk_parse_reads_the_two_octet_header(void)
 {
-    static const uint8_t PDU[4] = {0xD2, 0x34, 0xAA, 0xBB};
+    static const embed_u8 PDU[4] = {0xD2, 0x34, 0xAA, 0xBB};
     LonNv nv;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&nv), .val = (uint8_t)(0), .bytes = (sizeof(nv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&nv), .val = (embed_u8)(0), .bytes = (sizeof(nv)));
 
     LonworksV.parse_nv_args.pdu = PDU;
     LonworksV.parse_nv_args.len = sizeof(PDU);
@@ -105,9 +105,9 @@ void test_lontalk_parse_reads_the_two_octet_header(void)
 // response is the two-octet header alone. A codec that cannot read one cannot read a poll response.
 void test_lontalk_a_poll_response_is_header_only(void)
 {
-    static const uint8_t PDU[2] = {0x92, 0x34};
+    static const embed_u8 PDU[2] = {0x92, 0x34};
     LonNv nv;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&nv), .val = (uint8_t)(0), .bytes = (sizeof(nv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&nv), .val = (embed_u8)(0), .bytes = (sizeof(nv)));
 
     LonworksV.parse_nv_args.pdu = PDU;
     LonworksV.parse_nv_args.len = sizeof(PDU);
@@ -122,12 +122,12 @@ void test_lontalk_a_poll_response_is_header_only(void)
 // survives a build followed by a parse whatever framing the codec uses.
 void test_nv_selector_bounds_and_round_trip(void)
 {
-    uint8_t out[8];
+    embed_u8 out[8];
     LonNv nv;
 
     LonworksV.build_nv_args.msg_code = LON_MSG_NV_UPDATE;
     LonworksV.build_nv_args.selector = 0x4000u;
-    LonworksV.build_nv_args.value = NULL;
+    LonworksV.build_nv_args.value = EMBED_NULL;
     LonworksV.build_nv_args.value_len = 0;
     LonworksV.build_nv_args.out = out;
     LonworksV.build_nv_args.cap = sizeof(out);
@@ -135,18 +135,18 @@ void test_nv_selector_bounds_and_round_trip(void)
     TEST_ASSERT_EQUAL_size_t(0u, LonworksV.n);
     LonworksV.build_nv_args.msg_code = LON_MSG_NV_UPDATE;
     LonworksV.build_nv_args.selector = 0xFFFFu;
-    LonworksV.build_nv_args.value = NULL;
+    LonworksV.build_nv_args.value = EMBED_NULL;
     LonworksV.build_nv_args.value_len = 0;
     LonworksV.build_nv_args.out = out;
     LonworksV.build_nv_args.cap = sizeof(out);
     Lonworks.build_nv(lonworks_work);
     TEST_ASSERT_EQUAL_size_t(0u, LonworksV.n);
 
-    for (uint32_t s = 0; s <= LON_NV_SELECTOR_MAX; s++)
+    for (embed_u32 s = 0; s <= LON_NV_SELECTOR_MAX; s++)
     {
         LonworksV.build_nv_args.msg_code = LON_MSG_NV_UPDATE;
-        LonworksV.build_nv_args.selector = (uint16_t)s;
-        LonworksV.build_nv_args.value = NULL;
+        LonworksV.build_nv_args.selector = (embed_u16)s;
+        LonworksV.build_nv_args.value = EMBED_NULL;
         LonworksV.build_nv_args.value_len = 0;
         LonworksV.build_nv_args.out = out;
         LonworksV.build_nv_args.cap = sizeof(out);
@@ -158,7 +158,7 @@ void test_nv_selector_bounds_and_round_trip(void)
         LonworksV.parse_nv_args.out = &nv;
         Lonworks.parse_nv(lonworks_work);
         TEST_ASSERT_TRUE(LonworksV.ok);
-        TEST_ASSERT_EQUAL_HEX16((uint16_t)s, nv.selector);
+        TEST_ASSERT_EQUAL_HEX16((embed_u16)s, nv.selector);
     }
 }
 
@@ -166,8 +166,8 @@ void test_nv_selector_bounds_and_round_trip(void)
 // depends on where the header ends.
 void test_nv_value_round_trip(void)
 {
-    static const uint8_t VALUE[5] = {0x00, 0x7F, 0x80, 0xFF, 0x01};
-    uint8_t out[16];
+    static const embed_u8 VALUE[5] = {0x00, 0x7F, 0x80, 0xFF, 0x01};
+    embed_u8 out[16];
     LonNv nv;
 
     LonworksV.build_nv_args.msg_code = LON_MSG_NV_UPDATE;
@@ -207,9 +207,9 @@ void test_nv_value_round_trip(void)
 //   20.1 C     -> Raw = 2941 = 0x0B7D, one count of the published 0.1 resolution
 void test_snvt_temp_published_scaling(void)
 {
-    static const uint8_t MIN[2] = {0x00, 0x00};
-    static const uint8_t ZERO_C[2] = {0x0A, 0xB4};
-    static const uint8_t MAX[2] = {0xFF, 0xFF};
+    static const embed_u8 MIN[2] = {0x00, 0x00};
+    static const embed_u8 ZERO_C[2] = {0x0A, 0xB4};
+    static const embed_u8 MAX[2] = {0xFF, 0xFF};
 
     LonworksV.snvt_temp_decode_args.in = MIN;
     Lonworks.snvt_temp_decode(lonworks_work);
@@ -221,7 +221,7 @@ void test_snvt_temp_published_scaling(void)
     Lonworks.snvt_temp_decode(lonworks_work);
     TEST_ASSERT_EQUAL_DOUBLE(6279.5, LonworksV.value);
 
-    uint8_t enc[2];
+    embed_u8 enc[2];
     LonworksV.snvt_temp_encode_args.celsius = -274.0;
     LonworksV.snvt_temp_encode_args.out = enc;
     Lonworks.snvt_temp_encode(lonworks_work);
@@ -251,7 +251,7 @@ void test_snvt_temp_published_scaling(void)
 // field can hold decodes and re-encodes to itself.
 void test_snvt_temp_saturates_at_the_published_bounds(void)
 {
-    uint8_t enc[2];
+    embed_u8 enc[2];
     LonworksV.snvt_temp_encode_args.celsius = -1000.0;
     LonworksV.snvt_temp_encode_args.out = enc;
     Lonworks.snvt_temp_encode(lonworks_work);
@@ -270,10 +270,10 @@ void test_snvt_temp_saturates_at_the_published_bounds(void)
     Lonworks.snvt_temp_decode(lonworks_work);
     TEST_ASSERT_EQUAL_DOUBLE(6279.5, LonworksV.value);
 
-    for (uint32_t raw = 0; raw <= 65535u; raw += 271u)
+    for (embed_u32 raw = 0; raw <= 65535u; raw += 271u)
     {
-        uint8_t in[2] = {(uint8_t)(raw >> 8), (uint8_t)raw};
-        uint8_t back[2];
+        embed_u8 in[2] = {(embed_u8)(raw >> 8), (embed_u8)raw};
+        embed_u8 back[2];
         LonworksV.snvt_temp_decode_args.in = in;
         Lonworks.snvt_temp_decode(lonworks_work);
         LonworksV.snvt_temp_encode_args.celsius = LonworksV.value;
@@ -289,7 +289,7 @@ void test_snvt_temp_saturates_at_the_published_bounds(void)
 // ```
 //   value  unsigned short, Minimum 0, Maximum 200, "Scaling (A,B,C): 5, -1, 0",
 //          "Scaled value: 5 * 10^-1 * (Raw + 0)", "Resolution: 0.5"
-//   state  signed short, Minimum -1, Maximum 1, "This field can either be -1 (NULL), 0 (OFF), or
+//   state  signed short, Minimum -1, Maximum 1, "This field can either be -1 (EMBED_NULL), 0 (OFF), or
 //          1 (ON)", and "A state value of 0xFF indicates the switch value is undefined"
 // ```
 //
@@ -303,7 +303,7 @@ void test_snvt_temp_saturates_at_the_published_bounds(void)
 // ```
 void test_snvt_switch_published_states(void)
 {
-    uint8_t enc[2];
+    embed_u8 enc[2];
 
     LonworksV.snvt_switch_encode_args.percent = 0.0;
     LonworksV.snvt_switch_encode_args.state = 0;
@@ -331,7 +331,7 @@ void test_snvt_switch_published_states(void)
     TEST_ASSERT_EQUAL_HEX8(0x01u, enc[0]);
 
     double pct = -1.0;
-    uint8_t state = 0xAA;
+    embed_u8 state = 0xAA;
     LonworksV.snvt_switch_decode_args.in = enc;
     LonworksV.snvt_switch_decode_args.percent = &pct;
     LonworksV.snvt_switch_decode_args.state = &state;
@@ -339,20 +339,20 @@ void test_snvt_switch_published_states(void)
     TEST_ASSERT_EQUAL_DOUBLE(0.5, pct);
     TEST_ASSERT_EQUAL_HEX8(0x01u, state);
 
-    // -1 in a signed 8-bit field is 0xFF, the published NULL state.
+    // -1 in a signed 8-bit field is 0xFF, the published EMBED_NULL state.
     LonworksV.snvt_switch_encode_args.percent = 100.0;
     LonworksV.snvt_switch_encode_args.state = 0xFF;
     LonworksV.snvt_switch_encode_args.out = enc;
     Lonworks.snvt_switch_encode(lonworks_work);
     TEST_ASSERT_EQUAL_HEX8(0xFFu, enc[1]);
     LonworksV.snvt_switch_decode_args.in = enc;
-    LonworksV.snvt_switch_decode_args.percent = NULL;
+    LonworksV.snvt_switch_decode_args.percent = EMBED_NULL;
     LonworksV.snvt_switch_decode_args.state = &state;
     Lonworks.snvt_switch_decode(lonworks_work);
     TEST_ASSERT_EQUAL_HEX8(0xFFu, state);
     LonworksV.snvt_switch_decode_args.in = enc;
     LonworksV.snvt_switch_decode_args.percent = &pct;
-    LonworksV.snvt_switch_decode_args.state = NULL;
+    LonworksV.snvt_switch_decode_args.state = EMBED_NULL;
     Lonworks.snvt_switch_decode(lonworks_work);
     TEST_ASSERT_EQUAL_DOUBLE(100.0, pct);
 }
@@ -361,7 +361,7 @@ void test_snvt_switch_published_states(void)
 // value and stops there. Every raw in 0..200 decodes and re-encodes to itself.
 void test_snvt_switch_clamps_to_the_published_range(void)
 {
-    uint8_t enc[2];
+    embed_u8 enc[2];
     LonworksV.snvt_switch_encode_args.percent = -5.0;
     LonworksV.snvt_switch_encode_args.state = 1;
     LonworksV.snvt_switch_encode_args.out = enc;
@@ -380,12 +380,12 @@ void test_snvt_switch_clamps_to_the_published_range(void)
 
     for (unsigned raw = 0; raw <= 200u; raw++)
     {
-        uint8_t in[2] = {(uint8_t)raw, 1};
-        uint8_t back[2];
+        embed_u8 in[2] = {(embed_u8)raw, 1};
+        embed_u8 back[2];
         double pct = 0;
         LonworksV.snvt_switch_decode_args.in = in;
         LonworksV.snvt_switch_decode_args.percent = &pct;
-        LonworksV.snvt_switch_decode_args.state = NULL;
+        LonworksV.snvt_switch_decode_args.state = EMBED_NULL;
         Lonworks.snvt_switch_decode(lonworks_work);
         LonworksV.snvt_switch_encode_args.percent = pct;
         LonworksV.snvt_switch_encode_args.state = 1;
@@ -399,8 +399,8 @@ void test_snvt_switch_clamps_to_the_published_range(void)
 // side. A PDU too short to hold the two-octet header of sec 10.4 is not a PDU.
 void test_guards(void)
 {
-    uint8_t out[8];
-    static const uint8_t VALUE[3] = {1, 2, 3};
+    embed_u8 out[8];
+    static const embed_u8 VALUE[3] = {1, 2, 3};
     LonNv nv;
 
     LonworksV.build_nv_args.msg_code = LON_MSG_NV_UPDATE;
@@ -424,13 +424,13 @@ void test_guards(void)
     LonworksV.build_nv_args.selector = 1;
     LonworksV.build_nv_args.value = VALUE;
     LonworksV.build_nv_args.value_len = sizeof(VALUE);
-    LonworksV.build_nv_args.out = NULL;
+    LonworksV.build_nv_args.out = EMBED_NULL;
     LonworksV.build_nv_args.cap = sizeof(out);
     Lonworks.build_nv(lonworks_work);
     TEST_ASSERT_EQUAL_size_t(0u, LonworksV.n);
     LonworksV.build_nv_args.msg_code = LON_MSG_NV_UPDATE;
     LonworksV.build_nv_args.selector = 1;
-    LonworksV.build_nv_args.value = NULL;
+    LonworksV.build_nv_args.value = EMBED_NULL;
     LonworksV.build_nv_args.value_len = sizeof(VALUE);
     LonworksV.build_nv_args.out = out;
     LonworksV.build_nv_args.cap = sizeof(out);
@@ -442,14 +442,14 @@ void test_guards(void)
     LonworksV.parse_nv_args.out = &nv;
     Lonworks.parse_nv(lonworks_work);
     TEST_ASSERT_FALSE(LonworksV.ok);
-    LonworksV.parse_nv_args.pdu = NULL;
+    LonworksV.parse_nv_args.pdu = EMBED_NULL;
     LonworksV.parse_nv_args.len = n;
     LonworksV.parse_nv_args.out = &nv;
     Lonworks.parse_nv(lonworks_work);
     TEST_ASSERT_FALSE(LonworksV.ok);
     LonworksV.parse_nv_args.pdu = out;
     LonworksV.parse_nv_args.len = n;
-    LonworksV.parse_nv_args.out = NULL;
+    LonworksV.parse_nv_args.out = EMBED_NULL;
     Lonworks.parse_nv(lonworks_work);
     TEST_ASSERT_FALSE(LonworksV.ok);
 }

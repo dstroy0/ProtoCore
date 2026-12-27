@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -23,7 +23,7 @@ EMBED_BEGIN_DECLS
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_DNS_RESOLVER_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_DNS_RESOLVER_BORROW persistent bytes
 } ResolverOwnCtx;
 static ResolverOwnCtx s_own;
 
@@ -32,12 +32,12 @@ PROTOCORE_POOL_STORAGE(dns_resolver_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOC
 LocusCarcerum(dns_resolver_span_site, MMGR_MAXIMUM_SECURITY(dns_resolver_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_dns_resolver_span(void)
+embed_u8 *protocore_dns_resolver_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist_from(&dns_resolver_span_site.dns_resolver_span_cells,
-                                                              PROTOCORE_DNS_RESOLVER_BORROW);
+        s_own.span = (embed_u8 *)protocore_secure_persist_from(&dns_resolver_span_site.dns_resolver_span_cells,
+                                                               PROTOCORE_DNS_RESOLVER_BORROW);
     }
     return s_own.span;
 }
@@ -64,7 +64,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define DNS_RESOLVER_CTX(w)                                                                                            \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct ResolverStorage *)(const void *)((w) + DNS_RESOLVER_OFF_CTX),                   \
+        const embed_u8 *: (const struct ResolverStorage *)(const void *)((w) + DNS_RESOLVER_OFF_CTX),                  \
         default: (struct ResolverStorage *)(void *)((w) + DNS_RESOLVER_OFF_CTX))
 
 // ---------------------------------------------------------------------------
@@ -72,7 +72,7 @@ EMBED_STATIC_ASSERT(
 // ---------------------------------------------------------------------------
 
 // The registry entry a host-order word falls in (RFC 6890 sec 2.2.2, RFC 1112 sec 4).
-static protocore_ip_class ip_class(uint32_t ip)
+static protocore_ip_class ip_class(embed_u32 ip)
 {
     if (ip == 0u)
     {
@@ -82,8 +82,8 @@ static protocore_ip_class ip_class(uint32_t ip)
     {
         return PROTOCORE_IP_BROADCAST;
     }
-    uint8_t a = (uint8_t)((ip >> 24) & 0xFF);
-    uint8_t b = (uint8_t)((ip >> 16) & 0xFF);
+    embed_u8 a = (embed_u8)((ip >> 24) & 0xFF);
+    embed_u8 b = (embed_u8)((ip >> 16) & 0xFF);
     if (a == 127)
     {
         return PROTOCORE_IP_LOOPBACK;
@@ -112,7 +112,7 @@ static protocore_ip_class ip_class(uint32_t ip)
 }
 
 // Whether that word is a plausible A record for a remote host.
-static embed_bool ip_plausible(uint32_t ip)
+static embed_bool ip_plausible(embed_u32 ip)
 {
     switch (ip_class(ip))
     {
@@ -132,20 +132,20 @@ static embed_bool ip_plausible(uint32_t ip)
 
 // Write the reported address: the host-order word, and its four octets in wire order (RFC 791 app. B).
 // Every report goes through here. Thus ResolverV.u32 and ResolverV.ip always name one address.
-static void resolved_store(uint32_t host_order)
+static void resolved_store(embed_u32 host_order)
 {
     ResolverV.u32 = host_order;
-    ResolverV.ip[0] = (uint8_t)(host_order >> 24); // cast: the top octet
-    ResolverV.ip[1] = (uint8_t)(host_order >> 16); // cast: the second octet
-    ResolverV.ip[2] = (uint8_t)(host_order >> 8);  // cast: the third octet
-    ResolverV.ip[3] = (uint8_t)host_order;         // cast: the low octet
+    ResolverV.ip[0] = (embed_u8)(host_order >> 24); // cast: the top octet
+    ResolverV.ip[1] = (embed_u8)(host_order >> 16); // cast: the second octet
+    ResolverV.ip[2] = (embed_u8)(host_order >> 8);  // cast: the third octet
+    ResolverV.ip[3] = (embed_u8)host_order;         // cast: the low octet
 }
 
 // The stack holds the name server. Thus the first server of the next DHCPACK takes its place again (RFC 2132 sec 3.8).
-void protocore_resolver_set_server(const uint8_t *work)
+void protocore_resolver_set_server(const embed_u8 *work)
 {
     ResolverV.ok = EMBED_FALSE;
-    if (ResolverV.server.ip == NULL)
+    if (ResolverV.server.ip == EMBED_NULL)
     {
         return;
     }
@@ -160,13 +160,13 @@ void protocore_resolver_set_server(const uint8_t *work)
     ResolverV.ok = (embed_bool)(protocore_net_dns_server_set(&server) == PROTOCORE_NET_OK);
 }
 
-void protocore_resolver_resolve(uint8_t *work)
+void protocore_resolver_resolve(embed_u8 *work)
 {
     resolved_store(0u);
     ResolverV.state = PROTOCORE_DNS_FAILED;
     DNS_RESOLVER_CTX(work)->busy = EMBED_FALSE;
     const char *const host = ResolverV.query.host;
-    if (host == NULL)
+    if (host == EMBED_NULL)
     {
         return;
     }
@@ -186,8 +186,8 @@ void protocore_resolver_resolve(uint8_t *work)
     {
         return;
     }
-    resolved_store(((uint32_t)address.bytes[0] << 24) | ((uint32_t)address.bytes[1] << 16) |
-                   ((uint32_t)address.bytes[2] << 8) | (uint32_t)address.bytes[3]);
+    resolved_store(((embed_u32)address.bytes[0] << 24) | ((embed_u32)address.bytes[1] << 16) |
+                   ((embed_u32)address.bytes[2] << 8) | (embed_u32)address.bytes[3]);
     ResolverV.state = PROTOCORE_DNS_READY;
 }
 
@@ -195,19 +195,19 @@ void protocore_resolver_resolve(uint8_t *work)
 // The bodies behind the table
 // ---------------------------------------------------------------------------
 
-void protocore_resolver_classify(const uint8_t *work)
+void protocore_resolver_classify(const embed_u8 *work)
 {
     (void)work;
     ResolverV.cls = ip_class(ResolverV.addr.ip);
 }
 
-void protocore_resolver_verify(const uint8_t *work)
+void protocore_resolver_verify(const embed_u8 *work)
 {
     (void)work;
     ResolverV.ok = ip_plausible(ResolverV.addr.ip);
 }
 
-void protocore_resolver_resolve_verified(uint8_t *work)
+void protocore_resolver_resolve_verified(embed_u8 *work)
 {
     protocore_resolver_resolve(work);
     if (ResolverV.state != PROTOCORE_DNS_READY)
@@ -221,7 +221,7 @@ void protocore_resolver_resolve_verified(uint8_t *work)
     }
 }
 
-void protocore_resolver_busy(uint8_t *work)
+void protocore_resolver_busy(embed_u8 *work)
 {
     ResolverV.ok = DNS_RESOLVER_CTX(work)->busy;
 }

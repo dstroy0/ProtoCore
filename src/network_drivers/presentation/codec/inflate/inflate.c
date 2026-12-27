@@ -57,10 +57,10 @@ EMBED_STATIC_ASSERT(sizeof(Tables) <= INFLATE_SCRATCH_SIZE, "bump INFLATE_SCRATC
 // Decoder state.
 typedef struct
 {
-    uint8_t *out;      // output buffer (also the back-reference window)
-    embed_word outcap; // capacity
-    embed_word outcnt; // bytes written
-    const uint8_t *in; // input
+    embed_u8 *out;      // output buffer (also the back-reference window)
+    embed_word outcap;  // capacity
+    embed_word outcnt;  // bytes written
+    const embed_u8 *in; // input
     embed_word inlen;
     embed_word incnt; // bytes consumed
     int bitbuf;       // bit accumulator (LSB first)
@@ -177,7 +177,7 @@ static InflateResult codes(State *s, const Huffman *lencode, const Huffman *dist
             {
                 return INFLATE_ERR_OVERFLOW;
             }
-            s->out[s->outcnt++] = (uint8_t)symbol;
+            s->out[s->outcnt++] = (embed_u8)symbol;
         }
         else if (symbol > 256)
         {
@@ -390,12 +390,12 @@ static InflateResult dynamic(State *s, Huffman *lencode, Huffman *distcode, shor
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_inflate_raw(const uint8_t *work)
+void protocore_inflate_raw(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *src = InflateV.raw_args.src;
+    const embed_u8 *src = InflateV.raw_args.src;
     embed_word src_len = InflateV.raw_args.src_len;
-    uint8_t *dst = InflateV.raw_args.dst;
+    embed_u8 *dst = InflateV.raw_args.dst;
     embed_word dst_cap = InflateV.raw_args.dst_cap;
     embed_word *out_len = InflateV.raw_args.out_len;
     void *scratch = InflateV.raw_args.scratch;

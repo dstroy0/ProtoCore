@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_PROMISC_H
@@ -42,16 +42,16 @@ EMBED_ENUM_BYTE(WifiFrameType, WIFI_FT_MGMT = 0, WIFI_FT_CTRL = 1, WIFI_FT_DATA 
 typedef struct
 {
     WifiFrameType type; ///< WifiFrameType
-    uint8_t subtype;    ///< 0..15
+    embed_u8 subtype;   ///< 0..15
     embed_bool to_ds;
     embed_bool from_ds;
     embed_bool protected_frame; ///< the Protected-Frame (WEP/CCMP) bit
     embed_bool is_qos;          ///< QoS data subtype (adds 2 header bytes)
-    uint16_t seq;               ///< 12-bit sequence number
-    uint16_t hdr_len;           ///< MAC header length (bytes)
-    const uint8_t *dst;         ///< destination (receiver) MAC, per the to/from-DS layout
-    const uint8_t *src;         ///< source (transmitter) MAC
-    const uint8_t *bssid;       ///< BSSID (null for a WDS 4-address frame)
+    embed_u16 seq;              ///< 12-bit sequence number
+    embed_u16 hdr_len;          ///< MAC header length (bytes)
+    const embed_u8 *dst;        ///< destination (receiver) MAC, per the to/from-DS layout
+    const embed_u8 *src;        ///< source (transmitter) MAC
+    const embed_u8 *bssid;      ///< BSSID (null for a WDS 4-address frame)
 } WifiFrameInfo;
 
 /**
@@ -61,15 +61,15 @@ typedef struct
  * @param rssi    received signal strength (dBm).
  * @param channel the channel it was captured on.
  */
-typedef void (*protocore_promisc_sink_fn)(const uint8_t *frame, uint16_t len, int8_t rssi, uint8_t channel);
+typedef void (*protocore_promisc_sink_fn)(const embed_u8 *frame, embed_u16 len, embed_i8 rssi, embed_u8 channel);
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_bool (*wifi_frame_parse)(const uint8_t *, const uint8_t *, uint16_t, WifiFrameInfo *);
-    embed_bool (*begin)(uint8_t *, uint8_t, protocore_promisc_sink_fn);
-    void (*set_channel)(const uint8_t *, uint8_t);
-    void (*end)(uint8_t *);
+    embed_bool (*wifi_frame_parse)(const embed_u8 *, const embed_u8 *, embed_u16, WifiFrameInfo *);
+    embed_bool (*begin)(embed_u8 *, embed_u8, protocore_promisc_sink_fn);
+    void (*set_channel)(const embed_u8 *, embed_u8);
+    void (*end)(embed_u8 *);
 } PromiscNs;
 PROTOCORE_NS_LAYOUT(PromiscNs, wifi_frame_parse, begin, set_channel, end);
 
@@ -81,7 +81,7 @@ PROTOCORE_NS_LAYOUT(PromiscNs, wifi_frame_parse, begin, set_channel, end);
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_promisc_wifi_frame_parse(const uint8_t *work, const uint8_t *frame, uint16_t len,
+embed_bool protocore_promisc_wifi_frame_parse(const embed_u8 *work, const embed_u8 *frame, embed_u16 len,
                                               WifiFrameInfo *out);
 /**
  * @brief Start promiscuous capture on channel; every frame is delivered to .
@@ -90,18 +90,18 @@ embed_bool protocore_promisc_wifi_frame_parse(const uint8_t *work, const uint8_t
  * @param sink Sink
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_promisc_begin(uint8_t *work, uint8_t channel, protocore_promisc_sink_fn sink);
+embed_bool protocore_promisc_begin(embed_u8 *work, embed_u8 channel, protocore_promisc_sink_fn sink);
 /**
  * @brief Retune the capture to a different channel (1..14).
  * @param work PROTOCORE_PROMISC_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param channel Channel
  */
-void protocore_promisc_set_channel(const uint8_t *work, uint8_t channel);
+void protocore_promisc_set_channel(const embed_u8 *work, embed_u8 channel);
 /**
  * @brief Stop promiscuous capture.
  * @param work PROTOCORE_PROMISC_BORROW bytes the caller took. The call does not keep it after it returns.
  */
-void protocore_promisc_end(uint8_t *work);
+void protocore_promisc_end(embed_u8 *work);
 
 /**
  * @brief Sink for one captured frame: the raw 802.11 bytes plus radio metadata.
@@ -110,7 +110,7 @@ void protocore_promisc_end(uint8_t *work);
  * @param rssi    received signal strength (dBm).
  * @param channel the channel it was captured on.
  */
-typedef void (*protocore_promisc_sink_fn)(const uint8_t *frame, uint16_t len, int8_t rssi, uint8_t channel);
+typedef void (*protocore_promisc_sink_fn)(const embed_u8 *frame, embed_u16 len, embed_i8 rssi, embed_u8 channel);
 /**
  * @brief The PROTOCORE_PROMISC_BORROW bytes this module's state lives in.
  *
@@ -120,7 +120,7 @@ typedef void (*protocore_promisc_sink_fn)(const uint8_t *frame, uint16_t len, in
  *
  * @return the span.
  */
-uint8_t *protocore_promisc_span(void);
+embed_u8 *protocore_promisc_span(void);
 
 /** @brief Module namespace. */
 PROTOCORE_NS PromiscNs Promisc PROTOCORE_UNUSED = {.wifi_frame_parse = protocore_promisc_wifi_frame_parse,

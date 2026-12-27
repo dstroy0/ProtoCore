@@ -53,7 +53,7 @@ void *protocore_esp_octets_copy(void *dest, const void *source, size_t bytes) __
 #undef memcpy
 
 /** @brief A word that can be a part of any object. */
-typedef uint32_t EMBED_ALIAS EspStringWord;
+typedef embed_u32 EMBED_ALIAS EspStringWord;
 
 void *memcpy(void *dest, const void *source, size_t bytes)
 {

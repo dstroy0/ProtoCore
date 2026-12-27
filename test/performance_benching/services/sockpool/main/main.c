@@ -9,7 +9,7 @@
 #include "device_bench.h"
 #include "server/net/sockpool/sockpool.h"
 
-static uint8_t sockpool_work[16]; // the borrow an entry takes; Sockpool never reads it
+static embed_u8 sockpool_work[16]; // the borrow an entry takes; Sockpool never reads it
 
 #define POOL_N 8
 
@@ -21,23 +21,23 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("sockpool");
-        volatile uint32_t sink = 0;
+        volatile embed_u32 sink = 0;
         SockpoolV.init_args.p = &pool;
         SockpoolV.init_args.slots = slots;
         SockpoolV.init_args.n = POOL_N;
         Sockpool.init(sockpool_work);
-        uint32_t id = 1, now = 0;
+        embed_u32 id = 1, now = 0;
         // A churn of acquires: fills, then steadily recycles the LRU slot.
         DBENCH_OP("Sockpool.acquire (LRU)", 200000, {
             embed_word idx = 0;
-            uint32_t evicted = 0;
+            embed_u32 evicted = 0;
             SockpoolV.acquire_args.p = &pool;
             SockpoolV.acquire_args.id = id++;
             SockpoolV.acquire_args.now = now++;
             SockpoolV.acquire_args.idx = &idx;
             SockpoolV.acquire_args.evicted_id = &evicted;
             Sockpool.acquire(sockpool_work);
-            sink += (uint32_t)SockpoolV.acq;
+            sink += (embed_u32)SockpoolV.acq;
         });
         embed_word fidx = 0;
         SockpoolV.find_args.p = &pool;

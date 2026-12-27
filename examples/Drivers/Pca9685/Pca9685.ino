@@ -23,7 +23,7 @@
 #include "protocore.h" // declares the library dependency (Arduino build)
 #include "server/peripherals/pca9685/pca9685.h"
 
-static const uint8_t SERVO_CH = 0;
+static const embed_u8 SERVO_CH = 0;
 
 void setup()
 {

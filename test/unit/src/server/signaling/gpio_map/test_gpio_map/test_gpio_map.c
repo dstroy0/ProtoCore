@@ -21,7 +21,7 @@
 //   GpioMapNs::n as "bytes a report wrote, or < 0 when it did not fit". But gpio_map.c:99, :113 and
 //   :116 report 0. The caller sees the same value for an empty table.
 // - test_a_pin_the_field_cannot_hold_is_not_delivered_as_another_pin. The code at gpio_map.c:139
-//   adds up the decimal with no bound, and gpio_map.c:166 narrows it to uint8_t. Thus "pin=258"
+//   adds up the decimal with no bound, and gpio_map.c:166 narrows it to embed_u8. Thus "pin=258"
 //   arrives as pin 2, which TABLE declares an output. A POST that names a pin that does not exist
 //   then drives one that does.
 //
@@ -35,7 +35,7 @@
 
 #include <unity.h>
 
-static uint8_t gpio_map_work[16]; // the borrow an entry takes; GpioMap never reads it
+static embed_u8 gpio_map_work[16]; // the borrow an entry takes; GpioMap never reads it
 
 void setUp(void)
 {
@@ -85,7 +85,7 @@ static const char *jv_string(const char *p)
 {
     if (*p != '"')
     {
-        return NULL;
+        return EMBED_NULL;
     }
     p++;
     for (;;)
@@ -97,7 +97,7 @@ static const char *jv_string(const char *p)
         }
         if (c < 0x20u)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         if (c == '\\')
         {
@@ -108,7 +108,7 @@ static const char *jv_string(const char *p)
                 {
                     if (jv_hex(p[i]) < 0)
                     {
-                        return NULL;
+                        return EMBED_NULL;
                     }
                 }
                 p += 5;
@@ -116,7 +116,7 @@ static const char *jv_string(const char *p)
             }
             if (*p != '"' && *p != '\\' && *p != '/' && *p != 'b' && *p != 'f' && *p != 'n' && *p != 'r' && *p != 't')
             {
-                return NULL;
+                return EMBED_NULL;
             }
             p++;
             continue;
@@ -146,14 +146,14 @@ static const char *jv_number(const char *p)
     }
     else
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (*p == '.')
     {
         p++;
         if (*p < '0' || *p > '9')
         {
-            return NULL;
+            return EMBED_NULL;
         }
         while (*p >= '0' && *p <= '9')
         {
@@ -169,7 +169,7 @@ static const char *jv_number(const char *p)
         }
         if (*p < '0' || *p > '9')
         {
-            return NULL;
+            return EMBED_NULL;
         }
         while (*p >= '0' && *p <= '9')
         {
@@ -186,7 +186,7 @@ static const char *jv_lit(const char *p, const char *want)
     return (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p), .other = (want), .cap = (n), .ci = EMBED_FALSE) <
             (embed_word)(n)) == 0
                ? p + n
-               : NULL;
+               : EMBED_NULL;
 }
 
 // sec 5: array = begin-array [ value *( value-separator value ) ] end-array
@@ -202,7 +202,7 @@ static const char *jv_array(const char *p)
         p = jv_value(p);
         if (!p)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         p = jv_ws(p);
         if (*p == ',')
@@ -214,7 +214,7 @@ static const char *jv_array(const char *p)
         {
             return p + 1;
         }
-        return NULL;
+        return EMBED_NULL;
     }
 }
 
@@ -232,17 +232,17 @@ static const char *jv_object(const char *p)
         p = jv_string(p);
         if (!p)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         p = jv_ws(p);
         if (*p != ':')
         {
-            return NULL;
+            return EMBED_NULL;
         }
         p = jv_value(p + 1);
         if (!p)
         {
-            return NULL;
+            return EMBED_NULL;
         }
         p = jv_ws(p);
         if (*p == ',')
@@ -254,7 +254,7 @@ static const char *jv_object(const char *p)
         {
             return p + 1;
         }
-        return NULL;
+        return EMBED_NULL;
     }
 }
 
@@ -474,9 +474,9 @@ static int jv_has_string(const char *beg, const char *fin, const char *want)
 
 static char g_out[512];
 
-static const char *render(const protocore_gpio_pin *pins, uint8_t count, uint32_t cap)
+static const char *render(const protocore_gpio_pin *pins, embed_u8 count, embed_u32 cap)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (uint8_t)('#'), .bytes = (sizeof(g_out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)('#'), .bytes = (sizeof(g_out)));
     GpioMapV.args.pins = pins;
     GpioMapV.args.count = count;
     GpioMapV.out_args.out = g_out;
@@ -492,7 +492,7 @@ static const char *dir_name(protocore_gpio_dir dir)
     return GpioMapV.text;
 }
 
-static embed_bool is_output(const protocore_gpio_pin *pins, uint8_t count, uint8_t pin)
+static embed_bool is_output(const protocore_gpio_pin *pins, embed_u8 count, embed_u8 pin)
 {
     GpioMapV.args.pins = pins;
     GpioMapV.args.count = count;
@@ -501,7 +501,7 @@ static embed_bool is_output(const protocore_gpio_pin *pins, uint8_t count, uint8
     return GpioMapV.ok;
 }
 
-static embed_bool parse_set(const char *body, embed_word len, uint8_t *pin, uint8_t *level)
+static embed_bool parse_set(const char *body, embed_word len, embed_u8 *pin, embed_u8 *level)
 {
     GpioMapV.parse_args.body = body;
     GpioMapV.parse_args.len = len;
@@ -574,9 +574,9 @@ void test_the_grammar_checker_rejects_malformed_texts(void)
 // grammar, also the empty one.
 void test_the_report_is_a_json_text(void)
 {
-    for (uint8_t n = 0; n <= 3u; n++)
+    for (embed_u8 n = 0; n <= 3u; n++)
     {
-        TEST_ASSERT_TRUE_MESSAGE(jv_text(render(TABLE, n, (uint32_t)sizeof(g_out))), "not a JSON text");
+        TEST_ASSERT_TRUE_MESSAGE(jv_text(render(TABLE, n, (embed_u32)sizeof(g_out))), "not a JSON text");
     }
 }
 
@@ -584,7 +584,7 @@ void test_the_report_is_a_json_text(void)
 // a duplicated one, or a table in a different order fails here.
 void test_every_pin_is_one_element_in_table_order(void)
 {
-    const char *s = render(TABLE, 3, (uint32_t)sizeof(g_out));
+    const char *s = render(TABLE, 3, (embed_u32)sizeof(g_out));
     const char *beg[8];
     const char *fin[8];
     TEST_ASSERT_EQUAL_INT(3, jv_elements(s, beg, fin, 8));
@@ -599,12 +599,12 @@ void test_every_pin_is_one_element_in_table_order(void)
 // No pins is an empty array, and not an absent one. The panel gets a document in both cases.
 void test_an_empty_table_is_an_empty_array(void)
 {
-    const char *s = render(TABLE, 0, (uint32_t)sizeof(g_out));
+    const char *s = render(TABLE, 0, (embed_u32)sizeof(g_out));
     const char *beg[1];
     const char *fin[1];
     TEST_ASSERT_TRUE(jv_text(s));
     TEST_ASSERT_EQUAL_INT(0, jv_elements(s, beg, fin, 1));
-    TEST_ASSERT_EQUAL_INT((int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX),
+    TEST_ASSERT_EQUAL_INT((embed_i32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX),
                           GpioMapV.n);
 }
 
@@ -612,9 +612,9 @@ void test_an_empty_table_is_an_empty_array(void)
 // before the first or after the last.
 void test_a_shorter_table_is_the_same_document_with_fewer_elements(void)
 {
-    for (uint8_t n = 0; n <= 3u; n++)
+    for (embed_u8 n = 0; n <= 3u; n++)
     {
-        const char *s = render(TABLE, n, (uint32_t)sizeof(g_out));
+        const char *s = render(TABLE, n, (embed_u32)sizeof(g_out));
         const char *beg[8];
         const char *fin[8];
         TEST_ASSERT_TRUE_MESSAGE(jv_text(s), "not a JSON text");
@@ -636,7 +636,7 @@ void test_a_label_cannot_escape_its_string(void)
     for (embed_word i = 0; i < sizeof(LABEL) / sizeof(LABEL[0]); i++)
     {
         protocore_gpio_pin pins[1] = {{9, LABEL[i], PROTOCORE_GPIO_DIR_IN, 0}};
-        const char *s = render(pins, 1, (uint32_t)sizeof(g_out));
+        const char *s = render(pins, 1, (embed_u32)sizeof(g_out));
         TEST_ASSERT_TRUE_MESSAGE(jv_text(s), "not a JSON text");
 
         const char *beg[2];
@@ -658,17 +658,17 @@ void test_the_reported_level_is_a_flag(void)
     const char *beg[2];
     const char *fin[2];
 
-    const char *s = render(pins, 1, (uint32_t)sizeof(g_out));
+    const char *s = render(pins, 1, (embed_u32)sizeof(g_out));
     TEST_ASSERT_EQUAL_INT(1, jv_elements(s, beg, fin, 2));
     TEST_ASSERT_TRUE(jv_has_number(beg[0], fin[0], 0u));
 
     pins[0].level = 1;
-    s = render(pins, 1, (uint32_t)sizeof(g_out));
+    s = render(pins, 1, (embed_u32)sizeof(g_out));
     TEST_ASSERT_EQUAL_INT(1, jv_elements(s, beg, fin, 2));
     TEST_ASSERT_TRUE(jv_has_number(beg[0], fin[0], 1u));
 
     pins[0].level = 200;
-    s = render(pins, 1, (uint32_t)sizeof(g_out));
+    s = render(pins, 1, (embed_u32)sizeof(g_out));
     TEST_ASSERT_EQUAL_INT(1, jv_elements(s, beg, fin, 2));
     TEST_ASSERT_TRUE(jv_has_number(beg[0], fin[0], 1u));
     TEST_ASSERT_FALSE(jv_has_number(beg[0], fin[0], 200u));
@@ -715,13 +715,13 @@ void test_an_undeclared_direction_is_not_named_as_an_output(void)
 // gives it. The value n counts the octets without the terminator.
 void test_the_smallest_buffer_that_holds_the_report(void)
 {
-    const int32_t need = (int32_t)EMBED_CALL(
-        cellul.len, CatenaFinitaCfg, .src = (render(TABLE, 3, (uint32_t)sizeof(g_out))), .cap = MMGR_CARCER_MAX);
+    const embed_i32 need = (embed_i32)EMBED_CALL(
+        cellul.len, CatenaFinitaCfg, .src = (render(TABLE, 3, (embed_u32)sizeof(g_out))), .cap = MMGR_CARCER_MAX);
     TEST_ASSERT_TRUE(need > 0);
 
-    const char *s = render(TABLE, 3, (uint32_t)need + 1u);
+    const char *s = render(TABLE, 3, (embed_u32)need + 1u);
     TEST_ASSERT_EQUAL_INT(need, GpioMapV.n);
-    TEST_ASSERT_EQUAL_INT(need, (int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_EQUAL_INT(need, (embed_i32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_TRUE(jv_text(s));
 }
 
@@ -730,11 +730,11 @@ void test_the_smallest_buffer_that_holds_the_report(void)
 // the short buffer reports negative.
 void test_a_report_that_does_not_fit_is_reported_as_such(void)
 {
-    const int32_t need = (int32_t)EMBED_CALL(
-        cellul.len, CatenaFinitaCfg, .src = (render(TABLE, 3, (uint32_t)sizeof(g_out))), .cap = MMGR_CARCER_MAX);
+    const embed_i32 need = (embed_i32)EMBED_CALL(
+        cellul.len, CatenaFinitaCfg, .src = (render(TABLE, 3, (embed_u32)sizeof(g_out))), .cap = MMGR_CARCER_MAX);
     TEST_ASSERT_TRUE(need > 0);
 
-    for (uint32_t cap = 1; cap <= (uint32_t)need; cap++)
+    for (embed_u32 cap = 1; cap <= (embed_u32)need; cap++)
     {
         (void)render(TABLE, 3, cap);
         TEST_ASSERT_TRUE_MESSAGE(GpioMapV.n < 0, "a report that did not fit must report < 0");
@@ -746,8 +746,8 @@ void test_the_serializer_refuses_missing_arguments(void)
 {
     GpioMapV.args.pins = TABLE;
     GpioMapV.args.count = 3;
-    GpioMapV.out_args.out = NULL;
-    GpioMapV.out_args.cap = (uint32_t)sizeof(g_out);
+    GpioMapV.out_args.out = EMBED_NULL;
+    GpioMapV.out_args.cap = (embed_u32)sizeof(g_out);
     GpioMap.json(gpio_map_work);
     TEST_ASSERT_TRUE(GpioMapV.n <= 0);
 
@@ -758,8 +758,8 @@ void test_the_serializer_refuses_missing_arguments(void)
     TEST_ASSERT_TRUE(GpioMapV.n <= 0);
     TEST_ASSERT_EQUAL_CHAR('x', g_out[0]);
 
-    GpioMapV.args.pins = NULL;
-    GpioMapV.out_args.cap = (uint32_t)sizeof(g_out);
+    GpioMapV.args.pins = EMBED_NULL;
+    GpioMapV.out_args.cap = (embed_u32)sizeof(g_out);
     GpioMap.json(gpio_map_work);
     TEST_ASSERT_TRUE(GpioMapV.n <= 0);
     TEST_ASSERT_EQUAL_STRING("", g_out);
@@ -778,7 +778,7 @@ void test_only_a_declared_output_may_be_driven(void)
     TEST_ASSERT_FALSE(is_output(TABLE, 0, 2));
     TEST_ASSERT_TRUE(is_output(TABLE, 1, 2));
 
-    TEST_ASSERT_FALSE(is_output(NULL, 3, 2));
+    TEST_ASSERT_FALSE(is_output(EMBED_NULL, 3, 2));
 }
 
 // RFC 1866 sec 8.2.1 item 2 gives the form encoding of a browser POST. An `=` separates the name from the value, and an
@@ -786,8 +786,8 @@ void test_only_a_declared_output_may_be_driven(void)
 // the reader skips a name that it does not know.
 void test_a_set_request_parses_both_fields(void)
 {
-    uint8_t pin = 0xFF;
-    uint8_t level = 0xFF;
+    embed_u8 pin = 0xFF;
+    embed_u8 level = 0xFF;
 
     TEST_ASSERT_TRUE(parse_set("pin=2&level=1", 13, &pin, &level));
     TEST_ASSERT_EQUAL_UINT8(2u, pin);
@@ -807,8 +807,8 @@ void test_a_set_request_parses_both_fields(void)
 // inside one takes another field's value.
 void test_a_field_name_must_start_at_a_pair_boundary(void)
 {
-    uint8_t pin = 0xAA;
-    uint8_t level = 0xAA;
+    embed_u8 pin = 0xAA;
+    embed_u8 level = 0xAA;
 
     TEST_ASSERT_FALSE(parse_set("spin=2&level=1", 14, &pin, &level));
     TEST_ASSERT_FALSE(parse_set("mypin=2&level=1", 15, &pin, &level));
@@ -817,7 +817,7 @@ void test_a_field_name_must_start_at_a_pair_boundary(void)
     TEST_ASSERT_EQUAL_UINT8(0xAAu, level);
 }
 
-// The header gpio_map.h line 66 holds the pin in a uint8_t, and gpio_map.c drives the value there. 258, 514 and 2^32+2
+// The header gpio_map.h line 66 holds the pin in a embed_u8, and gpio_map.c drives the value there. 258, 514 and 2^32+2
 // all become 2 in the narrow field, and TABLE declares pin 2 an output. Thus a body that names a pin that cannot exist
 // must not arrive as one that can.
 void test_a_pin_the_field_cannot_hold_is_not_delivered_as_another_pin(void)
@@ -829,8 +829,8 @@ void test_a_pin_the_field_cannot_hold_is_not_delivered_as_another_pin(void)
     };
     for (embed_word i = 0; i < sizeof(BODY) / sizeof(BODY[0]); i++)
     {
-        uint8_t pin = 0xAA;
-        uint8_t level = 0xAA;
+        embed_u8 pin = 0xAA;
+        embed_u8 level = 0xAA;
         const embed_bool ok = parse_set(
             BODY[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BODY[i]), .cap = MMGR_CARCER_MAX), &pin, &level);
         TEST_ASSERT_TRUE_MESSAGE(!ok || pin != 2u, BODY[i]);
@@ -841,11 +841,11 @@ void test_a_pin_the_field_cannot_hold_is_not_delivered_as_another_pin(void)
 // with it. Thus every form of a true value must arrive as the same value.
 void test_the_parsed_level_is_a_flag(void)
 {
-    uint8_t pin = 0;
-    uint8_t level = 0xFF;
+    embed_u8 pin = 0;
+    embed_u8 level = 0xFF;
 
     TEST_ASSERT_TRUE(parse_set("pin=1&level=1", 13, &pin, &level));
-    const uint8_t on = level;
+    const embed_u8 on = level;
 
     TEST_ASSERT_TRUE(parse_set("pin=1&level=200", 15, &pin, &level));
     TEST_ASSERT_EQUAL_UINT8(on, level);
@@ -859,8 +859,8 @@ void test_the_parsed_level_is_a_flag(void)
 // level of the caller as they are. Thus a refused POST cannot drive a pin.
 void test_an_incomplete_set_request_is_refused(void)
 {
-    uint8_t pin = 0xAA;
-    uint8_t level = 0xAA;
+    embed_u8 pin = 0xAA;
+    embed_u8 level = 0xAA;
 
     static const char *const BAD[] = {
         "",
@@ -883,17 +883,17 @@ void test_an_incomplete_set_request_is_refused(void)
     TEST_ASSERT_EQUAL_UINT8(0xAAu, pin);
     TEST_ASSERT_EQUAL_UINT8(0xAAu, level);
 
-    TEST_ASSERT_FALSE(parse_set(NULL, 13, &pin, &level));
-    TEST_ASSERT_FALSE(parse_set("pin=2&level=1", 13, NULL, &level));
-    TEST_ASSERT_FALSE(parse_set("pin=2&level=1", 13, &pin, NULL));
+    TEST_ASSERT_FALSE(parse_set(EMBED_NULL, 13, &pin, &level));
+    TEST_ASSERT_FALSE(parse_set("pin=2&level=1", 13, EMBED_NULL, &level));
+    TEST_ASSERT_FALSE(parse_set("pin=2&level=1", 13, &pin, EMBED_NULL));
 }
 
 // The body is a length and a pointer, and not a C string. The parse stops where the caller says that the body stops,
 // for all octets after it.
 void test_the_body_length_bounds_the_parse(void)
 {
-    uint8_t pin = 0;
-    uint8_t level = 0;
+    embed_u8 pin = 0;
+    embed_u8 level = 0;
     TEST_ASSERT_FALSE(parse_set("pin=2&level=1", 5, &pin, &level));
     TEST_ASSERT_FALSE(parse_set("pin=2&level=1", 12, &pin, &level));
     TEST_ASSERT_TRUE(parse_set("pin=2&level=1", 13, &pin, &level));
@@ -960,11 +960,11 @@ void test_a_sample_reads_the_seam_back_into_the_table(void)
 // The code walks an absent table zero times, and does not dereference it.
 void test_a_missing_table_is_walked_zero_times(void)
 {
-    GpioMapV.args.pins = NULL;
+    GpioMapV.args.pins = EMBED_NULL;
     GpioMapV.args.count = 3;
     GpioMap.begin_pins(gpio_map_work);
 
-    GpioMapV.args.pins_rw = NULL;
+    GpioMapV.args.pins_rw = EMBED_NULL;
     GpioMapV.args.count = 3;
     GpioMap.sample(gpio_map_work);
 }

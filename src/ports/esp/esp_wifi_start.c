@@ -80,9 +80,9 @@ typedef struct
     int method;                  ///< the bits of the methods
     int capabilities;            ///< the RSN capabilities
     size_t pmkid_count;          ///< the key identifiers: none
-    const uint8_t *pmkid;        ///< NULL
+    const embed_u8 *pmkid;       ///< EMBED_NULL
     int management_group_cipher; ///< a wifi_cipher_type_t: none
-    uint8_t extension;           ///< the capabilities of the RSN extension element: none
+    embed_u8 extension;          ///< the capabilities of the RSN extension element: none
 } EspWifiOffer;
 
 /** @brief The words of EspWifiBeacon after the length. The table of each die has as many or more. */
@@ -91,31 +91,31 @@ typedef struct
 /** @brief What the radio library reads from a beacon or a probe response. The vendor has this layout. */
 typedef struct
 {
-    const uint8_t *address;                      ///< the address of the access point
-    uint32_t numbers[3];                         ///< the channel, the interval and the capabilities
-    const uint8_t *elements;                     ///< the elements of the frame
-    uint32_t elements_len;                       ///< their octets
-    const uint8_t *found[ESP_WIFI_BEACON_WORDS]; ///< an entry for each element that the library uses, or NULL
+    const embed_u8 *address;                      ///< the address of the access point
+    embed_u32 numbers[3];                         ///< the channel, the interval and the capabilities
+    const embed_u8 *elements;                     ///< the elements of the frame
+    embed_u32 elements_len;                       ///< their octets
+    const embed_u8 *found[ESP_WIFI_BEACON_WORDS]; ///< an entry for each element that the library uses, or EMBED_NULL
 } EspWifiBeacon;
 
 /** @brief An access point and its RSN element. Its beacon is public. */
 typedef struct
 {
-    uint8_t address[PROTOCORE_RSN_MAC_LEN];     ///< the address of the access point
-    uint8_t element[PROTOCORE_RSN_ELEMENT_MAX]; ///< its RSN element
-    uint8_t element_len;                        ///< the octets of the element, or 0 for a free entry
-    int8_t strength;                            ///< the signal strength in dBm
+    embed_u8 address[PROTOCORE_RSN_MAC_LEN];     ///< the address of the access point
+    embed_u8 element[PROTOCORE_RSN_ELEMENT_MAX]; ///< its RSN element
+    embed_u8 element_len;                        ///< the octets of the element, or 0 for a free entry
+    embed_i8 strength;                           ///< the signal strength in dBm
 } EspWifiPoint;
 
 /** @brief The keys of the station. They are in the secure pool, for the life of the program. */
 typedef struct
 {
-    RsnLink link;                                                   ///< the state of the exchange, on its alignment
-    uint8_t pmk[PROTOCORE_RSN_PMK_LEN];                             ///< the key of the network
-    uint8_t nonce[PROTOCORE_RSN_NONCE_LEN];                         ///< a nonce for the next exchange
-    uint8_t station[PROTOCORE_RSN_MAC_LEN];                         ///< the address of the station
-    uint8_t frame[ESP_WIFI_ETHERNET_LEN + PROTOCORE_RSN_FRAME_LEN]; ///< an answer with its Ethernet header
-    uint8_t zeros[8];                                               ///< the packet number of a new pairwise key
+    RsnLink link;                                                    ///< the state of the exchange, on its alignment
+    embed_u8 pmk[PROTOCORE_RSN_PMK_LEN];                             ///< the key of the network
+    embed_u8 nonce[PROTOCORE_RSN_NONCE_LEN];                         ///< a nonce for the next exchange
+    embed_u8 station[PROTOCORE_RSN_MAC_LEN];                         ///< the address of the station
+    embed_u8 frame[ESP_WIFI_ETHERNET_LEN + PROTOCORE_RSN_FRAME_LEN]; ///< an answer with its Ethernet header
+    embed_u8 zeros[8];                                               ///< the packet number of a new pairwise key
 } EspWifiKeys;
 
 _Static_assert(sizeof(EspWifiKeys) <= PROTOCORE_WIFI_KEYS_BORROW, "PROTOCORE_WIFI_KEYS_BORROW is short of the keys");
@@ -124,35 +124,37 @@ extern int esp_wifi_beacon_read(void *radio, void *frame, EspWifiBeacon *beacon,
                                 int strength) __asm__("__real_ieee80211_parse_beacon");
 extern int esp_wifi_join_begin(void *bssid) __asm__("esp_wifi_sta_connect_internal");
 extern int esp_wifi_steps_register(const EspWifiStep *steps) __asm__("esp_wifi_register_wpa_cb_internal");
-extern int esp_wifi_sent_register(void (*sent)(uint8_t *frame, size_t len,
-                                               bool failure)) __asm__("esp_wifi_register_eapol_txdonecb_internal");
-extern uint8_t esp_wifi_mode_get(void) __asm__("esp_wifi_sta_get_prof_authmode_internal");
-extern int esp_wifi_element_set(uint8_t place, uint8_t *element, uint16_t len,
-                                uint8_t flag) __asm__("esp_wifi_set_appie_internal");
-extern int esp_wifi_key_put(int algorithm, uint8_t *point, int index, int sends, uint8_t *sequence, size_t sequence_len,
-                            uint8_t *key, size_t key_len, int flags) __asm__("esp_wifi_set_sta_key_internal");
-extern bool esp_wifi_link_ready(void) __asm__("esp_wifi_auth_done_internal");
-extern void esp_wifi_leave(uint8_t reason) __asm__("esp_wifi_deauthenticate_internal");
-extern int esp_wifi_frames_register(uint32_t types, uint32_t subtypes) __asm__("esp_wifi_register_mgmt_frame_internal");
+extern int esp_wifi_sent_register(void (*sent)(embed_u8 *frame, size_t len, embed_bool failure)) __asm__(
+    "esp_wifi_register_eapol_txdonecb_internal");
+extern embed_u8 esp_wifi_mode_get(void) __asm__("esp_wifi_sta_get_prof_authmode_internal");
+extern int esp_wifi_element_set(embed_u8 place, embed_u8 *element, embed_u16 len,
+                                embed_u8 flag) __asm__("esp_wifi_set_appie_internal");
+extern int esp_wifi_key_put(int algorithm, embed_u8 *point, int index, int sends, embed_u8 *sequence,
+                            size_t sequence_len, embed_u8 *key, size_t key_len,
+                            int flags) __asm__("esp_wifi_set_sta_key_internal");
+extern embed_bool esp_wifi_link_ready(void) __asm__("esp_wifi_auth_done_internal");
+extern void esp_wifi_leave(embed_u8 reason) __asm__("esp_wifi_deauthenticate_internal");
+extern int esp_wifi_frames_register(embed_u32 types,
+                                    embed_u32 subtypes) __asm__("esp_wifi_register_mgmt_frame_internal");
 
 // The access points of the last beacons. The Wi-Fi task writes it.
 static EspWifiPoint s_points[ESP_WIFI_POINTS];
 
-// The keys, or NULL for a network with no encryption.
+// The keys, or EMBED_NULL for a network with no encryption.
 static EspWifiKeys *s_keys;
 
 embed_bool protocore_esp_wifi_key_set(const char *name, const char *password)
 {
-    if (password == NULL || password[0] == '\0')
+    if (password == EMBED_NULL || password[0] == '\0')
     {
         return EMBED_TRUE;
     }
-    if (s_keys == NULL)
+    if (s_keys == EMBED_NULL)
     {
         s_keys = (EspWifiKeys *)protocore_secure_guard()->persistent_buf_alloc(sizeof(EspWifiKeys),
                                                                                protocore_secure_owner());
     }
-    if (s_keys == NULL)
+    if (s_keys == EMBED_NULL)
     {
         printf("ProtoCore: the secure pool has no room for the Wi-Fi keys.\n");
         return EMBED_FALSE;
@@ -160,7 +162,7 @@ embed_bool protocore_esp_wifi_key_set(const char *name, const char *password)
     mmgr_buf_zero(s_keys, sizeof *s_keys);
     const embed_word name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = ESP_WIFI_NAME_MAX);
     // Explicit cast keeps the octets of the name
-    if (!Rsn.password(&s_keys->link, password, (const uint8_t *)name, name_len, s_keys->pmk))
+    if (!Rsn.password(&s_keys->link, password, (const embed_u8 *)name, name_len, s_keys->pmk))
     {
         printf("ProtoCore: a Wi-Fi password has 8 to 63 characters, or 64 hexadecimal digits.\n");
         return EMBED_FALSE;
@@ -173,8 +175,8 @@ void protocore_esp_wifi_beacons_take(void)
     (void)esp_wifi_frames_register(ESP_WIFI_FRAMES_BEACON, 0u);
 }
 
-// The entry of an access point, or NULL.
-static EspWifiPoint *wifi_point_find(const uint8_t *address)
+// The entry of an access point, or EMBED_NULL.
+static EspWifiPoint *wifi_point_find(const embed_u8 *address)
 {
     for (embed_word number = 0u; number < ESP_WIFI_POINTS; number++)
     {
@@ -183,7 +185,7 @@ static EspWifiPoint *wifi_point_find(const uint8_t *address)
             return &s_points[number];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The entry for a new access point: a free one, or the one with the weakest signal.
@@ -206,8 +208,8 @@ static EspWifiPoint *wifi_point_claim(void)
 }
 
 // Takes a beacon or a probe response, from its fixed fields.
-static int wifi_step_beacon(uint8_t type, uint8_t *frame, size_t len, uint8_t *sender, int8_t strength, uint8_t channel,
-                            uint64_t time)
+static int wifi_step_beacon(embed_u8 type, embed_u8 *frame, size_t len, embed_u8 *sender, embed_i8 strength,
+                            embed_u8 channel, embed_u64 time)
 {
     (void)type;
     (void)channel;
@@ -216,14 +218,14 @@ static int wifi_step_beacon(uint8_t type, uint8_t *frame, size_t len, uint8_t *s
     {
         return 0;
     }
-    const uint8_t *const element =
+    const embed_u8 *const element =
         Rsn.find(frame + ESP_WIFI_BEACON_FIXED_LEN, len - ESP_WIFI_BEACON_FIXED_LEN, PROTOCORE_RSN_ELEMENT_ID);
-    if (element == NULL || (embed_word)element[1] + 2u > PROTOCORE_RSN_ELEMENT_MAX)
+    if (element == EMBED_NULL || (embed_word)element[1] + 2u > PROTOCORE_RSN_ELEMENT_MAX)
     {
         return 0;
     }
     EspWifiPoint *point = wifi_point_find(sender);
-    if (point == NULL)
+    if (point == EMBED_NULL)
     {
         point = wifi_point_claim();
         if (point->element_len != 0u && point->strength >= strength)
@@ -232,7 +234,7 @@ static int wifi_step_beacon(uint8_t type, uint8_t *frame, size_t len, uint8_t *s
         }
     }
     // Explicit cast narrows a length that the test above holds at PROTOCORE_RSN_ELEMENT_MAX
-    point->element_len = (uint8_t)(element[1] + 2u);
+    point->element_len = (embed_u8)(element[1] + 2u);
     point->strength = strength;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = point->address, .src = sender, .bytes = PROTOCORE_RSN_MAC_LEN);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = point->element, .src = element, .bytes = point->element_len);
@@ -240,10 +242,10 @@ static int wifi_step_beacon(uint8_t type, uint8_t *frame, size_t len, uint8_t *s
 }
 
 // Takes the element with the identifier @p id out of the table, where the access point does not move now.
-static void wifi_switch_hold(EspWifiBeacon *beacon, uint8_t id)
+static void wifi_switch_hold(EspWifiBeacon *beacon, embed_u8 id)
 {
-    const uint8_t *const element = Rsn.find(beacon->elements, beacon->elements_len, id);
-    if (element == NULL || protocore_channel_switch_due(element))
+    const embed_u8 *const element = Rsn.find(beacon->elements, beacon->elements_len, id);
+    if (element == EMBED_NULL || protocore_channel_switch_due(element))
     {
         return;
     }
@@ -251,7 +253,7 @@ static void wifi_switch_hold(EspWifiBeacon *beacon, uint8_t id)
     {
         if (beacon->found[at] == element)
         {
-            beacon->found[at] = NULL;
+            beacon->found[at] = EMBED_NULL;
         }
     }
 }
@@ -286,12 +288,12 @@ static int wifi_step_none(void *first_argument)
 static int wifi_step_join(void *bssid)
 {
     // Explicit cast gives the address of the access point as octets
-    const uint8_t *const address = (const uint8_t *)bssid;
+    const embed_u8 *const address = (const embed_u8 *)bssid;
 
     if (esp_wifi_mode_get() != ESP_WIFI_MODE_OPEN)
     {
         const EspWifiPoint *const point = wifi_point_find(address);
-        if (s_keys == NULL || point == NULL)
+        if (s_keys == EMBED_NULL || point == EMBED_NULL)
         {
             return -1; // no key, or no beacon of this access point yet. The driver looks for the network again
         }
@@ -338,20 +340,20 @@ static void wifi_keys_put(RsnAction action)
 }
 
 // The radio sent an EAPOL frame, or it could not.
-static void wifi_frame_sent(uint8_t *frame, size_t len, bool failure)
+static void wifi_frame_sent(embed_u8 *frame, size_t len, embed_bool failure)
 {
     (void)frame;
     (void)len;
-    if (s_keys != NULL)
+    if (s_keys != EMBED_NULL)
     {
         wifi_keys_put(Rsn.sent(&s_keys->link, !failure));
     }
 }
 
 // Takes an EAPOL frame of the access point, from its EAPOL header.
-static int wifi_step_frame(uint8_t *sender, uint8_t *frame, uint32_t len)
+static int wifi_step_frame(embed_u8 *sender, embed_u8 *frame, embed_u32 len)
 {
-    if (s_keys == NULL || !span.eq(sender, s_keys->link.point, PROTOCORE_RSN_MAC_LEN))
+    if (s_keys == EMBED_NULL || !span.eq(sender, s_keys->link.point, PROTOCORE_RSN_MAC_LEN))
     {
         return 0;
     }
@@ -359,7 +361,7 @@ static int wifi_step_frame(uint8_t *sender, uint8_t *frame, uint32_t len)
     const RsnAction action = Rsn.take(&s_keys->link, frame, len, s_keys->nonce);
     if ((action & RSN_SEND) != 0u)
     {
-        uint8_t *const out = s_keys->frame;
+        embed_u8 *const out = s_keys->frame;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = s_keys->link.point, .bytes = PROTOCORE_RSN_MAC_LEN);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + PROTOCORE_RSN_MAC_LEN, .src = s_keys->link.station,
                    .bytes = PROTOCORE_RSN_MAC_LEN);
@@ -368,7 +370,7 @@ static int wifi_step_frame(uint8_t *sender, uint8_t *frame, uint32_t len)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + ESP_WIFI_ETHERNET_LEN, .src = s_keys->link.reply,
                    .bytes = s_keys->link.reply_len);
         // Explicit cast narrows a length that the array holds below 256
-        (void)esp_wifi_internal_tx(WIFI_IF_STA, out, (uint16_t)(ESP_WIFI_ETHERNET_LEN + s_keys->link.reply_len));
+        (void)esp_wifi_internal_tx(WIFI_IF_STA, out, (embed_u16)(ESP_WIFI_ETHERNET_LEN + s_keys->link.reply_len));
     }
     if ((action & RSN_LEAVE) != 0u)
     {
@@ -378,34 +380,34 @@ static int wifi_step_frame(uint8_t *sender, uint8_t *frame, uint32_t len)
     return 0;
 }
 
-static bool wifi_step_attach(void)
+static embed_bool wifi_step_attach(void)
 {
     return esp_wifi_sent_register(wifi_frame_sent) == ESP_OK;
 }
 
-static bool wifi_step_detach(void)
+static embed_bool wifi_step_detach(void)
 {
-    (void)esp_wifi_sent_register(NULL);
-    return true;
+    (void)esp_wifi_sent_register(EMBED_NULL);
+    return EMBED_TRUE;
 }
 
 // The link is down. Its keys go, and the key of the network stays for the next join.
-static void wifi_step_left(uint8_t reason)
+static void wifi_step_left(embed_u8 reason)
 {
     (void)reason;
-    if (s_keys != NULL)
+    if (s_keys != EMBED_NULL)
     {
         Rsn.end(&s_keys->link);
     }
 }
 
-static bool wifi_step_in_exchange(void)
+static embed_bool wifi_step_in_exchange(void)
 {
-    return s_keys != NULL && s_keys->link.fresh_ready && !s_keys->link.ready;
+    return s_keys != EMBED_NULL && s_keys->link.fresh_ready && !s_keys->link.ready;
 }
 
 // Reads the RSN element of an access point for the radio library. -1 for another element, or for one with a fault.
-static int wifi_step_offer(const uint8_t *element, size_t len, EspWifiOffer *out)
+static int wifi_step_offer(const embed_u8 *element, size_t len, EspWifiOffer *out)
 {
     RsnOffer offer;
 
@@ -422,8 +424,8 @@ static int wifi_step_offer(const uint8_t *element, size_t len, EspWifiOffer *out
     return 0;
 }
 
-// The radio library calls an entry with no test for NULL. Thus each entry has a function. An explicit cast gives each
-// one the type of the table, and the library calls it with its own type.
+// The radio library calls an entry with no test for EMBED_NULL. Thus each entry has a function. An explicit cast gives
+// each one the type of the table, and the library calls it with its own type.
 #define ESP_WIFI_STEP(function_) ((EspWifiStep)(void *)(function_))
 static const EspWifiStep s_wifi_steps[ESP_WIFI_STEP_COUNT] = {
     ESP_WIFI_STEP(wifi_step_attach),
@@ -487,8 +489,8 @@ const wpa_crypto_funcs_t protocore_esp_wifi_no_crypto PROTOCORE_ESP_VENDOR_DATA(
     .size = sizeof(wpa_crypto_funcs_t), .version = ESP_WIFI_CRYPTO_VERSION};
 
 /** @brief os_get_random: fills bytes from the random number generator of the die. */
-int protocore_esp_wifi_random_fill(uint8_t *bytes, size_t size) PROTOCORE_ESP_VENDOR_NAME("os_get_random");
-int protocore_esp_wifi_random_fill(uint8_t *bytes, size_t size)
+int protocore_esp_wifi_random_fill(embed_u8 *bytes, size_t size) PROTOCORE_ESP_VENDOR_NAME("os_get_random");
+int protocore_esp_wifi_random_fill(embed_u8 *bytes, size_t size)
 {
     esp_fill_random(bytes, size);
     return 0;
@@ -504,7 +506,7 @@ unsigned long protocore_esp_wifi_random(void)
 /** @brief The time that os_get_time writes. */
 typedef struct
 {
-    int64_t seconds;   ///< the whole seconds
+    embed_i64 seconds; ///< the whole seconds
     long microseconds; ///< the rest
 } EspWifiTime;
 
@@ -514,7 +516,7 @@ _Static_assert(sizeof(EspWifiTime) == 16u, "struct os_time of the vendor has a t
 int protocore_esp_wifi_time(EspWifiTime *now) PROTOCORE_ESP_VENDOR_NAME("os_get_time");
 int protocore_esp_wifi_time(EspWifiTime *now)
 {
-    const int64_t microseconds = esp_timer_get_time();
+    const embed_i64 microseconds = esp_timer_get_time();
 
     now->seconds = microseconds / 1000000;
     // Explicit cast narrows a rest below 1000000
@@ -536,9 +538,9 @@ static int wifi_hex_value(char digit)
 }
 
 /** @brief hexstr2bin: reads size bytes from their hexadecimal digits. The answer is 0, or -1 for a bad digit. */
-int protocore_esp_wifi_hex_read(const char *digits, uint8_t *bytes, size_t size)
+int protocore_esp_wifi_hex_read(const char *digits, embed_u8 *bytes, size_t size)
     PROTOCORE_ESP_VENDOR_NAME("hexstr2bin");
-int protocore_esp_wifi_hex_read(const char *digits, uint8_t *bytes, size_t size)
+int protocore_esp_wifi_hex_read(const char *digits, embed_u8 *bytes, size_t size)
 {
     for (embed_word index = 0u; index < size; index++)
     {
@@ -550,15 +552,15 @@ int protocore_esp_wifi_hex_read(const char *digits, uint8_t *bytes, size_t size)
             return -1;
         }
         // Explicit cast narrows two digits, which fill one byte
-        bytes[index] = (uint8_t)((high << 4) | low);
+        bytes[index] = (embed_u8)((high << 4) | low);
     }
     return 0;
 }
 
-// The check of an image has one hash of each kind at a time. A second start answers NULL, which the vendor reads as
-// no memory. The states hold no secret, because an image is public.
-static EMBED_ALIGN(8) uint8_t s_image_sha256[IDEMIP_SHA256_STREAM_BYTES];
-static EMBED_ALIGN(8) uint8_t s_image_sha512[IDEMIP_SHA512_WORK_BYTES];
+// The check of an image has one hash of each kind at a time. A second start answers EMBED_NULL, which the vendor reads
+// as no memory. The states hold no secret, because an image is public.
+static EMBED_ALIGN(8) embed_u8 s_image_sha256[IDEMIP_SHA256_STREAM_BYTES];
+static EMBED_ALIGN(8) embed_u8 s_image_sha512[IDEMIP_SHA512_WORK_BYTES];
 static embed_atomic_u32 s_image_sha256_taken;
 static embed_atomic_u32 s_image_sha512_taken;
 
@@ -578,7 +580,7 @@ void *protocore_esp_image_sha256_begin(void)
 {
     if (!image_claim(&s_image_sha256_taken))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     sha256.begin(s_image_sha256);
     return s_image_sha256;
@@ -589,21 +591,21 @@ void protocore_esp_image_sha256_take(void *work, const void *bytes, size_t size)
     PROTOCORE_ESP_VENDOR_NAME("bootloader_sha256_data");
 void protocore_esp_image_sha256_take(void *work, const void *bytes, size_t size)
 {
-    sha256.take((uint8_t *)work, (const uint8_t *)bytes, size);
+    sha256.take((embed_u8 *)work, (const embed_u8 *)bytes, size);
 }
 
-/** @brief bootloader_sha256_finish. A digest of NULL ends the hash with no result. */
-void protocore_esp_image_sha256_finish(void *work, uint8_t *digest)
+/** @brief bootloader_sha256_finish. A digest of EMBED_NULL ends the hash with no result. */
+void protocore_esp_image_sha256_finish(void *work, embed_u8 *digest)
     PROTOCORE_ESP_VENDOR_NAME("bootloader_sha256_finish");
-void protocore_esp_image_sha256_finish(void *work, uint8_t *digest)
+void protocore_esp_image_sha256_finish(void *work, embed_u8 *digest)
 {
-    if (work == NULL)
+    if (work == EMBED_NULL)
     {
         return;
     }
-    const uint8_t *const result = sha256.finish((uint8_t *)work);
+    const embed_u8 *const result = sha256.finish((embed_u8 *)work);
 
-    if (digest != NULL)
+    if (digest != EMBED_NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digest, .src = result, .bytes = IDEMIP_SHA256_LEN);
     }
@@ -616,7 +618,7 @@ void *protocore_esp_image_sha512_begin(void)
 {
     if (!image_claim(&s_image_sha512_taken))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     sha512.begin(s_image_sha512);
     return s_image_sha512;
@@ -627,21 +629,21 @@ void protocore_esp_image_sha512_take(void *work, const void *bytes, size_t size)
     PROTOCORE_ESP_VENDOR_NAME("bootloader_sha512_data");
 void protocore_esp_image_sha512_take(void *work, const void *bytes, size_t size)
 {
-    sha512.take((uint8_t *)work, (const uint8_t *)bytes, size);
+    sha512.take((embed_u8 *)work, (const embed_u8 *)bytes, size);
 }
 
-/** @brief bootloader_sha512_finish. A digest of NULL ends the hash with no result. */
-void protocore_esp_image_sha512_finish(void *work, uint8_t *digest)
+/** @brief bootloader_sha512_finish. A digest of EMBED_NULL ends the hash with no result. */
+void protocore_esp_image_sha512_finish(void *work, embed_u8 *digest)
     PROTOCORE_ESP_VENDOR_NAME("bootloader_sha512_finish");
-void protocore_esp_image_sha512_finish(void *work, uint8_t *digest)
+void protocore_esp_image_sha512_finish(void *work, embed_u8 *digest)
 {
-    if (work == NULL)
+    if (work == EMBED_NULL)
     {
         return;
     }
-    const uint8_t *const result = sha512.finish((uint8_t *)work);
+    const embed_u8 *const result = sha512.finish((embed_u8 *)work);
 
-    if (digest != NULL)
+    if (digest != EMBED_NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digest, .src = result, .bytes = IDEMIP_SHA512_LEN);
     }

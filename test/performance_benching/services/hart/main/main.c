@@ -21,20 +21,20 @@
 #include "device_bench.h"
 #include "services/fieldbus/hart/hart.h"
 
-static uint8_t hart_work[16]; // the borrow an entry takes; Hart never reads it
+static embed_u8 hart_work[16]; // the borrow an entry takes; Hart never reads it
 
 void dbench_run(void)
 {
     // Command 0 (read unique id), STX, primary-master short address 0x80, no data -> [02 80 00 00 82].
-    static const uint8_t addr_short = 0x80;
+    static const embed_u8 addr_short = 0x80;
 
     // Long-address (5-byte unique-ID) STX request, command 0x03, no data (from test_build_long_address).
-    static const uint8_t addr_long[5] = {0x86, 0x01, 0x02, 0x03, 0x04};
+    static const embed_u8 addr_long[5] = {0x86, 0x01, 0x02, 0x03, 0x04};
 
     // A known-good short-address frame carrying a 3-byte payload, built once so the parse/checksum
     // benches run over real, spec-conformant bytes (cmd 0x2A, data 11 22 33 - the roundtrip vector).
-    static const uint8_t parse_data[3] = {0x11, 0x22, 0x33};
-    static uint8_t parse_frame[16];
+    static const embed_u8 parse_data[3] = {0x11, 0x22, 0x33};
+    static embed_u8 parse_frame[16];
     HartV.build_args.delimiter = HART_DELIM_STX;
     HartV.build_args.addr = &addr_short;
     HartV.build_args.addr_len = 1;
@@ -46,13 +46,13 @@ void dbench_run(void)
     Hart.build(hart_work);
     embed_word parse_len = HartV.n;
 
-    static uint8_t out[64];
+    static embed_u8 out[64];
 
     for (;;)
     {
         DBENCH_BANNER("hart");
         volatile embed_word sink = 0;
-        volatile uint8_t sink8 = 0;
+        volatile embed_u8 sink8 = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
 
         // Build a short-address command 0 frame (no data).
@@ -60,18 +60,18 @@ void dbench_run(void)
         HartV.build_args.addr = &addr_short;
         HartV.build_args.addr_len = 1;
         HartV.build_args.command = 0x00;
-        HartV.build_args.data = NULL;
+        HartV.build_args.data = EMBED_NULL;
         HartV.build_args.data_len = 0;
         HartV.build_args.out = out;
         HartV.build_args.cap = sizeof(out);
         DBENCH_OP("Hart.build short cmd0", 100000, sink += (Hart.build(hart_work), HartV.n));
 
         // Build a long-address (5-byte) command 3 frame.
-        HartV.build_args.delimiter = (uint8_t)(HART_DELIM_STX | HART_DELIM_LONG_ADDR);
+        HartV.build_args.delimiter = (embed_u8)(HART_DELIM_STX | HART_DELIM_LONG_ADDR);
         HartV.build_args.addr = addr_long;
         HartV.build_args.addr_len = 5;
         HartV.build_args.command = 0x03;
-        HartV.build_args.data = NULL;
+        HartV.build_args.data = EMBED_NULL;
         HartV.build_args.data_len = 0;
         HartV.build_args.out = out;
         HartV.build_args.cap = sizeof(out);

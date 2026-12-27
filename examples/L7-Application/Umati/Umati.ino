@@ -71,9 +71,9 @@ void setup()
 
     Umati.install(protocore_umati_span(), &mt); // bind + register the OPC UA Browse/Read resolvers
     on_http("/", HTTP_GET,
-              [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "umati MachineTool on :4840"); });
+              [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "umati MachineTool on :4840"); });
     listen(4840, PROTO_OPCUA); // OPC UA / umati endpoint - before begin()
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
     Serial.println("umati (OPC UA for Machine Tools): opc.tcp://<ip>:4840  - browse MachineTool, read live values");
 }
 
@@ -82,8 +82,8 @@ void loop()
     handle();
 
     // Simulate a running machine: refresh the live monitoring values a couple of times a second.
-    static uint32_t last = 0;
-    uint32_t now = millis();
+    static embed_u32 last = 0;
+    embed_u32 now = millis();
     if (now - last >= 500)
     {
         last = now;
@@ -95,6 +95,6 @@ void loop()
         mt.axis_x.actual_position = 100.0 * arith_sin(t / 2.0);
         mt.axis_y.actual_position = 100.0 * arith_cos(t / 2.0);
         mt.axis_z.actual_position = 25.0;
-        mt.produced_part_count = (uint32_t)(now / 10000); // a finished part every 10 s
+        mt.produced_part_count = (embed_u32)(now / 10000); // a finished part every 10 s
     }
 }

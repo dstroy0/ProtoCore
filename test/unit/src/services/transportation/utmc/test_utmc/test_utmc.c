@@ -70,7 +70,7 @@ void test_attribute_values_use_the_xml_predefined_entities(void)
 void test_quality_flag_renders_as_a_decimal(void)
 {
     char out[256];
-    static const uint8_t Q[3] = {UTMC_QUALITY_GOOD, UTMC_QUALITY_SUSPECT, UTMC_QUALITY_ABSENT};
+    static const embed_u8 Q[3] = {UTMC_QUALITY_GOOD, UTMC_QUALITY_SUSPECT, UTMC_QUALITY_ABSENT};
     static const char *const WANT[3] = {"quality=\"0\"", "quality=\"1\"", "quality=\"2\""};
 
     for (embed_word i = 0; i < 3; i++)
@@ -136,8 +136,8 @@ void test_parse_refuses_malformed_documents(void)
     static const char UNTERMINATED[] = "<UTMCRequest><object id=\"D1234";
     TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(UNTERMINATED, sizeof(UNTERMINATED) - 1u, id, sizeof(id)));
 
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(NULL, 10, id, sizeof(id)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(NO_ID, sizeof(NO_ID) - 1u, NULL, sizeof(id)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(EMBED_NULL, 10, id, sizeof(id)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(NO_ID, sizeof(NO_ID) - 1u, EMBED_NULL, sizeof(id)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(NO_ID, sizeof(NO_ID) - 1u, id, 0));
 }
 
@@ -164,10 +164,10 @@ void test_build_overflow_is_refused_whole(void)
     TEST_ASSERT_EQUAL_UINT(need, protocore_utmc_request("D1", out, need + 1u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_request("D1", out, need));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_request("D1", out, 0));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_request("D1", NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_request("D1", EMBED_NULL, sizeof(out)));
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_response("o", "v", UTMC_QUALITY_GOOD, "t", out, 16));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_response("o", "v", UTMC_QUALITY_GOOD, "t", NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_response("o", "v", UTMC_QUALITY_GOOD, "t", EMBED_NULL, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_response("o", "v", UTMC_QUALITY_GOOD, "t", out, 0));
 }
 
@@ -177,6 +177,6 @@ void test_null_text_renders_empty(void)
     static const char WANT[] = "<?xml version=\"1.0\"?><UTMCRequest><object id=\"\"/></UTMCRequest>";
     char out[256];
 
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1u, protocore_utmc_request(NULL, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1u, protocore_utmc_request(EMBED_NULL, out, sizeof(out)));
     TEST_ASSERT_EQUAL_STRING(WANT, out);
 }

@@ -44,8 +44,8 @@ typedef struct
 /** @brief RFC 7518 sec 3.2: the shared key the HMAC-SHA-256 runs under, 256 bits or larger. */
 typedef struct
 {
-    const uint8_t *secret; ///< the key octets
-    embed_word secret_len; ///< how many of them there are; 0 refuses each token
+    const embed_u8 *secret; ///< the key octets
+    embed_word secret_len;  ///< how many of them there are; 0 refuses each token
 } JwtKeyArgs;
 
 /** @brief RFC 7519 sec 4.1.4 / 4.1.5: the clock for `exp` and `nbf`. */
@@ -146,26 +146,26 @@ extern JwtVars JwtV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const verify_mac)(const uint8_t *work);
-    void (*const verify_bearer)(const uint8_t *work);
-    void (*const time_claims_valid)(const uint8_t *work);
-    void (*const verify_mac_at)(const uint8_t *work);
-    void (*const verify_bearer_at)(const uint8_t *work);
-    void (*const claim_int)(const uint8_t *work);
-    void (*const claim_str)(const uint8_t *work);
-    void (*const scope_allows)(const uint8_t *work);
+    void (*const verify_mac)(const embed_u8 *work);
+    void (*const verify_bearer)(const embed_u8 *work);
+    void (*const time_claims_valid)(const embed_u8 *work);
+    void (*const verify_mac_at)(const embed_u8 *work);
+    void (*const verify_bearer_at)(const embed_u8 *work);
+    void (*const claim_int)(const embed_u8 *work);
+    void (*const claim_str)(const embed_u8 *work);
+    void (*const scope_allows)(const embed_u8 *work);
 } JwtNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in JwtV, or a region of the borrow at a fixed offset.
-void protocore_jwt_verify_mac(const uint8_t *work);
-void protocore_jwt_verify_bearer(const uint8_t *work);
-void protocore_jwt_time_claims_valid(const uint8_t *work);
-void protocore_jwt_verify_mac_at(const uint8_t *work);
-void protocore_jwt_verify_bearer_at(const uint8_t *work);
-void protocore_jwt_claim_int(const uint8_t *work);
-void protocore_jwt_claim_str(const uint8_t *work);
-void protocore_jwt_scope_allows(const uint8_t *work);
+void protocore_jwt_verify_mac(const embed_u8 *work);
+void protocore_jwt_verify_bearer(const embed_u8 *work);
+void protocore_jwt_time_claims_valid(const embed_u8 *work);
+void protocore_jwt_verify_mac_at(const embed_u8 *work);
+void protocore_jwt_verify_bearer_at(const embed_u8 *work);
+void protocore_jwt_claim_int(const embed_u8 *work);
+void protocore_jwt_claim_str(const embed_u8 *work);
+void protocore_jwt_scope_allows(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Jwt.verify_mac(work)` resolves to a named function

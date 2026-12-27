@@ -25,19 +25,19 @@
 
 #include "host_bench.h"
 
-static uint8_t snmp_ber_work[16]; // the borrow an entry takes; SnmpBer never reads it
+static embed_u8 snmp_ber_work[16]; // the borrow an entry takes; SnmpBer never reads it
 
 // Build a v2c request datagram (mirrors the SNMP agent test's builder).
-static embed_word build_req(uint8_t *buf, embed_word cap, uint8_t pdu, long reqid, long f2, long f3,
-                            const uint32_t *oid, embed_word oidn)
+static embed_word build_req(embed_u8 *buf, embed_word cap, embed_u8 pdu, long reqid, long f2, long f3,
+                            const embed_u32 *oid, embed_word oidn)
 {
     BerEnc e;
     protocore_ber_enc_init(&e, buf, cap);
-    embed_word msg = protocore_ber_seq_begin(&e, (uint8_t)SNMP_TAG_BER_SEQUENCE);
+    embed_word msg = protocore_ber_seq_begin(&e, (embed_u8)SNMP_TAG_BER_SEQUENCE);
     SnmpBerV.enc = &e;
     SnmpBerV.tlv.ival = 1;
     SnmpBer.put_integer(snmp_ber_work); // v2c
-    protocore_ber_put_octet_string(&e, (uint8_t)SNMP_TAG_BER_OCTET_STRING, (const uint8_t *)"public", 6);
+    protocore_ber_put_octet_string(&e, (embed_u8)SNMP_TAG_BER_OCTET_STRING, (const embed_u8 *)"public", 6);
     embed_word pdus = protocore_ber_seq_begin(&e, pdu);
     SnmpBerV.enc = &e;
     SnmpBerV.tlv.ival = reqid;
@@ -48,8 +48,8 @@ static embed_word build_req(uint8_t *buf, embed_word cap, uint8_t pdu, long reqi
     SnmpBerV.enc = &e;
     SnmpBerV.tlv.ival = f3;
     SnmpBer.put_integer(snmp_ber_work);
-    embed_word vbl = protocore_ber_seq_begin(&e, (uint8_t)SNMP_TAG_BER_SEQUENCE);
-    embed_word vb = protocore_ber_seq_begin(&e, (uint8_t)SNMP_TAG_BER_SEQUENCE);
+    embed_word vbl = protocore_ber_seq_begin(&e, (embed_u8)SNMP_TAG_BER_SEQUENCE);
+    embed_word vb = protocore_ber_seq_begin(&e, (embed_u8)SNMP_TAG_BER_SEQUENCE);
     protocore_ber_put_oid(&e, oid, oidn);
     protocore_ber_put_null(&e);
     protocore_ber_seq_end(&e, vb);
@@ -64,13 +64,13 @@ int main(void)
     protocore_snmp_agent_init("public");
     protocore_snmp_agent_set_system("ProtoCore SNMP agent bench", "admin@example.com", "esp32-pc", "lab bench", 72);
 
-    static const uint32_t OID_SYSDESCR[] = {1, 3, 6, 1, 2, 1, 1, 1, 0}; // sysDescr.0 (OCTET STRING)
-    static const uint32_t OID_SYSTEM[] = {1, 3, 6, 1, 2, 1, 1};         // system group (GetNext walk root)
+    static const embed_u32 OID_SYSDESCR[] = {1, 3, 6, 1, 2, 1, 1, 1, 0}; // sysDescr.0 (OCTET STRING)
+    static const embed_u32 OID_SYSTEM[] = {1, 3, 6, 1, 2, 1, 1};         // system group (GetNext walk root)
 
-    uint8_t reqget[128], reqnext[128], resp[512];
-    embed_word nget = build_req(reqget, sizeof(reqget), (uint8_t)SNMP_TAG_SNMP_PDU_GET, 0x0102, 0, 0, OID_SYSDESCR, 9);
+    embed_u8 reqget[128], reqnext[128], resp[512];
+    embed_word nget = build_req(reqget, sizeof(reqget), (embed_u8)SNMP_TAG_SNMP_PDU_GET, 0x0102, 0, 0, OID_SYSDESCR, 9);
     embed_word nnext =
-        build_req(reqnext, sizeof(reqnext), (uint8_t)SNMP_TAG_SNMP_PDU_GETNEXT, 0x0103, 0, 0, OID_SYSTEM, 7);
+        build_req(reqnext, sizeof(reqnext), (embed_u8)SNMP_TAG_SNMP_PDU_GETNEXT, 0x0103, 0, 0, OID_SYSTEM, 7);
 
     hbench_header();
 

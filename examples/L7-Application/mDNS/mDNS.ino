@@ -45,8 +45,8 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/", HTTP_GET,
-              [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "hello via mDNS"); });
-    begin_http(80, NULL);
+              [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "hello via mDNS"); });
+    begin_http(80, EMBED_NULL);
 
     MdnsServiceV.begin_args.hostname = HOSTNAME;
     MdnsServiceV.begin_args.http_port = 80;

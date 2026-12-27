@@ -26,7 +26,7 @@
 
 #include <unity.h>
 
-static uint8_t cloudevents_work[16]; // the borrow an entry takes; CloudEvents never reads it
+static embed_u8 cloudevents_work[16]; // the borrow an entry takes; CloudEvents never reads it
 
 static HttpReq g_req;
 static char g_out[512];
@@ -34,17 +34,17 @@ static char g_out[512];
 void setUp(void)
 {
     HttpParser.reset(protocore_http_parser_span(), &g_req);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (uint8_t)(0), .bytes = (sizeof(g_out)));
-    CloudEventsV.attr.id = NULL;
-    CloudEventsV.attr.source = NULL;
-    CloudEventsV.attr.type = NULL;
-    CloudEventsV.attr.subject = NULL;
-    CloudEventsV.attr.datacontenttype = NULL;
-    CloudEventsV.data.json = NULL;
-    CloudEventsV.data.str = NULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0), .bytes = (sizeof(g_out)));
+    CloudEventsV.attr.id = EMBED_NULL;
+    CloudEventsV.attr.source = EMBED_NULL;
+    CloudEventsV.attr.type = EMBED_NULL;
+    CloudEventsV.attr.subject = EMBED_NULL;
+    CloudEventsV.attr.datacontenttype = EMBED_NULL;
+    CloudEventsV.data.json = EMBED_NULL;
+    CloudEventsV.data.str = EMBED_NULL;
     CloudEventsV.envelope.out = g_out;
     CloudEventsV.envelope.cap = sizeof(g_out);
-    CloudEventsV.msg.req = NULL;
+    CloudEventsV.msg.req = EMBED_NULL;
 }
 void tearDown(void)
 {
@@ -55,7 +55,7 @@ static void feed(const char *raw)
 {
     for (const char *p = raw; *p; p++)
     {
-        HttpParser.feed(protocore_http_parser_span(), &g_req, (uint8_t)*p);
+        HttpParser.feed(protocore_http_parser_span(), &g_req, (embed_u8)*p);
     }
 }
 
@@ -151,7 +151,7 @@ void test_binary_mode_requires_id_source_and_type(void)
 
     // no message at all clears each attribute, and the values of the last read do not stay
     CloudEventsV.attr.id = "stale";
-    CloudEventsV.msg.req = NULL;
+    CloudEventsV.msg.req = EMBED_NULL;
     CloudEvents.read_binary(cloudevents_work);
     TEST_ASSERT_FALSE(CloudEventsV.ok);
     TEST_ASSERT_NULL(CloudEventsV.attr.id);
@@ -281,7 +281,7 @@ void test_structured_mode_optional_attributes(void)
                                            .other = ("subject"), .other_cap = MMGR_CARCER_MAX)));
 
     // a datacontenttype with no data at all still describes the (absent) payload
-    CloudEventsV.attr.subject = NULL;
+    CloudEventsV.attr.subject = EMBED_NULL;
     CloudEventsV.attr.datacontenttype = "text/plain";
     CloudEvents.build_structured(cloudevents_work);
     TEST_ASSERT_TRUE(CloudEventsV.ok);
@@ -297,9 +297,9 @@ void test_structured_mode_optional_attributes(void)
 // is not a valid CloudEvent, and a consumer rejects it.
 void test_structured_mode_refuses_missing_required(void)
 {
-    static const char *const ID[] = {NULL, "", "ok"};
-    static const char *const SOURCE[] = {NULL, "", "/ok"};
-    static const char *const TYPE[] = {NULL, "", "com.ok"};
+    static const char *const ID[] = {EMBED_NULL, "", "ok"};
+    static const char *const SOURCE[] = {EMBED_NULL, "", "/ok"};
+    static const char *const TYPE[] = {EMBED_NULL, "", "com.ok"};
     for (int a = 0; a < 3; a++)
     {
         for (int b = 0; b < 3; b++)
@@ -349,7 +349,7 @@ void test_structured_mode_refuses_a_short_buffer(void)
     CloudEvents.build_structured(cloudevents_work);
     TEST_ASSERT_FALSE(CloudEventsV.ok);
 
-    CloudEventsV.envelope.out = NULL;
+    CloudEventsV.envelope.out = EMBED_NULL;
     CloudEventsV.envelope.cap = sizeof(g_out);
     CloudEvents.build_structured(cloudevents_work);
     TEST_ASSERT_FALSE(CloudEventsV.ok);

@@ -27,33 +27,33 @@ static const char *resolver(const char *name)
     {
         return "2";
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-static void h_basic(uint8_t slot, HttpReq *req)
+static void h_basic(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     send_template(slot, 200, "text/html", "Hello {{name}}!", resolver);
 }
-static void h_multi(uint8_t slot, HttpReq *req)
+static void h_multi(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     send_template(slot, 200, "text/plain", "{{x}}+{{y}}", resolver);
 }
-static void h_unknown(uint8_t slot, HttpReq *req)
+static void h_unknown(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     send_template(slot, 200, "text/plain", "a{{zzz}}b", resolver);
 }
-static void h_unterm(uint8_t slot, HttpReq *req)
+static void h_unterm(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     send_template(slot, 200, "text/plain", "a {{ b", resolver);
 }
-static void h_null(uint8_t slot, HttpReq *req)
+static void h_null(embed_u8 slot, HttpReq *req)
 {
     (void)req;
-    send_template(slot, 200, "text/plain", "x{{name}}y", NULL);
+    send_template(slot, 200, "text/plain", "x{{name}}y", EMBED_NULL);
 }
 
 void setUp()
@@ -62,7 +62,7 @@ void setUp()
     for (int i = 0; i < MAX_CONNS; i++)
     {
         conn_pool[i] = (TcpConn){0};
-        conn_pool[i].id = (uint8_t)i;
+        conn_pool[i].id = (embed_u8)i;
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_ACTIVE);
         conn_pool[i].proto = PROTO_HTTP;
@@ -80,7 +80,7 @@ void tearDown()
     tcp_capture_disable();
 }
 
-static void feed_and_handle(uint8_t slot, const char *req_str)
+static void feed_and_handle(embed_u8 slot, const char *req_str)
 {
     push_str(slot, req_str);
     HttpConnV.slot = slot;

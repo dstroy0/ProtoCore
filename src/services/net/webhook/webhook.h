@@ -56,9 +56,9 @@ typedef struct
 {
     const char *event;  ///< the event name path segment (RFC 3986 sec 3.3)
     const char *key;    ///< the Maker key path segment
-    const char *value1; ///< first member of the object; NULL omits it
-    const char *value2; ///< second member; NULL omits it
-    const char *value3; ///< third member; NULL omits it
+    const char *value1; ///< first member of the object; EMBED_NULL omits it
+    const char *value2; ///< second member; EMBED_NULL omits it
+    const char *value3; ///< third member; EMBED_NULL omits it
 } WebhookIftttArgs;
 
 /**
@@ -106,18 +106,18 @@ extern WebhookVars WebhookV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const ifttt_url)(const uint8_t *work);
-    void (*const ifttt_payload)(const uint8_t *work);
-    void (*const post)(const uint8_t *work);
-    void (*const ifttt_trigger)(const uint8_t *work);
+    void (*const ifttt_url)(const embed_u8 *work);
+    void (*const ifttt_payload)(const embed_u8 *work);
+    void (*const post)(const embed_u8 *work);
+    void (*const ifttt_trigger)(const embed_u8 *work);
 } WebhookNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in WebhookV, or a region of the borrow at a fixed offset.
-void protocore_webhook_ifttt_url(const uint8_t *work);
-void protocore_webhook_ifttt_payload(const uint8_t *work);
-void protocore_webhook_post(const uint8_t *work);
-void protocore_webhook_ifttt_trigger(const uint8_t *work);
+void protocore_webhook_ifttt_url(const embed_u8 *work);
+void protocore_webhook_ifttt_payload(const embed_u8 *work);
+void protocore_webhook_post(const embed_u8 *work);
+void protocore_webhook_ifttt_trigger(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Webhook.ifttt_url(work)` resolves to a named

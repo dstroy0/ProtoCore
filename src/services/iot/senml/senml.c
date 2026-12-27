@@ -44,19 +44,19 @@ EMBED_BEGIN_DECLS
 // True when d is an integer inside the int64 range. Thus it converts to one losslessly.
 static embed_bool is_integral(double d)
 {
-    return d >= -9.2e18 && d <= 9.2e18 && d == (double)(int64_t)d;
+    return d >= -9.2e18 && d <= 9.2e18 && d == (double)(embed_i64)d;
 }
 
 // Render a Number into a JSON value position: an integer when integral, else a floating-point form
 // of SENML_JSON_NUMBER_DIGITS significant digits.
-static void json_number(const uint8_t *work, protocore_json_writer *w, double d)
+static void json_number(const embed_u8 *work, protocore_json_writer *w, double d)
 {
     char tmp[SENML_JSON_NUMBER_MAX]; // the longest number has 15 digits, a sign, a point and an exponent of 5
     embed_word sb = 0;
     if (is_integral(d))
     {
         sb = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = tmp, .cap = sizeof(tmp), .at = sb,
-                        .sval = (int64_t)d);
+                        .sval = (embed_i64)d);
     }
     else
     {
@@ -74,7 +74,7 @@ static void codec_number(const protocore_codec *c, mmgr_span *w, double d)
 {
     if (is_integral(d))
     {
-        c->put_int(w, (int64_t)d);
+        c->put_int(w, (embed_i64)d);
     }
     else if (d <= PROTOCORE_FLOAT_MAX && d >= -PROTOCORE_FLOAT_MAX &&
              (double)(float)d == d) // the test of the range comes before the cast
@@ -142,7 +142,7 @@ static embed_word record_fields(const SenmlRecord *r)
 
 // Build the JSON representation of ns->pack into ns->json (RFC 8428 sec 5): an array with one
 // object per Record, the labels as member names. Reports the length in ns->n.
-void protocore_senml_json_build(const uint8_t *work)
+void protocore_senml_json_build(const embed_u8 *work)
 {
     (void)work;
     SenmlV.ok = EMBED_FALSE;
@@ -241,7 +241,7 @@ void protocore_senml_json_build(const uint8_t *work)
 
 // Build ns->pack into ns->binary through its codec: an array of Records, each a map whose keys the
 // codec writes as the RFC 8428 sec 6 Table 4 integers. Reports the length in ns->n.
-void protocore_senml_binary_build(const uint8_t *work)
+void protocore_senml_binary_build(const embed_u8 *work)
 {
     (void)work;
     SenmlV.ok = EMBED_FALSE;
@@ -318,7 +318,7 @@ void protocore_senml_binary_build(const uint8_t *work)
 // for the Record carrying it and every Record after it, until a later one overrides it: each output
 // Name is the active Base Name concatenated with the Name, and each output Time is the active Base
 // Time added to the Time. Reports the Record count in ns->n.
-void protocore_senml_resolve(const uint8_t *work)
+void protocore_senml_resolve(const embed_u8 *work)
 {
     (void)work;
     SenmlV.ok = EMBED_FALSE;
@@ -329,7 +329,7 @@ void protocore_senml_resolve(const uint8_t *work)
     {
         return;
     }
-    const char *base_name = NULL;
+    const char *base_name = EMBED_NULL;
     embed_bool base_time_set = EMBED_FALSE;
     double base_time = 0.0;
 

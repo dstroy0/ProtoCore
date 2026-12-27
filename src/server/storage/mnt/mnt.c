@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -34,11 +34,11 @@ typedef struct
 typedef struct
 {
     MntPoint point[MAX_ROUTES];
-    uint8_t count;
+    embed_u8 count;
 } MntPointCtx;
 static MntPointCtx s_point;
 
-void protocore_mnt_point_add(const uint8_t *work)
+void protocore_mnt_point_add(const embed_u8 *work)
 {
     (void)work;
     const protocore_mnt_backend *backend = MntV.args.backend;
@@ -55,27 +55,27 @@ void protocore_mnt_point_add(const uint8_t *work)
     MntV.u8 = s_point.count++;
 }
 
-void protocore_mnt_point_of(const uint8_t *work)
+void protocore_mnt_point_of(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t id = MntV.args.id;
+    const embed_u8 id = MntV.args.id;
 
     if (id >= s_point.count)
     {
-        MntV.backend = NULL;
+        MntV.backend = EMBED_NULL;
         return;
     }
     MntV.backend = s_point.point[id].backend;
 }
 
-void protocore_mnt_root_of(const uint8_t *work)
+void protocore_mnt_root_of(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t id = MntV.args.id;
+    const embed_u8 id = MntV.args.id;
 
     // Empty and not null, because every caller wants the subtree as a path piece to compare or
     // append: handing back null would put the same null test at each of them.
-    if (id >= s_point.count || s_point.point[id].root == NULL)
+    if (id >= s_point.count || s_point.point[id].root == EMBED_NULL)
     {
         MntV.text = "";
         return;
@@ -83,7 +83,7 @@ void protocore_mnt_root_of(const uint8_t *work)
     MntV.text = s_point.point[id].root;
 }
 
-void protocore_mnt_reset(const uint8_t *work)
+void protocore_mnt_reset(const embed_u8 *work)
 {
     (void)work;
 
@@ -92,7 +92,7 @@ void protocore_mnt_reset(const uint8_t *work)
     s_point.count = 0;
 }
 
-void protocore_mnt_mount(const uint8_t *work)
+void protocore_mnt_mount(const embed_u8 *work)
 {
     (void)work;
     const protocore_mnt_backend *backend = MntV.args.backend;
@@ -100,7 +100,7 @@ void protocore_mnt_mount(const uint8_t *work)
     s_hal.backend = backend;
 }
 
-void protocore_mnt_active(const uint8_t *work)
+void protocore_mnt_active(const embed_u8 *work)
 {
     (void)work;
     MntV.backend = s_hal.backend;

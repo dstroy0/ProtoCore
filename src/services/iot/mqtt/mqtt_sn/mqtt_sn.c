@@ -39,46 +39,47 @@ EMBED_BEGIN_DECLS
 // ---------------------------------------------------------------------------
 
 // Write v as the two-octet big-endian integer the wire uses (sec 5.3).
-static void wr16(uint8_t *p, uint16_t v)
+static void wr16(embed_u8 *p, embed_u16 v)
 {
-    p[0] = (uint8_t)(v >> 8);
-    p[1] = (uint8_t)(v & 0xFF);
+    p[0] = (embed_u8)(v >> 8);
+    p[1] = (embed_u8)(v & 0xFF);
 }
 
 // Read that same two-octet big-endian integer.
-static uint16_t rd16(const uint8_t *p)
+static embed_u16 rd16(const embed_u8 *p)
 {
-    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+    return (embed_u16)(((embed_u16)p[0] << 8) | p[1]);
 }
 
 // Start a message: write the Length and the MsgType (sec 5.2). The Message Variable Part has fixed octets and then tail
-// octets. The result is the place of that part. It is NULL, with ok false, when the message does not fit in the buffer
-// or in the 16-bit Length. The Length counts its own field, and it has three octets for a total above 255 (sec 5.2.1).
-static uint8_t *message_begin(uint8_t msg_type, embed_word fixed, embed_word tail)
+// octets. The result is the place of that part. It is EMBED_NULL, with ok false, when the message does not fit in the
+// buffer or in the 16-bit Length. The Length counts its own field, and it has three octets for a total above 255
+// (sec 5.2.1).
+static embed_u8 *message_begin(embed_u8 msg_type, embed_word fixed, embed_word tail)
 {
     MqttsnV.n = 0u;
     MqttsnV.ok = EMBED_FALSE;
-    uint8_t *const buf = MqttsnV.buf.out;
+    embed_u8 *const buf = MqttsnV.buf.out;
     // The caller gives the length of the tail. Thus this test comes before the sum, which can wrap without it.
     if (!buf || tail > MQTTSN_LEN_MAX)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const embed_word core = 1u + fixed + tail; // the MsgType and the Message Variable Part
     const embed_word lenfield = 1u + core <= MQTTSN_LEN1_MAX ? 1u : MQTTSN_LEN3_OCTETS;
     const embed_word total = lenfield + core;
     if (total > MQTTSN_LEN_MAX || total > MqttsnV.buf.cap)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (lenfield == 1u)
     {
-        buf[0] = (uint8_t)total; // cast: 255 at most here
+        buf[0] = (embed_u8)total; // cast: 255 at most here
     }
     else
     {
         buf[0] = MQTTSN_LEN3_PREFIX;
-        wr16(buf + 1, (uint16_t)total); // cast: the test above bounds the total
+        wr16(buf + 1, (embed_u16)total); // cast: the test above bounds the total
     }
     buf[lenfield] = msg_type;
     MqttsnV.n = total;
@@ -101,9 +102,9 @@ static embed_bool text_fits(const char *text, embed_word most, embed_word *len)
 }
 
 // Build the message that REGACK and PUBACK share: TopicId, MsgId, ReturnCode (sec 5.4.11, sec 5.4.13).
-static void build_ack(uint8_t msg_type)
+static void build_ack(embed_u8 msg_type)
 {
-    uint8_t *const body = message_begin(msg_type, MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS + 1u, 0u);
+    embed_u8 *const body = message_begin(msg_type, MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS + 1u, 0u);
     if (!body)
     {
         return;
@@ -117,7 +118,7 @@ static void build_ack(uint8_t msg_type)
 // Flags
 // ---------------------------------------------------------------------------
 
-void protocore_mqttsn_make_flags(const uint8_t *work)
+void protocore_mqttsn_make_flags(const embed_u8 *work)
 {
     (void)work;
     MqttsnV.flags.octet = 0u;
@@ -127,12 +128,12 @@ void protocore_mqttsn_make_flags(const uint8_t *work)
     {
         return;
     }
-    uint8_t f = 0;
+    embed_u8 f = 0;
     if (MqttsnV.flags.dup)
     {
         f |= MQTTSN_FLAG_DUP;
     }
-    f |= (uint8_t)(MqttsnV.flags.qos << MQTTSN_FLAG_QOS_SHIFT); // cast: the test above bounds the value
+    f |= (embed_u8)(MqttsnV.flags.qos << MQTTSN_FLAG_QOS_SHIFT); // cast: the test above bounds the value
     if (MqttsnV.flags.retain)
     {
         f |= MQTTSN_FLAG_RETAIN;
@@ -154,7 +155,7 @@ void protocore_mqttsn_make_flags(const uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // CONNECT: Flags, ProtocolId, Duration, ClientId (sec 5.4.4).
-void protocore_mqttsn_build_connect(const uint8_t *work)
+void protocore_mqttsn_build_connect(const embed_u8 *work)
 {
     (void)work;
     embed_word len = 0u;
@@ -162,7 +163,7 @@ void protocore_mqttsn_build_connect(const uint8_t *work)
     {
         return;
     }
-    uint8_t *const body = message_begin(MQTTSN_CONNECT, 1u + 1u + MQTTSN_ID_OCTETS, len);
+    embed_u8 *const body = message_begin(MQTTSN_CONNECT, 1u + 1u + MQTTSN_ID_OCTETS, len);
     if (!body)
     {
         return;
@@ -174,7 +175,7 @@ void protocore_mqttsn_build_connect(const uint8_t *work)
 }
 
 // REGISTER: TopicId, MsgId, TopicName (sec 5.4.10).
-void protocore_mqttsn_build_register(const uint8_t *work)
+void protocore_mqttsn_build_register(const embed_u8 *work)
 {
     (void)work;
     embed_word len = 0u;
@@ -182,7 +183,7 @@ void protocore_mqttsn_build_register(const uint8_t *work)
     {
         return;
     }
-    uint8_t *const body = message_begin(MQTTSN_REGISTER, MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS, len);
+    embed_u8 *const body = message_begin(MQTTSN_REGISTER, MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS, len);
     if (!body)
     {
         return;
@@ -194,14 +195,14 @@ void protocore_mqttsn_build_register(const uint8_t *work)
 }
 
 // REGACK: TopicId, MsgId, ReturnCode (sec 5.4.11).
-void protocore_mqttsn_build_regack(const uint8_t *work)
+void protocore_mqttsn_build_regack(const embed_u8 *work)
 {
     (void)work;
     build_ack(MQTTSN_REGACK);
 }
 
 // PUBLISH: Flags, TopicId, MsgId, Data (sec 5.4.12).
-void protocore_mqttsn_build_publish(const uint8_t *work)
+void protocore_mqttsn_build_publish(const embed_u8 *work)
 {
     (void)work;
     MqttsnV.n = 0u;
@@ -211,7 +212,7 @@ void protocore_mqttsn_build_publish(const uint8_t *work)
     {
         return;
     }
-    uint8_t *const body = message_begin(MQTTSN_PUBLISH, 1u + MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS, data_len);
+    embed_u8 *const body = message_begin(MQTTSN_PUBLISH, 1u + MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS, data_len);
     if (!body)
     {
         return;
@@ -224,14 +225,14 @@ void protocore_mqttsn_build_publish(const uint8_t *work)
 }
 
 // PUBACK: TopicId, MsgId, ReturnCode (sec 5.4.13).
-void protocore_mqttsn_build_puback(const uint8_t *work)
+void protocore_mqttsn_build_puback(const embed_u8 *work)
 {
     (void)work;
     build_ack(MQTTSN_PUBACK);
 }
 
 // SUBSCRIBE naming a TopicName: Flags, MsgId, TopicName (sec 5.4.15).
-void protocore_mqttsn_build_subscribe_name(const uint8_t *work)
+void protocore_mqttsn_build_subscribe_name(const embed_u8 *work)
 {
     (void)work;
     embed_word len = 0u;
@@ -239,7 +240,7 @@ void protocore_mqttsn_build_subscribe_name(const uint8_t *work)
     {
         return;
     }
-    uint8_t *const body = message_begin(MQTTSN_SUBSCRIBE, 1u + MQTTSN_ID_OCTETS, len);
+    embed_u8 *const body = message_begin(MQTTSN_SUBSCRIBE, 1u + MQTTSN_ID_OCTETS, len);
     if (!body)
     {
         return;
@@ -251,10 +252,10 @@ void protocore_mqttsn_build_subscribe_name(const uint8_t *work)
 }
 
 // SUBSCRIBE naming a pre-defined TopicId: Flags, MsgId, TopicId (sec 5.4.15).
-void protocore_mqttsn_build_subscribe_id(const uint8_t *work)
+void protocore_mqttsn_build_subscribe_id(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *const body = message_begin(MQTTSN_SUBSCRIBE, 1u + MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS, 0u);
+    embed_u8 *const body = message_begin(MQTTSN_SUBSCRIBE, 1u + MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS, 0u);
     if (!body)
     {
         return;
@@ -265,7 +266,7 @@ void protocore_mqttsn_build_subscribe_id(const uint8_t *work)
 }
 
 // PINGREQ. A client that wakes from its sleep puts its ClientId into it (sec 5.4.19, sec 6.14).
-void protocore_mqttsn_build_pingreq(const uint8_t *work)
+void protocore_mqttsn_build_pingreq(const embed_u8 *work)
 {
     (void)work;
     embed_word len = 0u;
@@ -273,7 +274,7 @@ void protocore_mqttsn_build_pingreq(const uint8_t *work)
     {
         return;
     }
-    uint8_t *const body = message_begin(MQTTSN_PINGREQ, 0u, len);
+    embed_u8 *const body = message_begin(MQTTSN_PINGREQ, 0u, len);
     if (body)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = body, .src = MqttsnV.field.client_id, .bytes = len);
@@ -281,10 +282,10 @@ void protocore_mqttsn_build_pingreq(const uint8_t *work)
 }
 
 // DISCONNECT. A client that goes to sleep puts the Duration into it (sec 5.4.21, sec 6.14).
-void protocore_mqttsn_build_disconnect(const uint8_t *work)
+void protocore_mqttsn_build_disconnect(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *const body = message_begin(MQTTSN_DISCONNECT, MqttsnV.field.with_duration ? MQTTSN_ID_OCTETS : 0u, 0u);
+    embed_u8 *const body = message_begin(MQTTSN_DISCONNECT, MqttsnV.field.with_duration ? MQTTSN_ID_OCTETS : 0u, 0u);
     if (body && MqttsnV.field.with_duration)
     {
         wr16(body, MqttsnV.field.duration);
@@ -292,10 +293,10 @@ void protocore_mqttsn_build_disconnect(const uint8_t *work)
 }
 
 // SEARCHGW: Radius (sec 5.4.2).
-void protocore_mqttsn_build_searchgw(const uint8_t *work)
+void protocore_mqttsn_build_searchgw(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *const body = message_begin(MQTTSN_SEARCHGW, 1u, 0u);
+    embed_u8 *const body = message_begin(MQTTSN_SEARCHGW, 1u, 0u);
     if (body)
     {
         body[0] = MqttsnV.field.radius;
@@ -308,12 +309,12 @@ void protocore_mqttsn_build_searchgw(const uint8_t *work)
 
 // Read the Length and the MsgType at the head of the buffer, and find the Message Variable Part behind them (sec 5.2).
 // n has the length of the whole message. Thus the caller can go to the next one.
-void protocore_mqttsn_parse_header(const uint8_t *work)
+void protocore_mqttsn_parse_header(const embed_u8 *work)
 {
     (void)work;
     MqttsnV.n = 0;
     MqttsnV.ok = EMBED_FALSE;
-    const uint8_t *buf = MqttsnV.buf.in;
+    const embed_u8 *buf = MqttsnV.buf.in;
     const embed_word len = MqttsnV.buf.avail;
     if (!buf || len < 2)
     {
@@ -351,7 +352,7 @@ void protocore_mqttsn_parse_header(const uint8_t *work)
 }
 
 // CONNACK: ReturnCode (sec 5.4.5).
-void protocore_mqttsn_parse_connack(const uint8_t *work)
+void protocore_mqttsn_parse_connack(const embed_u8 *work)
 {
     (void)work;
     MqttsnV.ok = EMBED_FALSE;
@@ -364,11 +365,11 @@ void protocore_mqttsn_parse_connack(const uint8_t *work)
 }
 
 // REGACK: TopicId, MsgId, ReturnCode (sec 5.4.11).
-void protocore_mqttsn_parse_regack(const uint8_t *work)
+void protocore_mqttsn_parse_regack(const embed_u8 *work)
 {
     (void)work;
     MqttsnV.ok = EMBED_FALSE;
-    const uint8_t *p = MqttsnV.buf.in;
+    const embed_u8 *p = MqttsnV.buf.in;
     if (!p || MqttsnV.buf.avail < MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS + 1)
     {
         return;
@@ -380,17 +381,17 @@ void protocore_mqttsn_parse_regack(const uint8_t *work)
 }
 
 // PUBACK, whose Message Variable Part has REGACK's layout (sec 5.4.13).
-void protocore_mqttsn_parse_puback(const uint8_t *work)
+void protocore_mqttsn_parse_puback(const embed_u8 *work)
 {
     protocore_mqttsn_parse_regack(work);
 }
 
 // SUBACK: Flags, TopicId, MsgId, ReturnCode (sec 5.4.16).
-void protocore_mqttsn_parse_suback(const uint8_t *work)
+void protocore_mqttsn_parse_suback(const embed_u8 *work)
 {
     (void)work;
     MqttsnV.ok = EMBED_FALSE;
-    const uint8_t *p = MqttsnV.buf.in;
+    const embed_u8 *p = MqttsnV.buf.in;
     if (!p || MqttsnV.buf.avail < 1 + MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS + 1)
     {
         return;
@@ -403,11 +404,11 @@ void protocore_mqttsn_parse_suback(const uint8_t *work)
 }
 
 // PUBLISH: Flags, TopicId, MsgId, then the Data that fills the rest (sec 5.4.12).
-void protocore_mqttsn_parse_publish(const uint8_t *work)
+void protocore_mqttsn_parse_publish(const embed_u8 *work)
 {
     (void)work;
     MqttsnV.ok = EMBED_FALSE;
-    const uint8_t *p = MqttsnV.buf.in;
+    const embed_u8 *p = MqttsnV.buf.in;
     const embed_word len = MqttsnV.buf.avail;
     const embed_word head = 1 + MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS;
     if (!p || len < head)
@@ -423,11 +424,11 @@ void protocore_mqttsn_parse_publish(const uint8_t *work)
 }
 
 // REGISTER: TopicId, MsgId, then the TopicName that fills the rest (sec 5.4.10).
-void protocore_mqttsn_parse_register(const uint8_t *work)
+void protocore_mqttsn_parse_register(const embed_u8 *work)
 {
     (void)work;
     MqttsnV.ok = EMBED_FALSE;
-    const uint8_t *p = MqttsnV.buf.in;
+    const embed_u8 *p = MqttsnV.buf.in;
     const embed_word len = MqttsnV.buf.avail;
     const embed_word head = MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS;
     if (!p || len < head)

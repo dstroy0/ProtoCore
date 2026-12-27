@@ -25,7 +25,7 @@
 #include "numeros_scribo/numeros_scribo.h"
 #include "services/security/jwt/jwt.h"
 
-static uint8_t jwt_work[16]; // the borrow an entry takes; Jwt never reads it
+static embed_u8 jwt_work[16]; // the borrow an entry takes; Jwt never reads it
 
 // Reference token + secret straight out of test/test_jwt/test_jwt.cpp: HS256 over payload
 // {"sub":"alice","role":"admin","exp":2000000000,"iat":1700000000} with secret "s3cr3t-key".
@@ -36,7 +36,7 @@ static const char *TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
 
 void dbench_run(void)
 {
-    const uint8_t *secret = (const uint8_t *)SECRET;
+    const embed_u8 *secret = (const embed_u8 *)SECRET;
     const embed_word secret_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SECRET), .cap = MMGR_CARCER_MAX);
     const embed_word token_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TOKEN), .cap = MMGR_CARCER_MAX);
 
@@ -45,7 +45,7 @@ void dbench_run(void)
     ((void)EMBED_CALL(
         numer.build, NumerosCfg, .out = (char *)(auth_hdr), .cap = (embed_word)(sizeof(auth_hdr)),
         .spec =
-            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Bearer ") - 1u), "Bearer "}, MMGR_STR, MMGR_END},
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("Bearer ") - 1u), "Bearer "}, MMGR_STR, MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(TOKEN))}, .nvals = 1u));
 
     // A representative space-separated OAuth2 scope claim for the pure-string allow check.

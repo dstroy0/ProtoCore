@@ -20,7 +20,7 @@
 #include "device_bench.h"
 #include "server/storage/partition_monitor/partition_monitor.h"
 
-static uint8_t partition_monitor_work[16]; // the borrow an entry takes; PartitionMonitor never reads it
+static embed_u8 partition_monitor_work[16]; // the borrow an entry takes; PartitionMonitor never reads it
 
 void dbench_run(void)
 {
@@ -36,28 +36,28 @@ void dbench_run(void)
         {"spiffs", 1, 0x82, 0x320000, 0x0D0000, EMBED_FALSE},   // data / spiffs
         {"coredump", 1, 0x03, 0x3F0000, 0x010000, EMBED_FALSE}, // data / coredump
     };
-    static const uint8_t count = (uint8_t)(sizeof(table) / sizeof(table[0]));
+    static const embed_u8 count = (embed_u8)(sizeof(table) / sizeof(table[0]));
     static char buf[1024];
 
     // volatile inputs keep the classifier honest (the compiler can't fold a constant-argument call
     // to a constant string). Exercises the app if-chain (ota range) and the data switch (littlefs).
-    volatile uint8_t app_type = 0, app_sub = 0x10;
-    volatile uint8_t dat_type = 1, dat_sub = 0x83;
+    volatile embed_u8 app_type = 0, app_sub = 0x10;
+    volatile embed_u8 dat_type = 1, dat_sub = 0x83;
 
     for (;;)
     {
         DBENCH_BANNER("partition_monitor");
-        volatile uint32_t sink = 0;
+        volatile embed_u32 sink = 0;
         volatile int jsink = 0;
 
         PartitionMonitorV.kind_args.type = app_type;
         PartitionMonitorV.kind_args.subtype = app_sub;
         DBENCH_OP("PartitionMonitor.kind app (ota)", 200000,
-                  (PartitionMonitor.kind(partition_monitor_work), sink += (uint32_t)PartitionMonitorV.text[0]));
+                  (PartitionMonitor.kind(partition_monitor_work), sink += (embed_u32)PartitionMonitorV.text[0]));
         PartitionMonitorV.kind_args.type = dat_type;
         PartitionMonitorV.kind_args.subtype = dat_sub;
         DBENCH_OP("PartitionMonitor.kind data (littlefs)", 200000,
-                  (PartitionMonitor.kind(partition_monitor_work), sink += (uint32_t)PartitionMonitorV.text[0]));
+                  (PartitionMonitor.kind(partition_monitor_work), sink += (embed_u32)PartitionMonitorV.text[0]));
 
         // Serializer throughput: report MB/s over the JSON produced for the full 7-entry table.
         PartitionMonitorV.json_args.parts = table;

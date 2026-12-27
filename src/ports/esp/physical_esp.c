@@ -35,11 +35,11 @@ embed_bool init_wifi_physical(const char *ssid, const char *password)
 
 embed_bool wifi_ready(void)
 {
-    uint32_t address = 0u;
-    return protocore_esp_wifi_link_up() && protocore_net_get_addr4(&address, NULL, NULL) && address != 0u;
+    embed_u32 address = 0u;
+    return protocore_esp_wifi_link_up() && protocore_net_get_addr4(&address, EMBED_NULL, EMBED_NULL) && address != 0u;
 }
 
-embed_bool init_wifi_radio_physical(uint8_t channel)
+embed_bool init_wifi_radio_physical(embed_u8 channel)
 {
     // The radio runs and joins no network: ESP-NOW and capture need the PHY with no IP link.
     return protocore_esp_wifi_radio_start(channel);
@@ -74,14 +74,14 @@ embed_bool init_ipv6_physical(void)
 
 embed_bool net_global_ipv6(protocore_ip *out)
 {
-    if (out == NULL)
+    if (out == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
-    for (uint8_t slot = 0u; slot < (uint8_t)IDEMIP_IP6_ADDRESSES; slot++)
+    for (embed_u8 slot = 0u; slot < (embed_u8)IDEMIP_IP6_ADDRESSES; slot++)
     {
         protocore_net_ip address;
-        uint8_t state = 0u;
+        embed_u8 state = 0u;
         if (!protocore_net_get_addr6(slot, &address, &state))
         {
             continue;
@@ -124,57 +124,57 @@ embed_bool protocore_ipv6_ready(void)
 
 #endif
 
-uint32_t protocore_net_egress_ip(void)
+embed_u32 protocore_net_egress_ip(void)
 {
     // Interface 0 of idemIP is the egress. The word goes back in network order in memory.
-    uint32_t address = 0u;
-    if (!protocore_net_get_addr4(&address, NULL, NULL) || address == 0u)
+    embed_u32 address = 0u;
+    if (!protocore_net_get_addr4(&address, EMBED_NULL, EMBED_NULL) || address == 0u)
     {
         return 0u;
     }
     protocore_net_ip egress;
-    protocore_net_ip4_set(&egress, (uint8_t)(address >> 24), (uint8_t)(address >> 16), (uint8_t)(address >> 8),
-                          (uint8_t)address);
+    protocore_net_ip4_set(&egress, (embed_u8)(address >> 24), (embed_u8)(address >> 16), (embed_u8)(address >> 8),
+                          (embed_u8)address);
     return protocore_net_ip4_u32(&egress);
 }
 
 protocore_if_kind protocore_net_egress(void)
 {
-    const uint32_t egress = protocore_net_egress_ip();
+    const embed_u32 egress = protocore_net_egress_ip();
     if (egress == 0u)
     {
         return PROTOCORE_IF_ANY;
     }
-    const uint32_t station = protocore_esp_wifi_link_up() ? egress : 0u;
+    const embed_u32 station = protocore_esp_wifi_link_up() ? egress : 0u;
     return protocore_net_classify_ip(egress, station, protocore_net_ap_ip());
 }
 
-uint32_t protocore_net_ap_ip(void)
+embed_u32 protocore_net_ap_ip(void)
 {
     // No soft AP runs. Thus it has no address.
     return 0u;
 }
 
-int8_t protocore_net_rssi(void)
+embed_i8 protocore_net_rssi(void)
 {
     wifi_ap_record_t info;
-    return (protocore_esp_wifi_link_up() && esp_wifi_sta_get_ap_info(&info) == ESP_OK) ? (int8_t)info.rssi : 0;
+    return (protocore_esp_wifi_link_up() && esp_wifi_sta_get_ap_info(&info) == ESP_OK) ? (embed_i8)info.rssi : 0;
 }
 
-embed_bool protocore_net_mac(uint8_t out[6])
+embed_bool protocore_net_mac(embed_u8 out[6])
 {
-    return out != NULL && esp_wifi_get_mac(WIFI_IF_STA, out) == ESP_OK;
+    return out != EMBED_NULL && esp_wifi_get_mac(WIFI_IF_STA, out) == ESP_OK;
 }
 
-embed_bool protocore_net_egress_mac(uint8_t out[6])
+embed_bool protocore_net_egress_mac(embed_u8 out[6])
 {
     // The station is the one interface. Thus its address is the address of the egress.
-    return out != NULL && esp_wifi_get_mac(WIFI_IF_STA, out) == ESP_OK;
+    return out != EMBED_NULL && esp_wifi_get_mac(WIFI_IF_STA, out) == ESP_OK;
 }
 
 embed_word protocore_net_ssid(char *out, embed_word cap)
 {
-    if (out == NULL || cap == 0u)
+    if (out == EMBED_NULL || cap == 0u)
     {
         return 0u;
     }
@@ -195,9 +195,9 @@ embed_word protocore_net_ssid(char *out, embed_word cap)
     return length;
 }
 
-uint8_t protocore_net_channel(void)
+embed_u8 protocore_net_channel(void)
 {
-    uint8_t primary = 0u;
+    embed_u8 primary = 0u;
     wifi_second_chan_t second = WIFI_SECOND_CHAN_NONE;
     return esp_wifi_get_channel(&primary, &second) == ESP_OK ? primary : 0u;
 }
@@ -223,26 +223,26 @@ typedef struct
 {
     protocore_phy_frame_fn sink;
 } PhyMonitorCtx;
-static PhyMonitorCtx s_phy_monitor = {NULL};
+static PhyMonitorCtx s_phy_monitor = {EMBED_NULL};
 
 // The shape of the vendor in, the neutral shape out. sig_len holds the 4-octet FCS, which no caller wants.
 static void phy_monitor_trampoline(void *buf, wifi_promiscuous_pkt_type_t type)
 {
     (void)type;
-    if (s_phy_monitor.sink == NULL || buf == NULL)
+    if (s_phy_monitor.sink == EMBED_NULL || buf == EMBED_NULL)
     {
         return;
     }
     const wifi_promiscuous_pkt_t *const packet = (const wifi_promiscuous_pkt_t *)buf;
     // Explicit cast narrows sig_len, a 12-bit field of the driver
-    const uint16_t length = (uint16_t)packet->rx_ctrl.sig_len;
+    const embed_u16 length = (embed_u16)packet->rx_ctrl.sig_len;
     if (length < 4u)
     {
         return;
     }
     // Explicit casts narrow the RSSI and the channel, which the driver gives in bit fields of 8 bits and 4 bits
-    s_phy_monitor.sink(packet->payload, (uint16_t)(length - 4u), (int8_t)packet->rx_ctrl.rssi,
-                       (uint8_t)packet->rx_ctrl.channel);
+    s_phy_monitor.sink(packet->payload, (embed_u16)(length - 4u), (embed_i8)packet->rx_ctrl.rssi,
+                       (embed_u8)packet->rx_ctrl.channel);
 }
 
 embed_bool protocore_phy_ps_set(protocore_phy_ps mode)
@@ -268,16 +268,16 @@ protocore_phy_ps protocore_phy_ps_get(void)
     return PROTOCORE_PHY_PS_NONE;
 }
 
-embed_bool protocore_phy_tx_power_set(int8_t dbm)
+embed_bool protocore_phy_tx_power_set(embed_i8 dbm)
 {
     // The API of the vendor takes quarter-dBm. Thus the value converts here.
     // Explicit cast narrows the product, which the driver clamps to its own range
-    return esp_wifi_set_max_tx_power((int8_t)(dbm * 4)) == ESP_OK;
+    return esp_wifi_set_max_tx_power((embed_i8)(dbm * 4)) == ESP_OK;
 }
 
-embed_bool protocore_phy_monitor_begin(uint8_t channel, protocore_phy_frame_fn cb)
+embed_bool protocore_phy_monitor_begin(embed_u8 channel, protocore_phy_frame_fn cb)
 {
-    if (cb == NULL)
+    if (cb == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -288,7 +288,7 @@ embed_bool protocore_phy_monitor_begin(uint8_t channel, protocore_phy_frame_fn c
     return EMBED_TRUE;
 }
 
-void protocore_phy_monitor_set_channel(uint8_t channel)
+void protocore_phy_monitor_set_channel(embed_u8 channel)
 {
     (void)esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
 }
@@ -296,7 +296,7 @@ void protocore_phy_monitor_set_channel(uint8_t channel)
 void protocore_phy_monitor_end(void)
 {
     (void)esp_wifi_set_promiscuous(EMBED_FALSE);
-    s_phy_monitor.sink = NULL;
+    s_phy_monitor.sink = EMBED_NULL;
 }
 
 #endif // PROTOCORE_VENDOR_ESP

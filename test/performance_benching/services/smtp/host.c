@@ -28,14 +28,14 @@ struct Script
     embed_word idx;
 };
 
-static int scr_send(void *ctx, const uint8_t *data, embed_word len)
+static int scr_send(void *ctx, const embed_u8 *data, embed_word len)
 {
     (void)ctx;
     (void)data;
     return (int)len;
 }
 
-static int scr_recv(void *ctx, uint8_t *buf, embed_word cap)
+static int scr_recv(void *ctx, embed_u8 *buf, embed_word cap)
 {
     struct Script *s = (struct Script *)ctx;
     if (s->idx >= s->count)
@@ -65,7 +65,7 @@ int main(void)
         "250 2.0.0 Ok: queued as ABC123\r\n",
         "221 2.0.0 Bye\r\n",
     };
-    SmtpConfig cfg = {"mail.example.com", 25, SMTP_PLAIN, NULL, NULL, "rig@example.com", "esp32"};
+    SmtpConfig cfg = {"mail.example.com", 25, SMTP_PLAIN, EMBED_NULL, EMBED_NULL, "rig@example.com", "esp32"};
     const char *body = "temperature 84C over threshold\nheap low\n";
     SmtpMessage msg = {"ops@example.com", "pc rig alert", body};
 
@@ -82,7 +82,7 @@ int main(void)
                 sc.replies = HAPPY;
                 sc.count = 7;
                 sc.idx = 0;
-                sink += (int)smtp_run(&cfg, &msg, scr_send, scr_recv, NULL, &sc);
+                sink += (int)smtp_run(&cfg, &msg, scr_send, scr_recv, EMBED_NULL, &sc);
             },
             ns);
         hbench_row("smtp", "smtp_run full dialogue", ns,

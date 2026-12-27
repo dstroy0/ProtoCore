@@ -24,7 +24,7 @@
 
 #include <unity.h>
 
-static uint8_t crc_work[16]; // the borrow an entry takes; Crc never reads it
+static embed_u8 crc_work[16]; // the borrow an entry takes; Crc never reads it
 
 // The command codes this slave answers, as a real one's datasheet would fix them. The wire-shape
 // cases above use 0x40 for a byte and 0x50 for a process call. Thus the block sits clear of both.
@@ -58,20 +58,20 @@ static void use_pec(embed_bool on)
 }
 
 // CRC-8/SMBUS over one contiguous span, through the shared engine.
-static uint8_t crc8_smbus(const uint8_t *data, embed_word len)
+static embed_u8 crc8_smbus(const embed_u8 *data, embed_word len)
 {
     CrcV.args.params = &PROTOCORE_CRC8_SMBUS;
     CrcV.args.data = data;
     CrcV.args.len = len;
     Crc.compute(crc_work);
-    return (uint8_t)CrcV.value;
+    return (embed_u8)CrcV.value;
 }
 
 // SMBus 3.1 sec 5.5.1: the transaction opens with the 7-bit slave address in bits 7:1 and the
 // direction in bit 0, 0 = write, 1 = read.
 void test_addr_octet_carries_the_direction_bit(void)
 {
-    uint8_t smbus_value = Smbus.addr_byte(protocore_smbus_span(), 0x28, PROTOCORE_SMBUS_WRITE);
+    embed_u8 smbus_value = Smbus.addr_byte(protocore_smbus_span(), 0x28, PROTOCORE_SMBUS_WRITE);
     TEST_ASSERT_EQUAL_HEX8(0x50, smbus_value);
     smbus_value = Smbus.addr_byte(protocore_smbus_span(), 0x28, PROTOCORE_SMBUS_READ);
     TEST_ASSERT_EQUAL_HEX8(0x51, smbus_value);
@@ -105,7 +105,7 @@ void test_addr_octet_carries_the_direction_bit(void)
 // Thus the PEC is 0xAB.
 void test_pec_is_crc8_of_the_address_octet(void)
 {
-    uint8_t smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, NULL, 0);
+    embed_u8 smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, EMBED_NULL, 0);
     TEST_ASSERT_EQUAL_HEX8(0xAB, smbus_value);
 }
 
@@ -113,9 +113,9 @@ void test_pec_is_crc8_of_the_address_octet(void)
 // the order they leave the master.
 void test_pec_write_covers_address_then_payload(void)
 {
-    static const uint8_t payload[3] = {0x04, 0x12, 0x34};
-    const uint8_t seq[4] = {0x54, 0x04, 0x12, 0x34}; // 0x2A << 1 | 0
-    uint8_t smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, payload, sizeof(payload));
+    static const embed_u8 payload[3] = {0x04, 0x12, 0x34};
+    const embed_u8 seq[4] = {0x54, 0x04, 0x12, 0x34}; // 0x2A << 1 | 0
+    embed_u8 smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, payload, sizeof(payload));
     TEST_ASSERT_EQUAL_HEX8(crc8_smbus(seq, sizeof(seq)), smbus_value);
 }
 
@@ -124,10 +124,10 @@ void test_pec_write_covers_address_then_payload(void)
 // returned.
 void test_pec_read_spans_both_halves_and_the_repeated_start(void)
 {
-    static const uint8_t sent[1] = {0x08};
-    static const uint8_t got[2] = {0xAB, 0xCD};
-    const uint8_t seq[5] = {0x54, 0x08, 0x55, 0xAB, 0xCD}; // write addr, cmd, read addr, data
-    uint8_t smbus_value = Smbus.pec_read(protocore_smbus_span(), 0x2A, sent, sizeof(sent), got, sizeof(got));
+    static const embed_u8 sent[1] = {0x08};
+    static const embed_u8 got[2] = {0xAB, 0xCD};
+    const embed_u8 seq[5] = {0x54, 0x08, 0x55, 0xAB, 0xCD}; // write addr, cmd, read addr, data
+    embed_u8 smbus_value = Smbus.pec_read(protocore_smbus_span(), 0x2A, sent, sizeof(sent), got, sizeof(got));
     TEST_ASSERT_EQUAL_HEX8(crc8_smbus(seq, sizeof(seq)), smbus_value);
 }
 
@@ -135,9 +135,9 @@ void test_pec_read_spans_both_halves_and_the_repeated_start(void)
 // octets are the read address octet and the one octet returned.
 void test_pec_read_without_a_command(void)
 {
-    static const uint8_t got[1] = {0x5A};
-    const uint8_t seq[2] = {0x55, 0x5A};
-    uint8_t smbus_value = Smbus.pec_read(protocore_smbus_span(), 0x2A, NULL, 0, got, sizeof(got));
+    static const embed_u8 got[1] = {0x5A};
+    const embed_u8 seq[2] = {0x55, 0x5A};
+    embed_u8 smbus_value = Smbus.pec_read(protocore_smbus_span(), 0x2A, EMBED_NULL, 0, got, sizeof(got));
     TEST_ASSERT_EQUAL_HEX8(crc8_smbus(seq, sizeof(seq)), smbus_value);
 }
 
@@ -145,13 +145,13 @@ void test_pec_read_without_a_command(void)
 // read half of zero octets adds nothing after the read address octet.
 void test_pec_read_empty_halves(void)
 {
-    static const uint8_t sent[1] = {0x08};
-    static const uint8_t got[1] = {0x5A};
-    const uint8_t no_write[2] = {0x55, 0x5A};
-    const uint8_t no_read[3] = {0x54, 0x08, 0x55};
-    uint8_t smbus_value = Smbus.pec_read(protocore_smbus_span(), 0x2A, sent, 0, got, sizeof(got));
+    static const embed_u8 sent[1] = {0x08};
+    static const embed_u8 got[1] = {0x5A};
+    const embed_u8 no_write[2] = {0x55, 0x5A};
+    const embed_u8 no_read[3] = {0x54, 0x08, 0x55};
+    embed_u8 smbus_value = Smbus.pec_read(protocore_smbus_span(), 0x2A, sent, 0, got, sizeof(got));
     TEST_ASSERT_EQUAL_HEX8(crc8_smbus(no_write, sizeof(no_write)), smbus_value);
-    smbus_value = Smbus.pec_read(protocore_smbus_span(), 0x2A, sent, sizeof(sent), NULL, 0);
+    smbus_value = Smbus.pec_read(protocore_smbus_span(), 0x2A, sent, sizeof(sent), EMBED_NULL, 0);
     TEST_ASSERT_EQUAL_HEX8(crc8_smbus(no_read, sizeof(no_read)), smbus_value);
     smbus_value = Smbus.pec_read(protocore_smbus_span(), 0x2A, sent, sizeof(sent), got, 0);
     TEST_ASSERT_EQUAL_HEX8(crc8_smbus(no_read, sizeof(no_read)), smbus_value);
@@ -161,11 +161,11 @@ void test_pec_read_empty_halves(void)
 // gets a different PEC. A driver that checksums the payload alone passes every other case here.
 void test_pec_binds_to_the_address(void)
 {
-    static const uint8_t payload[2] = {0x01, 0x02};
+    static const embed_u8 payload[2] = {0x01, 0x02};
     // The case captures the first address before the second runs, because both report through the same namespace. Thus
     // a comparison of them in a single expression compares the second with itself.
-    uint8_t smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, payload, sizeof(payload));
-    const uint8_t at_2a = smbus_value;
+    embed_u8 smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, payload, sizeof(payload));
+    const embed_u8 at_2a = smbus_value;
     smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2B, payload, sizeof(payload));
     TEST_ASSERT_NOT_EQUAL(at_2a, smbus_value);
 }
@@ -173,11 +173,11 @@ void test_pec_binds_to_the_address(void)
 // The direction bit is inside the checksum too. Thus the same octet read and written differ.
 void test_pec_binds_to_the_direction(void)
 {
-    static const uint8_t one[1] = {0x77};
+    static const embed_u8 one[1] = {0x77};
     // The case captures the write direction before the read runs, because both report through the same namespace.
-    uint8_t smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, one, 1);
-    const uint8_t written = smbus_value;
-    smbus_value = Smbus.pec_read(protocore_smbus_span(), 0x2A, NULL, 0, one, 1);
+    embed_u8 smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, one, 1);
+    const embed_u8 written = smbus_value;
+    smbus_value = Smbus.pec_read(protocore_smbus_span(), 0x2A, EMBED_NULL, 0, one, 1);
     TEST_ASSERT_NOT_EQUAL(written, smbus_value);
 }
 
@@ -185,19 +185,19 @@ void test_pec_binds_to_the_direction(void)
 // a null pointer or a pointer with a zero length.
 void test_pec_empty_payload_still_covers_the_address(void)
 {
-    static const uint8_t none[1] = {0x00};
-    uint8_t smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, none, 0);
+    static const embed_u8 none[1] = {0x00};
+    embed_u8 smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, none, 0);
     TEST_ASSERT_EQUAL_HEX8(0xAB, smbus_value);
-    smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, NULL, 0);
+    smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, EMBED_NULL, 0);
     TEST_ASSERT_EQUAL_HEX8(0xAB, smbus_value);
 }
 
 // The checksum of every transaction starts from the seed, and never from the register that the previous one left.
 void test_pec_holds_nothing_between_transactions(void)
 {
-    static const uint8_t payload[2] = {0xDE, 0xAD};
-    uint8_t smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, payload, sizeof(payload));
-    uint8_t first = smbus_value;
+    static const embed_u8 payload[2] = {0xDE, 0xAD};
+    embed_u8 smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, payload, sizeof(payload));
+    embed_u8 first = smbus_value;
     smbus_value = Smbus.pec_read(protocore_smbus_span(), 0x11, payload, sizeof(payload), payload, sizeof(payload));
     (void)smbus_value;
     smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, payload, sizeof(payload));
@@ -227,8 +227,8 @@ void test_write_shapes_put_their_own_octets_on_the_wire(void)
     protocore_bus_host_reset();
     embed_bool smbus_ok = Smbus.send_byte(protocore_smbus_span(), 0x2A, 0x5A);
     TEST_ASSERT_TRUE(smbus_ok);
-    uint32_t n = 0;
-    const uint8_t *tx = protocore_bus_host_written(&n);
+    embed_u32 n = 0;
+    const embed_u8 *tx = protocore_bus_host_written(&n);
     TEST_ASSERT_EQUAL_UINT32(1u, n);
     TEST_ASSERT_EQUAL_HEX8(0x5A, tx[0]);
 
@@ -259,10 +259,10 @@ void test_pec_octet_is_appended_to_a_write(void)
     embed_bool smbus_ok = Smbus.write_byte(protocore_smbus_span(), 0x2A, 0x10, 0x5A);
     TEST_ASSERT_TRUE(smbus_ok);
 
-    uint32_t n = 0;
-    const uint8_t *tx = protocore_bus_host_written(&n);
+    embed_u32 n = 0;
+    const embed_u8 *tx = protocore_bus_host_written(&n);
     TEST_ASSERT_EQUAL_UINT32(3u, n);
-    const uint8_t seq[3] = {0x54, 0x10, 0x5A};
+    const embed_u8 seq[3] = {0x54, 0x10, 0x5A};
     TEST_ASSERT_EQUAL_HEX8(crc8_smbus(seq, sizeof(seq)), tx[2]);
     Smbus.set_pec(protocore_smbus_span(), EMBED_FALSE);
 }
@@ -272,15 +272,15 @@ void test_block_write_counts_the_payload(void)
 {
     Smbus.set_pec(protocore_smbus_span(), EMBED_FALSE);
     protocore_bus_host_reset();
-    static const uint8_t payload[4] = {0xAA, 0xBB, 0xCC, 0xDD};
+    static const embed_u8 payload[4] = {0xAA, 0xBB, 0xCC, 0xDD};
     embed_bool smbus_ok = Smbus.write_block(protocore_smbus_span(), 0x2A, 0x30, payload, sizeof(payload));
     TEST_ASSERT_TRUE(smbus_ok);
 
-    uint32_t n = 0;
-    const uint8_t *tx = protocore_bus_host_written(&n);
+    embed_u32 n = 0;
+    const embed_u8 *tx = protocore_bus_host_written(&n);
     TEST_ASSERT_EQUAL_UINT32(2u + sizeof(payload), n);
     TEST_ASSERT_EQUAL_HEX8(0x30, tx[0]);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)sizeof(payload), tx[1]);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)sizeof(payload), tx[1]);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(payload, &tx[2], sizeof(payload));
 }
 
@@ -290,17 +290,17 @@ void test_block_write_refuses_over_the_protocol_cap(void)
     TEST_ASSERT_EQUAL_UINT(32u, (unsigned)PROTOCORE_SMBUS_BLOCK_MAX);
 
     protocore_bus_host_reset();
-    uint8_t big[PROTOCORE_SMBUS_BLOCK_MAX + 1] = {0};
+    embed_u8 big[PROTOCORE_SMBUS_BLOCK_MAX + 1] = {0};
     embed_bool smbus_ok = Smbus.write_block(protocore_smbus_span(), 0x2A, 0x30, big, sizeof(big));
     TEST_ASSERT_FALSE(smbus_ok);
-    uint32_t n = 1;
+    embed_u32 n = 1;
     (void)protocore_bus_host_written(&n);
     TEST_ASSERT_EQUAL_UINT32(0u, n);
 
     // The driver refuses a zero-length block and a null payload the same way.
     smbus_ok = Smbus.write_block(protocore_smbus_span(), 0x2A, 0x30, big, 0);
     TEST_ASSERT_FALSE(smbus_ok);
-    smbus_ok = Smbus.write_block(protocore_smbus_span(), 0x2A, 0x30, NULL, 4);
+    smbus_ok = Smbus.write_block(protocore_smbus_span(), 0x2A, 0x30, EMBED_NULL, 4);
     TEST_ASSERT_FALSE(smbus_ok);
     (void)protocore_bus_host_written(&n);
     TEST_ASSERT_EQUAL_UINT32(0u, n);
@@ -312,13 +312,13 @@ void test_read_shapes_take_their_octets_back(void)
     Smbus.set_pec(protocore_smbus_span(), EMBED_FALSE);
 
     s_part.reg[0x40] = 0x7E;
-    uint8_t b = 0;
+    embed_u8 b = 0;
     embed_bool smbus_ok = Smbus.read_byte(protocore_smbus_span(), 0x2A, 0x40, &b);
     TEST_ASSERT_TRUE(smbus_ok);
     TEST_ASSERT_EQUAL_HEX8(0x7E, b);
 
     s_part.reg[0x41] = 0xBEEF;
-    uint16_t w = 0;
+    embed_u16 w = 0;
     smbus_ok = Smbus.read_word(protocore_smbus_span(), 0x2A, 0x41, &w);
     TEST_ASSERT_TRUE(smbus_ok);
     TEST_ASSERT_EQUAL_HEX16(0xBEEF, w); // low octet arrived first
@@ -327,20 +327,20 @@ void test_read_shapes_take_their_octets_back(void)
 // The driver refuses a null destination, and does not write through it.
 void test_reads_refuse_a_null_destination(void)
 {
-    embed_bool smbus_ok = Smbus.receive_byte(protocore_smbus_span(), 0x2A, NULL);
+    embed_bool smbus_ok = Smbus.receive_byte(protocore_smbus_span(), 0x2A, EMBED_NULL);
     TEST_ASSERT_FALSE(smbus_ok);
-    smbus_ok = Smbus.read_byte(protocore_smbus_span(), 0x2A, 0x40, NULL);
+    smbus_ok = Smbus.read_byte(protocore_smbus_span(), 0x2A, 0x40, EMBED_NULL);
     TEST_ASSERT_FALSE(smbus_ok);
-    smbus_ok = Smbus.read_word(protocore_smbus_span(), 0x2A, 0x41, NULL);
+    smbus_ok = Smbus.read_word(protocore_smbus_span(), 0x2A, 0x41, EMBED_NULL);
     TEST_ASSERT_FALSE(smbus_ok);
-    smbus_ok = Smbus.process_call(protocore_smbus_span(), 0x2A, 0x42, 0, NULL);
+    smbus_ok = Smbus.process_call(protocore_smbus_span(), 0x2A, 0x42, 0, EMBED_NULL);
     TEST_ASSERT_FALSE(smbus_ok);
 
     embed_word len = 1;
-    uint8_t buf[4];
-    smbus_ok = Smbus.read_block(protocore_smbus_span(), 0x2A, 0x43, NULL, sizeof(buf), &len);
+    embed_u8 buf[4];
+    smbus_ok = Smbus.read_block(protocore_smbus_span(), 0x2A, 0x43, EMBED_NULL, sizeof(buf), &len);
     TEST_ASSERT_FALSE(smbus_ok);
-    smbus_ok = Smbus.read_block(protocore_smbus_span(), 0x2A, 0x43, buf, sizeof(buf), NULL);
+    smbus_ok = Smbus.read_block(protocore_smbus_span(), 0x2A, 0x43, buf, sizeof(buf), EMBED_NULL);
     TEST_ASSERT_FALSE(smbus_ok);
 }
 
@@ -352,10 +352,10 @@ void test_block_read_refuses_a_count_over_the_capacity(void)
     protocore_bus_host_reset();
     // A model at the address answers in place of the queue. Thus the case takes it off the bus.
     protocore_bus_host_detach_all();
-    static const uint8_t reply[6] = {5, 1, 2, 3, 4, 5}; // count 5, then its five octets
+    static const embed_u8 reply[6] = {5, 1, 2, 3, 4, 5}; // count 5, then its five octets
     protocore_bus_host_preload(reply, sizeof(reply));
 
-    uint8_t out[4];
+    embed_u8 out[4];
     embed_word len = 99;
     embed_bool smbus_ok = Smbus.read_block(protocore_smbus_span(), 0x2A, 0x43, out, sizeof(out), &len);
     TEST_ASSERT_FALSE(smbus_ok);
@@ -369,10 +369,10 @@ void test_block_read_refuses_a_zero_count(void)
     protocore_bus_host_reset();
     // A model at the address answers in place of the queue. Thus the case takes it off the bus.
     protocore_bus_host_detach_all();
-    static const uint8_t reply[1] = {0};
+    static const embed_u8 reply[1] = {0};
     protocore_bus_host_preload(reply, sizeof(reply));
 
-    uint8_t out[8];
+    embed_u8 out[8];
     embed_word len = 99;
     embed_bool smbus_ok = Smbus.read_block(protocore_smbus_span(), 0x2A, 0x43, out, sizeof(out), &len);
     TEST_ASSERT_FALSE(smbus_ok);
@@ -387,14 +387,14 @@ void test_process_call_exchanges_a_word(void)
     s_part.process_reply = 0x1234;
     protocore_bus_host_reset();
 
-    uint16_t out = 0;
+    embed_u16 out = 0;
     embed_bool smbus_ok = Smbus.process_call(protocore_smbus_span(), 0x2A, TEST_SMBUS_PROCESS_CMD, 0xBEEF, &out);
     TEST_ASSERT_TRUE(smbus_ok);
     TEST_ASSERT_EQUAL_HEX16(0x1234, out);
     TEST_ASSERT_EQUAL_HEX16(0xBEEF, s_part.reg[TEST_SMBUS_PROCESS_CMD]); // It got the data that the driver sent.
 
-    uint32_t n = 0;
-    const uint8_t *tx = protocore_bus_host_written(&n);
+    embed_u32 n = 0;
+    const embed_u8 *tx = protocore_bus_host_written(&n);
     TEST_ASSERT_EQUAL_UINT32(3u, n);
     TEST_ASSERT_EQUAL_HEX8(0x50, tx[0]);
     TEST_ASSERT_EQUAL_HEX8(0xEF, tx[1]);
@@ -412,7 +412,7 @@ void test_a_slave_that_does_not_acknowledge_fails_the_shape(void)
 
     protocore_bus_host_reset();
     protocore_bus_host_fail_next(1);
-    uint8_t b = 0xEE;
+    embed_u8 b = 0xEE;
     smbus_ok = Smbus.read_byte(protocore_smbus_span(), 0x2A, 0x40, &b);
     TEST_ASSERT_FALSE(smbus_ok);
     TEST_ASSERT_EQUAL_HEX8(0xEE, b); // untouched
@@ -429,7 +429,7 @@ void test_a_wrong_pec_on_a_read_is_rejected(void)
     s_part.pec = 1u;
     s_part.reg[0x40] = 0x7E;
     s_part.corrupt_pec = 1u;
-    uint8_t b = 0;
+    embed_u8 b = 0;
     embed_bool smbus_ok = Smbus.read_byte(protocore_smbus_span(), 0x2A, 0x40, &b);
     TEST_ASSERT_FALSE(smbus_ok);
 
@@ -452,7 +452,7 @@ void test_a_byte_round_trips_through_a_command_code(void)
     embed_bool smbus_ok = Smbus.write_byte(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x10u, 0xA5u);
     TEST_ASSERT_TRUE(smbus_ok);
 
-    uint8_t got = 0;
+    embed_u8 got = 0;
     smbus_ok = Smbus.read_byte(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x10u, &got);
     TEST_ASSERT_TRUE(smbus_ok);
     TEST_ASSERT_EQUAL_HEX8(0xA5u, got);
@@ -466,7 +466,7 @@ void test_a_word_round_trips_low_octet_first(void)
     TEST_ASSERT_TRUE(smbus_ok);
     TEST_ASSERT_EQUAL_HEX16(0x1234u, s_part.reg[0x11u]);
 
-    uint16_t got = 0;
+    embed_u16 got = 0;
     smbus_ok = Smbus.read_word(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x11u, &got);
     TEST_ASSERT_TRUE(smbus_ok);
     TEST_ASSERT_EQUAL_HEX16(0x1234u, got);
@@ -476,13 +476,13 @@ void test_a_word_round_trips_low_octet_first(void)
 // the PEC. A block read gets the count back before the payload.
 void test_a_block_round_trips_with_its_count(void)
 {
-    static const uint8_t payload[5] = {0xDE, 0xAD, 0xBE, 0xEF, 0x42};
+    static const embed_u8 payload[5] = {0xDE, 0xAD, 0xBE, 0xEF, 0x42};
     embed_bool smbus_ok =
         Smbus.write_block(protocore_smbus_span(), TEST_SMBUS_ADDR, TEST_SMBUS_BLOCK_CMD, payload, sizeof(payload));
     TEST_ASSERT_TRUE(smbus_ok);
     TEST_ASSERT_EQUAL_UINT8(5u, s_part.block_len);
 
-    uint8_t got[PROTOCORE_SMBUS_BLOCK_MAX] = {0};
+    embed_u8 got[PROTOCORE_SMBUS_BLOCK_MAX] = {0};
     embed_word len = 0;
     smbus_ok = Smbus.read_block(protocore_smbus_span(), TEST_SMBUS_ADDR, TEST_SMBUS_BLOCK_CMD, got, sizeof(got), &len);
     TEST_ASSERT_TRUE(smbus_ok);
@@ -508,7 +508,7 @@ void test_smbus31_a_read_verifies_the_pec_the_slave_supplied(void)
 {
     use_pec(EMBED_TRUE);
     s_part.reg[0x21u] = 0x77u;
-    uint8_t got = 0;
+    embed_u8 got = 0;
     embed_bool smbus_ok = Smbus.read_byte(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x21u, &got);
     TEST_ASSERT_TRUE(smbus_ok);
     TEST_ASSERT_EQUAL_HEX8(0x77u, got);
@@ -532,18 +532,18 @@ void test_smbus31_a_word_and_a_block_round_trip_with_the_pec_on(void)
     use_pec(EMBED_TRUE);
     embed_bool smbus_ok = Smbus.write_word(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x23u, 0xCAFEu);
     TEST_ASSERT_TRUE(smbus_ok);
-    uint16_t word = 0;
+    embed_u16 word = 0;
     smbus_ok = Smbus.read_word(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x23u, &word);
     TEST_ASSERT_TRUE(smbus_ok);
     TEST_ASSERT_EQUAL_HEX16(0xCAFEu, word);
 
-    static const uint8_t payload[3] = {0x01, 0x02, 0x03};
+    static const embed_u8 payload[3] = {0x01, 0x02, 0x03};
     smbus_ok =
         Smbus.write_block(protocore_smbus_span(), TEST_SMBUS_ADDR, TEST_SMBUS_BLOCK_CMD, payload, sizeof(payload));
     TEST_ASSERT_TRUE(smbus_ok);
     TEST_ASSERT_EQUAL_UINT8(0u, s_part.rejected);
 
-    uint8_t got[PROTOCORE_SMBUS_BLOCK_MAX] = {0};
+    embed_u8 got[PROTOCORE_SMBUS_BLOCK_MAX] = {0};
     embed_word len = 0;
     smbus_ok = Smbus.read_block(protocore_smbus_span(), TEST_SMBUS_ADDR, TEST_SMBUS_BLOCK_CMD, got, sizeof(got), &len);
     TEST_ASSERT_TRUE(smbus_ok);
@@ -561,7 +561,7 @@ void test_smbus31_two_slaves_keep_their_own_command_codes(void)
     Smbus.write_byte(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x30u, 0x11u);
     Smbus.write_byte(protocore_smbus_span(), 0x2Bu, 0x30u, 0x22u);
 
-    uint8_t got = 0;
+    embed_u8 got = 0;
     embed_bool smbus_ok = Smbus.read_byte(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x30u, &got);
     TEST_ASSERT_TRUE(smbus_ok);
     TEST_ASSERT_EQUAL_HEX8(0x11u, got);
@@ -596,7 +596,7 @@ void test_receive_byte_reads_the_last_command_code(void)
 {
     embed_bool smbus_ok = Smbus.write_byte(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x12u, 0x5Cu);
     TEST_ASSERT_TRUE(smbus_ok);
-    uint8_t got = 0;
+    embed_u8 got = 0;
     smbus_ok = Smbus.receive_byte(protocore_smbus_span(), TEST_SMBUS_ADDR, &got);
     TEST_ASSERT_TRUE(smbus_ok);
     TEST_ASSERT_EQUAL_HEX8(0x5Cu, got);
@@ -609,7 +609,7 @@ void test_smbus31_receive_byte_verifies_the_pec(void)
     use_pec(EMBED_TRUE);
     embed_bool smbus_ok = Smbus.write_byte(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x13u, 0x6Du);
     TEST_ASSERT_TRUE(smbus_ok);
-    uint8_t got = 0;
+    embed_u8 got = 0;
     smbus_ok = Smbus.receive_byte(protocore_smbus_span(), TEST_SMBUS_ADDR, &got);
     TEST_ASSERT_TRUE(smbus_ok);
     TEST_ASSERT_EQUAL_HEX8(0x6Du, got);
@@ -625,7 +625,7 @@ void test_smbus31_receive_byte_verifies_the_pec(void)
 void test_receive_byte_fails_with_the_bus(void)
 {
     protocore_bus_host_fail_next(1u);
-    uint8_t got = 0xEEu;
+    embed_u8 got = 0xEEu;
     embed_bool smbus_ok = Smbus.receive_byte(protocore_smbus_span(), TEST_SMBUS_ADDR, &got);
     TEST_ASSERT_FALSE(smbus_ok);
     TEST_ASSERT_EQUAL_HEX8(0xEEu, got);
@@ -635,7 +635,7 @@ void test_receive_byte_fails_with_the_bus(void)
 // payload and a length of zero.
 void test_block_read_refuses_each_failed_step(void)
 {
-    uint8_t out[64];
+    embed_u8 out[64];
     embed_word len = 99u;
     protocore_bus_host_fail_next(1u);
     embed_bool smbus_ok =
@@ -649,7 +649,7 @@ void test_block_read_refuses_each_failed_step(void)
     TEST_ASSERT_FALSE(smbus_ok);
     TEST_ASSERT_EQUAL_size_t(0u, len);
 
-    static const uint8_t payload[2] = {0x0Au, 0x0Bu};
+    static const embed_u8 payload[2] = {0x0Au, 0x0Bu};
     smbus_ok =
         Smbus.write_block(protocore_smbus_span(), TEST_SMBUS_ADDR, TEST_SMBUS_BLOCK_CMD, payload, sizeof(payload));
     TEST_ASSERT_TRUE(smbus_ok);
@@ -664,7 +664,7 @@ void test_block_read_refuses_each_failed_step(void)
 void test_process_call_fails_with_the_bus(void)
 {
     protocore_bus_host_fail_next(1u);
-    uint16_t got = 0xEEEEu;
+    embed_u16 got = 0xEEEEu;
     embed_bool smbus_ok = Smbus.process_call(protocore_smbus_span(), TEST_SMBUS_ADDR, TEST_SMBUS_PROCESS_CMD, 1u, &got);
     TEST_ASSERT_FALSE(smbus_ok);
     TEST_ASSERT_EQUAL_HEX16(0xEEEEu, got);
@@ -674,8 +674,8 @@ void test_process_call_fails_with_the_bus(void)
 // answers the block command with the block that it took. Thus the reply is the block that went out.
 void test_block_process_call_returns_a_block(void)
 {
-    static const uint8_t payload[3] = {0x21u, 0x22u, 0x23u};
-    uint8_t got[PROTOCORE_SMBUS_BLOCK_MAX] = {0};
+    static const embed_u8 payload[3] = {0x21u, 0x22u, 0x23u};
+    embed_u8 got[PROTOCORE_SMBUS_BLOCK_MAX] = {0};
     embed_word len = 0u;
     embed_bool smbus_ok = Smbus.block_process_call(protocore_smbus_span(), TEST_SMBUS_ADDR, TEST_SMBUS_BLOCK_CMD,
                                                    payload, sizeof(payload), got, sizeof(got), &len);
@@ -696,15 +696,15 @@ void test_block_process_call_returns_a_block(void)
 // A block process call with a null pointer, an empty block or a block over the protocol cap puts nothing on the bus.
 void test_block_process_call_refuses_bad_arguments(void)
 {
-    static const uint8_t payload[PROTOCORE_SMBUS_BLOCK_MAX + 1u] = {0};
-    uint8_t got[PROTOCORE_SMBUS_BLOCK_MAX] = {0};
+    static const embed_u8 payload[PROTOCORE_SMBUS_BLOCK_MAX + 1u] = {0};
+    embed_u8 got[PROTOCORE_SMBUS_BLOCK_MAX] = {0};
     embed_word len = 0u;
-    TEST_ASSERT_FALSE(
-        Smbus.block_process_call(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x45u, NULL, 2u, got, sizeof(got), &len));
-    TEST_ASSERT_FALSE(
-        Smbus.block_process_call(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x45u, payload, 2u, NULL, sizeof(got), &len));
-    TEST_ASSERT_FALSE(
-        Smbus.block_process_call(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x45u, payload, 2u, got, sizeof(got), NULL));
+    TEST_ASSERT_FALSE(Smbus.block_process_call(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x45u, EMBED_NULL, 2u, got,
+                                               sizeof(got), &len));
+    TEST_ASSERT_FALSE(Smbus.block_process_call(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x45u, payload, 2u, EMBED_NULL,
+                                               sizeof(got), &len));
+    TEST_ASSERT_FALSE(Smbus.block_process_call(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x45u, payload, 2u, got,
+                                               sizeof(got), EMBED_NULL));
     TEST_ASSERT_FALSE(
         Smbus.block_process_call(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x45u, payload, 0u, got, sizeof(got), &len));
     TEST_ASSERT_FALSE(Smbus.block_process_call(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x45u, payload, sizeof(payload),
@@ -717,11 +717,11 @@ void test_block_process_call_refuses_bad_arguments(void)
 // of its register as the count.
 void test_block_process_call_refuses_each_bad_count(void)
 {
-    static const uint8_t payload[PROTOCORE_SMBUS_BLOCK_MAX] = {0};
-    uint8_t got[64] = {0};
+    static const embed_u8 payload[PROTOCORE_SMBUS_BLOCK_MAX] = {0};
+    embed_u8 got[64] = {0};
     static const struct
     {
-        uint16_t reply_count;
+        embed_u16 reply_count;
         embed_word sent_len;
         embed_word capacity;
     } cases[4] = {
@@ -745,8 +745,8 @@ void test_block_process_call_refuses_each_bad_count(void)
 // The count read or the payload read of a block process call fails on the bus. Each gives no payload.
 void test_block_process_call_fails_with_the_bus(void)
 {
-    static const uint8_t payload[2] = {0x31u, 0x32u};
-    uint8_t got[PROTOCORE_SMBUS_BLOCK_MAX] = {0};
+    static const embed_u8 payload[2] = {0x31u, 0x32u};
+    embed_u8 got[PROTOCORE_SMBUS_BLOCK_MAX] = {0};
     embed_word len = 99u;
     protocore_bus_host_fail_next(1u);
     embed_bool smbus_ok = Smbus.block_process_call(protocore_smbus_span(), TEST_SMBUS_ADDR, TEST_SMBUS_BLOCK_CMD,

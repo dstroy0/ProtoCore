@@ -40,7 +40,7 @@ void tearDown(void)
 //   Frame Control octet 1 = every flag clear                            = 0x00
 //   To DS = 0 and From DS = 0. Thus Table 9-26 makes Address1 the destination (broadcast),
 //   Address2 the transmitter (the AP) and Address3 the BSSID.
-static const uint8_t BEACON[24] = {
+static const embed_u8 BEACON[24] = {
     0x80, 0x00,                         // Frame Control: management, subtype 8 (Beacon)
     0x00, 0x00,                         // Duration/ID
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, // Address1: broadcast destination
@@ -73,12 +73,12 @@ void test_beacon_mac_header(void)
 // Table 9-1 assigns Type 0 to Management, 1 to Control, 2 to Data and 3 to Extension, in B2-B3.
 void test_frame_control_type_field(void)
 {
-    static const uint8_t WANT[4] = {WIFI_TYPE_MGMT, WIFI_TYPE_CTRL, WIFI_TYPE_DATA, WIFI_TYPE_EXT};
-    for (uint8_t t = 0; t < 4; t++)
+    static const embed_u8 WANT[4] = {WIFI_TYPE_MGMT, WIFI_TYPE_CTRL, WIFI_TYPE_DATA, WIFI_TYPE_EXT};
+    for (embed_u8 t = 0; t < 4; t++)
     {
-        uint8_t frame[24];
+        embed_u8 frame[24];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame), .src = (BEACON), .bytes = (sizeof(frame)));
-        frame[0] = (uint8_t)(t << 2);
+        frame[0] = (embed_u8)(t << 2);
         WifiFrame f;
         WifiSnifferV.parse_args.frame = frame;
         WifiSnifferV.parse_args.len = sizeof(frame);
@@ -94,13 +94,13 @@ void test_frame_control_type_field(void)
 // Protocol Version is B0-B1 and Subtype is B4-B7. Thus the two never bleed into each other.
 void test_frame_control_version_and_subtype(void)
 {
-    for (uint8_t v = 0; v < 4; v++)
+    for (embed_u8 v = 0; v < 4; v++)
     {
-        for (uint8_t sub = 0; sub < 16; sub++)
+        for (embed_u8 sub = 0; sub < 16; sub++)
         {
-            uint8_t frame[24];
+            embed_u8 frame[24];
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame), .src = (BEACON), .bytes = (sizeof(frame)));
-            frame[0] = (uint8_t)((sub << 4) | (WIFI_TYPE_DATA << 2) | v);
+            frame[0] = (embed_u8)((sub << 4) | (WIFI_TYPE_DATA << 2) | v);
             WifiFrame f;
             WifiSnifferV.parse_args.frame = frame;
             WifiSnifferV.parse_args.len = sizeof(frame);
@@ -120,7 +120,7 @@ void test_frame_control_flag_bit_positions(void)
 {
     struct
     {
-        uint8_t octet1;
+        embed_u8 octet1;
         embed_bool to_ds;
         embed_bool from_ds;
         embed_bool retry;
@@ -140,7 +140,7 @@ void test_frame_control_flag_bit_positions(void)
     };
     for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
-        uint8_t frame[24];
+        embed_u8 frame[24];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame), .src = (BEACON), .bytes = (sizeof(frame)));
         frame[1] = CASES[i].octet1;
         WifiFrame f;
@@ -161,7 +161,7 @@ void test_frame_control_flag_bit_positions(void)
 // does not hold the octets of another frame.
 void test_truncated_capture_reports_how_many_addresses_it_held(void)
 {
-    static const uint8_t ZERO6[6] = {0, 0, 0, 0, 0, 0};
+    static const embed_u8 ZERO6[6] = {0, 0, 0, 0, 0, 0};
     WifiFrame f;
 
     for (embed_word len = 0; len < 10; len++)
@@ -218,14 +218,14 @@ void test_truncated_capture_reports_how_many_addresses_it_held(void)
 void test_parse_null_arguments(void)
 {
     WifiFrame f;
-    WifiSnifferV.parse_args.frame = NULL;
+    WifiSnifferV.parse_args.frame = EMBED_NULL;
     WifiSnifferV.parse_args.len = 24;
     WifiSnifferV.parse_args.out = &f;
     WifiSniffer.parse(protocore_wifi_sniffer_span());
     TEST_ASSERT_FALSE(WifiSnifferV.ok);
     WifiSnifferV.parse_args.frame = BEACON;
     WifiSnifferV.parse_args.len = 24;
-    WifiSnifferV.parse_args.out = NULL;
+    WifiSnifferV.parse_args.out = EMBED_NULL;
     WifiSniffer.parse(protocore_wifi_sniffer_span());
     TEST_ASSERT_FALSE(WifiSnifferV.ok);
 }
@@ -238,13 +238,13 @@ void test_stats_tally(void)
     WifiSniffer.stats_reset(protocore_wifi_sniffer_span());
     TEST_ASSERT_EQUAL_UINT32(0, s.total);
 
-    static const uint8_t TYPES[6] = {WIFI_TYPE_MGMT, WIFI_TYPE_MGMT, WIFI_TYPE_CTRL,
-                                     WIFI_TYPE_DATA, WIFI_TYPE_DATA, WIFI_TYPE_EXT};
+    static const embed_u8 TYPES[6] = {WIFI_TYPE_MGMT, WIFI_TYPE_MGMT, WIFI_TYPE_CTRL,
+                                      WIFI_TYPE_DATA, WIFI_TYPE_DATA, WIFI_TYPE_EXT};
     for (embed_word i = 0; i < sizeof(TYPES); i++)
     {
-        uint8_t frame[24];
+        embed_u8 frame[24];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame), .src = (BEACON), .bytes = (sizeof(frame)));
-        frame[0] = (uint8_t)(TYPES[i] << 2);
+        frame[0] = (embed_u8)(TYPES[i] << 2);
         WifiFrame f;
         WifiSnifferV.parse_args.frame = frame;
         WifiSnifferV.parse_args.len = sizeof(frame);
@@ -265,11 +265,11 @@ void test_stats_tally(void)
     WifiSnifferV.stats_reset_args.s = &s;
     WifiSniffer.stats_reset(protocore_wifi_sniffer_span());
     TEST_ASSERT_EQUAL_UINT32(0, s.total);
-    WifiSnifferV.stats_add_args.s = NULL;
-    WifiSnifferV.stats_add_args.f = NULL;
+    WifiSnifferV.stats_add_args.s = EMBED_NULL;
+    WifiSnifferV.stats_add_args.f = EMBED_NULL;
     WifiSniffer.stats_add(protocore_wifi_sniffer_span()); // the call reads through neither argument
     WifiSnifferV.stats_add_args.s = &s;
-    WifiSnifferV.stats_add_args.f = NULL;
+    WifiSnifferV.stats_add_args.f = EMBED_NULL;
     WifiSniffer.stats_add(protocore_wifi_sniffer_span());
     TEST_ASSERT_EQUAL_UINT32(0, s.total);
 }
@@ -382,7 +382,7 @@ void test_scan_walks_the_range_and_wraps(void)
     TEST_ASSERT_EQUAL_UINT8(6, WifiSnifferV.value);
     TEST_ASSERT_EQUAL_UINT32(1, one.sweeps);
 
-    WifiSnifferV.scan_next_args.s = NULL;
+    WifiSnifferV.scan_next_args.s = EMBED_NULL;
     WifiSnifferV.scan_next_args.now_ms = 0;
     WifiSniffer.scan_next(protocore_wifi_sniffer_span());
     TEST_ASSERT_EQUAL_UINT8(0, WifiSnifferV.value);
@@ -460,7 +460,7 @@ void test_scan_due_is_rollover_safe(void)
     WifiSniffer.scan_due(protocore_wifi_sniffer_span());
     TEST_ASSERT_TRUE(WifiSnifferV.ok); // 120 ms in
 
-    WifiSnifferV.scan_due_args.s = NULL;
+    WifiSnifferV.scan_due_args.s = EMBED_NULL;
     WifiSnifferV.scan_due_args.now_ms = 0;
     WifiSniffer.scan_due(protocore_wifi_sniffer_span());
     TEST_ASSERT_FALSE(WifiSnifferV.ok);
@@ -468,10 +468,10 @@ void test_scan_due_is_rollover_safe(void)
 
 // Build a frame whose transmitter address is the given octet, six times. Thus the case can compare a survey entry
 // with the AP that it heard.
-static void frame_from(uint8_t tag, uint8_t *out24)
+static void frame_from(embed_u8 tag, embed_u8 *out24)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out24), .src = (BEACON), .bytes = (24));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out24 + 10), .val = (uint8_t)(tag), .bytes = (6));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out24 + 10), .val = (embed_u8)(tag), .bytes = (6));
 }
 
 // The survey keeps the strongest RSSI per channel with the transmitter that produced it, counts
@@ -494,8 +494,8 @@ void test_survey_keeps_the_strongest_per_channel(void)
     TEST_ASSERT_EQUAL_INT8(PROTOCORE_WIFI_RSSI_NONE, e->best_rssi);
     TEST_ASSERT_EQUAL_UINT32(0, e->frames);
 
-    uint8_t weak[24];
-    uint8_t strong[24];
+    embed_u8 weak[24];
+    embed_u8 strong[24];
     WifiFrame fw;
     WifiFrame fs;
     frame_from(0x11, weak);
@@ -533,7 +533,7 @@ void test_survey_keeps_the_strongest_per_channel(void)
     e = WifiSnifferV.ptr;
     TEST_ASSERT_EQUAL_UINT32(3, e->frames);
     TEST_ASSERT_EQUAL_INT8(-60, e->best_rssi);
-    static const uint8_t WANT_BSSID[6] = {0x22, 0x22, 0x22, 0x22, 0x22, 0x22};
+    static const embed_u8 WANT_BSSID[6] = {0x22, 0x22, 0x22, 0x22, 0x22, 0x22};
     TEST_ASSERT_EQUAL_MEMORY(WANT_BSSID, e->best_bssid, 6);
 
     // The survey drops channels outside [first, first + count), and does not fold them into a neighbor.
@@ -574,7 +574,7 @@ void test_survey_keeps_the_strongest_per_channel(void)
     WifiSnifferV.survey_add_args.f = &one;
     WifiSniffer.survey_add(protocore_wifi_sniffer_span());
     WifiSnifferV.survey_add_args.rssi = -40;
-    WifiSnifferV.survey_add_args.f = NULL;
+    WifiSnifferV.survey_add_args.f = EMBED_NULL;
     WifiSniffer.survey_add(protocore_wifi_sniffer_span());
     TEST_ASSERT_EQUAL_INT8(-40, e->best_rssi);
     TEST_ASSERT_EQUAL_MEMORY(WANT_BSSID, e->best_bssid, 6);
@@ -596,8 +596,8 @@ void test_survey_best_excludes_the_current_channel(void)
     WifiSnifferV.survey_reset_args.count = 6;
     WifiSniffer.survey_reset(protocore_wifi_sniffer_span());
 
-    uint8_t channel = 0xFF;
-    int8_t rssi = 0;
+    embed_u8 channel = 0xFF;
+    embed_i8 rssi = 0;
     WifiSnifferV.survey_best_args.s = &s;
     WifiSnifferV.survey_best_args.exclude_channel = 0;
     WifiSnifferV.survey_best_args.out_channel = &channel;
@@ -606,7 +606,7 @@ void test_survey_best_excludes_the_current_channel(void)
     TEST_ASSERT_FALSE(WifiSnifferV.ok);
     TEST_ASSERT_EQUAL_UINT8(0xFF, channel); // untouched when nothing was heard
 
-    uint8_t frame[24];
+    embed_u8 frame[24];
     WifiFrame f;
     frame_from(0xAB, frame);
     WifiSnifferV.parse_args.frame = frame;
@@ -661,7 +661,7 @@ void test_survey_best_excludes_the_current_channel(void)
     WifiSniffer.should_roam(protocore_wifi_sniffer_span());
     TEST_ASSERT_TRUE(WifiSnifferV.ok);
 
-    WifiSnifferV.survey_best_args.s = NULL;
+    WifiSnifferV.survey_best_args.s = EMBED_NULL;
     WifiSnifferV.survey_best_args.exclude_channel = 0;
     WifiSnifferV.survey_best_args.out_channel = &channel;
     WifiSnifferV.survey_best_args.out_rssi = &rssi;
@@ -669,8 +669,8 @@ void test_survey_best_excludes_the_current_channel(void)
     TEST_ASSERT_FALSE(WifiSnifferV.ok);
     WifiSnifferV.survey_best_args.s = &s;
     WifiSnifferV.survey_best_args.exclude_channel = 0;
-    WifiSnifferV.survey_best_args.out_channel = NULL;
-    WifiSnifferV.survey_best_args.out_rssi = NULL;
+    WifiSnifferV.survey_best_args.out_channel = EMBED_NULL;
+    WifiSnifferV.survey_best_args.out_rssi = EMBED_NULL;
     WifiSniffer.survey_best(protocore_wifi_sniffer_span());
     TEST_ASSERT_TRUE(WifiSnifferV.ok); // both outputs are optional
 }
@@ -678,24 +678,24 @@ void test_survey_best_excludes_the_current_channel(void)
 // Every entry-point tolerates a null state and not writing through it.
 void test_null_state_is_refused(void)
 {
-    WifiSnifferV.stats_reset_args.s = NULL;
+    WifiSnifferV.stats_reset_args.s = EMBED_NULL;
     WifiSniffer.stats_reset(protocore_wifi_sniffer_span());
-    WifiSnifferV.scan_init_args.s = NULL;
+    WifiSnifferV.scan_init_args.s = EMBED_NULL;
     WifiSnifferV.scan_init_args.first = 1;
     WifiSnifferV.scan_init_args.last = 11;
     WifiSnifferV.scan_init_args.dwell_ms = 100;
     WifiSnifferV.scan_init_args.now_ms = 0;
     WifiSniffer.scan_init(protocore_wifi_sniffer_span());
-    WifiSnifferV.survey_reset_args.s = NULL;
+    WifiSnifferV.survey_reset_args.s = EMBED_NULL;
     WifiSnifferV.survey_reset_args.first = 1;
     WifiSnifferV.survey_reset_args.count = 3;
     WifiSniffer.survey_reset(protocore_wifi_sniffer_span());
-    WifiSnifferV.survey_add_args.s = NULL;
+    WifiSnifferV.survey_add_args.s = EMBED_NULL;
     WifiSnifferV.survey_add_args.channel = 1;
     WifiSnifferV.survey_add_args.rssi = -50;
-    WifiSnifferV.survey_add_args.f = NULL;
+    WifiSnifferV.survey_add_args.f = EMBED_NULL;
     WifiSniffer.survey_add(protocore_wifi_sniffer_span());
-    WifiSnifferV.survey_get_args.s = NULL;
+    WifiSnifferV.survey_get_args.s = EMBED_NULL;
     WifiSnifferV.survey_get_args.channel = 1;
     WifiSniffer.survey_get(protocore_wifi_sniffer_span());
     TEST_ASSERT_NULL(WifiSnifferV.ptr);
@@ -706,7 +706,7 @@ void test_null_state_is_refused(void)
 // With PROTOCORE_ENABLE_PROMISC the radio of the physical layer delivers each frame to the sink of the sniffer. Without
 // it, begin sets up the same tables and reports that the sniff did not start.
 
-static void clock_at(uint32_t ms)
+static void clock_at(embed_u32 ms)
 {
     set_millis(ms);
     Clock.millis(Clock.internal);
@@ -730,7 +730,7 @@ static const WifiScan *sniff_scan(void)
     return WifiSnifferV.scan_out;
 }
 
-static void sniff_begin(uint8_t first, uint8_t last, uint16_t dwell_ms)
+static void sniff_begin(embed_u8 first, embed_u8 last, embed_u16 dwell_ms)
 {
     WifiSnifferV.begin_args.first_chan = first;
     WifiSnifferV.begin_args.last_chan = last;
@@ -766,7 +766,7 @@ void test_a_frame_of_the_radio_reaches_the_tally_and_the_survey(void)
     clock_at(1000u);
     sniff_begin(1u, 3u, 100u);
 #if PROTOCORE_ENABLE_PROMISC
-    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(BEACON, (uint16_t)sizeof(BEACON), -40, 1));
+    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(BEACON, (embed_u16)sizeof(BEACON), -40, 1));
     TEST_ASSERT_EQUAL_UINT32(1u, sniff_stats()->total);
     TEST_ASSERT_EQUAL_UINT32(1u, sniff_stats()->mgmt);
     TEST_ASSERT_EQUAL_UINT32(1u, sniff_survey()->ch[0].frames);
@@ -799,7 +799,7 @@ void test_a_tick_hops_the_radio_at_the_end_of_the_dwell(void)
     WifiSniffer.tick(protocore_wifi_sniffer_span());
 #if PROTOCORE_ENABLE_PROMISC
     TEST_ASSERT_EQUAL_UINT8(2u, sniff_scan()->channel);
-    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(BEACON, (uint16_t)sizeof(BEACON), -50, 0)); // 0: the tuned channel
+    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(BEACON, (embed_u16)sizeof(BEACON), -50, 0)); // 0: the tuned channel
     TEST_ASSERT_EQUAL_UINT32(0u, sniff_survey()->ch[0].frames);
     TEST_ASSERT_EQUAL_UINT32(1u, sniff_survey()->ch[1].frames);
 #else
@@ -816,7 +816,7 @@ void test_end_stops_the_radio(void)
     sniff_begin(1u, 3u, 100u);
     WifiSniffer.end(protocore_wifi_sniffer_span());
 #if PROTOCORE_ENABLE_PROMISC
-    TEST_ASSERT_FALSE(protocore_phy_mock_deliver(BEACON, (uint16_t)sizeof(BEACON), -40, 1));
+    TEST_ASSERT_FALSE(protocore_phy_mock_deliver(BEACON, (embed_u16)sizeof(BEACON), -40, 1));
 #endif
     TEST_ASSERT_EQUAL_UINT32(0u, sniff_stats()->total);
 

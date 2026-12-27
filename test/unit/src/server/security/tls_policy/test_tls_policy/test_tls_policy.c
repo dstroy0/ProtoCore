@@ -18,7 +18,7 @@
 
 #include <unity.h>
 
-static uint8_t tw[64]; // the borrow an entry takes; TlsPolicy never reads it
+static embed_u8 tw[64]; // the borrow an entry takes; TlsPolicy never reads it
 
 void setUp(void)
 {
@@ -131,17 +131,17 @@ void test_an_inverted_server_range_negotiates_nothing(void)
 // Whatever is negotiated is inside the server's range and not above the client's offer.
 void test_the_negotiated_version_is_always_inside_both_ranges(void)
 {
-    for (uint16_t client = 0x0300; client <= 0x0308; client++)
+    for (embed_u16 client = 0x0300; client <= 0x0308; client++)
     {
-        for (uint16_t lo = TLS_VERSION_1_2; lo <= TLS_VERSION_1_3; lo++)
+        for (embed_u16 lo = TLS_VERSION_1_2; lo <= TLS_VERSION_1_3; lo++)
         {
-            for (uint16_t hi = TLS_VERSION_1_2; hi <= TLS_VERSION_1_3; hi++)
+            for (embed_u16 hi = TLS_VERSION_1_2; hi <= TLS_VERSION_1_3; hi++)
             {
                 TlsPolicyV.negotiate_args.client_max = client;
                 TlsPolicyV.negotiate_args.server_min = lo;
                 TlsPolicyV.negotiate_args.server_max = hi;
                 TlsPolicy.negotiate(tw);
-                uint16_t got = TlsPolicyV.version;
+                embed_u16 got = TlsPolicyV.version;
                 if (got == 0)
                 {
                     continue;
@@ -182,9 +182,9 @@ void test_version_names(void)
 // offered wins whatever order the client listed them in.
 void test_selection_follows_server_preference_not_client_order(void)
 {
-    static const uint16_t PINNED[3] = {0x1301, 0xC02F, 0xCCA8}; // AES-128-GCM, then RSA-GCM, then ChaCha
-    static const uint16_t CLIENT_A[3] = {0xCCA8, 0xC02F, 0x1301};
-    static const uint16_t CLIENT_B[3] = {0x1301, 0xC02F, 0xCCA8};
+    static const embed_u16 PINNED[3] = {0x1301, 0xC02F, 0xCCA8}; // AES-128-GCM, then RSA-GCM, then ChaCha
+    static const embed_u16 CLIENT_A[3] = {0xCCA8, 0xC02F, 0x1301};
+    static const embed_u16 CLIENT_B[3] = {0x1301, 0xC02F, 0xCCA8};
 
     // the client's own order is ignored: the server's first pinned suite wins both times
     TlsPolicyV.select_args.client_offered = CLIENT_A;
@@ -201,7 +201,7 @@ void test_selection_follows_server_preference_not_client_order(void)
     TEST_ASSERT_EQUAL_HEX16(0x1301, TlsPolicyV.suite);
 
     // drop the server's favourite from the client's list and the second preference is taken
-    static const uint16_t CLIENT_C[2] = {0xCCA8, 0xC02F};
+    static const embed_u16 CLIENT_C[2] = {0xCCA8, 0xC02F};
     TlsPolicyV.select_args.client_offered = CLIENT_C;
     TlsPolicyV.select_args.n_client = 2;
     TlsPolicyV.select_args.server_pinned = PINNED;
@@ -210,7 +210,7 @@ void test_selection_follows_server_preference_not_client_order(void)
     TEST_ASSERT_EQUAL_HEX16(0xC02F, TlsPolicyV.suite);
 
     // and only the third is left
-    static const uint16_t CLIENT_D[1] = {0xCCA8};
+    static const embed_u16 CLIENT_D[1] = {0xCCA8};
     TlsPolicyV.select_args.client_offered = CLIENT_D;
     TlsPolicyV.select_args.n_client = 1;
     TlsPolicyV.select_args.server_pinned = PINNED;
@@ -223,8 +223,8 @@ void test_selection_follows_server_preference_not_client_order(void)
 // falling back to something the operator did not audit.
 void test_no_overlap_selects_nothing(void)
 {
-    static const uint16_t PINNED[2] = {0x1301, 0x1302};
-    static const uint16_t LEGACY[3] = {0x002F, 0x000A, 0x0005}; // AES-CBC-SHA, 3DES-CBC-SHA, RC4-SHA
+    static const embed_u16 PINNED[2] = {0x1301, 0x1302};
+    static const embed_u16 LEGACY[3] = {0x002F, 0x000A, 0x0005}; // AES-CBC-SHA, 3DES-CBC-SHA, RC4-SHA
     TlsPolicyV.select_args.client_offered = LEGACY;
     TlsPolicyV.select_args.n_client = 3;
     TlsPolicyV.select_args.server_pinned = PINNED;
@@ -250,8 +250,8 @@ void test_no_overlap_selects_nothing(void)
 // A null list is refused and not dereferenced.
 void test_selection_refuses_a_null_list(void)
 {
-    static const uint16_t PINNED[1] = {0x1301};
-    TlsPolicyV.select_args.client_offered = NULL;
+    static const embed_u16 PINNED[1] = {0x1301};
+    TlsPolicyV.select_args.client_offered = EMBED_NULL;
     TlsPolicyV.select_args.n_client = 1;
     TlsPolicyV.select_args.server_pinned = PINNED;
     TlsPolicyV.select_args.n_server = 1;
@@ -259,13 +259,13 @@ void test_selection_refuses_a_null_list(void)
     TEST_ASSERT_EQUAL_HEX16(0, TlsPolicyV.suite);
     TlsPolicyV.select_args.client_offered = PINNED;
     TlsPolicyV.select_args.n_client = 1;
-    TlsPolicyV.select_args.server_pinned = NULL;
+    TlsPolicyV.select_args.server_pinned = EMBED_NULL;
     TlsPolicyV.select_args.n_server = 1;
     TlsPolicy.select(tw);
     TEST_ASSERT_EQUAL_HEX16(0, TlsPolicyV.suite);
-    TlsPolicyV.select_args.client_offered = NULL;
+    TlsPolicyV.select_args.client_offered = EMBED_NULL;
     TlsPolicyV.select_args.n_client = 0;
-    TlsPolicyV.select_args.server_pinned = NULL;
+    TlsPolicyV.select_args.server_pinned = EMBED_NULL;
     TlsPolicyV.select_args.n_server = 0;
     TlsPolicy.select(tw);
     TEST_ASSERT_EQUAL_HEX16(0, TlsPolicyV.suite);
@@ -274,11 +274,11 @@ void test_selection_refuses_a_null_list(void)
 // Whatever is selected was both pinned and offered, over every subset of a small suite set.
 void test_a_selected_suite_was_always_both_pinned_and_offered(void)
 {
-    static const uint16_t ALL[4] = {0x1301, 0x1302, 0xC02F, 0x002F};
+    static const embed_u16 ALL[4] = {0x1301, 0x1302, 0xC02F, 0x002F};
 
     for (unsigned cm = 0; cm < 16u; cm++)
     {
-        uint16_t client[4];
+        embed_u16 client[4];
         embed_word nc = 0;
         for (unsigned b = 0; b < 4u; b++)
         {
@@ -289,7 +289,7 @@ void test_a_selected_suite_was_always_both_pinned_and_offered(void)
         }
         for (unsigned sm = 0; sm < 16u; sm++)
         {
-            uint16_t server[4];
+            embed_u16 server[4];
             embed_word ns = 0;
             for (unsigned b = 0; b < 4u; b++)
             {
@@ -303,7 +303,7 @@ void test_a_selected_suite_was_always_both_pinned_and_offered(void)
             TlsPolicyV.select_args.server_pinned = server;
             TlsPolicyV.select_args.n_server = ns;
             TlsPolicy.select(tw);
-            uint16_t got = TlsPolicyV.suite;
+            embed_u16 got = TlsPolicyV.suite;
             if (got == 0)
             {
                 TEST_ASSERT_EQUAL_UINT(0u, (unsigned)(cm & sm)); // nothing was in both lists
@@ -406,15 +406,15 @@ void test_the_non_aead_suites(void)
 // pinned list the hardened profile it claims to be.
 void test_an_aead_only_pin_can_only_select_aead(void)
 {
-    static const uint16_t PINNED[4] = {0x1301, 0x1302, 0x1303, 0xC02F};
-    static const uint16_t CLIENT[6] = {0x002F, 0x000A, 0xC013, 0xC02F, 0x1303, 0x0005};
+    static const embed_u16 PINNED[4] = {0x1301, 0x1302, 0x1303, 0xC02F};
+    static const embed_u16 CLIENT[6] = {0x002F, 0x000A, 0xC013, 0xC02F, 0x1303, 0x0005};
 
     TlsPolicyV.select_args.client_offered = CLIENT;
     TlsPolicyV.select_args.n_client = 6;
     TlsPolicyV.select_args.server_pinned = PINNED;
     TlsPolicyV.select_args.n_server = 4;
     TlsPolicy.select(tw);
-    uint16_t got = TlsPolicyV.suite;
+    embed_u16 got = TlsPolicyV.suite;
     TEST_ASSERT_EQUAL_HEX16(0x1303, got); // the first pinned suite the client offered
     TlsPolicyV.aead_args.suite = got;
     TlsPolicy.is_aead(tw);

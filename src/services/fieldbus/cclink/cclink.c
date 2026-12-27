@@ -21,31 +21,31 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_cclink_sum(const uint8_t *work);
+void protocore_cclink_sum(const embed_u8 *work);
 
-void protocore_cclink_sum(const uint8_t *work)
+void protocore_cclink_sum(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *bytes = CclinkV.sum_args.bytes;
+    const embed_u8 *bytes = CclinkV.sum_args.bytes;
     embed_word len = CclinkV.sum_args.len;
 
-    uint8_t sum = 0;
+    embed_u8 sum = 0;
     for (embed_word i = 0; i < len; i++)
     {
-        sum = (uint8_t)(sum + bytes[i]);
+        sum = (embed_u8)(sum + bytes[i]);
     }
     CclinkV.value = sum;
 }
 
-void protocore_cclink_build(const uint8_t *work)
+void protocore_cclink_build(const embed_u8 *work)
 {
-    uint8_t station = CclinkV.build_args.station;
-    uint8_t command = CclinkV.build_args.command;
-    const uint8_t *bits = CclinkV.build_args.bits;
+    embed_u8 station = CclinkV.build_args.station;
+    embed_u8 command = CclinkV.build_args.command;
+    const embed_u8 *bits = CclinkV.build_args.bits;
     embed_word bit_len = CclinkV.build_args.bit_len;
-    const uint8_t *words = CclinkV.build_args.words;
+    const embed_u8 *words = CclinkV.build_args.words;
     embed_word word_len = CclinkV.build_args.word_len;
-    uint8_t *out = CclinkV.build_args.out;
+    embed_u8 *out = CclinkV.build_args.out;
     embed_word cap = CclinkV.build_args.cap;
 
     if (!out || (bit_len && !bits) || (word_len && !words) || station > 63)
@@ -80,9 +80,9 @@ void protocore_cclink_build(const uint8_t *work)
     CclinkV.n = i;
 }
 
-void protocore_cclink_parse(const uint8_t *work)
+void protocore_cclink_parse(const embed_u8 *work)
 {
-    const uint8_t *frame = CclinkV.parse_args.frame;
+    const embed_u8 *frame = CclinkV.parse_args.frame;
     embed_word len = CclinkV.parse_args.len;
     CcLinkFrame *out = CclinkV.parse_args.out;
 
@@ -102,15 +102,15 @@ void protocore_cclink_parse(const uint8_t *work)
     }
     out->station = frame[0];
     out->command = frame[1];
-    out->payload = (body > 2) ? (frame + 2) : NULL;
+    out->payload = (body > 2) ? (frame + 2) : EMBED_NULL;
     out->payload_len = body - 2;
     CclinkV.ok = EMBED_TRUE;
 }
 
-void protocore_cclink_get_bit(const uint8_t *work)
+void protocore_cclink_get_bit(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *bits = CclinkV.get_bit_args.bits;
+    const embed_u8 *bits = CclinkV.get_bit_args.bits;
     embed_word bit_len = CclinkV.get_bit_args.bit_len;
     embed_word index = CclinkV.get_bit_args.index;
 
@@ -122,10 +122,10 @@ void protocore_cclink_get_bit(const uint8_t *work)
     CclinkV.ok = (bits[index / 8] >> (index % 8)) & 1u;
 }
 
-void protocore_cclink_set_bit(const uint8_t *work)
+void protocore_cclink_set_bit(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *bits = CclinkV.set_bit_args.bits;
+    embed_u8 *bits = CclinkV.set_bit_args.bits;
     embed_word bit_len = CclinkV.set_bit_args.bit_len;
     embed_word index = CclinkV.set_bit_args.index;
     embed_bool value = CclinkV.set_bit_args.value;
@@ -134,21 +134,21 @@ void protocore_cclink_set_bit(const uint8_t *work)
     {
         return;
     }
-    uint8_t bit_mask = (uint8_t)(1u << (index % 8));
+    embed_u8 bit_mask = (embed_u8)(1u << (index % 8));
     if (value)
     {
         bits[index / 8] |= bit_mask;
     }
     else
     {
-        bits[index / 8] &= (uint8_t)~bit_mask;
+        bits[index / 8] &= (embed_u8)~bit_mask;
     }
 }
 
-void protocore_cclink_get_word(const uint8_t *work)
+void protocore_cclink_get_word(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *words = CclinkV.get_word_args.words;
+    const embed_u8 *words = CclinkV.get_word_args.words;
     embed_word word_len = CclinkV.get_word_args.word_len;
     embed_word index = CclinkV.get_word_args.index;
 
@@ -158,7 +158,7 @@ void protocore_cclink_get_word(const uint8_t *work)
         CclinkV.u16 = 0;
         return;
     }
-    CclinkV.u16 = (uint16_t)(words[off] | (words[off + 1] << 8)); // little-endian
+    CclinkV.u16 = (embed_u16)(words[off] | (words[off + 1] << 8)); // little-endian
 }
 
 /** @brief The operands and the outcome. */

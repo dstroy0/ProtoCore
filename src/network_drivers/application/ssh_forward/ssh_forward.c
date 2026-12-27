@@ -29,8 +29,8 @@ EMBED_BEGIN_DECLS
 // A tunnel that waits for the name of its host.
 typedef struct
 {
-    uint32_t start_ms;                     ///< the time of the open
-    uint16_t port;                         ///< the port of the target
+    embed_u32 start_ms;                    ///< the time of the open
+    embed_u16 port;                        ///< the port of the target
     char host[PROTOCORE_SSH_FWD_HOST_MAX]; ///< the host of the target, with a NUL at its end
 } SshForwardName;
 
@@ -46,7 +46,7 @@ EMBED_STATIC_ASSERT(sizeof(struct SshForwardStorage) <= PROTOCORE_SSH_FORWARD_BO
 // The one owned instance, private to this TU.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SSH_FORWARD_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SSH_FORWARD_BORROW persistent bytes
 } SshForwardOwnCtx;
 static SshForwardOwnCtx s_own;
 
@@ -55,12 +55,12 @@ PROTOCORE_POOL_STORAGE(ssh_forward_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCO
 LocusCarcerum(ssh_forward_span_site, MMGR_MINIMUM_SECURITY(ssh_forward_span_cells));
 
 // The row of @p channel on SSH connection @p ssh_slot. The channel layer gives only indexes of its table.
-static SshForwardName *forward_name_of(uint8_t ssh_slot, uint32_t channel)
+static SshForwardName *forward_name_of(embed_u8 ssh_slot, embed_u32 channel)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&ssh_forward_span_site.ssh_forward_span_cells,
-                                                             PROTOCORE_SSH_FORWARD_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&ssh_forward_span_site.ssh_forward_span_cells,
+                                                              PROTOCORE_SSH_FORWARD_BORROW);
     }
     return &((struct SshForwardStorage *)(void *)s_own.span)->name[ssh_slot][channel];
 }
@@ -70,7 +70,7 @@ static SshForwardName *forward_name_of(uint8_t ssh_slot, uint32_t channel)
 //
 // A host with no address in PROTOCORE_SSH_FWD_CONNECT_MS refuses the tunnel. The return is then the negative of the
 // reason SSH_OPEN_CONNECT_FAILED (RFC 4254 sec 5.1).
-static int on_forward_poll(uint8_t ssh_slot, uint32_t channel)
+static int on_forward_poll(embed_u8 ssh_slot, embed_u32 channel)
 {
     const SshForwardName *const name = forward_name_of(ssh_slot, channel);
     DialV.dial.host = name->host;
@@ -97,7 +97,7 @@ static int on_forward_poll(uint8_t ssh_slot, uint32_t channel)
 
 // The direct-tcpip open. It checks the policy, keeps the host for the steps, and does the first step. A target that the
 // policy denies gets SSH_OPEN_ADMINISTRATIVELY_PROHIBITED (RFC 4254 sec 5.1).
-static int on_forward_open(uint8_t ssh_slot, uint32_t channel, const char *host, embed_word host_len, uint16_t port)
+static int on_forward_open(embed_u8 ssh_slot, embed_u32 channel, const char *host, embed_word host_len, embed_u16 port)
 {
     if (host_len == 0u || host_len >= PROTOCORE_SSH_FWD_HOST_MAX)
     {
@@ -108,7 +108,7 @@ static int on_forward_open(uint8_t ssh_slot, uint32_t channel, const char *host,
     name->host[host_len] = '\0';
     name->port = port;
     const SshForwardPolicyCb policy = protocore_ssh_channel_forward_policy_cb();
-    if (policy != NULL && !policy(name->host, port))
+    if (policy != EMBED_NULL && !policy(name->host, port))
     {
         return -SSH_OPEN_ADMINISTRATIVELY_PROHIBITED;
     }
@@ -117,7 +117,7 @@ static int on_forward_open(uint8_t ssh_slot, uint32_t channel, const char *host,
     return on_forward_poll(ssh_slot, channel);
 }
 
-void protocore_ssh_forward_begin(const uint8_t *work)
+void protocore_ssh_forward_begin(const embed_u8 *work)
 {
     (void)work;
     SshConnection.forward_begin(protocore_ssh_connection_span());
@@ -130,7 +130,7 @@ void protocore_ssh_forward_begin(const uint8_t *work)
 
 #else
 
-void protocore_ssh_forward_begin(const uint8_t *work)
+void protocore_ssh_forward_begin(const embed_u8 *work)
 {
     (void)work;
     SshForwardV.ok = EMBED_FALSE; // the build has no port forward

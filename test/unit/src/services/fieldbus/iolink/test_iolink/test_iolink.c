@@ -22,7 +22,7 @@
 
 #include <unity.h>
 
-static uint8_t iolink_work[16]; // the borrow an entry takes; Iolink never reads it
+static embed_u8 iolink_work[16]; // the borrow an entry takes; Iolink never reads it
 
 void setUp(void)
 {
@@ -64,7 +64,7 @@ void test_mc_octet_fields(void)
     // Every field comes back out of every octet.
     for (unsigned v = 0; v < 256u; v++)
     {
-        uint8_t mc = (uint8_t)v;
+        embed_u8 mc = (embed_u8)v;
         // One namespace, one result member. Thus each field is taken into a local before the next
         // call lands on it.
         IolinkV.mc_is_read_args.mc = mc;
@@ -73,11 +73,11 @@ void test_mc_octet_fields(void)
 
         IolinkV.mc_channel_args.mc = mc;
         Iolink.mc_channel(iolink_work);
-        const uint8_t channel = IolinkV.value;
+        const embed_u8 channel = IolinkV.value;
 
         IolinkV.mc_address_args.mc = mc;
         Iolink.mc_address(iolink_work);
-        const uint8_t address = IolinkV.value;
+        const embed_u8 address = IolinkV.value;
 
         IolinkV.mc_args.read = read;
         IolinkV.mc_args.channel = channel;
@@ -172,7 +172,7 @@ void test_cks_octet_fields(void)
 // Checksum6 = 100001b = 0x21. Thus the finalized CKT is 0x00 | 0x21 = 0x21.
 void test_type0_read_checksum(void)
 {
-    uint8_t msg[2];
+    embed_u8 msg[2];
     IolinkV.mc_args.read = EMBED_TRUE;
     IolinkV.mc_args.channel = IOL_CH_PAGE;
     IolinkV.mc_args.address = 0;
@@ -212,7 +212,7 @@ void test_type0_read_checksum(void)
 // Checksum6 = 000101b = 0x05. Thus the finalized CKT is 0x40 | 0x05 = 0x45.
 void test_type0_write_checksum(void)
 {
-    uint8_t msg[3];
+    embed_u8 msg[3];
     IolinkV.mc_args.read = EMBED_FALSE;
     IolinkV.mc_args.channel = IOL_CH_ISDU;
     IolinkV.mc_args.address = 0x05;
@@ -250,7 +250,7 @@ void test_type0_write_checksum(void)
 // Checksum6 = 001010b = 0x0A. Thus the finalized CKS is 0x80 | 0x0A = 0x8A.
 void test_device_reply_checksum(void)
 {
-    uint8_t msg[2];
+    embed_u8 msg[2];
     msg[0] = 0x5A;
     IolinkV.cks_args.event = EMBED_TRUE;
     IolinkV.cks_args.pd_invalid = EMBED_FALSE;
@@ -270,24 +270,24 @@ void test_device_reply_checksum(void)
     Iolink.verify(iolink_work);
     TEST_ASSERT_TRUE(IolinkV.ok);
     // Finalizing preserved the Event flag and not overwriting the whole octet.
-    TEST_ASSERT_EQUAL_HEX8(IOL_CKS_EVENT, (uint8_t)(msg[1] & IOL_CHECK_HIGH_MASK));
+    TEST_ASSERT_EQUAL_HEX8(IOL_CKS_EVENT, (embed_u8)(msg[1] & IOL_CHECK_HIGH_MASK));
 }
 
 // Finalize then verify holds for every check-octet position and every set of type / status bits,
 // because the checksum is computed with those bits present and the checksum bits masked to zero.
 void test_finalize_then_verify(void)
 {
-    static const uint8_t HIGH[4] = {0x00, 0x40, 0x80, 0xC0};
+    static const embed_u8 HIGH[4] = {0x00, 0x40, 0x80, 0xC0};
     for (embed_word len = 1; len <= 6; len++)
     {
         for (embed_word idx = 0; idx < len; idx++)
         {
             for (embed_word h = 0; h < sizeof(HIGH) / sizeof(HIGH[0]); h++)
             {
-                uint8_t msg[6];
+                embed_u8 msg[6];
                 for (embed_word i = 0; i < len; i++)
                 {
-                    msg[i] = (uint8_t)(0x11u * (i + 1u));
+                    msg[i] = (embed_u8)(0x11u * (i + 1u));
                 }
                 msg[idx] = HIGH[h];
                 IolinkV.finalize_args.msg = msg;
@@ -300,7 +300,7 @@ void test_finalize_then_verify(void)
                 IolinkV.verify_args.check_idx = idx;
                 Iolink.verify(iolink_work);
                 TEST_ASSERT_TRUE(IolinkV.ok);
-                TEST_ASSERT_EQUAL_HEX8(HIGH[h], (uint8_t)(msg[idx] & IOL_CHECK_HIGH_MASK));
+                TEST_ASSERT_EQUAL_HEX8(HIGH[h], (embed_u8)(msg[idx] & IOL_CHECK_HIGH_MASK));
             }
         }
     }
@@ -311,7 +311,7 @@ void test_finalize_then_verify(void)
 // anywhere in the message always changes Checksum 6, and every one of them is refused.
 void test_single_bit_corruption_is_refused(void)
 {
-    uint8_t good[5];
+    embed_u8 good[5];
     IolinkV.mc_args.read = EMBED_TRUE;
     IolinkV.mc_args.channel = IOL_CH_PROCESS;
     IolinkV.mc_args.address = 0x03;
@@ -339,9 +339,9 @@ void test_single_bit_corruption_is_refused(void)
     {
         for (int bit = 0; bit < 8; bit++)
         {
-            uint8_t bad[5];
+            embed_u8 bad[5];
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (sizeof(good)));
-            bad[i] ^= (uint8_t)(1u << bit);
+            bad[i] ^= (embed_u8)(1u << bit);
             IolinkV.verify_args.msg = bad;
             IolinkV.verify_args.len = sizeof(bad);
             IolinkV.verify_args.check_idx = 1;
@@ -354,13 +354,13 @@ void test_single_bit_corruption_is_refused(void)
 // A check index outside the message is refused and not read or written out of bounds.
 void test_bounds_are_refused(void)
 {
-    uint8_t msg[2] = {0xA0, 0x00};
+    embed_u8 msg[2] = {0xA0, 0x00};
     IolinkV.finalize_args.msg = msg;
     IolinkV.finalize_args.len = 2;
     IolinkV.finalize_args.check_idx = 2;
     Iolink.finalize(iolink_work);
     TEST_ASSERT_EQUAL_HEX8(0x00u, IolinkV.value);
-    IolinkV.finalize_args.msg = NULL;
+    IolinkV.finalize_args.msg = EMBED_NULL;
     IolinkV.finalize_args.len = 2;
     IolinkV.finalize_args.check_idx = 0;
     Iolink.finalize(iolink_work);
@@ -370,7 +370,7 @@ void test_bounds_are_refused(void)
     IolinkV.verify_args.check_idx = 2;
     Iolink.verify(iolink_work);
     TEST_ASSERT_FALSE(IolinkV.ok);
-    IolinkV.verify_args.msg = NULL;
+    IolinkV.verify_args.msg = EMBED_NULL;
     IolinkV.verify_args.len = 2;
     IolinkV.verify_args.check_idx = 0;
     Iolink.verify(iolink_work);

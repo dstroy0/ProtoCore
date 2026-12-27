@@ -32,16 +32,16 @@ EMBED_BEGIN_DECLS
 /** @brief Offset of Channel Number inside a Neighbor Report element body. */
 #define PROTOCORE_ROAM_NR_CHANNEL_OFF 11u
 
-static embed_bool mac_eq(const uint8_t *a, const uint8_t *b)
+static embed_bool mac_eq(const embed_u8 *a, const embed_u8 *b)
 {
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = b, .bytes = PROTOCORE_ROAM_BSSID_LEN) == 0;
 }
 
 // Index of the strongest candidate that is not the serving BSS, or -1 if there is none.
-static int best_other(const uint8_t *current, const protocore_roam_neighbor *nb, uint8_t n)
+static int best_other(const embed_u8 *current, const protocore_roam_neighbor *nb, embed_u8 n)
 {
     int best = -1;
-    for (uint8_t i = 0; i < n; i++)
+    for (embed_u8 i = 0; i < n; i++)
     {
         if (mac_eq(nb[i].bssid, current))
         {
@@ -56,9 +56,9 @@ static int best_other(const uint8_t *current, const protocore_roam_neighbor *nb,
 }
 
 // Index of the candidate whose BSSID equals target, or -1.
-static int find_bssid(const uint8_t *target, const protocore_roam_neighbor *nb, uint8_t n)
+static int find_bssid(const embed_u8 *target, const protocore_roam_neighbor *nb, embed_u8 n)
 {
-    for (uint8_t i = 0; i < n; i++)
+    for (embed_u8 i = 0; i < n; i++)
     {
         if (mac_eq(nb[i].bssid, target))
         {
@@ -69,7 +69,7 @@ static int find_bssid(const uint8_t *target, const protocore_roam_neighbor *nb, 
 }
 
 // Write candidate idx into the decision with the reason that chose it.
-static void pick(const uint8_t *work, int idx, protocore_roam_reason reason)
+static void pick(const embed_u8 *work, int idx, protocore_roam_reason reason)
 {
     (void)work;
     const protocore_roam_neighbor *nb = RoamV.cand.list;
@@ -81,12 +81,12 @@ static void pick(const uint8_t *work, int idx, protocore_roam_reason reason)
     RoamV.decision.reason = reason;
 }
 
-void protocore_roam_decide(const uint8_t *work)
+void protocore_roam_decide(const embed_u8 *work)
 {
-    const uint8_t *serving = RoamV.link.bssid;
-    const int8_t serving_rssi = RoamV.link.rssi_dbm;
+    const embed_u8 *serving = RoamV.link.bssid;
+    const embed_i8 serving_rssi = RoamV.link.rssi_dbm;
     const protocore_roam_neighbor *nb = RoamV.cand.list;
-    const uint8_t n = RoamV.cand.n;
+    const embed_u8 n = RoamV.cand.n;
     const protocore_roam_btm *btm = RoamV.rules.request;
     const protocore_roam_policy *policy = RoamV.rules.policy;
 
@@ -100,8 +100,8 @@ void protocore_roam_decide(const uint8_t *work)
     }
 
     // The thresholds a null policy takes.
-    const int8_t threshold = policy ? policy->roam_rssi_threshold_dbm : (int8_t)-75;
-    const uint8_t hysteresis = policy ? policy->hysteresis_db : (uint8_t)8;
+    const embed_i8 threshold = policy ? policy->roam_rssi_threshold_dbm : (embed_i8)-75;
+    const embed_u8 hysteresis = policy ? policy->hysteresis_db : (embed_u8)8;
 
     const int best = best_other(serving, nb, n);
 
@@ -148,32 +148,32 @@ void protocore_roam_decide(const uint8_t *work)
     // 4. Otherwise stay put.
 }
 
-void protocore_roam_parse_neighbor_report(const uint8_t *work)
+void protocore_roam_parse_neighbor_report(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *elems = RoamV.nr.elems;
+    const embed_u8 *elems = RoamV.nr.elems;
     const embed_word len = RoamV.nr.len;
     protocore_roam_neighbor *out = RoamV.nr.out;
-    const uint8_t max = RoamV.nr.max;
+    const embed_u8 max = RoamV.nr.max;
 
     RoamV.n = 0;
     if (!elems || !out)
     {
         return;
     }
-    uint8_t count = 0;
+    embed_u8 count = 0;
     embed_word off = 0;
     while (off + 2 <= len && count < max) // element header: Element ID + Length
     {
-        const uint8_t id = elems[off];
-        const uint8_t elen = elems[off + 1];
+        const embed_u8 id = elems[off];
+        const embed_u8 elen = elems[off + 1];
         if (off + 2 + elen > len) // a truncated element ends the walk
         {
             break;
         }
         if (id == PROTOCORE_ROAM_NR_ELEM_ID && elen >= PROTOCORE_ROAM_NR_BODY_MIN)
         {
-            const uint8_t *body = elems + off + 2;
+            const embed_u8 *body = elems + off + 2;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out[count].bssid, .src = body, .bytes = PROTOCORE_ROAM_BSSID_LEN);
             out[count].channel = body[PROTOCORE_ROAM_NR_CHANNEL_OFF];
             out[count].rssi_dbm = PROTOCORE_ROAM_RSSI_UNKNOWN;
@@ -184,10 +184,10 @@ void protocore_roam_parse_neighbor_report(const uint8_t *work)
     RoamV.n = count;
 }
 
-void protocore_roam_parse_btm_request(const uint8_t *work)
+void protocore_roam_parse_btm_request(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *frame = RoamV.btm.frame;
+    const embed_u8 *frame = RoamV.btm.frame;
     const embed_word len = RoamV.btm.len;
     protocore_roam_btm *out = &RoamV.hint;
 
@@ -198,7 +198,7 @@ void protocore_roam_parse_btm_request(const uint8_t *work)
     {
         return;
     }
-    const uint8_t mode = frame[3]; // Request Mode
+    const embed_u8 mode = frame[3]; // Request Mode
     out->present = EMBED_TRUE;
     out->disassoc_imminent = (mode & PROTOCORE_ROAM_BTM_DISASSOC) != 0;
     RoamV.ok = EMBED_TRUE;

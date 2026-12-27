@@ -12,22 +12,22 @@
 
 #if PROTOCORE_ENABLE_NEMA_TS2
 
-static uint8_t crc_work[16]; // the borrow an entry takes; Crc never reads it
+static embed_u8 crc_work[16]; // the borrow an entry takes; Crc never reads it
 
 EMBED_BEGIN_DECLS
 
-uint16_t protocore_nema_ts2_crc(const uint8_t *bytes, embed_word len)
+embed_u16 protocore_nema_ts2_crc(const embed_u8 *bytes, embed_word len)
 {
     // CRC-16/X-25: reflected poly 0x8408 (reverse of 0x1021), init 0xFFFF, xorout 0xFFFF.
     CrcV.args.params = &PROTOCORE_CRC16_X25;
     CrcV.args.data = bytes;
     CrcV.args.len = len;
     Crc.compute(crc_work);
-    return (uint16_t)CrcV.value;
+    return (embed_u16)CrcV.value;
 }
 
-embed_word protocore_nema_ts2_build(uint8_t address, uint8_t control, uint8_t frame_type, const uint8_t *data,
-                                    embed_word data_len, uint8_t *out, embed_word cap)
+embed_word protocore_nema_ts2_build(embed_u8 address, embed_u8 control, embed_u8 frame_type, const embed_u8 *data,
+                                    embed_word data_len, embed_u8 *out, embed_word cap)
 {
     if (!out || (data_len && !data))
     {
@@ -45,21 +45,21 @@ embed_word protocore_nema_ts2_build(uint8_t address, uint8_t control, uint8_t fr
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 3, .src = data, .bytes = data_len);
     }
-    uint16_t crc = protocore_nema_ts2_crc(out, 3 + data_len);
-    out[3 + data_len] = (uint8_t)crc; // FCS low byte first
-    out[3 + data_len + 1] = (uint8_t)(crc >> 8);
+    embed_u16 crc = protocore_nema_ts2_crc(out, 3 + data_len);
+    out[3 + data_len] = (embed_u8)crc; // FCS low byte first
+    out[3 + data_len + 1] = (embed_u8)(crc >> 8);
     return n;
 }
 
-embed_bool protocore_nema_ts2_parse(const uint8_t *frame, embed_word len, NemaTs2Frame *out)
+embed_bool protocore_nema_ts2_parse(const embed_u8 *frame, embed_word len, NemaTs2Frame *out)
 {
     if (!frame || !out || len < 5) // address + control + frame_type + 2-byte FCS
     {
         return EMBED_FALSE;
     }
     embed_word body = len - 2;
-    uint16_t want = protocore_nema_ts2_crc(frame, body);
-    uint16_t got = (uint16_t)(frame[body] | (frame[body + 1] << 8));
+    embed_u16 want = protocore_nema_ts2_crc(frame, body);
+    embed_u16 got = (embed_u16)(frame[body] | (frame[body + 1] << 8));
     if (want != got)
     {
         return EMBED_FALSE;
@@ -67,7 +67,7 @@ embed_bool protocore_nema_ts2_parse(const uint8_t *frame, embed_word len, NemaTs
     out->address = frame[0];
     out->control = frame[1];
     out->frame_type = frame[2];
-    out->data = (body > 3) ? (frame + 3) : NULL;
+    out->data = (body > 3) ? (frame + 3) : EMBED_NULL;
     out->data_len = body - 3;
     return EMBED_TRUE;
 }

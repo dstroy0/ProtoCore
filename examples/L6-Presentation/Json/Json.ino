@@ -19,14 +19,14 @@
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
 
-static uint8_t json_work[16]; // the borrow an entry takes; Json never reads it
+static embed_u8 json_work[16]; // the borrow an entry takes; Json never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 
 // GET /api/info - build a JSON object with the Json writer into a fixed buffer (no heap).
-void handle_info(uint8_t slot_id, HttpReq *req)
+void handle_info(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     char buf[160];
@@ -76,7 +76,7 @@ void handle_info(uint8_t slot_id, HttpReq *req)
 }
 
 // POST /api/echo - read top-level fields from a JSON body and reflect them.
-void handle_echo(uint8_t slot_id, HttpReq *req)
+void handle_echo(embed_u8 slot_id, HttpReq *req)
 {
     char name[32];
     long age = 0;
@@ -140,7 +140,7 @@ void setup()
     on_http("/api/info", HTTP_GET, handle_info);
     on_http("/api/echo", HTTP_POST, handle_echo);
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

@@ -21,7 +21,7 @@
 
 #include <unity.h>
 
-static uint8_t ftp_work[16]; // the borrow an entry takes; Ftp never reads it
+static embed_u8 ftp_work[16]; // the borrow an entry takes; Ftp never reads it
 
 void setUp(void)
 {
@@ -180,7 +180,7 @@ void test_rfc2428_published_eprt_examples(void)
 // ```
 void test_port_command_splits_into_eight_bit_fields(void)
 {
-    static const uint8_t IP[4] = {132, 235, 1, 2};
+    static const embed_u8 IP[4] = {132, 235, 1, 2};
     char buf[64];
     FtpV.build_port_args.buf = buf;
     FtpV.build_port_args.cap = sizeof(buf);
@@ -191,7 +191,7 @@ void test_port_command_splits_into_eight_bit_fields(void)
     TEST_ASSERT_EQUAL_STRING("PORT 132,235,1,2,24,131\r\n", buf);
 
     // the extremes of both fields, from the same definition
-    static const uint8_t ZERO[4] = {0, 0, 0, 0};
+    static const embed_u8 ZERO[4] = {0, 0, 0, 0};
     FtpV.build_port_args.buf = buf;
     FtpV.build_port_args.cap = sizeof(buf);
     FtpV.build_port_args.ip = ZERO;
@@ -200,7 +200,7 @@ void test_port_command_splits_into_eight_bit_fields(void)
     TEST_ASSERT_TRUE(FtpV.n > 0);
     TEST_ASSERT_EQUAL_STRING("PORT 0,0,0,0,0,0\r\n", buf);
 
-    static const uint8_t FULL[4] = {255, 255, 255, 255};
+    static const embed_u8 FULL[4] = {255, 255, 255, 255};
     FtpV.build_port_args.buf = buf;
     FtpV.build_port_args.cap = sizeof(buf);
     FtpV.build_port_args.ip = FULL;
@@ -215,8 +215,8 @@ void test_port_command_splits_into_eight_bit_fields(void)
 void test_pasv_tuple_decodes_to_the_same_pair(void)
 {
     static const char REPLY[] = "227 Entering Passive Mode (132,235,1,2,24,131)\r\n";
-    uint8_t ip[4] = {0, 0, 0, 0};
-    uint16_t port = 0;
+    embed_u8 ip[4] = {0, 0, 0, 0};
+    embed_u16 port = 0;
     FtpV.parse_pasv_args.buf = REPLY;
     FtpV.parse_pasv_args.len = sizeof(REPLY) - 1;
     FtpV.parse_pasv_args.ip = ip;
@@ -245,8 +245,8 @@ void test_pasv_refuses_out_of_range_and_malformed_tuples(void)
     };
     for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        uint8_t ip[4];
-        uint16_t port = 0;
+        embed_u8 ip[4];
+        embed_u16 port = 0;
         FtpV.parse_pasv_args.buf = BAD[i];
         FtpV.parse_pasv_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX);
         FtpV.parse_pasv_args.ip = ip;
@@ -264,7 +264,7 @@ void test_pasv_refuses_out_of_range_and_malformed_tuples(void)
 void test_rfc2428_published_epsv_example(void)
 {
     static const char REPLY[] = "229 Entering Extended Passive Mode (|||6446|)\r\n";
-    uint16_t port = 0;
+    embed_u16 port = 0;
     int code = 0;
     embed_word consumed = 0;
     FtpV.parse_epsv_args.buf = REPLY;
@@ -294,7 +294,7 @@ void test_epsv_accepts_any_legal_delimiter(void)
     };
     for (embed_word i = 0; i < sizeof(FORMS) / sizeof(FORMS[0]); i++)
     {
-        uint16_t port = 0;
+        embed_u16 port = 0;
         FtpV.parse_epsv_args.buf = FORMS[i];
         FtpV.parse_epsv_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (FORMS[i]), .cap = MMGR_CARCER_MAX);
         FtpV.parse_epsv_args.port = &port;
@@ -314,7 +314,7 @@ void test_epsv_refuses_malformed_replies(void)
     };
     for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        uint16_t port = 0;
+        embed_u16 port = 0;
         FtpV.parse_epsv_args.buf = BAD[i];
         FtpV.parse_epsv_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX);
         FtpV.parse_epsv_args.port = &port;
@@ -331,7 +331,7 @@ void test_command_line_form(void)
     FtpV.build_command_args.buf = buf;
     FtpV.build_command_args.cap = sizeof(buf);
     FtpV.build_command_args.verb = "PASV";
-    FtpV.build_command_args.arg = NULL;
+    FtpV.build_command_args.arg = EMBED_NULL;
     Ftp.build_command(ftp_work);
     TEST_ASSERT_EQUAL_UINT(6u, FtpV.n);
     TEST_ASSERT_EQUAL_STRING("PASV\r\n", buf);
@@ -391,19 +391,19 @@ void test_reply_class_follows_the_first_digit(void)
 // command line goes out as a different command.
 void test_builders_refuse_a_short_buffer(void)
 {
-    static const uint8_t IP[4] = {132, 235, 1, 2};
+    static const embed_u8 IP[4] = {132, 235, 1, 2};
     char buf[64];
 
     FtpV.build_command_args.buf = buf;
     FtpV.build_command_args.cap = 7;
     FtpV.build_command_args.verb = "PASV";
-    FtpV.build_command_args.arg = NULL;
+    FtpV.build_command_args.arg = EMBED_NULL;
     Ftp.build_command(ftp_work);
     TEST_ASSERT_EQUAL_UINT(6u, FtpV.n); // 6 + NUL
     FtpV.build_command_args.buf = buf;
     FtpV.build_command_args.cap = 6;
     FtpV.build_command_args.verb = "PASV";
-    FtpV.build_command_args.arg = NULL;
+    FtpV.build_command_args.arg = EMBED_NULL;
     Ftp.build_command(ftp_work);
     TEST_ASSERT_EQUAL_UINT(0u, FtpV.n);
 
@@ -439,27 +439,27 @@ void test_builders_refuse_a_short_buffer(void)
 // The builders refuse null and empty inputs, and do not write through them.
 void test_builders_refuse_bad_arguments(void)
 {
-    static const uint8_t IP[4] = {10, 0, 0, 1};
+    static const embed_u8 IP[4] = {10, 0, 0, 1};
     char buf[64];
-    FtpV.build_command_args.buf = NULL;
+    FtpV.build_command_args.buf = EMBED_NULL;
     FtpV.build_command_args.cap = 64;
     FtpV.build_command_args.verb = "PASV";
-    FtpV.build_command_args.arg = NULL;
+    FtpV.build_command_args.arg = EMBED_NULL;
     Ftp.build_command(ftp_work);
     TEST_ASSERT_EQUAL_UINT(0u, FtpV.n);
     FtpV.build_command_args.buf = buf;
     FtpV.build_command_args.cap = sizeof(buf);
-    FtpV.build_command_args.verb = NULL;
-    FtpV.build_command_args.arg = NULL;
+    FtpV.build_command_args.verb = EMBED_NULL;
+    FtpV.build_command_args.arg = EMBED_NULL;
     Ftp.build_command(ftp_work);
     TEST_ASSERT_EQUAL_UINT(0u, FtpV.n);
     FtpV.build_command_args.buf = buf;
     FtpV.build_command_args.cap = sizeof(buf);
     FtpV.build_command_args.verb = "";
-    FtpV.build_command_args.arg = NULL;
+    FtpV.build_command_args.arg = EMBED_NULL;
     Ftp.build_command(ftp_work);
     TEST_ASSERT_EQUAL_UINT(0u, FtpV.n);
-    FtpV.build_port_args.buf = NULL;
+    FtpV.build_port_args.buf = EMBED_NULL;
     FtpV.build_port_args.cap = 64;
     FtpV.build_port_args.ip = IP;
     FtpV.build_port_args.port = 21;
@@ -467,11 +467,11 @@ void test_builders_refuse_bad_arguments(void)
     TEST_ASSERT_EQUAL_UINT(0u, FtpV.n);
     FtpV.build_port_args.buf = buf;
     FtpV.build_port_args.cap = sizeof(buf);
-    FtpV.build_port_args.ip = NULL;
+    FtpV.build_port_args.ip = EMBED_NULL;
     FtpV.build_port_args.port = 21;
     Ftp.build_port(ftp_work);
     TEST_ASSERT_EQUAL_UINT(0u, FtpV.n);
-    FtpV.build_eprt_args.buf = NULL;
+    FtpV.build_eprt_args.buf = EMBED_NULL;
     FtpV.build_eprt_args.cap = 64;
     FtpV.build_eprt_args.ip_str = "10.0.0.1";
     FtpV.build_eprt_args.ipv6 = EMBED_FALSE;
@@ -480,7 +480,7 @@ void test_builders_refuse_bad_arguments(void)
     TEST_ASSERT_EQUAL_UINT(0u, FtpV.n);
     FtpV.build_eprt_args.buf = buf;
     FtpV.build_eprt_args.cap = sizeof(buf);
-    FtpV.build_eprt_args.ip_str = NULL;
+    FtpV.build_eprt_args.ip_str = EMBED_NULL;
     FtpV.build_eprt_args.ipv6 = EMBED_FALSE;
     FtpV.build_eprt_args.port = 21;
     Ftp.build_eprt(ftp_work);
@@ -498,17 +498,17 @@ void test_builders_refuse_bad_arguments(void)
 void test_parsers_refuse_null_arguments(void)
 {
     static const char REPLY[] = "227 Entering Passive Mode (10,0,0,1,4,1)\r\n";
-    uint8_t ip[4];
-    uint16_t port = 0;
+    embed_u8 ip[4];
+    embed_u16 port = 0;
     int code = 0;
     embed_word consumed = 0;
-    FtpV.parse_reply_args.buf = NULL;
+    FtpV.parse_reply_args.buf = EMBED_NULL;
     FtpV.parse_reply_args.len = 10;
     FtpV.parse_reply_args.code = &code;
     FtpV.parse_reply_args.consumed = &consumed;
     Ftp.parse_reply(ftp_work);
     TEST_ASSERT_FALSE(FtpV.ok);
-    FtpV.parse_pasv_args.buf = NULL;
+    FtpV.parse_pasv_args.buf = EMBED_NULL;
     FtpV.parse_pasv_args.len = 10;
     FtpV.parse_pasv_args.ip = ip;
     FtpV.parse_pasv_args.port = &port;
@@ -516,24 +516,24 @@ void test_parsers_refuse_null_arguments(void)
     TEST_ASSERT_FALSE(FtpV.ok);
     FtpV.parse_pasv_args.buf = REPLY;
     FtpV.parse_pasv_args.len = sizeof(REPLY) - 1;
-    FtpV.parse_pasv_args.ip = NULL;
+    FtpV.parse_pasv_args.ip = EMBED_NULL;
     FtpV.parse_pasv_args.port = &port;
     Ftp.parse_pasv(ftp_work);
     TEST_ASSERT_FALSE(FtpV.ok);
     FtpV.parse_pasv_args.buf = REPLY;
     FtpV.parse_pasv_args.len = sizeof(REPLY) - 1;
     FtpV.parse_pasv_args.ip = ip;
-    FtpV.parse_pasv_args.port = NULL;
+    FtpV.parse_pasv_args.port = EMBED_NULL;
     Ftp.parse_pasv(ftp_work);
     TEST_ASSERT_FALSE(FtpV.ok);
-    FtpV.parse_epsv_args.buf = NULL;
+    FtpV.parse_epsv_args.buf = EMBED_NULL;
     FtpV.parse_epsv_args.len = 10;
     FtpV.parse_epsv_args.port = &port;
     Ftp.parse_epsv(ftp_work);
     TEST_ASSERT_FALSE(FtpV.ok);
     FtpV.parse_epsv_args.buf = REPLY;
     FtpV.parse_epsv_args.len = sizeof(REPLY) - 1;
-    FtpV.parse_epsv_args.port = NULL;
+    FtpV.parse_epsv_args.port = EMBED_NULL;
     Ftp.parse_epsv(ftp_work);
     TEST_ASSERT_FALSE(FtpV.ok);
 }

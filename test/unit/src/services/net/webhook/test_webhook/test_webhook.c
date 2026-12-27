@@ -20,7 +20,7 @@
 
 #include <unity.h>
 
-static uint8_t webhook_work[16]; // the borrow an entry takes; Webhook never reads it
+static embed_u8 webhook_work[16]; // the borrow an entry takes; Webhook never reads it
 
 void setUp(void)
 {
@@ -79,19 +79,19 @@ void test_rfc8259_object_grammar(void)
 // are present and an object with none is the empty object.
 void test_absent_values_omit_their_member(void)
 {
-    (void)build_payload("only1", NULL, NULL, g_out, sizeof(g_out));
+    (void)build_payload("only1", EMBED_NULL, EMBED_NULL, g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"value1\":\"only1\"}", g_out);
 
-    (void)build_payload(NULL, "mid", NULL, g_out, sizeof(g_out));
+    (void)build_payload(EMBED_NULL, "mid", EMBED_NULL, g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"value2\":\"mid\"}", g_out);
 
-    (void)build_payload(NULL, NULL, "last", g_out, sizeof(g_out));
+    (void)build_payload(EMBED_NULL, EMBED_NULL, "last", g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"value3\":\"last\"}", g_out);
 
-    (void)build_payload("a", NULL, "c", g_out, sizeof(g_out));
+    (void)build_payload("a", EMBED_NULL, "c", g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"value1\":\"a\",\"value3\":\"c\"}", g_out);
 
-    (void)build_payload(NULL, NULL, NULL, g_out, sizeof(g_out));
+    (void)build_payload(EMBED_NULL, EMBED_NULL, EMBED_NULL, g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_STRING("{}", g_out);
 }
 
@@ -99,15 +99,15 @@ void test_absent_values_omit_their_member(void)
 // characters that MUST be escaped: quotation mark, reverse solidus, and the control characters".
 void test_rfc8259_escapes_quote_and_reverse_solidus(void)
 {
-    (void)build_payload("he said \"hi\"", "a\\b", NULL, g_out, sizeof(g_out));
+    (void)build_payload("he said \"hi\"", "a\\b", EMBED_NULL, g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"value1\":\"he said \\\"hi\\\"\",\"value2\":\"a\\\\b\"}", g_out);
 
     // A lone reverse solidus at the end of a value still doubles: the escape is per octet.
-    (void)build_payload("trail\\", NULL, NULL, g_out, sizeof(g_out));
+    (void)build_payload("trail\\", EMBED_NULL, EMBED_NULL, g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"value1\":\"trail\\\\\"}", g_out);
 
     // The reported count is the octets written, which the escapes make longer than the input.
-    const int n = build_payload("\"", NULL, NULL, g_out, sizeof(g_out));
+    const int n = build_payload("\"", EMBED_NULL, EMBED_NULL, g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"value1\":\"\\\"\"}", g_out);
     TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
 }
@@ -127,9 +127,9 @@ void test_overflow_writes_nothing(void)
 
     // An escape that would land one octet past the end fails the same way, mid-value.
     char sixteen[16];
-    TEST_ASSERT_EQUAL_INT(0, build_payload("aaaaaaaaaa", NULL, NULL, sixteen, sizeof(sixteen)));
+    TEST_ASSERT_EQUAL_INT(0, build_payload("aaaaaaaaaa", EMBED_NULL, EMBED_NULL, sixteen, sizeof(sixteen)));
     TEST_ASSERT_EQUAL_STRING("", sixteen);
-    TEST_ASSERT_EQUAL_INT(0, build_payload("aaa\"", NULL, NULL, sixteen, sizeof(sixteen)));
+    TEST_ASSERT_EQUAL_INT(0, build_payload("aaa\"", EMBED_NULL, EMBED_NULL, sixteen, sizeof(sixteen)));
     TEST_ASSERT_EQUAL_STRING("", sixteen);
 }
 
@@ -138,9 +138,9 @@ void test_overflow_writes_nothing(void)
 void test_exact_capacity_boundary(void)
 {
     char buf[4];
-    TEST_ASSERT_EQUAL_INT(2, build_payload(NULL, NULL, NULL, buf, 3));
+    TEST_ASSERT_EQUAL_INT(2, build_payload(EMBED_NULL, EMBED_NULL, EMBED_NULL, buf, 3));
     TEST_ASSERT_EQUAL_STRING("{}", buf);
-    TEST_ASSERT_EQUAL_INT(0, build_payload(NULL, NULL, NULL, buf, 2));
+    TEST_ASSERT_EQUAL_INT(0, build_payload(EMBED_NULL, EMBED_NULL, EMBED_NULL, buf, 2));
     TEST_ASSERT_EQUAL_STRING("", buf);
 }
 
@@ -153,13 +153,13 @@ void test_every_field_fails_closed(void)
     for (embed_word i = 0; i < sizeof(CAPS) / sizeof(CAPS[0]); i++)
     {
         buf[0] = 'x';
-        TEST_ASSERT_EQUAL_INT(0, build_payload("y", NULL, NULL, buf, CAPS[i]));
+        TEST_ASSERT_EQUAL_INT(0, build_payload("y", EMBED_NULL, EMBED_NULL, buf, CAPS[i]));
         TEST_ASSERT_EQUAL_STRING("", buf);
     }
     // "{\"value1\":\"a\"" is 13 octets. Thus at cap 14 the value-separator before value2 is what
     // does not fit.
     buf[0] = 'x';
-    TEST_ASSERT_EQUAL_INT(0, build_payload("a", "b", NULL, buf, 14));
+    TEST_ASSERT_EQUAL_INT(0, build_payload("a", "b", EMBED_NULL, buf, 14));
     TEST_ASSERT_EQUAL_STRING("", buf);
 }
 
@@ -169,16 +169,16 @@ void test_builder_argument_guards(void)
 {
     char buf[64];
     buf[0] = 'x';
-    TEST_ASSERT_EQUAL_INT(0, build_url(NULL, "k", buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_INT(0, build_url(EMBED_NULL, "k", buf, sizeof(buf)));
     TEST_ASSERT_EQUAL_STRING("", buf);
     buf[0] = 'x';
-    TEST_ASSERT_EQUAL_INT(0, build_url("e", NULL, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_INT(0, build_url("e", EMBED_NULL, buf, sizeof(buf)));
     TEST_ASSERT_EQUAL_STRING("", buf);
-    TEST_ASSERT_EQUAL_INT(0, build_url("e", "k", NULL, 64));
+    TEST_ASSERT_EQUAL_INT(0, build_url("e", "k", EMBED_NULL, 64));
     TEST_ASSERT_EQUAL_INT(0, build_url("e", "k", buf, 0));
 
-    TEST_ASSERT_EQUAL_INT(0, build_payload("a", NULL, NULL, NULL, 64));
-    TEST_ASSERT_EQUAL_INT(0, build_payload("a", NULL, NULL, buf, 0));
+    TEST_ASSERT_EQUAL_INT(0, build_payload("a", EMBED_NULL, EMBED_NULL, EMBED_NULL, 64));
+    TEST_ASSERT_EQUAL_INT(0, build_payload("a", EMBED_NULL, EMBED_NULL, buf, 0));
 }
 
 // This build carries no outbound HTTP client. Thus a POST reports a transport error and not a
@@ -205,7 +205,7 @@ void test_trigger_builds_then_posts(void)
     TEST_ASSERT_EQUAL_INT(-1, WebhookV.i32);
 
     char long_event[200];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_event), .val = (uint8_t)('e'), .bytes = (190));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_event), .val = (embed_u8)('e'), .bytes = (190));
     long_event[190] = '\0';
     WebhookV.ifttt.event = long_event; // the URI frame is 160 octets
     Webhook.ifttt_trigger(webhook_work);
@@ -213,12 +213,12 @@ void test_trigger_builds_then_posts(void)
     TEST_ASSERT_EQUAL_INT(0, WebhookV.n);
 
     char long_value[400];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_value), .val = (uint8_t)('v'), .bytes = (350));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_value), .val = (embed_u8)('v'), .bytes = (350));
     long_value[350] = '\0';
     WebhookV.ifttt.event = "evt";
     WebhookV.ifttt.value1 = long_value; // the content frame is 256 octets
-    WebhookV.ifttt.value2 = NULL;
-    WebhookV.ifttt.value3 = NULL;
+    WebhookV.ifttt.value2 = EMBED_NULL;
+    WebhookV.ifttt.value3 = EMBED_NULL;
     Webhook.ifttt_trigger(webhook_work);
     TEST_ASSERT_EQUAL_INT(-1, WebhookV.i32);
     TEST_ASSERT_EQUAL_INT(0, WebhookV.n);
@@ -227,13 +227,13 @@ void test_trigger_builds_then_posts(void)
 // A POST with no target URI or no content names nothing to send. Thus it never reaches a transport.
 void test_post_argument_guards(void)
 {
-    WebhookV.request.target_uri = NULL;
+    WebhookV.request.target_uri = EMBED_NULL;
     WebhookV.request.content = "{}";
     Webhook.post(webhook_work);
     TEST_ASSERT_TRUE(WebhookV.i32 < 0);
 
     WebhookV.request.target_uri = "https://example.com/hook";
-    WebhookV.request.content = NULL;
+    WebhookV.request.content = EMBED_NULL;
     Webhook.post(webhook_work);
     TEST_ASSERT_TRUE(WebhookV.i32 < 0);
 }

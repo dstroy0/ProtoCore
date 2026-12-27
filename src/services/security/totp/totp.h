@@ -45,24 +45,24 @@ EMBED_BEGIN_DECLS
 /** @brief RFC 4226 sec 5.1 C and RFC 6238 sec 4.1 T0/X: the moving factor of one OTP. */
 typedef struct
 {
-    uint64_t counter;   ///< C: the counter HOTP hashes, high-order byte first (RFC 4226 sec 5.2)
-    uint64_t unix_time; ///< the current Unix time that gives T (RFC 6238 sec 4.2)
-    uint64_t t0;        ///< T0: the Unix time step counting starts at; 0 is the epoch (RFC 6238 sec 4.1)
-    uint32_t x;         ///< X: the time step in seconds; 0 takes ::PROTOCORE_TOTP_X_DEFAULT (RFC 6238 sec 4.1)
+    embed_u64 counter;   ///< C: the counter HOTP hashes, high-order byte first (RFC 4226 sec 5.2)
+    embed_u64 unix_time; ///< the current Unix time that gives T (RFC 6238 sec 4.2)
+    embed_u64 t0;        ///< T0: the Unix time step counting starts at; 0 is the epoch (RFC 6238 sec 4.1)
+    embed_u32 x;         ///< X: the time step in seconds; 0 takes ::PROTOCORE_TOTP_X_DEFAULT (RFC 6238 sec 4.1)
 } TotpStepArgs;
 
 /** @brief RFC 6238 sec 6: the OTP a validation judges and the clock drift it accepts around it. */
 typedef struct
 {
-    uint32_t otp;  ///< the OTP value submitted for validation
-    int32_t drift; ///< time steps of out-of-synch taken forward and backward; negative matches nothing
+    embed_u32 otp;   ///< the OTP value submitted for validation
+    embed_i32 drift; ///< time steps of out-of-synch taken forward and backward; negative matches nothing
 } TotpValidateArgs;
 
 /** @brief RFC 4648 sec 6: the base32 provisioning secret and the buffer a decode fills with K. */
 typedef struct
 {
     const char *b32; ///< the base32 text a decode reads
-    uint8_t *out;    ///< where the decoded K bytes land
+    embed_u8 *out;   ///< where the decoded K bytes land
     embed_word cap;  ///< how many bytes that buffer holds
 } TotpSecretArgs;
 
@@ -107,15 +107,15 @@ typedef struct
  */
 typedef struct
 {
-    const uint8_t *k;       ///< K: the shared secret that keys each OTP (RFC 4226 sec 5.1)
+    const embed_u8 *k;      ///< K: the shared secret that keys each OTP (RFC 4226 sec 5.1)
     embed_word keylen;      ///< how many bytes K holds
-    uint8_t digit;          ///< Digit: how many digits the OTP carries (RFC 4226 sec 5.1)
+    embed_u8 digit;         ///< Digit: how many digits the OTP carries (RFC 4226 sec 5.1)
     TotpStepArgs step;      ///< the moving factor of an OTP
     TotpValidateArgs check; ///< what a validation judges, and the drift around it
     TotpSecretArgs secret;  ///< the base32 secret and where a decode writes K
     embed_bool ok;
-    uint32_t u32;
-    int32_t i32;
+    embed_u32 u32;
+    embed_i32 i32;
 } TotpVars;
 
 /** @brief The operands and the outcome. */
@@ -124,18 +124,18 @@ extern TotpVars TotpV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const hotp)(const uint8_t *work);
-    void (*const totp)(const uint8_t *work);
-    void (*const verify)(const uint8_t *work);
-    void (*const base32_decode)(const uint8_t *work);
+    void (*const hotp)(const embed_u8 *work);
+    void (*const totp)(const embed_u8 *work);
+    void (*const verify)(const embed_u8 *work);
+    void (*const base32_decode)(const embed_u8 *work);
 } TotpNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in TotpV, or a region of the borrow at a fixed offset.
-void protocore_totp_hotp(const uint8_t *work);
-void protocore_totp_totp(const uint8_t *work);
-void protocore_totp_verify(const uint8_t *work);
-void protocore_totp_base32_decode(const uint8_t *work);
+void protocore_totp_hotp(const embed_u8 *work);
+void protocore_totp_totp(const embed_u8 *work);
+void protocore_totp_verify(const embed_u8 *work);
+void protocore_totp_base32_decode(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Totp.hotp(work)` resolves to a named function and

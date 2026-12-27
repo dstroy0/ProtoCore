@@ -25,13 +25,13 @@
 #include "device_bench.h"
 #include "services/fieldbus/mbus/mbus.h"
 
-static uint8_t mbus_work[16]; // the borrow an entry takes; Mbus never reads it
+static embed_u8 mbus_work[16]; // the borrow an entry takes; Mbus never reads it
 
 void dbench_run(void)
 {
     // 4-record EN 13757-3 variable-data body (INT32 value 42, INT16 0x2710, INT32 behind a DIFE,
     // LVAR ASCII "ABC") - lifted straight from test/test_mbus/test_mbus.cpp.
-    static const uint8_t record_body[] = {
+    static const embed_u8 record_body[] = {
         0x04, 0x13, 0x2A, 0x00, 0x00, 0x00,       // DIF INT32, VIF 0x13, value 42
         0x02, 0x5A, 0x10, 0x27,                   // DIF INT16, VIF 0x5A, value 0x2710
         0x84, 0x01, 0x13, 0x01, 0x00, 0x00, 0x00, // DIF INT32 + DIFE 0x01, VIF 0x13, value 1
@@ -39,17 +39,17 @@ void dbench_run(void)
     };
 
     // Wrap the record body in a real RSP_UD long frame once; parse benches this exact buffer.
-    static uint8_t frame[64];
+    static embed_u8 frame[64];
     MbusV.build_long_args.buf = frame;
     MbusV.build_long_args.cap = sizeof(frame);
     MbusV.build_long_args.c = MBUS_C_RSP_UD;
     MbusV.build_long_args.a = 0x01;
     MbusV.build_long_args.ci = MBUS_CI_RSP_VARIABLE;
     MbusV.build_long_args.data = record_body;
-    MbusV.build_long_args.data_len = (uint8_t)sizeof(record_body);
+    MbusV.build_long_args.data_len = (embed_u8)sizeof(record_body);
     Mbus.build_long(mbus_work);
     embed_word frame_len = MbusV.n;
-    static uint8_t out[16];
+    static embed_u8 out[16];
 
     for (;;)
     {
@@ -71,7 +71,7 @@ void dbench_run(void)
         MbusV.build_long_args.a = 0x01;
         MbusV.build_long_args.ci = MBUS_CI_RSP_VARIABLE;
         MbusV.build_long_args.data = record_body;
-        MbusV.build_long_args.data_len = (uint8_t)sizeof(record_body);
+        MbusV.build_long_args.data_len = (embed_u8)sizeof(record_body);
         DBENCH_OP("Mbus.build_long", 50000, sink += (Mbus.build_long(mbus_work), MbusV.n));
 
         // Parser: validates start/stop, doubled length, and re-sums the checksum. Bulk => MB/s too.

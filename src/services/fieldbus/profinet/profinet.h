@@ -53,47 +53,47 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed DCP frame header. */
 typedef struct
 {
-    uint16_t frame_id;
-    uint8_t service_id;
-    uint8_t service_type;
-    uint32_t xid;
-    uint16_t response_delay;
-    uint16_t data_length;
+    embed_u16 frame_id;
+    embed_u8 service_id;
+    embed_u8 service_type;
+    embed_u32 xid;
+    embed_u16 response_delay;
+    embed_u16 data_length;
 } PnDcpHeader;
 
 /** @brief One DCP block surfaced by protocore_pn_dcp_walk. */
-typedef void (*protocore_pn_dcp_block_cb)(uint8_t option, uint8_t suboption, const uint8_t *value, embed_word value_len,
-                                          void *arg);
+typedef void (*protocore_pn_dcp_block_cb)(embed_u8 option, embed_u8 suboption, const embed_u8 *value,
+                                          embed_word value_len, void *arg);
 
 /** @brief What dcp_header takes: frame_id, service_id, service_type, ... */
 typedef struct
 {
-    uint16_t frame_id;
-    uint8_t service_id;
-    uint8_t service_type;
-    uint32_t xid;
-    uint16_t response_delay; ///< ResponseDelayFactor: the window a device randomizes its Identify response over, in
-                             ///< units of ...
-    uint16_t data_length;    ///< the total length of the DCP blocks that follow (filled into the header)
-    uint8_t *out;
+    embed_u16 frame_id;
+    embed_u8 service_id;
+    embed_u8 service_type;
+    embed_u32 xid;
+    embed_u16 response_delay; ///< ResponseDelayFactor: the window a device randomizes its Identify response over, in
+                              ///< units of ...
+    embed_u16 data_length;    ///< the total length of the DCP blocks that follow (filled into the header)
+    embed_u8 *out;
     embed_word cap;
 } ProfinetDcpHeaderArgs;
 
 /** @brief What dcp_block takes: option, suboption, value, value_len, ... */
 typedef struct
 {
-    uint8_t option;
-    uint8_t suboption;
-    const uint8_t *value;
+    embed_u8 option;
+    embed_u8 suboption;
+    const embed_u8 *value;
     embed_word value_len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } ProfinetDcpBlockArgs;
 
 /** @brief What dcp_parse_header takes: frame, len, out. */
 typedef struct
 {
-    const uint8_t *frame;
+    const embed_u8 *frame;
     embed_word len;
     PnDcpHeader *out;
 } ProfinetDcpParseHeaderArgs;
@@ -101,7 +101,7 @@ typedef struct
 /** @brief What dcp_walk takes: blocks, len, cb, arg. */
 typedef struct
 {
-    const uint8_t *blocks;
+    const embed_u8 *blocks;
     embed_word len;
     protocore_pn_dcp_block_cb cb;
     void *arg;
@@ -166,18 +166,18 @@ extern ProfinetVars ProfinetV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const dcp_header)(const uint8_t *work);
-    void (*const dcp_block)(const uint8_t *work);
-    void (*const dcp_parse_header)(const uint8_t *work);
-    void (*const dcp_walk)(const uint8_t *work);
+    void (*const dcp_header)(const embed_u8 *work);
+    void (*const dcp_block)(const embed_u8 *work);
+    void (*const dcp_parse_header)(const embed_u8 *work);
+    void (*const dcp_walk)(const embed_u8 *work);
 } ProfinetNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in ProfinetV, or a region of the borrow at a fixed offset.
-void protocore_profinet_dcp_header(const uint8_t *work);
-void protocore_profinet_dcp_block(const uint8_t *work);
-void protocore_profinet_dcp_parse_header(const uint8_t *work);
-void protocore_profinet_dcp_walk(const uint8_t *work);
+void protocore_profinet_dcp_header(const embed_u8 *work);
+void protocore_profinet_dcp_block(const embed_u8 *work);
+void protocore_profinet_dcp_parse_header(const embed_u8 *work);
+void protocore_profinet_dcp_walk(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Profinet.dcp_header(work)` resolves to a named

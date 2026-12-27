@@ -41,7 +41,7 @@
 #include "network_drivers/application/sftp/ssh_sftp/ssh_sftp.h"
 #include <LittleFS.h>
 
-static uint8_t mnt_work[16]; // the borrow an entry takes; Mnt never reads it
+static embed_u8 mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -85,7 +85,7 @@ void setup()
     SshAuth.set_password_cb(protocore_ssh_auth_span());
 
     listen(22, PROTO_SSH);
-    if (proto_begin(NULL) < 0)
+    if (proto_begin(EMBED_NULL) < 0)
     {
         Serial.println("begin() failed");
         return;

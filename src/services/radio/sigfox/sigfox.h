@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_SIGFOX_H
@@ -41,8 +41,8 @@ EMBED_ENUM_BYTE(protocore_sigfox_result,
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    uint16_t (*build_uplink)(const uint8_t *, const uint8_t *, uint8_t, char *, uint16_t);
-    protocore_sigfox_result (*parse_response)(const uint8_t *, const char *, uint16_t);
+    embed_u16 (*build_uplink)(const embed_u8 *, const embed_u8 *, embed_u8, char *, embed_u16);
+    protocore_sigfox_result (*parse_response)(const embed_u8 *, const char *, embed_u16);
 } SigfoxNs;
 PROTOCORE_NS_LAYOUT(SigfoxNs, build_uplink, parse_response);
 
@@ -56,8 +56,8 @@ PROTOCORE_NS_LAYOUT(SigfoxNs, build_uplink, parse_response);
  * @return the command length (without the NUL), or 0 if @p len exceeds
  *         PROTOCORE_SIGFOX_MAX_PAYLOAD or the command would not fit @p cap.
  */
-uint16_t protocore_sigfox_build_uplink(const uint8_t *work, const uint8_t *payload, uint8_t len, char *out,
-                                       uint16_t cap);
+embed_u16 protocore_sigfox_build_uplink(const embed_u8 *work, const embed_u8 *payload, embed_u8 len, char *out,
+                                        embed_u16 cap);
 /**
  * @brief Classify a modem reply (scans buf for "OK" / "ERROR").
  * @param work PROTOCORE_SIGFOX_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -66,7 +66,7 @@ uint16_t protocore_sigfox_build_uplink(const uint8_t *work, const uint8_t *paylo
  * @return SIGFOX_OK, SIGFOX_ERROR, or SIGFOX_PENDING if
  * neither is present yet.
  */
-protocore_sigfox_result protocore_sigfox_parse_response(const uint8_t *work, const char *buf, uint16_t len);
+protocore_sigfox_result protocore_sigfox_parse_response(const embed_u8 *work, const char *buf, embed_u16 len);
 
 /** @brief Module namespace. */
 PROTOCORE_NS SigfoxNs Sigfox PROTOCORE_UNUSED = {.build_uplink = protocore_sigfox_build_uplink,

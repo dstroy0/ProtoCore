@@ -107,14 +107,14 @@ extern ConfigIoVars ConfigIoV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const export_lines)(const uint8_t *work);
-    void (*const import_lines)(const uint8_t *work);
+    void (*const export_lines)(const embed_u8 *work);
+    void (*const import_lines)(const embed_u8 *work);
 } ConfigIoNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in ConfigIoV, or a region of the borrow at a fixed offset.
-void protocore_config_io_export(const uint8_t *work);
-void protocore_config_io_import(const uint8_t *work);
+void protocore_config_io_export(const embed_u8 *work);
+void protocore_config_io_import(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `ConfigIo.export_lines(work)` resolves to a named

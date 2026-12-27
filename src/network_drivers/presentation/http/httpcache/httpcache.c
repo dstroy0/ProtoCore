@@ -24,9 +24,9 @@ static const embed_word CC_SENT = (embed_word)-1; // overflow sentinel threaded 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_httpcache_control_init(const uint8_t *work);
+void protocore_httpcache_control_init(const embed_u8 *work);
 
-void protocore_httpcache_control_init(const uint8_t *work)
+void protocore_httpcache_control_init(const embed_u8 *work)
 {
     (void)work;
     protocore_cache_control *cc = HttpcacheV.control_init_args.cc;
@@ -113,7 +113,7 @@ static embed_word cc_kv(char *buf, embed_word cap, embed_word n, embed_bool *fir
     return cc_emit_uint(buf, cap, n, (unsigned)v);
 }
 
-void protocore_httpcache_control_build(const uint8_t *work)
+void protocore_httpcache_control_build(const embed_u8 *work)
 {
     (void)work;
     char *buf = HttpcacheV.control_build_args.buf;
@@ -228,8 +228,8 @@ static embed_bool cc_ci_eq(const char *s, embed_word len, const char *target)
 }
 
 // Parse a non-negative delta-seconds from [v,v+vlen) (tolerates surrounding quotes / spaces).
-// Returns the value clamped to INT32_MAX, or -1 if no digits are present.
-static int32_t cc_parse_delta(const char *v, embed_word vlen)
+// Returns the value clamped to 2147483647, or -1 if no digits are present.
+static embed_i32 cc_parse_delta(const char *v, embed_word vlen)
 {
     if (!v)
     {
@@ -240,10 +240,10 @@ static int32_t cc_parse_delta(const char *v, embed_word vlen)
     {
         i++;
     }
-    // int64_t, not long: long is 32-bit on LLP64 (Windows). Thus `val * 10` overflowed (signed UB, wrapped)
-    // before the clamp below could ever observe a value above INT32_MAX. Clamping every iteration keeps
-    // val <= INT32_MAX. Thus the next multiply-add stays far inside int64_t no matter how many digits arrive.
-    int64_t val = -1;
+    // embed_i64, not long: long is 32-bit on LLP64 (Windows). Thus `val * 10` overflowed (signed UB, wrapped)
+    // before the clamp below could ever observe a value above 2147483647. Clamping every iteration keeps
+    // val <= 2147483647. Thus the next multiply-add stays far inside embed_i64 no matter how many digits arrive.
+    embed_i64 val = -1;
     embed_bool any = EMBED_FALSE;
     while (i < vlen && v[i] >= '0' && v[i] <= '9')
     {
@@ -259,7 +259,7 @@ static int32_t cc_parse_delta(const char *v, embed_word vlen)
         }
         i++;
     }
-    return any ? (int32_t)val : -1;
+    return any ? (embed_i32)val : -1;
 }
 
 static embed_bool cc_match(protocore_cache_control *cc, const char *name, embed_word nlen, const char *val,
@@ -372,12 +372,12 @@ static embed_bool cache_parse_one_directive(const char *s, embed_word len, embed
     {
         nlen--; // trim trailing OWS from name
     }
-    const char *val = (eq < end) ? s + eq + 1 : NULL;
+    const char *val = (eq < end) ? s + eq + 1 : EMBED_NULL;
     embed_word vlen = (eq < end) ? end - (eq + 1) : 0;
     return nlen && cc_match(cc, s + start, nlen, val, vlen);
 }
 
-void protocore_httpcache_control_parse(const uint8_t *work)
+void protocore_httpcache_control_parse(const embed_u8 *work)
 {
     const char *s = HttpcacheV.control_parse_args.s;
     embed_word len = HttpcacheV.control_parse_args.len;
@@ -404,35 +404,35 @@ void protocore_httpcache_control_parse(const uint8_t *work)
 
 // --- presets + freshness ---------------------------------------------------
 
-void protocore_httpcache_immutable_asset(const uint8_t *work)
+void protocore_httpcache_immutable_asset(const embed_u8 *work)
 {
     protocore_cache_control *cc = HttpcacheV.immutable_asset_args.cc;
-    uint32_t max_age = HttpcacheV.immutable_asset_args.max_age;
+    embed_u32 max_age = HttpcacheV.immutable_asset_args.max_age;
 
     HttpcacheV.control_init_args.cc = cc;
     protocore_httpcache_control_init(work);
     cc->cc_public = EMBED_TRUE;
-    cc->max_age = (int32_t)(max_age > 2147483647u ? 2147483647u : max_age);
+    cc->max_age = (embed_i32)(max_age > 2147483647u ? 2147483647u : max_age);
     cc->cc_immutable = EMBED_TRUE;
 }
 
-void protocore_httpcache_revalidatable(const uint8_t *work)
+void protocore_httpcache_revalidatable(const embed_u8 *work)
 {
     protocore_cache_control *cc = HttpcacheV.revalidatable_args.cc;
-    uint32_t max_age = HttpcacheV.revalidatable_args.max_age;
-    int32_t stale_while_revalidate = HttpcacheV.revalidatable_args.stale_while_revalidate;
+    embed_u32 max_age = HttpcacheV.revalidatable_args.max_age;
+    embed_i32 stale_while_revalidate = HttpcacheV.revalidatable_args.stale_while_revalidate;
 
     HttpcacheV.control_init_args.cc = cc;
     protocore_httpcache_control_init(work);
     cc->cc_public = EMBED_TRUE;
-    cc->max_age = (int32_t)(max_age > 2147483647u ? 2147483647u : max_age);
+    cc->max_age = (embed_i32)(max_age > 2147483647u ? 2147483647u : max_age);
     if (stale_while_revalidate >= 0)
     {
         cc->stale_while_revalidate = stale_while_revalidate;
     }
 }
 
-void protocore_httpcache_no_store(const uint8_t *work)
+void protocore_httpcache_no_store(const embed_u8 *work)
 {
     protocore_cache_control *cc = HttpcacheV.no_store_args.cc;
 
@@ -441,20 +441,20 @@ void protocore_httpcache_no_store(const uint8_t *work)
     cc->no_store = EMBED_TRUE;
 }
 
-void protocore_httpcache_shared(const uint8_t *work)
+void protocore_httpcache_shared(const embed_u8 *work)
 {
     protocore_cache_control *cc = HttpcacheV.shared_args.cc;
-    uint32_t max_age = HttpcacheV.shared_args.max_age;
-    uint32_t s_maxage = HttpcacheV.shared_args.s_maxage;
+    embed_u32 max_age = HttpcacheV.shared_args.max_age;
+    embed_u32 s_maxage = HttpcacheV.shared_args.s_maxage;
 
     HttpcacheV.control_init_args.cc = cc;
     protocore_httpcache_control_init(work);
     cc->cc_public = EMBED_TRUE;
-    cc->max_age = (int32_t)(max_age > 2147483647u ? 2147483647u : max_age);
-    cc->s_maxage = (int32_t)(s_maxage > 2147483647u ? 2147483647u : s_maxage);
+    cc->max_age = (embed_i32)(max_age > 2147483647u ? 2147483647u : max_age);
+    cc->s_maxage = (embed_i32)(s_maxage > 2147483647u ? 2147483647u : s_maxage);
 }
 
-void protocore_httpcache_freshness_lifetime(const uint8_t *work)
+void protocore_httpcache_freshness_lifetime(const embed_u8 *work)
 {
     (void)work;
     const protocore_cache_control *cc = HttpcacheV.freshness_lifetime_args.cc;

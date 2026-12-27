@@ -16,7 +16,7 @@
 
 #include <unity.h>
 
-static uint8_t bacnet_work[16]; // the borrow an entry takes; Bacnet never reads it
+static embed_u8 bacnet_work[16]; // the borrow an entry takes; Bacnet never reads it
 
 void setUp(void)
 {
@@ -59,9 +59,9 @@ void test_published_constants(void)
 // ```
 void test_global_broadcast_who_is_datagram(void)
 {
-    static const uint8_t WANT[12] = {0x81, 0x0B, 0x00, 0x0C, 0x01, 0x20, 0xFF, 0xFF, 0x00, 0xFF, 0x10, 0x08};
+    static const embed_u8 WANT[12] = {0x81, 0x0B, 0x00, 0x0C, 0x01, 0x20, 0xFF, 0xFF, 0x00, 0xFF, 0x10, 0x08};
 
-    uint8_t apdu[8];
+    embed_u8 apdu[8];
     BacnetV.apdu_build_who_is_args.buf = apdu;
     BacnetV.apdu_build_who_is_args.cap = sizeof(apdu);
     BacnetV.apdu_build_who_is_args.low_limit = 0;
@@ -71,14 +71,14 @@ void test_global_broadcast_who_is_datagram(void)
     embed_word alen = BacnetV.n;
     TEST_ASSERT_EQUAL_size_t(2u, alen);
 
-    uint8_t npdu[32];
+    embed_u8 npdu[32];
     BacnetV.npdu_build_args.buf = npdu;
     BacnetV.npdu_build_args.cap = sizeof(npdu);
     BacnetV.npdu_build_args.expecting_reply = EMBED_FALSE;
     BacnetV.npdu_build_args.priority = NPDU_PRIO_NORMAL;
     BacnetV.npdu_build_args.has_dest = EMBED_TRUE;
     BacnetV.npdu_build_args.dnet = 0xFFFFu;
-    BacnetV.npdu_build_args.dadr = NULL;
+    BacnetV.npdu_build_args.dadr = EMBED_NULL;
     BacnetV.npdu_build_args.dadr_len = 0;
     BacnetV.npdu_build_args.hop_count = 255;
     BacnetV.npdu_build_args.apdu = apdu;
@@ -87,7 +87,7 @@ void test_global_broadcast_who_is_datagram(void)
     embed_word nlen = BacnetV.n;
     TEST_ASSERT_EQUAL_size_t(8u, nlen);
 
-    uint8_t frame[64];
+    embed_u8 frame[64];
     BacnetV.bvlc_build_args.buf = frame;
     BacnetV.bvlc_build_args.cap = sizeof(frame);
     BacnetV.bvlc_build_args.function = BVLC_FUNC_ORIGINAL_BROADCAST;
@@ -102,8 +102,8 @@ void test_global_broadcast_who_is_datagram(void)
 // The BVLL length counts the 4-octet header itself. Thus parsing it back gives the NPDU slice.
 void test_bvlc_length_covers_the_whole_bvll(void)
 {
-    static const uint8_t NPDU[6] = {0x01, 0x00, 0x10, 0x08, 0xAA, 0xBB};
-    uint8_t frame[32];
+    static const embed_u8 NPDU[6] = {0x01, 0x00, 0x10, 0x08, 0xAA, 0xBB};
+    embed_u8 frame[32];
     BacnetV.bvlc_build_args.buf = frame;
     BacnetV.bvlc_build_args.cap = sizeof(frame);
     BacnetV.bvlc_build_args.function = BVLC_FUNC_ORIGINAL_UNICAST;
@@ -115,8 +115,8 @@ void test_bvlc_length_covers_the_whole_bvll(void)
     TEST_ASSERT_EQUAL_HEX8(0x00u, frame[2]); // 10 = 0x000A, big-endian
     TEST_ASSERT_EQUAL_HEX8(0x0Au, frame[3]);
 
-    uint8_t function = 0;
-    const uint8_t *slice = NULL;
+    embed_u8 function = 0;
+    const embed_u8 *slice = EMBED_NULL;
     embed_word slice_len = 0;
     BacnetV.bvlc_parse_args.buf = frame;
     BacnetV.bvlc_parse_args.len = n;
@@ -130,9 +130,9 @@ void test_bvlc_length_covers_the_whole_bvll(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(NPDU, slice, sizeof(NPDU));
 
     // The parse cuts a datagram longer than the declared BVLL to that length, and drops the rest.
-    uint8_t padded[32];
+    embed_u8 padded[32];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (padded), .src = (frame), .bytes = (n));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (padded + n), .val = (uint8_t)(0x77), .bytes = (8));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (padded + n), .val = (embed_u8)(0x77), .bytes = (8));
     BacnetV.bvlc_parse_args.buf = padded;
     BacnetV.bvlc_parse_args.len = n + 8;
     BacnetV.bvlc_parse_args.function = &function;
@@ -146,9 +146,9 @@ void test_bvlc_length_covers_the_whole_bvll(void)
 // A BVLL that is not BACnet/IP, or whose length lies, is refused.
 void test_bvlc_refusals(void)
 {
-    uint8_t frame[8] = {0x81, 0x0A, 0x00, 0x08, 0x01, 0x00, 0x10, 0x08};
-    uint8_t function;
-    const uint8_t *slice;
+    embed_u8 frame[8] = {0x81, 0x0A, 0x00, 0x08, 0x01, 0x00, 0x10, 0x08};
+    embed_u8 function;
+    const embed_u8 *slice;
     embed_word slice_len;
 
     frame[0] = 0x82; // not the BACnet/IP type
@@ -186,7 +186,7 @@ void test_bvlc_refusals(void)
     BacnetV.bvlc_parse_args.npdu_len = &slice_len;
     Bacnet.bvlc_parse(bacnet_work);
     TEST_ASSERT_FALSE(BacnetV.ok);
-    BacnetV.bvlc_parse_args.buf = NULL;
+    BacnetV.bvlc_parse_args.buf = EMBED_NULL;
     BacnetV.bvlc_parse_args.len = sizeof(frame);
     BacnetV.bvlc_parse_args.function = &function;
     BacnetV.bvlc_parse_args.npdu = &slice;
@@ -194,7 +194,7 @@ void test_bvlc_refusals(void)
     Bacnet.bvlc_parse(bacnet_work);
     TEST_ASSERT_FALSE(BacnetV.ok);
 
-    uint8_t out[8];
+    embed_u8 out[8];
     BacnetV.bvlc_build_args.buf = out;
     BacnetV.bvlc_build_args.cap = 5;
     BacnetV.bvlc_build_args.function = BVLC_FUNC_ORIGINAL_UNICAST;
@@ -202,7 +202,7 @@ void test_bvlc_refusals(void)
     BacnetV.bvlc_build_args.npdu_len = 4;
     Bacnet.bvlc_build(bacnet_work);
     TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n); // 4+4 > 5
-    BacnetV.bvlc_build_args.buf = NULL;
+    BacnetV.bvlc_build_args.buf = EMBED_NULL;
     BacnetV.bvlc_build_args.cap = sizeof(out);
     BacnetV.bvlc_build_args.function = BVLC_FUNC_ORIGINAL_UNICAST;
     BacnetV.bvlc_build_args.npdu = frame;
@@ -212,7 +212,7 @@ void test_bvlc_refusals(void)
     BacnetV.bvlc_build_args.buf = out;
     BacnetV.bvlc_build_args.cap = sizeof(out);
     BacnetV.bvlc_build_args.function = BVLC_FUNC_ORIGINAL_UNICAST;
-    BacnetV.bvlc_build_args.npdu = NULL;
+    BacnetV.bvlc_build_args.npdu = EMBED_NULL;
     BacnetV.bvlc_build_args.npdu_len = 4;
     Bacnet.bvlc_build(bacnet_work);
     TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
@@ -222,8 +222,8 @@ void test_bvlc_refusals(void)
 // life-safety message expecting a reply with no destination reads 0x04 | 0x03 = 0x07.
 void test_npci_control_octet_is_assembled_from_the_bits(void)
 {
-    static const uint8_t APDU[2] = {0x10, 0x08};
-    uint8_t buf[32];
+    static const embed_u8 APDU[2] = {0x10, 0x08};
+    embed_u8 buf[32];
 
     BacnetV.npdu_build_args.buf = buf;
     BacnetV.npdu_build_args.cap = sizeof(buf);
@@ -231,7 +231,7 @@ void test_npci_control_octet_is_assembled_from_the_bits(void)
     BacnetV.npdu_build_args.priority = NPDU_PRIO_LIFE_SAFETY;
     BacnetV.npdu_build_args.has_dest = EMBED_FALSE;
     BacnetV.npdu_build_args.dnet = 0;
-    BacnetV.npdu_build_args.dadr = NULL;
+    BacnetV.npdu_build_args.dadr = EMBED_NULL;
     BacnetV.npdu_build_args.dadr_len = 0;
     BacnetV.npdu_build_args.hop_count = 0;
     BacnetV.npdu_build_args.apdu = APDU;
@@ -248,7 +248,7 @@ void test_npci_control_octet_is_assembled_from_the_bits(void)
     BacnetV.npdu_build_args.priority = NPDU_PRIO_URGENT;
     BacnetV.npdu_build_args.has_dest = EMBED_FALSE;
     BacnetV.npdu_build_args.dnet = 0;
-    BacnetV.npdu_build_args.dadr = NULL;
+    BacnetV.npdu_build_args.dadr = EMBED_NULL;
     BacnetV.npdu_build_args.dadr_len = 0;
     BacnetV.npdu_build_args.hop_count = 0;
     BacnetV.npdu_build_args.apdu = APDU;
@@ -264,7 +264,7 @@ void test_npci_control_octet_is_assembled_from_the_bits(void)
     BacnetV.npdu_build_args.priority = 0xFCu;
     BacnetV.npdu_build_args.has_dest = EMBED_FALSE;
     BacnetV.npdu_build_args.dnet = 0;
-    BacnetV.npdu_build_args.dadr = NULL;
+    BacnetV.npdu_build_args.dadr = EMBED_NULL;
     BacnetV.npdu_build_args.dadr_len = 0;
     BacnetV.npdu_build_args.hop_count = 0;
     BacnetV.npdu_build_args.apdu = APDU;
@@ -278,9 +278,9 @@ void test_npci_control_octet_is_assembled_from_the_bits(void)
 // A directed NPDU: DNET, a one-octet DADR, then the hop count, then the APDU.
 void test_npdu_with_a_destination_address(void)
 {
-    static const uint8_t APDU[2] = {0x10, 0x08};
-    static const uint8_t DADR[1] = {0x0A};
-    uint8_t buf[32];
+    static const embed_u8 APDU[2] = {0x10, 0x08};
+    static const embed_u8 DADR[1] = {0x0A};
+    embed_u8 buf[32];
     BacnetV.npdu_build_args.buf = buf;
     BacnetV.npdu_build_args.cap = sizeof(buf);
     BacnetV.npdu_build_args.expecting_reply = EMBED_TRUE;
@@ -297,7 +297,7 @@ void test_npdu_with_a_destination_address(void)
     // version + control + DNET(2) + DLEN(1) + DADR(1) + hop(1) + APDU(2)
     TEST_ASSERT_EQUAL_size_t(9u, n);
 
-    static const uint8_t WANT[9] = {0x01, 0x24, 0x00, 0x05, 0x01, 0x0A, 0xFE, 0x10, 0x08};
+    static const embed_u8 WANT[9] = {0x01, 0x24, 0x00, 0x05, 0x01, 0x0A, 0xFE, 0x10, 0x08};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 9);
 
     NpduInfo info;
@@ -320,7 +320,7 @@ void test_npdu_with_a_destination_address(void)
 // slices the APDU three octets early.
 void test_hop_count_follows_the_source_fields(void)
 {
-    static const uint8_t NPDU[14] = {
+    static const embed_u8 NPDU[14] = {
         0x01, 0x28,                   // version, control: destination + source present
         0x00, 0x05, 0x01, 0x0A,       // DNET 5, DLEN 1, DADR 0x0A
         0x00, 0x03, 0x02, 0xAA, 0xBB, // SNET 3, SLEN 2, SADR AA BB
@@ -347,35 +347,35 @@ void test_hop_count_follows_the_source_fields(void)
 void test_npdu_refusals(void)
 {
     NpduInfo info;
-    static const uint8_t BAD_VERSION[4] = {0x02, 0x00, 0x10, 0x08};
+    static const embed_u8 BAD_VERSION[4] = {0x02, 0x00, 0x10, 0x08};
     BacnetV.npdu_parse_args.buf = BAD_VERSION;
     BacnetV.npdu_parse_args.len = sizeof(BAD_VERSION);
     BacnetV.npdu_parse_args.out = &info;
     Bacnet.npdu_parse(bacnet_work);
     TEST_ASSERT_FALSE(BacnetV.ok);
 
-    static const uint8_t SHORT_DEST[4] = {0x01, 0x20, 0x00, 0x05}; // claims a destination, DLEN missing
+    static const embed_u8 SHORT_DEST[4] = {0x01, 0x20, 0x00, 0x05}; // claims a destination, DLEN missing
     BacnetV.npdu_parse_args.buf = SHORT_DEST;
     BacnetV.npdu_parse_args.len = sizeof(SHORT_DEST);
     BacnetV.npdu_parse_args.out = &info;
     Bacnet.npdu_parse(bacnet_work);
     TEST_ASSERT_FALSE(BacnetV.ok);
 
-    static const uint8_t LYING_DLEN[6] = {0x01, 0x20, 0x00, 0x05, 0x10, 0xAA}; // DLEN 16, one octet present
+    static const embed_u8 LYING_DLEN[6] = {0x01, 0x20, 0x00, 0x05, 0x10, 0xAA}; // DLEN 16, one octet present
     BacnetV.npdu_parse_args.buf = LYING_DLEN;
     BacnetV.npdu_parse_args.len = sizeof(LYING_DLEN);
     BacnetV.npdu_parse_args.out = &info;
     Bacnet.npdu_parse(bacnet_work);
     TEST_ASSERT_FALSE(BacnetV.ok);
 
-    static const uint8_t NO_HOP[5] = {0x01, 0x20, 0x00, 0x05, 0x00}; // destination present, hop count missing
+    static const embed_u8 NO_HOP[5] = {0x01, 0x20, 0x00, 0x05, 0x00}; // destination present, hop count missing
     BacnetV.npdu_parse_args.buf = NO_HOP;
     BacnetV.npdu_parse_args.len = sizeof(NO_HOP);
     BacnetV.npdu_parse_args.out = &info;
     Bacnet.npdu_parse(bacnet_work);
     TEST_ASSERT_FALSE(BacnetV.ok);
 
-    static const uint8_t SHORT_SRC[6] = {0x01, 0x08, 0x00, 0x03, 0x04, 0xAA}; // SLEN 4, one octet present
+    static const embed_u8 SHORT_SRC[6] = {0x01, 0x08, 0x00, 0x03, 0x04, 0xAA}; // SLEN 4, one octet present
     BacnetV.npdu_parse_args.buf = SHORT_SRC;
     BacnetV.npdu_parse_args.len = sizeof(SHORT_SRC);
     BacnetV.npdu_parse_args.out = &info;
@@ -387,21 +387,21 @@ void test_npdu_refusals(void)
     BacnetV.npdu_parse_args.out = &info;
     Bacnet.npdu_parse(bacnet_work);
     TEST_ASSERT_FALSE(BacnetV.ok);
-    BacnetV.npdu_parse_args.buf = NULL;
+    BacnetV.npdu_parse_args.buf = EMBED_NULL;
     BacnetV.npdu_parse_args.len = 4;
     BacnetV.npdu_parse_args.out = &info;
     Bacnet.npdu_parse(bacnet_work);
     TEST_ASSERT_FALSE(BacnetV.ok);
 
-    uint8_t out[4];
-    static const uint8_t APDU[2] = {0x10, 0x08};
+    embed_u8 out[4];
+    static const embed_u8 APDU[2] = {0x10, 0x08};
     BacnetV.npdu_build_args.buf = out;
     BacnetV.npdu_build_args.cap = 3;
     BacnetV.npdu_build_args.expecting_reply = EMBED_FALSE;
     BacnetV.npdu_build_args.priority = 0;
     BacnetV.npdu_build_args.has_dest = EMBED_FALSE;
     BacnetV.npdu_build_args.dnet = 0;
-    BacnetV.npdu_build_args.dadr = NULL;
+    BacnetV.npdu_build_args.dadr = EMBED_NULL;
     BacnetV.npdu_build_args.dadr_len = 0;
     BacnetV.npdu_build_args.hop_count = 0;
     BacnetV.npdu_build_args.apdu = APDU;
@@ -414,10 +414,10 @@ void test_npdu_refusals(void)
     BacnetV.npdu_build_args.priority = 0;
     BacnetV.npdu_build_args.has_dest = EMBED_FALSE;
     BacnetV.npdu_build_args.dnet = 0;
-    BacnetV.npdu_build_args.dadr = NULL;
+    BacnetV.npdu_build_args.dadr = EMBED_NULL;
     BacnetV.npdu_build_args.dadr_len = 0;
     BacnetV.npdu_build_args.hop_count = 0;
-    BacnetV.npdu_build_args.apdu = NULL;
+    BacnetV.npdu_build_args.apdu = EMBED_NULL;
     BacnetV.npdu_build_args.apdu_len = 2;
     Bacnet.npdu_build(bacnet_work);
     TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
@@ -427,7 +427,7 @@ void test_npdu_refusals(void)
 // payload to an application that would read it as an APDU.
 void test_network_layer_message_is_flagged(void)
 {
-    static const uint8_t NPDU[4] = {0x01, 0x80, 0x00, 0x01}; // control 0x80, then a network message
+    static const embed_u8 NPDU[4] = {0x01, 0x80, 0x00, 0x01}; // control 0x80, then a network message
     NpduInfo info;
     BacnetV.npdu_parse_args.buf = NPDU;
     BacnetV.npdu_parse_args.len = sizeof(NPDU);
@@ -444,7 +444,7 @@ void test_network_layer_message_is_flagged(void)
 // one octet is 0x09 and tag 1 with one octet is 0x19.
 void test_who_is_with_limits_uses_context_tags(void)
 {
-    uint8_t buf[16];
+    embed_u8 buf[16];
     BacnetV.apdu_build_who_is_args.buf = buf;
     BacnetV.apdu_build_who_is_args.cap = sizeof(buf);
     BacnetV.apdu_build_who_is_args.low_limit = 1;
@@ -452,7 +452,7 @@ void test_who_is_with_limits_uses_context_tags(void)
     BacnetV.apdu_build_who_is_args.has_limits = EMBED_TRUE;
     Bacnet.apdu_build_who_is(bacnet_work);
     embed_word n = BacnetV.n;
-    static const uint8_t WANT[6] = {0x10, 0x08, 0x09, 0x01, 0x19, 0x64}; // 100 = 0x64
+    static const embed_u8 WANT[6] = {0x10, 0x08, 0x09, 0x01, 0x19, 0x64}; // 100 = 0x64
     TEST_ASSERT_EQUAL_size_t(6u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 6);
 
@@ -465,7 +465,7 @@ void test_who_is_with_limits_uses_context_tags(void)
     BacnetV.apdu_build_who_is_args.has_limits = EMBED_TRUE;
     Bacnet.apdu_build_who_is(bacnet_work);
     n = BacnetV.n;
-    static const uint8_t WIDE[8] = {0x10, 0x08, 0x09, 0x00, 0x1B, 0x3F, 0xFF, 0xFF};
+    static const embed_u8 WIDE[8] = {0x10, 0x08, 0x09, 0x00, 0x1B, 0x3F, 0xFF, 0xFF};
     TEST_ASSERT_EQUAL_size_t(8u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WIDE, buf, 8);
 
@@ -495,7 +495,7 @@ void test_who_is_with_limits_uses_context_tags(void)
     BacnetV.apdu_build_who_is_args.has_limits = EMBED_TRUE;
     Bacnet.apdu_build_who_is(bacnet_work);
     TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
-    BacnetV.apdu_build_who_is_args.buf = NULL;
+    BacnetV.apdu_build_who_is_args.buf = EMBED_NULL;
     BacnetV.apdu_build_who_is_args.cap = sizeof(buf);
     BacnetV.apdu_build_who_is_args.low_limit = 0;
     BacnetV.apdu_build_who_is_args.high_limit = 0;
@@ -510,7 +510,7 @@ void test_who_is_with_limits_uses_context_tags(void)
 // (0x104) = 0x02000104.
 void test_i_am_object_identifier_packs_type_and_instance(void)
 {
-    uint8_t buf[32];
+    embed_u8 buf[32];
     BacnetV.apdu_build_i_am_args.buf = buf;
     BacnetV.apdu_build_i_am_args.cap = sizeof(buf);
     BacnetV.apdu_build_i_am_args.device_instance = 260;
@@ -519,7 +519,7 @@ void test_i_am_object_identifier_packs_type_and_instance(void)
     BacnetV.apdu_build_i_am_args.vendor_id = 260;
     Bacnet.apdu_build_i_am(bacnet_work);
     embed_word n = BacnetV.n;
-    static const uint8_t WANT[15] = {
+    static const embed_u8 WANT[15] = {
         0x10, 0x00,                   // unconfirmed request, service choice 0 = I-Am
         0xC4, 0x02, 0x00, 0x01, 0x04, // application tag 12, length 4, object id
         0x22, 0x05, 0xC4,             // application tag 2 (unsigned), length 2, 1476 = 0x05C4
@@ -538,7 +538,7 @@ void test_i_am_object_identifier_packs_type_and_instance(void)
     BacnetV.apdu_build_i_am_args.vendor_id = 7;
     Bacnet.apdu_build_i_am(bacnet_work);
     n = BacnetV.n;
-    static const uint8_t SMALL[13] = {0x10, 0x00, 0xC4, 0x02, 0x00, 0x00, 0x00, 0x21, 0x32, 0x91, 0x03, 0x21, 0x07};
+    static const embed_u8 SMALL[13] = {0x10, 0x00, 0xC4, 0x02, 0x00, 0x00, 0x00, 0x21, 0x32, 0x91, 0x03, 0x21, 0x07};
     TEST_ASSERT_EQUAL_size_t(13u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SMALL, buf, 13);
 
@@ -566,7 +566,7 @@ void test_i_am_object_identifier_packs_type_and_instance(void)
     BacnetV.apdu_build_i_am_args.vendor_id = 7;
     Bacnet.apdu_build_i_am(bacnet_work);
     TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
-    BacnetV.apdu_build_i_am_args.buf = NULL;
+    BacnetV.apdu_build_i_am_args.buf = EMBED_NULL;
     BacnetV.apdu_build_i_am_args.cap = sizeof(buf);
     BacnetV.apdu_build_i_am_args.device_instance = 0;
     BacnetV.apdu_build_i_am_args.max_apdu = 50;
@@ -581,7 +581,7 @@ void test_i_am_object_identifier_packs_type_and_instance(void)
 // (0 << 4) | 0x08 | 4 = 0x0C) and the property identifier as context tag 1.
 void test_read_property_request(void)
 {
-    uint8_t buf[24];
+    embed_u8 buf[24];
     BacnetV.apdu_build_read_property_args.buf = buf;
     BacnetV.apdu_build_read_property_args.cap = sizeof(buf);
     BacnetV.apdu_build_read_property_args.invoke_id = 1;
@@ -591,7 +591,7 @@ void test_read_property_request(void)
     BacnetV.apdu_build_read_property_args.property_id = BACNET_PROP_PRESENT_VALUE;
     Bacnet.apdu_build_read_property(bacnet_work);
     embed_word n = BacnetV.n;
-    static const uint8_t WANT[11] = {
+    static const embed_u8 WANT[11] = {
         0x00, 0x05, 0x01, 0x0C,       // confirmed request, max-resp, invoke id 1, service choice 12
         0x0C, 0x00, 0x00, 0x00, 0x05, // context tag 0 length 4: analog-input (type 0), instance 5
         0x19, 0x55,                   // context tag 1 length 1: present-value = 85 = 0x55
@@ -611,7 +611,7 @@ void test_read_property_request(void)
     BacnetV.apdu_build_read_property_args.property_id = BACNET_PROP_OBJECT_NAME;
     Bacnet.apdu_build_read_property(bacnet_work);
     n = BacnetV.n;
-    static const uint8_t TOP[11] = {0x00, 0x00, 0x7F, 0x0C, 0x0C, 0x02, 0x3F, 0xFF, 0xFF, 0x19, 0x4D}; // 77 = 0x4D
+    static const embed_u8 TOP[11] = {0x00, 0x00, 0x7F, 0x0C, 0x0C, 0x02, 0x3F, 0xFF, 0xFF, 0x19, 0x4D}; // 77 = 0x4D
     TEST_ASSERT_EQUAL_size_t(11u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(TOP, buf, 11);
 
@@ -642,7 +642,7 @@ void test_read_property_request(void)
     BacnetV.apdu_build_read_property_args.property_id = 85;
     Bacnet.apdu_build_read_property(bacnet_work);
     TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
-    BacnetV.apdu_build_read_property_args.buf = NULL;
+    BacnetV.apdu_build_read_property_args.buf = EMBED_NULL;
     BacnetV.apdu_build_read_property_args.cap = sizeof(buf);
     BacnetV.apdu_build_read_property_args.invoke_id = 1;
     BacnetV.apdu_build_read_property_args.max_resp = 0;
@@ -660,7 +660,7 @@ void test_apdu_header_parse_per_pdu_type(void)
 {
     BacnetApdu a;
 
-    static const uint8_t CONF[6] = {0x02, 0x05, 0x2A, 0x0C, 0xAA, 0xBB}; // SA set, invoke 42
+    static const embed_u8 CONF[6] = {0x02, 0x05, 0x2A, 0x0C, 0xAA, 0xBB}; // SA set, invoke 42
     BacnetV.apdu_parse_args.apdu = CONF;
     BacnetV.apdu_parse_args.len = sizeof(CONF);
     BacnetV.apdu_parse_args.out = &a;
@@ -674,7 +674,7 @@ void test_apdu_header_parse_per_pdu_type(void)
     TEST_ASSERT_EQUAL_size_t(2u, a.service_data_len);
     TEST_ASSERT_EQUAL_HEX8(0xAAu, a.service_data[0]);
 
-    static const uint8_t UNCONF[2] = {0x10, 0x08};
+    static const embed_u8 UNCONF[2] = {0x10, 0x08};
     BacnetV.apdu_parse_args.apdu = UNCONF;
     BacnetV.apdu_parse_args.len = sizeof(UNCONF);
     BacnetV.apdu_parse_args.out = &a;
@@ -685,7 +685,7 @@ void test_apdu_header_parse_per_pdu_type(void)
     TEST_ASSERT_EQUAL_size_t(0u, a.service_data_len);
     TEST_ASSERT_NULL(a.service_data);
 
-    static const uint8_t SIMPLE_ACK[3] = {0x20, 0x2A, 0x0F};
+    static const embed_u8 SIMPLE_ACK[3] = {0x20, 0x2A, 0x0F};
     BacnetV.apdu_parse_args.apdu = SIMPLE_ACK;
     BacnetV.apdu_parse_args.len = sizeof(SIMPLE_ACK);
     BacnetV.apdu_parse_args.out = &a;
@@ -695,7 +695,7 @@ void test_apdu_header_parse_per_pdu_type(void)
     TEST_ASSERT_EQUAL_UINT8(42u, a.invoke_id);
     TEST_ASSERT_EQUAL_UINT8(15u, a.service_choice);
 
-    static const uint8_t COMPLEX_ACK[4] = {0x30, 0x2A, 0x0C, 0x99};
+    static const embed_u8 COMPLEX_ACK[4] = {0x30, 0x2A, 0x0C, 0x99};
     BacnetV.apdu_parse_args.apdu = COMPLEX_ACK;
     BacnetV.apdu_parse_args.len = sizeof(COMPLEX_ACK);
     BacnetV.apdu_parse_args.out = &a;
@@ -713,7 +713,7 @@ void test_segmented_pdu_skips_the_sequence_and_window(void)
 {
     BacnetApdu a;
     // confirmed request, SEG | MOR set: flags, max-resp, invoke, sequence, window, choice, data
-    static const uint8_t SEG_REQ[8] = {0x0C, 0x05, 0x2A, 0x00, 0x04, 0x0C, 0xAA, 0xBB};
+    static const embed_u8 SEG_REQ[8] = {0x0C, 0x05, 0x2A, 0x00, 0x04, 0x0C, 0xAA, 0xBB};
     BacnetV.apdu_parse_args.apdu = SEG_REQ;
     BacnetV.apdu_parse_args.len = sizeof(SEG_REQ);
     BacnetV.apdu_parse_args.out = &a;
@@ -726,7 +726,7 @@ void test_segmented_pdu_skips_the_sequence_and_window(void)
     TEST_ASSERT_EQUAL_size_t(2u, a.service_data_len);
 
     // complex ACK, SEG set: flags, invoke, sequence, window, choice
-    static const uint8_t SEG_ACK[5] = {0x38, 0x2A, 0x01, 0x04, 0x0C};
+    static const embed_u8 SEG_ACK[5] = {0x38, 0x2A, 0x01, 0x04, 0x0C};
     BacnetV.apdu_parse_args.apdu = SEG_ACK;
     BacnetV.apdu_parse_args.len = sizeof(SEG_ACK);
     BacnetV.apdu_parse_args.out = &a;
@@ -753,10 +753,10 @@ void test_segmented_pdu_skips_the_sequence_and_window(void)
 void test_unsupported_pdu_types_and_short_buffers(void)
 {
     BacnetApdu a;
-    static const uint8_t SEGMENT_ACK[4] = {0x40, 0x00, 0x2A, 0x00};
-    static const uint8_t ERROR_PDU[4] = {0x50, 0x2A, 0x0C, 0x00};
-    static const uint8_t REJECT[3] = {0x60, 0x2A, 0x01};
-    static const uint8_t ABORT[3] = {0x70, 0x2A, 0x04};
+    static const embed_u8 SEGMENT_ACK[4] = {0x40, 0x00, 0x2A, 0x00};
+    static const embed_u8 ERROR_PDU[4] = {0x50, 0x2A, 0x0C, 0x00};
+    static const embed_u8 REJECT[3] = {0x60, 0x2A, 0x01};
+    static const embed_u8 ABORT[3] = {0x70, 0x2A, 0x04};
     BacnetV.apdu_parse_args.apdu = SEGMENT_ACK;
     BacnetV.apdu_parse_args.len = sizeof(SEGMENT_ACK);
     BacnetV.apdu_parse_args.out = &a;
@@ -778,7 +778,7 @@ void test_unsupported_pdu_types_and_short_buffers(void)
     Bacnet.apdu_parse(bacnet_work);
     TEST_ASSERT_FALSE(BacnetV.ok);
 
-    static const uint8_t CONF[4] = {0x00, 0x05, 0x2A, 0x0C};
+    static const embed_u8 CONF[4] = {0x00, 0x05, 0x2A, 0x0C};
     BacnetV.apdu_parse_args.apdu = CONF;
     BacnetV.apdu_parse_args.len = 2;
     BacnetV.apdu_parse_args.out = &a;
@@ -799,14 +799,14 @@ void test_unsupported_pdu_types_and_short_buffers(void)
     BacnetV.apdu_parse_args.out = &a;
     Bacnet.apdu_parse(bacnet_work);
     TEST_ASSERT_FALSE(BacnetV.ok);
-    BacnetV.apdu_parse_args.apdu = NULL;
+    BacnetV.apdu_parse_args.apdu = EMBED_NULL;
     BacnetV.apdu_parse_args.len = 4;
     BacnetV.apdu_parse_args.out = &a;
     Bacnet.apdu_parse(bacnet_work);
     TEST_ASSERT_FALSE(BacnetV.ok);
     BacnetV.apdu_parse_args.apdu = CONF;
     BacnetV.apdu_parse_args.len = 4;
-    BacnetV.apdu_parse_args.out = NULL;
+    BacnetV.apdu_parse_args.out = EMBED_NULL;
     Bacnet.apdu_parse(bacnet_work);
     TEST_ASSERT_FALSE(BacnetV.ok);
 }
@@ -814,7 +814,7 @@ void test_unsupported_pdu_types_and_short_buffers(void)
 // A Who-Is built, framed, sent and taken apart again yields the service choice it started as.
 void test_datagram_round_trip(void)
 {
-    uint8_t apdu[8];
+    embed_u8 apdu[8];
     BacnetV.apdu_build_who_is_args.buf = apdu;
     BacnetV.apdu_build_who_is_args.cap = sizeof(apdu);
     BacnetV.apdu_build_who_is_args.low_limit = 100;
@@ -822,21 +822,21 @@ void test_datagram_round_trip(void)
     BacnetV.apdu_build_who_is_args.has_limits = EMBED_TRUE;
     Bacnet.apdu_build_who_is(bacnet_work);
     embed_word alen = BacnetV.n;
-    uint8_t npdu[32];
+    embed_u8 npdu[32];
     BacnetV.npdu_build_args.buf = npdu;
     BacnetV.npdu_build_args.cap = sizeof(npdu);
     BacnetV.npdu_build_args.expecting_reply = EMBED_FALSE;
     BacnetV.npdu_build_args.priority = NPDU_PRIO_NORMAL;
     BacnetV.npdu_build_args.has_dest = EMBED_TRUE;
     BacnetV.npdu_build_args.dnet = 0xFFFFu;
-    BacnetV.npdu_build_args.dadr = NULL;
+    BacnetV.npdu_build_args.dadr = EMBED_NULL;
     BacnetV.npdu_build_args.dadr_len = 0;
     BacnetV.npdu_build_args.hop_count = 255;
     BacnetV.npdu_build_args.apdu = apdu;
     BacnetV.npdu_build_args.apdu_len = alen;
     Bacnet.npdu_build(bacnet_work);
     embed_word nlen = BacnetV.n;
-    uint8_t frame[64];
+    embed_u8 frame[64];
     BacnetV.bvlc_build_args.buf = frame;
     BacnetV.bvlc_build_args.cap = sizeof(frame);
     BacnetV.bvlc_build_args.function = BVLC_FUNC_ORIGINAL_BROADCAST;
@@ -845,8 +845,8 @@ void test_datagram_round_trip(void)
     Bacnet.bvlc_build(bacnet_work);
     embed_word flen = BacnetV.n;
 
-    uint8_t function;
-    const uint8_t *slice;
+    embed_u8 function;
+    const embed_u8 *slice;
     embed_word slice_len;
     BacnetV.bvlc_parse_args.buf = frame;
     BacnetV.bvlc_parse_args.len = flen;
@@ -877,22 +877,22 @@ void test_datagram_round_trip(void)
     TEST_ASSERT_EQUAL_size_t(4u, a.service_data_len); // the two context-tagged limits
 }
 
-// A caller that does not need an output gives NULL for it. An NPDU of zero octets is a BVLL with a header only.
+// A caller that does not need an output gives EMBED_NULL for it. An NPDU of zero octets is a BVLL with a header only.
 void test_bvlc_with_no_npdu_and_no_outputs(void)
 {
-    uint8_t frame[BVLC_HEADER_SIZE];
+    embed_u8 frame[BVLC_HEADER_SIZE];
     BacnetV.bvlc_build_args.buf = frame;
     BacnetV.bvlc_build_args.cap = sizeof(frame);
     BacnetV.bvlc_build_args.function = BVLC_FUNC_ORIGINAL_UNICAST;
-    BacnetV.bvlc_build_args.npdu = NULL;
+    BacnetV.bvlc_build_args.npdu = EMBED_NULL;
     BacnetV.bvlc_build_args.npdu_len = 0u;
     Bacnet.bvlc_build(bacnet_work);
     TEST_ASSERT_EQUAL_size_t(sizeof(frame), BacnetV.n);
     BacnetV.bvlc_parse_args.buf = frame;
     BacnetV.bvlc_parse_args.len = sizeof(frame);
-    BacnetV.bvlc_parse_args.function = NULL;
-    BacnetV.bvlc_parse_args.npdu = NULL;
-    BacnetV.bvlc_parse_args.npdu_len = NULL;
+    BacnetV.bvlc_parse_args.function = EMBED_NULL;
+    BacnetV.bvlc_parse_args.npdu = EMBED_NULL;
+    BacnetV.bvlc_parse_args.npdu_len = EMBED_NULL;
     Bacnet.bvlc_parse(bacnet_work);
     TEST_ASSERT_TRUE(BacnetV.ok);
     BacnetV.bvlc_parse_args.len = sizeof(frame) - 1u;
@@ -904,9 +904,9 @@ void test_bvlc_with_no_npdu_and_no_outputs(void)
 // BVLL and in the NPDU.
 void test_a_length_that_does_not_fit_is_refused(void)
 {
-    static const uint8_t DATA[4] = {1, 2, 3, 4};
+    static const embed_u8 DATA[4] = {1, 2, 3, 4};
     static const embed_word LENGTHS[] = {0xFFFCu, PROTOCORE_WORD_MAX, PROTOCORE_WORD_MAX - 3u};
-    uint8_t out[16];
+    embed_u8 out[16];
     for (embed_word i = 0u; i < sizeof(LENGTHS) / sizeof(LENGTHS[0]); i++)
     {
         BacnetV.bvlc_build_args.buf = out;
@@ -933,17 +933,17 @@ void test_a_length_that_does_not_fit_is_refused(void)
     Bacnet.npdu_build(bacnet_work);
     TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
     BacnetV.npdu_build_args.cap = sizeof(out);
-    BacnetV.npdu_build_args.dadr = NULL;
+    BacnetV.npdu_build_args.dadr = EMBED_NULL;
     Bacnet.npdu_build(bacnet_work);
     TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
-    BacnetV.npdu_build_args.buf = NULL;
+    BacnetV.npdu_build_args.buf = EMBED_NULL;
     Bacnet.npdu_build(bacnet_work);
     TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
-    BacnetV.bvlc_build_args.npdu = NULL;
+    BacnetV.bvlc_build_args.npdu = EMBED_NULL;
     BacnetV.bvlc_build_args.npdu_len = 1u;
     Bacnet.bvlc_build(bacnet_work);
     TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
-    BacnetV.bvlc_build_args.buf = NULL;
+    BacnetV.bvlc_build_args.buf = EMBED_NULL;
     Bacnet.bvlc_build(bacnet_work);
     TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
 }
@@ -951,7 +951,7 @@ void test_a_length_that_does_not_fit_is_refused(void)
 // Each part of a header that ends early is refused: an NPDU with a destination and a source, and each APDU header.
 void test_each_cut_header_is_refused(void)
 {
-    static const uint8_t NPDU[] = {0x01, 0x28, 0x00, 0x05, 0x01, 0xAA, 0x00, 0x03, 0x02, 0xBB, 0xCC, 0xFF};
+    static const embed_u8 NPDU[] = {0x01, 0x28, 0x00, 0x05, 0x01, 0xAA, 0x00, 0x03, 0x02, 0xBB, 0xCC, 0xFF};
     NpduInfo info;
     for (embed_word len = 0u; len <= sizeof(NPDU); len++)
     {
@@ -961,18 +961,18 @@ void test_each_cut_header_is_refused(void)
         Bacnet.npdu_parse(bacnet_work);
         TEST_ASSERT_EQUAL(len == sizeof(NPDU), BacnetV.ok);
     }
-    BacnetV.npdu_parse_args.out = NULL;
+    BacnetV.npdu_parse_args.out = EMBED_NULL;
     Bacnet.npdu_parse(bacnet_work);
     TEST_ASSERT_FALSE(BacnetV.ok);
 
     // A confirmed request and a complex ACK with the segment octets, a simple ACK, and an unconfirmed request.
-    static const uint8_t CONFIRMED[] = {0x08, 0x05, 0x2A, 0x00, 0x04, 0x0C};
-    static const uint8_t COMPLEX[] = {0x38, 0x2A, 0x01, 0x04, 0x0C};
-    static const uint8_t SIMPLE[] = {0x20, 0x2A, 0x0C};
-    static const uint8_t UNCONFIRMED[] = {0x10, 0x08};
+    static const embed_u8 CONFIRMED[] = {0x08, 0x05, 0x2A, 0x00, 0x04, 0x0C};
+    static const embed_u8 COMPLEX[] = {0x38, 0x2A, 0x01, 0x04, 0x0C};
+    static const embed_u8 SIMPLE[] = {0x20, 0x2A, 0x0C};
+    static const embed_u8 UNCONFIRMED[] = {0x10, 0x08};
     static const struct
     {
-        const uint8_t *apdu;
+        const embed_u8 *apdu;
         embed_word len;
     } EACH[] = {{CONFIRMED, sizeof(CONFIRMED)},
                 {COMPLEX, sizeof(COMPLEX)},
@@ -995,7 +995,7 @@ void test_each_cut_header_is_refused(void)
 // The high limit of a Who-Is is an instance of 22 bits, as the low limit is.
 void test_who_is_refuses_a_high_limit_out_of_range(void)
 {
-    uint8_t apdu[16];
+    embed_u8 apdu[16];
     BacnetV.apdu_build_who_is_args.buf = apdu;
     BacnetV.apdu_build_who_is_args.cap = sizeof(apdu);
     BacnetV.apdu_build_who_is_args.low_limit = 1u;

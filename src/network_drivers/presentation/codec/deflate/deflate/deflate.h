@@ -62,7 +62,7 @@ EMBED_ENUM_BYTE(DeflateResult,
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    DeflateResult (*raw)(const uint8_t *, const uint8_t *, embed_word, uint8_t *, embed_word, embed_word *, void *,
+    DeflateResult (*raw)(const embed_u8 *, const embed_u8 *, embed_word, embed_u8 *, embed_word, embed_word *, void *,
                          embed_word);
 } DeflateNs;
 PROTOCORE_NS_LAYOUT(DeflateNs, raw);
@@ -79,7 +79,7 @@ PROTOCORE_NS_LAYOUT(DeflateNs, raw);
  * @param scratch_len Scratch len
  * @return The DeflateResult.
  */
-DeflateResult protocore_deflate_raw(const uint8_t *work, const uint8_t *src, embed_word src_len, uint8_t *dst,
+DeflateResult protocore_deflate_raw(const embed_u8 *work, const embed_u8 *src, embed_word src_len, embed_u8 *dst,
                                     embed_word dst_cap, embed_word *out_len, void *scratch, embed_word scratch_len);
 
 /** @brief Module namespace. */

@@ -28,7 +28,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 
 // GET /secret - only reached after successful Digest authentication.
-void handle_secret(uint8_t slot_id, HttpReq *req)
+void handle_secret(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     send_text(slot_id, 200, "text/plain", "authenticated: top secret payload");
@@ -53,7 +53,7 @@ void setup()
     // on(path, method, handler, realm, user, pass, digest=true)
     on_http_auth("/secret", HTTP_GET, handle_secret, "demo", "admin", "s3cret", EMBED_TRUE);
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

@@ -61,47 +61,47 @@ EMBED_BEGIN_DECLS
  *
  * @param submessage_id  the SubmessageKind octet (sec 9.4.5.1)
  * @param flags          the 8 SubmessageFlags, bit 0 the EndiannessFlag
- * @param contents       the Submessage contents, NULL when there are none
+ * @param contents       the Submessage contents, EMBED_NULL when there are none
  * @param contents_len   how many octets they run
  * @param arg            the caller's pointer, handed back untouched
  */
-typedef void (*protocore_rtps_submessage_cb)(uint8_t submessage_id, uint8_t flags, const uint8_t *contents,
+typedef void (*protocore_rtps_submessage_cb)(embed_u8 submessage_id, embed_u8 flags, const embed_u8 *contents,
                                              embed_word contents_len, void *arg);
 
 /** @brief sec 8.3.3.1 Table 8.14: the Header fields a build stamps, less the protocol and version. */
 typedef struct
 {
-    const uint8_t *guid_prefix; ///< guidPrefix, the 12-octet default GUID prefix for the Message
-    const uint8_t *vendor_id;   ///< vendorId, 2 octets; VENDORID_UNKNOWN is {0, 0} (sec 9.3.2.1)
+    const embed_u8 *guid_prefix; ///< guidPrefix, the 12-octet default GUID prefix for the Message
+    const embed_u8 *vendor_id;   ///< vendorId, 2 octets; VENDORID_UNKNOWN is {0, 0} (sec 9.3.2.1)
 } RtpsHeaderArgs;
 
 /** @brief sec 8.3.3.3 Table 8.16: one Submessage, its SubmessageHeader fields and its contents. */
 typedef struct
 {
-    const uint8_t *contents; ///< the Submessage contents, NULL only when contents_len is 0
-    uint16_t contents_len;   ///< their length, written as octetsToNextHeader (sec 9.4.5.1)
-    uint8_t submessage_id;   ///< the SubmessageKind octet, one of RTPS_SM_*
-    uint8_t flags;           ///< the 8 SubmessageFlags; OR RTPS_FLAG_ENDIAN for little-endian
+    const embed_u8 *contents; ///< the Submessage contents, EMBED_NULL only when contents_len is 0
+    embed_u16 contents_len;   ///< their length, written as octetsToNextHeader (sec 9.4.5.1)
+    embed_u8 submessage_id;   ///< the SubmessageKind octet, one of RTPS_SM_*
+    embed_u8 flags;           ///< the 8 SubmessageFlags; OR RTPS_FLAG_ENDIAN for little-endian
 } RtpsSubmessageArgs;
 
 /** @brief Where a build lays its octets down. */
 typedef struct
 {
-    uint8_t *buf;   ///< the buffer a build writes into
+    embed_u8 *buf;  ///< the buffer a build writes into
     embed_word cap; ///< how much room it has
 } RtpsOutArgs;
 
 /** @brief The Message a parse walks, its length supplied by the transport (sec 9.4.1). */
 typedef struct
 {
-    const uint8_t *msg; ///< the whole Message, Header first
-    embed_word len;     ///< its octet count, over UDP the payload length
+    const embed_u8 *msg; ///< the whole Message, Header first
+    embed_word len;      ///< its octet count, over UDP the payload length
 } RtpsMessageArgs;
 
 /** @brief Where a parse surfaces each Submessage it walks. */
 typedef struct
 {
-    protocore_rtps_submessage_cb on_submessage; ///< called once per Submessage, NULL to only validate
+    protocore_rtps_submessage_cb on_submessage; ///< called once per Submessage, EMBED_NULL to only validate
     void *arg;                                  ///< handed back to it untouched
 } RtpsSinkArgs;
 
@@ -151,16 +151,16 @@ extern RtpsVars RtpsV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const header)(const uint8_t *work);
-    void (*const submessage)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
+    void (*const header)(const embed_u8 *work);
+    void (*const submessage)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
 } RtpsNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in RtpsV, or a region of the borrow at a fixed offset.
-void protocore_rtps_header(const uint8_t *work);
-void protocore_rtps_submessage(const uint8_t *work);
-void protocore_rtps_parse(const uint8_t *work);
+void protocore_rtps_header(const embed_u8 *work);
+void protocore_rtps_submessage(const embed_u8 *work);
+void protocore_rtps_parse(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Rtps.header(work)` resolves to a named function
@@ -173,7 +173,7 @@ static const RtpsNs Rtps __attribute__((unused)) = {
 };
 
 /** @brief The protocol version a built Header stamps, major then minor (sec 8.3.3.1). */
-extern const uint8_t RTPS_VERSION[2];
+extern const embed_u8 RTPS_VERSION[2];
 
 EMBED_END_DECLS
 

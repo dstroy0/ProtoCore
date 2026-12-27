@@ -128,7 +128,7 @@ static const char *const QPACK_STATIC[99][2] = {
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-embed_word protocore_qpack_encode_prefix(const uint8_t *work, uint8_t *out, embed_word cap)
+embed_word protocore_qpack_encode_prefix(const embed_u8 *work, embed_u8 *out, embed_word cap)
 {
     (void)work;
 
@@ -141,7 +141,7 @@ embed_word protocore_qpack_encode_prefix(const uint8_t *work, uint8_t *out, embe
     return 2;
 }
 
-embed_word protocore_qpack_encode_header(const uint8_t *work, uint8_t *out, embed_word cap, const char *name,
+embed_word protocore_qpack_encode_header(const embed_u8 *work, embed_u8 *out, embed_word cap, const char *name,
                                          embed_word name_len, const char *value, embed_word value_len)
 {
     int name_idx = -1;
@@ -165,13 +165,13 @@ embed_word protocore_qpack_encode_header(const uint8_t *work, uint8_t *out, embe
     }
     if (full_idx >= 0) // Indexed Field Line, static: 1 T=1 i(6)
     {
-        embed_word hpack_prim_n = HpackPrim.encode_int(work, out, cap, 6, 0xC0, (uint32_t)full_idx);
+        embed_word hpack_prim_n = HpackPrim.encode_int(work, out, cap, 6, 0xC0, (embed_u32)full_idx);
         return hpack_prim_n;
     }
 
     if (name_idx >= 0)
     { // Literal Field Line with Name Reference, static: 01 N=0 T=1 i(4)
-        embed_word hpack_prim_n = HpackPrim.encode_int(work, out, cap, 4, 0x50, (uint32_t)name_idx);
+        embed_word hpack_prim_n = HpackPrim.encode_int(work, out, cap, 4, 0x50, (embed_u32)name_idx);
         embed_word o = hpack_prim_n;
         if (!o)
         {
@@ -192,7 +192,7 @@ embed_word protocore_qpack_encode_header(const uint8_t *work, uint8_t *out, embe
     embed_bool huff = hl < name_len;
     embed_word nbytes = huff ? hl : name_len;
     embed_word hpack_prim_n4 =
-        HpackPrim.encode_int(work, out, cap, 3, (uint8_t)(0x20 | (huff ? 0x08 : 0x00)), (uint32_t)nbytes);
+        HpackPrim.encode_int(work, out, cap, 3, (embed_u8)(0x20 | (huff ? 0x08 : 0x00)), (embed_u32)nbytes);
     embed_word o = hpack_prim_n4;
     if (!o)
     {
@@ -226,13 +226,13 @@ embed_word protocore_qpack_encode_header(const uint8_t *work, uint8_t *out, embe
     return o + vs;
 }
 
-embed_bool protocore_qpack_decode(const uint8_t *work, const uint8_t *block, embed_word len, char *scratch,
+embed_bool protocore_qpack_decode(const embed_u8 *work, const embed_u8 *block, embed_word len, char *scratch,
                                   embed_word scratch_cap, QpackEmitFn emit, void *ctx)
 {
     embed_word pos = 0;
     // Encoded Field Section Prefix (RFC 9204 sec 4.5.1): Required Insert Count, then S + Delta Base.
     embed_word c = 0;
-    uint32_t ric = 0;
+    embed_u32 ric = 0;
     embed_bool hpack_prim_ok = HpackPrim.decode_int(work, block + pos, len - pos, 8, &c, &ric);
     if (!hpack_prim_ok)
     {
@@ -243,7 +243,7 @@ embed_bool protocore_qpack_decode(const uint8_t *work, const uint8_t *block, emb
     {
         return EMBED_FALSE;
     }
-    uint32_t base = 0;
+    embed_u32 base = 0;
     embed_bool hpack_prim_ok2 = HpackPrim.decode_int(work, block + pos, len - pos, 7, &c, &base);
     if (!hpack_prim_ok2) // S bit + Delta Base; ignored when RIC = 0
     {
@@ -253,14 +253,14 @@ embed_bool protocore_qpack_decode(const uint8_t *work, const uint8_t *block, emb
 
     while (pos < len)
     {
-        uint8_t b = block[pos];
+        embed_u8 b = block[pos];
         if (b & 0x80)
         {                    // Indexed Field Line (sec 4.5.2): 1 T i(6)
             if (!(b & 0x40)) // T = 0 -> dynamic table
             {
                 return EMBED_FALSE;
             }
-            uint32_t idx = 0;
+            embed_u32 idx = 0;
             hpack_prim_ok = HpackPrim.decode_int(work, block + pos, len - pos, 6, &c, &idx);
             if (!hpack_prim_ok || idx >= 99)
             {
@@ -278,7 +278,7 @@ embed_bool protocore_qpack_decode(const uint8_t *work, const uint8_t *block, emb
         else if ((b & 0xC0) == 0x40)
         { // Literal Field Line with Name Reference (sec 4.5.4): 01 N T i(4)
             embed_bool is_static = (b & 0x10) != 0;
-            uint32_t idx = 0;
+            embed_u32 idx = 0;
             hpack_prim_ok = HpackPrim.decode_int(work, block + pos, len - pos, 4, &c, &idx);
             if (!hpack_prim_ok)
             {
@@ -310,7 +310,7 @@ embed_bool protocore_qpack_decode(const uint8_t *work, const uint8_t *block, emb
         else if ((b & 0xE0) == 0x20)
         { // Literal Field Line with Literal Name (sec 4.5.6): 001 N H NameLen(3)
             embed_bool huff = (b & 0x08) != 0;
-            uint32_t nlen32 = 0;
+            embed_u32 nlen32 = 0;
             hpack_prim_ok = HpackPrim.decode_int(work, block + pos, len - pos, 3, &c, &nlen32);
             if (!hpack_prim_ok)
             {

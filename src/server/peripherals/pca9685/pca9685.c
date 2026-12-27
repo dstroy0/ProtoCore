@@ -25,9 +25,9 @@
 
 EMBED_BEGIN_DECLS
 
-static const uint32_t PCA9685_OSC_HZ = 25000000u;
-static const uint8_t PCA9685_PRESCALE_MIN = 3;
-static const uint8_t PCA9685_PRESCALE_MAX = 255;
+static const embed_u32 PCA9685_OSC_HZ = 25000000u;
+static const embed_u8 PCA9685_PRESCALE_MIN = 3;
+static const embed_u8 PCA9685_PRESCALE_MAX = 255;
 
 // The entries that this file calls before their definitions.
 
@@ -37,7 +37,7 @@ static const uint8_t PCA9685_PRESCALE_MAX = 255;
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_I2C_DEVICE_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_I2C_DEVICE_BORROW persistent bytes
 } Pca9685OwnCtx;
 static Pca9685OwnCtx s_own;
 
@@ -46,32 +46,32 @@ PROTOCORE_POOL_STORAGE(pca9685_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_I
 LocusCarcerum(pca9685_span_site, MMGR_MINIMUM_SECURITY(pca9685_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_pca9685_span(void)
+embed_u8 *protocore_pca9685_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&pca9685_span_site.pca9685_span_cells, PROTOCORE_I2C_DEVICE_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&pca9685_span_site.pca9685_span_cells,
+                                                              PROTOCORE_I2C_DEVICE_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_pca9685_channel_reg(const uint8_t *work);
-void protocore_pca9685_prescale(const uint8_t *work);
-void protocore_pca9685_set_pwm_bytes(const uint8_t *work);
+void protocore_pca9685_channel_reg(const embed_u8 *work);
+void protocore_pca9685_prescale(const embed_u8 *work);
+void protocore_pca9685_set_pwm_bytes(const embed_u8 *work);
 
-void protocore_pca9685_prescale(const uint8_t *work)
+void protocore_pca9685_prescale(const embed_u8 *work)
 {
     (void)work;
-    uint32_t freq_hz = Pca9685V.prescale_args.freq_hz;
+    embed_u32 freq_hz = Pca9685V.prescale_args.freq_hz;
 
     if (freq_hz == 0)
     {
         Pca9685V.value = PCA9685_PRESCALE_MAX;
         return;
     }
-    uint32_t denom = 4096u * freq_hz;
-    uint32_t pre = (PCA9685_OSC_HZ + denom / 2) / denom; // round(25e6 / (4096*freq))
+    embed_u32 denom = 4096u * freq_hz;
+    embed_u32 pre = (PCA9685_OSC_HZ + denom / 2) / denom; // round(25e6 / (4096*freq))
     pre = pre ? pre - 1 : 0;
     if (pre < PCA9685_PRESCALE_MIN)
     {
@@ -81,41 +81,41 @@ void protocore_pca9685_prescale(const uint8_t *work)
     {
         pre = PCA9685_PRESCALE_MAX;
     }
-    Pca9685V.value = (uint8_t)pre;
+    Pca9685V.value = (embed_u8)pre;
 }
 
-void protocore_pca9685_channel_reg(const uint8_t *work)
+void protocore_pca9685_channel_reg(const embed_u8 *work)
 {
     (void)work;
-    uint8_t channel = Pca9685V.channel_reg_args.channel;
+    embed_u8 channel = Pca9685V.channel_reg_args.channel;
 
     if (channel >= PCA9685_CHANNELS)
     {
         Pca9685V.value = 0;
         return;
     }
-    Pca9685V.value = (uint8_t)(PCA9685_REG_LED0_ON_L + 4 * channel);
+    Pca9685V.value = (embed_u8)(PCA9685_REG_LED0_ON_L + 4 * channel);
 }
 
-void protocore_pca9685_us_to_count(const uint8_t *work)
+void protocore_pca9685_us_to_count(const embed_u8 *work)
 {
     (void)work;
-    uint32_t microseconds = Pca9685V.us_to_count_args.microseconds;
-    uint32_t freq_hz = Pca9685V.us_to_count_args.freq_hz;
+    embed_u32 microseconds = Pca9685V.us_to_count_args.microseconds;
+    embed_u32 freq_hz = Pca9685V.us_to_count_args.freq_hz;
 
     // count = round(us * 4096 * freq / 1e6); 64-bit to avoid overflow at high pulse widths.
-    uint64_t num = (uint64_t)microseconds * 4096u * freq_hz;
-    uint32_t count = (uint32_t)((num + 500000u) / 1000000u);
-    Pca9685V.count = count > PCA9685_COUNT_MAX ? (uint16_t)PCA9685_COUNT_MAX : (uint16_t)count;
+    embed_u64 num = (embed_u64)microseconds * 4096u * freq_hz;
+    embed_u32 count = (embed_u32)((num + 500000u) / 1000000u);
+    Pca9685V.count = count > PCA9685_COUNT_MAX ? (embed_u16)PCA9685_COUNT_MAX : (embed_u16)count;
 }
 
-void protocore_pca9685_set_pwm_bytes(const uint8_t *work)
+void protocore_pca9685_set_pwm_bytes(const embed_u8 *work)
 {
-    uint8_t *buf = Pca9685V.set_pwm_bytes_args.buf;
+    embed_u8 *buf = Pca9685V.set_pwm_bytes_args.buf;
     embed_word cap = Pca9685V.set_pwm_bytes_args.cap;
-    uint8_t channel = Pca9685V.set_pwm_bytes_args.channel;
-    uint16_t on = Pca9685V.set_pwm_bytes_args.on;
-    uint16_t off = Pca9685V.set_pwm_bytes_args.off;
+    embed_u8 channel = Pca9685V.set_pwm_bytes_args.channel;
+    embed_u16 on = Pca9685V.set_pwm_bytes_args.on;
+    embed_u16 off = Pca9685V.set_pwm_bytes_args.off;
 
     if (!buf || cap < 5 || channel >= PCA9685_CHANNELS)
     {
@@ -126,10 +126,10 @@ void protocore_pca9685_set_pwm_bytes(const uint8_t *work)
     protocore_pca9685_channel_reg(work);
     buf[0] = Pca9685V.value;
     // Bit 4 of each _H register is the full-ON / full-OFF flag (count bit 12). Thus keep bits 4:0.
-    buf[1] = (uint8_t)(on & 0xFF);
-    buf[2] = (uint8_t)((on >> 8) & 0x1F);
-    buf[3] = (uint8_t)(off & 0xFF);
-    buf[4] = (uint8_t)((off >> 8) & 0x1F);
+    buf[1] = (embed_u8)(on & 0xFF);
+    buf[2] = (embed_u8)((on >> 8) & 0x1F);
+    buf[3] = (embed_u8)(off & 0xFF);
+    buf[4] = (embed_u8)((off >> 8) & 0x1F);
     Pca9685V.n = 5;
 }
 
@@ -143,9 +143,9 @@ void protocore_pca9685_set_pwm_bytes(const uint8_t *work)
 // five bytes is the widest this part takes, a register byte plus a channel's on and off counts.
 typedef struct
 {
-    uint8_t addr;
-    uint32_t freq;
-    uint8_t frame[5];
+    embed_u8 addr;
+    embed_u32 freq;
+    embed_u8 frame[5];
 } Pca9685Ctx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -167,38 +167,38 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define PCA9685_CTX(w)                                                                                                 \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const Pca9685Ctx *)(const void *)((w) + PCA9685_OFF_CTX),                                    \
+        const embed_u8 *: (const Pca9685Ctx *)(const void *)((w) + PCA9685_OFF_CTX),                                   \
         default: (Pca9685Ctx *)(void *)((w) + PCA9685_OFF_CTX))
 
 // Zero is "not set yet", which is the configured default - stated here and not on the
 // declaration so the context carries no initializer and can live in a borrow that arrives zeroed.
 // begin() applies the same defaults to what it is handed.
-static uint8_t dev_addr(uint8_t *work)
+static embed_u8 dev_addr(embed_u8 *work)
 {
-    return PCA9685_CTX(work)->addr ? PCA9685_CTX(work)->addr : (uint8_t)PROTOCORE_PCA9685_I2C_ADDR;
+    return PCA9685_CTX(work)->addr ? PCA9685_CTX(work)->addr : (embed_u8)PROTOCORE_PCA9685_I2C_ADDR;
 }
 
 // The PWM frequency the prescale was computed from, which a pulse width in microseconds is
 // counted against.
-static uint32_t dev_freq(uint8_t *work)
+static embed_u32 dev_freq(embed_u8 *work)
 {
-    return PCA9685_CTX(work)->freq ? PCA9685_CTX(work)->freq : (uint32_t)PROTOCORE_PCA9685_FREQ;
+    return PCA9685_CTX(work)->freq ? PCA9685_CTX(work)->freq : (embed_u32)PROTOCORE_PCA9685_FREQ;
 }
 
-static embed_bool wr(uint8_t *work, uint8_t reg, uint8_t val)
+static embed_bool wr(embed_u8 *work, embed_u8 reg, embed_u8 val)
 {
     PCA9685_CTX(work)->frame[0] = reg;
     PCA9685_CTX(work)->frame[1] = val;
     return protocore_i2c_write(dev_addr(work), PCA9685_CTX(work)->frame, 2);
 }
 
-void protocore_pca9685_begin(uint8_t *work)
+void protocore_pca9685_begin(embed_u8 *work)
 {
-    uint8_t addr = Pca9685V.begin_args.addr;
-    uint32_t freq_hz = Pca9685V.begin_args.freq_hz;
+    embed_u8 addr = Pca9685V.begin_args.addr;
+    embed_u32 freq_hz = Pca9685V.begin_args.freq_hz;
 
-    PCA9685_CTX(work)->addr = addr ? addr : (uint8_t)PROTOCORE_PCA9685_I2C_ADDR;
-    PCA9685_CTX(work)->freq = freq_hz ? freq_hz : (uint32_t)PROTOCORE_PCA9685_FREQ;
+    PCA9685_CTX(work)->addr = addr ? addr : (embed_u8)PROTOCORE_PCA9685_I2C_ADDR;
+    PCA9685_CTX(work)->freq = freq_hz ? freq_hz : (embed_u32)PROTOCORE_PCA9685_FREQ;
     protocore_i2c_begin();
     embed_bool ok = EMBED_TRUE;
     ok &= wr(work, PCA9685_REG_MODE1, 0x10); // SLEEP (required before changing PRESCALE)
@@ -212,11 +212,11 @@ void protocore_pca9685_begin(uint8_t *work)
     Pca9685V.ok = ok;
 }
 
-void protocore_pca9685_set_pwm(uint8_t *work)
+void protocore_pca9685_set_pwm(embed_u8 *work)
 {
-    uint8_t channel = Pca9685V.set_pwm_args.channel;
-    uint16_t on = Pca9685V.set_pwm_args.on;
-    uint16_t off = Pca9685V.set_pwm_args.off;
+    embed_u8 channel = Pca9685V.set_pwm_args.channel;
+    embed_u16 on = Pca9685V.set_pwm_args.on;
+    embed_u16 off = Pca9685V.set_pwm_args.off;
 
     Pca9685V.set_pwm_bytes_args.buf = PCA9685_CTX(work)->frame;
     Pca9685V.set_pwm_bytes_args.cap = sizeof(PCA9685_CTX(work)->frame);
@@ -232,10 +232,10 @@ void protocore_pca9685_set_pwm(uint8_t *work)
     Pca9685V.ok = protocore_i2c_write(dev_addr(work), PCA9685_CTX(work)->frame, 5);
 }
 
-void protocore_pca9685_set_servo_us(uint8_t *work)
+void protocore_pca9685_set_servo_us(embed_u8 *work)
 {
-    uint8_t channel = Pca9685V.set_servo_us_args.channel;
-    uint32_t microseconds = Pca9685V.set_servo_us_args.microseconds;
+    embed_u8 channel = Pca9685V.set_servo_us_args.channel;
+    embed_u32 microseconds = Pca9685V.set_servo_us_args.microseconds;
 
     // The count is captured before the write runs: both report through the one namespace. Thus
     // nesting the two calls would hand set_pwm whatever the second one had already overwritten.

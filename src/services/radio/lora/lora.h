@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_LORA_H
@@ -44,17 +44,17 @@ EMBED_BEGIN_DECLS
 /** @brief RadioHead-compatible LoRa frame header (precedes the payload). */
 typedef struct
 {
-    uint8_t to;    ///< destination node address (0xFF = broadcast)
-    uint8_t from;  ///< source node address
-    uint8_t id;    ///< sequence / message id
-    uint8_t flags; ///< application flags
+    embed_u8 to;    ///< destination node address (0xFF = broadcast)
+    embed_u8 from;  ///< source node address
+    embed_u8 id;    ///< sequence / message id
+    embed_u8 flags; ///< application flags
 } protocore_lora_header;
 
 /** @brief Read one SX127x register (@p reg is the bare 7-bit address). */
-typedef uint8_t (*protocore_lora_reg_read_fn)(uint8_t reg, void *ctx);
+typedef embed_u8 (*protocore_lora_reg_read_fn)(embed_u8 reg, void *ctx);
 
 /** @brief Write one SX127x register (@p reg is the bare 7-bit address). */
-typedef void (*protocore_lora_reg_write_fn)(uint8_t reg, uint8_t val, void *ctx);
+typedef void (*protocore_lora_reg_write_fn)(embed_u8 reg, embed_u8 val, void *ctx);
 
 /** @brief The register-access bus a driver call uses (your SPI + chip-select behind it). */
 typedef struct
@@ -67,26 +67,26 @@ typedef struct
 /** @brief Radio configuration applied by protocore_lora_init(). */
 typedef struct
 {
-    uint32_t freq_hz;    ///< carrier frequency in Hz (e.g. 868100000 / 915000000).
-    uint8_t spreading;   ///< spreading factor 6..12 (SF7 default is a good start).
-    uint8_t bandwidth;   ///< bandwidth code 0..9 (7 = 125 kHz - the common default).
-    uint8_t coding_rate; ///< coding rate 1..4 (1 = 4/5).
-    uint8_t sync_word;   ///< 0x12 private / 0x34 LoRaWAN.
-    uint8_t tx_power;    ///< PA_BOOST power 2..17 dBm.
+    embed_u32 freq_hz;    ///< carrier frequency in Hz (e.g. 868100000 / 915000000).
+    embed_u8 spreading;   ///< spreading factor 6..12 (SF7 default is a good start).
+    embed_u8 bandwidth;   ///< bandwidth code 0..9 (7 = 125 kHz - the common default).
+    embed_u8 coding_rate; ///< coding rate 1..4 (1 = 4/5).
+    embed_u8 sync_word;   ///< 0x12 private / 0x34 LoRaWAN.
+    embed_u8 tx_power;    ///< PA_BOOST power 2..17 dBm.
 } protocore_lora_config;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_bool (*frame_parse)(const uint8_t *, const uint8_t *, uint16_t, protocore_lora_header *, const uint8_t **,
-                              uint16_t *);
-    uint16_t (*frame_build)(const uint8_t *, const protocore_lora_header *, const uint8_t *, uint16_t, uint8_t *,
-                            uint16_t);
-    embed_bool (*init)(const uint8_t *, const protocore_lora_bus *, const protocore_lora_config *);
-    embed_bool (*send)(const uint8_t *, const protocore_lora_bus *, const uint8_t *, uint8_t);
-    embed_bool (*tx_done)(const uint8_t *, const protocore_lora_bus *);
-    void (*set_rx)(const uint8_t *, const protocore_lora_bus *);
-    int (*recv)(const uint8_t *, const protocore_lora_bus *, uint8_t *, uint8_t, int16_t *);
+    embed_bool (*frame_parse)(const embed_u8 *, const embed_u8 *, embed_u16, protocore_lora_header *, const embed_u8 **,
+                              embed_u16 *);
+    embed_u16 (*frame_build)(const embed_u8 *, const protocore_lora_header *, const embed_u8 *, embed_u16, embed_u8 *,
+                             embed_u16);
+    embed_bool (*init)(const embed_u8 *, const protocore_lora_bus *, const protocore_lora_config *);
+    embed_bool (*send)(const embed_u8 *, const protocore_lora_bus *, const embed_u8 *, embed_u8);
+    embed_bool (*tx_done)(const embed_u8 *, const protocore_lora_bus *);
+    void (*set_rx)(const embed_u8 *, const protocore_lora_bus *);
+    int (*recv)(const embed_u8 *, const protocore_lora_bus *, embed_u8 *, embed_u8, embed_i16 *);
 } LoraNs;
 PROTOCORE_NS_LAYOUT(LoraNs, frame_parse, frame_build, init, send, tx_done, set_rx, recv);
 
@@ -100,8 +100,8 @@ PROTOCORE_NS_LAYOUT(LoraNs, frame_parse, frame_build, init, send, tx_done, set_r
  * @param[out] payload_len set to the payload length.
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_lora_frame_parse(const uint8_t *work, const uint8_t *raw, uint16_t len, protocore_lora_header *hdr,
-                                      const uint8_t **payload, uint16_t *payload_len);
+embed_bool protocore_lora_frame_parse(const embed_u8 *work, const embed_u8 *raw, embed_u16 len,
+                                      protocore_lora_header *hdr, const embed_u8 **payload, embed_u16 *payload_len);
 /**
  * @brief Build a frame (header + payload) into out.
  * @param work PROTOCORE_LORA_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -112,8 +112,8 @@ embed_bool protocore_lora_frame_parse(const uint8_t *work, const uint8_t *raw, u
  * @param cap Cap
  * @return the total frame length, or 0 if it would not fit @p cap or exceeds the payload max.
  */
-uint16_t protocore_lora_frame_build(const uint8_t *work, const protocore_lora_header *hdr, const uint8_t *payload,
-                                    uint16_t len, uint8_t *out, uint16_t cap);
+embed_u16 protocore_lora_frame_build(const embed_u8 *work, const protocore_lora_header *hdr, const embed_u8 *payload,
+                                     embed_u16 len, embed_u8 *out, embed_u16 cap);
 /**
  * @brief Initialize the SX127x: verify the chip, switch to LoRa mode, and apply @p cfg.
  * @param work PROTOCORE_LORA_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -121,7 +121,7 @@ uint16_t protocore_lora_frame_build(const uint8_t *work, const protocore_lora_he
  * @param cfg Cfg
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_lora_init(const uint8_t *work, const protocore_lora_bus *bus, const protocore_lora_config *cfg);
+embed_bool protocore_lora_init(const embed_u8 *work, const protocore_lora_bus *bus, const protocore_lora_config *cfg);
 /**
  * @brief Load frame into the FIFO and start a transmit (the radio returns to .
  * @param work PROTOCORE_LORA_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -130,20 +130,21 @@ embed_bool protocore_lora_init(const uint8_t *work, const protocore_lora_bus *bu
  * @param len Len
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_lora_send(const uint8_t *work, const protocore_lora_bus *bus, const uint8_t *frame, uint8_t len);
+embed_bool protocore_lora_send(const embed_u8 *work, const protocore_lora_bus *bus, const embed_u8 *frame,
+                               embed_u8 len);
 /**
  * @brief True once a transmit finished (RegIrqFlags TxDone); clears the .
  * @param work PROTOCORE_LORA_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param bus Bus
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_lora_tx_done(const uint8_t *work, const protocore_lora_bus *bus);
+embed_bool protocore_lora_tx_done(const embed_u8 *work, const protocore_lora_bus *bus);
 /**
  * @brief Put the radio in continuous-receive mode (call once, then poll protocore_lora_recv()).
  * @param work PROTOCORE_LORA_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param bus Bus
  */
-void protocore_lora_set_rx(const uint8_t *work, const protocore_lora_bus *bus);
+void protocore_lora_set_rx(const embed_u8 *work, const protocore_lora_bus *bus);
 /**
  * @brief If a frame has been received, copy it into buf and report its RSSI.
  * @param work PROTOCORE_LORA_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -153,12 +154,13 @@ void protocore_lora_set_rx(const uint8_t *work, const protocore_lora_bus *bus);
  * @param[out] rssi set to the packet RSSI in dBm (may be null).
  * @return the frame length (>=0), or -1 if no frame is ready or the CRC failed.
  */
-int protocore_lora_recv(const uint8_t *work, const protocore_lora_bus *bus, uint8_t *buf, uint8_t cap, int16_t *rssi);
+int protocore_lora_recv(const embed_u8 *work, const protocore_lora_bus *bus, embed_u8 *buf, embed_u8 cap,
+                        embed_i16 *rssi);
 
 /** @brief Read one SX127x register (@p reg is the bare 7-bit address). */
-typedef uint8_t (*protocore_lora_reg_read_fn)(uint8_t reg, void *ctx);
+typedef embed_u8 (*protocore_lora_reg_read_fn)(embed_u8 reg, void *ctx);
 /** @brief Write one SX127x register (@p reg is the bare 7-bit address). */
-typedef void (*protocore_lora_reg_write_fn)(uint8_t reg, uint8_t val, void *ctx);
+typedef void (*protocore_lora_reg_write_fn)(embed_u8 reg, embed_u8 val, void *ctx);
 
 /** @brief Module namespace. */
 PROTOCORE_NS LoraNs Lora PROTOCORE_UNUSED = {.frame_parse = protocore_lora_frame_parse,

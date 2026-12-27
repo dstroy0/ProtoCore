@@ -14,7 +14,7 @@ in flash. One call serves it, with no LittleFS and no chunked transfer:
 ```cpp
 static const char ADMIN_HTML[] PROGMEM = R"rawhtml( <!DOCTYPE html> ... )rawhtml";
 ...
-void handle_serve_dashboard(uint8_t slot_id, HttpReq *req) {
+void handle_serve_dashboard(embed_u8 slot_id, HttpReq *req) {
     send_text(slot_id, 200, "text/html", ADMIN_HTML);
 }
 ```
@@ -360,13 +360,13 @@ bool verify_admin_privileges(const HttpReq *req)
 // --- HttpRoute Handlers ---
 
 /** @brief GET /: serve the embedded single-page dashboard. */
-void handle_serve_dashboard(uint8_t slot_id, HttpReq *req)
+void handle_serve_dashboard(embed_u8 slot_id, HttpReq *req)
 {
     send_text(slot_id, 200, "text/html", ADMIN_HTML);
 }
 
 /** @brief GET /api/sysinfo: serialize hardware telemetry to JSON (auth required). */
-void handle_get_sysinfo(uint8_t slot_id, HttpReq *req)
+void handle_get_sysinfo(embed_u8 slot_id, HttpReq *req)
 {
     if (!verify_admin_privileges(req))
     {
@@ -380,16 +380,16 @@ void handle_get_sysinfo(uint8_t slot_id, HttpReq *req)
     Physical.wifi_ssid(protocore_physical_span());
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     char ip_str[16];
-    ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(PhysicalV.ip[0])), MMGR_VU64((uint64_t)(PhysicalV.ip[1])), MMGR_VU64((uint64_t)(PhysicalV.ip[2])), MMGR_VU64((uint64_t)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ip_str), .cap = (embed_word)(sizeof(ip_str)), .spec = spec, .vals = values, .nvals = 4u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(PhysicalV.ip[0])), MMGR_VU64((embed_u64)(PhysicalV.ip[1])), MMGR_VU64((embed_u64)(PhysicalV.ip[2])), MMGR_VU64((embed_u64)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ip_str), .cap = (embed_word)(sizeof(ip_str)), .spec = spec, .vals = values, .nvals = 4u); }());
 
     char response_buf[384];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"free_heap\":") - 1u), "{\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"min_free_heap\":") - 1u), ",\"min_free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"max_alloc_heap\":") - 1u), ",\"max_alloc_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"uptime_ms\":") - 1u), ",\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"reset_reason\":\"") - 1u), ",\"reset_reason\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"chip_revision\":") - 1u), "\",\"chip_revision\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"cpu_freq_mhz\":") - 1u), ",\"cpu_freq_mhz\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"wifi_rssi\":") - 1u), ",\"wifi_rssi\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"wifi_ssid\":\"") - 1u), ",\"wifi_ssid\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"wifi_channel\":") - 1u), "\",\"wifi_channel\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ip_address\":\"") - 1u), ",\"ip_address\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(ESP.getFreeHeap())), MMGR_VU64((uint64_t)(ESP.getMinFreeHeap())), MMGR_VU64((uint64_t)(ESP.getMaxAllocHeap())), MMGR_VU64((uint64_t)(millis())), MMGR_VSTR((const char *)(get_reset_reason_string(esp_reset_reason()))), MMGR_VI64((int64_t)(ESP.getChipRevision())), MMGR_VI64((int64_t)(ESP.getCpuFreqMHz())), MMGR_VI64((int64_t)(protocore_physical_rssi())), MMGR_VSTR((const char *)(ssid)), MMGR_VI64((int64_t)(protocore_physical_channel())), MMGR_VSTR((const char *)(ip_str))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (embed_word)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 11u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"free_heap\":") - 1u), "{\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"min_free_heap\":") - 1u), ",\"min_free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"max_alloc_heap\":") - 1u), ",\"max_alloc_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"uptime_ms\":") - 1u), ",\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"reset_reason\":\"") - 1u), ",\"reset_reason\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\",\"chip_revision\":") - 1u), "\",\"chip_revision\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"cpu_freq_mhz\":") - 1u), ",\"cpu_freq_mhz\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"wifi_rssi\":") - 1u), ",\"wifi_rssi\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"wifi_ssid\":\"") - 1u), ",\"wifi_ssid\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\",\"wifi_channel\":") - 1u), "\",\"wifi_channel\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ip_address\":\"") - 1u), ",\"ip_address\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(ESP.getFreeHeap())), MMGR_VU64((embed_u64)(ESP.getMinFreeHeap())), MMGR_VU64((embed_u64)(ESP.getMaxAllocHeap())), MMGR_VU64((embed_u64)(millis())), MMGR_VSTR((const char *)(get_reset_reason_string(esp_reset_reason()))), MMGR_VI64((embed_i64)(ESP.getChipRevision())), MMGR_VI64((embed_i64)(ESP.getCpuFreqMHz())), MMGR_VI64((embed_i64)(protocore_physical_rssi())), MMGR_VSTR((const char *)(ssid)), MMGR_VI64((embed_i64)(protocore_physical_channel())), MMGR_VSTR((const char *)(ip_str))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (embed_word)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 11u); }());
 
     send_text(slot_id, 200, "application/json", response_buf);
 }
 
 /** @brief POST /api/restart: acknowledge, then arm the reboot timer (auth required). */
-void handle_post_restart(uint8_t slot_id, HttpReq *req)
+void handle_post_restart(embed_u8 slot_id, HttpReq *req)
 {
     if (!verify_admin_privileges(req))
     {
@@ -429,7 +429,7 @@ void setup()
     on_http("/api/sysinfo", HTTP_GET, handle_get_sysinfo);
     on_http("/api/restart", HTTP_POST, handle_post_restart);
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the per-IP brute-force auth lockout (server/security/auth_lockout):
@@ -24,10 +24,10 @@
 
 // Build a v4 protocore_ip from a host-order word (0x0A000001 -> 10.0.0.1). Mirrors the v4w() helper in
 // test/test_auth_lockout/test_auth_lockout.cpp (already known-good).
-static protocore_ip v4w(uint32_t host_order)
+static protocore_ip v4w(embed_u32 host_order)
 {
-    return protocore_ip_from_v4_octets((uint8_t)(host_order >> 24), (uint8_t)(host_order >> 16),
-                                       (uint8_t)(host_order >> 8), (uint8_t)host_order);
+    return protocore_ip_from_v4_octets((embed_u8)(host_order >> 24), (embed_u8)(host_order >> 16),
+                                       (embed_u8)(host_order >> 8), (embed_u8)host_order);
 }
 
 void dbench_run(void)
@@ -54,7 +54,7 @@ void dbench_run(void)
         // case while an attacker's lockout window is active and it keeps retrying).
         DBENCH_OP("auth_lockout_fail (locked)", 50000, AuthLockout.fail(protocore_auth_lockout_span()));
 
-        volatile uint32_t sink = 0;
+        volatile embed_u32 sink = 0;
         // Hot path 2: the per-request lockout check for a locked address (bucket found, still
         // inside its window).
         DBENCH_OP("auth_lockout_remaining_ms (hit)", 200000,

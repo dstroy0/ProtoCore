@@ -20,14 +20,14 @@ EMBED_BEGIN_DECLS
 // --- the entries -----------------------------------------------------------
 
 // The highest version this server supports that the client can also reach; the borrow goes unread.
-void protocore_tls_policy_negotiate(const uint8_t *work)
+void protocore_tls_policy_negotiate(const embed_u8 *work)
 {
     (void)work;
     TlsPolicyV.ok = EMBED_FALSE;
     TlsPolicyV.version = 0;
-    const uint16_t client_max = TlsPolicyV.negotiate_args.client_max;
-    const uint16_t server_min = TlsPolicyV.negotiate_args.server_min;
-    const uint16_t server_max = TlsPolicyV.negotiate_args.server_max;
+    const embed_u16 client_max = TlsPolicyV.negotiate_args.client_max;
+    const embed_u16 server_min = TlsPolicyV.negotiate_args.server_min;
+    const embed_u16 server_max = TlsPolicyV.negotiate_args.server_max;
     if (server_min > server_max)
     {
         return;
@@ -40,7 +40,7 @@ void protocore_tls_policy_negotiate(const uint8_t *work)
     TlsPolicyV.ok = EMBED_TRUE;
 }
 
-void protocore_tls_policy_name(const uint8_t *work)
+void protocore_tls_policy_name(const embed_u8 *work)
 {
     (void)work;
     switch (TlsPolicyV.name_args.version)
@@ -59,13 +59,13 @@ void protocore_tls_policy_name(const uint8_t *work)
 }
 
 // Server preference: walk the pinned list in order, take the first the client also offered.
-void protocore_tls_policy_select(const uint8_t *work)
+void protocore_tls_policy_select(const embed_u8 *work)
 {
     (void)work;
     TlsPolicyV.ok = EMBED_FALSE;
     TlsPolicyV.suite = 0;
-    const uint16_t *client_offered = TlsPolicyV.select_args.client_offered;
-    const uint16_t *server_pinned = TlsPolicyV.select_args.server_pinned;
+    const embed_u16 *client_offered = TlsPolicyV.select_args.client_offered;
+    const embed_u16 *server_pinned = TlsPolicyV.select_args.server_pinned;
     if (!client_offered || !server_pinned)
     {
         return;
@@ -84,7 +84,7 @@ void protocore_tls_policy_select(const uint8_t *work)
     }
 }
 
-void protocore_tls_policy_is_aead(const uint8_t *work)
+void protocore_tls_policy_is_aead(const embed_u8 *work)
 {
     (void)work;
     switch (TlsPolicyV.aead_args.suite)

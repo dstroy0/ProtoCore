@@ -27,17 +27,17 @@ EMBED_BEGIN_DECLS
 
 // Walk the labels at msg.off, and write each one into msg.out with a dot between them. Follow the
 // OFFSET of a pointer when msg.allow_ptr is true.
-void protocore_dns_wire_decode(const uint8_t *work)
+void protocore_dns_wire_decode(const embed_u8 *work)
 {
     (void)work;
     DnsWireV.ok = EMBED_FALSE;
     DnsWireV.next = 0;
 
-    const uint8_t *pkt = DnsWireV.msg.pkt;
+    const embed_u8 *pkt = DnsWireV.msg.pkt;
     const embed_word len = DnsWireV.msg.len;
     char *out = DnsWireV.msg.out;
     const embed_word out_cap = DnsWireV.msg.out_cap;
-    if (pkt == NULL || out == NULL || out_cap == 0)
+    if (pkt == EMBED_NULL || out == EMBED_NULL || out_cap == 0)
     {
         return;
     }
@@ -55,7 +55,7 @@ void protocore_dns_wire_decode(const uint8_t *work)
         {
             return;
         }
-        uint8_t b = pkt[cur];
+        embed_u8 b = pkt[cur];
         if ((b & PROTOCORE_DNS_LABEL_TYPE) == PROTOCORE_DNS_LABEL_PTR)
         {
             if (!DnsWireV.msg.allow_ptr || cur + 1 >= len || hops >= PROTOCORE_DNS_PTR_HOPS)
@@ -70,7 +70,7 @@ void protocore_dns_wire_decode(const uint8_t *work)
             }
             hops++;
             // OFFSET: the pointer's low six bits over the whole second octet.
-            cur = (embed_word)(((uint16_t)(b & PROTOCORE_DNS_OFFSET_MASK) << 8) | pkt[cur + 1]);
+            cur = (embed_word)(((embed_u16)(b & PROTOCORE_DNS_OFFSET_MASK) << 8) | pkt[cur + 1]);
             // A pointer names a prior occurrence. Thus it goes back, to a place before the labels that end in it.
             if (cur >= run)
             {
@@ -120,15 +120,15 @@ void protocore_dns_wire_decode(const uint8_t *work)
 
 // Splits text.dotted at each dot and writes every run as a length octet followed by its octets,
 // then the null label of the root.
-void protocore_dns_wire_encode(const uint8_t *work)
+void protocore_dns_wire_encode(const embed_u8 *work)
 {
     (void)work;
     DnsWireV.n = 0;
 
-    uint8_t *out = DnsWireV.text.out;
+    embed_u8 *out = DnsWireV.text.out;
     const embed_word cap = DnsWireV.text.out_cap;
     const char *dotted = DnsWireV.text.dotted;
-    if (out == NULL || dotted == NULL)
+    if (out == EMBED_NULL || dotted == EMBED_NULL)
     {
         return;
     }
@@ -160,7 +160,7 @@ void protocore_dns_wire_encode(const uint8_t *work)
         }
         if (label > 0)
         {
-            out[w] = (uint8_t)label;
+            out[w] = (embed_u8)label;
             w++;
             EMBED_CALL(proxim.read, ProximusCfg, .dst = out + w, .at = dotted + start, .size = label);
             w += label;
@@ -181,14 +181,14 @@ void protocore_dns_wire_encode(const uint8_t *work)
 }
 
 // Folds each A-Z to lower case and compares octet by octet, ends included.
-void protocore_dns_wire_eq(const uint8_t *work)
+void protocore_dns_wire_eq(const embed_u8 *work)
 {
     (void)work;
     DnsWireV.ok = EMBED_FALSE;
 
     const char *a = DnsWireV.cmp.a;
     const char *b = DnsWireV.cmp.b;
-    if (a == NULL || b == NULL)
+    if (a == EMBED_NULL || b == EMBED_NULL)
     {
         return;
     }

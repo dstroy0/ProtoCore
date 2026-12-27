@@ -19,7 +19,7 @@ with a NUL, up to `WS_FRAME_SIZE`). You reply with
 `ws_send_text()` (or `ws_send_binary()`):
 
 ```cpp
-void ws_message(uint8_t ws_id) {
+void ws_message(embed_u8 ws_id) {
     char out[WS_FRAME_SIZE + 8];
     snprintf(out, sizeof(out), "echo: %s", (const char *)ws_pool[ws_id].buf);
     ws_send_text(ws_id, out);
@@ -77,19 +77,19 @@ static const char PAGE[] = "<!doctype html><meta charset=utf-8><title>WS echo</t
                            "w.onmessage=function(e){o.textContent+=e.data+'\\n'};"
                            "i.onkeydown=function(e){if(e.key=='Enter'){w.send(i.value);i.value=''}}</script>";
 
-void ws_connect(uint8_t ws_id)
+void ws_connect(embed_u8 ws_id)
 {
     ws_send_text(ws_id, "connected to /ws - type something");
 }
 
-void ws_message(uint8_t ws_id)
+void ws_message(embed_u8 ws_id)
 {
     char out[WS_FRAME_SIZE + 8];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("echo: ") - 1u), "echo: "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)((const char *)ws_pool[ws_id].buf))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (embed_word)(sizeof(out)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("echo: ") - 1u), "echo: "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)((const char *)ws_pool[ws_id].buf))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (embed_word)(sizeof(out)), .spec = spec, .vals = values, .nvals = 1u); }());
     ws_send_text(ws_id, out);
 }
 
-void ws_close(uint8_t ws_id)
+void ws_close(embed_u8 ws_id)
 {
     (void)ws_id;
 }
@@ -109,9 +109,9 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/html", PAGE); });
+    on_http("/", HTTP_GET, [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/html", PAGE); });
     on_ws("/ws", ws_connect, ws_message, ws_close);
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

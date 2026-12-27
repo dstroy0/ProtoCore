@@ -76,25 +76,25 @@
 /** @brief The most draws of a P-256 scalar. A draw at or past the order of the curve installs no key. */
 #define SSH_HOST_ECDSA_DRAWS 4u
 
-static uint8_t ssh_host_pins[SSH_HOST_PINS][SSH_HOST_PIN_BYTES]; // The pins, in ascending order.
-static embed_word ssh_host_pin_count;                            // The count of pins in ssh_host_pins.
+static embed_u8 ssh_host_pins[SSH_HOST_PINS][SSH_HOST_PIN_BYTES]; // The pins, in ascending order.
+static embed_word ssh_host_pin_count;                             // The count of pins in ssh_host_pins.
 EMBED_ALIGN(IDEMIP_ALIGN)
-static uint8_t ssh_host_sha_work[IDEMIP_SHA256_STREAM_BYTES]; // The region of the digest of a key blob.
-static uint8_t ssh_host_borrow[16]; // The borrow that an entry of Hex takes. The entry does not read it.
+static embed_u8 ssh_host_sha_work[IDEMIP_SHA256_STREAM_BYTES]; // The region of the digest of a key blob.
+static embed_u8 ssh_host_borrow[16]; // The borrow that an entry of Hex takes. The entry does not read it.
 
 // The DER of the RSA host key, and one octet more. A file that fills the buffer is too long.
-static uint8_t ssh_host_rsa_der[SSH_RSA_KEY_DER_MAX + 1u];
+static embed_u8 ssh_host_rsa_der[SSH_RSA_KEY_DER_MAX + 1u];
 
 // Writes @p text to the output of the program.
 static void ssh_host_say(const char *text)
 {
     const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     // Explicit cast narrows the length, which the cap of 256 holds within 32 bits
-    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (uint32_t)len);
+    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (embed_u32)len);
 }
 
 // The milliseconds of the monotonic clock of the host, modulo 2^32.
-static uint32_t ssh_host_now_ms(void)
+static embed_u32 ssh_host_now_ms(void)
 {
     return protocore_platform_monotonic_ms();
 }
@@ -120,7 +120,7 @@ static embed_bool ssh_host_password(const char *user, const char *password)
 static embed_bool ssh_host_read_pins(const char *text)
 {
     ssh_host_pin_count = 0u;
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return EMBED_TRUE;
     }
@@ -135,8 +135,8 @@ static embed_bool ssh_host_read_pins(const char *text)
     HexV.io.bytes = &ssh_host_pins[0][0];
     HexV.io.cap = sizeof(ssh_host_pins);
     Hex.decode(ssh_host_borrow);
-    // Explicit cast widens the count of bytes, which the bound of 4 pins holds far below the range of int32_t
-    if (HexV.i32 != (int32_t)(len / 2u))
+    // Explicit cast widens the count of bytes, which the bound of 4 pins holds far below the range of embed_i32
+    if (HexV.i32 != (embed_i32)(len / 2u))
     {
         return EMBED_FALSE;
     }
@@ -155,7 +155,7 @@ static embed_bool ssh_host_read_pins(const char *text)
 
 // The publickey check of the example: admin, with a key blob whose SHA-256 is a pin. The pins ascend. Thus the check
 // is a binary search.
-static embed_bool ssh_host_publickey(const char *user, const uint8_t *blob, embed_word blob_len)
+static embed_bool ssh_host_publickey(const char *user, const embed_u8 *blob, embed_word blob_len)
 {
     if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = user, .cap = MMGR_CARCER_MAX, .other = "admin",
                     .ci = EMBED_FALSE))
@@ -164,7 +164,7 @@ static embed_bool ssh_host_publickey(const char *user, const uint8_t *blob, embe
     }
     sha256.begin(ssh_host_sha_work);
     sha256.take(ssh_host_sha_work, blob, blob_len);
-    const uint8_t *const digest = sha256.finish(ssh_host_sha_work);
+    const embed_u8 *const digest = sha256.finish(ssh_host_sha_work);
     embed_word low = 0u;
     embed_word high = ssh_host_pin_count;
     while (low < high)
@@ -190,7 +190,7 @@ static embed_bool ssh_host_publickey(const char *user, const uint8_t *blob, embe
 
 // The policy of a local forward (ssh -L, RFC 4254 sec 7.2): only a target on the host side of the TAP device. Thus an
 // authenticated client cannot use the program as an open proxy to another network.
-static embed_bool ssh_host_forward_policy(const char *host, uint16_t port)
+static embed_bool ssh_host_forward_policy(const char *host, embed_u16 port)
 {
     (void)port;
     return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = host, .cap = MMGR_CARCER_MAX, .other = "10.77.0.1",
@@ -198,7 +198,7 @@ static embed_bool ssh_host_forward_policy(const char *host, uint16_t port)
 }
 
 // Sends each byte that the client puts on a channel back on the same channel (RFC 4254 sec 5.2).
-static void ssh_host_echo(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len)
+static void ssh_host_echo(embed_u8 slot, embed_u32 channel, const embed_u8 *data, embed_word len)
 {
     SshConnectionV.chan.slot = slot;
     SshConnectionV.chan.channel = channel;
@@ -211,12 +211,12 @@ static void ssh_host_echo(uint8_t slot, uint32_t channel, const uint8_t *data, e
 // past the order of the curve installs no key. Thus the scalar draws again, SSH_HOST_ECDSA_DRAWS times at most.
 static void ssh_host_key(void)
 {
-    uint8_t seed[32];
+    embed_u8 seed[32];
     RngV.fill_args.out = seed;
     RngV.fill_args.len = sizeof(seed);
     Rng.fill(protocore_rng_span());
     protocore_ssh_hostkey_ed25519_set(seed);
-    for (uint32_t draw = 0u; (draw < SSH_HOST_ECDSA_DRAWS) && !protocore_ssh_hostkey_ecdsa_available(); draw++)
+    for (embed_u32 draw = 0u; (draw < SSH_HOST_ECDSA_DRAWS) && !protocore_ssh_hostkey_ecdsa_available(); draw++)
     {
         Rng.fill(protocore_rng_span());
         protocore_ssh_hostkey_ecdsa_set(seed);
@@ -229,7 +229,7 @@ static void ssh_host_key(void)
 // SSH_RSA_KEY_DER_MAX octets, or for a key that does not load. The function wipes the buffer of the DER on each path.
 static embed_bool ssh_host_rsa_key(const char *path)
 {
-    if (path == NULL)
+    if (path == EMBED_NULL)
     {
         return EMBED_TRUE;
     }
@@ -239,11 +239,11 @@ static embed_bool ssh_host_rsa_key(const char *path)
         return EMBED_FALSE;
     }
     embed_word len = 0u;
-    int32_t got = 1;
+    embed_i32 got = 1;
     while (got > 0 && len < sizeof(ssh_host_rsa_der))
     {
         // Explicit cast narrows the room, which the buffer above holds far below 4 GiB
-        got = protocore_platform_file_read(file, ssh_host_rsa_der + len, (uint32_t)(sizeof(ssh_host_rsa_der) - len));
+        got = protocore_platform_file_read(file, ssh_host_rsa_der + len, (embed_u32)(sizeof(ssh_host_rsa_der) - len));
         len += got > 0 ? (embed_word)got : 0u;
     }
     protocore_platform_file_close(file);
@@ -261,11 +261,12 @@ static embed_bool ssh_host_rsa_key(const char *path)
     return SshRsaV.n == 0;
 }
 
-// The value of the environment variable @p name, or NULL where the environment has none. The next call writes over it.
+// The value of the environment variable @p name, or EMBED_NULL where the environment has none. The next call writes
+// over it.
 static const char *ssh_host_env(const char *name)
 {
     static char value[4096];
-    return protocore_platform_env_get(name, value, sizeof(value)) ? value : NULL;
+    return protocore_platform_env_get(name, value, sizeof(value)) ? value : EMBED_NULL;
 }
 
 int main(int argc, char **argv)
@@ -303,7 +304,7 @@ int main(int argc, char **argv)
     SshConnectionV.data_cb = ssh_host_echo;
     SshConnection.set_data_cb(protocore_ssh_connection_span());
     listen(22u, PROTO_SSH);
-    if (proto_begin(NULL) < 0)
+    if (proto_begin(EMBED_NULL) < 0)
     {
         ssh_host_say("ssh: the server did not start\n");
         return 1;
@@ -311,7 +312,7 @@ int main(int argc, char **argv)
     // The forward starts after the server: ssh -L to a target on 10.77.0.1, and ssh -R to a listener of the program.
     SshConnectionV.forward_policy_cb = ssh_host_forward_policy;
     SshConnection.set_forward_policy_cb(protocore_ssh_connection_span());
-    SshForward.begin(NULL);
+    SshForward.begin(EMBED_NULL);
     if (!SshForwardV.ok)
     {
         ssh_host_say("ssh: the port forward did not start\n");

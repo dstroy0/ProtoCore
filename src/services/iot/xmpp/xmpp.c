@@ -58,7 +58,7 @@ static embed_bool xml_space(char c)
     return EMBED_FALSE;
 }
 
-// The entity reference XML 1.0 sec 4.6 gives for c, or NULL when c stands as itself.
+// The entity reference XML 1.0 sec 4.6 gives for c, or EMBED_NULL when c stands as itself.
 static const char *entity_of(char c)
 {
     for (embed_word i = 0; i < PROTOCORE_XMPP_ENTITY_COUNT; i++)
@@ -68,23 +68,23 @@ static const char *entity_of(char c)
             return s_entities[i].entity;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // Open a run at the head of the caller's buffer. A missing buffer or no room fails it here.
-static void start(const uint8_t *work)
+static void start(const embed_u8 *work)
 {
     (void)work;
     XmppV.n = 0;
     XmppV.ok = EMBED_TRUE;
-    if (XmppV.out.buf == NULL || XmppV.out.cap == 0)
+    if (XmppV.out.buf == EMBED_NULL || XmppV.out.cap == 0)
     {
         XmppV.ok = EMBED_FALSE;
     }
 }
 
 // Terminate the run, or report nothing written.
-static void finish(const uint8_t *work)
+static void finish(const embed_u8 *work)
 {
     (void)work;
     if (!XmppV.ok)
@@ -96,7 +96,7 @@ static void finish(const uint8_t *work)
 }
 
 // Append one octet, keeping room for the terminator.
-static void put_char(const uint8_t *work, char c)
+static void put_char(const embed_u8 *work, char c)
 {
     (void)work;
     if (!XmppV.ok)
@@ -113,7 +113,7 @@ static void put_char(const uint8_t *work, char c)
 }
 
 // Append a NUL-terminated run, keeping room for the terminator.
-static void put(const uint8_t *work, const char *s)
+static void put(const embed_u8 *work, const char *s)
 {
     (void)work;
     if (!XmppV.ok)
@@ -132,16 +132,16 @@ static void put(const uint8_t *work, const char *s)
 }
 
 // Append len octets of s, each character carrying an entity written as that entity instead.
-static void put_escaped(const uint8_t *work, const char *s, embed_word len)
+static void put_escaped(const embed_u8 *work, const char *s, embed_word len)
 {
-    if (!XmppV.ok || s == NULL)
+    if (!XmppV.ok || s == EMBED_NULL)
     {
         return;
     }
     for (embed_word i = 0; i < len; i++)
     {
         const char *rep = entity_of(s[i]);
-        if (rep == NULL)
+        if (rep == EMBED_NULL)
         {
             put_char(work, s[i]);
         }
@@ -153,10 +153,10 @@ static void put_escaped(const uint8_t *work, const char *s, embed_word len)
 }
 
 // Append one attribute specification, `S Name Eq AttValue` (XML 1.0 sec 3.1 production [41]), with
-// the value escaped and double quotes as its delimiter. A NULL value leaves the attribute out.
-static void put_attr(const uint8_t *work, const char *name, const char *value)
+// the value escaped and double quotes as its delimiter. A EMBED_NULL value leaves the attribute out.
+static void put_attr(const embed_u8 *work, const char *name, const char *value)
 {
-    if (value == NULL)
+    if (value == EMBED_NULL)
     {
         return;
     }
@@ -169,10 +169,10 @@ static void put_attr(const uint8_t *work, const char *name, const char *value)
 }
 
 // Write text.in into out with the XML 1.0 sec 4.6 entities substituted.
-void protocore_xmpp_escape(const uint8_t *work)
+void protocore_xmpp_escape(const embed_u8 *work)
 {
     start(work);
-    if (XmppV.text.in == NULL)
+    if (XmppV.text.in == EMBED_NULL)
     {
         XmppV.ok = EMBED_FALSE;
     }
@@ -183,7 +183,7 @@ void protocore_xmpp_escape(const uint8_t *work)
 // Build the initial stream header (RFC 6120 sec 4.2), preceded by the XML declaration RFC 6120
 // sec 11.5 asks for, with 'jabber:client' as the content namespace (sec 4.8.3) and version '1.0'
 // (sec 4.7.5).
-void protocore_xmpp_stream_open(const uint8_t *work)
+void protocore_xmpp_stream_open(const embed_u8 *work)
 {
     start(work);
     put(work, "<?xml version='1.0'?><stream:stream");
@@ -194,7 +194,7 @@ void protocore_xmpp_stream_open(const uint8_t *work)
 }
 
 // Build a `<message/>` (RFC 6120 sec 8.2.1) carrying the `<body/>` of RFC 6121 sec 5.2.3.
-void protocore_xmpp_message(const uint8_t *work)
+void protocore_xmpp_message(const embed_u8 *work)
 {
     start(work);
     put(work, "<message");
@@ -202,7 +202,7 @@ void protocore_xmpp_message(const uint8_t *work)
     put_attr(work, PROTOCORE_XMPP_ATTR_FROM, XmppV.common.from);
     put_attr(work, PROTOCORE_XMPP_ATTR_TYPE, XmppV.common.type);
     put(work, PROTOCORE_XMPP_TAG_END);
-    if (XmppV.child.body != NULL)
+    if (XmppV.child.body != EMBED_NULL)
     {
         put(work, "<body>");
         put_escaped(work, XmppV.child.body,
@@ -213,9 +213,9 @@ void protocore_xmpp_message(const uint8_t *work)
     finish(work);
 }
 
-// Build a `<presence/>` (RFC 6120 sec 8.2.2) as an empty-element tag. A NULL type signals available
+// Build a `<presence/>` (RFC 6120 sec 8.2.2) as an empty-element tag. A EMBED_NULL type signals available
 // (RFC 6121 sec 4.7.1).
-void protocore_xmpp_presence(const uint8_t *work)
+void protocore_xmpp_presence(const embed_u8 *work)
 {
     start(work);
     put(work, "<presence");
@@ -226,14 +226,14 @@ void protocore_xmpp_presence(const uint8_t *work)
 
 // Build an `<iq/>` (RFC 6120 sec 8.2.3) around the extension element of sec 8.4, which is already
 // XML and goes in as it stands.
-void protocore_xmpp_iq(const uint8_t *work)
+void protocore_xmpp_iq(const embed_u8 *work)
 {
     start(work);
     put(work, "<iq");
     put_attr(work, PROTOCORE_XMPP_ATTR_TYPE, XmppV.common.type);
     put_attr(work, PROTOCORE_XMPP_ATTR_ID, XmppV.common.id);
     put(work, PROTOCORE_XMPP_TAG_END);
-    if (XmppV.child.extension != NULL)
+    if (XmppV.child.extension != EMBED_NULL)
     {
         put(work, XmppV.child.extension);
     }
@@ -242,12 +242,12 @@ void protocore_xmpp_iq(const uint8_t *work)
 }
 
 // Read the Name of the first start-tag in stanza.xml, the element's type (XML 1.0 sec 3.1).
-void protocore_xmpp_stanza_name(const uint8_t *work)
+void protocore_xmpp_stanza_name(const embed_u8 *work)
 {
     start(work);
     const char *xml = XmppV.stanza.xml;
     const embed_word len = XmppV.stanza.len;
-    if (xml == NULL)
+    if (xml == EMBED_NULL)
     {
         XmppV.ok = EMBED_FALSE;
     }
@@ -292,13 +292,13 @@ void protocore_xmpp_stanza_name(const uint8_t *work)
 
 // Read the attribute value stanza.attr names out of the start-tag of stanza.xml, as the raw octets
 // between the delimiters (XML 1.0 sec 3.1).
-void protocore_xmpp_attr(const uint8_t *work)
+void protocore_xmpp_attr(const embed_u8 *work)
 {
     start(work);
     const char *xml = XmppV.stanza.xml;
     const embed_word len = XmppV.stanza.len;
     const char *name = XmppV.stanza.attr;
-    if (xml == NULL || name == NULL)
+    if (xml == EMBED_NULL || name == EMBED_NULL)
     {
         XmppV.ok = EMBED_FALSE;
     }

@@ -26,24 +26,24 @@
 #include "device_bench.h"
 #include "network_drivers/transport/proxy_protocol/proxy_protocol.h"
 
-static uint8_t proxy_protocol_work[16]; // the borrow an entry takes; ProxyProtocol never reads it
+static embed_u8 proxy_protocol_work[16]; // the borrow an entry takes; ProxyProtocol never reads it
 
 // 203.0.113.50 / 203.0.113.10 in host-order uint32 (straight from the host test).
-static const uint32_t SRC = 0xCB007132u;
-static const uint32_t DST = 0xCB00710Au;
+static const embed_u32 SRC = 0xCB007132u;
+static const embed_u32 DST = 0xCB00710Au;
 
 void dbench_run(void)
 {
     static char v1buf[64];
-    static uint8_t v2buf[32];
-    static uint8_t parsebuf[64];
+    static embed_u8 v2buf[32];
+    static embed_u8 parsebuf[64];
     ProxyInfo info;
     embed_word consumed = 0;
 
     // Pre-build a canonical v1 text header and a v2 binary header once. Thus the parse benches
     // time only the parser (not the builder that produced their input).
-    static uint8_t v1hdr[64];
-    static uint8_t v2hdr[32];
+    static embed_u8 v1hdr[64];
+    static embed_u8 v2hdr[32];
     ProxyProtocolV.v1_build_args.buf = (char *)v1hdr;
     ProxyProtocolV.v1_build_args.cap = sizeof(v1hdr);
     ProxyProtocolV.v1_build_args.src_addr = SRC;

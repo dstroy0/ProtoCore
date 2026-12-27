@@ -25,24 +25,24 @@ void dbench_run(void)
 {
     // Register pair from test_fdc2214.cpp: error flags 0x3 in the MSB register's top nibble,
     // data MSB 0xABC, LSB register 0x1234 -> 28-bit result 0x0ABC1234.
-    static const uint16_t msb_reg = 0x3ABC;
-    static const uint16_t lsb_reg = 0x1234;
+    static const embed_u16 msb_reg = 0x3ABC;
+    static const embed_u16 lsb_reg = 0x1234;
     // Half-scale data at a 40 MHz reference -> 20 MHz sensor frequency.
-    static const uint32_t data28 = 1u << 27;
-    static const uint32_t fref_hz = 40000000u;
+    static const embed_u32 data28 = 1u << 27;
+    static const embed_u32 fref_hz = 40000000u;
     // CH0 bring-up parameters from test_fdc2214.cpp.
-    static const uint16_t rcount = 0xFFFF;
-    static const uint16_t settlecount = 0x0400;
-    static uint8_t cfg[FDC2214_CONFIG_MAX];
+    static const embed_u16 rcount = 0xFFFF;
+    static const embed_u16 settlecount = 0x0400;
+    static embed_u8 cfg[FDC2214_CONFIG_MAX];
     // The bytes of the module, taken once. Every entry below gets them.
-    uint8_t *w = protocore_fdc2214_span();
+    embed_u8 *w = protocore_fdc2214_span();
 
     for (;;)
     {
         DBENCH_BANNER("fdc2214");
-        volatile uint32_t sink32 = 0;
-        volatile uint8_t sink8 = 0;
-        volatile uint64_t sink64 = 0;
+        volatile embed_u32 sink32 = 0;
+        volatile embed_u8 sink8 = 0;
+        volatile embed_u64 sink64 = 0;
         volatile embed_word sinksz = 0;
         // The bench sets the arguments outside the timed expression and calls the entry inside it. Thus the time is the
         // time of one call, and not of the work before it.

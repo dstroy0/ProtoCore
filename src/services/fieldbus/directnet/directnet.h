@@ -46,36 +46,36 @@ EMBED_BEGIN_DECLS
 /** @brief What lrc takes: bytes, len. */
 typedef struct
 {
-    const uint8_t *bytes;
+    const embed_u8 *bytes;
     embed_word len;
 } DirectnetLrcArgs;
 
 /** @brief What header takes: slave, type, address, blocks, out, cap. */
 typedef struct
 {
-    uint8_t slave;    ///< station number 0..99 (emitted as two ASCII-hex digits)
-    uint8_t type;     ///< DNET_READ or DNET_WRITE
-    uint16_t address; ///< V-memory octal address, emitted as 4 ASCII-hex digits
-    uint8_t blocks;   ///< number of data blocks, emitted as 2 ASCII-hex digits
-    uint8_t *out;
+    embed_u8 slave;    ///< station number 0..99 (emitted as two ASCII-hex digits)
+    embed_u8 type;     ///< DNET_READ or DNET_WRITE
+    embed_u16 address; ///< V-memory octal address, emitted as 4 ASCII-hex digits
+    embed_u8 blocks;   ///< number of data blocks, emitted as 2 ASCII-hex digits
+    embed_u8 *out;
     embed_word cap;
 } DirectnetHeaderArgs;
 
 /** @brief What data takes: data, data_len, out, cap. */
 typedef struct
 {
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word data_len;
-    uint8_t *out;
+    embed_u8 *out;
     embed_word cap;
 } DirectnetDataArgs;
 
 /** @brief What data_parse takes: frame, len, data, data_len. */
 typedef struct
 {
-    const uint8_t *frame;
+    const embed_u8 *frame;
     embed_word len;
-    const uint8_t **data;
+    const embed_u8 **data;
     embed_word *data_len;
 } DirectnetDataParseArgs;
 
@@ -125,7 +125,7 @@ typedef struct
     DirectnetDataArgs data_args;
     DirectnetDataParseArgs data_parse_args;
     embed_bool ok;
-    uint8_t value;
+    embed_u8 value;
     embed_word n;
 } DirectnetVars;
 
@@ -135,18 +135,18 @@ extern DirectnetVars DirectnetV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const lrc)(const uint8_t *work);
-    void (*const header)(const uint8_t *work);
-    void (*const data)(const uint8_t *work);
-    void (*const data_parse)(const uint8_t *work);
+    void (*const lrc)(const embed_u8 *work);
+    void (*const header)(const embed_u8 *work);
+    void (*const data)(const embed_u8 *work);
+    void (*const data_parse)(const embed_u8 *work);
 } DirectnetNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in DirectnetV, or a region of the borrow at a fixed offset.
-void protocore_directnet_lrc(const uint8_t *work);
-void protocore_directnet_header(const uint8_t *work);
-void protocore_directnet_data(const uint8_t *work);
-void protocore_directnet_data_parse(const uint8_t *work);
+void protocore_directnet_lrc(const embed_u8 *work);
+void protocore_directnet_header(const embed_u8 *work);
+void protocore_directnet_data(const embed_u8 *work);
+void protocore_directnet_data_parse(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Directnet.lrc(work)` resolves to a named function

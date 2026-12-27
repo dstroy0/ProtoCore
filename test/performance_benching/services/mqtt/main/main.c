@@ -23,17 +23,17 @@
 #include "services/iot/mqtt/mqtt/mqtt.h"
 
 // A realistic ~55-byte JSON telemetry payload (the kind of message a sensor node PUBLISHes).
-static const uint8_t kPubPayload[] = "{\"t\":23.5,\"h\":48.2,\"p\":1013.2,\"batt\":97,\"ts\":1721764800}";
+static const embed_u8 kPubPayload[] = "{\"t\":23.5,\"h\":48.2,\"p\":1013.2,\"batt\":97,\"ts\":1721764800}";
 #define PUB_PAYLOAD_LEN (sizeof(kPubPayload) - 1) // drop the string NUL
 
 void dbench_run(void)
 {
-    static uint8_t mqtt_work[16]; // the borrow an entry takes; the codec never reads it
+    static embed_u8 mqtt_work[16]; // the borrow an entry takes; the codec never reads it
     static const char *const topic_name = "devices/esp32-sensor-01/telemetry";
     static const char *const topic_filter = "devices/+/telemetry";
-    static uint8_t body[256];
-    static uint8_t out[512];
-    static uint8_t pkt[512];
+    static embed_u8 body[256];
+    static embed_u8 out[512];
+    static embed_u8 pkt[512];
     static char topic[64];
 
     // A CONNECT with a name, a password and a will.
@@ -43,7 +43,7 @@ void dbench_run(void)
     MqttV.session.keep_alive = 30;
     MqttV.session.clean_session = EMBED_TRUE;
     MqttV.will.topic = "devices/esp32-sensor-01/status";
-    MqttV.will.message = (const uint8_t *)"offline";
+    MqttV.will.message = (const embed_u8 *)"offline";
     MqttV.will.message_len = 7;
     MqttV.will.qos = 1;
     MqttV.will.retain = EMBED_TRUE;

@@ -121,14 +121,14 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t slot;             ///< the connection a challenge or a check acts on
+    embed_u8 slot;            ///< the connection a challenge or a check acts on
     struct HttpReq *req;      ///< the parsed request a check reads its credential from
-    uint8_t id;               ///< the credential set a call names
+    embed_u8 id;              ///< the credential set a call names
     AuthCredArgs cred;        ///< one credential row
     AuthNonceArgs nonce_args; ///< the nonce a mint writes and a verify judges
     embed_bool ok;
     embed_bool expired;
-    uint8_t u8;
+    embed_u8 u8;
 } AuthVars;
 
 /** @brief The operands and the outcome. */
@@ -137,24 +137,24 @@ extern AuthVars AuthV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const add)(uint8_t *work);
-    void (*const check)(uint8_t *work);
-    void (*const challenge)(uint8_t *work);
-    void (*const rekey)(uint8_t *work);
-    void (*const mint_nonce)(uint8_t *work);
-    void (*const verify_nonce)(uint8_t *work);
-    void (*const reset)(uint8_t *work);
+    void (*const add)(embed_u8 *work);
+    void (*const check)(embed_u8 *work);
+    void (*const challenge)(embed_u8 *work);
+    void (*const rekey)(embed_u8 *work);
+    void (*const mint_nonce)(embed_u8 *work);
+    void (*const verify_nonce)(embed_u8 *work);
+    void (*const reset)(embed_u8 *work);
 } AuthNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in AuthV, or a region of the borrow at a fixed offset.
-void protocore_auth_add(uint8_t *work);
-void protocore_auth_check(uint8_t *work);
-void protocore_auth_challenge(uint8_t *work);
-void protocore_auth_rekey(uint8_t *work);
-void protocore_auth_mint_nonce(uint8_t *work);
-void protocore_auth_verify_nonce(uint8_t *work);
-void protocore_auth_reset(uint8_t *work);
+void protocore_auth_add(embed_u8 *work);
+void protocore_auth_check(embed_u8 *work);
+void protocore_auth_challenge(embed_u8 *work);
+void protocore_auth_rekey(embed_u8 *work);
+void protocore_auth_mint_nonce(embed_u8 *work);
+void protocore_auth_verify_nonce(embed_u8 *work);
+void protocore_auth_reset(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Auth.add(work)` resolves to a named function and
@@ -180,7 +180,7 @@ static const AuthNs Auth __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_http_auth_span(void);
+embed_u8 *protocore_http_auth_span(void);
 
 EMBED_END_DECLS
 

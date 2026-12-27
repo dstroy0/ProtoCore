@@ -45,18 +45,18 @@ EMBED_BEGIN_DECLS
 /** @brief Governor limits. Temperatures in whole degrees C; frequencies in MHz. */
 typedef struct
 {
-    uint16_t mhz_max;    ///< clock when there is work to do.
-    uint16_t mhz_min;    ///< the clock when the part is idle, throttled, or in recovery.
-    uint8_t busy_pct;    ///< the load at or above which the governor uses the ceiling.
-    int16_t temp_hot_c;  ///< throttle at/above this die temperature.
-    int16_t temp_cool_c; ///< release the throttle at/below this one (must be < temp_hot_c).
-    uint32_t recover_ms; ///< how long to stay at the floor after a brownout reset.
+    embed_u16 mhz_max;     ///< clock when there is work to do.
+    embed_u16 mhz_min;     ///< the clock when the part is idle, throttled, or in recovery.
+    embed_u8 busy_pct;     ///< the load at or above which the governor uses the ceiling.
+    embed_i16 temp_hot_c;  ///< throttle at/above this die temperature.
+    embed_i16 temp_cool_c; ///< release the throttle at/below this one (must be < temp_hot_c).
+    embed_u32 recover_ms;  ///< how long to stay at the floor after a brownout reset.
 } PowerCfg;
 
 /** @brief What the governor decided this tick. */
 typedef struct
 {
-    uint16_t cpu_mhz;      ///< clock to apply.
+    embed_u16 cpu_mhz;     ///< clock to apply.
     embed_bool throttled;  ///< the thermal limit holds the clock down.
     embed_bool recovering; ///< still inside the post-brownout settle window.
 } PowerPlan;
@@ -65,10 +65,10 @@ typedef struct
 typedef struct
 {
     const PowerCfg *cfg;      ///< the thresholds
-    uint8_t load_pct;         ///< the load of the loop
-    int16_t temp_c;           ///< the die temperature, or INT16_MIN when there is no sensor
+    embed_u8 load_pct;        ///< the load of the loop
+    embed_i16 temp_c;         ///< the die temperature, or (-32767 - 1) when there is no sensor
     embed_bool brownout_boot; ///< this boot followed a brownout
-    uint32_t since_boot_ms;   ///< the time since boot
+    embed_u32 since_boot_ms;  ///< the time since boot
     embed_bool was_throttled; ///< the plan's own previous output, which gives it hysteresis
 } PowerPlanArgs;
 
@@ -76,7 +76,7 @@ typedef struct
 typedef struct
 {
     const PowerPlan *plan; ///< the plan an apply carries out, or a report describes
-    int16_t temp_c;        ///< the temperature that report carries
+    embed_i16 temp_c;      ///< the temperature that report carries
     char *out;             ///< where the JSON lands
     embed_word cap;        ///< how much room it has
 } PowerOutArgs;
@@ -100,7 +100,7 @@ typedef struct
  * @var PowerVars::n
  *                               bytes a report wrote, or 0 when it did not fit
  * @var PowerVars::temp_c
- *                               the die temperature a read reports, INT16_MIN for no sensor
+ *                               the die temperature a read reports, -32768 for no sensor
  * @var PowerVars::mhz
  *                               the CPU clock a read reports
  * @var PowerMgmtNs::defaults
@@ -132,8 +132,8 @@ typedef struct
     PowerPlan plan;
     embed_bool ok;
     embed_word n;
-    int16_t temp_c;
-    uint16_t mhz;
+    embed_i16 temp_c;
+    embed_u16 mhz;
 #if PROTOCORE_HAS_VENDOR_PM
 #endif
 #if PROTOCORE_HAS_VENDOR_BT
@@ -146,29 +146,29 @@ extern PowerVars PowerV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const defaults)(const uint8_t *work);
-    void (*const decide)(const uint8_t *work);
-    void (*const json)(const uint8_t *work);
-    void (*const brownout)(uint8_t *work);
-    void (*const die_temp)(const uint8_t *work);
-    void (*const cpu_mhz)(const uint8_t *work);
-    void (*const apply)(const uint8_t *work);
-    void (*const gate_bt)(uint8_t *work);
+    void (*const defaults)(const embed_u8 *work);
+    void (*const decide)(const embed_u8 *work);
+    void (*const json)(const embed_u8 *work);
+    void (*const brownout)(embed_u8 *work);
+    void (*const die_temp)(const embed_u8 *work);
+    void (*const cpu_mhz)(const embed_u8 *work);
+    void (*const apply)(const embed_u8 *work);
+    void (*const gate_bt)(embed_u8 *work);
 } PowerMgmtNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in PowerV, or a region of the borrow at a fixed offset.
-void protocore_power_defaults(const uint8_t *work);
-void protocore_power_decide(const uint8_t *work);
-void protocore_power_json(const uint8_t *work);
+void protocore_power_defaults(const embed_u8 *work);
+void protocore_power_decide(const embed_u8 *work);
+void protocore_power_json(const embed_u8 *work);
 #if PROTOCORE_HAS_VENDOR_PM
-void protocore_power_brownout(uint8_t *work);
-void protocore_power_die_temp(const uint8_t *work);
-void protocore_power_cpu_mhz(const uint8_t *work);
-void protocore_power_apply(const uint8_t *work);
+void protocore_power_brownout(embed_u8 *work);
+void protocore_power_die_temp(const embed_u8 *work);
+void protocore_power_cpu_mhz(const embed_u8 *work);
+void protocore_power_apply(const embed_u8 *work);
 #endif
 #if PROTOCORE_HAS_VENDOR_BT
-void protocore_power_gate_bt(uint8_t *work);
+void protocore_power_gate_bt(embed_u8 *work);
 #endif
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
@@ -185,15 +185,15 @@ static const PowerMgmtNs Power __attribute__((unused)) = {
     .cpu_mhz = protocore_power_cpu_mhz,
     .apply = protocore_power_apply,
 #else
-    .brownout = NULL,
-    .die_temp = NULL,
-    .cpu_mhz = NULL,
-    .apply = NULL,
+    .brownout = EMBED_NULL,
+    .die_temp = EMBED_NULL,
+    .cpu_mhz = EMBED_NULL,
+    .apply = EMBED_NULL,
 #endif
 #if PROTOCORE_HAS_VENDOR_BT
     .gate_bt = protocore_power_gate_bt,
 #else
-    .gate_bt = NULL,
+    .gate_bt = EMBED_NULL,
 #endif
 };
 
@@ -206,7 +206,7 @@ static const PowerMgmtNs Power __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_power_mgmt_span(void);
+embed_u8 *protocore_power_mgmt_span(void);
 
 EMBED_END_DECLS
 

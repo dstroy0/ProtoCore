@@ -45,7 +45,7 @@ struct HttpStorage
 {
     Handler not_found; ///< what a request runs when no route matched
 #if PROTOCORE_ENABLE_EDGE_CACHE
-    embed_bool (*edge_poll)(uint8_t slot); ///< the edge-cache async-fetch pump
+    embed_bool (*edge_poll)(embed_u8 slot); ///< the edge-cache async-fetch pump
 #endif
 };
 
@@ -60,7 +60,7 @@ EMBED_STATIC_ASSERT(HTTP_OFF_CTX + sizeof(struct HttpStorage) <= PROTOCORE_HTTP_
 // The region, at its offset in the caller's borrow.
 #define HTTP_CTX(w)                                                                                                    \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct HttpStorage *)(const void *)((w) + HTTP_OFF_CTX),                               \
+        const embed_u8 *: (const struct HttpStorage *)(const void *)((w) + HTTP_OFF_CTX),                              \
         default: (struct HttpStorage *)(void *)((w) + HTTP_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -69,7 +69,7 @@ EMBED_STATIC_ASSERT(HTTP_OFF_CTX + sizeof(struct HttpStorage) <= PROTOCORE_HTTP_
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_HTTP_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_HTTP_BORROW persistent bytes
 } HttpOwnCtx;
 static HttpOwnCtx s_own;
 
@@ -78,23 +78,23 @@ PROTOCORE_POOL_STORAGE(http_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP
 LocusCarcerum(http_span_site, MMGR_MINIMUM_SECURITY(http_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_http_span(void)
+embed_u8 *protocore_http_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&http_span_site.http_span_cells, PROTOCORE_HTTP_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&http_span_site.http_span_cells, PROTOCORE_HTTP_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_http_set_not_found(uint8_t *work)
+void protocore_http_set_not_found(embed_u8 *work)
 {
     HTTP_CTX(work)->not_found = HttpV.cb;
 }
 
 // Every other owner protocore_server_reset() calls exposes this. Without it a handler registered here
 // outlives the reset and answers requests the route table no longer knows about.
-void protocore_http_reset(uint8_t *work)
+void protocore_http_reset(embed_u8 *work)
 {
     static const struct HttpStorage blank = {0};
     *HTTP_CTX(work) = blank;
@@ -103,7 +103,7 @@ void protocore_http_reset(uint8_t *work)
 #if PROTOCORE_ENABLE_EDGE_CACHE
 // Edge-cache async-fetch pump seam (see server/web/edge_cache/edge_cache_proxy). A cache miss suspends the client
 // request. The poll of this connection then drives the origin fetch, which does not block.
-void protocore_http_set_edge_poll(uint8_t *work)
+void protocore_http_set_edge_poll(embed_u8 *work)
 {
     HTTP_CTX(work)->edge_poll = HttpV.edge_poll;
 }
@@ -118,7 +118,7 @@ void protocore_http_set_edge_poll(uint8_t *work)
  * @param code HTTP status integer.
  * @return Pointer to a string-literal reason phrase; never null.
  */
-void protocore_http_status_text(const uint8_t *work)
+void protocore_http_status_text(const embed_u8 *work)
 {
     (void)work;
     const int code = HttpV.code;
@@ -227,7 +227,7 @@ void protocore_http_status_text(const uint8_t *work)
  * @param m Null-terminated method string, e.g. "POST".
  * @return Matching HttpMethod enum value, or HTTP_METHOD_UNKNOWN.
  */
-void protocore_http_parse_method(const uint8_t *work)
+void protocore_http_parse_method(const embed_u8 *work)
 {
     (void)work;
     const char *m = HttpV.method_args.token;
@@ -277,7 +277,7 @@ void protocore_http_parse_method(const uint8_t *work)
 /**
  * @brief Canonical method token for an HttpMethod (for the Allow header).
  */
-void protocore_http_method_name(const uint8_t *work)
+void protocore_http_method_name(const embed_u8 *work)
 {
     (void)work;
     const HttpMethod m = HttpV.method_args.method;
@@ -321,7 +321,7 @@ void protocore_http_method_name(const uint8_t *work)
  * @param req_path    Inbound request path from the parsed HTTP request line.
  * @return True if the route matches the request path.
  */
-void protocore_http_path_matches(const uint8_t *work)
+void protocore_http_path_matches(const embed_u8 *work)
 {
     (void)work;
     const char *route = HttpV.route_args.route;
@@ -374,7 +374,7 @@ static void capture_path_param(HttpReq *req, const char *key, embed_word klen, c
  *
  * @return True on a full match (params captured); false otherwise.
  */
-void protocore_http_match_path_params(const uint8_t *work)
+void protocore_http_match_path_params(const embed_u8 *work)
 {
     (void)work;
     const char *route = HttpV.route_args.route;
@@ -424,7 +424,7 @@ void protocore_http_match_path_params(const uint8_t *work)
 
 // True when the request on this connection used the HEAD method. Its response must carry the same headers as GET, but
 // no message body (RFC 7231 §4.3.2). External linkage (declared in protocore.h), because the split handler TUs call it.
-void protocore_http_req_is_head(const uint8_t *work)
+void protocore_http_req_is_head(const embed_u8 *work)
 {
     (void)work;
     HttpV.ok = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = http_pool[HttpV.slot].method, .other = "HEAD",
@@ -432,7 +432,7 @@ void protocore_http_req_is_head(const uint8_t *work)
 }
 
 // Append a method token to a comma-separated Allow list, with no duplicates.
-void protocore_http_allow_append(const uint8_t *work)
+void protocore_http_allow_append(const embed_u8 *work)
 {
     (void)work;
     char *buf = HttpV.allow.buf;
@@ -481,7 +481,7 @@ void protocore_http_allow_append(const uint8_t *work)
 //
 // Begins the CONN_CLOSING dwell. Thus the bytes drain before the close. HEAD omits the body. One owner for the
 // error-and-close path.
-static void send_error_close(uint8_t slot_id, const char *status, const char *extra_hdr, const char *body)
+static void send_error_close(embed_u8 slot_id, const char *status, const char *extra_hdr, const char *body)
 {
     if (!protocore_resp_open(slot_id))
     {
@@ -506,7 +506,7 @@ static void send_error_close(uint8_t slot_id, const char *status, const char *ex
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
                            .text = "\r\nContent-Length: ");
     sb_header = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .sval = (int64_t)(blen));
+                           .sval = (embed_i64)(blen));
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
                            .text = "\r\nConnection: close\r\n\r\n");
     int hlen =
@@ -525,7 +525,7 @@ static void send_error_close(uint8_t slot_id, const char *status, const char *ex
 }
 
 // Send 405 Method Not Allowed with the required Allow header (RFC 7231 §6.5.5).
-static void send_method_not_allowed(uint8_t slot_id, const char *allow)
+static void send_method_not_allowed(embed_u8 slot_id, const char *allow)
 {
     char extra[80];
     embed_word sb_extra = 0;
@@ -544,7 +544,7 @@ static void send_method_not_allowed(uint8_t slot_id, const char *allow)
 // The peer's family-tagged source address for the connection in slot_id (unspecified on native /
 // no pcb). Used as the auth-lockout bucket key - the full IPv4 or IPv6 address. Thus a v6 peer is
 // never flattened onto a shared v4 bucket nor folded into a collideable hash.
-static protocore_ip lockout_client_ip(uint8_t slot_id)
+static protocore_ip lockout_client_ip(embed_u8 slot_id)
 {
     protocore_ip ip;
     ip.family = PROTOCORE_IP_NONE;
@@ -556,14 +556,14 @@ static protocore_ip lockout_client_ip(uint8_t slot_id)
 
 // 429 Too Many Requests with Retry-After (auth lockout active). Closes the
 // connection - mirrors send_method_not_allowed's PCB lifecycle.
-static void send_too_many_requests(uint8_t slot_id, uint32_t retry_after_s)
+static void send_too_many_requests(embed_u8 slot_id, embed_u32 retry_after_s)
 {
     char extra[40];
     embed_word sb_extra2 = 0;
     sb_extra2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra2,
                            .text = "Retry-After: ");
     sb_extra2 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra2,
-                           .val = (uint32_t)((unsigned long)retry_after_s));
+                           .val = (embed_u32)((unsigned long)retry_after_s));
     sb_extra2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra2,
                            .text = "\r\n");
     // A 32-bit count has 10 digits at most. Thus the header always fits.
@@ -572,7 +572,7 @@ static void send_too_many_requests(uint8_t slot_id, uint32_t retry_after_s)
 }
 #endif // PROTOCORE_ENABLE_AUTH_LOCKOUT
 
-static embed_bool route_admits(const HttpRoute *r, uint8_t slot_id, HttpReq *req)
+static embed_bool route_admits(const HttpRoute *r, embed_u8 slot_id, HttpReq *req)
 {
     if (!r->is_active)
     {
@@ -615,7 +615,7 @@ static embed_bool route_admits(const HttpRoute *r, uint8_t slot_id, HttpReq *req
 }
 
 #if PROTOCORE_ENABLE_CSRF
-static embed_bool protocore_csrf_gate(uint8_t slot_id, HttpReq *req, HttpMethod method)
+static embed_bool protocore_csrf_gate(embed_u8 slot_id, HttpReq *req, HttpMethod method)
 {
     // Built-in token endpoint: GET /csrf issues a signed token, and also sets it as the csrf cookie. Clients send it
     // back in X-CSRF-Token on requests that change state.
@@ -672,7 +672,7 @@ static embed_bool protocore_csrf_gate(uint8_t slot_id, HttpReq *req, HttpMethod 
 //
 // RFC 6455 sec 4.2.2: "If the requested service is not available, the server MUST send an appropriate HTTP error code
 // (such as 404 Not Found) and abort the WebSocket handshake."
-static void handle_ws_route(const uint8_t *work, uint8_t slot_id, const HttpReq *req, HttpMethod method,
+static void handle_ws_route(const embed_u8 *work, embed_u8 slot_id, const HttpReq *req, HttpMethod method,
                             const HttpRoute *r)
 {
     const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Upgrade");
@@ -683,7 +683,7 @@ static void handle_ws_route(const uint8_t *work, uint8_t slot_id, const HttpReq 
     HttpConnV.hdr_args.hdr = http_parser_text2;
     HttpConnV.hdr_args.token = "upgrade";
     HttpConn.has_token(protocore_http_conn_span());
-    embed_bool is_ws_upgrade = (method == HTTP_GET) && (upgrade_hdr != NULL) &&
+    embed_bool is_ws_upgrade = (method == HTTP_GET) && (upgrade_hdr != EMBED_NULL) &&
                                EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = upgrade_hdr, .other = "websocket",
                                           .cap = sizeof("websocket"), .ci = EMBED_TRUE) &&
                                HttpConnV.ok;
@@ -695,7 +695,7 @@ static void handle_ws_route(const uint8_t *work, uint8_t slot_id, const HttpReq 
     // RFC 6455 §4.2.1: the server supports only version 13; for other versions, 426.
     const char *http_parser_text3 = HttpParser.get_header(protocore_http_parser_span(), req, "Sec-WebSocket-Version");
     const char *ws_ver = http_parser_text3;
-    if (ws_ver == NULL ||
+    if (ws_ver == EMBED_NULL ||
         !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = ws_ver, .other = "13", .cap = sizeof("13"), .ci = EMBED_FALSE))
     {
         ws_send_version_required(slot_id);
@@ -718,7 +718,7 @@ static void handle_ws_route(const uint8_t *work, uint8_t slot_id, const HttpReq 
 #endif // PROTOCORE_ENABLE_WEBSOCKET
 
 #if PROTOCORE_ENABLE_AUTH
-static embed_bool proto_authorize_request(uint8_t slot_id, HttpReq *req, const HttpRoute *r)
+static embed_bool proto_authorize_request(embed_u8 slot_id, HttpReq *req, const HttpRoute *r)
 {
 #if PROTOCORE_ENABLE_AUTH_LOCKOUT
     protocore_ip cip = lockout_client_ip(slot_id);
@@ -729,8 +729,8 @@ static embed_bool proto_authorize_request(uint8_t slot_id, HttpReq *req, const H
     {
         char fbuf[PROTOCORE_IP_STR_MAX];
         embed_bool http_parser_ok =
-            HttpParser.forwarded_client(protocore_http_parser_span(), req, fbuf, sizeof(fbuf), NULL);
-        const char *fwd = http_parser_ok ? fbuf : NULL;
+            HttpParser.forwarded_client(protocore_http_parser_span(), req, fbuf, sizeof(fbuf), EMBED_NULL);
+        const char *fwd = http_parser_ok ? fbuf : EMBED_NULL;
         protocore_ip eff;
         ForwardedTrustV.effective_ip_args.peer = &cip;
         ForwardedTrustV.effective_ip_args.fwd_ip_str = fwd;
@@ -739,11 +739,11 @@ static embed_bool proto_authorize_request(uint8_t slot_id, HttpReq *req, const H
         cip = eff;
     }
 #endif
-    uint32_t now = (uint32_t)Clock.ms;
+    embed_u32 now = (embed_u32)Clock.ms;
     AuthLockoutV.args.ip = &cip;
     AuthLockoutV.args.now_ms = now;
     AuthLockout.remaining(protocore_auth_lockout_span());
-    uint32_t remain = AuthLockoutV.ms;
+    embed_u32 remain = AuthLockoutV.ms;
     if (remain > 0)
     {
         // The address has a lockout: 429 + Retry-After, and no credential check.
@@ -754,7 +754,7 @@ static embed_bool proto_authorize_request(uint8_t slot_id, HttpReq *req, const H
     // The own borrow of the auth module. The credential table that this decision reads, and the bytes of its digest
     // hash, are two regions of it. Thus the caller passes one span. It does not cut a second one for the hash behind a
     // table that it cannot see.
-    uint8_t *auth_ws = protocore_http_auth_span();
+    embed_u8 *auth_ws = protocore_http_auth_span();
     AuthV.slot = slot_id;
     AuthV.req = req;
     AuthV.id = r->auth_id;
@@ -768,7 +768,7 @@ static embed_bool proto_authorize_request(uint8_t slot_id, HttpReq *req, const H
     // the gate looks in both.
     const embed_bool attempted =
         (embed_bool)(req->authorization[0] != '\0' ||
-                     HttpParser.get_header(protocore_http_parser_span(), req, "Authorization") != NULL);
+                     HttpParser.get_header(protocore_http_parser_span(), req, "Authorization") != EMBED_NULL);
     // A stale-nonce retry carries valid credentials. Thus it is not a failed
     // attempt: don't count it toward the lockout (nor reset the counter).
     if (ok)
@@ -795,7 +795,7 @@ static embed_bool proto_authorize_request(uint8_t slot_id, HttpReq *req, const H
 }
 #endif // PROTOCORE_ENABLE_AUTH
 
-static embed_bool dispatch_matched_route(const uint8_t *work, uint8_t slot_id, HttpReq *req, HttpMethod method,
+static embed_bool dispatch_matched_route(const embed_u8 *work, embed_u8 slot_id, HttpReq *req, HttpMethod method,
                                          const HttpRoute *r, embed_bool *path_matched, char *allow_buf,
                                          embed_word allow_cap)
 {
@@ -873,9 +873,9 @@ static embed_bool dispatch_matched_route(const uint8_t *work, uint8_t slot_id, H
     return EMBED_TRUE;
 }
 
-void protocore_http_match_and_execute(uint8_t *work)
+void protocore_http_match_and_execute(embed_u8 *work)
 {
-    const uint8_t slot_id = HttpV.slot;
+    const embed_u8 slot_id = HttpV.slot;
     HttpReq *req = &http_pool[slot_id];
     HttpV.method_args.token = req->method;
     Http.parse_method(work);
@@ -925,7 +925,7 @@ void protocore_http_match_and_execute(uint8_t *work)
 
     // RFC 7230 §3.3.1: reject Transfer-Encoding
     const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Transfer-Encoding");
-    if (http_parser_text != NULL)
+    if (http_parser_text != EMBED_NULL)
     {
         send_text(slot_id, 501, PROTOCORE_MIME_TEXT_PLAIN, "Not Implemented");
         return;
@@ -944,8 +944,8 @@ void protocore_http_match_and_execute(uint8_t *work)
     char allow_buf[64];
     allow_buf[0] = '\0';
 
-    uint8_t http_routes_value = HttpRoutes.count(protocore_http_route_span());
-    for (uint8_t i = 0; i < http_routes_value; i++)
+    embed_u8 http_routes_value = HttpRoutes.count(protocore_http_route_span());
+    for (embed_u8 i = 0; i < http_routes_value; i++)
     {
         const HttpRoute *http_routes_ptr = HttpRoutes.at(protocore_http_route_span(), i);
         const HttpRoute *r = http_routes_ptr;
@@ -966,7 +966,7 @@ void protocore_http_match_and_execute(uint8_t *work)
         return;
     }
 
-    if (HTTP_CTX(work)->not_found != NULL)
+    if (HTTP_CTX(work)->not_found != EMBED_NULL)
     {
         HTTP_CTX(work)->not_found(slot_id, req);
     }
@@ -999,7 +999,7 @@ static void ws_deliver(WsConn *ws)
 #if PROTOCORE_ENABLE_WEBSOCKET && PROTOCORE_ENABLE_TLS
 // Feeds n bytes to the frame parser of ws, and dispatches each frame when it completes. One TLS record can carry
 // several frames. The feed stops when the connection closes or fails. An n of 0 or less feeds nothing.
-static void ws_feed_bytes(WsConn *ws, const uint8_t *bytes, int n)
+static void ws_feed_bytes(WsConn *ws, const embed_u8 *bytes, int n)
 {
     int k = 0;
     while (k < n && !ws_ended(ws))
@@ -1016,7 +1016,7 @@ static void ws_feed_bytes(WsConn *ws, const uint8_t *bytes, int n)
 }
 #endif
 
-embed_bool protocore_http_answer_held(uint8_t slot)
+embed_bool protocore_http_answer_held(embed_u8 slot)
 {
 #if PROTOCORE_ENABLE_FILE_SERVING
     FileServingV.holds_slot_args.slot = slot;
@@ -1029,7 +1029,7 @@ embed_bool protocore_http_answer_held(uint8_t slot)
     return protocore_resp_holds_slot(slot);
 }
 
-void protocore_http_answer_pump(uint8_t slot)
+void protocore_http_answer_pump(embed_u8 slot)
 {
 #if PROTOCORE_ENABLE_FILE_SERVING
     FileServingV.holds_slot_args.slot = slot;
@@ -1051,13 +1051,13 @@ void protocore_http_answer_pump(uint8_t slot)
 // through the same seam as every other protocol, with no HTTP special case in the loop. Runs the file/chunk send pumps,
 // the WebSocket and SSE drains, and the keep-alive re-parse. It also dispatches a completed request into the route
 // table.
-void protocore_http_poll_slot(uint8_t *work)
+void protocore_http_poll_slot(embed_u8 *work)
 {
-    const uint8_t i = HttpV.slot;
+    const embed_u8 i = HttpV.slot;
 #if PROTOCORE_ENABLE_EDGE_CACHE
     // An edge-cache origin fetch in flight for this connection owns it. Pump the fetch, and skip the rest of the HTTP
     // pipeline until the fetch completes. The fetch then gives the cached response to send_chunked.
-    if (HTTP_CTX(work)->edge_poll != NULL && HTTP_CTX(work)->edge_poll(i))
+    if (HTTP_CTX(work)->edge_poll != EMBED_NULL && HTTP_CTX(work)->edge_poll(i))
     {
         return;
     }
@@ -1084,7 +1084,7 @@ void protocore_http_poll_slot(uint8_t *work)
         {
             // wss://: the bytes are ciphertext. Thus decrypt records here, and feed the frame parser. Dispatch each
             // completed frame when it finishes, because one TLS record can carry several WS frames.
-            uint8_t tbuf[256];
+            embed_u8 tbuf[256];
             int n = 0;
             embed_bool more = EMBED_TRUE;
             while (more)
@@ -1210,7 +1210,7 @@ void protocore_http_poll_slot(uint8_t *work)
 #if PROTOCORE_ENABLE_EDGE_CACHE
         // A fetch that the middleware started needs the method, the version and the fields of the request for its
         // answer. The answer then ends the request.
-        held = (embed_bool)(HTTP_CTX(work)->edge_poll != NULL && HTTP_CTX(work)->edge_poll(i));
+        held = (embed_bool)(HTTP_CTX(work)->edge_poll != EMBED_NULL && HTTP_CTX(work)->edge_poll(i));
 #endif
         if (!held && http_pool[i].parse_state == PARSE_COMPLETE)
         {
@@ -1225,12 +1225,12 @@ void protocore_http_poll_slot(uint8_t *work)
     }
 }
 
-void protocore_http_answer_refusal(const uint8_t *work)
+void protocore_http_answer_refusal(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t slot = HttpV.slot;
+    const embed_u8 slot = HttpV.slot;
     int code = 0;
-    const char *reason = NULL;
+    const char *reason = EMBED_NULL;
     switch (http_pool[slot].parse_state)
     {
     case PARSE_ERROR:

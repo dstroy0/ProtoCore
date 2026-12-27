@@ -45,7 +45,7 @@ EMBED_ENUM_BYTE(protocore_ftp_state,
 typedef struct
 {
     const char *host; ///< server hostname or dotted-quad
-    uint16_t port;    ///< control port, or 0 for the default 21
+    embed_u16 port;   ///< control port, or 0 for the default 21
     const char *user; ///< username, or nullptr for "anonymous"
     const char *pass; ///< password, or nullptr for "" (anonymous)
 } FtpTarget;
@@ -59,7 +59,7 @@ typedef struct
  *
  * @return bytes written into @p buf.
  */
-typedef embed_word (*protocore_ftp_source)(void *ctx, embed_word offset, uint8_t *buf, embed_word cap);
+typedef embed_word (*protocore_ftp_source)(void *ctx, embed_word offset, embed_u8 *buf, embed_word cap);
 
 /** @brief What store takes: target, remote_path, total, ... */
 typedef struct
@@ -114,12 +114,12 @@ extern FtpSessionVars FtpSessionV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const store)(uint8_t *work);
+    void (*const store)(embed_u8 *work);
 } FtpSessionNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in FtpSessionV, or a region of the borrow at a fixed offset.
-void protocore_ftp_session_store(uint8_t *work);
+void protocore_ftp_session_store(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `FtpSession.store(work)` resolves to a named
@@ -138,7 +138,7 @@ static const FtpSessionNs FtpSession __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_ftp_session_span(void);
+embed_u8 *protocore_ftp_session_span(void);
 
 EMBED_END_DECLS
 

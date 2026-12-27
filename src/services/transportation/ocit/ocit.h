@@ -53,29 +53,29 @@ EMBED_BEGIN_DECLS
  * @param cap         the capacity of @p out, in bytes.
  * @return the message length (6 + value_len), or 0 on overflow / bad args.
  */
-embed_word protocore_ocit_build(uint8_t msg_type, uint16_t object_type, uint16_t instance, uint8_t data_type,
-                                const uint8_t *value, embed_word value_len, uint8_t *out, embed_word cap);
+embed_word protocore_ocit_build(embed_u8 msg_type, embed_u16 object_type, embed_u16 instance, embed_u8 data_type,
+                                const embed_u8 *value, embed_word value_len, embed_u8 *out, embed_word cap);
 
 /** @brief Convenience: build a SET of a uint16 value. */
-embed_word protocore_ocit_set_u16(uint16_t object_type, uint16_t instance, uint16_t value, uint8_t *out,
+embed_word protocore_ocit_set_u16(embed_u16 object_type, embed_u16 instance, embed_u16 value, embed_u8 *out,
                                   embed_word cap);
 
 /** @brief A parsed OCIT message (value points into the input). */
 typedef struct
 {
-    uint8_t msg_type;
-    uint16_t object_type;
-    uint16_t instance;
-    uint8_t data_type;
-    const uint8_t *value;
+    embed_u8 msg_type;
+    embed_u16 object_type;
+    embed_u16 instance;
+    embed_u8 data_type;
+    const embed_u8 *value;
     embed_word value_len;
 } OcitMsg;
 
 /** @brief Parse an OCIT message. @return true if @p len >= 6. */
-embed_bool protocore_ocit_parse(const uint8_t *msg, embed_word len, OcitMsg *out);
+embed_bool protocore_ocit_parse(const embed_u8 *msg, embed_word len, OcitMsg *out);
 
 /** @brief Read a big-endian uint16 value out of a parsed message (0 if the type/length does not match). */
-uint16_t protocore_ocit_value_u16(const OcitMsg *m);
+embed_u16 protocore_ocit_value_u16(const OcitMsg *m);
 
 EMBED_END_DECLS
 

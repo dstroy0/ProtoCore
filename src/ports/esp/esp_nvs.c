@@ -39,7 +39,7 @@ static embed_bool esp_nvs_name_fits(const char *name)
  * @brief Opens a namespace whose name and key fit NVS.
  *
  * @param namespace_name the namespace
- * @param key            the key that the call reads or writes, or NULL where the call names no key
+ * @param key            the key that the call reads or writes, or EMBED_NULL where the call names no key
  * @param open_mode      NVS_READONLY or NVS_READWRITE
  * @param handle         the handle that the call closes
  * @return               EMBED_TRUE where the namespace is open
@@ -81,7 +81,7 @@ embed_bool protocore_nvs_has(const char *ns, const char *key)
     {
         return EMBED_FALSE;
     }
-    const esp_err_t status = nvs_find_key(handle, key, NULL);
+    const esp_err_t status = nvs_find_key(handle, key, EMBED_NULL);
 
     nvs_close(handle);
     return status == ESP_OK;
@@ -97,7 +97,7 @@ embed_word protocore_nvs_get_blob(const char *ns, const char *key, void *out, em
     }
     size_t stored_length = 0u;
     // A first read with no buffer gives the length. NVS reads no part of a blob. Thus a blob past cap is a refusal
-    esp_err_t status = nvs_get_blob(handle, key, NULL, &stored_length);
+    esp_err_t status = nvs_get_blob(handle, key, EMBED_NULL, &stored_length);
 
     if (status == ESP_OK && stored_length <= cap)
     {
@@ -133,7 +133,7 @@ embed_word protocore_nvs_get_str(const char *ns, const char *key, char *out, emb
     }
     // NVS counts the terminator in the length of a string. A string past cap is a refusal, as a blob past cap is
     size_t stored_length = 0u;
-    esp_err_t status = nvs_get_str(handle, key, NULL, &stored_length);
+    esp_err_t status = nvs_get_str(handle, key, EMBED_NULL, &stored_length);
 
     if (status == ESP_OK && stored_length <= cap)
     {
@@ -168,7 +168,7 @@ embed_bool protocore_nvs_put_str(const char *ns, const char *key, const char *va
     return esp_nvs_commit_close(handle, nvs_set_str(handle, key, val));
 }
 
-uint32_t protocore_nvs_get_u32(const char *ns, const char *key, uint32_t def)
+embed_u32 protocore_nvs_get_u32(const char *ns, const char *key, embed_u32 def)
 {
     nvs_handle_t handle;
 
@@ -176,14 +176,14 @@ uint32_t protocore_nvs_get_u32(const char *ns, const char *key, uint32_t def)
     {
         return def;
     }
-    uint32_t stored_value = 0u;
+    embed_u32 stored_value = 0u;
     const esp_err_t status = nvs_get_u32(handle, key, &stored_value);
 
     nvs_close(handle);
     return (status == ESP_OK) ? stored_value : def;
 }
 
-embed_bool protocore_nvs_put_u32(const char *ns, const char *key, uint32_t val)
+embed_bool protocore_nvs_put_u32(const char *ns, const char *key, embed_u32 val)
 {
     nvs_handle_t handle;
 
@@ -209,7 +209,7 @@ embed_bool protocore_nvs_clear(const char *ns)
 {
     nvs_handle_t handle;
 
-    if (!esp_nvs_open(ns, NULL, NVS_READWRITE, &handle))
+    if (!esp_nvs_open(ns, EMBED_NULL, NVS_READWRITE, &handle))
     {
         return EMBED_FALSE;
     }

@@ -20,7 +20,7 @@
 #include "device_bench.h"
 #include "services/fieldbus/fins/fins.h"
 
-static uint8_t fins_work[16]; // the borrow an entry takes; Fins never reads it
+static embed_u8 fins_work[16]; // the borrow an entry takes; Fins never reads it
 
 static FinsHeader make_header()
 {
@@ -41,13 +41,13 @@ static FinsHeader make_header()
 void dbench_run(void)
 {
     const FinsHeader h = make_header();
-    const uint8_t params[] = {0xAB, 0xCD};
-    uint8_t cmd_buf[32];
-    uint8_t mar_buf[32];
+    const embed_u8 params[] = {0xAB, 0xCD};
+    embed_u8 cmd_buf[32];
+    embed_u8 mar_buf[32];
 
     // Pre-build a command frame once so the parse benches have real, known-good bytes to chew on
     // (same bytes as test_build_command_bytes / test_parse_command in test/test_fins).
-    uint8_t parse_src[32];
+    embed_u8 parse_src[32];
     FinsV.build_command_args.buf = parse_src;
     FinsV.build_command_args.cap = sizeof(parse_src);
     FinsV.build_command_args.h = &h;
@@ -59,7 +59,7 @@ void dbench_run(void)
     embed_word parse_src_len = FinsV.n;
 
     // A normal-completion response frame (same bytes as test_parse_response_ok).
-    const uint8_t resp_ok[] = {
+    const embed_u8 resp_ok[] = {
         0xC0, 0x00, 0x02, 0x00, 0x02, 0x00, 0x00, 0x01, 0x00, 0x2A, // response header
         0x01, 0x01,                                                 // echoed MRC/SRC
         0x00, 0x00,                                                 // MRES/SRES = normal

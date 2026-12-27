@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DHCPv6 client of the idemIP adapter (src/ports/idemip/idemip_net.c). The peer of
@@ -27,19 +27,19 @@ void tearDown(void)
 }
 
 // The address of each IA_NA of the server, inside the prefix of the peer.
-static const uint8_t s_assigned[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0xD6u};
+static const embed_u8 s_assigned[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0xD6u};
 
 // The name server and the time server of each Reply.
-static const uint8_t s_dns[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x53u};
-static const uint8_t s_ntp[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x7Bu};
+static const embed_u8 s_dns[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x53u};
+static const embed_u8 s_ntp[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x7Bu};
 
 // The state of @p address on interface 0, 0 where the interface does not hold it.
-static uint8_t held_state(const uint8_t *address)
+static embed_u8 held_state(const embed_u8 *address)
 {
-    for (uint8_t slot = 0u; slot < 16u; slot++)
+    for (embed_u8 slot = 0u; slot < 16u; slot++)
     {
         protocore_net_ip entry;
-        uint8_t state = 0u;
+        embed_u8 state = 0u;
         if (protocore_net_get_addr6(slot, &entry, &state) && protocore_net_ip_is_v6(&entry) &&
             EMBED_CALL(memor.cmp, MemoriaCfg, .src = entry.bytes, .other = address, .bytes = 16u) == 0)
         {
@@ -54,7 +54,7 @@ static uint8_t held_state(const uint8_t *address)
 // Address Detection. The Reply also gives the name server and the time server.
 void test_an_m_flag_takes_the_address_of_the_ia_na(void)
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     host_peer_dhcp6_server(s_assigned, s_dns, s_ntp);
     host_peer_ra_flags_send(IDEMIP_ICMP6_RA_FLAG_M);
     host_peer_advance(5000u);
@@ -74,8 +74,8 @@ void test_an_m_flag_takes_the_address_of_the_ia_na(void)
 // the Reply gives the time server.
 void test_an_o_flag_alone_takes_the_servers_and_no_address(void)
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
-    host_peer_dhcp6_server(NULL, s_dns, s_ntp);
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
+    host_peer_dhcp6_server(EMBED_NULL, s_dns, s_ntp);
     host_peer_ra_flags_send(IDEMIP_ICMP6_RA_FLAG_O);
     host_peer_advance(5000u);
     TEST_ASSERT_EQUAL_UINT(1u, host_peer_dhcp6_info_requests());
@@ -89,7 +89,7 @@ void test_an_o_flag_alone_takes_the_servers_and_no_address(void)
 // An advertisement with neither flag starts no client (RFC 4861 sec 4.2).
 void test_no_flag_starts_no_client(void)
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     host_peer_dhcp6_server(s_assigned, s_dns, s_ntp);
     host_peer_ra_flags_send(0u);
     host_peer_advance(5000u);
@@ -101,8 +101,8 @@ void test_no_flag_starts_no_client(void)
 // Duplicate Address Detection. Thus the client declines the address, and the interface does not use it.
 void test_an_address_in_use_draws_a_decline(void)
 {
-    static const uint8_t taken[16] = HOST_PEER_IP6;
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    static const embed_u8 taken[16] = HOST_PEER_IP6;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     host_peer_dhcp6_server(taken, s_dns, s_ntp);
     host_peer_ra_flags_send(IDEMIP_ICMP6_RA_FLAG_M);
     host_peer_advance(5000u);
@@ -114,14 +114,14 @@ void test_an_address_in_use_draws_a_decline(void)
 // The peer gives a preferred lifetime of 3600 s, and T1 is half of it (RFC 9915 sec 21.4).
 static void bind_then_renew_with_no_server(void)
 {
-    host_peer_dhcp6_server(s_assigned, NULL, NULL);
+    host_peer_dhcp6_server(s_assigned, EMBED_NULL, EMBED_NULL);
     host_peer_advance(1900u * 1000u);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, held_state(s_assigned));
 }
 
 static void bind_with_both_servers(void)
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     host_peer_dhcp6_server(s_assigned, s_dns, s_ntp);
     host_peer_ra_flags_send(IDEMIP_ICMP6_RA_FLAG_M);
     host_peer_advance(5000u);
@@ -158,15 +158,15 @@ void test_a_reply_revokes_no_server_of_the_application(void)
 // A DHCPv4 lease gave both servers ahead of DHCPv6. They come back when the Reply revokes those of DHCPv6.
 void test_a_revoked_server_gives_way_to_the_one_of_the_dhcpv4_lease(void)
 {
-    static const uint32_t DNS4 = 0xC0000235u; // 192.0.2.53
-    static const uint32_t NTP4 = 0xC000027Bu; // 192.0.2.123
+    static const embed_u32 DNS4 = 0xC0000235u; // 192.0.2.53
+    static const embed_u32 NTP4 = 0xC000027Bu; // 192.0.2.123
     host_peer_dhcp_options(NTP4, 0u, 0u, 0u);
     TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, DNS4));
     host_peer_dhcp_off(); // thus no renewal of the lease gives the servers again
     bind_with_both_servers();
     bind_then_renew_with_no_server();
-    static const uint8_t DNS4_OCTETS[4] = {192u, 0u, 2u, 53u};
-    static const uint8_t NTP4_OCTETS[4] = {192u, 0u, 2u, 123u};
+    static const embed_u8 DNS4_OCTETS[4] = {192u, 0u, 2u, 53u};
+    static const embed_u8 NTP4_OCTETS[4] = {192u, 0u, 2u, 123u};
     protocore_net_ip server;
     TEST_ASSERT_TRUE(protocore_net_dns_server_get(&server));
     TEST_ASSERT_TRUE(protocore_net_ip_is_v4(&server));
@@ -180,8 +180,8 @@ void test_a_revoked_server_gives_way_to_the_one_of_the_dhcpv4_lease(void)
 // when a Reply revokes that of DHCPv6.
 void test_the_name_server_of_dhcpv6_goes_before_that_of_the_router(void)
 {
-    static const uint8_t router_dns[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0u, 0u, 0u,
-                                           0u,    0u,    0u,    0u,    0u, 0u, 0u, 0x0Au};
+    static const embed_u8 router_dns[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0u, 0u, 0u,
+                                            0u,    0u,    0u,    0u,    0u, 0u, 0u, 0x0Au};
     host_peer_ra_dns_send(router_dns, 0xFFFFFFFFu);
     protocore_net_ip server;
     TEST_ASSERT_TRUE(protocore_net_dns_server_get(&server));
@@ -247,8 +247,8 @@ void test_a_duplicate_of_another_address_draws_no_decline(void)
 // RFC 9915 sec 16: "Clients SHOULD NOT accept multicast messages." A Reply to All_Nodes gives the client nothing.
 void test_rfc9915_s16_a_reply_to_a_multicast_address_is_discarded(void)
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
-    host_peer_dhcp6_server(NULL, s_dns, s_ntp);
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
+    host_peer_dhcp6_server(EMBED_NULL, s_dns, s_ntp);
     host_peer_dhcp6_reply_multicast(EMBED_TRUE);
     host_peer_ra_flags_send(IDEMIP_ICMP6_RA_FLAG_O);
     host_peer_advance(5000u);

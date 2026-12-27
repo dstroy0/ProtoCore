@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the DeviceNet link-adaptation codec (services/fieldbus/devicenet):
@@ -22,37 +22,37 @@
 #include "services/fieldbus/devicenet/devicenet.h"
 #include "shared/can/can.h"
 
-static uint8_t devicenet_work[16]; // the borrow an entry takes; Devicenet never reads it
+static embed_u8 devicenet_work[16]; // the borrow an entry takes; Devicenet never reads it
 
 void dbench_run(void)
 {
     // Group 2 unconnected explicit request, mac 0x21 (test_devicenet.cpp: test_id_group2).
-    const uint32_t decode_test_id = 0x400u | (0x21u << 3) | DEVICENET_G2_UNCONNECTED_EXPLICIT_REQ;
+    const embed_u32 decode_test_id = 0x400u | (0x21u << 3) | DEVICENET_G2_UNCONNECTED_EXPLICIT_REQ;
     // A tiny CIP get-attribute-ish body (test_devicenet.cpp: test_build_explicit_single_frame).
-    const uint8_t cip[3] = {0x0E, 0x20, 0x01};
+    const embed_u8 cip[3] = {0x0E, 0x20, 0x01};
 
     // Three-frame fragmentation roundtrip, 14 octets of reassembled data
     // (test_devicenet.cpp: test_frag_reassembly_roundtrip).
     DevicenetV.frag_octet_args.type = DEVICENET_FRAG_FIRST;
     DevicenetV.frag_octet_args.count = 0;
     Devicenet.frag_octet(devicenet_work);
-    const uint8_t f0[8] = {0x80 | 0x21, DevicenetV.value, 1, 2, 3, 4, 5, 6};
+    const embed_u8 f0[8] = {0x80 | 0x21, DevicenetV.value, 1, 2, 3, 4, 5, 6};
     DevicenetV.frag_octet_args.type = DEVICENET_FRAG_MIDDLE;
     DevicenetV.frag_octet_args.count = 1;
     Devicenet.frag_octet(devicenet_work);
-    const uint8_t f1[8] = {0x80 | 0x21, DevicenetV.value, 7, 8, 9, 10, 11, 12};
+    const embed_u8 f1[8] = {0x80 | 0x21, DevicenetV.value, 7, 8, 9, 10, 11, 12};
     DevicenetV.frag_octet_args.type = DEVICENET_FRAG_LAST;
     DevicenetV.frag_octet_args.count = 2;
     Devicenet.frag_octet(devicenet_work);
-    const uint8_t f2[4] = {0x80 | 0x21, DevicenetV.value, 13, 14};
+    const embed_u8 f2[4] = {0x80 | 0x21, DevicenetV.value, 13, 14};
 
     for (;;)
     {
         DBENCH_BANNER("devicenet");
 
         volatile embed_bool sinkb = EMBED_FALSE;
-        volatile uint8_t sink8 = 0;
-        uint32_t id = 0;
+        volatile embed_u8 sink8 = 0;
+        embed_u32 id = 0;
         DeviceNetId d;
         CanFrame frame;
         DeviceNetFragRx rx;

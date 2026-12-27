@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the MAC-derived device UUID codec (server/signaling/device_id):
@@ -22,14 +22,14 @@
 #include "device_bench.h"
 #include "server/signaling/device_id/device_id.h"
 
-static uint8_t device_id_work[16]; // the borrow an entry takes; DeviceId never reads it
+static embed_u8 device_id_work[16]; // the borrow an entry takes; DeviceId never reads it
 
 void dbench_run(void)
 {
     // Known-good MAC vectors from test/test_device_id/test_device_id.cpp (checked against
     // Python's uuid.uuid5 reference values).
-    static const uint8_t mac_a[6] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF};
-    static const uint8_t mac_b[6] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55};
+    static const embed_u8 mac_a[6] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF};
+    static const embed_u8 mac_b[6] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55};
     static char out[PROTOCORE_UUID_STR_LEN];
 
     DeviceIdV.args.out = out;

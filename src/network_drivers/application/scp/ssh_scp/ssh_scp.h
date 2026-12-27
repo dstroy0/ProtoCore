@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_SSH_SCP_H
@@ -35,7 +35,7 @@ EMBED_BEGIN_DECLS
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*begin)(uint8_t *);
+    void (*begin)(embed_u8 *);
 } SshScpNs;
 PROTOCORE_NS_LAYOUT(SshScpNs, begin);
 
@@ -43,7 +43,7 @@ PROTOCORE_NS_LAYOUT(SshScpNs, begin);
  * @brief Serve SCP uploads onto the mounted filesystem, and downloads from it. Installs the channel callbacks.
  * @param work PROTOCORE_SSH_SCP_BORROW bytes the caller took. The call does not keep it after it returns.
  */
-void protocore_ssh_scp_begin(uint8_t *work);
+void protocore_ssh_scp_begin(embed_u8 *work);
 
 /**
  * @brief The PROTOCORE_SSH_SCP_BORROW bytes this module's state lives in.
@@ -54,7 +54,7 @@ void protocore_ssh_scp_begin(uint8_t *work);
  *
  * @return the span.
  */
-uint8_t *protocore_ssh_scp_span(void);
+embed_u8 *protocore_ssh_scp_span(void);
 
 /** @brief Module namespace. */
 PROTOCORE_NS SshScpNs SshScp PROTOCORE_UNUSED = {.begin = protocore_ssh_scp_begin};

@@ -20,15 +20,15 @@ EMBED_BEGIN_DECLS
 // Big-endian word helpers (Siemens words are big-endian; no stdlib)
 // ---------------------------------------------------------------------------
 
-static inline void wr_u16(uint8_t *p, uint16_t v)
+static inline void wr_u16(embed_u8 *p, embed_u16 v)
 {
-    p[0] = (uint8_t)(v >> 8);
-    p[1] = (uint8_t)(v & 0xFF);
+    p[0] = (embed_u8)(v >> 8);
+    p[1] = (embed_u8)(v & 0xFF);
 }
 
-static inline uint16_t rd_u16(const uint8_t *p)
+static inline embed_u16 rd_u16(const embed_u8 *p)
 {
-    return (uint16_t)((uint16_t)p[0] << 8 | p[1]);
+    return (embed_u16)((embed_u16)p[0] << 8 | p[1]);
 }
 
 // ---------------------------------------------------------------------------
@@ -43,7 +43,7 @@ static inline uint16_t rd_u16(const uint8_t *p)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SIMATIC_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SIMATIC_BORROW persistent bytes
 } SimaticOwnCtx;
 static SimaticOwnCtx s_own;
 
@@ -52,26 +52,26 @@ PROTOCORE_POOL_STORAGE(simatic_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_S
 LocusCarcerum(simatic_span_site, MMGR_MINIMUM_SECURITY(simatic_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_simatic_span(void)
+embed_u8 *protocore_simatic_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&simatic_span_site.simatic_span_cells, PROTOCORE_SIMATIC_BORROW);
+            (embed_u8 *)protocore_plain_persist_from(&simatic_span_site.simatic_span_cells, PROTOCORE_SIMATIC_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_simatic_bcc_3964r(const uint8_t *work);
-void protocore_simatic_build_block_3964r(const uint8_t *work);
+void protocore_simatic_bcc_3964r(const embed_u8 *work);
+void protocore_simatic_build_block_3964r(const embed_u8 *work);
 
-void protocore_simatic_bcc_3964r(const uint8_t *work)
+void protocore_simatic_bcc_3964r(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *data = SimaticV.bcc_3964r_args.data;
+    const embed_u8 *data = SimaticV.bcc_3964r_args.data;
     embed_word len = SimaticV.bcc_3964r_args.len;
 
-    uint8_t x = 0;
+    embed_u8 x = 0;
     for (embed_word i = 0; i < len; i++)
     {
         x ^= data[i];
@@ -79,11 +79,11 @@ void protocore_simatic_bcc_3964r(const uint8_t *work)
     SimaticV.value = x;
 }
 
-void protocore_simatic_build_block_3964r(const uint8_t *work)
+void protocore_simatic_build_block_3964r(const embed_u8 *work)
 {
-    uint8_t *buf = SimaticV.build_block_3964r_args.buf;
+    embed_u8 *buf = SimaticV.build_block_3964r_args.buf;
     embed_word cap = SimaticV.build_block_3964r_args.cap;
-    const uint8_t *data = SimaticV.build_block_3964r_args.data;
+    const embed_u8 *data = SimaticV.build_block_3964r_args.data;
     embed_word len = SimaticV.build_block_3964r_args.len;
     embed_bool with_bcc = SimaticV.build_block_3964r_args.with_bcc;
 
@@ -135,7 +135,7 @@ void protocore_simatic_build_block_3964r(const uint8_t *work)
 }
 
 // Append one destuffed payload byte; false when the caller's buffer is full.
-static embed_bool put_byte(uint8_t *out, embed_word out_cap, embed_word *oo, uint8_t b)
+static embed_bool put_byte(embed_u8 *out, embed_word out_cap, embed_word *oo, embed_u8 b)
 {
     if (*oo >= out_cap)
     {
@@ -148,13 +148,13 @@ static embed_bool put_byte(uint8_t *out, embed_word out_cap, embed_word *oo, uin
 // The operands the private helpers below read, all of them: the widest set any one caller supplies.
 typedef struct
 {
-    const uint8_t *buf;   ///< the block that the parse walks
+    const embed_u8 *buf;  ///< the block that the parse walks
     Simatic3964Ctx *link; ///< the caller's link, for the receive-side chain
     embed_word i;         ///< the position of the walk after the DLE ETX
     embed_word len;       ///< the block length
-    uint32_t now_ms;      ///< the instant a received byte arrived
+    embed_u32 now_ms;     ///< the instant a received byte arrived
     embed_bool with_bcc;  ///< the "R" (BCC) variant
-    uint8_t b;            ///< the received byte
+    embed_u8 b;           ///< the received byte
 } SimaticCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -176,12 +176,12 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define SIMATIC_CTX(w)                                                                                                 \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const SimaticCtx *)(const void *)((w) + SIMATIC_OFF_CTX),                                    \
+        const embed_u8 *: (const SimaticCtx *)(const void *)((w) + SIMATIC_OFF_CTX),                                   \
         default: (SimaticCtx *)(void *)((w) + SIMATIC_OFF_CTX))
 
 // The walk is past the DLE ETX. The BCC must be the next octet, and it must match the XOR over the stuffed data and the
 // DLE ETX.
-static embed_bool bcc_ok(uint8_t *work)
+static embed_bool bcc_ok(embed_u8 *work)
 {
     if (!SIMATIC_CTX(work)->with_bcc)
     {
@@ -197,12 +197,12 @@ static embed_bool bcc_ok(uint8_t *work)
     return SimaticV.value == SIMATIC_CTX(work)->buf[SIMATIC_CTX(work)->i];
 }
 
-void protocore_simatic_parse_block_3964r(uint8_t *work)
+void protocore_simatic_parse_block_3964r(embed_u8 *work)
 {
-    const uint8_t *buf = SimaticV.parse_block_3964r_args.buf;
+    const embed_u8 *buf = SimaticV.parse_block_3964r_args.buf;
     embed_word len = SimaticV.parse_block_3964r_args.len;
     embed_bool with_bcc = SimaticV.parse_block_3964r_args.with_bcc;
-    uint8_t *out = SimaticV.parse_block_3964r_args.out;
+    embed_u8 *out = SimaticV.parse_block_3964r_args.out;
     embed_word out_cap = SimaticV.parse_block_3964r_args.out_cap;
     embed_word *out_len = SimaticV.parse_block_3964r_args.out_len;
 
@@ -215,7 +215,7 @@ void protocore_simatic_parse_block_3964r(uint8_t *work)
     embed_word i = 0;
     while (i < len)
     {
-        uint8_t b = buf[i];
+        embed_u8 b = buf[i];
         if (b != SIMATIC_DLE)
         {
             if (!put_byte(out, out_cap, &oo, b))
@@ -231,7 +231,7 @@ void protocore_simatic_parse_block_3964r(uint8_t *work)
             SimaticV.ok = EMBED_FALSE; // the block ends after a DLE
             return;
         }
-        uint8_t n = buf[i + 1];
+        embed_u8 n = buf[i + 1];
         if (n == SIMATIC_DLE) // doubled -> one literal DLE
         {
             if (!put_byte(out, out_cap, &oo, SIMATIC_DLE))
@@ -268,7 +268,7 @@ void protocore_simatic_parse_block_3964r(uint8_t *work)
 // 3964R link state machine
 // ---------------------------------------------------------------------------
 
-static inline void emit(Simatic3964Ctx *ctx, uint8_t b)
+static inline void emit(Simatic3964Ctx *ctx, embed_u8 b)
 {
     if (ctx->tx)
     {
@@ -276,14 +276,14 @@ static inline void emit(Simatic3964Ctx *ctx, uint8_t b)
     }
 }
 
-static void send_stx_await_conn(Simatic3964Ctx *ctx, uint32_t now_ms)
+static void send_stx_await_conn(Simatic3964Ctx *ctx, embed_u32 now_ms)
 {
     emit(ctx, SIMATIC_STX);
     ctx->state = SIMATIC3964_STATE_TX_AWAIT_CONN;
     ctx->deadline_ms = now_ms + PROTOCORE_SIMATIC_QVZ_MS;
 }
 
-static void send_block(Simatic3964Ctx *ctx, uint32_t now_ms)
+static void send_block(Simatic3964Ctx *ctx, embed_u32 now_ms)
 {
     for (embed_word i = 0; i < ctx->txlen; i++)
     {
@@ -293,7 +293,7 @@ static void send_block(Simatic3964Ctx *ctx, uint32_t now_ms)
     ctx->deadline_ms = now_ms + PROTOCORE_SIMATIC_QVZ_MS;
 }
 
-static void begin_receive(Simatic3964Ctx *ctx, uint32_t now_ms)
+static void begin_receive(Simatic3964Ctx *ctx, embed_u32 now_ms)
 {
     emit(ctx, SIMATIC_DLE); // ready
     ctx->state = SIMATIC3964_STATE_RX_COLLECT;
@@ -306,7 +306,7 @@ static void begin_receive(Simatic3964Ctx *ctx, uint32_t now_ms)
 // The receive ends. CP 341 "Initialization Conflict": the device with the lower priority withdraws its send request,
 // and it can execute the request once the connection ends. Thus a withdrawn block starts again here, with no call of
 // the user.
-static void end_receive(Simatic3964Ctx *ctx, uint32_t now_ms)
+static void end_receive(Simatic3964Ctx *ctx, embed_u32 now_ms)
 {
     ctx->state = SIMATIC3964_STATE_IDLE;
     if (ctx->withdrawn)
@@ -316,7 +316,7 @@ static void end_receive(Simatic3964Ctx *ctx, uint32_t now_ms)
     }
 }
 
-void protocore_simatic_init_3964r(const uint8_t *work)
+void protocore_simatic_init_3964r(const embed_u8 *work)
 {
     (void)work;
     Simatic3964Ctx *ctx = SimaticV.init_3964r_args.ctx;
@@ -335,12 +335,12 @@ void protocore_simatic_init_3964r(const uint8_t *work)
     ctx->user = user;
 }
 
-void protocore_simatic_send_3964r(const uint8_t *work)
+void protocore_simatic_send_3964r(const embed_u8 *work)
 {
     Simatic3964Ctx *ctx = SimaticV.send_3964r_args.ctx;
-    const uint8_t *data = SimaticV.send_3964r_args.data;
+    const embed_u8 *data = SimaticV.send_3964r_args.data;
     embed_word len = SimaticV.send_3964r_args.len;
-    uint32_t now_ms = SimaticV.send_3964r_args.now_ms;
+    embed_u32 now_ms = SimaticV.send_3964r_args.now_ms;
 
     if (ctx->state != SIMATIC3964_STATE_IDLE)
     {
@@ -366,10 +366,10 @@ void protocore_simatic_send_3964r(const uint8_t *work)
     SimaticV.ok = EMBED_TRUE;
 }
 
-static void deliver_or_nak(uint8_t *work)
+static void deliver_or_nak(embed_u8 *work)
 {
     Simatic3964Ctx *ctx = SIMATIC_CTX(work)->link;
-    uint8_t out[PROTOCORE_SIMATIC_BLOCK_MAX];
+    embed_u8 out[PROTOCORE_SIMATIC_BLOCK_MAX];
     embed_word olen = 0;
     SimaticV.parse_block_3964r_args.buf = ctx->rxbuf;
     SimaticV.parse_block_3964r_args.len = ctx->rxpos;
@@ -378,8 +378,8 @@ static void deliver_or_nak(uint8_t *work)
     SimaticV.parse_block_3964r_args.out_cap = sizeof(out);
     SimaticV.parse_block_3964r_args.out_len = &olen;
     protocore_simatic_parse_block_3964r(work);
-    SimaticV.parse_block_3964r_args.out_len = NULL;
-    SimaticV.parse_block_3964r_args.out = NULL;
+    SimaticV.parse_block_3964r_args.out_len = EMBED_NULL;
+    SimaticV.parse_block_3964r_args.out = EMBED_NULL;
     if (SimaticV.ok)
     {
         emit(ctx, SIMATIC_DLE); // ack the received block
@@ -398,11 +398,11 @@ static void deliver_or_nak(uint8_t *work)
     }
 }
 
-static void rx_collect_byte(uint8_t *work)
+static void rx_collect_byte(embed_u8 *work)
 {
     Simatic3964Ctx *ctx = SIMATIC_CTX(work)->link;
-    uint8_t b = SIMATIC_CTX(work)->b;
-    uint32_t now_ms = SIMATIC_CTX(work)->now_ms;
+    embed_u8 b = SIMATIC_CTX(work)->b;
+    embed_u32 now_ms = SIMATIC_CTX(work)->now_ms;
     if (ctx->rxpos >= sizeof(ctx->rxbuf))
     {
         emit(ctx, SIMATIC_NAK); // overflow -> reject
@@ -449,11 +449,11 @@ static void rx_collect_byte(uint8_t *work)
     }
 }
 
-void protocore_simatic_rx_byte_3964r(uint8_t *work)
+void protocore_simatic_rx_byte_3964r(embed_u8 *work)
 {
     Simatic3964Ctx *ctx = SimaticV.rx_byte_3964r_args.ctx;
-    uint8_t b = SimaticV.rx_byte_3964r_args.b;
-    uint32_t now_ms = SimaticV.rx_byte_3964r_args.now_ms;
+    embed_u8 b = SimaticV.rx_byte_3964r_args.b;
+    embed_u32 now_ms = SimaticV.rx_byte_3964r_args.now_ms;
 
     switch (ctx->state)
     {
@@ -516,17 +516,17 @@ void protocore_simatic_rx_byte_3964r(uint8_t *work)
     }
 }
 
-void protocore_simatic_tick_3964r(const uint8_t *work)
+void protocore_simatic_tick_3964r(const embed_u8 *work)
 {
     (void)work;
     Simatic3964Ctx *ctx = SimaticV.tick_3964r_args.ctx;
-    uint32_t now_ms = SimaticV.tick_3964r_args.now_ms;
+    embed_u32 now_ms = SimaticV.tick_3964r_args.now_ms;
 
     if (ctx->state == SIMATIC3964_STATE_IDLE)
     {
         return;
     }
-    if ((int32_t)(now_ms - ctx->deadline_ms) < 0)
+    if ((embed_i32)(now_ms - ctx->deadline_ms) < 0)
     {
         return; // not yet expired
     }
@@ -560,7 +560,7 @@ void protocore_simatic_tick_3964r(const uint8_t *work)
     }
 }
 
-void protocore_simatic_idle_3964r(const uint8_t *work)
+void protocore_simatic_idle_3964r(const embed_u8 *work)
 {
     (void)work;
     const Simatic3964Ctx *ctx = SimaticV.idle_3964r_args.ctx;
@@ -576,16 +576,16 @@ void protocore_simatic_idle_3964r(const uint8_t *work)
 // Request header: [cmd, coord=0, area, dbnr, addr_hi, addr_lo, count_hi, count_lo]  (8 bytes)
 #define RK512_HDR_LEN 8
 
-void protocore_simatic_build_send_rk512(const uint8_t *work)
+void protocore_simatic_build_send_rk512(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = SimaticV.build_send_rk512_args.buf;
+    embed_u8 *buf = SimaticV.build_send_rk512_args.buf;
     embed_word cap = SimaticV.build_send_rk512_args.cap;
     Rk512Area area = SimaticV.build_send_rk512_args.area;
-    uint8_t dbnr = SimaticV.build_send_rk512_args.dbnr;
-    uint16_t addr = SimaticV.build_send_rk512_args.addr;
-    const uint16_t *words = SimaticV.build_send_rk512_args.words;
-    uint16_t wcount = SimaticV.build_send_rk512_args.wcount;
+    embed_u8 dbnr = SimaticV.build_send_rk512_args.dbnr;
+    embed_u16 addr = SimaticV.build_send_rk512_args.addr;
+    const embed_u16 *words = SimaticV.build_send_rk512_args.words;
+    embed_u16 wcount = SimaticV.build_send_rk512_args.wcount;
 
     if (!buf || (!words && wcount))
     {
@@ -598,37 +598,37 @@ void protocore_simatic_build_send_rk512(const uint8_t *work)
         SimaticV.n = 0;
         return;
     }
-    buf[0] = (uint8_t)RK512_CMD_SEND;
+    buf[0] = (embed_u8)RK512_CMD_SEND;
     buf[1] = 0x00; // coordination / follow-up flag (single block)
-    buf[2] = (uint8_t)area;
+    buf[2] = (embed_u8)area;
     buf[3] = dbnr;
     wr_u16(buf + 4, addr);
     wr_u16(buf + 6, wcount);
-    for (uint16_t i = 0; i < wcount; i++)
+    for (embed_u16 i = 0; i < wcount; i++)
     {
         wr_u16(buf + RK512_HDR_LEN + (embed_word)i * 2, words[i]);
     }
     SimaticV.n = need;
 }
 
-void protocore_simatic_build_fetch_rk512(const uint8_t *work)
+void protocore_simatic_build_fetch_rk512(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = SimaticV.build_fetch_rk512_args.buf;
+    embed_u8 *buf = SimaticV.build_fetch_rk512_args.buf;
     embed_word cap = SimaticV.build_fetch_rk512_args.cap;
     Rk512Area area = SimaticV.build_fetch_rk512_args.area;
-    uint8_t dbnr = SimaticV.build_fetch_rk512_args.dbnr;
-    uint16_t addr = SimaticV.build_fetch_rk512_args.addr;
-    uint16_t wcount = SimaticV.build_fetch_rk512_args.wcount;
+    embed_u8 dbnr = SimaticV.build_fetch_rk512_args.dbnr;
+    embed_u16 addr = SimaticV.build_fetch_rk512_args.addr;
+    embed_u16 wcount = SimaticV.build_fetch_rk512_args.wcount;
 
     if (!buf || cap < RK512_HDR_LEN)
     {
         SimaticV.n = 0;
         return;
     }
-    buf[0] = (uint8_t)RK512_CMD_FETCH;
+    buf[0] = (embed_u8)RK512_CMD_FETCH;
     buf[1] = 0x00;
-    buf[2] = (uint8_t)area;
+    buf[2] = (embed_u8)area;
     buf[3] = dbnr;
     wr_u16(buf + 4, addr);
     wr_u16(buf + 6, wcount);
@@ -636,32 +636,32 @@ void protocore_simatic_build_fetch_rk512(const uint8_t *work)
 }
 
 // Reaction: [cmd=REACTION, status_hi, status_lo]  (+ FETCH-response data words appended by the caller)
-void protocore_simatic_build_reaction_rk512(const uint8_t *work)
+void protocore_simatic_build_reaction_rk512(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = SimaticV.build_reaction_rk512_args.buf;
+    embed_u8 *buf = SimaticV.build_reaction_rk512_args.buf;
     embed_word cap = SimaticV.build_reaction_rk512_args.cap;
-    uint16_t status = SimaticV.build_reaction_rk512_args.status;
+    embed_u16 status = SimaticV.build_reaction_rk512_args.status;
 
     if (!buf || cap < 3)
     {
         SimaticV.n = 0;
         return;
     }
-    buf[0] = (uint8_t)RK512_CMD_REACTION;
+    buf[0] = (embed_u8)RK512_CMD_REACTION;
     wr_u16(buf + 1, status);
     SimaticV.n = 3;
 }
 
-static embed_bool area_valid(uint8_t a)
+static embed_bool area_valid(embed_u8 a)
 {
-    return a >= (uint8_t)RK512_AREA_DB && a <= (uint8_t)RK512_AREA_TB;
+    return a >= (embed_u8)RK512_AREA_DB && a <= (embed_u8)RK512_AREA_TB;
 }
 
-void protocore_simatic_parse_header_rk512(const uint8_t *work)
+void protocore_simatic_parse_header_rk512(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *buf = SimaticV.parse_header_rk512_args.buf;
+    const embed_u8 *buf = SimaticV.parse_header_rk512_args.buf;
     embed_word len = SimaticV.parse_header_rk512_args.len;
     Rk512Header *out = SimaticV.parse_header_rk512_args.out;
 
@@ -670,8 +670,8 @@ void protocore_simatic_parse_header_rk512(const uint8_t *work)
         SimaticV.ok = EMBED_FALSE;
         return;
     }
-    uint8_t cmd = buf[0];
-    if (cmd != (uint8_t)RK512_CMD_SEND && cmd != (uint8_t)RK512_CMD_FETCH)
+    embed_u8 cmd = buf[0];
+    if (cmd != (embed_u8)RK512_CMD_SEND && cmd != (embed_u8)RK512_CMD_FETCH)
     {
         SimaticV.ok = EMBED_FALSE;
         return;
@@ -689,13 +689,13 @@ void protocore_simatic_parse_header_rk512(const uint8_t *work)
     SimaticV.ok = EMBED_TRUE;
 }
 
-void protocore_simatic_parse_reaction_rk512(const uint8_t *work)
+void protocore_simatic_parse_reaction_rk512(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *buf = SimaticV.parse_reaction_rk512_args.buf;
+    const embed_u8 *buf = SimaticV.parse_reaction_rk512_args.buf;
     embed_word len = SimaticV.parse_reaction_rk512_args.len;
-    uint16_t *status = SimaticV.parse_reaction_rk512_args.status;
-    const uint8_t **data = SimaticV.parse_reaction_rk512_args.data;
+    embed_u16 *status = SimaticV.parse_reaction_rk512_args.status;
+    const embed_u8 **data = SimaticV.parse_reaction_rk512_args.data;
     embed_word *dlen = SimaticV.parse_reaction_rk512_args.dlen;
 
     if (!buf || !status || len < 3)
@@ -703,7 +703,7 @@ void protocore_simatic_parse_reaction_rk512(const uint8_t *work)
         SimaticV.ok = EMBED_FALSE;
         return;
     }
-    if (buf[0] != (uint8_t)RK512_CMD_REACTION)
+    if (buf[0] != (embed_u8)RK512_CMD_REACTION)
     {
         SimaticV.ok = EMBED_FALSE;
         return;
@@ -711,7 +711,7 @@ void protocore_simatic_parse_reaction_rk512(const uint8_t *work)
     *status = rd_u16(buf + 1);
     if (data)
     {
-        *data = (len > 3) ? buf + 3 : NULL;
+        *data = (len > 3) ? buf + 3 : EMBED_NULL;
     }
     if (dlen)
     {

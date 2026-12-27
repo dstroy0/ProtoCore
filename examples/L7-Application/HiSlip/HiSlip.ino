@@ -37,8 +37,8 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 static const char *INSTRUMENT_IP = "192.168.1.60"; // a HiSLIP instrument on port 4880
 
-static uint8_t c_buf[128];
-static uint8_t c_resp[512];
+static embed_u8 c_buf[128];
+static embed_u8 c_resp[512];
 
 // Read a full HiSLIP message (the 16-byte header + its payload) into c_resp. Returns true on a
 // complete message; fills @p h with the parsed header (payload starts at c_resp + 16).
@@ -148,8 +148,8 @@ static void run_session(const char *host)
     }
 
     // 3) Send "*IDN?" as a DataEND on the sync channel, read the identity back.
-    uint32_t msg_id = PROTOCORE_HISLIP_MESSAGE_ID_INIT;
-    n = protocore_hislip_build_data(c_buf, sizeof(c_buf), true, 0, msg_id, (const uint8_t *)"*IDN?\n", 6);
+    embed_u32 msg_id = PROTOCORE_HISLIP_MESSAGE_ID_INIT;
+    n = protocore_hislip_build_data(c_buf, sizeof(c_buf), true, 0, msg_id, (const embed_u8 *)"*IDN?\n", 6);
     TcpClientV.cid = sync_cid;
     TcpClientV.io.data = c_buf;
     TcpClientV.io.len = n;

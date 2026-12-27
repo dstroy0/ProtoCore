@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the LoRa codec + SX127x driver (services/radio/lora). Two layers are
@@ -25,7 +25,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "services/radio/lora/lora.h"
 
-static uint8_t lora_work[16]; // the borrow an entry takes; Lora never reads it
+static embed_u8 lora_work[16]; // the borrow an entry takes; Lora never reads it
 
 // --- Mock SX127x (the driver's register bus, memory-only - copied from test/test_lora) -------------
 // A register file plus a FIFO whose pointer auto-increments on RegFifo (0x00) access, mirroring the
@@ -33,15 +33,15 @@ static uint8_t lora_work[16]; // the borrow an entry takes; Lora never reads it
 // register-sequencing CPU cost is measured.
 typedef struct MockChip
 {
-    uint8_t reg[128];
-    uint8_t fifo[256];
-    uint16_t fifo_ptr;
+    embed_u8 reg[128];
+    embed_u8 fifo[256];
+    embed_u16 fifo_ptr;
 } MockChip;
 
 static MockChip g_chip;      // init + send exercise this one
 static MockChip g_recv_chip; // recv exercises this one, kept permanently "a frame is ready"
 
-static uint8_t mock_read(uint8_t reg, void *ctx)
+static embed_u8 mock_read(embed_u8 reg, void *ctx)
 {
     MockChip *c = (MockChip *)ctx;
     if (reg == 0x00) // RegFifo: read at the pointer, then advance
@@ -50,7 +50,7 @@ static uint8_t mock_read(uint8_t reg, void *ctx)
     }
     return c->reg[reg & 0x7F];
 }
-static void mock_write(uint8_t reg, uint8_t val, void *ctx)
+static void mock_write(embed_u8 reg, embed_u8 val, void *ctx)
 {
     MockChip *c = (MockChip *)ctx;
     if (reg == 0x0D) // RegFifoAddrPtr: sets the internal FIFO pointer
@@ -71,7 +71,7 @@ static void mock_write(uint8_t reg, uint8_t val, void *ctx)
 // IRQ-clear writes are ignored. Thus a frame stays ready and protocore_lora_recv() runs its full FIFO-drain +
 // RSSI path on every iteration instead of short-circuiting on the second call. Everything else behaves
 // like the plain mock.
-static uint8_t recv_read(uint8_t reg, void *ctx)
+static embed_u8 recv_read(embed_u8 reg, void *ctx)
 {
     MockChip *c = (MockChip *)ctx;
     if (reg == 0x00) // RegFifo
@@ -84,7 +84,7 @@ static uint8_t recv_read(uint8_t reg, void *ctx)
     }
     return c->reg[reg & 0x7F];
 }
-static void recv_write(uint8_t reg, uint8_t val, void *ctx)
+static void recv_write(embed_u8 reg, embed_u8 val, void *ctx)
 {
     MockChip *c = (MockChip *)ctx;
     if (reg == 0x0D) // RegFifoAddrPtr
@@ -121,49 +121,49 @@ static protocore_lora_config default_cfg()
 
 // A realistic 20-byte on-air frame: RadioHead header {to=broadcast, from=2, id=0x10, flags=0} plus a
 // 16-byte sensor payload (spec-conformant shape, same header layout the test builds/parses).
-static const uint8_t g_frame[20] = {0xFF, 0x02, 0x10, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66,
-                                    0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xF0, 0x0F};
+static const embed_u8 g_frame[20] = {0xFF, 0x02, 0x10, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66,
+                                     0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xF0, 0x0F};
 
 void dbench_run(void)
 {
     // Prime the init/send chip: RegVersion reads back the SX127x id so protocore_lora_init() accepts it.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_chip), .val = (uint8_t)(0), .bytes = (sizeof(g_chip)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_chip), .val = (embed_u8)(0), .bytes = (sizeof(g_chip)));
     g_chip.reg[0x42] = 0x12; // RegVersion = SX127x id
 
     // Prime the recv chip with a 20-byte frame permanently ready to be drained.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_recv_chip), .val = (uint8_t)(0), .bytes = (sizeof(g_recv_chip)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_recv_chip), .val = (embed_u8)(0), .bytes = (sizeof(g_recv_chip)));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_recv_chip.fifo), .src = (g_frame), .bytes = (sizeof(g_frame)));
-    g_recv_chip.reg[0x13] = (uint8_t)sizeof(g_frame); // RegRxNbBytes
-    g_recv_chip.reg[0x10] = 0x00;                     // RegFifoRxCurrentAddr
-    g_recv_chip.reg[0x1A] = 120;                      // RegPktRssiValue -> -157 + 120 = -37 dBm
+    g_recv_chip.reg[0x13] = (embed_u8)sizeof(g_frame); // RegRxNbBytes
+    g_recv_chip.reg[0x10] = 0x00;                      // RegFifoRxCurrentAddr
+    g_recv_chip.reg[0x1A] = 120;                       // RegPktRssiValue -> -157 + 120 = -37 dBm
 
     protocore_lora_config cfg = default_cfg();
     protocore_lora_header hdr = {g_frame[0], g_frame[1], g_frame[2], g_frame[3]};
-    static uint8_t out[PROTOCORE_LORA_MAX_PAYLOAD + 4];
-    static uint8_t rxbuf[PROTOCORE_LORA_MAX_PAYLOAD + 4];
+    static embed_u8 out[PROTOCORE_LORA_MAX_PAYLOAD + 4];
+    static embed_u8 rxbuf[PROTOCORE_LORA_MAX_PAYLOAD + 4];
 
     for (;;)
     {
         DBENCH_BANNER("lora");
-        volatile uint32_t usink = 0;
+        volatile embed_u32 usink = 0;
         volatile int isink = 0;
         volatile embed_bool bsink = EMBED_FALSE;
 
         // Codec (pure, no bus): parse a 20-byte frame into header+payload, and build one back.
         protocore_lora_header ph = {};
-        const uint8_t *ppl = NULL;
-        uint16_t plen = 0;
+        const embed_u8 *ppl = EMBED_NULL;
+        embed_u16 plen = 0;
         DBENCH_OP("protocore_lora_frame_parse", 200000,
-                  bsink ^= Lora.frame_parse(lora_work, g_frame, (uint16_t)sizeof(g_frame), &ph, &ppl, &plen));
+                  bsink ^= Lora.frame_parse(lora_work, g_frame, (embed_u16)sizeof(g_frame), &ph, &ppl, &plen));
         DBENCH_OP("protocore_lora_frame_build", 200000,
-                  usink += Lora.frame_build(lora_work, &hdr, g_frame + 4, 16, out, (uint16_t)sizeof(out)));
+                  usink += Lora.frame_build(lora_work, &hdr, g_frame + 4, 16, out, (embed_u16)sizeof(out)));
 
         // Driver register protocol against the mock bus (memory-only; no SPI/radio).
         DBENCH_OP("protocore_lora_init", 50000, bsink ^= Lora.init(lora_work, &g_bus, &cfg));
         DBENCH_OP("protocore_lora_send", 50000,
-                  bsink ^= Lora.send(lora_work, &g_bus, g_frame, (uint8_t)sizeof(g_frame)));
+                  bsink ^= Lora.send(lora_work, &g_bus, g_frame, (embed_u8)sizeof(g_frame)));
         DBENCH_OP("protocore_lora_recv", 50000,
-                  isink += Lora.recv(lora_work, &g_recv_bus, rxbuf, (uint8_t)sizeof(rxbuf), NULL));
+                  isink += Lora.recv(lora_work, &g_recv_bus, rxbuf, (embed_u8)sizeof(rxbuf), EMBED_NULL));
 
         (void)usink;
         (void)isink;

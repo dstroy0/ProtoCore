@@ -13,7 +13,7 @@
 #include "device_bench.h"
 #include "services/iot/redis_resp/redis_resp.h"
 
-static uint8_t redis_resp_work[16]; // the borrow an entry takes; Resp never reads it
+static embed_u8 redis_resp_work[16]; // the borrow an entry takes; Resp never reads it
 
 /** @brief Encode @p argc bulk strings as one command into @p out; the octets written. */
 static embed_word resp_encode(char *out, embed_word cap, const char *const *argv, embed_word argc)
@@ -21,14 +21,14 @@ static embed_word resp_encode(char *out, embed_word cap, const char *const *argv
     RespV.out.buf = out;
     RespV.out.cap = cap;
     RespV.command.argv = argv;
-    RespV.command.argv_len = NULL;
+    RespV.command.argv_len = EMBED_NULL;
     RespV.command.argc = argc;
     Resp.encode_command(redis_resp_work);
     return RespV.n;
 }
 
 /** @brief Decode the one value at the head of @p buf into @p r; the octets it consumed, 0 on a refusal. */
-static embed_word resp_take(RespReply *r, const uint8_t *buf, embed_word len)
+static embed_word resp_take(RespReply *r, const embed_u8 *buf, embed_word len)
 {
     RespV.wire.buf = buf;
     RespV.wire.len = len;
@@ -41,7 +41,7 @@ void dbench_run(void)
 {
     static const char *const argv[] = {"SET", "pc:sensor:temp", "21.4"};
     // A RESP2 array reply of 3 bulk strings, as a client would receive.
-    static const uint8_t reply[] = "*3\r\n$2\r\nOK\r\n$5\r\nhello\r\n$3\r\n123\r\n";
+    static const embed_u8 reply[] = "*3\r\n$2\r\nOK\r\n$5\r\nhello\r\n$3\r\n123\r\n";
 
     for (;;)
     {

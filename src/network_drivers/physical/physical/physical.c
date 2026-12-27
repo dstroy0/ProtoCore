@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -23,7 +23,7 @@
 // ---------------------------------------------------------------------------
 
 // Map the live egress IP to the interface it belongs to.
-protocore_if_kind protocore_net_classify_ip(uint32_t egress_ip, uint32_t sta_ip, uint32_t ap_ip)
+protocore_if_kind protocore_net_classify_ip(embed_u32 egress_ip, embed_u32 sta_ip, embed_u32 ap_ip)
 {
     if (egress_ip == 0)
     {
@@ -50,7 +50,7 @@ typedef struct
 {
     protocore_if_send_fn send; ///< how octets reach this interface
     void *ctx;                 ///< what that callback is handed back
-    uint8_t id;                ///< the id a caller names it by
+    embed_u8 id;               ///< the id a caller names it by
     protocore_if_kind kind;    ///< what it is (RFC 894 wired, RFC 1042 IEEE 802 wireless, a bus, a radio)
     embed_bool used;           ///< the row holds an interface
 } IfaceRow;
@@ -76,7 +76,7 @@ EMBED_STATIC_ASSERT(PHYSICAL_OFF_CTX + sizeof(struct PhysicalStorage) <= PROTOCO
 // The region, at its offset in the caller's borrow.
 #define PHYSICAL_CTX(w)                                                                                                \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct PhysicalStorage *)(const void *)((w) + PHYSICAL_OFF_CTX),                       \
+        const embed_u8 *: (const struct PhysicalStorage *)(const void *)((w) + PHYSICAL_OFF_CTX),                      \
         default: (struct PhysicalStorage *)(void *)((w) + PHYSICAL_OFF_CTX))
 
 // ---------------------------------------------------------------------------
@@ -90,7 +90,7 @@ EMBED_STATIC_ASSERT(PHYSICAL_OFF_CTX + sizeof(struct PhysicalStorage) <= PROTOCO
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_PHYSICAL_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_PHYSICAL_BORROW persistent bytes
 } PhysicalOwnCtx;
 static PhysicalOwnCtx s_own;
 
@@ -99,119 +99,119 @@ PROTOCORE_POOL_STORAGE(physical_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_
 LocusCarcerum(physical_span_site, MMGR_MINIMUM_SECURITY(physical_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_physical_span(void)
+embed_u8 *protocore_physical_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&physical_span_site.physical_span_cells, PROTOCORE_PHYSICAL_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&physical_span_site.physical_span_cells,
+                                                              PROTOCORE_PHYSICAL_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_physical_wifi_init(const uint8_t *work)
+void protocore_physical_wifi_init(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.ok = init_wifi_physical(PhysicalV.wifi.ssid, PhysicalV.wifi.password);
 }
 
-void protocore_physical_wifi_ready(const uint8_t *work)
+void protocore_physical_wifi_ready(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.ok = wifi_ready();
 }
 
-void protocore_physical_wifi_radio_init(const uint8_t *work)
+void protocore_physical_wifi_radio_init(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.ok = init_wifi_radio_physical(PhysicalV.wifi.channel);
 }
 
-void protocore_physical_wifi_ap_init(const uint8_t *work)
+void protocore_physical_wifi_ap_init(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.ok = init_wifi_ap_physical(PhysicalV.wifi.ssid, PhysicalV.wifi.password);
 }
 
-void protocore_physical_wifi_ssid(const uint8_t *work)
+void protocore_physical_wifi_ssid(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.n = protocore_net_ssid(PhysicalV.read.text, PhysicalV.read.cap);
 }
 
-void protocore_physical_wifi_channel(const uint8_t *work)
+void protocore_physical_wifi_channel(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.u8 = protocore_net_channel();
 }
 
-void protocore_physical_wifi_rssi(const uint8_t *work)
+void protocore_physical_wifi_rssi(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.i8 = protocore_net_rssi();
 }
 
-void protocore_physical_wifi_ap_ip(const uint8_t *work)
+void protocore_physical_wifi_ap_ip(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.u32 = protocore_net_ap_ip();
 }
 
-void protocore_physical_wifi_mac(const uint8_t *work)
+void protocore_physical_wifi_mac(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.ok = protocore_net_mac(PhysicalV.read.mac);
 }
 
-void protocore_physical_eth_init(const uint8_t *work)
+void protocore_physical_eth_init(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.ok = init_eth_physical();
 }
 
-void protocore_physical_eth_ready(const uint8_t *work)
+void protocore_physical_eth_ready(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.ok = eth_ready();
 }
 
-void protocore_physical_ip6_init(const uint8_t *work)
+void protocore_physical_ip6_init(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.ok = init_ipv6_physical();
 }
 
-void protocore_physical_ip6_global(const uint8_t *work)
+void protocore_physical_ip6_global(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.ok = net_global_ipv6(PhysicalV.read.ip6);
 }
 
-void protocore_physical_ip6_ready(const uint8_t *work)
+void protocore_physical_ip6_ready(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.ok = protocore_ipv6_ready();
 }
 
-void protocore_physical_egress(const uint8_t *work)
+void protocore_physical_egress(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.if_kind = protocore_net_egress();
 }
 
-void protocore_physical_egress_ip(const uint8_t *work)
+void protocore_physical_egress_ip(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.u32 = protocore_net_egress_ip();
 }
 
-void protocore_physical_egress_mac(const uint8_t *work)
+void protocore_physical_egress_mac(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.ok = protocore_net_egress_mac(PhysicalV.read.mac);
 }
 
-void protocore_physical_classify_ip(const uint8_t *work)
+void protocore_physical_classify_ip(const embed_u8 *work)
 {
     (void)work;
     PhysicalV.if_kind =
@@ -222,27 +222,27 @@ void protocore_physical_classify_ip(const uint8_t *work)
 // The interface registry
 // ---------------------------------------------------------------------------
 
-// The row holding the named id, or NULL.
-static IfaceRow *row_of(uint8_t *work)
+// The row holding the named id, or EMBED_NULL.
+static IfaceRow *row_of(embed_u8 *work)
 {
-    for (uint8_t i = 0; i < PROTOCORE_PHY_MAX_IFACES; i++)
+    for (embed_u8 i = 0; i < PROTOCORE_PHY_MAX_IFACES; i++)
     {
         if (PHYSICAL_CTX(work)->row[i].used && PHYSICAL_CTX(work)->row[i].id == PhysicalV.iface.id)
         {
             return &PHYSICAL_CTX(work)->row[i];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-void protocore_physical_iface_add(uint8_t *work)
+void protocore_physical_iface_add(embed_u8 *work)
 {
     PhysicalV.ok = EMBED_FALSE;
-    if (PhysicalV.iface.send == NULL || row_of(work) != NULL)
+    if (PhysicalV.iface.send == EMBED_NULL || row_of(work) != EMBED_NULL)
     {
         return;
     }
-    for (uint8_t i = 0; i < PROTOCORE_PHY_MAX_IFACES; i++)
+    for (embed_u8 i = 0; i < PROTOCORE_PHY_MAX_IFACES; i++)
     {
         if (PHYSICAL_CTX(work)->row[i].used)
         {
@@ -258,44 +258,44 @@ void protocore_physical_iface_add(uint8_t *work)
     }
 }
 
-void protocore_physical_iface_reset(uint8_t *work)
+void protocore_physical_iface_reset(embed_u8 *work)
 {
     // The used flag is the row: add writes every other field before setting it.
-    for (uint8_t i = 0; i < PROTOCORE_PHY_MAX_IFACES; i++)
+    for (embed_u8 i = 0; i < PROTOCORE_PHY_MAX_IFACES; i++)
     {
         PHYSICAL_CTX(work)->row[i].used = EMBED_FALSE;
     }
 }
 
-void protocore_physical_iface_present(uint8_t *work)
+void protocore_physical_iface_present(embed_u8 *work)
 {
-    PhysicalV.ok = row_of(work) != NULL;
+    PhysicalV.ok = row_of(work) != EMBED_NULL;
 }
 
-void protocore_physical_iface_kind(uint8_t *work)
+void protocore_physical_iface_kind(embed_u8 *work)
 {
     const IfaceRow *r = row_of(work);
 
-    PhysicalV.if_kind = (r == NULL) ? PROTOCORE_IF_ANY : r->kind;
+    PhysicalV.if_kind = (r == EMBED_NULL) ? PROTOCORE_IF_ANY : r->kind;
 }
 
-void protocore_physical_iface_at(uint8_t *work)
+void protocore_physical_iface_at(embed_u8 *work)
 {
-    const uint8_t i = PhysicalV.iface.i;
+    const embed_u8 i = PhysicalV.iface.i;
 
     PhysicalV.i16 = PROTOCORE_IF_NONE;
     if (i >= PROTOCORE_PHY_MAX_IFACES || !PHYSICAL_CTX(work)->row[i].used)
     {
         return;
     }
-    PhysicalV.i16 = (int16_t)PHYSICAL_CTX(work)->row[i].id;
+    PhysicalV.i16 = (embed_i16)PHYSICAL_CTX(work)->row[i].id;
 }
 
-void protocore_physical_iface_count(uint8_t *work)
+void protocore_physical_iface_count(embed_u8 *work)
 {
-    uint8_t n = 0;
+    embed_u8 n = 0;
 
-    for (uint8_t i = 0; i < PROTOCORE_PHY_MAX_IFACES; i++)
+    for (embed_u8 i = 0; i < PROTOCORE_PHY_MAX_IFACES; i++)
     {
         if (PHYSICAL_CTX(work)->row[i].used)
         {
@@ -305,12 +305,12 @@ void protocore_physical_iface_count(uint8_t *work)
     PhysicalV.u8 = n;
 }
 
-void protocore_physical_iface_send(uint8_t *work)
+void protocore_physical_iface_send(embed_u8 *work)
 {
     IfaceRow *r = row_of(work);
 
     PhysicalV.ok = EMBED_FALSE;
-    if (r == NULL)
+    if (r == EMBED_NULL)
     {
         return;
     }

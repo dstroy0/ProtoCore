@@ -18,20 +18,20 @@
 
 EMBED_BEGIN_DECLS
 
-static const uint32_t RPC_MSGTYPE_CALL = 0;
-static const uint32_t RPC_MSGTYPE_REPLY = 1;
+static const embed_u32 RPC_MSGTYPE_CALL = 0;
+static const embed_u32 RPC_MSGTYPE_REPLY = 1;
 
 // ── XDR cursor helpers (big-endian, 4-byte aligned) ─────────────────────────────────────────────
 
 typedef struct
 {
-    uint8_t *p;
+    embed_u8 *p;
     embed_word cap;
     embed_word off;
     embed_bool ok;
 } XdrW;
 
-static void xw_u32(XdrW *w, uint32_t v)
+static void xw_u32(XdrW *w, embed_u32 v)
 {
     if (!w->ok || w->off + 4 > w->cap)
     {
@@ -43,10 +43,10 @@ static void xw_u32(XdrW *w, uint32_t v)
 }
 
 // A length-prefixed opaque/string: 4-byte length, the bytes, then 0-3 zero pad bytes to a word.
-static void xw_bytes(XdrW *w, const uint8_t *d, embed_word n)
+static void xw_bytes(XdrW *w, const embed_u8 *d, embed_word n)
 {
     const embed_word pad = (4u - (n & 3u)) & 3u;
-    xw_u32(w, (uint32_t)n); // cast: the test below refuses a length that does not fit in the buffer
+    xw_u32(w, (embed_u32)n); // cast: the test below refuses a length that does not fit in the buffer
 
     // A sum with the length of the caller can wrap, and the difference cannot.
     const embed_word left = w->ok ? w->cap - w->off : 0u;
@@ -68,28 +68,28 @@ static void xw_bytes(XdrW *w, const uint8_t *d, embed_word n)
 
 typedef struct
 {
-    const uint8_t *p;
+    const embed_u8 *p;
     embed_word len;
     embed_word off;
     embed_bool ok;
 } XdrR;
 
-static uint32_t xr_u32(XdrR *r)
+static embed_u32 xr_u32(XdrR *r)
 {
     if (!r->ok || r->off + 4 > r->len)
     {
         r->ok = EMBED_FALSE;
         return 0;
     }
-    uint32_t v = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = r->p + r->off, .width = MMGR_ENDIAN_32);
+    embed_u32 v = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = r->p + r->off, .width = MMGR_ENDIAN_32);
     r->off += 4;
     return v;
 }
 
 // Read a length-prefixed opaque; @p d/@p n may be null (to skip). Advances past the pad.
-static embed_bool xr_bytes(XdrR *r, const uint8_t **d, embed_word *n)
+static embed_bool xr_bytes(XdrR *r, const embed_u8 **d, embed_word *n)
 {
-    uint32_t len = xr_u32(r);
+    embed_u32 len = xr_u32(r);
     if (!r->ok)
     {
         return EMBED_FALSE;
@@ -116,7 +116,7 @@ static embed_bool xr_bytes(XdrR *r, const uint8_t **d, embed_word *n)
 
 // ── ONC RPC framing ─────────────────────────────────────────────────────────────────────────────
 
-embed_word protocore_rpc_record_mark(uint8_t *buf, embed_word cap, uint32_t payload_len)
+embed_word protocore_rpc_record_mark(embed_u8 *buf, embed_word cap, embed_u32 payload_len)
 {
     if (!buf || cap < 4 || (payload_len & 0x80000000u)) // the length must fit in 31 bits
     {
@@ -127,13 +127,13 @@ embed_word protocore_rpc_record_mark(uint8_t *buf, embed_word cap, uint32_t payl
     return 4;
 }
 
-embed_bool protocore_rpc_parse_record_mark(const uint8_t *buf, embed_word len, embed_bool *last, uint32_t *frag_len)
+embed_bool protocore_rpc_parse_record_mark(const embed_u8 *buf, embed_word len, embed_bool *last, embed_u32 *frag_len)
 {
     if (!buf || len < 4)
     {
         return EMBED_FALSE;
     }
-    uint32_t rm = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf, .width = MMGR_ENDIAN_32);
+    embed_u32 rm = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf, .width = MMGR_ENDIAN_32);
     if (last)
     {
         *last = (rm & 0x80000000u) != 0;
@@ -147,9 +147,9 @@ embed_bool protocore_rpc_parse_record_mark(const uint8_t *buf, embed_word len, e
 
 // Start a CALL: reserve 4 bytes for the record mark, then write the RPC call header (through the
 // AUTH_NONE cred + verf). The caller writes the parameters next, and finish_call writes the mark.
-static XdrW begin_call(uint8_t *buf, embed_word cap, uint32_t xid, uint32_t prog, uint32_t vers, uint32_t proc)
+static XdrW begin_call(embed_u8 *buf, embed_word cap, embed_u32 xid, embed_u32 prog, embed_u32 vers, embed_u32 proc)
 {
-    XdrW w = {buf, cap, 4, buf != NULL};
+    XdrW w = {buf, cap, 4, buf != EMBED_NULL};
     xw_u32(&w, xid);
     xw_u32(&w, RPC_MSGTYPE_CALL);
     xw_u32(&w, 2); // rpcvers
@@ -169,11 +169,11 @@ static embed_word finish_call(XdrW *w)
     {
         return 0;
     }
-    protocore_rpc_record_mark(w->p, w->cap, (uint32_t)(w->off - 4));
+    protocore_rpc_record_mark(w->p, w->cap, (embed_u32)(w->off - 4));
     return w->off;
 }
 
-embed_bool protocore_rpc_parse_reply(const uint8_t *rpc, embed_word len, uint32_t *xid, uint32_t *accept_stat,
+embed_bool protocore_rpc_parse_reply(const embed_u8 *rpc, embed_word len, embed_u32 *xid, embed_u32 *accept_stat,
                                      embed_word *result_off)
 {
     if (!rpc)
@@ -181,12 +181,12 @@ embed_bool protocore_rpc_parse_reply(const uint8_t *rpc, embed_word len, uint32_
         return EMBED_FALSE;
     }
     XdrR r = {rpc, len, 0, EMBED_TRUE};
-    uint32_t x = xr_u32(&r);
-    uint32_t mtype = xr_u32(&r);
-    uint32_t reply_stat = xr_u32(&r);
-    xr_u32(&r);               // verf.flavor
-    xr_bytes(&r, NULL, NULL); // verf.body
-    uint32_t astat = xr_u32(&r);
+    embed_u32 x = xr_u32(&r);
+    embed_u32 mtype = xr_u32(&r);
+    embed_u32 reply_stat = xr_u32(&r);
+    xr_u32(&r);                           // verf.flavor
+    xr_bytes(&r, EMBED_NULL, EMBED_NULL); // verf.body
+    embed_u32 astat = xr_u32(&r);
     if (!r.ok || mtype != RPC_MSGTYPE_REPLY || reply_stat != PROTOCORE_RPC_MSG_ACCEPTED)
     {
         return EMBED_FALSE;
@@ -207,11 +207,11 @@ embed_bool protocore_rpc_parse_reply(const uint8_t *rpc, embed_word len, uint32_
 }
 
 // Parse the reply header and position a reader at the results; returns false unless SUCCESS.
-static embed_bool reply_results(const uint8_t *rpc, embed_word len, XdrR *r)
+static embed_bool reply_results(const embed_u8 *rpc, embed_word len, XdrR *r)
 {
-    uint32_t astat = 0;
+    embed_u32 astat = 0;
     embed_word off = 0;
-    if (!protocore_rpc_parse_reply(rpc, len, NULL, &astat, &off) || astat != PROTOCORE_RPC_ACCEPT_SUCCESS)
+    if (!protocore_rpc_parse_reply(rpc, len, EMBED_NULL, &astat, &off) || astat != PROTOCORE_RPC_ACCEPT_SUCCESS)
     {
         return EMBED_FALSE;
     }
@@ -224,8 +224,8 @@ static embed_bool reply_results(const uint8_t *rpc, embed_word len, XdrR *r)
 
 // ── portmapper ──────────────────────────────────────────────────────────────────────────────────
 
-embed_word protocore_vxi11_build_getport(uint8_t *buf, embed_word cap, uint32_t xid, uint32_t prog, uint32_t vers,
-                                         uint32_t proto)
+embed_word protocore_vxi11_build_getport(embed_u8 *buf, embed_word cap, embed_u32 xid, embed_u32 prog, embed_u32 vers,
+                                         embed_u32 proto)
 {
     XdrW w = begin_call(buf, cap, xid, PROTOCORE_RPC_PMAP_PROG, PROTOCORE_RPC_PMAP_VERS, PROTOCORE_RPC_PMAP_GETPORT);
     xw_u32(&w, prog); // mapping fields in order: prog, vers, prot, then port zero
@@ -235,14 +235,14 @@ embed_word protocore_vxi11_build_getport(uint8_t *buf, embed_word cap, uint32_t 
     return finish_call(&w);
 }
 
-embed_bool protocore_vxi11_parse_getport_resp(const uint8_t *rpc, embed_word len, uint32_t *port)
+embed_bool protocore_vxi11_parse_getport_resp(const embed_u8 *rpc, embed_word len, embed_u32 *port)
 {
     XdrR r;
     if (!reply_results(rpc, len, &r))
     {
         return EMBED_FALSE;
     }
-    uint32_t p = xr_u32(&r);
+    embed_u32 p = xr_u32(&r);
     if (!r.ok)
     {
         return EMBED_FALSE;
@@ -256,44 +256,44 @@ embed_bool protocore_vxi11_parse_getport_resp(const uint8_t *rpc, embed_word len
 
 // ── VXI-11 DEVICE_CORE ──────────────────────────────────────────────────────────────────────────
 
-embed_word protocore_vxi11_build_create_link(uint8_t *buf, embed_word cap, uint32_t xid, int32_t client_id,
-                                             embed_bool lock_device, uint32_t lock_timeout, const char *device)
+embed_word protocore_vxi11_build_create_link(embed_u8 *buf, embed_word cap, embed_u32 xid, embed_i32 client_id,
+                                             embed_bool lock_device, embed_u32 lock_timeout, const char *device)
 {
     XdrW w = begin_call(buf, cap, xid, PROTOCORE_VXI11_CORE_PROG, PROTOCORE_VXI11_CORE_VERS,
-                        (uint32_t)VXI11_PROC_CREATE_LINK);
-    xw_u32(&w, (uint32_t)client_id);
+                        (embed_u32)VXI11_PROC_CREATE_LINK);
+    xw_u32(&w, (embed_u32)client_id);
     xw_u32(&w, lock_device ? 1 : 0);
     xw_u32(&w, lock_timeout);
     embed_word dlen = device ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = device, .cap = cap) : 0;
-    xw_bytes(&w, (const uint8_t *)device, dlen);
+    xw_bytes(&w, (const embed_u8 *)device, dlen);
     return finish_call(&w);
 }
 
-embed_bool protocore_vxi11_parse_create_link_resp(const uint8_t *rpc, embed_word len, Vxi11CreateLinkResp *out)
+embed_bool protocore_vxi11_parse_create_link_resp(const embed_u8 *rpc, embed_word len, Vxi11CreateLinkResp *out)
 {
     XdrR r;
     if (!out || !reply_results(rpc, len, &r))
     {
         return EMBED_FALSE;
     }
-    out->error = (int32_t)xr_u32(&r);
-    out->lid = (int32_t)xr_u32(&r);
+    out->error = (embed_i32)xr_u32(&r);
+    out->lid = (embed_i32)xr_u32(&r);
     out->abort_port = xr_u32(&r);
     out->max_recv_size = xr_u32(&r);
     return r.ok;
 }
 
-embed_word protocore_vxi11_build_device_write(uint8_t *buf, embed_word cap, uint32_t xid, int32_t lid,
-                                              uint32_t io_timeout, uint32_t lock_timeout, uint32_t flags,
-                                              const uint8_t *data, embed_word data_len)
+embed_word protocore_vxi11_build_device_write(embed_u8 *buf, embed_word cap, embed_u32 xid, embed_i32 lid,
+                                              embed_u32 io_timeout, embed_u32 lock_timeout, embed_u32 flags,
+                                              const embed_u8 *data, embed_word data_len)
 {
     if (data_len && !data)
     {
         return 0;
     }
     XdrW w = begin_call(buf, cap, xid, PROTOCORE_VXI11_CORE_PROG, PROTOCORE_VXI11_CORE_VERS,
-                        (uint32_t)VXI11_PROC_DEVICE_WRITE);
-    xw_u32(&w, (uint32_t)lid);
+                        (embed_u32)VXI11_PROC_DEVICE_WRITE);
+    xw_u32(&w, (embed_u32)lid);
     xw_u32(&w, io_timeout);
     xw_u32(&w, lock_timeout);
     xw_u32(&w, flags);
@@ -301,25 +301,25 @@ embed_word protocore_vxi11_build_device_write(uint8_t *buf, embed_word cap, uint
     return finish_call(&w);
 }
 
-embed_bool protocore_vxi11_parse_write_resp(const uint8_t *rpc, embed_word len, Vxi11WriteResp *out)
+embed_bool protocore_vxi11_parse_write_resp(const embed_u8 *rpc, embed_word len, Vxi11WriteResp *out)
 {
     XdrR r;
     if (!out || !reply_results(rpc, len, &r))
     {
         return EMBED_FALSE;
     }
-    out->error = (int32_t)xr_u32(&r);
+    out->error = (embed_i32)xr_u32(&r);
     out->size = xr_u32(&r);
     return r.ok;
 }
 
-embed_word protocore_vxi11_build_device_read(uint8_t *buf, embed_word cap, uint32_t xid, int32_t lid,
-                                             uint32_t request_size, uint32_t io_timeout, uint32_t lock_timeout,
-                                             uint32_t flags, uint8_t term_char)
+embed_word protocore_vxi11_build_device_read(embed_u8 *buf, embed_word cap, embed_u32 xid, embed_i32 lid,
+                                             embed_u32 request_size, embed_u32 io_timeout, embed_u32 lock_timeout,
+                                             embed_u32 flags, embed_u8 term_char)
 {
     XdrW w = begin_call(buf, cap, xid, PROTOCORE_VXI11_CORE_PROG, PROTOCORE_VXI11_CORE_VERS,
-                        (uint32_t)VXI11_PROC_DEVICE_READ);
-    xw_u32(&w, (uint32_t)lid);
+                        (embed_u32)VXI11_PROC_DEVICE_READ);
+    xw_u32(&w, (embed_u32)lid);
     xw_u32(&w, request_size);
     xw_u32(&w, io_timeout);
     xw_u32(&w, lock_timeout);
@@ -328,85 +328,85 @@ embed_word protocore_vxi11_build_device_read(uint8_t *buf, embed_word cap, uint3
     return finish_call(&w);
 }
 
-embed_bool protocore_vxi11_parse_read_resp(const uint8_t *rpc, embed_word len, Vxi11ReadResp *out)
+embed_bool protocore_vxi11_parse_read_resp(const embed_u8 *rpc, embed_word len, Vxi11ReadResp *out)
 {
     XdrR r;
     if (!out || !reply_results(rpc, len, &r))
     {
         return EMBED_FALSE;
     }
-    out->error = (int32_t)xr_u32(&r);
-    out->reason = (int32_t)xr_u32(&r);
-    out->data = NULL;
+    out->error = (embed_i32)xr_u32(&r);
+    out->reason = (embed_i32)xr_u32(&r);
+    out->data = EMBED_NULL;
     out->data_len = 0;
     xr_bytes(&r, &out->data, &out->data_len);
     return r.ok;
 }
 
-embed_word protocore_vxi11_build_device_readstb(uint8_t *buf, embed_word cap, uint32_t xid, int32_t lid, uint32_t flags,
-                                                uint32_t lock_timeout, uint32_t io_timeout)
+embed_word protocore_vxi11_build_device_readstb(embed_u8 *buf, embed_word cap, embed_u32 xid, embed_i32 lid,
+                                                embed_u32 flags, embed_u32 lock_timeout, embed_u32 io_timeout)
 {
     XdrW w = begin_call(buf, cap, xid, PROTOCORE_VXI11_CORE_PROG, PROTOCORE_VXI11_CORE_VERS,
-                        (uint32_t)VXI11_PROC_DEVICE_READSTB);
-    xw_u32(&w, (uint32_t)lid); // Device_GenericParms fields in order: lid, flags, lock_timeout, io_timeout
+                        (embed_u32)VXI11_PROC_DEVICE_READSTB);
+    xw_u32(&w, (embed_u32)lid); // Device_GenericParms fields in order: lid, flags, lock_timeout, io_timeout
     xw_u32(&w, flags);
     xw_u32(&w, lock_timeout);
     xw_u32(&w, io_timeout);
     return finish_call(&w);
 }
 
-embed_bool protocore_vxi11_parse_readstb_resp(const uint8_t *rpc, embed_word len, Vxi11ReadStbResp *out)
+embed_bool protocore_vxi11_parse_readstb_resp(const embed_u8 *rpc, embed_word len, Vxi11ReadStbResp *out)
 {
     XdrR r;
     if (!out || !reply_results(rpc, len, &r))
     {
         return EMBED_FALSE;
     }
-    out->error = (int32_t)xr_u32(&r);
-    out->stb = (uint8_t)xr_u32(&r); // stb is a full 4-byte XDR word; the value is the low byte
+    out->error = (embed_i32)xr_u32(&r);
+    out->stb = (embed_u8)xr_u32(&r); // stb is a full 4-byte XDR word; the value is the low byte
     return r.ok;
 }
 
-embed_word protocore_vxi11_build_device_clear(uint8_t *buf, embed_word cap, uint32_t xid, int32_t lid, uint32_t flags,
-                                              uint32_t lock_timeout, uint32_t io_timeout)
+embed_word protocore_vxi11_build_device_clear(embed_u8 *buf, embed_word cap, embed_u32 xid, embed_i32 lid,
+                                              embed_u32 flags, embed_u32 lock_timeout, embed_u32 io_timeout)
 {
     XdrW w = begin_call(buf, cap, xid, PROTOCORE_VXI11_CORE_PROG, PROTOCORE_VXI11_CORE_VERS,
-                        (uint32_t)VXI11_PROC_DEVICE_CLEAR);
-    xw_u32(&w, (uint32_t)lid); // Device_GenericParms: lid, flags, lock_timeout, io_timeout
+                        (embed_u32)VXI11_PROC_DEVICE_CLEAR);
+    xw_u32(&w, (embed_u32)lid); // Device_GenericParms: lid, flags, lock_timeout, io_timeout
     xw_u32(&w, flags);
     xw_u32(&w, lock_timeout);
     xw_u32(&w, io_timeout);
     return finish_call(&w);
 }
 
-embed_word protocore_vxi11_build_device_trigger(uint8_t *buf, embed_word cap, uint32_t xid, int32_t lid, uint32_t flags,
-                                                uint32_t lock_timeout, uint32_t io_timeout)
+embed_word protocore_vxi11_build_device_trigger(embed_u8 *buf, embed_word cap, embed_u32 xid, embed_i32 lid,
+                                                embed_u32 flags, embed_u32 lock_timeout, embed_u32 io_timeout)
 {
     XdrW w = begin_call(buf, cap, xid, PROTOCORE_VXI11_CORE_PROG, PROTOCORE_VXI11_CORE_VERS,
-                        (uint32_t)VXI11_PROC_DEVICE_TRIGGER);
-    xw_u32(&w, (uint32_t)lid); // Device_GenericParms: lid, flags, lock_timeout, io_timeout
+                        (embed_u32)VXI11_PROC_DEVICE_TRIGGER);
+    xw_u32(&w, (embed_u32)lid); // Device_GenericParms: lid, flags, lock_timeout, io_timeout
     xw_u32(&w, flags);
     xw_u32(&w, lock_timeout);
     xw_u32(&w, io_timeout);
     return finish_call(&w);
 }
 
-embed_word protocore_vxi11_build_destroy_link(uint8_t *buf, embed_word cap, uint32_t xid, int32_t lid)
+embed_word protocore_vxi11_build_destroy_link(embed_u8 *buf, embed_word cap, embed_u32 xid, embed_i32 lid)
 {
     XdrW w = begin_call(buf, cap, xid, PROTOCORE_VXI11_CORE_PROG, PROTOCORE_VXI11_CORE_VERS,
-                        (uint32_t)VXI11_PROC_DESTROY_LINK);
-    xw_u32(&w, (uint32_t)lid); // Device_Link
+                        (embed_u32)VXI11_PROC_DESTROY_LINK);
+    xw_u32(&w, (embed_u32)lid); // Device_Link
     return finish_call(&w);
 }
 
-embed_bool protocore_vxi11_parse_error_resp(const uint8_t *rpc, embed_word len, int32_t *error)
+embed_bool protocore_vxi11_parse_error_resp(const embed_u8 *rpc, embed_word len, embed_i32 *error)
 {
     XdrR r;
     if (!reply_results(rpc, len, &r))
     {
         return EMBED_FALSE;
     }
-    int32_t e = (int32_t)xr_u32(&r);
+    embed_i32 e = (embed_i32)xr_u32(&r);
     if (!r.ok)
     {
         return EMBED_FALSE;
@@ -418,7 +418,7 @@ embed_bool protocore_vxi11_parse_error_resp(const uint8_t *rpc, embed_word len, 
     return EMBED_TRUE;
 }
 
-const char *protocore_vxi11_error_str(int32_t error)
+const char *protocore_vxi11_error_str(embed_i32 error)
 {
     switch (error)
     {

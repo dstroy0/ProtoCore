@@ -45,7 +45,7 @@ EMBED_BEGIN_DECLS
  * @param cap       the capacity of @p out, in bytes.
  * @return the PDU length written, or 0 on overflow / bad args.
  */
-embed_word protocore_mms_read_request(uint32_t invoke_id, const char *item_name, uint8_t *out, embed_word cap);
+embed_word protocore_mms_read_request(embed_u32 invoke_id, const char *item_name, embed_u8 *out, embed_word cap);
 
 /**
  * @brief Build an MMS confirmed-response Read PDU carrying one pre-encoded AccessResult data value.
@@ -57,21 +57,21 @@ embed_word protocore_mms_read_request(uint32_t invoke_id, const char *item_name,
  * @param cap       the capacity of @p out, in bytes.
  * @return the PDU length written, or 0 on overflow.
  */
-embed_word protocore_mms_read_response(uint32_t invoke_id, const uint8_t *data, embed_word data_len, uint8_t *out,
+embed_word protocore_mms_read_response(embed_u32 invoke_id, const embed_u8 *data, embed_word data_len, embed_u8 *out,
                                        embed_word cap);
 
 /** @brief A parsed MMS confirmed PDU (top-level). */
 typedef struct
 {
-    uint8_t pdu_tag;             ///< MMS_PDU_CONFIRMED_REQUEST / _RESPONSE / _ERROR.
-    uint32_t invoke_id;          ///< the decoded invokeID.
-    uint8_t service_tag;         ///< the confirmedService tag (MMS_SERVICE_READ, ...), or 0 if none.
-    const uint8_t *service_body; ///< the service content (points into the input), or null.
+    embed_u8 pdu_tag;             ///< MMS_PDU_CONFIRMED_REQUEST / _RESPONSE / _ERROR.
+    embed_u32 invoke_id;          ///< the decoded invokeID.
+    embed_u8 service_tag;         ///< the confirmedService tag (MMS_SERVICE_READ, ...), or 0 if none.
+    const embed_u8 *service_body; ///< the service content (points into the input), or null.
     embed_word service_len;
 } MmsPdu;
 
 /** @brief Parse an MMS confirmed PDU header (pdu tag + invokeID + service tag). @return true if well-formed. */
-embed_bool protocore_mms_parse(const uint8_t *pdu, embed_word len, MmsPdu *out);
+embed_bool protocore_mms_parse(const embed_u8 *pdu, embed_word len, MmsPdu *out);
 
 EMBED_END_DECLS
 

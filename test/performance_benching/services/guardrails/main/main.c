@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the heap/stack guardrails core (server/core/guardrails): the two
@@ -29,13 +29,13 @@ void dbench_run(void)
     // Known-good, spec-conformant snapshots + floors lifted straight from test/test_guardrails.
     static const protocore_health clear = {20000, 15000, 10000, 2048}; // all above the floors -> PROTOCORE_NONE
     static const protocore_health breach = {100, 50, 100, 100};        // all below the floors -> HEAP|FRAG|STACK
-    static const uint32_t heap_min = 8192, frag_min = 4096, stack_min = 512;
+    static const embed_u32 heap_min = 8192, frag_min = 4096, stack_min = 512;
     static char json[128];
 
     for (;;)
     {
         DBENCH_BANNER("guardrails");
-        volatile uint8_t sink8 = 0;
+        volatile embed_u8 sink8 = 0;
         volatile int sinki = 0;
 
         GuardrailsV.floors.heap_min = heap_min;

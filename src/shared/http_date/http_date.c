@@ -27,11 +27,11 @@ static const char PROTOCORE_HTTP_DATE_MON[12][3] = {{'J', 'a', 'n'}, {'F', 'e', 
 #define PROTOCORE_HTTP_DATE_4DIGIT 4      // year is 4DIGIT
 #define PROTOCORE_HTTP_DATE_YEAR_MAX 9999 // the widest year 4DIGIT holds
 
-void protocore_http_date_format(const uint8_t *work)
+void protocore_http_date_format(const embed_u8 *work)
 {
     (void)work;
     char *out = HttpDateV.args.out;
-    const uint32_t out_cap = HttpDateV.args.out_cap;
+    const embed_u32 out_cap = HttpDateV.args.out_cap;
 
     HttpDateV.n = 0;
     if (!out || out_cap == 0)
@@ -52,7 +52,7 @@ void protocore_http_date_format(const uint8_t *work)
         out[0] = '\0';
         return;
     }
-    const int32_t year = broken_down.year;
+    const embed_i32 year = broken_down.year;
     if (year < 0 || year > PROTOCORE_HTTP_DATE_YEAR_MAX)
     {
         out[0] = '\0';
@@ -71,25 +71,25 @@ void protocore_http_date_format(const uint8_t *work)
     b = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = out, .cap = out_cap, .at = b, .text = ", ",
                    .text_len = 2);
     b = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = out, .cap = out_cap, .at = b,
-                   .val = (uint32_t)broken_down.mday, .min = PROTOCORE_HTTP_DATE_2DIGIT);
+                   .val = (embed_u32)broken_down.mday, .min = PROTOCORE_HTTP_DATE_2DIGIT);
     b = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = out_cap, .at = b, .ch = ' ');
     b = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = out, .cap = out_cap, .at = b,
                    .text = PROTOCORE_HTTP_DATE_MON[broken_down.month], .text_len = sizeof PROTOCORE_HTTP_DATE_MON[0]);
     b = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = out_cap, .at = b, .ch = ' ');
-    b = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = out, .cap = out_cap, .at = b, .val = (uint32_t)year,
+    b = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = out, .cap = out_cap, .at = b, .val = (embed_u32)year,
                    .min = PROTOCORE_HTTP_DATE_4DIGIT);
     b = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = out_cap, .at = b, .ch = ' ');
     b = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = out, .cap = out_cap, .at = b,
-                   .val = (uint32_t)broken_down.hour, .min = PROTOCORE_HTTP_DATE_2DIGIT);
+                   .val = (embed_u32)broken_down.hour, .min = PROTOCORE_HTTP_DATE_2DIGIT);
     b = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = out_cap, .at = b, .ch = ':');
     b = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = out, .cap = out_cap, .at = b,
-                   .val = (uint32_t)broken_down.minute, .min = PROTOCORE_HTTP_DATE_2DIGIT);
+                   .val = (embed_u32)broken_down.minute, .min = PROTOCORE_HTTP_DATE_2DIGIT);
     b = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = out_cap, .at = b, .ch = ':');
     b = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = out, .cap = out_cap, .at = b,
-                   .val = (uint32_t)broken_down.second, .min = PROTOCORE_HTTP_DATE_2DIGIT);
+                   .val = (embed_u32)broken_down.second, .min = PROTOCORE_HTTP_DATE_2DIGIT);
     b = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = out, .cap = out_cap, .at = b, .text = " GMT",
                    .text_len = 4);
-    HttpDateV.n = (uint8_t)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = out_cap, .at = b);
+    HttpDateV.n = (embed_u8)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = out_cap, .at = b);
     if (HttpDateV.n == 0)
     {
         // The builder writes each part that fits. Half an IMF-fixdate is another instant. Thus the text becomes empty.
@@ -177,16 +177,16 @@ static embed_bool rd_time(DateCursor *c, int *hh, int *mm, int *ss)
 }
 
 // Days since 1970-01-01 for a proleptic-Gregorian y-m-d (Howard Hinnant's civil algorithm).
-static int64_t days_from_civil(int y, int m, int d)
+static embed_i64 days_from_civil(int y, int m, int d)
 {
     if (m <= 2)
     {
         y -= 1;
     }
-    int64_t era = (y >= 0 ? y : y - 399) / 400;
-    int64_t yoe = y - era * 400;                                  // [0, 399]
-    int64_t doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1; // [0, 365]
-    int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;          // [0, 146096]
+    embed_i64 era = (y >= 0 ? y : y - 399) / 400;
+    embed_i64 yoe = y - era * 400;                                  // [0, 399]
+    embed_i64 doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1; // [0, 365]
+    embed_i64 doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;          // [0, 146096]
     return era * 146097 + doe - 719468;
 }
 
@@ -251,11 +251,11 @@ static embed_bool parse_date_asctime(DateCursor *c, int *mday, int *mon, int *ye
     return rd_uint(c, year);
 }
 
-void protocore_http_date_parse(const uint8_t *work)
+void protocore_http_date_parse(const embed_u8 *work)
 {
     (void)work;
     HttpDateV.epoch = -1;
-    if (HttpDateV.parse_args.text == NULL || HttpDateV.parse_args.text_len == 0u)
+    if (HttpDateV.parse_args.text == EMBED_NULL || HttpDateV.parse_args.text_len == 0u)
     {
         return;
     }
@@ -275,9 +275,9 @@ void protocore_http_date_parse(const uint8_t *work)
     int mm = 0;
     int ss = 0;
     // A comma stands behind the name of the day in two of the forms
-    const char *comma = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = c.at, .cap = len, .byte = (uint8_t)',');
+    const char *comma = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = c.at, .cap = len, .byte = (embed_u8)',');
     embed_bool ok = EMBED_FALSE;
-    if (comma != NULL)
+    if (comma != EMBED_NULL)
     {
         c.at = comma + 1;
         ok = parse_date_after_comma(&c, &mday, &mon, &year, &hh, &mm, &ss);
@@ -290,8 +290,8 @@ void protocore_http_date_parse(const uint8_t *work)
     {
         return;
     }
-    int64_t days = days_from_civil(year, mon, mday);
-    HttpDateV.epoch = days * 86400 + (int64_t)hh * 3600 + (int64_t)mm * 60 + ss;
+    embed_i64 days = days_from_civil(year, mon, mday);
+    HttpDateV.epoch = days * 86400 + (embed_i64)hh * 3600 + (embed_i64)mm * 60 + ss;
 }
 
 /** @brief The operands and the outcome. */

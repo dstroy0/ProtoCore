@@ -22,10 +22,10 @@ EMBED_BEGIN_DECLS
 
 // The one register access. The headers of the accelerators state the same pair.
 #ifndef PROTOCORE_HW_RD
-#define PROTOCORE_HW_RD(a) (*(volatile const uint32_t *)(embed_address)(a))
+#define PROTOCORE_HW_RD(a) (*(volatile const embed_u32 *)(embed_address)(a))
 #endif
 #ifndef PROTOCORE_HW_WR
-#define PROTOCORE_HW_WR(a, v) ((*(volatile uint32_t *)(embed_address)(a)) = (uint32_t)(v))
+#define PROTOCORE_HW_WR(a, v) ((*(volatile embed_u32 *)(embed_address)(a)) = (embed_u32)(v))
 #endif
 
 #ifndef PROTOCORE_HMAC_RST_BIT
@@ -42,13 +42,13 @@ EMBED_BEGIN_DECLS
 #endif
 
 /** @brief EMBED_TRUE while the reset @p bit of the register @p reg is on. A bit of 0 is no reset. */
-static inline embed_bool protocore_hw_in_reset(uint32_t reg, uint32_t bit)
+static inline embed_bool protocore_hw_in_reset(embed_u32 reg, embed_u32 bit)
 {
     return (embed_bool)(bit != 0u && (PROTOCORE_HW_RD(reg) & bit) != 0u);
 }
 
 /** @brief Ends the reset @p bit of the register @p reg. The caller has the lock of periph_rcc_enter. */
-static inline void protocore_hw_end_reset(uint32_t reg, uint32_t bit)
+static inline void protocore_hw_end_reset(embed_u32 reg, embed_u32 bit)
 {
     if (protocore_hw_in_reset(reg, bit))
     {

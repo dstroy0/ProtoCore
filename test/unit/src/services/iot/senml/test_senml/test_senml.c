@@ -16,7 +16,7 @@
 
 #include <unity.h>
 
-static uint8_t senml_work[16]; // the borrow an entry takes; Senml never reads it
+static embed_u8 senml_work[16]; // the borrow an entry takes; Senml never reads it
 
 void setUp(void)
 {
@@ -33,12 +33,12 @@ static void assert_near(double want, double got, double eps, const char *what)
 }
 
 static char g_json[512];
-static uint8_t g_bin[512];
+static embed_u8 g_bin[512];
 static SenmlResolved g_resolved[8];
 
 static embed_word json_build(const SenmlRecord *records, embed_word count, embed_word cap)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_json), .val = (uint8_t)(0), .bytes = (sizeof(g_json)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_json), .val = (embed_u8)(0), .bytes = (sizeof(g_json)));
     SenmlV.pack.records = records;
     SenmlV.pack.count = count;
     SenmlV.json.buf = g_json;
@@ -49,7 +49,7 @@ static embed_word json_build(const SenmlRecord *records, embed_word count, embed
 
 static embed_word binary_build(const SenmlRecord *records, embed_word count, embed_word cap)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_bin), .val = (uint8_t)(0), .bytes = (sizeof(g_bin)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_bin), .val = (embed_u8)(0), .bytes = (sizeof(g_bin)));
     SenmlV.pack.records = records;
     SenmlV.pack.count = count;
     SenmlV.binary.codec = &Cbor;
@@ -61,7 +61,7 @@ static embed_word binary_build(const SenmlRecord *records, embed_word count, emb
 
 static embed_word resolve(const SenmlRecord *records, embed_word count)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_resolved), .val = (uint8_t)(0), .bytes = (sizeof(g_resolved)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_resolved), .val = (embed_u8)(0), .bytes = (sizeof(g_resolved)));
     SenmlV.pack.records = records;
     SenmlV.pack.count = count;
     SenmlV.resolved.out = g_resolved;
@@ -177,7 +177,7 @@ void test_cbor_table_4_integer_map_keys(void)
         .time = 3.0,
     }};
     // array(1), map(6), then the six label / value pairs in the module's field order.
-    static const uint8_t WANT[] = {
+    static const embed_u8 WANT[] = {
         0x81,                 // array of one Record
         0xA6,                 // map of six entries
         0x21, 0x62, 'u', ':', // -2 (bn), text(2) "u:"
@@ -196,7 +196,7 @@ void test_cbor_table_4_integer_map_keys(void)
         {.name = "s", .value_kind = SENML_VALUE_STRING, .string_value = "hi"},
         {.name = "b", .value_kind = SENML_VALUE_BOOLEAN, .boolean_value = EMBED_TRUE},
     };
-    static const uint8_t WANT_VALUES[] = {
+    static const embed_u8 WANT_VALUES[] = {
         0x82,                  // array of two Records
         0xA2, 0x00, 0x61, 's', // map(2), 0 (n), "s"
         0x03, 0x62, 'h',  'i', // 3 (vs), text(2) "hi"
@@ -218,7 +218,7 @@ void test_cbor_non_integral_number_is_a_float(void)
         .value_kind = SENML_VALUE_NUMBER,
         .value = 23.5,
     }};
-    static const uint8_t WANT[] = {
+    static const embed_u8 WANT[] = {
         0x81, 0xA2, 0x00, 0x61, 't', 0x02, 0xFA, 0x41, 0xBC, 0x00, 0x00,
     };
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), binary_build(PACK, 1, sizeof(g_bin)));
@@ -314,7 +314,7 @@ void test_resolve_overrides_and_absent_time(void)
 void test_resolve_refuses_to_truncate_a_name(void)
 {
     static char long_base[PROTOCORE_SENML_RESOLVED_NAME_MAX];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_base, .val = (uint8_t)'a', .bytes = sizeof(long_base) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_base, .val = (embed_u8)'a', .bytes = sizeof(long_base) - 1u);
     const SenmlRecord PACK[2] = {{.name = "a", .value_kind = SENML_VALUE_NUMBER, .value = 1},
                                  {.base_name = long_base, .name = "x", .value_kind = SENML_VALUE_NUMBER, .value = 1}};
     TEST_ASSERT_EQUAL_UINT(0u, resolve(PACK, 2));
@@ -363,36 +363,36 @@ void test_missing_arguments_are_refused(void)
 
     SenmlV.pack.records = PACK;
     SenmlV.pack.count = 1;
-    SenmlV.json.buf = NULL;
+    SenmlV.json.buf = EMBED_NULL;
     SenmlV.json.cap = sizeof(g_json);
     Senml.json_build(senml_work);
     TEST_ASSERT_FALSE(SenmlV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, SenmlV.n);
 
     SenmlV.json.buf = g_json;
-    SenmlV.pack.records = NULL;
+    SenmlV.pack.records = EMBED_NULL;
     Senml.json_build(senml_work);
     TEST_ASSERT_FALSE(SenmlV.ok);
 
     SenmlV.pack.records = PACK;
-    SenmlV.binary.codec = NULL;
+    SenmlV.binary.codec = EMBED_NULL;
     SenmlV.binary.buf = g_bin;
     SenmlV.binary.cap = sizeof(g_bin);
     Senml.binary_build(senml_work);
     TEST_ASSERT_FALSE(SenmlV.ok);
 
     SenmlV.binary.codec = &Cbor;
-    SenmlV.binary.buf = NULL;
+    SenmlV.binary.buf = EMBED_NULL;
     Senml.binary_build(senml_work);
     TEST_ASSERT_FALSE(SenmlV.ok);
 
-    SenmlV.pack.records = NULL;
+    SenmlV.pack.records = EMBED_NULL;
     SenmlV.resolved.out = g_resolved;
     SenmlV.resolved.max = 4;
     Senml.resolve(senml_work);
     TEST_ASSERT_FALSE(SenmlV.ok);
     SenmlV.pack.records = PACK;
-    SenmlV.resolved.out = NULL;
+    SenmlV.resolved.out = EMBED_NULL;
     Senml.resolve(senml_work);
     TEST_ASSERT_FALSE(SenmlV.ok);
 }
@@ -412,12 +412,12 @@ void test_a_time_keeps_its_milliseconds(void)
     TEST_ASSERT_EQUAL_STRING("[{\"bt\":1276020076.001,\"n\":\"v\",\"v\":0.1,\"t\":-0.5}]", g_json);
 
     double time = PACK[0].base_time;
-    uint64_t bits;
+    embed_u64 bits;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bits, .src = &time, .bytes = sizeof(bits));
     TEST_ASSERT_TRUE(binary_build(PACK, 1, sizeof(g_bin)) > 0u);
     TEST_ASSERT_EQUAL_HEX8(0x22, g_bin[2]); // -3 (bt)
     TEST_ASSERT_EQUAL_HEX8(0xFB, g_bin[3]); // a double
-    uint64_t wire = 0u;
+    embed_u64 wire = 0u;
     for (embed_word i = 0u; i < 8u; i++)
     {
         wire = (wire << 8) | g_bin[4u + i];
@@ -429,8 +429,8 @@ void test_a_time_keeps_its_milliseconds(void)
 void test_a_large_value_is_a_double(void)
 {
     static const SenmlRecord PACK[1] = {{.name = "n", .value_kind = SENML_VALUE_NUMBER, .value = 1.0e+300}};
-    static const uint8_t WANT[] = {0x81, 0xA2, 0x00, 0x61, 'n',  0x02, 0xFB, 0x7E,
-                                   0x37, 0xE4, 0x3C, 0x88, 0x00, 0x75, 0x9C};
+    static const embed_u8 WANT[] = {0x81, 0xA2, 0x00, 0x61, 'n',  0x02, 0xFB, 0x7E,
+                                    0x37, 0xE4, 0x3C, 0x88, 0x00, 0x75, 0x9C};
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), binary_build(PACK, 1, sizeof(g_bin)));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_bin, sizeof(WANT));
     static const SenmlRecord NEGATIVE[1] = {{.name = "n", .value_kind = SENML_VALUE_NUMBER, .value = -1.0e+300}};
@@ -463,25 +463,25 @@ void test_a_number_that_is_not_finite_is_refused(void)
     TEST_ASSERT_TRUE(json_build(&UNUSED, 1, sizeof(g_json)) > 0u);
 }
 
-// An empty Pack is an empty array. A Record with no Name, with a string value of NULL, or with no value has no pair for
-// it, and the length of its map agrees.
+// An empty Pack is an empty array. A Record with no Name, with a string value of EMBED_NULL, or with no value has no
+// pair for it, and the length of its map agrees.
 void test_absent_fields_have_no_pair(void)
 {
-    TEST_ASSERT_EQUAL_UINT(2u, json_build(NULL, 0, sizeof(g_json)));
+    TEST_ASSERT_EQUAL_UINT(2u, json_build(EMBED_NULL, 0, sizeof(g_json)));
     TEST_ASSERT_EQUAL_STRING("[]", g_json);
-    TEST_ASSERT_EQUAL_UINT(1u, binary_build(NULL, 0, sizeof(g_bin)));
+    TEST_ASSERT_EQUAL_UINT(1u, binary_build(EMBED_NULL, 0, sizeof(g_bin)));
     TEST_ASSERT_EQUAL_HEX8(0x80, g_bin[0]);
 
     static const SenmlRecord PACK[2] = {{.base_name = "b", .value_kind = SENML_VALUE_STRING},
                                         {.unit = "V", .value_kind = SENML_VALUE_NONE}};
     TEST_ASSERT_TRUE(json_build(PACK, 2, sizeof(g_json)) > 0u);
     TEST_ASSERT_EQUAL_STRING("[{\"bn\":\"b\"},{\"u\":\"V\"}]", g_json);
-    static const uint8_t WANT[] = {0x82, 0xA1, 0x21, 0x61, 'b', 0xA1, 0x01, 0x61, 'V'};
+    static const embed_u8 WANT[] = {0x82, 0xA1, 0x21, 0x61, 'b', 0xA1, 0x01, 0x61, 'V'};
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), binary_build(PACK, 2, sizeof(g_bin)));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_bin, sizeof(WANT));
 
     SenmlV.pack.count = 1u;
-    SenmlV.pack.records = NULL;
+    SenmlV.pack.records = EMBED_NULL;
     SenmlV.binary.codec = &Cbor;
     SenmlV.binary.buf = g_bin;
     Senml.binary_build(senml_work);

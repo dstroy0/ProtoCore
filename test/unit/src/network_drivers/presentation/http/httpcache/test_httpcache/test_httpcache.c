@@ -20,7 +20,7 @@
 
 #include <unity.h>
 
-static uint8_t httpcache_work[16]; // the borrow an entry takes; Httpcache never reads it
+static embed_u8 httpcache_work[16]; // the borrow an entry takes; Httpcache never reads it
 
 void setUp(void)
 {
@@ -132,7 +132,7 @@ void test_rfc9111_4_2_1_first_match(void)
 void test_init_is_an_empty_directive_set(void)
 {
     protocore_cache_control cc;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cc), .val = (uint8_t)(0x5A), .bytes = (sizeof(cc)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cc), .val = (embed_u8)(0x5A), .bytes = (sizeof(cc)));
     HttpcacheV.control_init_args.cc = &cc;
     Httpcache.control_init(httpcache_work);
 
@@ -281,8 +281,8 @@ void test_parse_is_tolerant_as_sec_5_2_requires(void)
     TEST_ASSERT_FALSE(HttpcacheV.ok);
     TEST_ASSERT_EQUAL_INT32(-1, cc.max_age);
 
-    // The call refuses a NULL value, and does not read it.
-    HttpcacheV.control_parse_args.s = NULL;
+    // The call refuses a EMBED_NULL value, and does not read it.
+    HttpcacheV.control_parse_args.s = EMBED_NULL;
     HttpcacheV.control_parse_args.len = 10;
     HttpcacheV.control_parse_args.cc = &cc;
     Httpcache.control_parse(httpcache_work);
@@ -324,7 +324,7 @@ void test_parse_separates_bare_max_stale_from_valued(void)
 
 // Sec 1.2.2: a cache can receive a delta-seconds value greater than the greatest integer it can represent. The cache
 // MUST then use 2147483648 (2^31), or the greatest positive integer that it can conveniently represent. The field is
-// int32_t. Thus that ceiling is 2147483647.
+// embed_i32. Thus that ceiling is 2147483647.
 void test_delta_seconds_saturates_rather_than_wrapping(void)
 {
     protocore_cache_control cc;
@@ -497,7 +497,7 @@ void test_build_refuses_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(want, HttpcacheV.n);
     TEST_ASSERT_EQUAL_STRING("public, max-age=31536000, immutable", exact);
 
-    HttpcacheV.control_build_args.buf = NULL;
+    HttpcacheV.control_build_args.buf = EMBED_NULL;
     HttpcacheV.control_build_args.cap = 64;
     HttpcacheV.control_build_args.cc = &cc;
     Httpcache.control_build(httpcache_work);

@@ -18,7 +18,7 @@
 
 #include <unity.h>
 
-static uint8_t dshot_work[16]; // the borrow an entry takes; Dshot never reads it
+static embed_u8 dshot_work[16]; // the borrow an entry takes; Dshot never reads it
 
 void setUp(void)
 {
@@ -33,9 +33,9 @@ void test_published_crc_over_worked_frames(void)
 {
     struct
     {
-        uint16_t value;
+        embed_u16 value;
         embed_bool tlm;
-        uint16_t want;
+        embed_u16 want;
     } static const CASES[] = {
         // value 0, tlm 0: v12 = 0x000, nibbles 0^0^0 = 0 -> frame 0x0000
         {0u, EMBED_FALSE, 0x0000u},
@@ -90,19 +90,19 @@ void test_bidirectional_inverts_only_the_checksum(void)
     Dshot.encode(dshot_work);
     TEST_ASSERT_EQUAL_HEX16(0xFFF0u, DshotV.frame);
 
-    for (uint16_t v = 0u; v <= DSHOT_VALUE_MAX; v = (uint16_t)(v + 7u))
+    for (embed_u16 v = 0u; v <= DSHOT_VALUE_MAX; v = (embed_u16)(v + 7u))
     {
         DshotV.encode_args.value11 = v;
         DshotV.encode_args.telemetry = EMBED_FALSE;
         DshotV.encode_args.bidirectional = EMBED_FALSE;
         Dshot.encode(dshot_work);
-        uint16_t normal = DshotV.frame;
+        embed_u16 normal = DshotV.frame;
         DshotV.encode_args.value11 = v;
         DshotV.encode_args.telemetry = EMBED_FALSE;
         DshotV.encode_args.bidirectional = EMBED_TRUE;
         Dshot.encode(dshot_work);
-        uint16_t bidir = DshotV.frame;
-        TEST_ASSERT_EQUAL_HEX16(0x000Fu, (uint16_t)(normal ^ bidir));
+        embed_u16 bidir = DshotV.frame;
+        TEST_ASSERT_EQUAL_HEX16(0x000Fu, (embed_u16)(normal ^ bidir));
     }
 }
 
@@ -110,7 +110,7 @@ void test_bidirectional_inverts_only_the_checksum(void)
 // the whole 11-bit value domain.
 void test_encode_decode_round_trip_over_the_whole_value_domain(void)
 {
-    for (uint16_t v = 0u; v <= DSHOT_VALUE_MAX; v++)
+    for (embed_u16 v = 0u; v <= DSHOT_VALUE_MAX; v++)
     {
         for (int t = 0; t < 2; t++)
         {
@@ -122,8 +122,8 @@ void test_encode_decode_round_trip_over_the_whole_value_domain(void)
                 DshotV.encode_args.telemetry = tlm;
                 DshotV.encode_args.bidirectional = bidir;
                 Dshot.encode(dshot_work);
-                uint16_t frame = DshotV.frame;
-                uint16_t got_v = 0xFFFFu;
+                embed_u16 frame = DshotV.frame;
+                embed_u16 got_v = 0xFFFFu;
                 embed_bool got_t = EMBED_FALSE;
                 DshotV.decode_args.frame = frame;
                 DshotV.decode_args.value11 = &got_v;
@@ -143,26 +143,26 @@ void test_encode_decode_round_trip_over_the_whole_value_domain(void)
 // xor-of-nibbles checksum changes for any one bit flipped.
 void test_every_single_bit_error_is_rejected(void)
 {
-    static const uint16_t VALUE[] = {0u, 48u, 1000u, 1500u, 2047u};
+    static const embed_u16 VALUE[] = {0u, 48u, 1000u, 1500u, 2047u};
     for (embed_word i = 0; i < sizeof(VALUE) / sizeof(VALUE[0]); i++)
     {
         DshotV.encode_args.value11 = VALUE[i];
         DshotV.encode_args.telemetry = EMBED_FALSE;
         DshotV.encode_args.bidirectional = EMBED_FALSE;
         Dshot.encode(dshot_work);
-        uint16_t frame = DshotV.frame;
+        embed_u16 frame = DshotV.frame;
         DshotV.decode_args.frame = frame;
-        DshotV.decode_args.value11 = NULL;
-        DshotV.decode_args.telemetry = NULL;
+        DshotV.decode_args.value11 = EMBED_NULL;
+        DshotV.decode_args.telemetry = EMBED_NULL;
         DshotV.decode_args.bidirectional = EMBED_FALSE;
         Dshot.decode(dshot_work);
         TEST_ASSERT_TRUE(DshotV.ok);
         for (int bit = 0; bit < 16; bit++)
         {
-            uint16_t bad = (uint16_t)(frame ^ (1u << bit));
+            embed_u16 bad = (embed_u16)(frame ^ (1u << bit));
             DshotV.decode_args.frame = bad;
-            DshotV.decode_args.value11 = NULL;
-            DshotV.decode_args.telemetry = NULL;
+            DshotV.decode_args.value11 = EMBED_NULL;
+            DshotV.decode_args.telemetry = EMBED_NULL;
             DshotV.decode_args.bidirectional = EMBED_FALSE;
             Dshot.decode(dshot_work);
             TEST_ASSERT_FALSE_MESSAGE(DshotV.ok, "bit error accepted");
@@ -174,27 +174,27 @@ void test_every_single_bit_error_is_rejected(void)
 // driven by the other by accident.
 void test_the_two_crc_conventions_do_not_accept_each_other(void)
 {
-    for (uint16_t v = 0u; v <= DSHOT_VALUE_MAX; v = (uint16_t)(v + 13u))
+    for (embed_u16 v = 0u; v <= DSHOT_VALUE_MAX; v = (embed_u16)(v + 13u))
     {
         DshotV.encode_args.value11 = v;
         DshotV.encode_args.telemetry = EMBED_FALSE;
         DshotV.encode_args.bidirectional = EMBED_FALSE;
         Dshot.encode(dshot_work);
-        uint16_t normal = DshotV.frame;
+        embed_u16 normal = DshotV.frame;
         DshotV.encode_args.value11 = v;
         DshotV.encode_args.telemetry = EMBED_FALSE;
         DshotV.encode_args.bidirectional = EMBED_TRUE;
         Dshot.encode(dshot_work);
-        uint16_t bidir = DshotV.frame;
+        embed_u16 bidir = DshotV.frame;
         DshotV.decode_args.frame = normal;
-        DshotV.decode_args.value11 = NULL;
-        DshotV.decode_args.telemetry = NULL;
+        DshotV.decode_args.value11 = EMBED_NULL;
+        DshotV.decode_args.telemetry = EMBED_NULL;
         DshotV.decode_args.bidirectional = EMBED_TRUE;
         Dshot.decode(dshot_work);
         TEST_ASSERT_FALSE(DshotV.ok);
         DshotV.decode_args.frame = bidir;
-        DshotV.decode_args.value11 = NULL;
-        DshotV.decode_args.telemetry = NULL;
+        DshotV.decode_args.value11 = EMBED_NULL;
+        DshotV.decode_args.telemetry = EMBED_NULL;
         DshotV.decode_args.bidirectional = EMBED_FALSE;
         Dshot.decode(dshot_work);
         TEST_ASSERT_FALSE(DshotV.ok);
@@ -209,8 +209,8 @@ void test_values_wider_than_eleven_bits_are_masked(void)
     // comparing them in a single expression would compare the second frame with itself.
     static const struct
     {
-        uint16_t inside;
-        uint16_t wider;
+        embed_u16 inside;
+        embed_u16 wider;
         embed_bool tlm;
     } PAIR[] = {
         {0u, 0x0800u, EMBED_FALSE},   // bit 11 set
@@ -223,7 +223,7 @@ void test_values_wider_than_eleven_bits_are_masked(void)
         DshotV.encode_args.telemetry = PAIR[i].tlm;
         DshotV.encode_args.bidirectional = EMBED_FALSE;
         Dshot.encode(dshot_work);
-        const uint16_t inside = DshotV.frame;
+        const embed_u16 inside = DshotV.frame;
         DshotV.encode_args.value11 = PAIR[i].wider;
         DshotV.encode_args.telemetry = PAIR[i].tlm;
         DshotV.encode_args.bidirectional = EMBED_FALSE;
@@ -236,7 +236,7 @@ void test_values_wider_than_eleven_bits_are_masked(void)
 // command lands in the reserved band and each decodes back to itself.
 void test_published_command_and_throttle_domains(void)
 {
-    static const uint16_t CMD[] = {
+    static const embed_u16 CMD[] = {
         DSHOT_CMD_MOTOR_STOP,       DSHOT_CMD_BEACON1,          DSHOT_CMD_BEACON5,     DSHOT_CMD_ESC_INFO,
         DSHOT_CMD_SPIN_DIRECTION_1, DSHOT_CMD_SPIN_DIRECTION_2, DSHOT_CMD_3D_MODE_OFF, DSHOT_CMD_3D_MODE_ON,
         DSHOT_CMD_SETTINGS_REQUEST, DSHOT_CMD_SAVE_SETTINGS,
@@ -244,17 +244,17 @@ void test_published_command_and_throttle_domains(void)
     for (embed_word i = 0; i < sizeof(CMD) / sizeof(CMD[0]); i++)
     {
         TEST_ASSERT_TRUE(CMD[i] < DSHOT_THROTTLE_MIN);
-        uint16_t got = 0xFFFFu;
+        embed_u16 got = 0xFFFFu;
         // The encoded frame is captured into a local before the decode: both calls report through
         // the one namespace. Thus nesting them would have the decode read its own outcome.
         DshotV.encode_args.value11 = CMD[i];
         DshotV.encode_args.telemetry = EMBED_FALSE;
         DshotV.encode_args.bidirectional = EMBED_FALSE;
         Dshot.encode(dshot_work);
-        const uint16_t frame = DshotV.frame;
+        const embed_u16 frame = DshotV.frame;
         DshotV.decode_args.frame = frame;
         DshotV.decode_args.value11 = &got;
-        DshotV.decode_args.telemetry = NULL;
+        DshotV.decode_args.telemetry = EMBED_NULL;
         DshotV.decode_args.bidirectional = EMBED_FALSE;
         Dshot.decode(dshot_work);
         TEST_ASSERT_TRUE(DshotV.ok);
@@ -264,7 +264,7 @@ void test_published_command_and_throttle_domains(void)
     TEST_ASSERT_EQUAL_UINT16(2047u, DSHOT_THROTTLE_MAX);
     TEST_ASSERT_EQUAL_UINT16(2047u, DSHOT_VALUE_MAX);
     // 48..2047 is 2000 throttle steps
-    TEST_ASSERT_EQUAL_UINT16(2000u, (uint16_t)(DSHOT_THROTTLE_MAX - DSHOT_THROTTLE_MIN + 1u));
+    TEST_ASSERT_EQUAL_UINT16(2000u, (embed_u16)(DSHOT_THROTTLE_MAX - DSHOT_THROTTLE_MIN + 1u));
 }
 
 // Betaflight's bit-timing table, in nanoseconds. The bit period is 1/bitrate and the header sets
@@ -280,8 +280,8 @@ void test_bit_timing_is_three_quarters_and_three_eighths_of_the_period(void)
 {
     struct
     {
-        uint16_t rate;
-        uint32_t period;
+        embed_u16 rate;
+        embed_u32 period;
     } static const RATE[] = {{150u, 6667u}, {300u, 3333u}, {600u, 1667u}, {1200u, 833u}};
 
     for (embed_word i = 0; i < sizeof(RATE) / sizeof(RATE[0]); i++)
@@ -289,11 +289,11 @@ void test_bit_timing_is_three_quarters_and_three_eighths_of_the_period(void)
         DshotV.bit_ns_args.rate_kbit = RATE[i].rate;
         DshotV.bit_ns_args.bit = EMBED_TRUE;
         Dshot.bit_ns(dshot_work);
-        uint32_t one = DshotV.ns;
+        embed_u32 one = DshotV.ns;
         DshotV.bit_ns_args.rate_kbit = RATE[i].rate;
         DshotV.bit_ns_args.bit = EMBED_FALSE;
         Dshot.bit_ns(dshot_work);
-        uint32_t zero = DshotV.ns;
+        embed_u32 zero = DshotV.ns;
         TEST_ASSERT_EQUAL_UINT32(RATE[i].period * 3u / 4u, one);
         TEST_ASSERT_EQUAL_UINT32(RATE[i].period * 3u / 8u, zero);
         // T1H is twice T0H to within the integer truncation of a single nanosecond
@@ -339,8 +339,8 @@ void test_analog_pulse_width_endpoints_and_midpoint(void)
     struct
     {
         protocore_esc_pwm mode;
-        uint32_t lo_ns;
-        uint32_t hi_ns;
+        embed_u32 lo_ns;
+        embed_u32 hi_ns;
     } static const MODE[] = {
         {PROTOCORE_ESC_PWM, 1000000u, 2000000u},
         {PROTOCORE_ESC_ONESHOT125, 125000u, 250000u},
@@ -383,18 +383,18 @@ void test_analog_pulse_width_is_monotone_and_bounded(void)
         DshotV.esc_pwm_ns_args.throttle_1000 = 0u;
         DshotV.esc_pwm_ns_args.mode = MODE[m];
         Dshot.esc_pwm_ns(dshot_work);
-        uint32_t lo = DshotV.ns;
+        embed_u32 lo = DshotV.ns;
         DshotV.esc_pwm_ns_args.throttle_1000 = 1000u;
         DshotV.esc_pwm_ns_args.mode = MODE[m];
         Dshot.esc_pwm_ns(dshot_work);
-        uint32_t hi = DshotV.ns;
-        uint32_t prev = lo;
-        for (uint16_t t = 0u; t <= 1000u; t++)
+        embed_u32 hi = DshotV.ns;
+        embed_u32 prev = lo;
+        for (embed_u16 t = 0u; t <= 1000u; t++)
         {
             DshotV.esc_pwm_ns_args.throttle_1000 = t;
             DshotV.esc_pwm_ns_args.mode = MODE[m];
             Dshot.esc_pwm_ns(dshot_work);
-            uint32_t ns = DshotV.ns;
+            embed_u32 ns = DshotV.ns;
             TEST_ASSERT_TRUE(ns >= prev);
             TEST_ASSERT_TRUE(ns >= lo && ns <= hi);
             prev = ns;

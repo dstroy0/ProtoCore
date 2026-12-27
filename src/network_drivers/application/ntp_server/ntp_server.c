@@ -23,19 +23,20 @@ EMBED_BEGIN_DECLS
 #include "server/clock/clock.h"                          // Clock.millis: the sub-second fraction
 #include "server/clock/time_source/time_source.h"        // protocore_time_now: the seconds we serve
 
-void protocore_ntp_server_build_response(const uint8_t *work)
+void protocore_ntp_server_build_response(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *req = NtpServerV.build_response_args.req;
+    const embed_u8 *req = NtpServerV.build_response_args.req;
     embed_word req_len = NtpServerV.build_response_args.req_len;
-    uint8_t stratum = NtpServerV.build_response_args.stratum;
-    uint32_t refid = NtpServerV.build_response_args.refid;
-    uint32_t protocore_ntp_secs = NtpServerV.build_response_args.protocore_ntp_secs;
-    uint32_t protocore_ntp_frac = NtpServerV.build_response_args.protocore_ntp_frac;
-    uint8_t *out = NtpServerV.build_response_args.out;
+    embed_u8 stratum = NtpServerV.build_response_args.stratum;
+    embed_u32 refid = NtpServerV.build_response_args.refid;
+    embed_u32 protocore_ntp_secs = NtpServerV.build_response_args.protocore_ntp_secs;
+    embed_u32 protocore_ntp_frac = NtpServerV.build_response_args.protocore_ntp_frac;
+    embed_u8 *out = NtpServerV.build_response_args.out;
     embed_word out_cap = NtpServerV.build_response_args.out_cap;
 
-    if (req == NULL || out == NULL || req_len < PROTOCORE_NTP_PACKET_LEN || out_cap < PROTOCORE_NTP_PACKET_LEN)
+    if (req == EMBED_NULL || out == EMBED_NULL || req_len < PROTOCORE_NTP_PACKET_LEN ||
+        out_cap < PROTOCORE_NTP_PACKET_LEN)
     {
         NtpServerV.n = 0;
         return;
@@ -43,9 +44,9 @@ void protocore_ntp_server_build_response(const uint8_t *work)
 
     // LI (2 bits) | VN (3 bits) | Mode (3 bits). Client (3) is answered server (4) and symmetric
     // active (1) symmetric passive (2); every other mode returns no reply.
-    uint8_t vn = (uint8_t)((req[0] >> 3) & 0x7);
-    uint8_t mode = (uint8_t)(req[0] & 0x7);
-    uint8_t reply_mode;
+    embed_u8 vn = (embed_u8)((req[0] >> 3) & 0x7);
+    embed_u8 mode = (embed_u8)(req[0] & 0x7);
+    embed_u8 reply_mode;
     if (mode == 3u)
     {
         reply_mode = 4u;
@@ -60,10 +61,10 @@ void protocore_ntp_server_build_response(const uint8_t *work)
         return;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = PROTOCORE_NTP_PACKET_LEN);
-    out[0] = (uint8_t)((0u << 6) | (vn << 3) | reply_mode); // LI = 0 (in sync), VN echoed
+    out[0] = (embed_u8)((0u << 6) | (vn << 3) | reply_mode); // LI = 0 (in sync), VN echoed
     out[1] = stratum;
-    out[2] = req[2];        // poll interval: the request's, intact
-    out[3] = (uint8_t)(-6); // precision: ~2^-6 s (16 ms), the clock's granularity
+    out[2] = req[2];         // poll interval: the request's, intact
+    out[3] = (embed_u8)(-6); // precision: ~2^-6 s (16 ms), the clock's granularity
     // Root delay (4..7) stays 0. Root dispersion (8..11) is 0 for a primary server; a higher
     // stratum advertises ~1 s.
     if (stratum != 1u)
@@ -89,8 +90,8 @@ void protocore_ntp_server_build_response(const uint8_t *work)
 // stratum and reference id, grouped so it is one named owner, unreachable cross-TU.
 typedef struct
 {
-    uint8_t stratum;
-    uint32_t refid;
+    embed_u8 stratum;
+    embed_u32 refid;
 } NtpServerCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -112,7 +113,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define NTP_SERVER_CTX(w)                                                                                              \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const NtpServerCtx *)(const void *)((w) + NTP_SERVER_OFF_CTX),                               \
+        const embed_u8 *: (const NtpServerCtx *)(const void *)((w) + NTP_SERVER_OFF_CTX),                              \
         default: (NtpServerCtx *)(void *)((w) + NTP_SERVER_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -121,7 +122,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_NTP_SERVER_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_NTP_SERVER_BORROW persistent bytes
 } NtpServerOwnCtx;
 static NtpServerOwnCtx s_own;
 
@@ -130,12 +131,12 @@ PROTOCORE_POOL_STORAGE(ntp_server_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCOR
 LocusCarcerum(ntp_server_span_site, MMGR_MINIMUM_SECURITY(ntp_server_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_ntp_server_span(void)
+embed_u8 *protocore_ntp_server_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&ntp_server_span_site.ntp_server_span_cells,
-                                                             PROTOCORE_NTP_SERVER_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&ntp_server_span_site.ntp_server_span_cells,
+                                                              PROTOCORE_NTP_SERVER_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         NTP_SERVER_CTX(s_own.span)->refid = PROTOCORE_NTP_REFID_LOCL;
         NTP_SERVER_CTX(s_own.span)->stratum = PROTOCORE_NTP_SERVER_STRATUM;
@@ -144,24 +145,24 @@ uint8_t *protocore_ntp_server_span(void)
 }
 
 // UDP handler: answer each request from the current time (silent if we have none).
-static void protocore_ntp_server_udp_handler(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer,
-                                             void *ctx)
+static void protocore_ntp_server_udp_handler(const embed_u8 *data, embed_word len,
+                                             const struct protocore_udp_peer *peer, void *ctx)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_ntp_server_span();
+    embed_u8 *work = protocore_ntp_server_span();
 
     (void)ctx;
-    uint32_t unix_secs = protocore_time_now();
+    embed_u32 unix_secs = protocore_time_now();
     if (unix_secs == 0) // no valid time - do not serve a wrong clock
     {
         return;
     }
     // Sub-second fraction from the monotonic ms clock (best-effort; not phase-locked to the
     // 1 Hz second boundary. Thus the sub-second component is approximate on this class of clock).
-    uint32_t frac = (uint32_t)(((uint64_t)(Clock.ms % 1000u) << 32) / 1000u);
+    embed_u32 frac = (embed_u32)(((embed_u64)(Clock.ms % 1000u) << 32) / 1000u);
 
-    uint8_t resp[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 resp[PROTOCORE_NTP_PACKET_LEN];
     NtpServerV.build_response_args.req = data;
     NtpServerV.build_response_args.req_len = len;
     NtpServerV.build_response_args.stratum = NTP_SERVER_CTX(work)->stratum;
@@ -181,17 +182,17 @@ static void protocore_ntp_server_udp_handler(const uint8_t *data, embed_word len
     }
 }
 
-void protocore_ntp_server_begin(uint8_t *work)
+void protocore_ntp_server_begin(embed_u8 *work)
 {
-    uint8_t stratum = NtpServerV.begin_args.stratum;
-    uint32_t refid = NtpServerV.begin_args.refid;
+    embed_u8 stratum = NtpServerV.begin_args.stratum;
+    embed_u32 refid = NtpServerV.begin_args.refid;
 
     NTP_SERVER_CTX(work)->stratum = stratum;
     NTP_SERVER_CTX(work)->refid = refid;
     UdpListenerV.port = PROTOCORE_NTP_PORT;
     UdpListenerV.bind.handler = protocore_ntp_server_udp_handler;
-    UdpListenerV.bind.handler_ctx = NULL;
-    UdpListenerV.bind.group_ip = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
+    UdpListenerV.bind.group_ip = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
     NtpServerV.ok = UdpListenerV.ok;
 }

@@ -30,7 +30,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 // --- CHANGE ME: your mail server (see the README to set up Postfix on a Raspberry Pi) ---
 static const char *MAIL_SERVER = "192.168.1.50"; // the Postfix box's IP address
-static const uint16_t MAIL_PORT = 25;            // plain SMTP (no encryption) on a trusted LAN
+static const embed_u16 MAIL_PORT = 25;            // plain SMTP (no encryption) on a trusted LAN
 static const char *MAIL_FROM = "esp32@rpi5.local";
 static const char *MAIL_TO = "dstroy0@rpi5.local"; // a real mailbox on that server
 

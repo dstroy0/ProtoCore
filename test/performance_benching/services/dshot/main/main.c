@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the DShot ESC throttle codec (server/peripherals/dshot):
@@ -23,24 +23,24 @@
 #include "device_bench.h"
 #include "server/peripherals/dshot/dshot.h"
 
-static uint8_t dshot_work[16]; // the borrow an entry takes; Dshot never reads it
+static embed_u8 dshot_work[16]; // the borrow an entry takes; Dshot never reads it
 
 void dbench_run(void)
 {
     // Known-good vectors lifted straight from test/test_dshot/test_dshot.cpp.
     // value 1046, no telemetry, standard CRC -> 0x82C6.
-    static const uint16_t kValue = 1046;
+    static const embed_u16 kValue = 1046;
     // Frame 0x82C6 decodes (standard CRC) to value 1046, telemetry clear.
-    static const uint16_t kFrameStd = 0x82C6;
+    static const embed_u16 kFrameStd = 0x82C6;
     // Frame 0x82C9 decodes (bidirectional/inverted CRC) to value 1046.
-    static const uint16_t kFrameBidir = 0x82C9;
+    static const embed_u16 kFrameBidir = 0x82C9;
 
     for (;;)
     {
         DBENCH_BANNER("dshot");
 
-        volatile uint16_t sink16 = 0;
-        volatile uint32_t sink32 = 0;
+        volatile embed_u16 sink16 = 0;
+        volatile embed_u32 sink32 = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
 
         // Every entry call stays inside DBENCH_OP so the timed loop measures the codec, not the
@@ -53,7 +53,7 @@ void dbench_run(void)
         DshotV.encode_args.bidirectional = EMBED_TRUE;
         DBENCH_OP("Dshot.encode bidir", 200000, (Dshot.encode(dshot_work), sink16 += DshotV.frame));
 
-        uint16_t val = 0;
+        embed_u16 val = 0;
         embed_bool tel = EMBED_FALSE;
         DshotV.decode_args.frame = kFrameStd;
         DshotV.decode_args.value11 = &val;

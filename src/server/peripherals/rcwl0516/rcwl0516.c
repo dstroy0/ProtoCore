@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -27,7 +27,7 @@
 
 // Elapsed-time test, wrap-safe across a Clock.ms rollover (unsigned arithmetic is modulo 2^32).
 // A limit of 0 is always satisfied, which is what disables debounce / hold.
-static inline embed_bool elapsed(uint32_t now, uint32_t since, uint32_t limit)
+static inline embed_bool elapsed(embed_u32 now, embed_u32 since, embed_u32 limit)
 {
     return (now - since) >= limit;
 }
@@ -40,7 +40,7 @@ static inline embed_bool elapsed(uint32_t now, uint32_t since, uint32_t limit)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_RCWL0516_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_RCWL0516_BORROW persistent bytes
 } Rcwl0516OwnCtx;
 static Rcwl0516OwnCtx s_own;
 
@@ -49,18 +49,18 @@ PROTOCORE_POOL_STORAGE(rcwl0516_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_
 LocusCarcerum(rcwl0516_span_site, MMGR_MINIMUM_SECURITY(rcwl0516_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_rcwl0516_span(void)
+embed_u8 *protocore_rcwl0516_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&rcwl0516_span_site.rcwl0516_span_cells, PROTOCORE_RCWL0516_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&rcwl0516_span_site.rcwl0516_span_cells,
+                                                              PROTOCORE_RCWL0516_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_rcwl0516_presence_init(const uint8_t *work, PresenceCore *c, uint32_t debounce_ms, uint32_t hold_ms,
-                                      uint32_t now)
+void protocore_rcwl0516_presence_init(const embed_u8 *work, PresenceCore *c, embed_u32 debounce_ms, embed_u32 hold_ms,
+                                      embed_u32 now)
 {
     (void)work;
 
@@ -78,7 +78,7 @@ void protocore_rcwl0516_presence_init(const uint8_t *work, PresenceCore *c, uint
     c->changed = 0;
 }
 
-embed_bool protocore_rcwl0516_presence_update(const uint8_t *work, PresenceCore *c, embed_bool pin_high, uint32_t now)
+embed_bool protocore_rcwl0516_presence_update(const embed_u8 *work, PresenceCore *c, embed_bool pin_high, embed_u32 now)
 {
     (void)work;
 
@@ -86,7 +86,7 @@ embed_bool protocore_rcwl0516_presence_update(const uint8_t *work, PresenceCore 
     {
         return EMBED_FALSE;
     }
-    const uint8_t lvl = pin_high ? 1u : 0u;
+    const embed_u8 lvl = pin_high ? 1u : 0u;
 
     // 1) restart the debounce whenever the raw level moves
     if (lvl != c->raw)
@@ -102,7 +102,7 @@ embed_bool protocore_rcwl0516_presence_update(const uint8_t *work, PresenceCore 
     }
 
     // 3) presence follows the believed level, but decays only after the hold
-    const uint8_t was = c->present;
+    const embed_u8 was = c->present;
     if (c->stable)
     {
         c->last_high_ms = now;
@@ -120,14 +120,14 @@ embed_bool protocore_rcwl0516_presence_update(const uint8_t *work, PresenceCore 
     return c->present != 0;
 }
 
-embed_bool protocore_rcwl0516_presence_get(const uint8_t *work, const PresenceCore *c)
+embed_bool protocore_rcwl0516_presence_get(const embed_u8 *work, const PresenceCore *c)
 {
     (void)work;
 
     return c && c->present != 0;
 }
 
-embed_bool protocore_rcwl0516_presence_take_event(const uint8_t *work, PresenceCore *c)
+embed_bool protocore_rcwl0516_presence_take_event(const embed_u8 *work, PresenceCore *c)
 {
     (void)work;
 
@@ -139,7 +139,7 @@ embed_bool protocore_rcwl0516_presence_take_event(const uint8_t *work, PresenceC
     return EMBED_TRUE;
 }
 
-void protocore_rcwl0516_core_init(const uint8_t *work, PresenceCore *c, uint32_t now)
+void protocore_rcwl0516_core_init(const embed_u8 *work, PresenceCore *c, embed_u32 now)
 {
 
     Rcwl0516.presence_init(work, c, PROTOCORE_RCWL0516_DEBOUNCE_MS, PROTOCORE_RCWL0516_HOLD_MS, now);
@@ -177,16 +177,16 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define RCWL0516_CTX(w)                                                                                                \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const Rcwl0516Ctx *)(const void *)((w) + RCWL0516_OFF_CTX),                                  \
+        const embed_u8 *: (const Rcwl0516Ctx *)(const void *)((w) + RCWL0516_OFF_CTX),                                 \
         default: (Rcwl0516Ctx *)(void *)((w) + RCWL0516_OFF_CTX))
 
 // The pin, or -1 before begin(). Pin 0 is a real pin. Thus a zeroed borrow needs the flag to say that it has no pin.
-static int dev_pin(uint8_t *work)
+static int dev_pin(embed_u8 *work)
 {
     return RCWL0516_CTX(work)->begun ? RCWL0516_CTX(work)->pin : -1;
 }
 
-embed_bool protocore_rcwl0516_begin(uint8_t *work, int out_pin)
+embed_bool protocore_rcwl0516_begin(embed_u8 *work, int out_pin)
 {
     if (out_pin < 0)
     {
@@ -195,26 +195,26 @@ embed_bool protocore_rcwl0516_begin(uint8_t *work, int out_pin)
     RCWL0516_CTX(work)->pin = out_pin;
     RCWL0516_CTX(work)->begun = EMBED_TRUE;
     // The module drives its OUT line. Thus the pin needs no pull. The cast narrows a pin number that is not negative.
-    protocore_platform_gpio_mode((uint8_t)out_pin, PROTOCORE_GPIO_IN);
+    protocore_platform_gpio_mode((embed_u8)out_pin, PROTOCORE_GPIO_IN);
     Clock.millis(Clock.internal); // a sketch with no server loop takes no reading of its own
     Rcwl0516.core_init(work, &RCWL0516_CTX(work)->core, Clock.ms);
     return EMBED_TRUE;
 }
 
-embed_bool protocore_rcwl0516_poll(uint8_t *work)
+embed_bool protocore_rcwl0516_poll(embed_u8 *work)
 {
     const int pin = dev_pin(work);
     if (pin < 0)
     {
         return EMBED_FALSE;
     }
-    const embed_bool high = protocore_platform_gpio_read((uint8_t)pin) == PROTOCORE_GPIO_HIGH; // not negative
+    const embed_bool high = protocore_platform_gpio_read((embed_u8)pin) == PROTOCORE_GPIO_HIGH; // not negative
     Clock.millis(Clock.internal);
     Rcwl0516.presence_update(work, &RCWL0516_CTX(work)->core, high, Clock.ms);
     return Rcwl0516.presence_take_event(work, &RCWL0516_CTX(work)->core);
 }
 
-embed_bool protocore_rcwl0516_present(uint8_t *work)
+embed_bool protocore_rcwl0516_present(embed_u8 *work)
 {
     return Rcwl0516.presence_get(work, &RCWL0516_CTX(work)->core);
 }

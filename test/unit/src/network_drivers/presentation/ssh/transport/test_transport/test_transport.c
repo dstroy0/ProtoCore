@@ -8,46 +8,46 @@
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #include <unity.h>
 
-static uint8_t s_wire[SSH_WIRE_CAP];
-static uint8_t s_work[PROTOCORE_SSH_KDF_BORROW];
-static uint8_t s_K[256];
-static uint8_t s_H[32];
+static embed_u8 s_wire[SSH_WIRE_CAP];
+static embed_u8 s_work[PROTOCORE_SSH_KDF_BORROW];
+static embed_u8 s_K[256];
+static embed_u8 s_H[32];
 
 // The sec 7.2 values below come from a different implementation of that section, in Python hashlib. It reads the
 // text of the section, and not this code. Thus a match shows that the derivation agrees with the RFC.
-static const uint8_t K7_2_A[] = {0x9A, 0x5A, 0x36, 0x79, 0x1B, 0x45, 0x0D, 0x2D, 0xAF, 0xAA, 0x8D,
-                                 0xEC, 0x44, 0xEC, 0x58, 0x69, 0xDE, 0x2A, 0x87, 0x9D, 0x29, 0xE7,
-                                 0x93, 0x6F, 0xBF, 0xC0, 0xF7, 0xFF, 0xFE, 0xAE, 0x63, 0x88};
-static const uint8_t K7_2_B[] = {0x9D, 0x43, 0x1D, 0x01, 0xC7, 0x4B, 0x3E, 0xD6, 0xB7, 0x3A, 0x8D,
-                                 0x9B, 0x27, 0xCF, 0x45, 0x36, 0xF9, 0xDD, 0xE0, 0x18, 0x7F, 0x7F,
-                                 0xE2, 0x4A, 0x99, 0xAC, 0x1F, 0x4A, 0xEB, 0x0A, 0x9B, 0xCA};
-static const uint8_t K7_2_C[] = {0x5E, 0x9A, 0x63, 0x26, 0x40, 0xAE, 0xDE, 0xC3, 0xEA, 0x70, 0xFE,
-                                 0x33, 0xCA, 0xFF, 0xBC, 0xB8, 0xD0, 0x91, 0xFE, 0x11, 0x9C, 0x08,
-                                 0x49, 0x4E, 0xC1, 0xD0, 0xDF, 0xFB, 0xCE, 0x9C, 0xE4, 0xBA};
-static const uint8_t K7_2_D[] = {0x34, 0x94, 0xDA, 0x71, 0x26, 0x75, 0xED, 0x70, 0xA9, 0x12, 0xDC,
-                                 0x34, 0x79, 0x36, 0xD6, 0xDB, 0xB2, 0xF7, 0x46, 0x13, 0x6E, 0x7E,
-                                 0x8F, 0x3B, 0x9F, 0x30, 0xDB, 0xB6, 0x5E, 0xFC, 0xC5, 0x55};
-static const uint8_t K7_2_E[] = {0x74, 0xD9, 0x91, 0x97, 0x04, 0xDA, 0xE2, 0x03, 0x51, 0x86, 0xC5,
-                                 0x10, 0x94, 0x94, 0x77, 0x51, 0x44, 0x64, 0x7E, 0x25, 0x29, 0x25,
-                                 0xCB, 0xD2, 0x3B, 0x83, 0x28, 0xF9, 0x62, 0xFD, 0xBF, 0x93};
-static const uint8_t K7_2_F[] = {0xB4, 0x99, 0x31, 0x6F, 0xF4, 0x22, 0xC3, 0x14, 0x33, 0x06, 0xAE,
-                                 0x27, 0xA6, 0x70, 0x6D, 0x4B, 0x6D, 0xC3, 0xB2, 0xDD, 0x8A, 0x63,
-                                 0x7F, 0x66, 0x00, 0xC7, 0x2B, 0xAC, 0xAC, 0xC6, 0x65, 0xE3};
-static const uint8_t K7_2_C_64[] = {0x5E, 0x9A, 0x63, 0x26, 0x40, 0xAE, 0xDE, 0xC3, 0xEA, 0x70, 0xFE, 0x33, 0xCA,
-                                    0xFF, 0xBC, 0xB8, 0xD0, 0x91, 0xFE, 0x11, 0x9C, 0x08, 0x49, 0x4E, 0xC1, 0xD0,
-                                    0xDF, 0xFB, 0xCE, 0x9C, 0xE4, 0xBA, 0x70, 0xA0, 0x22, 0x24, 0x4C, 0xAA, 0xA6,
-                                    0x87, 0x27, 0xB6, 0x37, 0x87, 0x06, 0xC2, 0x63, 0x4E, 0x21, 0x1F, 0xFC, 0x88,
-                                    0x7E, 0xD2, 0x64, 0xA5, 0x86, 0xAC, 0xAB, 0x7D, 0xD7, 0x94, 0xBE, 0x26};
-static const uint8_t K7_2_A_NOPAD[] = {0x24, 0x92, 0xD2, 0x52, 0x1E, 0xD9, 0x15, 0x1B, 0xA0, 0x3E, 0xEC,
-                                       0xC7, 0x22, 0xDF, 0x6C, 0x05, 0xDD, 0xAB, 0xD5, 0x5F, 0xE0, 0xE9,
-                                       0xCA, 0x5C, 0x66, 0x64, 0x86, 0xBF, 0x1C, 0xD7, 0xDA, 0x43};
-static const uint8_t K7_2_A_REKEY[] = {0x74, 0x13, 0x0F, 0x1E, 0xBF, 0x30, 0xE2, 0xDC, 0x18, 0x21, 0xC8,
-                                       0x39, 0x19, 0xB7, 0x42, 0x1F, 0xF5, 0xC8, 0x7A, 0x54, 0x3A, 0x50,
-                                       0xB7, 0x76, 0xA3, 0x9E, 0x1C, 0xE0, 0x7B, 0x81, 0xCA, 0x27};
+static const embed_u8 K7_2_A[] = {0x9A, 0x5A, 0x36, 0x79, 0x1B, 0x45, 0x0D, 0x2D, 0xAF, 0xAA, 0x8D,
+                                  0xEC, 0x44, 0xEC, 0x58, 0x69, 0xDE, 0x2A, 0x87, 0x9D, 0x29, 0xE7,
+                                  0x93, 0x6F, 0xBF, 0xC0, 0xF7, 0xFF, 0xFE, 0xAE, 0x63, 0x88};
+static const embed_u8 K7_2_B[] = {0x9D, 0x43, 0x1D, 0x01, 0xC7, 0x4B, 0x3E, 0xD6, 0xB7, 0x3A, 0x8D,
+                                  0x9B, 0x27, 0xCF, 0x45, 0x36, 0xF9, 0xDD, 0xE0, 0x18, 0x7F, 0x7F,
+                                  0xE2, 0x4A, 0x99, 0xAC, 0x1F, 0x4A, 0xEB, 0x0A, 0x9B, 0xCA};
+static const embed_u8 K7_2_C[] = {0x5E, 0x9A, 0x63, 0x26, 0x40, 0xAE, 0xDE, 0xC3, 0xEA, 0x70, 0xFE,
+                                  0x33, 0xCA, 0xFF, 0xBC, 0xB8, 0xD0, 0x91, 0xFE, 0x11, 0x9C, 0x08,
+                                  0x49, 0x4E, 0xC1, 0xD0, 0xDF, 0xFB, 0xCE, 0x9C, 0xE4, 0xBA};
+static const embed_u8 K7_2_D[] = {0x34, 0x94, 0xDA, 0x71, 0x26, 0x75, 0xED, 0x70, 0xA9, 0x12, 0xDC,
+                                  0x34, 0x79, 0x36, 0xD6, 0xDB, 0xB2, 0xF7, 0x46, 0x13, 0x6E, 0x7E,
+                                  0x8F, 0x3B, 0x9F, 0x30, 0xDB, 0xB6, 0x5E, 0xFC, 0xC5, 0x55};
+static const embed_u8 K7_2_E[] = {0x74, 0xD9, 0x91, 0x97, 0x04, 0xDA, 0xE2, 0x03, 0x51, 0x86, 0xC5,
+                                  0x10, 0x94, 0x94, 0x77, 0x51, 0x44, 0x64, 0x7E, 0x25, 0x29, 0x25,
+                                  0xCB, 0xD2, 0x3B, 0x83, 0x28, 0xF9, 0x62, 0xFD, 0xBF, 0x93};
+static const embed_u8 K7_2_F[] = {0xB4, 0x99, 0x31, 0x6F, 0xF4, 0x22, 0xC3, 0x14, 0x33, 0x06, 0xAE,
+                                  0x27, 0xA6, 0x70, 0x6D, 0x4B, 0x6D, 0xC3, 0xB2, 0xDD, 0x8A, 0x63,
+                                  0x7F, 0x66, 0x00, 0xC7, 0x2B, 0xAC, 0xAC, 0xC6, 0x65, 0xE3};
+static const embed_u8 K7_2_C_64[] = {0x5E, 0x9A, 0x63, 0x26, 0x40, 0xAE, 0xDE, 0xC3, 0xEA, 0x70, 0xFE, 0x33, 0xCA,
+                                     0xFF, 0xBC, 0xB8, 0xD0, 0x91, 0xFE, 0x11, 0x9C, 0x08, 0x49, 0x4E, 0xC1, 0xD0,
+                                     0xDF, 0xFB, 0xCE, 0x9C, 0xE4, 0xBA, 0x70, 0xA0, 0x22, 0x24, 0x4C, 0xAA, 0xA6,
+                                     0x87, 0x27, 0xB6, 0x37, 0x87, 0x06, 0xC2, 0x63, 0x4E, 0x21, 0x1F, 0xFC, 0x88,
+                                     0x7E, 0xD2, 0x64, 0xA5, 0x86, 0xAC, 0xAB, 0x7D, 0xD7, 0x94, 0xBE, 0x26};
+static const embed_u8 K7_2_A_NOPAD[] = {0x24, 0x92, 0xD2, 0x52, 0x1E, 0xD9, 0x15, 0x1B, 0xA0, 0x3E, 0xEC,
+                                        0xC7, 0x22, 0xDF, 0x6C, 0x05, 0xDD, 0xAB, 0xD5, 0x5F, 0xE0, 0xE9,
+                                        0xCA, 0x5C, 0x66, 0x64, 0x86, 0xBF, 0x1C, 0xD7, 0xDA, 0x43};
+static const embed_u8 K7_2_A_REKEY[] = {0x74, 0x13, 0x0F, 0x1E, 0xBF, 0x30, 0xE2, 0xDC, 0x18, 0x21, 0xC8,
+                                        0x39, 0x19, 0xB7, 0x42, 0x1F, 0xF5, 0xC8, 0x7A, 0x54, 0x3A, 0x50,
+                                        0xB7, 0x76, 0xA3, 0x9E, 0x1C, 0xE0, 0x7B, 0x81, 0xCA, 0x27};
 
-static uint32_t rd_u32(const uint8_t *p)
+static embed_u32 rd_u32(const embed_u8 *p)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+    return ((embed_u32)p[0] << 24) | ((embed_u32)p[1] << 16) | ((embed_u32)p[2] << 8) | (embed_u32)p[3];
 }
 
 // The first key exchange gives session_id == H. Sec 7.2 makes the exchange hash H of the first key exchange the
@@ -65,7 +65,7 @@ static SshKdfInputs first_exchange(void)
     return in;
 }
 
-static embed_word frame(const uint8_t *payload, embed_word len)
+static embed_word frame(const embed_u8 *payload, embed_word len)
 {
     SshDir dir = {EMBED_FALSE, 0}; // no cipher, no MAC: "Initially, the MAC algorithm MUST be none"
     embed_word wlen = 0;
@@ -85,8 +85,8 @@ void setUp(void)
     }
     for (embed_word i = 0; i < 32; i++)
     {
-        s_K[224 + i] = (uint8_t)(0x80 + i);
-        s_H[i] = (uint8_t)((i * 7 + 3) & 0xFF);
+        s_K[224 + i] = (embed_u8)(0x80 + i);
+        s_H[i] = (embed_u8)((i * 7 + 3) & 0xFF);
     }
 
     ssh_transport_init(0);
@@ -98,26 +98,26 @@ void tearDown(void)
 
 void test_sec6_packet_length_excludes_itself_and_the_mac(void)
 {
-    const uint8_t payload[] = {SSH_MSG_IGNORE, 1, 2, 3};
+    const embed_u8 payload[] = {SSH_MSG_IGNORE, 1, 2, 3};
     const embed_word wlen = frame(payload, sizeof(payload));
 
-    const uint32_t plen = rd_u32(s_wire);
+    const embed_u32 plen = rd_u32(s_wire);
     TEST_ASSERT_EQUAL_size_t((embed_word)plen + 4u, wlen); // no MAC while unencrypted
 }
 
 void test_sec6_payload_length_is_packet_minus_padding_minus_one(void)
 {
-    const uint8_t payload[] = {SSH_MSG_IGNORE, 9, 9, 9, 9, 9, 9};
+    const embed_u8 payload[] = {SSH_MSG_IGNORE, 9, 9, 9, 9, 9, 9};
     (void)frame(payload, sizeof(payload));
 
-    const uint32_t plen = rd_u32(s_wire);
-    const uint8_t pad = s_wire[4];
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)sizeof(payload), plen - pad - 1u);
+    const embed_u32 plen = rd_u32(s_wire);
+    const embed_u8 pad = s_wire[4];
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)sizeof(payload), plen - pad - 1u);
 }
 
 void test_sec6_payload_is_carried_unchanged(void)
 {
-    const uint8_t payload[] = {SSH_MSG_IGNORE, 0xAA, 0xBB, 0xCC};
+    const embed_u8 payload[] = {SSH_MSG_IGNORE, 0xAA, 0xBB, 0xCC};
     (void)frame(payload, sizeof(payload));
 
     for (embed_word k = 0; k < sizeof(payload); k++)
@@ -136,10 +136,10 @@ void test_sec6_at_least_four_bytes_of_padding(void)
     // Each payload length across two blocks. Thus the case checks the tightest length, and does not assume it.
     for (embed_word len = 1; len <= 32; len++)
     {
-        uint8_t payload[32];
+        embed_u8 payload[32];
         for (embed_word k = 0; k < len; k++)
         {
-            payload[k] = (uint8_t)k;
+            payload[k] = (embed_u8)k;
         }
         setUp();
         (void)frame(payload, len);
@@ -151,14 +151,14 @@ void test_sec6_padding_never_exceeds_255(void)
 {
     for (embed_word len = 1; len <= 32; len++)
     {
-        uint8_t payload[32];
+        embed_u8 payload[32];
         for (embed_word k = 0; k < len; k++)
         {
-            payload[k] = (uint8_t)k;
+            payload[k] = (embed_u8)k;
         }
         setUp();
         (void)frame(payload, len);
-        TEST_ASSERT_LESS_OR_EQUAL_UINT32(255u, (uint32_t)s_wire[4]);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(255u, (embed_u32)s_wire[4]);
     }
 }
 
@@ -166,10 +166,10 @@ void test_sec6_total_is_a_multiple_of_eight_unencrypted(void)
 {
     for (embed_word len = 1; len <= 32; len++)
     {
-        uint8_t payload[32];
+        embed_u8 payload[32];
         for (embed_word k = 0; k < len; k++)
         {
-            payload[k] = (uint8_t)k;
+            payload[k] = (embed_u8)k;
         }
         setUp();
         const embed_word wlen = frame(payload, len);
@@ -179,15 +179,15 @@ void test_sec6_total_is_a_multiple_of_eight_unencrypted(void)
 
 void test_sec6_minimum_packet_is_sixteen_bytes(void)
 {
-    const uint8_t one[] = {SSH_MSG_IGNORE};
+    const embed_u8 one[] = {SSH_MSG_IGNORE};
     const embed_word wlen = frame(one, sizeof(one));
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(16u, (uint32_t)wlen);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(16u, (embed_u32)wlen);
 }
 
 void test_sec6_block_aligned_payload_still_pads(void)
 {
     // 4 + 1 + 3 = 8. Thus a 3-byte payload fills the block with no padding at all.
-    const uint8_t payload[] = {SSH_MSG_IGNORE, 1, 2};
+    const embed_u8 payload[] = {SSH_MSG_IGNORE, 1, 2};
     const embed_word wlen = frame(payload, sizeof(payload));
     TEST_ASSERT_GREATER_OR_EQUAL_UINT8(4u, s_wire[4]);
     TEST_ASSERT_EQUAL_size_t(0u, wlen % 8u);
@@ -196,23 +196,23 @@ void test_sec6_block_aligned_payload_still_pads(void)
 
 void test_reassembly_holds_the_largest_accepted_packet(void)
 {
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT32((uint32_t)SSH_PKT_WIRE_MAX, (uint32_t)SSH_RX_ASM_CAP);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32((embed_u32)SSH_PKT_WIRE_MAX, (embed_u32)SSH_RX_ASM_CAP);
 }
 
 void test_sec6_1_oversized_payload_is_refused(void)
 {
     SshDir dir = {EMBED_FALSE, 0};
     embed_word wlen = 0;
-    static uint8_t big[SSH_WIRE_CAP];
+    static embed_u8 big[SSH_WIRE_CAP];
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_send(0, big, sizeof(big), s_wire, &wlen, sizeof(s_wire), &dir));
 }
 
 void test_sec6_undersized_wire_is_refused(void)
 {
-    const uint8_t payload[] = {SSH_MSG_IGNORE, 1, 2, 3};
+    const embed_u8 payload[] = {SSH_MSG_IGNORE, 1, 2, 3};
     SshDir dir = {EMBED_FALSE, 0};
     embed_word wlen = 0;
-    uint8_t small[8]; // a correct packet has 16 octets or more
+    embed_u8 small[8]; // a correct packet has 16 octets or more
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_send(0, payload, sizeof(payload), small, &wlen, sizeof(small), &dir));
 }
 
@@ -223,7 +223,7 @@ void test_sec6_4_send_counter_starts_at_zero(void)
 
 void test_sec6_4_send_counter_increments_per_packet(void)
 {
-    const uint8_t payload[] = {SSH_MSG_IGNORE, 7};
+    const embed_u8 payload[] = {SSH_MSG_IGNORE, 7};
     (void)frame(payload, sizeof(payload));
     TEST_ASSERT_EQUAL_UINT32(1u, ssh_pkt[0].seq_no_send);
     (void)frame(payload, sizeof(payload));
@@ -240,7 +240,7 @@ void test_sec6_4_counters_are_per_slot(void)
         return;
     }
     ssh_pkt_init(1);
-    const uint8_t payload[] = {SSH_MSG_IGNORE, 7};
+    const embed_u8 payload[] = {SSH_MSG_IGNORE, 7};
     (void)frame(payload, sizeof(payload));
     TEST_ASSERT_EQUAL_UINT32(1u, ssh_pkt[0].seq_no_send);
     TEST_ASSERT_EQUAL_UINT32(0u, ssh_pkt[1].seq_no_send);
@@ -248,7 +248,7 @@ void test_sec6_4_counters_are_per_slot(void)
 
 void test_slot_past_the_pool_is_refused(void)
 {
-    const uint8_t payload[] = {SSH_MSG_IGNORE};
+    const embed_u8 payload[] = {SSH_MSG_IGNORE};
     SshDir dir = {EMBED_FALSE, 0};
     embed_word wlen = 0;
     TEST_ASSERT_EQUAL_INT(-1,
@@ -258,7 +258,7 @@ void test_slot_past_the_pool_is_refused(void)
 void test_sec7_2_initial_iv_client_to_server_is_A(void)
 {
     SshKdfInputs in = first_exchange();
-    uint8_t out[32];
+    embed_u8 out[32];
     ssh_kdf_derive(&in, 'A', out, sizeof(out));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(K7_2_A, out, sizeof(out));
 }
@@ -266,7 +266,7 @@ void test_sec7_2_initial_iv_client_to_server_is_A(void)
 void test_sec7_2_initial_iv_server_to_client_is_B(void)
 {
     SshKdfInputs in = first_exchange();
-    uint8_t out[32];
+    embed_u8 out[32];
     ssh_kdf_derive(&in, 'B', out, sizeof(out));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(K7_2_B, out, sizeof(out));
 }
@@ -274,7 +274,7 @@ void test_sec7_2_initial_iv_server_to_client_is_B(void)
 void test_sec7_2_encryption_key_client_to_server_is_C(void)
 {
     SshKdfInputs in = first_exchange();
-    uint8_t out[32];
+    embed_u8 out[32];
     ssh_kdf_derive(&in, 'C', out, sizeof(out));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(K7_2_C, out, sizeof(out));
 }
@@ -282,7 +282,7 @@ void test_sec7_2_encryption_key_client_to_server_is_C(void)
 void test_sec7_2_encryption_key_server_to_client_is_D(void)
 {
     SshKdfInputs in = first_exchange();
-    uint8_t out[32];
+    embed_u8 out[32];
     ssh_kdf_derive(&in, 'D', out, sizeof(out));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(K7_2_D, out, sizeof(out));
 }
@@ -290,7 +290,7 @@ void test_sec7_2_encryption_key_server_to_client_is_D(void)
 void test_sec7_2_integrity_key_client_to_server_is_E(void)
 {
     SshKdfInputs in = first_exchange();
-    uint8_t out[32];
+    embed_u8 out[32];
     ssh_kdf_derive(&in, 'E', out, sizeof(out));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(K7_2_E, out, sizeof(out));
 }
@@ -298,7 +298,7 @@ void test_sec7_2_integrity_key_client_to_server_is_E(void)
 void test_sec7_2_integrity_key_server_to_client_is_F(void)
 {
     SshKdfInputs in = first_exchange();
-    uint8_t out[32];
+    embed_u8 out[32];
     ssh_kdf_derive(&in, 'F', out, sizeof(out));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(K7_2_F, out, sizeof(out));
 }
@@ -306,7 +306,7 @@ void test_sec7_2_integrity_key_server_to_client_is_F(void)
 void test_sec7_2_the_six_labels_give_six_distinct_keys(void)
 {
     SshKdfInputs in = first_exchange();
-    uint8_t keys[6][32];
+    embed_u8 keys[6][32];
     const char labels[6] = {'A', 'B', 'C', 'D', 'E', 'F'};
     for (int k = 0; k < 6; k++)
     {
@@ -333,7 +333,7 @@ void test_sec7_2_the_six_labels_give_six_distinct_keys(void)
 void test_sec7_2_extension_chains_k1_into_k2(void)
 {
     SshKdfInputs in = first_exchange();
-    uint8_t out[64];
+    embed_u8 out[64];
     ssh_kdf_derive(&in, 'C', out, sizeof(out));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(K7_2_C_64, out, sizeof(out));
 }
@@ -341,7 +341,7 @@ void test_sec7_2_extension_chains_k1_into_k2(void)
 void test_sec7_2_key_data_is_taken_from_the_beginning(void)
 {
     SshKdfInputs in = first_exchange();
-    uint8_t k32[32], k64[64], k16[16];
+    embed_u8 k32[32], k64[64], k16[16];
     ssh_kdf_derive(&in, 'C', k32, sizeof(k32));
     ssh_kdf_derive(&in, 'C', k64, sizeof(k64));
     ssh_kdf_derive(&in, 'C', k16, sizeof(k16));
@@ -357,26 +357,26 @@ void test_rfc4251_sec5_mpint_padding_changes_the_key(void)
     }
     for (embed_word i = 0; i < 16; i++)
     {
-        s_K[240 + i] = (uint8_t)(0x01 + i);
+        s_K[240 + i] = (embed_u8)(0x01 + i);
     }
     SshKdfInputs in = first_exchange();
-    uint8_t out[32];
+    embed_u8 out[32];
     ssh_kdf_derive(&in, 'A', out, sizeof(out));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(K7_2_A_NOPAD, out, sizeof(out));
 }
 
 void test_sec7_2_rekey_uses_the_new_h_with_the_first_session_id(void)
 {
-    uint8_t h2[32];
+    embed_u8 h2[32];
     for (embed_word i = 0; i < sizeof(h2); i++)
     {
-        h2[i] = (uint8_t)((i * 11 + 5) & 0xFF);
+        h2[i] = (embed_u8)((i * 11 + 5) & 0xFF);
     }
     SshKdfInputs in = first_exchange();
     in.H = h2;           // the re-exchange's hash
     in.session_id = s_H; // still the first exchange's
 
-    uint8_t out[32];
+    embed_u8 out[32];
     ssh_kdf_derive(&in, 'A', out, sizeof(out));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(K7_2_A_REKEY, out, sizeof(out));
 }
@@ -384,17 +384,17 @@ void test_sec7_2_rekey_uses_the_new_h_with_the_first_session_id(void)
 void test_sec7_2_rekey_keys_differ_from_the_first_exchange(void)
 {
     SshKdfInputs first = first_exchange();
-    uint8_t k1[32];
+    embed_u8 k1[32];
     ssh_kdf_derive(&first, 'C', k1, sizeof(k1));
 
-    uint8_t h2[32];
+    embed_u8 h2[32];
     for (embed_word i = 0; i < sizeof(h2); i++)
     {
-        h2[i] = (uint8_t)((i * 11 + 5) & 0xFF);
+        h2[i] = (embed_u8)((i * 11 + 5) & 0xFF);
     }
     SshKdfInputs second = first_exchange();
     second.H = h2;
-    uint8_t k2[32];
+    embed_u8 k2[32];
     ssh_kdf_derive(&second, 'C', k2, sizeof(k2));
 
     embed_bool same = EMBED_TRUE;
@@ -417,7 +417,7 @@ void test_sec7_3_two_key_epochs_exist_per_slot(void)
 void test_out_len_is_clamped_to_the_chain(void)
 {
     SshKdfInputs in = first_exchange();
-    uint8_t out[SSH_KDF_MAX + 32];
+    embed_u8 out[SSH_KDF_MAX + 32];
     for (embed_word i = 0; i < sizeof(out); i++)
     {
         out[i] = 0xEE;
@@ -432,14 +432,14 @@ void test_out_len_is_clamped_to_the_chain(void)
 void test_sec11_1_field_order(void)
 {
     static const char desc[] = "service not available";
-    uint8_t out[64];
+    embed_u8 out[64];
     embed_word n = 0;
     TEST_ASSERT_EQUAL_INT(0, ssh_pkt_build_disconnect(SSH_DISCONNECT_SERVICE_NOT_AVAILABLE, desc, sizeof(desc) - 1, out,
                                                       &n, sizeof(out)));
 
     TEST_ASSERT_EQUAL(SSH_MSG_DISCONNECT, out[0]);
-    TEST_ASSERT_EQUAL_UINT32(7u, rd_u32(out + 1));                           // RFC 4250 sec 4.2.2
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)(sizeof(desc) - 1), rd_u32(out + 5)); // description length
+    TEST_ASSERT_EQUAL_UINT32(7u, rd_u32(out + 1));                            // RFC 4250 sec 4.2.2
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)(sizeof(desc) - 1), rd_u32(out + 5)); // description length
     TEST_ASSERT_EQUAL_CHAR('s', (char)out[9]);
     TEST_ASSERT_EQUAL_UINT32(0u, rd_u32(out + 9 + sizeof(desc) - 1)); // language tag: empty string
     TEST_ASSERT_EQUAL_size_t(13u + sizeof(desc) - 1u, n);
@@ -447,7 +447,7 @@ void test_sec11_1_field_order(void)
 
 void test_sec11_1_empty_description(void)
 {
-    uint8_t out[32];
+    embed_u8 out[32];
     embed_word n = 0;
     TEST_ASSERT_EQUAL_INT(0, ssh_pkt_build_disconnect(SSH_DISCONNECT_PROTOCOL_ERROR, "", 0, out, &n, sizeof(out)));
     TEST_ASSERT_EQUAL_size_t(13u, n);
@@ -458,7 +458,7 @@ void test_sec11_1_empty_description(void)
 void test_sec11_1_undersized_buffer_builds_nothing(void)
 {
     static const char desc[] = "too many authentication failures";
-    uint8_t out[16];
+    embed_u8 out[16];
     embed_word n = 0xFFu;
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_build_disconnect(SSH_DISCONNECT_NO_MORE_AUTH_METHODS_AVAILABLE, desc,
                                                        sizeof(desc) - 1, out, &n, sizeof(out)));
@@ -466,17 +466,17 @@ void test_sec11_1_undersized_buffer_builds_nothing(void)
 
 void test_rfc4250_reason_codes(void)
 {
-    TEST_ASSERT_EQUAL_UINT32(2u, (uint32_t)SSH_DISCONNECT_PROTOCOL_ERROR);
-    TEST_ASSERT_EQUAL_UINT32(5u, (uint32_t)SSH_DISCONNECT_MAC_ERROR);
-    TEST_ASSERT_EQUAL_UINT32(7u, (uint32_t)SSH_DISCONNECT_SERVICE_NOT_AVAILABLE);
-    TEST_ASSERT_EQUAL_UINT32(11u, (uint32_t)SSH_DISCONNECT_BY_APPLICATION);
-    TEST_ASSERT_EQUAL_UINT32(12u, (uint32_t)SSH_DISCONNECT_TOO_MANY_CONNECTIONS);
-    TEST_ASSERT_EQUAL_UINT32(14u, (uint32_t)SSH_DISCONNECT_NO_MORE_AUTH_METHODS_AVAILABLE);
+    TEST_ASSERT_EQUAL_UINT32(2u, (embed_u32)SSH_DISCONNECT_PROTOCOL_ERROR);
+    TEST_ASSERT_EQUAL_UINT32(5u, (embed_u32)SSH_DISCONNECT_MAC_ERROR);
+    TEST_ASSERT_EQUAL_UINT32(7u, (embed_u32)SSH_DISCONNECT_SERVICE_NOT_AVAILABLE);
+    TEST_ASSERT_EQUAL_UINT32(11u, (embed_u32)SSH_DISCONNECT_BY_APPLICATION);
+    TEST_ASSERT_EQUAL_UINT32(12u, (embed_u32)SSH_DISCONNECT_TOO_MANY_CONNECTIONS);
+    TEST_ASSERT_EQUAL_UINT32(14u, (embed_u32)SSH_DISCONNECT_NO_MORE_AUTH_METHODS_AVAILABLE);
 }
 
 void test_sec11_4_field_order(void)
 {
-    uint8_t out[SSH_UNIMPLEMENTED_LEN];
+    embed_u8 out[SSH_UNIMPLEMENTED_LEN];
     embed_word n = 0;
     TEST_ASSERT_EQUAL_INT(0, ssh_pkt_unimplemented(0, out, &n, sizeof(out)));
     TEST_ASSERT_EQUAL_size_t(5u, n);
@@ -485,12 +485,12 @@ void test_sec11_4_field_order(void)
 
 void test_rfc4250_unimplemented_is_message_3(void)
 {
-    TEST_ASSERT_EQUAL_UINT32(3u, (uint32_t)SSH_MSG_UNIMPLEMENTED);
+    TEST_ASSERT_EQUAL_UINT32(3u, (embed_u32)SSH_MSG_UNIMPLEMENTED);
 }
 
 void test_sec11_4_carries_the_rejected_sequence_number(void)
 {
-    uint8_t out[SSH_UNIMPLEMENTED_LEN];
+    embed_u8 out[SSH_UNIMPLEMENTED_LEN];
     embed_word n = 0;
 
     ssh_pkt[0].seq_no_recv = 1u; // nothing received yet past the first
@@ -504,7 +504,7 @@ void test_sec11_4_carries_the_rejected_sequence_number(void)
 
 void test_sec6_4_sequence_number_wraps(void)
 {
-    uint8_t out[SSH_UNIMPLEMENTED_LEN];
+    embed_u8 out[SSH_UNIMPLEMENTED_LEN];
     embed_word n = 0;
     ssh_pkt[0].seq_no_recv = 0u; // the packet before the wrap point is 0xFFFFFFFF
     TEST_ASSERT_EQUAL_INT(0, ssh_pkt_unimplemented(0, out, &n, sizeof(out)));
@@ -513,14 +513,14 @@ void test_sec6_4_sequence_number_wraps(void)
 
 void test_sec11_4_undersized_buffer_builds_nothing(void)
 {
-    uint8_t out[4]; // one short of the five it needs
+    embed_u8 out[4]; // one short of the five it needs
     embed_word n = 0;
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_unimplemented(0, out, &n, sizeof(out)));
 }
 
 void test_sec11_4_slot_past_the_pool_is_refused(void)
 {
-    uint8_t out[SSH_UNIMPLEMENTED_LEN];
+    embed_u8 out[SSH_UNIMPLEMENTED_LEN];
     embed_word n = 0;
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_unimplemented(MAX_SSH_CONNS, out, &n, sizeof(out)));
 }
@@ -532,26 +532,26 @@ void test_s11_1_disconnect_carries_the_reason_and_resets_the_state(void)
     SshDir dir = {EMBED_FALSE, 0};
     embed_word wlen = 0;
     TEST_ASSERT_EQUAL_INT(0, ssh_pkt_disconnect(0, 11u, s_wire, &wlen, sizeof(s_wire), &dir));
-    const uint32_t packet_len =
-        ((uint32_t)s_wire[0] << 24) | ((uint32_t)s_wire[1] << 16) | ((uint32_t)s_wire[2] << 8) | (uint32_t)s_wire[3];
+    const embed_u32 packet_len = ((embed_u32)s_wire[0] << 24) | ((embed_u32)s_wire[1] << 16) |
+                                 ((embed_u32)s_wire[2] << 8) | (embed_u32)s_wire[3];
     TEST_ASSERT_EQUAL_size_t(4u + packet_len, wlen);
     TEST_ASSERT_EQUAL_UINT32(1u + 13u + s_wire[4], packet_len);
-    static const uint8_t PAYLOAD[13] = {SSH_MSG_DISCONNECT, 0u, 0u, 0u, 11u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
+    static const embed_u8 PAYLOAD[13] = {SSH_MSG_DISCONNECT, 0u, 0u, 0u, 11u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, s_wire + SSH_WIRE_PAYLOAD_OFF, sizeof(PAYLOAD));
     TEST_ASSERT_EQUAL_UINT32(0u, ssh_pkt[0].seq_no_send);
 }
 
-// A buffer too small for the packet, a NULL buffer and a connection past the pool each give -1. The state of a
+// A buffer too small for the packet, a EMBED_NULL buffer and a connection past the pool each give -1. The state of a
 // connection in the pool still goes back to its start.
 void test_s11_1_disconnect_that_does_not_fit_still_resets_the_state(void)
 {
     SshDir dir = {EMBED_FALSE, 0};
     embed_word wlen = 0;
-    TEST_ASSERT_EQUAL_INT(0, ssh_pkt_send(0, (const uint8_t *)"\x02", 1u, s_wire, &wlen, sizeof(s_wire), &dir));
+    TEST_ASSERT_EQUAL_INT(0, ssh_pkt_send(0, (const embed_u8 *)"\x02", 1u, s_wire, &wlen, sizeof(s_wire), &dir));
     TEST_ASSERT_EQUAL_UINT32(1u, ssh_pkt[0].seq_no_send);
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_disconnect(0, 11u, s_wire, &wlen, SSH_WIRE_PAYLOAD_OFF + 12u, &dir));
     TEST_ASSERT_EQUAL_UINT32(0u, ssh_pkt[0].seq_no_send);
-    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_disconnect(0, 11u, NULL, &wlen, sizeof(s_wire), &dir));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_disconnect(0, 11u, EMBED_NULL, &wlen, sizeof(s_wire), &dir));
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_disconnect(0, 11u, s_wire, &wlen, SSH_WIRE_PAYLOAD_OFF, &dir));
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_disconnect(MAX_SSH_CONNS, 11u, s_wire, &wlen, sizeof(s_wire), &dir));
 }
@@ -561,7 +561,7 @@ void test_s11_1_disconnect_that_does_not_fit_still_resets_the_state(void)
 static int ident_reads(const char *text, embed_word len, embed_word *taken)
 {
     SshTransportV.slot = 0;
-    SshTransportV.pkt.data = (const uint8_t *)text;
+    SshTransportV.pkt.data = (const embed_u8 *)text;
     SshTransportV.pkt.len = len;
     SshTransportV.pkt.consumed = 0u;
     SshTransport.recv_ident(protocore_ssh_transport_span());

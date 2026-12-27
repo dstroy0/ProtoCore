@@ -58,18 +58,18 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 static const int GPS_RX_PIN = 18;
 static const int GPS_TX_PIN = 17;
 static const int PPS_PIN = 4;
-static const uint32_t GPS_BAUD = 9600; // GT-U7 default
+static const embed_u32 GPS_BAUD = 9600; // GT-U7 default
 
-static const uint16_t CASTER_PORT = 2101; // IANA-registered NTRIP port
+static const embed_u16 CASTER_PORT = 2101; // IANA-registered NTRIP port
 static const char *MOUNTPOINT = "BASE1";
-static const uint16_t STATION_ID = 2003;
+static const embed_u16 STATION_ID = 2003;
 
 // Survey-in gate: average this many fixes and reach this 3-D spread (metres) before serving corrections.
-static const uint32_t SURVEY_MIN_OBS = 60;    // ~1 min at 1 Hz
+static const embed_u32 SURVEY_MIN_OBS = 60;    // ~1 min at 1 Hz
 static const double SURVEY_ACC_LIMIT_M = 2.5; // GT-U7 single-point scatter is a few metres
 
 // PPS pulse counter (one per second from the GPS): proves the timing pin and can gate survey sampling.
-static volatile uint32_t s_pps_count = 0;
+static volatile embed_u32 s_pps_count = 0;
 static void IRAM_ATTR on_pps()
 {
     s_pps_count++;
@@ -106,7 +106,7 @@ static bool read_nmea_line(char *line, embed_word cap, embed_word *len)
 static GnssSurvey s_survey;
 static bool s_surveyed = false;
 static GnssEcef s_base_ecef;
-static uint32_t s_last_bcast_ms = 0;
+static embed_u32 s_last_bcast_ms = 0;
 
 void setup()
 {
@@ -138,12 +138,12 @@ void setup()
     mount.generator = "PC";
     mount.nmea_required = false;
 
-    int32_t li = listen(CASTER_PORT, PROTO_NTRIP_CASTER);
-    if (li < 0 || !protocore_ntrip_caster_add_mount((uint8_t)li, &mount, nullptr /*open access*/))
+    embed_i32 li = listen(CASTER_PORT, PROTO_NTRIP_CASTER);
+    if (li < 0 || !protocore_ntrip_caster_add_mount((embed_u8)li, &mount, nullptr /*open access*/))
     {
         Serial.println("caster add_mount failed");
     }
-    proto_begin(NULL);
+    proto_begin(EMBED_NULL);
     Serial.printf("NTRIP caster: %u.%u.%u.%u:%u  mount /%s   (surveying in...)\n", PhysicalV.ip[0], PhysicalV.ip[1],
                   PhysicalV.ip[2], PhysicalV.ip[3], CASTER_PORT, MOUNTPOINT);
 }
@@ -163,7 +163,7 @@ void loop()
             {
                 if (protocore_gnss_survey_add_gga(&s_survey, &m))
                 {
-                    uint32_t n = protocore_gnss_survey_count(&s_survey);
+                    embed_u32 n = protocore_gnss_survey_count(&s_survey);
                     if (n % 10 == 0)
                     {
                         Serial.printf("survey: %u fixes, spread %.2f m\n", n, protocore_gnss_survey_accuracy_m(&s_survey));
@@ -180,10 +180,10 @@ void loop()
     }
 
     // Once surveyed, broadcast the station-reference 1005 once per second to all subscribers.
-    if (s_surveyed && (uint32_t)(millis() - s_last_bcast_ms) >= 1000)
+    if (s_surveyed && (embed_u32)(millis() - s_last_bcast_ms) >= 1000)
     {
         s_last_bcast_ms = millis();
-        uint8_t frame[32];
+        embed_u8 frame[32];
         embed_word n = protocore_rtcm3_build_1005(frame, sizeof(frame), STATION_ID, protocore_gnss_ecef_m_to_01mm(s_base_ecef.x),
                                        protocore_gnss_ecef_m_to_01mm(s_base_ecef.y), protocore_gnss_ecef_m_to_01mm(s_base_ecef.z));
         int sent = protocore_ntrip_caster_broadcast(MOUNTPOINT, frame, n);
@@ -201,7 +201,7 @@ void loop()
 static const char *BASE_IP = "192.168.1.50";
 
 int s_client = -1;
-static uint8_t s_rtcm[512]; // RTCM sync/parse buffer
+static embed_u8 s_rtcm[512]; // RTCM sync/parse buffer
 static embed_word s_rtcm_len = 0;
 static bool s_streaming = false;
 
@@ -229,7 +229,7 @@ static void connect_ntrip()
     // NTRIP 1.0 request. (A caster that speaks 2.0 answers HTTP/1.1 200; we accept either.)
     char req[96];
     int rn =
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET /") - 1u), "GET /"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" HTTP/1.0\r\nUser-Agent: NTRIP PC/1.0\r\nAccept: */*\r\n\r\n") - 1u), " HTTP/1.0\r\nUser-Agent: NTRIP PC/1.0\r\nAccept: */*\r\n\r\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(MOUNTPOINT))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("GET /") - 1u), "GET /"}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" HTTP/1.0\r\nUser-Agent: NTRIP PC/1.0\r\nAccept: */*\r\n\r\n") - 1u), " HTTP/1.0\r\nUser-Agent: NTRIP PC/1.0\r\nAccept: */*\r\n\r\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(MOUNTPOINT))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)), .spec = spec, .vals = values, .nvals = 1u); }());
     if (rn > 0)
     {
         TcpClientV.cid = s_client;
@@ -263,7 +263,7 @@ void setup()
 }
 
 // Feed one RTCM byte into the sync/parse buffer; decode any complete 1005 frames.
-static void protocore_rtcm_push(uint8_t b)
+static void protocore_rtcm_push(embed_u8 b)
 {
     if (s_rtcm_len < sizeof(s_rtcm))
     {
@@ -324,7 +324,7 @@ void loop()
         {
             break;
         }
-        uint8_t b = 0;
+        embed_u8 b = 0;
         TcpClientV.cid = s_client;
         TcpClientV.io.buf = &b;
         TcpClientV.io.cap = 1;
@@ -336,7 +336,7 @@ void loop()
         if (!s_streaming)
         {
             // Skip the response header up to the blank line; then bytes are raw RTCM.
-            static uint8_t tail[4] = {0, 0, 0, 0};
+            static embed_u8 tail[4] = {0, 0, 0, 0};
             tail[0] = tail[1];
             tail[1] = tail[2];
             tail[2] = tail[3];

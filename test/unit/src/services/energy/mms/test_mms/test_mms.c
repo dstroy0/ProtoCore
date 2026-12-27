@@ -38,7 +38,7 @@ void tearDown(void)
 // ```
 void test_read_request_ber_nesting(void)
 {
-    static const uint8_t WANT[18] = {
+    static const embed_u8 WANT[18] = {
         0xA0, 0x10,       //
         0x02, 0x01, 0x01, //
         0xA4, 0x0B,       //
@@ -48,7 +48,7 @@ void test_read_request_ber_nesting(void)
         0xA0, 0x03,       //
         0x1A, 0x01, 0x41, //
     };
-    uint8_t out[64];
+    embed_u8 out[64];
     embed_word n = protocore_mms_read_request(1u, "A", out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, out, sizeof(WANT));
@@ -64,17 +64,17 @@ void test_read_request_ber_nesting(void)
 // ```
 void test_read_response_ber_nesting(void)
 {
-    static const uint8_t DATA[3] = {0x85, 0x01, 0x01};
-    static const uint8_t WANT[12] = {
+    static const embed_u8 DATA[3] = {0x85, 0x01, 0x01};
+    static const embed_u8 WANT[12] = {
         0xA1, 0x0A, 0x02, 0x01, 0x01, 0xA4, 0x05, 0xA1, 0x03, 0x85, 0x01, 0x01,
     };
-    uint8_t out[64];
+    embed_u8 out[64];
     embed_word n = protocore_mms_read_response(1u, DATA, sizeof(DATA), out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, out, sizeof(WANT));
 
     // An empty AccessResult still produces a well-formed response, two octets shorter.
-    n = protocore_mms_read_response(1u, NULL, 0u, out, sizeof(out));
+    n = protocore_mms_read_response(1u, EMBED_NULL, 0u, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(9u, n);
     TEST_ASSERT_EQUAL_HEX8(0xA1u, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x07u, out[1]);
@@ -88,9 +88,9 @@ void test_invoke_id_integer_is_minimal_and_positive(void)
 {
     struct
     {
-        uint32_t id;
+        embed_u32 id;
         embed_word len;
-        uint8_t bytes[5];
+        embed_u8 bytes[5];
     } static const CASES[] = {
         {0u, 1, {0x00, 0, 0, 0, 0}},
         {1u, 1, {0x01, 0, 0, 0, 0}},
@@ -102,11 +102,11 @@ void test_invoke_id_integer_is_minimal_and_positive(void)
     };
     for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
-        uint8_t out[64];
+        embed_u8 out[64];
         embed_word n = protocore_mms_read_request(CASES[i].id, "A", out, sizeof(out));
         TEST_ASSERT_EQUAL_UINT(17u + CASES[i].len, n); // the "A" request less its 1-octet invokeID
         TEST_ASSERT_EQUAL_HEX8(0x02u, out[2]);
-        TEST_ASSERT_EQUAL_HEX8((uint8_t)CASES[i].len, out[3]);
+        TEST_ASSERT_EQUAL_HEX8((embed_u8)CASES[i].len, out[3]);
         TEST_ASSERT_EQUAL_UINT8_ARRAY(CASES[i].bytes, out + 4, CASES[i].len);
 
         // The parse reads the same number back out of the wire form.
@@ -125,8 +125,8 @@ void test_invoke_id_integer_is_minimal_and_positive(void)
 void test_long_form_length_boundary(void)
 {
     char name[129];
-    uint8_t out[256];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (name), .val = (uint8_t)('x'), .bytes = (128));
+    embed_u8 out[256];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (name), .val = (embed_u8)('x'), .bytes = (128));
     name[128] = '\0';
 
     embed_word n = protocore_mms_read_request(1u, name, out, sizeof(out));
@@ -146,7 +146,7 @@ void test_long_form_length_boundary(void)
 
     // The module refuses a name with one character more than its limit, and it does not cut the name.
     char over[130];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (over), .val = (uint8_t)('x'), .bytes = (129));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (over), .val = (embed_u8)('x'), .bytes = (129));
     over[129] = '\0';
     TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_request(1u, over, out, sizeof(out)));
 }
@@ -154,7 +154,7 @@ void test_long_form_length_boundary(void)
 // The parse hands back the PDU tag, the invokeID, and a borrowed slice of the confirmedService body.
 void test_parse_reports_the_pdu_header_and_borrows_the_service_body(void)
 {
-    uint8_t out[64];
+    embed_u8 out[64];
     MmsPdu p;
 
     embed_word n = protocore_mms_read_request(7u, "LD0/GGIO1$ST$Ind1$stVal", out, sizeof(out));
@@ -167,7 +167,7 @@ void test_parse_reports_the_pdu_header_and_borrows_the_service_body(void)
     TEST_ASSERT_TRUE(p.service_body > out && p.service_body < out + n); // borrowed, not copied
     TEST_ASSERT_EQUAL_UINT(n - (embed_word)(p.service_body - out), p.service_len);
 
-    static const uint8_t DATA[3] = {0x85, 0x01, 0x01};
+    static const embed_u8 DATA[3] = {0x85, 0x01, 0x01};
     n = protocore_mms_read_response(7u, DATA, sizeof(DATA), out, sizeof(out));
     TEST_ASSERT_TRUE(protocore_mms_parse(out, n, &p));
     TEST_ASSERT_EQUAL_HEX8(MMS_PDU_CONFIRMED_RESPONSE, p.pdu_tag);
@@ -180,7 +180,7 @@ void test_parse_reports_the_pdu_header_and_borrows_the_service_body(void)
 // the octets after the PDU.
 void test_parse_of_a_pdu_with_no_service_element(void)
 {
-    static const uint8_t BARE[5] = {0xA0, 0x03, 0x02, 0x01, 0x2A};
+    static const embed_u8 BARE[5] = {0xA0, 0x03, 0x02, 0x01, 0x2A};
     MmsPdu p;
     TEST_ASSERT_TRUE(protocore_mms_parse(BARE, sizeof(BARE), &p));
     TEST_ASSERT_EQUAL_HEX8(MMS_PDU_CONFIRMED_REQUEST, p.pdu_tag);
@@ -190,7 +190,7 @@ void test_parse_of_a_pdu_with_no_service_element(void)
     TEST_ASSERT_EQUAL_UINT(0u, p.service_len);
 
     // The confirmed-error PDU is the third top-level tag the parse accepts.
-    static const uint8_t ERR[5] = {0xA2, 0x03, 0x02, 0x01, 0x09};
+    static const embed_u8 ERR[5] = {0xA2, 0x03, 0x02, 0x01, 0x09};
     TEST_ASSERT_TRUE(protocore_mms_parse(ERR, sizeof(ERR), &p));
     TEST_ASSERT_EQUAL_HEX8(MMS_PDU_CONFIRMED_ERROR, p.pdu_tag);
     TEST_ASSERT_EQUAL_UINT32(9u, p.invoke_id);
@@ -201,14 +201,14 @@ void test_parse_of_a_pdu_with_no_service_element(void)
 void test_parse_rejects_malformed_pdus(void)
 {
     MmsPdu p;
-    static const uint8_t NOT_CONFIRMED[5] = {0xA3, 0x03, 0x02, 0x01, 0x01};
-    static const uint8_t OUTER_TOO_LONG[5] = {0xA0, 0x7F, 0x02, 0x01, 0x01};
-    static const uint8_t NO_INVOKE_ID[5] = {0xA0, 0x03, 0x30, 0x01, 0x01};
-    static const uint8_t ID_TOO_WIDE[9] = {0xA0, 0x07, 0x02, 0x06, 0, 0, 0, 0, 0};
-    static const uint8_t ID_NOT_UNSIGNED32[9] = {0xA0, 0x07, 0x02, 0x05, 0x01, 0, 0, 0, 0};
-    static const uint8_t ID_EMPTY[4] = {0xA0, 0x02, 0x02, 0x00};
-    static const uint8_t ID_TRUNCATED[4] = {0xA0, 0x03, 0x02, 0x04};
-    static const uint8_t SERVICE_TOO_LONG[7] = {0xA0, 0x05, 0x02, 0x01, 0x01, 0xA4, 0x7F};
+    static const embed_u8 NOT_CONFIRMED[5] = {0xA3, 0x03, 0x02, 0x01, 0x01};
+    static const embed_u8 OUTER_TOO_LONG[5] = {0xA0, 0x7F, 0x02, 0x01, 0x01};
+    static const embed_u8 NO_INVOKE_ID[5] = {0xA0, 0x03, 0x30, 0x01, 0x01};
+    static const embed_u8 ID_TOO_WIDE[9] = {0xA0, 0x07, 0x02, 0x06, 0, 0, 0, 0, 0};
+    static const embed_u8 ID_NOT_UNSIGNED32[9] = {0xA0, 0x07, 0x02, 0x05, 0x01, 0, 0, 0, 0};
+    static const embed_u8 ID_EMPTY[4] = {0xA0, 0x02, 0x02, 0x00};
+    static const embed_u8 ID_TRUNCATED[4] = {0xA0, 0x03, 0x02, 0x04};
+    static const embed_u8 SERVICE_TOO_LONG[7] = {0xA0, 0x05, 0x02, 0x01, 0x01, 0xA4, 0x7F};
 
     TEST_ASSERT_FALSE(protocore_mms_parse(NOT_CONFIRMED, sizeof(NOT_CONFIRMED), &p));
     TEST_ASSERT_FALSE(protocore_mms_parse(OUTER_TOO_LONG, sizeof(OUTER_TOO_LONG), &p));
@@ -219,38 +219,38 @@ void test_parse_rejects_malformed_pdus(void)
     TEST_ASSERT_FALSE(protocore_mms_parse(ID_TRUNCATED, sizeof(ID_TRUNCATED), &p));
     TEST_ASSERT_FALSE(protocore_mms_parse(SERVICE_TOO_LONG, sizeof(SERVICE_TOO_LONG), &p));
     TEST_ASSERT_FALSE(protocore_mms_parse(NOT_CONFIRMED, 1u, &p));
-    TEST_ASSERT_FALSE(protocore_mms_parse(NULL, 5u, &p));
-    TEST_ASSERT_FALSE(protocore_mms_parse(NOT_CONFIRMED, sizeof(NOT_CONFIRMED), NULL));
+    TEST_ASSERT_FALSE(protocore_mms_parse(EMBED_NULL, 5u, &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(NOT_CONFIRMED, sizeof(NOT_CONFIRMED), EMBED_NULL));
 }
 
 // A buffer that cannot hold the PDU writes nothing and reports 0, at both ends.
 void test_build_refuses_bad_arguments_and_undersized_buffers(void)
 {
-    uint8_t out[64];
-    static const uint8_t DATA[3] = {0x85, 0x01, 0x01};
+    embed_u8 out[64];
+    static const embed_u8 DATA[3] = {0x85, 0x01, 0x01};
 
     TEST_ASSERT_EQUAL_UINT(18u, protocore_mms_read_request(1u, "A", out, 18u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_request(1u, "A", out, 17u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_request(1u, "A", NULL, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_request(1u, NULL, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_request(1u, "A", EMBED_NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_request(1u, EMBED_NULL, out, sizeof(out)));
 
     TEST_ASSERT_EQUAL_UINT(12u, protocore_mms_read_response(1u, DATA, sizeof(DATA), out, 12u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, DATA, sizeof(DATA), out, 11u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, DATA, sizeof(DATA), NULL, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, NULL, 4u, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, DATA, sizeof(DATA), EMBED_NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, EMBED_NULL, 4u, out, sizeof(out)));
 }
 
 // X.690 sec 8.1.3.5: contents of 256 octets and more take a length field of three octets. A response carries Data of
 // each size up to the two octets of that field, and the parse gives the same Data back.
 void test_a_response_with_each_length_form(void)
 {
-    static uint8_t data[0x10000];
-    static uint8_t out[0x10010];
+    static embed_u8 data[0x10000];
+    static embed_u8 out[0x10010];
     static const embed_word SIZES[] = {0u, 1u, 0x7Fu, 0x80u, 0xFFu, 0x100u, 1000u, 65520u};
     MmsPdu p;
     for (embed_word i = 0; i < sizeof(data); i++)
     {
-        data[i] = (uint8_t)i;
+        data[i] = (embed_u8)i;
     }
     for (embed_word k = 0; k < sizeof(SIZES) / sizeof(SIZES[0]); k++)
     {
@@ -277,10 +277,10 @@ void test_a_response_with_each_length_form(void)
 void test_an_element_past_the_end_of_its_pdu_is_refused(void)
 {
     MmsPdu p;
-    static const uint8_t SERVICE[9] = {0xA0, 0x05, 0x02, 0x01, 0x01, 0xA4, 0x02, 0x55, 0x55};
-    static const uint8_t SERVICE_HEAD[7] = {0xA0, 0x04, 0x02, 0x01, 0x01, 0xA4, 0x00};
-    static const uint8_t INVOKE_ID[5] = {0xA0, 0x02, 0x02, 0x01, 0x01};
-    static const uint8_t INVOKE_HEAD[5] = {0xA0, 0x01, 0x02, 0x01, 0x01};
+    static const embed_u8 SERVICE[9] = {0xA0, 0x05, 0x02, 0x01, 0x01, 0xA4, 0x02, 0x55, 0x55};
+    static const embed_u8 SERVICE_HEAD[7] = {0xA0, 0x04, 0x02, 0x01, 0x01, 0xA4, 0x00};
+    static const embed_u8 INVOKE_ID[5] = {0xA0, 0x02, 0x02, 0x01, 0x01};
+    static const embed_u8 INVOKE_HEAD[5] = {0xA0, 0x01, 0x02, 0x01, 0x01};
     TEST_ASSERT_FALSE(protocore_mms_parse(SERVICE, sizeof(SERVICE), &p));
     TEST_ASSERT_FALSE(protocore_mms_parse(SERVICE_HEAD, sizeof(SERVICE_HEAD), &p));
     TEST_ASSERT_FALSE(protocore_mms_parse(INVOKE_ID, sizeof(INVOKE_ID), &p));
@@ -291,9 +291,9 @@ void test_an_element_past_the_end_of_its_pdu_is_refused(void)
 void test_a_length_form_that_the_codec_does_not_take(void)
 {
     MmsPdu p;
-    static const uint8_t INDEFINITE[5] = {0xA0, 0x80, 0x02, 0x01, 0x01};
-    static const uint8_t THREE[8] = {0xA0, 0x83, 0x00, 0x00, 0x03, 0x02, 0x01, 0x01};
-    static const uint8_t TWO[7] = {0xA0, 0x82, 0x00, 0x03, 0x02, 0x01, 0x01};
+    static const embed_u8 INDEFINITE[5] = {0xA0, 0x80, 0x02, 0x01, 0x01};
+    static const embed_u8 THREE[8] = {0xA0, 0x83, 0x00, 0x00, 0x03, 0x02, 0x01, 0x01};
+    static const embed_u8 TWO[7] = {0xA0, 0x82, 0x00, 0x03, 0x02, 0x01, 0x01};
     TEST_ASSERT_FALSE(protocore_mms_parse(INDEFINITE, sizeof(INDEFINITE), &p));
     TEST_ASSERT_FALSE(protocore_mms_parse(THREE, sizeof(THREE), &p));
     TEST_ASSERT_FALSE(protocore_mms_parse(TWO, 3u, &p));

@@ -19,7 +19,7 @@
 // --- Huffman tables generated from RFC 7541 Appendix B ---------------------------------------
 
 // MSB-aligned code and bit length per symbol 0..255, plus EOS(256).
-static const uint32_t HUFF_CODE[257] = {
+static const embed_u32 HUFF_CODE[257] = {
     0x00001ff8, 0x007fffd8, 0x0fffffe2, 0x0fffffe3, 0x0fffffe4, 0x0fffffe5, 0x0fffffe6, 0x0fffffe7, 0x0fffffe8,
     0x00ffffea, 0x3ffffffc, 0x0fffffe9, 0x0fffffea, 0x3ffffffd, 0x0fffffeb, 0x0fffffec, 0x0fffffed, 0x0fffffee,
     0x0fffffef, 0x0ffffff0, 0x0ffffff1, 0x0ffffff2, 0x3ffffffe, 0x0ffffff3, 0x0ffffff4, 0x0ffffff5, 0x0ffffff6,
@@ -50,7 +50,7 @@ static const uint32_t HUFF_CODE[257] = {
     0x03ffffed, 0x07ffffe7, 0x07ffffe8, 0x07ffffe9, 0x07ffffea, 0x07ffffeb, 0x0ffffffe, 0x07ffffec, 0x07ffffed,
     0x07ffffee, 0x07ffffef, 0x07fffff0, 0x03ffffee, 0x3fffffff,
 };
-static const uint8_t HUFF_LEN[257] = {
+static const embed_u8 HUFF_LEN[257] = {
     13, 23, 28, 28, 28, 28, 28, 28, 28, 24, 30, 28, 28, 30, 28, 28, 28, 28, 28, 28, 28, 28, 30, 28, 28, 28, 28, 28, 28,
     28, 28, 28, 6,  10, 10, 12, 13, 6,  8,  11, 10, 10, 8,  11, 8,  6,  6,  6,  5,  5,  5,  6,  6,  6,  6,  6,  6,  6,
     7,  8,  15, 6,  12, 10, 13, 6,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,
@@ -63,15 +63,15 @@ static const uint8_t HUFF_LEN[257] = {
 };
 
 // Canonical Huffman decode tables (index by code length 1..30).
-static const uint16_t DEC_COUNT[31] = {0, 0, 0, 0, 0, 10, 26, 32, 6,  0, 5,  3,  2,  6, 2, 3,
-                                       0, 0, 0, 3, 8, 13, 26, 29, 12, 4, 15, 19, 29, 0, 4};
-static const uint32_t DEC_FIRSTCODE[31] = {
+static const embed_u16 DEC_COUNT[31] = {0, 0, 0, 0, 0, 10, 26, 32, 6,  0, 5,  3,  2,  6, 2, 3,
+                                        0, 0, 0, 3, 8, 13, 26, 29, 12, 4, 15, 19, 29, 0, 4};
+static const embed_u32 DEC_FIRSTCODE[31] = {
     0,       0,       0,        0,        0,        0,         20,        92,        248,       508,     1016,
     2042,    4090,    8184,     16380,    32764,    65534,     131068,    262136,    524272,    1048550, 2097116,
     4194258, 8388568, 16777194, 33554412, 67108832, 134217694, 268435426, 536870910, 1073741820};
-static const uint16_t DEC_FIRSTSYM[31] = {0,  0,  0,  0,  0,  0,   10,  36,  68,  74,  74,  79,  82,  84,  90, 92,
-                                          95, 95, 95, 95, 98, 106, 119, 145, 174, 186, 190, 205, 224, 253, 253};
-static const uint16_t DEC_SYM[257] = {
+static const embed_u16 DEC_FIRSTSYM[31] = {0,  0,  0,  0,  0,  0,   10,  36,  68,  74,  74,  79,  82,  84,  90, 92,
+                                           95, 95, 95, 95, 98, 106, 119, 145, 174, 186, 190, 205, 224, 253, 253};
+static const embed_u16 DEC_SYM[257] = {
     48,  49,  50,  97,  99,  101, 105, 111, 115, 116, 32,  37,  45,  46,  47,  51,  52,  53,  54,  55,  56,  57,
     61,  65,  95,  98,  100, 102, 103, 104, 108, 109, 110, 112, 114, 117, 58,  66,  67,  68,  69,  70,  71,  72,
     73,  74,  75,  76,  77,  78,  79,  80,  81,  82,  83,  84,  85,  86,  87,  89,  106, 107, 113, 118, 119, 120,
@@ -91,22 +91,22 @@ static const uint16_t DEC_SYM[257] = {
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-embed_word protocore_hpack_prim_encode_int(const uint8_t *work, uint8_t *out, embed_word cap, uint8_t prefix_bits,
-                                           uint8_t flags, uint32_t value)
+embed_word protocore_hpack_prim_encode_int(const embed_u8 *work, embed_u8 *out, embed_word cap, embed_u8 prefix_bits,
+                                           embed_u8 flags, embed_u32 value)
 {
     (void)work;
 
-    uint8_t max = (uint8_t)((1u << prefix_bits) - 1);
+    embed_u8 max = (embed_u8)((1u << prefix_bits) - 1);
     if (cap < 1)
     {
         return 0;
     }
     if (value < max)
     {
-        out[0] = (uint8_t)(flags | value);
+        out[0] = (embed_u8)(flags | value);
         return 1;
     }
-    out[0] = (uint8_t)(flags | max);
+    out[0] = (embed_u8)(flags | max);
     value -= max;
     embed_word i = 1;
     while (value >= 128)
@@ -115,19 +115,19 @@ embed_word protocore_hpack_prim_encode_int(const uint8_t *work, uint8_t *out, em
         {
             return 0;
         }
-        out[i++] = (uint8_t)((value & 0x7f) | 0x80);
+        out[i++] = (embed_u8)((value & 0x7f) | 0x80);
         value >>= 7;
     }
     if (i >= cap)
     {
         return 0;
     }
-    out[i++] = (uint8_t)value;
+    out[i++] = (embed_u8)value;
     return i;
 }
 
-embed_bool protocore_hpack_prim_decode_int(const uint8_t *work, const uint8_t *in, embed_word len, uint8_t prefix_bits,
-                                           embed_word *consumed, uint32_t *value)
+embed_bool protocore_hpack_prim_decode_int(const embed_u8 *work, const embed_u8 *in, embed_word len,
+                                           embed_u8 prefix_bits, embed_word *consumed, embed_u32 *value)
 {
     (void)work;
 
@@ -135,8 +135,8 @@ embed_bool protocore_hpack_prim_decode_int(const uint8_t *work, const uint8_t *i
     {
         return EMBED_FALSE;
     }
-    uint8_t max = (uint8_t)((1u << prefix_bits) - 1);
-    uint32_t v = in[0] & max;
+    embed_u8 max = (embed_u8)((1u << prefix_bits) - 1);
+    embed_u32 v = in[0] & max;
     if (v < max)
     {
         *consumed = 1;
@@ -144,8 +144,8 @@ embed_bool protocore_hpack_prim_decode_int(const uint8_t *work, const uint8_t *i
         return EMBED_TRUE;
     }
     embed_word i = 1;
-    uint32_t m = 0;
-    uint8_t b;
+    embed_u32 m = 0;
+    embed_u8 b;
     do
     {
         if (i >= len || m > 28) // bound the continuation to a 32-bit result
@@ -156,7 +156,7 @@ embed_bool protocore_hpack_prim_decode_int(const uint8_t *work, const uint8_t *i
         // RFC 7541 sec 5.1: an integer encoding past the implementation's limit is a decoding error.
         // At m == 28 only the low four bits survive the shift, and the running sum has to hold the
         // result. Thus both are checked here and not letting the shift or the add wrap.
-        uint32_t add = (uint32_t)(b & 0x7f);
+        embed_u32 add = (embed_u32)(b & 0x7f);
         if (m == 28 && add > 0x0Fu)
         {
             return EMBED_FALSE;
@@ -174,29 +174,29 @@ embed_bool protocore_hpack_prim_decode_int(const uint8_t *work, const uint8_t *i
     return EMBED_TRUE;
 }
 
-embed_word protocore_hpack_prim_huff_len(const uint8_t *work, const char *s, embed_word n)
+embed_word protocore_hpack_prim_huff_len(const embed_u8 *work, const char *s, embed_word n)
 {
     (void)work;
 
     embed_word bits = 0;
     for (embed_word i = 0; i < n; i++)
     {
-        bits += HUFF_LEN[(uint8_t)s[i]];
+        bits += HUFF_LEN[(embed_u8)s[i]];
     }
     return (bits + 7) / 8;
 }
 
-embed_word protocore_hpack_prim_huff_encode(const uint8_t *work, uint8_t *out, embed_word cap, const char *s,
+embed_word protocore_hpack_prim_huff_encode(const embed_u8 *work, embed_u8 *out, embed_word cap, const char *s,
                                             embed_word n)
 {
     (void)work;
 
-    uint64_t acc = 0;
+    embed_u64 acc = 0;
     int nbits = 0;
     embed_word o = 0;
     for (embed_word i = 0; i < n; i++)
     {
-        uint8_t sym = (uint8_t)s[i];
+        embed_u8 sym = (embed_u8)s[i];
         acc = (acc << HUFF_LEN[sym]) | HUFF_CODE[sym];
         nbits += HUFF_LEN[sym];
         while (nbits >= 8)
@@ -206,9 +206,9 @@ embed_word protocore_hpack_prim_huff_encode(const uint8_t *work, uint8_t *out, e
             {
                 return 0;
             }
-            out[o++] = (uint8_t)(acc >> nbits);
+            out[o++] = (embed_u8)(acc >> nbits);
         }
-        acc &= (nbits ? ((uint64_t)1 << nbits) - 1 : 0); // drop already-emitted high bits
+        acc &= (nbits ? ((embed_u64)1 << nbits) - 1 : 0); // drop already-emitted high bits
     }
     if (nbits > 0)
     {
@@ -216,17 +216,17 @@ embed_word protocore_hpack_prim_huff_encode(const uint8_t *work, uint8_t *out, e
         {
             return 0;
         }
-        out[o++] = (uint8_t)((acc << (8 - nbits)) | (((uint32_t)1 << (8 - nbits)) - 1));
+        out[o++] = (embed_u8)((acc << (8 - nbits)) | (((embed_u32)1 << (8 - nbits)) - 1));
     }
     return o;
 }
 
-embed_bool protocore_hpack_prim_huff_decode(const uint8_t *work, const uint8_t *in, embed_word n, char *out,
+embed_bool protocore_hpack_prim_huff_decode(const embed_u8 *work, const embed_u8 *in, embed_word n, char *out,
                                             embed_word cap, embed_word *out_len)
 {
     (void)work;
 
-    uint32_t code = 0;
+    embed_u32 code = 0;
     int len = 0;
     embed_word o = 0;
     for (embed_word i = 0; i < n; i++)
@@ -237,18 +237,18 @@ embed_bool protocore_hpack_prim_huff_decode(const uint8_t *work, const uint8_t *
             len++;
             // The code is complete, and its longest symbol has 30 bits. Thus each path ends in a symbol at 30 bits or
             // before, and len stays in the tables.
-            uint16_t cnt = DEC_COUNT[len];
+            embed_u16 cnt = DEC_COUNT[len];
             if (!cnt)
             {
                 continue;
             }
-            uint32_t first = DEC_FIRSTCODE[len];
+            embed_u32 first = DEC_FIRSTCODE[len];
             // The code is canonical. Thus each prefix that is not a symbol yet is above the symbols of its length.
             if (code - first >= cnt)
             {
                 continue;
             }
-            uint16_t sym = DEC_SYM[DEC_FIRSTSYM[len] + (code - first)];
+            embed_u16 sym = DEC_SYM[DEC_FIRSTSYM[len] + (code - first)];
             if (sym == 256) // EOS symbol must never be decoded
             {
                 return EMBED_FALSE;
@@ -268,7 +268,7 @@ embed_bool protocore_hpack_prim_huff_decode(const uint8_t *work, const uint8_t *
     }
     if (len > 0)
     {
-        uint32_t pad = ((uint32_t)1 << len) - 1;
+        embed_u32 pad = ((embed_u32)1 << len) - 1;
         if ((code & pad) != pad) // padding must be the EOS prefix (all 1s)
         {
             return EMBED_FALSE;
@@ -280,7 +280,7 @@ embed_bool protocore_hpack_prim_huff_decode(const uint8_t *work, const uint8_t *
 
 // --- string literal (RFC 7541 sec 5.2; RFC 9204 reuses it verbatim) -------------------------------
 
-embed_bool protocore_hpack_prim_decode_str(const uint8_t *work, const uint8_t *block, embed_word len, embed_word *pos,
+embed_bool protocore_hpack_prim_decode_str(const embed_u8 *work, const embed_u8 *block, embed_word len, embed_word *pos,
                                            char *out, embed_word cap, embed_word *out_len)
 {
     if (*pos >= len)
@@ -289,7 +289,7 @@ embed_bool protocore_hpack_prim_decode_str(const uint8_t *work, const uint8_t *b
     }
     embed_bool huff = (block[*pos] & 0x80) != 0;
     embed_word c = 0;
-    uint32_t slen = 0;
+    embed_u32 slen = 0;
     embed_bool hpack_prim_ok = HpackPrim.decode_int(work, block + *pos, len - *pos, 7, &c, &slen);
     if (!hpack_prim_ok)
     {
@@ -322,14 +322,14 @@ embed_bool protocore_hpack_prim_decode_str(const uint8_t *work, const uint8_t *b
     return EMBED_TRUE;
 }
 
-embed_word protocore_hpack_prim_encode_str(const uint8_t *work, uint8_t *out, embed_word cap, const char *s,
+embed_word protocore_hpack_prim_encode_str(const embed_u8 *work, embed_u8 *out, embed_word cap, const char *s,
                                            embed_word n)
 {
     embed_word hpack_prim_n = HpackPrim.huff_len(work, s, n);
     embed_word hl = hpack_prim_n;
     if (hl < n)
     {
-        hpack_prim_n = HpackPrim.encode_int(work, out, cap, 7, 0x80, (uint32_t)hl);
+        hpack_prim_n = HpackPrim.encode_int(work, out, cap, 7, 0x80, (embed_u32)hl);
         embed_word hdr = hpack_prim_n;
         if (!hdr)
         {
@@ -343,7 +343,7 @@ embed_word protocore_hpack_prim_encode_str(const uint8_t *work, uint8_t *out, em
         }
         return hdr + body;
     }
-    embed_word hpack_prim_n3 = HpackPrim.encode_int(work, out, cap, 7, 0x00, (uint32_t)n);
+    embed_word hpack_prim_n3 = HpackPrim.encode_int(work, out, cap, 7, 0x00, (embed_u32)n);
     embed_word hdr = hpack_prim_n3;
     if (!hdr || n > cap - hdr)
     {

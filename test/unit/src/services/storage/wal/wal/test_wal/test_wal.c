@@ -16,11 +16,11 @@ void tearDown(void)
 typedef struct
 {
     int n;
-    uint64_t seq[16];
-    uint32_t len[16];
-    uint8_t first[16];
+    embed_u64 seq[16];
+    embed_u32 len[16];
+    embed_u8 first[16];
 } Collected;
-static void collect(uint64_t seq, const uint8_t *payload, uint32_t len, void *ctx)
+static void collect(embed_u64 seq, const embed_u8 *payload, embed_u32 len, void *ctx)
 {
     Collected *c = (Collected *)ctx;
     if (c->n < 16)
@@ -35,20 +35,20 @@ static void collect(uint64_t seq, const uint8_t *payload, uint32_t len, void *ct
 void test_crc32_known_vector(void)
 {
 
-    TEST_ASSERT_EQUAL_HEX32(0xCBF43926u, protocore_wal_crc32((const uint8_t *)"123456789", 9));
-    TEST_ASSERT_EQUAL_HEX32(0x00000000u, protocore_wal_crc32((const uint8_t *)"", 0));
+    TEST_ASSERT_EQUAL_HEX32(0xCBF43926u, protocore_wal_crc32((const embed_u8 *)"123456789", 9));
+    TEST_ASSERT_EQUAL_HEX32(0x00000000u, protocore_wal_crc32((const embed_u8 *)"", 0));
 }
 
 void test_encode_replay_roundtrip(void)
 {
-    uint8_t log[512];
+    embed_u8 log[512];
     embed_word off = 0;
     const char *p0 = "alpha";
     const char *p1 = "bravo-payload";
     const char *p2 = "c";
-    off += protocore_wal_record_encode(log + off, sizeof(log) - off, 10, (const uint8_t *)p0, 5);
-    off += protocore_wal_record_encode(log + off, sizeof(log) - off, 11, (const uint8_t *)p1, 13);
-    off += protocore_wal_record_encode(log + off, sizeof(log) - off, 12, (const uint8_t *)p2, 1);
+    off += protocore_wal_record_encode(log + off, sizeof(log) - off, 10, (const embed_u8 *)p0, 5);
+    off += protocore_wal_record_encode(log + off, sizeof(log) - off, 11, (const embed_u8 *)p1, 13);
+    off += protocore_wal_record_encode(log + off, sizeof(log) - off, 12, (const embed_u8 *)p2, 1);
     TEST_ASSERT_EQUAL_size_t((embed_word)(WAL_RECORD_HEADER * 3 + 5 + 13 + 1), off);
 
     Collected c = {0};
@@ -64,10 +64,10 @@ void test_encode_replay_roundtrip(void)
 
 void test_replay_recovers_to_last_good_on_corrupt_tail(void)
 {
-    uint8_t log[512];
-    embed_word r0 = protocore_wal_record_encode(log, sizeof(log), 1, (const uint8_t *)"one", 3);
-    embed_word r1 = protocore_wal_record_encode(log + r0, sizeof(log) - r0, 2, (const uint8_t *)"two", 3);
-    embed_word r2 = protocore_wal_record_encode(log + r0 + r1, sizeof(log) - r0 - r1, 3, (const uint8_t *)"three", 5);
+    embed_u8 log[512];
+    embed_word r0 = protocore_wal_record_encode(log, sizeof(log), 1, (const embed_u8 *)"one", 3);
+    embed_word r1 = protocore_wal_record_encode(log + r0, sizeof(log) - r0, 2, (const embed_u8 *)"two", 3);
+    embed_word r2 = protocore_wal_record_encode(log + r0 + r1, sizeof(log) - r0 - r1, 3, (const embed_u8 *)"three", 5);
     embed_word total = r0 + r1 + r2;
 
     log[r0 + r1 + WAL_RECORD_HEADER + 1] ^= 0xFF;
@@ -81,9 +81,9 @@ void test_replay_recovers_to_last_good_on_corrupt_tail(void)
 
 void test_replay_stops_on_truncated_tail(void)
 {
-    uint8_t log[512];
-    embed_word r0 = protocore_wal_record_encode(log, sizeof(log), 1, (const uint8_t *)"one", 3);
-    embed_word r1 = protocore_wal_record_encode(log + r0, sizeof(log) - r0, 2, (const uint8_t *)"twotwotwo", 9);
+    embed_u8 log[512];
+    embed_word r0 = protocore_wal_record_encode(log, sizeof(log), 1, (const embed_u8 *)"one", 3);
+    embed_word r1 = protocore_wal_record_encode(log + r0, sizeof(log) - r0, 2, (const embed_u8 *)"twotwotwo", 9);
     embed_word total = r0 + r1;
 
     Collected c = {0};
@@ -97,32 +97,32 @@ void test_replay_stops_on_truncated_tail(void)
 // that.
 void test_replay_stops_on_a_length_that_wraps(void)
 {
-    uint8_t log[512];
-    const embed_word first = protocore_wal_record_encode(log, sizeof(log), 1, (const uint8_t *)"one", 3);
+    embed_u8 log[512];
+    const embed_word first = protocore_wal_record_encode(log, sizeof(log), 1, (const embed_u8 *)"one", 3);
     const embed_word second =
-        protocore_wal_record_encode(log + first, sizeof(log) - first, 2, (const uint8_t *)"two", 3);
-    for (uint32_t less = 1u; less <= WAL_RECORD_HEADER + 1u; less++)
+        protocore_wal_record_encode(log + first, sizeof(log) - first, 2, (const embed_u8 *)"two", 3);
+    for (embed_u32 less = 1u; less <= WAL_RECORD_HEADER + 1u; less++)
     {
         EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = log + first + 12, .val = 0u - less, .width = MMGR_ENDIAN_32);
         Collected c = {0};
         TEST_ASSERT_EQUAL_size_t(first, protocore_wal_replay(log, first + second, collect, &c));
         TEST_ASSERT_EQUAL_INT(1, c.n);
         TEST_ASSERT_EQUAL_size_t(
-            0u, protocore_wal_record_encode(log + first, sizeof(log) - first, 2, (const uint8_t *)"two", 0u - less));
+            0u, protocore_wal_record_encode(log + first, sizeof(log) - first, 2, (const embed_u8 *)"two", 0u - less));
     }
 }
 
 void test_encode_capacity_and_empty_payload(void)
 {
-    uint8_t small[WAL_RECORD_HEADER + 3];
+    embed_u8 small[WAL_RECORD_HEADER + 3];
 
     TEST_ASSERT_EQUAL_size_t((embed_word)WAL_RECORD_HEADER + 3,
-                             protocore_wal_record_encode(small, sizeof(small), 1, (const uint8_t *)"abc", 3));
+                             protocore_wal_record_encode(small, sizeof(small), 1, (const embed_u8 *)"abc", 3));
 
-    TEST_ASSERT_EQUAL_size_t(0, protocore_wal_record_encode(small, sizeof(small), 1, (const uint8_t *)"abcd", 4));
+    TEST_ASSERT_EQUAL_size_t(0, protocore_wal_record_encode(small, sizeof(small), 1, (const embed_u8 *)"abcd", 4));
 
-    uint8_t log[64];
-    embed_word n = protocore_wal_record_encode(log, sizeof(log), 99, NULL, 0);
+    embed_u8 log[64];
+    embed_word n = protocore_wal_record_encode(log, sizeof(log), 99, EMBED_NULL, 0);
     TEST_ASSERT_EQUAL_size_t((embed_word)WAL_RECORD_HEADER, n);
     Collected c = {0};
     TEST_ASSERT_EQUAL_size_t(n, protocore_wal_replay(log, n, collect, &c));
@@ -134,23 +134,23 @@ void test_encode_capacity_and_empty_payload(void)
 void test_replay_empty_and_garbage(void)
 {
     Collected c = {0};
-    TEST_ASSERT_EQUAL_size_t(0, protocore_wal_replay(NULL, 0, collect, &c));
-    uint8_t junk[40];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (junk), .val = (uint8_t)(0xAB), .bytes = (sizeof(junk)));
+    TEST_ASSERT_EQUAL_size_t(0, protocore_wal_replay(EMBED_NULL, 0, collect, &c));
+    embed_u8 junk[40];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (junk), .val = (embed_u8)(0xAB), .bytes = (sizeof(junk)));
     TEST_ASSERT_EQUAL_size_t(0, protocore_wal_replay(junk, sizeof(junk), collect, &c));
     TEST_ASSERT_EQUAL_INT(0, c.n);
 }
 
 void test_encode_null_out_fails(void)
 {
-    TEST_ASSERT_EQUAL_size_t(0, protocore_wal_record_encode(NULL, 64, 1, (const uint8_t *)"x", 1));
+    TEST_ASSERT_EQUAL_size_t(0, protocore_wal_record_encode(EMBED_NULL, 64, 1, (const embed_u8 *)"x", 1));
 }
 
 void test_replay_null_callback(void)
 {
-    uint8_t log[128];
-    embed_word r0 = protocore_wal_record_encode(log, sizeof(log), 1, (const uint8_t *)"one", 3);
-    embed_word r1 = protocore_wal_record_encode(log + r0, sizeof(log) - r0, 2, (const uint8_t *)"two", 3);
+    embed_u8 log[128];
+    embed_word r0 = protocore_wal_record_encode(log, sizeof(log), 1, (const embed_u8 *)"one", 3);
+    embed_word r1 = protocore_wal_record_encode(log + r0, sizeof(log) - r0, 2, (const embed_u8 *)"two", 3);
     embed_word total = r0 + r1;
-    TEST_ASSERT_EQUAL_size_t(total, protocore_wal_replay(log, total, NULL, NULL));
+    TEST_ASSERT_EQUAL_size_t(total, protocore_wal_replay(log, total, EMBED_NULL, EMBED_NULL));
 }

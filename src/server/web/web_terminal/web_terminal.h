@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,7 +18,7 @@
  * @code
  *   static const mmgr_field SAID[] = {{MMGR_FK_LIT, 0, 10, "you said: "}, MMGR_STR,
  *                                   {MMGR_FK_LIT, 0, 1, "\n"}, MMGR_END};
- *   void on_cmd(const char *line, uint8_t client) {
+ *   void on_cmd(const char *line, embed_u8 client) {
  *     char out[64];
  *     EMBED_CALL(numer.build, NumerosCfg, .out = out, .cap = sizeof(out), .spec = SAID, .vals = (const
  * mmgr_fval[]){MMGR_VSTR(line)}, .nvals = 1); protocore_web_terminal_print(out);
@@ -52,9 +52,9 @@ EMBED_BEGIN_DECLS
  * @param line       Null-terminated command text (no trailing newline).
  * @param client_id  WebSocket client index that sent it (ws_pool[] slot).
  */
-typedef void (*TermCommandCb)(const char *line, uint8_t client_id);
+typedef void (*TermCommandCb)(const char *line, embed_u8 client_id);
 
-typedef void (*TermCommandCb)(const char *line, uint8_t client_id);
+typedef void (*TermCommandCb)(const char *line, embed_u8 client_id);
 
 /** @brief What begin takes. */
 typedef struct
@@ -86,7 +86,7 @@ typedef struct
     WebTerminalPrintArgs print_args;
     WebTerminalPrintlnArgs println_args;
     embed_bool ok;
-    uint16_t value;
+    embed_u16 value;
 } WebTerminalVars;
 
 /** @brief The operands and the outcome. */
@@ -95,20 +95,20 @@ extern WebTerminalVars WebTerminalV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const begin)(uint8_t *work);
-    void (*const on_command)(uint8_t *work);
-    void (*const print)(uint8_t *work);
-    void (*const println)(uint8_t *work);
-    void (*const client_count)(uint8_t *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const on_command)(embed_u8 *work);
+    void (*const print)(embed_u8 *work);
+    void (*const println)(embed_u8 *work);
+    void (*const client_count)(embed_u8 *work);
 } WebTerminalNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in WebTerminalV, or a region of the borrow at a fixed offset.
-void protocore_web_terminal_begin(uint8_t *work);
-void protocore_web_terminal_on_command(uint8_t *work);
-void protocore_web_terminal_print(uint8_t *work);
-void protocore_web_terminal_println(uint8_t *work);
-void protocore_web_terminal_client_count(uint8_t *work);
+void protocore_web_terminal_begin(embed_u8 *work);
+void protocore_web_terminal_on_command(embed_u8 *work);
+void protocore_web_terminal_print(embed_u8 *work);
+void protocore_web_terminal_println(embed_u8 *work);
+void protocore_web_terminal_client_count(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `WebTerminal.begin(work)` resolves to a named
@@ -131,7 +131,7 @@ static const WebTerminalNs WebTerminal __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_web_terminal_span(void);
+embed_u8 *protocore_web_terminal_span(void);
 
 EMBED_END_DECLS
 

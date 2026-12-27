@@ -29,7 +29,7 @@ void setUp(void)
 {
     protocore_bus_host_reset();
     protocore_bus_host_detach_all();
-    protocore_mpr121_dev_place(&s_part, (uint16_t)PROTOCORE_MPR121_I2C_ADDR);
+    protocore_mpr121_dev_place(&s_part, (embed_u16)PROTOCORE_MPR121_I2C_ADDR);
 }
 void tearDown(void)
 {
@@ -123,8 +123,8 @@ void test_is_touched_is_bounded_to_twelve_electrodes(void)
     Mpr121V.touched_args.status_lo = 0xFF;
     Mpr121V.touched_args.status_hi = 0x0F;
     Mpr121.touched(protocore_mpr121_span());
-    const uint16_t all = Mpr121V.value;
-    for (uint8_t e = 0; e < MPR121_ELECTRODES; e++)
+    const embed_u16 all = Mpr121V.value;
+    for (embed_u8 e = 0; e < MPR121_ELECTRODES; e++)
     {
         Mpr121V.is_touched_args.electrode_bits = all;
         Mpr121V.is_touched_args.e = e;
@@ -185,7 +185,7 @@ void test_filtered_data_is_ten_bits(void)
 // Stop Mode, and the ECR is what leaves Stop Mode. Thus the ECR-run pair must be written last.
 void test_build_init_writes_the_datasheet_registers(void)
 {
-    uint8_t buf[MPR121_INIT_MAX];
+    embed_u8 buf[MPR121_INIT_MAX];
     Mpr121V.build_init_args.buf = buf;
     Mpr121V.build_init_args.cap = sizeof(buf);
     Mpr121V.build_init_args.n_electrodes = MPR121_ELECTRODES;
@@ -203,7 +203,7 @@ void test_build_init_writes_the_datasheet_registers(void)
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[3]);
 
     // Table 2, the eleven baseline-filter registers, in address order 0x2B..0x35.
-    static const uint8_t FILTER[11] = {0x2B, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35};
+    static const embed_u8 FILTER[11] = {0x2B, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35};
     for (embed_word i = 0; i < 11; i++)
     {
         TEST_ASSERT_EQUAL_HEX8(FILTER[i], buf[4 + i * 2]);
@@ -211,7 +211,7 @@ void test_build_init_writes_the_datasheet_registers(void)
 
     // Table 2: ELE0 touch threshold 0x41, ELE0 release 0x42, and a pair every two addresses after.
     const embed_word thr = 4 + 11 * 2;
-    for (uint8_t e = 0; e < MPR121_ELECTRODES; e++)
+    for (embed_u8 e = 0; e < MPR121_ELECTRODES; e++)
     {
         TEST_ASSERT_EQUAL_HEX8(0x41 + 2 * e, buf[thr + e * 4]);
         TEST_ASSERT_EQUAL_HEX8(12, buf[thr + e * 4 + 1]);
@@ -234,10 +234,10 @@ void test_build_init_writes_the_datasheet_registers(void)
 // detection off (b00), and exactly the electrodes the caller asked for.
 void test_ecr_encodes_the_datasheet_fields(void)
 {
-    static const uint8_t COUNTS[3] = {1, 4, MPR121_ELECTRODES};
+    static const embed_u8 COUNTS[3] = {1, 4, MPR121_ELECTRODES};
     for (embed_word i = 0; i < 3; i++)
     {
-        uint8_t buf[MPR121_INIT_MAX];
+        embed_u8 buf[MPR121_INIT_MAX];
         Mpr121V.build_init_args.buf = buf;
         Mpr121V.build_init_args.cap = sizeof(buf);
         Mpr121V.build_init_args.n_electrodes = COUNTS[i];
@@ -246,7 +246,7 @@ void test_ecr_encodes_the_datasheet_fields(void)
         Mpr121.build_init(protocore_mpr121_span());
         const embed_word n = Mpr121V.n;
         TEST_ASSERT_TRUE(n > 0);
-        const uint8_t ecr = buf[n - 1];
+        const embed_u8 ecr = buf[n - 1];
         TEST_ASSERT_EQUAL_UINT8(0x02, (ecr >> 6) & 0x03u); // CL = b10
         TEST_ASSERT_EQUAL_UINT8(0x00, (ecr >> 4) & 0x03u); // ELEPROX_EN = b00
         TEST_ASSERT_EQUAL_UINT8(COUNTS[i], ecr & 0x0Fu);   // ELE_EN
@@ -257,8 +257,8 @@ void test_ecr_encodes_the_datasheet_fields(void)
 // Fewer electrodes is a shorter sequence, by exactly the two threshold pairs each one costs.
 void test_build_init_length_tracks_the_electrode_count(void)
 {
-    uint8_t full[MPR121_INIT_MAX];
-    uint8_t four[MPR121_INIT_MAX];
+    embed_u8 full[MPR121_INIT_MAX];
+    embed_u8 four[MPR121_INIT_MAX];
     Mpr121V.build_init_args.buf = full;
     Mpr121V.build_init_args.cap = sizeof(full);
     Mpr121V.build_init_args.n_electrodes = 12;
@@ -280,8 +280,8 @@ void test_build_init_length_tracks_the_electrode_count(void)
 // sequence is emitted whole or not at all.
 void test_build_init_refuses_bad_arguments(void)
 {
-    uint8_t buf[MPR121_INIT_MAX];
-    Mpr121V.build_init_args.buf = NULL;
+    embed_u8 buf[MPR121_INIT_MAX];
+    Mpr121V.build_init_args.buf = EMBED_NULL;
     Mpr121V.build_init_args.cap = MPR121_INIT_MAX;
     Mpr121V.build_init_args.n_electrodes = 12;
     Mpr121V.build_init_args.touch_thr = 12;
@@ -328,9 +328,9 @@ void test_build_init_refuses_bad_arguments(void)
 // driver.
 void test_datasheet_model_starts_stopped_and_unconfigured(void)
 {
-    uint8_t reg = 0x5Eu;
-    uint8_t r[2] = {0xFFu, 0xFFu};
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_MPR121_I2C_ADDR, &reg, 1u, r, 1u, 10u));
+    embed_u8 reg = 0x5Eu;
+    embed_u8 r[2] = {0xFFu, 0xFFu};
+    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_MPR121_I2C_ADDR, &reg, 1u, r, 1u, 10u));
     TEST_ASSERT_EQUAL_HEX8(0x00u, r[0]);
     TEST_ASSERT_EQUAL_HEX8(0x00u, s_part.reg[0x5Cu]); // CONFIG1
     TEST_ASSERT_EQUAL_HEX8(0x00u, s_part.reg[0x2Bu]); // MHDR
@@ -341,14 +341,14 @@ void test_datasheet_model_starts_stopped_and_unconfigured(void)
 // stopping it again lets the same write through.
 void test_datasheet_a_config_write_in_run_mode_is_discarded(void)
 {
-    uint8_t run[2] = {0x5Eu, 0x8Cu}; // CL = 10, ELE_EN = 12: Run Mode
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (uint16_t)PROTOCORE_MPR121_I2C_ADDR, run, 2u, 10u));
-    uint8_t mhdr[2] = {0x2Bu, 0x01u};
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (uint16_t)PROTOCORE_MPR121_I2C_ADDR, mhdr, 2u, 10u));
+    embed_u8 run[2] = {0x5Eu, 0x8Cu}; // CL = 10, ELE_EN = 12: Run Mode
+    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (embed_u16)PROTOCORE_MPR121_I2C_ADDR, run, 2u, 10u));
+    embed_u8 mhdr[2] = {0x2Bu, 0x01u};
+    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (embed_u16)PROTOCORE_MPR121_I2C_ADDR, mhdr, 2u, 10u));
     TEST_ASSERT_EQUAL_HEX8(0x00u, s_part.reg[0x2Bu]); // discarded
-    uint8_t stop[2] = {0x5Eu, 0x00u};
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (uint16_t)PROTOCORE_MPR121_I2C_ADDR, stop, 2u, 10u));
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (uint16_t)PROTOCORE_MPR121_I2C_ADDR, mhdr, 2u, 10u));
+    embed_u8 stop[2] = {0x5Eu, 0x00u};
+    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (embed_u16)PROTOCORE_MPR121_I2C_ADDR, stop, 2u, 10u));
+    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (embed_u16)PROTOCORE_MPR121_I2C_ADDR, mhdr, 2u, 10u));
     TEST_ASSERT_EQUAL_HEX8(0x01u, s_part.reg[0x2Bu]); // took, in Stop Mode
 }
 
@@ -357,7 +357,7 @@ void test_datasheet_a_config_write_in_run_mode_is_discarded(void)
 // the case a byte-capture assertion cannot make - it would pass on a driver that never stopped.
 void test_datasheet_begin_leaves_every_configuration_register_written(void)
 {
-    Mpr121V.begin_args.addr = (uint8_t)PROTOCORE_MPR121_I2C_ADDR;
+    Mpr121V.begin_args.addr = (embed_u8)PROTOCORE_MPR121_I2C_ADDR;
     Mpr121.begin(protocore_mpr121_span());
     TEST_ASSERT_TRUE(Mpr121V.ok);
 
@@ -374,13 +374,13 @@ void test_datasheet_begin_leaves_every_configuration_register_written(void)
     TEST_ASSERT_EQUAL_HEX8(0x10u, s_part.reg[0x5Cu]);
     TEST_ASSERT_EQUAL_HEX8(0x20u, s_part.reg[0x5Du]);
     // Table 2: the per-electrode touch threshold is at 41h + 2e and its release threshold above it
-    for (uint8_t e = 0u; e < MPR121_ELECTRODES; e++)
+    for (embed_u8 e = 0u; e < MPR121_ELECTRODES; e++)
     {
         TEST_ASSERT_EQUAL_HEX8(PROTOCORE_MPR121_TOUCH_THRESHOLD, s_part.reg[0x41u + 2u * e]);
         TEST_ASSERT_EQUAL_HEX8(PROTOCORE_MPR121_RELEASE_THRESHOLD, s_part.reg[0x42u + 2u * e]);
     }
     // 5.11: the ECR goes out last, and it is what puts the part into Run Mode
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(0x80u | MPR121_ELECTRODES), s_part.reg[0x5Eu]);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)(0x80u | MPR121_ELECTRODES), s_part.reg[0x5Eu]);
     TEST_ASSERT_TRUE(protocore_mpr121_dev_running(&s_part));
     TEST_ASSERT_EQUAL_UINT8(12u, protocore_mpr121_dev_enabled(&s_part));
 }
@@ -390,19 +390,19 @@ void test_datasheet_begin_leaves_every_configuration_register_written(void)
 // driver's own two-byte read and decode.
 void test_datasheet_a_touch_on_the_pads_reads_back(void)
 {
-    Mpr121V.begin_args.addr = (uint8_t)PROTOCORE_MPR121_I2C_ADDR;
+    Mpr121V.begin_args.addr = (embed_u8)PROTOCORE_MPR121_I2C_ADDR;
     Mpr121.begin(protocore_mpr121_span());
 
     s_part.touch = 0x0000u;
     Mpr121.read_touched(protocore_mpr121_span());
     TEST_ASSERT_EQUAL_HEX16(0x0000u, Mpr121V.value);
 
-    s_part.touch = (uint16_t)(1u << 0);
+    s_part.touch = (embed_u16)(1u << 0);
     Mpr121.read_touched(protocore_mpr121_span());
     TEST_ASSERT_EQUAL_HEX16(0x0001u, Mpr121V.value);
 
     // one in each status byte at once. Thus a decoder that drops the high byte fails here
-    s_part.touch = (uint16_t)((1u << 3) | (1u << 11));
+    s_part.touch = (embed_u16)((1u << 3) | (1u << 11));
     Mpr121.read_touched(protocore_mpr121_span());
     TEST_ASSERT_EQUAL_HEX16(0x0808u, Mpr121V.value);
 
@@ -416,14 +416,14 @@ void test_datasheet_a_touch_on_the_pads_reads_back(void)
 // the decode masks to 0x0FFF - so neither is ever reported as a touched electrode.
 void test_datasheet_proximity_and_overcurrent_are_not_electrodes(void)
 {
-    Mpr121V.begin_args.addr = (uint8_t)PROTOCORE_MPR121_I2C_ADDR;
+    Mpr121V.begin_args.addr = (embed_u8)PROTOCORE_MPR121_I2C_ADDR;
     Mpr121.begin(protocore_mpr121_span());
 
     s_part.touch = PROTOCORE_MPR121_DEV_ELEPROX; // the 13th channel only
     Mpr121.read_touched(protocore_mpr121_span());
     TEST_ASSERT_EQUAL_HEX16(0x0000u, Mpr121V.value);
     // and it is visible where the datasheet puts it
-    TEST_ASSERT_EQUAL_HEX8(0x10u, (uint8_t)(s_part.reg[0x01u] & 0x10u));
+    TEST_ASSERT_EQUAL_HEX8(0x10u, (embed_u8)(s_part.reg[0x01u] & 0x10u));
 
     s_part.reg[0x01u] |= 0x80u; // OVCF, as an over-current fault would set it
     Mpr121.read_touched(protocore_mpr121_span());
@@ -446,11 +446,11 @@ void test_datasheet_nothing_is_measured_in_stop_mode(void)
 // 9:8 in the byte above it. Thus a reading past 255 needs both bytes to come back correctly.
 void test_datasheet_filtered_data_is_ten_bits_across_two_registers(void)
 {
-    Mpr121V.begin_args.addr = (uint8_t)PROTOCORE_MPR121_I2C_ADDR;
+    Mpr121V.begin_args.addr = (embed_u8)PROTOCORE_MPR121_I2C_ADDR;
     Mpr121.begin(protocore_mpr121_span());
 
-    static const uint16_t APPLIED[4] = {0u, 255u, 256u, 1023u};
-    for (uint32_t i = 0; i < 4u; i++)
+    static const embed_u16 APPLIED[4] = {0u, 255u, 256u, 1023u};
+    for (embed_u32 i = 0; i < 4u; i++)
     {
         s_part.filtered[0] = APPLIED[i];
         Mpr121V.read_filtered_args.e = 0u;
@@ -463,18 +463,18 @@ void test_datasheet_filtered_data_is_ten_bits_across_two_registers(void)
 // reads its own measurement and not its neighbour's.
 void test_datasheet_each_electrode_reads_its_own_filtered_data(void)
 {
-    Mpr121V.begin_args.addr = (uint8_t)PROTOCORE_MPR121_I2C_ADDR;
+    Mpr121V.begin_args.addr = (embed_u8)PROTOCORE_MPR121_I2C_ADDR;
     Mpr121.begin(protocore_mpr121_span());
 
-    for (uint8_t e = 0u; e < MPR121_ELECTRODES; e++)
+    for (embed_u8 e = 0u; e < MPR121_ELECTRODES; e++)
     {
-        s_part.filtered[e] = (uint16_t)(300u + 17u * e);
+        s_part.filtered[e] = (embed_u16)(300u + 17u * e);
     }
-    for (uint8_t e = 0u; e < MPR121_ELECTRODES; e++)
+    for (embed_u8 e = 0u; e < MPR121_ELECTRODES; e++)
     {
         Mpr121V.read_filtered_args.e = e;
         Mpr121.read_filtered(protocore_mpr121_span());
-        TEST_ASSERT_EQUAL_HEX16((uint16_t)(300u + 17u * e), Mpr121V.value);
+        TEST_ASSERT_EQUAL_HEX16((embed_u16)(300u + 17u * e), Mpr121V.value);
     }
 }
 
@@ -482,18 +482,18 @@ void test_datasheet_each_electrode_reads_its_own_filtered_data(void)
 // was running comes back stopped and unconfigured - which is what begin() does first.
 void test_datasheet_the_soft_reset_returns_the_part_to_its_power_up_state(void)
 {
-    Mpr121V.begin_args.addr = (uint8_t)PROTOCORE_MPR121_I2C_ADDR;
+    Mpr121V.begin_args.addr = (embed_u8)PROTOCORE_MPR121_I2C_ADDR;
     Mpr121.begin(protocore_mpr121_span());
     TEST_ASSERT_TRUE(protocore_mpr121_dev_running(&s_part));
 
-    uint8_t rst[2] = {0x80u, 0x63u};
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (uint16_t)PROTOCORE_MPR121_I2C_ADDR, rst, 2u, 10u));
+    embed_u8 rst[2] = {0x80u, 0x63u};
+    TEST_ASSERT_TRUE(protocore_platform_i2c_write(0u, (embed_u16)PROTOCORE_MPR121_I2C_ADDR, rst, 2u, 10u));
     TEST_ASSERT_FALSE(protocore_mpr121_dev_running(&s_part));
     TEST_ASSERT_EQUAL_HEX8(0x00u, s_part.reg[0x5Cu]); // CONFIG1 back to its initial value
     TEST_ASSERT_EQUAL_HEX8(0x00u, s_part.reg[0x41u]); // and the thresholds with it
 
     // and begin() brings it all back
-    Mpr121V.begin_args.addr = (uint8_t)PROTOCORE_MPR121_I2C_ADDR;
+    Mpr121V.begin_args.addr = (embed_u8)PROTOCORE_MPR121_I2C_ADDR;
     Mpr121.begin(protocore_mpr121_span());
     TEST_ASSERT_TRUE(Mpr121V.ok);
     TEST_ASSERT_TRUE(protocore_mpr121_dev_running(&s_part));
@@ -503,9 +503,9 @@ void test_datasheet_the_soft_reset_returns_the_part_to_its_power_up_state(void)
 // An out-of-range electrode is refused before anything reaches the bus.
 void test_read_filtered_refuses_an_out_of_range_electrode(void)
 {
-    Mpr121V.begin_args.addr = (uint8_t)PROTOCORE_MPR121_I2C_ADDR;
+    Mpr121V.begin_args.addr = (embed_u8)PROTOCORE_MPR121_I2C_ADDR;
     Mpr121.begin(protocore_mpr121_span());
-    const uint32_t before = protocore_bus_host_log_len;
+    const embed_u32 before = protocore_bus_host_log_len;
     Mpr121V.read_filtered_args.e = MPR121_ELECTRODES;
     Mpr121.read_filtered(protocore_mpr121_span());
     TEST_ASSERT_EQUAL_HEX16(0x0000u, Mpr121V.value);
@@ -532,7 +532,7 @@ void test_begin_sends_later_transfers_to_the_address_it_was_given(void)
 void test_a_refused_transfer_fails_begin(void)
 {
     protocore_bus_host_fail = 1u;
-    Mpr121V.begin_args.addr = (uint8_t)PROTOCORE_MPR121_I2C_ADDR;
+    Mpr121V.begin_args.addr = (embed_u8)PROTOCORE_MPR121_I2C_ADDR;
     Mpr121.begin(protocore_mpr121_span());
     TEST_ASSERT_FALSE(Mpr121V.ok);
     TEST_ASSERT_FALSE(protocore_mpr121_dev_running(&s_part));
@@ -541,7 +541,7 @@ void test_a_refused_transfer_fails_begin(void)
 // A read that fails reports nothing touched and not a stale mask.
 void test_a_refused_read_reports_nothing_touched(void)
 {
-    Mpr121V.begin_args.addr = (uint8_t)PROTOCORE_MPR121_I2C_ADDR;
+    Mpr121V.begin_args.addr = (embed_u8)PROTOCORE_MPR121_I2C_ADDR;
     Mpr121.begin(protocore_mpr121_span());
     s_part.touch = 0x0FFFu;
     protocore_bus_host_fail = 1u;

@@ -31,13 +31,13 @@ _Static_assert(PROTOCORE_EDGE_FETCH_BUF < 1000000000u, "a fetch buffer must hold
 #define EDGE_FETCH_CHUNK_DIGITS (sizeof(embed_word) * 2u - 1u)
 
 // The offset of the first LF at or after @p at in @p b[0..n), or @p n when no LF is there.
-static embed_word line_feed_at(const uint8_t *b, embed_word n, embed_word at)
+static embed_word line_feed_at(const embed_u8 *b, embed_word n, embed_word at)
 {
     if (at >= n)
     {
         return n;
     }
-    const uint8_t *const lf = EMBED_CALL(memor.chr, MemoriaCfg, .src = b + at, .bytes = n - at, .val = '\n');
+    const embed_u8 *const lf = EMBED_CALL(memor.chr, MemoriaCfg, .src = b + at, .bytes = n - at, .val = '\n');
     if (!lf)
     {
         return n;
@@ -46,7 +46,7 @@ static embed_word line_feed_at(const uint8_t *b, embed_word n, embed_word at)
 }
 
 // Offset just past the CRLFCRLF header terminator, or 0 if the header block is not complete.
-static embed_word head_end(const uint8_t *b, embed_word n)
+static embed_word head_end(const embed_u8 *b, embed_word n)
 {
     embed_word at = 0;
     for (;;)
@@ -67,7 +67,7 @@ static embed_word head_end(const uint8_t *b, embed_word n)
 
 // After the final zero-length chunk's size line (offset j), true once the trailer section reaches the
 // empty line (CRLF) that ends the message. False while the buffer is still short.
-static embed_bool chunked_trailer_complete(const uint8_t *b, embed_word n, embed_word j)
+static embed_bool chunked_trailer_complete(const embed_u8 *b, embed_word n, embed_word j)
 {
     for (;;)
     {
@@ -85,15 +85,15 @@ static embed_bool chunked_trailer_complete(const uint8_t *b, embed_word n, embed
 }
 
 // The value of the chunk size of @p digits hex digits at @p text. The caller counts the run with cellul.span.
-static embed_word chunk_size_value(const uint8_t *text, embed_word digits)
+static embed_word chunk_size_value(const embed_u8 *text, embed_word digits)
 {
     embed_word value = 0u;
     for (embed_word i = 0u; i < digits; i++)
     {
         // Each digit is a step of the value. Thus this loop reads each byte, and makes no class test.
-        const uint8_t lower = EMBED_CALL(ascii.lower, AsciiCfg, .byte = text[i]);
+        const embed_u8 lower = EMBED_CALL(ascii.lower, AsciiCfg, .byte = text[i]);
         embed_word nibble = (embed_word)lower - (embed_word)'a' + 10u;
-        if (lower <= (uint8_t)'9')
+        if (lower <= (embed_u8)'9')
         {
             nibble = (embed_word)lower - (embed_word)'0';
         }
@@ -103,7 +103,7 @@ static embed_word chunk_size_value(const uint8_t *text, embed_word digits)
 }
 
 // True if the chunked body @p b[0..n) reaches its last chunk, of zero length, and the CRLF after the trailer.
-static embed_bool chunked_complete(const uint8_t *b, embed_word n)
+static embed_bool chunked_complete(const embed_u8 *b, embed_word n)
 {
     embed_word i = 0;
     for (;;)
@@ -146,13 +146,13 @@ static embed_bool chunked_complete(const uint8_t *b, embed_word n)
 
 // RFC 9112 sec 6.3: an answer with the status 204 or 304 ends at its header section. The Content-Length of a 304
 // tells of a body that the origin does not send (RFC 9110 sec 8.6).
-static embed_bool has_no_body(const uint8_t *head, embed_word len)
+static embed_bool has_no_body(const embed_u8 *head, embed_word len)
 {
     if (len < EDGE_FETCH_STATUS_AT + EDGE_FETCH_STATUS_LEN)
     {
         return EMBED_FALSE;
     }
-    const uint8_t *const status = head + EDGE_FETCH_STATUS_AT;
+    const embed_u8 *const status = head + EDGE_FETCH_STATUS_AT;
     return (embed_bool)(EMBED_CALL(memor.cmp, MemoriaCfg, .src = status, .other = " 204",
                                    .bytes = EDGE_FETCH_STATUS_LEN) == 0 ||
                         EMBED_CALL(memor.cmp, MemoriaCfg, .src = status, .other = " 304",
@@ -165,7 +165,7 @@ static embed_bool has_no_body(const uint8_t *head, embed_word len)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-embed_bool protocore_edge_fetcher_edge_resp_complete(const uint8_t *work, const uint8_t *buf, embed_word len,
+embed_bool protocore_edge_fetcher_edge_resp_complete(const embed_u8 *work, const embed_u8 *buf, embed_word len,
                                                      embed_bool conn_closed, embed_word *head_len)
 {
     embed_word h = head_end(buf, len);
@@ -196,7 +196,7 @@ embed_bool protocore_edge_fetcher_edge_resp_complete(const uint8_t *work, const 
         if (digits > 0u)
         {
             // Explicit cast puts the word, which holds at most nine digits, into the embed_word of the body
-            const embed_word cl = (embed_word)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = v, .end = NULL);
+            const embed_word cl = (embed_word)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = v, .end = EMBED_NULL);
             return len - h >= cl;
         }
     }
@@ -216,8 +216,8 @@ embed_bool protocore_edge_fetcher_edge_resp_complete(const uint8_t *work, const 
     return conn_closed; // close-delimited body
 }
 
-void protocore_edge_fetcher_begin(const uint8_t *work, EdgeFetch *f, const EdgeFetchTransport *t, const char *host,
-                                  uint16_t port, const void *request, embed_word req_len, uint32_t now_ms)
+void protocore_edge_fetcher_begin(const embed_u8 *work, EdgeFetch *f, const EdgeFetchTransport *t, const char *host,
+                                  embed_u16 port, const void *request, embed_word req_len, embed_u32 now_ms)
 {
     (void)work;
 
@@ -225,7 +225,7 @@ void protocore_edge_fetcher_begin(const uint8_t *work, EdgeFetch *f, const EdgeF
     f->cid = -1;
     f->start_ms = now_ms;
     f->st = EDGE_FETCH_STATUS_PENDING;
-    if (request == NULL || req_len == 0 || req_len > sizeof(f->buf))
+    if (request == EMBED_NULL || req_len == 0 || req_len > sizeof(f->buf))
     {
         f->st = EDGE_FETCH_STATUS_FAILED;
         return;
@@ -246,11 +246,11 @@ void protocore_edge_fetcher_begin(const uint8_t *work, EdgeFetch *f, const EdgeF
     // The connection is not up yet. Nothing arrived to occupy the response buffer. Thus the
     // request waits at the head of it until the pump finds the transport connected.
     EMBED_CALL(proxim.read, ProximusCfg, .dst = f->buf, .at = request, .size = req_len);
-    f->req_len = (uint32_t)req_len;
+    f->req_len = (embed_u32)req_len;
 }
 
-EdgeFetchStatus protocore_edge_fetcher_pump(const uint8_t *work, EdgeFetch *f, const EdgeFetchTransport *t,
-                                            uint32_t now_ms)
+EdgeFetchStatus protocore_edge_fetcher_pump(const embed_u8 *work, EdgeFetch *f, const EdgeFetchTransport *t,
+                                            embed_u32 now_ms)
 {
     if (f->st != EDGE_FETCH_STATUS_PENDING)
     {
@@ -354,7 +354,7 @@ EdgeFetchStatus protocore_edge_fetcher_pump(const uint8_t *work, EdgeFetch *f, c
     return EDGE_FETCH_STATUS_PENDING;
 }
 
-void protocore_edge_fetcher_end(const uint8_t *work, EdgeFetch *f, const EdgeFetchTransport *t)
+void protocore_edge_fetcher_end(const embed_u8 *work, EdgeFetch *f, const EdgeFetchTransport *t)
 {
     (void)work;
 

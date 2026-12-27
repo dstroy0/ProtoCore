@@ -35,7 +35,7 @@ void tearDown(void)
 
 // The snapshot and the floors ride on the handle. Thus each case binds them and reads the mask back
 // off it.
-static uint8_t eval(uint32_t free_heap, uint32_t min_free, uint32_t largest, uint32_t stack)
+static embed_u8 eval(embed_u32 free_heap, embed_u32 min_free, embed_u32 largest, embed_u32 stack)
 {
     protocore_health h = {free_heap, min_free, largest, stack};
     GuardrailsV.health = &h;
@@ -46,7 +46,7 @@ static uint8_t eval(uint32_t free_heap, uint32_t min_free, uint32_t largest, uin
     return GuardrailsV.breaches;
 }
 
-static uint8_t eval_snapshot(protocore_health *h)
+static embed_u8 eval_snapshot(protocore_health *h)
 {
     GuardrailsV.health = h;
     GuardrailsV.floors.heap_min = HEAP_MIN;
@@ -94,7 +94,7 @@ void test_the_low_water_mark_is_not_a_guardrail(void)
 // name every breach that happened and not only the last one.
 void test_the_breach_bits_are_disjoint_powers_of_two(void)
 {
-    const uint8_t all = PROTOCORE_BREACH_HEAP | PROTOCORE_BREACH_FRAG | PROTOCORE_BREACH_STACK;
+    const embed_u8 all = PROTOCORE_BREACH_HEAP | PROTOCORE_BREACH_FRAG | PROTOCORE_BREACH_STACK;
     TEST_ASSERT_EQUAL_UINT8(0, PROTOCORE_BREACH_NONE);
     TEST_ASSERT_EQUAL_UINT8(0, PROTOCORE_BREACH_HEAP & PROTOCORE_BREACH_FRAG);
     TEST_ASSERT_EQUAL_UINT8(0, PROTOCORE_BREACH_HEAP & PROTOCORE_BREACH_STACK);
@@ -105,7 +105,7 @@ void test_the_breach_bits_are_disjoint_powers_of_two(void)
 // A snapshot nothing can be read from is not evidence of a breach.
 void test_a_null_snapshot_reports_no_breach(void)
 {
-    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_BREACH_NONE, eval_snapshot(NULL));
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_BREACH_NONE, eval_snapshot(EMBED_NULL));
 }
 
 // RFC 8259 sec 4 object form, sec 6 number form: four members in the order the snapshot declares
@@ -161,10 +161,10 @@ void test_json_refuses_null_and_zero_capacity(void)
     protocore_health h = {20000, 15000, 10000, 2048};
     char buf[128];
     buf[0] = 'x';
-    TEST_ASSERT_EQUAL_INT(0, json_of(&h, NULL, sizeof(buf)));
+    TEST_ASSERT_EQUAL_INT(0, json_of(&h, EMBED_NULL, sizeof(buf)));
     TEST_ASSERT_EQUAL_INT(0, json_of(&h, buf, 0));
     TEST_ASSERT_EQUAL_CHAR('x', buf[0]); // zero capacity leaves the buffer alone
-    TEST_ASSERT_EQUAL_INT(0, json_of(NULL, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_INT(0, json_of(EMBED_NULL, buf, sizeof(buf)));
     TEST_ASSERT_EQUAL_STRING("", buf); // a null snapshot empties the destination
 }
 
@@ -184,7 +184,7 @@ void test_the_sampler_reports_the_stated_counters(void)
     TEST_ASSERT_EQUAL_UINT32(2048u, h.stack_free);
 
     // A snapshot there is nowhere to write is not a crash.
-    GuardrailsV.health = NULL;
+    GuardrailsV.health = EMBED_NULL;
     Guardrails.sample(protocore_guardrails_span());
 }
 
@@ -194,7 +194,7 @@ void test_check_judges_what_the_sampler_read(void)
 {
     protocore_host_set_heap(20000u, 15000u, 65536u, 10000u);
     protocore_host_set_stack(2048u);
-    GuardrailsV.cb = NULL;
+    GuardrailsV.cb = EMBED_NULL;
     Guardrails.begin(protocore_guardrails_span());
     Guardrails.check(protocore_guardrails_span());
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_BREACH_NONE, GuardrailsV.breaches);
@@ -207,10 +207,10 @@ void test_check_judges_what_the_sampler_read(void)
 }
 
 // A check that breaches hands the callback the same mask it reports, and the snapshot it judged.
-static uint8_t g_seen_mask;
+static embed_u8 g_seen_mask;
 static protocore_health g_seen_health;
 
-static void on_breach(uint8_t breaches, const protocore_health *h)
+static void on_breach(embed_u8 breaches, const protocore_health *h)
 {
     g_seen_mask = breaches;
     g_seen_health = *h;
@@ -231,7 +231,7 @@ void test_begin_installs_and_replaces_the_callback(void)
     TEST_ASSERT_EQUAL_UINT32(0u, g_seen_health.free_heap);      // and the snapshot it judged
 
     g_seen_mask = 0xFFu;
-    GuardrailsV.cb = NULL;
+    GuardrailsV.cb = EMBED_NULL;
     Guardrails.begin(protocore_guardrails_span());
     Guardrails.check(protocore_guardrails_span());
     TEST_ASSERT_EQUAL_UINT8(0xFFu, g_seen_mask); // replaced with none: the callback never ran

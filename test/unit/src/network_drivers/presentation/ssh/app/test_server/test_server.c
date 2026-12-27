@@ -13,11 +13,11 @@
 
 #include <unity.h>
 
-static uint8_t ssh_app_server_work[16]; // the borrow an entry takes; SshAppServer never reads it
+static embed_u8 ssh_app_server_work[16]; // the borrow an entry takes; SshAppServer never reads it
 
 // The file-transfer request classifier, reached through the app-server namespace.
-static embed_bool classify_file_transfer_request(uint8_t slot, uint32_t channel, const uint8_t *rtype,
-                                                 uint32_t rtype_len, const uint8_t *payload, embed_word len,
+static embed_bool classify_file_transfer_request(embed_u8 slot, embed_u32 channel, const embed_u8 *rtype,
+                                                 embed_u32 rtype_len, const embed_u8 *payload, embed_word len,
                                                  embed_word *off, embed_bool *accept)
 {
     SshAppServerV.slot = slot;
@@ -41,7 +41,7 @@ static embed_bool classify_file_transfer_request(uint8_t slot, uint32_t channel,
 }
 
 // The connection layer, reached through its namespace.
-static int chan_alloc(uint8_t slot)
+static int chan_alloc(embed_u8 slot)
 {
     SshConnectionV.chan.slot = slot;
     SshConnection.chan_alloc(protocore_ssh_connection_span());
@@ -64,11 +64,11 @@ static void channel_set_scp_open_cb(SshScpOpenCb cb)
 
 static int s_sftp_opens;
 static int s_scp_opens;
-static uint32_t s_opened_channel;
+static embed_u32 s_opened_channel;
 static char s_scp_command[64];
 
 #if PROTOCORE_ENABLE_SSH_SFTP
-static void sftp_open(uint8_t i, uint32_t channel)
+static void sftp_open(embed_u8 i, embed_u32 channel)
 {
     (void)i;
     s_sftp_opens++;
@@ -76,7 +76,7 @@ static void sftp_open(uint8_t i, uint32_t channel)
 }
 #endif
 #if PROTOCORE_ENABLE_SSH_SCP
-static void scp_open(uint8_t i, uint32_t channel, const char *cmd, embed_word cmd_len)
+static void scp_open(embed_u8 i, embed_u32 channel, const char *cmd, embed_word cmd_len)
 {
     (void)i;
     s_scp_opens++;
@@ -91,7 +91,7 @@ static void scp_open(uint8_t i, uint32_t channel, const char *cmd, embed_word cm
 #endif
 
 // A channel open as "session", which is what both requests arrive on.
-static uint32_t open_session_channel(void)
+static embed_u32 open_session_channel(void)
 {
     const int cid = chan_alloc(0);
     TEST_ASSERT_GREATER_OR_EQUAL_INT(0, cid);
@@ -100,9 +100,9 @@ static uint32_t open_session_channel(void)
     c->pending = EMBED_FALSE;
     c->type = SSH_CHAN_SESSION;
     c->service = SSH_CHAN_SERVICE_NONE;
-    c->local_id = (uint32_t)cid;
+    c->local_id = (embed_u32)cid;
     c->peer_id = 77;
-    return (uint32_t)cid;
+    return (embed_u32)cid;
 }
 
 void setUp(void)
@@ -123,35 +123,36 @@ void setUp(void)
 void tearDown(void)
 {
 #if PROTOCORE_ENABLE_SSH_SFTP
-    channel_set_sftp_open_cb(NULL);
+    channel_set_sftp_open_cb(EMBED_NULL);
 #endif
 #if PROTOCORE_ENABLE_SSH_SCP
-    channel_set_scp_open_cb(NULL);
+    channel_set_scp_open_cb(EMBED_NULL);
 #endif
 }
 
-static embed_word put_str(uint8_t *p, embed_word off, const char *s, uint32_t n)
+static embed_word put_str(embed_u8 *p, embed_word off, const char *s, embed_u32 n)
 {
-    p[off] = (uint8_t)(n >> 24);
-    p[off + 1] = (uint8_t)(n >> 16);
-    p[off + 2] = (uint8_t)(n >> 8);
-    p[off + 3] = (uint8_t)n;
-    for (uint32_t k = 0; k < n; k++)
+    p[off] = (embed_u8)(n >> 24);
+    p[off + 1] = (embed_u8)(n >> 16);
+    p[off + 2] = (embed_u8)(n >> 8);
+    p[off + 3] = (embed_u8)n;
+    for (embed_u32 k = 0; k < n; k++)
     {
-        p[off + 4 + k] = (uint8_t)s[k];
+        p[off + 4 + k] = (embed_u8)s[k];
     }
     return off + 4 + n;
 }
 
 // The classifier is handed the request name and an offset at the request-specific argument, which
 // is where the connection layer leaves it after reading name and want_reply.
-static embed_bool classify(const char *rtype, uint32_t rtype_len, const char *arg, uint32_t arg_len, uint32_t channel)
+static embed_bool classify(const char *rtype, embed_u32 rtype_len, const char *arg, embed_u32 arg_len,
+                           embed_u32 channel)
 {
-    uint8_t payload[128];
+    embed_u8 payload[128];
     const embed_word n = put_str(payload, 0, arg, arg_len);
     embed_word off = 0;
     embed_bool accept = EMBED_FALSE;
-    classify_file_transfer_request(0, channel, (const uint8_t *)rtype, rtype_len, payload, n, &off, &accept);
+    classify_file_transfer_request(0, channel, (const embed_u8 *)rtype, rtype_len, payload, n, &off, &accept);
     return accept;
 }
 
@@ -164,7 +165,7 @@ static embed_bool classify(const char *rtype, uint32_t rtype_len, const char *ar
 // in the base accept set. Thus the classifier is what accepts it.
 static void test_sec6_5_sftp_subsystem_is_accepted_and_bound(void)
 {
-    const uint32_t ch = open_session_channel();
+    const embed_u32 ch = open_session_channel();
     TEST_ASSERT_TRUE(classify("subsystem", 9, "sftp", 4, ch));
     TEST_ASSERT_EQUAL_INT(1, s_sftp_opens);
     TEST_ASSERT_EQUAL_UINT32(ch, s_opened_channel);
@@ -178,7 +179,7 @@ static void test_sec6_5_sftp_subsystem_is_accepted_and_bound(void)
 // A subsystem this end does not run is left alone: not accepted, nothing bound.
 static void test_sec6_5_unknown_subsystem_is_not_accepted(void)
 {
-    const uint32_t ch = open_session_channel();
+    const embed_u32 ch = open_session_channel();
     TEST_ASSERT_FALSE(classify("subsystem", 9, "netconf", 7, ch));
     TEST_ASSERT_EQUAL_INT(0, s_sftp_opens);
     TEST_ASSERT_EQUAL(SSH_CHAN_SERVICE_NONE, ssh_chan[0][ch].service);
@@ -187,7 +188,7 @@ static void test_sec6_5_unknown_subsystem_is_not_accepted(void)
 // The name has to match whole: a prefix is a different subsystem.
 static void test_sec6_5_subsystem_name_must_match_whole(void)
 {
-    const uint32_t ch = open_session_channel();
+    const embed_u32 ch = open_session_channel();
     TEST_ASSERT_FALSE(classify("subsystem", 9, "sftp-server", 11, ch));
     TEST_ASSERT_EQUAL_INT(0, s_sftp_opens);
 }
@@ -195,11 +196,11 @@ static void test_sec6_5_subsystem_name_must_match_whole(void)
 // A subsystem request whose argument string is missing is not that request.
 static void test_sec6_5_subsystem_without_its_argument_is_not_accepted(void)
 {
-    const uint32_t ch = open_session_channel();
-    uint8_t payload[4] = {0, 0, 0, 8}; // claims eight bytes that are not there
+    const embed_u32 ch = open_session_channel();
+    embed_u8 payload[4] = {0, 0, 0, 8}; // claims eight bytes that are not there
     embed_word off = 0;
     embed_bool accept = EMBED_FALSE;
-    classify_file_transfer_request(0, ch, (const uint8_t *)"subsystem", 9, payload, sizeof(payload), &off, &accept);
+    classify_file_transfer_request(0, ch, (const embed_u8 *)"subsystem", 9, payload, sizeof(payload), &off, &accept);
     TEST_ASSERT_FALSE(accept);
     TEST_ASSERT_EQUAL_INT(0, s_sftp_opens);
 }
@@ -214,7 +215,7 @@ static void test_sec6_5_subsystem_without_its_argument_is_not_accepted(void)
 // names scp. Thus the channel is bound to that service and the command goes with it.
 static void test_sec6_5_scp_exec_binds_and_carries_the_command(void)
 {
-    const uint32_t ch = open_session_channel();
+    const embed_u32 ch = open_session_channel();
     (void)classify("exec", 4, "scp -t /tmp/out", 15, ch);
     TEST_ASSERT_EQUAL_INT(1, s_scp_opens);
     TEST_ASSERT_EQUAL_UINT32(ch, s_opened_channel);
@@ -226,7 +227,7 @@ static void test_sec6_5_scp_exec_binds_and_carries_the_command(void)
 // Any other command is an ordinary exec, which the connection layer already accepts on its own.
 static void test_sec6_5_other_exec_commands_are_not_scp(void)
 {
-    const uint32_t ch = open_session_channel();
+    const embed_u32 ch = open_session_channel();
     (void)classify("exec", 4, "whoami", 6, ch);
     TEST_ASSERT_EQUAL_INT(0, s_scp_opens);
     TEST_ASSERT_EQUAL(SSH_CHAN_SERVICE_NONE, ssh_chan[0][ch].service);
@@ -235,7 +236,7 @@ static void test_sec6_5_other_exec_commands_are_not_scp(void)
 // "scp" without the separating space is a different program name.
 static void test_sec6_5_scp_must_be_followed_by_a_space(void)
 {
-    const uint32_t ch = open_session_channel();
+    const embed_u32 ch = open_session_channel();
     (void)classify("exec", 4, "scpx -t /tmp", 12, ch);
     TEST_ASSERT_EQUAL_INT(0, s_scp_opens);
     TEST_ASSERT_EQUAL(SSH_CHAN_SERVICE_NONE, ssh_chan[0][ch].service);
@@ -244,7 +245,7 @@ static void test_sec6_5_scp_must_be_followed_by_a_space(void)
 // A command shorter than the name cannot be it.
 static void test_sec6_5_short_exec_command_is_not_scp(void)
 {
-    const uint32_t ch = open_session_channel();
+    const embed_u32 ch = open_session_channel();
     (void)classify("exec", 4, "sc", 2, ch);
     TEST_ASSERT_EQUAL_INT(0, s_scp_opens);
 }
@@ -257,7 +258,7 @@ static void test_sec6_5_short_exec_command_is_not_scp(void)
 // "shell" starts the user's default shell; it names no subsystem and binds nothing here.
 static void test_sec6_5_shell_binds_no_service(void)
 {
-    const uint32_t ch = open_session_channel();
+    const embed_u32 ch = open_session_channel();
     (void)classify("shell", 5, "", 0, ch);
     TEST_ASSERT_EQUAL(SSH_CHAN_SERVICE_NONE, ssh_chan[0][ch].service);
 }
@@ -265,7 +266,7 @@ static void test_sec6_5_shell_binds_no_service(void)
 // Nor does a request from another section.
 static void test_other_request_names_bind_no_service(void)
 {
-    const uint32_t ch = open_session_channel();
+    const embed_u32 ch = open_session_channel();
     (void)classify("pty-req", 7, "xterm", 5, ch);
     (void)classify("env", 3, "LANG", 4, ch);
     (void)classify("window-change", 13, "", 0, ch);
@@ -275,7 +276,7 @@ static void test_other_request_names_bind_no_service(void)
 // A channel number with no open channel behind it binds nothing and fires nothing.
 static void test_unknown_channel_binds_nothing(void)
 {
-    const uint32_t ch = open_session_channel();
+    const embed_u32 ch = open_session_channel();
     ssh_chan[0][ch].open = EMBED_FALSE; // closed under it
 #if PROTOCORE_ENABLE_SSH_SFTP
     (void)classify("subsystem", 9, "sftp", 4, ch);

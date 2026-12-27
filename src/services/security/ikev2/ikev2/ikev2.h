@@ -230,14 +230,14 @@ EMBED_ENUM_BYTE(IkeState,
 /** @brief The IKE header, after a decode or before an encode (RFC 7296 sec 3.1). */
 typedef struct
 {
-    uint8_t init_spi[PROTOCORE_IKE_SPI_LEN]; ///< IKE SA Initiator's SPI
-    uint8_t resp_spi[PROTOCORE_IKE_SPI_LEN]; ///< IKE SA Responder's SPI
-    IkePayloadType next_payload;             ///< type of the first payload in the message
-    uint8_t version;                         ///< MjVer | MnVer, 0x20 for IKEv2
-    IkeExchange exchange;                    ///< Exchange Type
-    uint8_t flags;                           ///< OR of PROTOCORE_IKE_FLAG_*
-    uint32_t message_id;                     ///< Message ID
-    uint32_t length;                         ///< Length of the whole message
+    embed_u8 init_spi[PROTOCORE_IKE_SPI_LEN]; ///< IKE SA Initiator's SPI
+    embed_u8 resp_spi[PROTOCORE_IKE_SPI_LEN]; ///< IKE SA Responder's SPI
+    IkePayloadType next_payload;              ///< type of the first payload in the message
+    embed_u8 version;                         ///< MjVer | MnVer, 0x20 for IKEv2
+    IkeExchange exchange;                     ///< Exchange Type
+    embed_u8 flags;                           ///< OR of PROTOCORE_IKE_FLAG_*
+    embed_u32 message_id;                     ///< Message ID
+    embed_u32 length;                         ///< Length of the whole message
 } IkeHeader;
 
 /** @brief One payload off the chain: its type, the next type, and its body (RFC 7296 sec 3.2). */
@@ -246,14 +246,14 @@ typedef struct
     IkePayloadType type;         ///< this payload's type, taken from the chain
     IkePayloadType next_payload; ///< Next Payload; IKE_PL_NONE ends the chain
     embed_bool critical;         ///< the Critical bit
-    const uint8_t *body;         ///< the octets after the generic payload header
+    const embed_u8 *body;        ///< the octets after the generic payload header
     embed_word body_len;
 } IkePayload;
 
 /** @brief Forward walk of a message's payload chain (RFC 7296 sec 3.2). */
 typedef struct
 {
-    const uint8_t *area;      ///< the payload area: the message plus PROTOCORE_IKE_HDR_LEN
+    const embed_u8 *area;     ///< the payload area: the message plus PROTOCORE_IKE_HDR_LEN
     embed_word len;           ///< octets in that area
     embed_word off;           ///< current offset into @c area
     IkePayloadType next_type; ///< type of the payload at @c off; IKE_PL_NONE ends the chain
@@ -263,28 +263,28 @@ typedef struct
 typedef struct
 {
     IkeTransformType type; ///< Transform Type
-    uint16_t id;           ///< Transform ID
-    int32_t key_length;    ///< Key Length attribute in bits (sec 3.3.5), or below zero for none
+    embed_u16 id;          ///< Transform ID
+    embed_i32 key_length;  ///< Key Length attribute in bits (sec 3.3.5), or below zero for none
 } IkeTransform;
 
 /** @brief One decoded Transform Substructure (RFC 7296 sec 3.3.2). */
 typedef struct
 {
     IkeTransformType type; ///< Transform Type
-    uint16_t id;           ///< Transform ID
-    int32_t key_length;    ///< decoded Key Length attribute, or below zero when absent
+    embed_u16 id;          ///< Transform ID
+    embed_i32 key_length;  ///< decoded Key Length attribute, or below zero when absent
     embed_bool last;       ///< Last Substruc was 0: no transform follows
 } IkeTransformRef;
 
 /** @brief One decoded Proposal Substructure (RFC 7296 sec 3.3.1). */
 typedef struct
 {
-    uint8_t proposal_num;    ///< Proposal Num
+    embed_u8 proposal_num;   ///< Proposal Num
     IkeProtocol protocol_id; ///< Protocol ID
-    uint8_t spi_size;        ///< SPI Size
-    uint8_t num_transforms;  ///< Num Transforms
-    const uint8_t *spi;      ///< SPI, @c spi_size octets, or nullptr when SPI Size is zero
-    const uint8_t *transforms;
+    embed_u8 spi_size;       ///< SPI Size
+    embed_u8 num_transforms; ///< Num Transforms
+    const embed_u8 *spi;     ///< SPI, @c spi_size octets, or nullptr when SPI Size is zero
+    const embed_u8 *transforms;
     embed_word transforms_len;
     embed_bool last; ///< Last Substruc was 0: no proposal follows
 } IkeProposalRef;
@@ -292,7 +292,7 @@ typedef struct
 /** @brief Walk of the Transform Substructures inside one proposal (RFC 7296 sec 3.3.2). */
 typedef struct
 {
-    const uint8_t *area;
+    const embed_u8 *area;
     embed_word len;
     embed_word off;
 } IkeTransformIter;
@@ -300,27 +300,27 @@ typedef struct
 /** @brief One Traffic Selector (RFC 7296 sec 3.13.1). */
 typedef struct
 {
-    IkeTsType ts_type;         ///< TS Type
-    uint8_t ip_protocol;       ///< IP Protocol ID; zero means any
-    uint16_t start_port;       ///< Start Port
-    uint16_t end_port;         ///< End Port
-    const uint8_t *start_addr; ///< the `Starting Address` field, 4 or 16 octets
-    const uint8_t *end_addr;   ///< Ending Address, the same length
-    embed_word addr_len;       ///< 4 or 16
+    IkeTsType ts_type;          ///< TS Type
+    embed_u8 ip_protocol;       ///< IP Protocol ID; zero means any
+    embed_u16 start_port;       ///< Start Port
+    embed_u16 end_port;         ///< End Port
+    const embed_u8 *start_addr; ///< the `Starting Address` field, 4 or 16 octets
+    const embed_u8 *end_addr;   ///< Ending Address, the same length
+    embed_word addr_len;        ///< 4 or 16
 } IkeTrafficSelector;
 
 /** @brief One Configuration Attribute: a 15-bit type and its value (RFC 7296 sec 3.15.1). */
 typedef struct
 {
-    uint16_t type;        ///< Attribute Type, the reserved high bit masked off
-    const uint8_t *value; ///< Value, or nullptr when @c value_len is zero
-    uint16_t value_len;   ///< Length
+    embed_u16 type;        ///< Attribute Type, the reserved high bit masked off
+    const embed_u8 *value; ///< Value, or nullptr when @c value_len is zero
+    embed_u16 value_len;   ///< Length
 } IkeCfgAttr;
 
 /** @brief Walk of a Configuration payload's attribute area (RFC 7296 sec 3.15.1). */
 typedef struct
 {
-    const uint8_t *area;
+    const embed_u8 *area;
     embed_word len;
     embed_word off;
 } IkeCfgAttrIter;
@@ -333,12 +333,12 @@ typedef struct
  */
 typedef struct
 {
-    uint16_t total;                             ///< Total Fragments; zero until the first fragment sets it
-    uint16_t count;                             ///< distinct fragments stored
+    embed_u16 total;                            ///< Total Fragments; zero until the first fragment sets it
+    embed_u16 count;                            ///< distinct fragments stored
     embed_bool present[PROTOCORE_IKE_FRAG_MAX]; ///< present[i] holds fragment (i+1)
     embed_word off[PROTOCORE_IKE_FRAG_MAX];     ///< pool offset of fragment (i+1)
     embed_word len[PROTOCORE_IKE_FRAG_MAX];     ///< length of fragment (i+1)
-    uint8_t *pool;                              ///< caller-owned staging buffer
+    embed_u8 *pool;                             ///< caller-owned staging buffer
     embed_word pool_cap;
     embed_word pool_used;
 } IkeFragReasm;
@@ -355,13 +355,13 @@ typedef struct
 /** @brief The seven keys taken in order from prf+ (RFC 7296 sec 2.14). */
 typedef struct
 {
-    uint8_t sk_d[PROTOCORE_IKE_SK_MAX];
-    uint8_t sk_ai[PROTOCORE_IKE_SK_MAX];
-    uint8_t sk_ar[PROTOCORE_IKE_SK_MAX];
-    uint8_t sk_ei[PROTOCORE_IKE_SK_MAX];
-    uint8_t sk_er[PROTOCORE_IKE_SK_MAX];
-    uint8_t sk_pi[PROTOCORE_IKE_SK_MAX];
-    uint8_t sk_pr[PROTOCORE_IKE_SK_MAX];
+    embed_u8 sk_d[PROTOCORE_IKE_SK_MAX];
+    embed_u8 sk_ai[PROTOCORE_IKE_SK_MAX];
+    embed_u8 sk_ar[PROTOCORE_IKE_SK_MAX];
+    embed_u8 sk_ei[PROTOCORE_IKE_SK_MAX];
+    embed_u8 sk_er[PROTOCORE_IKE_SK_MAX];
+    embed_u8 sk_pi[PROTOCORE_IKE_SK_MAX];
+    embed_u8 sk_pr[PROTOCORE_IKE_SK_MAX];
     embed_word sk_d_len; ///< valid octets in sk_d
     embed_word sk_a_len; ///< valid octets in sk_ai / sk_ar
     embed_word sk_e_len; ///< valid octets in sk_ei / sk_er
@@ -371,69 +371,69 @@ typedef struct
 /** @brief The four transforms negotiated for an IKE SA (RFC 7296 sec 2.13). */
 typedef struct
 {
-    uint16_t encr;       ///< Encryption Algorithm transform id
-    int32_t encr_keylen; ///< Key Length attribute in bits, or below zero for a fixed-length key
-    uint16_t prf;        ///< Pseudorandom Function transform id
-    uint16_t integ;      ///< Integrity Algorithm transform id, zero for an AEAD cipher
-    uint16_t dh;         ///< Diffie-Hellman Group Num
+    embed_u16 encr;        ///< Encryption Algorithm transform id
+    embed_i32 encr_keylen; ///< Key Length attribute in bits, or below zero for a fixed-length key
+    embed_u16 prf;         ///< Pseudorandom Function transform id
+    embed_u16 integ;       ///< Integrity Algorithm transform id, zero for an AEAD cipher
+    embed_u16 dh;          ///< Diffie-Hellman Group Num
 } IkeSuite;
 
 /** @brief One IKE SA after IKE_SA_INIT: the SPIs, the negotiated suite, and the SK_* keys. */
 typedef struct
 {
-    uint8_t init_spi[PROTOCORE_IKE_SPI_LEN]; ///< IKE SA Initiator's SPI
-    uint8_t resp_spi[PROTOCORE_IKE_SPI_LEN]; ///< IKE SA Responder's SPI
-    embed_bool is_initiator;                 ///< this side is the original initiator
-    IkeSuite suite;                          ///< the negotiated transforms
-    IkeKeyMaterial keys;                     ///< SK_d, SK_ai, SK_ar, SK_ei, SK_er, SK_pi, SK_pr
+    embed_u8 init_spi[PROTOCORE_IKE_SPI_LEN]; ///< IKE SA Initiator's SPI
+    embed_u8 resp_spi[PROTOCORE_IKE_SPI_LEN]; ///< IKE SA Responder's SPI
+    embed_bool is_initiator;                  ///< this side is the original initiator
+    IkeSuite suite;                           ///< the negotiated transforms
+    IkeKeyMaterial keys;                      ///< SK_d, SK_ai, SK_ar, SK_ei, SK_er, SK_pi, SK_pr
     // The cookie hash, the prf+ chain and the AUTH MAC run in sequence in this region. A signature takes its own bytes
     // from the secure pool.
-    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t work[PROTOCORE_IKE_BORROW];
+    EMBED_ALIGN(IDEMIP_ALIGN) embed_u8 work[PROTOCORE_IKE_BORROW];
 } IkeSa;
 
 /** @brief The salient contents of a parsed IKE_SA_INIT; slices point into the message (sec 1.2). */
 typedef struct
 {
-    uint8_t init_spi[PROTOCORE_IKE_SPI_LEN];
-    uint8_t resp_spi[PROTOCORE_IKE_SPI_LEN];
+    embed_u8 init_spi[PROTOCORE_IKE_SPI_LEN];
+    embed_u8 resp_spi[PROTOCORE_IKE_SPI_LEN];
     embed_bool is_response;  ///< the R flag is 1
     IkeProposalRef proposal; ///< the first proposal of SAi1 or SAr1
-    uint16_t dh_group;       ///< Diffie-Hellman Group Num from the KE payload
-    const uint8_t *ke_data;  ///< Key Exchange Data
+    embed_u16 dh_group;      ///< Diffie-Hellman Group Num from the KE payload
+    const embed_u8 *ke_data; ///< Key Exchange Data
     embed_word ke_len;
-    const uint8_t *nonce; ///< Ni or Nr data
+    const embed_u8 *nonce; ///< Ni or Nr data
     embed_word nonce_len;
 } IkeSaInitMsg;
 
 /** @brief Handshake context: the SA under construction and what the next step signs over. */
 typedef struct
 {
-    IkeSa sa;                                      ///< the SA that the handshake establishes
-    IkeState state;                                ///< @ref IkeState
-    uint8_t our_dh_priv[PROTOCORE_IKE_X25519_LEN]; ///< our ephemeral private, to compute g^ir
-    uint8_t our_nonce[PROTOCORE_IKE_NONCE_MAX];    ///< the nonce this side sent
-    uint16_t our_nonce_len;
-    uint8_t peer_nonce[PROTOCORE_IKE_NONCE_MAX]; ///< the nonce the peer sent
-    uint16_t peer_nonce_len;
-    uint8_t init_msg[PROTOCORE_IKE_MSG_MAX]; ///< RealMessage1: the IKE_SA_INIT request (sec 2.15)
-    uint16_t init_msg_len;
-    uint8_t resp_msg[PROTOCORE_IKE_MSG_MAX]; ///< RealMessage2: the IKE_SA_INIT response (sec 2.15)
-    uint16_t resp_msg_len;
+    IkeSa sa;                                       ///< the SA that the handshake establishes
+    IkeState state;                                 ///< @ref IkeState
+    embed_u8 our_dh_priv[PROTOCORE_IKE_X25519_LEN]; ///< our ephemeral private, to compute g^ir
+    embed_u8 our_nonce[PROTOCORE_IKE_NONCE_MAX];    ///< the nonce this side sent
+    embed_u16 our_nonce_len;
+    embed_u8 peer_nonce[PROTOCORE_IKE_NONCE_MAX]; ///< the nonce the peer sent
+    embed_u16 peer_nonce_len;
+    embed_u8 init_msg[PROTOCORE_IKE_MSG_MAX]; ///< RealMessage1: the IKE_SA_INIT request (sec 2.15)
+    embed_u16 init_msg_len;
+    embed_u8 resp_msg[PROTOCORE_IKE_MSG_MAX]; ///< RealMessage2: the IKE_SA_INIT response (sec 2.15)
+    embed_u16 resp_msg_len;
 } IkeHandshake;
 
 /** @brief A decoded Key Exchange payload (RFC 7296 sec 3.4). */
 typedef struct
 {
-    uint16_t dh_group;      ///< Diffie-Hellman Group Num
-    const uint8_t *ke_data; ///< Key Exchange Data
+    embed_u16 dh_group;      ///< Diffie-Hellman Group Num
+    const embed_u8 *ke_data; ///< Key Exchange Data
     embed_word ke_len;
 } IkeKeRef;
 
 /** @brief A decoded Identification payload (RFC 7296 sec 3.5). */
 typedef struct
 {
-    IkeIdType id_type;      ///< ID Type
-    const uint8_t *id_data; ///< Identification Data
+    IkeIdType id_type;       ///< ID Type
+    const embed_u8 *id_data; ///< Identification Data
     embed_word id_len;
 } IkeIdRef;
 
@@ -441,7 +441,7 @@ typedef struct
 typedef struct
 {
     IkeAuthMethod auth_method; ///< Auth Method
-    const uint8_t *auth_data;  ///< Authentication Data
+    const embed_u8 *auth_data; ///< Authentication Data
     embed_word auth_len;
 } IkeAuthRef;
 
@@ -449,10 +449,10 @@ typedef struct
 typedef struct
 {
     IkeProtocol protocol_id; ///< Protocol ID
-    uint8_t spi_size;        ///< SPI Size
-    uint16_t notify_type;    ///< Notify Message Type
-    const uint8_t *spi;      ///< SPI, or nullptr when SPI Size is zero
-    const uint8_t *data;     ///< Notification Data
+    embed_u8 spi_size;       ///< SPI Size
+    embed_u16 notify_type;   ///< Notify Message Type
+    const embed_u8 *spi;     ///< SPI, or nullptr when SPI Size is zero
+    const embed_u8 *data;    ///< Notification Data
     embed_word data_len;
 } IkeNotifyRef;
 
@@ -460,27 +460,27 @@ typedef struct
 typedef struct
 {
     IkeProtocol protocol_id; ///< Protocol ID
-    uint8_t spi_size;        ///< SPI Size
-    uint16_t num_spis;       ///< Num of SPIs
-    const uint8_t *spis;     ///< the SPI list, or nullptr when it is empty
+    embed_u8 spi_size;       ///< SPI Size
+    embed_u16 num_spis;      ///< Num of SPIs
+    const embed_u8 *spis;    ///< the SPI list, or nullptr when it is empty
 } IkeDeleteRef;
 
 /** @brief A sliced Encrypted or Encrypted Fragment payload body (RFC 7296 sec 3.14, RFC 7383 sec 2.5). */
 typedef struct
 {
-    uint16_t frag_num; ///< Fragment Number, zero for an unfragmented Encrypted payload
-    uint16_t total;    ///< Total Fragments, zero for an unfragmented Encrypted payload
-    const uint8_t *iv; ///< Initialization Vector
-    const uint8_t *ct; ///< Ciphertext
+    embed_u16 frag_num; ///< Fragment Number, zero for an unfragmented Encrypted payload
+    embed_u16 total;    ///< Total Fragments, zero for an unfragmented Encrypted payload
+    const embed_u8 *iv; ///< Initialization Vector
+    const embed_u8 *ct; ///< Ciphertext
     embed_word ct_len;
-    const uint8_t *icv; ///< Integrity Checksum Data
+    const embed_u8 *icv; ///< Integrity Checksum Data
 } IkeSkRef;
 
 /** @brief A decoded Configuration payload (RFC 7296 sec 3.15). */
 typedef struct
 {
-    IkeCfgType cfg_type;  ///< CFG Type
-    const uint8_t *attrs; ///< the Configuration Attribute area
+    IkeCfgType cfg_type;   ///< CFG Type
+    const embed_u8 *attrs; ///< the Configuration Attribute area
     embed_word attrs_len;
 } IkeCpRef;
 
@@ -488,21 +488,21 @@ typedef struct
 typedef struct
 {
     IkePayloadType first_inner_type; ///< the Encrypted payload's Next Payload
-    const uint8_t *inner;            ///< the decrypted chain, inside the caller's message buffer
+    const embed_u8 *inner;           ///< the decrypted chain, inside the caller's message buffer
     embed_word inner_len;
 } IkeInnerRef;
 
 /** @brief Where a build, a hash or a signature writes. */
 typedef struct
 {
-    uint8_t *buf;   ///< the octets a call writes
+    embed_u8 *buf;  ///< the octets a call writes
     embed_word cap; ///< room there; prf+ and child_keymat fill it exactly
 } IkeOutArgs;
 
 /** @brief The octets a parse reads: a whole message, or one payload body (RFC 7296 sec 3.2). */
 typedef struct
 {
-    const uint8_t *msg; ///< a message, a payload body, or an attribute area
+    const embed_u8 *msg; ///< a message, a payload body, or an attribute area
     embed_word len;
 } IkeWireArgs;
 
@@ -511,78 +511,78 @@ typedef struct
 {
     IkePayloadType next_payload; ///< Next Payload: the type of the payload that follows this one
     embed_bool critical;         ///< the Critical bit
-    const uint8_t *data;         ///< this payload's variable field, named per payload by each call
+    const embed_u8 *data;        ///< this payload's variable field, named per payload by each call
     embed_word data_len;
 } IkePayloadArgs;
 
 /** @brief The Proposal Substructure a build encodes, and the SPIs a Notify or Delete names (sec 3.3.1). */
 typedef struct
 {
-    uint8_t proposal_num;           ///< Proposal Num
+    embed_u8 proposal_num;          ///< Proposal Num
     IkeProtocol protocol_id;        ///< Protocol ID
-    const uint8_t *spi;             ///< SPI
-    uint8_t spi_size;               ///< SPI Size
-    uint16_t num_spis;              ///< Num of SPIs in a Delete payload (sec 3.11)
+    const embed_u8 *spi;            ///< SPI
+    embed_u8 spi_size;              ///< SPI Size
+    embed_u16 num_spis;             ///< Num of SPIs in a Delete payload (sec 3.11)
     const IkeTransform *transforms; ///< the Transform Substructures to encode (sec 3.3.2)
-    uint8_t num_transforms;         ///< Num Transforms
+    embed_u8 num_transforms;        ///< Num Transforms
 } IkeProposalArgs;
 
 /** @brief The key exchange: the group and the values (RFC 7296 sec 3.4, RFC 8031 sec 3). */
 typedef struct
 {
-    uint16_t dh_group;       ///< Diffie-Hellman Group Num
-    const uint8_t *our_priv; ///< our ephemeral private value
-    embed_word our_priv_len; ///< its length; 32 for group 31
-    const uint8_t *our_pub;  ///< our Key Exchange Data
-    embed_word our_pub_len;  ///< its length; 32 for group 31
-    const uint8_t *peer_pub; ///< the peer's Key Exchange Data
-    embed_word peer_pub_len; ///< its length
+    embed_u16 dh_group;       ///< Diffie-Hellman Group Num
+    const embed_u8 *our_priv; ///< our ephemeral private value
+    embed_word our_priv_len;  ///< its length; 32 for group 31
+    const embed_u8 *our_pub;  ///< our Key Exchange Data
+    embed_word our_pub_len;   ///< its length; 32 for group 31
+    const embed_u8 *peer_pub; ///< the peer's Key Exchange Data
+    embed_word peer_pub_len;  ///< its length
 } IkeKeArgs;
 
 /** @brief The identity: the ID payload's fields and its signed remainder (sec 3.5, 3.6, 2.15). */
 typedef struct
 {
-    IkeIdType id_type;      ///< ID Type
-    const uint8_t *id_body; ///< RestOfInitIDPayload / RestOfRespIDPayload: the ID payload body
+    IkeIdType id_type;       ///< ID Type
+    const embed_u8 *id_body; ///< RestOfInitIDPayload / RestOfRespIDPayload: the ID payload body
     embed_word id_body_len;
-    uint8_t cert_encoding; ///< Cert Encoding for a CERT or CERTREQ payload (sec 3.6)
+    embed_u8 cert_encoding; ///< Cert Encoding for a CERT or CERTREQ payload (sec 3.6)
 } IkeIdArgs;
 
 /** @brief Authentication: the method and every input that the AUTH value comes from (sec 2.15). */
 typedef struct
 {
     IkeAuthMethod auth_method; ///< Auth Method (sec 3.8)
-    const uint8_t *psk;        ///< the Shared Secret
+    const embed_u8 *psk;       ///< the Shared Secret
     embed_word psk_len;
-    const uint8_t *real_msg; ///< RealMessage1 when the initiator signs, RealMessage2 when the responder does
+    const embed_u8 *real_msg; ///< RealMessage1 when the initiator signs, RealMessage2 when the responder does
     embed_word real_len;
-    const uint8_t *peer_nonce; ///< NonceRData when the initiator signs, NonceIData when the responder does
+    const embed_u8 *peer_nonce; ///< NonceRData when the initiator signs, NonceIData when the responder does
     embed_word peer_nonce_len;
-    const uint8_t *sk_p; ///< SK_pi when the initiator signs, SK_pr when the responder does
+    const embed_u8 *sk_p; ///< SK_pi when the initiator signs, SK_pr when the responder does
     embed_word sk_p_len;
-    uint8_t *scratch;       ///< where the call assembles the signed octets
+    embed_u8 *scratch;      ///< where the call assembles the signed octets
     embed_word scratch_cap; ///< room there: real_len + peer_nonce_len + PROTOCORE_IKE_AUTH_LEN
-    const uint8_t *sig;     ///< the signature a verify judges
+    const embed_u8 *sig;    ///< the signature a verify judges
     embed_word sig_len;
-    const uint8_t *priv;  ///< the P-256 private scalar a sign uses
-    const uint8_t *pub;   ///< the peer's P-256 public point
-    const uint8_t *rsa_n; ///< the peer's RSA modulus, 256 octets big endian
-    const uint8_t *rsa_e; ///< the peer's RSA exponent, 4 octets big endian
+    const embed_u8 *priv;  ///< the P-256 private scalar a sign uses
+    const embed_u8 *pub;   ///< the peer's P-256 public point
+    const embed_u8 *rsa_n; ///< the peer's RSA modulus, 256 octets big endian
+    const embed_u8 *rsa_e; ///< the peer's RSA exponent, 4 octets big endian
 } IkeAuthArgs;
 
 /** @brief The Notify payload's own fields and the COOKIE it carries (sec 3.10, sec 2.6). */
 typedef struct
 {
-    uint16_t notify_type;  ///< Notify Message Type
-    uint8_t version;       ///< the VersionIDofSecret, which names the secret that made a cookie
-    const uint8_t *secret; ///< the responder's current secret
+    embed_u16 notify_type;  ///< Notify Message Type
+    embed_u8 version;       ///< the VersionIDofSecret, which names the secret that made a cookie
+    const embed_u8 *secret; ///< the responder's current secret
     embed_word secret_len;
-    const uint8_t *ni; ///< Ni: the initiator's nonce data
+    const embed_u8 *ni; ///< Ni: the initiator's nonce data
     embed_word ni_len;
-    const uint8_t *ipi; ///< IPi: the initiator's source address octets
+    const embed_u8 *ipi; ///< IPi: the initiator's source address octets
     embed_word ipi_len;
-    const uint8_t *spii;   ///< SPIi: the initiator's SPI
-    const uint8_t *cookie; ///< the cookie a verify judges or a build carries
+    const embed_u8 *spii;   ///< SPIi: the initiator's SPI
+    const embed_u8 *cookie; ///< the cookie a verify judges or a build carries
     embed_word cookie_len;
 } IkeNotifyArgs;
 
@@ -590,8 +590,8 @@ typedef struct
 typedef struct
 {
     const IkeTrafficSelector *sels; ///< the selectors to encode
-    uint8_t num;                    ///< Number of TSs
-    uint8_t index;                  ///< which selector a get decodes, zero based
+    embed_u8 num;                   ///< Number of TSs
+    embed_u8 index;                 ///< which selector a get decodes, zero based
 } IkeTsArgs;
 
 /** @brief The Configuration payload a build encodes (RFC 7296 sec 3.15). */
@@ -599,70 +599,70 @@ typedef struct
 {
     IkeCfgType cfg_type;     ///< CFG Type
     const IkeCfgAttr *attrs; ///< the Configuration Attributes to encode
-    uint8_t num_attrs;       ///< how many
+    embed_u8 num_attrs;      ///< how many
 } IkeCpArgs;
 
 /** @brief The Encrypted payload and its AEAD inputs (RFC 7296 sec 3.14, RFC 5282 sec 3, 4, 5.1). */
 typedef struct
 {
-    uint8_t *msg;        ///< an SK-framed message an open verifies and decrypts in place
-    embed_word msg_len;  ///< octets received in it
-    const uint8_t *key;  ///< the cipher key: SK_ei or SK_er, salt excluded (RFC 5282 sec 7.1)
-    const uint8_t *salt; ///< the implicit nonce half (RFC 5282 sec 4)
-    const uint8_t *iv;   ///< Initialization Vector, the explicit nonce half
-    embed_word iv_len;   ///< its length as the negotiated transform defines it
-    const uint8_t *ct;   ///< Ciphertext
+    embed_u8 *msg;        ///< an SK-framed message an open verifies and decrypts in place
+    embed_word msg_len;   ///< octets received in it
+    const embed_u8 *key;  ///< the cipher key: SK_ei or SK_er, salt excluded (RFC 5282 sec 7.1)
+    const embed_u8 *salt; ///< the implicit nonce half (RFC 5282 sec 4)
+    const embed_u8 *iv;   ///< Initialization Vector, the explicit nonce half
+    embed_word iv_len;    ///< its length as the negotiated transform defines it
+    const embed_u8 *ct;   ///< Ciphertext
     embed_word ct_len;
-    const uint8_t *icv; ///< Integrity Checksum Data
-    embed_word icv_len; ///< its length as the negotiated transform defines it
-    const uint8_t *aad; ///< associated data: the header through the Encrypted payload's own header
+    const embed_u8 *icv; ///< Integrity Checksum Data
+    embed_word icv_len;  ///< its length as the negotiated transform defines it
+    const embed_u8 *aad; ///< associated data: the header through the Encrypted payload's own header
     embed_word aad_len;
-    const uint8_t *pt; ///< the plaintext a seal encrypts
+    const embed_u8 *pt; ///< the plaintext a seal encrypts
     embed_word pt_len;
 } IkeSkArgs;
 
 /** @brief The Encrypted Fragment counters and the chunk a reassembler stages (RFC 7383 sec 2.5, 2.6). */
 typedef struct
 {
-    uint16_t frag_num;    ///< Fragment Number, from 1
-    uint16_t total;       ///< Total Fragments
-    IkeFragReasm *reasm;  ///< the reassembly a call acts on
-    const uint8_t *chunk; ///< one fragment's decrypted content
+    embed_u16 frag_num;    ///< Fragment Number, from 1
+    embed_u16 total;       ///< Total Fragments
+    IkeFragReasm *reasm;   ///< the reassembly a call acts on
+    const embed_u8 *chunk; ///< one fragment's decrypted content
     embed_word chunk_len;
 } IkeFragArgs;
 
 /** @brief The key schedule's inputs and outputs (RFC 7296 sec 2.13, 2.14, 2.17, 2.18). */
 typedef struct
 {
-    const IkeSuite *suite;  ///< the negotiated transforms a length mapping reads
-    IkeKeyLengths *lens;    ///< in: the per-key lengths a derive uses; out: what suite_keylengths computed
-    IkeKeyMaterial *keys;   ///< where a derive writes the seven SK_* keys
-    const uint8_t *prf_key; ///< K for a bare prf+ call
+    const IkeSuite *suite;   ///< the negotiated transforms a length mapping reads
+    IkeKeyLengths *lens;     ///< in: the per-key lengths a derive uses; out: what suite_keylengths computed
+    IkeKeyMaterial *keys;    ///< where a derive writes the seven SK_* keys
+    const embed_u8 *prf_key; ///< K for a bare prf+ call
     embed_word prf_key_len;
-    const uint8_t *seed; ///< S for a bare prf+ call
+    const embed_u8 *seed; ///< S for a bare prf+ call
     embed_word seed_len;
-    const uint8_t *dh_secret; ///< g^ir; nullptr in a Child SA derivation without a new exchange
+    const embed_u8 *dh_secret; ///< g^ir; nullptr in a Child SA derivation without a new exchange
     embed_word dh_len;
-    const uint8_t *ni; ///< Ni, stripped of its payload header
+    const embed_u8 *ni; ///< Ni, stripped of its payload header
     embed_word ni_len;
-    const uint8_t *nr; ///< Nr, stripped of its payload header
+    const embed_u8 *nr; ///< Nr, stripped of its payload header
     embed_word nr_len;
-    const uint8_t *spi_i; ///< SPIi of the SA that the call keys
-    const uint8_t *spi_r; ///< SPIr of the SA that the call keys
-    const uint8_t *sk_d;  ///< SK_d: the old SA's for a rekey, this SA's for a Child SA
+    const embed_u8 *spi_i; ///< SPIi of the SA that the call keys
+    const embed_u8 *spi_r; ///< SPIr of the SA that the call keys
+    const embed_u8 *sk_d;  ///< SK_d: the old SA's for a rekey, this SA's for a Child SA
     embed_word sk_d_len;
 } IkeKeyArgs;
 
 /** @brief What a whole-message build stamps into the header and wraps (sec 3.1, sec 3.14). */
 typedef struct
 {
-    const uint8_t *init_spi;         ///< IKE SA Initiator's SPI
-    const uint8_t *resp_spi;         ///< IKE SA Responder's SPI
-    uint32_t message_id;             ///< Message ID
+    const embed_u8 *init_spi;        ///< IKE SA Initiator's SPI
+    const embed_u8 *resp_spi;        ///< IKE SA Responder's SPI
+    embed_u32 message_id;            ///< Message ID
     embed_bool is_response;          ///< set the R flag and not the I flag
-    uint32_t length;                 ///< the Length a patch writes into an already-built header
+    embed_u32 length;                ///< the Length a patch writes into an already-built header
     IkePayloadType first_inner_type; ///< the Encrypted payload's Next Payload
-    const uint8_t *inner;            ///< the chained inner payloads to encrypt
+    const embed_u8 *inner;           ///< the chained inner payloads to encrypt
     embed_word inner_len;
 } IkeMsgArgs;
 
@@ -679,10 +679,10 @@ typedef struct
 /** @brief The session an SA-level or handshake call acts on (RFC 7296 sec 1.2). */
 typedef struct
 {
-    IkeSa *sa;                ///< the SA that protects a post-auth exchange
-    IkeHandshake *hs;         ///< the handshake a driver step advances
-    const uint8_t *our_spi;   ///< the SPI this side chose
-    const uint8_t *our_nonce; ///< the nonce this side sends
+    IkeSa *sa;                 ///< the SA that protects a post-auth exchange
+    IkeHandshake *hs;          ///< the handshake a driver step advances
+    const embed_u8 *our_spi;   ///< the SPI this side chose
+    const embed_u8 *our_nonce; ///< the nonce this side sends
     embed_word our_nonce_len;
 } IkeSessionArgs;
 
@@ -906,7 +906,7 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t *work;        ///< PROTOCORE_IKE_BORROW bytes of the caller, for the hash and the PRF
+    embed_u8 *work;       ///< PROTOCORE_IKE_BORROW bytes of the caller, for the hash and the PRF
     IkeHeader hdr;        ///< the IKE header a build encodes and a parse decodes (sec 3.1)
     IkeOutArgs out;       ///< where a build writes
     IkeWireArgs wire;     ///< the octets a parse reads
@@ -926,7 +926,7 @@ typedef struct
     IkeSessionArgs sess;  ///< the SA or handshake a call acts on (sec 1.2)
     embed_bool ok;
     embed_word n;
-    uint8_t u8;
+    embed_u8 u8;
     IkePayload payload;
     IkeProposalRef proposal;
     IkeTransformRef transform;
@@ -949,146 +949,146 @@ extern IkeVars IkeV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const hdr_build)(const uint8_t *work);
-    void (*const hdr_parse)(const uint8_t *work);
-    void (*const set_length)(const uint8_t *work);
-    void (*const payload_iter_init)(const uint8_t *work);
-    void (*const payload_next)(const uint8_t *work);
-    void (*const payload_build)(const uint8_t *work);
-    void (*const sa_build)(const uint8_t *work);
-    void (*const ke_build)(const uint8_t *work);
-    void (*const nonce_build)(const uint8_t *work);
-    void (*const id_build)(const uint8_t *work);
-    void (*const auth_build)(const uint8_t *work);
-    void (*const cert_build)(const uint8_t *work);
-    void (*const notify_build)(const uint8_t *work);
-    void (*const delete_build)(const uint8_t *work);
-    void (*const ts_build)(const uint8_t *work);
-    void (*const cp_build)(const uint8_t *work);
-    void (*const sk_build)(const uint8_t *work);
-    void (*const skf_build)(const uint8_t *work);
-    void (*const skf_parse)(const uint8_t *work);
-    void (*const frag_reasm_init)(const uint8_t *work);
-    void (*const frag_reasm_add)(const uint8_t *work);
-    void (*const frag_reasm_complete)(const uint8_t *work);
-    void (*const frag_reasm_assemble)(const uint8_t *work);
-    void (*const cookie_compute)(const uint8_t *work);
-    void (*const cookie_verify)(const uint8_t *work);
-    void (*const cookie_notify_build)(const uint8_t *work);
-    void (*const ke_parse)(const uint8_t *work);
-    void (*const id_parse)(const uint8_t *work);
-    void (*const auth_parse)(const uint8_t *work);
-    void (*const notify_parse)(const uint8_t *work);
-    void (*const delete_parse)(const uint8_t *work);
-    void (*const sk_parse)(const uint8_t *work);
-    void (*const sa_first_proposal)(const uint8_t *work);
-    void (*const transform_iter_init)(const uint8_t *work);
-    void (*const transform_next)(const uint8_t *work);
-    void (*const ts_count)(const uint8_t *work);
-    void (*const ts_get)(const uint8_t *work);
-    void (*const cp_parse)(const uint8_t *work);
-    void (*const cp_attr_iter_init)(const uint8_t *work);
-    void (*const cp_attr_next)(const uint8_t *work);
-    void (*const prf_plus)(const uint8_t *work);
-    void (*const derive_keys)(const uint8_t *work);
-    void (*const rekey_derive_keys)(const uint8_t *work);
-    void (*const child_keymat)(const uint8_t *work);
-    void (*const suite_keylengths)(const uint8_t *work);
-    void (*const sa_keys_from_init)(const uint8_t *work);
-    void (*const sk_aead_seal)(const uint8_t *work);
-    void (*const sk_aead_open)(const uint8_t *work);
-    void (*const dh_public)(const uint8_t *work);
-    void (*const dh_compute)(const uint8_t *work);
-    void (*const auth_psk)(const uint8_t *work);
-    void (*const signed_octets)(const uint8_t *work);
-    void (*const auth_sign_ecdsa_p256)(const uint8_t *work);
-    void (*const auth_verify_ecdsa_p256)(const uint8_t *work);
-    void (*const auth_verify_rsa_sha256)(const uint8_t *work);
-    void (*const sa_init_build)(const uint8_t *work);
-    void (*const sa_init_parse)(const uint8_t *work);
-    void (*const auth_msg_build)(const uint8_t *work);
-    void (*const auth_msg_open)(const uint8_t *work);
-    void (*const initiator_start)(const uint8_t *work);
-    void (*const initiator_on_sa_init)(const uint8_t *work);
-    void (*const initiator_build_auth_psk)(const uint8_t *work);
-    void (*const initiator_on_auth_psk)(const uint8_t *work);
-    void (*const responder_on_sa_init)(const uint8_t *work);
-    void (*const responder_on_auth_psk)(const uint8_t *work);
-    void (*const informational_build)(const uint8_t *work);
-    void (*const informational_open)(const uint8_t *work);
-    void (*const create_child_sa_build)(const uint8_t *work);
+    void (*const hdr_build)(const embed_u8 *work);
+    void (*const hdr_parse)(const embed_u8 *work);
+    void (*const set_length)(const embed_u8 *work);
+    void (*const payload_iter_init)(const embed_u8 *work);
+    void (*const payload_next)(const embed_u8 *work);
+    void (*const payload_build)(const embed_u8 *work);
+    void (*const sa_build)(const embed_u8 *work);
+    void (*const ke_build)(const embed_u8 *work);
+    void (*const nonce_build)(const embed_u8 *work);
+    void (*const id_build)(const embed_u8 *work);
+    void (*const auth_build)(const embed_u8 *work);
+    void (*const cert_build)(const embed_u8 *work);
+    void (*const notify_build)(const embed_u8 *work);
+    void (*const delete_build)(const embed_u8 *work);
+    void (*const ts_build)(const embed_u8 *work);
+    void (*const cp_build)(const embed_u8 *work);
+    void (*const sk_build)(const embed_u8 *work);
+    void (*const skf_build)(const embed_u8 *work);
+    void (*const skf_parse)(const embed_u8 *work);
+    void (*const frag_reasm_init)(const embed_u8 *work);
+    void (*const frag_reasm_add)(const embed_u8 *work);
+    void (*const frag_reasm_complete)(const embed_u8 *work);
+    void (*const frag_reasm_assemble)(const embed_u8 *work);
+    void (*const cookie_compute)(const embed_u8 *work);
+    void (*const cookie_verify)(const embed_u8 *work);
+    void (*const cookie_notify_build)(const embed_u8 *work);
+    void (*const ke_parse)(const embed_u8 *work);
+    void (*const id_parse)(const embed_u8 *work);
+    void (*const auth_parse)(const embed_u8 *work);
+    void (*const notify_parse)(const embed_u8 *work);
+    void (*const delete_parse)(const embed_u8 *work);
+    void (*const sk_parse)(const embed_u8 *work);
+    void (*const sa_first_proposal)(const embed_u8 *work);
+    void (*const transform_iter_init)(const embed_u8 *work);
+    void (*const transform_next)(const embed_u8 *work);
+    void (*const ts_count)(const embed_u8 *work);
+    void (*const ts_get)(const embed_u8 *work);
+    void (*const cp_parse)(const embed_u8 *work);
+    void (*const cp_attr_iter_init)(const embed_u8 *work);
+    void (*const cp_attr_next)(const embed_u8 *work);
+    void (*const prf_plus)(const embed_u8 *work);
+    void (*const derive_keys)(const embed_u8 *work);
+    void (*const rekey_derive_keys)(const embed_u8 *work);
+    void (*const child_keymat)(const embed_u8 *work);
+    void (*const suite_keylengths)(const embed_u8 *work);
+    void (*const sa_keys_from_init)(const embed_u8 *work);
+    void (*const sk_aead_seal)(const embed_u8 *work);
+    void (*const sk_aead_open)(const embed_u8 *work);
+    void (*const dh_public)(const embed_u8 *work);
+    void (*const dh_compute)(const embed_u8 *work);
+    void (*const auth_psk)(const embed_u8 *work);
+    void (*const signed_octets)(const embed_u8 *work);
+    void (*const auth_sign_ecdsa_p256)(const embed_u8 *work);
+    void (*const auth_verify_ecdsa_p256)(const embed_u8 *work);
+    void (*const auth_verify_rsa_sha256)(const embed_u8 *work);
+    void (*const sa_init_build)(const embed_u8 *work);
+    void (*const sa_init_parse)(const embed_u8 *work);
+    void (*const auth_msg_build)(const embed_u8 *work);
+    void (*const auth_msg_open)(const embed_u8 *work);
+    void (*const initiator_start)(const embed_u8 *work);
+    void (*const initiator_on_sa_init)(const embed_u8 *work);
+    void (*const initiator_build_auth_psk)(const embed_u8 *work);
+    void (*const initiator_on_auth_psk)(const embed_u8 *work);
+    void (*const responder_on_sa_init)(const embed_u8 *work);
+    void (*const responder_on_auth_psk)(const embed_u8 *work);
+    void (*const informational_build)(const embed_u8 *work);
+    void (*const informational_open)(const embed_u8 *work);
+    void (*const create_child_sa_build)(const embed_u8 *work);
 } IkeNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in IkeV, or a region of the borrow at a fixed offset.
-void protocore_ike_hdr_build(const uint8_t *work);
-void protocore_ike_hdr_parse(const uint8_t *work);
-void protocore_ike_set_length(const uint8_t *work);
-void protocore_ike_payload_iter_init(const uint8_t *work);
-void protocore_ike_payload_next(const uint8_t *work);
-void protocore_ike_payload_build(const uint8_t *work);
-void protocore_ike_sa_build(const uint8_t *work);
-void protocore_ike_ke_build(const uint8_t *work);
-void protocore_ike_nonce_build(const uint8_t *work);
-void protocore_ike_id_build(const uint8_t *work);
-void protocore_ike_auth_build(const uint8_t *work);
-void protocore_ike_cert_build(const uint8_t *work);
-void protocore_ike_notify_build(const uint8_t *work);
-void protocore_ike_delete_build(const uint8_t *work);
-void protocore_ike_ts_build(const uint8_t *work);
-void protocore_ike_cp_build(const uint8_t *work);
-void protocore_ike_sk_build(const uint8_t *work);
-void protocore_ike_skf_build(const uint8_t *work);
-void protocore_ike_skf_parse(const uint8_t *work);
-void protocore_ike_frag_reasm_init(const uint8_t *work);
-void protocore_ike_frag_reasm_add(const uint8_t *work);
-void protocore_ike_frag_reasm_complete(const uint8_t *work);
-void protocore_ike_frag_reasm_assemble(const uint8_t *work);
-void protocore_ike_cookie_compute(const uint8_t *work);
-void protocore_ike_cookie_verify(const uint8_t *work);
-void protocore_ike_cookie_notify_build(const uint8_t *work);
-void protocore_ike_ke_parse(const uint8_t *work);
-void protocore_ike_id_parse(const uint8_t *work);
-void protocore_ike_auth_parse(const uint8_t *work);
-void protocore_ike_notify_parse(const uint8_t *work);
-void protocore_ike_delete_parse(const uint8_t *work);
-void protocore_ike_sk_parse(const uint8_t *work);
-void protocore_ike_sa_first_proposal(const uint8_t *work);
-void protocore_ike_transform_iter_init(const uint8_t *work);
-void protocore_ike_transform_next(const uint8_t *work);
-void protocore_ike_ts_count(const uint8_t *work);
-void protocore_ike_ts_get(const uint8_t *work);
-void protocore_ike_cp_parse(const uint8_t *work);
-void protocore_ike_cp_attr_iter_init(const uint8_t *work);
-void protocore_ike_cp_attr_next(const uint8_t *work);
-void protocore_ike_prf_plus(const uint8_t *work);
-void protocore_ike_derive_keys(const uint8_t *work);
-void protocore_ike_rekey_derive_keys(const uint8_t *work);
-void protocore_ike_child_keymat(const uint8_t *work);
-void protocore_ike_suite_keylengths(const uint8_t *work);
-void protocore_ike_sa_keys_from_init(const uint8_t *work);
-void protocore_ike_sk_aead_seal(const uint8_t *work);
-void protocore_ike_sk_aead_open(const uint8_t *work);
-void protocore_ike_dh_public(const uint8_t *work);
-void protocore_ike_dh_compute(const uint8_t *work);
-void protocore_ike_auth_psk(const uint8_t *work);
-void protocore_ike_signed_octets(const uint8_t *work);
-void protocore_ike_auth_sign_ecdsa_p256(const uint8_t *work);
-void protocore_ike_auth_verify_ecdsa_p256(const uint8_t *work);
-void protocore_ike_auth_verify_rsa_sha256(const uint8_t *work);
-void protocore_ike_sa_init_build(const uint8_t *work);
-void protocore_ike_sa_init_parse(const uint8_t *work);
-void protocore_ike_auth_msg_build(const uint8_t *work);
-void protocore_ike_auth_msg_open(const uint8_t *work);
-void protocore_ike_initiator_start(const uint8_t *work);
-void protocore_ike_initiator_on_sa_init(const uint8_t *work);
-void protocore_ike_initiator_build_auth_psk(const uint8_t *work);
-void protocore_ike_initiator_on_auth_psk(const uint8_t *work);
-void protocore_ike_responder_on_sa_init(const uint8_t *work);
-void protocore_ike_responder_on_auth_psk(const uint8_t *work);
-void protocore_ike_informational_build(const uint8_t *work);
-void protocore_ike_informational_open(const uint8_t *work);
-void protocore_ike_create_child_sa_build(const uint8_t *work);
+void protocore_ike_hdr_build(const embed_u8 *work);
+void protocore_ike_hdr_parse(const embed_u8 *work);
+void protocore_ike_set_length(const embed_u8 *work);
+void protocore_ike_payload_iter_init(const embed_u8 *work);
+void protocore_ike_payload_next(const embed_u8 *work);
+void protocore_ike_payload_build(const embed_u8 *work);
+void protocore_ike_sa_build(const embed_u8 *work);
+void protocore_ike_ke_build(const embed_u8 *work);
+void protocore_ike_nonce_build(const embed_u8 *work);
+void protocore_ike_id_build(const embed_u8 *work);
+void protocore_ike_auth_build(const embed_u8 *work);
+void protocore_ike_cert_build(const embed_u8 *work);
+void protocore_ike_notify_build(const embed_u8 *work);
+void protocore_ike_delete_build(const embed_u8 *work);
+void protocore_ike_ts_build(const embed_u8 *work);
+void protocore_ike_cp_build(const embed_u8 *work);
+void protocore_ike_sk_build(const embed_u8 *work);
+void protocore_ike_skf_build(const embed_u8 *work);
+void protocore_ike_skf_parse(const embed_u8 *work);
+void protocore_ike_frag_reasm_init(const embed_u8 *work);
+void protocore_ike_frag_reasm_add(const embed_u8 *work);
+void protocore_ike_frag_reasm_complete(const embed_u8 *work);
+void protocore_ike_frag_reasm_assemble(const embed_u8 *work);
+void protocore_ike_cookie_compute(const embed_u8 *work);
+void protocore_ike_cookie_verify(const embed_u8 *work);
+void protocore_ike_cookie_notify_build(const embed_u8 *work);
+void protocore_ike_ke_parse(const embed_u8 *work);
+void protocore_ike_id_parse(const embed_u8 *work);
+void protocore_ike_auth_parse(const embed_u8 *work);
+void protocore_ike_notify_parse(const embed_u8 *work);
+void protocore_ike_delete_parse(const embed_u8 *work);
+void protocore_ike_sk_parse(const embed_u8 *work);
+void protocore_ike_sa_first_proposal(const embed_u8 *work);
+void protocore_ike_transform_iter_init(const embed_u8 *work);
+void protocore_ike_transform_next(const embed_u8 *work);
+void protocore_ike_ts_count(const embed_u8 *work);
+void protocore_ike_ts_get(const embed_u8 *work);
+void protocore_ike_cp_parse(const embed_u8 *work);
+void protocore_ike_cp_attr_iter_init(const embed_u8 *work);
+void protocore_ike_cp_attr_next(const embed_u8 *work);
+void protocore_ike_prf_plus(const embed_u8 *work);
+void protocore_ike_derive_keys(const embed_u8 *work);
+void protocore_ike_rekey_derive_keys(const embed_u8 *work);
+void protocore_ike_child_keymat(const embed_u8 *work);
+void protocore_ike_suite_keylengths(const embed_u8 *work);
+void protocore_ike_sa_keys_from_init(const embed_u8 *work);
+void protocore_ike_sk_aead_seal(const embed_u8 *work);
+void protocore_ike_sk_aead_open(const embed_u8 *work);
+void protocore_ike_dh_public(const embed_u8 *work);
+void protocore_ike_dh_compute(const embed_u8 *work);
+void protocore_ike_auth_psk(const embed_u8 *work);
+void protocore_ike_signed_octets(const embed_u8 *work);
+void protocore_ike_auth_sign_ecdsa_p256(const embed_u8 *work);
+void protocore_ike_auth_verify_ecdsa_p256(const embed_u8 *work);
+void protocore_ike_auth_verify_rsa_sha256(const embed_u8 *work);
+void protocore_ike_sa_init_build(const embed_u8 *work);
+void protocore_ike_sa_init_parse(const embed_u8 *work);
+void protocore_ike_auth_msg_build(const embed_u8 *work);
+void protocore_ike_auth_msg_open(const embed_u8 *work);
+void protocore_ike_initiator_start(const embed_u8 *work);
+void protocore_ike_initiator_on_sa_init(const embed_u8 *work);
+void protocore_ike_initiator_build_auth_psk(const embed_u8 *work);
+void protocore_ike_initiator_on_auth_psk(const embed_u8 *work);
+void protocore_ike_responder_on_sa_init(const embed_u8 *work);
+void protocore_ike_responder_on_auth_psk(const embed_u8 *work);
+void protocore_ike_informational_build(const embed_u8 *work);
+void protocore_ike_informational_open(const embed_u8 *work);
+void protocore_ike_create_child_sa_build(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Ike.hdr_build(work)` resolves to a named function

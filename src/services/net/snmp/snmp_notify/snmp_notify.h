@@ -48,33 +48,33 @@ EMBED_ENUM_BYTE(SnmpVbType,
 /** @brief One variable-binding of the VarBindList: a name and its typed value (RFC 3416 sec 3). */
 typedef struct
 {
-    const uint32_t *oid;     ///< the binding's name, as subidentifiers
-    embed_word oid_len;      ///< how many
-    uint8_t type;            ///< which ::SnmpVbType the value is
-    long ival;               ///< INTEGER, Counter32, Gauge32 or TimeTicks value
-    const uint8_t *bytes;    ///< OCTET STRING or IpAddress octets
-    embed_word blen;         ///< how many
-    const uint32_t *oid_val; ///< an OBJECT IDENTIFIER value's subidentifiers
-    embed_word oid_val_len;  ///< how many
+    const embed_u32 *oid;     ///< the binding's name, as subidentifiers
+    embed_word oid_len;       ///< how many
+    embed_u8 type;            ///< which ::SnmpVbType the value is
+    long ival;                ///< INTEGER, Counter32, Gauge32 or TimeTicks value
+    const embed_u8 *bytes;    ///< OCTET STRING or IpAddress octets
+    embed_word blen;          ///< how many
+    const embed_u32 *oid_val; ///< an OBJECT IDENTIFIER value's subidentifiers
+    embed_word oid_val_len;   ///< how many
 } SnmpVarbind;
 
 /** @brief RFC 3416 sec 4.2.6 and sec 4.2.7: what a notification PDU carries. */
 typedef struct
 {
-    uint8_t pdu_tag;          ///< ::SNMP_TAG_SNMP_PDU_TRAPV2 or ::SNMP_TAG_SNMP_PDU_INFORM
-    uint32_t request_id;      ///< the PDU's request-id, echoed by an inform's Response-PDU
-    const uint32_t *trap_oid; ///< the snmpTrapOID.0 value (RFC 3418 sec 2)
-    embed_word trap_oid_len;  ///< how many subidentifiers
-    uint32_t uptime_ticks;    ///< the sysUpTime.0 value, TimeTicks (RFC 2578 sec 7.1.8)
-    const SnmpVarbind *vbs;   ///< the caller bindings that follow the mandatory two
-    embed_word vb_count;      ///< how many
+    embed_u8 pdu_tag;          ///< ::SNMP_TAG_SNMP_PDU_TRAPV2 or ::SNMP_TAG_SNMP_PDU_INFORM
+    embed_u32 request_id;      ///< the PDU's request-id, echoed by an inform's Response-PDU
+    const embed_u32 *trap_oid; ///< the snmpTrapOID.0 value (RFC 3418 sec 2)
+    embed_word trap_oid_len;   ///< how many subidentifiers
+    embed_u32 uptime_ticks;    ///< the sysUpTime.0 value, TimeTicks (RFC 2578 sec 7.1.8)
+    const SnmpVarbind *vbs;    ///< the caller bindings that follow the mandatory two
+    embed_word vb_count;       ///< how many
 } SnmpNotifyPduArgs;
 
 /** @brief RFC 3417 sec 3.2: the notification receiver a send addresses. */
 typedef struct
 {
     const char *dst_ip;    ///< its address, as text
-    uint16_t port;         ///< its port, 162 by convention
+    embed_u16 port;        ///< its port, 162 by convention
     const char *community; ///< the community the message carries (RFC 1157 sec 3.2.5)
 } SnmpNotifyDstArgs;
 
@@ -82,7 +82,7 @@ typedef struct
 typedef struct
 {
     BerEnc *enc;    ///< the open encoder a PDU append writes into
-    uint8_t *out;   ///< where a complete message is built
+    embed_u8 *out;  ///< where a complete message is built
     embed_word cap; ///< how many octets that holds
 } SnmpNotifyBufArgs;
 
@@ -126,18 +126,18 @@ extern SnmpNotifyVars SnmpNotifyV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_pdu)(const uint8_t *work);
-    void (*const build_v2c)(const uint8_t *work);
-    void (*const trap_v2c)(uint8_t *work);
-    void (*const inform_v2c)(uint8_t *work);
+    void (*const build_pdu)(const embed_u8 *work);
+    void (*const build_v2c)(const embed_u8 *work);
+    void (*const trap_v2c)(embed_u8 *work);
+    void (*const inform_v2c)(embed_u8 *work);
 } SnmpNotifyNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SnmpNotifyV, or a region of the borrow at a fixed offset.
-void protocore_snmp_notify_build_pdu(const uint8_t *work);
-void protocore_snmp_notify_build_v2c(const uint8_t *work);
-void protocore_snmp_notify_trap_v2c(uint8_t *work);
-void protocore_snmp_notify_inform_v2c(uint8_t *work);
+void protocore_snmp_notify_build_pdu(const embed_u8 *work);
+void protocore_snmp_notify_build_v2c(const embed_u8 *work);
+void protocore_snmp_notify_trap_v2c(embed_u8 *work);
+void protocore_snmp_notify_inform_v2c(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SnmpNotify.build_pdu(work)` resolves to a named
@@ -159,7 +159,7 @@ static const SnmpNotifyNs SnmpNotify __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_snmp_notify_span(void);
+embed_u8 *protocore_snmp_notify_span(void);
 
 EMBED_END_DECLS
 

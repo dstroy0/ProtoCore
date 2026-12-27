@@ -18,7 +18,7 @@
 
 static embed_bool handler_called = EMBED_FALSE;
 
-static void handle_ok(uint8_t slot_id, HttpReq *req)
+static void handle_ok(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     handler_called = EMBED_TRUE;
@@ -32,7 +32,7 @@ void setUp()
     for (int i = 0; i < MAX_CONNS; i++)
     {
         conn_pool[i] = (TcpConn){0};
-        conn_pool[i].id = (uint8_t)i;
+        conn_pool[i].id = (embed_u8)i;
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_ACTIVE);
         conn_pool[i].proto = PROTO_HTTP;
@@ -45,8 +45,8 @@ void setUp()
     tcp_capture_reset();
 #if PROTOCORE_ENABLE_CSRF
 
-    static const uint8_t protocore_csrf_key[16] = {0x53, 0x65, 0x63, 0x72, 0x65, 0x74, 0x4b, 0x65,
-                                                   0x79, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36};
+    static const embed_u8 protocore_csrf_key[16] = {0x53, 0x65, 0x63, 0x72, 0x65, 0x74, 0x4b, 0x65,
+                                                    0x79, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36};
     CsrfV.secret_args.secret = protocore_csrf_key;
     CsrfV.secret_args.len = sizeof(protocore_csrf_key);
     Csrf.set_secret(protocore_csrf_span());
@@ -58,7 +58,7 @@ void tearDown()
     tcp_capture_disable();
 }
 
-static void feed_and_handle(uint8_t slot, const char *req_str)
+static void feed_and_handle(embed_u8 slot, const char *req_str)
 {
     push_str(slot, req_str);
     HttpConnV.slot = slot;
@@ -66,7 +66,7 @@ static void feed_and_handle(uint8_t slot, const char *req_str)
     handle();
 }
 
-static void feed_unsafe(uint8_t slot, const char *method, const char *path)
+static void feed_unsafe(embed_u8 slot, const char *method, const char *path)
 {
     char reqbuf[256];
 #if PROTOCORE_ENABLE_CSRF
@@ -77,12 +77,12 @@ static void feed_unsafe(uint8_t slot, const char *method, const char *path)
     ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(reqbuf), .cap = (embed_word)(sizeof(reqbuf)),
                      .spec =
                          (const mmgr_field[]){MMGR_STR,
-                                              {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "},
+                                              {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" ") - 1u), " "},
                                               MMGR_STR,
-                                              {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" HTTP/1.1\r\nX-CSRF-Token: ") - 1u),
+                                              {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" HTTP/1.1\r\nX-CSRF-Token: ") - 1u),
                                                " HTTP/1.1\r\nX-CSRF-Token: "},
                                               MMGR_STR,
-                                              {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                              {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
                                               MMGR_END},
                      .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path)),
                                                  MMGR_VSTR((const char *)(tok))},
@@ -92,9 +92,9 @@ static void feed_unsafe(uint8_t slot, const char *method, const char *path)
         numer.build, NumerosCfg, .out = (char *)(reqbuf), .cap = (embed_word)(sizeof(reqbuf)),
         .spec =
             (const mmgr_field[]){MMGR_STR,
-                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "},
+                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" ") - 1u), " "},
                                  MMGR_STR,
-                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" HTTP/1.1\r\n\r\n") - 1u), " HTTP/1.1\r\n\r\n"},
+                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" HTTP/1.1\r\n\r\n") - 1u), " HTTP/1.1\r\n\r\n"},
                                  MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path))}, .nvals = 2u));
 #endif
@@ -220,11 +220,11 @@ void test_http_parse_skips_ws_upgraded_slot()
     WsConn *ws = WsV.found;
     TEST_ASSERT_NOT_NULL(ws);
 
-    const uint8_t frame[] = {0x81, 0x85, 0x01, 0x02, 0x03, 0x04, 0x41, 0x43, 0x42, 0x45, 0x44};
+    const embed_u8 frame[] = {0x81, 0x85, 0x01, 0x02, 0x03, 0x04, 0x41, 0x43, 0x42, 0x45, 0x44};
     TcpConn *c = &conn_pool[2];
     for (embed_word i = 0; i < sizeof(frame); i++)
     {
-        rx_put(c, (uint8_t)(frame[i]));
+        rx_put(c, (embed_u8)(frame[i]));
     }
     const embed_word waiting_before = rx_used(c);
 
@@ -260,9 +260,9 @@ void test_slowloris_incomplete_request_reaped_past_deadline()
 
     // Only entry 0 takes part. Each other entry holds the connection of entry 0 too. The idle sweep would reap it at
     // the new time, with a reset of that connection. Thus each other entry goes.
-    for (uint8_t i = 1u; i < MAX_CONNS; i++)
+    for (embed_u8 i = 1u; i < MAX_CONNS; i++)
     {
-        conn_pool[i].pcb = NULL;
+        conn_pool[i].pcb = EMBED_NULL;
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_FREE);
     }
@@ -361,7 +361,7 @@ void test_an_allow_list_with_no_room_keeps_its_text(void)
     TEST_ASSERT_EQUAL_STRING("GET", list);
 }
 
-static void ws_message(uint8_t ws_id)
+static void ws_message(embed_u8 ws_id)
 {
     (void)ws_id;
 }
@@ -373,15 +373,15 @@ static void ws_message(uint8_t ws_id)
 void test_a_websocket_route_with_no_handler_set_is_not_found(void)
 {
     set_millis(1); // the connections of setUp have no activity yet, and a later time makes them idle
-    WsV.route.on_connect = NULL;
+    WsV.route.on_connect = EMBED_NULL;
     WsV.route.on_message = ws_message;
-    WsV.route.on_close = NULL;
-    for (uint32_t i = 0u; i < MAX_ROUTES; i++)
+    WsV.route.on_close = EMBED_NULL;
+    for (embed_u32 i = 0u; i < MAX_ROUTES; i++)
     {
         Ws.route_add(protocore_ws_span());
         TEST_ASSERT_NOT_EQUAL_UINT8(PROTOCORE_WS_NONE, WsV.u8);
     }
-    on_ws("/ws", NULL, ws_message, NULL); // the table of handler sets has no room for this one
+    on_ws("/ws", EMBED_NULL, ws_message, EMBED_NULL); // the table of handler sets has no room for this one
     feed_and_handle(0, "GET /ws HTTP/1.1\r\nHost: h\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                        "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n");
     TEST_ASSERT_NOT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(),
@@ -404,7 +404,7 @@ static embed_bool upgrade_takes(const char *offer)
                     .text = "\r\n\r\n");
     (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = request, .cap = sizeof(request), .at = at);
     Ws.init(protocore_ws_span());
-    on_ws("/wsd", NULL, ws_message, NULL);
+    on_ws("/wsd", EMBED_NULL, ws_message, EMBED_NULL);
     tcp_capture_reset();
     feed_and_handle(0, request);
     TEST_ASSERT_NOT_NULL_MESSAGE(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(),
@@ -413,7 +413,7 @@ static embed_bool upgrade_takes(const char *offer)
                                  offer);
     const embed_bool taken =
         (embed_bool)(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                .other = "permessage-deflate", .other_cap = MMGR_CARCER_MAX) != NULL);
+                                .other = "permessage-deflate", .other_cap = MMGR_CARCER_MAX) != EMBED_NULL);
     Ws.init(protocore_ws_span());
     return taken;
 }
@@ -455,7 +455,7 @@ void test_a_compression_offer_that_the_server_can_obey(void)
 static embed_bool answer_has(const char *text)
 {
     return (embed_bool)(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                   .other = text, .other_cap = MMGR_CARCER_MAX) != NULL);
+                                   .other = text, .other_cap = MMGR_CARCER_MAX) != EMBED_NULL);
 }
 
 // The endpoint gives the token two times: in the body for the script, and in the cookie.
@@ -470,7 +470,7 @@ void test_the_csrf_endpoint_gives_a_token(void)
 
 void test_the_csrf_endpoint_with_no_secret_answers_500(void)
 {
-    CsrfV.secret_args.secret = NULL;
+    CsrfV.secret_args.secret = EMBED_NULL;
     Csrf.set_secret(protocore_csrf_span());
     feed_and_handle(0, "GET /csrf HTTP/1.1\r\n\r\n");
     TEST_ASSERT_TRUE(answer_has("500"));

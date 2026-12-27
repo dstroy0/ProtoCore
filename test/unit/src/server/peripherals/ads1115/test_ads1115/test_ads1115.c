@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TI ADS1115 codec (server/peripherals/ads1115/ads1115.h).
@@ -31,7 +31,7 @@ void setUp(void)
 {
     protocore_bus_host_reset();
     protocore_bus_host_detach_all();
-    protocore_ads1115_dev_place(&s_part, (uint16_t)PROTOCORE_ADS1115_I2C_ADDR);
+    protocore_ads1115_dev_place(&s_part, (embed_u16)PROTOCORE_ADS1115_I2C_ADDR);
 }
 void tearDown(void)
 {
@@ -56,16 +56,16 @@ void test_sbas444_reset_value_with_the_mux_moved_to_ain0_gnd(void)
 // Thus each word is 0xC583 with the channel number added at bit 12.
 void test_sbas444_mux_encoding_for_each_single_ended_channel(void)
 {
-    static const uint16_t WANT[4] = {0xC583u, 0xD583u, 0xE583u, 0xF583u};
-    for (uint8_t ch = 0u; ch < 4u; ch++)
+    static const embed_u16 WANT[4] = {0xC583u, 0xD583u, 0xE583u, 0xF583u};
+    for (embed_u8 ch = 0u; ch < 4u; ch++)
     {
         Ads1115V.config_single_args.channel = ch;
         Ads1115V.config_single_args.gain = ADS1115_GAIN_2;
         Ads1115V.config_single_args.dr = ADS1115_DR_128;
         Ads1115.config_single(protocore_ads1115_span());
-        uint16_t cfg = Ads1115V.word;
+        embed_u16 cfg = Ads1115V.word;
         TEST_ASSERT_EQUAL_HEX16(WANT[ch], cfg);
-        TEST_ASSERT_EQUAL_HEX16((uint16_t)(0x4u | ch), (uint16_t)((cfg >> 12) & 0x7u));
+        TEST_ASSERT_EQUAL_HEX16((embed_u16)(0x4u | ch), (embed_u16)((cfg >> 12) & 0x7u));
     }
 }
 
@@ -73,32 +73,32 @@ void test_sbas444_mux_encoding_for_each_single_ended_channel(void)
 // 101 +/-0.256. The gain code is the field value. Thus it lands at bit 9 and nowhere else.
 void test_sbas444_pga_encoding(void)
 {
-    static const uint16_t WANT[6] = {0xC183u, 0xC383u, 0xC583u, 0xC783u, 0xC983u, 0xCB83u};
-    for (uint8_t g = ADS1115_GAIN_TWOTHIRDS; g <= ADS1115_GAIN_16; g++)
+    static const embed_u16 WANT[6] = {0xC183u, 0xC383u, 0xC583u, 0xC783u, 0xC983u, 0xCB83u};
+    for (embed_u8 g = ADS1115_GAIN_TWOTHIRDS; g <= ADS1115_GAIN_16; g++)
     {
         Ads1115V.config_single_args.channel = 0u;
         Ads1115V.config_single_args.gain = g;
         Ads1115V.config_single_args.dr = ADS1115_DR_128;
         Ads1115.config_single(protocore_ads1115_span());
-        uint16_t cfg = Ads1115V.word;
+        embed_u16 cfg = Ads1115V.word;
         TEST_ASSERT_EQUAL_HEX16(WANT[g], cfg);
-        TEST_ASSERT_EQUAL_HEX16((uint16_t)g, (uint16_t)((cfg >> 9) & 0x7u));
+        TEST_ASSERT_EQUAL_HEX16((embed_u16)g, (embed_u16)((cfg >> 9) & 0x7u));
     }
 }
 
 // Bits [7:5] DR: 000 8 SPS through 111 860 SPS. The rate code is the field value at bit 5.
 void test_sbas444_data_rate_encoding(void)
 {
-    static const uint16_t WANT[8] = {0xC503u, 0xC523u, 0xC543u, 0xC563u, 0xC583u, 0xC5A3u, 0xC5C3u, 0xC5E3u};
-    for (uint8_t dr = ADS1115_DR_8; dr <= ADS1115_DR_860; dr++)
+    static const embed_u16 WANT[8] = {0xC503u, 0xC523u, 0xC543u, 0xC563u, 0xC583u, 0xC5A3u, 0xC5C3u, 0xC5E3u};
+    for (embed_u8 dr = ADS1115_DR_8; dr <= ADS1115_DR_860; dr++)
     {
         Ads1115V.config_single_args.channel = 0u;
         Ads1115V.config_single_args.gain = ADS1115_GAIN_2;
         Ads1115V.config_single_args.dr = dr;
         Ads1115.config_single(protocore_ads1115_span());
-        uint16_t cfg = Ads1115V.word;
+        embed_u16 cfg = Ads1115V.word;
         TEST_ASSERT_EQUAL_HEX16(WANT[dr], cfg);
-        TEST_ASSERT_EQUAL_HEX16((uint16_t)dr, (uint16_t)((cfg >> 5) & 0x7u));
+        TEST_ASSERT_EQUAL_HEX16((embed_u16)dr, (embed_u16)((cfg >> 5) & 0x7u));
     }
 }
 
@@ -107,21 +107,21 @@ void test_sbas444_data_rate_encoding(void)
 // every field combination that the encoder accepts.
 void test_sbas444_start_single_shot_and_comparator_disabled(void)
 {
-    for (uint8_t ch = 0u; ch < 4u; ch++)
+    for (embed_u8 ch = 0u; ch < 4u; ch++)
     {
-        for (uint8_t g = ADS1115_GAIN_TWOTHIRDS; g <= ADS1115_GAIN_16; g++)
+        for (embed_u8 g = ADS1115_GAIN_TWOTHIRDS; g <= ADS1115_GAIN_16; g++)
         {
-            for (uint8_t dr = ADS1115_DR_8; dr <= ADS1115_DR_860; dr++)
+            for (embed_u8 dr = ADS1115_DR_8; dr <= ADS1115_DR_860; dr++)
             {
                 Ads1115V.config_single_args.channel = ch;
                 Ads1115V.config_single_args.gain = g;
                 Ads1115V.config_single_args.dr = dr;
                 Ads1115.config_single(protocore_ads1115_span());
-                uint16_t cfg = Ads1115V.word;
-                TEST_ASSERT_EQUAL_HEX16(0x8000u, (uint16_t)(cfg & 0x8000u)); // OS = 1
-                TEST_ASSERT_EQUAL_HEX16(0x0100u, (uint16_t)(cfg & 0x0100u)); // MODE = 1
-                TEST_ASSERT_EQUAL_HEX16(0x0003u, (uint16_t)(cfg & 0x0003u)); // COMP_QUE = 11
-                TEST_ASSERT_EQUAL_HEX16(0x0000u, (uint16_t)(cfg & 0x001Cu)); // COMP_MODE/POL/LAT = 0
+                embed_u16 cfg = Ads1115V.word;
+                TEST_ASSERT_EQUAL_HEX16(0x8000u, (embed_u16)(cfg & 0x8000u)); // OS = 1
+                TEST_ASSERT_EQUAL_HEX16(0x0100u, (embed_u16)(cfg & 0x0100u)); // MODE = 1
+                TEST_ASSERT_EQUAL_HEX16(0x0003u, (embed_u16)(cfg & 0x0003u)); // COMP_QUE = 11
+                TEST_ASSERT_EQUAL_HEX16(0x0000u, (embed_u16)(cfg & 0x001Cu)); // COMP_MODE/POL/LAT = 0
             }
         }
     }
@@ -135,7 +135,7 @@ void test_out_of_range_fields_fall_back_to_the_defaults(void)
     Ads1115V.config_single_args.gain = ADS1115_GAIN_2;
     Ads1115V.config_single_args.dr = ADS1115_DR_128;
     Ads1115.config_single(protocore_ads1115_span());
-    uint16_t want = Ads1115V.word;
+    embed_u16 want = Ads1115V.word;
     TEST_ASSERT_EQUAL_HEX16(0xC583u, want);
     Ads1115V.config_single_args.channel = 4u;
     Ads1115V.config_single_args.gain = ADS1115_GAIN_2;
@@ -212,15 +212,15 @@ void test_sbas444_lsb_is_full_scale_over_32768(void)
 // whole; the positive end is one LSB short of full scale.
 void test_sbas444_table4_endpoints(void)
 {
-    static const int32_t FS_UV[6] = {6144000, 4096000, 2048000, 1024000, 512000, 256000};
-    for (uint8_t g = ADS1115_GAIN_TWOTHIRDS; g <= ADS1115_GAIN_16; g++)
+    static const embed_i32 FS_UV[6] = {6144000, 4096000, 2048000, 1024000, 512000, 256000};
+    for (embed_u8 g = ADS1115_GAIN_TWOTHIRDS; g <= ADS1115_GAIN_16; g++)
     {
         Ads1115V.raw_to_uv_args.raw = 0;
         Ads1115V.raw_to_uv_args.gain = g;
         Ads1115.raw_to_uv(protocore_ads1115_span());
         TEST_ASSERT_EQUAL_INT32(0, Ads1115V.uv);
         // 8000h = -32768: -FS exactly, since -32768 * FS / 32768 = -FS
-        Ads1115V.raw_to_uv_args.raw = (int16_t)-32768;
+        Ads1115V.raw_to_uv_args.raw = (embed_i16)-32768;
         Ads1115V.raw_to_uv_args.gain = g;
         Ads1115.raw_to_uv(protocore_ads1115_span());
         TEST_ASSERT_EQUAL_INT32(-FS_UV[g], Ads1115V.uv);
@@ -228,7 +228,7 @@ void test_sbas444_table4_endpoints(void)
         Ads1115V.raw_to_uv_args.raw = 32767;
         Ads1115V.raw_to_uv_args.gain = g;
         Ads1115.raw_to_uv(protocore_ads1115_span());
-        TEST_ASSERT_EQUAL_INT32((int32_t)(((int64_t)32767 * FS_UV[g]) / 32768), Ads1115V.uv);
+        TEST_ASSERT_EQUAL_INT32((embed_i32)(((embed_i64)32767 * FS_UV[g]) / 32768), Ads1115V.uv);
     }
 }
 
@@ -236,18 +236,18 @@ void test_sbas444_table4_endpoints(void)
 // gives the same magnitude of output on either side.
 void test_conversion_is_odd_about_zero(void)
 {
-    for (uint8_t g = ADS1115_GAIN_TWOTHIRDS; g <= ADS1115_GAIN_16; g++)
+    for (embed_u8 g = ADS1115_GAIN_TWOTHIRDS; g <= ADS1115_GAIN_16; g++)
     {
-        for (int32_t raw = 1; raw <= 32767; raw += 977)
+        for (embed_i32 raw = 1; raw <= 32767; raw += 977)
         {
-            Ads1115V.raw_to_uv_args.raw = (int16_t)raw;
+            Ads1115V.raw_to_uv_args.raw = (embed_i16)raw;
             Ads1115V.raw_to_uv_args.gain = g;
             Ads1115.raw_to_uv(protocore_ads1115_span());
-            int32_t pos = Ads1115V.uv;
-            Ads1115V.raw_to_uv_args.raw = (int16_t)(-raw);
+            embed_i32 pos = Ads1115V.uv;
+            Ads1115V.raw_to_uv_args.raw = (embed_i16)(-raw);
             Ads1115V.raw_to_uv_args.gain = g;
             Ads1115.raw_to_uv(protocore_ads1115_span());
-            int32_t neg = Ads1115V.uv;
+            embed_i32 neg = Ads1115V.uv;
             TEST_ASSERT_EQUAL_INT32(pos, -neg);
         }
     }
@@ -257,18 +257,18 @@ void test_conversion_is_odd_about_zero(void)
 // every step down the gain table.
 void test_lower_gain_reads_a_larger_voltage_for_the_same_code(void)
 {
-    for (uint8_t g = ADS1115_GAIN_TWOTHIRDS; g < ADS1115_GAIN_16; g++)
+    for (embed_u8 g = ADS1115_GAIN_TWOTHIRDS; g < ADS1115_GAIN_16; g++)
     {
         // The case captures the wider range before the narrower one runs, because both report through the one
         // namespace. A compare of them in a single expression would compare the second with itself.
         Ads1115V.raw_to_uv_args.raw = 1000;
         Ads1115V.raw_to_uv_args.gain = g;
         Ads1115.raw_to_uv(protocore_ads1115_span());
-        const int32_t wider = Ads1115V.uv;
+        const embed_i32 wider = Ads1115V.uv;
         Ads1115V.raw_to_uv_args.raw = 1000;
-        Ads1115V.raw_to_uv_args.gain = (uint8_t)(g + 1u);
+        Ads1115V.raw_to_uv_args.gain = (embed_u8)(g + 1u);
         Ads1115.raw_to_uv(protocore_ads1115_span());
-        const int32_t narrower = Ads1115V.uv;
+        const embed_i32 narrower = Ads1115V.uv;
         TEST_ASSERT_TRUE(wider > narrower);
     }
 }
@@ -280,7 +280,7 @@ void test_raw_to_uv_out_of_range_gain_falls_back(void)
     Ads1115V.raw_to_uv_args.raw = 16;
     Ads1115V.raw_to_uv_args.gain = ADS1115_GAIN_2;
     Ads1115.raw_to_uv(protocore_ads1115_span());
-    int32_t want = Ads1115V.uv;
+    embed_i32 want = Ads1115V.uv;
     TEST_ASSERT_EQUAL_INT32(1000, want);
     Ads1115V.raw_to_uv_args.raw = 16;
     Ads1115V.raw_to_uv_args.gain = 6u;
@@ -308,24 +308,28 @@ void test_sbas444_register_addresses(void)
 // model that lost the pointer would answer plausibly wrong.
 void test_sbas444e_model_reset_values_and_a_persistent_address_pointer(void)
 {
-    uint8_t reg = 0x01u; // point at the config register
-    uint8_t r[2] = {0u, 0u};
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_ADS1115_I2C_ADDR, &reg, 1u, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x8583u, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    embed_u8 reg = 0x01u; // point at the config register
+    embed_u8 r[2] = {0u, 0u};
+    TEST_ASSERT_TRUE(
+        protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_ADS1115_I2C_ADDR, &reg, 1u, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x8583u, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
     // No pointer this time: 8.1.1 says that the part still answers from the last register of the pointer.
     r[0] = 0u;
     r[1] = 0u;
-    TEST_ASSERT_TRUE(protocore_platform_i2c_read(0u, (uint16_t)PROTOCORE_ADS1115_I2C_ADDR, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x8583u, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    TEST_ASSERT_TRUE(protocore_platform_i2c_read(0u, (embed_u16)PROTOCORE_ADS1115_I2C_ADDR, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x8583u, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
     reg = 0x02u; // Lo_thresh, reset 8000h
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_ADS1115_I2C_ADDR, &reg, 1u, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x8000u, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    TEST_ASSERT_TRUE(
+        protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_ADS1115_I2C_ADDR, &reg, 1u, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x8000u, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
     reg = 0x03u; // Hi_thresh, reset 7FFFh
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_ADS1115_I2C_ADDR, &reg, 1u, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x7FFFu, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    TEST_ASSERT_TRUE(
+        protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_ADS1115_I2C_ADDR, &reg, 1u, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x7FFFu, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
     reg = 0x00u; // conversion, reset 0000h, and nothing started one
-    TEST_ASSERT_TRUE(protocore_platform_i2c_write_read(0u, (uint16_t)PROTOCORE_ADS1115_I2C_ADDR, &reg, 1u, r, 2u, 10u));
-    TEST_ASSERT_EQUAL_HEX16(0x0000u, (uint16_t)(((uint16_t)r[0] << 8) | r[1]));
+    TEST_ASSERT_TRUE(
+        protocore_platform_i2c_write_read(0u, (embed_u16)PROTOCORE_ADS1115_I2C_ADDR, &reg, 1u, r, 2u, 10u));
+    TEST_ASSERT_EQUAL_HEX16(0x0000u, (embed_u16)(((embed_u16)r[0] << 8) | r[1]));
 }
 
 // SBAS444E 7.5.3: a register write is the pointer byte, then the register's two bytes, MSB first. A read of another
@@ -335,19 +339,19 @@ void test_sbas444e_one_reading_is_a_config_write_then_a_conversion_read(void)
 {
     Ads1115V.config_single_args.channel = 0u;
     Ads1115V.config_single_args.gain = ADS1115_GAIN_2;
-    Ads1115V.config_single_args.dr = (uint8_t)PROTOCORE_ADS1115_DR;
+    Ads1115V.config_single_args.dr = (embed_u8)PROTOCORE_ADS1115_DR;
     Ads1115.config_single(protocore_ads1115_span());
-    const uint16_t want_cfg = Ads1115V.word;
+    const embed_u16 want_cfg = Ads1115V.word;
 
-    int16_t raw = 0;
+    embed_i16 raw = 0;
     Ads1115V.read_raw_args.channel = 0u;
     Ads1115V.read_raw_args.gain = ADS1115_GAIN_2;
     Ads1115V.read_raw_args.raw = &raw;
     Ads1115.read_raw(protocore_ads1115_span());
     TEST_ASSERT_TRUE(Ads1115V.ok);
 
-    uint32_t len = 0u;
-    const uint8_t *tx = protocore_bus_host_written(&len);
+    embed_u32 len = 0u;
+    const embed_u8 *tx = protocore_bus_host_written(&len);
     TEST_ASSERT_EQUAL_UINT32(2u, protocore_bus_host_log_len);
     // the config write: pointer 01h, then the word
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_BUS_HOST_I2C, protocore_bus_host_log[0].kind);
@@ -355,8 +359,8 @@ void test_sbas444e_one_reading_is_a_config_write_then_a_conversion_read(void)
     TEST_ASSERT_EQUAL_UINT32(3u, protocore_bus_host_log[0].wlen);
     TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_log[0].rlen);
     TEST_ASSERT_EQUAL_HEX8(0x01u, tx[protocore_bus_host_log[0].woff]);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(want_cfg >> 8), tx[protocore_bus_host_log[0].woff + 1u]);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(want_cfg & 0xFFu), tx[protocore_bus_host_log[0].woff + 2u]);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)(want_cfg >> 8), tx[protocore_bus_host_log[0].woff + 1u]);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)(want_cfg & 0xFFu), tx[protocore_bus_host_log[0].woff + 2u]);
     // the conversion read: pointer 00h, two bytes back
     TEST_ASSERT_EQUAL_HEX16(PROTOCORE_ADS1115_I2C_ADDR, protocore_bus_host_log[1].target);
     TEST_ASSERT_EQUAL_UINT32(1u, protocore_bus_host_log[1].wlen);
@@ -370,7 +374,7 @@ void test_sbas444e_one_reading_is_a_config_write_then_a_conversion_read(void)
 void test_sbas444e_a_reading_is_the_input_divided_by_the_lsb(void)
 {
     s_part.ain_uv[0] = 1000000;
-    int16_t raw = 0;
+    embed_i16 raw = 0;
     Ads1115V.read_raw_args.channel = 0u;
     Ads1115V.read_raw_args.gain = ADS1115_GAIN_2;
     Ads1115V.read_raw_args.raw = &raw;
@@ -384,7 +388,7 @@ void test_sbas444e_a_reading_is_the_input_divided_by_the_lsb(void)
 void test_sbas444e_read_uv_returns_the_applied_voltage(void)
 {
     s_part.ain_uv[0] = 1000000;
-    int32_t uv = 0;
+    embed_i32 uv = 0;
     Ads1115V.read_uv_args.channel = 0u;
     Ads1115V.read_uv_args.gain = ADS1115_GAIN_2;
     Ads1115V.read_uv_args.microvolts = &uv;
@@ -398,15 +402,15 @@ void test_sbas444e_read_uv_returns_the_applied_voltage(void)
 void test_sbas444e_a_negative_input_reads_a_twos_complement_code(void)
 {
     s_part.ain_uv[0] = -1000000;
-    int16_t raw = 0;
+    embed_i16 raw = 0;
     Ads1115V.read_raw_args.channel = 0u;
     Ads1115V.read_raw_args.gain = ADS1115_GAIN_2;
     Ads1115V.read_raw_args.raw = &raw;
     Ads1115.read_raw(protocore_ads1115_span());
     TEST_ASSERT_TRUE(Ads1115V.ok);
     TEST_ASSERT_EQUAL_INT16(-16000, raw);
-    TEST_ASSERT_EQUAL_HEX16(0xC180u, (uint16_t)raw);
-    int32_t uv = 0;
+    TEST_ASSERT_EQUAL_HEX16(0xC180u, (embed_u16)raw);
+    embed_i32 uv = 0;
     Ads1115V.read_uv_args.channel = 0u;
     Ads1115V.read_uv_args.gain = ADS1115_GAIN_2;
     Ads1115V.read_uv_args.microvolts = &uv;
@@ -420,35 +424,35 @@ void test_sbas444e_a_negative_input_reads_a_twos_complement_code(void)
 void test_sbas444e_an_input_past_full_scale_clips(void)
 {
     s_part.ain_uv[0] = 3000000;
-    int16_t raw = 0;
+    embed_i16 raw = 0;
     Ads1115V.read_raw_args.channel = 0u;
     Ads1115V.read_raw_args.gain = ADS1115_GAIN_2;
     Ads1115V.read_raw_args.raw = &raw;
     Ads1115.read_raw(protocore_ads1115_span());
     TEST_ASSERT_TRUE(Ads1115V.ok);
-    TEST_ASSERT_EQUAL_HEX16(0x7FFFu, (uint16_t)raw);
+    TEST_ASSERT_EQUAL_HEX16(0x7FFFu, (embed_u16)raw);
     s_part.ain_uv[0] = -3000000;
     Ads1115V.read_raw_args.channel = 0u;
     Ads1115V.read_raw_args.gain = ADS1115_GAIN_2;
     Ads1115V.read_raw_args.raw = &raw;
     Ads1115.read_raw(protocore_ads1115_span());
     TEST_ASSERT_TRUE(Ads1115V.ok);
-    TEST_ASSERT_EQUAL_HEX16(0x8000u, (uint16_t)raw);
+    TEST_ASSERT_EQUAL_HEX16(0x8000u, (embed_u16)raw);
 }
 
 // SBAS444E 8.1.3 MUX[2:0] 100b..111b select AIN0..AIN3 against GND. Four different voltages on the
 // four pins. Thus a channel that reaches the wrong pin reads the wrong one of them.
 void test_sbas444e_each_channel_reads_its_own_pin(void)
 {
-    static const int32_t APPLIED[4] = {62500, 125000, 250000, 500000}; // 1, 2, 4, 8 kLSB at 62.5 uV
-    static const int16_t WANT[4] = {1000, 2000, 4000, 8000};
-    for (uint8_t ch = 0u; ch < 4u; ch++)
+    static const embed_i32 APPLIED[4] = {62500, 125000, 250000, 500000}; // 1, 2, 4, 8 kLSB at 62.5 uV
+    static const embed_i16 WANT[4] = {1000, 2000, 4000, 8000};
+    for (embed_u8 ch = 0u; ch < 4u; ch++)
     {
         s_part.ain_uv[ch] = APPLIED[ch];
     }
-    for (uint8_t ch = 0u; ch < 4u; ch++)
+    for (embed_u8 ch = 0u; ch < 4u; ch++)
     {
-        int16_t raw = 0;
+        embed_i16 raw = 0;
         Ads1115V.read_raw_args.channel = ch;
         Ads1115V.read_raw_args.gain = ADS1115_GAIN_2;
         Ads1115V.read_raw_args.raw = &raw;
@@ -463,17 +467,17 @@ void test_sbas444e_each_channel_reads_its_own_pin(void)
 // the table.
 void test_sbas444e_the_gain_selects_the_range_the_part_converts_against(void)
 {
-    static const int32_t FS_UV[6] = {6144000, 4096000, 2048000, 1024000, 512000, 256000};
+    static const embed_i32 FS_UV[6] = {6144000, 4096000, 2048000, 1024000, 512000, 256000};
     s_part.ain_uv[0] = 128000; // 0.128 V: half of the narrowest full scale. Thus nothing clips
-    for (uint8_t g = ADS1115_GAIN_TWOTHIRDS; g <= ADS1115_GAIN_16; g++)
+    for (embed_u8 g = ADS1115_GAIN_TWOTHIRDS; g <= ADS1115_GAIN_16; g++)
     {
-        int16_t raw = 0;
+        embed_i16 raw = 0;
         Ads1115V.read_raw_args.channel = 0u;
         Ads1115V.read_raw_args.gain = g;
         Ads1115V.read_raw_args.raw = &raw;
         Ads1115.read_raw(protocore_ads1115_span());
         TEST_ASSERT_TRUE(Ads1115V.ok);
-        TEST_ASSERT_EQUAL_INT16((int16_t)((int64_t)128000 * 32768 / FS_UV[g]), raw);
+        TEST_ASSERT_EQUAL_INT16((embed_i16)((embed_i64)128000 * 32768 / FS_UV[g]), raw);
     }
 }
 
@@ -481,7 +485,7 @@ void test_sbas444e_the_gain_selects_the_range_the_part_converts_against(void)
 // code, because 8.1.3 OS starts a fresh conversion on every config write.
 void test_a_second_reading_sees_the_new_input(void)
 {
-    int16_t raw = 0;
+    embed_i16 raw = 0;
     s_part.ain_uv[0] = 62500; // 1000 LSB
     Ads1115V.read_raw_args.channel = 0u;
     Ads1115V.read_raw_args.gain = ADS1115_GAIN_2;
@@ -500,9 +504,9 @@ void test_a_second_reading_sees_the_new_input(void)
 void test_a_part_at_another_address_is_not_read(void)
 {
     protocore_bus_host_detach_all();
-    protocore_ads1115_dev_place(&s_part, (uint16_t)(PROTOCORE_ADS1115_I2C_ADDR + 1));
+    protocore_ads1115_dev_place(&s_part, (embed_u16)(PROTOCORE_ADS1115_I2C_ADDR + 1));
     s_part.ain_uv[0] = 1000000;
-    int16_t raw = -1;
+    embed_i16 raw = -1;
     Ads1115V.read_raw_args.channel = 0u;
     Ads1115V.read_raw_args.gain = ADS1115_GAIN_2;
     Ads1115V.read_raw_args.raw = &raw;
@@ -520,7 +524,7 @@ void test_begin_sends_later_transfers_to_the_address_it_was_given(void)
     Ads1115V.begin_args.addr = 0x4Bu;
     Ads1115.begin(protocore_ads1115_span());
     TEST_ASSERT_TRUE(Ads1115V.ok);
-    int16_t raw = 0;
+    embed_i16 raw = 0;
     Ads1115V.read_raw_args.channel = 0u;
     Ads1115V.read_raw_args.gain = ADS1115_GAIN_2;
     Ads1115V.read_raw_args.raw = &raw;
@@ -544,7 +548,7 @@ void test_a_refused_config_write_fails_the_reading(void)
 {
     s_part.ain_uv[0] = 1000000;
     protocore_bus_host_fail = 1u;
-    int16_t raw = -1;
+    embed_i16 raw = -1;
     Ads1115V.read_raw_args.channel = 0u;
     Ads1115V.read_raw_args.gain = ADS1115_GAIN_2;
     Ads1115V.read_raw_args.raw = &raw;
@@ -559,7 +563,7 @@ void test_a_refused_conversion_read_fails_the_reading(void)
 {
     s_part.ain_uv[0] = 1000000;
     protocore_bus_host_fail = 2u; // let the config write through, refuse the read after it
-    int16_t raw = -1;
+    embed_i16 raw = -1;
     Ads1115V.read_raw_args.channel = 0u;
     Ads1115V.read_raw_args.gain = ADS1115_GAIN_2;
     Ads1115V.read_raw_args.raw = &raw;
@@ -572,7 +576,7 @@ void test_read_uv_reports_a_failed_transfer(void)
 {
     s_part.ain_uv[0] = 1000000;
     protocore_bus_host_fail = 1u;
-    int32_t uv = 12345;
+    embed_i32 uv = 12345;
     Ads1115V.read_uv_args.channel = 0u;
     Ads1115V.read_uv_args.gain = ADS1115_GAIN_2;
     Ads1115V.read_uv_args.microvolts = &uv;

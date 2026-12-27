@@ -19,7 +19,7 @@
 #include "network_drivers/physical/physical/physical.h"
 #include "server/signaling/device_id/device_id.h"
 
-static uint8_t device_id_work[16]; // the borrow an entry takes; DeviceId never reads it
+static embed_u8 device_id_work[16]; // the borrow an entry takes; DeviceId never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -45,12 +45,12 @@ void setup()
     DeviceId.uuid(device_id_work);
     Serial.printf("device UUID: %s\n", g_uuid);
 
-    on_http("/id", HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/id", HTTP_GET, [](embed_u8 id, HttpReq *) {
         char body[64];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"uuid\":\"") - 1u), "{\"uuid\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(g_uuid))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"uuid\":\"") - 1u), "{\"uuid\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(g_uuid))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
         send_text(id, 200, "application/json", body);
     });
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

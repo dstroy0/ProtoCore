@@ -38,7 +38,7 @@ static const char *WIFI_SSID = "your-ssid";
 static const char *WIFI_PASS = "your-password";
 static const char *LOG_PATH = "/hotswap.log";
 
-static uint32_t g_writes = 0;
+static embed_u32 g_writes = 0;
 
 // --- the three things the app owns: how to mount, unmount, and detect ------
 
@@ -70,7 +70,7 @@ static void on_state_change(StorageState from, StorageState to, void *ctx)
 
 // --- routes ---------------------------------------------------------------
 
-static void storage_handler(uint8_t slot_id, HttpReq *req)
+static void storage_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     char json[96];
@@ -85,7 +85,7 @@ static void storage_handler(uint8_t slot_id, HttpReq *req)
     send_text(slot_id, 200, PROTOCORE_MIME_JSON, json);
 }
 
-static void write_handler(uint8_t slot_id, HttpReq *req)
+static void write_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     // The gate. Without it this write would go into a stale mount and be silently lost.
@@ -101,8 +101,8 @@ static void write_handler(uint8_t slot_id, HttpReq *req)
     if (f)
     {
         char line[64];
-        int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("write ") - 1u), "write "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)++g_writes))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(line), .cap = (embed_word)(sizeof(line)), .spec = spec, .vals = values, .nvals = 1u); }());
-        ok = (n > 0) && (f.write((const uint8_t *)line, (embed_word)n) == (embed_word)n);
+        int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("write ") - 1u), "write "}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)++g_writes))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(line), .cap = (embed_word)(sizeof(line)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ok = (n > 0) && (f.write((const embed_u8 *)line, (embed_word)n) == (embed_word)n);
         f.close();
     }
 
@@ -114,7 +114,7 @@ static void write_handler(uint8_t slot_id, HttpReq *req)
 
 // Pull the rug out from under the app without touching the hardware. Every write after this really
 // does fail. Thus the fault path runs for real rather than being simulated.
-static void yank_handler(uint8_t slot_id, HttpReq *req)
+static void yank_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     SD_MMC.end();
@@ -150,7 +150,7 @@ void setup()
     on_http("/storage", HTTP_GET, storage_handler);
     on_http("/write", HTTP_GET, write_handler);
     on_http("/yank", HTTP_GET, yank_handler);
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("http://%u.%u.%u.%u/storage\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);

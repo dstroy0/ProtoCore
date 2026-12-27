@@ -7,9 +7,9 @@
 
 #include <unity.h>
 
-static uint8_t dtls_handshake_work[16]; // the borrow an entry takes; DtlsHandshake never reads it
+static embed_u8 dtls_handshake_work[16]; // the borrow an entry takes; DtlsHandshake never reads it
 
-static uint8_t tw[4096];
+static embed_u8 tw[4096];
 
 void setUp()
 {
@@ -20,13 +20,13 @@ void tearDown()
 
 void test_hs_header_roundtrip(void)
 {
-    uint8_t frag[30];
+    embed_u8 frag[30];
     for (unsigned i = 0; i < sizeof(frag); i++)
     {
-        frag[i] = (uint8_t)(0x40 + i);
+        frag[i] = (embed_u8)(0x40 + i);
     }
 
-    uint8_t out[64];
+    embed_u8 out[64];
 
     embed_word dtls_handshake_n =
         DtlsHandshake.frag_build(dtls_handshake_work, 1, 7, 100, 40, frag, sizeof(frag), out, sizeof(out));
@@ -53,13 +53,13 @@ void test_hs_header_roundtrip(void)
 
 void test_hs_header_parse_rejects(void)
 {
-    uint8_t buf[32];
+    embed_u8 buf[32];
     DtlsHsHeader h;
 
     embed_word dtls_handshake_n = DtlsHandshake.header_parse(dtls_handshake_work, buf, 11, &h);
     TEST_ASSERT_EQUAL_size_t(0, dtls_handshake_n);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (sizeof(buf)));
     buf[0] = 1;
     buf[3] = 10;
     buf[8] = 8;
@@ -67,7 +67,7 @@ void test_hs_header_parse_rejects(void)
     dtls_handshake_n = DtlsHandshake.header_parse(dtls_handshake_work, buf, sizeof(buf), &h);
     TEST_ASSERT_EQUAL_size_t(0, dtls_handshake_n);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (sizeof(buf)));
     buf[0] = 1;
     buf[3] = 40;
     buf[11] = 20;
@@ -75,10 +75,10 @@ void test_hs_header_parse_rejects(void)
     TEST_ASSERT_EQUAL_size_t(0, dtls_handshake_n);
 }
 
-static int feed(DtlsHsReasm *r, uint8_t msg_type, uint16_t msg_seq, uint32_t full_len, uint32_t off,
-                const uint8_t *body, uint32_t flen)
+static int feed(DtlsHsReasm *r, embed_u8 msg_type, embed_u16 msg_seq, embed_u32 full_len, embed_u32 off,
+                const embed_u8 *body, embed_u32 flen)
 {
-    uint8_t rec[512];
+    embed_u8 rec[512];
     embed_word dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, msg_type, msg_seq, full_len, off,
                                                            body + off, flen, rec, sizeof(rec));
     embed_word n = dtls_handshake_n;
@@ -89,19 +89,19 @@ static int feed(DtlsHsReasm *r, uint8_t msg_type, uint16_t msg_seq, uint32_t ful
     return DtlsHandshake.reasm_add(dtls_handshake_work, r, &h);
 }
 
-static void fill(uint8_t *b, embed_word n)
+static void fill(embed_u8 *b, embed_word n)
 {
     for (embed_word i = 0; i < n; i++)
     {
-        b[i] = (uint8_t)(i * 3 + 1);
+        b[i] = (embed_u8)(i * 3 + 1);
     }
 }
 
 void test_hs_reasm_single_fragment(void)
 {
-    uint8_t body[80];
+    embed_u8 body[80];
     fill(body, sizeof(body));
-    uint8_t buf[80];
+    embed_u8 buf[80];
     DtlsHsReasm r;
     DtlsHandshake.reasm_init(dtls_handshake_work, &r, 2, buf, sizeof(buf));
     TEST_ASSERT_EQUAL_INT(1, feed(&r, 11, 2, sizeof(body), 0, body, sizeof(body)));
@@ -112,9 +112,9 @@ void test_hs_reasm_single_fragment(void)
 
 void test_hs_reasm_in_order(void)
 {
-    uint8_t body[100];
+    embed_u8 body[100];
     fill(body, sizeof(body));
-    uint8_t buf[100];
+    embed_u8 buf[100];
     DtlsHsReasm r;
     DtlsHandshake.reasm_init(dtls_handshake_work, &r, 0, buf, sizeof(buf));
     TEST_ASSERT_EQUAL_INT(0, feed(&r, 1, 0, 100, 0, body, 40));
@@ -125,9 +125,9 @@ void test_hs_reasm_in_order(void)
 
 void test_hs_reasm_out_of_order(void)
 {
-    uint8_t body[100];
+    embed_u8 body[100];
     fill(body, sizeof(body));
-    uint8_t buf[100];
+    embed_u8 buf[100];
     DtlsHsReasm r;
     DtlsHandshake.reasm_init(dtls_handshake_work, &r, 4, buf, sizeof(buf));
     TEST_ASSERT_EQUAL_INT(0, feed(&r, 1, 4, 100, 80, body, 20));
@@ -138,9 +138,9 @@ void test_hs_reasm_out_of_order(void)
 
 void test_hs_reasm_overlap_and_duplicate(void)
 {
-    uint8_t body[100];
+    embed_u8 body[100];
     fill(body, sizeof(body));
-    uint8_t buf[100];
+    embed_u8 buf[100];
     DtlsHsReasm r;
     DtlsHandshake.reasm_init(dtls_handshake_work, &r, 1, buf, sizeof(buf));
     TEST_ASSERT_EQUAL_INT(0, feed(&r, 1, 1, 100, 0, body, 60));
@@ -152,13 +152,13 @@ void test_hs_reasm_overlap_and_duplicate(void)
 
 void test_hs_reasm_conflicting_overlap_aborts(void)
 {
-    uint8_t body[100];
+    embed_u8 body[100];
     fill(body, sizeof(body));
-    uint8_t other[100];
+    embed_u8 other[100];
     fill(other, sizeof(other));
     other[40] ^= 0xFF;
 
-    uint8_t buf[100];
+    embed_u8 buf[100];
     DtlsHsReasm r;
     DtlsHandshake.reasm_init(dtls_handshake_work, &r, 1, buf, sizeof(buf));
     TEST_ASSERT_EQUAL_INT(0, feed(&r, 1, 1, 100, 0, body, 60));
@@ -171,9 +171,9 @@ void test_hs_reasm_conflicting_overlap_aborts(void)
 
 void test_hs_reasm_wrong_msg_seq_ignored(void)
 {
-    uint8_t body[40];
+    embed_u8 body[40];
     fill(body, sizeof(body));
-    uint8_t buf[40];
+    embed_u8 buf[40];
     DtlsHsReasm r;
     DtlsHandshake.reasm_init(dtls_handshake_work, &r, 5, buf, sizeof(buf));
     TEST_ASSERT_EQUAL_INT(0, feed(&r, 1, 6, 40, 0, body, 40));
@@ -184,7 +184,7 @@ void test_hs_reasm_wrong_msg_seq_ignored(void)
 
 void test_hs_reasm_empty_body(void)
 {
-    uint8_t buf[16];
+    embed_u8 buf[16];
     DtlsHsReasm r;
     DtlsHandshake.reasm_init(dtls_handshake_work, &r, 0, buf, sizeof(buf));
 
@@ -194,18 +194,18 @@ void test_hs_reasm_empty_body(void)
 
 void test_hs_reasm_rejects(void)
 {
-    uint8_t body[300];
+    embed_u8 body[300];
     fill(body, sizeof(body));
 
     {
-        uint8_t buf[32];
+        embed_u8 buf[32];
         DtlsHsReasm r;
         DtlsHandshake.reasm_init(dtls_handshake_work, &r, 0, buf, sizeof(buf));
         TEST_ASSERT_EQUAL_INT(-1, feed(&r, 1, 0, 100, 0, body, 32));
     }
 
     {
-        uint8_t buf[256];
+        embed_u8 buf[256];
         DtlsHsReasm r;
         DtlsHandshake.reasm_init(dtls_handshake_work, &r, 0, buf, sizeof(buf));
         TEST_ASSERT_EQUAL_INT(0, feed(&r, 1, 0, 100, 0, body, 40));
@@ -215,12 +215,12 @@ void test_hs_reasm_rejects(void)
     }
 
     {
-        uint8_t buf[256];
+        embed_u8 buf[256];
         DtlsHsReasm r;
         DtlsHandshake.reasm_init(dtls_handshake_work, &r, 0, buf, sizeof(buf));
         int rc = 0;
 
-        for (uint32_t off = 0; off <= 2u * PROTOCORE_DTLS_HS_REASM_MAX_RANGES; off += 2)
+        for (embed_u32 off = 0; off <= 2u * PROTOCORE_DTLS_HS_REASM_MAX_RANGES; off += 2)
         {
             rc = feed(&r, 1, 0, 100, off, body, 1);
         }
@@ -231,7 +231,7 @@ void test_hs_reasm_rejects(void)
 void test_ack_roundtrip(void)
 {
     DtlsRecordNumber in[3] = {{2, 5}, {2, 6}, {3, 0x0102030405060708ull}};
-    uint8_t out[64];
+    embed_u8 out[64];
     embed_word dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, in, 3, out, sizeof(out));
     embed_word n = dtls_handshake_n;
     TEST_ASSERT_EQUAL_size_t(2 + 3 * 16, n);
@@ -251,7 +251,7 @@ void test_ack_roundtrip(void)
         TEST_ASSERT_EQUAL_UINT64(in[i].seq, back[i].seq);
     }
 
-    dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, NULL, 0, out, sizeof(out));
+    dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, EMBED_NULL, 0, out, sizeof(out));
     n = dtls_handshake_n;
     TEST_ASSERT_EQUAL_size_t(2, n);
     dtls_handshake_ok = DtlsHandshake.ack_parse(dtls_handshake_work, out, n, back, 4, &count);
@@ -263,7 +263,7 @@ void test_ack_parse_rejects(void)
 {
     DtlsRecordNumber out[4];
     embed_word count = 0;
-    uint8_t buf[64];
+    embed_u8 buf[64];
 
     embed_bool dtls_handshake_ok = DtlsHandshake.ack_parse(dtls_handshake_work, buf, 1, out, 4, &count);
     TEST_ASSERT_FALSE(dtls_handshake_ok);
@@ -285,26 +285,26 @@ void test_ack_parse_rejects(void)
     TEST_ASSERT_FALSE(dtls_handshake_ok);
 }
 
-static const uint8_t COOKIE_KEY[32] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a,
-                                       0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15,
-                                       0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f};
-static const uint8_t COOKIE_ADDR[4] = {0xC0, 0xA8, 0x01, 0x32};
-static const uint64_t COOKIE_TS = 0x1122334455667788ull;
+static const embed_u8 COOKIE_KEY[32] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a,
+                                        0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15,
+                                        0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f};
+static const embed_u8 COOKIE_ADDR[4] = {0xC0, 0xA8, 0x01, 0x32};
+static const embed_u64 COOKIE_TS = 0x1122334455667788ull;
 
-static const uint8_t COOKIE_PAYLOAD[34] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b,
-                                           0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
-                                           0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x20, 0x21};
+static const embed_u8 COOKIE_PAYLOAD[34] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b,
+                                            0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
+                                            0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x20, 0x21};
 
-static const uint8_t COOKIE_WIRE[77] = {0x01, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x00, 0x22, 0x00, 0x01,
-                                        0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e,
-                                        0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b,
-                                        0x1c, 0x1d, 0x1e, 0x1f, 0x20, 0x21, 0xe0, 0x4e, 0x06, 0x36, 0x1c, 0x71, 0xe3,
-                                        0x64, 0x8f, 0x15, 0x4c, 0xc1, 0x4c, 0x8a, 0xaa, 0xbf, 0x1a, 0x2e, 0xa4, 0x06,
-                                        0xca, 0x8f, 0xe2, 0x49, 0xcf, 0x1d, 0x4d, 0xa1, 0x65, 0xbc, 0x6e, 0x94};
+static const embed_u8 COOKIE_WIRE[77] = {0x01, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x00, 0x22, 0x00, 0x01,
+                                         0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e,
+                                         0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b,
+                                         0x1c, 0x1d, 0x1e, 0x1f, 0x20, 0x21, 0xe0, 0x4e, 0x06, 0x36, 0x1c, 0x71, 0xe3,
+                                         0x64, 0x8f, 0x15, 0x4c, 0xc1, 0x4c, 0x8a, 0xaa, 0xbf, 0x1a, 0x2e, 0xa4, 0x06,
+                                         0xca, 0x8f, 0xe2, 0x49, 0xcf, 0x1d, 0x4d, 0xa1, 0x65, 0xbc, 0x6e, 0x94};
 
 void test_cookie_kat(void)
 {
-    uint8_t out[PROTOCORE_DTLS_COOKIE_MAX];
+    embed_u8 out[PROTOCORE_DTLS_COOKIE_MAX];
     embed_word dtls_handshake_n =
         DtlsHandshake.cookie_make(dtls_handshake_work, tw, COOKIE_KEY, COOKIE_TS, COOKIE_PAYLOAD,
                                   sizeof(COOKIE_PAYLOAD), COOKIE_ADDR, sizeof(COOKIE_ADDR), out, sizeof(out));
@@ -315,7 +315,7 @@ void test_cookie_kat(void)
 
 void test_cookie_verify_accept_and_payload(void)
 {
-    uint8_t payload[64];
+    embed_u8 payload[64];
     embed_word plen = 0;
 
     embed_bool dtls_handshake_ok =
@@ -328,16 +328,16 @@ void test_cookie_verify_accept_and_payload(void)
 
 void test_cookie_verify_rejects(void)
 {
-    uint8_t payload[64];
+    embed_u8 payload[64];
     embed_word plen = 0;
 
-    uint8_t other_addr[4] = {0xC0, 0xA8, 0x01, 0x33};
+    embed_u8 other_addr[4] = {0xC0, 0xA8, 0x01, 0x33};
     embed_bool dtls_handshake_ok =
         DtlsHandshake.cookie_verify(dtls_handshake_work, tw, COOKIE_KEY, 0, 0, other_addr, sizeof(other_addr),
                                     COOKIE_WIRE, sizeof(COOKIE_WIRE), payload, sizeof(payload), &plen);
     TEST_ASSERT_FALSE(dtls_handshake_ok);
 
-    uint8_t bad[77];
+    embed_u8 bad[77];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (COOKIE_WIRE), .bytes = (sizeof(bad)));
     bad[20] ^= 0x01;
     dtls_handshake_ok =
@@ -353,15 +353,15 @@ void test_cookie_verify_rejects(void)
 
 void test_cookie_freshness(void)
 {
-    uint8_t cookie[PROTOCORE_DTLS_COOKIE_MAX];
-    const uint8_t payload[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    embed_u8 cookie[PROTOCORE_DTLS_COOKIE_MAX];
+    const embed_u8 payload[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     embed_word dtls_handshake_n =
         DtlsHandshake.cookie_make(dtls_handshake_work, tw, COOKIE_KEY, 1000, payload, sizeof(payload), COOKIE_ADDR,
                                   sizeof(COOKIE_ADDR), cookie, sizeof(cookie));
     embed_word n = dtls_handshake_n;
     TEST_ASSERT_TRUE(n > 0);
 
-    uint8_t out[16];
+    embed_u8 out[16];
     embed_word plen = 0;
 
     embed_bool dtls_handshake_ok =
@@ -380,8 +380,8 @@ void test_cookie_freshness(void)
 
 void test_hs_frag_build_rejects(void)
 {
-    uint8_t body[8] = {1, 2, 3, 4, 5, 6, 7, 8};
-    uint8_t out[64];
+    embed_u8 body[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    embed_u8 out[64];
 
     embed_word dtls_handshake_n =
         DtlsHandshake.frag_build(dtls_handshake_work, 1, 0, 0x1000000, 0, body, 8, out, sizeof(out));
@@ -405,9 +405,9 @@ void test_hs_frag_build_rejects(void)
 
 void test_hs_reasm_header_guards(void)
 {
-    uint8_t body[64];
+    embed_u8 body[64];
     fill(body, sizeof(body));
-    uint8_t buf[64];
+    embed_u8 buf[64];
 
     {
         DtlsHsReasm r;
@@ -431,9 +431,9 @@ void test_hs_reasm_header_guards(void)
 
 void test_ack_build_rejects(void)
 {
-    uint8_t out[64];
+    embed_u8 out[64];
 
-    embed_word dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, NULL, 4096, out, sizeof(out));
+    embed_word dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, EMBED_NULL, 4096, out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(0, dtls_handshake_n);
 
     DtlsRecordNumber rns[2] = {{2, 1}, {2, 2}};
@@ -445,10 +445,10 @@ void test_ack_build_rejects(void)
 
 void test_cookie_make_rejects(void)
 {
-    uint8_t out[256];
-    const uint8_t payload[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    embed_u8 out[256];
+    const embed_u8 payload[8] = {1, 2, 3, 4, 5, 6, 7, 8};
 
-    embed_word dtls_handshake_n = DtlsHandshake.cookie_make(dtls_handshake_work, tw, COOKIE_KEY, 1, NULL, 0x10000,
+    embed_word dtls_handshake_n = DtlsHandshake.cookie_make(dtls_handshake_work, tw, COOKIE_KEY, 1, EMBED_NULL, 0x10000,
                                                             COOKIE_ADDR, sizeof(COOKIE_ADDR), out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(0, dtls_handshake_n);
 
@@ -456,8 +456,8 @@ void test_cookie_make_rejects(void)
                                                  COOKIE_ADDR, sizeof(COOKIE_ADDR), out, 20);
     TEST_ASSERT_EQUAL_size_t(0, dtls_handshake_n);
 
-    uint8_t big[128];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0x5A), .bytes = (sizeof(big)));
+    embed_u8 big[128];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x5A), .bytes = (sizeof(big)));
     dtls_handshake_n = DtlsHandshake.cookie_make(dtls_handshake_work, tw, COOKIE_KEY, 1, big, sizeof(big), COOKIE_ADDR,
                                                  sizeof(COOKIE_ADDR), out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(0, dtls_handshake_n);
@@ -465,14 +465,14 @@ void test_cookie_make_rejects(void)
 
 void test_cookie_empty_payload_roundtrip(void)
 {
-    uint8_t cookie[PROTOCORE_DTLS_COOKIE_MAX];
-    embed_word dtls_handshake_n = DtlsHandshake.cookie_make(dtls_handshake_work, tw, COOKIE_KEY, 4242, NULL, 0,
+    embed_u8 cookie[PROTOCORE_DTLS_COOKIE_MAX];
+    embed_word dtls_handshake_n = DtlsHandshake.cookie_make(dtls_handshake_work, tw, COOKIE_KEY, 4242, EMBED_NULL, 0,
                                                             COOKIE_ADDR, sizeof(COOKIE_ADDR), cookie, sizeof(cookie));
     embed_word n = dtls_handshake_n;
     TEST_ASSERT_EQUAL_size_t(1 + 8 + 2 + IDEMIP_SHA256_LEN, n);
 
-    uint8_t payload[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0xEE), .bytes = (sizeof(payload)));
+    embed_u8 payload[4];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (embed_u8)(0xEE), .bytes = (sizeof(payload)));
     embed_word plen = 123;
     embed_bool dtls_handshake_ok =
         DtlsHandshake.cookie_verify(dtls_handshake_work, tw, COOKIE_KEY, 4242, 0, COOKIE_ADDR, sizeof(COOKIE_ADDR),
@@ -484,9 +484,9 @@ void test_cookie_empty_payload_roundtrip(void)
 
 void test_cookie_verify_structural_rejects(void)
 {
-    uint8_t payload[64];
+    embed_u8 payload[64];
     embed_word plen = 0;
-    uint8_t bad[sizeof(COOKIE_WIRE)];
+    embed_u8 bad[sizeof(COOKIE_WIRE)];
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (COOKIE_WIRE), .bytes = (sizeof(bad)));
     bad[0] = 2;
@@ -502,7 +502,7 @@ void test_cookie_verify_structural_rejects(void)
                                     sizeof(bad), payload, sizeof(payload), &plen);
     TEST_ASSERT_FALSE(dtls_handshake_ok);
 
-    uint8_t small[16];
+    embed_u8 small[16];
     dtls_handshake_ok =
         DtlsHandshake.cookie_verify(dtls_handshake_work, tw, COOKIE_KEY, 0, 0, COOKIE_ADDR, sizeof(COOKIE_ADDR),
                                     COOKIE_WIRE, sizeof(COOKIE_WIRE), small, sizeof(small), &plen);

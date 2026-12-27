@@ -32,7 +32,7 @@ EMBED_BEGIN_DECLS
 /** @brief What encode takes: src, src_len, dst. */
 typedef struct
 {
-    const uint8_t *src;
+    const embed_u8 *src;
     embed_word src_len;
     char *dst;
 } Base64EncodeArgs;
@@ -41,14 +41,14 @@ typedef struct
 typedef struct
 {
     const char *src;
-    uint8_t *dst;
+    embed_u8 *dst;
     embed_word dst_cap;
 } Base64DecodeArgs;
 
 /** @brief What url_encode takes: src, src_len, dst. */
 typedef struct
 {
-    const uint8_t *src;
+    const embed_u8 *src;
     embed_word src_len;
     char *dst;
 } Base64UrlEncodeArgs;
@@ -58,7 +58,7 @@ typedef struct
 {
     const char *src;
     embed_word src_len;
-    uint8_t *dst;
+    embed_u8 *dst;
     embed_word dst_cap;
 } Base64UrlDecodeArgs;
 
@@ -116,18 +116,18 @@ extern Base64Vars Base64V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const encode)(const uint8_t *work);
-    void (*const decode)(const uint8_t *work);
-    void (*const url_encode)(const uint8_t *work);
-    void (*const url_decode)(const uint8_t *work);
+    void (*const encode)(const embed_u8 *work);
+    void (*const decode)(const embed_u8 *work);
+    void (*const url_encode)(const embed_u8 *work);
+    void (*const url_decode)(const embed_u8 *work);
 } Base64Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Base64V, or a region of the borrow at a fixed offset.
-void protocore_base64_encode(const uint8_t *work);
-void protocore_base64_decode(const uint8_t *work);
-void protocore_base64_url_encode(const uint8_t *work);
-void protocore_base64_url_decode(const uint8_t *work);
+void protocore_base64_encode(const embed_u8 *work);
+void protocore_base64_decode(const embed_u8 *work);
+void protocore_base64_url_encode(const embed_u8 *work);
+void protocore_base64_url_decode(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Base64.encode(work)` resolves to a named function

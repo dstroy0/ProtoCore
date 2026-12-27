@@ -19,7 +19,7 @@
 
 #include <unity.h>
 
-static uint8_t dns_wire_work[16]; // the borrow an entry takes; DnsWire never reads it
+static embed_u8 dns_wire_work[16]; // the borrow an entry takes; DnsWire never reads it
 
 void setUp(void)
 {
@@ -28,7 +28,7 @@ void tearDown(void)
 {
 }
 
-static embed_bool decode(const uint8_t *pkt, embed_word len, embed_word off, char *out, embed_word cap,
+static embed_bool decode(const embed_u8 *pkt, embed_word len, embed_word off, char *out, embed_word cap,
                          embed_bool allow_ptr)
 {
     DnsWireV.msg.pkt = pkt;
@@ -41,7 +41,7 @@ static embed_bool decode(const uint8_t *pkt, embed_word len, embed_word off, cha
     return DnsWireV.ok;
 }
 
-static embed_word encode(const char *dotted, uint8_t *out, embed_word cap)
+static embed_word encode(const char *dotted, embed_u8 *out, embed_word cap)
 {
     DnsWireV.text.dotted = dotted;
     DnsWireV.text.out = out;
@@ -67,9 +67,9 @@ static embed_bool eq(const char *a, const char *b)
 //   64: 11|26                               a pointer to the ARPA label at 26, ends at 66
 //   92: 0                                   the root, ends at 93
 // ```
-static void build_rfc1035_message(uint8_t *m, embed_word cap)
+static void build_rfc1035_message(embed_u8 *m, embed_word cap)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (m), .val = (uint8_t)(0), .bytes = (cap));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (m), .val = (embed_u8)(0), .bytes = (cap));
     m[20] = 1;
     m[21] = 'F';
     m[22] = 3;
@@ -98,7 +98,7 @@ static void build_rfc1035_message(uint8_t *m, embed_word cap)
 
 void test_rfc1035_worked_message(void)
 {
-    uint8_t msg[96];
+    embed_u8 msg[96];
     build_rfc1035_message(msg, sizeof(msg));
     char out[256];
 
@@ -124,14 +124,14 @@ void test_rfc1035_worked_message(void)
 // and is 17 octets long.
 void test_encode_is_length_prefixed_labels_and_a_root_octet(void)
 {
-    uint8_t out[64];
-    static const uint8_t WANT[17] = {3, 'w', 'w', 'w', 7, 'e', 'x', 'a', 'm', 'p', 'l', 'e', 3, 'c', 'o', 'm', 0};
+    embed_u8 out[64];
+    static const embed_u8 WANT[17] = {3, 'w', 'w', 'w', 7, 'e', 'x', 'a', 'm', 'p', 'l', 'e', 3, 'c', 'o', 'm', 0};
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT), encode("www.example.com", out, sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
 
     // The own note of sec 3.1: a final dot writes the same octets. The root octet is already implicit at the end of
     // every encoded name.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xFF), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xFF), .bytes = (sizeof(out)));
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT), encode("www.example.com.", out, sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
 
@@ -148,7 +148,7 @@ void test_encode_decode_round_trip(void)
     };
     for (embed_word i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++)
     {
-        uint8_t wire[300];
+        embed_u8 wire[300];
         char text[256];
         embed_word n = encode(NAMES[i], wire, sizeof(wire));
         TEST_ASSERT_TRUE_MESSAGE(n > 0, NAMES[i]);
@@ -165,19 +165,19 @@ void test_encode_decode_round_trip(void)
 void test_label_length_limit(void)
 {
     char name[80];
-    uint8_t wire[128];
+    embed_u8 wire[128];
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (name), .val = (uint8_t)('a'), .bytes = (63));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (name), .val = (embed_u8)('a'), .bytes = (63));
     name[63] = '\0';
     TEST_ASSERT_EQUAL_size_t(65, encode(name, wire, sizeof(wire))); // 1 length + 63 + root
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (name), .val = (uint8_t)('a'), .bytes = (64));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (name), .val = (embed_u8)('a'), .bytes = (64));
     name[64] = '\0';
     TEST_ASSERT_EQUAL_size_t(0, encode(name, wire, sizeof(wire)));
 
-    uint8_t bad[80];
+    embed_u8 bad[80];
     char out[256];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bad), .val = (uint8_t)('a'), .bytes = (sizeof(bad)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bad), .val = (embed_u8)('a'), .bytes = (sizeof(bad)));
     bad[0] = 64; // 0x40: the reserved 01 type, not a 64-octet label
     bad[65] = 0;
     TEST_ASSERT_FALSE(decode(bad, sizeof(bad), 0, out, sizeof(out), EMBED_FALSE));
@@ -193,8 +193,8 @@ void test_label_length_limit(void)
 void test_reserved_label_types_are_refused(void)
 {
     char out[64];
-    static const uint8_t TEN[4] = {0x80, 'a', 'b', 0};
-    static const uint8_t OHONE[4] = {0x40, 'a', 'b', 0};
+    static const embed_u8 TEN[4] = {0x80, 'a', 'b', 0};
+    static const embed_u8 OHONE[4] = {0x40, 'a', 'b', 0};
     TEST_ASSERT_FALSE(decode(TEN, sizeof(TEN), 0, out, sizeof(out), EMBED_TRUE));
     TEST_ASSERT_FALSE(decode(OHONE, sizeof(OHONE), 0, out, sizeof(out), EMBED_TRUE));
 }
@@ -206,16 +206,16 @@ void test_pointer_loops_terminate(void)
     char out[64];
 
     // A pointer at 0 aimed at 0.
-    static const uint8_t SELF[2] = {0xC0, 0x00};
+    static const embed_u8 SELF[2] = {0xC0, 0x00};
     TEST_ASSERT_FALSE(decode(SELF, sizeof(SELF), 0, out, sizeof(out), EMBED_TRUE));
 
     // Two pointers aimed at each other.
-    static const uint8_t PAIR[4] = {0xC0, 0x02, 0xC0, 0x00};
+    static const embed_u8 PAIR[4] = {0xC0, 0x02, 0xC0, 0x00};
     TEST_ASSERT_FALSE(decode(PAIR, sizeof(PAIR), 0, out, sizeof(out), EMBED_TRUE));
     TEST_ASSERT_FALSE(decode(PAIR, sizeof(PAIR), 2, out, sizeof(out), EMBED_TRUE));
 
     // A pointer past the end of the message names nothing.
-    static const uint8_t OFF_END[4] = {0xC0, 0xFF, 0, 0};
+    static const embed_u8 OFF_END[4] = {0xC0, 0xFF, 0, 0};
     TEST_ASSERT_FALSE(decode(OFF_END, sizeof(OFF_END), 0, out, sizeof(out), EMBED_TRUE));
 }
 
@@ -224,11 +224,11 @@ void test_pointer_loops_terminate(void)
 void test_a_pointer_goes_back(void)
 {
     char out[64];
-    static const uint8_t FORWARD[5] = {0xC0, 0x02, 1, 'z', 0};
+    static const embed_u8 FORWARD[5] = {0xC0, 0x02, 1, 'z', 0};
     TEST_ASSERT_FALSE(decode(FORWARD, sizeof(FORWARD), 0, out, sizeof(out), EMBED_TRUE));
-    static const uint8_t OWN[4] = {1, 'a', 0xC0, 0x00};
+    static const embed_u8 OWN[4] = {1, 'a', 0xC0, 0x00};
     TEST_ASSERT_FALSE(decode(OWN, sizeof(OWN), 0, out, sizeof(out), EMBED_TRUE));
-    static const uint8_t BACK[7] = {1, 'z', 0, 1, 'a', 0xC0, 0x00};
+    static const embed_u8 BACK[7] = {1, 'z', 0, 1, 'a', 0xC0, 0x00};
     TEST_ASSERT_TRUE(decode(BACK, sizeof(BACK), 3, out, sizeof(out), EMBED_TRUE));
     TEST_ASSERT_EQUAL_STRING("a.z", out);
 }
@@ -237,15 +237,15 @@ void test_a_pointer_goes_back(void)
 // too long, in a message and in a text.
 void test_a_name_has_255_octets_at_most(void)
 {
-    static uint8_t msg[300];
+    static embed_u8 msg[300];
     static char out[300];
-    static uint8_t wire[300];
-    for (uint8_t last = 61u; last <= 62u; last++)
+    static embed_u8 wire[300];
+    for (embed_u8 last = 61u; last <= 62u; last++)
     {
         embed_word at = 0u;
         for (embed_word k = 0u; k < 4u; k++)
         {
-            const uint8_t label = (k < 3u) ? 63u : last;
+            const embed_u8 label = (k < 3u) ? 63u : last;
             msg[at] = label;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = msg + at + 1u, .val = 'n', .bytes = label);
             at += 1u + label;
@@ -268,7 +268,7 @@ void test_a_name_has_255_octets_at_most(void)
 // clears allow_ptr and any pointer there is a decode failure and not a name.
 void test_pointers_are_refused_when_not_allowed(void)
 {
-    uint8_t msg[96];
+    embed_u8 msg[96];
     build_rfc1035_message(msg, sizeof(msg));
     char out[64];
 
@@ -287,20 +287,20 @@ void test_truncated_names_are_refused(void)
 {
     char out[64];
 
-    static const uint8_t NO_ROOT[4] = {3, 'a', 'b', 'c'}; // Labels, but no zero octet at the end.
+    static const embed_u8 NO_ROOT[4] = {3, 'a', 'b', 'c'}; // Labels, but no zero octet at the end.
     TEST_ASSERT_FALSE(decode(NO_ROOT, sizeof(NO_ROOT), 0, out, sizeof(out), EMBED_FALSE));
 
-    static const uint8_t PAST_END[3] = {5, 'a', 'b'}; // claims 5 octets, carries 2
+    static const embed_u8 PAST_END[3] = {5, 'a', 'b'}; // claims 5 octets, carries 2
     TEST_ASSERT_FALSE(decode(PAST_END, sizeof(PAST_END), 0, out, sizeof(out), EMBED_FALSE));
 
-    static const uint8_t LONE_LEN[1] = {3};
+    static const embed_u8 LONE_LEN[1] = {3};
     TEST_ASSERT_FALSE(decode(LONE_LEN, sizeof(LONE_LEN), 0, out, sizeof(out), EMBED_FALSE));
 
-    static const uint8_t HALF_PTR[1] = {0xC0}; // a pointer needs two octets
+    static const embed_u8 HALF_PTR[1] = {0xC0}; // a pointer needs two octets
     TEST_ASSERT_FALSE(decode(HALF_PTR, sizeof(HALF_PTR), 0, out, sizeof(out), EMBED_TRUE));
 
     // The start is past the end of the message.
-    static const uint8_t OK_NAME[5] = {3, 'a', 'b', 'c', 0};
+    static const embed_u8 OK_NAME[5] = {3, 'a', 'b', 'c', 0};
     TEST_ASSERT_FALSE(decode(OK_NAME, sizeof(OK_NAME), 5, out, sizeof(out), EMBED_FALSE));
 }
 
@@ -308,7 +308,7 @@ void test_truncated_names_are_refused(void)
 // different domain name, and a resolver queries it.
 void test_output_buffer_bounds(void)
 {
-    uint8_t wire[64];
+    embed_u8 wire[64];
     // "abc.de" encodes as 3 a b c 2 d e 0 = 8 octets, and reads back as 6 text octets plus a NUL.
     embed_word n = encode("abc.de", wire, sizeof(wire));
     TEST_ASSERT_EQUAL_size_t(8, n);
@@ -322,21 +322,21 @@ void test_output_buffer_bounds(void)
 
     char none[1];
     TEST_ASSERT_FALSE(decode(wire, n, 0, none, 0, EMBED_FALSE));
-    TEST_ASSERT_FALSE(decode(wire, n, 0, NULL, sizeof(none), EMBED_FALSE));
-    TEST_ASSERT_FALSE(decode(NULL, n, 0, none, sizeof(none), EMBED_FALSE));
+    TEST_ASSERT_FALSE(decode(wire, n, 0, EMBED_NULL, sizeof(none), EMBED_FALSE));
+    TEST_ASSERT_FALSE(decode(EMBED_NULL, n, 0, none, sizeof(none), EMBED_FALSE));
 }
 
 // The encoder needs room for every length octet, every label and the root octet. One octet short of
 // that writes nothing.
 void test_encode_buffer_bounds(void)
 {
-    uint8_t out[32];
+    embed_u8 out[32];
     // "a.b" encodes as 1 a 1 b 0 = 5 octets. Thus four octets of room is a refusal.
     TEST_ASSERT_EQUAL_size_t(0, encode("a.b", out, 4));
     TEST_ASSERT_EQUAL_size_t(5, encode("a.b", out, 5));
 
-    TEST_ASSERT_EQUAL_size_t(0, encode("a.b", NULL, sizeof(out)));
-    TEST_ASSERT_EQUAL_size_t(0, encode(NULL, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0, encode("a.b", EMBED_NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0, encode(EMBED_NULL, out, sizeof(out)));
 }
 
 // An empty label inside a name has no encoding: a length octet of zero is the root. Thus "a..b" would
@@ -347,7 +347,7 @@ void test_encode_buffer_bounds(void)
 // module says.
 void test_empty_labels_inside_a_name_are_refused(void)
 {
-    uint8_t out[32];
+    embed_u8 out[32];
     TEST_ASSERT_EQUAL_size_t(0, encode("a..b", out, sizeof(out)));
     TEST_ASSERT_EQUAL_size_t(0, encode(".a", out, sizeof(out)));
     TEST_ASSERT_EQUAL_size_t(0, encode("a...", out, sizeof(out)));
@@ -374,8 +374,8 @@ void test_case_insensitive_comparison(void)
     TEST_ASSERT_FALSE(eq("_x", "?x")); // 0x5F vs 0x3F
     TEST_ASSERT_TRUE(eq("_http._tcp", "_HTTP._TCP"));
 
-    TEST_ASSERT_FALSE(eq(NULL, "a"));
-    TEST_ASSERT_FALSE(eq("a", NULL));
+    TEST_ASSERT_FALSE(eq(EMBED_NULL, "a"));
+    TEST_ASSERT_FALSE(eq("a", EMBED_NULL));
 }
 
 // The pointer hop cap is a fixed structural bound, and a chain within it still resolves. Eight pointers end to end
@@ -387,8 +387,8 @@ void test_pointer_hop_cap(void)
 
     // A real label, and nine pointers after it. The first pointer names the label, and each other one names the pointer
     // before it.
-    uint8_t msg[64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (uint8_t)(0), .bytes = (sizeof(msg)));
+    embed_u8 msg[64];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (embed_u8)(0), .bytes = (sizeof(msg)));
     msg[0] = 1;
     msg[1] = 'z';
     const embed_word first = 3;
@@ -397,7 +397,7 @@ void test_pointer_hop_cap(void)
     {
         msg[first + i * 2] = 0xC0;
         // Explicit cast narrows an offset below 64
-        msg[first + i * 2 + 1] = (uint8_t)(i == 0 ? 0 : first + (i - 1) * 2);
+        msg[first + i * 2 + 1] = (embed_u8)(i == 0 ? 0 : first + (i - 1) * 2);
     }
 
     char out[64];
@@ -415,11 +415,11 @@ void test_pointer_hop_cap(void)
 void test_failure_reports_zero_progress(void)
 {
     char out[8];
-    static const uint8_t TRUNC[3] = {5, 'a', 'b'};
+    static const embed_u8 TRUNC[3] = {5, 'a', 'b'};
     TEST_ASSERT_FALSE(decode(TRUNC, sizeof(TRUNC), 0, out, sizeof(out), EMBED_FALSE));
     TEST_ASSERT_EQUAL_size_t(0, DnsWireV.next);
 
-    uint8_t wire[4];
+    embed_u8 wire[4];
     TEST_ASSERT_EQUAL_size_t(0, encode("toolongforthisbuffer", wire, sizeof(wire)));
     TEST_ASSERT_EQUAL_size_t(0, DnsWireV.n);
 }

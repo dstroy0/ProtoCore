@@ -41,7 +41,7 @@
 
 #include <unity.h>
 
-static uint8_t ad9238_work[16]; // the borrow an entry takes; Ad9238 never reads it
+static embed_u8 ad9238_work[16]; // the borrow an entry takes; Ad9238 never reads it
 
 void setUp(void)
 {
@@ -51,16 +51,16 @@ void tearDown(void)
 }
 
 // Build one instruction word and return it as the 16-bit value the two octets carry, MSB first.
-static uint16_t word_of(embed_bool read, uint16_t addr, uint8_t nbytes)
+static embed_u16 word_of(embed_bool read, embed_u16 addr, embed_u8 nbytes)
 {
-    uint8_t w[2] = {0xA5u, 0x5Au};
+    embed_u8 w[2] = {0xA5u, 0x5Au};
     Ad9238V.build_instruction_args.read = read;
     Ad9238V.build_instruction_args.reg_addr = addr;
     Ad9238V.build_instruction_args.nbytes = nbytes;
     Ad9238V.build_instruction_args.out2 = w;
     Ad9238.build_instruction(ad9238_work);
     TEST_ASSERT_TRUE(Ad9238V.ok);
-    return (uint16_t)(((uint16_t)w[0] << 8) | w[1]);
+    return (embed_u16)(((embed_u16)w[0] << 8) | w[1]);
 }
 
 // AN-877 FORMAT, Figure 7 "Instruction Phase Bit Field", the 16 bits in transmission order:
@@ -96,11 +96,11 @@ void test_an877_instruction_phase_bit_field(void)
 // The inverse is W1:W0 = nbytes - 1, for every documented count.
 void test_an877_word_length_is_w1w0_plus_one(void)
 {
-    for (uint8_t n = 1u; n <= 4u; n++)
+    for (embed_u8 n = 1u; n <= 4u; n++)
     {
-        uint16_t word = word_of(EMBED_FALSE, 0x0123u, n);
-        TEST_ASSERT_EQUAL_HEX16((uint16_t)(n - 1u), (uint16_t)((word >> 13) & 0x3u));
-        TEST_ASSERT_EQUAL_HEX16(0x0123u, (uint16_t)(word & 0x1FFFu));
+        embed_u16 word = word_of(EMBED_FALSE, 0x0123u, n);
+        TEST_ASSERT_EQUAL_HEX16((embed_u16)(n - 1u), (embed_u16)((word >> 13) & 0x3u));
+        TEST_ASSERT_EQUAL_HEX16(0x0123u, (embed_u16)(word & 0x1FFFu));
     }
 }
 
@@ -108,7 +108,7 @@ void test_an877_word_length_is_w1w0_plus_one(void)
 // Thus 0x2000 is the first value that the field cannot carry. A codec that truncates it addresses a different register.
 void test_an877_address_field_is_thirteen_bits(void)
 {
-    uint8_t w[2];
+    embed_u8 w[2];
     Ad9238V.build_instruction_args.read = EMBED_FALSE;
     Ad9238V.build_instruction_args.reg_addr = 0x1FFFu;
     Ad9238V.build_instruction_args.nbytes = 1u;
@@ -145,11 +145,11 @@ void test_an877_address_field_is_thirteen_bits(void)
 // in exactly bit 15, for each address.
 void test_an877_read_write_bit_is_the_only_difference(void)
 {
-    for (uint16_t addr = 0u; addr <= 0x1FFFu; addr = (uint16_t)(addr + 0x0111u))
+    for (embed_u16 addr = 0u; addr <= 0x1FFFu; addr = (embed_u16)(addr + 0x0111u))
     {
-        uint16_t r = word_of(EMBED_TRUE, addr, 1u);
-        uint16_t w = word_of(EMBED_FALSE, addr, 1u);
-        TEST_ASSERT_EQUAL_HEX16(0x8000u, (uint16_t)(r ^ w));
+        embed_u16 r = word_of(EMBED_TRUE, addr, 1u);
+        embed_u16 w = word_of(EMBED_FALSE, addr, 1u);
+        TEST_ASSERT_EQUAL_HEX16(0x8000u, (embed_u16)(r ^ w));
     }
 }
 
@@ -164,7 +164,7 @@ void test_an877_read_write_bit_is_the_only_difference(void)
 // ```
 void test_an877_transfer_register_write(void)
 {
-    uint8_t out[4] = {0u, 0u, 0u, 0xEEu};
+    embed_u8 out[4] = {0u, 0u, 0u, 0xEEu};
     Ad9238V.build_transfer_args.out = out;
     Ad9238V.build_transfer_args.cap = sizeof(out);
     Ad9238.build_transfer(ad9238_work);
@@ -173,7 +173,7 @@ void test_an877_transfer_register_write(void)
     TEST_ASSERT_EQUAL_HEX8(0xFFu, out[1]);
     TEST_ASSERT_EQUAL_HEX8(0x01u, out[2]);
     TEST_ASSERT_EQUAL_HEX8(0xEEu, out[3]);
-    TEST_ASSERT_EQUAL_HEX16(0x00FFu, (uint16_t)AD9238_REG_DEVICE_UPDATE);
+    TEST_ASSERT_EQUAL_HEX16(0x00FFu, (embed_u16)AD9238_REG_DEVICE_UPDATE);
 }
 
 // AN-877 CHIP PROGRAMMING, three addresses printed as section headings:
@@ -185,9 +185,9 @@ void test_an877_transfer_register_write(void)
 // ```
 void test_an877_configuration_chip_id_and_grade_addresses(void)
 {
-    TEST_ASSERT_EQUAL_HEX16(0x0000u, (uint16_t)AD9238_REG_CHIP_PORT_CONFIG);
-    TEST_ASSERT_EQUAL_HEX16(0x0001u, (uint16_t)AD9238_REG_CHIP_ID);
-    TEST_ASSERT_EQUAL_HEX16(0x0002u, (uint16_t)AD9238_REG_CHIP_GRADE);
+    TEST_ASSERT_EQUAL_HEX16(0x0000u, (embed_u16)AD9238_REG_CHIP_PORT_CONFIG);
+    TEST_ASSERT_EQUAL_HEX16(0x0001u, (embed_u16)AD9238_REG_CHIP_ID);
+    TEST_ASSERT_EQUAL_HEX16(0x0002u, (embed_u16)AD9238_REG_CHIP_GRADE);
 }
 
 // A read of the Chip ID of AN-877 (0x001) is only the instruction word. In the READ/WRITE section of the note, the
@@ -195,7 +195,7 @@ void test_an877_configuration_chip_id_and_grade_addresses(void)
 // = 1, W1:W0 = 00, A12..A0 = 0x001 -> 0x8001 -> octets 0x80 0x01.
 void test_an877_chip_id_read_transaction(void)
 {
-    uint8_t out[3] = {0u, 0u, 0xEEu};
+    embed_u8 out[3] = {0u, 0u, 0xEEu};
     Ad9238V.build_read_args.reg_addr = 0x001u;
     Ad9238V.build_read_args.out = out;
     Ad9238V.build_read_args.cap = sizeof(out);
@@ -218,7 +218,7 @@ void test_an877_chip_id_read_transaction(void)
 // header for that name is 0x0A (see test_an877_output_mode_register_is_0x014).
 void test_an877_output_mode_write_transaction(void)
 {
-    uint8_t out[4] = {0u, 0u, 0u, 0xEEu};
+    embed_u8 out[4] = {0u, 0u, 0u, 0xEEu};
     Ad9238V.build_write_args.reg_addr = 0x014u;
     Ad9238V.build_write_args.value = 0x01u;
     Ad9238V.build_write_args.out = out;
@@ -238,9 +238,9 @@ void test_an877_output_mode_write_transaction(void)
 // ```
 void test_an877_output_data_format_codes(void)
 {
-    TEST_ASSERT_EQUAL_HEX8(0x00u, (uint8_t)AD9238_FORMAT_OFFSET_BINARY);
-    TEST_ASSERT_EQUAL_HEX8(0x01u, (uint8_t)AD9238_FORMAT_TWOS_COMPLEMENT);
-    TEST_ASSERT_EQUAL_HEX8(0x02u, (uint8_t)AD9238_FORMAT_GRAY_CODE);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, (embed_u8)AD9238_FORMAT_OFFSET_BINARY);
+    TEST_ASSERT_EQUAL_HEX8(0x01u, (embed_u8)AD9238_FORMAT_TWOS_COMPLEMENT);
+    TEST_ASSERT_EQUAL_HEX8(0x02u, (embed_u8)AD9238_FORMAT_GRAY_CODE);
 }
 
 // AN-877 "Output Test Modes (0x00D)", Bit 3 to Bit 0, the eight settings in the order of the note:
@@ -251,21 +251,21 @@ void test_an877_output_data_format_codes(void)
 // ```
 void test_an877_output_test_mode_codes(void)
 {
-    TEST_ASSERT_EQUAL_HEX8(0x00u, (uint8_t)AD9238_TEST_OFF);
-    TEST_ASSERT_EQUAL_HEX8(0x01u, (uint8_t)AD9238_TEST_MIDSCALE_SHORT);
-    TEST_ASSERT_EQUAL_HEX8(0x02u, (uint8_t)AD9238_TEST_POS_FULLSCALE);
-    TEST_ASSERT_EQUAL_HEX8(0x03u, (uint8_t)AD9238_TEST_NEG_FULLSCALE);
-    TEST_ASSERT_EQUAL_HEX8(0x04u, (uint8_t)AD9238_TEST_CHECKERBOARD);
-    TEST_ASSERT_EQUAL_HEX8(0x05u, (uint8_t)AD9238_TEST_PN23);
-    TEST_ASSERT_EQUAL_HEX8(0x06u, (uint8_t)AD9238_TEST_PN9);
-    TEST_ASSERT_EQUAL_HEX8(0x07u, (uint8_t)AD9238_TEST_ONE_ZERO_TOGGLE);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, (embed_u8)AD9238_TEST_OFF);
+    TEST_ASSERT_EQUAL_HEX8(0x01u, (embed_u8)AD9238_TEST_MIDSCALE_SHORT);
+    TEST_ASSERT_EQUAL_HEX8(0x02u, (embed_u8)AD9238_TEST_POS_FULLSCALE);
+    TEST_ASSERT_EQUAL_HEX8(0x03u, (embed_u8)AD9238_TEST_NEG_FULLSCALE);
+    TEST_ASSERT_EQUAL_HEX8(0x04u, (embed_u8)AD9238_TEST_CHECKERBOARD);
+    TEST_ASSERT_EQUAL_HEX8(0x05u, (embed_u8)AD9238_TEST_PN23);
+    TEST_ASSERT_EQUAL_HEX8(0x06u, (embed_u8)AD9238_TEST_PN9);
+    TEST_ASSERT_EQUAL_HEX8(0x07u, (embed_u8)AD9238_TEST_ONE_ZERO_TOGGLE);
 }
 
 // AN-877 WORD LENGTH and Table 2 define W1:W0 over two bits. Thus 1 through 4 bytes is the whole range
 // the field can name. A count outside it has no encoding.
 void test_byte_counts_outside_one_to_four_are_refused(void)
 {
-    uint8_t w[2];
+    embed_u8 w[2];
     Ad9238V.build_instruction_args.read = EMBED_FALSE;
     Ad9238V.build_instruction_args.reg_addr = 0x0000u;
     Ad9238V.build_instruction_args.nbytes = 0u;
@@ -290,16 +290,16 @@ void test_byte_counts_outside_one_to_four_are_refused(void)
 // address. A caller that clocks it out programs the wrong register.
 void test_null_and_undersized_buffers_fail_closed(void)
 {
-    uint8_t out[3];
+    embed_u8 out[3];
     Ad9238V.build_instruction_args.read = EMBED_FALSE;
     Ad9238V.build_instruction_args.reg_addr = 0x0000u;
     Ad9238V.build_instruction_args.nbytes = 1u;
-    Ad9238V.build_instruction_args.out2 = NULL;
+    Ad9238V.build_instruction_args.out2 = EMBED_NULL;
     Ad9238.build_instruction(ad9238_work);
     TEST_ASSERT_FALSE(Ad9238V.ok);
     Ad9238V.build_write_args.reg_addr = 0x0009u;
     Ad9238V.build_write_args.value = 0x01u;
-    Ad9238V.build_write_args.out = NULL;
+    Ad9238V.build_write_args.out = EMBED_NULL;
     Ad9238V.build_write_args.cap = 3u;
     Ad9238.build_write(ad9238_work);
     TEST_ASSERT_EQUAL_size_t(0u, Ad9238V.n);
@@ -310,7 +310,7 @@ void test_null_and_undersized_buffers_fail_closed(void)
     Ad9238.build_write(ad9238_work);
     TEST_ASSERT_EQUAL_size_t(0u, Ad9238V.n);
     Ad9238V.build_read_args.reg_addr = 0x0009u;
-    Ad9238V.build_read_args.out = NULL;
+    Ad9238V.build_read_args.out = EMBED_NULL;
     Ad9238V.build_read_args.cap = 2u;
     Ad9238.build_read(ad9238_work);
     TEST_ASSERT_EQUAL_size_t(0u, Ad9238V.n);
@@ -319,7 +319,7 @@ void test_null_and_undersized_buffers_fail_closed(void)
     Ad9238V.build_read_args.cap = 1u;
     Ad9238.build_read(ad9238_work);
     TEST_ASSERT_EQUAL_size_t(0u, Ad9238V.n);
-    Ad9238V.build_transfer_args.out = NULL;
+    Ad9238V.build_transfer_args.out = EMBED_NULL;
     Ad9238V.build_transfer_args.cap = 3u;
     Ad9238.build_transfer(ad9238_work);
     TEST_ASSERT_EQUAL_size_t(0u, Ad9238V.n);
@@ -333,26 +333,26 @@ void test_null_and_undersized_buffers_fail_closed(void)
 // go to another. The check is pairwise, and not name by name.
 void test_named_register_addresses_are_distinct(void)
 {
-    static const uint16_t REG[] = {
-        (uint16_t)AD9238_REG_CHIP_PORT_CONFIG, (uint16_t)AD9238_REG_CHIP_ID,      (uint16_t)AD9238_REG_CHIP_GRADE,
-        (uint16_t)AD9238_REG_CHANNEL_INDEX,    (uint16_t)AD9238_REG_POWER_DOWN,   (uint16_t)AD9238_REG_OUTPUT_MODE,
-        (uint16_t)AD9238_REG_OUTPUT_PHASE,     (uint16_t)AD9238_REG_OUTPUT_DELAY, (uint16_t)AD9238_REG_VREF,
-        (uint16_t)AD9238_REG_ANALOG_INPUT,     (uint16_t)AD9238_REG_TEST_IO,      (uint16_t)AD9238_REG_OFFSET_ADJUST,
-        (uint16_t)AD9238_REG_DEVICE_UPDATE,
+    static const embed_u16 REG[] = {
+        (embed_u16)AD9238_REG_CHIP_PORT_CONFIG, (embed_u16)AD9238_REG_CHIP_ID,      (embed_u16)AD9238_REG_CHIP_GRADE,
+        (embed_u16)AD9238_REG_CHANNEL_INDEX,    (embed_u16)AD9238_REG_POWER_DOWN,   (embed_u16)AD9238_REG_OUTPUT_MODE,
+        (embed_u16)AD9238_REG_OUTPUT_PHASE,     (embed_u16)AD9238_REG_OUTPUT_DELAY, (embed_u16)AD9238_REG_VREF,
+        (embed_u16)AD9238_REG_ANALOG_INPUT,     (embed_u16)AD9238_REG_TEST_IO,      (embed_u16)AD9238_REG_OFFSET_ADJUST,
+        (embed_u16)AD9238_REG_DEVICE_UPDATE,
     };
     const embed_word n = sizeof(REG) / sizeof(REG[0]);
     for (embed_word i = 0; i < n; i++)
     {
         TEST_ASSERT_TRUE(REG[i] <= 0x1FFFu);
-        uint8_t out[3];
+        embed_u8 out[3];
         Ad9238V.build_write_args.reg_addr = REG[i];
         Ad9238V.build_write_args.value = 0x00u;
         Ad9238V.build_write_args.out = out;
         Ad9238V.build_write_args.cap = sizeof(out);
         Ad9238.build_write(ad9238_work);
         TEST_ASSERT_EQUAL_size_t(3u, Ad9238V.n);
-        uint16_t word = (uint16_t)(((uint16_t)out[0] << 8) | out[1]);
-        TEST_ASSERT_EQUAL_HEX16(REG[i], (uint16_t)(word & 0x1FFFu));
+        embed_u16 word = (embed_u16)(((embed_u16)out[0] << 8) | out[1]);
+        TEST_ASSERT_EQUAL_HEX16(REG[i], (embed_u16)(word & 0x1FFFu));
         for (embed_word j = i + 1; j < n; j++)
         {
             TEST_ASSERT_NOT_EQUAL_HEX16(REG[i], REG[j]);
@@ -364,47 +364,47 @@ void test_named_register_addresses_are_distinct(void)
 // Bit 2 to Bit 0 the internal power-down mode and Table 5 the chip power modes.
 void test_an877_modes_register_is_0x008(void)
 {
-    TEST_ASSERT_EQUAL_HEX16(0x0008u, (uint16_t)AD9238_REG_POWER_DOWN);
+    TEST_ASSERT_EQUAL_HEX16(0x0008u, (embed_u16)AD9238_REG_POWER_DOWN);
 }
 
 // AN-877: "Output Test Modes (0x00D) ... Register 0x00D enables available test modes". Bit 3 to Bit 0 carry the pattern
 // codes that test_an877_output_test_mode_codes checks.
 void test_an877_output_test_modes_register_is_0x00d(void)
 {
-    TEST_ASSERT_EQUAL_HEX16(0x000Du, (uint16_t)AD9238_REG_TEST_IO);
+    TEST_ASSERT_EQUAL_HEX16(0x000Du, (embed_u16)AD9238_REG_TEST_IO);
 }
 
 // AN-877: "Analog Input (0x00F) ... Register 0x00F configures the analog input."
 void test_an877_analog_input_register_is_0x00f(void)
 {
-    TEST_ASSERT_EQUAL_HEX16(0x000Fu, (uint16_t)AD9238_REG_ANALOG_INPUT);
+    TEST_ASSERT_EQUAL_HEX16(0x000Fu, (embed_u16)AD9238_REG_ANALOG_INPUT);
 }
 
 // AN-877: "Offset Adjust (0x010)". The header ad9238.h carries 0x18 for this name, and 0x10 for VREF. Those are the two
 // values in the wrong order, because AN-877 puts Reference Adjust at 0x018.
 void test_an877_offset_adjust_register_is_0x010(void)
 {
-    TEST_ASSERT_EQUAL_HEX16(0x0010u, (uint16_t)AD9238_REG_OFFSET_ADJUST);
+    TEST_ASSERT_EQUAL_HEX16(0x0010u, (embed_u16)AD9238_REG_OFFSET_ADJUST);
 }
 
 // AN-877: "Output Mode (0x014)", the register of the data format field of Table 11. The section "Output Test Modes
 // (0x00D)" refers back to it for the format of Test Modes 1, 2, 3, 5 and 6.
 void test_an877_output_mode_register_is_0x014(void)
 {
-    TEST_ASSERT_EQUAL_HEX16(0x0014u, (uint16_t)AD9238_REG_OUTPUT_MODE);
+    TEST_ASSERT_EQUAL_HEX16(0x0014u, (embed_u16)AD9238_REG_OUTPUT_MODE);
 }
 
 // AN-877: "Output Delay Adjust (0x017) ... Register 0x017 sets the fine delay in the output latch."
 void test_an877_output_delay_adjust_register_is_0x017(void)
 {
-    TEST_ASSERT_EQUAL_HEX16(0x0017u, (uint16_t)AD9238_REG_OUTPUT_DELAY);
+    TEST_ASSERT_EQUAL_HEX16(0x0017u, (embed_u16)AD9238_REG_OUTPUT_DELAY);
 }
 
 // AN-877: "Reference Adjust (0x018)". With register 0x018, the controller can select and/or adjust the internal
 // reference voltage. Bit 7 to Bit 6 are VREF Select.
 void test_an877_reference_adjust_register_is_0x018(void)
 {
-    TEST_ASSERT_EQUAL_HEX16(0x0018u, (uint16_t)AD9238_REG_VREF);
+    TEST_ASSERT_EQUAL_HEX16(0x0018u, (embed_u16)AD9238_REG_VREF);
 }
 
 // AN-877: "Device Indexing (0x004 and 0x005)". Register 0x005 refers to the lower-order devices ADC0 through ADC3.
@@ -412,6 +412,6 @@ void test_an877_reference_adjust_register_is_0x018(void)
 // the channel-select register is one of those two addresses.
 void test_an877_device_index_register_is_0x004_or_0x005(void)
 {
-    const uint16_t idx = (uint16_t)AD9238_REG_CHANNEL_INDEX;
+    const embed_u16 idx = (embed_u16)AD9238_REG_CHANNEL_INDEX;
     TEST_ASSERT_TRUE_MESSAGE(idx == 0x0004u || idx == 0x0005u, "AN-877 indexes devices at 0x004 / 0x005");
 }

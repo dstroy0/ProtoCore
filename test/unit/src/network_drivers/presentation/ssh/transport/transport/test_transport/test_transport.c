@@ -12,34 +12,34 @@
 #include "shared/ip/ip.h"
 #include <unity.h>
 
-static uint8_t ip_work[16]; // the borrow an entry takes; Ip never reads it
+static embed_u8 ip_work[16]; // the borrow an entry takes; Ip never reads it
 
 // Move the virtual clock, and take the stamp of a pass. The function service_once() reads the source one time in each
 // pass. Each module measures against that stamp. A case that drives a module directly does the work of the pass. Thus
 // it takes the stamp too.
-static void set_now_ms(uint32_t ms)
+static void set_now_ms(embed_u32 ms)
 {
     set_millis(ms);
     Clock.millis(Clock.internal);
 }
 
-// A listener of the stack on @p port, outside the transport, so that the port is in use. NULL where the stack takes
-// none.
-static protocore_pcb *hold_port(uint16_t port)
+// A listener of the stack on @p port, outside the transport, so that the port is in use. EMBED_NULL where the stack
+// takes none.
+static protocore_pcb *hold_port(embed_u16 port)
 {
     protocore_pcb *const pcb = protocore_net_new(PROTOCORE_NET_TYPE_V4);
-    if (pcb == NULL)
+    if (pcb == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const protocore_net_err bound = protocore_net_bind(pcb, PROTOCORE_NET_ADDR_ANY, port);
     if (bound != PROTOCORE_NET_OK)
     {
         protocore_net_close(pcb);
-        return NULL;
+        return EMBED_NULL;
     }
     protocore_pcb *const listener = protocore_net_listen(pcb, 1u);
-    if (listener == NULL)
+    if (listener == EMBED_NULL)
     {
         // A refused listen leaves the block with its TCB, and the close gives the TCB back.
         protocore_net_close(pcb);
@@ -47,10 +47,10 @@ static protocore_pcb *hold_port(uint16_t port)
     return listener;
 }
 
-static protocore_ip v4w(uint32_t host_order)
+static protocore_ip v4w(embed_u32 host_order)
 {
-    return protocore_ip_from_v4_octets((uint8_t)(host_order >> 24), (uint8_t)(host_order >> 16),
-                                       (uint8_t)(host_order >> 8), (uint8_t)host_order);
+    return protocore_ip_from_v4_octets((embed_u8)(host_order >> 24), (embed_u8)(host_order >> 16),
+                                       (embed_u8)(host_order >> 8), (embed_u8)host_order);
 }
 
 void setUp()
@@ -156,7 +156,7 @@ void test_ring_can_store_size_minus_one_bytes()
         {
             break;
         }
-        rx_put(&s, (uint8_t)((uint8_t)count));
+        rx_put(&s, (embed_u8)((embed_u8)count));
         count++;
     }
     TEST_ASSERT_EQUAL(RX_BUF_SIZE - 1, (int)count);
@@ -183,7 +183,7 @@ void test_timeout_does_not_fire_on_free_slot()
 void test_timeout_does_not_fire_before_deadline()
 {
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     conn_pool[0].last_activity_ms = 0;
     set_now_ms(CONN_TIMEOUT_MS - 1);
     ConnPoolV.life.worker_id = 0;
@@ -195,7 +195,7 @@ void test_timeout_does_not_fire_before_deadline()
 // The worker consumed the EVT_ERROR that the sweep posted for entry @p slot, and ends it as the session layer does. The
 // entry goes free here, and not at the sweep. A sweep whose post found the queue full freed the entry at once, and
 // left no event to consume.
-static void end_reaped(uint8_t slot)
+static void end_reaped(embed_u8 slot)
 {
     if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[slot].end) != 0u)
     {
@@ -207,7 +207,7 @@ static void end_reaped(uint8_t slot)
 void test_timeout_fires_at_deadline()
 {
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     conn_pool[0].last_activity_ms = 0;
     set_now_ms(CONN_TIMEOUT_MS);
     ConnPoolV.life.worker_id = 0;
@@ -221,11 +221,11 @@ void test_timeout_fires_at_deadline()
 void test_timeout_fires_only_on_stale_slots()
 {
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     conn_pool[0].last_activity_ms = 0;
 
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[1].state, .value = CONN_ACTIVE);
-    conn_pool[1].pcb = NULL;
+    conn_pool[1].pcb = EMBED_NULL;
     conn_pool[1].last_activity_ms = CONN_TIMEOUT_MS;
 
     set_now_ms(CONN_TIMEOUT_MS);
@@ -242,11 +242,11 @@ void test_timeout_fires_only_on_stale_slots()
 void test_active_send_not_reaped()
 {
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     conn_pool[0].last_activity_ms = 0;
 
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[1].state, .value = CONN_ACTIVE);
-    conn_pool[1].pcb = NULL;
+    conn_pool[1].pcb = EMBED_NULL;
     conn_pool[1].last_activity_ms = 0;
 
     set_now_ms(CONN_TIMEOUT_MS + 10);
@@ -283,13 +283,13 @@ void test_init_succeeds_on_native()
     TcpListenerV.bind.tls = EMBED_FALSE;
     TcpListener.add(protocore_tcp_listener_span());
 
-    int32_t ok = TcpListenerV.i32;
+    embed_i32 ok = TcpListenerV.i32;
     TEST_ASSERT_EQUAL(1, ok);
 }
 
 void test_listener_add_bounds_and_stack_failure_paths()
 {
-    TcpListenerV.idx = (uint8_t)MAX_LISTENERS;
+    TcpListenerV.idx = (embed_u8)MAX_LISTENERS;
     TcpListenerV.bind.port = 80;
     TcpListenerV.bind.proto = PROTO_HTTP;
     TcpListenerV.bind.tls = EMBED_FALSE;
@@ -298,10 +298,10 @@ void test_listener_add_bounds_and_stack_failure_paths()
     TEST_ASSERT_EQUAL_INT32(-1, TcpListenerV.i32);
 
     // The test takes each TCB of the stack. Thus the new call of the add finds none.
-    protocore_pcb *taken[IDEMIP_TCP_PCBS] = {NULL};
+    protocore_pcb *taken[IDEMIP_TCP_PCBS] = {EMBED_NULL};
     embed_word count = 0u;
     protocore_pcb *pcb = protocore_net_new(PROTOCORE_NET_TYPE_V4);
-    while (pcb != NULL && count < IDEMIP_TCP_PCBS)
+    while (pcb != EMBED_NULL && count < IDEMIP_TCP_PCBS)
     {
         taken[count] = pcb;
         count++;
@@ -334,15 +334,15 @@ void test_listener_add_bounds_and_stack_failure_paths()
 
     // The test takes each listen entry of the stack. Thus the listen of the add refuses. The add gives its block back,
     // and so its TCB is free for a new block after the refusal.
-    protocore_pcb *held[IDEMIP_TCP_LISTEN_PCBS] = {NULL};
+    protocore_pcb *held[IDEMIP_TCP_LISTEN_PCBS] = {EMBED_NULL};
     embed_word listeners = 0u;
     protocore_pcb *listener = hold_port(9000u);
-    while (listener != NULL && listeners < IDEMIP_TCP_LISTEN_PCBS)
+    while (listener != EMBED_NULL && listeners < IDEMIP_TCP_LISTEN_PCBS)
     {
         held[listeners] = listener;
         listeners++;
         // Explicit cast narrows the port, which IDEMIP_TCP_LISTEN_PCBS holds far below 56536 past 9000
-        listener = hold_port((uint16_t)(9000u + listeners));
+        listener = hold_port((embed_u16)(9000u + listeners));
     }
     TEST_ASSERT_NULL(listener);
     TcpListenerV.idx = 1;
@@ -381,14 +381,14 @@ void test_listener_add_bounds_and_stack_failure_paths()
 
 void test_listener_stop_rejects_out_of_range_idx()
 {
-    TcpListenerV.idx = (uint8_t)MAX_LISTENERS;
+    TcpListenerV.idx = (embed_u8)MAX_LISTENERS;
     TcpListener.stop(protocore_tcp_listener_span());
 }
 
 void test_listener_stop_and_stop_dynamic_tolerate_a_missing_queue()
 {
     listener_pool[0].active = EMBED_TRUE;
-    listener_pool[0].queue = NULL;
+    listener_pool[0].queue = EMBED_NULL;
     TcpListenerV.idx = 0;
     TcpListener.stop(protocore_tcp_listener_span());
     TEST_ASSERT_FALSE(listener_pool[0].active);
@@ -398,7 +398,7 @@ void test_listener_stop_and_stop_dynamic_tolerate_a_missing_queue()
     TcpListener.add_dynamic(protocore_tcp_listener_span());
 
     TEST_ASSERT_EQUAL_INT32(1, TcpListenerV.i32);
-    listener_pool[1].queue = NULL;
+    listener_pool[1].queue = EMBED_NULL;
     TcpListenerV.idx = 1;
     TcpListener.stop_dynamic(protocore_tcp_listener_span());
     TEST_ASSERT_FALSE(listener_pool[1].active);
@@ -425,15 +425,15 @@ void stress_ring_buffer_fill_drain_integrity()
 
     for (int i = 0; i < FILL; i++)
     {
-        rx_put(s, (uint8_t)((uint8_t)(i & 0xFF)));
+        rx_put(s, (embed_u8)((embed_u8)(i & 0xFF)));
     }
 
     TEST_ASSERT_EQUAL(RX_BUF_SIZE - 1, (int)rx_used(s));
 
     for (int i = 0; i < FILL; i++)
     {
-        uint8_t expected = (uint8_t)(i & 0xFF);
-        uint8_t actual = rx_take(s);
+        embed_u8 expected = (embed_u8)(i & 0xFF);
+        embed_u8 actual = rx_take(s);
         TEST_ASSERT_EQUAL_MESSAGE(expected, actual, "ring buffer byte mismatch");
     }
 
@@ -445,8 +445,8 @@ void stress_ring_buffer_multi_cycle_no_corruption()
     TcpConn *s = &conn_pool[0];
     rx_reset(s);
 
-    uint8_t write_val = 0;
-    uint8_t read_val = 0;
+    embed_u8 write_val = 0;
+    embed_u8 read_val = 0;
 
     for (int cycle = 0; cycle < 8; cycle++)
     {
@@ -455,7 +455,7 @@ void stress_ring_buffer_multi_cycle_no_corruption()
         for (int i = 0; i < BATCH; i++)
         {
             TEST_ASSERT_TRUE_MESSAGE(rx_vacant(s) != 0u, "ring full during stress write");
-            rx_put(s, (uint8_t)(write_val++));
+            rx_put(s, (embed_u8)(write_val++));
         }
 
         while (rx_used(s) != 0u)
@@ -474,7 +474,7 @@ void stress_all_slots_timeout_simultaneously()
     {
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_ACTIVE);
-        conn_pool[i].pcb = NULL;
+        conn_pool[i].pcb = EMBED_NULL;
         conn_pool[i].last_activity_ms = 0;
     }
 
@@ -484,7 +484,7 @@ void stress_all_slots_timeout_simultaneously()
 
     for (int i = 0; i < MAX_CONNS; i++)
     {
-        end_reaped((uint8_t)i);
+        end_reaped((embed_u8)i);
         TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                            .word = &conn_pool[i].state));
         TEST_ASSERT_NULL(conn_pool[i].pcb);
@@ -500,17 +500,17 @@ void stress_timeout_arm_recover_cycle()
         {
             EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                        .value = CONN_ACTIVE);
-            conn_pool[i].pcb = NULL;
+            conn_pool[i].pcb = EMBED_NULL;
             conn_pool[i].last_activity_ms = 0;
         }
 
-        set_now_ms((uint32_t)(CONN_TIMEOUT_MS * (cycle + 1)));
+        set_now_ms((embed_u32)(CONN_TIMEOUT_MS * (cycle + 1)));
         ConnPoolV.life.worker_id = 0;
         ConnPool.check_timeouts(protocore_conn_pool_span());
 
         for (int i = 0; i < MAX_CONNS; i++)
         {
-            end_reaped((uint8_t)i);
+            end_reaped((embed_u8)i);
             TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                                .word = &conn_pool[i].state));
         }
@@ -521,10 +521,10 @@ void stress_check_timeouts_high_call_rate()
 {
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_FREE);
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[1].state, .value = CONN_ACTIVE);
-    conn_pool[1].pcb = NULL;
+    conn_pool[1].pcb = EMBED_NULL;
     conn_pool[1].last_activity_ms = 0;
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[2].state, .value = CONN_ACTIVE);
-    conn_pool[2].pcb = NULL;
+    conn_pool[2].pcb = EMBED_NULL;
     conn_pool[2].last_activity_ms = CONN_TIMEOUT_MS;
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[3].state, .value = CONN_FREE);
 
@@ -561,7 +561,7 @@ void stress_ring_buffer_byte_by_byte_fill_and_drain()
         {
             break;
         }
-        rx_put(s, (uint8_t)((uint8_t)(written & 0xFF)));
+        rx_put(s, (embed_u8)((embed_u8)(written & 0xFF)));
         written++;
     }
     TEST_ASSERT_EQUAL(RX_BUF_SIZE - 1, written);
@@ -569,7 +569,7 @@ void stress_ring_buffer_byte_by_byte_fill_and_drain()
     int read = 0;
     while (rx_used(s) != 0u)
     {
-        TEST_ASSERT_EQUAL((uint8_t)(read & 0xFF), rx_take(s));
+        TEST_ASSERT_EQUAL((embed_u8)(read & 0xFF), rx_take(s));
         read++;
     }
     TEST_ASSERT_EQUAL(written, read);
@@ -614,7 +614,7 @@ void test_accept_throttle_window_refills()
 void test_accept_throttle_handles_rollover()
 {
     TcpListener.accept_throttle_reset(protocore_tcp_listener_span());
-    uint32_t near_max = 0xFFFFFFFFu - 5;
+    embed_u32 near_max = 0xFFFFFFFFu - 5;
     TcpListenerV.gate.now_ms = near_max;
     TcpListener.accept_allowed(protocore_tcp_listener_span());
 
@@ -697,7 +697,7 @@ void test_per_ip_throttle_evicts_when_full()
     TcpListener.per_ip_throttle_reset(protocore_tcp_listener_span());
     for (int i = 0; i < PROTOCORE_PER_IP_THROTTLE_SLOTS; i++)
     {
-        protocore_ip ip = v4w(0xAC100001u + (uint32_t)i);
+        protocore_ip ip = v4w(0xAC100001u + (embed_u32)i);
         TcpListenerV.gate.addr = &ip;
         TcpListenerV.gate.now_ms = 100;
         TcpListener.accept_allowed_ip(protocore_tcp_listener_span());
@@ -766,7 +766,7 @@ void test_per_ip_throttle_handles_rollover()
 {
     TcpListener.per_ip_throttle_reset(protocore_tcp_listener_span());
     protocore_ip ip = v4w(0x0A000009u);
-    uint32_t near_max = 0xFFFFFFFFu - 5;
+    embed_u32 near_max = 0xFFFFFFFFu - 5;
     TcpListenerV.gate.addr = &ip;
     TcpListenerV.gate.now_ms = near_max;
     TcpListener.accept_allowed_ip(protocore_tcp_listener_span());
@@ -966,7 +966,7 @@ void test_ip_allowlist_table_full()
     TcpListener.ip_allowlist_reset(protocore_tcp_listener_span());
     for (int i = 0; i < PROTOCORE_IP_ALLOWLIST_SLOTS; i++)
     {
-        protocore_ip r = v4w(0x0A000000u + (uint32_t)i);
+        protocore_ip r = v4w(0x0A000000u + (embed_u32)i);
         TcpListenerV.gate.addr = &r;
         TcpListenerV.gate.prefix_len = 32;
         TcpListener.ip_allow_add(protocore_tcp_listener_span());
@@ -986,15 +986,15 @@ void test_per_ip_throttle_scans_expired_and_lru_across_a_full_table()
     TcpListener.per_ip_throttle_reset(protocore_tcp_listener_span());
     for (int i = 0; i < PROTOCORE_PER_IP_THROTTLE_SLOTS; i++)
     {
-        protocore_ip ip = v4w(0x0A000000u + (uint32_t)(i + 1));
-        uint32_t start = (uint32_t)(PROTOCORE_PER_IP_THROTTLE_SLOTS - 1 - i) * 100;
+        protocore_ip ip = v4w(0x0A000000u + (embed_u32)(i + 1));
+        embed_u32 start = (embed_u32)(PROTOCORE_PER_IP_THROTTLE_SLOTS - 1 - i) * 100;
         TcpListenerV.gate.addr = &ip;
         TcpListenerV.gate.now_ms = start;
         TcpListener.accept_allowed_ip(protocore_tcp_listener_span());
 
         TEST_ASSERT_TRUE(TcpListenerV.ok);
     }
-    uint32_t now = PROTOCORE_PER_IP_THROTTLE_WINDOW_MS + (uint32_t)PROTOCORE_PER_IP_THROTTLE_SLOTS * 100;
+    embed_u32 now = PROTOCORE_PER_IP_THROTTLE_WINDOW_MS + (embed_u32)PROTOCORE_PER_IP_THROTTLE_SLOTS * 100;
     protocore_ip fresh = v4w(0xAC100001u);
     TcpListenerV.gate.addr = &fresh;
     TcpListenerV.gate.now_ms = now;
@@ -1006,12 +1006,12 @@ void test_per_ip_throttle_scans_expired_and_lru_across_a_full_table()
 void test_ip_allowlist_rejects_null_args()
 {
     TcpListener.ip_allowlist_reset(protocore_tcp_listener_span());
-    TcpListenerV.gate.addr = NULL;
+    TcpListenerV.gate.addr = EMBED_NULL;
     TcpListenerV.gate.prefix_len = 24;
     TcpListener.ip_allow_add(protocore_tcp_listener_span());
 
     TEST_ASSERT_FALSE(TcpListenerV.ok);
-    TcpListenerV.gate.cidr = NULL;
+    TcpListenerV.gate.cidr = EMBED_NULL;
     TcpListener.ip_allow_add_cidr(protocore_tcp_listener_span());
 
     TEST_ASSERT_FALSE(TcpListenerV.ok);
@@ -1056,7 +1056,7 @@ void test_ip_allowlist_rejects_non_digit_prefix()
 void test_enqueue_rejects_out_of_range_listener_id()
 {
     TcpEvt evt = {EVT_DATA, 0, 0};
-    TcpListenerV.idx = (uint8_t)MAX_LISTENERS;
+    TcpListenerV.idx = (embed_u8)MAX_LISTENERS;
     TcpListenerV.q.evt = &evt;
     TcpListener.enqueue(protocore_tcp_listener_span());
 
@@ -1070,7 +1070,7 @@ void test_enqueue_rejects_out_of_range_listener_id()
     TEST_ASSERT_FALSE(TcpListenerV.ok);
 
     listener_pool[0].active = EMBED_TRUE;
-    listener_pool[0].queue = NULL;
+    listener_pool[0].queue = EMBED_NULL;
     TcpListenerV.idx = 0;
     TcpListenerV.q.evt = &evt;
     TcpListener.enqueue(protocore_tcp_listener_span());
@@ -1080,7 +1080,7 @@ void test_enqueue_rejects_out_of_range_listener_id()
 
 void test_dynamic_listener_lifecycle()
 {
-    TcpListenerV.idx = (uint8_t)MAX_LISTENERS;
+    TcpListenerV.idx = (embed_u8)MAX_LISTENERS;
     TcpListenerV.bind.port = 2222;
     TcpListenerV.bind.proto = PROTO_HTTP;
     TcpListener.add_dynamic(protocore_tcp_listener_span());
@@ -1111,7 +1111,7 @@ void test_dynamic_listener_lifecycle()
 
     TEST_ASSERT_EQUAL_INT32(1, TcpListenerV.i32);
     TEST_ASSERT_EQUAL_UINT16(3333, listener_pool[1].port);
-    TcpListenerV.idx = (uint8_t)MAX_LISTENERS;
+    TcpListenerV.idx = (embed_u8)MAX_LISTENERS;
     TcpListener.stop_dynamic(protocore_tcp_listener_span());
     TcpListenerV.idx = 1;
     TcpListener.stop_dynamic(protocore_tcp_listener_span());
@@ -1135,7 +1135,7 @@ void test_freeslot_bitmask_alloc()
 
     TEST_ASSERT_EQUAL_INT32(1, ConnPoolV.i32);
 
-    for (uint8_t i = 1; i < MAX_CONNS; i++)
+    for (embed_u8 i = 1; i < MAX_CONNS; i++)
     {
         ConnPoolV.slot = i;
         ConnPoolV.st = CONN_ACTIVE;
@@ -1171,25 +1171,25 @@ void test_bounds_guards_reject_out_of_range_slots()
 {
     ConnPool.alloc_free(protocore_conn_pool_span());
 
-    int32_t before = ConnPoolV.i32;
-    ConnPoolV.slot = (uint8_t)CONN_POOL_SLOTS;
+    embed_i32 before = ConnPoolV.i32;
+    ConnPoolV.slot = (embed_u8)CONN_POOL_SLOTS;
     ConnPoolV.st = CONN_ACTIVE;
     ConnPool.set_state(protocore_conn_pool_span());
     ConnPool.alloc_free(protocore_conn_pool_span());
 
     TEST_ASSERT_EQUAL_INT32(before, ConnPoolV.i32);
-    ConnPoolV.slot = (uint8_t)(MAX_CONNS + 50);
+    ConnPoolV.slot = (embed_u8)(MAX_CONNS + 50);
     ConnPool.ack_consumed(protocore_conn_pool_span());
-    ConnPoolV.slot = (uint8_t)(MAX_CONNS + 50);
+    ConnPoolV.slot = (embed_u8)(MAX_CONNS + 50);
     ConnPool.close(protocore_conn_pool_span());
-    ConnPoolV.slot = (uint8_t)(MAX_CONNS + 50);
+    ConnPoolV.slot = (embed_u8)(MAX_CONNS + 50);
     ConnPool.abort_slot(protocore_conn_pool_span());
-    ConnPoolV.slot = (uint8_t)(MAX_CONNS + 50);
+    ConnPoolV.slot = (embed_u8)(MAX_CONNS + 50);
     ConnPool.touch_active(protocore_conn_pool_span());
 
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
     conn_pool[0].last_activity_ms = 0;
-    ConnPoolV.slot = (uint8_t)(MAX_CONNS + 50);
+    ConnPoolV.slot = (embed_u8)(MAX_CONNS + 50);
     ConnPool.begin_close(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                          .word = &conn_pool[0].state));
@@ -1197,7 +1197,7 @@ void test_bounds_guards_reject_out_of_range_slots()
 
 void test_null_pcb_slots_are_safe_no_ops()
 {
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
     ConnPoolV.slot = 0;
     ConnPool.sndbuf(protocore_conn_pool_span());
 
@@ -1218,7 +1218,7 @@ void test_null_pcb_slots_are_safe_no_ops()
 
 void test_ack_consumed_bounds_inactive_and_real_advance()
 {
-    ConnPoolV.slot = (uint8_t)(MAX_CONNS + 1);
+    ConnPoolV.slot = (embed_u8)(MAX_CONNS + 1);
     ConnPool.ack_consumed(protocore_conn_pool_span());
 
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_FREE);
@@ -1265,7 +1265,7 @@ void test_send_flush_success_and_write_failure()
 
 void test_raw_send_null_success_and_failure()
 {
-    ConnPoolV.pcb = NULL;
+    ConnPoolV.pcb = EMBED_NULL;
     ConnPoolV.io.data = "x";
     ConnPoolV.io.len = 1;
     ConnPool.raw_send(protocore_conn_pool_span());
@@ -1298,7 +1298,7 @@ void test_raw_send_null_success_and_failure()
     TEST_ASSERT_FALSE(ConnPoolV.ok);
     host_peer_hold(host_peer_conn_of(pcb), EMBED_FALSE);
 
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
 }
 
 // RFC 9293 sec 3.10.4 CLOSE: the FIN goes behind each octet that the connection wrote, also where the send storage is
@@ -1329,7 +1329,7 @@ void test_begin_close_finalizes_immediately_with_and_without_a_pcb()
 {
 
     conn_pool[1].id = 1;
-    conn_pool[1].pcb = NULL;
+    conn_pool[1].pcb = EMBED_NULL;
     ConnPoolV.slot = 1;
     ConnPoolV.st = CONN_ACTIVE;
     ConnPool.set_state(protocore_conn_pool_span());
@@ -1367,7 +1367,7 @@ void test_remote_addr_accessors_host_stub()
     TEST_ASSERT_FALSE(ConnPoolV.ok);
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_IP_NONE, (int)out.family);
     ConnPoolV.slot = 0;
-    ConnPoolV.out = NULL;
+    ConnPoolV.out = EMBED_NULL;
     ConnPool.remote_addr(protocore_conn_pool_span());
 
     TEST_ASSERT_FALSE(ConnPoolV.ok);
@@ -1391,13 +1391,13 @@ void test_stop_aborts_live_slots_and_skips_the_rest()
     ConnPool.set_state(protocore_conn_pool_span());
 
     conn_pool[2].id = 2;
-    conn_pool[2].pcb = NULL;
+    conn_pool[2].pcb = EMBED_NULL;
     ConnPoolV.slot = 2;
     ConnPoolV.st = CONN_ACTIVE;
     ConnPool.set_state(protocore_conn_pool_span());
 
     conn_pool[3].id = 3;
-    conn_pool[3].pcb = NULL;
+    conn_pool[3].pcb = EMBED_NULL;
     ConnPoolV.slot = 3;
     ConnPoolV.st = CONN_FREE;
     ConnPool.set_state(protocore_conn_pool_span());
@@ -1426,7 +1426,7 @@ void test_check_timeouts_reaps_stale_closing_slots()
     conn_pool[0].last_activity_ms = 0;
 
     conn_pool[1].id = 1;
-    conn_pool[1].pcb = NULL;
+    conn_pool[1].pcb = EMBED_NULL;
     ConnPoolV.slot = 1;
     ConnPoolV.st = CONN_CLOSING;
     ConnPool.set_state(protocore_conn_pool_span());
@@ -1475,7 +1475,7 @@ void test_check_timeouts_detaches_and_aborts_a_real_pcb()
 
 void test_touch_active_bounds_and_state_guard()
 {
-    ConnPoolV.slot = (uint8_t)(MAX_CONNS + 1);
+    ConnPoolV.slot = (embed_u8)(MAX_CONNS + 1);
     ConnPool.touch_active(protocore_conn_pool_span());
 
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_FREE);
@@ -1493,7 +1493,7 @@ void test_recv_cb_fin_on_an_unowned_block_closes_it()
     protocore_pcb *const pcb = open_block();
     const int conn = host_peer_conn_of(pcb);
     TEST_ASSERT_NOT_EQUAL_INT(-1, conn);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, lowlevel_recv_cb(NULL, pcb, NULL, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, lowlevel_recv_cb(EMBED_NULL, pcb, EMBED_NULL, PROTOCORE_NET_OK));
     host_peer_pump();
     TEST_ASSERT_TRUE(host_peer_fin_seen(conn));
 }
@@ -1508,16 +1508,16 @@ void test_recv_cb_closing_reset()
     ConnPoolV.st = CONN_CLOSING;
     ConnPool.set_state(protocore_conn_pool_span());
 
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], pcb, NULL, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], pcb, EMBED_NULL, PROTOCORE_NET_OK));
     TEST_ASSERT_EQUAL(CONN_CLOSING, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                           .word = &conn_pool[0].state));
 
     protocore_pbuf seg = {0};
-    uint8_t payload[4] = {1, 2, 3, 4};
+    embed_u8 payload[4] = {1, 2, 3, 4};
     seg.payload = payload;
     seg.len = 4;
     seg.tot_len = 4;
-    seg.next = NULL;
+    seg.next = EMBED_NULL;
     int before = mock_abort_call_count();
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ABRT, lowlevel_recv_cb(&conn_pool[0], pcb, &seg, PROTOCORE_NET_OK));
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
@@ -1537,7 +1537,7 @@ void test_recv_cb_fin_close_ordinary_path_does_not_abort()
     ConnPool.set_state(protocore_conn_pool_span());
 
     int before = mock_abort_call_count();
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], pcb, NULL, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], pcb, EMBED_NULL, PROTOCORE_NET_OK));
     ConnPoolV.slot = 0;
     ConnPool.end(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_INT(before, mock_abort_call_count());
@@ -1553,7 +1553,7 @@ void test_recv_cb_rejects_non_active_slot()
     ConnPoolV.slot = 0;
     ConnPoolV.st = CONN_FREE;
     ConnPool.set_state(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL, lowlevel_recv_cb(&conn_pool[0], pcb, NULL, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL, lowlevel_recv_cb(&conn_pool[0], pcb, EMBED_NULL, PROTOCORE_NET_OK));
 }
 
 void test_recv_cb_refuses_a_segment_that_does_not_fit()
@@ -1572,11 +1572,11 @@ void test_recv_cb_refuses_a_segment_that_does_not_fit()
     conn_pool[0].last_activity_ms = 5;
 
     protocore_pbuf seg = {0};
-    uint8_t payload[10] = {0};
+    embed_u8 payload[10] = {0};
     seg.payload = payload;
     seg.len = 10;
     seg.tot_len = 10;
-    seg.next = NULL;
+    seg.next = EMBED_NULL;
 
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_MEM, lowlevel_recv_cb(&conn_pool[0], pcb, &seg, PROTOCORE_NET_OK));
     TEST_ASSERT_EQUAL_UINT32(5, conn_pool[0].last_activity_ms);
@@ -1595,13 +1595,13 @@ void test_recv_cb_accepts_and_copies_a_two_pbuf_segment()
     conn_pool[0].last_activity_ms = 0;
     set_now_ms(4242);
 
-    uint8_t part1[3] = {'a', 'b', 'c'};
-    uint8_t part2[2] = {'d', 'e'};
+    embed_u8 part1[3] = {'a', 'b', 'c'};
+    embed_u8 part2[2] = {'d', 'e'};
     protocore_pbuf seg2 = {0};
     seg2.payload = part2;
     seg2.len = 2;
     seg2.tot_len = 2;
-    seg2.next = NULL;
+    seg2.next = EMBED_NULL;
     protocore_pbuf seg1 = {0};
     seg1.payload = part1;
     seg1.len = 3;
@@ -1612,19 +1612,19 @@ void test_recv_cb_accepts_and_copies_a_two_pbuf_segment()
     TEST_ASSERT_EQUAL_UINT32(4242, conn_pool[0].last_activity_ms);
     TEST_ASSERT_EQUAL(5u, rx_used(&conn_pool[0]));
 
-    uint8_t got[5];
+    embed_u8 got[5];
     for (int i = 0; i < 5; i++)
     {
         got[i] = conn_pool[0].rx_buffer[i];
     }
     TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ("abcde"), .other = (got), .bytes = (5))));
 
-    uint8_t part3[1] = {'f'};
+    embed_u8 part3[1] = {'f'};
     protocore_pbuf seg3 = {0};
     seg3.payload = part3;
     seg3.len = 1;
     seg3.tot_len = 1;
-    seg3.next = NULL;
+    seg3.next = EMBED_NULL;
     set_now_ms(5000);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], pcb, &seg3, PROTOCORE_NET_OK));
 }
@@ -1641,26 +1641,26 @@ void test_recv_cb_zero_clock_and_zero_length_segment_edge_cases()
     rx_reset(&conn_pool[0]);
     set_now_ms(0);
 
-    uint8_t byte = 'z';
+    embed_u8 byte = 'z';
     protocore_pbuf seg = {0};
     seg.payload = &byte;
     seg.len = 1;
     seg.tot_len = 1;
-    seg.next = NULL;
+    seg.next = EMBED_NULL;
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], pcb, &seg, PROTOCORE_NET_OK));
 
     protocore_pbuf empty_seg = {0};
-    empty_seg.payload = NULL;
+    empty_seg.payload = EMBED_NULL;
     empty_seg.len = 0;
     empty_seg.tot_len = 0;
-    empty_seg.next = NULL;
+    empty_seg.next = EMBED_NULL;
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], pcb, &empty_seg, PROTOCORE_NET_OK));
     TEST_ASSERT_EQUAL(1u, rx_used(&conn_pool[0]));
 }
 
 void test_sent_cb_null_active_and_closing()
 {
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, lowlevel_sent_cb(NULL, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, lowlevel_sent_cb(EMBED_NULL, EMBED_NULL, 0));
 
     protocore_pcb *const pcb = open_block();
     conn_pool[0].id = 0;
@@ -1687,7 +1687,7 @@ void test_sent_cb_null_active_and_closing()
 
 void test_err_cb_null_active_and_closing()
 {
-    lowlevel_err_cb(NULL, PROTOCORE_NET_ERR_ABRT);
+    lowlevel_err_cb(EMBED_NULL, PROTOCORE_NET_ERR_ABRT);
 
     protocore_pcb *const pcb = open_block();
     conn_pool[0].id = 0;
@@ -1721,7 +1721,7 @@ void test_accept_cb_rejects_error_and_null_pcb()
     protocore_pcb *const pcb = open_block();
     ConnPool.alloc_free(protocore_conn_pool_span());
 
-    int32_t before = ConnPoolV.i32;
+    embed_i32 before = ConnPoolV.i32;
 
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL,
                           listener_accept_cb((void *)(embed_address)0, pcb, PROTOCORE_NET_ERR_ABRT));
@@ -1729,7 +1729,8 @@ void test_accept_cb_rejects_error_and_null_pcb()
 
     TEST_ASSERT_EQUAL_INT32(before, ConnPoolV.i32);
 
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL, listener_accept_cb((void *)(embed_address)0, NULL, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL,
+                          listener_accept_cb((void *)(embed_address)0, EMBED_NULL, PROTOCORE_NET_OK));
     ConnPool.alloc_free(protocore_conn_pool_span());
 
     TEST_ASSERT_EQUAL_INT32(before, ConnPoolV.i32);
@@ -1746,7 +1747,7 @@ void test_accept_cb_rejects_out_of_range_listener_idx()
 
 void test_accept_cb_rejects_when_pool_full()
 {
-    for (uint8_t i = 0; i < MAX_CONNS; i++)
+    for (embed_u8 i = 0; i < MAX_CONNS; i++)
     {
         ConnPoolV.slot = i;
         ConnPoolV.st = CONN_ACTIVE;

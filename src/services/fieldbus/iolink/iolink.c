@@ -20,89 +20,89 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_iolink_checksum6(const uint8_t *work);
+void protocore_iolink_checksum6(const embed_u8 *work);
 
-void protocore_iolink_mc(const uint8_t *work)
+void protocore_iolink_mc(const embed_u8 *work)
 {
     (void)work;
     embed_bool read = IolinkV.mc_args.read;
-    uint8_t channel = IolinkV.mc_args.channel;
-    uint8_t address = IolinkV.mc_args.address;
+    embed_u8 channel = IolinkV.mc_args.channel;
+    embed_u8 address = IolinkV.mc_args.address;
 
-    IolinkV.value = (uint8_t)((read ? IOL_MC_READ : 0u) | ((channel & 0x03u) << 5) | (address & 0x1Fu));
+    IolinkV.value = (embed_u8)((read ? IOL_MC_READ : 0u) | ((channel & 0x03u) << 5) | (address & 0x1Fu));
 }
 
-void protocore_iolink_mc_is_read(const uint8_t *work)
+void protocore_iolink_mc_is_read(const embed_u8 *work)
 {
     (void)work;
-    uint8_t mc = IolinkV.mc_is_read_args.mc;
+    embed_u8 mc = IolinkV.mc_is_read_args.mc;
 
     IolinkV.ok = (mc & IOL_MC_READ) != 0;
 }
 
-void protocore_iolink_mc_channel(const uint8_t *work)
+void protocore_iolink_mc_channel(const embed_u8 *work)
 {
     (void)work;
-    uint8_t mc = IolinkV.mc_channel_args.mc;
+    embed_u8 mc = IolinkV.mc_channel_args.mc;
 
-    IolinkV.value = (uint8_t)((mc >> 5) & 0x03u);
+    IolinkV.value = (embed_u8)((mc >> 5) & 0x03u);
 }
 
-void protocore_iolink_mc_address(const uint8_t *work)
+void protocore_iolink_mc_address(const embed_u8 *work)
 {
     (void)work;
-    uint8_t mc = IolinkV.mc_address_args.mc;
+    embed_u8 mc = IolinkV.mc_address_args.mc;
 
-    IolinkV.value = (uint8_t)(mc & 0x1Fu);
+    IolinkV.value = (embed_u8)(mc & 0x1Fu);
 }
 
-void protocore_iolink_ckt(const uint8_t *work)
+void protocore_iolink_ckt(const embed_u8 *work)
 {
     (void)work;
-    uint8_t mseq_type = IolinkV.ckt_args.mseq_type;
-    uint8_t checksum6 = IolinkV.ckt_args.checksum6;
+    embed_u8 mseq_type = IolinkV.ckt_args.mseq_type;
+    embed_u8 checksum6 = IolinkV.ckt_args.checksum6;
 
-    IolinkV.value = (uint8_t)(((mseq_type & 0x03u) << 6) | (checksum6 & IOL_CHECK_SUM_MASK));
+    IolinkV.value = (embed_u8)(((mseq_type & 0x03u) << 6) | (checksum6 & IOL_CHECK_SUM_MASK));
 }
 
-void protocore_iolink_cks(const uint8_t *work)
+void protocore_iolink_cks(const embed_u8 *work)
 {
     (void)work;
     embed_bool event = IolinkV.cks_args.event;
     embed_bool pd_invalid = IolinkV.cks_args.pd_invalid;
-    uint8_t checksum6 = IolinkV.cks_args.checksum6;
+    embed_u8 checksum6 = IolinkV.cks_args.checksum6;
 
-    IolinkV.value = (uint8_t)((event ? IOL_CKS_EVENT : 0u) | (pd_invalid ? IOL_CKS_PD_INVALID : 0u) |
-                              (checksum6 & IOL_CHECK_SUM_MASK));
+    IolinkV.value = (embed_u8)((event ? IOL_CKS_EVENT : 0u) | (pd_invalid ? IOL_CKS_PD_INVALID : 0u) |
+                               (checksum6 & IOL_CHECK_SUM_MASK));
 }
 
 // Compress the 8-bit XOR result to 6 bits per IO-Link spec v1.1.4 Annex A.1.6 equation (A.1).
-static uint8_t compress6(uint8_t b)
+static embed_u8 compress6(embed_u8 b)
 {
-    uint8_t b0 = b & 1u;
-    uint8_t b1 = (b >> 1) & 1u;
-    uint8_t b2 = (b >> 2) & 1u;
-    uint8_t b3 = (b >> 3) & 1u;
-    uint8_t b4 = (b >> 4) & 1u;
-    uint8_t b5 = (b >> 5) & 1u;
-    uint8_t b6 = (b >> 6) & 1u;
-    uint8_t b7 = (b >> 7) & 1u;
-    uint8_t d5 = (uint8_t)(b7 ^ b5 ^ b3 ^ b1);
-    uint8_t d4 = (uint8_t)(b6 ^ b4 ^ b2 ^ b0);
-    uint8_t d3 = (uint8_t)(b7 ^ b6);
-    uint8_t d2 = (uint8_t)(b5 ^ b4);
-    uint8_t d1 = (uint8_t)(b3 ^ b2);
-    uint8_t d0 = (uint8_t)(b1 ^ b0);
-    return (uint8_t)((d5 << 5) | (d4 << 4) | (d3 << 3) | (d2 << 2) | (d1 << 1) | d0);
+    embed_u8 b0 = b & 1u;
+    embed_u8 b1 = (b >> 1) & 1u;
+    embed_u8 b2 = (b >> 2) & 1u;
+    embed_u8 b3 = (b >> 3) & 1u;
+    embed_u8 b4 = (b >> 4) & 1u;
+    embed_u8 b5 = (b >> 5) & 1u;
+    embed_u8 b6 = (b >> 6) & 1u;
+    embed_u8 b7 = (b >> 7) & 1u;
+    embed_u8 d5 = (embed_u8)(b7 ^ b5 ^ b3 ^ b1);
+    embed_u8 d4 = (embed_u8)(b6 ^ b4 ^ b2 ^ b0);
+    embed_u8 d3 = (embed_u8)(b7 ^ b6);
+    embed_u8 d2 = (embed_u8)(b5 ^ b4);
+    embed_u8 d1 = (embed_u8)(b3 ^ b2);
+    embed_u8 d0 = (embed_u8)(b1 ^ b0);
+    return (embed_u8)((d5 << 5) | (d4 << 4) | (d3 << 3) | (d2 << 2) | (d1 << 1) | d0);
 }
 
-void protocore_iolink_checksum6(const uint8_t *work)
+void protocore_iolink_checksum6(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *msg = IolinkV.checksum6_args.msg;
+    const embed_u8 *msg = IolinkV.checksum6_args.msg;
     embed_word len = IolinkV.checksum6_args.len;
 
-    uint8_t x = IOL_CHECKSUM_SEED; // seed XORed with the first octet, then every octet
+    embed_u8 x = IOL_CHECKSUM_SEED; // seed XORed with the first octet, then every octet
     for (embed_word i = 0; i < len; i++)
     {
         x ^= msg[i];
@@ -110,9 +110,9 @@ void protocore_iolink_checksum6(const uint8_t *work)
     IolinkV.value = compress6(x);
 }
 
-void protocore_iolink_finalize(const uint8_t *work)
+void protocore_iolink_finalize(const embed_u8 *work)
 {
-    uint8_t *msg = IolinkV.finalize_args.msg;
+    embed_u8 *msg = IolinkV.finalize_args.msg;
     embed_word len = IolinkV.finalize_args.len;
     embed_word check_idx = IolinkV.finalize_args.check_idx;
 
@@ -121,19 +121,19 @@ void protocore_iolink_finalize(const uint8_t *work)
         IolinkV.value = 0;
         return;
     }
-    msg[check_idx] = (uint8_t)(msg[check_idx] & IOL_CHECK_HIGH_MASK); // zero the checksum field
+    msg[check_idx] = (embed_u8)(msg[check_idx] & IOL_CHECK_HIGH_MASK); // zero the checksum field
     IolinkV.checksum6_args.msg = msg;
     IolinkV.checksum6_args.len = len;
     protocore_iolink_checksum6(work);
-    uint8_t c6 = IolinkV.value;
-    msg[check_idx] = (uint8_t)(msg[check_idx] | (c6 & IOL_CHECK_SUM_MASK));
+    embed_u8 c6 = IolinkV.value;
+    msg[check_idx] = (embed_u8)(msg[check_idx] | (c6 & IOL_CHECK_SUM_MASK));
     IolinkV.value = msg[check_idx];
 }
 
-void protocore_iolink_verify(const uint8_t *work)
+void protocore_iolink_verify(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *msg = IolinkV.verify_args.msg;
+    const embed_u8 *msg = IolinkV.verify_args.msg;
     embed_word len = IolinkV.verify_args.len;
     embed_word check_idx = IolinkV.verify_args.check_idx;
 
@@ -142,12 +142,12 @@ void protocore_iolink_verify(const uint8_t *work)
         IolinkV.ok = EMBED_FALSE;
         return;
     }
-    uint8_t x = IOL_CHECKSUM_SEED;
+    embed_u8 x = IOL_CHECKSUM_SEED;
     for (embed_word i = 0; i < len; i++)
     {
-        x ^= (i == check_idx) ? (uint8_t)(msg[i] & IOL_CHECK_HIGH_MASK) : msg[i];
+        x ^= (i == check_idx) ? (embed_u8)(msg[i] & IOL_CHECK_HIGH_MASK) : msg[i];
     }
-    IolinkV.ok = compress6(x) == (uint8_t)(msg[check_idx] & IOL_CHECK_SUM_MASK);
+    IolinkV.ok = compress6(x) == (embed_u8)(msg[check_idx] & IOL_CHECK_SUM_MASK);
 }
 
 /** @brief The operands and the outcome. */

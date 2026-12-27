@@ -25,7 +25,7 @@
 #include "device_bench.h"
 #include "services/system/control/control.h"
 
-static uint8_t control_work[16]; // the borrow an entry takes; Control never reads it
+static embed_u8 control_work[16]; // the borrow an entry takes; Control never reads it
 
 void dbench_run(void)
 {
@@ -72,7 +72,7 @@ void dbench_run(void)
 
     // Batched multi-axis update (a motion master driving 4 axes off one control tick).
     Pid axes[4];
-    for (uint8_t i = 0; i < 4; i++)
+    for (embed_u8 i = 0; i < 4; i++)
     {
         ControlV.pid_init_args.p = &axes[i];
         ControlV.pid_init_args.kp = 1.0f + (float)i;
@@ -85,7 +85,7 @@ void dbench_run(void)
     static float out4[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 
     // Shared scratch buffer for the dense-binary log packers (36 B header, 16 B record).
-    static uint8_t logbuf[PID_LOG_HEADER_LEN > PID_LOG_RECORD_LEN ? PID_LOG_HEADER_LEN : PID_LOG_RECORD_LEN];
+    static embed_u8 logbuf[PID_LOG_HEADER_LEN > PID_LOG_RECORD_LEN ? PID_LOG_HEADER_LEN : PID_LOG_RECORD_LEN];
 
     for (;;)
     {

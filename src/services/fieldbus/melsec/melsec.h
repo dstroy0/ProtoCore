@@ -85,39 +85,39 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed 3E response. @ref data points INTO the source buffer (LE word values). */
 typedef struct
 {
-    uint16_t end_code;   ///< 0x0000 on success
-    const uint8_t *data; ///< response payload (empty on error)
+    embed_u16 end_code;   ///< 0x0000 on success
+    const embed_u8 *data; ///< response payload (empty on error)
     embed_word data_len;
 } MelsecResponse;
 
 /** @brief What build_read takes: buf, cap, device_code, head_device, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint8_t device_code;       ///< MELSEC_DEV_* (or a raw device code)
-    uint32_t head_device;      ///< starting device number (24-bit)
-    uint16_t points;           ///< number of word points to read
-    uint16_t monitoring_timer; ///< the CPU monitoring timer (units of 250 ms; 0 = wait indefinitely)
+    embed_u8 device_code;       ///< MELSEC_DEV_* (or a raw device code)
+    embed_u32 head_device;      ///< starting device number (24-bit)
+    embed_u16 points;           ///< number of word points to read
+    embed_u16 monitoring_timer; ///< the CPU monitoring timer (units of 250 ms; 0 = wait indefinitely)
 } MelsecBuildReadArgs;
 
 /** @brief What build_write takes: buf, cap, device_code, head_device, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint8_t device_code;
-    uint32_t head_device;
-    uint16_t points;
-    uint16_t monitoring_timer;
-    const uint8_t *data;
+    embed_u8 device_code;
+    embed_u32 head_device;
+    embed_u16 points;
+    embed_u16 monitoring_timer;
+    const embed_u8 *data;
     embed_word data_len;
 } MelsecBuildWriteArgs;
 
 /** @brief What parse_response takes: buf, len, out. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     MelsecResponse *out;
 } MelsecParseResponseArgs;
@@ -175,16 +175,16 @@ extern MelsecVars MelsecV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_read)(const uint8_t *work);
-    void (*const build_write)(const uint8_t *work);
-    void (*const parse_response)(const uint8_t *work);
+    void (*const build_read)(const embed_u8 *work);
+    void (*const build_write)(const embed_u8 *work);
+    void (*const parse_response)(const embed_u8 *work);
 } MelsecNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in MelsecV, or a region of the borrow at a fixed offset.
-void protocore_melsec_build_read(const uint8_t *work);
-void protocore_melsec_build_write(const uint8_t *work);
-void protocore_melsec_parse_response(const uint8_t *work);
+void protocore_melsec_build_read(const embed_u8 *work);
+void protocore_melsec_build_write(const embed_u8 *work);
+void protocore_melsec_parse_response(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Melsec.build_read(work)` resolves to a named

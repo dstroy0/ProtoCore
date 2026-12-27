@@ -57,7 +57,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 // --- throwaway demo Ed25519 leaf certificate (DER) + its raw 32-byte seed. REGENERATE for real use;
 // see the openssl commands in the file header. ---
-static const uint8_t COAPS_CERT_DER[322] = {
+static const embed_u8 COAPS_CERT_DER[322] = {
     0x30, 0x82, 0x01, 0x3e, 0x30, 0x81, 0xf1, 0xa0, 0x03, 0x02, 0x01, 0x02, 0x02, 0x14, 0x6e, 0x8e, 0x6a, 0xea, 0x1d,
     0x61, 0x38, 0xdf, 0x3e, 0xe4, 0x02, 0x24, 0x84, 0xb5, 0x03, 0x43, 0x9f, 0xa3, 0x43, 0x9d, 0x30, 0x05, 0x06, 0x03,
     0x2b, 0x65, 0x70, 0x30, 0x15, 0x31, 0x13, 0x30, 0x11, 0x06, 0x03, 0x55, 0x04, 0x03, 0x0c, 0x0a, 0x63, 0x6f, 0x61,
@@ -76,7 +76,7 @@ static const uint8_t COAPS_CERT_DER[322] = {
     0x90, 0xab, 0xec, 0x9f, 0x11, 0x84, 0x0b, 0x81, 0x62, 0x07, 0x8b, 0x3e, 0x45, 0xd1, 0xcf, 0x09, 0xe4, 0xa0, 0x39,
     0x9d, 0xbf, 0x01, 0x5e, 0xe0, 0x13, 0x24, 0x05, 0x66, 0x25, 0x2c, 0x4a, 0xee, 0x0a, 0x71, 0x85, 0xed, 0x0e,
 };
-static const uint8_t COAPS_ED25519_SEED[32] = {
+static const embed_u8 COAPS_ED25519_SEED[32] = {
     0x5b, 0x94, 0x8d, 0xdc, 0x1b, 0xd1, 0x98, 0x9a, 0x96, 0x18, 0x08, 0x14, 0x8e, 0xe5, 0xda, 0xf9,
     0x3f, 0x40, 0x41, 0x31, 0x43, 0x53, 0x58, 0x58, 0x49, 0xaf, 0x03, 0x2b, 0x33, 0xef, 0x6d, 0x6a,
 };
@@ -84,7 +84,7 @@ static const uint8_t COAPS_ED25519_SEED[32] = {
 static int g_led_state = 0;
 
 // The DTLS server's per-handshake randomness (X25519 ephemeral + ServerHello random): the hardware CSPRNG.
-static void coaps_rng(uint8_t *out, embed_word len)
+static void coaps_rng(embed_u8 *out, embed_word len)
 {
     esp_fill_random(out, len);
 }
@@ -93,14 +93,14 @@ static void coaps_rng(uint8_t *out, embed_word len)
 static void coap_info(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
-    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)millis())), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)resp->payload), .cap = (embed_word)(resp->payload_cap), .spec = spec, .vals = values, .nvals = 2u); }());
+    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned long)millis())), MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)resp->payload), .cap = (embed_word)(resp->payload_cap), .spec = spec, .vals = values, .nvals = 2u); }());
     if (n < 0)
     {
         n = 0;
     }
     resp->payload_len = (embed_word)n;
     resp->content_format = COAP_CF_JSON;
-    resp->code = (uint8_t)COAP_RSP_CONTENT;
+    resp->code = (embed_u8)COAP_RSP_CONTENT;
 }
 
 // GET/PUT /led -> read or drive the on-board LED.
@@ -110,14 +110,14 @@ static void coap_led(const CoapRequest *req, CoapResponse *resp)
     {
         g_led_state = (req->payload_len && req->payload[0] != '0') ? 1 : 0;
         digitalWrite(LED_BUILTIN, g_led_state ? HIGH : LOW);
-        resp->code = (uint8_t)COAP_RSP_CHANGED;
+        resp->code = (embed_u8)COAP_RSP_CHANGED;
         resp->payload_len = 0;
         return;
     }
     resp->payload[0] = g_led_state ? '1' : '0';
     resp->payload_len = 1;
     resp->content_format = COAP_CF_TEXT;
-    resp->code = (uint8_t)COAP_RSP_CONTENT;
+    resp->code = (embed_u8)COAP_RSP_CONTENT;
 }
 
 // GET /hello -> a constant greeting.
@@ -133,7 +133,7 @@ static void coap_hello(const CoapRequest *req, CoapResponse *resp)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (resp->payload), .src = (msg), .bytes = (n));
     resp->payload_len = n;
     resp->content_format = COAP_CF_TEXT;
-    resp->code = (uint8_t)COAP_RSP_CONTENT;
+    resp->code = (embed_u8)COAP_RSP_CONTENT;
 }
 
 void setup()
@@ -185,7 +185,7 @@ void setup()
         Serial.println("CoapsServer.begin failed (UDP bind)");
     }
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

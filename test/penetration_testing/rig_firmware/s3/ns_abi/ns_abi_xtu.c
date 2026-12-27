@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The shape a real module has: the namespace struct is defined in the owning TU and reached from
@@ -16,9 +16,9 @@ typedef struct RadioCtx RadioCtx;
 typedef struct
 {
     RadioCtx *ctx;
-    void (*power)(uint32_t);
-    void (*ps_get)(uint32_t);
-    void (*busy_hold)(uint32_t);
+    void (*power)(embed_u32);
+    void (*ps_get)(embed_u32);
+    void (*busy_hold)(embed_u32);
 } RadioNs;
 
 extern const RadioNs Radio;
@@ -29,21 +29,21 @@ extern const RadioNs Radio;
 // symbol that leaves.
 struct RadioCtx
 {
-    uint32_t held;
+    embed_u32 held;
 };
 static struct RadioCtx s_radio;
 
-volatile uint32_t sink = 0;
+volatile embed_u32 sink = 0;
 
-static void __attribute__((noinline)) power(uint32_t v)
+static void __attribute__((noinline)) power(embed_u32 v)
 {
     sink += v * 2654435761u;
 }
-static void __attribute__((noinline)) ps_get(uint32_t v)
+static void __attribute__((noinline)) ps_get(embed_u32 v)
 {
     sink ^= v * 40503u;
 }
-static void __attribute__((noinline)) busy_hold(uint32_t v)
+static void __attribute__((noinline)) busy_hold(embed_u32 v)
 {
     sink += v + 1u;
 }

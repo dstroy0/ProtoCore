@@ -36,7 +36,7 @@ EMBED_BEGIN_DECLS
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_MDNS_SERVICE_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_MDNS_SERVICE_BORROW persistent bytes
 } MdnsServiceOwnCtx;
 static MdnsServiceOwnCtx s_own;
 
@@ -45,12 +45,12 @@ PROTOCORE_POOL_STORAGE(mdns_service_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOC
 LocusCarcerum(mdns_service_span_site, MMGR_MINIMUM_SECURITY(mdns_service_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_mdns_service_span(void)
+embed_u8 *protocore_mdns_service_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&mdns_service_span_site.mdns_service_span_cells,
-                                                             PROTOCORE_MDNS_SERVICE_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&mdns_service_span_site.mdns_service_span_cells,
+                                                              PROTOCORE_MDNS_SERVICE_BORROW);
     }
     return s_own.span;
 }
@@ -59,15 +59,15 @@ uint8_t *protocore_mdns_service_span(void)
 
 // The entries that this file calls before their definitions.
 
-void protocore_mdns_service_add_service(uint8_t *work);
+void protocore_mdns_service_add_service(embed_u8 *work);
 
-void protocore_mdns_service_begin(uint8_t *work)
+void protocore_mdns_service_begin(embed_u8 *work)
 {
     (void)work;
     const char *hostname = MdnsServiceV.begin_args.hostname;
-    uint16_t http_port = MdnsServiceV.begin_args.http_port;
+    embed_u16 http_port = MdnsServiceV.begin_args.http_port;
 
-    if (hostname == NULL || hostname[0] == '\0')
+    if (hostname == EMBED_NULL || hostname[0] == '\0')
     {
         MdnsServiceV.ok = EMBED_FALSE;
         return;
@@ -83,17 +83,17 @@ void protocore_mdns_service_begin(uint8_t *work)
         return;
     }
     // Advertise an HTTP service so browsers / DNS-SD tools discover the device.
-    mdns_service_add(NULL, "_http", "_tcp", http_port, NULL, 0);
+    mdns_service_add(EMBED_NULL, "_http", "_tcp", http_port, EMBED_NULL, 0);
     MdnsServiceV.ok = EMBED_TRUE;
 }
 
-void protocore_mdns_service_txt(uint8_t *work)
+void protocore_mdns_service_txt(embed_u8 *work)
 {
     (void)work;
     const char *key = MdnsServiceV.txt_args.key;
     const char *value = MdnsServiceV.txt_args.value;
 
-    if (key == NULL || value == NULL)
+    if (key == EMBED_NULL || value == EMBED_NULL)
     {
         MdnsServiceV.ok = EMBED_FALSE;
         return;
@@ -102,20 +102,20 @@ void protocore_mdns_service_txt(uint8_t *work)
     MdnsServiceV.ok = mdns_service_txt_item_set("_http", "_tcp", key, value) == ESP_OK;
 }
 
-void protocore_mdns_service_add_service(uint8_t *work)
+void protocore_mdns_service_add_service(embed_u8 *work)
 {
     (void)work;
     const char *service_type = MdnsServiceV.add_service_args.service_type;
     const char *proto = MdnsServiceV.add_service_args.proto;
-    uint16_t port = MdnsServiceV.add_service_args.port;
+    embed_u16 port = MdnsServiceV.add_service_args.port;
 
-    if (service_type == NULL || proto == NULL)
+    if (service_type == EMBED_NULL || proto == EMBED_NULL)
     {
         MdnsServiceV.ok = EMBED_FALSE;
         return;
     }
     // Advertise an additional service, e.g. ("_https", "_tcp", 443).
-    MdnsServiceV.ok = mdns_service_add(NULL, service_type, proto, port, NULL, 0) == ESP_OK;
+    MdnsServiceV.ok = mdns_service_add(EMBED_NULL, service_type, proto, port, EMBED_NULL, 0) == ESP_OK;
 }
 
 #else // the portable responder
@@ -158,7 +158,7 @@ typedef struct
 {
     char type[PROTOCORE_MDNS_LABEL_MAX];  ///< "_http"
     char proto[PROTOCORE_MDNS_LABEL_MAX]; ///< "_tcp" / "_udp"
-    uint16_t port;
+    embed_u16 port;
     embed_bool used;
 } MdnsSvc;
 
@@ -210,13 +210,13 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define MDNS_SERVICE_CTX(w)                                                                                            \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const MdnsCtx *)(const void *)((w) + MDNS_SERVICE_OFF_CTX),                                  \
+        const embed_u8 *: (const MdnsCtx *)(const void *)((w) + MDNS_SERVICE_OFF_CTX),                                 \
         default: (MdnsCtx *)(void *)((w) + MDNS_SERVICE_OFF_CTX))
 
 // Take every borrow once and hold it for the life of the program. The table and the replies have the names of the
 // device. Thus they come from the secure pool, whose release wipes. mdns_service_text_cells has the room of each of
 // them, and only this function takes from it.
-static void mdns_mem_bind(uint8_t *work)
+static void mdns_mem_bind(embed_u8 *work)
 {
     if (EMBED_CALL(spat.has_storage, SpatiumCfg, .span = MDNS_SERVICE_CTX(work)->tx))
     {
@@ -224,52 +224,52 @@ static void mdns_mem_bind(uint8_t *work)
     }
     MDNS_SERVICE_CTX(work)->host =
         EMBED_CALL(spat.from, SpatiumCfg,
-                   .buf = (uint8_t *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
-                                                                   PROTOCORE_MDNS_LABEL_MAX),
+                   .buf = (embed_u8 *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
+                                                                    PROTOCORE_MDNS_LABEL_MAX),
                    .cap = PROTOCORE_MDNS_LABEL_MAX);
     MDNS_SERVICE_CTX(work)->fqdn =
         EMBED_CALL(spat.from, SpatiumCfg,
-                   .buf = (uint8_t *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
-                                                                   PROTOCORE_DNS_NAME_MAX),
+                   .buf = (embed_u8 *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
+                                                                    PROTOCORE_DNS_NAME_MAX),
                    .cap = PROTOCORE_DNS_NAME_MAX);
     MDNS_SERVICE_CTX(work)->svc =
         EMBED_CALL(spat.from, SpatiumCfg,
-                   .buf = (uint8_t *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
-                                                                   sizeof(MdnsSvc) * PROTOCORE_MDNS_MAX_SERVICES),
+                   .buf = (embed_u8 *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
+                                                                    sizeof(MdnsSvc) * PROTOCORE_MDNS_MAX_SERVICES),
                    .cap = sizeof(MdnsSvc) * PROTOCORE_MDNS_MAX_SERVICES);
     MDNS_SERVICE_CTX(work)->txt =
         EMBED_CALL(spat.from, SpatiumCfg,
-                   .buf = (uint8_t *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
-                                                                   PROTOCORE_MDNS_TXT_MAX),
+                   .buf = (embed_u8 *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
+                                                                    PROTOCORE_MDNS_TXT_MAX),
                    .cap = PROTOCORE_MDNS_TXT_MAX);
     MDNS_SERVICE_CTX(work)->tx = EMBED_CALL(spat.from, SpatiumCfg,
-                                            .buf = (uint8_t *)protocore_secure_persist_from(
+                                            .buf = (embed_u8 *)protocore_secure_persist_from(
                                                 &mdns_service_text_site.mdns_service_text_cells, PROTOCORE_MDNS_TX_MAX),
                                             .cap = PROTOCORE_MDNS_TX_MAX);
     MDNS_SERVICE_CTX(work)->rd =
         EMBED_CALL(spat.from, SpatiumCfg,
-                   .buf = (uint8_t *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
-                                                                   PROTOCORE_DNS_NAME_MAX + 8),
+                   .buf = (embed_u8 *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
+                                                                    PROTOCORE_DNS_NAME_MAX + 8),
                    .cap = PROTOCORE_DNS_NAME_MAX + 8);
     MDNS_SERVICE_CTX(work)->qname =
         EMBED_CALL(spat.from, SpatiumCfg,
-                   .buf = (uint8_t *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
-                                                                   PROTOCORE_DNS_NAME_MAX),
+                   .buf = (embed_u8 *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
+                                                                    PROTOCORE_DNS_NAME_MAX),
                    .cap = PROTOCORE_DNS_NAME_MAX);
     MDNS_SERVICE_CTX(work)->svc_name =
         EMBED_CALL(spat.from, SpatiumCfg,
-                   .buf = (uint8_t *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
-                                                                   PROTOCORE_DNS_NAME_MAX),
+                   .buf = (embed_u8 *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
+                                                                    PROTOCORE_DNS_NAME_MAX),
                    .cap = PROTOCORE_DNS_NAME_MAX);
     MDNS_SERVICE_CTX(work)->inst_name =
         EMBED_CALL(spat.from, SpatiumCfg,
-                   .buf = (uint8_t *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
-                                                                   PROTOCORE_DNS_NAME_MAX),
+                   .buf = (embed_u8 *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
+                                                                    PROTOCORE_DNS_NAME_MAX),
                    .cap = PROTOCORE_DNS_NAME_MAX);
 }
 
 /** @brief Service @p i, over the borrow that holds the table. */
-static MdnsSvc *mdns_svc(uint8_t *work, embed_word i)
+static MdnsSvc *mdns_svc(embed_u8 *work, embed_word i)
 {
     return &((MdnsSvc *)MDNS_SERVICE_CTX(work)->svc.buf)[i];
 }
@@ -288,7 +288,7 @@ EMBED_STATIC_ASSERT(3u * PROTOCORE_MDNS_LABEL_MAX + sizeof(PROTOCORE_MDNS_DOMAIN
 // room.
 static embed_word name_append(char *out, embed_word n, const char *s)
 {
-    if (s == NULL)
+    if (s == EMBED_NULL)
     {
         return n; // a part the caller left out is simply not a label
     }
@@ -314,10 +314,10 @@ static void name_of(char *out, const char *a, const char *b, const char *c)
 }
 
 // True when "<a>.<b>.local" can go on the wire. Each part has a length that its field holds, and no label of the name
-// is empty (RFC 1035 sec 3.1). @p b can be NULL.
-static embed_bool name_is_sound(uint8_t *work, const char *a, const char *b)
+// is empty (RFC 1035 sec 3.1). @p b can be EMBED_NULL.
+static embed_bool name_is_sound(embed_u8 *work, const char *a, const char *b)
 {
-    const char *const parts[2] = {a, b != NULL ? b : a};
+    const char *const parts[2] = {a, b != EMBED_NULL ? b : a};
     for (embed_word i = 0; i < 2u; i++)
     {
         const embed_word len =
@@ -327,7 +327,7 @@ static embed_bool name_is_sound(uint8_t *work, const char *a, const char *b)
             return EMBED_FALSE;
         }
     }
-    name_of(mdns_str(MDNS_SERVICE_CTX(work)->svc_name), a, b, NULL);
+    name_of(mdns_str(MDNS_SERVICE_CTX(work)->svc_name), a, b, EMBED_NULL);
     DnsWireV.text.dotted = mdns_str(MDNS_SERVICE_CTX(work)->svc_name);
     DnsWireV.text.out = MDNS_SERVICE_CTX(work)->rd.buf;
     DnsWireV.text.out_cap = MDNS_SERVICE_CTX(work)->rd.cap;
@@ -337,8 +337,8 @@ static embed_bool name_is_sound(uint8_t *work, const char *a, const char *b)
 
 // Write one resource record: the owner name, then type / class / ttl / rdlength / rdata. False when
 // the record does not fit the rest of the buffer.
-static embed_bool rr_put(uint8_t *out, embed_word cap, embed_word *n, const char *owner, uint16_t type, uint16_t cls,
-                         uint32_t ttl, const uint8_t *rdata, embed_word rdlen)
+static embed_bool rr_put(embed_u8 *out, embed_word cap, embed_word *n, const char *owner, embed_u16 type, embed_u16 cls,
+                         embed_u32 ttl, const embed_u8 *rdata, embed_word rdlen)
 {
     embed_word p = *n;
     DnsWireV.text.dotted = owner;
@@ -355,25 +355,25 @@ static embed_bool rr_put(uint8_t *out, embed_word cap, embed_word *n, const char
     {
         return EMBED_FALSE;
     }
-    out[p] = (uint8_t)(type >> 8);
+    out[p] = (embed_u8)(type >> 8);
     p++;
-    out[p] = (uint8_t)type;
+    out[p] = (embed_u8)type;
     p++;
-    out[p] = (uint8_t)(cls >> 8);
+    out[p] = (embed_u8)(cls >> 8);
     p++;
-    out[p] = (uint8_t)cls;
+    out[p] = (embed_u8)cls;
     p++;
-    out[p] = (uint8_t)(ttl >> 24);
+    out[p] = (embed_u8)(ttl >> 24);
     p++;
-    out[p] = (uint8_t)(ttl >> 16);
+    out[p] = (embed_u8)(ttl >> 16);
     p++;
-    out[p] = (uint8_t)(ttl >> 8);
+    out[p] = (embed_u8)(ttl >> 8);
     p++;
-    out[p] = (uint8_t)ttl;
+    out[p] = (embed_u8)ttl;
     p++;
-    out[p] = (uint8_t)(rdlen >> 8);
+    out[p] = (embed_u8)(rdlen >> 8);
     p++;
-    out[p] = (uint8_t)rdlen;
+    out[p] = (embed_u8)rdlen;
     p++;
     EMBED_CALL(proxim.read, ProximusCfg, .dst = out + p, .at = rdata, .size = rdlen);
     p += rdlen;
@@ -383,10 +383,10 @@ static embed_bool rr_put(uint8_t *out, embed_word cap, embed_word *n, const char
 
 // The A record for this host, when the interface has an address to advertise. A responder with no
 // address does not answer, because 0.0.0.0 names no host.
-static uint16_t put_a(uint8_t *work, embed_word *n)
+static embed_u16 put_a(embed_u8 *work, embed_word *n)
 {
     Physical.egress_ip(protocore_physical_span());
-    uint32_t ip = PhysicalV.u32;
+    embed_u32 ip = PhysicalV.u32;
     if (ip == 0)
     {
         return 0;
@@ -403,15 +403,15 @@ static uint16_t put_a(uint8_t *work, embed_word *n)
 }
 
 // SRV: priority, weight, port, then the target host name (RFC 2782).
-static uint16_t put_srv(uint8_t *work, const MdnsSvc *s, embed_word *n)
+static embed_u16 put_srv(embed_u8 *work, const MdnsSvc *s, embed_word *n)
 {
-    uint8_t *rd = MDNS_SERVICE_CTX(work)->rd.buf;
+    embed_u8 *rd = MDNS_SERVICE_CTX(work)->rd.buf;
     rd[0] = 0;
     rd[1] = 0;
     rd[2] = 0;
     rd[3] = 0;
-    rd[4] = (uint8_t)(s->port >> 8);
-    rd[5] = (uint8_t)s->port;
+    rd[4] = (embed_u8)(s->port >> 8);
+    rd[5] = (embed_u8)s->port;
     DnsWireV.text.dotted = mdns_str(MDNS_SERVICE_CTX(work)->fqdn);
     DnsWireV.text.out = rd + 6;
     DnsWireV.text.out_cap = MDNS_SERVICE_CTX(work)->rd.cap - 6;
@@ -428,9 +428,9 @@ static uint16_t put_srv(uint8_t *work, const MdnsSvc *s, embed_word *n)
 
 // TXT: the packed key=value strings, or one empty string where the service has none. The data of a DNS-SD TXT always
 // has one octet or more (RFC 6763 sec 6.1).
-static uint16_t put_txt(uint8_t *work, embed_word *n)
+static embed_u16 put_txt(embed_u8 *work, embed_word *n)
 {
-    const uint8_t *rd = MDNS_SERVICE_CTX(work)->txt.buf;
+    const embed_u8 *rd = MDNS_SERVICE_CTX(work)->txt.buf;
     embed_word rdlen = MDNS_SERVICE_CTX(work)->txt_len;
     if (rdlen == 0)
     {
@@ -448,7 +448,7 @@ static uint16_t put_txt(uint8_t *work, embed_word *n)
 }
 
 // A PTR whose rdata is one name.
-static uint16_t put_ptr(uint8_t *work, const char *owner, const char *target, embed_word *n)
+static embed_u16 put_ptr(embed_u8 *work, const char *owner, const char *target, embed_word *n)
 {
     DnsWireV.text.dotted = target;
     DnsWireV.text.out = MDNS_SERVICE_CTX(work)->rd.buf;
@@ -464,15 +464,15 @@ static uint16_t put_ptr(uint8_t *work, const char *owner, const char *target, em
 }
 
 // True when a question of @p qtype asks for @p want.
-static embed_bool wants(uint16_t qtype, uint16_t want)
+static embed_bool wants(embed_u16 qtype, embed_u16 want)
 {
     return qtype == want || qtype == PROTOCORE_MDNS_T_ANY;
 }
 
 // Append every record this responder owns that answers @p qname / @p qtype, and report how many.
-static uint16_t answer_for(uint8_t *work, const char *qname, uint16_t qtype, embed_word *n)
+static embed_u16 answer_for(embed_u8 *work, const char *qname, embed_u16 qtype, embed_word *n)
 {
-    uint16_t added = 0;
+    embed_u16 added = 0;
 
     DnsWireV.cmp.a = qname;
     DnsWireV.cmp.b = mdns_str(MDNS_SERVICE_CTX(work)->fqdn);
@@ -489,7 +489,7 @@ static uint16_t answer_for(uint8_t *work, const char *qname, uint16_t qtype, emb
         {
             continue;
         }
-        name_of(mdns_str(MDNS_SERVICE_CTX(work)->svc_name), s->type, s->proto, NULL);
+        name_of(mdns_str(MDNS_SERVICE_CTX(work)->svc_name), s->type, s->proto, EMBED_NULL);
         name_of(mdns_str(MDNS_SERVICE_CTX(work)->inst_name), mdns_str(MDNS_SERVICE_CTX(work)->host), s->type, s->proto);
         // The enumeration name gives the types, and it does not give the instances.
         DnsWireV.cmp.a = qname;
@@ -527,11 +527,11 @@ static uint16_t answer_for(uint8_t *work, const char *qname, uint16_t qtype, emb
 
 // Answer each question the query carries. A response goes back to the group and not to the
 // sender. Thus every resolver on the link updates its cache from it (RFC 6762 sec 6).
-static void mdns_udp_handler(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
+static void mdns_udp_handler(const embed_u8 *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_mdns_service_span();
+    embed_u8 *work = protocore_mdns_service_span();
 
     (void)ctx;
     (void)peer;
@@ -543,10 +543,10 @@ static void mdns_udp_handler(const uint8_t *data, embed_word len, const struct p
     {
         return; // This is a response, and this responder has no cache.
     }
-    const uint16_t qd = (uint16_t)(((uint16_t)data[4] << 8) | data[5]);
+    const embed_u16 qd = (embed_u16)(((embed_u16)data[4] << 8) | data[5]);
 
     // The response header: no id to echo, no questions repeated, QR and AA set (RFC 6762 sec 18).
-    uint8_t *tx = MDNS_SERVICE_CTX(work)->tx.buf;
+    embed_u8 *tx = MDNS_SERVICE_CTX(work)->tx.buf;
     for (embed_word i = 0; i < 12; i++)
     {
         tx[i] = 0;
@@ -554,9 +554,9 @@ static void mdns_udp_handler(const uint8_t *data, embed_word len, const struct p
     tx[2] = 0x84;
     embed_word n = 12;
 
-    uint16_t an = 0;
+    embed_u16 an = 0;
     embed_word off = 12;
-    for (uint16_t q = 0; q < qd; q++)
+    for (embed_u16 q = 0; q < qd; q++)
     {
         DnsWireV.msg.pkt = data;
         DnsWireV.msg.len = len;
@@ -574,9 +574,9 @@ static void mdns_udp_handler(const uint8_t *data, embed_word len, const struct p
         {
             return;
         }
-        const uint16_t qtype = (uint16_t)(((uint16_t)data[off] << 8) | data[off + 1]);
+        const embed_u16 qtype = (embed_u16)(((embed_u16)data[off] << 8) | data[off + 1]);
         // RFC 6762 sec 5.4: the top bit of the class asks for a unicast answer, and it is not a part of the class.
-        const uint16_t qclass = (uint16_t)((((uint16_t)data[off + 2] << 8) | data[off + 3]) & 0x7FFFu);
+        const embed_u16 qclass = (embed_u16)((((embed_u16)data[off + 2] << 8) | data[off + 3]) & 0x7FFFu);
         off += 4;
         if (qclass == PROTOCORE_MDNS_C_IN || qclass == PROTOCORE_MDNS_C_ANY)
         {
@@ -587,8 +587,8 @@ static void mdns_udp_handler(const uint8_t *data, embed_word len, const struct p
     {
         return; // No question names a record of this host.
     }
-    tx[6] = (uint8_t)(an >> 8);
-    tx[7] = (uint8_t)an;
+    tx[6] = (embed_u8)(an >> 8);
+    tx[7] = (embed_u8)an;
 
     protocore_ip group = {PROTOCORE_IP_NONE, {0}};
     IpV.args.text = PROTOCORE_MDNS_GROUP;
@@ -608,14 +608,14 @@ static void label_set(char *dst, const char *src)
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = dst, .src = src, .cap = PROTOCORE_MDNS_LABEL_MAX);
 }
 
-void protocore_mdns_service_add_service(uint8_t *work)
+void protocore_mdns_service_add_service(embed_u8 *work)
 {
     const char *service_type = MdnsServiceV.add_service_args.service_type;
     const char *proto = MdnsServiceV.add_service_args.proto;
-    uint16_t port = MdnsServiceV.add_service_args.port;
+    embed_u16 port = MdnsServiceV.add_service_args.port;
 
     MdnsServiceV.ok = EMBED_FALSE;
-    if (service_type == NULL || proto == NULL)
+    if (service_type == EMBED_NULL || proto == EMBED_NULL)
     {
         return;
     }
@@ -641,28 +641,28 @@ void protocore_mdns_service_add_service(uint8_t *work)
     // The table is full.
 }
 
-void protocore_mdns_service_txt(uint8_t *work)
+void protocore_mdns_service_txt(embed_u8 *work)
 {
     const char *key = MdnsServiceV.txt_args.key;
     const char *value = MdnsServiceV.txt_args.value;
 
     MdnsServiceV.ok = EMBED_FALSE;
-    if (key == NULL || value == NULL)
+    if (key == EMBED_NULL || value == EMBED_NULL)
     {
         return;
     }
     mdns_mem_bind(work);
-    uint8_t *txt = MDNS_SERVICE_CTX(work)->txt.buf;
+    embed_u8 *txt = MDNS_SERVICE_CTX(work)->txt.buf;
     embed_word kl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = MDNS_SERVICE_CTX(work)->txt.cap);
     embed_word vl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = MDNS_SERVICE_CTX(work)->txt.cap);
     embed_word entry = kl + 1 + vl; // "key=value"
     if (kl == 0 || entry > 255 || MDNS_SERVICE_CTX(work)->txt_len + 1 + entry > MDNS_SERVICE_CTX(work)->txt.cap ||
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = key, .cap = kl, .byte = (uint8_t)'=') != NULL)
+        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = key, .cap = kl, .byte = (embed_u8)'=') != EMBED_NULL)
     {
         return; // RFC 6763 sec 6.4: the first '=' ends the key, and no key is empty
     }
     embed_word n = MDNS_SERVICE_CTX(work)->txt_len;
-    txt[n] = (uint8_t)entry; // each string carries its own length (RFC 6763 sec 6.1)
+    txt[n] = (embed_u8)entry; // each string carries its own length (RFC 6763 sec 6.1)
     n++;
     EMBED_CALL(proxim.read, ProximusCfg, .dst = txt + n, .at = key, .size = kl);
     n += kl;
@@ -674,23 +674,23 @@ void protocore_mdns_service_txt(uint8_t *work)
     MdnsServiceV.ok = EMBED_TRUE;
 }
 
-void protocore_mdns_service_begin(uint8_t *work)
+void protocore_mdns_service_begin(embed_u8 *work)
 {
     const char *hostname = MdnsServiceV.begin_args.hostname;
-    uint16_t http_port = MdnsServiceV.begin_args.http_port;
+    embed_u16 http_port = MdnsServiceV.begin_args.http_port;
 
     MdnsServiceV.ok = EMBED_FALSE;
-    if (hostname == NULL)
+    if (hostname == EMBED_NULL)
     {
         return;
     }
     mdns_mem_bind(work);
-    if (!name_is_sound(work, hostname, NULL))
+    if (!name_is_sound(work, hostname, EMBED_NULL))
     {
         return;
     }
     label_set(mdns_str(MDNS_SERVICE_CTX(work)->host), hostname);
-    name_of(mdns_str(MDNS_SERVICE_CTX(work)->fqdn), mdns_str(MDNS_SERVICE_CTX(work)->host), NULL, NULL);
+    name_of(mdns_str(MDNS_SERVICE_CTX(work)->fqdn), mdns_str(MDNS_SERVICE_CTX(work)->host), EMBED_NULL, EMBED_NULL);
     for (embed_word i = 0; i < PROTOCORE_MDNS_MAX_SERVICES; i++)
     {
         mdns_svc(work, i)->used = EMBED_FALSE;
@@ -702,7 +702,7 @@ void protocore_mdns_service_begin(uint8_t *work)
     protocore_mdns_service_add_service(work); // the table is empty, and thus it takes this service
     UdpListenerV.port = PROTOCORE_MDNS_PORT;
     UdpListenerV.bind.handler = mdns_udp_handler;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListenerV.bind.group_ip = PROTOCORE_MDNS_GROUP;
     UdpListenerV.bind.multicast_ttl = PROTOCORE_MDNS_IP_TTL;
     UdpListener.listen_multicast(protocore_udp_listener_span());

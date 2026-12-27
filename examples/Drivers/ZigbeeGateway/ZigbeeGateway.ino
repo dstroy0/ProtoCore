@@ -23,13 +23,13 @@
 #include "server/net/gateway/gateway.h"
 #include "services/radio/zigbee/zigbee.h"
 
-static uint8_t zigbee_work[16]; // the borrow an entry takes; Zigbee never reads it
+static embed_u8 zigbee_work[16]; // the borrow an entry takes; Zigbee never reads it
 
-static const uint8_t RADIO_PORT = 0;
+static const embed_u8 RADIO_PORT = 0;
 static const int PIN_RX = 16, PIN_TX = 17; // UART2 to the Zigbee NCP
 
-static uint8_t g_buf[512];
-static uint16_t g_len = 0;
+static embed_u8 g_buf[512];
+static embed_u16 g_len = 0;
 
 static bool northbound_publish(const protocore_gateway_msg *m, void *)
 {
@@ -39,10 +39,10 @@ static bool northbound_publish(const protocore_gateway_msg *m, void *)
     return true;
 }
 
-static void drop_front(uint16_t n)
+static void drop_front(embed_u16 n)
 {
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (g_buf), .src = (g_buf + n), .bytes = (g_len - n));
-    g_len = (uint16_t)(g_len - n);
+    g_len = (embed_u16)(g_len - n);
 }
 
 void setup()
@@ -59,8 +59,8 @@ void setup()
     Gateway.set_uplink_cb(protocore_gateway_span(), northbound_publish, nullptr);
     Gateway.set_topic_prefix(protocore_gateway_span(), "zigbee");
 
-    uint8_t rst[8];
-    uint16_t n = Zigbee.ash_frame_encode(zigbee_work, ASH_RST, nullptr, 0, rst, sizeof(rst)); // reset the NCP
+    embed_u8 rst[8];
+    embed_u16 n = Zigbee.ash_frame_encode(zigbee_work, ASH_RST, nullptr, 0, rst, sizeof(rst)); // reset the NCP
     Serial2.write(rst, n);
     Serial.println("Zigbee gateway: EZSP/ASH -> codec -> publish (zigbee/0/<node>)");
 }
@@ -69,7 +69,7 @@ void loop()
 {
     while (Serial2.available() && g_len < sizeof(g_buf))
     {
-        g_buf[g_len++] = (uint8_t)Serial2.read();
+        g_buf[g_len++] = (embed_u8)Serial2.read();
     }
 
     for (;;)
@@ -78,8 +78,8 @@ void loop()
         {
             break;
         }
-        uint8_t control = 0, payload[PROTOCORE_ZIGBEE_MAX_DATA];
-        uint16_t plen = 0;
+        embed_u8 control = 0, payload[PROTOCORE_ZIGBEE_MAX_DATA];
+        embed_u16 plen = 0;
         int n = Zigbee.ash_frame_decode(zigbee_work, g_buf, g_len, &control, payload, sizeof(payload), &plen);
         if (n == 0)
         {
@@ -94,9 +94,9 @@ void loop()
         // control frames. Bridge the EZSP payload of a DATA frame northbound.
         if ((control & 0x80) == 0 && plen > 0)
         {
-            uint16_t node = plen >= 2 ? (uint16_t)((payload[0] << 8) | payload[1]) : payload[0];
+            embed_u16 node = plen >= 2 ? (embed_u16)((payload[0] << 8) | payload[1]) : payload[0];
             Gateway.uplink(protocore_gateway_span(), RADIO_PORT, node, payload, plen, 0);
         }
-        drop_front((uint16_t)n);
+        drop_front((embed_u16)n);
     }
 }

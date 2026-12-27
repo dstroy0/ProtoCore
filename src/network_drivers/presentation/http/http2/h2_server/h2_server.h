@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -49,11 +49,11 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    uint8_t slot; ///< the connection a call acts on
+    embed_u8 slot; ///< the connection a call acts on
 
-    void (*const open)(uint8_t *work);
-    void (*const data)(const uint8_t *work);
-    void (*const close)(const uint8_t *work);
+    void (*const open)(embed_u8 *work);
+    void (*const data)(const embed_u8 *work);
+    void (*const close)(const embed_u8 *work);
 
 } H2ServerNs;
 
@@ -61,7 +61,7 @@ typedef struct
 extern H2ServerNs H2Server;
 
 /** @brief Not an entry. An entry takes a borrow, and that borrow comes from here. */
-uint8_t *protocore_h2_server_span(void);
+embed_u8 *protocore_h2_server_span(void);
 
 /** @brief The response sink of HTTP/2. The presentation layer installs it when ALPN gives "h2". */
 extern const HttpRespSink protocore_h2_resp_sink;

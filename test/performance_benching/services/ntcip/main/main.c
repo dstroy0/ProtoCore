@@ -22,7 +22,7 @@
 
 void dbench_run(void)
 {
-    static uint32_t out[24];
+    static embed_u32 out[24];
 
     for (;;)
     {

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -17,59 +17,59 @@
 
 EMBED_BEGIN_DECLS
 
-static const uint8_t ACK[6] = {0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00};
+static const embed_u8 ACK[6] = {0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00};
 
 // --- the entries -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_pn532_build_frame(const uint8_t *work)
+void protocore_pn532_build_frame(const embed_u8 *work)
 {
     (void)work;
-    uint8_t tfi = Pn532V.build_frame_args.tfi;
-    const uint8_t *data = Pn532V.build_frame_args.data;
-    uint8_t len = Pn532V.build_frame_args.len;
-    uint8_t *out = Pn532V.build_frame_args.out;
-    uint16_t cap = Pn532V.build_frame_args.cap;
+    embed_u8 tfi = Pn532V.build_frame_args.tfi;
+    const embed_u8 *data = Pn532V.build_frame_args.data;
+    embed_u8 len = Pn532V.build_frame_args.len;
+    embed_u8 *out = Pn532V.build_frame_args.out;
+    embed_u16 cap = Pn532V.build_frame_args.cap;
 
-    if (!out || len > PROTOCORE_PN532_MAX_DATA || (data == NULL && len > 0))
+    if (!out || len > PROTOCORE_PN532_MAX_DATA || (data == EMBED_NULL && len > 0))
     {
         Pn532V.len = 0;
         return;
     }
-    uint16_t total = (uint16_t)(8 + len); // preamble+start(3) + LEN+LCS(2) + TFI + data + DCS + postamble
+    embed_u16 total = (embed_u16)(8 + len); // preamble+start(3) + LEN+LCS(2) + TFI + data + DCS + postamble
     if (total > cap)
     {
         Pn532V.len = 0;
         return;
     }
-    uint8_t frame_len = (uint8_t)(1 + len); // TFI + PData
+    embed_u8 frame_len = (embed_u8)(1 + len); // TFI + PData
     out[0] = 0x00;
     out[1] = 0x00;
     out[2] = 0xFF;
     out[3] = frame_len;
-    out[4] = (uint8_t)(0x100 - frame_len); // LCS: LEN + LCS == 0
+    out[4] = (embed_u8)(0x100 - frame_len); // LCS: LEN + LCS == 0
     out[5] = tfi;
-    uint8_t sum = tfi;
-    for (uint8_t i = 0; i < len; i++)
+    embed_u8 sum = tfi;
+    for (embed_u8 i = 0; i < len; i++)
     {
         out[6 + i] = data[i];
-        sum = (uint8_t)(sum + data[i]);
+        sum = (embed_u8)(sum + data[i]);
     }
-    out[6 + len] = (uint8_t)(0x100 - sum); // DCS: TFI + sum(PData) + DCS == 0
-    out[7 + len] = 0x00;                   // postamble
+    out[6 + len] = (embed_u8)(0x100 - sum); // DCS: TFI + sum(PData) + DCS == 0
+    out[7 + len] = 0x00;                    // postamble
     Pn532V.len = total;
 }
 
-void protocore_pn532_parse_frame(const uint8_t *work)
+void protocore_pn532_parse_frame(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *raw = Pn532V.parse_frame_args.raw;
-    uint16_t len = Pn532V.parse_frame_args.len;
-    uint8_t *tfi = Pn532V.parse_frame_args.tfi;
-    const uint8_t **pdata = Pn532V.parse_frame_args.pdata;
-    uint8_t *pdata_len = Pn532V.parse_frame_args.pdata_len;
+    const embed_u8 *raw = Pn532V.parse_frame_args.raw;
+    embed_u16 len = Pn532V.parse_frame_args.len;
+    embed_u8 *tfi = Pn532V.parse_frame_args.tfi;
+    const embed_u8 **pdata = Pn532V.parse_frame_args.pdata;
+    embed_u8 *pdata_len = Pn532V.parse_frame_args.pdata_len;
 
     if (!raw || len < 1)
     {
@@ -91,8 +91,8 @@ void protocore_pn532_parse_frame(const uint8_t *work)
         Pn532V.n = -1;
         return; // start code
     }
-    uint8_t frame_len = raw[3];
-    if ((uint8_t)(frame_len + raw[4]) != 0)
+    embed_u8 frame_len = raw[3];
+    if ((embed_u8)(frame_len + raw[4]) != 0)
     {
         Pn532V.n = -1;
         return; // length checksum
@@ -102,18 +102,18 @@ void protocore_pn532_parse_frame(const uint8_t *work)
         Pn532V.n = -1;
         return; // no TFI, or implausible length
     }
-    uint16_t total = (uint16_t)(7 + frame_len);
+    embed_u16 total = (embed_u16)(7 + frame_len);
     if (len < total)
     {
         Pn532V.n = 0;
         return; // wait for TFI + PData + DCS + postamble
     }
-    uint8_t sum = 0;
-    for (uint8_t i = 0; i < frame_len; i++)
+    embed_u8 sum = 0;
+    for (embed_u8 i = 0; i < frame_len; i++)
     {
-        sum = (uint8_t)(sum + raw[5 + i]); // TFI + PData
+        sum = (embed_u8)(sum + raw[5 + i]); // TFI + PData
     }
-    if ((uint8_t)(sum + raw[5 + frame_len]) != 0)
+    if ((embed_u8)(sum + raw[5 + frame_len]) != 0)
     {
         Pn532V.n = -1;
         return; // data checksum
@@ -128,23 +128,23 @@ void protocore_pn532_parse_frame(const uint8_t *work)
     }
     if (pdata_len)
     {
-        *pdata_len = (uint8_t)(frame_len - 1);
+        *pdata_len = (embed_u8)(frame_len - 1);
     }
     Pn532V.n = (int)total;
 }
 
-void protocore_pn532_is_ack(const uint8_t *work)
+void protocore_pn532_is_ack(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *raw = Pn532V.is_ack_args.raw;
-    uint16_t len = Pn532V.is_ack_args.len;
+    const embed_u8 *raw = Pn532V.is_ack_args.raw;
+    embed_u16 len = Pn532V.is_ack_args.len;
 
     if (!raw || len < 6)
     {
         Pn532V.ok = EMBED_FALSE;
         return;
     }
-    for (uint8_t i = 0; i < 6; i++)
+    for (embed_u8 i = 0; i < 6; i++)
     {
         if (raw[i] != ACK[i])
         {
@@ -155,18 +155,18 @@ void protocore_pn532_is_ack(const uint8_t *work)
     Pn532V.ok = EMBED_TRUE;
 }
 
-void protocore_pn532_build_ack(const uint8_t *work)
+void protocore_pn532_build_ack(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *out = Pn532V.build_ack_args.out;
-    uint16_t cap = Pn532V.build_ack_args.cap;
+    embed_u8 *out = Pn532V.build_ack_args.out;
+    embed_u16 cap = Pn532V.build_ack_args.cap;
 
     if (!out || cap < 6)
     {
         Pn532V.len = 0;
         return;
     }
-    for (uint8_t i = 0; i < 6; i++)
+    for (embed_u8 i = 0; i < 6; i++)
     {
         out[i] = ACK[i];
     }

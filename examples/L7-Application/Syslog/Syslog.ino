@@ -33,14 +33,14 @@ static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 static const char *SYSLOG_SERVER = "192.168.1.10"; // your syslog collector
-static const uint16_t SYSLOG_PORT = 514;           // 514 = IANA syslog; use 5140 for an unprivileged listener
+static const embed_u16 SYSLOG_PORT = 514;           // 514 = IANA syslog; use 5140 for an unprivileged listener
 
 
 // Per-request access log -> syslog.
 static void access_log(const char *method, const char *path, int status, int len)
 {
     char line[96];
-    ([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" -> ") - 1u), " -> "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" (") - 1u), " ("}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes)") - 1u), " bytes)"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path)), MMGR_VI64((int64_t)(status)), MMGR_VI64((int64_t)(len))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(line), .cap = (embed_word)(sizeof(line)), .spec = spec, .vals = values, .nvals = 4u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" ") - 1u), " "}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" -> ") - 1u), " -> "}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" (") - 1u), " ("}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" bytes)") - 1u), " bytes)"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path)), MMGR_VI64((embed_i64)(status)), MMGR_VI64((embed_i64)(len))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(line), .cap = (embed_word)(sizeof(line)), .spec = spec, .vals = values, .nvals = 4u); }());
     SyslogV.record.severity = status >= 500   ? SYSLOG_ERR
                   : status >= 400 ? SYSLOG_WARNING
                                   : SYSLOG_INFO;
@@ -74,10 +74,10 @@ void setup()
     SyslogV.record.msg = "device booted";
     Syslog.log(protocore_syslog_span());
 
-    on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "ok"); });
+    on_http("/", HTTP_GET, [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "ok"); });
     on_request_log(access_log); // every response is logged to syslog
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);
@@ -92,12 +92,12 @@ void loop()
 {
     handle();
 
-    static uint32_t last = 0;
+    static embed_u32 last = 0;
     if (millis() - last >= 1000)
     {
         last = millis();
         char hb[48];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("heartbeat uptime=") - 1u), "heartbeat uptime="}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s heap=") - 1u), "s heap="}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)(millis() / 1000))), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hb), .cap = (embed_word)(sizeof(hb)), .spec = spec, .vals = values, .nvals = 2u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("heartbeat uptime=") - 1u), "heartbeat uptime="}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("s heap=") - 1u), "s heap="}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned long)(millis() / 1000))), MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hb), .cap = (embed_word)(sizeof(hb)), .spec = spec, .vals = values, .nvals = 2u); }());
         SyslogV.record.severity = SYSLOG_INFO;
         SyslogV.record.msg = hb;
         Syslog.log(protocore_syslog_span());

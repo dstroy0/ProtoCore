@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_HTTP_ROUTE_H
@@ -62,26 +62,26 @@ typedef struct HttpRoute
     /// The handler set this route serves, or PROTOCORE_WS_NONE. The handlers belong to the websocket
     /// module: a route decides where a request goes, and what runs once the socket is open is not
     /// routing's business.
-    uint8_t ws_id;
+    embed_u8 ws_id;
 #endif
 
 #if PROTOCORE_ENABLE_SSE
     /// The handler this route serves, or PROTOCORE_SSE_NONE. The handler belongs to the sse module: a
     /// route decides where a request goes, not what runs once a client subscribes.
-    uint8_t sse_id;
+    embed_u8 sse_id;
 #endif
 
 #if PROTOCORE_ENABLE_FILE_SERVING
     /// The mount point this route serves, or PROTOCORE_MNT_NONE. The backend and subtree belong to mnt:
     /// two registrars describe a mount the same way. Thus the description lives with mounting.
-    uint8_t mnt_id;
+    embed_u8 mnt_id;
 #endif
 
 #if PROTOCORE_ENABLE_AUTH
     /// The credential set this route needs, or PROTOCORE_AUTH_NONE. The credentials themselves belong to
     /// the auth module: a route decides where a request goes, and key material in a routing entry is
     /// a copy of a secret in a place that has no reason to hold one.
-    uint8_t auth_id; ///< Required password.
+    embed_u8 auth_id; ///< Required password.
 #endif
 
     embed_bool is_active;           ///< `false` for unused table slots.
@@ -97,37 +97,37 @@ typedef struct HttpRouteCtx HttpRouteCtx;
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    HttpRoute *(*add)(uint8_t *);
-    uint8_t (*count)(uint8_t *);
-    HttpRoute *(*at)(uint8_t *, uint8_t);
-    void (*reset)(uint8_t *);
+    HttpRoute *(*add)(embed_u8 *);
+    embed_u8 (*count)(embed_u8 *);
+    HttpRoute *(*at)(embed_u8 *, embed_u8);
+    void (*reset)(embed_u8 *);
 } HttpRouteNs;
 PROTOCORE_NS_LAYOUT(HttpRouteNs, add, count, at, reset);
 
 /**
- * @brief Take the next free entry, zeroed and ready to fill, or NULL when .
+ * @brief Take the next free entry, zeroed and ready to fill, or EMBED_NULL when .
  * @param work PROTOCORE_HTTP_ROUTES_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return The HttpRoute *.
  */
-HttpRoute *protocore_http_routes_add(uint8_t *work);
+HttpRoute *protocore_http_routes_add(embed_u8 *work);
 /**
  * @brief Entries currently registered.
  * @param work PROTOCORE_HTTP_ROUTES_BORROW bytes the caller took. The call does not keep it after it returns.
- * @return The uint8_t.
+ * @return The embed_u8.
  */
-uint8_t protocore_http_routes_count(uint8_t *work);
+embed_u8 protocore_http_routes_count(embed_u8 *work);
 /**
- * @brief Entry i, or NULL if i is past the end.
+ * @brief Entry i, or EMBED_NULL if i is past the end.
  * @param work PROTOCORE_HTTP_ROUTES_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  * @return The HttpRoute *.
  */
-HttpRoute *protocore_http_routes_at(uint8_t *work, uint8_t i);
+HttpRoute *protocore_http_routes_at(embed_u8 *work, embed_u8 i);
 /**
  * @brief Empty the table. For tests: a case that does not reset matches .
  * @param work PROTOCORE_HTTP_ROUTES_BORROW bytes the caller took. The call does not keep it after it returns.
  */
-void protocore_http_routes_reset(uint8_t *work);
+void protocore_http_routes_reset(embed_u8 *work);
 
 /**
  * @brief The bytes every entry here runs out of: the one route table.
@@ -139,7 +139,7 @@ void protocore_http_routes_reset(uint8_t *work);
  *
  * @return the span.
  */
-uint8_t *protocore_http_route_span(void);
+embed_u8 *protocore_http_route_span(void);
 
 /** @brief Module namespace. */
 PROTOCORE_NS HttpRouteNs HttpRoutes PROTOCORE_UNUSED = {.add = protocore_http_routes_add,

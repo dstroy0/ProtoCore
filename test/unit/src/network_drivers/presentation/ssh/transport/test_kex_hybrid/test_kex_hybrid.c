@@ -39,7 +39,7 @@ static const char HYBRIDS[] = "mlkem768x25519-sha256,sntrup761x25519-sha512@open
 #endif
 
 // The KEXINIT of this end, and the expected kex_algorithms list.
-static uint8_t s_out[2048];
+static embed_u8 s_out[2048];
 static char s_want[256];
 
 // The ten name-lists of an SSH_MSG_KEXINIT of a client, in the order of RFC 4253 sec 7.1. The first list changes in
@@ -47,11 +47,11 @@ static char s_want[256];
 #define KEXINIT_LISTS 10u
 static const char *s_lists[KEXINIT_LISTS] = {
     "", "ssh-ed25519", "aes256-ctr", "aes256-ctr", "hmac-sha2-256", "hmac-sha2-256", "none", "none", "", ""};
-static uint8_t s_kexinit[2048];
+static embed_u8 s_kexinit[2048];
 
 // The first_kex_packet_follows byte of the next KEXINIT of the client, and the number of bytes that the parse gets.
 // A cut of 0 gives the parse the whole message.
-static uint8_t s_guess;
+static embed_u8 s_guess;
 static embed_word s_cut;
 
 void setUp(void)
@@ -68,18 +68,18 @@ void tearDown(void)
 }
 
 // Write a 32-bit length in network order (RFC 4251 sec 5).
-static void put_u32(uint8_t *at, uint32_t value)
+static void put_u32(embed_u8 *at, embed_u32 value)
 {
-    at[0] = (uint8_t)(value >> 24);
-    at[1] = (uint8_t)(value >> 16);
-    at[2] = (uint8_t)(value >> 8);
-    at[3] = (uint8_t)value;
+    at[0] = (embed_u8)(value >> 24);
+    at[1] = (embed_u8)(value >> 16);
+    at[2] = (embed_u8)(value >> 8);
+    at[3] = (embed_u8)value;
 }
 
 // Read a 32-bit length in network order (RFC 4251 sec 5).
-static uint32_t get_u32(const uint8_t *at)
+static embed_u32 get_u32(const embed_u8 *at)
 {
-    return ((uint32_t)at[0] << 24) | ((uint32_t)at[1] << 16) | ((uint32_t)at[2] << 8) | (uint32_t)at[3];
+    return ((embed_u32)at[0] << 24) | ((embed_u32)at[1] << 16) | ((embed_u32)at[2] << 8) | (embed_u32)at[3];
 }
 
 // Build the KEXINIT of this end, as a client when @p as_client is true. Then compare its kex_algorithms list, after
@@ -93,7 +93,7 @@ static void assert_kex_list_is_want(embed_bool as_client)
     SshTransport.kexinit_build(protocore_ssh_transport_span());
     TEST_ASSERT_EQUAL_INT(0, SshTransportV.i32);
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXINIT, s_out[0]);
-    const uint32_t len = get_u32(s_out + 17u);
+    const embed_u32 len = get_u32(s_out + 17u);
     const embed_word want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_want, .cap = sizeof(s_want));
     TEST_ASSERT_EQUAL_UINT32(want_len, len);
     TEST_ASSERT_EQUAL_CHAR_ARRAY(s_want, (const char *)(s_out + 21u), want_len);
@@ -114,7 +114,7 @@ static void want_of(const char *classical, embed_bool as_client)
 // result is the result of the parse.
 static int server_parses(const char *kex)
 {
-    static const uint8_t SEED[32] = {0x11};
+    static const embed_u8 SEED[32] = {0x11};
     s_lists[0] = kex;
     embed_word n = 0u;
     s_kexinit[n] = SSH_MSG_KEXINIT;
@@ -124,7 +124,7 @@ static int server_parses(const char *kex)
     for (embed_word k = 0u; k < KEXINIT_LISTS; k++)
     {
         const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_lists[k], .cap = 256u);
-        put_u32(s_kexinit + n, (uint32_t)len);
+        put_u32(s_kexinit + n, (embed_u32)len);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kexinit + n + 4u, .src = s_lists[k], .bytes = len);
         n += 4u + len;
     }
@@ -257,24 +257,24 @@ void test_a_wrong_host_key_guess_drops_the_next_packet(void)
 // The SSH_MSG_KEX_HYBRID_INIT of the client: byte 30, the length, then the KEM public key and Q_C. The KEM key fills
 // at most the ML-KEM key. That key is the larger of the two. The reply of the server goes to s_reply.
 #define INIT_MAX (5u + IDEMIP_ML_KEM_PUBLIC_LEN + 32u)
-static uint8_t s_init[INIT_MAX];
-static uint8_t s_reply[4096];
+static embed_u8 s_init[INIT_MAX];
+static embed_u8 s_reply[4096];
 // The working set of one key operation of the client.
-EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t g_key_work[PROTOCORE_SECURE_WORK_SSH_KEY];
-static uint32_t s_draw; ///< the state of the octets that a key takes
-static uint8_t s_mlkem_dk[IDEMIP_ML_KEM_SECRET_LEN];
-static uint8_t s_sntrup_sk[IDEMIP_SNTRUP761_SECRET_LEN];
+EMBED_ALIGN(IDEMIP_ALIGN) static embed_u8 g_key_work[PROTOCORE_SECURE_WORK_SSH_KEY];
+static embed_u32 s_draw; ///< the state of the octets that a key takes
+static embed_u8 s_mlkem_dk[IDEMIP_ML_KEM_SECRET_LEN];
+static embed_u8 s_sntrup_sk[IDEMIP_SNTRUP761_SECRET_LEN];
 
 // The octets that a key takes in this suite, from the generator of Marsaglia with 32 bits. They are the same in each
 // run. sntrup761 has no key from one octet that repeats, because that polynomial has no inverse.
-static embed_bool fixed_octets(uint8_t *out, size_t len)
+static embed_bool fixed_octets(embed_u8 *out, size_t len)
 {
     for (embed_word at = 0u; at < len; at++)
     {
         s_draw ^= s_draw << 13;
         s_draw ^= s_draw >> 17;
         s_draw ^= s_draw << 5;
-        out[at] = (uint8_t)s_draw; // the low octet of the state
+        out[at] = (embed_u8)s_draw; // the low octet of the state
     }
     return EMBED_TRUE;
 }
@@ -283,10 +283,10 @@ static embed_bool fixed_octets(uint8_t *out, size_t len)
 // size of its key, and from sntrup761 otherwise. Q_C is the X25519 public of a fixed scalar. Returns the length.
 static embed_word client_init(embed_word kem_len)
 {
-    static const uint8_t SCALAR[32] = {0x65, 0x01};
+    static const embed_u8 SCALAR[32] = {0x65, 0x01};
     s_draw = 0x21212121u;
     s_init[0] = SSH_MSG_KEXDH_INIT;
-    put_u32(s_init + 1u, (uint32_t)(kem_len + 32u));
+    put_u32(s_init + 1u, (embed_u32)(kem_len + 32u));
     if (kem_len == IDEMIP_ML_KEM_PUBLIC_LEN)
     {
         TEST_ASSERT_TRUE(ml_kem.generate(g_key_work, fixed_octets, s_init + 5u, s_mlkem_dk));
@@ -386,18 +386,18 @@ void test_a_cut_kexinit_fails_at_each_length(void)
 
 // The client side of a hybrid takes S_REPLY: the ciphertext of @p ct_len octets, then Q_S. Each fault below gives no
 // K: a wrong length, no work region, no KEM secret key, and a Q_S of low order (RFC 7748 sec 6.1).
-static void client_refuses_each_bad_reply(SshKexAlg alg, embed_word ct_len, const uint8_t *kem_secret)
+static void client_refuses_each_bad_reply(SshKexAlg alg, embed_word ct_len, const embed_u8 *kem_secret)
 {
-    static const uint8_t SCALAR[32] = {0x65, 0x01};
-    static uint8_t s_k[256];
+    static const embed_u8 SCALAR[32] = {0x65, 0x01};
+    static embed_u8 s_k[256];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_reply, .val = 0, .bytes = ct_len + 32u);
     s_reply[ct_len] = 9u; // the base point of X25519
     // Explicit cast narrows the length of S_REPLY, which s_reply bounds
-    const uint32_t len = (uint32_t)(ct_len + 32u);
+    const embed_u32 len = (embed_u32)(ct_len + 32u);
     SshKexEphemeral end = {.alg = alg, .priv = SCALAR, .hybrid_sk = kem_secret};
     TEST_ASSERT_TRUE(ssh_kex_shared_secret(&end, s_reply, len, s_k));
     TEST_ASSERT_FALSE(ssh_kex_shared_secret(&end, s_reply, len - 1u, s_k));
-    end.hybrid_sk = NULL;
+    end.hybrid_sk = EMBED_NULL;
     TEST_ASSERT_FALSE(ssh_kex_shared_secret(&end, s_reply, len, s_k));
     end.hybrid_sk = kem_secret;
     s_reply[ct_len] = 0u;
@@ -424,15 +424,15 @@ void test_the_server_answers_a_p256_init_in_a_hybrid_build(void)
 #if PROTOCORE_SSH_KEX_HYBRID_ONLY
     TEST_ASSERT_EQUAL_INT(-1, server_parses("ecdh-sha2-nistp256"));
 #else
-    static const uint8_t ONE[IDEMIP_ECDSA_P256_SECRET_LEN] = {[IDEMIP_ECDSA_P256_SECRET_LEN - 1u] = 1u};
-    static uint8_t s_k[256];
+    static const embed_u8 ONE[IDEMIP_ECDSA_P256_SECRET_LEN] = {[IDEMIP_ECDSA_P256_SECRET_LEN - 1u] = 1u};
+    static embed_u8 s_k[256];
     s_init[0] = SSH_MSG_KEXDH_INIT;
     put_u32(s_init + 1u, IDEMIP_ECDSA_P256_PUBLIC_LEN);
     TEST_ASSERT_TRUE(ecdsa_p256.public_key(g_key_work, ONE, s_init + 5u));
     TEST_ASSERT_EQUAL_INT(0, server_replies("ecdh-sha2-nistp256", 5u + IDEMIP_ECDSA_P256_PUBLIC_LEN));
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXDH_REPLY, s_reply[0]);
     // byte(31) || string(K_S) || string(Q_S)
-    const uint32_t ks_len = get_u32(s_reply + 1u);
+    const embed_u32 ks_len = get_u32(s_reply + 1u);
     TEST_ASSERT_EQUAL_UINT32(IDEMIP_ECDSA_P256_PUBLIC_LEN, get_u32(s_reply + 5u + ks_len));
     const SshKexEphemeral end = {.alg = SSH_KEX_ECDH_NISTP256, .priv = ONE};
     TEST_ASSERT_TRUE(ssh_kex_shared_secret(&end, s_reply + 9u + ks_len, IDEMIP_ECDSA_P256_PUBLIC_LEN, s_k));
@@ -445,10 +445,10 @@ void test_the_server_answers_a_p256_init_in_a_hybrid_build(void)
 // value in range gives a K (RFC 4253 sec 8). A value of 1 and a method that does not exist each give none.
 void test_a_hybrid_build_keeps_the_classical_methods(void)
 {
-    static const uint8_t TWO[32] = {[31] = 2u};
-    static const uint8_t LOW[1] = {1u};
-    static const uint8_t GOOD[1] = {4u};
-    static uint8_t s_k[256];
+    static const embed_u8 TWO[32] = {[31] = 2u};
+    static const embed_u8 LOW[1] = {1u};
+    static const embed_u8 GOOD[1] = {4u};
+    static embed_u8 s_k[256];
     ssh_sess[0].kex_alg = SSH_KEX_CURVE25519;
     SshTransportV.slot = 0;
     SshTransport.kex_generate(protocore_ssh_transport_span());

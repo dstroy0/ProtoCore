@@ -15,7 +15,7 @@
 
 EMBED_BEGIN_DECLS
 
-static embed_word put_u64(char *out, embed_word cap, embed_word at, uint64_t v)
+static embed_word put_u64(char *out, embed_word cap, embed_word at, embed_u64 v)
 {
     return EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = out, .cap = cap, .at = at, .val = v);
 }
@@ -29,9 +29,9 @@ static embed_word put_double(char *out, embed_word cap, embed_word at, double v)
         v = -v;
     }
     // scale by 1000 and round.
-    uint64_t scaled = (uint64_t)(v * 1000.0 + 0.5);
-    uint64_t whole = scaled / 1000;
-    uint32_t frac = (uint32_t)(scaled % 1000);
+    embed_u64 scaled = (embed_u64)(v * 1000.0 + 0.5);
+    embed_u64 whole = scaled / 1000;
+    embed_u32 frac = (embed_u32)(scaled % 1000);
     at = put_u64(out, cap, at, whole);
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = ".");
     // three digits, zero-padded.
@@ -78,7 +78,7 @@ embed_word protocore_openadr_event(const char *program_id, const char *event_nam
 }
 
 embed_word protocore_openadr_report(const char *program_id, const char *event_id, const char *resource_name,
-                                    double value, uint32_t timestamp, char *out, embed_word cap)
+                                    double value, embed_u32 timestamp, char *out, embed_word cap)
 {
     if (!out)
     {

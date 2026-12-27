@@ -50,21 +50,21 @@ EMBED_BEGIN_DECLS
 /** @brief RFC 7860 sec 9.3: what a password-to-key derivation reads, and where the key lands. */
 typedef struct
 {
-    const char *password;     ///< the user's authentication or privacy password
-    const uint8_t *engine_id; ///< the authoritative snmpEngineID (RFC 3414 sec 2.6)
-    embed_word engine_id_len; ///< how many octets
-    uint8_t *out;             ///< where ::SNMP_USM_KEY_LEN localized-key octets land
+    const char *password;      ///< the user's authentication or privacy password
+    const embed_u8 *engine_id; ///< the authoritative snmpEngineID (RFC 3414 sec 2.6)
+    embed_word engine_id_len;  ///< how many octets
+    embed_u8 *out;             ///< where ::SNMP_USM_KEY_LEN localized-key octets land
 } SnmpUsmKeyArgs;
 
 /** @brief RFC 3826 sec 3.1.2.1: what the privacy transform reads and where it writes. */
 typedef struct
 {
-    const uint8_t *key; ///< the 16-octet AES key: the first 16 octets of the localized privacy key
-    const uint8_t *iv;  ///< the 16-octet IV: snmpEngineBoots, snmpEngineTime, msgPrivacyParameters
-    const uint8_t *in;  ///< the octets to transform
-    uint8_t *out;       ///< where they land; may be @c in
-    embed_word len;     ///< how many
-    embed_bool encrypt; ///< encrypt, otherwise decrypt with the feedback taken from the ciphertext
+    const embed_u8 *key; ///< the 16-octet AES key: the first 16 octets of the localized privacy key
+    const embed_u8 *iv;  ///< the 16-octet IV: snmpEngineBoots, snmpEngineTime, msgPrivacyParameters
+    const embed_u8 *in;  ///< the octets to transform
+    embed_u8 *out;       ///< where they land; may be @c in
+    embed_word len;      ///< how many
+    embed_bool encrypt;  ///< encrypt, otherwise decrypt with the feedback taken from the ciphertext
 } SnmpUsmPrivArgs;
 
 /**
@@ -91,7 +91,7 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t *work;        ///< ::PROTOCORE_SNMP_USM_WORK octets that start on IDEMIP_ALIGN, alive across the call
+    embed_u8 *work;       ///< ::PROTOCORE_SNMP_USM_WORK octets that start on IDEMIP_ALIGN, alive across the call
     SnmpUsmKeyArgs key;   ///< what a derivation reads and writes
     SnmpUsmPrivArgs priv; ///< what the privacy transform reads and writes
     embed_bool ok;
@@ -103,14 +103,14 @@ extern SnmpCryptoVars SnmpCryptoV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const localize_key)(const uint8_t *work);
-    void (*const aes_cfb128)(const uint8_t *work);
+    void (*const localize_key)(const embed_u8 *work);
+    void (*const aes_cfb128)(const embed_u8 *work);
 } SnmpCryptoNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SnmpCryptoV, or a region of the borrow at a fixed offset.
-void protocore_snmp_crypto_localize_key(const uint8_t *work);
-void protocore_snmp_crypto_aes_cfb128(const uint8_t *work);
+void protocore_snmp_crypto_localize_key(const embed_u8 *work);
+void protocore_snmp_crypto_aes_cfb128(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SnmpCrypto.localize_key(work)` resolves to a named

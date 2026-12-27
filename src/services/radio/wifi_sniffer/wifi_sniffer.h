@@ -40,60 +40,60 @@ EMBED_BEGIN_DECLS
 /** @brief A decoded 802.11 MAC header. Addresses not present for the frame's length are left zeroed. */
 typedef struct
 {
-    uint8_t version;            ///< protocol version (FC bits 0-1).
-    uint8_t type;               ///< WIFI_TYPE_*.
-    uint8_t subtype;            ///< FC bits 4-7.
+    embed_u8 version;           ///< protocol version (FC bits 0-1).
+    embed_u8 type;              ///< WIFI_TYPE_*.
+    embed_u8 subtype;           ///< FC bits 4-7.
     embed_bool to_ds;           ///< to the distribution system.
     embed_bool from_ds;         ///< from the distribution system.
     embed_bool retry;           ///< retransmission.
     embed_bool protected_frame; ///< the Protected Frame (WEP/WPA) flag.
-    uint8_t naddr;              ///< number of addresses decoded (1..3).
-    uint8_t addr1[6];           ///< receiver / destination (role varies by DS bits).
-    uint8_t addr2[6];           ///< transmitter / source (present when naddr >= 2).
-    uint8_t addr3[6];           ///< BSSID / source / dest (present when naddr >= 3).
+    embed_u8 naddr;             ///< number of addresses decoded (1..3).
+    embed_u8 addr1[6];          ///< receiver / destination (role varies by DS bits).
+    embed_u8 addr2[6];          ///< transmitter / source (present when naddr >= 2).
+    embed_u8 addr3[6];          ///< BSSID / source / dest (present when naddr >= 3).
 } WifiFrame;
 
 /** @brief Running per-type frame tally. */
 typedef struct
 {
-    uint32_t mgmt;
-    uint32_t ctrl;
-    uint32_t data;
-    uint32_t other;
-    uint32_t total;
+    embed_u32 mgmt;
+    embed_u32 ctrl;
+    embed_u32 data;
+    embed_u32 other;
+    embed_u32 total;
 } WifiStats;
 
 /** @brief Channel-hop schedule across [chan_first, chan_last]. */
 typedef struct
 {
-    uint8_t chan_first;   ///< first channel of the sweep (1..14)
-    uint8_t chan_last;    ///< last channel of the sweep (>= chan_first)
-    uint8_t channel;      ///< channel currently dwelt on
-    uint16_t dwell_ms;    ///< dwell per channel
-    uint32_t last_hop_ms; ///< when the current dwell started
-    uint32_t sweeps;      ///< completed wraps back to chan_first
+    embed_u8 chan_first;   ///< first channel of the sweep (1..14)
+    embed_u8 chan_last;    ///< last channel of the sweep (>= chan_first)
+    embed_u8 channel;      ///< channel currently dwelt on
+    embed_u16 dwell_ms;    ///< dwell per channel
+    embed_u32 last_hop_ms; ///< when the current dwell started
+    embed_u32 sweeps;      ///< completed wraps back to chan_first
 } WifiScan;
 
 /** @brief What was heard on one channel during the survey. */
 typedef struct
 {
-    uint32_t frames;       ///< frames decoded on this channel
-    int8_t best_rssi;      ///< strongest RSSI seen (dBm); PROTOCORE_WIFI_RSSI_NONE if nothing heard
-    uint8_t best_bssid[6]; ///< transmitter of the strongest frame
+    embed_u32 frames;       ///< frames decoded on this channel
+    embed_i8 best_rssi;     ///< strongest RSSI seen (dBm); PROTOCORE_WIFI_RSSI_NONE if nothing heard
+    embed_u8 best_bssid[6]; ///< transmitter of the strongest frame
 } WifiChannelSurvey;
 
 /** @brief Survey across the scanned channel range (index 0 == @c first). */
 typedef struct
 {
     WifiChannelSurvey ch[PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS];
-    uint8_t first; ///< channel represented by ch[0]
-    uint8_t count; ///< channels tracked (<= PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS)
+    embed_u8 first; ///< channel represented by ch[0]
+    embed_u8 count; ///< channels tracked (<= PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS)
 } WifiSurvey;
 
 /** @brief What parse takes: frame, len, out. */
 typedef struct
 {
-    const uint8_t *frame;
+    const embed_u8 *frame;
     embed_word len;
     WifiFrame *out;
 } WifiSnifferParseArgs;
@@ -114,49 +114,49 @@ typedef struct
 /** @brief What should_roam takes: cur_rssi, cand_rssi, hysteresis_db. */
 typedef struct
 {
-    int8_t cur_rssi;
-    int8_t cand_rssi;
-    uint8_t hysteresis_db;
+    embed_i8 cur_rssi;
+    embed_i8 cand_rssi;
+    embed_u8 hysteresis_db;
 } WifiSnifferShouldRoamArgs;
 
 /** @brief What scan_init takes: s, first, last, dwell_ms, now_ms. */
 typedef struct
 {
     WifiScan *s;
-    uint8_t first;
-    uint8_t last;
-    uint16_t dwell_ms;
-    uint32_t now_ms;
+    embed_u8 first;
+    embed_u8 last;
+    embed_u16 dwell_ms;
+    embed_u32 now_ms;
 } WifiSnifferScanInitArgs;
 
 /** @brief What scan_due takes: s, now_ms. */
 typedef struct
 {
     const WifiScan *s;
-    uint32_t now_ms;
+    embed_u32 now_ms;
 } WifiSnifferScanDueArgs;
 
 /** @brief What scan_next takes: s, now_ms. */
 typedef struct
 {
     WifiScan *s;
-    uint32_t now_ms;
+    embed_u32 now_ms;
 } WifiSnifferScanNextArgs;
 
 /** @brief What survey_reset takes: s, first, count. */
 typedef struct
 {
     WifiSurvey *s;
-    uint8_t first;
-    uint8_t count;
+    embed_u8 first;
+    embed_u8 count;
 } WifiSnifferSurveyResetArgs;
 
 /** @brief What survey_add takes: s, channel, rssi, f. */
 typedef struct
 {
     WifiSurvey *s;
-    uint8_t channel;
-    int8_t rssi;
+    embed_u8 channel;
+    embed_i8 rssi;
     const WifiFrame *f;
 } WifiSnifferSurveyAddArgs;
 
@@ -164,24 +164,24 @@ typedef struct
 typedef struct
 {
     const WifiSurvey *s;
-    uint8_t channel;
+    embed_u8 channel;
 } WifiSnifferSurveyGetArgs;
 
 /** @brief What survey_best takes: s, exclude_channel, out_channel, ... */
 typedef struct
 {
     const WifiSurvey *s;
-    uint8_t exclude_channel;
-    uint8_t *out_channel;
-    int8_t *out_rssi;
+    embed_u8 exclude_channel;
+    embed_u8 *out_channel;
+    embed_i8 *out_rssi;
 } WifiSnifferSurveyBestArgs;
 
 /** @brief What begin takes: first_chan, last_chan, dwell_ms. */
 typedef struct
 {
-    uint8_t first_chan;
-    uint8_t last_chan;
-    uint16_t dwell_ms;
+    embed_u8 first_chan;
+    embed_u8 last_chan;
+    embed_u16 dwell_ms;
 } WifiSnifferBeginArgs;
 
 /**
@@ -288,7 +288,7 @@ typedef struct
     WifiSnifferSurveyBestArgs survey_best_args;
     WifiSnifferBeginArgs begin_args;
     embed_bool ok;
-    uint8_t value;
+    embed_u8 value;
     const WifiChannelSurvey *ptr;
     const WifiStats *stats_out;
     const WifiSurvey *survey_out;
@@ -301,44 +301,44 @@ extern WifiSnifferVars WifiSnifferV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const parse)(const uint8_t *work);
-    void (*const stats_reset)(const uint8_t *work);
-    void (*const stats_add)(const uint8_t *work);
-    void (*const should_roam)(const uint8_t *work);
-    void (*const scan_init)(const uint8_t *work);
-    void (*const scan_due)(const uint8_t *work);
-    void (*const scan_next)(const uint8_t *work);
-    void (*const survey_reset)(const uint8_t *work);
-    void (*const survey_add)(const uint8_t *work);
-    void (*const survey_get)(const uint8_t *work);
-    void (*const survey_best)(const uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const tick)(uint8_t *work);
-    void (*const end)(uint8_t *work);
-    void (*const stats)(uint8_t *work);
-    void (*const survey)(uint8_t *work);
-    void (*const scan)(uint8_t *work);
+    void (*const parse)(const embed_u8 *work);
+    void (*const stats_reset)(const embed_u8 *work);
+    void (*const stats_add)(const embed_u8 *work);
+    void (*const should_roam)(const embed_u8 *work);
+    void (*const scan_init)(const embed_u8 *work);
+    void (*const scan_due)(const embed_u8 *work);
+    void (*const scan_next)(const embed_u8 *work);
+    void (*const survey_reset)(const embed_u8 *work);
+    void (*const survey_add)(const embed_u8 *work);
+    void (*const survey_get)(const embed_u8 *work);
+    void (*const survey_best)(const embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const tick)(embed_u8 *work);
+    void (*const end)(embed_u8 *work);
+    void (*const stats)(embed_u8 *work);
+    void (*const survey)(embed_u8 *work);
+    void (*const scan)(embed_u8 *work);
 } WifiSnifferNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in WifiSnifferV, or a region of the borrow at a fixed offset.
-void protocore_wifi_sniffer_parse(const uint8_t *work);
-void protocore_wifi_sniffer_stats_reset(const uint8_t *work);
-void protocore_wifi_sniffer_stats_add(const uint8_t *work);
-void protocore_wifi_sniffer_should_roam(const uint8_t *work);
-void protocore_wifi_sniffer_scan_init(const uint8_t *work);
-void protocore_wifi_sniffer_scan_due(const uint8_t *work);
-void protocore_wifi_sniffer_scan_next(const uint8_t *work);
-void protocore_wifi_sniffer_survey_reset(const uint8_t *work);
-void protocore_wifi_sniffer_survey_add(const uint8_t *work);
-void protocore_wifi_sniffer_survey_get(const uint8_t *work);
-void protocore_wifi_sniffer_survey_best(const uint8_t *work);
-void protocore_wifi_sniffer_begin(uint8_t *work);
-void protocore_wifi_sniffer_tick(uint8_t *work);
-void protocore_wifi_sniffer_end(uint8_t *work);
-void protocore_wifi_sniffer_stats(uint8_t *work);
-void protocore_wifi_sniffer_survey(uint8_t *work);
-void protocore_wifi_sniffer_scan(uint8_t *work);
+void protocore_wifi_sniffer_parse(const embed_u8 *work);
+void protocore_wifi_sniffer_stats_reset(const embed_u8 *work);
+void protocore_wifi_sniffer_stats_add(const embed_u8 *work);
+void protocore_wifi_sniffer_should_roam(const embed_u8 *work);
+void protocore_wifi_sniffer_scan_init(const embed_u8 *work);
+void protocore_wifi_sniffer_scan_due(const embed_u8 *work);
+void protocore_wifi_sniffer_scan_next(const embed_u8 *work);
+void protocore_wifi_sniffer_survey_reset(const embed_u8 *work);
+void protocore_wifi_sniffer_survey_add(const embed_u8 *work);
+void protocore_wifi_sniffer_survey_get(const embed_u8 *work);
+void protocore_wifi_sniffer_survey_best(const embed_u8 *work);
+void protocore_wifi_sniffer_begin(embed_u8 *work);
+void protocore_wifi_sniffer_tick(embed_u8 *work);
+void protocore_wifi_sniffer_end(embed_u8 *work);
+void protocore_wifi_sniffer_stats(embed_u8 *work);
+void protocore_wifi_sniffer_survey(embed_u8 *work);
+void protocore_wifi_sniffer_scan(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `WifiSniffer.parse(work)` resolves to a named
@@ -373,7 +373,7 @@ static const WifiSnifferNs WifiSniffer __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_wifi_sniffer_span(void);
+embed_u8 *protocore_wifi_sniffer_span(void);
 
 EMBED_END_DECLS
 

@@ -48,7 +48,7 @@ EMBED_STATIC_ASSERT(SSH_SERVER_OFF_CTX + sizeof(struct SshServerStorage) <= PROT
 // The region, at its offset in the caller's borrow.
 #define SSH_SERVER_CTX(w)                                                                                              \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct SshServerStorage *)(const void *)((w) + SSH_SERVER_OFF_CTX),                    \
+        const embed_u8 *: (const struct SshServerStorage *)(const void *)((w) + SSH_SERVER_OFF_CTX),                   \
         default: (struct SshServerStorage *)(void *)((w) + SSH_SERVER_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -57,7 +57,7 @@ EMBED_STATIC_ASSERT(SSH_SERVER_OFF_CTX + sizeof(struct SshServerStorage) <= PROT
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SSH_SERVER_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SSH_SERVER_BORROW persistent bytes
 } SshServerOwnCtx;
 static SshServerOwnCtx s_own;
 
@@ -66,18 +66,18 @@ PROTOCORE_POOL_STORAGE(ssh_server_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCOR
 LocusCarcerum(ssh_server_span_site, MMGR_MINIMUM_SECURITY(ssh_server_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_ssh_server_span(void)
+embed_u8 *protocore_ssh_server_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&ssh_server_span_site.ssh_server_span_cells,
-                                                             PROTOCORE_SSH_SERVER_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&ssh_server_span_site.ssh_server_span_cells,
+                                                              PROTOCORE_SSH_SERVER_BORROW);
     }
     return s_own.span;
 }
 
 // ssh_pkt_recv handler: dispatch one decrypted message, remember fatal results.
-static void msg_handler(uint8_t i, uint8_t msg_type, const uint8_t *payload, embed_word len)
+static void msg_handler(embed_u8 i, embed_u8 msg_type, const embed_u8 *payload, embed_word len)
 {
     // One read can hold more packets after the one that ends the connection. The server drops each of them. Thus a
     // client gets no more logins from one read than the limit of RFC 4252 sec 4 gives.
@@ -91,10 +91,10 @@ static void msg_handler(uint8_t i, uint8_t msg_type, const uint8_t *payload, emb
     }
 }
 
-static void net_accept(uint8_t conn_slot);
-static void net_rx(uint8_t conn_slot);
-static void net_close(uint8_t conn_slot);
-static void net_poll(uint8_t conn_slot);
+static void net_accept(embed_u8 conn_slot);
+static void net_rx(embed_u8 conn_slot);
+static void net_close(embed_u8 conn_slot);
+static void net_poll(embed_u8 conn_slot);
 
 // The SSH connection ProtoHandler (Layer 5 dispatch seam), installed by
 // Session.proto->register_builtins() through the accessor. Thus this module carries no dependency on
@@ -102,7 +102,7 @@ static void net_poll(uint8_t conn_slot);
 static const ProtoHandler s_ssh_handler = {
     .on_accept = net_accept, .on_data = net_rx, .on_close = net_close, .on_poll = net_poll};
 
-void protocore_ssh_server_proto_handler(const uint8_t *work)
+void protocore_ssh_server_proto_handler(const embed_u8 *work)
 {
     (void)work;
     SshServerV.handler = &s_ssh_handler;
@@ -112,13 +112,13 @@ void protocore_ssh_server_proto_handler(const uint8_t *work)
 // Connection lifecycle
 // ---------------------------------------------------------------------------
 
-static void net_accept(uint8_t conn_slot)
+static void net_accept(embed_u8 conn_slot)
 {
     TcpConn *conn = &conn_pool[conn_slot];
 
     // Take a free SSH session entry and bind this socket to it.
     SshNetwork.slot_free(protocore_ssh_network_span());
-    const uint8_t j = SshNetworkV.u8;
+    const embed_u8 j = SshNetworkV.u8;
     if (j != 0xFF)
     {
         SshNetworkV.ssh_slot = j;
@@ -153,7 +153,7 @@ static void net_accept(uint8_t conn_slot)
 
 // Each close by the server goes through here. A close of the pool posts no event. Thus the session calls no on_close,
 // and without net_close the SSH entry and its keys would stay for good.
-static void close_conn(uint8_t conn_slot)
+static void close_conn(embed_u8 conn_slot)
 {
     ConnPoolV.slot = conn_slot;
     ConnPool.close(protocore_conn_pool_span()); // the transport does the detach, the reset and the close
@@ -163,7 +163,7 @@ static void close_conn(uint8_t conn_slot)
 // True when the server can process one more packet of connection @p j. The answers of a packet need room in the wire,
 // and a message that waits goes before each later one. A key exchange of this end stops only the channel answers (RFC
 // 4253 sec 7.1). Thus the server reads its packets, or the exchange does not end.
-static embed_bool takes_packet(uint8_t j)
+static embed_bool takes_packet(embed_u8 j)
 {
     PhaseMachineV.window_open_args.i = j;
     PhaseMachine.window_open(protocore_ssh_server_span());
@@ -182,10 +182,10 @@ static embed_bool takes_packet(uint8_t j)
 
 // Process each packet that arrived, while the wire takes the answers. The rest stays in the ring, and the window of the
 // stream closes. The poll of the connection comes here again.
-static void net_rx(uint8_t conn_slot)
+static void net_rx(embed_u8 conn_slot)
 {
     const TcpConn *conn = &conn_pool[conn_slot];
-    uint8_t j = conn->proto_slot;
+    embed_u8 j = conn->proto_slot;
     SshNetworkV.ssh_slot = j;
     SshNetworkV.conn_slot = conn_slot;
     SshNetwork.owns(protocore_ssh_network_span());
@@ -196,8 +196,8 @@ static void net_rx(uint8_t conn_slot)
 
     // Move the ring into the read scratch of this connection through the transport read API, and from there into the
     // receive buffer. Each read takes what that buffer has room for.
-    uint8_t *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), j);
-    uint8_t *buf = ssh_ptr + SSH_OFF_RX_READ;
+    embed_u8 *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), j);
+    embed_u8 *buf = ssh_ptr + SSH_OFF_RX_READ;
     while (!SSH_SERVER_CTX(protocore_ssh_server_span())->close[j] && takes_packet(j))
     {
         const int received = ssh_pkt_next(j, msg_handler, &ssh_sess[j].in);
@@ -245,24 +245,24 @@ static void net_rx(uint8_t conn_slot)
     }
 }
 
-static void net_close(uint8_t conn_slot)
+static void net_close(embed_u8 conn_slot)
 {
     TcpConn *conn = &conn_pool[conn_slot];
-    uint8_t j = conn->proto_slot;
+    embed_u8 j = conn->proto_slot;
     if (j < MAX_SSH_CONNS)
     {
         // Each file transfer on this SSH index closes its file now. The release below gives the index to a new
         // connection, and the file must not go with it.
 #if PROTOCORE_ENABLE_SSH_SCP
         const SshScpCloseCb scp_close = protocore_ssh_channel_scp_close_cb();
-        if (scp_close != NULL)
+        if (scp_close != EMBED_NULL)
         {
             scp_close(j);
         }
 #endif
 #if PROTOCORE_ENABLE_SSH_SFTP
         const SshSftpCloseCb sftp_close = protocore_ssh_channel_sftp_close_cb();
-        if (sftp_close != NULL)
+        if (sftp_close != EMBED_NULL)
         {
             sftp_close(j);
         }
@@ -281,7 +281,7 @@ static void net_close(uint8_t conn_slot)
     conn->proto_slot = PROTOCORE_PROTO_SLOT_NONE;
 }
 
-static void net_poll(uint8_t conn_slot)
+static void net_poll(embed_u8 conn_slot)
 {
     const TcpConn *conn = &conn_pool[conn_slot];
     ConnPoolV.slot = conn_slot;
@@ -290,7 +290,7 @@ static void net_poll(uint8_t conn_slot)
     {
         return;
     }
-    uint8_t j = conn->proto_slot;
+    embed_u8 j = conn->proto_slot;
     SshNetworkV.ssh_slot = j;
     SshNetworkV.conn_slot = conn_slot;
     SshNetwork.owns(protocore_ssh_network_span());
@@ -305,7 +305,7 @@ static void net_poll(uint8_t conn_slot)
     if (SshAuthV.ok)
     {
         static const char desc[] = "authentication timeout";
-        uint8_t out[13 + sizeof(desc) - 1];
+        embed_u8 out[13 + sizeof(desc) - 1];
         embed_word n = 0;
         if (ssh_pkt_build_disconnect(SSH_DISCONNECT_BY_APPLICATION, desc, sizeof(desc) - 1, out, &n, sizeof(out)) == 0)
         {
@@ -340,7 +340,7 @@ static void net_poll(uint8_t conn_slot)
 #if PROTOCORE_ENABLE_SSH_SCP
     // An SCP download sends the part of its file that the window of the peer takes.
     const SshScpPollCb scp_poll = protocore_ssh_channel_scp_poll_cb();
-    if (scp_poll != NULL)
+    if (scp_poll != EMBED_NULL)
     {
         scp_poll(j);
     }
@@ -358,25 +358,25 @@ static void net_poll(uint8_t conn_slot)
 #if PROTOCORE_SSH_PORT_FORWARD
 
 // The bridge of the accepted socket and its forwarded-tcpip channel is the connection protocol's (rfwd_bridge_*).
-static void rfwd_on_accept(uint8_t conn_slot)
+static void rfwd_on_accept(embed_u8 conn_slot)
 {
     SshConnectionV.fwd.conn_slot = conn_slot;
     SshConnection.rfwd_bridge_open(protocore_ssh_connection_span());
 }
 
-static void rfwd_on_data(uint8_t conn_slot)
+static void rfwd_on_data(embed_u8 conn_slot)
 {
     SshConnectionV.fwd.conn_slot = conn_slot;
     SshConnection.rfwd_bridge_data(protocore_ssh_connection_span());
 }
 
-static void rfwd_on_close(uint8_t conn_slot)
+static void rfwd_on_close(embed_u8 conn_slot)
 {
     SshConnectionV.fwd.conn_slot = conn_slot;
     SshConnection.rfwd_bridge_close(protocore_ssh_connection_span());
 }
 
-static void rfwd_on_poll(uint8_t conn_slot)
+static void rfwd_on_poll(embed_u8 conn_slot)
 {
     // The dispatch loop polls every connection. A forward connection that is not ACTIVE has nothing
     // to pump. Thus this gate returns for it.
@@ -395,10 +395,10 @@ static const ProtoHandler s_rfwd_handler = {
 
 // RFC 4254 sec 7.1: the socket where a binding accepts. The pool and its dynamic create/stop belong
 // to the listen role. Thus the connection protocol names a port and gets a handle back.
-void protocore_ssh_server_rfwd_listener_open(const uint8_t *work)
+void protocore_ssh_server_rfwd_listener_open(const embed_u8 *work)
 {
     (void)work;
-    const uint16_t bind_port = SshServerV.bind_port;
+    const embed_u16 bind_port = SshServerV.bind_port;
     int li = -1;
     for (int k = 0; k < MAX_LISTENERS; k++)
     {
@@ -414,14 +414,14 @@ void protocore_ssh_server_rfwd_listener_open(const uint8_t *work)
         return; // no listener capacity
     }
     // Dynamic (stack-task-marshaled) create: this runs in the SSH worker task.
-    TcpListenerV.idx = (uint8_t)li;
+    TcpListenerV.idx = (embed_u8)li;
     TcpListenerV.bind.port = bind_port;
     TcpListenerV.bind.addr = SshServerV.bind_ip;
     TcpListenerV.bind.proto = PROTO_SSH_RFWD;
     // A forwarded connection carries the traffic of a session, and is quiet when that traffic is.
     TcpListenerV.bind.idle_ms = PROTOCORE_SSH_IDLE_MS;
     TcpListener.add_dynamic(protocore_tcp_listener_span());
-    TcpListenerV.bind.addr = NULL;
+    TcpListenerV.bind.addr = EMBED_NULL;
     if (TcpListenerV.i32 != 1)
     {
         SshServerV.i32 = -1;
@@ -431,19 +431,19 @@ void protocore_ssh_server_rfwd_listener_open(const uint8_t *work)
     return;
 }
 
-void protocore_ssh_server_rfwd_listener_close(const uint8_t *work)
+void protocore_ssh_server_rfwd_listener_close(const embed_u8 *work)
 {
     (void)work;
     const int handle = SshServerV.handle;
     // After a restart of the server, the entry can belong to a listener of the application. That one stays open.
     if (handle >= 0 && handle < MAX_LISTENERS && listener_pool[handle].proto == PROTO_SSH_RFWD)
     {
-        TcpListenerV.idx = (uint8_t)handle;
+        TcpListenerV.idx = (embed_u8)handle;
         TcpListener.stop_dynamic(protocore_tcp_listener_span());
     }
 }
 
-void protocore_ssh_server_rfwd_proto_handler(const uint8_t *work)
+void protocore_ssh_server_rfwd_proto_handler(const embed_u8 *work)
 {
     (void)work;
     SshServerV.handler = &s_rfwd_handler;
@@ -453,19 +453,19 @@ void protocore_ssh_server_rfwd_proto_handler(const uint8_t *work)
 
 // PROTOCORE_SSH_PORT_FORWARD is 0: the handle still carries the remote-forward calls. Thus they exist
 // and report nothing bound.
-void protocore_ssh_server_rfwd_listener_open(const uint8_t *work)
+void protocore_ssh_server_rfwd_listener_open(const embed_u8 *work)
 {
     (void)work;
     SshServerV.i32 = -1;
 }
-void protocore_ssh_server_rfwd_listener_close(const uint8_t *work)
+void protocore_ssh_server_rfwd_listener_close(const embed_u8 *work)
 {
     (void)work;
 }
-void protocore_ssh_server_rfwd_proto_handler(const uint8_t *work)
+void protocore_ssh_server_rfwd_proto_handler(const embed_u8 *work)
 {
     (void)work;
-    SshServerV.handler = NULL;
+    SshServerV.handler = EMBED_NULL;
 }
 
 #endif // PROTOCORE_SSH_PORT_FORWARD

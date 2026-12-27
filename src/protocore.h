@@ -100,8 +100,8 @@ EMBED_BEGIN_DECLS
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #endif
 
-// This header uses embed_word, uint8_t and int64_t in its own signatures. Thus it names their headers itself. It does
-// not depend on an include above that pulls them in by chance.
+// This header uses embed_word, embed_u8 and embed_i64 in its own signatures. Thus it names their headers itself. It
+// does not depend on an include above that pulls them in by chance.
 
 // ---------------------------------------------------------------------------
 // Every service API, surfaced here
@@ -399,9 +399,9 @@ typedef struct protocore_mnt_backend protocore_mnt_backend;
 /**
  * @brief Resolver for `{{name}}` template placeholders used by send_template().
  *
- * The call gets a placeholder name, and returns the replacement string, or NULL for an empty string. The pointer must
- * stay valid for the duration of the send_template() call. The resolver must be deterministic, because the template
- * step calls it two times. The first call sizes the body, and the second writes it.
+ * The call gets a placeholder name, and returns the replacement string, or EMBED_NULL for an empty string. The pointer
+ * must stay valid for the duration of the send_template() call. The resolver must be deterministic, because the
+ * template step calls it two times. The first call sizes the body, and the second writes it.
  */
 typedef const char *(*TemplateVar)(const char *name);
 
@@ -440,7 +440,7 @@ typedef enum
  * @param request  Parsed request; valid only during the call (do not cache).
  * @return MW_NEXT to continue, MW_HALT to stop (response already sent).
  */
-typedef MwResult (*Middleware)(uint8_t slot_id, HttpReq *request);
+typedef MwResult (*Middleware)(embed_u8 slot_id, HttpReq *request);
 
 // ---------------------------------------------------------------------------
 // HttpRoute type discriminator
@@ -490,7 +490,7 @@ typedef enum
  * @param ctx  caller state pointer, passed through from send_chunked().
  * @return bytes written into @p buf (<= @p cap), or 0 to end the body.
  */
-typedef embed_word (*ChunkSource)(uint8_t *buf, embed_word cap, void *ctx);
+typedef embed_word (*ChunkSource)(embed_u8 *buf, embed_word cap, void *ctx);
 
 // ---------------------------------------------------------------------------
 // The server API - flat, one global namespace, no class
@@ -499,7 +499,7 @@ typedef embed_word (*ChunkSource)(uint8_t *buf, embed_word cap, void *ctx);
 // Usage:
 //
 // ```
-//   void handle_api(uint8_t slot_id, HttpReq *req) { send_text(slot_id, 200, "application/json", "{}"); }
+//   void handle_api(embed_u8 slot_id, HttpReq *req) { send_text(slot_id, 200, "application/json", "{}"); }
 //   void setup()  { Physical.wifi.ssid = "SSID"; Physical.wifi.password = "PW";
 //                   Physical.wifi_init(protocore_physical_span());
 //                   on("/api", HTTP_GET, handle_api); begin(80); }
@@ -511,14 +511,14 @@ typedef embed_word (*ChunkSource)(uint8_t *buf, embed_word cap, void *ctx);
  * @return true if a middleware returned MW_HALT. Then the response is out, and the dispatch must stop. It returns false
  *         to continue to the route match.
  */
-embed_bool run_middleware(uint8_t slot_id, HttpReq *req);
+embed_bool run_middleware(embed_u8 slot_id, HttpReq *req);
 
 /**
  * @brief Built-in fixed-window rate-limit check (see enable_rate_limit()).
  * @return true if the server rejected the request with 429. Then the response is out, and the dispatch must stop. It
  *         returns false when the rate limit is off, or within budget.
  */
-embed_bool rate_limit_check(uint8_t slot_id);
+embed_bool rate_limit_check(embed_u8 slot_id);
 
 /**
  * @brief Evaluate whether a route pattern matches a request path.
@@ -532,7 +532,7 @@ embed_bool rate_limit_check(uint8_t slot_id);
  */
 
 /// @brief Record a response for stats + the access-log hook. Reads method/path from http_pool[slot_id].
-void note_response(uint8_t slot_id, int code, int body_len);
+void note_response(embed_u8 slot_id, int code, int body_len);
 
 #if PROTOCORE_ENABLE_KEEPALIVE
 /**
@@ -553,7 +553,7 @@ void note_response(uint8_t slot_id, int code, int body_len);
  * @param pre_flushed the caller already emitted the final bytes with Tcp.conn->send_flush()
  *        (write+output coalesced into one marshal). Thus skip the redundant flush here.
  */
-void protocore_resp_end(uint8_t slot_id, int code, int body_len, embed_bool keep, embed_bool pre_flushed);
+void protocore_resp_end(embed_u8 slot_id, int code, int body_len, embed_bool keep, embed_bool pre_flushed);
 
 /**
  * @brief The way of an answer to the client. Every writer of a response uses these calls, in this order.
@@ -562,24 +562,24 @@ void protocore_resp_end(uint8_t slot_id, int code, int body_len, embed_bool keep
  * the head and the body. On every other connection they go to the transport as they are.
  */
 /** @brief Whether an answer can go out on connection @p slot_id. A FALSE dropped its request. */
-embed_bool protocore_resp_open(uint8_t slot_id);
+embed_bool protocore_resp_open(embed_u8 slot_id);
 /** @brief Send the head, up to its empty line. @p last tells that no body follows. FALSE: the answer must end. */
-embed_bool protocore_resp_head(uint8_t slot_id, const char *head, embed_word len, embed_bool last);
+embed_bool protocore_resp_head(embed_u8 slot_id, const char *head, embed_word len, embed_bool last);
 /** @brief The octets of the body that can go out now. FALSE: the client takes no more, and the answer must end. */
-embed_bool protocore_resp_room(uint8_t slot_id, embed_word *octets);
+embed_bool protocore_resp_room(embed_u8 slot_id, embed_word *octets);
 /** @brief Send octets of the body, and never more than the room. @p last tells that the body ends with them. */
-embed_bool protocore_resp_body(uint8_t slot_id, const void *octets, embed_word len, embed_bool last);
+embed_bool protocore_resp_body(embed_u8 slot_id, const void *octets, embed_word len, embed_bool last);
 /** @brief End an answer that closes its connection. @p whole tells that all of it went out. No access log entry. */
-void protocore_resp_close(uint8_t slot_id, embed_bool whole);
+void protocore_resp_close(embed_u8 slot_id, embed_bool whole);
 /** @brief Send out what waits in the transport. */
-void protocore_resp_push(uint8_t slot_id);
+void protocore_resp_push(embed_u8 slot_id);
 /**
  * @brief Refuse a request that only HTTP/1.1 can answer: a WebSocket or an event stream, which take a connection.
  *
  * @return EMBED_TRUE on an HTTP/2 or HTTP/3 connection. The client then has an error that tells it to use HTTP/1.1, and
  *         the request is over. EMBED_FALSE on every other connection, and nothing changes.
  */
-embed_bool protocore_resp_needs_http11(uint8_t slot_id);
+embed_bool protocore_resp_needs_http11(embed_u8 slot_id);
 
 /**
  * @brief Resolve the Connection response header and report keep-alive intent.
@@ -588,14 +588,14 @@ embed_bool protocore_resp_needs_http11(uint8_t slot_id);
  * keep_out, it tells if the connection stays alive. Always reports close in a build with no keep-alive. An HTTP/2 or
  * HTTP/3 connection has no such header: the text is empty, and the connection stays alive.
  */
-const char *protocore_resp_conn_hdr(uint8_t slot_id, embed_bool *keep_out);
+const char *protocore_resp_conn_hdr(embed_u8 slot_id, embed_bool *keep_out);
 
 /**
  * @brief Append the shared response trailer to a header buffer that already holds the status line and per-response
  *        headers. The trailer is the CORS block, custom headers, the Connection header, and the blank line at the end.
  *        The parameter @p hlen is the current length, and the call returns the new total length.
  */
-int proto_append_resp_trailer(char *buf, embed_word cap, int hlen, uint8_t slot_id, const char *cl);
+int proto_append_resp_trailer(char *buf, embed_word cap, int hlen, embed_u8 slot_id, const char *cl);
 
 /**
  * @brief Answer a request whose own headers do not fit RESP_HDR_BUF_SIZE.
@@ -604,11 +604,11 @@ int proto_append_resp_trailer(char *buf, embed_word cap, int hlen, uint8_t slot_
  *
  * @param slot_id Connection index.
  */
-void protocore_resp_head_refuse(uint8_t slot_id);
+void protocore_resp_head_refuse(embed_u8 slot_id);
 
 /// @brief Resume a pending chunked response: pull + frame chunks until the send window is full, finish when
 /// drained.
-void chunk_send_pump(uint8_t slot_id);
+void chunk_send_pump(embed_u8 slot_id);
 
 // serve_static_request / serve_file_internal / file_send_pump: file_serving.h
 
@@ -682,7 +682,7 @@ void ws_dispatch_close(const WsConn *ws);
  *         protocore_relay_publish() / protocore_ssh_forward_begin(); PROTOCORE_ERR_LISTENER_FULL if the pool is
  * full.
  */
-int32_t listen(uint16_t port, ProtoConn proto);
+embed_i32 listen(embed_u16 port, ProtoConn proto);
 
 /**
  * @brief Initialize all connections, and open all registered listeners.
@@ -692,11 +692,11 @@ int32_t listen(uint16_t port, ProtoConn proto);
  * Requires at least one prior listen() call. For the common single-port
  * case use begin(port, cfg) instead.
  *
- * @param cfg  Optional runtime configuration. Pass NULL for defaults.
+ * @param cfg  Optional runtime configuration. Pass EMBED_NULL for defaults.
  * @return PROTOCORE_OK on success. PROTOCORE_ERR_NO_LISTENERS if there are no registered ports.
  *         PROTOCORE_ERR_LISTEN_FAILED if a listener could not open.
  */
-int32_t proto_begin(const WebServerConfig *cfg);
+embed_i32 proto_begin(const WebServerConfig *cfg);
 
 /**
  * @brief Convenience overload: register @p port as HTTP, and start to listen.
@@ -705,10 +705,10 @@ int32_t proto_begin(const WebServerConfig *cfg);
  * compatibility with single-port sketches.
  *
  * @param port TCP port to listen on (typically 80).
- * @param cfg  Optional runtime configuration. Pass NULL for defaults.
+ * @param cfg  Optional runtime configuration. Pass EMBED_NULL for defaults.
  * @return PROTOCORE_OK on success; a negative protocore_result on failure.
  */
-int32_t begin_http(uint16_t port, const WebServerConfig *cfg);
+embed_i32 begin_http(embed_u16 port, const WebServerConfig *cfg);
 
 #if PROTOCORE_ENABLE_TLS
 /**
@@ -725,10 +725,10 @@ int32_t begin_http(uint16_t port, const WebServerConfig *cfg);
  * @param cert_len 32, or the length of the DER.
  * @param key      The Ed25519 seed of that key.
  * @param key_len  32.
- * @return true on success. False where a pointer is NULL or @p key_len is not 32. False where the DER does not parse,
- *         where its key is not Ed25519, or where its key is not the key of the seed.
+ * @return true on success. False where a pointer is EMBED_NULL or @p key_len is not 32. False where the DER does not
+ * parse, where its key is not Ed25519, or where its key is not the key of the seed.
  */
-embed_bool tls_cert(const uint8_t *cert, embed_word cert_len, const uint8_t *key, embed_word key_len);
+embed_bool tls_cert(const embed_u8 *cert, embed_word cert_len, const embed_u8 *key, embed_word key_len);
 
 /**
  * @brief Register a TLS (HTTPS) HTTP listener on @p port (typically 443).
@@ -736,7 +736,7 @@ embed_bool tls_cert(const uint8_t *cert, embed_word cert_len, const uint8_t *key
  * Like listen() but connections accepted here run a TLS handshake first.
  * Call tls_cert() first, then begin(). @return PROTOCORE_OK or an error code.
  */
-int32_t listen_tls(uint16_t port);
+embed_i32 listen_tls(embed_u16 port);
 
 /**
  * @brief Convenience: load cert/key, register a TLS listener, and start.
@@ -752,8 +752,8 @@ int32_t listen_tls(uint16_t port);
  * @return PROTOCORE_OK on success; a negative code, or PROTOCORE_ERR_LISTEN_FAILED
  * where tls_cert() refused the credential.
  */
-int32_t begin_tls(uint16_t port, const uint8_t *cert, embed_word cert_len, const uint8_t *key, embed_word key_len,
-                  const WebServerConfig *cfg);
+embed_i32 begin_tls(embed_u16 port, const embed_u8 *cert, embed_word cert_len, const embed_u8 *key, embed_word key_len,
+                    const WebServerConfig *cfg);
 
 #endif // PROTOCORE_ENABLE_TLS
 
@@ -766,8 +766,8 @@ int32_t begin_tls(uint16_t port, const uint8_t *cert, embed_word cert_len, const
  *
  * Profile: TLS_AES_128_GCM_SHA256 + X25519 + Ed25519. The server refuses a client that offers none of these.
  */
-embed_bool protocore_h3_cert(const uint8_t *cert_der, embed_word cert_len, const uint8_t ed25519_seed[32],
-                             uint16_t port);
+embed_bool protocore_h3_cert(const embed_u8 *cert_der, embed_word cert_len, const embed_u8 ed25519_seed[32],
+                             embed_u16 port);
 
 #endif // PROTOCORE_ENABLE_HTTP3
 
@@ -787,10 +787,10 @@ void stop();
  *
  * A call to restart() before any listen() / begin(port) has no effect, and returns -1.
  *
- * @param cfg Optional new runtime configuration. Pass NULL to reuse
+ * @param cfg Optional new runtime configuration. Pass EMBED_NULL to reuse
  *            the compile-time default (CONN_TIMEOUT_MS).
  */
-int32_t restart(const WebServerConfig *cfg);
+embed_i32 restart(const WebServerConfig *cfg);
 
 /**
  * @brief Register a route handler.
@@ -867,7 +867,7 @@ void fill_route_base(HttpRoute *r, const char *path);
  *
  * @param ap_ip softAP IPv4 address in network byte order (0 to clear).
  */
-void set_ap_ip(uint32_t ap_ip);
+void set_ap_ip(embed_u32 ap_ip);
 
 #if PROTOCORE_ENABLE_AUTH
 /**
@@ -905,11 +905,11 @@ void on_http_auth(const char *path, HttpMethod method, Handler callback, const c
  * not support PROPPATCH. Add per-route auth and HTTPS before you show a writable share.
  *
  * ```
- * server.dav("/dav", NULL, "/dav");   // dav://<ip>/dav -> /dav on the board's own storage
+ * server.dav("/dav", EMBED_NULL, "/dav");   // dav://<ip>/dav -> /dav on the board's own storage
  * ```
  *
  * @param url_prefix URL prefix to mount (with or without a `*` at the end).
- * @param file_sys   Backend to serve from; NULL uses the mounted backend (that of the board).
+ * @param file_sys   Backend to serve from; EMBED_NULL uses the mounted backend (that of the board).
  * @param fs_root    Subtree on that backend (persistent string).
  */
 void dav(const char *url_prefix, const protocore_mnt_backend *file_sys, const char *fs_root);
@@ -928,8 +928,8 @@ void on_not_found(Handler callback);
 /**
  * @brief Install a per-request access-log callback (one hook, no buffer).
  *
- * @p cb runs one time for each response, with the method, path, status code, and response body length. Pass NULL to
- * remove. See @ref RequestLogCb.
+ * @p cb runs one time for each response, with the method, path, status code, and response body length. Pass EMBED_NULL
+ * to remove. See @ref RequestLogCb.
  */
 void on_request_log(RequestLogCb cb);
 
@@ -942,14 +942,14 @@ void on_request_log(RequestLogCb cb);
  * depend on individual routes.
  *
  * ```
- *   static MwResult log_mw(uint8_t slot, HttpReq *req) {
+ *   static MwResult log_mw(embed_u8 slot, HttpReq *req) {
  *       Serial.printf("%s %s\n", req->method, req->path);
  *       return MW_NEXT;                  // fall through to the handler
  *   }
  *   server.use(log_mw);
  * ```
  *
- * @param mw Middleware function pointer (must not be NULL).
+ * @param mw Middleware function pointer (must not be EMBED_NULL).
  */
 void use(Middleware mw);
 
@@ -966,7 +966,7 @@ void use(Middleware mw);
  * @param max_requests Requests allowed per window. Pass 0 to disable.
  * @param window_ms    Window length in milliseconds (must be > 0).
  */
-void enable_rate_limit(uint16_t max_requests, uint32_t window_ms);
+void enable_rate_limit(embed_u16 max_requests, embed_u32 window_ms);
 
 #if PROTOCORE_ENABLE_STATS
 /**
@@ -975,12 +975,12 @@ void enable_rate_limit(uint16_t max_requests, uint32_t window_ms);
  * Body: uptime_ms, total requests, 2xx/4xx/5xx counts, active connections in the pool, and free heap (on ESP32). Wire
  * it to a route:
  * ```
- *   server.on("/stats", HTTP_GET, [](uint8_t id, HttpReq *) { server.stats(id); });
+ *   server.on("/stats", HTTP_GET, [](embed_u8 id, HttpReq *) { server.stats(id); });
  * ```
  *
  * @param slot_id Connection to respond on.
  */
-void stats(uint8_t slot_id);
+void stats(embed_u8 slot_id);
 #endif
 
 #if PROTOCORE_ENABLE_METRICS
@@ -990,12 +990,12 @@ void stats(uint8_t slot_id);
  * Convenience for a `/metrics` route. It writes the stats counters as Prometheus gauges/counters (Content-Type
  * `text/plain; version=0.0.4`). Thus a Prometheus server can scrape the device.
  * ```
- *   server.on("/metrics", HTTP_GET, [](uint8_t id, HttpReq *) { server.metrics(id); });
+ *   server.on("/metrics", HTTP_GET, [](embed_u8 id, HttpReq *) { server.metrics(id); });
  * ```
  *
  * @param slot_id Connection to respond on.
  */
-void metrics(uint8_t slot_id);
+void metrics(embed_u8 slot_id);
 #endif
 
 /**
@@ -1015,7 +1015,7 @@ void set_cors(const char *origin);
  * Applies to serve_file() / serve_static() responses (beside the ETag). Thus
  * browsers can cache assets and revalidate cheaply with `If-None-Match`.
  * Examples: `"no-cache"` (cache but always revalidate), `"max-age=3600"`,
- * `"public, max-age=31536000, immutable"`. Pass `""` / `NULL` to disable.
+ * `"public, max-age=31536000, immutable"`. Pass `""` / `EMBED_NULL` to disable.
  *
  * @param value `Cache-Control` directive, or empty/null to emit no header.
  */
@@ -1031,7 +1031,7 @@ void set_cache_control(const char *value);
  *
  * @return true if the build and the apply of the directive succeeded.
  */
-embed_bool set_cache_control_swr(uint32_t max_age_s, uint32_t swr_s);
+embed_bool set_cache_control_swr(embed_u32 max_age_s, embed_u32 swr_s);
 #endif
 
 /**
@@ -1080,7 +1080,7 @@ void service_once(int worker_id);
  *
  * @return false if the connection index is invalid, or the defer queue of the worker is full.
  */
-embed_bool defer(uint8_t slot, protocore_deferred_fn fn, void *arg);
+embed_bool defer(embed_u8 slot, protocore_deferred_fn fn, void *arg);
 
 /**
  * @brief Send an HTTP response with a body and close the connection.
@@ -1096,7 +1096,7 @@ embed_bool defer(uint8_t slot, protocore_deferred_fn fn, void *arg);
  * @note If the underlying PCB is already free (e.g. after a concurrent timeout), this function only resets the
  *       connection.
  */
-void send_text(uint8_t slot_id, int code, const char *content_type, const char *payload);
+void send_text(embed_u8 slot_id, int code, const char *content_type, const char *payload);
 
 /**
  * @brief Send an HTTP response with an explicit-length (possibly binary) body.
@@ -1111,7 +1111,7 @@ void send_text(uint8_t slot_id, int code, const char *content_type, const char *
  * @param body         Response body (may contain NULs); it needs no terminator.
  * @param body_len     Number of body octets.
  */
-void send_bin(uint8_t slot_id, int code, const char *content_type, const uint8_t *body, embed_word body_len);
+void send_bin(embed_u8 slot_id, int code, const char *content_type, const embed_u8 *body, embed_word body_len);
 
 /**
  * @brief Send a headers-only HTTP response and close the connection.
@@ -1123,7 +1123,7 @@ void send_bin(uint8_t slot_id, int code, const char *content_type, const uint8_t
  * @param slot_id Connection index.
  * @param code    HTTP status code.
  */
-void send_empty(uint8_t slot_id, int code);
+void send_empty(embed_u8 slot_id, int code);
 
 /**
  * @brief Send an HTTP redirect (Location header, empty body) and close.
@@ -1135,23 +1135,23 @@ void send_empty(uint8_t slot_id, int code);
  *                 treats each other value as 302 Found.
  * @param location Value for the `Location` response header.
  */
-void redirect(uint8_t slot_id, int code, const char *location);
+void redirect(embed_u8 slot_id, int code, const char *location);
 
 /**
  * @brief Send a response body with `{{name}}` placeholders substituted.
  *
- * Streams @p tmpl to the client, and replaces each `{{name}}` token with the string from @p resolver (NULL → empty).
- * The step never buffers the whole body. It walks the template two times: one time to calculate Content-Length, and one
- * time to write. Thus memory use is constant for each body size. The step writes a `{{` with no matching `}}`, or a
- * name longer than 32 chars, as it is.
+ * Streams @p tmpl to the client, and replaces each `{{name}}` token with the string from @p resolver (EMBED_NULL →
+ * empty). The step never buffers the whole body. It walks the template two times: one time to calculate Content-Length,
+ * and one time to write. Thus memory use is constant for each body size. The step writes a `{{` with no matching `}}`,
+ * or a name longer than 32 chars, as it is.
  *
  * @param slot_id      Connection index.
  * @param code         HTTP status code.
  * @param content_type Response Content-Type.
  * @param tmpl         Null-terminated template text.
- * @param resolver     Placeholder resolver (see TemplateVar), or NULL.
+ * @param resolver     Placeholder resolver (see TemplateVar), or EMBED_NULL.
  */
-void send_template(uint8_t slot_id, int code, const char *content_type, const char *tmpl, TemplateVar resolver);
+void send_template(embed_u8 slot_id, int code, const char *content_type, const char *tmpl, TemplateVar resolver);
 
 /**
  * @brief Stream a response body of unknown length via chunked transfer.
@@ -1167,11 +1167,11 @@ void send_template(uint8_t slot_id, int code, const char *content_type, const ch
  * @param slot_id      Connection index.
  * @param code         HTTP status code.
  * @param content_type Response Content-Type.
- * @param source       Generator that produces the body (must not be NULL).
+ * @param source       Generator that produces the body (must not be EMBED_NULL).
  * @param ctx          Opaque state handed to @p source; see @ref ChunkSource
  *                     for the lifetime requirement (must outlive the response).
  */
-void send_chunked(uint8_t slot_id, int code, const char *content_type, ChunkSource source, void *ctx);
+void send_chunked(embed_u8 slot_id, int code, const char *content_type, ChunkSource source, void *ctx);
 
 /**
  * @brief Queue a custom response header for the next send on this connection.
@@ -1185,7 +1185,7 @@ void send_chunked(uint8_t slot_id, int code, const char *content_type, ChunkSour
  * @param name    Header field name (no `:` or CRLF).
  * @param value   Header field value (no CRLF).
  */
-void proto_add_response_header(uint8_t slot_id, const char *name, const char *value);
+void proto_add_response_header(embed_u8 slot_id, const char *name, const char *value);
 
 /**
  * @brief Queue a `Set-Cookie` response header for the next send on this connection.
@@ -1196,16 +1196,16 @@ void proto_add_response_header(uint8_t slot_id, const char *name, const char *va
  * @param slot_id Connection index.
  * @param name    Cookie name.
  * @param value   Cookie value.
- * @param attrs   Optional `;`-separated attribute string, or NULL.
+ * @param attrs   Optional `;`-separated attribute string, or EMBED_NULL.
  */
-void set_cookie(uint8_t slot_id, const char *name, const char *value, const char *attrs);
+void set_cookie(embed_u8 slot_id, const char *name, const char *value, const char *attrs);
 
 /**
  * @brief Discard the queued headers/cookies of this connection.
  *
  * @param slot_id Connection index.
  */
-void clear_response_headers(uint8_t slot_id);
+void clear_response_headers(embed_u8 slot_id);
 
 /**
  * @brief Guess a `Content-Type` from a path's file extension.
@@ -1228,7 +1228,7 @@ const char *mime_type(const char *path);
  *
  * @param slot_id Connection index.
  */
-void diag(uint8_t slot_id);
+void diag(embed_u8 slot_id);
 #endif
 
 #if PROTOCORE_ENABLE_WEBSOCKET
@@ -1247,9 +1247,9 @@ void diag(uint8_t slot_id);
  * The server answers Ping frames with Pong automatically, and needs no handler.
  *
  * @param path        URL path the client connects to, e.g. `"/ws"`.
- * @param on_connect  Fired once when the handshake completes. May be NULL.
- * @param on_message  Fired for each text or binary frame. Must not be NULL.
- * @param on_close    Fired when the connection closes. May be NULL.
+ * @param on_connect  Fired once when the handshake completes. May be EMBED_NULL.
+ * @param on_message  Fired for each text or binary frame. Must not be EMBED_NULL.
+ * @param on_close    Fired when the connection closes. May be EMBED_NULL.
  */
 void on_ws(const char *path, WsConnectHandler on_connect, WsMessageHandler on_message, WsCloseHandler on_close);
 
@@ -1259,7 +1259,7 @@ void on_ws(const char *path, WsConnectHandler on_connect, WsMessageHandler on_me
  * @param ws_id    Index into ws_pool[] (from the WsConnectHandler or WsMessageHandler).
  * @param text     Null-terminated UTF-8 string to send.
  */
-void ws_send_text(uint8_t ws_id, const char *text);
+void ws_send_text(embed_u8 ws_id, const char *text);
 
 /**
  * @brief Send a binary frame to a WebSocket client.
@@ -1268,7 +1268,7 @@ void ws_send_text(uint8_t ws_id, const char *text);
  * @param data     Payload bytes.
  * @param len      Payload length in bytes; must be <= WS_FRAME_SIZE.
  */
-void ws_send_binary(uint8_t ws_id, const uint8_t *data, uint16_t len);
+void ws_send_binary(embed_u8 ws_id, const embed_u8 *data, embed_u16 len);
 
 /**
  * @brief Initiate a graceful WebSocket close.
@@ -1278,7 +1278,7 @@ void ws_send_binary(uint8_t ws_id, const uint8_t *data, uint16_t len);
  *
  * @param ws_id  Index into ws_pool[].
  */
-void ws_disconnect(uint8_t ws_id);
+void ws_disconnect(embed_u8 ws_id);
 #endif // PROTOCORE_ENABLE_WEBSOCKET
 
 #if PROTOCORE_ENABLE_SSE
@@ -1294,23 +1294,23 @@ void ws_disconnect(uint8_t ws_id);
  * Thus the handler can push a first event with protocore_sse_send().
  *
  * @param path        URL path, e.g. `"/events"`.
- * @param on_connect  Fired when a client subscribes. May be NULL.
+ * @param on_connect  Fired when a client subscribes. May be EMBED_NULL.
  */
 void on_sse(const char *path, SseConnectHandler on_connect);
 
 /**
  * @brief Push an event to one SSE client.
  *
- * The event goes to the client on @p protocore_sse_id. A name or an id can be NULL, and the event then has no such
- * field. The data is necessary, and NULL there sends nothing. The data can have several lines, and the client gets them
- * as they are. A name or an id with a line end in it sends nothing.
+ * The event goes to the client on @p protocore_sse_id. A name or an id can be EMBED_NULL, and the event then has no
+ * such field. The data is necessary, and EMBED_NULL there sends nothing. The data can have several lines, and the
+ * client gets them as they are. A name or an id with a line end in it sends nothing.
  *
  * @param protocore_sse_id  Index into protocore_sse_pool[].
  * @param data    Event data string (required).
  * @param event   Optional event name (sets the `event:` field).
  * @param id      Optional event ID (sets the `id:` field).
  */
-void protocore_sse_send(uint8_t protocore_sse_id, const char *data, const char *event, const char *id);
+void protocore_sse_send(embed_u8 protocore_sse_id, const char *data, const char *event, const char *id);
 
 /**
  * @brief Push an event to all connected SSE clients on a given path.
@@ -1368,7 +1368,7 @@ embed_bool regex_match(const char *pattern, const char *path);
 // connection, and does not read its state.
 
 /** @brief True while a chunked response pages out on connection `slot` (owner: server/response.c). */
-embed_bool protocore_resp_holds_slot(uint8_t slot);
+embed_bool protocore_resp_holds_slot(embed_u8 slot);
 
 /** @brief Drop the per-run configuration of this file, and any in-flight chunked send. Callers use
  *         protocore_server_reset(). */
@@ -1399,7 +1399,7 @@ const char *protocore_resp_cors_header(void);
 /** @brief The pre-built Cache-Control line, or "" when unset. */
 const char *protocore_resp_cache_control(void);
 /** @brief The queued custom headers / cookies of this connection (writable: the step appends to the queue in place). */
-char *protocore_resp_extra_hdr(uint8_t slot);
+char *protocore_resp_extra_hdr(embed_u8 slot);
 
 // protocore_file_holds_slot: file_serving.h
 
@@ -1410,10 +1410,10 @@ char *protocore_resp_extra_hdr(uint8_t slot);
  * @return 0 when the WebSocket is open. Otherwise the status code of the refusal, which the caller sends. A bad
  *         Sec-WebSocket-Key gives 400 (RFC 6455 sec 4.2.1). A ws_pool[] with no free entry gives 503.
  */
-int ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id);
+int ws_do_upgrade(const embed_u8 *work, embed_u8 slot_id, const HttpReq *req, embed_u8 route_id);
 
 /** @brief Reject an unsupported Sec-WebSocket-Version with a 426 (RFC 6455 4.2.1) and close. */
-void ws_send_version_required(uint8_t slot_id);
+void ws_send_version_required(embed_u8 slot_id);
 #endif
 
 #if PROTOCORE_ENABLE_SSE
@@ -1422,7 +1422,7 @@ void ws_send_version_required(uint8_t slot_id);
  *
  * @return EMBED_FALSE when no stream is free, or when the connection ended. The function then sends nothing.
  */
-embed_bool protocore_sse_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id);
+embed_bool protocore_sse_do_upgrade(const embed_u8 *work, embed_u8 slot_id, const HttpReq *req, embed_u8 route_id);
 #endif
 
 EMBED_END_DECLS

@@ -9,8 +9,8 @@
 #include "device_bench.h"
 #include "services/southbound/southbound/southbound.h"
 
-static int32_t g_points[64];
-static int drv_read(void *, uint32_t point, int32_t *out)
+static embed_i32 g_points[64];
+static int drv_read(void *, embed_u32 point, embed_i32 *out)
 {
     if (point >= 64)
     {
@@ -19,7 +19,7 @@ static int drv_read(void *, uint32_t point, int32_t *out)
     *out = g_points[point];
     return 0;
 }
-static int drv_write(void *, uint32_t point, int32_t value)
+static int drv_write(void *, embed_u32 point, embed_i32 value)
 {
     if (point >= 64)
     {
@@ -28,7 +28,7 @@ static int drv_write(void *, uint32_t point, int32_t value)
     g_points[point] = value;
     return 0;
 }
-static int drv_read_block(void *, uint32_t first, int32_t *out, embed_word n)
+static int drv_read_block(void *, embed_u32 first, embed_i32 *out, embed_word n)
 {
     for (embed_word i = 0; i < n && first + i < 64; i++)
     {
@@ -37,7 +37,7 @@ static int drv_read_block(void *, uint32_t first, int32_t *out, embed_word n)
     return (int)n;
 }
 
-static int32_t sb_read(const char *name, uint32_t point, int32_t *value_out)
+static embed_i32 sb_read(const char *name, embed_u32 point, embed_i32 *value_out)
 {
     SouthboundV.name = name;
     SouthboundV.point.point = point;
@@ -46,7 +46,7 @@ static int32_t sb_read(const char *name, uint32_t point, int32_t *value_out)
     return SouthboundV.i32;
 }
 
-static int32_t sb_write(const char *name, uint32_t point, int32_t value)
+static embed_i32 sb_write(const char *name, embed_u32 point, embed_i32 value)
 {
     SouthboundV.name = name;
     SouthboundV.point.point = point;
@@ -55,7 +55,7 @@ static int32_t sb_write(const char *name, uint32_t point, int32_t value)
     return SouthboundV.i32;
 }
 
-static int32_t sb_read_block(const char *name, uint32_t first, int32_t *out, embed_word n)
+static embed_i32 sb_read_block(const char *name, embed_u32 first, embed_i32 *out, embed_word n)
 {
     SouthboundV.name = name;
     SouthboundV.block.first = first;
@@ -67,7 +67,7 @@ static int32_t sb_read_block(const char *name, uint32_t first, int32_t *out, emb
 
 void dbench_run(void)
 {
-    static const SouthboundDriver drv = {"plc1", drv_read, drv_write, drv_read_block, NULL, NULL};
+    static const SouthboundDriver drv = {"plc1", drv_read, drv_write, drv_read_block, EMBED_NULL, EMBED_NULL};
     Southbound.clear(protocore_southbound_span());
     SouthboundV.drv = &drv;
     Southbound.add(protocore_southbound_span());
@@ -76,10 +76,10 @@ void dbench_run(void)
     {
         DBENCH_BANNER("southbound");
         volatile int sink = 0;
-        int32_t v = 0;
+        embed_i32 v = 0;
         DBENCH_OP("Southbound.read (dispatch)", 200000, sink += sb_read("plc1", 5, &v));
         DBENCH_OP("Southbound.write (dispatch)", 200000, sink += sb_write("plc1", 5, sink));
-        int32_t block[16];
+        embed_i32 block[16];
         DBENCH_OP("Southbound.read_block x16", 100000, sink += sb_read_block("plc1", 0, block, 16));
         (void)sink;
         DBENCH_DONE();

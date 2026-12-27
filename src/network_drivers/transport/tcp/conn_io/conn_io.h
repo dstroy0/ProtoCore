@@ -16,7 +16,7 @@
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 
 /** @brief The octets that wait in the receive ring of connection @p slot. */
-static inline embed_word conn_io_available(uint8_t slot)
+static inline embed_word conn_io_available(embed_u8 slot)
 {
     ConnPoolV.slot = slot;
     ConnPool.available(protocore_conn_pool_span());
@@ -24,7 +24,7 @@ static inline embed_word conn_io_available(uint8_t slot)
 }
 
 /** @brief Copies @p len octets of the ring at offset @p off to @p dst. The octets stay in the ring. */
-static inline void conn_io_peek(uint8_t slot, embed_word off, uint8_t *dst, embed_word len)
+static inline void conn_io_peek(embed_u8 slot, embed_word off, embed_u8 *dst, embed_word len)
 {
     ConnPoolV.slot = slot;
     ConnPoolV.io.off = off;
@@ -34,7 +34,7 @@ static inline void conn_io_peek(uint8_t slot, embed_word off, uint8_t *dst, embe
 }
 
 /** @brief Drops @p len octets from the front of the ring. */
-static inline void conn_io_consume(uint8_t slot, embed_word len)
+static inline void conn_io_consume(embed_u8 slot, embed_word len)
 {
     ConnPoolV.slot = slot;
     ConnPoolV.io.count = len;
@@ -42,7 +42,7 @@ static inline void conn_io_consume(uint8_t slot, embed_word len)
 }
 
 /** @brief Sends @p len octets of @p data on an active connection, and flushes them. */
-static inline void conn_io_send(uint8_t slot, const void *data, embed_word len)
+static inline void conn_io_send(embed_u8 slot, const void *data, embed_word len)
 {
     ConnPoolV.slot = slot;
     ConnPool.active(protocore_conn_pool_span());
@@ -59,7 +59,7 @@ static inline void conn_io_send(uint8_t slot, const void *data, embed_word len)
 }
 
 /** @brief Closes connection @p slot. The transport detaches it and frees its entry. */
-static inline void conn_io_close(uint8_t slot)
+static inline void conn_io_close(embed_u8 slot)
 {
     ConnPoolV.slot = slot;
     ConnPool.close(protocore_conn_pool_span());

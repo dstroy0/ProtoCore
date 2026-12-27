@@ -13,7 +13,7 @@
 
 #include <unity.h>
 
-static uint8_t link_manager_work[16]; // the borrow an entry takes; Link never reads it
+static embed_u8 link_manager_work[16]; // the borrow an entry takes; Link never reads it
 
 // Eth (prio 20), WiFi STA (prio 10), softAP (prio 5) - a device with all three brought up.
 static LinkIface g_ifaces[3];
@@ -169,7 +169,7 @@ void test_an_index_past_the_table_changes_nothing(void)
 void test_a_manager_with_no_table_carries_nothing(void)
 {
     LinkManager m;
-    bind(&m, NULL, 3);
+    bind(&m, EMBED_NULL, 3);
     TEST_ASSERT_EQUAL_size_t(0u, m.n);
     TEST_ASSERT_EQUAL_INT(-1, select_best(&m));
     TEST_ASSERT_EQUAL_INT(-1, active(&m));
@@ -182,11 +182,11 @@ void test_a_manager_with_no_table_carries_nothing(void)
 // Every call tolerates a missing manager and reports the no-egress answer.
 void test_a_missing_manager_is_refused(void)
 {
-    bind(NULL, g_ifaces, 3);
-    TEST_ASSERT_EQUAL_INT(-1, active(NULL));
-    TEST_ASSERT_EQUAL_INT(-1, select_best(NULL));
+    bind(EMBED_NULL, g_ifaces, 3);
+    TEST_ASSERT_EQUAL_INT(-1, active(EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(-1, select_best(EMBED_NULL));
 
-    TEST_ASSERT_FALSE(set_up(NULL, 0, EMBED_TRUE));
+    TEST_ASSERT_FALSE(set_up(EMBED_NULL, 0, EMBED_TRUE));
     TEST_ASSERT_EQUAL_INT(-1, LinkV.from);
     TEST_ASSERT_EQUAL_INT(-1, LinkV.to);
 }

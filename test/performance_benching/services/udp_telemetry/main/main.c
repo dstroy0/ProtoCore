@@ -27,7 +27,7 @@ static void line_tag(const char *key, const char *value)
 }
 
 /** @brief Append `key=<v>i`. */
-static void line_int(const char *key, int64_t v)
+static void line_int(const char *key, embed_i64 v)
 {
     UdpTelemetryV.fields.key = key;
     UdpTelemetryV.fields.i64 = v;
@@ -35,7 +35,7 @@ static void line_int(const char *key, int64_t v)
 }
 
 /** @brief Append `key=<v>u`. */
-static void line_uint(const char *key, uint64_t v)
+static void line_uint(const char *key, embed_u64 v)
 {
     UdpTelemetryV.fields.key = key;
     UdpTelemetryV.fields.u64 = v;
@@ -43,7 +43,7 @@ static void line_uint(const char *key, uint64_t v)
 }
 
 /** @brief Append `key=<v>` to @p decimals places. */
-static void line_float(const char *key, float v, uint8_t decimals)
+static void line_float(const char *key, float v, embed_u8 decimals)
 {
     UdpTelemetryV.fields.key = key;
     UdpTelemetryV.fields.f32 = v;

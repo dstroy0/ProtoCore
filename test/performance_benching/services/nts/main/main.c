@@ -24,11 +24,11 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/nts/nts.h"
 
-static uint8_t nts_work[16]; // the borrow an entry takes; Nts never reads it
+static embed_u8 nts_work[16]; // the borrow an entry takes; Nts never reads it
 
 // No-op sink satisfying the protocore_nts_ke_cb function-pointer arg of Nts.ke_parse; counts records so the
 // parse cannot be optimized away. Not a hardware/transport stub - the parser has no such dependency.
-static void nts_ke_sink(embed_bool critical, uint16_t type, const uint8_t *body, embed_word body_len, void *arg)
+static void nts_ke_sink(embed_bool critical, embed_u16 type, const embed_u8 *body, embed_word body_len, void *arg)
 {
     (void)critical;
     (void)type;
@@ -36,7 +36,7 @@ static void nts_ke_sink(embed_bool critical, uint16_t type, const uint8_t *body,
     (void)body_len;
     if (arg)
     {
-        (*(volatile uint32_t *)arg)++;
+        (*(volatile embed_u32 *)arg)++;
     }
 }
 
@@ -44,28 +44,28 @@ void dbench_run(void)
 {
     // 32-byte "random" for a Unique Identifier EF (RFC 8915 sec 5.3 requires >= 32 bytes). The exact
     // byte fill matches test/test_nts/test_nts.cpp (0xAB) so this is known-good, spec-conformant data.
-    static uint8_t uid[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (uid), .val = (uint8_t)(0xAB), .bytes = (sizeof(uid)));
+    static embed_u8 uid[32];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (uid), .val = (embed_u8)(0xAB), .bytes = (sizeof(uid)));
     // A representative NTS cookie blob (server-opaque; length is what drives the padding math).
-    static uint8_t cookie[64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cookie), .val = (uint8_t)(0x5A), .bytes = (sizeof(cookie)));
+    static embed_u8 cookie[64];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cookie), .val = (embed_u8)(0x5A), .bytes = (sizeof(cookie)));
     // A 2-byte AEAD-algorithm body, as carried by one critical NTS-KE record.
-    static const uint8_t aead_body[2] = {0x00, 0x0F}; // AES-SIV-CMAC-256 = 15
+    static const embed_u8 aead_body[2] = {0x00, 0x0F}; // AES-SIV-CMAC-256 = 15
 
     // Pre-build the standard 16-byte NTS-KE request once; the parse bench walks this known-good stream.
-    static uint8_t req[32];
+    static embed_u8 req[32];
     NtsV.ke_request_args.out = req;
     NtsV.ke_request_args.cap = sizeof(req);
     Nts.ke_request(nts_work);
     embed_word req_len = NtsV.n;
 
-    static uint8_t out[128];
+    static embed_u8 out[128];
 
     for (;;)
     {
         DBENCH_BANNER("nts");
         volatile embed_word sink = 0;
-        volatile uint32_t rec_count = 0;
+        volatile embed_u32 rec_count = 0;
 
         NtsV.ke_request_args.out = out;
         NtsV.ke_request_args.cap = sizeof(out);

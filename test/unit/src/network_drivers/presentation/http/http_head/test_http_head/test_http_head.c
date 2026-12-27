@@ -94,7 +94,7 @@ void test_a_name_has_a_bound(void)
     const embed_word at = sizeof(STATUS) - 1u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = 0u, .bytes = sizeof(text));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = STATUS, .bytes = at);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = text + at, .val = (uint8_t)'n', .bytes = PROTOCORE_HTTP_HEAD_NAME_MAX);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = text + at, .val = (embed_u8)'n', .bytes = PROTOCORE_HTTP_HEAD_NAME_MAX);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text + at + PROTOCORE_HTTP_HEAD_NAME_MAX, .src = ":v\r\n\r\n",
                .bytes = 6u);
     head_set(text);

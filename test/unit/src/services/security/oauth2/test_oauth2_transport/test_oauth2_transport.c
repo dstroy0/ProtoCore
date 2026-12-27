@@ -29,20 +29,21 @@ static void arm_reply(int status, const char *reason, const char *json)
 {
     const int n = ((int)EMBED_CALL(
         numer.build, NumerosCfg, .out = (char *)(g_reply), .cap = (embed_word)(sizeof(g_reply)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HTTP/1.1 ") - 1u), "HTTP/1.1 "},
-                                     MMGR_I64,
-                                     {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "},
-                                     MMGR_STR,
-                                     {MMGR_FK_LIT, 0u,
-                                      (uint16_t)(sizeof("\r\nContent-Type: application/json\r\nContent-Length: ") - 1u),
-                                      "\r\nContent-Type: application/json\r\nContent-Length: "},
-                                     MMGR_U64,
-                                     {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
-                                     MMGR_STR,
-                                     MMGR_END},
-        .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(status)), MMGR_VSTR((const char *)(reason)),
-                                    MMGR_VU64((uint64_t)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg,
-                                                                              .src = (json), .cap = MMGR_CARCER_MAX))),
+        .spec =
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("HTTP/1.1 ") - 1u), "HTTP/1.1 "},
+                                 MMGR_I64,
+                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" ") - 1u), " "},
+                                 MMGR_STR,
+                                 {MMGR_FK_LIT, 0u,
+                                  (embed_u16)(sizeof("\r\nContent-Type: application/json\r\nContent-Length: ") - 1u),
+                                  "\r\nContent-Type: application/json\r\nContent-Length: "},
+                                 MMGR_U64,
+                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                 MMGR_STR,
+                                 MMGR_END},
+        .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(status)), MMGR_VSTR((const char *)(reason)),
+                                    MMGR_VU64((embed_u64)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg,
+                                                                               .src = (json), .cap = MMGR_CARCER_MAX))),
                                     MMGR_VSTR((const char *)(json))},
         .nvals = 4u));
     TEST_ASSERT_TRUE(n > 0 && (embed_word)n < sizeof(g_reply));
@@ -60,14 +61,14 @@ void setUp(void)
     }
     // A stack that holds no connection, and a peer that holds none and has captured nothing.
     host_peer_begin();
-    Oauth2V.client.client_id = NULL;
-    Oauth2V.client.client_secret = NULL;
-    Oauth2V.code_grant.code = NULL;
-    Oauth2V.code_grant.redirect_uri = NULL;
-    Oauth2V.code_grant.code_verifier = NULL;
-    Oauth2V.refresh_grant.refresh_token = NULL;
-    Oauth2V.response.json = NULL;
-    Oauth2V.response.tokens = NULL;
+    Oauth2V.client.client_id = EMBED_NULL;
+    Oauth2V.client.client_secret = EMBED_NULL;
+    Oauth2V.code_grant.code = EMBED_NULL;
+    Oauth2V.code_grant.redirect_uri = EMBED_NULL;
+    Oauth2V.code_grant.code_verifier = EMBED_NULL;
+    Oauth2V.refresh_grant.refresh_token = EMBED_NULL;
+    Oauth2V.response.json = EMBED_NULL;
+    Oauth2V.response.tokens = EMBED_NULL;
     Oauth2V.ok = EMBED_FALSE;
     Oauth2V.i32 = 0;
     Oauth2V.request.token_endpoint = "http://10.0.0.5:8080/token";
@@ -90,7 +91,7 @@ static void seat_code_grant(void)
     Oauth2V.client.client_secret = "gX1fBat3bV";
     Oauth2V.code_grant.code = "SplxlOBeZQQYbYS6WxSbIA";
     Oauth2V.code_grant.redirect_uri = "https://client.example.com/cb";
-    Oauth2V.code_grant.code_verifier = NULL;
+    Oauth2V.code_grant.code_verifier = EMBED_NULL;
 }
 
 // The octets the exchange put on the wire, NUL terminated for a substring search.
@@ -158,7 +159,7 @@ void test_a_sec51_response_fills_the_tokens(void)
 {
     static const char JSON[] = "{\"access_token\":\"2YotnFZFEjr1zCsicMWpAA\",\"token_type\":\"Bearer\","
                                "\"expires_in\":3600,\"refresh_token\":\"tGzv3JOkF0XG5Qx2TlKWIA\"}";
-    uint8_t *work = protocore_oauth2_span();
+    embed_u8 *work = protocore_oauth2_span();
     Oauth2Tokens t;
     seat_code_grant();
     Oauth2V.response.tokens = &t;
@@ -172,14 +173,14 @@ void test_a_sec51_response_fills_the_tokens(void)
     TEST_ASSERT_EQUAL_STRING("2YotnFZFEjr1zCsicMWpAA", t.access_token);
     TEST_ASSERT_EQUAL_STRING("Bearer", t.token_type);
     TEST_ASSERT_EQUAL_STRING("tGzv3JOkF0XG5Qx2TlKWIA", t.refresh_token);
-    TEST_ASSERT_EQUAL_INT32(3600, (int32_t)t.expires_in);
+    TEST_ASSERT_EQUAL_INT32(3600, (embed_i32)t.expires_in);
 }
 
 // RFC 6749 sec 5.2: the error object arrives with a 4xx the caller needs. Thus i32 carries the status
 // and not an Oauth2Result.
 void test_a_sec52_error_object_keeps_its_status(void)
 {
-    uint8_t *work = protocore_oauth2_span();
+    embed_u8 *work = protocore_oauth2_span();
     Oauth2Tokens t;
     seat_code_grant();
     Oauth2V.response.tokens = &t;
@@ -202,7 +203,7 @@ void test_a_2xx_without_an_access_token_reports_err_response(void)
     Oauth2.exchange_code(protocore_oauth2_span());
 
     TEST_ASSERT_FALSE(Oauth2V.ok);
-    TEST_ASSERT_EQUAL_INT32((int32_t)PROTOCORE_OAUTH2_ERR_RESPONSE, Oauth2V.i32);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)PROTOCORE_OAUTH2_ERR_RESPONSE, Oauth2V.i32);
 }
 
 // Nothing answers. Thus the read runs to its deadline and the exchange has no response at all.
@@ -214,7 +215,7 @@ void test_an_endpoint_that_never_answers_reports_err_transport(void)
     Oauth2.exchange_code(protocore_oauth2_span());
 
     TEST_ASSERT_FALSE(Oauth2V.ok);
-    TEST_ASSERT_EQUAL_INT32((int32_t)PROTOCORE_OAUTH2_ERR_TRANSPORT, Oauth2V.i32);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)PROTOCORE_OAUTH2_ERR_TRANSPORT, Oauth2V.i32);
 }
 
 // A grant with a required parameter missing builds no body, and the exchange reports that rather
@@ -223,12 +224,12 @@ void test_an_unbuildable_grant_sends_nothing(void)
 {
     Oauth2Tokens t;
     Oauth2V.client.client_id = "s6BhdRkqt3";
-    Oauth2V.code_grant.code = NULL;
+    Oauth2V.code_grant.code = EMBED_NULL;
     Oauth2V.code_grant.redirect_uri = "https://client.example.com/cb";
     Oauth2V.response.tokens = &t;
     arm_reply(200, "OK", "{\"access_token\":\"x\"}");
     Oauth2.exchange_code(protocore_oauth2_span());
 
-    TEST_ASSERT_EQUAL_INT32((int32_t)PROTOCORE_OAUTH2_ERR_BUILD, Oauth2V.i32);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)PROTOCORE_OAUTH2_ERR_BUILD, Oauth2V.i32);
     TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());
 }

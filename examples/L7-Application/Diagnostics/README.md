@@ -11,7 +11,7 @@ the build configuration, and thus keep it **off (or behind authentication) in pr
 **One call renders the build snapshot:**
 
 ```cpp
-on_http("/diag", HTTP_GET, [](uint8_t id, HttpReq *) { diag(id); });
+on_http("/diag", HTTP_GET, [](embed_u8 id, HttpReq *) { diag(id); });
 ```
 
 Every value in the document is a compile-time constant: each feature flag renders
@@ -83,8 +83,8 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    on_http("/diag", HTTP_GET, [](uint8_t id, HttpReq *) { diag(id); });
-    begin_http(80, NULL);
+    on_http("/diag", HTTP_GET, [](embed_u8 id, HttpReq *) { diag(id); });
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

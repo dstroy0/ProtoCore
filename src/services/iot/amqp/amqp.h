@@ -71,48 +71,48 @@ EMBED_BEGIN_DECLS
 /** @brief Where a build writes its frame. */
 typedef struct
 {
-    uint8_t *buf;   ///< the buffer the octets land in
+    embed_u8 *buf;  ///< the buffer the octets land in
     embed_word cap; ///< how many octets it holds
 } AmqpOutArgs;
 
 /** @brief The octets a parse reads, one frame at their head. */
 typedef struct
 {
-    const uint8_t *buf; ///< the first octet of a frame
-    embed_word len;     ///< how many octets are buffered from there
+    const embed_u8 *buf; ///< the first octet of a frame
+    embed_word len;      ///< how many octets are buffered from there
 } AmqpInArgs;
 
 /** @brief Sec 4.2.3: the type octet and the channel a frame header carries. */
 typedef struct
 {
-    uint16_t channel; ///< 0 for frames global to the connection, 1..65535 otherwise
-    uint8_t type;     ///< METHOD, HEADER, BODY or HEARTBEAT
+    embed_u16 channel; ///< 0 for frames global to the connection, 1..65535 otherwise
+    embed_u8 type;     ///< METHOD, HEADER, BODY or HEARTBEAT
 } AmqpFrameArgs;
 
 /** @brief Sec 4.2.3: the payload the size field counts, the frame-end octet excluded. */
 typedef struct
 {
-    const uint8_t *data; ///< the payload octets; a parse points this into @ref AmqpInArgs::buf
-    embed_word len;      ///< how many of them there are
+    const embed_u8 *data; ///< the payload octets; a parse points this into @ref AmqpInArgs::buf
+    embed_word len;       ///< how many of them there are
 } AmqpPayloadArgs;
 
 /** @brief Sec 4.2.4: a method payload, `class-id method-id *amqp-field`. */
 typedef struct
 {
-    const uint8_t *args; ///< the encoded method arguments
-    embed_word args_len; ///< their octet count
-    uint16_t class_id;   ///< the class the method belongs to
-    uint16_t method_id;  ///< the method within that class
+    const embed_u8 *args; ///< the encoded method arguments
+    embed_word args_len;  ///< their octet count
+    embed_u16 class_id;   ///< the class the method belongs to
+    embed_u16 method_id;  ///< the method within that class
 } AmqpMethodArgs;
 
 /** @brief Sec 4.2.6.1: a content header payload, less the unused weight field. */
 typedef struct
 {
-    uint64_t body_size;           ///< total octets of the content body frames that follow
-    const uint8_t *property_list; ///< the encoded values of the set property flags
-    embed_word property_list_len; ///< their octet count
-    uint16_t class_id;            ///< matches the class-id of the method frame it follows
-    uint16_t property_flags;      ///< bit 15 marks the first property, bit 0 marks a further flags field
+    embed_u64 body_size;           ///< total octets of the content body frames that follow
+    const embed_u8 *property_list; ///< the encoded values of the set property flags
+    embed_word property_list_len;  ///< their octet count
+    embed_u16 class_id;            ///< matches the class-id of the method frame it follows
+    embed_u16 property_flags;      ///< bit 15 marks the first property, bit 0 marks a further flags field
 } AmqpContentArgs;
 
 /**
@@ -178,24 +178,24 @@ extern AmqpVars AmqpV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const protocol_header)(const uint8_t *work);
-    void (*const build_frame)(const uint8_t *work);
-    void (*const build_method)(const uint8_t *work);
-    void (*const build_content_header)(const uint8_t *work);
-    void (*const build_heartbeat)(const uint8_t *work);
-    void (*const parse_frame)(const uint8_t *work);
-    void (*const parse_method)(const uint8_t *work);
+    void (*const protocol_header)(const embed_u8 *work);
+    void (*const build_frame)(const embed_u8 *work);
+    void (*const build_method)(const embed_u8 *work);
+    void (*const build_content_header)(const embed_u8 *work);
+    void (*const build_heartbeat)(const embed_u8 *work);
+    void (*const parse_frame)(const embed_u8 *work);
+    void (*const parse_method)(const embed_u8 *work);
 } AmqpNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in AmqpV, or a region of the borrow at a fixed offset.
-void protocore_amqp_protocol_header(const uint8_t *work);
-void protocore_amqp_build_frame(const uint8_t *work);
-void protocore_amqp_build_method(const uint8_t *work);
-void protocore_amqp_build_content_header(const uint8_t *work);
-void protocore_amqp_build_heartbeat(const uint8_t *work);
-void protocore_amqp_parse_frame(const uint8_t *work);
-void protocore_amqp_parse_method(const uint8_t *work);
+void protocore_amqp_protocol_header(const embed_u8 *work);
+void protocore_amqp_build_frame(const embed_u8 *work);
+void protocore_amqp_build_method(const embed_u8 *work);
+void protocore_amqp_build_content_header(const embed_u8 *work);
+void protocore_amqp_build_heartbeat(const embed_u8 *work);
+void protocore_amqp_parse_frame(const embed_u8 *work);
+void protocore_amqp_parse_method(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Amqp.protocol_header(work)` resolves to a named

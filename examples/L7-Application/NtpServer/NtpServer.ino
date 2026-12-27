@@ -43,11 +43,11 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 // GPS module: connect its TX pin to this ESP32 RX pin; most GPS units talk NMEA at 9600.
 static const int GPS_RX_PIN = 16;
 static const int GPS_TX_PIN = 17; // unused (we only read), any free pin
-static const uint32_t GPS_BAUD = 9600;
+static const embed_u32 GPS_BAUD = 9600;
 
 // Last good GPS fix, and when we saw it (to advance time between the 1 Hz sentences).
-static volatile uint32_t g_gps_epoch = 0;
-static volatile uint32_t g_gps_millis = 0;
+static volatile embed_u32 g_gps_epoch = 0;
+static volatile embed_u32 g_gps_millis = 0;
 
 // --- Days since 1970-01-01 for a civil date (proleptic Gregorian; H. Hinnant's algorithm) --
 static long days_from_civil(int y, int m, int d)
@@ -89,7 +89,7 @@ static void gps_feed_sentence(const char *line, embed_word len)
     int hh = two(t), mi = two(t + 2), ss = two(t + 4);
     int dd = two(d), mo = two(d + 2), yy = two(d + 4);
     long days = days_from_civil(2000 + yy, mo, dd);
-    g_gps_epoch = (uint32_t)(days * 86400L + hh * 3600L + mi * 60L + ss);
+    g_gps_epoch = (embed_u32)(days * 86400L + hh * 3600L + mi * 60L + ss);
     g_gps_millis = millis();
 }
 
@@ -121,20 +121,20 @@ static void gps_poll()
 }
 
 // --- Time sources (queried best-first by protocore_time_now()) ---
-static uint32_t gps_time_source()
+static embed_u32 gps_time_source()
 {
     if (g_gps_epoch == 0)
     {
         return 0; // no fix yet
     }
-    uint32_t age = (millis() - g_gps_millis) / 1000u;
+    embed_u32 age = (millis() - g_gps_millis) / 1000u;
     if (age > 10)
     {
         return 0; // fix went stale (antenna unplugged?) - let the next source answer
     }
     return g_gps_epoch + age;
 }
-static uint32_t protocore_ntp_upstream_source()
+static embed_u32 protocore_ntp_upstream_source()
 {
     NtpService.synced(protocore_ntp_service_span());
     if (!NtpServiceV.ok)
@@ -142,7 +142,7 @@ static uint32_t protocore_ntp_upstream_source()
         return 0;
     }
     NtpService.epoch(protocore_ntp_service_span());
-    return (uint32_t)NtpServiceV.value;
+    return (embed_u32)NtpServiceV.value;
 }
 
 void setup()
@@ -165,9 +165,9 @@ void setup()
     // GPS is the primary (stratum 1); the public NTP pool is the fallback.
     protocore_time_source_add("gps", 1, gps_time_source);
     protocore_time_source_add("ntp", 2, protocore_ntp_upstream_source);
-    NtpServiceV.begin_args.tz = NULL; // start the upstream SNTP client for the fallback
-    NtpServiceV.begin_args.server1 = NULL;
-    NtpServiceV.begin_args.server2 = NULL;
+    NtpServiceV.begin_args.tz = EMBED_NULL; // start the upstream SNTP client for the fallback
+    NtpServiceV.begin_args.server1 = EMBED_NULL;
+    NtpServiceV.begin_args.server2 = EMBED_NULL;
     NtpService.begin(protocore_ntp_service_span());
 
     NtpServerV.begin_args.stratum = 1;
@@ -188,11 +188,11 @@ void loop()
     handle(); // the service step of the library: it gives each datagram to its handler
     gps_poll();
 
-    static uint32_t last = 0;
+    static embed_u32 last = 0;
     if (millis() - last > 5000)
     {
         last = millis();
-        uint32_t now = protocore_time_now();
+        embed_u32 now = protocore_time_now();
         const char *src = protocore_time_source_active();
         Serial.printf("[ntp] epoch=%lu source=%s\n", (unsigned long)now, src ? src : "none-yet");
     }

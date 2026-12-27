@@ -14,7 +14,7 @@
 
 #include <unity.h>
 
-static uint8_t rawl2_work[16]; // the borrow an entry takes; Rawl2 never reads it
+static embed_u8 rawl2_work[16]; // the borrow an entry takes; Rawl2 never reads it
 
 void setUp(void)
 {
@@ -23,8 +23,8 @@ void tearDown(void)
 {
 }
 
-static const uint8_t DST[ETH_ALEN] = {0x01, 0x0E, 0xCF, 0x00, 0x00, 0x00};
-static const uint8_t SRC[ETH_ALEN] = {0x00, 0x1B, 0x1B, 0x11, 0x22, 0x33};
+static const embed_u8 DST[ETH_ALEN] = {0x01, 0x0E, 0xCF, 0x00, 0x00, 0x00};
+static const embed_u8 SRC[ETH_ALEN] = {0x00, 0x1B, 0x1B, 0x11, 0x22, 0x33};
 
 // IEEE Registration Authority public EtherType listing.
 void test_ethertype_registry(void)
@@ -45,8 +45,8 @@ void test_ethertype_registry(void)
 // 0800h as the type of a frame that carries IPv4.
 void test_ethernet_ii_header_layout(void)
 {
-    static const uint8_t PAYLOAD[4] = {0xDE, 0xAD, 0xBE, 0xEF};
-    uint8_t out[64];
+    static const embed_u8 PAYLOAD[4] = {0xDE, 0xAD, 0xBE, 0xEF};
+    embed_u8 out[64];
     Rawl2V.build_args.dst = DST;
     Rawl2V.build_args.src = SRC;
     Rawl2V.build_args.ethertype = ETHERTYPE_IPV4;
@@ -81,8 +81,8 @@ void test_ethernet_ii_header_layout(void)
 // next bit is the DEI, and the low twelve are the VID. The customer EtherType moves four octets later.
 void test_8021q_tag_layout(void)
 {
-    static const uint8_t PAYLOAD[2] = {0xAA, 0xBB};
-    uint8_t out[64];
+    static const embed_u8 PAYLOAD[2] = {0xAA, 0xBB};
+    embed_u8 out[64];
     Rawl2V.build_vlan_args.dst = DST;
     Rawl2V.build_vlan_args.src = SRC;
     Rawl2V.build_vlan_args.pcp = 6;
@@ -122,10 +122,10 @@ void test_8021q_tag_layout(void)
 // bleed into the other.
 void test_vlan_tci_field_widths(void)
 {
-    uint8_t out[32];
+    embed_u8 out[32];
     EthFrame f;
 
-    for (uint8_t pcp = 0; pcp < 8; pcp++)
+    for (embed_u8 pcp = 0; pcp < 8; pcp++)
     {
         Rawl2V.build_vlan_args.dst = DST;
         Rawl2V.build_vlan_args.src = SRC;
@@ -133,7 +133,7 @@ void test_vlan_tci_field_widths(void)
         Rawl2V.build_vlan_args.dei = EMBED_FALSE;
         Rawl2V.build_vlan_args.vid = 0x0FFF;
         Rawl2V.build_vlan_args.ethertype = ETHERTYPE_IPV4;
-        Rawl2V.build_vlan_args.payload = NULL;
+        Rawl2V.build_vlan_args.payload = EMBED_NULL;
         Rawl2V.build_vlan_args.payload_len = 0;
         Rawl2V.build_vlan_args.out = out;
         Rawl2V.build_vlan_args.cap = sizeof(out);
@@ -148,7 +148,7 @@ void test_vlan_tci_field_widths(void)
         TEST_ASSERT_EQUAL_UINT16(0x0FFF, f.vid);
     }
 
-    static const uint16_t VIDS[5] = {0, 1, 100, 4094, 4095};
+    static const embed_u16 VIDS[5] = {0, 1, 100, 4094, 4095};
     for (embed_word i = 0; i < 5; i++)
     {
         Rawl2V.build_vlan_args.dst = DST;
@@ -157,7 +157,7 @@ void test_vlan_tci_field_widths(void)
         Rawl2V.build_vlan_args.dei = EMBED_FALSE;
         Rawl2V.build_vlan_args.vid = VIDS[i];
         Rawl2V.build_vlan_args.ethertype = ETHERTYPE_IPV4;
-        Rawl2V.build_vlan_args.payload = NULL;
+        Rawl2V.build_vlan_args.payload = EMBED_NULL;
         Rawl2V.build_vlan_args.payload_len = 0;
         Rawl2V.build_vlan_args.out = out;
         Rawl2V.build_vlan_args.cap = sizeof(out);
@@ -179,7 +179,7 @@ void test_vlan_tci_field_widths(void)
     Rawl2V.build_vlan_args.dei = EMBED_TRUE;
     Rawl2V.build_vlan_args.vid = 0;
     Rawl2V.build_vlan_args.ethertype = ETHERTYPE_IPV4;
-    Rawl2V.build_vlan_args.payload = NULL;
+    Rawl2V.build_vlan_args.payload = EMBED_NULL;
     Rawl2V.build_vlan_args.payload_len = 0;
     Rawl2V.build_vlan_args.out = out;
     Rawl2V.build_vlan_args.cap = sizeof(out);
@@ -193,10 +193,10 @@ void test_vlan_tci_field_widths(void)
 // each must round trip its own way, for every ethertype the raw-L2 protocols use.
 void test_tagged_and_untagged_stay_distinct(void)
 {
-    static const uint16_t TYPES[5] = {ETHERTYPE_IPV4, ETHERTYPE_ARP, ETHERTYPE_PROFINET, ETHERTYPE_GOOSE,
-                                      ETHERTYPE_POWERLINK};
-    static const uint8_t PAYLOAD[3] = {1, 2, 3};
-    uint8_t plain[64], tagged[64];
+    static const embed_u16 TYPES[5] = {ETHERTYPE_IPV4, ETHERTYPE_ARP, ETHERTYPE_PROFINET, ETHERTYPE_GOOSE,
+                                       ETHERTYPE_POWERLINK};
+    static const embed_u8 PAYLOAD[3] = {1, 2, 3};
+    embed_u8 plain[64], tagged[64];
     EthFrame a, b;
 
     for (embed_word i = 0; i < 5; i++)
@@ -248,7 +248,7 @@ void test_tagged_and_untagged_stay_distinct(void)
 // the CRC of the nine ASCII octets "123456789" is 0xCBF43926.
 void test_fcs_published_check_value(void)
 {
-    static const uint8_t CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    static const embed_u8 CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
     Rawl2V.fcs_args.bytes = CHECK;
     Rawl2V.fcs_args.len = sizeof(CHECK);
     Rawl2.fcs(rawl2_work);
@@ -261,7 +261,7 @@ void test_fcs_published_check_value(void)
     TEST_ASSERT_EQUAL_HEX32(0x00000000u, Rawl2V.u32);
 
     // a single flipped bit at any position changes the FCS: the FCS exists for this
-    uint8_t flipped[9];
+    embed_u8 flipped[9];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (flipped), .src = (CHECK), .bytes = (sizeof(CHECK)));
     flipped[4] ^= 0x01;
     Rawl2V.fcs_args.bytes = flipped;
@@ -274,13 +274,13 @@ void test_fcs_published_check_value(void)
 // either.
 void test_parse_refuses_a_short_frame(void)
 {
-    uint8_t out[64];
+    embed_u8 out[64];
     EthFrame f;
 
     Rawl2V.build_args.dst = DST;
     Rawl2V.build_args.src = SRC;
     Rawl2V.build_args.ethertype = ETHERTYPE_IPV4;
-    Rawl2V.build_args.payload = NULL;
+    Rawl2V.build_args.payload = EMBED_NULL;
     Rawl2V.build_args.payload_len = 0;
     Rawl2V.build_args.out = out;
     Rawl2V.build_args.cap = sizeof(out);
@@ -308,7 +308,7 @@ void test_parse_refuses_a_short_frame(void)
     Rawl2V.build_vlan_args.dei = EMBED_FALSE;
     Rawl2V.build_vlan_args.vid = 1;
     Rawl2V.build_vlan_args.ethertype = ETHERTYPE_IPV4;
-    Rawl2V.build_vlan_args.payload = NULL;
+    Rawl2V.build_vlan_args.payload = EMBED_NULL;
     Rawl2V.build_vlan_args.payload_len = 0;
     Rawl2V.build_vlan_args.out = out;
     Rawl2V.build_vlan_args.cap = sizeof(out);
@@ -329,14 +329,14 @@ void test_parse_refuses_a_short_frame(void)
     Rawl2.parse(rawl2_work);
     TEST_ASSERT_TRUE(Rawl2V.ok);
 
-    Rawl2V.parse_args.frame = NULL;
+    Rawl2V.parse_args.frame = EMBED_NULL;
     Rawl2V.parse_args.len = ETH_HDR_LEN;
     Rawl2V.parse_args.out = &f;
     Rawl2.parse(rawl2_work);
     TEST_ASSERT_FALSE(Rawl2V.ok);
     Rawl2V.parse_args.frame = out;
     Rawl2V.parse_args.len = ETH_HDR_LEN;
-    Rawl2V.parse_args.out = NULL;
+    Rawl2V.parse_args.out = EMBED_NULL;
     Rawl2.parse(rawl2_work);
     TEST_ASSERT_FALSE(Rawl2V.ok);
 }
@@ -345,8 +345,8 @@ void test_parse_refuses_a_short_frame(void)
 // and a nonzero payload length with a null pointer. It does not dereference either.
 void test_build_refuses_bad_arguments(void)
 {
-    static const uint8_t PAYLOAD[4] = {1, 2, 3, 4};
-    uint8_t out[64];
+    static const embed_u8 PAYLOAD[4] = {1, 2, 3, 4};
+    embed_u8 out[64];
 
     for (embed_word cap = 0; cap < ETH_HDR_LEN + sizeof(PAYLOAD); cap++)
     {
@@ -376,19 +376,19 @@ void test_build_refuses_bad_arguments(void)
         TEST_ASSERT_EQUAL_UINT(0u, Rawl2V.n);
     }
 
-    Rawl2V.build_args.dst = NULL;
+    Rawl2V.build_args.dst = EMBED_NULL;
     Rawl2V.build_args.src = SRC;
     Rawl2V.build_args.ethertype = ETHERTYPE_IPV4;
-    Rawl2V.build_args.payload = NULL;
+    Rawl2V.build_args.payload = EMBED_NULL;
     Rawl2V.build_args.payload_len = 0;
     Rawl2V.build_args.out = out;
     Rawl2V.build_args.cap = sizeof(out);
     Rawl2.build(rawl2_work);
     TEST_ASSERT_EQUAL_UINT(0u, Rawl2V.n);
     Rawl2V.build_args.dst = DST;
-    Rawl2V.build_args.src = NULL;
+    Rawl2V.build_args.src = EMBED_NULL;
     Rawl2V.build_args.ethertype = ETHERTYPE_IPV4;
-    Rawl2V.build_args.payload = NULL;
+    Rawl2V.build_args.payload = EMBED_NULL;
     Rawl2V.build_args.payload_len = 0;
     Rawl2V.build_args.out = out;
     Rawl2V.build_args.cap = sizeof(out);
@@ -397,28 +397,28 @@ void test_build_refuses_bad_arguments(void)
     Rawl2V.build_args.dst = DST;
     Rawl2V.build_args.src = SRC;
     Rawl2V.build_args.ethertype = ETHERTYPE_IPV4;
-    Rawl2V.build_args.payload = NULL;
+    Rawl2V.build_args.payload = EMBED_NULL;
     Rawl2V.build_args.payload_len = 0;
-    Rawl2V.build_args.out = NULL;
+    Rawl2V.build_args.out = EMBED_NULL;
     Rawl2V.build_args.cap = sizeof(out);
     Rawl2.build(rawl2_work);
     TEST_ASSERT_EQUAL_UINT(0u, Rawl2V.n);
     Rawl2V.build_args.dst = DST;
     Rawl2V.build_args.src = SRC;
     Rawl2V.build_args.ethertype = ETHERTYPE_IPV4;
-    Rawl2V.build_args.payload = NULL;
+    Rawl2V.build_args.payload = EMBED_NULL;
     Rawl2V.build_args.payload_len = 4;
     Rawl2V.build_args.out = out;
     Rawl2V.build_args.cap = sizeof(out);
     Rawl2.build(rawl2_work);
     TEST_ASSERT_EQUAL_UINT(0u, Rawl2V.n);
-    Rawl2V.build_vlan_args.dst = NULL;
+    Rawl2V.build_vlan_args.dst = EMBED_NULL;
     Rawl2V.build_vlan_args.src = SRC;
     Rawl2V.build_vlan_args.pcp = 0;
     Rawl2V.build_vlan_args.dei = EMBED_FALSE;
     Rawl2V.build_vlan_args.vid = 1;
     Rawl2V.build_vlan_args.ethertype = ETHERTYPE_IPV4;
-    Rawl2V.build_vlan_args.payload = NULL;
+    Rawl2V.build_vlan_args.payload = EMBED_NULL;
     Rawl2V.build_vlan_args.payload_len = 0;
     Rawl2V.build_vlan_args.out = out;
     Rawl2V.build_vlan_args.cap = sizeof(out);
@@ -430,7 +430,7 @@ void test_build_refuses_bad_arguments(void)
     Rawl2V.build_vlan_args.dei = EMBED_FALSE;
     Rawl2V.build_vlan_args.vid = 1;
     Rawl2V.build_vlan_args.ethertype = ETHERTYPE_IPV4;
-    Rawl2V.build_vlan_args.payload = NULL;
+    Rawl2V.build_vlan_args.payload = EMBED_NULL;
     Rawl2V.build_vlan_args.payload_len = 4;
     Rawl2V.build_vlan_args.out = out;
     Rawl2V.build_vlan_args.cap = sizeof(out);
@@ -438,15 +438,15 @@ void test_build_refuses_bad_arguments(void)
     TEST_ASSERT_EQUAL_UINT(0u, Rawl2V.n);
     // A tagged frame needs a source address and a place to go.
     Rawl2V.build_vlan_args.dst = DST;
-    Rawl2V.build_vlan_args.src = NULL;
-    Rawl2V.build_vlan_args.payload = NULL;
+    Rawl2V.build_vlan_args.src = EMBED_NULL;
+    Rawl2V.build_vlan_args.payload = EMBED_NULL;
     Rawl2V.build_vlan_args.payload_len = 0;
     Rawl2V.build_vlan_args.out = out;
     Rawl2V.build_vlan_args.cap = sizeof(out);
     Rawl2.build_vlan(rawl2_work);
     TEST_ASSERT_EQUAL_UINT(0u, Rawl2V.n);
     Rawl2V.build_vlan_args.src = SRC;
-    Rawl2V.build_vlan_args.out = NULL;
+    Rawl2V.build_vlan_args.out = EMBED_NULL;
     Rawl2.build_vlan(rawl2_work);
     TEST_ASSERT_EQUAL_UINT(0u, Rawl2V.n);
 }
@@ -454,12 +454,12 @@ void test_build_refuses_bad_arguments(void)
 // A payload of any length up to the buffer comes back byte for byte, tagged or not.
 void test_payload_round_trip(void)
 {
-    uint8_t payload[64];
+    embed_u8 payload[64];
     for (embed_word i = 0; i < sizeof(payload); i++)
     {
-        payload[i] = (uint8_t)(i * 5 + 3);
+        payload[i] = (embed_u8)(i * 5 + 3);
     }
-    uint8_t out[128];
+    embed_u8 out[128];
     EthFrame f;
 
     for (embed_word len = 0; len <= sizeof(payload); len++)
@@ -467,7 +467,7 @@ void test_payload_round_trip(void)
         Rawl2V.build_args.dst = DST;
         Rawl2V.build_args.src = SRC;
         Rawl2V.build_args.ethertype = ETHERTYPE_GOOSE;
-        Rawl2V.build_args.payload = len ? payload : NULL;
+        Rawl2V.build_args.payload = len ? payload : EMBED_NULL;
         Rawl2V.build_args.payload_len = len;
         Rawl2V.build_args.out = out;
         Rawl2V.build_args.cap = sizeof(out);
@@ -491,7 +491,7 @@ void test_payload_round_trip(void)
         Rawl2V.build_vlan_args.dei = EMBED_FALSE;
         Rawl2V.build_vlan_args.vid = 7;
         Rawl2V.build_vlan_args.ethertype = ETHERTYPE_GOOSE;
-        Rawl2V.build_vlan_args.payload = len ? payload : NULL;
+        Rawl2V.build_vlan_args.payload = len ? payload : EMBED_NULL;
         Rawl2V.build_vlan_args.payload_len = len;
         Rawl2V.build_vlan_args.out = out;
         Rawl2V.build_vlan_args.cap = sizeof(out);

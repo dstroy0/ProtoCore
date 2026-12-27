@@ -37,11 +37,11 @@ static void update_check_say(const char *text)
 {
     const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     // Explicit cast narrows the length, which the cap of 256 holds within 32 bits
-    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (uint32_t)len);
+    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (embed_u32)len);
 }
 
 // The milliseconds of the monotonic clock of the host, modulo 2^32.
-static uint32_t update_check_now_ms(void)
+static embed_u32 update_check_now_ms(void)
 {
     return protocore_platform_monotonic_ms();
 }
@@ -64,7 +64,7 @@ int main(int argc, char **argv)
     (void)protocore_net_set_addr4(UPDATE_CHECK_ADDRESS, UPDATE_CHECK_MASK, 0u);
 
     update_check_begin();
-    if (begin_http(80, NULL) < 0)
+    if (begin_http(80, EMBED_NULL) < 0)
     {
         update_check_say("update-check: the server did not start\n");
         return 1;

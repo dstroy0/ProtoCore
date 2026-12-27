@@ -52,7 +52,7 @@ EMBED_STATIC_ASSERT(sizeof(((QuicTls *)0)->flight_initial) >= PROTOCORE_QUIC_TLS
                     "QuicTls.flight_initial must hold a ServerHello with the X25519 share");
 #endif
 
-static void fail(QuicTls *qt, uint8_t alert)
+static void fail(QuicTls *qt, embed_u8 alert)
 {
     qt->state = QTLS_FAILED;
     qt->alert = alert;
@@ -71,8 +71,8 @@ static void ks_bind(QuicTls *qt)
 }
 
 // verify_data over @p transcript_hash under @p base_secret (RFC 8446 sec 4.4.4).
-static void ks_finished(const uint8_t *work, QuicTls *qt, const uint8_t *base_secret, const uint8_t *transcript_hash,
-                        uint8_t *out)
+static void ks_finished(const embed_u8 *work, QuicTls *qt, const embed_u8 *base_secret, const embed_u8 *transcript_hash,
+                        embed_u8 *out)
 {
     ks_bind(qt);
     Tls13KsV.finished_args.base_secret = base_secret;
@@ -85,14 +85,14 @@ static void ks_finished(const uint8_t *work, QuicTls *qt, const uint8_t *base_se
 // schedule that bound it and not naming one here.
 
 // Start a Transcript-Hash in @p ctx.
-static void transcript_start(QuicTls *qt, uint8_t *ctx)
+static void transcript_start(QuicTls *qt, embed_u8 *ctx)
 {
     Tls13KsV.bind.ks = &qt->ks;
     Tls13Ks.transcript_init(ctx);
 }
 
 // Fold @p len bytes of @p data into the transcript in @p ctx.
-static void transcript_add(QuicTls *qt, uint8_t *ctx, const uint8_t *data, embed_word len)
+static void transcript_add(QuicTls *qt, embed_u8 *ctx, const embed_u8 *data, embed_word len)
 {
     Tls13KsV.bind.ks = &qt->ks;
     Tls13KsV.transcript_args.data = data;
@@ -102,7 +102,7 @@ static void transcript_add(QuicTls *qt, uint8_t *ctx, const uint8_t *data, embed
 
 // The current Transcript-Hash. The final step compresses the padded blocks into a copy of the state. Thus the
 // context does not change, and it continues to accept messages.
-static void snapshot_hash(QuicTls *qt, uint8_t *ctx, uint8_t *out)
+static void snapshot_hash(QuicTls *qt, embed_u8 *ctx, embed_u8 *out)
 {
     Tls13KsV.bind.ks = &qt->ks;
     Tls13KsV.transcript_args.out = out;
@@ -111,7 +111,7 @@ static void snapshot_hash(QuicTls *qt, uint8_t *ctx, uint8_t *out)
 
 // Take the @p written octets that a build put behind the first @p plen of the @p flight into the flight and into the
 // transcript.
-static void take_message(QuicTls *qt, const uint8_t *flight, embed_word *plen, embed_word written)
+static void take_message(QuicTls *qt, const embed_u8 *flight, embed_word *plen, embed_word written)
 {
     transcript_add(qt, qt->transcript, flight + *plen, written);
     *plen += written;
@@ -135,12 +135,12 @@ static embed_bool take_or_fail(QuicTls *qt, embed_word written)
 // Then restart the transcript as sec 4.4.1 gives it: message_hash(Hash(ClientHello1)) || HRR. Thus the transcript
 // becomes message_hash || HRR || ClientHello2 || ServerHello || ... QUIC has its own return-routability (Retry
 // tokens). Thus the HRR carries no cookie. @p msg is ClientHello1.
-static void send_hello_retry(const uint8_t *work, QuicTls *qt, const uint8_t *msg, embed_word msg_len,
+static void send_hello_retry(const embed_u8 *work, QuicTls *qt, const embed_u8 *msg, embed_word msg_len,
                              const Tls13ClientHello *ch)
 {
-    uint8_t ch1_hash[TLS13_SECRET_MAX];
+    embed_u8 ch1_hash[TLS13_SECRET_MAX];
     {
-        uint8_t *t;
+        embed_u8 *t;
         t = qt->hash_work2;
         transcript_start(qt, t);
         transcript_add(qt, t, msg, msg_len);
@@ -148,7 +148,7 @@ static void send_hello_retry(const uint8_t *work, QuicTls *qt, const uint8_t *ms
     }
     qt->transcript = qt->hash_work;
     transcript_start(qt, qt->transcript);
-    uint8_t mh[40];
+    embed_u8 mh[40];
     Tls13MsgV.build_message_hash_args.out = mh;
     Tls13MsgV.build_message_hash_args.cap = sizeof(mh);
     Tls13MsgV.build_message_hash_args.ch1_hash = ch1_hash;
@@ -162,7 +162,7 @@ static void send_hello_retry(const uint8_t *work, QuicTls *qt, const uint8_t *ms
     Tls13MsgV.build_hello_retry_request_args.session_id_len = ch->session_id_len;
     Tls13MsgV.build_hello_retry_request_args.selected_group = TLS_GROUP_X25519MLKEM768;
     Tls13MsgV.build_hello_retry_request_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
-    Tls13MsgV.build_hello_retry_request_args.cookie = NULL;
+    Tls13MsgV.build_hello_retry_request_args.cookie = EMBED_NULL;
     Tls13MsgV.build_hello_retry_request_args.cookie_len = 0;
     Tls13MsgV.build_hello_retry_request_args.dtls = /*dtls=*/EMBED_FALSE;
     Tls13Msg.build_hello_retry_request(work);
@@ -181,7 +181,7 @@ static embed_bool client_params_ok(const QuicTls *qt)
                       .bytes = peer->initial_scid_len) == 0;
 }
 
-static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const uint8_t *msg, embed_word msg_len)
+static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const embed_u8 *msg, embed_word msg_len)
 {
     Tls13ClientHello ch;
     Tls13MsgV.parse_client_hello_args.msg = msg;
@@ -249,15 +249,15 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
 
     // (EC)DHE shared secret + the server's key_share, per negotiated group. The hybrid secret is the
     // 64-byte ML-KEM_secret || X25519_secret (ML-KEM first, per draft-ietf-tls-ecdhe-mlkem).
-    uint8_t ecdhe[64];
+    embed_u8 ecdhe[64];
     embed_word ecdhe_len;
-    uint16_t group;
+    embed_u16 group;
     embed_word share_len;
 #if PROTOCORE_ENABLE_PQC_KEX
-    uint8_t server_share[IDEMIP_ML_KEM_CIPHER_LEN + 32]; // S_CT2(1088) || Q_S(32) for the hybrid
+    embed_u8 server_share[IDEMIP_ML_KEM_CIPHER_LEN + 32]; // S_CT2(1088) || Q_S(32) for the hybrid
     if (use_hybrid)
     {
-        uint8_t ml_ss[32];
+        embed_u8 ml_ss[32];
         const embed_bool sealed = ml_kem.encaps(qt->sign_work, qt->cfg.draw, ch.client_mlkem_ek,
                                                 IDEMIP_ML_KEM_PUBLIC_LEN, server_share, ml_ss);
         // The region lives as long as the connection. Thus the terms of the private key go out here.
@@ -268,8 +268,8 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
             fail(qt, TLS_ALERT_ILLEGAL_PARAMETER);
             return EMBED_FALSE;
         }
-        uint8_t x_ss[32];
-        uint8_t server_pub[32];
+        embed_u8 x_ss[32];
+        embed_u8 server_pub[32];
         const embed_bool agreed = x25519.shared(qt->sign_work, qt->cfg.ephemeral_priv, ch.client_hybrid_x25519, x_ss);
         mmgr_buf_zero(qt->sign_work, sizeof qt->sign_work);
         if (!agreed)
@@ -293,7 +293,7 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     }
     else
 #else
-    uint8_t server_share[32];
+    embed_u8 server_share[32];
 #endif
     {
         const embed_bool agreed = x25519.shared(qt->sign_work, qt->cfg.ephemeral_priv, ch.client_x25519, ecdhe);
@@ -330,13 +330,13 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     Tls13MsgV.build_server_hello_args.group = group;
     Tls13MsgV.build_server_hello_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
     Tls13MsgV.build_server_hello_args.dtls = /*dtls=*/EMBED_FALSE;
-    Tls13MsgV.build_server_hello_args.conn_id = /*conn_id=*/NULL;
+    Tls13MsgV.build_server_hello_args.conn_id = /*conn_id=*/EMBED_NULL;
     Tls13MsgV.build_server_hello_args.conn_id_len = /*conn_id_len=*/0;
     Tls13Msg.build_server_hello(work);
     take_message(qt, qt->flight_initial, &qt->flight_initial_len, Tls13MsgV.n);
 
     // Handshake keys from Transcript-Hash(ClientHello..ServerHello).
-    uint8_t hash[TLS13_SECRET_MAX];
+    embed_u8 hash[TLS13_SECRET_MAX];
     snapshot_hash(qt, qt->transcript, hash);
     ks_bind(qt);
     Tls13Ks.early(work);
@@ -350,7 +350,7 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
 
     // Handshake-level flight: EncryptedExtensions, Certificate, CertificateVerify, Finished.
     qt->flight_hs_len = 0;
-    uint8_t tp_enc[PROTOCORE_QUIC_TLS_TP_ENC_CAP];
+    embed_u8 tp_enc[PROTOCORE_QUIC_TLS_TP_ENC_CAP];
     const embed_word tp_len = QuicTp.encode(work, &qt->cfg.params, tp_enc, sizeof(tp_enc));
     if (tp_len == 0u)
     {
@@ -392,7 +392,7 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
 
     // Server Finished over Transcript-Hash(ClientHello..CertificateVerify).
     snapshot_hash(qt, qt->transcript, hash);
-    uint8_t verify[TLS13_SECRET_MAX];
+    embed_u8 verify[TLS13_SECRET_MAX];
     ks_finished(work, qt, qt->ks.s + TLS13_KS_SERVER_HS, hash, verify);
     Tls13MsgV.build_finished_args.out = qt->flight_hs + qt->flight_hs_len;
     Tls13MsgV.build_finished_args.cap = sizeof(qt->flight_hs) - qt->flight_hs_len;
@@ -418,7 +418,7 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     return EMBED_TRUE;
 }
 
-static embed_bool process_client_finished(const uint8_t *work, QuicTls *qt, const uint8_t *msg, embed_word msg_len)
+static embed_bool process_client_finished(const embed_u8 *work, QuicTls *qt, const embed_u8 *msg, embed_word msg_len)
 {
     if (msg_len != 4 + 32)
     {
@@ -437,7 +437,7 @@ static embed_bool process_client_finished(const uint8_t *work, QuicTls *qt, cons
     return EMBED_TRUE;
 }
 
-static embed_bool process_message(const uint8_t *work, QuicTls *qt, int level, const uint8_t *msg, embed_word msg_len)
+static embed_bool process_message(const embed_u8 *work, QuicTls *qt, int level, const embed_u8 *msg, embed_word msg_len)
 {
     if (level == QUIC_ENC_INITIAL && qt->state == QTLS_START && msg[0] == TLS_HS_CLIENT_HELLO)
     {
@@ -456,7 +456,7 @@ static embed_bool process_message(const uint8_t *work, QuicTls *qt, int level, c
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_quic_tls_server_server_init(const uint8_t *work)
+void protocore_quic_tls_server_server_init(const embed_u8 *work)
 {
     (void)work;
     QuicTls *qt = QuicTlsServerV.server_init_args.qt;
@@ -469,12 +469,12 @@ void protocore_quic_tls_server_server_init(const uint8_t *work)
     qt->state = QTLS_START;
 }
 
-void protocore_quic_tls_server_recv_crypto(const uint8_t *work)
+void protocore_quic_tls_server_recv_crypto(const embed_u8 *work)
 {
     (void)work;
     QuicTls *qt = QuicTlsServerV.recv_crypto_args.qt;
     int level = QuicTlsServerV.recv_crypto_args.level;
-    const uint8_t *data = QuicTlsServerV.recv_crypto_args.data;
+    const embed_u8 *data = QuicTlsServerV.recv_crypto_args.data;
     embed_word len = QuicTlsServerV.recv_crypto_args.len;
 
     if (qt->state == QTLS_FAILED)
@@ -486,7 +486,7 @@ void protocore_quic_tls_server_recv_crypto(const uint8_t *work)
     embed_bool finished_here = EMBED_FALSE; // a message of this call completed the handshake
     while (off + 4 <= len && !finished_here)
     {
-        uint32_t mlen = (uint32_t)((data[off + 1] << 16) | (data[off + 2] << 8) | data[off + 3]);
+        embed_u32 mlen = (embed_u32)((data[off + 1] << 16) | (data[off + 2] << 8) | data[off + 3]);
         embed_word total = 4 + mlen;
         if (off + total > len)
         {
@@ -503,7 +503,7 @@ void protocore_quic_tls_server_recv_crypto(const uint8_t *work)
     QuicTlsServerV.n = off;
 }
 
-void protocore_quic_tls_server_flight(const uint8_t *work)
+void protocore_quic_tls_server_flight(const embed_u8 *work)
 {
     (void)work;
     const QuicTls *qt = QuicTlsServerV.flight_args.qt;
@@ -523,10 +523,10 @@ void protocore_quic_tls_server_flight(const uint8_t *work)
         return;
     }
     *len = 0;
-    QuicTlsServerV.bytes = NULL;
+    QuicTlsServerV.bytes = EMBED_NULL;
 }
 
-void protocore_quic_tls_server_keys(const uint8_t *work)
+void protocore_quic_tls_server_keys(const embed_u8 *work)
 {
     (void)work;
     QuicTls *qt = QuicTlsServerV.keys_args.qt;
@@ -543,15 +543,15 @@ void protocore_quic_tls_server_keys(const uint8_t *work)
         QuicTlsServerV.pkt_keys = is_server ? &qt->ap_server : &qt->ap_client;
         return;
     }
-    QuicTlsServerV.pkt_keys = NULL;
+    QuicTlsServerV.pkt_keys = EMBED_NULL;
 }
 
-void protocore_quic_tls_server_peer_params(const uint8_t *work)
+void protocore_quic_tls_server_peer_params(const embed_u8 *work)
 {
     (void)work;
     const QuicTls *qt = QuicTlsServerV.peer_params_args.qt;
 
-    QuicTlsServerV.peer = qt->have_peer ? &qt->peer : NULL;
+    QuicTlsServerV.peer = qt->have_peer ? &qt->peer : EMBED_NULL;
 }
 
 /** @brief The operands and the outcome. */

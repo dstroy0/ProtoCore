@@ -69,8 +69,8 @@ EMBED_ENUM_BYTE(protocore_mnt_mode,
 typedef struct
 {
     embed_bool is_dir;
-    uint64_t size;  ///< 0 for a directory
-    uint32_t mtime; ///< unix epoch seconds, 0 if the backend keeps no timestamp
+    embed_u64 size;  ///< 0 for a directory
+    embed_u32 mtime; ///< unix epoch seconds, 0 if the backend keeps no timestamp
 } protocore_mnt_stat;
 
 /**
@@ -89,7 +89,7 @@ typedef struct protocore_mnt_backend
     int (*read)(int handle, void *buf, embed_word n);              ///< bytes read, or -1.
     int (*write)(int handle, const void *buf, embed_word n);       ///< bytes written, or -1.
     void (*close)(int handle);                                     ///< release a file OR directory handle.
-    embed_bool (*seek)(int handle, uint64_t off);                  ///< absolute seek; false if unsupported.
+    embed_bool (*seek)(int handle, embed_u64 off);                 ///< absolute seek; false if unsupported.
     long (*size)(const char *path);                                ///< file size, or -1 if absent.
     embed_bool (*exists)(const char *path);                        ///< true if the path exists.
     embed_bool (*remove)(const char *path);                        ///< delete a file; true on success.
@@ -102,11 +102,11 @@ typedef struct protocore_mnt_backend
     embed_bool (*readdir)(int handle, protocore_mnt_stat *out, char *name, embed_word name_cap);
     /**
      * @brief Push everything written to @p handle past the backend's own buffering, and report
-     *        whether it got there. May be NULL when the backend cannot promise it.
+     *        whether it got there. May be EMBED_NULL when the backend cannot promise it.
      *
      * This is the durability barrier, and it is the one call here whose absence is not the same as
      * failure: a log that orders its writes around a barrier is only power-loss-safe if the barrier
-     * is real. Thus a backend that cannot make the promise says so with NULL and the caller refuses to
+     * is real. Thus a backend that cannot make the promise says so with EMBED_NULL and the caller refuses to
      * mount and not running as though it had one. Returning true without doing anything would
      * make an unsafe store indistinguishable from a safe one.
      */
@@ -117,7 +117,7 @@ typedef struct protocore_mnt_backend
 // mounted. All declarations plus one pointer. Thus a feature that reads through the seam pays nothing
 // and never has to enable a service just to name a type. The seam fails closed when nothing is
 // mounted, which is the honest answer and not an error.
-/** @brief Mount the active backend (call once at setup; NULL unmounts). */
+/** @brief Mount the active backend (call once at setup; EMBED_NULL unmounts). */
 /** @brief The id a route carries when it serves no mount point. */
 #define PROTOCORE_MNT_NONE 0xFFu
 
@@ -126,7 +126,7 @@ typedef struct
 {
     const protocore_mnt_backend *backend; ///< the filesystem behind the point
     const char *root;                     ///< the path prefix it answers for
-    uint8_t id;                           ///< the point a lookup names
+    embed_u8 id;                          ///< the point a lookup names
 } MntArgs;
 
 /**
@@ -140,9 +140,9 @@ typedef struct
  * @var MntVars::u8
  *                           the point an add took
  * @var MntVars::backend
- *                           the filesystem a lookup reports, or NULL
+ *                           the filesystem a lookup reports, or EMBED_NULL
  * @var MntVars::text
- *                           the root a lookup reports, or NULL
+ *                           the root a lookup reports, or EMBED_NULL
  * @var MntNs::point_add
  *                         register a mount point
  * @var MntNs::point_of
@@ -159,7 +159,7 @@ typedef struct
 typedef struct
 {
     MntArgs args;
-    uint8_t u8;
+    embed_u8 u8;
     const protocore_mnt_backend *backend;
     const char *text;
 } MntVars;
@@ -170,22 +170,22 @@ extern MntVars MntV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const point_add)(const uint8_t *work);
-    void (*const point_of)(const uint8_t *work);
-    void (*const root_of)(const uint8_t *work);
-    void (*const reset)(const uint8_t *work);
-    void (*const mount)(const uint8_t *work);
-    void (*const active)(const uint8_t *work);
+    void (*const point_add)(const embed_u8 *work);
+    void (*const point_of)(const embed_u8 *work);
+    void (*const root_of)(const embed_u8 *work);
+    void (*const reset)(const embed_u8 *work);
+    void (*const mount)(const embed_u8 *work);
+    void (*const active)(const embed_u8 *work);
 } MntNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in MntV, or a region of the borrow at a fixed offset.
-void protocore_mnt_point_add(const uint8_t *work);
-void protocore_mnt_point_of(const uint8_t *work);
-void protocore_mnt_root_of(const uint8_t *work);
-void protocore_mnt_reset(const uint8_t *work);
-void protocore_mnt_mount(const uint8_t *work);
-void protocore_mnt_active(const uint8_t *work);
+void protocore_mnt_point_add(const embed_u8 *work);
+void protocore_mnt_point_of(const embed_u8 *work);
+void protocore_mnt_root_of(const embed_u8 *work);
+void protocore_mnt_reset(const embed_u8 *work);
+void protocore_mnt_mount(const embed_u8 *work);
+void protocore_mnt_active(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Mnt.point_add(work)` resolves to a named function

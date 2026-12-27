@@ -20,12 +20,12 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_cotp_tpkt_build(const uint8_t *work)
+void protocore_cotp_tpkt_build(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = CotpV.tpkt_build_args.buf;
+    embed_u8 *buf = CotpV.tpkt_build_args.buf;
     embed_word cap = CotpV.tpkt_build_args.cap;
-    const uint8_t *payload = CotpV.tpkt_build_args.payload;
+    const embed_u8 *payload = CotpV.tpkt_build_args.payload;
     embed_word payload_len = CotpV.tpkt_build_args.payload_len;
 
     if (!buf || (payload_len && !payload))
@@ -40,9 +40,9 @@ void protocore_cotp_tpkt_build(const uint8_t *work)
         return;
     }
     buf[0] = TPKT_VERSION;
-    buf[1] = 0x00;                  // reserved
-    buf[2] = (uint8_t)(total >> 8); // length, big-endian, whole packet
-    buf[3] = (uint8_t)(total & 0xFF);
+    buf[1] = 0x00;                   // reserved
+    buf[2] = (embed_u8)(total >> 8); // length, big-endian, whole packet
+    buf[3] = (embed_u8)(total & 0xFF);
     if (payload_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + TPKT_HEADER_SIZE, .src = payload, .bytes = payload_len);
@@ -50,12 +50,12 @@ void protocore_cotp_tpkt_build(const uint8_t *work)
     CotpV.n = total;
 }
 
-void protocore_cotp_tpkt_parse(const uint8_t *work)
+void protocore_cotp_tpkt_parse(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *buf = CotpV.tpkt_parse_args.buf;
+    const embed_u8 *buf = CotpV.tpkt_parse_args.buf;
     embed_word len = CotpV.tpkt_parse_args.len;
-    const uint8_t **payload = CotpV.tpkt_parse_args.payload;
+    const embed_u8 **payload = CotpV.tpkt_parse_args.payload;
     embed_word *payload_len = CotpV.tpkt_parse_args.payload_len;
     embed_word *consumed = CotpV.tpkt_parse_args.consumed;
 
@@ -90,12 +90,12 @@ void protocore_cotp_tpkt_parse(const uint8_t *work)
     CotpV.ok = EMBED_TRUE;
 }
 
-void protocore_cotp_build_dt(const uint8_t *work)
+void protocore_cotp_build_dt(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = CotpV.build_dt_args.buf;
+    embed_u8 *buf = CotpV.build_dt_args.buf;
     embed_word cap = CotpV.build_dt_args.cap;
-    const uint8_t *data = CotpV.build_dt_args.data;
+    const embed_u8 *data = CotpV.build_dt_args.data;
     embed_word data_len = CotpV.build_dt_args.data_len;
     embed_bool eot = CotpV.build_dt_args.eot;
 
@@ -110,9 +110,9 @@ void protocore_cotp_build_dt(const uint8_t *work)
         CotpV.n = 0;
         return;
     }
-    buf[0] = COTP_DT_HEADER_LEN - 1;        // LI = octets after LI (code + nr/eot)
-    buf[1] = COTP_DT;                       // Data TPDU
-    buf[2] = (uint8_t)(eot ? COTP_EOT : 0); // EOT flag | TPDU-NR (0 for class 0)
+    buf[0] = COTP_DT_HEADER_LEN - 1;         // LI = octets after LI (code + nr/eot)
+    buf[1] = COTP_DT;                        // Data TPDU
+    buf[2] = (embed_u8)(eot ? COTP_EOT : 0); // EOT flag | TPDU-NR (0 for class 0)
     if (data_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + COTP_DT_HEADER_LEN, .src = data, .bytes = data_len);
@@ -120,14 +120,14 @@ void protocore_cotp_build_dt(const uint8_t *work)
     CotpV.n = total;
 }
 
-void protocore_cotp_build_cr(const uint8_t *work)
+void protocore_cotp_build_cr(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = CotpV.build_cr_args.buf;
+    embed_u8 *buf = CotpV.build_cr_args.buf;
     embed_word cap = CotpV.build_cr_args.cap;
-    uint16_t src_ref = CotpV.build_cr_args.src_ref;
-    uint8_t tpdu_size_code = CotpV.build_cr_args.tpdu_size_code;
-    const uint8_t *extra_params = CotpV.build_cr_args.extra_params;
+    embed_u16 src_ref = CotpV.build_cr_args.src_ref;
+    embed_u8 tpdu_size_code = CotpV.build_cr_args.tpdu_size_code;
+    const embed_u8 *extra_params = CotpV.build_cr_args.extra_params;
     embed_word extra_len = CotpV.build_cr_args.extra_len;
 
     if (!buf || (extra_len && !extra_params))
@@ -145,12 +145,12 @@ void protocore_cotp_build_cr(const uint8_t *work)
         return;
     }
     embed_word p = 0;
-    buf[p++] = (uint8_t)after_li; // LI
+    buf[p++] = (embed_u8)after_li; // LI
     buf[p++] = COTP_CR;
     buf[p++] = 0x00; // dst-ref = 0 (unknown on a request)
     buf[p++] = 0x00;
-    buf[p++] = (uint8_t)(src_ref >> 8);
-    buf[p++] = (uint8_t)(src_ref & 0xFF);
+    buf[p++] = (embed_u8)(src_ref >> 8);
+    buf[p++] = (embed_u8)(src_ref & 0xFF);
     buf[p++] = 0x00; // class 0, no options
     buf[p++] = COTP_PARAM_TPDU_SIZE;
     buf[p++] = 0x01; // parameter length
@@ -163,15 +163,15 @@ void protocore_cotp_build_cr(const uint8_t *work)
     CotpV.n = p;
 }
 
-void protocore_cotp_build_cc(const uint8_t *work)
+void protocore_cotp_build_cc(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = CotpV.build_cc_args.buf;
+    embed_u8 *buf = CotpV.build_cc_args.buf;
     embed_word cap = CotpV.build_cc_args.cap;
-    uint16_t dst_ref = CotpV.build_cc_args.dst_ref;
-    uint16_t src_ref = CotpV.build_cc_args.src_ref;
-    uint8_t tpdu_size_code = CotpV.build_cc_args.tpdu_size_code;
-    const uint8_t *extra_params = CotpV.build_cc_args.extra_params;
+    embed_u16 dst_ref = CotpV.build_cc_args.dst_ref;
+    embed_u16 src_ref = CotpV.build_cc_args.src_ref;
+    embed_u8 tpdu_size_code = CotpV.build_cc_args.tpdu_size_code;
+    const embed_u8 *extra_params = CotpV.build_cc_args.extra_params;
     embed_word extra_len = CotpV.build_cc_args.extra_len;
 
     if (!buf || (extra_len && !extra_params))
@@ -189,12 +189,12 @@ void protocore_cotp_build_cc(const uint8_t *work)
         return;
     }
     embed_word p = 0;
-    buf[p++] = (uint8_t)after_li; // LI
+    buf[p++] = (embed_u8)after_li; // LI
     buf[p++] = COTP_CC;
-    buf[p++] = (uint8_t)(dst_ref >> 8); // dst-ref = the peer's src-ref, echoed
-    buf[p++] = (uint8_t)(dst_ref & 0xFF);
-    buf[p++] = (uint8_t)(src_ref >> 8);
-    buf[p++] = (uint8_t)(src_ref & 0xFF);
+    buf[p++] = (embed_u8)(dst_ref >> 8); // dst-ref = the peer's src-ref, echoed
+    buf[p++] = (embed_u8)(dst_ref & 0xFF);
+    buf[p++] = (embed_u8)(src_ref >> 8);
+    buf[p++] = (embed_u8)(src_ref & 0xFF);
     buf[p++] = 0x00; // class 0, no options
     buf[p++] = COTP_PARAM_TPDU_SIZE;
     buf[p++] = 0x01; // parameter length
@@ -207,10 +207,10 @@ void protocore_cotp_build_cc(const uint8_t *work)
     CotpV.n = p;
 }
 
-void protocore_cotp_parse(const uint8_t *work)
+void protocore_cotp_parse(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *buf = CotpV.parse_args.buf;
+    const embed_u8 *buf = CotpV.parse_args.buf;
     embed_word len = CotpV.parse_args.len;
     CotpHeader *out = CotpV.parse_args.out;
 
@@ -219,7 +219,7 @@ void protocore_cotp_parse(const uint8_t *work)
         CotpV.ok = EMBED_FALSE;
         return;
     }
-    uint8_t li = buf[0];
+    embed_u8 li = buf[0];
     embed_word header = (embed_word)li + 1; // LI counts the octets after itself
     if (header > len || li < 1)
     {
@@ -227,11 +227,11 @@ void protocore_cotp_parse(const uint8_t *work)
         return;
     }
 
-    out->code = (uint8_t)(buf[1] & 0xF0); // type is the high nibble
+    out->code = (embed_u8)(buf[1] & 0xF0); // type is the high nibble
     out->dst_ref = 0;
     out->src_ref = 0;
     out->eot = EMBED_FALSE;
-    out->data = NULL;
+    out->data = EMBED_NULL;
     out->data_len = 0;
 
     if (out->code == COTP_DT)
@@ -254,8 +254,8 @@ void protocore_cotp_parse(const uint8_t *work)
             CotpV.ok = EMBED_FALSE;
             return;
         }
-        out->dst_ref = (uint16_t)((buf[2] << 8) | buf[3]);
-        out->src_ref = (uint16_t)((buf[4] << 8) | buf[5]);
+        out->dst_ref = (embed_u16)((buf[2] << 8) | buf[3]);
+        out->src_ref = (embed_u16)((buf[4] << 8) | buf[5]);
         CotpV.ok = EMBED_TRUE;
         return;
     }

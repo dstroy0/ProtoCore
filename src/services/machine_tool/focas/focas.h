@@ -71,9 +71,9 @@ EMBED_ENUM_BYTE(FocasFrameType, FOCAS_FRAME_TYPE_INVALID = 0x0000, FOCAS_FRAME_T
 /// A FOCAS function selector: three big-endian u16 (c1, c2, c3).
 typedef struct
 {
-    uint16_t c1;
-    uint16_t c2;
-    uint16_t c3;
+    embed_u16 c1;
+    embed_u16 c2;
+    embed_u16 c3;
 } FocasCmd;
 
 /// The documented FOCAS function selectors (verbatim from the pyfanuc protocol notes). Each is a
@@ -110,27 +110,27 @@ typedef struct
 typedef struct
 {
     FocasFrameType type;
-    uint16_t version;
-    const uint8_t *payload;
-    uint16_t payload_len;
+    embed_u16 version;
+    const embed_u8 *payload;
+    embed_u16 payload_len;
 } FocasFrame;
 
 /// A parsed command response; `data`/`data_len` point into the caller's buffer (no copy).
 typedef struct
 {
-    uint16_t c1; ///< echoed selector
-    uint16_t c2;
-    uint16_t c3;
-    int16_t status; ///< FOCAS return code (0 = EW_OK; negative = error)
-    const uint8_t *data;
-    uint16_t data_len;
+    embed_u16 c1; ///< echoed selector
+    embed_u16 c2;
+    embed_u16 c3;
+    embed_i16 status; ///< FOCAS return code (0 = EW_OK; negative = error)
+    const embed_u8 *data;
+    embed_u16 data_len;
 } FocasResponse;
 
 /// Parsed SysInfo (ODBSYS). The char fields are NUL-terminated copies of fixed-width ASCII fields.
 typedef struct
 {
-    uint16_t add_info;
-    uint16_t max_axis;
+    embed_u16 add_info;
+    embed_u16 max_axis;
     char cnc_type[3]; ///< e.g. "30", "16", "0i"
     char mt_type[3];  ///< " M" milling / " T" turning
     char series[5];   ///< software series
@@ -142,9 +142,9 @@ typedef struct
 /// false for the 0xFFFF sentinel or an unrecognized base (only 2 and 10 are decimal-scaled).
 typedef struct
 {
-    int32_t data;
-    uint8_t base; ///< 2 or 10
-    uint8_t exp;  ///< decimal places
+    embed_i32 data;
+    embed_u8 base; ///< 2 or 10
+    embed_u8 exp;  ///< decimal places
     embed_bool valid;
 } FocasValue;
 
@@ -154,58 +154,60 @@ typedef struct
 // ---------------------------------------------------------------------------------------------
 
 /// Open the session (payload = FRAME_DST). Send first; expect a 0x0102 response frame.
-embed_word protocore_focas_build_open(uint8_t *buf, embed_word cap);
+embed_word protocore_focas_build_open(embed_u8 *buf, embed_word cap);
 
 /// Close the session (empty payload). Send last; expect a 0x0202 response frame.
-embed_word protocore_focas_build_close(uint8_t *buf, embed_word cap);
+embed_word protocore_focas_build_close(embed_u8 *buf, embed_word cap);
 
 /// Generic command: selector + five i32 arguments + optional trailing `extra` bytes.
-embed_word protocore_focas_build_request(uint8_t *buf, embed_word cap, FocasCmd cmd, int32_t v1, int32_t v2, int32_t v3,
-                                         int32_t v4, int32_t v5, const uint8_t *extra, embed_word extra_len);
+embed_word protocore_focas_build_request(embed_u8 *buf, embed_word cap, FocasCmd cmd, embed_i32 v1, embed_i32 v2,
+                                         embed_i32 v3, embed_i32 v4, embed_i32 v5, const embed_u8 *extra,
+                                         embed_word extra_len);
 
 /// SysInfo (1/1/0x18): no arguments. Response = FocasSysInfo.
-embed_word protocore_focas_build_sysinfo(uint8_t *buf, embed_word cap);
+embed_word protocore_focas_build_sysinfo(embed_u8 *buf, embed_word cap);
 
 /// Alarm status (1/1/0x1a): no arguments. Response = a big-endian u32 alarm bitmask.
-embed_word protocore_focas_build_read_alarm(uint8_t *buf, embed_word cap);
+embed_word protocore_focas_build_read_alarm(embed_u8 *buf, embed_word cap);
 
 /// Read CNC parameter(s) (1/1/0x0e): parameter range [first, last], axis (0 = not axis-specific).
-embed_word protocore_focas_build_read_param(uint8_t *buf, embed_word cap, int32_t first, int32_t last, int32_t axis);
+embed_word protocore_focas_build_read_param(embed_u8 *buf, embed_word cap, embed_i32 first, embed_i32 last,
+                                            embed_i32 axis);
 
 /// Read macro variables (1/1/0x15): variable range [first, last]. Response values are 8-octet.
-embed_word protocore_focas_build_read_macro(uint8_t *buf, embed_word cap, int32_t first, int32_t last);
+embed_word protocore_focas_build_read_macro(embed_u8 *buf, embed_word cap, embed_i32 first, embed_i32 last);
 
 /// Read position/axis data (1/1/0x26): `kind` (FocasPosKind), `axis` (0 = all). 8-octet values.
-embed_word protocore_focas_build_read_position(uint8_t *buf, embed_word cap, int32_t kind, int32_t axis);
+embed_word protocore_focas_build_read_position(embed_u8 *buf, embed_word cap, embed_i32 kind, embed_i32 axis);
 
 /// Read actual feedrate (1/1/0x24): no arguments. Response = one 8-octet value.
-embed_word protocore_focas_build_read_feedrate(uint8_t *buf, embed_word cap);
+embed_word protocore_focas_build_read_feedrate(embed_u8 *buf, embed_word cap);
 
 /// Read actual spindle speed (1/1/0x25): no arguments. Response = one 8-octet value.
-embed_word protocore_focas_build_read_spindle(uint8_t *buf, embed_word cap);
+embed_word protocore_focas_build_read_spindle(embed_u8 *buf, embed_word cap);
 
 // ---------------------------------------------------------------------------------------------
 // Response parsers. Each returns false on a short/garbled buffer.
 // ---------------------------------------------------------------------------------------------
 
 /// Validate the 10-octet envelope (magic + version) and expose the payload (into `buf`).
-embed_bool protocore_focas_parse_frame(const uint8_t *buf, embed_word len, FocasFrame *out);
+embed_bool protocore_focas_parse_frame(const embed_u8 *buf, embed_word len, FocasFrame *out);
 
 /// Decode a command-response payload (echoed selector + status + length + data) into `out`.
-embed_bool protocore_focas_parse_response(const uint8_t *payload, embed_word payload_len, FocasResponse *out);
+embed_bool protocore_focas_parse_response(const embed_u8 *payload, embed_word payload_len, FocasResponse *out);
 
 /// Convenience: validate a whole command-response frame (type 0x2102) straight into `out`.
-embed_bool protocore_focas_parse_command_frame(const uint8_t *buf, embed_word len, FocasResponse *out);
+embed_bool protocore_focas_parse_command_frame(const embed_u8 *buf, embed_word len, FocasResponse *out);
 
 /// SysInfo response data: ODBSYS (addinfo + maxaxis + cnctype + mttype + series + version + axes).
-embed_bool protocore_focas_parse_sysinfo(const uint8_t *data, embed_word data_len, FocasSysInfo *out);
+embed_bool protocore_focas_parse_sysinfo(const embed_u8 *data, embed_word data_len, FocasSysInfo *out);
 
 /// Alarm response data: a single big-endian u32 alarm bitmask.
-embed_bool protocore_focas_parse_alarm(const uint8_t *data, embed_word data_len, uint32_t *alarm_status);
+embed_bool protocore_focas_parse_alarm(const embed_u8 *data, embed_word data_len, embed_u32 *alarm_status);
 
 /// Decode one FOCAS 8-octet value at `chunk`. Returns true only for a usable value (`out->valid`
 /// is set the same way); false if fewer than 8 octets are available.
-embed_bool protocore_focas_decode8(const uint8_t *chunk, embed_word len, FocasValue *out);
+embed_bool protocore_focas_decode8(const embed_u8 *chunk, embed_word len, FocasValue *out);
 
 /// The scaled value `data / base^exp` as a float (0 for an invalid value).
 float protocore_focas_value_f(const FocasValue *v);

@@ -19,7 +19,7 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_sockpool_init(const uint8_t *work)
+void protocore_sockpool_init(const embed_u8 *work)
 {
     (void)work;
     SockPool *p = SockpoolV.init_args.p;
@@ -40,14 +40,14 @@ void protocore_sockpool_init(const uint8_t *work)
     }
 }
 
-void protocore_sockpool_acquire(const uint8_t *work)
+void protocore_sockpool_acquire(const embed_u8 *work)
 {
     (void)work;
     SockPool *p = SockpoolV.acquire_args.p;
-    uint32_t id = SockpoolV.acquire_args.id;
-    uint32_t now = SockpoolV.acquire_args.now;
+    embed_u32 id = SockpoolV.acquire_args.id;
+    embed_u32 now = SockpoolV.acquire_args.now;
     embed_word *idx = SockpoolV.acquire_args.idx;
-    uint32_t *evicted_id = SockpoolV.acquire_args.evicted_id;
+    embed_u32 *evicted_id = SockpoolV.acquire_args.evicted_id;
 
     if (!p || !p->slots || p->n == 0)
     {
@@ -94,12 +94,12 @@ void protocore_sockpool_acquire(const uint8_t *work)
     SockpoolV.acq = SOCK_ACQ_RECYCLED;
 }
 
-void protocore_sockpool_touch(const uint8_t *work)
+void protocore_sockpool_touch(const embed_u8 *work)
 {
     (void)work;
     SockPool *p = SockpoolV.touch_args.p;
     embed_word idx = SockpoolV.touch_args.idx;
-    uint32_t now = SockpoolV.touch_args.now;
+    embed_u32 now = SockpoolV.touch_args.now;
 
     if (!p || !p->slots || idx >= p->n)
     {
@@ -111,7 +111,7 @@ void protocore_sockpool_touch(const uint8_t *work)
     }
 }
 
-void protocore_sockpool_release(const uint8_t *work)
+void protocore_sockpool_release(const embed_u8 *work)
 {
     (void)work;
     SockPool *p = SockpoolV.release_args.p;
@@ -126,11 +126,11 @@ void protocore_sockpool_release(const uint8_t *work)
     SockpoolV.ok = EMBED_TRUE;
 }
 
-void protocore_sockpool_find(const uint8_t *work)
+void protocore_sockpool_find(const embed_u8 *work)
 {
     (void)work;
     const SockPool *p = SockpoolV.find_args.p;
-    uint32_t id = SockpoolV.find_args.id;
+    embed_u32 id = SockpoolV.find_args.id;
     embed_word *idx = SockpoolV.find_args.idx;
 
     if (!p || !p->slots)
@@ -153,7 +153,7 @@ void protocore_sockpool_find(const uint8_t *work)
     SockpoolV.ok = EMBED_FALSE;
 }
 
-void protocore_sockpool_in_use(const uint8_t *work)
+void protocore_sockpool_in_use(const embed_u8 *work)
 {
     (void)work;
     const SockPool *p = SockpoolV.in_use_args.p;

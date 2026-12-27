@@ -58,13 +58,13 @@ EMBED_ENUM_BYTE(TlsRole, TLS_ROLE_SERVER = 0, TLS_ROLE_CLIENT);
  */
 typedef struct
 {
-    uint8_t ticket[PROTOCORE_TLS_TICKET_MAX]; ///< the opaque ticket of the server
-    embed_word ticket_length;                 ///< its length, or 0 when no ticket arrived
-    uint8_t psk[PROTOCORE_TLS13_SECRET_MAX];  ///< the resumption PSK, the Hash.length of @c cipher
-    TlsCipher cipher;                         ///< the suite of the connection that got the ticket
-    uint32_t age_add;                         ///< the ticket_age_add of the ticket
-    uint32_t lifetime_seconds;                ///< the ticket_lifetime of the ticket
-    uint32_t received_seconds;                ///< the TlsConnConfig::now_seconds when the ticket arrived
+    embed_u8 ticket[PROTOCORE_TLS_TICKET_MAX]; ///< the opaque ticket of the server
+    embed_word ticket_length;                  ///< its length, or 0 when no ticket arrived
+    embed_u8 psk[PROTOCORE_TLS13_SECRET_MAX];  ///< the resumption PSK, the Hash.length of @c cipher
+    TlsCipher cipher;                          ///< the suite of the connection that got the ticket
+    embed_u32 age_add;                         ///< the ticket_age_add of the ticket
+    embed_u32 lifetime_seconds;                ///< the ticket_lifetime of the ticket
+    embed_u32 received_seconds;                ///< the TlsConnConfig::now_seconds when the ticket arrived
 } TlsTicket;
 #endif
 
@@ -78,11 +78,11 @@ typedef struct
  */
 typedef struct
 {
-    const uint8_t *ed25519_seed;   ///< 32-byte Ed25519 signing seed, or NULL when this end does not sign
-    const uint8_t *ed25519_pub;    ///< 32-byte raw public key this end presents (matches @c ed25519_seed)
-    const uint8_t *peer_pub;       ///< 32-byte raw public key the peer must present, or NULL to skip verification
-    const uint8_t *ephemeral_priv; ///< 32-byte X25519 ephemeral private key (fresh per handshake)
-    const uint8_t *random;         ///< 32-byte Hello random (fresh per handshake)
+    const embed_u8 *ed25519_seed; ///< 32-byte Ed25519 signing seed, or EMBED_NULL when this end does not sign
+    const embed_u8 *ed25519_pub;  ///< 32-byte raw public key this end presents (matches @c ed25519_seed)
+    const embed_u8 *peer_pub;     ///< 32-byte raw public key the peer must present, or EMBED_NULL to skip verification
+    const embed_u8 *ephemeral_priv; ///< 32-byte X25519 ephemeral private key (fresh per handshake)
+    const embed_u8 *random;         ///< 32-byte Hello random (fresh per handshake)
 #if PROTOCORE_ENABLE_PQC_KEX
     RandomOctets draw; ///< Server: the generator that ML-KEM-768 Encaps takes its message from (FIPS 203 sec 7.2)
 #endif
@@ -92,36 +92,36 @@ typedef struct
     // the client authenticates the peer by certificate. That is the chain to this anchor, and a match of @c hostname by
     // RFC 9525. The client then does not read @c peer_pub. When it is null, the client authenticates the peer by raw
     // public key against @c peer_pub. That is the default of this arm.
-    const uint8_t *ca_der; ///< one DER trust anchor, or NULL
-    embed_word ca_len;     ///< its length
-    uint64_t now;          ///< Seconds since the POSIX epoch, for the validity window (sec 6.1.3 (a)(2)).
+    const embed_u8 *ca_der; ///< one DER trust anchor, or EMBED_NULL
+    embed_word ca_len;      ///< its length
+    embed_u64 now;          ///< Seconds since the POSIX epoch, for the validity window (sec 6.1.3 (a)(2)).
     // Server: the DER certificate to present instead of a raw public key. @c ed25519_seed still
     // signs the CertificateVerify. Thus it must be the key this certificate carries.
-    const uint8_t *cert_der; ///< one DER certificate, or NULL to present the raw public key
-    embed_word cert_len;     ///< its length
+    const embed_u8 *cert_der; ///< one DER certificate, or EMBED_NULL to present the raw public key
+    embed_word cert_len;      ///< its length
     // Server: the protocols this listener answers, in descending preference (RFC 7301 sec 3.1). A
     // null list leaves ALPN unanswered; a client that offered it then gets no extension back.
-    const char *const *alpn; ///< NUL-terminated protocol names, or NULL
-    uint8_t alpn_count;      ///< The count.
+    const char *const *alpn; ///< NUL-terminated protocol names, or EMBED_NULL
+    embed_u8 alpn_count;     ///< The count.
     // The suite of this end. A client offers it, and a server answers with it. It sets the AEAD, the hash of the key
     // schedule, and the Transcript-Hash together (RFC 8446 sec 7.1). A zero config gives TLS_CIPHER_AES_128_GCM_SHA256,
     // the sec 9.1 mandatory-to-implement suite.
     TlsCipher cipher;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     // Server: the AES-256-GCM contexts of the ticket keys (RFC 8446 sec 4.6.1). The current key seals
-    // each new ticket. A ticket opens under the current key or under the key before it. A NULL
+    // each new ticket. A ticket opens under the current key or under the key before it. A EMBED_NULL
     // @c ticket_key issues no ticket and accepts none.
-    uint8_t *ticket_key;          ///< the AES-256-GCM context of the current ticket key, or NULL
-    uint8_t *ticket_key_previous; ///< the AES-256-GCM context of the key before it, or NULL
+    embed_u8 *ticket_key;          ///< the AES-256-GCM context of the current ticket key, or EMBED_NULL
+    embed_u8 *ticket_key_previous; ///< the AES-256-GCM context of the key before it, or EMBED_NULL
     // Server: PROTOCORE_TLS_TICKET_RANDOM_LEN fresh bytes for each ticket. The hello random is public,
-    // and thus it cannot give the ticket_age_add. A NULL @c ticket_random issues no ticket.
-    const uint8_t *ticket_random; ///< the fresh bytes: the ticket nonce, then the ticket_age_add
+    // and thus it cannot give the ticket_age_add. A EMBED_NULL @c ticket_random issues no ticket.
+    const embed_u8 *ticket_random; ///< the fresh bytes: the ticket nonce, then the ticket_age_add
     // Both ends: the time on the clock of this end. The server checks the lifetime of a ticket with
     // it, and the client computes the age of a ticket with it.
-    uint32_t now_seconds; ///< seconds on the clock of this end
+    embed_u32 now_seconds; ///< seconds on the clock of this end
     // Client: the ticket that the ClientHello offers, and where a ticket that arrives goes.
-    const TlsTicket *resume_ticket; ///< the ticket to offer, or NULL for a full handshake
-    TlsTicket *ticket_store;        ///< where this end keeps a NewSessionTicket, or NULL to drop it
+    const TlsTicket *resume_ticket; ///< the ticket to offer, or EMBED_NULL for a full handshake
+    TlsTicket *ticket_store;        ///< where this end keeps a NewSessionTicket, or EMBED_NULL to drop it
 #endif
 } TlsConnConfig;
 
@@ -140,10 +140,10 @@ typedef struct
     const TlsConnConfig *cfg; ///< the caller's, borrowed for the life of the connection
     TlsConnState state;
     TlsRole role;
-    uint8_t alert;          ///< RFC 8446 sec 6 alert code of a failure at this end, 0 for each other end
+    embed_u8 alert;         ///< RFC 8446 sec 6 alert code of a failure at this end, 0 for each other end
     embed_bool read_closed; ///< the peer sent its close_notify, and this end ignores the data behind it (sec 6.1)
 
-    uint8_t *transcript;      ///< running Transcript-Hash over the handshake messages
+    embed_u8 *transcript;     ///< running Transcript-Hash over the handshake messages
     Tls13KeySchedule ks;      ///< TLS 1.3 key schedule
     TlsRecordKeys hs_tx;      ///< handshake traffic keys, this end writing
     TlsRecordKeys hs_rx;      ///< handshake traffic keys, this end reading
@@ -153,7 +153,7 @@ typedef struct
     embed_bool hs_keys_ready; ///< the handshake traffic keys are in use
     embed_bool ap_keys_ready; ///< the application traffic keys are in use
     embed_bool peer_verified; ///< client: the CertificateVerify of the server verified (sec 4.4.3)
-    uint8_t flight_last;      ///< client: the last handshake type of the flight of the server, 0 ahead of the first
+    embed_u8 flight_last;     ///< client: the last handshake type of the flight of the server, 0 ahead of the first
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     embed_bool psk_offered;             ///< client: the ClientHello offers the PSK of TlsConnConfig::resume_ticket
     embed_bool psk_resumed;             ///< the handshake runs from a PSK, with no certificate (sec 2.2)
@@ -165,15 +165,15 @@ typedef struct
     embed_word app_at;   ///< the place in rx of the application data that the caller did not take yet
     embed_word app_left; ///< its count
 
-    uint8_t *tx; ///< PROTOCORE_TLS_CONN_MSG_CAP: a message built to send
-    uint8_t *rx; ///< PROTOCORE_TLS_CONN_REC_CAP: the record the worker filled
-    uint8_t
+    embed_u8 *tx; ///< PROTOCORE_TLS_CONN_MSG_CAP: a message built to send
+    embed_u8 *rx; ///< PROTOCORE_TLS_CONN_REC_CAP: the record the worker filled
+    embed_u8
         *terms; ///< PROTOCORE_TLS_CONN_TERMS_CAP: the five terms, one TLS13_SECRET_MAX part each, at TLS_TERM_* offsets
-    uint8_t *hash_work;      ///< PROTOCORE_TLS13_TRANSCRIPT_BORROW: the bytes @ref transcript works out of
-    uint8_t *sign_work;      ///< the wider of the Ed25519 and X25519 borrows: the signature and each key share
-    uint8_t *ks_work;        ///< PROTOCORE_TLS13_KS_BORROW: the bytes the key schedule works out of
+    embed_u8 *hash_work;     ///< PROTOCORE_TLS13_TRANSCRIPT_BORROW: the bytes @ref transcript works out of
+    embed_u8 *sign_work;     ///< the wider of the Ed25519 and X25519 borrows: the signature and each key share
+    embed_u8 *ks_work;       ///< PROTOCORE_TLS13_KS_BORROW: the bytes the key schedule works out of
     Tls13ClientHello *hello; ///< the peer's parsed ClientHello
-    const char *alpn;        ///< the protocol of TlsConnConfig::alpn that the server selected, or NULL for none
+    const char *alpn;        ///< the protocol of TlsConnConfig::alpn that the server selected, or EMBED_NULL for none
 } TlsConn;
 
 // The handle that drives one connection (network_drivers/tls/handshake). Declared here because
@@ -190,19 +190,19 @@ typedef struct
 /** @brief The bytes one call moves: a received record in, application data out. */
 typedef struct
 {
-    embed_word rx_len;   ///< the length of the record that the worker put at TlsConn::rx + TlsConn::rx_held
-    const uint8_t *data; ///< application bytes a seal takes
-    embed_word len;      ///< The count.
-    const uint8_t *rec;  ///< the received application record an open takes
-    embed_word rec_len;  ///< The count. bytes of it there are
+    embed_word rx_len;    ///< the length of the record that the worker put at TlsConn::rx + TlsConn::rx_held
+    const embed_u8 *data; ///< application bytes a seal takes
+    embed_word len;       ///< The count.
+    const embed_u8 *rec;  ///< the received application record an open takes
+    embed_word rec_len;   ///< The count. bytes of it there are
 } TlsConnIoArgs;
 
 /** @brief Where a call writes, and what it wrote. */
 typedef struct
 {
-    uint8_t *out;        ///< the destination of the records that this end owes
+    embed_u8 *out;       ///< the destination of the records that this end owes
     embed_word out_cap;  ///< how much room it has
-    embed_word *out_len; ///< where an open reports the plaintext length, or NULL
+    embed_word *out_len; ///< where an open reports the plaintext length, or EMBED_NULL
 } TlsConnOut;
 
 /**
@@ -265,7 +265,7 @@ typedef struct
     embed_bool ok;
     embed_word n;
     int i32;
-    uint8_t u8;
+    embed_u8 u8;
 } TlsConnectionVars;
 
 /** @brief The operands and the outcome. */
@@ -274,28 +274,28 @@ extern TlsConnectionVars TlsConnectionV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(const uint8_t *work);
-    void (*const release)(const uint8_t *work);
-    void (*const fail)(const uint8_t *work);
-    void (*const start)(uint8_t *work);
-    void (*const process)(const uint8_t *work);
-    void (*const established)(const uint8_t *work);
-    void (*const alert)(const uint8_t *work);
-    void (*const seal_app)(const uint8_t *work);
-    void (*const open_app)(const uint8_t *work);
+    void (*const init)(const embed_u8 *work);
+    void (*const release)(const embed_u8 *work);
+    void (*const fail)(const embed_u8 *work);
+    void (*const start)(embed_u8 *work);
+    void (*const process)(const embed_u8 *work);
+    void (*const established)(const embed_u8 *work);
+    void (*const alert)(const embed_u8 *work);
+    void (*const seal_app)(const embed_u8 *work);
+    void (*const open_app)(const embed_u8 *work);
 } TlsConnNs;
 
 // What the table binds, defined one time in the .c, with one parameter each. All other data of an entry is an operand
 // in TlsConnectionV, or a region of the borrow at a fixed offset.
-void protocore_tls_connection_init(const uint8_t *work);
-void protocore_tls_connection_release(const uint8_t *work);
-void protocore_tls_connection_fail(const uint8_t *work);
-void protocore_tls_connection_start(uint8_t *work);
-void protocore_tls_connection_process(const uint8_t *work);
-void protocore_tls_connection_established(const uint8_t *work);
-void protocore_tls_connection_alert(const uint8_t *work);
-void protocore_tls_connection_seal_app(const uint8_t *work);
-void protocore_tls_connection_open_app(const uint8_t *work);
+void protocore_tls_connection_init(const embed_u8 *work);
+void protocore_tls_connection_release(const embed_u8 *work);
+void protocore_tls_connection_fail(const embed_u8 *work);
+void protocore_tls_connection_start(embed_u8 *work);
+void protocore_tls_connection_process(const embed_u8 *work);
+void protocore_tls_connection_established(const embed_u8 *work);
+void protocore_tls_connection_alert(const embed_u8 *work);
+void protocore_tls_connection_seal_app(const embed_u8 *work);
+void protocore_tls_connection_open_app(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `TlsConnection.init(work)` resolves to a named
@@ -313,15 +313,15 @@ static const TlsConnNs TlsConnection __attribute__((unused)) = {
     .open_app = protocore_tls_connection_open_app,
 };
 
-/** @brief The connection on @p slot, or NULL when the index is out of range. */
-TlsConn *protocore_tls_conn_at(uint8_t slot);
+/** @brief The connection on @p slot, or EMBED_NULL when the index is out of range. */
+TlsConn *protocore_tls_conn_at(embed_u8 slot);
 
 /**
- * @brief The protocol that ALPN selected on @p slot, or NULL when the negotiation selected none.
+ * @brief The protocol that ALPN selected on @p slot, or EMBED_NULL when the negotiation selected none.
  *
  * Points into the listener's ::TlsConnConfig::alpn list, which outlives the connection.
  */
-const char *protocore_tls_alpn(uint8_t slot);
+const char *protocore_tls_alpn(embed_u8 slot);
 
 /** @brief Where a stepped TLS exchange stands. */
 EMBED_ENUM_BYTE(protocore_tls_state,
@@ -341,13 +341,14 @@ EMBED_ENUM_BYTE(protocore_tls_state,
  * @return true once a connection may begin. False for a DER that does not parse, or whose key is not the key of the
  *         seed.
  */
-embed_bool protocore_tls_global_init(const uint8_t *cert, embed_word cert_len, const uint8_t *key, embed_word key_len);
+embed_bool protocore_tls_global_init(const embed_u8 *cert, embed_word cert_len, const embed_u8 *key,
+                                     embed_word key_len);
 
 /** @brief True after the install of a credential, when a connection can begin. */
 embed_bool protocore_tls_ready(void);
 
 /** @brief Start a TLS connection on @p slot. It takes the pcb that it writes through. */
-embed_bool protocore_tls_conn_begin(uint8_t slot);
+embed_bool protocore_tls_conn_begin(embed_u8 slot);
 
 /**
  * @brief Pump the handshake on @p slot with whatever ciphertext arrived.
@@ -355,10 +356,10 @@ embed_bool protocore_tls_conn_begin(uint8_t slot);
  * @return < 0 the connection failed, and the caller must abort it; 0 the handshake continues, ask again when more
  *         ciphertext arrives; > 0 the handshake completed.
  */
-int protocore_tls_handshake(uint8_t slot);
+int protocore_tls_handshake(embed_u8 slot);
 
 /** @brief Whether the handshake on @p slot completed. */
-embed_bool protocore_tls_established(uint8_t slot);
+embed_bool protocore_tls_established(embed_u8 slot);
 
 /**
  * @brief Open one received application record on @p slot into @p buf.
@@ -366,7 +367,7 @@ embed_bool protocore_tls_established(uint8_t slot);
  * @return the plaintext length, 0 when no whole record arrived, or < 0 on an AEAD failure,
  *         which RFC 8446 sec 5.2 makes fatal to the connection.
  */
-int protocore_tls_read(uint8_t slot, uint8_t *buf, embed_word len);
+int protocore_tls_read(embed_u8 slot, embed_u8 *buf, embed_word len);
 
 /**
  * @brief Seal @p len bytes into application records on @p slot and put them on the wire.
@@ -377,13 +378,13 @@ int protocore_tls_read(uint8_t slot, uint8_t *buf, embed_word len);
  * @return @p len after the records go into the queue, or < 0 when the connection has no keys, or the send storage has
  *         too little room.
  */
-int protocore_tls_write(uint8_t slot, const void *data, embed_word len);
+int protocore_tls_write(embed_u8 slot, const void *data, embed_word len);
 
 /** @brief End the connection on @p slot and wipe every key generation it installed. */
-void protocore_tls_conn_end(uint8_t slot);
+void protocore_tls_conn_end(embed_u8 slot);
 
 /** @brief Release @p slot's connection without ending it: the transport is already gone. */
-void protocore_tls_conn_free(uint8_t slot);
+void protocore_tls_conn_free(embed_u8 slot);
 
 /** @brief The high-water mark of the pool of the connections of this engine. */
 embed_word protocore_tls_arena_peak(void);

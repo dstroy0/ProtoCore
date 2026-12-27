@@ -29,10 +29,10 @@
 const IpAddr IP_ADDR_ANY = {4, {0}};
 
 // The CycloneSSH client passes netGetDefaultContext() to socketOpenEx; the POSIX shim needs no
-// per-stack context. Thus this is a harmless NULL.
+// per-stack context. Thus this is a harmless EMBED_NULL.
 NetContext *netGetDefaultContext(void)
 {
-    return NULL;
+    return EMBED_NULL;
 }
 
 // Apply the socket's timeout to the fd: 0 => O_NONBLOCK, otherwise blocking with SO_RCVTIMEO /
@@ -73,14 +73,14 @@ Socket *socketOpen(uint_t type, uint_t protocol)
     fd = socket(AF_INET, st, pr);
     if (fd < 0)
     {
-        return NULL;
+        return EMBED_NULL;
     }
 
     sock = osAllocMem(sizeof(Socket));
-    if (sock == NULL)
+    if (sock == EMBED_NULL)
     {
         close(fd);
-        return NULL;
+        return EMBED_NULL;
     }
 
     sock->fd = fd;
@@ -98,7 +98,7 @@ Socket *socketOpenEx(NetContext *netContext, uint_t type, uint_t protocol)
 
 error_t socketSetTimeout(Socket *socket, systime_t timeout)
 {
-    if (socket == NULL || socket->fd < 0)
+    if (socket == EMBED_NULL || socket->fd < 0)
     {
         return ERROR_INVALID_PARAMETER;
     }
@@ -111,7 +111,7 @@ error_t socketSetTimeout(Socket *socket, systime_t timeout)
 error_t socketBindToInterface(Socket *socket, NetInterface *interface)
 {
     (void)interface;
-    if (socket == NULL)
+    if (socket == EMBED_NULL)
     {
         return ERROR_INVALID_PARAMETER;
     }
@@ -119,17 +119,17 @@ error_t socketBindToInterface(Socket *socket, NetInterface *interface)
     return NO_ERROR;
 }
 
-error_t socketConnect(Socket *socket, const IpAddr *remoteIpAddr, uint16_t remotePort)
+error_t socketConnect(Socket *socket, const IpAddr *remoteIpAddr, embed_u16 remotePort)
 {
     struct sockaddr_in sa;
     int r;
 
-    if (socket == NULL || socket->fd < 0 || remoteIpAddr == NULL)
+    if (socket == EMBED_NULL || socket->fd < 0 || remoteIpAddr == EMBED_NULL)
     {
         return ERROR_INVALID_PARAMETER;
     }
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sa), .val = (uint8_t)(0), .bytes = (sizeof(sa)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sa), .val = (embed_u8)(0), .bytes = (sizeof(sa)));
     sa.sin_family = AF_INET;
     sa.sin_port = htons(remotePort);
     sa.sin_addr.s_addr = remoteIpAddr->ipv4Addr; // already network byte order
@@ -160,7 +160,7 @@ error_t socketSend(Socket *socket, const void *data, embed_word length, embed_wo
     ssize_t n;
 
     (void)flags;
-    if (socket == NULL || socket->fd < 0)
+    if (socket == EMBED_NULL || socket->fd < 0)
     {
         return ERROR_INVALID_PARAMETER;
     }
@@ -169,14 +169,14 @@ error_t socketSend(Socket *socket, const void *data, embed_word length, embed_wo
     n = send(socket->fd, data, length, MSG_NOSIGNAL);
     if (n >= 0)
     {
-        if (written != NULL)
+        if (written != EMBED_NULL)
         {
             *written = (embed_word)n;
         }
         return NO_ERROR;
     }
 
-    if (written != NULL)
+    if (written != EMBED_NULL)
     {
         *written = 0;
     }
@@ -195,7 +195,7 @@ error_t socketSend(Socket *socket, const void *data, embed_word length, embed_wo
 
 error_t socketReceive(Socket *socket, void *data, embed_word size, embed_word *received, uint_t flags)
 {
-    if (socket == NULL || socket->fd < 0)
+    if (socket == EMBED_NULL || socket->fd < 0)
     {
         return ERROR_INVALID_PARAMETER;
     }
@@ -211,7 +211,7 @@ error_t socketReceive(Socket *socket, void *data, embed_word size, embed_word *r
     if ((flags & SOCKET_FLAG_BREAK_CHAR) != 0)
     {
         char brk = (char)(flags & 0xFF);
-        uint8_t *out = (uint8_t *)data;
+        embed_u8 *out = (embed_u8 *)data;
         embed_word i;
 
         for (i = 0; i < size; i++)
@@ -301,7 +301,7 @@ error_t socketPoll(SocketEventDesc *eventDesc, uint_t size, OsEvent *extEvent, s
 
         eventDesc[i].eventFlags = 0;
 
-        if (s == NULL || s->fd < 0)
+        if (s == EMBED_NULL || s->fd < 0)
         {
             continue;
         }
@@ -325,7 +325,7 @@ error_t socketPoll(SocketEventDesc *eventDesc, uint_t size, OsEvent *extEvent, s
 
     if (timeout == SHIM_INFINITE_DELAY)
     {
-        ptv = NULL;
+        ptv = EMBED_NULL;
     }
     else
     {
@@ -355,7 +355,7 @@ error_t socketPoll(SocketEventDesc *eventDesc, uint_t size, OsEvent *extEvent, s
         Socket *s = eventDesc[i].socket;
         uint_t f = 0;
 
-        if (s == NULL || s->fd < 0)
+        if (s == EMBED_NULL || s->fd < 0)
         {
             continue;
         }
@@ -385,7 +385,7 @@ error_t socketShutdown(Socket *socket, uint_t how)
 {
     int h;
 
-    if (socket == NULL || socket->fd < 0)
+    if (socket == EMBED_NULL || socket->fd < 0)
     {
         return ERROR_INVALID_PARAMETER;
     }
@@ -416,7 +416,7 @@ error_t socketShutdown(Socket *socket, uint_t how)
 
 void socketClose(Socket *socket)
 {
-    if (socket == NULL)
+    if (socket == EMBED_NULL)
     {
         return;
     }
@@ -427,12 +427,12 @@ void socketClose(Socket *socket)
     osFreeMem(socket);
 }
 
-error_t socketGetRemoteAddr(Socket *socket, IpAddr *ipAddr, uint16_t *port)
+error_t socketGetRemoteAddr(Socket *socket, IpAddr *ipAddr, embed_u16 *port)
 {
     struct sockaddr_in sa;
     socklen_t len = sizeof(sa);
 
-    if (socket == NULL || socket->fd < 0 || ipAddr == NULL)
+    if (socket == EMBED_NULL || socket->fd < 0 || ipAddr == EMBED_NULL)
     {
         return ERROR_INVALID_PARAMETER;
     }
@@ -444,7 +444,7 @@ error_t socketGetRemoteAddr(Socket *socket, IpAddr *ipAddr, uint16_t *port)
 
     ipAddr->length = 4;
     ipAddr->ipv4Addr = sa.sin_addr.s_addr;
-    if (port != NULL)
+    if (port != EMBED_NULL)
     {
         *port = ntohs(sa.sin_port);
     }
@@ -456,7 +456,7 @@ error_t ipStringToAddr(const char_t *str, IpAddr *ipAddr)
 {
     struct in_addr a;
 
-    if (str == NULL || ipAddr == NULL)
+    if (str == EMBED_NULL || ipAddr == EMBED_NULL)
     {
         return ERROR_INVALID_PARAMETER;
     }

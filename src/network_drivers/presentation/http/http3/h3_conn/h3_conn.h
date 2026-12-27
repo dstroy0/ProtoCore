@@ -36,14 +36,14 @@ EMBED_BEGIN_DECLS
 /**
  * @brief One field of a request, whole and in its order. The texts have no NUL, and are valid only during the call.
  */
-typedef void (*H3FieldFn)(void *app, uint8_t *h3, uint64_t stream_id, const char *name, embed_word name_len,
+typedef void (*H3FieldFn)(void *app, embed_u8 *h3, embed_u64 stream_id, const char *name, embed_word name_len,
                           const char *value, embed_word value_len);
 
 /**
  * @brief The end of the request, after its last field.
  * @param body / body_len  the request body (may be empty); valid only during the call.
  */
-typedef void (*H3RequestFn)(void *app, uint8_t *h3, uint64_t stream_id, const uint8_t *body, embed_word body_len);
+typedef void (*H3RequestFn)(void *app, embed_u8 *h3, embed_u64 stream_id, const embed_u8 *body, embed_word body_len);
 
 /**
  * @brief Whether the application takes a request now. On a FALSE the request stays in its stream, and
@@ -54,7 +54,7 @@ typedef embed_bool (*H3ReadyFn)(void *app);
 /** @brief The QUIC transport under this connection. The connection's own storage is the borrow. */
 typedef struct
 {
-    uint8_t *qc; ///< the QUIC connection's context span (::QuicConnNs::bind, member ctx)
+    embed_u8 *qc; ///< the QUIC connection's context span (::QuicConnNs::bind, member ctx)
 } H3ConnBind;
 
 /** @brief The callbacks of the application, and the opaque pointer that each one gets. */
@@ -62,20 +62,20 @@ typedef struct
 {
     H3FieldFn on_field;     ///< invoked for each field of a completed request
     H3RequestFn on_request; ///< invoked after the last field
-    H3ReadyFn ready;        ///< asked before the first field; NULL is an application that is always ready
+    H3ReadyFn ready;        ///< asked before the first field; EMBED_NULL is an application that is always ready
     void *app;              ///< opaque, passed back to the callbacks
 } H3ConnAppArgs;
 
 /** @brief RFC 9114 sec 4.1: what the steps of one response take. */
 typedef struct
 {
-    uint64_t stream_id;  ///< the request stream it answers
-    const char *head;    ///< its head in the form of HTTP/1.1, from the status line to the empty line
-    embed_word head_len; ///< the length of the head
-    const uint8_t *data; ///< the next bytes of its body
-    embed_word data_len; ///< how many
-    embed_bool end;      ///< the response ends with this step
-    uint64_t error;      ///< the code of a reset (RFC 9114 sec 8.1)
+    embed_u64 stream_id;  ///< the request stream it answers
+    const char *head;     ///< its head in the form of HTTP/1.1, from the status line to the empty line
+    embed_word head_len;  ///< the length of the head
+    const embed_u8 *data; ///< the next bytes of its body
+    embed_word data_len;  ///< how many
+    embed_bool end;       ///< the response ends with this step
+    embed_u64 error;      ///< the code of a reset (RFC 9114 sec 8.1)
 } H3ConnRespondArgs;
 
 /**
@@ -148,22 +148,22 @@ extern H3ConnVars H3ConnV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(uint8_t *work);
-    void (*const resume)(uint8_t *work);
-    void (*const respond_head)(uint8_t *work);
-    void (*const respond_room)(uint8_t *work);
-    void (*const respond_data)(uint8_t *work);
-    void (*const respond_reset)(uint8_t *work);
+    void (*const init)(embed_u8 *work);
+    void (*const resume)(embed_u8 *work);
+    void (*const respond_head)(embed_u8 *work);
+    void (*const respond_room)(embed_u8 *work);
+    void (*const respond_data)(embed_u8 *work);
+    void (*const respond_reset)(embed_u8 *work);
 } H3ConnNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in H3ConnV, or a region of the borrow at a fixed offset.
-void protocore_h3_conn_init(uint8_t *work);
-void protocore_h3_conn_resume(uint8_t *work);
-void protocore_h3_conn_respond_head(uint8_t *work);
-void protocore_h3_conn_respond_room(uint8_t *work);
-void protocore_h3_conn_respond_data(uint8_t *work);
-void protocore_h3_conn_respond_reset(uint8_t *work);
+void protocore_h3_conn_init(embed_u8 *work);
+void protocore_h3_conn_resume(embed_u8 *work);
+void protocore_h3_conn_respond_head(embed_u8 *work);
+void protocore_h3_conn_respond_room(embed_u8 *work);
+void protocore_h3_conn_respond_data(embed_u8 *work);
+void protocore_h3_conn_respond_reset(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `H3Conn.init(work)` resolves to a named function

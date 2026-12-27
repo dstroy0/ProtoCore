@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -30,38 +30,38 @@ EMBED_BEGIN_DECLS
 /** @brief What reverse_bits takes: a code, and how many of its low bits to reverse. */
 typedef struct
 {
-    uint16_t code; ///< the code whose low @c len bits are reversed
-    int len;       ///< how many low bits to reverse
+    embed_u16 code; ///< the code whose low @c len bits are reversed
+    int len;        ///< how many low bits to reverse
 } Rfc1951ReverseBitsArgs;
 
 /** @brief What build_fixed takes: the four tables it fills. */
 typedef struct
 {
-    uint16_t *ll_code; ///< 288 entries: the lit/length code, bit-reversed
-    uint8_t *ll_len;   ///< 288 entries: its bit length
-    uint16_t *d_code;  ///< 30 entries: the distance code, bit-reversed
-    uint8_t *d_len;    ///< 30 entries: its bit length
+    embed_u16 *ll_code; ///< 288 entries: the lit/length code, bit-reversed
+    embed_u8 *ll_len;   ///< 288 entries: its bit length
+    embed_u16 *d_code;  ///< 30 entries: the distance code, bit-reversed
+    embed_u8 *d_len;    ///< 30 entries: its bit length
 } Rfc1951BuildFixedArgs;
 
 /** @brief What emit_literal takes: the writer, the lit/length code tables, and the byte. */
 typedef struct
 {
-    mmgr_bitor *w;           ///< the bit writer the code goes out through
-    const uint16_t *ll_code; ///< 288 entries, from build_fixed
-    const uint8_t *ll_len;   ///< 288 entries, from build_fixed
-    uint8_t b;               ///< the literal byte
+    mmgr_bitor *w;            ///< the bit writer the code goes out through
+    const embed_u16 *ll_code; ///< 288 entries, from build_fixed
+    const embed_u8 *ll_len;   ///< 288 entries, from build_fixed
+    embed_u8 b;               ///< the literal byte
 } Rfc1951EmitLiteralArgs;
 
 /** @brief What emit_match takes: the writer, all four code tables, and the back-reference. */
 typedef struct
 {
-    mmgr_bitor *w;           ///< the bit writer the codes go out through
-    const uint16_t *ll_code; ///< 288 entries, from build_fixed
-    const uint8_t *ll_len;   ///< 288 entries, from build_fixed
-    const uint16_t *d_code;  ///< 30 entries, from build_fixed
-    const uint8_t *d_len;    ///< 30 entries, from build_fixed
-    int len;                 ///< match length, 3..258
-    int dist;                ///< match distance, 1..32768
+    mmgr_bitor *w;            ///< the bit writer the codes go out through
+    const embed_u16 *ll_code; ///< 288 entries, from build_fixed
+    const embed_u8 *ll_len;   ///< 288 entries, from build_fixed
+    const embed_u16 *d_code;  ///< 30 entries, from build_fixed
+    const embed_u8 *d_len;    ///< 30 entries, from build_fixed
+    int len;                  ///< match length, 3..258
+    int dist;                 ///< match distance, 1..32768
 } Rfc1951EmitMatchArgs;
 
 /**
@@ -118,7 +118,7 @@ typedef struct
     Rfc1951BuildFixedArgs build_fixed_args;
     Rfc1951EmitLiteralArgs emit_literal_args;
     Rfc1951EmitMatchArgs emit_match_args;
-    uint16_t u16;
+    embed_u16 u16;
 } Rfc1951Vars;
 
 /** @brief The operands and the outcome. */
@@ -127,18 +127,18 @@ extern Rfc1951Vars Rfc1951V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const reverse_bits)(const uint8_t *work);
-    void (*const build_fixed)(const uint8_t *work);
-    void (*const emit_literal)(const uint8_t *work);
-    void (*const emit_match)(const uint8_t *work);
+    void (*const reverse_bits)(const embed_u8 *work);
+    void (*const build_fixed)(const embed_u8 *work);
+    void (*const emit_literal)(const embed_u8 *work);
+    void (*const emit_match)(const embed_u8 *work);
 } Rfc1951Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Rfc1951V, or a region of the borrow at a fixed offset.
-void protocore_rfc1951_reverse_bits(const uint8_t *work);
-void protocore_rfc1951_build_fixed(const uint8_t *work);
-void protocore_rfc1951_emit_literal(const uint8_t *work);
-void protocore_rfc1951_emit_match(const uint8_t *work);
+void protocore_rfc1951_reverse_bits(const embed_u8 *work);
+void protocore_rfc1951_build_fixed(const embed_u8 *work);
+void protocore_rfc1951_emit_literal(const embed_u8 *work);
+void protocore_rfc1951_emit_match(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Rfc1951.reverse_bits(work)` resolves to a named

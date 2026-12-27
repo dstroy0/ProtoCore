@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_SEN0192_H
@@ -38,27 +38,27 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    embed_bool present;      ///< presence currently asserted (respecting the hold window)
-    embed_bool seeded;       ///< a first sample has been fed (so the hold timing is meaningful)
-    embed_bool active_high;  ///< the active (motion) state is a logic HIGH
-    uint32_t hold_ms;        ///< presence is held this long after the last active sample
-    uint32_t last_active_ms; ///< timestamp of the last active-level sample
-    uint32_t motion_events;  ///< count of clear -> present transitions (rising edges of presence)
+    embed_bool present;       ///< presence currently asserted (respecting the hold window)
+    embed_bool seeded;        ///< a first sample has been fed (so the hold timing is meaningful)
+    embed_bool active_high;   ///< the active (motion) state is a logic HIGH
+    embed_u32 hold_ms;        ///< presence is held this long after the last active sample
+    embed_u32 last_active_ms; ///< timestamp of the last active-level sample
+    embed_u32 motion_events;  ///< count of clear -> present transitions (rising edges of presence)
 } Sen0192Motion;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*motion_init)(const uint8_t *, Sen0192Motion *, uint32_t, embed_bool);
-    embed_bool (*motion_update)(const uint8_t *, Sen0192Motion *, embed_bool, uint32_t);
-    embed_bool (*motion_tick)(const uint8_t *, Sen0192Motion *, uint32_t);
-    embed_bool (*motion_present)(const uint8_t *, const Sen0192Motion *);
-    uint32_t (*motion_events)(const uint8_t *, const Sen0192Motion *);
-    uint32_t (*motion_active_age_ms)(const uint8_t *, const Sen0192Motion *, uint32_t);
-    embed_bool (*begin)(uint8_t *);
-    embed_bool (*poll)(uint8_t *);
-    embed_bool (*present)(uint8_t *);
-    uint32_t (*motion_count)(uint8_t *);
+    void (*motion_init)(const embed_u8 *, Sen0192Motion *, embed_u32, embed_bool);
+    embed_bool (*motion_update)(const embed_u8 *, Sen0192Motion *, embed_bool, embed_u32);
+    embed_bool (*motion_tick)(const embed_u8 *, Sen0192Motion *, embed_u32);
+    embed_bool (*motion_present)(const embed_u8 *, const Sen0192Motion *);
+    embed_u32 (*motion_events)(const embed_u8 *, const Sen0192Motion *);
+    embed_u32 (*motion_active_age_ms)(const embed_u8 *, const Sen0192Motion *, embed_u32);
+    embed_bool (*begin)(embed_u8 *);
+    embed_bool (*poll)(embed_u8 *);
+    embed_bool (*present)(embed_u8 *);
+    embed_u32 (*motion_count)(embed_u8 *);
 } Sen0192Ns;
 PROTOCORE_NS_LAYOUT(Sen0192Ns, motion_init, motion_update, motion_tick, motion_present, motion_events,
                     motion_active_age_ms, begin, poll, present, motion_count);
@@ -70,7 +70,7 @@ PROTOCORE_NS_LAYOUT(Sen0192Ns, motion_init, motion_update, motion_tick, motion_p
  * @param hold_ms Hold ms
  * @param active_high Active high
  */
-void protocore_sen0192_motion_init(const uint8_t *work, Sen0192Motion *m, uint32_t hold_ms, embed_bool active_high);
+void protocore_sen0192_motion_init(const embed_u8 *work, Sen0192Motion *m, embed_u32 hold_ms, embed_bool active_high);
 /**
  * @brief Feed one sampled line level at now_ms.
  * @param work PROTOCORE_SEN0192_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -79,8 +79,8 @@ void protocore_sen0192_motion_init(const uint8_t *work, Sen0192Motion *m, uint32
  * @param now_ms Now ms
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_sen0192_motion_update(const uint8_t *work, Sen0192Motion *m, embed_bool level_high,
-                                           uint32_t now_ms);
+embed_bool protocore_sen0192_motion_update(const embed_u8 *work, Sen0192Motion *m, embed_bool level_high,
+                                           embed_u32 now_ms);
 /**
  * @brief Re-evaluate presence against the hold window at now_ms without a .
  * @param work PROTOCORE_SEN0192_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -88,53 +88,53 @@ embed_bool protocore_sen0192_motion_update(const uint8_t *work, Sen0192Motion *m
  * @param now_ms Now ms
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_sen0192_motion_tick(const uint8_t *work, Sen0192Motion *m, uint32_t now_ms);
+embed_bool protocore_sen0192_motion_tick(const embed_u8 *work, Sen0192Motion *m, embed_u32 now_ms);
 /**
  * @brief Current presence (respecting the hold window).
  * @param work PROTOCORE_SEN0192_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param m M
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_sen0192_motion_present(const uint8_t *work, const Sen0192Motion *m);
+embed_bool protocore_sen0192_motion_present(const embed_u8 *work, const Sen0192Motion *m);
 /**
  * @brief Number of clear -> present transitions since init.
  * @param work PROTOCORE_SEN0192_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param m M
- * @return The uint32_t.
+ * @return The embed_u32.
  */
-uint32_t protocore_sen0192_motion_events(const uint8_t *work, const Sen0192Motion *m);
+embed_u32 protocore_sen0192_motion_events(const embed_u8 *work, const Sen0192Motion *m);
 /**
  * @brief Milliseconds since the last active-level sample (0 if none yet).
  * @param work PROTOCORE_SEN0192_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param m M
  * @param now_ms Now ms
- * @return The uint32_t.
+ * @return The embed_u32.
  */
-uint32_t protocore_sen0192_motion_active_age_ms(const uint8_t *work, const Sen0192Motion *m, uint32_t now_ms);
+embed_u32 protocore_sen0192_motion_active_age_ms(const embed_u8 *work, const Sen0192Motion *m, embed_u32 now_ms);
 /**
  * @brief Configure PROTOCORE_SEN0192_PIN as an input and start tracking (polarity / hold from ServerConfig).
  * @param work PROTOCORE_SEN0192_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_sen0192_begin(uint8_t *work);
+embed_bool protocore_sen0192_begin(embed_u8 *work);
 /**
  * @brief Read the pin and the clock, and update the presence.
  * @param work PROTOCORE_SEN0192_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return EMBED_TRUE when this sample starts a presence. Before begin() it is false.
  */
-embed_bool protocore_sen0192_poll(uint8_t *work);
+embed_bool protocore_sen0192_poll(embed_u8 *work);
 /**
  * @brief Current presence.
  * @param work PROTOCORE_SEN0192_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return EMBED_TRUE while presence is asserted, the hold window included.
  */
-embed_bool protocore_sen0192_present(uint8_t *work);
+embed_bool protocore_sen0192_present(embed_u8 *work);
 /**
  * @brief Count of motion events (clear -> present transitions) since protocore_sen0192_begin().
  * @param work PROTOCORE_SEN0192_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return the number of clear -> present transitions.
  */
-uint32_t protocore_sen0192_motion_count(uint8_t *work);
+embed_u32 protocore_sen0192_motion_count(embed_u8 *work);
 
 /**
  * @brief The PROTOCORE_SEN0192_BORROW bytes this module's state lives in.
@@ -145,7 +145,7 @@ uint32_t protocore_sen0192_motion_count(uint8_t *work);
  *
  * @return the span.
  */
-uint8_t *protocore_sen0192_span(void);
+embed_u8 *protocore_sen0192_span(void);
 
 /** @brief Module namespace. */
 PROTOCORE_NS Sen0192Ns Sen0192 PROTOCORE_UNUSED = {.motion_init = protocore_sen0192_motion_init,

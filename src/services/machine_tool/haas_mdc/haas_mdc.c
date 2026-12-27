@@ -46,17 +46,17 @@ static embed_bool field_is(const HaasMdcResp *r, embed_word idx, const char *lit
 
 // The unsigned decimal number in a field with no spaces at its ends. A field with another octet, an empty field and a
 // number past 32 bits give false.
-static embed_bool parse_u32(const char *s, embed_word len, uint32_t *out)
+static embed_bool parse_u32(const char *s, embed_word len, embed_u32 *out)
 {
     if (len == 0 || EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = s, .cap = len, .other = "0123456789") != len)
     {
         return EMBED_FALSE;
     }
-    uint32_t v = 0;
+    embed_u32 v = 0;
     for (embed_word i = 0; i < len; i++)
     {
-        const uint32_t digit = (uint32_t)(s[i] - '0'); // 0 to 9: the span above has digits alone
-        if (v > (UINT32_MAX - digit) / 10u)
+        const embed_u32 digit = (embed_u32)(s[i] - '0'); // 0 to 9: the span above has digits alone
+        if (v > (0xFFFFFFFFu - digit) / 10u)
         {
             return EMBED_FALSE;
         }
@@ -66,7 +66,7 @@ static embed_bool parse_u32(const char *s, embed_word len, uint32_t *out)
     return EMBED_TRUE;
 }
 
-embed_word protocore_haas_mdc_build_q(char *buf, embed_word cap, uint16_t qnum)
+embed_word protocore_haas_mdc_build_q(char *buf, embed_word cap, embed_u16 qnum)
 {
     if (!buf || cap == 0)
     {
@@ -81,7 +81,7 @@ embed_word protocore_haas_mdc_build_q(char *buf, embed_word cap, uint16_t qnum)
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = cap, .at = sb_q);
 }
 
-embed_word protocore_haas_mdc_build_var(char *buf, embed_word cap, uint32_t var)
+embed_word protocore_haas_mdc_build_var(char *buf, embed_word cap, embed_u32 var)
 {
     if (!buf || cap == 0)
     {
@@ -108,18 +108,18 @@ embed_bool protocore_haas_mdc_parse(const char *buf, embed_word len, HaasMdcResp
     // "<STX><CSV response><ETB><CR/LF><0x3E>". Its payload is between STX and the first ETB after it. The Ethernet
     // frame of the NGC has no STX and no ETB: "Responses from the control begin with > and end with /r/n". The parser
     // looks for the RS-232 frame first. Thus a prompt and a CR/LF of the last reply are in no field.
-    const char *p = NULL;
+    const char *p = EMBED_NULL;
     embed_word plen = 0;
 
     const char *const stx = EMBED_CALL(memor.chr, MemoriaCfg, .src = buf, .bytes = len, .val = PROTOCORE_HAAS_MDC_STX);
-    if (stx != NULL)
+    if (stx != EMBED_NULL)
     {
         p = stx + 1;
         const embed_word rest =
             len - (embed_word)(p - buf); // p is in the buffer or at its end. Thus the difference fits
         const char *const etb =
             EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = rest, .val = PROTOCORE_HAAS_MDC_ETB);
-        if (etb == NULL)
+        if (etb == EMBED_NULL)
         {
             return EMBED_FALSE; // the rest of the frame is still to come
         }
@@ -196,9 +196,9 @@ embed_bool protocore_haas_mdc_parse_status(const HaasMdcResp *r, HaasMdcStatus *
         return EMBED_FALSE;
     }
     out->busy = EMBED_FALSE;
-    out->program = NULL;
+    out->program = EMBED_NULL;
     out->program_len = 0;
-    out->status = NULL;
+    out->status = EMBED_NULL;
     out->status_len = 0;
     out->parts = 0;
     out->parts_valid = EMBED_FALSE;
@@ -223,7 +223,7 @@ embed_bool protocore_haas_mdc_parse_status(const HaasMdcResp *r, HaasMdcStatus *
         out->status_len = r->field_len[2];
         if (r->n_fields >= 5)
         {
-            uint32_t n = 0;
+            embed_u32 n = 0;
             if (parse_u32(r->field[4], r->field_len[4], &n))
             {
                 out->parts = n;
@@ -235,14 +235,14 @@ embed_bool protocore_haas_mdc_parse_status(const HaasMdcResp *r, HaasMdcStatus *
     return EMBED_FALSE;
 }
 
-embed_bool protocore_haas_mdc_parse_macro(const HaasMdcResp *r, uint32_t *var, const char **value,
+embed_bool protocore_haas_mdc_parse_macro(const HaasMdcResp *r, embed_u32 *var, const char **value,
                                           embed_word *value_len)
 {
     if (!r || r->n_fields < 3 || !field_is(r, 0, "MACRO"))
     {
         return EMBED_FALSE;
     }
-    uint32_t v = 0;
+    embed_u32 v = 0;
     if (!parse_u32(r->field[1], r->field_len[1], &v))
     {
         return EMBED_FALSE;
@@ -269,7 +269,7 @@ embed_bool protocore_haas_mdc_dprnt_line(const char *buf, embed_word len, const 
         return EMBED_FALSE;
     }
     // A framed Q response carries an STX - not a DPRNT push.
-    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = buf, .bytes = len, .val = PROTOCORE_HAAS_MDC_STX) != NULL)
+    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = buf, .bytes = len, .val = PROTOCORE_HAAS_MDC_STX) != EMBED_NULL)
     {
         return EMBED_FALSE;
     }

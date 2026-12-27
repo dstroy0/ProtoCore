@@ -8,13 +8,13 @@
 #include "device_bench.h"
 #include "services/fieldbus/sercos/sercos.h"
 
-static uint8_t sercos_work[16]; // the borrow an entry takes; Sercos never reads it
+static embed_u8 sercos_work[16]; // the borrow an entry takes; Sercos never reads it
 
 void dbench_run(void)
 {
-    static const uint8_t data[16] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
-                                     0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00};
-    static uint8_t frame[64];
+    static const embed_u8 data[16] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
+                                      0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00};
+    static embed_u8 frame[64];
     SercosV.build_args.type = 0x02;
     SercosV.build_args.phase = 4;
     SercosV.build_args.cycle = 1000;
@@ -34,8 +34,8 @@ void dbench_run(void)
         SercosV.idn_args.data_block = 100;
         DBENCH_OP("Sercos.idn", 200000, sink += (Sercos.idn(sercos_work), SercosV.value));
         embed_bool prod;
-        uint8_t ps;
-        uint16_t db;
+        embed_u8 ps;
+        embed_u16 db;
         DBENCH_OP("Sercos.idn_parse", 200000, {
             SercosV.idn_parse_args.idn = 0x0064;
             SercosV.idn_parse_args.is_product = &prod;
@@ -44,7 +44,7 @@ void dbench_run(void)
             Sercos.idn_parse(sercos_work);
             sink += db;
         });
-        static uint8_t out[64];
+        static embed_u8 out[64];
         SercosV.build_args.type = 0x02;
         SercosV.build_args.phase = 4;
         SercosV.build_args.cycle = 1000;

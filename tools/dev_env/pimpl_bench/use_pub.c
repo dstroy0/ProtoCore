@@ -4,10 +4,10 @@
 PubConn pub_pool[RT_SLOTS];
 
 // noinline for the same reason as hot_opq: keep it measurable under LTO.
-__attribute__((noinline)) embed_word hot_pub(uint8_t slot, int n)
+__attribute__((noinline)) embed_word hot_pub(embed_u8 slot, int n)
 {
     embed_word sum = 0;
-    uint8_t b;
+    embed_u8 b;
     for (int i = 0; i < n; i++)
     {
         if (pub_available(slot) == 0)
@@ -22,7 +22,7 @@ __attribute__((noinline)) embed_word hot_pub(uint8_t slot, int n)
     return sum;
 }
 
-void pub_produce(uint8_t slot, const uint8_t *src, embed_word n)
+void pub_produce(embed_u8 slot, const embed_u8 *src, embed_word n)
 {
     PubConn *c = &pub_pool[slot];
     embed_word h = __atomic_load_n(&c->head, __ATOMIC_ACQUIRE);

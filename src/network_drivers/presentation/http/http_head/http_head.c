@@ -53,8 +53,8 @@ static embed_bool head_line_take(HttpHeadCursor *cursor, const char *line, embed
 {
     // Explicit cast gives the found octet its type
     const char *const colon =
-        (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = line_len, .val = (uint8_t)':');
-    if (colon == NULL || colon == line || (embed_word)(colon - line) > sizeof(cursor->name))
+        (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = line_len, .val = (embed_u8)':');
+    if (colon == EMBED_NULL || colon == line || (embed_word)(colon - line) > sizeof(cursor->name))
     {
         return EMBED_FALSE;
     }
@@ -62,7 +62,7 @@ static embed_bool head_line_take(HttpHeadCursor *cursor, const char *line, embed
     for (embed_word index = 0; index < cursor->name_len; index++)
     {
         // Explicit casts between the octet and its character
-        cursor->name[index] = (char)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (uint8_t)line[index]);
+        cursor->name[index] = (char)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (embed_u8)line[index]);
     }
     // The space around a value is no part of it (RFC 9110 sec 5.5).
     const char *const rest = colon + 1;
@@ -84,7 +84,7 @@ HttpHeadStep protocore_http_head_next(HttpHeadCursor *cursor)
         const embed_bool first = (embed_bool)(cursor->at == 0u);
         const char *const end = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = cursor->len - cursor->at,
                                            .other = "\r\n", .other_cap = sizeof("\r\n"), .ci = EMBED_FALSE);
-        if (end == NULL)
+        if (end == EMBED_NULL)
         {
             return HTTP_HEAD_MALFORMED;
         }

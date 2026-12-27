@@ -30,16 +30,16 @@ EMBED_ENUM_BYTE(SshCompAlg,
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*reset)(uint8_t *, uint8_t);
-    void (*set_s2c)(uint8_t *, uint8_t, SshCompAlg);
-    void (*newkeys_sent)(uint8_t *, uint8_t);
-    void (*newkeys_received)(uint8_t *, uint8_t);
-    void (*on_auth_success)(uint8_t *, uint8_t);
-    embed_bool (*s2c_active)(uint8_t *, uint8_t);
-    int (*s2c)(uint8_t *, uint8_t, const uint8_t *, embed_word, uint8_t *, embed_word, embed_word *);
-    void (*set_c2s)(uint8_t *, uint8_t, SshCompAlg);
-    embed_bool (*c2s_active)(uint8_t *, uint8_t);
-    int (*c2s)(uint8_t *, uint8_t, const uint8_t *, embed_word, uint8_t **, embed_word *);
+    void (*reset)(embed_u8 *, embed_u8);
+    void (*set_s2c)(embed_u8 *, embed_u8, SshCompAlg);
+    void (*newkeys_sent)(embed_u8 *, embed_u8);
+    void (*newkeys_received)(embed_u8 *, embed_u8);
+    void (*on_auth_success)(embed_u8 *, embed_u8);
+    embed_bool (*s2c_active)(embed_u8 *, embed_u8);
+    int (*s2c)(embed_u8 *, embed_u8, const embed_u8 *, embed_word, embed_u8 *, embed_word, embed_word *);
+    void (*set_c2s)(embed_u8 *, embed_u8, SshCompAlg);
+    embed_bool (*c2s_active)(embed_u8 *, embed_u8);
+    int (*c2s)(embed_u8 *, embed_u8, const embed_u8 *, embed_word, embed_u8 **, embed_word *);
 } CompNs;
 PROTOCORE_NS_LAYOUT(CompNs, reset, set_s2c, newkeys_sent, newkeys_received, on_auth_success, s2c_active, s2c, set_c2s,
                     c2s_active, c2s);
@@ -49,14 +49,14 @@ PROTOCORE_NS_LAYOUT(CompNs, reset, set_s2c, newkeys_sent, newkeys_received, on_a
  * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  */
-void protocore_comp_reset(uint8_t *work, uint8_t i);
+void protocore_comp_reset(embed_u8 *work, embed_u8 i);
 /**
  * @brief Record the s2c algorithm that KEXINIT selected (::SshCompAlg).
  * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  * @param alg Alg
  */
-void protocore_comp_set_s2c(uint8_t *work, uint8_t i, SshCompAlg alg);
+void protocore_comp_set_s2c(embed_u8 *work, embed_u8 i, SshCompAlg alg);
 /**
  * @brief SSH_MSG_NEWKEYS went out: the outbound stream starts again from an empty window.
  *
@@ -65,7 +65,7 @@ void protocore_comp_set_s2c(uint8_t *work, uint8_t i, SshCompAlg alg);
  * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i The SSH connection.
  */
-void protocore_comp_newkeys_sent(uint8_t *work, uint8_t i);
+void protocore_comp_newkeys_sent(embed_u8 *work, embed_u8 i);
 /**
  * @brief SSH_MSG_NEWKEYS arrived: the inbound stream starts again, by the rule of protocore_comp_newkeys_sent().
  *
@@ -73,20 +73,20 @@ void protocore_comp_newkeys_sent(uint8_t *work, uint8_t i);
  * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i The SSH connection.
  */
-void protocore_comp_newkeys_received(uint8_t *work, uint8_t i);
+void protocore_comp_newkeys_received(embed_u8 *work, embed_u8 i);
 /**
  * @brief SSH_MSG_USERAUTH_SUCCESS sent: start the stream if .
  * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  */
-void protocore_comp_on_auth_success(uint8_t *work, uint8_t i);
+void protocore_comp_on_auth_success(embed_u8 *work, embed_u8 i);
 /**
  * @brief True once the s2c stream is active and outbound payloads must be .
  * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_comp_s2c_active(uint8_t *work, uint8_t i);
+embed_bool protocore_comp_s2c_active(embed_u8 *work, embed_u8 i);
 /**
  * @brief Compress one outbound payload into the zlib stream of the session.
  * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -98,7 +98,7 @@ embed_bool protocore_comp_s2c_active(uint8_t *work, uint8_t i);
  * @param out_len Out len
  * @return The int.
  */
-int protocore_comp_s2c(uint8_t *work, uint8_t i, const uint8_t *src, embed_word src_len, uint8_t *dst,
+int protocore_comp_s2c(embed_u8 *work, embed_u8 i, const embed_u8 *src, embed_word src_len, embed_u8 *dst,
                        embed_word dst_cap, embed_word *out_len);
 /**
  * @brief Record the client-to-server algorithm negotiated in KEXINIT .
@@ -106,14 +106,14 @@ int protocore_comp_s2c(uint8_t *work, uint8_t i, const uint8_t *src, embed_word 
  * @param i I
  * @param alg Alg
  */
-void protocore_comp_set_c2s(uint8_t *work, uint8_t i, SshCompAlg alg);
+void protocore_comp_set_c2s(embed_u8 *work, embed_u8 i, SshCompAlg alg);
 /**
  * @brief True once the c2s stream is active and inbound payloads must be .
  * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param i I
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_comp_c2s_active(uint8_t *work, uint8_t i);
+embed_bool protocore_comp_c2s_active(embed_u8 *work, embed_u8 i);
 /**
  * @brief Decompress one inbound payload from the zlib stream of the session.
  * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -124,7 +124,7 @@ embed_bool protocore_comp_c2s_active(uint8_t *work, uint8_t i);
  * @param text_len Receives its length, at most the 32768 octets of RFC 4253 sec 6.1.
  * @return 0, or -1 for a bad stream, a longer payload, or a stream that does not run.
  */
-int protocore_comp_c2s(uint8_t *work, uint8_t i, const uint8_t *src, embed_word src_len, uint8_t **text,
+int protocore_comp_c2s(embed_u8 *work, embed_u8 i, const embed_u8 *src, embed_word src_len, embed_u8 **text,
                        embed_word *text_len);
 
 /**
@@ -137,7 +137,7 @@ int protocore_comp_c2s(uint8_t *work, uint8_t i, const uint8_t *src, embed_word 
  *
  * @return the span.
  */
-uint8_t *protocore_ssh_comp_span(void);
+embed_u8 *protocore_ssh_comp_span(void);
 
 /** @brief Module namespace. */
 PROTOCORE_NS CompNs Comp PROTOCORE_UNUSED = {.reset = protocore_comp_reset,

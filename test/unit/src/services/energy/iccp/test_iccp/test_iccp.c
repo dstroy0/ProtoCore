@@ -24,15 +24,15 @@ void tearDown(void)
 {
 }
 
-static const uint8_t TIME[4] = {0x2E, 0xBC, 0x5C, 0x61}; // a 4-octet TimeStamp, big-endian
+static const embed_u8 TIME[4] = {0x2E, 0xBC, 0x5C, 0x61}; // a 4-octet TimeStamp, big-endian
 
 // StateQ: the state occupies the two high bits of the stateAndQuality octet and the quality flags
 // the two low ones, wrapped as `A2 { 85 <octet> }`. With no timestamp the whole value is 5 octets:
 // the A2 tag, its length 3, and the 3-octet 85 TLV.
 void test_state_q_ber_layout(void)
 {
-    uint8_t out[32];
-    embed_word n = protocore_iccp_state_q(ICCP_STATE_ON, ICCP_QUAL_VALID, NULL, out, sizeof(out));
+    embed_u8 out[32];
+    embed_word n = protocore_iccp_state_q(ICCP_STATE_ON, ICCP_QUAL_VALID, EMBED_NULL, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(5u, n);
     TEST_ASSERT_EQUAL_HEX8(0xA2u, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x03u, out[1]);
@@ -45,7 +45,7 @@ void test_state_q_ber_layout(void)
 // 9 octets and the whole encoding to 11.
 void test_state_q_carries_an_optional_timestamp(void)
 {
-    uint8_t out[32];
+    embed_u8 out[32];
     embed_word n = protocore_iccp_state_q(ICCP_STATE_OFF, ICCP_QUAL_SUSPECT, TIME, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(11u, n);
     TEST_ASSERT_EQUAL_HEX8(0xA2u, out[0]);
@@ -61,21 +61,21 @@ void test_state_q_carries_an_optional_timestamp(void)
 // Every state / quality pair lands in its own bit field, and neither can reach into the other.
 void test_state_and_quality_occupy_separate_fields(void)
 {
-    static const uint8_t STATES[] = {ICCP_STATE_BETWEEN, ICCP_STATE_OFF, ICCP_STATE_ON, ICCP_STATE_INVALID};
-    static const uint8_t QUALS[] = {ICCP_QUAL_VALID, ICCP_QUAL_HELD, ICCP_QUAL_SUSPECT, ICCP_QUAL_NOTVALID};
+    static const embed_u8 STATES[] = {ICCP_STATE_BETWEEN, ICCP_STATE_OFF, ICCP_STATE_ON, ICCP_STATE_INVALID};
+    static const embed_u8 QUALS[] = {ICCP_QUAL_VALID, ICCP_QUAL_HELD, ICCP_QUAL_SUSPECT, ICCP_QUAL_NOTVALID};
     for (embed_word s = 0; s < 4; s++)
     {
         for (embed_word q = 0; q < 4; q++)
         {
-            uint8_t out[16];
-            TEST_ASSERT_EQUAL_UINT(5u, protocore_iccp_state_q(STATES[s], QUALS[q], NULL, out, sizeof(out)));
-            TEST_ASSERT_EQUAL_HEX8((uint8_t)((STATES[s] << 6) | QUALS[q]), out[4]);
+            embed_u8 out[16];
+            TEST_ASSERT_EQUAL_UINT(5u, protocore_iccp_state_q(STATES[s], QUALS[q], EMBED_NULL, out, sizeof(out)));
+            TEST_ASSERT_EQUAL_HEX8((embed_u8)((STATES[s] << 6) | QUALS[q]), out[4]);
         }
     }
 
     // Values wider than the fields are masked, and they never spill into the bits beside them.
-    uint8_t out[16];
-    TEST_ASSERT_EQUAL_UINT(5u, protocore_iccp_state_q(0xFFu, 0xFFu, NULL, out, sizeof(out)));
+    embed_u8 out[16];
+    TEST_ASSERT_EQUAL_UINT(5u, protocore_iccp_state_q(0xFFu, 0xFFu, EMBED_NULL, out, sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8(0xC3u, out[4]);
 }
 
@@ -83,8 +83,8 @@ void test_state_and_quality_occupy_separate_fields(void)
 // no sign bit. Thus X.690 sec 8.3.2 gives it two content octets with no pad.
 void test_real_q_ber_layout(void)
 {
-    uint8_t out[32];
-    embed_word n = protocore_iccp_real_q(12345, ICCP_QUAL_VALID, NULL, out, sizeof(out));
+    embed_u8 out[32];
+    embed_word n = protocore_iccp_real_q(12345, ICCP_QUAL_VALID, EMBED_NULL, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(9u, n);
     TEST_ASSERT_EQUAL_HEX8(0xA3u, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x07u, out[1]);
@@ -113,9 +113,9 @@ void test_real_q_integer_is_minimal_twos_complement(void)
 {
     struct
     {
-        int32_t milli;
+        embed_i32 milli;
         embed_word len;
-        uint8_t bytes[4];
+        embed_u8 bytes[4];
     } static const CASES[] = {
         {0, 1, {0x00, 0, 0, 0}},                   // 0 is one zero octet, never none
         {1, 1, {0x01, 0, 0, 0}},                   //
@@ -128,17 +128,17 @@ void test_real_q_integer_is_minimal_twos_complement(void)
         {32767, 2, {0x7F, 0xFF, 0, 0}},            //
         {-32768, 2, {0x80, 0x00, 0, 0}},           //
         {8388607, 3, {0x7F, 0xFF, 0xFF, 0}},       // 2^23 - 1
-        {2147483647, 4, {0x7F, 0xFF, 0xFF, 0xFF}}, // INT32_MAX
-        {-2147483647 - 1, 4, {0x80, 0, 0, 0}},     // INT32_MIN
+        {2147483647, 4, {0x7F, 0xFF, 0xFF, 0xFF}}, // 2147483647
+        {-2147483647 - 1, 4, {0x80, 0, 0, 0}},     // (-2147483647 - 1)
     };
     for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
-        uint8_t out[32];
-        embed_word n = protocore_iccp_real_q(CASES[i].milli, ICCP_QUAL_VALID, NULL, out, sizeof(out));
+        embed_u8 out[32];
+        embed_word n = protocore_iccp_real_q(CASES[i].milli, ICCP_QUAL_VALID, EMBED_NULL, out, sizeof(out));
         // A3 + len + (02 + len + content) + (85 01 00)
         TEST_ASSERT_EQUAL_UINT(2u + 2u + CASES[i].len + 3u, n);
         TEST_ASSERT_EQUAL_HEX8(0x02u, out[2]);
-        TEST_ASSERT_EQUAL_HEX8((uint8_t)CASES[i].len, out[3]);
+        TEST_ASSERT_EQUAL_HEX8((embed_u8)CASES[i].len, out[3]);
         TEST_ASSERT_EQUAL_UINT8_ARRAY(CASES[i].bytes, out + 4, CASES[i].len);
         TEST_ASSERT_EQUAL_HEX8(0x85u, out[4 + CASES[i].len]);
     }
@@ -149,11 +149,11 @@ void test_real_q_integer_is_minimal_twos_complement(void)
 void test_real_q_quality_is_masked(void)
 {
     // milli 1 is one content octet. Thus the value is 02 01 01 + 85 01 <q> and the quality lands last.
-    uint8_t out[32];
-    TEST_ASSERT_EQUAL_UINT(8u, protocore_iccp_real_q(1, 0xFCu, NULL, out, sizeof(out)));
+    embed_u8 out[32];
+    TEST_ASSERT_EQUAL_UINT(8u, protocore_iccp_real_q(1, 0xFCu, EMBED_NULL, out, sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8(0x85u, out[5]);
     TEST_ASSERT_EQUAL_HEX8(0x00u, out[7]);
-    TEST_ASSERT_EQUAL_UINT(8u, protocore_iccp_real_q(1, ICCP_QUAL_NOTVALID, NULL, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(8u, protocore_iccp_real_q(1, ICCP_QUAL_NOTVALID, EMBED_NULL, out, sizeof(out)));
     TEST_ASSERT_EQUAL_HEX8(0x03u, out[7]);
 }
 
@@ -161,14 +161,15 @@ void test_real_q_quality_is_masked(void)
 // half-written Data_Value in an MMS Read response.
 void test_build_refuses_an_undersized_buffer(void)
 {
-    uint8_t out[32];
-    TEST_ASSERT_EQUAL_UINT(5u, protocore_iccp_state_q(ICCP_STATE_ON, ICCP_QUAL_VALID, NULL, out, 5u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iccp_state_q(ICCP_STATE_ON, ICCP_QUAL_VALID, NULL, out, 4u));
+    embed_u8 out[32];
+    TEST_ASSERT_EQUAL_UINT(5u, protocore_iccp_state_q(ICCP_STATE_ON, ICCP_QUAL_VALID, EMBED_NULL, out, 5u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iccp_state_q(ICCP_STATE_ON, ICCP_QUAL_VALID, EMBED_NULL, out, 4u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_iccp_state_q(ICCP_STATE_ON, ICCP_QUAL_VALID, TIME, out, 10u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iccp_state_q(ICCP_STATE_ON, ICCP_QUAL_VALID, NULL, NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u,
+                           protocore_iccp_state_q(ICCP_STATE_ON, ICCP_QUAL_VALID, EMBED_NULL, EMBED_NULL, sizeof(out)));
 
-    TEST_ASSERT_EQUAL_UINT(9u, protocore_iccp_real_q(12345, ICCP_QUAL_VALID, NULL, out, 9u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iccp_real_q(12345, ICCP_QUAL_VALID, NULL, out, 8u));
+    TEST_ASSERT_EQUAL_UINT(9u, protocore_iccp_real_q(12345, ICCP_QUAL_VALID, EMBED_NULL, out, 9u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iccp_real_q(12345, ICCP_QUAL_VALID, EMBED_NULL, out, 8u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_iccp_real_q(12345, ICCP_QUAL_VALID, TIME, out, 14u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iccp_real_q(12345, ICCP_QUAL_VALID, NULL, NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iccp_real_q(12345, ICCP_QUAL_VALID, EMBED_NULL, EMBED_NULL, sizeof(out)));
 }

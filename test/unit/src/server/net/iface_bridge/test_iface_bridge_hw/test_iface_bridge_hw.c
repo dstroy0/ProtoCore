@@ -30,9 +30,9 @@
 
 #include <unity.h>
 
-static uint8_t *work; // the glue's own span, the borrow every entry runs out of
+static embed_u8 *work; // the glue's own span, the borrow every entry runs out of
 
-static BridgeTarget uart_target(uint32_t baud)
+static BridgeTarget uart_target(embed_u32 baud)
 {
     BridgeTarget t;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &t, .val = 0, .bytes = sizeof(t));
@@ -59,7 +59,7 @@ void test_the_borrow_covers_the_context(void)
     TEST_ASSERT_NOT_NULL(work);
     TEST_ASSERT_EQUAL_PTR(work, protocore_iface_bridge_hw_span()); // taken once, same bytes after
     TEST_ASSERT_TRUE(sizeof(BridgeGlueCtx) <= PROTOCORE_IFACE_BRIDGE_HW_BORROW);
-    TEST_ASSERT_EQUAL_PTR(work, (uint8_t *)IFACE_BRIDGE_HW_CTX(work));
+    TEST_ASSERT_EQUAL_PTR(work, (embed_u8 *)IFACE_BRIDGE_HW_CTX(work));
 }
 
 // publish stores the rule in the pure table and binds the listener to the rule it just stored.
@@ -94,7 +94,7 @@ void test_a_null_target_is_refused_and_takes_no_slot(void)
     IfaceBridgeHwV.publish_args.listener_id = 1;
     IfaceBridgeHwV.publish_args.port = 4001;
     IfaceBridgeHwV.publish_args.proto = BRIDGE_PROTO_TCP;
-    IfaceBridgeHwV.publish_args.target = NULL;
+    IfaceBridgeHwV.publish_args.target = EMBED_NULL;
     IfaceBridgeHw.publish(work);
     TEST_ASSERT_FALSE(IfaceBridgeHwV.ok);
 
@@ -152,8 +152,8 @@ void test_the_bind_table_fills_at_its_bound(void)
     BridgeTarget t = uart_target(9600);
     for (int i = 0; i < PROTOCORE_BRIDGE_MAX_RULES; i++)
     {
-        IfaceBridgeHwV.publish_args.listener_id = (uint8_t)i;
-        IfaceBridgeHwV.publish_args.port = (uint16_t)(5000 + i);
+        IfaceBridgeHwV.publish_args.listener_id = (embed_u8)i;
+        IfaceBridgeHwV.publish_args.port = (embed_u16)(5000 + i);
         IfaceBridgeHwV.publish_args.proto = BRIDGE_PROTO_TCP;
         IfaceBridgeHwV.publish_args.target = &t;
         IfaceBridgeHw.publish(work);
@@ -197,7 +197,7 @@ void test_reset_clears_every_bind_and_every_rule(void)
 void test_the_stream_chunk_is_in_the_borrow(void)
 {
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_BRIDGE_STREAM_CHUNK, sizeof(IFACE_BRIDGE_HW_CTX(work)->stream));
-    uint8_t *chunk = IFACE_BRIDGE_HW_CTX(work)->stream;
+    embed_u8 *chunk = IFACE_BRIDGE_HW_CTX(work)->stream;
     TEST_ASSERT_TRUE(chunk >= work);
     TEST_ASSERT_TRUE(chunk + PROTOCORE_BRIDGE_STREAM_CHUNK <= work + PROTOCORE_IFACE_BRIDGE_HW_BORROW);
 }
@@ -213,7 +213,7 @@ void test_the_stream_chunk_is_in_the_borrow(void)
 #define I2C_PART 0x48u
 #define SPI_CS_PIN 5u
 
-static uint8_t g_frame[4u * (PROTOCORE_BRIDGE_TXN_HDR + PROTOCORE_BRIDGE_TXN_MAX)];
+static embed_u8 g_frame[4u * (PROTOCORE_BRIDGE_TXN_HDR + PROTOCORE_BRIDGE_TXN_MAX)];
 
 static void live_tick(void)
 {
@@ -249,7 +249,7 @@ static void live_end(void)
     protocore_bus_host_reset();
 }
 
-static void live_publish(uint8_t listener_id, const BridgeTarget *t)
+static void live_publish(embed_u8 listener_id, const BridgeTarget *t)
 {
     IfaceBridgeHwV.publish_args.listener_id = listener_id;
     IfaceBridgeHwV.publish_args.port = FRONT_PORT;
@@ -271,7 +271,7 @@ static int live_open(const BridgeTarget *t)
     return client;
 }
 
-static BridgeTarget txn_target(BridgeBus bus, uint16_t addr_cs, uint32_t rate)
+static BridgeTarget txn_target(BridgeBus bus, embed_u16 addr_cs, embed_u32 rate)
 {
     BridgeTarget t;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &t, .val = 0, .bytes = sizeof(t));
@@ -284,12 +284,12 @@ static BridgeTarget txn_target(BridgeBus bus, uint16_t addr_cs, uint32_t rate)
 
 // Puts one frame at @p at in g_frame: the big-endian write length, the read length, then the write bytes. Gives the
 // offset after the frame.
-static embed_word frame_put(embed_word at, uint16_t wlen, uint16_t rlen, const uint8_t *wdata)
+static embed_word frame_put(embed_word at, embed_u16 wlen, embed_u16 rlen, const embed_u8 *wdata)
 {
-    g_frame[at] = (uint8_t)(wlen >> 8);
-    g_frame[at + 1u] = (uint8_t)wlen;
-    g_frame[at + 2u] = (uint8_t)(rlen >> 8);
-    g_frame[at + 3u] = (uint8_t)rlen;
+    g_frame[at] = (embed_u8)(wlen >> 8);
+    g_frame[at + 1u] = (embed_u8)wlen;
+    g_frame[at + 2u] = (embed_u8)(rlen >> 8);
+    g_frame[at + 3u] = (embed_u8)rlen;
     if (wlen)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &g_frame[at + 4u], .src = wdata, .bytes = wlen);
@@ -297,13 +297,13 @@ static embed_word frame_put(embed_word at, uint16_t wlen, uint16_t rlen, const u
     return at + 4u + wlen;
 }
 
-static void reply_is(const uint8_t *want, embed_word len)
+static void reply_is(const embed_u8 *want, embed_word len)
 {
     TEST_ASSERT_EQUAL_size_t(len, tcp_captured_len());
     TEST_ASSERT_EQUAL_UINT8_ARRAY(want, protocore_net_host_tx, len);
 }
 
-static void transfer_is(uint32_t i, uint8_t kind, uint16_t target, uint32_t wlen, uint32_t rlen)
+static void transfer_is(embed_u32 i, embed_u8 kind, embed_u16 target, embed_u32 wlen, embed_u32 rlen)
 {
     const protocore_bus_host_rec *rec = protocore_bus_host_txn_at(i);
     TEST_ASSERT_NOT_NULL(rec);
@@ -320,8 +320,8 @@ void test_an_i2c_frame_writes_then_reads_the_part(void)
     const BridgeTarget t = txn_target(BRIDGE_BUS_I2C, I2C_PART, 0u);
     const int client = live_open(&t);
 
-    const uint8_t reg = 0x01u;
-    const uint8_t answer[2] = {0xABu, 0xCDu};
+    const embed_u8 reg = 0x01u;
+    const embed_u8 answer[2] = {0xABu, 0xCDu};
     protocore_bus_host_preload(answer, 2u);
     const embed_word n = frame_put(0u, 1u, 2u, &reg);
     TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
@@ -329,7 +329,7 @@ void test_an_i2c_frame_writes_then_reads_the_part(void)
 
     TEST_ASSERT_EQUAL_UINT32(1u, protocore_bus_host_count());
     transfer_is(0u, PROTOCORE_BUS_HOST_I2C, I2C_PART, 1u, 2u);
-    uint32_t wlen = 0u;
+    embed_u32 wlen = 0u;
     TEST_ASSERT_EQUAL_UINT8(reg, protocore_bus_host_txn_bytes(0u, &wlen)[0]);
     reply_is(answer, 2u);
 
@@ -347,12 +347,12 @@ void test_each_half_of_an_i2c_frame_is_optional(void)
     const BridgeTarget t = txn_target(BRIDGE_BUS_I2C, I2C_PART, 0u);
     const int client = live_open(&t);
 
-    const uint8_t cmd[2] = {0x10u, 0x20u};
-    const uint8_t answer = 0x5Au;
+    const embed_u8 cmd[2] = {0x10u, 0x20u};
+    const embed_u8 answer = 0x5Au;
     protocore_bus_host_preload(&answer, 1u);
     embed_word n = frame_put(0u, 2u, 0u, cmd);
-    n = frame_put(n, 0u, 1u, NULL);
-    n = frame_put(n, 0u, 0u, NULL);
+    n = frame_put(n, 0u, 1u, EMBED_NULL);
+    n = frame_put(n, 0u, 0u, EMBED_NULL);
     TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
     live_tick();
 
@@ -372,8 +372,8 @@ void test_an_spi_frame_is_a_write_then_a_read(void)
     t.spi_mode = 3u;
     const int client = live_open(&t);
 
-    const uint8_t opcode = 0x9Fu;
-    const uint8_t answer[3] = {0xEFu, 0x40u, 0x18u};
+    const embed_u8 opcode = 0x9Fu;
+    const embed_u8 answer[3] = {0xEFu, 0x40u, 0x18u};
     protocore_bus_host_preload(answer, 3u);
     const embed_word n = frame_put(0u, 1u, 3u, &opcode);
     TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
@@ -393,8 +393,8 @@ void test_a_short_uart_reply_is_filled_with_zeros(void)
     const BridgeTarget t = txn_target(BRIDGE_BUS_UART, 0u, 0u);
     const int client = live_open(&t);
 
-    const uint8_t cmd[2] = {0x10u, 0x11u};
-    const uint8_t answer = 0x42u;
+    const embed_u8 cmd[2] = {0x10u, 0x11u};
+    const embed_u8 answer = 0x42u;
     protocore_bus_host_preload(&answer, 1u);
     const embed_word n = frame_put(0u, 2u, 3u, cmd);
     TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
@@ -403,7 +403,7 @@ void test_a_short_uart_reply_is_filled_with_zeros(void)
     TEST_ASSERT_EQUAL_UINT32(2u, protocore_bus_host_count());
     transfer_is(0u, PROTOCORE_BUS_HOST_UART, 0u, 2u, 0u);
     transfer_is(1u, PROTOCORE_BUS_HOST_UART, 0u, 0u, 3u);
-    const uint8_t want[3] = {0x42u, 0x00u, 0x00u};
+    const embed_u8 want[3] = {0x42u, 0x00u, 0x00u};
     reply_is(want, 3u);
     live_end();
 }
@@ -415,7 +415,7 @@ void test_a_partial_frame_waits_for_its_bytes(void)
     const BridgeTarget t = txn_target(BRIDGE_BUS_I2C, I2C_PART, 0u);
     const int client = live_open(&t);
 
-    const uint8_t cmd[2] = {0x33u, 0x44u};
+    const embed_u8 cmd[2] = {0x33u, 0x44u};
     const embed_word n = frame_put(0u, 2u, 0u, cmd);
     TEST_ASSERT_EQUAL_size_t(2u, host_peer_send(client, g_frame, 2u)); // part of the header
     live_tick();
@@ -438,7 +438,7 @@ void test_a_frame_past_the_cap_closes_the_connection(void)
     const BridgeTarget t = txn_target(BRIDGE_BUS_I2C, I2C_PART, 0u);
     const int client = live_open(&t);
 
-    const embed_word n = frame_put(0u, 0u, (uint16_t)(PROTOCORE_BRIDGE_TXN_MAX + 1u), NULL);
+    const embed_word n = frame_put(0u, 0u, (embed_u16)(PROTOCORE_BRIDGE_TXN_MAX + 1u), EMBED_NULL);
     TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
     live_tick();
     TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_count());
@@ -453,7 +453,7 @@ void test_a_bus_fault_closes_the_connection(void)
     const BridgeTarget t = txn_target(BRIDGE_BUS_UART, 0u, 0u);
     const int client = live_open(&t);
 
-    const uint8_t cmd = 0x01u;
+    const embed_u8 cmd = 0x01u;
     protocore_bus_host_fail_next(1u);
     const embed_word n = frame_put(0u, 1u, 1u, &cmd);
     TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
@@ -475,21 +475,21 @@ void test_a_stream_target_pipes_both_ways(void)
     live_tick();
     TEST_ASSERT_EQUAL_UINT32(1u, protocore_bus_host_count());
     transfer_is(0u, PROTOCORE_BUS_HOST_UART, 0u, 3u, 0u);
-    uint32_t wlen = 0u;
+    embed_u32 wlen = 0u;
     TEST_ASSERT_EQUAL_UINT8_ARRAY("ABC", protocore_bus_host_txn_bytes(0u, &wlen), 3u);
 
     bridge_on_poll(CLIENT_SLOT);
     host_peer_pump();
     TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());
 
-    protocore_bus_host_preload((const uint8_t *)"xyz", 3u);
+    protocore_bus_host_preload((const embed_u8 *)"xyz", 3u);
     bridge_on_poll(CLIENT_SLOT);
     host_peer_pump();
-    reply_is((const uint8_t *)"xyz", 3u);
+    reply_is((const embed_u8 *)"xyz", 3u);
 
     // A read that fails moves nothing, and the bytes stay in the UART ring.
     tcp_capture_reset();
-    protocore_bus_host_preload((const uint8_t *)"q", 1u);
+    protocore_bus_host_preload((const embed_u8 *)"q", 1u);
     protocore_bus_host_fail_next(1u);
     bridge_on_poll(CLIENT_SLOT);
     host_peer_pump();
@@ -528,10 +528,10 @@ void test_a_closed_connection_leaves_the_rule_in_place(void)
     const int second = host_peer_connect(FRONT_PORT);
     TEST_ASSERT_NOT_EQUAL_INT(-1, second);
     live_tick();
-    const uint8_t answer = 0x77u;
+    const embed_u8 answer = 0x77u;
     protocore_bus_host_preload(&answer, 1u);
     tcp_capture_reset();
-    const embed_word n = frame_put(0u, 0u, 1u, NULL);
+    const embed_word n = frame_put(0u, 0u, 1u, EMBED_NULL);
     TEST_ASSERT_EQUAL_size_t(n, host_peer_send(second, g_frame, n));
     live_tick();
     reply_is(&answer, 1u);

@@ -38,19 +38,19 @@ typedef struct
 /** @brief The octets of an array, as one part. */
 #define X509_BYTES(array_) ((X509Bytes){.p = (array_), .len = sizeof(array_)})
 
-static const uint8_t X509_BUILD_V3[] = {0xA0, 0x03, 0x02, 0x01, 0x02};
-static const uint8_t X509_BUILD_SERIAL[] = {0x02, 0x01, 0x05};
-static const uint8_t X509_BUILD_ED25519[] = {0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x70};
+static const embed_u8 X509_BUILD_V3[] = {0xA0, 0x03, 0x02, 0x01, 0x02};
+static const embed_u8 X509_BUILD_SERIAL[] = {0x02, 0x01, 0x05};
+static const embed_u8 X509_BUILD_ED25519[] = {0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x70};
 // CN=A
-static const uint8_t X509_BUILD_NAME[] = {0x30, 0x0C, 0x31, 0x0A, 0x30, 0x08, 0x06,
-                                          0x03, 0x55, 0x04, 0x03, 0x0C, 0x01, 'A'};
+static const embed_u8 X509_BUILD_NAME[] = {0x30, 0x0C, 0x31, 0x0A, 0x30, 0x08, 0x06,
+                                           0x03, 0x55, 0x04, 0x03, 0x0C, 0x01, 'A'};
 // 2026-01-01 to 2036-01-01
-static const uint8_t X509_BUILD_VALIDITY[] = {0x30, 0x1E, 0x17, 0x0D, '2', '6', '0',  '1',  '0', '1', '0',
-                                              '0',  '0',  '0',  '0',  '0', 'Z', 0x17, 0x0D, '3', '6', '0',
-                                              '1',  '0',  '1',  '0',  '0', '0', '0',  '0',  '0', 'Z'};
-static const uint8_t X509_BUILD_SPKI[44] = {0x30, 0x2A, 0x30, 0x05, 0x06, 0x03, 0x2B,
-                                            0x65, 0x70, 0x03, 0x21, 0x00, 0x11};
-static const uint8_t X509_BUILD_SIG[] = {0x03, 0x02, 0x00, 0xAA};
+static const embed_u8 X509_BUILD_VALIDITY[] = {0x30, 0x1E, 0x17, 0x0D, '2', '6', '0',  '1',  '0', '1', '0',
+                                               '0',  '0',  '0',  '0',  '0', 'Z', 0x17, 0x0D, '3', '6', '0',
+                                               '1',  '0',  '1',  '0',  '0', '0', '0',  '0',  '0', 'Z'};
+static const embed_u8 X509_BUILD_SPKI[44] = {0x30, 0x2A, 0x30, 0x05, 0x06, 0x03, 0x2B,
+                                             0x65, 0x70, 0x03, 0x21, 0x00, 0x11};
+static const embed_u8 X509_BUILD_SIG[] = {0x03, 0x02, 0x00, 0xAA};
 
 /** @brief The parts of a v3 certificate with an Ed25519 key and no extension. */
 static inline X509Parts x509_parts(void)
@@ -77,7 +77,7 @@ static inline X509Parts x509_parts(void)
  * @param len     the count of them, below 65536
  * @return the octets of the value
  */
-static inline embed_word x509_put(uint8_t *out, uint8_t tag, const uint8_t *content, embed_word len)
+static inline embed_word x509_put(embed_u8 *out, embed_u8 tag, const embed_u8 *content, embed_word len)
 {
     embed_word head = 2u;
     head = (len >= 0x80u) ? 3u : head;
@@ -88,21 +88,21 @@ static inline embed_word x509_put(uint8_t *out, uint8_t tag, const uint8_t *cont
     }
     out[0] = tag;
     // Explicit casts take the length one octet at a time. The long form gives the count of its octets first.
-    out[1] = (head == 2u) ? (uint8_t)len : (uint8_t)(0x80u | (head - 2u));
+    out[1] = (head == 2u) ? (embed_u8)len : (embed_u8)(0x80u | (head - 2u));
     if (head == 3u)
     {
-        out[2] = (uint8_t)len;
+        out[2] = (embed_u8)len;
     }
     if (head == 4u)
     {
-        out[2] = (uint8_t)(len >> 8);
-        out[3] = (uint8_t)len;
+        out[2] = (embed_u8)(len >> 8);
+        out[3] = (embed_u8)len;
     }
     return head + len;
 }
 
 // The parts from @p first to the one before @p last, one after the other. The count of the octets.
-static inline embed_word x509_join(uint8_t *out, const X509Parts *parts, embed_word first, embed_word last)
+static inline embed_word x509_join(embed_u8 *out, const X509Parts *parts, embed_word first, embed_word last)
 {
     embed_word used = 0u;
     for (embed_word k = first; k < last; k++)
@@ -117,14 +117,14 @@ static inline embed_word x509_join(uint8_t *out, const X509Parts *parts, embed_w
 }
 
 /** @brief Write the TBSCertificate of @p parts, which a signature covers. The count of its octets. */
-static inline embed_word x509_tbs(uint8_t *out, const X509Parts *parts)
+static inline embed_word x509_tbs(embed_u8 *out, const X509Parts *parts)
 {
     const embed_word used = x509_join(out, parts, X509_PART_VERSION, X509_PART_ALG);
     return x509_put(out, 0x30u, out, used);
 }
 
 /** @brief Write the certificate of @p parts to @p out, X509_BUILD_MAX octets. The count of its octets. */
-static inline embed_word x509_build(uint8_t *out, const X509Parts *parts)
+static inline embed_word x509_build(embed_u8 *out, const X509Parts *parts)
 {
     embed_word used = x509_tbs(out, parts);
     used += x509_join(out + used, parts, X509_PART_ALG, X509_PARTS);
@@ -140,11 +140,11 @@ static inline embed_word x509_build(uint8_t *out, const X509Parts *parts)
  * @param len      the octets of the value
  * @return the octets of the extension
  */
-static inline embed_word x509_extension(uint8_t *out, uint8_t leaf, embed_bool critical, const uint8_t *value,
+static inline embed_word x509_extension(embed_u8 *out, embed_u8 leaf, embed_bool critical, const embed_u8 *value,
                                         embed_word len)
 {
-    static const uint8_t CRITICAL[3] = {0x01, 0x01, 0xFF};
-    const uint8_t oid[5] = {0x06, 0x03, 0x55, 0x1D, leaf};
+    static const embed_u8 CRITICAL[3] = {0x01, 0x01, 0xFF};
+    const embed_u8 oid[5] = {0x06, 0x03, 0x55, 0x1D, leaf};
     embed_word used = sizeof(oid);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = oid, .bytes = sizeof(oid));
     if (critical)
@@ -157,7 +157,7 @@ static inline embed_word x509_extension(uint8_t *out, uint8_t leaf, embed_bool c
 }
 
 /** @brief Write the extensions field (sec 4.1.2.9) around the @p len octets of extensions at @p list. */
-static inline embed_word x509_extensions(uint8_t *out, const uint8_t *list, embed_word len)
+static inline embed_word x509_extensions(embed_u8 *out, const embed_u8 *list, embed_word len)
 {
     const embed_word used = x509_put(out, 0x30u, list, len);
     return x509_put(out, 0xA3u, out, used);

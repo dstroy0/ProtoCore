@@ -154,7 +154,7 @@ typedef struct
     void *buf;                ///< where a read lands, or what a write sends
     const void *wbuf;         ///< the bytes a write sends, when they are const
     embed_word n;             ///< how many
-    uint64_t off;             ///< where a seek moves to
+    embed_u64 off;            ///< where a seek moves to
     char *name_out;           ///< where a directory read writes the entry name
     embed_word name_cap;      ///< how much room that has
     protocore_mnt_stat *stat; ///< where a stat or a directory read lands its entry
@@ -175,8 +175,8 @@ typedef struct
  * @var FilesystemNs::mount
  *                              the mount a begin opens, by name
  * @var FilesystemNs::backend
- *                              the store of the root that a begin opens. NULL: the store that ::MntNs::mount gives, at
- *                              the time of each operation. The begin sets it to NULL again
+ *                              the store of the root that a begin opens. EMBED_NULL: the store that ::MntNs::mount
+ * gives, at the time of each operation. The begin sets it to EMBED_NULL again
  * @var FilesystemNs::ok
  *                              a call's true/false outcome
  * @var FilesystemNs::i32
@@ -186,7 +186,7 @@ typedef struct
  * @var FilesystemNs::bits
  *                              the sticky fault bits
  * @var FilesystemNs::text
- *                              the joined path a resolve reports, or NULL when it would escape
+ *                              the joined path a resolve reports, or EMBED_NULL when it would escape
  * @var FilesystemNs::status
  *                              the sticky fault bits since the last clear
  * @var FilesystemNs::clear
@@ -246,31 +246,31 @@ typedef struct
     embed_bool ok;
     int i32;
     long len;
-    uint32_t bits;
+    embed_u32 bits;
     const char *text;
 
-    void (*const status)(uint8_t *work);
-    void (*const clear)(uint8_t *work);
-    void (*const present)(const uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const resolve)(uint8_t *work);
-    void (*const open)(uint8_t *work);
-    void (*const read)(uint8_t *work);
-    void (*const write)(uint8_t *work);
-    void (*const close)(uint8_t *work);
-    void (*const seek)(uint8_t *work);
-    void (*const size)(uint8_t *work);
-    void (*const exists)(uint8_t *work);
-    void (*const stat)(uint8_t *work);
-    void (*const remove)(uint8_t *work);
-    void (*const rename)(uint8_t *work);
-    void (*const copy)(uint8_t *work);
-    void (*const mkdir)(uint8_t *work);
-    void (*const rmdir)(uint8_t *work);
-    void (*const opendir)(uint8_t *work);
-    void (*const readdir)(uint8_t *work);
-    void (*const read_file)(uint8_t *work);
-    void (*const write_file)(uint8_t *work);
+    void (*const status)(embed_u8 *work);
+    void (*const clear)(embed_u8 *work);
+    void (*const present)(const embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const resolve)(embed_u8 *work);
+    void (*const open)(embed_u8 *work);
+    void (*const read)(embed_u8 *work);
+    void (*const write)(embed_u8 *work);
+    void (*const close)(embed_u8 *work);
+    void (*const seek)(embed_u8 *work);
+    void (*const size)(embed_u8 *work);
+    void (*const exists)(embed_u8 *work);
+    void (*const stat)(embed_u8 *work);
+    void (*const remove)(embed_u8 *work);
+    void (*const rename)(embed_u8 *work);
+    void (*const copy)(embed_u8 *work);
+    void (*const mkdir)(embed_u8 *work);
+    void (*const rmdir)(embed_u8 *work);
+    void (*const opendir)(embed_u8 *work);
+    void (*const readdir)(embed_u8 *work);
+    void (*const read_file)(embed_u8 *work);
+    void (*const write_file)(embed_u8 *work);
 } FilesystemNs;
 
 /** @brief The one symbol this module exports. */
@@ -285,7 +285,7 @@ extern FilesystemNs Fs;
  *
  * @return the span.
  */
-uint8_t *protocore_filesystem_span(void);
+embed_u8 *protocore_filesystem_span(void);
 
 EMBED_END_DECLS
 

@@ -16,17 +16,17 @@
 #include "src/common.h" // span.eq: the compare in constant time
 #include "src/sha256.h" // sha256: HMAC-SHA-256
 
-static void put_u64(uint8_t *p, uint64_t v)
+static void put_u64(embed_u8 *p, embed_u64 v)
 {
     for (int i = 0; i < 8; i++)
     {
-        p[i] = (uint8_t)(v >> (8 * (7 - i)));
+        p[i] = (embed_u8)(v >> (8 * (7 - i)));
     }
 }
 
-static uint64_t get_u64(const uint8_t *p)
+static embed_u64 get_u64(const embed_u8 *p)
 {
-    uint64_t v = 0;
+    embed_u64 v = 0;
     for (int i = 0; i < 8; i++)
     {
         v = (v << 8) | p[i];
@@ -37,10 +37,10 @@ static uint64_t get_u64(const uint8_t *p)
 // Merge the received byte range [lo, hi) into the reassembler's sorted, disjoint interval list,
 // absorbing any overlapping or adjacent intervals. Returns -1 if there is no room to insert a new
 // disjoint interval (the fragmentation is too scattered for the bounded list).
-static int reasm_merge(DtlsHsReasm *r, uint32_t lo, uint32_t hi)
+static int reasm_merge(DtlsHsReasm *r, embed_u32 lo, embed_u32 hi)
 {
-    uint8_t n = r->range_count;
-    uint8_t i = 0;
+    embed_u8 n = r->range_count;
+    embed_u8 i = 0;
     while (i < n)
     {
         // Disjoint (a gap on either side): keep and advance. Touching (hi == lo) merges so the
@@ -58,7 +58,7 @@ static int reasm_merge(DtlsHsReasm *r, uint32_t lo, uint32_t hi)
         {
             hi = r->range_hi[i];
         }
-        for (uint8_t j = i; j + 1 < n; j++) // remove interval i; re-check the one shifted into its slot
+        for (embed_u8 j = i; j + 1 < n; j++) // remove interval i; re-check the one shifted into its slot
         {
             r->range_lo[j] = r->range_lo[j + 1];
             r->range_hi[j] = r->range_hi[j + 1];
@@ -69,7 +69,7 @@ static int reasm_merge(DtlsHsReasm *r, uint32_t lo, uint32_t hi)
     {
         return -1;
     }
-    uint8_t k = n; // insert [lo, hi) keeping the list sorted by lo
+    embed_u8 k = n; // insert [lo, hi) keeping the list sorted by lo
     while (k > 0 && r->range_lo[k - 1] > lo)
     {
         r->range_lo[k] = r->range_lo[k - 1];
@@ -78,7 +78,7 @@ static int reasm_merge(DtlsHsReasm *r, uint32_t lo, uint32_t hi)
     }
     r->range_lo[k] = lo;
     r->range_hi[k] = hi;
-    r->range_count = (uint8_t)(n + 1);
+    r->range_count = (embed_u8)(n + 1);
     return 0;
 }
 
@@ -91,7 +91,7 @@ static int reasm_merge(DtlsHsReasm *r, uint32_t lo, uint32_t hi)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-embed_word protocore_dtls_handshake_header_parse(const uint8_t *work, const uint8_t *p, embed_word len,
+embed_word protocore_dtls_handshake_header_parse(const embed_u8 *work, const embed_u8 *p, embed_word len,
                                                  DtlsHsHeader *out)
 {
     embed_word n = 0;
@@ -102,10 +102,10 @@ embed_word protocore_dtls_handshake_header_parse(const uint8_t *work, const uint
         return 0;
     }
     out->msg_type = p[0];
-    out->length = ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
-    out->msg_seq = (uint16_t)(((uint16_t)p[4] << 8) | p[5]);
-    out->frag_offset = ((uint32_t)p[6] << 16) | ((uint32_t)p[7] << 8) | p[8];
-    out->frag_length = ((uint32_t)p[9] << 16) | ((uint32_t)p[10] << 8) | p[11];
+    out->length = ((embed_u32)p[1] << 16) | ((embed_u32)p[2] << 8) | p[3];
+    out->msg_seq = (embed_u16)(((embed_u16)p[4] << 8) | p[5]);
+    out->frag_offset = ((embed_u32)p[6] << 16) | ((embed_u32)p[7] << 8) | p[8];
+    out->frag_length = ((embed_u32)p[9] << 16) | ((embed_u32)p[10] << 8) | p[11];
     if (out->frag_offset + out->frag_length > out->length)
     {
         n = 0; // fragment falls outside the declared message
@@ -120,9 +120,9 @@ embed_word protocore_dtls_handshake_header_parse(const uint8_t *work, const uint
     return PROTOCORE_DTLS_HS_HDR_LEN + out->frag_length;
 }
 
-embed_word protocore_dtls_handshake_frag_build(const uint8_t *work, uint8_t msg_type, uint16_t msg_seq,
-                                               uint32_t full_len, uint32_t frag_offset, const uint8_t *frag,
-                                               uint32_t frag_len, uint8_t *out, embed_word out_cap)
+embed_word protocore_dtls_handshake_frag_build(const embed_u8 *work, embed_u8 msg_type, embed_u16 msg_seq,
+                                               embed_u32 full_len, embed_u32 frag_offset, const embed_u8 *frag,
+                                               embed_u32 frag_len, embed_u8 *out, embed_word out_cap)
 {
     embed_word n = 0;
     (void)work;
@@ -142,17 +142,17 @@ embed_word protocore_dtls_handshake_frag_build(const uint8_t *work, uint8_t msg_
         return 0;
     }
     out[0] = msg_type;
-    out[1] = (uint8_t)(full_len >> 16);
-    out[2] = (uint8_t)(full_len >> 8);
-    out[3] = (uint8_t)full_len;
-    out[4] = (uint8_t)(msg_seq >> 8);
-    out[5] = (uint8_t)msg_seq;
-    out[6] = (uint8_t)(frag_offset >> 16);
-    out[7] = (uint8_t)(frag_offset >> 8);
-    out[8] = (uint8_t)frag_offset;
-    out[9] = (uint8_t)(frag_len >> 16);
-    out[10] = (uint8_t)(frag_len >> 8);
-    out[11] = (uint8_t)frag_len;
+    out[1] = (embed_u8)(full_len >> 16);
+    out[2] = (embed_u8)(full_len >> 8);
+    out[3] = (embed_u8)full_len;
+    out[4] = (embed_u8)(msg_seq >> 8);
+    out[5] = (embed_u8)msg_seq;
+    out[6] = (embed_u8)(frag_offset >> 16);
+    out[7] = (embed_u8)(frag_offset >> 8);
+    out[8] = (embed_u8)frag_offset;
+    out[9] = (embed_u8)(frag_len >> 16);
+    out[10] = (embed_u8)(frag_len >> 8);
+    out[11] = (embed_u8)frag_len;
     if (frag_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + PROTOCORE_DTLS_HS_HDR_LEN, .src = frag, .bytes = frag_len);
@@ -164,7 +164,7 @@ embed_word protocore_dtls_handshake_frag_build(const uint8_t *work, uint8_t msg_
 // Message reassembly (RFC 9147 §5.4)
 // ---------------------------------------------------------------------------
 
-void protocore_dtls_handshake_reasm_init(const uint8_t *work, DtlsHsReasm *r, uint16_t msg_seq, uint8_t *buf,
+void protocore_dtls_handshake_reasm_init(const embed_u8 *work, DtlsHsReasm *r, embed_u16 msg_seq, embed_u8 *buf,
                                          embed_word buf_cap)
 {
     (void)work;
@@ -179,7 +179,7 @@ void protocore_dtls_handshake_reasm_init(const uint8_t *work, DtlsHsReasm *r, ui
     r->range_count = 0;
 }
 
-int protocore_dtls_handshake_reasm_add(const uint8_t *work, DtlsHsReasm *r, const DtlsHsHeader *frag)
+int protocore_dtls_handshake_reasm_add(const embed_u8 *work, DtlsHsReasm *r, const DtlsHsHeader *frag)
 {
     int n = 0;
     (void)work;
@@ -206,8 +206,8 @@ int protocore_dtls_handshake_reasm_add(const uint8_t *work, DtlsHsReasm *r, cons
         n = -1; // fragments of one message must agree on its total length
         return n;
     }
-    uint32_t lo = frag->frag_offset;
-    uint32_t hi = frag->frag_offset + frag->frag_length;
+    embed_u32 lo = frag->frag_offset;
+    embed_u32 hi = frag->frag_offset + frag->frag_length;
     if (hi > r->length)
     {
         return -1;
@@ -226,14 +226,14 @@ int protocore_dtls_handshake_reasm_add(const uint8_t *work, DtlsHsReasm *r, cons
     // check that retransmitted bytes are identical and SHOULD abort the handshake with an
     // illegal_parameter alert if the value of a byte changes." Every byte this fragment shares with
     // one already held is compared before the copy overwrites it.
-    for (uint8_t i = 0; i < r->range_count; i++)
+    for (embed_u8 i = 0; i < r->range_count; i++)
     {
-        uint32_t ov_lo = r->range_lo[i];
+        embed_u32 ov_lo = r->range_lo[i];
         if (lo > ov_lo)
         {
             ov_lo = lo;
         }
-        uint32_t ov_hi = r->range_hi[i];
+        embed_u32 ov_hi = r->range_hi[i];
         if (hi < ov_hi)
         {
             ov_hi = hi;
@@ -260,8 +260,8 @@ int protocore_dtls_handshake_reasm_add(const uint8_t *work, DtlsHsReasm *r, cons
 // ACK message (RFC 9147 §7)
 // ---------------------------------------------------------------------------
 
-embed_word protocore_dtls_handshake_ack_build(const uint8_t *work, const DtlsRecordNumber *nums, embed_word count,
-                                              uint8_t *out, embed_word out_cap)
+embed_word protocore_dtls_handshake_ack_build(const embed_u8 *work, const DtlsRecordNumber *nums, embed_word count,
+                                              embed_u8 *out, embed_word out_cap)
 {
     (void)work;
 
@@ -275,8 +275,8 @@ embed_word protocore_dtls_handshake_ack_build(const uint8_t *work, const DtlsRec
     {
         return 0;
     }
-    out[0] = (uint8_t)(list_len >> 8);
-    out[1] = (uint8_t)list_len;
+    out[0] = (embed_u8)(list_len >> 8);
+    out[1] = (embed_u8)list_len;
     embed_word o = 2;
     for (embed_word i = 0; i < count; i++)
     {
@@ -287,7 +287,7 @@ embed_word protocore_dtls_handshake_ack_build(const uint8_t *work, const DtlsRec
     return total;
 }
 
-embed_bool protocore_dtls_handshake_ack_parse(const uint8_t *work, const uint8_t *body, embed_word len,
+embed_bool protocore_dtls_handshake_ack_parse(const embed_u8 *work, const embed_u8 *body, embed_word len,
                                               DtlsRecordNumber *out, embed_word out_cap, embed_word *out_count)
 {
     (void)work;
@@ -321,10 +321,10 @@ embed_bool protocore_dtls_handshake_ack_parse(const uint8_t *work, const uint8_t
 // HelloRetryRequest cookie (RFC 9147 §5.1)
 // ---------------------------------------------------------------------------
 
-embed_word protocore_dtls_handshake_cookie_make(const uint8_t *work, uint8_t *mac_work,
-                                                const uint8_t *protocore_hmac_key, uint64_t timestamp,
-                                                const uint8_t *payload, embed_word payload_len,
-                                                const uint8_t *client_addr, embed_word addr_len, uint8_t *out,
+embed_word protocore_dtls_handshake_cookie_make(const embed_u8 *work, embed_u8 *mac_work,
+                                                const embed_u8 *protocore_hmac_key, embed_u64 timestamp,
+                                                const embed_u8 *payload, embed_word payload_len,
+                                                const embed_u8 *client_addr, embed_word addr_len, embed_u8 *out,
                                                 embed_word out_cap)
 {
     (void)work;
@@ -341,8 +341,8 @@ embed_word protocore_dtls_handshake_cookie_make(const uint8_t *work, uint8_t *ma
     }
     out[0] = 1; // cookie format version
     put_u64(out + 1, timestamp);
-    out[9] = (uint8_t)(payload_len >> 8);
-    out[10] = (uint8_t)payload_len;
+    out[9] = (embed_u8)(payload_len >> 8);
+    out[10] = (embed_u8)payload_len;
     if (payload_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 11, .src = payload, .bytes = payload_len);
@@ -358,10 +358,10 @@ embed_word protocore_dtls_handshake_cookie_make(const uint8_t *work, uint8_t *ma
     return total;
 }
 
-embed_bool protocore_dtls_handshake_cookie_verify(const uint8_t *work, uint8_t *mac_work,
-                                                  const uint8_t *protocore_hmac_key, uint64_t now, uint64_t max_age,
-                                                  const uint8_t *client_addr, embed_word addr_len,
-                                                  const uint8_t *cookie, embed_word cookie_len, uint8_t *payload_out,
+embed_bool protocore_dtls_handshake_cookie_verify(const embed_u8 *work, embed_u8 *mac_work,
+                                                  const embed_u8 *protocore_hmac_key, embed_u64 now, embed_u64 max_age,
+                                                  const embed_u8 *client_addr, embed_word addr_len,
+                                                  const embed_u8 *cookie, embed_word cookie_len, embed_u8 *payload_out,
                                                   embed_word payload_cap, embed_word *payload_len_out)
 {
     embed_bool ok = EMBED_FALSE;
@@ -391,7 +391,7 @@ embed_bool protocore_dtls_handshake_cookie_verify(const uint8_t *work, uint8_t *
     }
     if (max_age != 0)
     {
-        uint64_t ts = get_u64(cookie + 1);
+        embed_u64 ts = get_u64(cookie + 1);
         if (ts > now || now - ts > max_age)
         {
             ok = EMBED_FALSE; // future-dated or stale

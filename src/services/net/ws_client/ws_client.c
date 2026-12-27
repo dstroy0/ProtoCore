@@ -101,17 +101,17 @@ struct WsClientStorage
     embed_bool established;       ///< the opening handshake completed (RFC 6455 sec 4.1)
     embed_bool secure;            ///< /secure/: the frames ride a TLS session (RFC 6455 sec 3)
 
-    uint8_t rx[WSC_RING_SIZE];   ///< inbound plaintext ring, filled by the pump
+    embed_u8 rx[WSC_RING_SIZE];  ///< inbound plaintext ring, filled by the pump
     volatile embed_word rx_head; ///< where the pump writes
     volatile embed_word rx_tail; ///< where the frame reader reads
-    uint8_t pkt[WSC_RING_SIZE];  ///< one frame copied out of the ring to parse
-    uint8_t tx[WSC_RING_SIZE];   ///< the handshake or the frame being sent
+    embed_u8 pkt[WSC_RING_SIZE]; ///< one frame copied out of the ring to parse
+    embed_u8 tx[WSC_RING_SIZE];  ///< the handshake or the frame being sent
 
-    uint8_t msg[WSC_RING_SIZE]; ///< fragments joined into one message (RFC 6455 sec 5.4)
-    embed_word msg_len;         ///< how much of it is filled
-    uint8_t msg_op;             ///< the opcode the first fragment carried
-    embed_bool fragmented;      ///< a message has its first fragment and not its last one
-    embed_bool ended;           ///< a Close frame went out, and no frame of the server counts behind it
+    embed_u8 msg[WSC_RING_SIZE]; ///< fragments joined into one message (RFC 6455 sec 5.4)
+    embed_word msg_len;          ///< how much of it is filled
+    embed_u8 msg_op;             ///< the opcode the first fragment carried
+    embed_bool fragmented;       ///< a message has its first fragment and not its last one
+    embed_bool ended;            ///< a Close frame went out, and no frame of the server counts behind it
 };
 
 #endif // PROTOCORE_HAS_NET_STACK
@@ -128,7 +128,7 @@ EMBED_STATIC_ASSERT(WS_CLIENT_OFF_CTX + sizeof(struct WsClientStorage) <= PROTOC
 // The region, at its offset in the caller's borrow.
 #define WS_CLIENT_CTX(w)                                                                                               \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct WsClientStorage *)(const void *)((w) + WS_CLIENT_OFF_CTX),                      \
+        const embed_u8 *: (const struct WsClientStorage *)(const void *)((w) + WS_CLIENT_OFF_CTX),                     \
         default: (struct WsClientStorage *)(void *)((w) + WS_CLIENT_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -137,7 +137,7 @@ EMBED_STATIC_ASSERT(WS_CLIENT_OFF_CTX + sizeof(struct WsClientStorage) <= PROTOC
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_WS_CLIENT_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_WS_CLIENT_BORROW persistent bytes
 } WsClientOwnCtx;
 static WsClientOwnCtx s_own;
 
@@ -146,12 +146,12 @@ PROTOCORE_POOL_STORAGE(ws_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE
 LocusCarcerum(ws_client_span_site, MMGR_MAXIMUM_SECURITY(ws_client_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_ws_client_span(void)
+embed_u8 *protocore_ws_client_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist_from(&ws_client_span_site.ws_client_span_cells,
-                                                              PROTOCORE_WS_CLIENT_BORROW);
+        s_own.span = (embed_u8 *)protocore_secure_persist_from(&ws_client_span_site.ws_client_span_cells,
+                                                               PROTOCORE_WS_CLIENT_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         WS_CLIENT_CTX(s_own.span)->cid = -1;
     }
@@ -168,7 +168,7 @@ uint8_t *protocore_ws_client_span(void)
 
 // accept = base64(SHA-1(key || GUID)), the value the server's |Sec-WebSocket-Accept| must carry
 // (RFC 6455 sec 1.3, sec 4.2.2 step 5).
-void protocore_ws_client_accept_for_key(const uint8_t *work)
+void protocore_ws_client_accept_for_key(const embed_u8 *work)
 {
     (void)work;
     char *accept = WsClientV.handshake.accept;
@@ -193,15 +193,15 @@ void protocore_ws_client_accept_for_key(const uint8_t *work)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = concat, .src = key, .bytes = klen);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = concat + klen, .src = WS_ACCEPT_GUID, .bytes = glen);
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg,
-                             .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_SHA1_WORK_BYTES,
-                                                                                             protocore_secure_owner()),
+                             .buf = (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_SHA1_WORK_BYTES,
+                                                                                              protocore_secure_owner()),
                              .cap = IDEMIP_SHA1_WORK_BYTES);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = w))
     {
         return;
     }
     sha1.begin(w.buf);
-    sha1.take(w.buf, (const uint8_t *)concat, klen + glen); // the octets of the text
+    sha1.take(w.buf, (const embed_u8 *)concat, klen + glen); // the octets of the text
     Base64V.encode_args.src = sha1.finish(w.buf);
     Base64V.encode_args.src_len = IDEMIP_SHA1_LEN;
     Base64V.encode_args.dst = accept;
@@ -324,10 +324,10 @@ static embed_bool request_is_good(void)
 // RFC 6455 sec 4.1: "part of the request MUST match the /resource name/ defined in Section 3 (a relative URI)"
 //
 // RFC 6455 sec 4.1: "The request MUST include a header field with the name |Sec-WebSocket-Version|."
-void protocore_ws_client_build_opening_handshake(const uint8_t *work)
+void protocore_ws_client_build_opening_handshake(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *out = WsClientV.buf.out;
+    embed_u8 *out = WsClientV.buf.out;
     const embed_word cap = WsClientV.buf.cap;
     const char *host = WsClientV.handshake.host;
     const char *resource_name = WsClientV.handshake.resource_name;
@@ -347,7 +347,7 @@ void protocore_ws_client_build_opening_handshake(const uint8_t *work)
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = cap, .at = sb, .text = host);
     // RFC 6455 sec 4.1: "The request MUST contain a |Host| header field whose value contains /host/ plus optionally
     // ':' followed by /port/ (when not using the default port)".
-    const uint16_t port = WsClientV.handshake.port;
+    const embed_u16 port = WsClientV.handshake.port;
     if (port != 0u && port != (WsClientV.handshake.secure ? WSC_PORT_TLS : WSC_PORT_PLAIN))
     {
         sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = cap, .at = sb, .text = ":");
@@ -372,8 +372,8 @@ void protocore_ws_client_build_opening_handshake(const uint8_t *work)
 }
 
 // The value of the first field line at or behind @p from with the name @p name, and its length with no space around it.
-// NULL when no line has the name. A field line is "field-name ':' OWS field-value OWS" (RFC 9112 sec 5), and the case
-// of a field name does not count (RFC 9110 sec 5.1).
+// EMBED_NULL when no line has the name. A field line is "field-name ':' OWS field-value OWS" (RFC 9112 sec 5), and the
+// case of a field name does not count (RFC 9110 sec 5.1).
 static const char *field_value(const char *from, const char *end, const char *name, embed_word *length)
 {
     const embed_word name_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = WSC_FIELD_NAME_CAP);
@@ -400,7 +400,7 @@ static const char *field_value(const char *from, const char *end, const char *na
                                   .other = "\r\n", .other_cap = 3u);
     }
     *length = 0u;
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The one value of a field that stands in the answer one time at most. False when it is there two times.
@@ -408,7 +408,7 @@ static embed_bool one_field(const char *from, const char *end, const char *name,
 {
     *value = field_value(from, end, name, length);
     embed_word second = 0u;
-    return (embed_bool)(*value == NULL || field_value(*value + *length, end, name, &second) == NULL);
+    return (embed_bool)(*value == EMBED_NULL || field_value(*value + *length, end, name, &second) == EMBED_NULL);
 }
 
 // Whether the server took nothing that the client did not offer. RFC 6455 sec 4.1: "If the response includes a
@@ -420,7 +420,7 @@ static embed_bool one_field(const char *from, const char *end, const char *name,
 // the client MUST _Fail the WebSocket Connection_."
 static embed_bool server_took_the_offer(const char *from, const char *end)
 {
-    const char *value = NULL;
+    const char *value = EMBED_NULL;
     embed_word length = 0u;
     if (!one_field(from, end, "Sec-WebSocket-Extensions", &value, &length) || length != 0u)
     {
@@ -433,7 +433,7 @@ static embed_bool server_took_the_offer(const char *from, const char *end)
     const char *const offer = WsClientV.handshake.subprotocol;
     const embed_word offer_length =
         offer ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = offer, .cap = PROTOCORE_WS_CLIENT_BUF_SIZE) : 0u;
-    return (embed_bool)(value == NULL || list_has(offer, offer_length, value, length, EMBED_FALSE));
+    return (embed_bool)(value == EMBED_NULL || list_has(offer, offer_length, value, length, EMBED_FALSE));
 }
 
 // The server's opening handshake. RFC 6455 sec 4.1: "If the response lacks an |Upgrade| header field or the |Upgrade|
@@ -446,7 +446,7 @@ static embed_bool server_took_the_offer(const char *from, const char *end)
 //
 // RFC 6455 sec 4.1: "If the server's response does not conform to the requirements for the server's handshake as
 // defined in this section and in Section 4.2.2, the client MUST _Fail the WebSocket Connection_."
-void protocore_ws_client_check_server_handshake(const uint8_t *work)
+void protocore_ws_client_check_server_handshake(const embed_u8 *work)
 {
     (void)work;
     const char *const text = (const char *)WsClientV.buf.in;
@@ -465,7 +465,7 @@ void protocore_ws_client_check_server_handshake(const uint8_t *work)
     {
         return;
     }
-    const char *value = NULL;
+    const char *value = EMBED_NULL;
     embed_word length = 0u;
     if (!one_field(from, end, "Upgrade", &value, &length) ||
         !same_text(value, length, "websocket", sizeof("websocket") - 1u, EMBED_TRUE))
@@ -505,15 +505,15 @@ void protocore_ws_client_check_server_handshake(const uint8_t *work)
 //
 // RFC 6455 sec 6.1: "The opcode (frame-opcode) of the first frame containing the data MUST be set to the appropriate
 // value from Section 5.2 for data that is to be interpreted by the recipient as text or binary data."
-void protocore_ws_client_build_frame(const uint8_t *work)
+void protocore_ws_client_build_frame(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *out = WsClientV.buf.out;
+    embed_u8 *out = WsClientV.buf.out;
     const embed_word cap = WsClientV.buf.cap;
-    const uint8_t opcode = WsClientV.frame.opcode;
-    const uint8_t *payload = WsClientV.frame.payload;
+    const embed_u8 opcode = WsClientV.frame.opcode;
+    const embed_u8 *payload = WsClientV.frame.payload;
     const embed_word len = WsClientV.frame.payload_len;
-    const uint8_t *masking_key = WsClientV.frame.masking_key;
+    const embed_u8 *masking_key = WsClientV.frame.masking_key;
     WsClientV.n = 0;
     if (!out || !masking_key)
     {
@@ -534,40 +534,40 @@ void protocore_ws_client_build_frame(const uint8_t *work)
     }
 
     embed_word i = 0;
-    out[i++] = (uint8_t)(0x80u | (opcode & 0x0Fu));
+    out[i++] = (embed_u8)(0x80u | (opcode & 0x0Fu));
     if (len < WSC_LEN16)
     {
-        out[i++] = (uint8_t)(0x80u | len);
+        out[i++] = (embed_u8)(0x80u | len);
     }
     else if (len < 65536)
     {
-        out[i++] = (uint8_t)(0x80u | WSC_LEN16);
-        out[i++] = (uint8_t)(len >> 8);
-        out[i++] = (uint8_t)(len & 0xFFu);
+        out[i++] = (embed_u8)(0x80u | WSC_LEN16);
+        out[i++] = (embed_u8)(len >> 8);
+        out[i++] = (embed_u8)(len & 0xFFu);
     }
     else
     {
-        out[i++] = (uint8_t)(0x80u | WSC_LEN64);
+        out[i++] = (embed_u8)(0x80u | WSC_LEN64);
         for (int s = 56; s >= 0; s -= 8)
         {
-            out[i++] = (uint8_t)((uint64_t)len >> s);
+            out[i++] = (embed_u8)((embed_u64)len >> s);
         }
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + i, .src = masking_key, .bytes = 4);
     i += 4;
     for (embed_word j = 0; j < len; j++)
     {
-        out[i + j] = (uint8_t)(payload[j] ^ masking_key[j & 3]);
+        out[i + j] = (embed_u8)(payload[j] ^ masking_key[j & 3]);
     }
     WsClientV.n = i + len;
 }
 
 // One inbound frame's header, read back into the frame members (RFC 6455 sec 5.2). It fills them as soon as the header
 // is whole. It gives false while fewer octets than the whole frame are present.
-void protocore_ws_client_parse_frame(const uint8_t *work)
+void protocore_ws_client_parse_frame(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *buf = WsClientV.buf.in;
+    const embed_u8 *buf = WsClientV.buf.in;
     const embed_word avail = WsClientV.buf.avail;
     WsClientV.ok = EMBED_FALSE;
     WsClientV.frame.consumed = 0u;
@@ -575,10 +575,10 @@ void protocore_ws_client_parse_frame(const uint8_t *work)
     {
         return;
     }
-    const uint8_t b0 = buf[0];
-    const uint8_t b1 = buf[1];
+    const embed_u8 b0 = buf[0];
+    const embed_u8 b1 = buf[1];
     const embed_bool masked = (b1 & 0x80) != 0;
-    uint64_t len = b1 & 0x7F;
+    embed_u64 len = b1 & 0x7F;
     embed_word off = 2;
     if (len == WSC_LEN16)
     {
@@ -586,7 +586,7 @@ void protocore_ws_client_parse_frame(const uint8_t *work)
         {
             return;
         }
-        len = ((uint64_t)buf[off] << 8) | buf[off + 1];
+        len = ((embed_u64)buf[off] << 8) | buf[off + 1];
         off += 2;
     }
     else if (len == WSC_LEN64)
@@ -595,7 +595,7 @@ void protocore_ws_client_parse_frame(const uint8_t *work)
         {
             return;
         }
-        uint64_t v = 0;
+        embed_u64 v = 0;
         for (int s = 0; s < 8; s++)
         {
             v = (v << 8) | buf[off + s];
@@ -607,14 +607,14 @@ void protocore_ws_client_parse_frame(const uint8_t *work)
     {
         off += 4; // The key is a part of the header, and the reader of the connection refuses the frame.
     }
-    WsClientV.frame.opcode = (uint8_t)(b0 & 0x0F);
+    WsClientV.frame.opcode = (embed_u8)(b0 & 0x0F);
     WsClientV.frame.fin = (b0 & 0x80) != 0;
-    WsClientV.frame.rsv = (uint8_t)(b0 & 0x70u);
+    WsClientV.frame.rsv = (embed_u8)(b0 & 0x70u);
     WsClientV.frame.masked = masked;
     WsClientV.frame.payload_off = off;
     // A length above 32 bits does not fit an embed_word of the boards, and no buffer holds it. PROTOCORE_WORD_MAX
     // stands for it.
-    const embed_bool counts = (embed_bool)(len <= UINT32_MAX - WSC_FRAME_HDR_MAX);
+    const embed_bool counts = (embed_bool)(len <= 0xFFFFFFFFu - WSC_FRAME_HDR_MAX);
     WsClientV.frame.payload_len = counts ? (embed_word)len : PROTOCORE_WORD_MAX;
     WsClientV.frame.consumed = counts ? off + (embed_word)len : PROTOCORE_WORD_MAX;
     WsClientV.ok = (embed_bool)(counts && avail >= WsClientV.frame.consumed);
@@ -625,22 +625,22 @@ void protocore_ws_client_parse_frame(const uint8_t *work)
 // ---------------------------------------------------------------------------
 #if PROTOCORE_HAS_NET_STACK
 
-static embed_word ring_avail(uint8_t *work)
+static embed_word ring_avail(embed_u8 *work)
 {
     return (WS_CLIENT_CTX(work)->rx_head + WSC_RING_SIZE - WS_CLIENT_CTX(work)->rx_tail) & WSC_RING_MASK;
 }
 
-static uint8_t ring_peek(uint8_t *work, embed_word i)
+static embed_u8 ring_peek(embed_u8 *work, embed_word i)
 {
     return WS_CLIENT_CTX(work)->rx[(WS_CLIENT_CTX(work)->rx_tail + i) & WSC_RING_MASK];
 }
 
-static void ring_advance(uint8_t *work, embed_word n)
+static void ring_advance(embed_u8 *work, embed_word n)
 {
     WS_CLIENT_CTX(work)->rx_tail = (WS_CLIENT_CTX(work)->rx_tail + n) & WSC_RING_MASK;
 }
 
-static void ring_copy(uint8_t *work, uint8_t *dst, embed_word n)
+static void ring_copy(embed_u8 *work, embed_u8 *dst, embed_word n)
 {
     for (embed_word i = 0; i < n; i++)
     {
@@ -648,7 +648,7 @@ static void ring_copy(uint8_t *work, uint8_t *dst, embed_word n)
     }
 }
 
-static void ring_write(uint8_t *work, const uint8_t *src, embed_word n)
+static void ring_write(embed_u8 *work, const embed_u8 *src, embed_word n)
 {
     for (embed_word i = 0; i < n; i++)
     {
@@ -657,7 +657,7 @@ static void ring_write(uint8_t *work, const uint8_t *src, embed_word n)
     }
 }
 
-static embed_bool ws_tx_plain(uint8_t *work, const uint8_t *data, embed_word len)
+static embed_bool ws_tx_plain(embed_u8 *work, const embed_u8 *data, embed_word len)
 {
     TcpClientV.cid = WS_CLIENT_CTX(work)->cid;
     TcpClientV.io.data = data;
@@ -667,9 +667,9 @@ static embed_bool ws_tx_plain(uint8_t *work, const uint8_t *data, embed_word len
 }
 
 // Drain plaintext octets from the transport slot into the receive ring.
-static void ws_pump_plain(uint8_t *work)
+static void ws_pump_plain(embed_u8 *work)
 {
-    uint8_t tmp[WSC_PUMP_CHUNK];
+    embed_u8 tmp[WSC_PUMP_CHUNK];
     for (;;)
     {
         const embed_word room = (WSC_RING_SIZE - 1) - ring_avail(work);
@@ -696,13 +696,13 @@ static void ws_pump_plain(uint8_t *work)
     }
 }
 
-static void ws_pump(uint8_t *work)
+static void ws_pump(embed_u8 *work)
 {
     ws_pump_plain(work);
 }
 
 // Send framed octets, through the TLS session when /secure/ is set.
-static embed_bool ws_tx(uint8_t *work, const uint8_t *data, embed_word len)
+static embed_bool ws_tx(embed_u8 *work, const embed_u8 *data, embed_word len)
 {
     return ws_tx_plain(work, data, len);
 }
@@ -721,13 +721,13 @@ static embed_bool ws_tx(uint8_t *work, const uint8_t *data, embed_word len)
 // by end applications that provide data."
 //
 // RFC 6455 sec 5.3: "the masking key MUST be derived from a strong source of entropy"
-static embed_bool ws_emit_frame(uint8_t *work, uint8_t opcode, const uint8_t *payload, embed_word len)
+static embed_bool ws_emit_frame(embed_u8 *work, embed_u8 opcode, const embed_u8 *payload, embed_word len)
 {
     if (!WS_CLIENT_CTX(work)->established)
     {
         return EMBED_FALSE;
     }
-    uint8_t mask[4];
+    embed_u8 mask[4];
     RngV.fill_args.out = mask;
     RngV.fill_args.len = sizeof(mask);
     Rng.fill(protocore_rng_span());
@@ -746,7 +746,7 @@ static embed_bool ws_emit_frame(uint8_t *work, uint8_t opcode, const uint8_t *pa
 //
 // RFC 6455 sec 5.5.1: "After both sending and receiving a Close message, an endpoint considers the WebSocket connection
 // closed and MUST close the underlying TCP connection."
-static void ws_close_transport(uint8_t *work)
+static void ws_close_transport(embed_u8 *work)
 {
     if (WS_CLIENT_CTX(work)->cid >= 0)
     {
@@ -758,9 +758,9 @@ static void ws_close_transport(uint8_t *work)
 }
 
 // Sends a Close frame, and takes no more frames. The caller of the loop then closes the transport.
-static void ws_end(uint8_t *work, const uint8_t *body, embed_word length)
+static void ws_end(embed_u8 *work, const embed_u8 *body, embed_word length)
 {
-    ws_emit_frame(work, (uint8_t)WSC_OP_CLOSE, body, length);
+    ws_emit_frame(work, (embed_u8)WSC_OP_CLOSE, body, length);
     WS_CLIENT_CTX(work)->ended = EMBED_TRUE;
     WS_CLIENT_CTX(work)->closed = EMBED_TRUE;
 }
@@ -773,15 +773,15 @@ static void ws_end(uint8_t *work, const uint8_t *body, embed_word length)
 //
 // RFC 6455 sec 10.7: "If the invalid data was received after a successful WebSocket handshake, the endpoint SHOULD send
 // a Close frame with an appropriate status code (Section 7.4) before proceeding to _Close the WebSocket Connection_."
-static void ws_fail(uint8_t *work, uint16_t code)
+static void ws_fail(embed_u8 *work, embed_u16 code)
 {
-    uint8_t *const body = WS_CLIENT_CTX(work)->pkt; // The frame in it does not count any more.
-    body[0] = (uint8_t)(code >> 8);
-    body[1] = (uint8_t)code; // The low 8 bits of the code.
+    embed_u8 *const body = WS_CLIENT_CTX(work)->pkt; // The frame in it does not count any more.
+    body[0] = (embed_u8)(code >> 8);
+    body[1] = (embed_u8)code; // The low 8 bits of the code.
     ws_end(work, body, 2u);
 }
 
-static embed_bool is_utf8(const uint8_t *work, const uint8_t *text, embed_word length)
+static embed_bool is_utf8(const embed_u8 *work, const embed_u8 *text, embed_word length)
 {
     Utf8V.args.s = text;
     Utf8V.args.n = length;
@@ -794,9 +794,9 @@ static embed_bool is_utf8(const uint8_t *work, const uint8_t *text, embed_word l
 // Connection_."
 //
 // RFC 6455 sec 5.6: "the whole message MUST contain valid UTF-8."
-static void ws_deliver(uint8_t *work, uint8_t opcode, const uint8_t *payload, embed_word length)
+static void ws_deliver(embed_u8 *work, embed_u8 opcode, const embed_u8 *payload, embed_word length)
 {
-    if (opcode == (uint8_t)WSC_OP_TEXT && !is_utf8(work, payload, length))
+    if (opcode == (embed_u8)WSC_OP_TEXT && !is_utf8(work, payload, length))
     {
         ws_fail(work, WSC_CLOSE_NOT_UTF8);
         return;
@@ -807,7 +807,7 @@ static void ws_deliver(uint8_t *work, uint8_t opcode, const uint8_t *payload, em
     }
 }
 
-static embed_bool is_control(uint8_t opcode)
+static embed_bool is_control(embed_u8 opcode)
 {
     return (embed_bool)((opcode & 0x08u) != 0u);
 }
@@ -829,9 +829,9 @@ static embed_bool is_control(uint8_t opcode)
 // RFC 6455 sec 5.4: "Control frames themselves MUST NOT be fragmented."
 //
 // RFC 6455 sec 10.7: "Incoming data MUST always be validated by both clients and servers."
-static uint16_t ws_header_error(uint8_t *work)
+static embed_u16 ws_header_error(embed_u8 *work)
 {
-    const uint8_t opcode = WsClientV.frame.opcode;
+    const embed_u8 opcode = WsClientV.frame.opcode;
     const embed_bool fragmented = WS_CLIENT_CTX(work)->fragmented;
     if (WsClientV.frame.masked || WsClientV.frame.rsv != 0u)
     {
@@ -839,12 +839,12 @@ static uint16_t ws_header_error(uint8_t *work)
     }
     if (is_control(opcode))
     {
-        const embed_bool known = (embed_bool)(opcode <= (uint8_t)WSC_OP_PONG);
+        const embed_bool known = (embed_bool)(opcode <= (embed_u8)WSC_OP_PONG);
         const embed_bool one_short_frame =
             (embed_bool)(WsClientV.frame.fin && WsClientV.frame.payload_len <= WSC_CONTROL_MAX);
         return known && one_short_frame ? 0u : WSC_CLOSE_PROTOCOL;
     }
-    if (opcode > (uint8_t)WSC_OP_BINARY || (opcode == (uint8_t)WSC_OP_CONT) != (fragmented != 0))
+    if (opcode > (embed_u8)WSC_OP_BINARY || (opcode == (embed_u8)WSC_OP_CONT) != (fragmented != 0))
     {
         return WSC_CLOSE_PROTOCOL;
     }
@@ -857,7 +857,7 @@ static uint16_t ws_header_error(uint8_t *work)
 
 // Whether a Close frame can carry this code. RFC 6455 sec 7.4.1 reserves 1004, 1005, 1006 and 1015. Sec 7.4.2 gives
 // 3000 to 4999 to libraries and applications. The registry of sec 11.7 goes up to 1014.
-static embed_bool is_close_code(uint16_t code)
+static embed_bool is_close_code(embed_u16 code)
 {
     return (embed_bool)((code >= 1000u && code <= 1003u) || (code >= 1007u && code <= 1014u) ||
                         (code >= 3000u && code <= 4999u));
@@ -876,14 +876,14 @@ static embed_bool is_close_code(uint16_t code)
 //
 // RFC 6455 sec 7.4.1: "1015 is a reserved value and MUST NOT be set as a status code in a Close control frame by an
 // endpoint."
-static void ws_take_close(uint8_t *work, const uint8_t *body, embed_word length)
+static void ws_take_close(embed_u8 *work, const embed_u8 *body, embed_word length)
 {
     if (length == 0u)
     {
-        ws_end(work, NULL, 0u);
+        ws_end(work, EMBED_NULL, 0u);
         return;
     }
-    if (length == 1u || !is_close_code((uint16_t)((uint16_t)(body[0] << 8) | body[1])))
+    if (length == 1u || !is_close_code((embed_u16)((embed_u16)(body[0] << 8) | body[1])))
     {
         ws_fail(work, WSC_CLOSE_PROTOCOL);
         return;
@@ -915,23 +915,23 @@ static void ws_take_close(uint8_t *work, const uint8_t *body, embed_word length)
 // defined by the opcode (frame-opcode) from Section 5.2."
 //
 // RFC 6455 sec 6.2: "Subsequent data frames MUST be interpreted as belonging to a new WebSocket message."
-static void ws_handle_frame(uint8_t *work, uint8_t opcode, embed_bool fin, const uint8_t *payload, embed_word length)
+static void ws_handle_frame(embed_u8 *work, embed_u8 opcode, embed_bool fin, const embed_u8 *payload, embed_word length)
 {
-    if (opcode == (uint8_t)WSC_OP_CLOSE)
+    if (opcode == (embed_u8)WSC_OP_CLOSE)
     {
         ws_take_close(work, payload, length);
         return;
     }
-    if (opcode == (uint8_t)WSC_OP_PING)
+    if (opcode == (embed_u8)WSC_OP_PING)
     {
-        ws_emit_frame(work, (uint8_t)WSC_OP_PONG, payload, length);
+        ws_emit_frame(work, (embed_u8)WSC_OP_PONG, payload, length);
         return;
     }
     if (is_control(opcode))
     {
         return; // Pong
     }
-    if (opcode != (uint8_t)WSC_OP_CONT)
+    if (opcode != (embed_u8)WSC_OP_CONT)
     {
         if (fin)
         {
@@ -955,7 +955,7 @@ static void ws_handle_frame(uint8_t *work, uint8_t opcode, embed_bool fin, const
 // and the frames behind that message then go.
 //
 // RFC 6455 sec 6.2: "Incoming data MUST be parsed as WebSocket frames as defined in Section 5.2."
-static void ws_process_rx(uint8_t *work)
+static void ws_process_rx(embed_u8 *work)
 {
     ws_pump(work);
     while (WS_CLIENT_CTX(work)->established && !WS_CLIENT_CTX(work)->ended)
@@ -963,7 +963,7 @@ static void ws_process_rx(uint8_t *work)
         const embed_word avail = ring_avail(work);
         // A frame header is at most WSC_FRAME_HDR_MAX octets. Thus peeking that many is enough to
         // parse one; the parse is handed the ring's real count to test the frame's completeness.
-        uint8_t hdr[WSC_FRAME_HDR_MAX];
+        embed_u8 hdr[WSC_FRAME_HDR_MAX];
         const embed_word hn = avail < sizeof(hdr) ? avail : sizeof(hdr);
         for (embed_word i = 0; i < hn; i++)
         {
@@ -977,7 +977,7 @@ static void ws_process_rx(uint8_t *work)
         {
             return; // the header has not fully arrived
         }
-        const uint16_t error = ws_header_error(work);
+        const embed_u16 error = ws_header_error(work);
         if (error != 0u)
         {
             ws_fail(work, error);
@@ -987,7 +987,7 @@ static void ws_process_rx(uint8_t *work)
         {
             return; // the frame has not fully arrived
         }
-        const uint8_t opcode = WsClientV.frame.opcode;
+        const embed_u8 opcode = WsClientV.frame.opcode;
         const embed_bool fin = WsClientV.frame.fin;
         const embed_word off = WsClientV.frame.payload_off;
         const embed_word plen = WsClientV.frame.payload_len;
@@ -997,13 +997,13 @@ static void ws_process_rx(uint8_t *work)
     }
 }
 
-void protocore_ws_client_on_message(uint8_t *work)
+void protocore_ws_client_on_message(embed_u8 *work)
 {
     WS_CLIENT_CTX(work)->on_message = WsClientV.msg.on_message;
 }
 
 // The time now. Clock.ms alone is the time of the last reading.
-static uint32_t now_ms(void)
+static embed_u32 now_ms(void)
 {
     Clock.millis(Clock.internal);
     return Clock.ms;
@@ -1027,11 +1027,11 @@ static uint32_t now_ms(void)
 // that has been base64-encoded"
 //
 // RFC 6455 sec 4.1: "The nonce MUST be selected randomly for each connection."
-void protocore_ws_client_connect(uint8_t *work)
+void protocore_ws_client_connect(embed_u8 *work)
 {
     const char *host = WsClientV.handshake.host;
     const char *resource_name = WsClientV.handshake.resource_name;
-    const uint16_t port = WsClientV.handshake.port;
+    const embed_u16 port = WsClientV.handshake.port;
     const embed_bool secure = WsClientV.handshake.secure;
     WsClientV.ok = EMBED_FALSE;
     if (!request_is_good())
@@ -1054,7 +1054,7 @@ void protocore_ws_client_connect(uint8_t *work)
     WS_CLIENT_CTX(work)->ended = EMBED_FALSE;
     WS_CLIENT_CTX(work)->secure = secure;
 
-    const uint32_t began = now_ms();
+    const embed_u32 began = now_ms();
 
     // The name of the server resolves first, a step at a time, inside the same deadline. Then the dial opens the
     // connection to the address.
@@ -1099,14 +1099,14 @@ void protocore_ws_client_connect(uint8_t *work)
     }
     if (!up)
     {
-        PROTOCORE_LOGD(WSC_LOG_DOWN, NULL, 0);
+        PROTOCORE_LOGD(WSC_LOG_DOWN, EMBED_NULL, 0);
         ws_close_transport(work);
         return;
     }
 
     // |Sec-WebSocket-Key| is 16 fresh random octets, base64-encoded (RFC 6455 sec 4.1); the accept
     // it implies is computed now and compared against the field the server sends back.
-    uint8_t key_raw[16];
+    embed_u8 key_raw[16];
     RngV.fill_args.out = key_raw;
     RngV.fill_args.len = sizeof(key_raw);
     Rng.fill(protocore_rng_span());
@@ -1133,7 +1133,7 @@ void protocore_ws_client_connect(uint8_t *work)
 
     // The server's opening handshake ends at the empty line that closes its field section
     // (RFC 9112 sec 2.1).
-    uint8_t resp[WSC_RESP_CAP];
+    embed_u8 resp[WSC_RESP_CAP];
     embed_word rlen = 0;
     embed_bool done = EMBED_FALSE;
     while (!done && !WS_CLIENT_CTX(work)->closed && now_ms() - began < WSC_CONNECT_TIMEOUT_MS)
@@ -1165,7 +1165,7 @@ void protocore_ws_client_connect(uint8_t *work)
     if (!WsClientV.ok)
     {
         // Explicit cast narrows the length, which the response buffer holds below 2^32
-        PROTOCORE_LOGD(WSC_LOG_HANDSHAKE, ((const mmgr_fval[]){MMGR_VU32(done ? 1u : 0u), MMGR_VU32((uint32_t)rlen)}),
+        PROTOCORE_LOGD(WSC_LOG_HANDSHAKE, ((const mmgr_fval[]){MMGR_VU32(done ? 1u : 0u), MMGR_VU32((embed_u32)rlen)}),
                        2);
         ws_close_transport(work);
         return;
@@ -1174,20 +1174,20 @@ void protocore_ws_client_connect(uint8_t *work)
     WsClientV.ok = EMBED_TRUE;
 }
 
-void protocore_ws_client_send_text(uint8_t *work)
+void protocore_ws_client_send_text(embed_u8 *work)
 {
     const char *text = WsClientV.msg.text;
     const embed_word len =
         text ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PROTOCORE_WS_CLIENT_BUF_SIZE) : 0;
-    WsClientV.ok = ws_emit_frame(work, (uint8_t)WSC_OP_TEXT, (const uint8_t *)text, len);
+    WsClientV.ok = ws_emit_frame(work, (embed_u8)WSC_OP_TEXT, (const embed_u8 *)text, len);
 }
 
-void protocore_ws_client_send_binary(uint8_t *work)
+void protocore_ws_client_send_binary(embed_u8 *work)
 {
-    WsClientV.ok = ws_emit_frame(work, (uint8_t)WSC_OP_BINARY, WsClientV.msg.data, WsClientV.msg.len);
+    WsClientV.ok = ws_emit_frame(work, (embed_u8)WSC_OP_BINARY, WsClientV.msg.data, WsClientV.msg.len);
 }
 
-void protocore_ws_client_loop(uint8_t *work)
+void protocore_ws_client_loop(embed_u8 *work)
 {
     WsClientV.ok = EMBED_FALSE;
     if (!WS_CLIENT_CTX(work)->established)
@@ -1202,59 +1202,59 @@ void protocore_ws_client_loop(uint8_t *work)
     WsClientV.ok = WS_CLIENT_CTX(work)->established;
 }
 
-void protocore_ws_client_connected(uint8_t *work)
+void protocore_ws_client_connected(embed_u8 *work)
 {
     WsClientV.ok = WS_CLIENT_CTX(work)->established;
 }
 
 // RFC 6455 sec 5.5.1 then sec 7.1.1: send a Close frame, then close the WebSocket connection.
-void protocore_ws_client_close(uint8_t *work)
+void protocore_ws_client_close(embed_u8 *work)
 {
     if (WS_CLIENT_CTX(work)->established)
     {
-        ws_emit_frame(work, (uint8_t)WSC_OP_CLOSE, NULL, 0);
+        ws_emit_frame(work, (embed_u8)WSC_OP_CLOSE, EMBED_NULL, 0);
     }
     ws_close_transport(work);
 }
 
 #else // no network stack: the codec stands alone and the connection calls answer no
 
-void protocore_ws_client_on_message(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
+void protocore_ws_client_on_message(embed_u8 *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
 }
 
-void protocore_ws_client_connect(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
-{
-    (void)work;
-    WsClientV.ok = EMBED_FALSE;
-}
-
-void protocore_ws_client_send_text(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
+void protocore_ws_client_connect(embed_u8 *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
     WsClientV.ok = EMBED_FALSE;
 }
 
-void protocore_ws_client_send_binary(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
+void protocore_ws_client_send_text(embed_u8 *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
     WsClientV.ok = EMBED_FALSE;
 }
 
-void protocore_ws_client_loop(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
+void protocore_ws_client_send_binary(embed_u8 *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
     WsClientV.ok = EMBED_FALSE;
 }
 
-void protocore_ws_client_connected(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
+void protocore_ws_client_loop(embed_u8 *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
     WsClientV.ok = EMBED_FALSE;
 }
 
-void protocore_ws_client_close(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
+void protocore_ws_client_connected(embed_u8 *work) // NOSONAR(c:S995): the network arm writes through it
+{
+    (void)work;
+    WsClientV.ok = EMBED_FALSE;
+}
+
+void protocore_ws_client_close(embed_u8 *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
 }

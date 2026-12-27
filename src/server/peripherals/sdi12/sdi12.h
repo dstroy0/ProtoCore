@@ -97,7 +97,7 @@ typedef struct
     char *buf;
     embed_word cap;
     char addr;
-    uint8_t m_index;
+    embed_u8 m_index;
     embed_bool with_crc;
 } Sdi12BuildMeasureAdditionalArgs;
 
@@ -107,7 +107,7 @@ typedef struct
     char *buf;
     embed_word cap;
     char addr;
-    uint8_t c_index;
+    embed_u8 c_index;
     embed_bool with_crc;
 } Sdi12BuildConcurrentAdditionalArgs;
 
@@ -117,7 +117,7 @@ typedef struct
     char *buf;
     embed_word cap;
     char addr;
-    uint8_t r_index;
+    embed_u8 r_index;
     embed_bool with_crc;
 } Sdi12BuildContinuousArgs;
 
@@ -135,7 +135,7 @@ typedef struct
     char *buf;
     embed_word cap;
     char addr;
-    uint8_t d_index;
+    embed_u8 d_index;
 } Sdi12BuildDataArgs;
 
 /** @brief What build_change_address takes: buf, cap, addr, new_addr. */
@@ -160,8 +160,8 @@ typedef struct
     const char *resp;
     embed_word len;
     char *addr;
-    uint16_t *ready_sec;
-    uint8_t *num_values;
+    embed_u16 *ready_sec;
+    embed_u8 *num_values;
 } Sdi12ParseMeasureArgs;
 
 /** @brief What parse_values takes: resp, len, out, max, n. */
@@ -185,14 +185,14 @@ typedef struct
 /** @brief What crc16 takes: data, len. */
 typedef struct
 {
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word len;
 } Sdi12Crc16Args;
 
 /** @brief What crc_encode takes: crc, out. */
 typedef struct
 {
-    uint16_t crc;
+    embed_u16 crc;
     char *out; ///< SDI12_CRC_CHARS bytes.
 } Sdi12CrcEncodeArgs;
 
@@ -322,7 +322,7 @@ typedef struct
     Sdi12CheckCrcArgs check_crc_args;
     embed_bool ok;
     embed_word n;
-    uint16_t crc;
+    embed_u16 crc;
 } Sdi12Vars;
 
 /** @brief The operands and the outcome. */
@@ -331,46 +331,46 @@ extern Sdi12Vars Sdi12V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build)(const uint8_t *work);
-    void (*const build_ack)(const uint8_t *work);
-    void (*const build_identify)(const uint8_t *work);
-    void (*const build_measure)(const uint8_t *work);
-    void (*const build_concurrent)(const uint8_t *work);
-    void (*const build_measure_additional)(const uint8_t *work);
-    void (*const build_concurrent_additional)(const uint8_t *work);
-    void (*const build_continuous)(const uint8_t *work);
-    void (*const build_verify)(const uint8_t *work);
-    void (*const build_data)(const uint8_t *work);
-    void (*const build_change_address)(const uint8_t *work);
-    void (*const build_query_address)(const uint8_t *work);
-    void (*const parse_measure)(const uint8_t *work);
-    void (*const parse_values)(const uint8_t *work);
-    void (*const parse_identify)(const uint8_t *work);
-    void (*const crc16)(const uint8_t *work);
-    void (*const crc_encode)(const uint8_t *work);
-    void (*const check_crc)(const uint8_t *work);
+    void (*const build)(const embed_u8 *work);
+    void (*const build_ack)(const embed_u8 *work);
+    void (*const build_identify)(const embed_u8 *work);
+    void (*const build_measure)(const embed_u8 *work);
+    void (*const build_concurrent)(const embed_u8 *work);
+    void (*const build_measure_additional)(const embed_u8 *work);
+    void (*const build_concurrent_additional)(const embed_u8 *work);
+    void (*const build_continuous)(const embed_u8 *work);
+    void (*const build_verify)(const embed_u8 *work);
+    void (*const build_data)(const embed_u8 *work);
+    void (*const build_change_address)(const embed_u8 *work);
+    void (*const build_query_address)(const embed_u8 *work);
+    void (*const parse_measure)(const embed_u8 *work);
+    void (*const parse_values)(const embed_u8 *work);
+    void (*const parse_identify)(const embed_u8 *work);
+    void (*const crc16)(const embed_u8 *work);
+    void (*const crc_encode)(const embed_u8 *work);
+    void (*const check_crc)(const embed_u8 *work);
 } Sdi12Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Sdi12V, or a region of the borrow at a fixed offset.
-void protocore_sdi12_build(const uint8_t *work);
-void protocore_sdi12_build_ack(const uint8_t *work);
-void protocore_sdi12_build_identify(const uint8_t *work);
-void protocore_sdi12_build_measure(const uint8_t *work);
-void protocore_sdi12_build_concurrent(const uint8_t *work);
-void protocore_sdi12_build_measure_additional(const uint8_t *work);
-void protocore_sdi12_build_concurrent_additional(const uint8_t *work);
-void protocore_sdi12_build_continuous(const uint8_t *work);
-void protocore_sdi12_build_verify(const uint8_t *work);
-void protocore_sdi12_build_data(const uint8_t *work);
-void protocore_sdi12_build_change_address(const uint8_t *work);
-void protocore_sdi12_build_query_address(const uint8_t *work);
-void protocore_sdi12_parse_measure(const uint8_t *work);
-void protocore_sdi12_parse_values(const uint8_t *work);
-void protocore_sdi12_parse_identify(const uint8_t *work);
-void protocore_sdi12_crc16(const uint8_t *work);
-void protocore_sdi12_crc_encode(const uint8_t *work);
-void protocore_sdi12_check_crc(const uint8_t *work);
+void protocore_sdi12_build(const embed_u8 *work);
+void protocore_sdi12_build_ack(const embed_u8 *work);
+void protocore_sdi12_build_identify(const embed_u8 *work);
+void protocore_sdi12_build_measure(const embed_u8 *work);
+void protocore_sdi12_build_concurrent(const embed_u8 *work);
+void protocore_sdi12_build_measure_additional(const embed_u8 *work);
+void protocore_sdi12_build_concurrent_additional(const embed_u8 *work);
+void protocore_sdi12_build_continuous(const embed_u8 *work);
+void protocore_sdi12_build_verify(const embed_u8 *work);
+void protocore_sdi12_build_data(const embed_u8 *work);
+void protocore_sdi12_build_change_address(const embed_u8 *work);
+void protocore_sdi12_build_query_address(const embed_u8 *work);
+void protocore_sdi12_parse_measure(const embed_u8 *work);
+void protocore_sdi12_parse_values(const embed_u8 *work);
+void protocore_sdi12_parse_identify(const embed_u8 *work);
+void protocore_sdi12_crc16(const embed_u8 *work);
+void protocore_sdi12_crc_encode(const embed_u8 *work);
+void protocore_sdi12_check_crc(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Sdi12.build(work)` resolves to a named function

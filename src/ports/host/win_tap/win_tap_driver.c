@@ -144,8 +144,8 @@ typedef struct
 /** @brief One frame on its way to the host program. A length of 0 marks a frame that the send could not copy. */
 typedef struct
 {
-    ULONG length;                                ///< the octets of the frame, 60 at least, or 0
-    uint8_t octets[PROTOCORE_WIN_TAP_FRAME_MAX]; ///< the frame
+    ULONG length;                                 ///< the octets of the frame, 60 at least, or 0
+    embed_u8 octets[PROTOCORE_WIN_TAP_FRAME_MAX]; ///< the frame
 } WinTapFrame;
 
 /** @brief The pages that a buffer of PROTOCORE_WIN_TAP_FRAME_MAX octets spans at most, one more for a start in a page.
@@ -154,8 +154,8 @@ typedef struct
 
 /** @brief The storage of one MDL: the header, and one page frame number for each page. */
 typedef union {
-    MDL header;                                                            ///< the MDL that NDIS reads
-    uint8_t bytes[sizeof(MDL) + (sizeof(PFN_NUMBER) * WIN_TAP_MDL_PAGES)]; ///< the header and its frame numbers
+    MDL header;                                                             ///< the MDL that NDIS reads
+    embed_u8 bytes[sizeof(MDL) + (sizeof(PFN_NUMBER) * WIN_TAP_MDL_PAGES)]; ///< the header and its frame numbers
 } WinTapMdlStorage;
 
 /**
@@ -167,18 +167,18 @@ typedef union {
  */
 typedef struct
 {
-    WinTapMdlStorage frame_mdl;               ///< the MDL over the buffer of the write
-    WinTapMdlStorage pad_mdl;                 ///< the MDL over pad, laid once
-    uint8_t pad[PROTOCORE_WIN_TAP_FRAME_MIN]; ///< a short frame and its octets of zero (RFC 894)
-    NET_BUFFER_LIST list;                     ///< the list that the indication carries
-    NET_BUFFER buffer;                        ///< the one buffer of the list (Ethernet carries one)
+    WinTapMdlStorage frame_mdl;                ///< the MDL over the buffer of the write
+    WinTapMdlStorage pad_mdl;                  ///< the MDL over pad, laid once
+    embed_u8 pad[PROTOCORE_WIN_TAP_FRAME_MIN]; ///< a short frame and its octets of zero (RFC 894)
+    NET_BUFFER_LIST list;                      ///< the list that the indication carries
+    NET_BUFFER buffer;                         ///< the one buffer of the list (Ethernet carries one)
 } WinTapLane;
 
 /** @brief The state of the adapter and of its control device. */
 typedef struct
 {
     embed_atomic_uptr adapter;                   ///< the handle of the adapter, 0 while no adapter exists
-    NDIS_HANDLE device;                          ///< the handle of the control device, NULL while there is none
+    NDIS_HANDLE device;                          ///< the handle of the control device, EMBED_NULL while there is none
     embed_atomic_word hold;                      ///< a WinTapHold
     embed_atomic_word run;                       ///< a WinTapRun
     embed_atomic_word filter_live;               ///< the index of the published copy in s_win_tap_filters
@@ -400,7 +400,7 @@ static void win_tap_word_set(embed_atomic_word *word, embed_atomic_word_value va
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = word, .value = value);
 }
 
-// The handle of the adapter, or NULL while no adapter exists.
+// The handle of the adapter, or EMBED_NULL while no adapter exists.
 static NDIS_HANDLE win_tap_adapter(void)
 {
     // Explicit cast carries the integer that the word holds back to the handle that initialize stored
@@ -522,7 +522,7 @@ static void win_tap_count_frame(const UCHAR *frame, ULONG64 bytes, WinTapCounter
 static void win_tap_link_indicate(NDIS_MEDIA_CONNECT_STATE state)
 {
     const NDIS_HANDLE adapter = win_tap_adapter();
-    if (adapter == NULL)
+    if (adapter == EMBED_NULL)
     {
         return;
     }
@@ -620,9 +620,9 @@ static void win_tap_queue_frame(PNET_BUFFER buffer)
     WinTapFrame *const frame = &s_win_tap_frames[EMBED_CALL(embed_ticket_ring_table.place, EmbedTicketRingPlaceCfg,
                                                             .ring = &s_win_tap_ring, .stamp = stamp)];
     // The call gives a pointer into the MDL when the frame is contiguous there. Else it copies the frame into octets.
-    const uint8_t *const data = (const uint8_t *)NdisGetDataBuffer(buffer, len, frame->octets, 1u, 0u);
+    const embed_u8 *const data = (const embed_u8 *)NdisGetDataBuffer(buffer, len, frame->octets, 1u, 0u);
     frame->length = 0u;
-    if (data != NULL)
+    if (data != EMBED_NULL)
     {
         if (data != frame->octets)
         {
@@ -650,7 +650,7 @@ static void win_tap_queue_frame(PNET_BUFFER buffer)
 // Takes the oldest frame into @p out, at most @p capacity octets, and writes the octets that it gave to @p given. A
 // frame of length 0 releases its entry, and the take goes on to the next ticket. A pop that loses to another read
 // gives WIN_TAP_TAKE_NONE. That read then holds the entry, and releases it.
-static WinTapTake win_tap_queue_take(uint8_t *out, ULONG capacity, ULONG *given)
+static WinTapTake win_tap_queue_take(embed_u8 *out, ULONG capacity, ULONG *given)
 {
     *given = 0u;
     for (;;)
@@ -667,7 +667,7 @@ static WinTapTake win_tap_queue_take(uint8_t *out, ULONG capacity, ULONG *given)
         }
         const embed_word stamp =
             EMBED_CALL(embed_ticket_ring_table.ticket_fields_of_stamp, EmbedTicketFieldsOfStampCfg, .stamp = word);
-        void *job = NULL;
+        void *job = EMBED_NULL;
         embed_word found_stamp = 0u;
         KIRQL irql = PASSIVE_LEVEL;
         KeRaiseIrql(DISPATCH_LEVEL, &irql);
@@ -722,9 +722,9 @@ static VOID win_tap_send(NDIS_HANDLE context, PNET_BUFFER_LIST lists, NDIS_PORT_
     const NDIS_HANDLE adapter = win_tap_adapter();
     const NDIS_STATUS status =
         win_tap_word(&s_win_tap.run) == WIN_TAP_RUNNING ? NDIS_STATUS_SUCCESS : NDIS_STATUS_PAUSED;
-    for (PNET_BUFFER_LIST list = lists; list != NULL; list = NET_BUFFER_LIST_NEXT_NBL(list))
+    for (PNET_BUFFER_LIST list = lists; list != EMBED_NULL; list = NET_BUFFER_LIST_NEXT_NBL(list))
     {
-        for (PNET_BUFFER buffer = NET_BUFFER_LIST_FIRST_NB(list); status == NDIS_STATUS_SUCCESS && buffer != NULL;
+        for (PNET_BUFFER buffer = NET_BUFFER_LIST_FIRST_NB(list); status == NDIS_STATUS_SUCCESS && buffer != EMBED_NULL;
              buffer = NET_BUFFER_NEXT_NB(buffer))
         {
             win_tap_queue_frame(buffer);
@@ -917,7 +917,7 @@ static NDIS_STATUS win_tap_query(struct _QUERY *query)
         answer.word = WIN_TAP_MULTICAST_MAX;
         return win_tap_answer(query, &answer.word, sizeof(answer.word));
     case OID_PNP_QUERY_POWER:
-        return win_tap_answer(query, NULL, 0u);
+        return win_tap_answer(query, EMBED_NULL, 0u);
     default:
         return NDIS_STATUS_NOT_SUPPORTED;
     }
@@ -1120,7 +1120,7 @@ static NTSTATUS win_tap_cleanup(PDEVICE_OBJECT device, PIRP irp)
     win_tap_word_set(&s_win_tap.hold, WIN_TAP_CLOSING);
     win_tap_drain();
     ULONG given = 0u;
-    while (win_tap_queue_take(NULL, 0u, &given) != WIN_TAP_TAKE_NONE)
+    while (win_tap_queue_take(EMBED_NULL, 0u, &given) != WIN_TAP_TAKE_NONE)
     {
     }
     const WinTapPass pass = win_tap_pass_enter(irp);
@@ -1142,8 +1142,8 @@ static NTSTATUS win_tap_read(PDEVICE_OBJECT device, PIRP irp)
 {
     UNREFERENCED_PARAMETER(device);
     const ULONG capacity = IoGetCurrentIrpStackLocation(irp)->Parameters.Read.Length;
-    uint8_t *const out = (uint8_t *)irp->AssociatedIrp.SystemBuffer;
-    if (capacity == 0u || out == NULL)
+    embed_u8 *const out = (embed_u8 *)irp->AssociatedIrp.SystemBuffer;
+    if (capacity == 0u || out == EMBED_NULL)
     {
         return win_tap_complete(irp, STATUS_SUCCESS, 0u);
     }
@@ -1156,7 +1156,7 @@ static NTSTATUS win_tap_read(PDEVICE_OBJECT device, PIRP irp)
 // buffer of the write, under the frame MDL. A shorter one goes into pad with octets of zero to 60 (RFC 894). Each
 // indication lays the list again. A driver above can write the fields of a list while it holds it, and so no field
 // carries over.
-static void win_tap_lane_lay(WinTapLane *lane, NDIS_HANDLE adapter, const uint8_t *frame, ULONG len)
+static void win_tap_lane_lay(WinTapLane *lane, NDIS_HANDLE adapter, const embed_u8 *frame, ULONG len)
 {
     PMDL mdl = &lane->pad_mdl.header;
     ULONG bytes = PROTOCORE_WIN_TAP_FRAME_MIN;
@@ -1190,14 +1190,14 @@ static NTSTATUS win_tap_write(PDEVICE_OBJECT device, PIRP irp)
 {
     UNREFERENCED_PARAMETER(device);
     const ULONG len = IoGetCurrentIrpStackLocation(irp)->Parameters.Write.Length;
-    const uint8_t *const frame = (const uint8_t *)irp->AssociatedIrp.SystemBuffer;
-    if (len < PROTOCORE_WIN_TAP_HEADER || len > PROTOCORE_WIN_TAP_FRAME_MAX || frame == NULL)
+    const embed_u8 *const frame = (const embed_u8 *)irp->AssociatedIrp.SystemBuffer;
+    if (len < PROTOCORE_WIN_TAP_HEADER || len > PROTOCORE_WIN_TAP_FRAME_MAX || frame == EMBED_NULL)
     {
         return win_tap_complete(irp, STATUS_INVALID_PARAMETER, 0u);
     }
     const WinTapPass pass = win_tap_pass_enter(irp);
     const NDIS_HANDLE adapter = win_tap_adapter();
-    const BOOLEAN live = (BOOLEAN)(adapter != NULL && win_tap_word(&s_win_tap.run) == WIN_TAP_RUNNING);
+    const BOOLEAN live = (BOOLEAN)(adapter != EMBED_NULL && win_tap_word(&s_win_tap.run) == WIN_TAP_RUNNING);
     if (live && win_tap_filter_accepts(win_tap_filter_live(), frame))
     {
         WinTapLane *const lane = &s_win_tap_lanes[pass.place];
@@ -1246,11 +1246,11 @@ static NDIS_STATUS win_tap_device_register(void)
         .DefaultSDDLString = &s_win_tap_sddl,
         .DeviceClassGuid = &s_win_tap_class,
     };
-    PDEVICE_OBJECT object = NULL;
+    PDEVICE_OBJECT object = EMBED_NULL;
     const NDIS_STATUS status = NdisRegisterDeviceEx(s_win_tap_driver, &attributes, &object, &s_win_tap.device);
     if (status != NDIS_STATUS_SUCCESS)
     {
-        s_win_tap.device = NULL;
+        s_win_tap.device = EMBED_NULL;
         return status;
     }
     object->Flags |= DO_BUFFERED_IO;
@@ -1300,13 +1300,13 @@ static NDIS_STATUS win_tap_attributes_set(NDIS_HANDLE adapter)
         .MediaConnectState = held ? MediaConnectStateConnected : MediaConnectStateDisconnected,
         .MediaDuplexState = MediaDuplexStateFull,
         .LookaheadSize = PROTOCORE_WIN_TAP_MTU,
-        .PowerManagementCapabilities = NULL,
+        .PowerManagementCapabilities = EMBED_NULL,
         .MacOptions =
             NDIS_MAC_OPTION_COPY_LOOKAHEAD_DATA | NDIS_MAC_OPTION_TRANSFERS_NOT_PEND | NDIS_MAC_OPTION_NO_LOOPBACK,
         .SupportedPacketFilters = WIN_TAP_FILTERS,
         .MaxMulticastListSize = WIN_TAP_MULTICAST_MAX,
         .MacAddressLength = PROTOCORE_WIN_TAP_MAC_LEN,
-        .RecvScaleCapabilities = NULL,
+        .RecvScaleCapabilities = EMBED_NULL,
         .AccessType = NET_IF_ACCESS_BROADCAST,
         .DirectionType = NET_IF_DIRECTION_SENDRECEIVE,
         .ConnectionType = NET_IF_CONNECTION_DEDICATED,
@@ -1341,7 +1341,7 @@ static NDIS_STATUS win_tap_initialize(NDIS_HANDLE adapter, NDIS_HANDLE driver_co
 {
     UNREFERENCED_PARAMETER(driver_context);
     UNREFERENCED_PARAMETER(parameters);
-    if (win_tap_adapter() != NULL)
+    if (win_tap_adapter() != EMBED_NULL)
     {
         return NDIS_STATUS_FAILURE;
     }
@@ -1371,7 +1371,7 @@ static NDIS_STATUS win_tap_initialize(NDIS_HANDLE adapter, NDIS_HANDLE driver_co
     status = win_tap_device_register();
     if (status != NDIS_STATUS_SUCCESS)
     {
-        win_tap_adapter_set(NULL);
+        win_tap_adapter_set(EMBED_NULL);
         return status;
     }
     return NDIS_STATUS_SUCCESS;
@@ -1383,12 +1383,12 @@ static VOID win_tap_halt(NDIS_HANDLE context, NDIS_HALT_ACTION action)
 {
     UNREFERENCED_PARAMETER(context);
     UNREFERENCED_PARAMETER(action);
-    if (s_win_tap.device != NULL)
+    if (s_win_tap.device != EMBED_NULL)
     {
         NdisDeregisterDeviceEx(s_win_tap.device);
-        s_win_tap.device = NULL;
+        s_win_tap.device = EMBED_NULL;
     }
-    win_tap_adapter_set(NULL);
+    win_tap_adapter_set(EMBED_NULL);
     win_tap_drain();
 }
 
@@ -1451,7 +1451,7 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT driver, PUNICODE_STRING registry)
         .MajorDriverVersion = 1u,
         .MinorDriverVersion = 0u,
         .Flags = 0u,
-        .SetOptionsHandler = NULL,
+        .SetOptionsHandler = EMBED_NULL,
         .InitializeHandlerEx = win_tap_initialize,
         .HaltHandlerEx = win_tap_halt,
         .UnloadHandler = win_tap_unload,
@@ -1461,14 +1461,14 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT driver, PUNICODE_STRING registry)
         .SendNetBufferListsHandler = win_tap_send,
         .ReturnNetBufferListsHandler = win_tap_return,
         .CancelSendHandler = win_tap_cancel_send,
-        .CheckForHangHandlerEx = NULL,
-        .ResetHandlerEx = NULL,
+        .CheckForHangHandlerEx = EMBED_NULL,
+        .ResetHandlerEx = EMBED_NULL,
         .DevicePnPEventNotifyHandler = win_tap_pnp_event,
         .ShutdownHandlerEx = win_tap_shutdown,
         .CancelOidRequestHandler = win_tap_cancel_oid,
     };
     // Explicit cast carries the status of NDIS as the status of the driver. Both are codes of the same width and sense
-    return (NTSTATUS)NdisMRegisterMiniportDriver(driver, registry, NULL, &characteristics, &s_win_tap_driver);
+    return (NTSTATUS)NdisMRegisterMiniportDriver(driver, registry, EMBED_NULL, &characteristics, &s_win_tap_driver);
 }
 
 #endif // _KERNEL_MODE

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -32,7 +32,7 @@
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_SEN0192_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_SEN0192_BORROW persistent bytes
 } Sen0192OwnCtx;
 static Sen0192OwnCtx s_own;
 
@@ -41,17 +41,17 @@ PROTOCORE_POOL_STORAGE(sen0192_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_S
 LocusCarcerum(sen0192_span_site, MMGR_MINIMUM_SECURITY(sen0192_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_sen0192_span(void)
+embed_u8 *protocore_sen0192_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&sen0192_span_site.sen0192_span_cells, PROTOCORE_SEN0192_BORROW);
+            (embed_u8 *)protocore_plain_persist_from(&sen0192_span_site.sen0192_span_cells, PROTOCORE_SEN0192_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_sen0192_motion_init(const uint8_t *work, Sen0192Motion *m, uint32_t hold_ms, embed_bool active_high)
+void protocore_sen0192_motion_init(const embed_u8 *work, Sen0192Motion *m, embed_u32 hold_ms, embed_bool active_high)
 {
     (void)work;
 
@@ -63,8 +63,8 @@ void protocore_sen0192_motion_init(const uint8_t *work, Sen0192Motion *m, uint32
     m->motion_events = 0;
 }
 
-embed_bool protocore_sen0192_motion_update(const uint8_t *work, Sen0192Motion *m, embed_bool level_high,
-                                           uint32_t now_ms)
+embed_bool protocore_sen0192_motion_update(const embed_u8 *work, Sen0192Motion *m, embed_bool level_high,
+                                           embed_u32 now_ms)
 {
     embed_bool ok = EMBED_FALSE;
     embed_bool active = (level_high == m->active_high);
@@ -85,7 +85,7 @@ embed_bool protocore_sen0192_motion_update(const uint8_t *work, Sen0192Motion *m
     return ok;
 }
 
-embed_bool protocore_sen0192_motion_tick(const uint8_t *work, Sen0192Motion *m, uint32_t now_ms)
+embed_bool protocore_sen0192_motion_tick(const embed_u8 *work, Sen0192Motion *m, embed_u32 now_ms)
 {
     (void)work;
 
@@ -96,21 +96,21 @@ embed_bool protocore_sen0192_motion_tick(const uint8_t *work, Sen0192Motion *m, 
     return m->present;
 }
 
-embed_bool protocore_sen0192_motion_present(const uint8_t *work, const Sen0192Motion *m)
+embed_bool protocore_sen0192_motion_present(const embed_u8 *work, const Sen0192Motion *m)
 {
     (void)work;
 
     return m->present;
 }
 
-uint32_t protocore_sen0192_motion_events(const uint8_t *work, const Sen0192Motion *m)
+embed_u32 protocore_sen0192_motion_events(const embed_u8 *work, const Sen0192Motion *m)
 {
     (void)work;
 
     return m->motion_events;
 }
 
-uint32_t protocore_sen0192_motion_active_age_ms(const uint8_t *work, const Sen0192Motion *m, uint32_t now_ms)
+embed_u32 protocore_sen0192_motion_active_age_ms(const embed_u8 *work, const Sen0192Motion *m, embed_u32 now_ms)
 {
     (void)work;
 
@@ -148,47 +148,47 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define SEN0192_CTX(w)                                                                                                 \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const Sen0192Ctx *)(const void *)((w) + SEN0192_OFF_CTX),                                    \
+        const embed_u8 *: (const Sen0192Ctx *)(const void *)((w) + SEN0192_OFF_CTX),                                   \
         default: (Sen0192Ctx *)(void *)((w) + SEN0192_OFF_CTX))
 
 // The pin, or -1 for "there is none" - which is what a failed or absent begin() reports, the way a
 // main() reports failure. Stated here and not as an initializer on the declaration so the
 // context carries none and can live in a borrow that arrives zeroed. It takes a flag and not a
 // sentinel value because pin 0 is a real pin. Thus zero cannot mean "unset".
-static int dev_pin(uint8_t *work)
+static int dev_pin(embed_u8 *work)
 {
     return SEN0192_CTX(work)->begun ? SEN0192_CTX(work)->pin : -1;
 }
 
-embed_bool protocore_sen0192_begin(uint8_t *work)
+embed_bool protocore_sen0192_begin(embed_u8 *work)
 {
     SEN0192_CTX(work)->pin = PROTOCORE_SEN0192_PIN;
     SEN0192_CTX(work)->begun = EMBED_TRUE;
-    protocore_platform_gpio_mode((uint8_t)(SEN0192_CTX(work)->pin), PROTOCORE_GPIO_IN);
+    protocore_platform_gpio_mode((embed_u8)(SEN0192_CTX(work)->pin), PROTOCORE_GPIO_IN);
     Sen0192.motion_init(work, &SEN0192_CTX(work)->motion, PROTOCORE_SEN0192_HOLD_MS,
                         PROTOCORE_SEN0192_ACTIVE_HIGH != 0);
     return EMBED_TRUE;
 }
 
-embed_bool protocore_sen0192_poll(uint8_t *work)
+embed_bool protocore_sen0192_poll(embed_u8 *work)
 {
     const int pin = dev_pin(work);
     if (pin < 0)
     {
         return EMBED_FALSE;
     }
-    const embed_bool level = protocore_platform_gpio_read((uint8_t)pin) != 0; // cast: the pin is not negative
+    const embed_bool level = protocore_platform_gpio_read((embed_u8)pin) != 0; // cast: the pin is not negative
     Clock.millis(Clock.internal); // a sketch with no server loop takes no reading of its own
     return Sen0192.motion_update(work, &SEN0192_CTX(work)->motion, level, Clock.ms);
 }
 
-embed_bool protocore_sen0192_present(uint8_t *work)
+embed_bool protocore_sen0192_present(embed_u8 *work)
 {
     Clock.millis(Clock.internal);
     return Sen0192.motion_tick(work, &SEN0192_CTX(work)->motion, Clock.ms); // the hold can end between two polls
 }
 
-uint32_t protocore_sen0192_motion_count(uint8_t *work)
+embed_u32 protocore_sen0192_motion_count(embed_u8 *work)
 {
     return Sen0192.motion_events(work, &SEN0192_CTX(work)->motion);
 }

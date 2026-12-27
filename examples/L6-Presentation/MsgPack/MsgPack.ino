@@ -40,10 +40,10 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 // body: produce the next slice each call, return 0 when drained).
 struct MpCtx
 {
-    uint8_t buf[64];
+    embed_u8 buf[64];
     embed_word len, off;
 };
-static embed_word protocore_msgpack_source(uint8_t *out, embed_word cap, void *vctx)
+static embed_word protocore_msgpack_source(embed_u8 *out, embed_word cap, void *vctx)
 {
     MpCtx *c = (MpCtx *)vctx;
     if (c->off >= c->len)
@@ -63,7 +63,7 @@ static embed_word protocore_msgpack_source(uint8_t *out, embed_word cap, void *v
 // Decodes a posted MessagePack map of {string: integer} and echoes each parsed
 // field as "key=value" text. Shows the cursor decoder: read the map header, then
 // each key (str) and value (int), checking r.err at the end.
-static void on_decode(uint8_t id, HttpReq *req)
+static void on_decode(embed_u8 id, HttpReq *req)
 {
     mmgr_cspan r;
     const SpatiumCfg r_args = {.cbuf = req->body, .cap = req->body_len};
@@ -80,7 +80,7 @@ static void on_decode(uint8_t id, HttpReq *req)
     {
         const char *key;
         embed_word klen;
-        int64_t val;
+        embed_i64 val;
         if (!MsgPack.get_str(&r, &key, &klen) || !MsgPack.get_int(&r, &val))
         {
             break;
@@ -116,7 +116,7 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    on_http("/telemetry.msgpack", HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/telemetry.msgpack", HTTP_GET, [](embed_u8 id, HttpReq *) {
         static MpCtx ctx; // static: must outlive send_chunked
         mmgr_span w;
         const SpatiumCfg w_args = {.buf = ctx.buf, .cap = sizeof(ctx.buf)};
@@ -133,7 +133,7 @@ void setup()
         send_chunked(id, 200, "application/msgpack", protocore_msgpack_source, &ctx);
     });
     on_http("/decode", HTTP_POST, on_decode);
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

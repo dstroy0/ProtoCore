@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Writes the frames of a Wi-Fi key exchange that the suite test_rsn reads.
 
@@ -235,7 +235,7 @@ def render():
         '#define RSN_V_PASSWORD "%s"' % PASSWORD.decode(),
     ]
     for name, value in vectors():
-        lines.append("static const uint8_t %s[%d] = {" % (name, len(value)))
+        lines.append("static const embed_u8 %s[%d] = {" % (name, len(value)))
         for at in range(0, len(value), 16):
             lines.append("    " + ", ".join("0x%02X" % octet for octet in value[at : at + 16]) + ",")
         lines.append("};")

@@ -69,18 +69,18 @@ EMBED_ENUM_BYTE(RespType,
 typedef struct
 {
     RespType type;      ///< which type the first byte named
-    int64_t ival;       ///< the Integers value, 0 or 1 for Booleans, the child count for an aggregate
+    embed_i64 ival;     ///< the Integers value, 0 or 1 for Booleans, the child count for an aggregate
     double dval;        ///< the Doubles value, decoded from str, which stays authoritative
     const char *str;    ///< the octets of a string, an error, a big number, a verbatim string or a double
     embed_word str_len; ///< how many octets @ref RespReply::str holds
-    int64_t count;      ///< children following an Arrays, Sets, Pushes or Maps header (Maps = 2 * entries)
+    embed_i64 count;    ///< children following an Arrays, Sets, Pushes or Maps header (Maps = 2 * entries)
 } RespReply;
 
 /** @brief "Sending commands to a Redis server": the array of bulk strings a client sends. */
 typedef struct
 {
     const char *const *argv;    ///< the bulk strings, the command's name first, then its arguments
-    const embed_word *argv_len; ///< per-string octet counts, or NULL to measure each NUL-terminated string
+    const embed_word *argv_len; ///< per-string octet counts, or EMBED_NULL to measure each NUL-terminated string
     embed_word argc;            ///< how many bulk strings the array carries
 } RespCommandArgs;
 
@@ -94,8 +94,8 @@ typedef struct
 /** @brief The buffered reply octets a parse reads. */
 typedef struct
 {
-    const uint8_t *buf; ///< the head of the octets still to decode
-    embed_word len;     ///< how many of them are buffered
+    const embed_u8 *buf; ///< the head of the octets still to decode
+    embed_word len;      ///< how many of them are buffered
 } RespWireArgs;
 
 /**
@@ -139,14 +139,14 @@ extern RespVars RespV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const encode_command)(const uint8_t *work);
-    void (*const parse_reply)(const uint8_t *work);
+    void (*const encode_command)(const embed_u8 *work);
+    void (*const parse_reply)(const embed_u8 *work);
 } RespNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in RespV, or a region of the borrow at a fixed offset.
-void protocore_resp_encode_command(const uint8_t *work);
-void protocore_resp_parse_reply(const uint8_t *work);
+void protocore_resp_encode_command(const embed_u8 *work);
+void protocore_resp_parse_reply(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Resp.encode_command(work)` resolves to a named

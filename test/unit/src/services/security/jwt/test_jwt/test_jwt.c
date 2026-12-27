@@ -19,7 +19,7 @@
 
 #include <unity.h>
 
-static uint8_t jwt_work[16]; // the borrow an entry takes; Jwt never reads it
+static embed_u8 jwt_work[16]; // the borrow an entry takes; Jwt never reads it
 
 void setUp(void)
 {
@@ -38,13 +38,13 @@ static const char RFC7515_A1[] = "eyJ0eXAiOiJKV1QiLA0KICJhbGciOiJIUzI1NiJ9"
 
 // The same appendix's JWK: {"kty":"oct","k":"AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75
 // aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow"}. These are that `k` value base64url-decoded, 64 octets.
-static const uint8_t RFC7515_A1_KEY[64] = {0x03, 0x23, 0x35, 0x4B, 0x2B, 0x0F, 0xA5, 0xBC, 0x83, 0x7E, 0x06, 0x65, 0x77,
-                                           0x7B, 0xA6, 0x8F, 0x5A, 0xB3, 0x28, 0xE6, 0xF0, 0x54, 0xC9, 0x28, 0xA9, 0x0F,
-                                           0x84, 0xB2, 0xD2, 0x50, 0x2E, 0xBF, 0xD3, 0xFB, 0x5A, 0x92, 0xD2, 0x06, 0x47,
-                                           0xEF, 0x96, 0x8A, 0xB4, 0xC3, 0x77, 0x62, 0x3D, 0x22, 0x3D, 0x2E, 0x21, 0x72,
-                                           0x05, 0x2E, 0x4F, 0x08, 0xC0, 0xCD, 0x9A, 0xF5, 0x67, 0xD0, 0x80, 0xA3};
+static const embed_u8 RFC7515_A1_KEY[64] = {
+    0x03, 0x23, 0x35, 0x4B, 0x2B, 0x0F, 0xA5, 0xBC, 0x83, 0x7E, 0x06, 0x65, 0x77, 0x7B, 0xA6, 0x8F,
+    0x5A, 0xB3, 0x28, 0xE6, 0xF0, 0x54, 0xC9, 0x28, 0xA9, 0x0F, 0x84, 0xB2, 0xD2, 0x50, 0x2E, 0xBF,
+    0xD3, 0xFB, 0x5A, 0x92, 0xD2, 0x06, 0x47, 0xEF, 0x96, 0x8A, 0xB4, 0xC3, 0x77, 0x62, 0x3D, 0x22,
+    0x3D, 0x2E, 0x21, 0x72, 0x05, 0x2E, 0x4F, 0x08, 0xC0, 0xCD, 0x9A, 0xF5, 0x67, 0xD0, 0x80, 0xA3};
 
-static embed_bool verify(const char *jws, const uint8_t *key, embed_word key_len)
+static embed_bool verify(const char *jws, const embed_u8 *key, embed_word key_len)
 {
     JwtV.token.jws = jws;
     JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (jws), .cap = MMGR_CARCER_MAX);
@@ -63,13 +63,13 @@ void test_rfc7515_a1_example(void)
 // A different key, or a truncated one, computes a different MAC over the same signing input.
 void test_wrong_key_is_refused(void)
 {
-    uint8_t bad[sizeof(RFC7515_A1_KEY)];
+    embed_u8 bad[sizeof(RFC7515_A1_KEY)];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RFC7515_A1_KEY), .bytes = (sizeof(bad)));
-    bad[0] = (uint8_t)(bad[0] ^ 0x01);
+    bad[0] = (embed_u8)(bad[0] ^ 0x01);
     TEST_ASSERT_FALSE(verify(RFC7515_A1, bad, sizeof(bad)));
 
     TEST_ASSERT_FALSE(verify(RFC7515_A1, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY) - 1));
-    TEST_ASSERT_FALSE(verify(RFC7515_A1, NULL, sizeof(RFC7515_A1_KEY)));
+    TEST_ASSERT_FALSE(verify(RFC7515_A1, EMBED_NULL, sizeof(RFC7515_A1_KEY)));
 }
 
 // RFC 7515 sec 5.2: the signature is over the JWS Signing Input. Thus the verifier must refuse a token with one other
@@ -102,7 +102,7 @@ void test_alg_must_name_hs256(void)
         "eyJ0eXAiOiJKV1QifQ",   // {"typ":"JWT"}, no alg at all
     };
     const char *rest = ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (RFC7515_A1),
-                                                          .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
+                                                          .cap = MMGR_CARCER_MAX, .byte = (embed_u8)('.')));
     for (embed_word i = 0; i < sizeof(HEADERS) / sizeof(HEADERS[0]); i++)
     {
         char token[256];
@@ -148,7 +148,7 @@ void test_malformed_serializations_are_refused(void)
     TEST_ASSERT_FALSE(verify(short_sig, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)));
 
     TEST_ASSERT_FALSE(verify(RFC7515_A1, RFC7515_A1_KEY, 0));
-    JwtV.token.jws = NULL;
+    JwtV.token.jws = EMBED_NULL;
     JwtV.token.jws_len = 0;
     Jwt.verify_mac(jwt_work);
     TEST_ASSERT_FALSE(JwtV.ok);
@@ -187,7 +187,7 @@ void test_bearer_credentials(void)
         TEST_ASSERT_FALSE_MESSAGE(JwtV.ok, NOT_BEARER[i]);
     }
 
-    JwtV.token.credentials = NULL;
+    JwtV.token.credentials = EMBED_NULL;
     Jwt.verify_bearer(jwt_work);
     TEST_ASSERT_FALSE(JwtV.ok);
 }
@@ -340,7 +340,7 @@ void test_claim_str_escapes_and_bounds(void)
     TEST_ASSERT_FALSE(JwtV.ok);
     TEST_ASSERT_EQUAL_STRING("", small);
 
-    JwtV.claim.out = NULL;
+    JwtV.claim.out = EMBED_NULL;
     JwtV.claim.out_cap = sizeof(out);
     Jwt.claim_str(jwt_work);
     TEST_ASSERT_FALSE(JwtV.ok);
@@ -383,12 +383,12 @@ void test_scope_matches_whole_tokens(void)
         TEST_ASSERT_EQUAL_INT_MESSAGE(CASES[i].want, JwtV.ok, CASES[i].required);
     }
 
-    JwtV.scope.claim = NULL;
+    JwtV.scope.claim = EMBED_NULL;
     JwtV.scope.required = "read";
     Jwt.scope_allows(jwt_work);
     TEST_ASSERT_FALSE(JwtV.ok);
     JwtV.scope.claim = "read";
-    JwtV.scope.required = NULL;
+    JwtV.scope.required = EMBED_NULL;
     Jwt.scope_allows(jwt_work);
     TEST_ASSERT_FALSE(JwtV.ok);
 }
@@ -424,7 +424,7 @@ static embed_word g_token_n;
 // Append the base64url text of @p json, and then the octet @p after.
 static void token_part(const char *json, char after)
 {
-    Base64V.url_encode_args.src = (const uint8_t *)json;
+    Base64V.url_encode_args.src = (const embed_u8 *)json;
     Base64V.url_encode_args.src_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = json, .cap = MMGR_CARCER_MAX);
     Base64V.url_encode_args.dst = g_token + g_token_n;
     Base64.url_encode(jwt_work);
@@ -499,7 +499,7 @@ void test_a_date_that_does_not_read_fails_closed(void)
     JwtV.token.jws_len = 5u;
     Jwt.time_claims_valid(jwt_work);
     TEST_ASSERT_FALSE(JwtV.ok);
-    JwtV.token.jws = NULL;
+    JwtV.token.jws = EMBED_NULL;
     Jwt.time_claims_valid(jwt_work);
     TEST_ASSERT_FALSE(JwtV.ok);
 }
@@ -519,13 +519,13 @@ void test_no_clock_refuses_a_token_with_a_time_claim(void)
 // A claim read of a token that is no token gives nothing.
 void test_a_claim_of_a_bad_token_is_absent(void)
 {
-    static const char *const BAD[] = {NULL, "abc", "a.b", "a.b.c.d", "a.*.c", "a..c"};
+    static const char *const BAD[] = {EMBED_NULL, "abc", "a.b", "a.b.c.d", "a.*.c", "a..c"};
     char out[8];
     for (embed_word i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         JwtV.token.jws = BAD[i];
         JwtV.token.jws_len =
-            BAD[i] != NULL ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[i], .cap = MMGR_CARCER_MAX) : 0u;
+            BAD[i] != EMBED_NULL ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[i], .cap = MMGR_CARCER_MAX) : 0u;
         JwtV.claim.name = "sub";
         JwtV.claim.out = out;
         JwtV.claim.out_cap = sizeof(out);
@@ -537,7 +537,7 @@ void test_a_claim_of_a_bad_token_is_absent(void)
         TEST_ASSERT_FALSE(JwtV.ok);
     }
     token_of("{}", "{\"sub\":\"a\"}");
-    JwtV.claim.name = NULL;
+    JwtV.claim.name = EMBED_NULL;
     Jwt.claim_str(jwt_work);
     TEST_ASSERT_FALSE(JwtV.ok);
     JwtV.claim.out_cap = 0u;
@@ -591,7 +591,7 @@ static embed_word pool_room(void *(*take)(size_t, const CellOwner *), void (*giv
         const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = take(mid, owner);
         give(p, owner);
-        if (p != NULL)
+        if (p != EMBED_NULL)
         {
             lo = mid;
         }
@@ -648,8 +648,8 @@ void test_a_key_with_no_octets_refuses_each_token(void)
     static const char NO_KEY[] = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiJ9."
                                  "Nv0oVbylDyN4aq-s-Lbf9kSiIOGADuU_K6xsjfQaQ90";
     TEST_ASSERT_FALSE(verify(NO_KEY, RFC7515_A1_KEY, 0u));
-    TEST_ASSERT_FALSE(verify(NO_KEY, NULL, 0u));
-    TEST_ASSERT_FALSE(verify(NO_KEY, NULL, 32u));
+    TEST_ASSERT_FALSE(verify(NO_KEY, EMBED_NULL, 0u));
+    TEST_ASSERT_FALSE(verify(NO_KEY, EMBED_NULL, 32u));
 
     // The check of the time does not run for a token with a wrong MAC.
     JwtV.time.now = 1L;

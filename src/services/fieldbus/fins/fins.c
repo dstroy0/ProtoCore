@@ -15,7 +15,7 @@
 
 EMBED_BEGIN_DECLS
 
-static embed_word write_header(uint8_t *buf, const FinsHeader *h)
+static embed_word write_header(embed_u8 *buf, const FinsHeader *h)
 {
     buf[0] = h->icf;
     buf[1] = h->rsv;
@@ -30,7 +30,7 @@ static embed_word write_header(uint8_t *buf, const FinsHeader *h)
     return FINS_HEADER_SIZE;
 }
 
-static void read_header(const uint8_t *buf, FinsHeader *h)
+static void read_header(const embed_u8 *buf, FinsHeader *h)
 {
     h->icf = buf[0];
     h->rsv = buf[1];
@@ -50,17 +50,17 @@ static void read_header(const uint8_t *buf, FinsHeader *h)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_fins_build_command(const uint8_t *work);
+void protocore_fins_build_command(const embed_u8 *work);
 
-void protocore_fins_build_command(const uint8_t *work)
+void protocore_fins_build_command(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = FinsV.build_command_args.buf;
+    embed_u8 *buf = FinsV.build_command_args.buf;
     embed_word cap = FinsV.build_command_args.cap;
     const FinsHeader *h = FinsV.build_command_args.h;
-    uint8_t mrc = FinsV.build_command_args.mrc;
-    uint8_t src = FinsV.build_command_args.src;
-    const uint8_t *params = FinsV.build_command_args.params;
+    embed_u8 mrc = FinsV.build_command_args.mrc;
+    embed_u8 src = FinsV.build_command_args.src;
+    const embed_u8 *params = FinsV.build_command_args.params;
     embed_word params_len = FinsV.build_command_args.params_len;
 
     if (!buf || !h || (params_len && !params))
@@ -85,23 +85,23 @@ void protocore_fins_build_command(const uint8_t *work)
     FinsV.n = p;
 }
 
-void protocore_fins_build_memory_area_read(const uint8_t *work)
+void protocore_fins_build_memory_area_read(const embed_u8 *work)
 {
-    uint8_t *buf = FinsV.build_memory_area_read_args.buf;
+    embed_u8 *buf = FinsV.build_memory_area_read_args.buf;
     embed_word cap = FinsV.build_memory_area_read_args.cap;
     const FinsHeader *h = FinsV.build_memory_area_read_args.h;
-    uint8_t area = FinsV.build_memory_area_read_args.area;
-    uint16_t address = FinsV.build_memory_area_read_args.address;
-    uint8_t bit = FinsV.build_memory_area_read_args.bit;
-    uint16_t count = FinsV.build_memory_area_read_args.count;
+    embed_u8 area = FinsV.build_memory_area_read_args.area;
+    embed_u16 address = FinsV.build_memory_area_read_args.address;
+    embed_u8 bit = FinsV.build_memory_area_read_args.bit;
+    embed_u16 count = FinsV.build_memory_area_read_args.count;
 
-    uint8_t params[6];
+    embed_u8 params[6];
     params[0] = area;
-    params[1] = (uint8_t)(address >> 8);
-    params[2] = (uint8_t)(address & 0xFF);
+    params[1] = (embed_u8)(address >> 8);
+    params[2] = (embed_u8)(address & 0xFF);
     params[3] = bit;
-    params[4] = (uint8_t)(count >> 8);
-    params[5] = (uint8_t)(count & 0xFF);
+    params[4] = (embed_u8)(count >> 8);
+    params[5] = (embed_u8)(count & 0xFF);
     FinsV.build_command_args.buf = buf;
     FinsV.build_command_args.cap = cap;
     FinsV.build_command_args.h = h;
@@ -110,19 +110,19 @@ void protocore_fins_build_memory_area_read(const uint8_t *work)
     FinsV.build_command_args.params = params;
     FinsV.build_command_args.params_len = sizeof(params);
     protocore_fins_build_command(work);
-    FinsV.build_command_args.params = NULL;
+    FinsV.build_command_args.params = EMBED_NULL;
 }
 
-void protocore_fins_build_memory_area_write(const uint8_t *work)
+void protocore_fins_build_memory_area_write(const embed_u8 *work)
 {
-    uint8_t *buf = FinsV.build_memory_area_write_args.buf;
+    embed_u8 *buf = FinsV.build_memory_area_write_args.buf;
     embed_word cap = FinsV.build_memory_area_write_args.cap;
     const FinsHeader *h = FinsV.build_memory_area_write_args.h;
-    uint8_t area = FinsV.build_memory_area_write_args.area;
-    uint16_t address = FinsV.build_memory_area_write_args.address;
-    uint8_t bit = FinsV.build_memory_area_write_args.bit;
-    uint16_t count = FinsV.build_memory_area_write_args.count;
-    const uint8_t *data = FinsV.build_memory_area_write_args.data;
+    embed_u8 area = FinsV.build_memory_area_write_args.area;
+    embed_u16 address = FinsV.build_memory_area_write_args.address;
+    embed_u8 bit = FinsV.build_memory_area_write_args.bit;
+    embed_u16 count = FinsV.build_memory_area_write_args.count;
+    const embed_u8 *data = FinsV.build_memory_area_write_args.data;
     embed_word data_len = FinsV.build_memory_area_write_args.data_len;
 
     if (data_len && !data)
@@ -130,13 +130,13 @@ void protocore_fins_build_memory_area_write(const uint8_t *work)
         FinsV.n = 0;
         return;
     }
-    uint8_t prefix[6];
+    embed_u8 prefix[6];
     prefix[0] = area;
-    prefix[1] = (uint8_t)(address >> 8);
-    prefix[2] = (uint8_t)(address & 0xFF);
+    prefix[1] = (embed_u8)(address >> 8);
+    prefix[2] = (embed_u8)(address & 0xFF);
     prefix[3] = bit;
-    prefix[4] = (uint8_t)(count >> 8);
-    prefix[5] = (uint8_t)(count & 0xFF);
+    prefix[4] = (embed_u8)(count >> 8);
+    prefix[5] = (embed_u8)(count & 0xFF);
     // The command builder lays down header + MRC + SRC + the 6-octet prefix; the write data follows it.
     FinsV.build_command_args.buf = buf;
     FinsV.build_command_args.cap = cap;
@@ -146,7 +146,7 @@ void protocore_fins_build_memory_area_write(const uint8_t *work)
     FinsV.build_command_args.params = prefix;
     FinsV.build_command_args.params_len = sizeof(prefix);
     protocore_fins_build_command(work);
-    FinsV.build_command_args.params = NULL;
+    FinsV.build_command_args.params = EMBED_NULL;
     embed_word n = FinsV.n;
     if (!n)
     {
@@ -165,17 +165,17 @@ void protocore_fins_build_memory_area_write(const uint8_t *work)
     FinsV.n = n + data_len;
 }
 
-void protocore_fins_build_run(const uint8_t *work)
+void protocore_fins_build_run(const embed_u8 *work)
 {
-    uint8_t *buf = FinsV.build_run_args.buf;
+    embed_u8 *buf = FinsV.build_run_args.buf;
     embed_word cap = FinsV.build_run_args.cap;
     const FinsHeader *h = FinsV.build_run_args.h;
     FinsRunMode mode = FinsV.build_run_args.mode;
 
-    uint8_t params[3];
-    params[0] = 0xFF;          // program number 0xFFFF (all programs)
-    params[1] = 0xFF;          //
-    params[2] = (uint8_t)mode; // wire byte: 0x02 MONITOR / 0x04 RUN
+    embed_u8 params[3];
+    params[0] = 0xFF;           // program number 0xFFFF (all programs)
+    params[1] = 0xFF;           //
+    params[2] = (embed_u8)mode; // wire byte: 0x02 MONITOR / 0x04 RUN
     FinsV.build_command_args.buf = buf;
     FinsV.build_command_args.cap = cap;
     FinsV.build_command_args.h = h;
@@ -184,12 +184,12 @@ void protocore_fins_build_run(const uint8_t *work)
     FinsV.build_command_args.params = params;
     FinsV.build_command_args.params_len = sizeof(params);
     protocore_fins_build_command(work);
-    FinsV.build_command_args.params = NULL;
+    FinsV.build_command_args.params = EMBED_NULL;
 }
 
-void protocore_fins_build_stop(const uint8_t *work)
+void protocore_fins_build_stop(const embed_u8 *work)
 {
-    uint8_t *buf = FinsV.build_stop_args.buf;
+    embed_u8 *buf = FinsV.build_stop_args.buf;
     embed_word cap = FinsV.build_stop_args.cap;
     const FinsHeader *h = FinsV.build_stop_args.h;
 
@@ -198,15 +198,15 @@ void protocore_fins_build_stop(const uint8_t *work)
     FinsV.build_command_args.h = h;
     FinsV.build_command_args.mrc = FINS_MRC_OPERATING_MODE;
     FinsV.build_command_args.src = FINS_SRC_STOP;
-    FinsV.build_command_args.params = NULL;
+    FinsV.build_command_args.params = EMBED_NULL;
     FinsV.build_command_args.params_len = 0;
     protocore_fins_build_command(work);
 }
 
-void protocore_fins_parse_command(const uint8_t *work)
+void protocore_fins_parse_command(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *buf = FinsV.parse_command_args.buf;
+    const embed_u8 *buf = FinsV.parse_command_args.buf;
     embed_word len = FinsV.parse_command_args.len;
     FinsCommand *out = FinsV.parse_command_args.out;
 
@@ -223,10 +223,10 @@ void protocore_fins_parse_command(const uint8_t *work)
     FinsV.ok = EMBED_TRUE;
 }
 
-void protocore_fins_parse_response(const uint8_t *work)
+void protocore_fins_parse_response(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *buf = FinsV.parse_response_args.buf;
+    const embed_u8 *buf = FinsV.parse_response_args.buf;
     embed_word len = FinsV.parse_response_args.len;
     FinsResponse *out = FinsV.parse_response_args.out;
 

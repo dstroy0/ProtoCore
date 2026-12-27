@@ -24,7 +24,7 @@
 typedef struct
 {
     char head[RESP_HDR_BUF_SIZE + 1u];
-    uint8_t body[BODY_MAX];
+    embed_u8 body[BODY_MAX];
     embed_word body_len;
     embed_word room;
     unsigned heads;
@@ -43,7 +43,7 @@ typedef struct
 } Taken;
 static Taken g_taken;
 
-static embed_bool take_head(uint8_t slot, const char *text, embed_word len, embed_bool last)
+static embed_bool take_head(embed_u8 slot, const char *text, embed_word len, embed_bool last)
 {
     (void)slot;
     g_taken.heads++;
@@ -58,14 +58,14 @@ static embed_bool take_head(uint8_t slot, const char *text, embed_word len, embe
     return EMBED_TRUE;
 }
 
-static embed_bool take_room(uint8_t slot, embed_word *octets)
+static embed_bool take_room(embed_u8 slot, embed_word *octets)
 {
     (void)slot;
     *octets = g_taken.gone ? 0u : g_taken.room;
     return !g_taken.gone;
 }
 
-static embed_bool take_body(uint8_t slot, const void *octets, embed_word len, embed_bool last)
+static embed_bool take_body(embed_u8 slot, const void *octets, embed_word len, embed_bool last)
 {
     (void)slot;
     if (g_taken.parts == g_taken.parts_taken)
@@ -81,7 +81,7 @@ static embed_bool take_body(uint8_t slot, const void *octets, embed_word len, em
     return EMBED_TRUE;
 }
 
-static embed_bool take_end(uint8_t slot, HttpRespEnd how)
+static embed_bool take_end(embed_u8 slot, HttpRespEnd how)
 {
     (void)slot;
     g_taken.ends++;
@@ -101,12 +101,12 @@ static void log_status(const char *method, const char *path, int status, int bod
     g_logged = body_len;
 }
 
-static uint8_t g_body[BODY_MAX];
+static embed_u8 g_body[BODY_MAX];
 
 void setUp(void)
 {
     protocore_server_reset();
-    for (uint8_t slot = 0u; slot < MAX_CONNS; slot++)
+    for (embed_u8 slot = 0u; slot < MAX_CONNS; slot++)
     {
         conn_pool[slot] = (TcpConn){0};
         conn_pool[slot].id = slot;
@@ -116,7 +116,7 @@ void setUp(void)
         conn_pool[slot].pcb = protocore_net_host_pcb();
         HttpConnV.slot = slot;
         HttpConn.reset(protocore_http_conn_span());
-        http_resp_sink[slot] = NULL;
+        http_resp_sink[slot] = EMBED_NULL;
     }
     tcp_capture_reset();
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_taken, .val = 0u, .bytes = sizeof(g_taken));
@@ -124,7 +124,7 @@ void setUp(void)
     g_taken.parts_taken = 1000u;
     for (embed_word at = 0u; at < sizeof(g_body); at++)
     {
-        g_body[at] = (uint8_t)('a' + at % 26u); // explicit cast: a letter of the pattern
+        g_body[at] = (embed_u8)('a' + at % 26u); // explicit cast: a letter of the pattern
     }
     g_status = 0;
     g_logged = -1;
@@ -133,7 +133,7 @@ void setUp(void)
 
 void tearDown(void)
 {
-    http_resp_sink[0] = NULL;
+    http_resp_sink[0] = EMBED_NULL;
     tcp_capture_disable();
     host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
 }
@@ -151,7 +151,7 @@ static void request_set(const char *text)
 static embed_bool head_has(const char *text)
 {
     return (embed_bool)(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = g_taken.head, .cap = sizeof(g_taken.head),
-                                   .other = text, .other_cap = 128u, .ci = EMBED_FALSE) != NULL);
+                                   .other = text, .other_cap = 128u, .ci = EMBED_FALSE) != EMBED_NULL);
 }
 
 static void expect_body(embed_word len)
@@ -177,7 +177,7 @@ void test_a_sink_gets_the_whole_answer(void)
 {
     request_set("GET / HTTP/1.1\r\n\r\n");
     proto_add_response_header(0, "X-Own", "1");
-    set_cookie(0, "id", "7", NULL);
+    set_cookie(0, "id", "7", EMBED_NULL);
     send_text(0, 200, "text/plain", "abc");
     TEST_ASSERT_TRUE(head_has("HTTP/1.1 200 OK\r\n"));
     TEST_ASSERT_TRUE(head_has("X-Own: 1\r\n"));
@@ -202,7 +202,7 @@ void test_a_head_alone_ends_the_answer(void)
     redirect(0, 302, "/next");
     TEST_ASSERT_TRUE(head_has("Location: /next\r\n"));
     TEST_ASSERT_TRUE(g_taken.last);
-    http_resp_sink[0] = NULL;
+    http_resp_sink[0] = EMBED_NULL;
     request_set("HEAD / HTTP/1.1\r\n\r\n");
     send_text(0, 200, "text/plain", "abc");
     TEST_ASSERT_TRUE(head_has("Content-Length: 3\r\n"));
@@ -214,7 +214,7 @@ void test_a_head_alone_ends_the_answer(void)
 // The room is smaller than the body. The rest stays in memory after the call, and the poll loop sends it.
 void test_a_body_past_the_room_goes_out_later(void)
 {
-    static uint8_t own[BODY_MAX];
+    static embed_u8 own[BODY_MAX];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = own, .src = g_body, .bytes = sizeof(own));
     request_set("GET / HTTP/1.1\r\n\r\n");
     g_taken.room = 1000u;
@@ -252,7 +252,7 @@ void test_a_stream_that_ends_cuts_the_answer(void)
     TEST_ASSERT_EQUAL_INT(
         CONN_ACTIVE, (int)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[0].state));
     // The stream ends before the head.
-    http_resp_sink[0] = NULL;
+    http_resp_sink[0] = EMBED_NULL;
     request_set("GET / HTTP/1.1\r\n\r\n");
     const unsigned heads = g_taken.heads;
     send_bin(0, 200, "text/plain", g_body, 10u);
@@ -270,7 +270,7 @@ void test_a_part_that_fails_cuts_the_answer(void)
     (void)pump_all();
     TEST_ASSERT_EQUAL_UINT(2u, g_taken.parts);
     TEST_ASSERT_EQUAL_INT(HTTP_RESP_CUT, (int)g_taken.how);
-    http_resp_sink[0] = NULL;
+    http_resp_sink[0] = EMBED_NULL;
     request_set("GET / HTTP/1.1\r\n\r\n");
     g_taken.head_fails = EMBED_TRUE;
     send_bin(0, 200, "text/plain", g_body, 5000u);
@@ -300,13 +300,13 @@ void test_the_next_request_stays_at_the_end_of_an_answer(void)
 // With no memory for the rest of the body, the client gets a 500 and not a part of the body.
 void test_a_body_with_no_memory_is_an_error(void)
 {
-    uint8_t *cells[64];
+    embed_u8 *cells[64];
     embed_word count = 0u;
     embed_word size = 65536u;
     while (size >= 64u && count < sizeof(cells) / sizeof(cells[0]))
     {
-        cells[count] = (uint8_t *)protocore_plain_guard()->persistent_buf_alloc(size, protocore_plain_owner());
-        if (cells[count] == NULL)
+        cells[count] = (embed_u8 *)protocore_plain_guard()->persistent_buf_alloc(size, protocore_plain_owner());
+        if (cells[count] == EMBED_NULL)
         {
             size /= 2u;
         }
@@ -319,10 +319,10 @@ void test_a_body_with_no_memory_is_an_error(void)
     g_taken.room = 1000u;
     send_bin(0, 200, "text/plain", g_body, 5000u);
     const embed_bool refused = head_has("HTTP/1.1 500 ");
-    http_resp_sink[0] = NULL;
+    http_resp_sink[0] = EMBED_NULL;
     request_set("GET / HTTP/1.1\r\n\r\n");
     send_template(0, 200, "text/plain", (const char *)"a long text with no placeholder, which needs its own cell of 64",
-                  NULL);
+                  EMBED_NULL);
     while (count > 0u)
     {
         count--;
@@ -335,7 +335,7 @@ void test_a_body_with_no_memory_is_an_error(void)
 }
 
 static embed_word g_made;
-static embed_word source_pattern(uint8_t *buf, embed_word cap, void *ctx)
+static embed_word source_pattern(embed_u8 *buf, embed_word cap, void *ctx)
 {
     const embed_word total = *(const embed_word *)ctx;
     const embed_word left = total - g_made;
@@ -360,7 +360,7 @@ void test_a_chunked_answer_has_no_frame_in_a_sink(void)
     TEST_ASSERT_EQUAL_INT(3000, g_logged);
     // A part that does not go out cuts the body, because the source does not make it again.
     g_made = 0u;
-    http_resp_sink[0] = NULL;
+    http_resp_sink[0] = EMBED_NULL;
     request_set("GET / HTTP/1.1\r\n\r\n");
     g_taken.parts_taken = g_taken.parts + 1u;
     send_chunked(0, 200, "text/plain", source_pattern, &total);
@@ -417,7 +417,7 @@ void test_a_new_connection_gets_no_old_body(void)
 // With no sink, an HTTP/1.1 body that is larger than the send storage goes out as the client reads.
 void test_an_http11_body_past_the_send_storage_is_whole(void)
 {
-    static const uint8_t *text;
+    static const embed_u8 *text;
     push_str(0, "GET / HTTP/1.1\r\n\r\n");
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
@@ -433,9 +433,9 @@ void test_an_http11_body_past_the_send_storage_is_whole(void)
     host_peer_pump();
     TEST_ASSERT_FALSE(protocore_resp_holds_slot(0));
     TEST_ASSERT_EQUAL_INT((int)sizeof(g_body), g_logged);
-    text = (const uint8_t *)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(),
-                                       .cap = PROTOCORE_NET_HOST_TXCAP, .other = "\r\n\r\n", .other_cap = 5u,
-                                       .ci = EMBED_FALSE);
+    text = (const embed_u8 *)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(),
+                                        .cap = PROTOCORE_NET_HOST_TXCAP, .other = "\r\n\r\n", .other_cap = 5u,
+                                        .ci = EMBED_FALSE);
     TEST_ASSERT_NOT_NULL(text);
     TEST_ASSERT_EQUAL_MEMORY(g_body, text + 4u, 2000u);
 }

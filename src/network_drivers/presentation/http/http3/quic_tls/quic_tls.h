@@ -53,14 +53,14 @@ EMBED_BEGIN_DECLS
 /** @brief Server handshake configuration (certificate, key, transport params, ephemeral inputs). */
 typedef struct QuicTlsConfig
 {
-    const uint8_t *cert_der; ///< DER X.509 leaf certificate (Ed25519 public key)
+    const embed_u8 *cert_der; ///< DER X.509 leaf certificate (Ed25519 public key)
     embed_word cert_len;
-    uint8_t ed25519_seed[32];   ///< Ed25519 private seed matching the certificate
-    QuicTransportParams params; ///< the server's transport parameters (caller sets the CIDs)
-    const uint8_t *peer_scid;   ///< the Source Connection ID of the client's first Initial packet
-    uint8_t peer_scid_len;      ///< its length
-    uint8_t ephemeral_priv[32]; ///< server X25519 private key
-    uint8_t random[32];         ///< ServerHello random
+    embed_u8 ed25519_seed[32];   ///< Ed25519 private seed matching the certificate
+    QuicTransportParams params;  ///< the server's transport parameters (caller sets the CIDs)
+    const embed_u8 *peer_scid;   ///< the Source Connection ID of the client's first Initial packet
+    embed_u8 peer_scid_len;      ///< its length
+    embed_u8 ephemeral_priv[32]; ///< server X25519 private key
+    embed_u8 random[32];         ///< ServerHello random
 #if PROTOCORE_ENABLE_PQC_KEX
     RandomOctets draw; ///< the generator that ML-KEM-768 Encaps takes its message from (FIPS 203 sec 7.2)
 #endif
@@ -78,21 +78,21 @@ EMBED_ENUM_BYTE(QtlsState,
 typedef struct
 {
     QuicTlsConfig cfg;
-    uint8_t *transcript; ///< running Transcript-Hash over the handshake messages
-    Tls13KeySchedule ks; ///< TLS 1.3 key schedule, over @ref ks_store
+    embed_u8 *transcript; ///< running Transcript-Hash over the handshake messages
+    Tls13KeySchedule ks;  ///< TLS 1.3 key schedule, over @ref ks_store
     EMBED_ALIGN(IDEMIP_ALIGN)
-    uint8_t ks_store[PROTOCORE_TLS13_KS_BORROW]; ///< the schedule's terms and its HKDF's bytes
+    embed_u8 ks_store[PROTOCORE_TLS13_KS_BORROW]; ///< the schedule's terms and its HKDF's bytes
     // The transcript hash and the one-off hashes taken beside it work out of these. Live and die with
     // this connection. Thus no hash on the handshake path touches a pool.
-    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t hash_work[PROTOCORE_TLS13_TRANSCRIPT_BORROW];
-    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t hash_work2[PROTOCORE_TLS13_TRANSCRIPT_BORROW];
+    EMBED_ALIGN(IDEMIP_ALIGN) embed_u8 hash_work[PROTOCORE_TLS13_TRANSCRIPT_BORROW];
+    EMBED_ALIGN(IDEMIP_ALIGN) embed_u8 hash_work2[PROTOCORE_TLS13_TRANSCRIPT_BORROW];
     EMBED_ALIGN(IDEMIP_ALIGN)
-    uint8_t sign_work[PROTOCORE_TLS_SIGN_BORROW]; ///< the CertificateVerify signature, and each X25519
+    embed_u8 sign_work[PROTOCORE_TLS_SIGN_BORROW]; ///< the CertificateVerify signature, and each X25519
     EMBED_ALIGN(IDEMIP_ALIGN)
-    uint8_t keys_work[PROTOCORE_QUIC_KEYS_BORROW]; ///< the packet-key expansion at each encryption level
+    embed_u8 keys_work[PROTOCORE_QUIC_KEYS_BORROW]; ///< the packet-key expansion at each encryption level
 
     QtlsState state;
-    uint8_t alert; ///< TLS alert code (RFC 8446 sec 6) when state == QTLS_FAILED
+    embed_u8 alert; ///< TLS alert code (RFC 8446 sec 6) when state == QTLS_FAILED
 #if PROTOCORE_ENABLE_PQC_KEX
     embed_bool hrr_sent; ///< the server sent a HelloRetryRequest (X25519MLKEM768), and a retry ClientHello follows
 #endif
@@ -105,15 +105,15 @@ typedef struct
     QuicPacketKeys ap_client; ///< 1-RTT: opens client packets
     QuicPacketKeys ap_server; ///< 1-RTT: seals server packets
 
-    uint8_t hs_finished_hash[TLS13_SECRET_MAX]; ///< H(ClientHello..server Finished), to verify client Finished
+    embed_u8 hs_finished_hash[TLS13_SECRET_MAX]; ///< H(ClientHello..server Finished), to verify client Finished
 
 #if PROTOCORE_ENABLE_PQC_KEX
-    uint8_t flight_initial[1400]; ///< outbound Initial CRYPTO (ServerHello; hybrid key_share is ~1.1 KB)
+    embed_u8 flight_initial[1400]; ///< outbound Initial CRYPTO (ServerHello; hybrid key_share is ~1.1 KB)
 #else
-    uint8_t flight_initial[256]; ///< outbound Initial CRYPTO (ServerHello)
+    embed_u8 flight_initial[256]; ///< outbound Initial CRYPTO (ServerHello)
 #endif
     embed_word flight_initial_len;
-    uint8_t flight_hs[PROTOCORE_H3_CRYPTO_BUF]; ///< outbound Handshake CRYPTO (EE..Finished)
+    embed_u8 flight_hs[PROTOCORE_H3_CRYPTO_BUF]; ///< outbound Handshake CRYPTO (EE..Finished)
     embed_word flight_hs_len;
 
     QuicTransportParams peer; ///< the client's parsed transport parameters
@@ -133,7 +133,7 @@ typedef struct
 {
     QuicTls *qt;
     int level;
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word len;
 } QuicTlsServerRecvCryptoArgs;
 
@@ -214,7 +214,7 @@ typedef struct
     QuicTlsServerPeerParamsArgs peer_params_args;
     embed_bool ok;
     embed_word n;
-    const uint8_t *bytes;
+    const embed_u8 *bytes;
     QuicPacketKeys *pkt_keys;
     const QuicTransportParams *peer;
 } QuicTlsServerVars;
@@ -225,20 +225,20 @@ extern QuicTlsServerVars QuicTlsServerV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const server_init)(const uint8_t *work);
-    void (*const recv_crypto)(const uint8_t *work);
-    void (*const flight)(const uint8_t *work);
-    void (*const keys)(const uint8_t *work);
-    void (*const peer_params)(const uint8_t *work);
+    void (*const server_init)(const embed_u8 *work);
+    void (*const recv_crypto)(const embed_u8 *work);
+    void (*const flight)(const embed_u8 *work);
+    void (*const keys)(const embed_u8 *work);
+    void (*const peer_params)(const embed_u8 *work);
 } QuicTlsServerNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in QuicTlsServerV, or a region of the borrow at a fixed offset.
-void protocore_quic_tls_server_server_init(const uint8_t *work);
-void protocore_quic_tls_server_recv_crypto(const uint8_t *work);
-void protocore_quic_tls_server_flight(const uint8_t *work);
-void protocore_quic_tls_server_keys(const uint8_t *work);
-void protocore_quic_tls_server_peer_params(const uint8_t *work);
+void protocore_quic_tls_server_server_init(const embed_u8 *work);
+void protocore_quic_tls_server_recv_crypto(const embed_u8 *work);
+void protocore_quic_tls_server_flight(const embed_u8 *work);
+void protocore_quic_tls_server_keys(const embed_u8 *work);
+void protocore_quic_tls_server_peer_params(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `QuicTlsServer.server_init(work)` resolves to a

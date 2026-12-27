@@ -23,7 +23,7 @@
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-WebDavMethod protocore_webdav_method(const uint8_t *work, const char *m)
+WebDavMethod protocore_webdav_method(const embed_u8 *work, const char *m)
 {
     (void)work;
 
@@ -85,7 +85,7 @@ WebDavMethod protocore_webdav_method(const uint8_t *work, const char *m)
     return DAV_M_UNSUPPORTED;
 }
 
-int protocore_webdav_depth(const uint8_t *work, const char *depth_hdr, int dflt)
+int protocore_webdav_depth(const embed_u8 *work, const char *depth_hdr, int dflt)
 {
     (void)work;
 
@@ -137,7 +137,7 @@ static void doc_text(DavDoc *doc, const char *part)
 }
 
 // Append @p value in base ten.
-static void doc_number(DavDoc *doc, uint32_t value)
+static void doc_number(DavDoc *doc, embed_u32 value)
 {
     if (!doc->fits)
     {
@@ -191,7 +191,7 @@ static void doc_escaped(DavDoc *doc, const char *part)
     }
 }
 
-embed_word protocore_webdav_xml_escape(const uint8_t *work, char *dst, embed_word cap, const char *src)
+embed_word protocore_webdav_xml_escape(const embed_u8 *work, char *dst, embed_word cap, const char *src)
 {
     (void)work;
     if (cap == 0u)
@@ -207,7 +207,7 @@ embed_word protocore_webdav_xml_escape(const uint8_t *work, char *dst, embed_wor
 // The most characters of a header value that a search reads. The NUL of the value ends each search before that.
 #define DAV_VALUE_MAX 0xFFFFu
 
-embed_bool protocore_webdav_dest_path(const uint8_t *work, const char *destination, char *out, embed_word cap)
+embed_bool protocore_webdav_dest_path(const embed_u8 *work, const char *destination, char *out, embed_word cap)
 {
     if (!destination || !out || cap == 0)
     {
@@ -217,8 +217,8 @@ embed_bool protocore_webdav_dest_path(const uint8_t *work, const char *destinati
     // The value is a path, or a URL whose path comes after "scheme://host". The first '/' tells them apart: it starts a
     // path, and in a URL it comes after the ':' of the scheme.
     const char *p =
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = destination, .cap = DAV_VALUE_MAX, .byte = (uint8_t)'/');
-    if (p == NULL)
+        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = destination, .cap = DAV_VALUE_MAX, .byte = (embed_u8)'/');
+    if (p == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -228,8 +228,8 @@ embed_bool protocore_webdav_dest_path(const uint8_t *work, const char *destinati
         {
             return EMBED_FALSE;
         }
-        p = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = p + 2, .cap = DAV_VALUE_MAX, .byte = (uint8_t)'/');
-        if (p == NULL)
+        p = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = p + 2, .cap = DAV_VALUE_MAX, .byte = (embed_u8)'/');
+        if (p == EMBED_NULL)
         {
             return EMBED_FALSE; // a host with no path
         }
@@ -237,9 +237,9 @@ embed_bool protocore_webdav_dest_path(const uint8_t *work, const char *destinati
 
     HexV.io.text = p;
     // Explicit casts narrow the two lengths, which the two buffers bound
-    HexV.io.n = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = DAV_VALUE_MAX);
+    HexV.io.n = (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = DAV_VALUE_MAX);
     HexV.io.out = out;
-    HexV.io.cap = (uint32_t)cap;
+    HexV.io.cap = (embed_u32)cap;
     Hex.uri_decode(work);
     return (embed_bool)(HexV.i32 >= 0);
 }
@@ -247,7 +247,7 @@ embed_bool protocore_webdav_dest_path(const uint8_t *work, const char *destinati
 // The end of each multistatus document. An entry leaves room for it.
 #define DAV_MS_END "</D:multistatus>\n"
 
-embed_word protocore_webdav_ms_begin(const uint8_t *work, char *buf, embed_word cap, embed_word len)
+embed_word protocore_webdav_ms_begin(const embed_u8 *work, char *buf, embed_word cap, embed_word len)
 {
     (void)work;
     DavDoc doc = {buf, cap, len, EMBED_TRUE};
@@ -258,7 +258,7 @@ embed_word protocore_webdav_ms_begin(const uint8_t *work, char *buf, embed_word 
 // Append the property @p name with the text @p value. A resource with no such value has no such property.
 static void doc_property(DavDoc *doc, const char *name, const char *value)
 {
-    if (value == NULL || value[0] == '\0')
+    if (value == EMBED_NULL || value[0] == '\0')
     {
         return;
     }
@@ -271,8 +271,8 @@ static void doc_property(DavDoc *doc, const char *name, const char *value)
     doc_text(doc, ">\n");
 }
 
-embed_word protocore_webdav_ms_entry(const uint8_t *work, char *buf, embed_word cap, embed_word len, const char *href,
-                                     embed_bool is_collection, uint32_t size, const char *rfc1123_mtime,
+embed_word protocore_webdav_ms_entry(const embed_u8 *work, char *buf, embed_word cap, embed_word len, const char *href,
+                                     embed_bool is_collection, embed_u32 size, const char *rfc1123_mtime,
                                      const char *content_type)
 {
     (void)work;
@@ -306,7 +306,7 @@ embed_word protocore_webdav_ms_entry(const uint8_t *work, char *buf, embed_word 
     return len;
 }
 
-embed_word protocore_webdav_ms_end(const uint8_t *work, char *buf, embed_word cap, embed_word len)
+embed_word protocore_webdav_ms_end(const embed_u8 *work, char *buf, embed_word cap, embed_word len)
 {
     (void)work;
     DavDoc doc = {buf, cap, len, EMBED_TRUE};
@@ -323,7 +323,7 @@ static embed_bool prop_tag_echo(const char *body, embed_word start, embed_word e
     const embed_word trail = EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = &body[start], .cap = open_end - start,
                                         .other = " \t\r\n", .other_cap = sizeof(" \t\r\n"), .ci = EMBED_FALSE);
     const embed_word tl = open_end - start - trail;
-    if (tl == 0 || EMBED_CALL(memor.chr, MemoriaCfg, .src = &body[start], .bytes = tl, .val = '<') != NULL)
+    if (tl == 0 || EMBED_CALL(memor.chr, MemoriaCfg, .src = &body[start], .bytes = tl, .val = '<') != EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -346,11 +346,11 @@ static embed_word prop_value_skip(const char *body, embed_word body_len, embed_w
                                    .other = "</", .other_cap = sizeof("</"), .ci = EMBED_FALSE);
     const char *gt = close ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = close,
                                                       .bytes = body_len - (embed_word)(close - body), .val = '>')
-                           : NULL;
+                           : EMBED_NULL;
     return gt ? (embed_word)(gt - body) + 1 : body_len;
 }
 
-embed_word protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, embed_word cap, const char *href,
+embed_word protocore_webdav_proppatch_ms(const embed_u8 *work, char *buf, embed_word cap, const char *href,
                                          const char *body, embed_word body_len)
 {
     (void)work;
@@ -374,7 +374,7 @@ embed_word protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, embed_w
     while (i < body_len && emitted < PROTOCORE_WEBDAV_MAX_PROPS)
     {
         const char *open = EMBED_CALL(memor.chr, MemoriaCfg, .src = body + i, .bytes = body_len - i, .val = '<');
-        if (open == NULL)
+        if (open == EMBED_NULL)
         {
             i = body_len; // the rest has no tag
             continue;
@@ -386,7 +386,7 @@ embed_word protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, embed_w
             start++;
         }
         const char *gt = EMBED_CALL(memor.chr, MemoriaCfg, .src = body + start, .bytes = body_len - start, .val = '>');
-        if (gt == NULL)
+        if (gt == EMBED_NULL)
         {
             break; // a tag with no '>'
         }
@@ -403,7 +403,7 @@ embed_word protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, embed_w
                                .other = " \t\r\n/", .other_cap = sizeof(" \t\r\n/"));
         // The local name comes after the last ':' of the qualified name.
         const char *colon = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = body + start, .cap = name_end - start,
-                                       .byte = (uint8_t)':');
+                                       .byte = (embed_u8)':');
         const embed_word local = colon ? (embed_word)(colon - body) + 1u : start;
         embed_bool is_prop = (name_end - local) == 4 && EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = &body[local],
                                                                    .other = "prop", .cap = 4, .ci = EMBED_FALSE) == 4;
@@ -509,14 +509,14 @@ static embed_bool dav_lock_is_under(const DavLock *l, const char *path, embed_wo
 // True when the If header has the token of lock @p l as a Coded-URL (RFC 4918 sec 10.4.2).
 static embed_bool dav_lock_presented(const DavLock *l, const char *if_header)
 {
-    if (if_header == NULL)
+    if (if_header == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
     const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = l->token, .cap = sizeof(l->token));
     const char *const at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = if_header, .cap = PROTOCORE_WORD_MAX,
                                       .other = l->token, .other_cap = len + 1u, .ci = EMBED_FALSE);
-    return (embed_bool)(at != NULL && at != if_header && at[-1] == '<' && at[len] == '>');
+    return (embed_bool)(at != EMBED_NULL && at != if_header && at[-1] == '<' && at[len] == '>');
 }
 
 // True when lock @p l is on a resource of the root that the table has now.
@@ -545,7 +545,7 @@ static embed_bool dav_lock_lets_write(const DavLockTable *t, const char *path, e
     return (embed_bool)!covered;
 }
 
-void protocore_webdav_lock_init(const uint8_t *work, DavLockTable *t)
+void protocore_webdav_lock_init(const embed_u8 *work, DavLockTable *t)
 {
     (void)work;
 
@@ -560,25 +560,25 @@ void protocore_webdav_lock_init(const uint8_t *work, DavLockTable *t)
     }
 }
 
-const DavLock *protocore_webdav_lock_acquire(const uint8_t *work, DavLockTable *t, const char *path, const char *token,
-                                             embed_bool exclusive, embed_bool depth_infinity, uint32_t expiry_s)
+const DavLock *protocore_webdav_lock_acquire(const embed_u8 *work, DavLockTable *t, const char *path, const char *token,
+                                             embed_bool exclusive, embed_bool depth_infinity, embed_u32 expiry_s)
 {
     const DavLock *ptr = 0;
     (void)work;
 
     if (!t || !path || !token || path[0] == '\0')
     {
-        return NULL;
+        return EMBED_NULL;
     }
     char np[PROTOCORE_DAV_LOCK_PATH_MAX];
     if (!dav_lock_norm(np, sizeof(np), path))
     {
-        return NULL;
+        return EMBED_NULL;
     }
     if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = token, .cap = PROTOCORE_DAV_LOCK_TOKEN_MAX) + 1 >
         PROTOCORE_DAV_LOCK_TOKEN_MAX) // token would not fit
     {
-        return NULL;
+        return EMBED_NULL;
     }
 
     // An exclusive request is in conflict with each lock that has a resource in common with it. A shared request is in
@@ -590,7 +590,7 @@ const DavLock *protocore_webdav_lock_acquire(const uint8_t *work, DavLockTable *
         if (dav_lock_here(t, l) && (exclusive || l->exclusive) &&
             (dav_lock_covers(l, np, np_len) || (depth_infinity && dav_lock_is_under(l, np, np_len))))
         {
-            return NULL;
+            return EMBED_NULL;
         }
     }
 
@@ -611,11 +611,11 @@ const DavLock *protocore_webdav_lock_acquire(const uint8_t *work, DavLockTable *
         l->active = EMBED_TRUE;
         return l;
     }
-    ptr = NULL; // table full
+    ptr = EMBED_NULL; // table full
     return ptr;
 }
 
-embed_word protocore_webdav_lock_sweep(const uint8_t *work, DavLockTable *t, uint32_t now_s)
+embed_word protocore_webdav_lock_sweep(const embed_u8 *work, DavLockTable *t, embed_u32 now_s)
 {
     (void)work;
 
@@ -636,14 +636,14 @@ embed_word protocore_webdav_lock_sweep(const uint8_t *work, DavLockTable *t, uin
     return dropped;
 }
 
-const DavLock *protocore_webdav_lock_refresh(const uint8_t *work, DavLockTable *t, const char *token,
-                                             uint32_t new_expiry_s)
+const DavLock *protocore_webdav_lock_refresh(const embed_u8 *work, DavLockTable *t, const char *token,
+                                             embed_u32 new_expiry_s)
 {
     (void)work;
 
     if (!t || !token)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     for (embed_word i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
     {
@@ -655,16 +655,16 @@ const DavLock *protocore_webdav_lock_refresh(const uint8_t *work, DavLockTable *
             return l;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-const DavLock *protocore_webdav_lock_find(const uint8_t *work, const DavLockTable *t, const char *path)
+const DavLock *protocore_webdav_lock_find(const embed_u8 *work, const DavLockTable *t, const char *path)
 {
     (void)work;
 
     if (!t || !path)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const embed_word n = dav_lock_path_len(path);
     for (embed_word i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
@@ -674,16 +674,17 @@ const DavLock *protocore_webdav_lock_find(const uint8_t *work, const DavLockTabl
             return &t->locks[i];
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-const DavLock *protocore_webdav_lock_of(const uint8_t *work, const DavLockTable *t, const char *path, const char *token)
+const DavLock *protocore_webdav_lock_of(const embed_u8 *work, const DavLockTable *t, const char *path,
+                                        const char *token)
 {
     (void)work;
 
     if (!t || !path || !token)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const embed_word n = dav_lock_path_len(path);
     for (embed_word i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
@@ -696,10 +697,10 @@ const DavLock *protocore_webdav_lock_of(const uint8_t *work, const DavLockTable 
             return l;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-void protocore_webdav_lock_drop(const uint8_t *work, DavLockTable *t, const char *path)
+void protocore_webdav_lock_drop(const embed_u8 *work, DavLockTable *t, const char *path)
 {
     (void)work;
 
@@ -717,7 +718,7 @@ void protocore_webdav_lock_drop(const uint8_t *work, DavLockTable *t, const char
     }
 }
 
-embed_bool protocore_webdav_lock_release(const uint8_t *work, DavLockTable *t, const char *token)
+embed_bool protocore_webdav_lock_release(const embed_u8 *work, DavLockTable *t, const char *token)
 {
     (void)work;
 
@@ -737,7 +738,7 @@ embed_bool protocore_webdav_lock_release(const uint8_t *work, DavLockTable *t, c
     return EMBED_FALSE;
 }
 
-embed_bool protocore_webdav_lock_can_write(const uint8_t *work, const DavLockTable *t, const char *path,
+embed_bool protocore_webdav_lock_can_write(const embed_u8 *work, const DavLockTable *t, const char *path,
                                            const char *if_header, embed_bool member)
 {
     (void)work;
@@ -761,8 +762,9 @@ embed_bool protocore_webdav_lock_can_write(const uint8_t *work, const DavLockTab
     }
     // Sec 7.4: the lock of a collection guards the list of its members, with Depth 0 also. Sec 9.6.1: what goes away
     // with this resource is each resource under it, and a lock of one of them needs its token.
-    const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = n, .byte = (uint8_t)'/');
-    const embed_word parent = (slash != NULL && slash != path) ? (embed_word)(slash - path) : 1u;
+    const char *const slash =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = n, .byte = (embed_u8)'/');
+    const embed_word parent = (slash != EMBED_NULL && slash != path) ? (embed_word)(slash - path) : 1u;
     if (!dav_lock_lets_write(t, path, parent, if_header))
     {
         return EMBED_FALSE;
@@ -779,7 +781,7 @@ embed_bool protocore_webdav_lock_can_write(const uint8_t *work, const DavLockTab
     return EMBED_TRUE;
 }
 
-embed_bool protocore_webdav_if_token(const uint8_t *work, const char *if_header, char *out, embed_word cap)
+embed_bool protocore_webdav_if_token(const embed_u8 *work, const char *if_header, char *out, embed_word cap)
 {
     (void)work;
 

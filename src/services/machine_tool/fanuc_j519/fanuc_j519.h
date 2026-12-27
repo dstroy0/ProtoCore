@@ -131,8 +131,8 @@ EMBED_ENUM_BYTE(J519ThresholdType,
 );
 
 /** @brief Robot Status `status` bit masks. */
-enum : uint8_t // NOSONAR(cpp:S3642): anonymous bitmask constants OR'd/AND'd against a status octet; enum class forbids
-               // the bitwise use
+enum : embed_u8 // NOSONAR(cpp:S3642): anonymous bitmask constants OR'd/AND'd against a status octet; enum class forbids
+                // the bitwise use
 {
     J519_STATUS_READY = 0x01,        ///< ready to accept motion commands.
     J519_STATUS_CMD_RECEIVED = 0x02, ///< a command was received.
@@ -143,31 +143,31 @@ enum : uint8_t // NOSONAR(cpp:S3642): anonymous bitmask constants OR'd/AND'd aga
 /** @brief PC -> robot Motion Command (@ref PROTOCORE_J519_LEN_MOTION octets on the wire). */
 typedef struct
 {
-    uint32_t version_no;                   ///< header version word.
-    uint32_t sequence_no;                  ///< command sequence number (the robot echoes it in Status).
-    uint8_t last_data;                     ///< non-zero marks the final command of the stream.
-    uint8_t read_io_type;                  ///< @ref J519IoType of the port to read back.
-    uint16_t read_io_index;                ///< index of the port to read back.
-    uint16_t read_io_mask;                 ///< bit mask applied to the read-back port.
-    uint8_t data_style;                    ///< @ref J519DataStyle of @ref joint_data.
-    uint8_t write_io_type;                 ///< @ref J519IoType of the port to write.
-    uint16_t write_io_index;               ///< index of the port to write.
-    uint16_t write_io_mask;                ///< bit mask applied to the written port.
-    uint16_t write_io_value;               ///< value written to the port.
+    embed_u32 version_no;                  ///< header version word.
+    embed_u32 sequence_no;                 ///< command sequence number (the robot echoes it in Status).
+    embed_u8 last_data;                    ///< non-zero marks the final command of the stream.
+    embed_u8 read_io_type;                 ///< @ref J519IoType of the port to read back.
+    embed_u16 read_io_index;               ///< index of the port to read back.
+    embed_u16 read_io_mask;                ///< bit mask applied to the read-back port.
+    embed_u8 data_style;                   ///< @ref J519DataStyle of @ref joint_data.
+    embed_u8 write_io_type;                ///< @ref J519IoType of the port to write.
+    embed_u16 write_io_index;              ///< index of the port to write.
+    embed_u16 write_io_mask;               ///< bit mask applied to the written port.
+    embed_u16 write_io_value;              ///< value written to the port.
     float joint_data[PROTOCORE_J519_AXES]; ///< the 9 setpoints (joint angles or a Cartesian pose).
 } J519MotionCommand;
 
 /** @brief robot -> PC Robot Status (@ref PROTOCORE_J519_LEN_STATUS octets on the wire). */
 typedef struct
 {
-    uint32_t version_no;                       ///< header version word.
-    uint32_t sequence_no;                      ///< echoed command sequence number.
-    uint8_t status;                            ///< J519_STATUS_* bits.
-    uint8_t read_io_type;                      ///< echoed @ref J519IoType that was read.
-    uint16_t read_io_index;                    ///< echoed port index.
-    uint16_t read_io_mask;                     ///< echoed mask.
-    uint16_t read_io_value;                    ///< the port value read back.
-    uint32_t time_stamp;                       ///< controller timestamp.
+    embed_u32 version_no;                      ///< header version word.
+    embed_u32 sequence_no;                     ///< echoed command sequence number.
+    embed_u8 status;                           ///< J519_STATUS_* bits.
+    embed_u8 read_io_type;                     ///< echoed @ref J519IoType that was read.
+    embed_u16 read_io_index;                   ///< echoed port index.
+    embed_u16 read_io_mask;                    ///< echoed mask.
+    embed_u16 read_io_value;                   ///< the port value read back.
+    embed_u32 time_stamp;                      ///< controller timestamp.
     float cartesian_pose[PROTOCORE_J519_AXES]; ///< measured Cartesian pose (world -> tool0).
     float joint_pose[PROTOCORE_J519_AXES];     ///< measured joint angles.
     float motor_current[PROTOCORE_J519_AXES];  ///< per-axis motor current.
@@ -176,19 +176,19 @@ typedef struct
 /** @brief PC -> robot Request for a motion-limit table (@ref PROTOCORE_J519_LEN_REQUEST octets). */
 typedef struct
 {
-    uint32_t version_no;     ///< header version word.
-    uint32_t axis_no;        ///< axis the thresholds are requested for.
-    uint32_t threshold_type; ///< @ref J519ThresholdType.
+    embed_u32 version_no;     ///< header version word.
+    embed_u32 axis_no;        ///< axis the thresholds are requested for.
+    embed_u32 threshold_type; ///< @ref J519ThresholdType.
 } J519Request;
 
 /** @brief robot -> PC Ack carrying the motion-limit tables (@ref PROTOCORE_J519_LEN_ACK octets). */
 typedef struct
 {
-    uint32_t version_no;                                 ///< header version word.
-    uint32_t axis_no;                                    ///< echoed axis number.
-    uint32_t threshold_type;                             ///< echoed @ref J519ThresholdType.
-    uint32_t max_cart_speed;                             ///< maximum Cartesian speed.
-    uint32_t unknown0;                                   ///< reserved word (undocumented; preserved verbatim).
+    embed_u32 version_no;                                ///< header version word.
+    embed_u32 axis_no;                                   ///< echoed axis number.
+    embed_u32 threshold_type;                            ///< echoed @ref J519ThresholdType.
+    embed_u32 max_cart_speed;                            ///< maximum Cartesian speed.
+    embed_u32 unknown0;                                  ///< reserved word (undocumented; preserved verbatim).
     float threshold_no_load[PROTOCORE_J519_THRESHOLDS];  ///< limits with no payload.
     float threshold_max_load[PROTOCORE_J519_THRESHOLDS]; ///< limits at maximum payload.
 } J519Ack;
@@ -203,47 +203,47 @@ typedef struct
  *
  * @return false if @p len is under 8 octets.
  */
-embed_bool protocore_j519_peek(const uint8_t *buf, embed_word len, uint32_t *type, uint32_t *version_no);
+embed_bool protocore_j519_peek(const embed_u8 *buf, embed_word len, embed_u32 *type, embed_u32 *version_no);
 
 // --- PC -> robot: build ---------------------------------------------------------------------------
 
 /** @brief Build a Start packet. @return octets written (@ref PROTOCORE_J519_LEN_START), or 0 if @p cap is short. */
-embed_word protocore_j519_build_start(uint8_t *buf, embed_word cap, uint32_t version_no);
+embed_word protocore_j519_build_start(embed_u8 *buf, embed_word cap, embed_u32 version_no);
 
 /** @brief Build a Stop packet. @return octets written (@ref PROTOCORE_J519_LEN_STOP), or 0 if @p cap is short. */
-embed_word protocore_j519_build_stop(uint8_t *buf, embed_word cap, uint32_t version_no);
+embed_word protocore_j519_build_stop(embed_u8 *buf, embed_word cap, embed_u32 version_no);
 
 /** @brief Build a Motion Command. @return octets written (@ref PROTOCORE_J519_LEN_MOTION), or 0 if @p cap is short. */
-embed_word protocore_j519_build_motion(uint8_t *buf, embed_word cap, const J519MotionCommand *cmd);
+embed_word protocore_j519_build_motion(embed_u8 *buf, embed_word cap, const J519MotionCommand *cmd);
 
 /** @brief Build a Request. @return octets written (@ref PROTOCORE_J519_LEN_REQUEST), or 0 if @p cap is short. */
-embed_word protocore_j519_build_request(uint8_t *buf, embed_word cap, const J519Request *req);
+embed_word protocore_j519_build_request(embed_u8 *buf, embed_word cap, const J519Request *req);
 
 // --- PC -> robot: parse (the robot side of the link, and the round-trip check) ---------------------
 
 /** @brief Parse a Motion Command. @return false unless @p len is exactly @ref PROTOCORE_J519_LEN_MOTION and the type
  * is 1. */
-embed_bool protocore_j519_parse_motion(const uint8_t *buf, embed_word len, J519MotionCommand *out);
+embed_bool protocore_j519_parse_motion(const embed_u8 *buf, embed_word len, J519MotionCommand *out);
 
 /** @brief Parse a Request. @return false unless @p len is exactly @ref PROTOCORE_J519_LEN_REQUEST and the type is 3. */
-embed_bool protocore_j519_parse_request(const uint8_t *buf, embed_word len, J519Request *out);
+embed_bool protocore_j519_parse_request(const embed_u8 *buf, embed_word len, J519Request *out);
 
 // --- robot -> PC: build (robot simulator) ---------------------------------------------------------
 
 /** @brief Build a Robot Status. @return octets written (@ref PROTOCORE_J519_LEN_STATUS), or 0 if @p cap is short. */
-embed_word protocore_j519_build_status(uint8_t *buf, embed_word cap, const J519RobotStatus *st);
+embed_word protocore_j519_build_status(embed_u8 *buf, embed_word cap, const J519RobotStatus *st);
 
 /** @brief Build an Ack. @return octets written (@ref PROTOCORE_J519_LEN_ACK), or 0 if @p cap is short. */
-embed_word protocore_j519_build_ack(uint8_t *buf, embed_word cap, const J519Ack *ack);
+embed_word protocore_j519_build_ack(embed_u8 *buf, embed_word cap, const J519Ack *ack);
 
 // --- robot -> PC: parse (the streaming controller) ------------------------------------------------
 
 /** @brief Parse a Robot Status. @return false unless @p len is exactly @ref PROTOCORE_J519_LEN_STATUS and the type is
  * 0. */
-embed_bool protocore_j519_parse_status(const uint8_t *buf, embed_word len, J519RobotStatus *out);
+embed_bool protocore_j519_parse_status(const embed_u8 *buf, embed_word len, J519RobotStatus *out);
 
 /** @brief Parse an Ack. @return false unless @p len is exactly @ref PROTOCORE_J519_LEN_ACK and the type is 3. */
-embed_bool protocore_j519_parse_ack(const uint8_t *buf, embed_word len, J519Ack *out);
+embed_bool protocore_j519_parse_ack(const embed_u8 *buf, embed_word len, J519Ack *out);
 
 EMBED_END_DECLS
 

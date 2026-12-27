@@ -52,52 +52,52 @@ EMBED_BEGIN_DECLS
 /** @brief A parsed HART frame (pointers into the input buffer). */
 typedef struct
 {
-    uint8_t delimiter;
-    const uint8_t *addr;
+    embed_u8 delimiter;
+    const embed_u8 *addr;
     embed_word addr_len; ///< 1 (short) or 5 (long), derived from the delimiter's long-address bit.
-    uint8_t command;
-    uint8_t byte_count;
-    const uint8_t *data;
+    embed_u8 command;
+    embed_u8 byte_count;
+    const embed_u8 *data;
     embed_word data_len;
 } HartFrame;
 
 /** @brief A parsed HART-IP message header + payload slice (the payload points into the input buffer). */
 typedef struct
 {
-    uint8_t version;        ///< HART-IP protocol version (1)
-    uint8_t msg_type;       ///< message type (HartIp::HARTIP_MSG_*)
-    uint8_t msg_id;         ///< message id (HartIp::HARTIP_ID_*)
-    uint8_t status;         ///< status / error byte (0 in a request)
-    uint16_t seq;           ///< sequence number
-    uint16_t total_len;     ///< total message length (header + payload) declared in the header
-    const uint8_t *payload; ///< the payload after the 8-octet header, or nullptr if none
-    embed_word payload_len; ///< payload length (total_len - 8)
+    embed_u8 version;        ///< HART-IP protocol version (1)
+    embed_u8 msg_type;       ///< message type (HartIp::HARTIP_MSG_*)
+    embed_u8 msg_id;         ///< message id (HartIp::HARTIP_ID_*)
+    embed_u8 status;         ///< status / error byte (0 in a request)
+    embed_u16 seq;           ///< sequence number
+    embed_u16 total_len;     ///< total message length (header + payload) declared in the header
+    const embed_u8 *payload; ///< the payload after the 8-octet header, or nullptr if none
+    embed_word payload_len;  ///< payload length (total_len - 8)
 } HartIpHeader;
 
 /** @brief What checksum takes: bytes, len. */
 typedef struct
 {
-    const uint8_t *bytes;
+    const embed_u8 *bytes;
     embed_word len;
 } HartChecksumArgs;
 
 /** @brief What build takes: delimiter, addr, addr_len, command, data, ... */
 typedef struct
 {
-    uint8_t delimiter;   ///< frame delimiter (e.g. HART_DELIM_STX, OR HART_DELIM_LONG_ADDR for long addressing)
-    const uint8_t *addr; ///< address bytes (1 for short, 5 for long)
-    embed_word addr_len; ///< 1 or 5
-    uint8_t command;     ///< HART command number
-    const uint8_t *data; ///< data bytes (may be null when data_len == 0)
-    embed_word data_len; ///< number of data bytes (also the frame's byte-count field)
-    uint8_t *out;        ///< output buffer
-    embed_word cap;      ///< capacity of out
+    embed_u8 delimiter;   ///< frame delimiter (e.g. HART_DELIM_STX, OR HART_DELIM_LONG_ADDR for long addressing)
+    const embed_u8 *addr; ///< address bytes (1 for short, 5 for long)
+    embed_word addr_len;  ///< 1 or 5
+    embed_u8 command;     ///< HART command number
+    const embed_u8 *data; ///< data bytes (may be null when data_len == 0)
+    embed_word data_len;  ///< number of data bytes (also the frame's byte-count field)
+    embed_u8 *out;        ///< output buffer
+    embed_word cap;       ///< capacity of out
 } HartBuildArgs;
 
 /** @brief What parse takes: frame, len, out. */
 typedef struct
 {
-    const uint8_t *frame;
+    const embed_u8 *frame;
     embed_word len;
     HartFrame *out;
 } HartParseArgs;
@@ -105,19 +105,19 @@ typedef struct
 /** @brief What ip_build_header takes: msg_type, msg_id, status, seq, ... */
 typedef struct
 {
-    uint8_t msg_type;   ///< HARTIP_MSG_*
-    uint8_t msg_id;     ///< HARTIP_ID_*
-    uint8_t status;     ///< status byte (0 in a request)
-    uint16_t seq;       ///< sequence number
-    uint16_t total_len; ///< total message length including this header (header + payload)
-    uint8_t *out;
+    embed_u8 msg_type;   ///< HARTIP_MSG_*
+    embed_u8 msg_id;     ///< HARTIP_ID_*
+    embed_u8 status;     ///< status byte (0 in a request)
+    embed_u16 seq;       ///< sequence number
+    embed_u16 total_len; ///< total message length including this header (header + payload)
+    embed_u8 *out;
     embed_word cap;
 } HartIpBuildHeaderArgs;
 
 /** @brief What ip_parse_header takes: buf, len, out. */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     HartIpHeader *out;
 } HartIpParseHeaderArgs;
@@ -173,7 +173,7 @@ typedef struct
     HartIpBuildHeaderArgs ip_build_header_args;
     HartIpParseHeaderArgs ip_parse_header_args;
     embed_bool ok;
-    uint8_t value;
+    embed_u8 value;
     embed_word n;
 } HartVars;
 
@@ -183,20 +183,20 @@ extern HartVars HartV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const checksum)(const uint8_t *work);
-    void (*const build)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
-    void (*const ip_build_header)(const uint8_t *work);
-    void (*const ip_parse_header)(const uint8_t *work);
+    void (*const checksum)(const embed_u8 *work);
+    void (*const build)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
+    void (*const ip_build_header)(const embed_u8 *work);
+    void (*const ip_parse_header)(const embed_u8 *work);
 } HartNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in HartV, or a region of the borrow at a fixed offset.
-void protocore_hart_checksum(const uint8_t *work);
-void protocore_hart_build(const uint8_t *work);
-void protocore_hart_parse(const uint8_t *work);
-void protocore_hart_ip_build_header(const uint8_t *work);
-void protocore_hart_ip_parse_header(const uint8_t *work);
+void protocore_hart_checksum(const embed_u8 *work);
+void protocore_hart_build(const embed_u8 *work);
+void protocore_hart_parse(const embed_u8 *work);
+void protocore_hart_ip_build_header(const embed_u8 *work);
+void protocore_hart_ip_parse_header(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Hart.checksum(work)` resolves to a named function

@@ -15,7 +15,7 @@
 
 #include <unity.h>
 
-static uint8_t quic_tp_work[16]; // the borrow an entry takes; QuicTp never reads it
+static embed_u8 quic_tp_work[16]; // the borrow an entry takes; QuicTp never reads it
 
 void setUp(void)
 {
@@ -38,7 +38,7 @@ void tearDown(void)
 void test_rfc9000_18_2_defaults(void)
 {
     QuicTransportParams tp;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tp), .val = (uint8_t)(0xAA), .bytes = (sizeof(tp)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tp), .val = (embed_u8)(0xAA), .bytes = (sizeof(tp)));
     QuicTp.defaults(quic_tp_work, &tp);
 
     TEST_ASSERT_EQUAL_UINT64(0u, tp.max_idle_timeout);
@@ -59,7 +59,7 @@ void test_rfc9000_18_2_defaults(void)
 
     // An empty parameter string leaves every default in place: nothing present, nothing overridden.
     QuicTransportParams parsed;
-    embed_bool quic_tp_ok = QuicTp.parse(quic_tp_work, NULL, 0, &parsed);
+    embed_bool quic_tp_ok = QuicTp.parse(quic_tp_work, EMBED_NULL, 0, &parsed);
     TEST_ASSERT_TRUE(quic_tp_ok);
     TEST_ASSERT_EQUAL_UINT64(65527u, parsed.max_udp_payload_size);
     TEST_ASSERT_EQUAL_UINT64(3u, parsed.ack_delay_exponent);
@@ -88,7 +88,7 @@ void test_rfc9000_18_2_defaults(void)
 // 0x05c0. The four-byte one is prefix 10 over 0x00010000.
 void test_hand_built_wire_string(void)
 {
-    static const uint8_t WIRE[] = {
+    static const embed_u8 WIRE[] = {
         0x01, 0x02, 0x67, 0x10,             // max_idle_timeout = 10000
         0x03, 0x02, 0x45, 0xc0,             // max_udp_payload_size = 1472
         0x04, 0x04, 0x80, 0x01, 0x00, 0x00, // initial_max_data = 65536
@@ -98,7 +98,7 @@ void test_hand_built_wire_string(void)
         0x0e, 0x01, 0x04,                   // active_connection_id_limit = 4
         0x0f, 0x04, 0xde, 0xad, 0xbe, 0xef, // initial_source_connection_id
     };
-    static const uint8_t SCID[4] = {0xde, 0xad, 0xbe, 0xef};
+    static const embed_u8 SCID[4] = {0xde, 0xad, 0xbe, 0xef};
 
     QuicTransportParams tp;
     embed_bool quic_tp_ok = QuicTp.parse(quic_tp_work, WIRE, sizeof(WIRE), &tp);
@@ -127,16 +127,16 @@ void test_encode_parse_round_trip(void)
     QuicTp.defaults(quic_tp_work, &out);
     out.has_original_dcid = EMBED_TRUE;
     out.original_dcid_len = 8;
-    for (uint8_t i = 0; i < 8; i++)
+    for (embed_u8 i = 0; i < 8; i++)
     {
-        out.original_dcid[i] = (uint8_t)(0x10 + i);
+        out.original_dcid[i] = (embed_u8)(0x10 + i);
     }
     out.has_initial_scid = EMBED_TRUE;
     // sec 17.2: "In QUIC version 1, this value MUST NOT exceed 20 bytes."
     out.initial_scid_len = QUIC_MAX_CID_LEN;
-    for (uint8_t i = 0; i < QUIC_MAX_CID_LEN; i++)
+    for (embed_u8 i = 0; i < QUIC_MAX_CID_LEN; i++)
     {
-        out.initial_scid[i] = (uint8_t)(0xA0 + i);
+        out.initial_scid[i] = (embed_u8)(0xA0 + i);
     }
     out.has_retry_scid = EMBED_TRUE;
     out.retry_scid_len = 1;
@@ -153,7 +153,7 @@ void test_encode_parse_round_trip(void)
     out.active_connection_id_limit = 8;
     out.disable_active_migration = EMBED_TRUE;
 
-    uint8_t wire[512];
+    embed_u8 wire[512];
     embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &out, wire, sizeof(wire));
     embed_word n = quic_tp_n;
     TEST_ASSERT_TRUE(n > 0);
@@ -193,7 +193,7 @@ void test_migration_flag_is_absent_when_clear(void)
     QuicTp.defaults(quic_tp_work, &out);
     out.disable_active_migration = EMBED_FALSE;
 
-    uint8_t wire[256];
+    embed_u8 wire[256];
     embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &out, wire, sizeof(wire));
     embed_word n = quic_tp_n;
     TEST_ASSERT_TRUE(n > 0);
@@ -209,7 +209,7 @@ void test_migration_flag_is_absent_when_clear(void)
 // and 89; each carries arbitrary bytes and must not disturb the parse of a real parameter beside it.
 void test_reserved_ids_are_ignored(void)
 {
-    static const uint8_t WIRE[] = {
+    static const embed_u8 WIRE[] = {
         0x1b, 0x03, 0xde, 0xad, 0xbe, // id 27  = 31*0 + 27, three arbitrary octets
         0x0b, 0x01, 0x0a,             // max_ack_delay = 10
         0x40, 0x3a, 0x00,             // id 58  = 31*1 + 27, zero length (2-byte varint id)
@@ -229,8 +229,8 @@ void test_out_of_range_values_are_rejected(void)
     QuicTransportParams tp;
 
     // "Values above 20 are invalid" (ack_delay_exponent).
-    static const uint8_t EXP20[] = {0x0a, 0x01, 0x14};
-    static const uint8_t EXP21[] = {0x0a, 0x01, 0x15};
+    static const embed_u8 EXP20[] = {0x0a, 0x01, 0x14};
+    static const embed_u8 EXP21[] = {0x0a, 0x01, 0x15};
     embed_bool quic_tp_ok = QuicTp.parse(quic_tp_work, EXP20, sizeof(EXP20), &tp);
     TEST_ASSERT_TRUE(quic_tp_ok);
     TEST_ASSERT_EQUAL_UINT64(20u, tp.ack_delay_exponent);
@@ -239,8 +239,8 @@ void test_out_of_range_values_are_rejected(void)
 
     // "Values of 2^14 or greater are invalid" (max_ack_delay). 2^14-1 = 16383 = varint 0x7fff,
     // 2^14 = 16384 = varint 0x80004000.
-    static const uint8_t DELAY_MAX[] = {0x0b, 0x02, 0x7f, 0xff};
-    static const uint8_t DELAY_OVER[] = {0x0b, 0x04, 0x80, 0x00, 0x40, 0x00};
+    static const embed_u8 DELAY_MAX[] = {0x0b, 0x02, 0x7f, 0xff};
+    static const embed_u8 DELAY_OVER[] = {0x0b, 0x04, 0x80, 0x00, 0x40, 0x00};
     quic_tp_ok = QuicTp.parse(quic_tp_work, DELAY_MAX, sizeof(DELAY_MAX), &tp);
     TEST_ASSERT_TRUE(quic_tp_ok);
     TEST_ASSERT_EQUAL_UINT64(16383u, tp.max_ack_delay);
@@ -249,8 +249,8 @@ void test_out_of_range_values_are_rejected(void)
 
     // "Values below 1200 are invalid" (max_udp_payload_size). 1200 = 0x4b0 -> varint 0x44b0,
     // 1199 = 0x4af -> varint 0x44af.
-    static const uint8_t MPS_1200[] = {0x03, 0x02, 0x44, 0xb0};
-    static const uint8_t MPS_1199[] = {0x03, 0x02, 0x44, 0xaf};
+    static const embed_u8 MPS_1200[] = {0x03, 0x02, 0x44, 0xb0};
+    static const embed_u8 MPS_1199[] = {0x03, 0x02, 0x44, 0xaf};
     quic_tp_ok = QuicTp.parse(quic_tp_work, MPS_1200, sizeof(MPS_1200), &tp);
     TEST_ASSERT_TRUE(quic_tp_ok);
     TEST_ASSERT_EQUAL_UINT64(1200u, tp.max_udp_payload_size);
@@ -258,9 +258,9 @@ void test_out_of_range_values_are_rejected(void)
     TEST_ASSERT_FALSE(quic_tp_ok);
 
     // "The value of the active_connection_id_limit parameter MUST be at least 2."
-    static const uint8_t CID_2[] = {0x0e, 0x01, 0x02};
-    static const uint8_t CID_1[] = {0x0e, 0x01, 0x01};
-    static const uint8_t CID_0[] = {0x0e, 0x01, 0x00};
+    static const embed_u8 CID_2[] = {0x0e, 0x01, 0x02};
+    static const embed_u8 CID_1[] = {0x0e, 0x01, 0x01};
+    static const embed_u8 CID_0[] = {0x0e, 0x01, 0x00};
     quic_tp_ok = QuicTp.parse(quic_tp_work, CID_2, sizeof(CID_2), &tp);
     TEST_ASSERT_TRUE(quic_tp_ok);
     quic_tp_ok = QuicTp.parse(quic_tp_work, CID_1, sizeof(CID_1), &tp);
@@ -269,8 +269,8 @@ void test_out_of_range_values_are_rejected(void)
     TEST_ASSERT_FALSE(quic_tp_ok);
 
     // "This parameter is a zero-length value" (disable_active_migration).
-    static const uint8_t MIG_OK[] = {0x0c, 0x00};
-    static const uint8_t MIG_BAD[] = {0x0c, 0x01, 0x00};
+    static const embed_u8 MIG_OK[] = {0x0c, 0x00};
+    static const embed_u8 MIG_BAD[] = {0x0c, 0x01, 0x00};
     quic_tp_ok = QuicTp.parse(quic_tp_work, MIG_OK, sizeof(MIG_OK), &tp);
     TEST_ASSERT_TRUE(quic_tp_ok);
     quic_tp_ok = QuicTp.parse(quic_tp_work, MIG_BAD, sizeof(MIG_BAD), &tp);
@@ -280,24 +280,24 @@ void test_out_of_range_values_are_rejected(void)
 // sec 17.2: a version 1 connection ID "MUST NOT exceed 20 bytes". 20 parses, 21 does not.
 void test_oversized_connection_id_is_rejected(void)
 {
-    uint8_t wire[3 + QUIC_MAX_CID_LEN + 1];
+    embed_u8 wire[3 + QUIC_MAX_CID_LEN + 1];
     QuicTransportParams tp;
 
     wire[0] = QUIC_TP_INITIAL_SCID;
     wire[1] = QUIC_MAX_CID_LEN; // varint(20), one byte
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (wire + 2), .val = (uint8_t)(0x11), .bytes = (QUIC_MAX_CID_LEN));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (wire + 2), .val = (embed_u8)(0x11), .bytes = (QUIC_MAX_CID_LEN));
     embed_bool quic_tp_ok = QuicTp.parse(quic_tp_work, wire, 2 + QUIC_MAX_CID_LEN, &tp);
     TEST_ASSERT_TRUE(quic_tp_ok);
     TEST_ASSERT_EQUAL_UINT8(QUIC_MAX_CID_LEN, tp.initial_scid_len);
 
     wire[1] = QUIC_MAX_CID_LEN + 1;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (wire + 2), .val = (uint8_t)(0x11), .bytes = (QUIC_MAX_CID_LEN + 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (wire + 2), .val = (embed_u8)(0x11), .bytes = (QUIC_MAX_CID_LEN + 1));
     quic_tp_ok = QuicTp.parse(quic_tp_work, wire, 3 + QUIC_MAX_CID_LEN, &tp);
     TEST_ASSERT_FALSE(quic_tp_ok);
 
     // A zero-length connection ID is legal: sec 18.2 speaks of "an endpoint [that] issues a
     // zero-length connection ID".
-    static const uint8_t ZERO[] = {QUIC_TP_INITIAL_SCID, 0x00};
+    static const embed_u8 ZERO[] = {QUIC_TP_INITIAL_SCID, 0x00};
     quic_tp_ok = QuicTp.parse(quic_tp_work, ZERO, sizeof(ZERO), &tp);
     TEST_ASSERT_TRUE(quic_tp_ok);
     TEST_ASSERT_TRUE(tp.has_initial_scid);
@@ -309,11 +309,11 @@ void test_oversized_connection_id_is_rejected(void)
 // error of type TRANSPORT_PARAMETER_ERROR."
 void test_duplicate_parameter_is_rejected(void)
 {
-    static const uint8_t DUP[] = {
+    static const embed_u8 DUP[] = {
         0x0b, 0x01, 0x0a, // max_ack_delay = 10
         0x0b, 0x01, 0x14, // max_ack_delay again
     };
-    static const uint8_t DUP_CID[] = {
+    static const embed_u8 DUP_CID[] = {
         0x0f, 0x01, 0xaa, // initial_source_connection_id
         0x0f, 0x01, 0xbb, // and again
     };
@@ -331,22 +331,22 @@ void test_malformed_encoding_is_rejected(void)
     QuicTransportParams tp;
 
     // Length says 4, only 2 octets follow.
-    static const uint8_t OVERRUN[] = {0x04, 0x04, 0x00, 0x00};
+    static const embed_u8 OVERRUN[] = {0x04, 0x04, 0x00, 0x00};
     embed_bool quic_tp_ok = QuicTp.parse(quic_tp_work, OVERRUN, sizeof(OVERRUN), &tp);
     TEST_ASSERT_FALSE(quic_tp_ok);
 
     // An ID with no Length after it.
-    static const uint8_t NO_LEN[] = {0x04};
+    static const embed_u8 NO_LEN[] = {0x04};
     quic_tp_ok = QuicTp.parse(quic_tp_work, NO_LEN, sizeof(NO_LEN), &tp);
     TEST_ASSERT_FALSE(quic_tp_ok);
 
     // A varint-valued parameter whose value varint consumes fewer octets than Length declares.
-    static const uint8_t SHORT_VALUE[] = {0x04, 0x02, 0x01, 0x01};
+    static const embed_u8 SHORT_VALUE[] = {0x04, 0x02, 0x01, 0x01};
     quic_tp_ok = QuicTp.parse(quic_tp_work, SHORT_VALUE, sizeof(SHORT_VALUE), &tp);
     TEST_ASSERT_FALSE(quic_tp_ok);
 
     // A varint-valued parameter with a zero-length value has no varint at all.
-    static const uint8_t EMPTY_VALUE[] = {0x04, 0x00};
+    static const embed_u8 EMPTY_VALUE[] = {0x04, 0x00};
     quic_tp_ok = QuicTp.parse(quic_tp_work, EMPTY_VALUE, sizeof(EMPTY_VALUE), &tp);
     TEST_ASSERT_FALSE(quic_tp_ok);
 }
@@ -359,19 +359,19 @@ void test_encode_refuses_a_short_buffer(void)
     QuicTp.defaults(quic_tp_work, &tp);
     tp.has_original_dcid = EMBED_TRUE;
     tp.original_dcid_len = QUIC_MAX_CID_LEN;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (tp.original_dcid), .val = (uint8_t)(0x22), .bytes = (QUIC_MAX_CID_LEN));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (tp.original_dcid), .val = (embed_u8)(0x22), .bytes = (QUIC_MAX_CID_LEN));
 
-    uint8_t big[256];
+    embed_u8 big[256];
     embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &tp, big, sizeof(big));
     embed_word n = quic_tp_n;
     TEST_ASSERT_TRUE(n > 0);
 
-    uint8_t small[8];
+    embed_u8 small[8];
     quic_tp_n = QuicTp.encode(quic_tp_work, &tp, small, sizeof(small));
     TEST_ASSERT_EQUAL_UINT(0u, quic_tp_n);
 
     // One octet short of what it needs is still a refusal; exactly enough is not.
-    uint8_t exact[256];
+    embed_u8 exact[256];
     quic_tp_n = QuicTp.encode(quic_tp_work, &tp, exact, n - 1);
     TEST_ASSERT_EQUAL_UINT(0u, quic_tp_n);
     quic_tp_n = QuicTp.encode(quic_tp_work, &tp, exact, n);
@@ -391,7 +391,7 @@ void test_encode_refuses_each_short_buffer(void)
     tp.has_retry_scid = EMBED_TRUE;
     tp.retry_scid_len = 0u;
     tp.disable_active_migration = EMBED_TRUE;
-    uint8_t out[256];
+    embed_u8 out[256];
     const embed_word whole = QuicTp.encode(quic_tp_work, &tp, out, sizeof(out));
     TEST_ASSERT_TRUE(whole > 0u);
     for (embed_word cap = 0u; cap < whole; cap++)
@@ -399,7 +399,7 @@ void test_encode_refuses_each_short_buffer(void)
         TEST_ASSERT_EQUAL_UINT(0u, QuicTp.encode(quic_tp_work, &tp, out, cap));
     }
     TEST_ASSERT_EQUAL_UINT(whole, QuicTp.encode(quic_tp_work, &tp, out, whole));
-    tp.initial_max_data = UINT64_C(1) << 62;
+    tp.initial_max_data = 1ull << 62;
     TEST_ASSERT_EQUAL_UINT(0u, QuicTp.encode(quic_tp_work, &tp, out, sizeof(out)));
 }
 
@@ -407,39 +407,39 @@ void test_encode_refuses_each_short_buffer(void)
 // parameters with a range.
 void test_each_value_with_a_range_needs_a_varint(void)
 {
-    static const uint8_t RANGED[] = {QUIC_TP_MAX_UDP_PAYLOAD_SIZE,    QUIC_TP_INITIAL_MAX_STREAMS_BIDI,
-                                     QUIC_TP_INITIAL_MAX_STREAMS_UNI, QUIC_TP_ACK_DELAY_EXPONENT,
-                                     QUIC_TP_MAX_ACK_DELAY,           QUIC_TP_ACTIVE_CID_LIMIT};
+    static const embed_u8 RANGED[] = {QUIC_TP_MAX_UDP_PAYLOAD_SIZE,    QUIC_TP_INITIAL_MAX_STREAMS_BIDI,
+                                      QUIC_TP_INITIAL_MAX_STREAMS_UNI, QUIC_TP_ACK_DELAY_EXPONENT,
+                                      QUIC_TP_MAX_ACK_DELAY,           QUIC_TP_ACTIVE_CID_LIMIT};
     QuicTransportParams tp;
     for (embed_word i = 0u; i < sizeof(RANGED); i++)
     {
-        const uint8_t wire[3] = {RANGED[i], 0x01u, 0x40u}; // a varint of two octets with one octet
+        const embed_u8 wire[3] = {RANGED[i], 0x01u, 0x40u}; // a varint of two octets with one octet
         TEST_ASSERT_FALSE(QuicTp.parse(quic_tp_work, wire, sizeof(wire), &tp));
     }
-    for (uint8_t id = QUIC_TP_INITIAL_MAX_STREAMS_BIDI; id <= QUIC_TP_INITIAL_MAX_STREAMS_UNI; id++)
+    for (embed_u8 id = QUIC_TP_INITIAL_MAX_STREAMS_BIDI; id <= QUIC_TP_INITIAL_MAX_STREAMS_UNI; id++)
     {
-        uint8_t wire[10] = {id, 0x08u, 0xD0u}; // 2^60
+        embed_u8 wire[10] = {id, 0x08u, 0xD0u}; // 2^60
         TEST_ASSERT_TRUE(QuicTp.parse(quic_tp_work, wire, sizeof(wire), &tp));
         wire[9] = 1u;
         TEST_ASSERT_FALSE(QuicTp.parse(quic_tp_work, wire, sizeof(wire), &tp));
     }
-    static const uint8_t CUT_ID[] = {0x40u}; // an id of two octets with one octet
+    static const embed_u8 CUT_ID[] = {0x40u}; // an id of two octets with one octet
     TEST_ASSERT_FALSE(QuicTp.parse(quic_tp_work, CUT_ID, sizeof(CUT_ID), &tp));
 }
 
 // RFC 9000 sec 18.2: four parameters come from a server only. The parse reports them.
 void test_a_parameter_of_a_server_is_reported(void)
 {
-    static const uint8_t SERVER_ONLY[] = {QUIC_TP_ORIGINAL_DCID, QUIC_TP_STATELESS_RESET_TOKEN,
-                                          PROTOCORE_QUIC_TP_PREF_ADDRESS, QUIC_TP_RETRY_SCID};
+    static const embed_u8 SERVER_ONLY[] = {QUIC_TP_ORIGINAL_DCID, QUIC_TP_STATELESS_RESET_TOKEN,
+                                           PROTOCORE_QUIC_TP_PREF_ADDRESS, QUIC_TP_RETRY_SCID};
     QuicTransportParams tp;
     for (embed_word i = 0u; i < sizeof(SERVER_ONLY); i++)
     {
-        const uint8_t wire[3] = {SERVER_ONLY[i], 0x01u, 0x07u};
+        const embed_u8 wire[3] = {SERVER_ONLY[i], 0x01u, 0x07u};
         TEST_ASSERT_TRUE(QuicTp.parse(quic_tp_work, wire, sizeof(wire), &tp));
         TEST_ASSERT_TRUE(tp.server_only);
     }
-    static const uint8_t OF_BOTH[] = {QUIC_TP_INITIAL_SCID, 0x01u, 0x07u};
+    static const embed_u8 OF_BOTH[] = {QUIC_TP_INITIAL_SCID, 0x01u, 0x07u};
     TEST_ASSERT_TRUE(QuicTp.parse(quic_tp_work, OF_BOTH, sizeof(OF_BOTH), &tp));
     TEST_ASSERT_FALSE(tp.server_only);
 }

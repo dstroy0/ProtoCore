@@ -44,8 +44,8 @@ EMBED_ENUM_BYTE(
  *         While paused by XOFF the engine polls @c recv for XON. Thus a real transport should pace it
  *         (block briefly when idle) and not spin.
  */
-typedef int (*DncSendFn)(void *ctx, const uint8_t *data, embed_word len);
-typedef int (*DncRecvFn)(void *ctx, uint8_t *buf, embed_word cap);
+typedef int (*DncSendFn)(void *ctx, const embed_u8 *data, embed_word len);
+typedef int (*DncRecvFn)(void *ctx, embed_u8 *buf, embed_word cap);
 
 /**
  * @brief Drip-feed @p program (plain ASCII G-code, lines separated by LF; a trailing CR is stripped)

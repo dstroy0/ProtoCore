@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the RFC 1951 code tables (network_drivers/presentation/codec/deflate/rfc1951.h).
@@ -40,10 +40,10 @@ void tearDown(void)
 {
 }
 
-static uint8_t rfc1951_work[16]; // the borrow an entry takes; Rfc1951 never reads it
+static embed_u8 rfc1951_work[16]; // the borrow an entry takes; Rfc1951 never reads it
 
 // Thin wrappers. Thus a case reads as the operation that it tests, and not as four assignments.
-static void build_fixed(uint16_t *ll_code, uint8_t *ll_len, uint16_t *d_code, uint8_t *d_len)
+static void build_fixed(embed_u16 *ll_code, embed_u8 *ll_len, embed_u16 *d_code, embed_u8 *d_len)
 {
     Rfc1951V.build_fixed_args.ll_code = ll_code;
     Rfc1951V.build_fixed_args.ll_len = ll_len;
@@ -52,7 +52,7 @@ static void build_fixed(uint16_t *ll_code, uint8_t *ll_len, uint16_t *d_code, ui
     Rfc1951.build_fixed(rfc1951_work);
 }
 
-static uint16_t rev(uint16_t code, int len)
+static embed_u16 rev(embed_u16 code, int len)
 {
     Rfc1951V.reverse_bits_args.code = code;
     Rfc1951V.reverse_bits_args.len = len;
@@ -60,7 +60,7 @@ static uint16_t rev(uint16_t code, int len)
     return Rfc1951V.u16;
 }
 
-static void emit_literal(mmgr_bitor *w, const uint16_t *ll_code, const uint8_t *ll_len, uint8_t b)
+static void emit_literal(mmgr_bitor *w, const embed_u16 *ll_code, const embed_u8 *ll_len, embed_u8 b)
 {
     Rfc1951V.emit_literal_args.w = w;
     Rfc1951V.emit_literal_args.ll_code = ll_code;
@@ -69,8 +69,8 @@ static void emit_literal(mmgr_bitor *w, const uint16_t *ll_code, const uint8_t *
     Rfc1951.emit_literal(rfc1951_work);
 }
 
-static void emit_match(mmgr_bitor *w, const uint16_t *ll_code, const uint8_t *ll_len, const uint16_t *d_code,
-                       const uint8_t *d_len, int len, int dist)
+static void emit_match(mmgr_bitor *w, const embed_u16 *ll_code, const embed_u8 *ll_len, const embed_u16 *d_code,
+                       const embed_u8 *d_len, int len, int dist)
 {
     Rfc1951V.emit_match_args.w = w;
     Rfc1951V.emit_match_args.ll_code = ll_code;
@@ -142,10 +142,10 @@ void test_namespace_holds_all_four_tables(void)
 // 280-287 take 8; every distance code is a fixed 5 bits.
 void test_build_fixed_lengths_match_rfc(void)
 {
-    uint16_t ll_code[288];
-    uint8_t ll_len[288];
-    uint16_t d_code[30];
-    uint8_t d_len[30];
+    embed_u16 ll_code[288];
+    embed_u8 ll_len[288];
+    embed_u16 d_code[30];
+    embed_u8 d_len[30];
     build_fixed(ll_code, ll_len, d_code, d_len);
 
     for (int s = 0; s < 144; s++)
@@ -176,10 +176,10 @@ void test_build_fixed_lengths_match_rfc(void)
 // most significant bit, and the bit writer packs LSB-first.
 void test_build_fixed_codes_are_the_rfc_codes_reversed(void)
 {
-    uint16_t ll_code[288];
-    uint8_t ll_len[288];
-    uint16_t d_code[30];
-    uint8_t d_len[30];
+    embed_u16 ll_code[288];
+    embed_u8 ll_len[288];
+    embed_u16 d_code[30];
+    embed_u8 d_len[30];
     build_fixed(ll_code, ll_len, d_code, d_len);
 
     TEST_ASSERT_EQUAL_UINT16(rev(0x30, 8), ll_code[0]);    // 00110000
@@ -194,12 +194,12 @@ void test_build_fixed_codes_are_the_rfc_codes_reversed(void)
     // The whole 0-143 run is consecutive from 00110000. Here, "canonical" means that.
     for (int s = 0; s < 144; s++)
     {
-        TEST_ASSERT_EQUAL_UINT16(rev((uint16_t)(0x30 + s), 8), ll_code[s]);
+        TEST_ASSERT_EQUAL_UINT16(rev((embed_u16)(0x30 + s), 8), ll_code[s]);
     }
     // Distance codes are 0..29 in order, five bits each.
     for (int s = 0; s < 30; s++)
     {
-        TEST_ASSERT_EQUAL_UINT16(rev((uint16_t)s, 5), d_code[s]);
+        TEST_ASSERT_EQUAL_UINT16(rev((embed_u16)s, 5), d_code[s]);
     }
 }
 
@@ -211,7 +211,7 @@ void test_reverse_bits_is_its_own_inverse(void)
     TEST_ASSERT_EQUAL_UINT16(0x30, rev(0x0C, 8));
     TEST_ASSERT_EQUAL_UINT16(0x01, rev(0x10, 5)); // 10000 -> 00001
     TEST_ASSERT_EQUAL_UINT16(0x00, rev(0x00, 7));
-    for (uint16_t v = 0; v < 256; v++)
+    for (embed_u16 v = 0; v < 256; v++)
     {
         TEST_ASSERT_EQUAL_UINT16(v, rev(rev(v, 8), 8));
     }
@@ -227,14 +227,14 @@ void test_reverse_bits_is_its_own_inverse(void)
 // ```
 void test_emit_literal_puts_the_code_on_the_wire(void)
 {
-    uint16_t ll_code[288];
-    uint8_t ll_len[288];
-    uint16_t d_code[30];
-    uint8_t d_len[30];
+    embed_u16 ll_code[288];
+    embed_u8 ll_len[288];
+    embed_u16 d_code[30];
+    embed_u8 d_len[30];
     build_fixed(ll_code, ll_len, d_code, d_len);
 
-    uint8_t out[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof(out)));
+    embed_u8 out[4];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
     mmgr_bitor w = {out, sizeof(out), 0, 0, 0, EMBED_FALSE};
 
     emit_literal(&w, ll_code, ll_len, 'A');
@@ -251,14 +251,14 @@ void test_emit_literal_puts_the_code_on_the_wire(void)
 // 0x40 (bit 6 set) and octet 1 is 0x00 after the align.
 void test_emit_match_selects_the_code_for_the_span(void)
 {
-    uint16_t ll_code[288];
-    uint8_t ll_len[288];
-    uint16_t d_code[30];
-    uint8_t d_len[30];
+    embed_u16 ll_code[288];
+    embed_u8 ll_len[288];
+    embed_u16 d_code[30];
+    embed_u8 d_len[30];
     build_fixed(ll_code, ll_len, d_code, d_len);
 
-    uint8_t out[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof(out)));
+    embed_u8 out[4];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
     mmgr_bitor w = {out, sizeof(out), 0, 0, 0, EMBED_FALSE};
 
     emit_match(&w, ll_code, ll_len, d_code, d_len, 3, 1);
@@ -275,14 +275,14 @@ void test_emit_match_selects_the_code_for_the_span(void)
 // that is 10000011 = 0x83 for the first octet.
 void test_emit_match_uses_the_single_length_code_for_258(void)
 {
-    uint16_t ll_code[288];
-    uint8_t ll_len[288];
-    uint16_t d_code[30];
-    uint8_t d_len[30];
+    embed_u16 ll_code[288];
+    embed_u8 ll_len[288];
+    embed_u16 d_code[30];
+    embed_u8 d_len[30];
     build_fixed(ll_code, ll_len, d_code, d_len);
 
-    uint8_t out[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof(out)));
+    embed_u8 out[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
     mmgr_bitor w = {out, sizeof(out), 0, 0, 0, EMBED_FALSE};
 
     emit_match(&w, ll_code, ll_len, d_code, d_len, 258, 1);
@@ -307,14 +307,14 @@ void test_emit_match_writes_the_offset_in_the_extra_bits(void)
     TEST_ASSERT_EQUAL_INT16(5, Rfc1951V.dist_base[4]); // distance code 4
     TEST_ASSERT_EQUAL_INT16(1, Rfc1951V.dist_extra[4]);
 
-    uint16_t ll_code[288];
-    uint8_t ll_len[288];
-    uint16_t d_code[30];
-    uint8_t d_len[30];
+    embed_u16 ll_code[288];
+    embed_u8 ll_len[288];
+    embed_u16 d_code[30];
+    embed_u8 d_len[30];
     build_fixed(ll_code, ll_len, d_code, d_len);
 
-    uint8_t out[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof(out)));
+    embed_u8 out[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
     mmgr_bitor w = {out, sizeof(out), 0, 0, 0, EMBED_FALSE};
 
     emit_match(&w, ll_code, ll_len, d_code, d_len, 12, 5);
@@ -329,14 +329,14 @@ void test_emit_match_writes_the_offset_in_the_extra_bits(void)
 // it. Sec 3.2.5 gives code 29 a base of 24577 and 13 extra bits.
 void test_emit_match_at_the_largest_distance_uses_the_last_code(void)
 {
-    uint16_t ll_code[288];
-    uint8_t ll_len[288];
-    uint16_t d_code[30];
-    uint8_t d_len[30];
+    embed_u16 ll_code[288];
+    embed_u8 ll_len[288];
+    embed_u16 d_code[30];
+    embed_u8 d_len[30];
     build_fixed(ll_code, ll_len, d_code, d_len);
 
-    uint8_t out[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof(out)));
+    embed_u8 out[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
     mmgr_bitor w = {out, sizeof(out), 0, 0, 0, EMBED_FALSE};
 
     emit_match(&w, ll_code, ll_len, d_code, d_len, 3, 32768);
@@ -350,13 +350,13 @@ void test_emit_match_at_the_largest_distance_uses_the_last_code(void)
 // A writer whose buffer is already full latches overflow instead of writing past it.
 void test_emit_past_the_buffer_latches_overflow(void)
 {
-    uint16_t ll_code[288];
-    uint8_t ll_len[288];
-    uint16_t d_code[30];
-    uint8_t d_len[30];
+    embed_u16 ll_code[288];
+    embed_u8 ll_len[288];
+    embed_u16 d_code[30];
+    embed_u8 d_len[30];
     build_fixed(ll_code, ll_len, d_code, d_len);
 
-    uint8_t out[1];
+    embed_u8 out[1];
     out[0] = 0;
     mmgr_bitor w = {out, 0, 0, 0, 0, EMBED_FALSE};
 

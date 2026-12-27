@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -36,7 +36,7 @@ EMBED_BEGIN_DECLS
  * @return        EMBED_TRUE for an announcement with a count of PROTOCORE_CSA_DUE_COUNT or less. EMBED_FALSE for a
  *                larger count, for an announcement that is too short, and for each other element
  */
-embed_bool protocore_channel_switch_due(const uint8_t *element);
+embed_bool protocore_channel_switch_due(const embed_u8 *element);
 
 EMBED_END_DECLS
 

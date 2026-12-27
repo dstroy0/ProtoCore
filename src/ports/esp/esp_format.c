@@ -36,7 +36,7 @@
 #include "sdkconfig.h"                                   // CONFIG_LOG_MAXIMUM_LEVEL
 #include "verba_scribo/verba_linea.h"                    // The line under each format.
 
-_Static_assert(sizeof(embed_word) == sizeof(uint32_t), "an argument word of an ESP call has 32 bits");
+_Static_assert(sizeof(embed_word) == sizeof(embed_u32), "an argument word of an ESP call has 32 bits");
 
 /** @brief The bytes of the line that passes a format to its stream in pieces. */
 #define ESP_FORMAT_LINE_BYTES 128u
@@ -57,12 +57,12 @@ _Static_assert(sizeof(embed_word) == sizeof(uint32_t), "an argument word of an E
 /**
  * @brief Narrows the bytes of an output to the int that the C library answers.
  *
- * @return output_length, or -1 where it passes INT_MAX
+ * @return output_length, or -1 where it passes 2147483647
  */
 static int esp_format_output_count(embed_word output_length)
 {
-    // Explicit cast narrows a count that this line holds at INT_MAX
-    return (output_length > (embed_word)INT_MAX) ? -1 : (int)output_length;
+    // Explicit cast narrows a count that this line holds at 2147483647
+    return (output_length > (embed_word)2147483647) ? -1 : (int)output_length;
 }
 
 /**
@@ -91,7 +91,7 @@ int protocore_console_format_write(const VerbaFormaCfg *args)
 /** @brief The format of a call, its argument words, and where the output goes. */
 typedef struct
 {
-    void *stream;              ///< the stream of the output, or NULL for the console
+    void *stream;              ///< the stream of the output, or EMBED_NULL for the console
     char *text;                ///< the text of the output, where the call writes one
     embed_word capacity;       ///< the bytes at text
     const char *format;        ///< the terminated format
@@ -115,7 +115,7 @@ static embed_word esp_format_line_write(VerbaLinea *line, const EspFormatCall *a
 }
 
 /**
- * @brief Writes the format of a call to a stream. A NULL stream is the console.
+ * @brief Writes the format of a call to a stream. A EMBED_NULL stream is the console.
  *
  * @return the bytes of the whole output, or -1 where the stream did not take them
  */

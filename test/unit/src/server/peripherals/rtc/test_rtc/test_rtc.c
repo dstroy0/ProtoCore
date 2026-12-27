@@ -26,12 +26,12 @@ void tearDown(void)
 }
 
 // Build the seven registers in 24-hour mode, each field BCD (tens nibble, units nibble).
-static uint8_t bcd(int v)
+static embed_u8 bcd(int v)
 {
-    return (uint8_t)(((v / 10) << 4) | (v % 10));
+    return (embed_u8)(((v / 10) << 4) | (v % 10));
 }
 
-static void regs24(uint8_t r[RTC_REG_COUNT], int y, int mo, int d, int h, int mi, int s)
+static void regs24(embed_u8 r[RTC_REG_COUNT], int y, int mo, int d, int h, int mi, int s)
 {
     r[0] = bcd(s);
     r[1] = bcd(mi);
@@ -42,10 +42,10 @@ static void regs24(uint8_t r[RTC_REG_COUNT], int y, int mo, int d, int h, int mi
     r[6] = bcd(y - 2000);
 }
 
-static uint32_t epoch_of(int y, int mo, int d, int h, int mi, int s)
+static embed_u32 epoch_of(int y, int mo, int d, int h, int mi, int s)
 {
-    uint8_t r[RTC_REG_COUNT];
-    uint32_t e = 0;
+    embed_u8 r[RTC_REG_COUNT];
+    embed_u32 e = 0;
     regs24(r, y, mo, d, h, mi, s);
     embed_bool rtc_ok = Rtc.regs_to_epoch(protocore_rtc_span(), r, &e);
     TEST_ASSERT_TRUE(rtc_ok);
@@ -96,7 +96,7 @@ void test_twelve_hour_encoding(void)
 {
     struct
     {
-        uint8_t h12;
+        embed_u8 h12;
         embed_bool pm;
         int hour24;
     } static const CASES[8] = {
@@ -111,13 +111,13 @@ void test_twelve_hour_encoding(void)
     };
     for (embed_word i = 0; i < 8; i++)
     {
-        uint8_t r[RTC_REG_COUNT];
-        uint32_t got = 0;
+        embed_u8 r[RTC_REG_COUNT];
+        embed_u32 got = 0;
         regs24(r, 2000, 1, 1, 0, 0, 0);
-        r[2] = (uint8_t)(0x40 | (CASES[i].pm ? 0x20 : 0x00) | bcd(CASES[i].h12));
+        r[2] = (embed_u8)(0x40 | (CASES[i].pm ? 0x20 : 0x00) | bcd(CASES[i].h12));
         embed_bool rtc_ok = Rtc.regs_to_epoch(protocore_rtc_span(), r, &got);
         TEST_ASSERT_TRUE(rtc_ok);
-        TEST_ASSERT_EQUAL_UINT32(946684800u + (uint32_t)CASES[i].hour24 * 3600u, got);
+        TEST_ASSERT_EQUAL_UINT32(946684800u + (embed_u32)CASES[i].hour24 * 3600u, got);
     }
 }
 
@@ -126,9 +126,9 @@ void test_twelve_hour_encoding(void)
 // move the time - a driver that reads them as BCD tens digits reads 80 seconds and month 18.
 void test_clock_halt_and_century_bits_are_masked(void)
 {
-    uint8_t r[RTC_REG_COUNT];
-    uint32_t plain = 0;
-    uint32_t flagged = 0;
+    embed_u8 r[RTC_REG_COUNT];
+    embed_u32 plain = 0;
+    embed_u32 flagged = 0;
     regs24(r, 2024, 6, 15, 10, 30, 45);
     embed_bool rtc_ok = Rtc.regs_to_epoch(protocore_rtc_span(), r, &plain);
     TEST_ASSERT_TRUE(rtc_ok);
@@ -144,8 +144,8 @@ void test_clock_halt_and_century_bits_are_masked(void)
 // the reading is refused and not turned into some other instant.
 void test_out_of_range_fields_are_refused(void)
 {
-    uint8_t r[RTC_REG_COUNT];
-    uint32_t e = 0;
+    embed_u8 r[RTC_REG_COUNT];
+    embed_u32 e = 0;
 
     regs24(r, 2020, 1, 1, 0, 0, 0);
     r[0] = bcd(60); // seconds 00-59
@@ -163,10 +163,10 @@ void test_out_of_range_fields_are_refused(void)
     TEST_ASSERT_FALSE(rtc_ok);
 
     regs24(r, 2020, 1, 1, 0, 0, 0);
-    r[2] = (uint8_t)(0x40 | bcd(13)); // hours 1-12 in 12-hour mode
+    r[2] = (embed_u8)(0x40 | bcd(13)); // hours 1-12 in 12-hour mode
     rtc_ok = Rtc.regs_to_epoch(protocore_rtc_span(), r, &e);
     TEST_ASSERT_FALSE(rtc_ok);
-    r[2] = (uint8_t)(0x40 | bcd(0));
+    r[2] = (embed_u8)(0x40 | bcd(0));
     rtc_ok = Rtc.regs_to_epoch(protocore_rtc_span(), r, &e);
     TEST_ASSERT_FALSE(rtc_ok);
 
@@ -187,14 +187,14 @@ void test_out_of_range_fields_are_refused(void)
     TEST_ASSERT_FALSE(rtc_ok);
 
     // an all-zero read, as an absent or never-set part gives
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (r), .val = (uint8_t)(0), .bytes = (sizeof(r)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (r), .val = (embed_u8)(0), .bytes = (sizeof(r)));
     rtc_ok = Rtc.regs_to_epoch(protocore_rtc_span(), r, &e);
     TEST_ASSERT_FALSE(rtc_ok);
 
     regs24(r, 2020, 1, 1, 0, 0, 0);
-    rtc_ok = Rtc.regs_to_epoch(protocore_rtc_span(), NULL, &e);
+    rtc_ok = Rtc.regs_to_epoch(protocore_rtc_span(), EMBED_NULL, &e);
     TEST_ASSERT_FALSE(rtc_ok);
-    rtc_ok = Rtc.regs_to_epoch(protocore_rtc_span(), r, NULL);
+    rtc_ok = Rtc.regs_to_epoch(protocore_rtc_span(), r, EMBED_NULL);
     TEST_ASSERT_FALSE(rtc_ok);
 }
 
@@ -202,7 +202,7 @@ void test_out_of_range_fields_are_refused(void)
 // would read back as some other date entirely.
 void test_epoch_to_regs_is_bcd_and_24_hour(void)
 {
-    uint8_t r[RTC_REG_COUNT];
+    embed_u8 r[RTC_REG_COUNT];
     // 946684800 + 45296 is 2000-01-01 12:34:56 (see test_time_of_day_adds_to_the_date)
     Rtc.epoch_to_regs(protocore_rtc_span(), 946684800u + 45296u, r);
     TEST_ASSERT_EQUAL_HEX8(0x56, r[0]);
@@ -224,15 +224,15 @@ void test_epoch_to_regs_is_bcd_and_24_hour(void)
 // is 4; each following day steps by one and wraps after 7.
 void test_day_of_week_from_the_epoch(void)
 {
-    static const uint8_t WANT[8] = {4, 5, 6, 7, 1, 2, 3, 4}; // Thu Fri Sat Sun Mon Tue Wed Thu
-    for (uint32_t i = 0; i < 8; i++)
+    static const embed_u8 WANT[8] = {4, 5, 6, 7, 1, 2, 3, 4}; // Thu Fri Sat Sun Mon Tue Wed Thu
+    for (embed_u32 i = 0; i < 8; i++)
     {
-        uint8_t r[RTC_REG_COUNT];
+        embed_u8 r[RTC_REG_COUNT];
         Rtc.epoch_to_regs(protocore_rtc_span(), i * 86400u, r);
         TEST_ASSERT_EQUAL_UINT8(WANT[i], r[3]);
     }
     // 2000-01-01 was a Saturday: 10957 days after a Thursday, 10957 mod 7 = 2, Thu + 2 = Sat = 6.
-    uint8_t r[RTC_REG_COUNT];
+    embed_u8 r[RTC_REG_COUNT];
     Rtc.epoch_to_regs(protocore_rtc_span(), 946684800u, r);
     TEST_ASSERT_EQUAL_UINT8(6, r[3]);
 }
@@ -243,10 +243,10 @@ void test_round_trip_over_the_register_range(void)
 {
     // 100 years of seconds stepped by a value that is coprime with a day, an hour and a minute. Thus
     // the walk lands on every hour-of-day, minute and second and not the same time each step.
-    for (uint32_t e = 946684800u; e < 4102444799u; e += 1234567u)
+    for (embed_u32 e = 946684800u; e < 4102444799u; e += 1234567u)
     {
-        uint8_t r[RTC_REG_COUNT];
-        uint32_t back = 0;
+        embed_u8 r[RTC_REG_COUNT];
+        embed_u32 back = 0;
         Rtc.epoch_to_regs(protocore_rtc_span(), e, r);
         embed_bool rtc_ok = Rtc.regs_to_epoch(protocore_rtc_span(), r, &back);
         TEST_ASSERT_TRUE(rtc_ok);

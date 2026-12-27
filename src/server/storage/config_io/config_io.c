@@ -71,7 +71,7 @@ static embed_bool append_kv(char *out, embed_word cap, embed_word *pos, const ch
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_config_io_export(const uint8_t *work)
+void protocore_config_io_export(const embed_u8 *work)
 {
     (void)work;
     const char *ns = ConfigIoV.export_args.ns;
@@ -105,7 +105,7 @@ void protocore_config_io_export(const uint8_t *work)
             ConfigStore.get_u32(protocore_config_store_span());
             // Fails closed to an empty string on its own. Thus there is no failure arm to write here.
             EMBED_CALL(numer.build, NumerosCfg, .out = val, .cap = sizeof(val), .spec = CFG_U32,
-                       .vals = (const mmgr_fval[]){MMGR_VU32((uint32_t)ConfigStoreV.ms)}, .nvals = 1);
+                       .vals = (const mmgr_fval[]){MMGR_VU32((embed_u32)ConfigStoreV.ms)}, .nvals = 1);
         }
         else
         {
@@ -138,7 +138,8 @@ static embed_bool config_apply_field(const protocore_cfg_field *fields, embed_wo
     if (t == PROTOCORE_CFG_U32)
     {
         ConfigStoreV.set_u32_args.key = key;
-        ConfigStoreV.set_u32_args.val = (uint32_t)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = val, .end = NULL);
+        ConfigStoreV.set_u32_args.val =
+            (embed_u32)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = val, .end = EMBED_NULL);
         ConfigStore.set_u32(protocore_config_store_span());
         return ConfigStoreV.ok;
     }
@@ -152,7 +153,7 @@ static embed_bool config_apply_field(const protocore_cfg_field *fields, embed_wo
     return EMBED_FALSE;
 }
 
-void protocore_config_io_import(const uint8_t *work)
+void protocore_config_io_import(const embed_u8 *work)
 {
     (void)work;
     const char *ns = ConfigIoV.import_args.ns;

@@ -33,15 +33,15 @@ EMBED_BEGIN_DECLS
  * Each is the OID prefix of a scalar/column. The leaf/instance index is appended by
  * protocore_ntcip_oid() (a scalar takes .0; a table column takes the row index).
  */
-extern const uint32_t NTCIP_1202_MAX_PHASES[]; ///< maxPhases (1202): number of phases. len via _len.
+extern const embed_u32 NTCIP_1202_MAX_PHASES[]; ///< maxPhases (1202): number of phases. len via _len.
 extern const embed_word NTCIP_1202_MAX_PHASES_LEN;
-extern const uint32_t NTCIP_1202_PHASE_MIN_GREEN[]; ///< phaseMinimumGreen column (1202).
+extern const embed_u32 NTCIP_1202_PHASE_MIN_GREEN[]; ///< phaseMinimumGreen column (1202).
 extern const embed_word NTCIP_1202_PHASE_MIN_GREEN_LEN;
-extern const uint32_t NTCIP_1202_PHASE_STATUS[]; ///< phaseStatusGroupGreens (1202): live green states.
+extern const embed_u32 NTCIP_1202_PHASE_STATUS[]; ///< phaseStatusGroupGreens (1202): live green states.
 extern const embed_word NTCIP_1202_PHASE_STATUS_LEN;
-extern const uint32_t NTCIP_1203_DMS_MAX_LENGTH[]; ///< dmsMaxMultiStringLength (1203).
+extern const embed_u32 NTCIP_1203_DMS_MAX_LENGTH[]; ///< dmsMaxMultiStringLength (1203).
 extern const embed_word NTCIP_1203_DMS_MAX_LENGTH_LEN;
-extern const uint32_t NTCIP_1203_DMS_MESSAGE_MULTI[]; ///< dmsMessageMultiString column (1203): the MULTI text.
+extern const embed_u32 NTCIP_1203_DMS_MESSAGE_MULTI[]; ///< dmsMessageMultiString column (1203): the MULTI text.
 extern const embed_word NTCIP_1203_DMS_MESSAGE_MULTI_LEN;
 
 /**
@@ -53,7 +53,7 @@ extern const embed_word NTCIP_1203_DMS_MESSAGE_MULTI_LEN;
  * @param out_cap   its capacity (in arcs).
  * @return the total number of arcs written (root_len + 1), or 0 if it will not fit.
  */
-embed_word protocore_ntcip_oid(const uint32_t *root, embed_word root_len, uint32_t index, uint32_t *out,
+embed_word protocore_ntcip_oid(const embed_u32 *root, embed_word root_len, embed_u32 index, embed_u32 *out,
                                embed_word out_cap);
 
 EMBED_END_DECLS

@@ -48,7 +48,7 @@ EMBED_BEGIN_DECLS
 #define DNP3_LEN_OVERHEAD 5      ///< octets LEN counts beyond user data: CTRL + DEST + SRC
 
 /** @brief CRC-16/DNP (poly 0x3D65, init 0, reflected, final XOR 0xFFFF). */
-uint16_t protocore_dnp3_crc(const uint8_t *data, embed_word len);
+embed_u16 protocore_dnp3_crc(const embed_u8 *data, embed_word len);
 
 /**
  * @brief Build a complete data-link frame (header block + CRC'd data blocks).
@@ -61,16 +61,16 @@ uint16_t protocore_dnp3_crc(const uint8_t *data, embed_word len);
  * @param user_data_len the number of octets in @p user_data.
  * @return total octets written, or 0 on overflow / user_data_len > DNP3_MAX_USER_DATA.
  */
-embed_word protocore_dnp3_build_frame(uint8_t *buf, embed_word cap, uint8_t control, uint16_t dest, uint16_t src,
-                                      const uint8_t *user_data, embed_word user_data_len);
+embed_word protocore_dnp3_build_frame(embed_u8 *buf, embed_word cap, embed_u8 control, embed_u16 dest, embed_u16 src,
+                                      const embed_u8 *user_data, embed_word user_data_len);
 
 /** @brief A parsed data-link frame header (the user data is de-blocked separately). */
 typedef struct
 {
-    uint8_t length;  ///< the LEN field value
-    uint8_t control; ///< link-layer control octet
-    uint16_t dest;
-    uint16_t src;
+    embed_u8 length;  ///< the LEN field value
+    embed_u8 control; ///< link-layer control octet
+    embed_u16 dest;
+    embed_u16 src;
 } Dnp3Frame;
 
 /**
@@ -84,7 +84,7 @@ typedef struct
  * @return true on a complete, all-CRC-valid frame. False on a bad start word, an invalid
  *         LEN, truncation, a header or block CRC mismatch, or an out_user overflow.
  */
-embed_bool protocore_dnp3_parse_frame(const uint8_t *buf, embed_word len, Dnp3Frame *out, uint8_t *out_user,
+embed_bool protocore_dnp3_parse_frame(const embed_u8 *buf, embed_word len, Dnp3Frame *out, embed_u8 *out_user,
                                       embed_word out_cap, embed_word *out_user_len);
 
 // --- transport function (IEEE 1815 §8.2): reassemble application fragments from link user data ---
@@ -100,14 +100,14 @@ embed_bool protocore_dnp3_parse_frame(const uint8_t *buf, embed_word len, Dnp3Fr
 #define DNP3_TR_MAX_APP 249    ///< application octets per segment (250 user - 1 transport header)
 
 /** @brief Compose a transport header octet from the FIR / FIN flags and a 6-bit sequence. */
-uint8_t protocore_dnp3_transport_header(embed_bool fir, embed_bool fin, uint8_t seq);
+embed_u8 protocore_dnp3_transport_header(embed_bool fir, embed_bool fin, embed_u8 seq);
 
 /**
  * @brief Build one transport segment (transport header + @p app_len application octets) into @p out.
  * @return the segment length (1 + @p app_len), or 0 on a bad argument / overflow / @p app_len > 249.
  */
-embed_word protocore_dnp3_build_transport_segment(uint8_t *out, embed_word cap, embed_bool fir, embed_bool fin,
-                                                  uint8_t seq, const uint8_t *app_data, embed_word app_len);
+embed_word protocore_dnp3_build_transport_segment(embed_u8 *out, embed_word cap, embed_bool fir, embed_bool fin,
+                                                  embed_u8 seq, const embed_u8 *app_data, embed_word app_len);
 
 /** @brief Result of feeding a link frame's user data to the transport reassembler. */
 enum Dnp3TransportResult
@@ -121,22 +121,22 @@ enum Dnp3TransportResult
 /** @brief Transport-function reassembly state (one in-flight application fragment). */
 typedef struct
 {
-    uint8_t *buf;       ///< caller-provided accumulation buffer
-    embed_word cap;     ///< its capacity
-    embed_word len;     ///< application octets accumulated so far
-    uint8_t expect_seq; ///< the sequence the next segment must carry
-    embed_bool active;  ///< a fragment is in progress (a FIR was seen)
-    embed_bool done;    ///< the last segment (FIN) was accepted
+    embed_u8 *buf;       ///< caller-provided accumulation buffer
+    embed_word cap;      ///< its capacity
+    embed_word len;      ///< application octets accumulated so far
+    embed_u8 expect_seq; ///< the sequence the next segment must carry
+    embed_bool active;   ///< a fragment is in progress (a FIR was seen)
+    embed_bool done;     ///< the last segment (FIN) was accepted
 } Dnp3TransportRx;
 
 /** @brief Begin transport reassembly with a caller-owned buffer. */
-void protocore_dnp3_transport_rx_init(Dnp3TransportRx *r, uint8_t *buf, embed_word cap);
+void protocore_dnp3_transport_rx_init(Dnp3TransportRx *r, embed_u8 *buf, embed_word cap);
 
 /**
  * @brief Feed one link frame's de-blocked user data (transport header + application octets).
  * @return a @ref Dnp3TransportResult. On DNP3_TR_COMPLETE the reassembled fragment is @c buf[0..len).
  */
-int protocore_dnp3_transport_feed(Dnp3TransportRx *r, const uint8_t *user, embed_word user_len);
+int protocore_dnp3_transport_feed(Dnp3TransportRx *r, const embed_u8 *user, embed_word user_len);
 
 // --- application layer (IEEE 1815 §4.2.2): the reassembled fragment's header ---
 //
@@ -184,41 +184,41 @@ int protocore_dnp3_transport_feed(Dnp3TransportRx *r, const uint8_t *user, embed
 /** @brief A decoded application-fragment header (from protocore_dnp3_parse_app_header). */
 typedef struct
 {
-    uint8_t app_control; ///< raw Application Control octet
+    embed_u8 app_control; ///< raw Application Control octet
     embed_bool fir;
     embed_bool fin;
     embed_bool con;
     embed_bool uns;
-    uint8_t seq;            ///< 4-bit application sequence
-    uint8_t fc;             ///< function code
-    embed_bool is_response; ///< true for RESPONSE / UNSOLICITED_RESPONSE (the two IIN octets are present)
-    uint16_t iin;           ///< internal indications (IIN1 low octet, IIN2 high octet); 0 for a request
-    const uint8_t *objects; ///< pointer into the fragment at the first object header (or nullptr if none)
-    embed_word obj_len;     ///< object octets remaining after the header
+    embed_u8 seq;            ///< 4-bit application sequence
+    embed_u8 fc;             ///< function code
+    embed_bool is_response;  ///< true for RESPONSE / UNSOLICITED_RESPONSE (the two IIN octets are present)
+    embed_u16 iin;           ///< internal indications (IIN1 low octet, IIN2 high octet); 0 for a request
+    const embed_u8 *objects; ///< pointer into the fragment at the first object header (or nullptr if none)
+    embed_word obj_len;      ///< object octets remaining after the header
 } Dnp3AppHeader;
 
 /** @brief Compose an Application Control octet from the FIR/FIN/CON/UNS flags and a 4-bit sequence. */
-uint8_t protocore_dnp3_app_control(embed_bool fir, embed_bool fin, embed_bool con, embed_bool uns, uint8_t seq);
+embed_u8 protocore_dnp3_app_control(embed_bool fir, embed_bool fin, embed_bool con, embed_bool uns, embed_u8 seq);
 
 /**
  * @brief Build an application request fragment: AC + FC + @p obj_len object octets.
  * @return the fragment length (2 + @p obj_len), or 0 on a bad argument / overflow.
  */
-embed_word protocore_dnp3_build_app_request(uint8_t *out, embed_word cap, uint8_t app_control, uint8_t fc,
-                                            const uint8_t *objects, embed_word obj_len);
+embed_word protocore_dnp3_build_app_request(embed_u8 *out, embed_word cap, embed_u8 app_control, embed_u8 fc,
+                                            const embed_u8 *objects, embed_word obj_len);
 
 /**
  * @brief Build an application response fragment: AC + FC + IIN (2 octets, little-endian) + object octets.
  * @return the fragment length (4 + @p obj_len), or 0 on a bad argument / overflow.
  */
-embed_word protocore_dnp3_build_app_response(uint8_t *out, embed_word cap, uint8_t app_control, uint8_t fc,
-                                             uint16_t iin, const uint8_t *objects, embed_word obj_len);
+embed_word protocore_dnp3_build_app_response(embed_u8 *out, embed_word cap, embed_u8 app_control, embed_u8 fc,
+                                             embed_u16 iin, const embed_u8 *objects, embed_word obj_len);
 
 /**
  * @brief Decode an application fragment's header (AC + FC, plus IIN for a response) into @p out.
  * @return true iff @p len covers the header (2 octets, or 4 for a response); false otherwise.
  */
-embed_bool protocore_dnp3_parse_app_header(const uint8_t *frag, embed_word len, Dnp3AppHeader *out);
+embed_bool protocore_dnp3_parse_app_header(const embed_u8 *frag, embed_word len, Dnp3AppHeader *out);
 
 // --- object header (IEEE 1815 §4.3): group + variation + qualifier + range, after the function code ---
 
@@ -240,17 +240,17 @@ embed_bool protocore_dnp3_parse_app_header(const uint8_t *frag, embed_word len, 
 /** @brief A decoded object header (from protocore_dnp3_parse_object_header). */
 typedef struct
 {
-    uint8_t group;          ///< object group
-    uint8_t variation;      ///< object variation
-    uint8_t qualifier;      ///< the raw qualifier octet
-    uint8_t prefix_code;    ///< index-size / prefix code (qualifier bits 6-4)
-    uint8_t range_code;     ///< range specifier code (qualifier bits 3-0)
-    embed_bool is_count;    ///< true when the range field is an object count; false for a start/stop range
-    uint32_t start;         ///< range start index (start/stop forms; 0 otherwise)
-    uint32_t stop;          ///< range stop index (start/stop forms; 0 otherwise)
-    uint32_t count;         ///< object count (count forms, or stop-start+1 for a start/stop range)
-    const uint8_t *objects; ///< the object data following the header, or nullptr if none
-    embed_word objects_len; ///< octets remaining after the header
+    embed_u8 group;          ///< object group
+    embed_u8 variation;      ///< object variation
+    embed_u8 qualifier;      ///< the raw qualifier octet
+    embed_u8 prefix_code;    ///< index-size / prefix code (qualifier bits 6-4)
+    embed_u8 range_code;     ///< range specifier code (qualifier bits 3-0)
+    embed_bool is_count;     ///< true when the range field is an object count; false for a start/stop range
+    embed_u32 start;         ///< range start index (start/stop forms; 0 otherwise)
+    embed_u32 stop;          ///< range stop index (start/stop forms; 0 otherwise)
+    embed_u32 count;         ///< object count (count forms, or stop-start+1 for a start/stop range)
+    const embed_u8 *objects; ///< the object data following the header, or nullptr if none
+    embed_word objects_len;  ///< octets remaining after the header
 } Dnp3ObjectHeader;
 
 /**
@@ -259,7 +259,7 @@ typedef struct
  *         (start-stop 0x00/0x01/0x02, no-range 0x06, or count 0x07/0x08/0x09); false otherwise. A range that
  *         stops before its start, or that has 2^32 objects, gives false.
  */
-embed_bool protocore_dnp3_parse_object_header(const uint8_t *buf, embed_word len, Dnp3ObjectHeader *out);
+embed_bool protocore_dnp3_parse_object_header(const embed_u8 *buf, embed_word len, Dnp3ObjectHeader *out);
 
 /**
  * @brief Build an object header addressing a contiguous index range [@p start, @p stop]: group + variation +
@@ -267,14 +267,14 @@ embed_bool protocore_dnp3_parse_object_header(const uint8_t *buf, embed_word len
  *        that holds @p stop. The per-object index-prefix code is 0 (no prefix). @return octets written (5, 7,
  *        or 11), or 0 on @p stop < @p start, a null buffer, or overflow.
  */
-embed_word protocore_dnp3_build_object_header_range(uint8_t *buf, embed_word cap, uint8_t group, uint8_t variation,
-                                                    uint32_t start, uint32_t stop);
+embed_word protocore_dnp3_build_object_header_range(embed_u8 *buf, embed_word cap, embed_u8 group, embed_u8 variation,
+                                                    embed_u32 start, embed_u32 stop);
 
 /**
  * @brief Build an all-objects object header (qualifier 0x06, no range field): group + variation + 0x06 - the
  *        common "read every object of this group" form (e.g. a Class-data poll of group 60). @return 3, or 0.
  */
-embed_word protocore_dnp3_build_object_header_all(uint8_t *buf, embed_word cap, uint8_t group, uint8_t variation);
+embed_word protocore_dnp3_build_object_header_all(embed_u8 *buf, embed_word cap, embed_u8 group, embed_u8 variation);
 
 // --- Control Relay Output Block (group 12 variation 1, IEEE 1815 Table): the 11-octet control object a
 // SELECT / OPERATE carries to command a binary output (relay). ---
@@ -300,8 +300,8 @@ embed_word protocore_dnp3_build_object_header_all(uint8_t *buf, embed_word cap, 
  *        with an object header + index prefix inside a SELECT / OPERATE request.
  * @return DNP3_CROB_LEN (11), or 0 on a null buffer, an @p op_type > 0x0F, a @p tcc > 3, or an overflow.
  */
-embed_word protocore_dnp3_build_crob(uint8_t *buf, embed_word cap, uint8_t op_type, uint8_t tcc, embed_bool clear,
-                                     uint8_t count, uint32_t on_time_ms, uint32_t off_time_ms);
+embed_word protocore_dnp3_build_crob(embed_u8 *buf, embed_word cap, embed_u8 op_type, embed_u8 tcc, embed_bool clear,
+                                     embed_u8 count, embed_u32 on_time_ms, embed_u32 off_time_ms);
 
 // --- Analog Output Block (group 41): the analog counterpart to the CROB - the setpoint object a SELECT /
 // OPERATE carries to command an analog output. Variation 1 is a 32-bit signed integer, variation 3 a 32-bit
@@ -315,14 +315,14 @@ embed_word protocore_dnp3_build_crob(uint8_t *buf, embed_word cap, uint8_t op_ty
  *        prefix inside a SELECT / OPERATE request; the outstation reports the result status in its response.
  * @return DNP3_AOB_LEN (5), or 0 on a null buffer or an overflow.
  */
-embed_word protocore_dnp3_build_aob32(uint8_t *buf, embed_word cap, int32_t value);
+embed_word protocore_dnp3_build_aob32(embed_u8 *buf, embed_word cap, embed_i32 value);
 
 /**
  * @brief Build a 32-bit floating-point Analog Output Block (g41v3) object: an IEEE-754 single-precision
  *        setpoint value (little-endian) followed by a status octet (0 in a request).
  * @return DNP3_AOB_LEN (5), or 0 on a null buffer or an overflow.
  */
-embed_word protocore_dnp3_build_aob_float(uint8_t *buf, embed_word cap, float value);
+embed_word protocore_dnp3_build_aob_float(embed_u8 *buf, embed_word cap, float value);
 
 EMBED_END_DECLS
 

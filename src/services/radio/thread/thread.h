@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_THREAD_H
@@ -127,92 +127,92 @@ EMBED_BEGIN_DECLS
 /** @brief A read cursor over a spinel property value. */
 typedef struct
 {
-    const uint8_t *buf; ///< the value bytes
-    uint16_t len;       ///< value length
-    uint16_t off;       ///< next unread offset
-    embed_bool err;     ///< set once any read runs past the end / is malformed
+    const embed_u8 *buf; ///< the value bytes
+    embed_u16 len;       ///< value length
+    embed_u16 off;       ///< next unread offset
+    embed_bool err;      ///< set once any read runs past the end / is malformed
 } SpinelReader;
 
 /** @brief A write cursor building a spinel property value into a caller buffer. */
 typedef struct
 {
-    uint8_t *buf;   ///< output buffer
-    uint16_t cap;   ///< output capacity
-    uint16_t off;   ///< bytes written so far
+    embed_u8 *buf;  ///< output buffer
+    embed_u16 cap;  ///< output capacity
+    embed_u16 off;  ///< bytes written so far
     embed_bool err; ///< set once any write would overflow @c cap
 } SpinelWriter;
 
 /** @brief A registry entry: a property id, its human name, and its primary spinel datatype char. */
 typedef struct
 {
-    uint32_t id;
+    embed_u32 id;
     const char *name;
     char type; ///< the leading spinel datatype ('U','i','C','c','S','E','6','b','D', or '.')
 } SpinelPropInfo;
 
 /** @brief Build a spinel header byte for interface @p iid and transaction @p tid (tid 0 = no response wanted). */
-static inline uint8_t protocore_spinel_header(uint8_t iid, uint8_t tid)
+static inline embed_u8 protocore_spinel_header(embed_u8 iid, embed_u8 tid)
 {
-    return (uint8_t)(0x80 | ((iid & 0x03) << 4) | (tid & 0x0F));
+    return (embed_u8)(0x80 | ((iid & 0x03) << 4) | (tid & 0x0F));
 }
 
 /** @brief The transaction id carried in header byte @p h. */
-static inline uint8_t protocore_spinel_header_tid(uint8_t h)
+static inline embed_u8 protocore_spinel_header_tid(embed_u8 h)
 {
-    return (uint8_t)(h & 0x0F);
+    return (embed_u8)(h & 0x0F);
 }
 
 /** @brief The interface id carried in header byte @p h. */
-static inline uint8_t protocore_spinel_header_iid(uint8_t h)
+static inline embed_u8 protocore_spinel_header_iid(embed_u8 h)
 {
-    return (uint8_t)((h >> 4) & 0x03);
+    return (embed_u8)((h >> 4) & 0x03);
 }
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    uint16_t (*spinel_fcs)(const uint8_t *, const uint8_t *, uint16_t);
-    uint8_t (*spinel_pack_uint)(const uint8_t *, uint32_t, uint8_t *, uint8_t);
-    int (*spinel_unpack_uint)(const uint8_t *, const uint8_t *, uint8_t, uint32_t *);
-    uint16_t (*spinel_command_build)(const uint8_t *, uint8_t, uint32_t, uint32_t, const uint8_t *, uint16_t, uint8_t *,
-                                     uint16_t);
-    int (*spinel_command_parse)(const uint8_t *, const uint8_t *, uint16_t, uint8_t *, uint32_t *, uint32_t *,
-                                const uint8_t **, uint16_t *);
-    void (*spinel_reader_init)(const uint8_t *, SpinelReader *, const uint8_t *, uint16_t);
-    embed_bool (*spinel_get_bool)(const uint8_t *, SpinelReader *, embed_bool *);
-    embed_bool (*spinel_get_u8)(const uint8_t *, SpinelReader *, uint8_t *);
-    embed_bool (*spinel_get_i8)(const uint8_t *, SpinelReader *, int8_t *);
-    embed_bool (*spinel_get_u16)(const uint8_t *, SpinelReader *, uint16_t *);
-    embed_bool (*spinel_get_i16)(const uint8_t *, SpinelReader *, int16_t *);
-    embed_bool (*spinel_get_u32)(const uint8_t *, SpinelReader *, uint32_t *);
-    embed_bool (*spinel_get_i32)(const uint8_t *, SpinelReader *, int32_t *);
-    embed_bool (*spinel_get_uint)(const uint8_t *, SpinelReader *, uint32_t *);
-    embed_bool (*spinel_get_eui64)(const uint8_t *, SpinelReader *, const uint8_t **);
-    embed_bool (*spinel_get_ipv6)(const uint8_t *, SpinelReader *, const uint8_t **);
-    embed_bool (*spinel_get_utf8)(const uint8_t *, SpinelReader *, const char **, uint16_t *);
-    embed_bool (*spinel_get_data)(const uint8_t *, SpinelReader *, const uint8_t **, uint16_t *);
-    embed_bool (*spinel_get_data_wlen)(const uint8_t *, SpinelReader *, const uint8_t **, uint16_t *);
-    embed_bool (*spinel_reader_ok)(const uint8_t *, const SpinelReader *);
-    void (*spinel_writer_init)(const uint8_t *, SpinelWriter *, uint8_t *, uint16_t);
-    embed_bool (*spinel_put_bool)(const uint8_t *, SpinelWriter *, embed_bool);
-    embed_bool (*spinel_put_u8)(const uint8_t *, SpinelWriter *, uint8_t);
-    void (*spinel_put_i8)(const uint8_t *, SpinelWriter *, int8_t);
-    embed_bool (*spinel_put_u16)(const uint8_t *, SpinelWriter *, uint16_t);
-    void (*spinel_put_i16)(const uint8_t *, SpinelWriter *, int16_t);
-    embed_bool (*spinel_put_u32)(const uint8_t *, SpinelWriter *, uint32_t);
-    void (*spinel_put_i32)(const uint8_t *, SpinelWriter *, int32_t);
-    embed_bool (*spinel_put_uint)(const uint8_t *, SpinelWriter *, uint32_t);
-    embed_bool (*spinel_put_eui64)(const uint8_t *, SpinelWriter *, const uint8_t *);
-    embed_bool (*spinel_put_ipv6)(const uint8_t *, SpinelWriter *, const uint8_t *);
-    embed_bool (*spinel_put_utf8)(const uint8_t *, SpinelWriter *, const char *);
-    embed_bool (*spinel_put_data)(const uint8_t *, SpinelWriter *, const uint8_t *, uint16_t);
-    embed_bool (*spinel_put_data_wlen)(const uint8_t *, SpinelWriter *, const uint8_t *, uint16_t);
-    uint16_t (*spinel_writer_len)(const uint8_t *, const SpinelWriter *);
-    const SpinelPropInfo *(*spinel_prop_lookup)(const uint8_t *, uint32_t);
-    const char *(*spinel_prop_name)(const uint8_t *, uint32_t);
-    const char *(*spinel_status_name)(const uint8_t *, uint32_t);
-    uint16_t (*spinel_frame_encode)(const uint8_t *, const uint8_t *, uint16_t, uint8_t *, uint16_t);
-    int (*spinel_frame_decode)(const uint8_t *, const uint8_t *, uint16_t, uint8_t *, uint16_t, uint16_t *);
+    embed_u16 (*spinel_fcs)(const embed_u8 *, const embed_u8 *, embed_u16);
+    embed_u8 (*spinel_pack_uint)(const embed_u8 *, embed_u32, embed_u8 *, embed_u8);
+    int (*spinel_unpack_uint)(const embed_u8 *, const embed_u8 *, embed_u8, embed_u32 *);
+    embed_u16 (*spinel_command_build)(const embed_u8 *, embed_u8, embed_u32, embed_u32, const embed_u8 *, embed_u16,
+                                      embed_u8 *, embed_u16);
+    int (*spinel_command_parse)(const embed_u8 *, const embed_u8 *, embed_u16, embed_u8 *, embed_u32 *, embed_u32 *,
+                                const embed_u8 **, embed_u16 *);
+    void (*spinel_reader_init)(const embed_u8 *, SpinelReader *, const embed_u8 *, embed_u16);
+    embed_bool (*spinel_get_bool)(const embed_u8 *, SpinelReader *, embed_bool *);
+    embed_bool (*spinel_get_u8)(const embed_u8 *, SpinelReader *, embed_u8 *);
+    embed_bool (*spinel_get_i8)(const embed_u8 *, SpinelReader *, embed_i8 *);
+    embed_bool (*spinel_get_u16)(const embed_u8 *, SpinelReader *, embed_u16 *);
+    embed_bool (*spinel_get_i16)(const embed_u8 *, SpinelReader *, embed_i16 *);
+    embed_bool (*spinel_get_u32)(const embed_u8 *, SpinelReader *, embed_u32 *);
+    embed_bool (*spinel_get_i32)(const embed_u8 *, SpinelReader *, embed_i32 *);
+    embed_bool (*spinel_get_uint)(const embed_u8 *, SpinelReader *, embed_u32 *);
+    embed_bool (*spinel_get_eui64)(const embed_u8 *, SpinelReader *, const embed_u8 **);
+    embed_bool (*spinel_get_ipv6)(const embed_u8 *, SpinelReader *, const embed_u8 **);
+    embed_bool (*spinel_get_utf8)(const embed_u8 *, SpinelReader *, const char **, embed_u16 *);
+    embed_bool (*spinel_get_data)(const embed_u8 *, SpinelReader *, const embed_u8 **, embed_u16 *);
+    embed_bool (*spinel_get_data_wlen)(const embed_u8 *, SpinelReader *, const embed_u8 **, embed_u16 *);
+    embed_bool (*spinel_reader_ok)(const embed_u8 *, const SpinelReader *);
+    void (*spinel_writer_init)(const embed_u8 *, SpinelWriter *, embed_u8 *, embed_u16);
+    embed_bool (*spinel_put_bool)(const embed_u8 *, SpinelWriter *, embed_bool);
+    embed_bool (*spinel_put_u8)(const embed_u8 *, SpinelWriter *, embed_u8);
+    void (*spinel_put_i8)(const embed_u8 *, SpinelWriter *, embed_i8);
+    embed_bool (*spinel_put_u16)(const embed_u8 *, SpinelWriter *, embed_u16);
+    void (*spinel_put_i16)(const embed_u8 *, SpinelWriter *, embed_i16);
+    embed_bool (*spinel_put_u32)(const embed_u8 *, SpinelWriter *, embed_u32);
+    void (*spinel_put_i32)(const embed_u8 *, SpinelWriter *, embed_i32);
+    embed_bool (*spinel_put_uint)(const embed_u8 *, SpinelWriter *, embed_u32);
+    embed_bool (*spinel_put_eui64)(const embed_u8 *, SpinelWriter *, const embed_u8 *);
+    embed_bool (*spinel_put_ipv6)(const embed_u8 *, SpinelWriter *, const embed_u8 *);
+    embed_bool (*spinel_put_utf8)(const embed_u8 *, SpinelWriter *, const char *);
+    embed_bool (*spinel_put_data)(const embed_u8 *, SpinelWriter *, const embed_u8 *, embed_u16);
+    embed_bool (*spinel_put_data_wlen)(const embed_u8 *, SpinelWriter *, const embed_u8 *, embed_u16);
+    embed_u16 (*spinel_writer_len)(const embed_u8 *, const SpinelWriter *);
+    const SpinelPropInfo *(*spinel_prop_lookup)(const embed_u8 *, embed_u32);
+    const char *(*spinel_prop_name)(const embed_u8 *, embed_u32);
+    const char *(*spinel_status_name)(const embed_u8 *, embed_u32);
+    embed_u16 (*spinel_frame_encode)(const embed_u8 *, const embed_u8 *, embed_u16, embed_u8 *, embed_u16);
+    int (*spinel_frame_decode)(const embed_u8 *, const embed_u8 *, embed_u16, embed_u8 *, embed_u16, embed_u16 *);
 } ThreadNs;
 PROTOCORE_NS_LAYOUT(ThreadNs, spinel_fcs, spinel_pack_uint, spinel_unpack_uint, spinel_command_build,
                     spinel_command_parse, spinel_reader_init, spinel_get_bool, spinel_get_u8, spinel_get_i8,
@@ -228,18 +228,18 @@ PROTOCORE_NS_LAYOUT(ThreadNs, spinel_fcs, spinel_pack_uint, spinel_unpack_uint, 
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param len Len
- * @return The uint16_t.
+ * @return The embed_u16.
  */
-uint16_t protocore_thread_spinel_fcs(const uint8_t *work, const uint8_t *buf, uint16_t len);
+embed_u16 protocore_thread_spinel_fcs(const embed_u8 *work, const embed_u8 *buf, embed_u16 len);
 /**
  * @brief Encode a spinel packed unsigned integer (7 bits/byte, .
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param value Value
  * @param out Out
  * @param cap Cap
- * @return The uint8_t.
+ * @return The embed_u8.
  */
-uint8_t protocore_thread_spinel_pack_uint(const uint8_t *work, uint32_t value, uint8_t *out, uint8_t cap);
+embed_u8 protocore_thread_spinel_pack_uint(const embed_u8 *work, embed_u32 value, embed_u8 *out, embed_u8 cap);
 /**
  * @brief Decode a spinel packed unsigned integer from the front of raw.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -248,7 +248,7 @@ uint8_t protocore_thread_spinel_pack_uint(const uint8_t *work, uint32_t value, u
  * @param value Value
  * @return The int.
  */
-int protocore_thread_spinel_unpack_uint(const uint8_t *work, const uint8_t *raw, uint8_t len, uint32_t *value);
+int protocore_thread_spinel_unpack_uint(const embed_u8 *work, const embed_u8 *raw, embed_u8 len, embed_u32 *value);
 /**
  * @brief Build a spinel property-command payload (`header | CMD | PROP | value`) - the
  *        content of an HDLC frame - into @p out. CMD and PROP each use the packed integer form.
@@ -262,8 +262,9 @@ int protocore_thread_spinel_unpack_uint(const uint8_t *work, const uint8_t *raw,
  * @param cap Cap
  * @return the payload length, or 0 if it would not fit @p cap.
  */
-uint16_t protocore_thread_spinel_command_build(const uint8_t *work, uint8_t header, uint32_t cmd, uint32_t prop,
-                                               const uint8_t *value, uint16_t value_len, uint8_t *out, uint16_t cap);
+embed_u16 protocore_thread_spinel_command_build(const embed_u8 *work, embed_u8 header, embed_u32 cmd, embed_u32 prop,
+                                                const embed_u8 *value, embed_u16 value_len, embed_u8 *out,
+                                                embed_u16 cap);
 /**
  * @brief Parse a spinel property-command payload (from a decoded HDLC frame).
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -276,8 +277,9 @@ uint16_t protocore_thread_spinel_command_build(const uint8_t *work, uint8_t head
  * @param value_len Value len
  * @return The int.
  */
-int protocore_thread_spinel_command_parse(const uint8_t *work, const uint8_t *payload, uint16_t len, uint8_t *header,
-                                          uint32_t *cmd, uint32_t *prop, const uint8_t **value, uint16_t *value_len);
+int protocore_thread_spinel_command_parse(const embed_u8 *work, const embed_u8 *payload, embed_u16 len,
+                                          embed_u8 *header, embed_u32 *cmd, embed_u32 *prop, const embed_u8 **value,
+                                          embed_u16 *value_len);
 /**
  * @brief Spinel_reader_init.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -285,7 +287,7 @@ int protocore_thread_spinel_command_parse(const uint8_t *work, const uint8_t *pa
  * @param value Value
  * @param len Len
  */
-void protocore_thread_spinel_reader_init(const uint8_t *work, SpinelReader *r, const uint8_t *value, uint16_t len);
+void protocore_thread_spinel_reader_init(const embed_u8 *work, SpinelReader *r, const embed_u8 *value, embed_u16 len);
 /**
  * @brief Spinel_get_bool.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -293,7 +295,7 @@ void protocore_thread_spinel_reader_init(const uint8_t *work, SpinelReader *r, c
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_get_bool(const uint8_t *work, SpinelReader *r, embed_bool *out);
+embed_bool protocore_thread_spinel_get_bool(const embed_u8 *work, SpinelReader *r, embed_bool *out);
 /**
  * @brief Spinel_get_u8.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -301,7 +303,7 @@ embed_bool protocore_thread_spinel_get_bool(const uint8_t *work, SpinelReader *r
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_get_u8(const uint8_t *work, SpinelReader *r, uint8_t *out);
+embed_bool protocore_thread_spinel_get_u8(const embed_u8 *work, SpinelReader *r, embed_u8 *out);
 /**
  * @brief Spinel_get_i8.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -309,7 +311,7 @@ embed_bool protocore_thread_spinel_get_u8(const uint8_t *work, SpinelReader *r, 
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_get_i8(const uint8_t *work, SpinelReader *r, int8_t *out);
+embed_bool protocore_thread_spinel_get_i8(const embed_u8 *work, SpinelReader *r, embed_i8 *out);
 /**
  * @brief Spinel_get_u16.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -317,7 +319,7 @@ embed_bool protocore_thread_spinel_get_i8(const uint8_t *work, SpinelReader *r, 
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_get_u16(const uint8_t *work, SpinelReader *r, uint16_t *out);
+embed_bool protocore_thread_spinel_get_u16(const embed_u8 *work, SpinelReader *r, embed_u16 *out);
 /**
  * @brief Spinel_get_i16.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -325,7 +327,7 @@ embed_bool protocore_thread_spinel_get_u16(const uint8_t *work, SpinelReader *r,
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_get_i16(const uint8_t *work, SpinelReader *r, int16_t *out);
+embed_bool protocore_thread_spinel_get_i16(const embed_u8 *work, SpinelReader *r, embed_i16 *out);
 /**
  * @brief Spinel_get_u32.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -333,7 +335,7 @@ embed_bool protocore_thread_spinel_get_i16(const uint8_t *work, SpinelReader *r,
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_get_u32(const uint8_t *work, SpinelReader *r, uint32_t *out);
+embed_bool protocore_thread_spinel_get_u32(const embed_u8 *work, SpinelReader *r, embed_u32 *out);
 /**
  * @brief Spinel_get_i32.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -341,7 +343,7 @@ embed_bool protocore_thread_spinel_get_u32(const uint8_t *work, SpinelReader *r,
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_get_i32(const uint8_t *work, SpinelReader *r, int32_t *out);
+embed_bool protocore_thread_spinel_get_i32(const embed_u8 *work, SpinelReader *r, embed_i32 *out);
 /**
  * @brief Spinel_get_uint.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -349,7 +351,7 @@ embed_bool protocore_thread_spinel_get_i32(const uint8_t *work, SpinelReader *r,
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_get_uint(const uint8_t *work, SpinelReader *r, uint32_t *out);
+embed_bool protocore_thread_spinel_get_uint(const embed_u8 *work, SpinelReader *r, embed_u32 *out);
 /**
  * @brief Spinel_get_eui64.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -357,7 +359,7 @@ embed_bool protocore_thread_spinel_get_uint(const uint8_t *work, SpinelReader *r
  * @param out8 Out8
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_get_eui64(const uint8_t *work, SpinelReader *r, const uint8_t **out8);
+embed_bool protocore_thread_spinel_get_eui64(const embed_u8 *work, SpinelReader *r, const embed_u8 **out8);
 /**
  * @brief Spinel_get_ipv6.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -365,7 +367,7 @@ embed_bool protocore_thread_spinel_get_eui64(const uint8_t *work, SpinelReader *
  * @param out16 Out16
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_get_ipv6(const uint8_t *work, SpinelReader *r, const uint8_t **out16);
+embed_bool protocore_thread_spinel_get_ipv6(const embed_u8 *work, SpinelReader *r, const embed_u8 **out16);
 /**
  * @brief UTF8 'U': out points into the value, out_len excludes the NUL; .
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -374,7 +376,8 @@ embed_bool protocore_thread_spinel_get_ipv6(const uint8_t *work, SpinelReader *r
  * @param out_len Out len
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_get_utf8(const uint8_t *work, SpinelReader *r, const char **out, uint16_t *out_len);
+embed_bool protocore_thread_spinel_get_utf8(const embed_u8 *work, SpinelReader *r, const char **out,
+                                            embed_u16 *out_len);
 /**
  * @brief Data 'D' (to end of value): out points into the value, out_len is .
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -383,8 +386,8 @@ embed_bool protocore_thread_spinel_get_utf8(const uint8_t *work, SpinelReader *r
  * @param out_len Out len
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_get_data(const uint8_t *work, SpinelReader *r, const uint8_t **out,
-                                            uint16_t *out_len);
+embed_bool protocore_thread_spinel_get_data(const embed_u8 *work, SpinelReader *r, const embed_u8 **out,
+                                            embed_u16 *out_len);
 /**
  * @brief Data 'd' (uint16-LE length prefix): reads the count, then that many .
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -393,15 +396,15 @@ embed_bool protocore_thread_spinel_get_data(const uint8_t *work, SpinelReader *r
  * @param out_len Out len
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_get_data_wlen(const uint8_t *work, SpinelReader *r, const uint8_t **out,
-                                                 uint16_t *out_len);
+embed_bool protocore_thread_spinel_get_data_wlen(const embed_u8 *work, SpinelReader *r, const embed_u8 **out,
+                                                 embed_u16 *out_len);
 /**
  * @brief True if every read so far stayed in bounds.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param r R
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_reader_ok(const uint8_t *work, const SpinelReader *r);
+embed_bool protocore_thread_spinel_reader_ok(const embed_u8 *work, const SpinelReader *r);
 /**
  * @brief Spinel_writer_init.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -409,7 +412,7 @@ embed_bool protocore_thread_spinel_reader_ok(const uint8_t *work, const SpinelRe
  * @param out Out
  * @param cap Cap
  */
-void protocore_thread_spinel_writer_init(const uint8_t *work, SpinelWriter *w, uint8_t *out, uint16_t cap);
+void protocore_thread_spinel_writer_init(const embed_u8 *work, SpinelWriter *w, embed_u8 *out, embed_u16 cap);
 /**
  * @brief Spinel_put_bool.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -417,7 +420,7 @@ void protocore_thread_spinel_writer_init(const uint8_t *work, SpinelWriter *w, u
  * @param v V
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_put_bool(const uint8_t *work, SpinelWriter *w, embed_bool v);
+embed_bool protocore_thread_spinel_put_bool(const embed_u8 *work, SpinelWriter *w, embed_bool v);
 /**
  * @brief Spinel_put_u8.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -425,14 +428,14 @@ embed_bool protocore_thread_spinel_put_bool(const uint8_t *work, SpinelWriter *w
  * @param v V
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_put_u8(const uint8_t *work, SpinelWriter *w, uint8_t v);
+embed_bool protocore_thread_spinel_put_u8(const embed_u8 *work, SpinelWriter *w, embed_u8 v);
 /**
  * @brief Spinel_put_i8.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param w W
  * @param v V
  */
-void protocore_thread_spinel_put_i8(const uint8_t *work, SpinelWriter *w, int8_t v);
+void protocore_thread_spinel_put_i8(const embed_u8 *work, SpinelWriter *w, embed_i8 v);
 /**
  * @brief Spinel_put_u16.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -440,14 +443,14 @@ void protocore_thread_spinel_put_i8(const uint8_t *work, SpinelWriter *w, int8_t
  * @param v V
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_put_u16(const uint8_t *work, SpinelWriter *w, uint16_t v);
+embed_bool protocore_thread_spinel_put_u16(const embed_u8 *work, SpinelWriter *w, embed_u16 v);
 /**
  * @brief Spinel_put_i16.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param w W
  * @param v V
  */
-void protocore_thread_spinel_put_i16(const uint8_t *work, SpinelWriter *w, int16_t v);
+void protocore_thread_spinel_put_i16(const embed_u8 *work, SpinelWriter *w, embed_i16 v);
 /**
  * @brief Spinel_put_u32.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -455,14 +458,14 @@ void protocore_thread_spinel_put_i16(const uint8_t *work, SpinelWriter *w, int16
  * @param v V
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_put_u32(const uint8_t *work, SpinelWriter *w, uint32_t v);
+embed_bool protocore_thread_spinel_put_u32(const embed_u8 *work, SpinelWriter *w, embed_u32 v);
 /**
  * @brief Spinel_put_i32.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param w W
  * @param v V
  */
-void protocore_thread_spinel_put_i32(const uint8_t *work, SpinelWriter *w, int32_t v);
+void protocore_thread_spinel_put_i32(const embed_u8 *work, SpinelWriter *w, embed_i32 v);
 /**
  * @brief Spinel_put_uint.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -470,7 +473,7 @@ void protocore_thread_spinel_put_i32(const uint8_t *work, SpinelWriter *w, int32
  * @param v V
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_put_uint(const uint8_t *work, SpinelWriter *w, uint32_t v);
+embed_bool protocore_thread_spinel_put_uint(const embed_u8 *work, SpinelWriter *w, embed_u32 v);
 /**
  * @brief Spinel_put_eui64.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -478,7 +481,7 @@ embed_bool protocore_thread_spinel_put_uint(const uint8_t *work, SpinelWriter *w
  * @param v8 V8
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_put_eui64(const uint8_t *work, SpinelWriter *w, const uint8_t *v8);
+embed_bool protocore_thread_spinel_put_eui64(const embed_u8 *work, SpinelWriter *w, const embed_u8 *v8);
 /**
  * @brief Spinel_put_ipv6.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -486,7 +489,7 @@ embed_bool protocore_thread_spinel_put_eui64(const uint8_t *work, SpinelWriter *
  * @param v16 V16
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_put_ipv6(const uint8_t *work, SpinelWriter *w, const uint8_t *v16);
+embed_bool protocore_thread_spinel_put_ipv6(const embed_u8 *work, SpinelWriter *w, const embed_u8 *v16);
 /**
  * @brief Spinel_put_utf8.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -494,7 +497,7 @@ embed_bool protocore_thread_spinel_put_ipv6(const uint8_t *work, SpinelWriter *w
  * @param s S
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_put_utf8(const uint8_t *work, SpinelWriter *w, const char *s);
+embed_bool protocore_thread_spinel_put_utf8(const embed_u8 *work, SpinelWriter *w, const char *s);
 /**
  * @brief Spinel_put_data.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -503,7 +506,7 @@ embed_bool protocore_thread_spinel_put_utf8(const uint8_t *work, SpinelWriter *w
  * @param n N
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_put_data(const uint8_t *work, SpinelWriter *w, const uint8_t *d, uint16_t n);
+embed_bool protocore_thread_spinel_put_data(const embed_u8 *work, SpinelWriter *w, const embed_u8 *d, embed_u16 n);
 /**
  * @brief Spinel_put_data_wlen.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -512,35 +515,35 @@ embed_bool protocore_thread_spinel_put_data(const uint8_t *work, SpinelWriter *w
  * @param n N
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_thread_spinel_put_data_wlen(const uint8_t *work, SpinelWriter *w, const uint8_t *d, uint16_t n);
+embed_bool protocore_thread_spinel_put_data_wlen(const embed_u8 *work, SpinelWriter *w, const embed_u8 *d, embed_u16 n);
 /**
  * @brief The finished value length, or 0 if any write overflowed.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param w W
- * @return The uint16_t.
+ * @return The embed_u16.
  */
-uint16_t protocore_thread_spinel_writer_len(const uint8_t *work, const SpinelWriter *w);
+embed_u16 protocore_thread_spinel_writer_len(const embed_u8 *work, const SpinelWriter *w);
 /**
  * @brief Look up a property's registry entry, or nullptr if it is not in the .
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param id Id
  * @return The const SpinelPropInfo *.
  */
-const SpinelPropInfo *protocore_thread_spinel_prop_lookup(const uint8_t *work, uint32_t id);
+const SpinelPropInfo *protocore_thread_spinel_prop_lookup(const embed_u8 *work, embed_u32 id);
 /**
  * @brief A property's human name, or "UNKNOWN" if unregistered.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param id Id
  * @return The const char *.
  */
-const char *protocore_thread_spinel_prop_name(const uint8_t *work, uint32_t id);
+const char *protocore_thread_spinel_prop_name(const embed_u8 *work, embed_u32 id);
 /**
  * @brief A `LAST_STATUS` code's human name, or "UNKNOWN" if unregistered.
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param status Status
  * @return The const char *.
  */
-const char *protocore_thread_spinel_status_name(const uint8_t *work, uint32_t status);
+const char *protocore_thread_spinel_status_name(const embed_u8 *work, embed_u32 status);
 /**
  * @brief Encode an HDLC-lite frame: payload + FCS, byte-stuffed, .
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -548,10 +551,10 @@ const char *protocore_thread_spinel_status_name(const uint8_t *work, uint32_t st
  * @param len Len
  * @param out Out
  * @param cap Cap
- * @return The uint16_t.
+ * @return The embed_u16.
  */
-uint16_t protocore_thread_spinel_frame_encode(const uint8_t *work, const uint8_t *payload, uint16_t len, uint8_t *out,
-                                              uint16_t cap);
+embed_u16 protocore_thread_spinel_frame_encode(const embed_u8 *work, const embed_u8 *payload, embed_u16 len,
+                                               embed_u8 *out, embed_u16 cap);
 /**
  * @brief Decode one HDLC-lite frame from the front of raw: find the flag, .
  * @param work PROTOCORE_THREAD_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -562,8 +565,8 @@ uint16_t protocore_thread_spinel_frame_encode(const uint8_t *work, const uint8_t
  * @param pay_len Pay len
  * @return The int.
  */
-int protocore_thread_spinel_frame_decode(const uint8_t *work, const uint8_t *raw, uint16_t len, uint8_t *payload,
-                                         uint16_t pay_cap, uint16_t *pay_len);
+int protocore_thread_spinel_frame_decode(const embed_u8 *work, const embed_u8 *raw, embed_u16 len, embed_u8 *payload,
+                                         embed_u16 pay_cap, embed_u16 *pay_len);
 
 /** @brief Module namespace. */
 PROTOCORE_NS ThreadNs Thread PROTOCORE_UNUSED = {.spinel_fcs = protocore_thread_spinel_fcs,

@@ -53,7 +53,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define HTTP_PARSER_CTX(w)                                                                                             \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const HttpParserCtx *)(const void *)((w) + HTTP_PARSER_OFF_CTX),                             \
+        const embed_u8 *: (const HttpParserCtx *)(const void *)((w) + HTTP_PARSER_OFF_CTX),                            \
         default: (HttpParserCtx *)(void *)((w) + HTTP_PARSER_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -62,7 +62,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_HTTP_PARSER_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_HTTP_PARSER_BORROW persistent bytes
 } HttpParserOwnCtx;
 static HttpParserOwnCtx s_own;
 
@@ -71,19 +71,19 @@ PROTOCORE_POOL_STORAGE(http_parser_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCO
 LocusCarcerum(http_parser_span_site, MMGR_MINIMUM_SECURITY(http_parser_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_http_parser_span(void)
+embed_u8 *protocore_http_parser_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&http_parser_span_site.http_parser_span_cells,
-                                                             PROTOCORE_HTTP_PARSER_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&http_parser_span_site.http_parser_span_cells,
+                                                              PROTOCORE_HTTP_PARSER_BORROW);
     }
     return s_own.span;
 }
 
 // The entries that this file calls before their definitions.
 
-void protocore_http_parser_set_stream_hooks(uint8_t *work, HttpStreamBeginCb begin, HttpStreamDataCb data,
+void protocore_http_parser_set_stream_hooks(embed_u8 *work, HttpStreamBeginCb begin, HttpStreamDataCb data,
                                             HttpStreamAbortCb abort)
 {
 
@@ -135,7 +135,7 @@ void protocore_http_parser_set_stream_hooks(uint8_t *work, HttpStreamBeginCb beg
 // ```
 //   tchar = ALPHA/DIGIT/"!#$%&'*+-.^_`|~"  vchar = %x21-7E  field-value = HTAB/%x20-7E/obs-text(%x80-FF)
 // ```
-static const uint8_t kCharClass[256] = {
+static const embed_u8 kCharClass[256] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x07, 0x06, 0x07, 0x07, 0x07,
     0x07, 0x07, 0x06, 0x06, 0x07, 0x07, 0x06, 0x07, 0x07, 0x06, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
@@ -152,15 +152,15 @@ static const uint8_t kCharClass[256] = {
     0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04,
 };
 
-static inline embed_bool is_tchar(uint8_t b)
+static inline embed_bool is_tchar(embed_u8 b)
 {
     return (kCharClass[b] & PROTOCORE_CC_TCHAR) != 0;
 }
-static inline embed_bool is_vchar(uint8_t b)
+static inline embed_bool is_vchar(embed_u8 b)
 {
     return (kCharClass[b] & PROTOCORE_CC_VCHAR) != 0;
 }
-static inline embed_bool is_field_value_char(uint8_t b)
+static inline embed_bool is_field_value_char(embed_u8 b)
 {
     return (kCharClass[b] & PROTOCORE_CC_FIELD_VALUE) != 0;
 }
@@ -218,10 +218,10 @@ static void parse_query_params(HttpReq *req)
     }
 }
 
-void protocore_http_parser_reset(const uint8_t *work, HttpReq *req)
+void protocore_http_parser_reset(const embed_u8 *work, HttpReq *req)
 {
     (void)work;
-    uint8_t id = req->slot_id;
+    embed_u8 id = req->slot_id;
 
 #if PROTOCORE_ENABLE_STREAM_BODY
     // A streamed body that never got to PARSE_COMPLETE stops here (peer reset / timeout / error). Let the sink release
@@ -244,7 +244,7 @@ void protocore_http_parser_reset(const uint8_t *work, HttpReq *req)
 // Sec-WebSocket-Extensions, ...) continue to work. The value path does the same.
 static inline void header_key_store(HttpReq *p, char c)
 {
-    const uint8_t h = p->header_count;
+    const embed_u8 h = p->header_count;
     if (p->current_token_idx >= MAX_KEY_LEN - 1)
     {
         return;
@@ -268,7 +268,7 @@ static embed_bool header_name_is(const char *name, embed_word len, const char *w
 // Point the capture at the buffer of the header @p name, or at no buffer.
 static void long_header_begin(HttpReq *p, const char *name, embed_word len)
 {
-    p->long_at = NULL;
+    p->long_at = EMBED_NULL;
     p->long_cap = 0u;
     p->long_idx = 0u;
 #if PROTOCORE_CAPTURE_AUTH_HEADER
@@ -296,7 +296,7 @@ static void long_header_begin(HttpReq *p, const char *name, embed_word len)
 // it, and the credential then fails its check.
 static embed_bool long_header_store(HttpReq *p, const char *value, embed_word len)
 {
-    if (p->long_at == NULL)
+    if (p->long_at == EMBED_NULL)
     {
         return EMBED_TRUE;
     }
@@ -304,7 +304,7 @@ static embed_bool long_header_store(HttpReq *p, const char *value, embed_word le
     const embed_word take = len < room ? len : room;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = p->long_at + p->long_idx, .src = value, .bytes = take);
     // Explicit cast narrows the sum, which the capacity holds within 16 bits
-    p->long_idx = (uint16_t)(p->long_idx + take);
+    p->long_idx = (embed_u16)(p->long_idx + take);
     p->long_at[p->long_idx] = '\0';
 #if PROTOCORE_CAPTURE_AUTH_HEADER
     if (p->long_at == p->authorization)
@@ -318,7 +318,7 @@ static embed_bool long_header_store(HttpReq *p, const char *value, embed_word le
 // End the value at its last character that is not white space (RFC 9112 sec 5.1).
 static void long_header_end(HttpReq *p)
 {
-    if (p->long_at == NULL)
+    if (p->long_at == EMBED_NULL)
     {
         return;
     }
@@ -327,10 +327,10 @@ static void long_header_end(HttpReq *p)
         p->long_idx--;
     }
     p->long_at[p->long_idx] = '\0';
-    p->long_at = NULL;
+    p->long_at = EMBED_NULL;
 }
 
-embed_bool protocore_http_parser_keep_header(const uint8_t *work, HttpReq *req, const char *name, embed_word name_len,
+embed_bool protocore_http_parser_keep_header(const embed_u8 *work, HttpReq *req, const char *name, embed_word name_len,
                                              const char *value, embed_word value_len)
 {
     (void)work;
@@ -357,7 +357,7 @@ static inline void header_val_store(HttpReq *p, char c)
     {
         return;
     }
-    const uint8_t h = p->header_count;
+    const embed_u8 h = p->header_count;
     p->cur_val[p->current_token_idx] = c;
     if (h < MAX_HEADERS)
     {
@@ -385,7 +385,7 @@ static inline embed_bool content_length_read(const char *text, embed_word *value
         return EMBED_FALSE;
     }
     // Explicit cast puts the word, which holds a count of bytes, into the embed_word of the request
-    *value = (embed_word)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = text, .end = NULL);
+    *value = (embed_word)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = text, .end = EMBED_NULL);
     return EMBED_TRUE;
 }
 
@@ -393,7 +393,7 @@ static inline embed_bool content_length_read(const char *text, embed_word *value
 // Transfer-Encoding. It sets the next state: PARSE_EXPECT_LF, or PARSE_ERROR on a framing error.
 static inline void header_line_end(HttpReq *p)
 {
-    const uint8_t h = p->header_count;
+    const embed_u8 h = p->header_count;
 
     // Terminate the scratch value. Thus detection sees a clean C string. RFC 9112 sec 5.1: `field-line =
     // field-name ":" OWS field-value OWS`. The value does not include the OWS after the last non-whitespace
@@ -463,7 +463,7 @@ static inline void header_line_end(HttpReq *p)
 #if PROTOCORE_ENABLE_STREAM_BODY
 // Takes one byte of a streamed body. It reuses body[] as a flush buffer: it fills it, then hands whole chunks to the
 // sink. The total has no BODY_BUF_SIZE cap, since the body never lives in RAM all at once.
-static inline void body_stream_byte(const uint8_t *work, HttpReq *p, uint8_t byte)
+static inline void body_stream_byte(const embed_u8 *work, HttpReq *p, embed_u8 byte)
 {
     p->body[p->body_len++] = byte;
     if (p->body_len == BODY_BUF_SIZE && HTTP_PARSER_CTX(work)->stream_data)
@@ -561,7 +561,7 @@ static void target_authority_byte(HttpReq *p, char c)
     target_part_end(p, c);
 }
 
-void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
+void protocore_http_parser_feed(const embed_u8 *work, HttpReq *req, embed_u8 byte)
 {
     (void)work;
     HttpReq *p = req;
@@ -803,7 +803,7 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
     }
 }
 
-const char *protocore_http_parser_get_header(const uint8_t *work, const HttpReq *req, const char *key)
+const char *protocore_http_parser_get_header(const embed_u8 *work, const HttpReq *req, const char *key)
 {
     (void)work;
 
@@ -820,7 +820,7 @@ const char *protocore_http_parser_get_header(const uint8_t *work, const HttpReq 
         return req->if_header;
     }
 #endif
-    for (uint8_t i = 0; i < req->header_count; i++)
+    for (embed_u8 i = 0; i < req->header_count; i++)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->headers[i].key, .other = key, .cap = MAX_KEY_LEN,
                        .ci = EMBED_TRUE))
@@ -828,18 +828,18 @@ const char *protocore_http_parser_get_header(const uint8_t *work, const HttpReq 
             return req->headers[i].val;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-embed_bool protocore_http_parser_get_cookie(const uint8_t *work, const HttpReq *req, const char *name, char *out,
+embed_bool protocore_http_parser_get_cookie(const embed_u8 *work, const HttpReq *req, const char *name, char *out,
                                             embed_word out_size)
 {
-    if (out == NULL || out_size == 0)
+    if (out == EMBED_NULL || out_size == 0)
     {
         return EMBED_FALSE;
     }
     out[0] = '\0';
-    if (req == NULL || name == NULL || name[0] == '\0')
+    if (req == EMBED_NULL || name == EMBED_NULL || name[0] == '\0')
     {
         return EMBED_FALSE;
     }
@@ -848,7 +848,7 @@ embed_bool protocore_http_parser_get_cookie(const uint8_t *work, const HttpReq *
     // can have DQUOTE marks around it.
     const char *http_parser_text = HttpParser.get_header(work, req, "Cookie");
     const char *c = http_parser_text;
-    if (c == NULL)
+    if (c == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -963,7 +963,7 @@ static embed_bool fwd_extract_client(const char *s, embed_word n, char *out, emb
         const char *second_colon =
             first_colon ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = first_colon + 1,
                                                    .bytes = n - (embed_word)(first_colon + 1 - s), .val = ':')
-                        : NULL;
+                        : EMBED_NULL;
         const embed_word take = (first_colon && !second_colon) ? (embed_word)(first_colon - s) : n;
         if (take == 0 || take + 1 > sizeof(tok))
         {
@@ -1006,7 +1006,7 @@ static embed_word fwd_skip_quoted(const char *s, embed_word n, embed_word i)
         const embed_word span = (embed_word)(dq - (s + at));
         const char *bs = span ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s + at, .cap = span, .other = "\\",
                                            .other_cap = sizeof("\\"), .ci = EMBED_FALSE)
-                              : NULL;
+                              : EMBED_NULL;
         if (!bs)
         {
             return (embed_word)(dq - s) + 1u;
@@ -1032,7 +1032,7 @@ static embed_word fwd_split(const char *s, embed_word n, const char *stop)
         const embed_word span = (embed_word)(hit - (s + at));
         const char *dq = span ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s + at, .cap = span, .other = "\"",
                                            .other_cap = sizeof("\""), .ci = EMBED_FALSE)
-                              : NULL;
+                              : EMBED_NULL;
         if (!dq)
         {
             return (embed_word)(hit - s);
@@ -1062,7 +1062,7 @@ static const char *fwd_param(const char *el, embed_word n, const char *name, emb
         }
         at = stop + 1u;
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // RFC 7239 §4: `value = token / quoted-string`. Thus a parameter value can arrive quoted.
@@ -1077,7 +1077,7 @@ static embed_bool fwd_value_is(const char *v, embed_word n, const char *lit, emb
            EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = v, .other = lit, .cap = litlen, .ci = EMBED_TRUE) == litlen;
 }
 
-embed_bool protocore_http_parser_forwarded_client(const uint8_t *work, const HttpReq *req, char *ip_out,
+embed_bool protocore_http_parser_forwarded_client(const embed_u8 *work, const HttpReq *req, char *ip_out,
                                                   embed_word ip_cap, embed_bool *is_https)
 {
     if (is_https)
@@ -1146,11 +1146,11 @@ embed_bool protocore_http_parser_forwarded_client(const uint8_t *work, const Htt
     return EMBED_FALSE;
 }
 
-const char *protocore_http_parser_get_query(const uint8_t *work, const HttpReq *req, const char *key)
+const char *protocore_http_parser_get_query(const embed_u8 *work, const HttpReq *req, const char *key)
 {
     (void)work;
 
-    for (uint8_t i = 0; i < req->query_count; i++)
+    for (embed_u8 i = 0; i < req->query_count; i++)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->query_params[i].key, .other = key, .cap = QUERY_KEY_LEN,
                        .ci = EMBED_FALSE))
@@ -1158,18 +1158,18 @@ const char *protocore_http_parser_get_query(const uint8_t *work, const HttpReq *
             return req->query_params[i].val;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-embed_bool protocore_http_parser_get_form(const uint8_t *work, const HttpReq *req, const char *key, char *out,
+embed_bool protocore_http_parser_get_form(const embed_u8 *work, const HttpReq *req, const char *key, char *out,
                                           embed_word out_size)
 {
-    if (out == NULL || out_size == 0)
+    if (out == EMBED_NULL || out_size == 0)
     {
         return EMBED_FALSE;
     }
     out[0] = '\0';
-    if (req == NULL || key == NULL)
+    if (req == EMBED_NULL || key == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -1177,8 +1177,8 @@ embed_bool protocore_http_parser_get_form(const uint8_t *work, const HttpReq *re
     // Only urlencoded bodies (allow a "; charset=..." suffix at the end).
     const char *http_parser_text = HttpParser.get_header(work, req, "Content-Type");
     const char *ct = http_parser_text;
-    if (ct == NULL || !EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = ct,
-                                  .other = "application/x-www-form-urlencoded", .cap = 33, .ci = EMBED_TRUE))
+    if (ct == EMBED_NULL || !EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = ct,
+                                        .other = "application/x-www-form-urlencoded", .cap = 33, .ci = EMBED_TRUE))
     {
         return EMBED_FALSE;
     }
@@ -1232,15 +1232,15 @@ embed_bool protocore_http_parser_get_form(const uint8_t *work, const HttpReq *re
     return EMBED_FALSE;
 }
 
-const char *protocore_http_parser_get_param(const uint8_t *work, const HttpReq *req, const char *key)
+const char *protocore_http_parser_get_param(const embed_u8 *work, const HttpReq *req, const char *key)
 {
     (void)work;
 
-    if (req == NULL || key == NULL)
+    if (req == EMBED_NULL || key == EMBED_NULL)
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    for (uint8_t i = 0; i < req->path_param_count; i++)
+    for (embed_u8 i = 0; i < req->path_param_count; i++)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->path_params[i].key, .other = key, .cap = QUERY_KEY_LEN,
                        .ci = EMBED_FALSE))
@@ -1248,7 +1248,7 @@ const char *protocore_http_parser_get_param(const uint8_t *work, const HttpReq *
             return req->path_params[i].val;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.

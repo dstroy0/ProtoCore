@@ -43,7 +43,7 @@ static const char *dir_name_of(protocore_gpio_dir dir)
     }
 }
 
-void protocore_gpio_map_dir_name(const uint8_t *work)
+void protocore_gpio_map_dir_name(const embed_u8 *work)
 {
     (void)work;
     GpioMapV.text = dir_name_of(GpioMapV.args.dir);
@@ -70,13 +70,13 @@ static const mmgr_field GPIO_PIN[] = {
 };
 static const mmgr_field GPIO_CLOSE[] = {{MMGR_FK_LIT, 0, 2, "]}"}, MMGR_END};
 
-void protocore_gpio_map_json(const uint8_t *work)
+void protocore_gpio_map_json(const embed_u8 *work)
 {
     (void)work;
     const protocore_gpio_pin *pins = GpioMapV.args.pins;
-    const uint8_t count = GpioMapV.args.count;
+    const embed_u8 count = GpioMapV.args.count;
     char *out = GpioMapV.out_args.out;
-    const uint32_t cap = GpioMapV.out_args.cap;
+    const embed_u32 cap = GpioMapV.out_args.cap;
 
     if (!out || cap == 0)
     {
@@ -89,18 +89,19 @@ void protocore_gpio_map_json(const uint8_t *work)
         GpioMapV.n = -1;
         return;
     }
-    if (EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = GPIO_OPEN, .vals = NULL, .nvals = 0) == 0)
+    if (EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = GPIO_OPEN, .vals = EMBED_NULL,
+                   .nvals = 0) == 0)
     {
         GpioMapV.n = -1;
         return;
     }
-    for (uint8_t i = 0; i < count; i++)
+    for (embed_u8 i = 0; i < count; i++)
     {
         const protocore_gpio_pin *p = &pins[i];
         if (EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = GPIO_PIN,
-                       .vals = (const mmgr_fval[]){MMGR_VSTR(PROTOCORE_JSON_SEP[!!i]), MMGR_VU32((uint32_t)p->pin),
+                       .vals = (const mmgr_fval[]){MMGR_VSTR(PROTOCORE_JSON_SEP[!!i]), MMGR_VU32((embed_u32)p->pin),
                                                    MMGR_VJSON(p->label), MMGR_VJSON(dir_name_of(p->dir)),
-                                                   MMGR_VU32((uint32_t)(!!p->level))},
+                                                   MMGR_VU32((embed_u32)(!!p->level))},
                        .nvals = 5) == 0)
         {
             GpioMapV.n = -1;
@@ -108,8 +109,8 @@ void protocore_gpio_map_json(const uint8_t *work)
         }
     }
     // A document always carries its two braces. Thus a write of 0 means that the close does not fit.
-    const int32_t written = (int32_t)EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = GPIO_CLOSE,
-                                                .vals = NULL, .nvals = 0);
+    const embed_i32 written = (embed_i32)EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap,
+                                                    .spec = GPIO_CLOSE, .vals = EMBED_NULL, .nvals = 0);
     GpioMapV.n = (written == 0) ? -1 : written;
 }
 
@@ -160,13 +161,13 @@ static embed_bool form_field_uint(const char *body, embed_word len, const char *
     return EMBED_FALSE;
 }
 
-void protocore_gpio_map_parse_set(const uint8_t *work)
+void protocore_gpio_map_parse_set(const embed_u8 *work)
 {
     (void)work;
     const char *body = GpioMapV.parse_args.body;
     const embed_word len = GpioMapV.parse_args.len;
-    uint8_t *pin = GpioMapV.parse_args.pin_out;
-    uint8_t *level = GpioMapV.parse_args.level_out;
+    embed_u8 *pin = GpioMapV.parse_args.pin_out;
+    embed_u8 *level = GpioMapV.parse_args.level_out;
 
     if (!body || !pin || !level)
     {
@@ -180,31 +181,31 @@ void protocore_gpio_map_parse_set(const uint8_t *work)
         GpioMapV.ok = EMBED_FALSE;
         return;
     }
-    // The field is a uint8_t. Thus a larger value has no pin to name. Narrowing it would deliver a
+    // The field is a embed_u8. Thus a larger value has no pin to name. Narrowing it would deliver a
     // different pin, one the table may well declare an output.
     if (p > 0xFFu)
     {
         GpioMapV.ok = EMBED_FALSE;
         return;
     }
-    *pin = (uint8_t)p;
+    *pin = (embed_u8)p;
     *level = l ? 1 : 0;
     GpioMapV.ok = EMBED_TRUE;
 }
 
-void protocore_gpio_map_is_output(const uint8_t *work)
+void protocore_gpio_map_is_output(const embed_u8 *work)
 {
     (void)work;
     const protocore_gpio_pin *pins = GpioMapV.args.pins;
-    const uint8_t count = GpioMapV.args.count;
-    const uint8_t pin = GpioMapV.args.pin;
+    const embed_u8 count = GpioMapV.args.count;
+    const embed_u8 pin = GpioMapV.args.pin;
 
     if (!pins)
     {
         GpioMapV.ok = EMBED_FALSE;
         return;
     }
-    for (uint8_t i = 0; i < count; i++)
+    for (embed_u8 i = 0; i < count; i++)
     {
         if (pins[i].pin == pin && pins[i].dir == PROTOCORE_GPIO_DIR_OUT)
         {
@@ -217,17 +218,17 @@ void protocore_gpio_map_is_output(const uint8_t *work)
 
 #if PROTOCORE_HAS_GPIO
 
-void protocore_gpio_map_begin_pins(const uint8_t *work)
+void protocore_gpio_map_begin_pins(const embed_u8 *work)
 {
     (void)work;
     const protocore_gpio_pin *pins = GpioMapV.args.pins;
-    const uint8_t count = GpioMapV.args.count;
+    const embed_u8 count = GpioMapV.args.count;
 
     if (!pins)
     {
         return;
     }
-    for (uint8_t i = 0; i < count; i++)
+    for (embed_u8 i = 0; i < count; i++)
     {
         // The case label is this enum; the argument is the board profile's own pin-mode number.
         switch (pins[i].dir)
@@ -248,61 +249,61 @@ void protocore_gpio_map_begin_pins(const uint8_t *work)
     }
 }
 
-void protocore_gpio_map_sample(const uint8_t *work)
+void protocore_gpio_map_sample(const embed_u8 *work)
 {
     (void)work;
     protocore_gpio_pin *pins = GpioMapV.args.pins_rw;
-    const uint8_t count = GpioMapV.args.count;
+    const embed_u8 count = GpioMapV.args.count;
 
     if (!pins)
     {
         return;
     }
-    for (uint8_t i = 0; i < count; i++)
+    for (embed_u8 i = 0; i < count; i++)
     {
-        pins[i].level = (uint8_t)(protocore_platform_gpio_read(pins[i].pin) ? 1 : 0);
+        pins[i].level = (embed_u8)(protocore_platform_gpio_read(pins[i].pin) ? 1 : 0);
     }
 }
 
 // level indexes this, and !!level is 0 or 1. Thus the selection is a table read with no test.
-static const uint8_t PROTOCORE_GPIO_LEVEL[2] = {PROTOCORE_GPIO_LOW, PROTOCORE_GPIO_HIGH};
+static const embed_u8 PROTOCORE_GPIO_LEVEL[2] = {PROTOCORE_GPIO_LOW, PROTOCORE_GPIO_HIGH};
 
-void protocore_gpio_map_write(const uint8_t *work)
+void protocore_gpio_map_write(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t pin = GpioMapV.args.pin;
-    const uint8_t level = GpioMapV.args.level;
+    const embed_u8 pin = GpioMapV.args.pin;
+    const embed_u8 level = GpioMapV.args.level;
 
     protocore_platform_gpio_write(pin, PROTOCORE_GPIO_LEVEL[!!level]);
 }
 
 #else // no pin seam
 
-void protocore_gpio_map_begin_pins(const uint8_t *work)
+void protocore_gpio_map_begin_pins(const embed_u8 *work)
 {
     (void)work;
     const protocore_gpio_pin *pins = GpioMapV.args.pins;
-    const uint8_t count = GpioMapV.args.count;
+    const embed_u8 count = GpioMapV.args.count;
 
     (void)pins;
     (void)count;
 }
 
-void protocore_gpio_map_sample(const uint8_t *work)
+void protocore_gpio_map_sample(const embed_u8 *work)
 {
     (void)work;
     protocore_gpio_pin *pins = GpioMapV.args.pins_rw;
-    const uint8_t count = GpioMapV.args.count;
+    const embed_u8 count = GpioMapV.args.count;
 
     (void)pins;
     (void)count;
 }
 
-void protocore_gpio_map_write(const uint8_t *work)
+void protocore_gpio_map_write(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t pin = GpioMapV.args.pin;
-    const uint8_t level = GpioMapV.args.level;
+    const embed_u8 pin = GpioMapV.args.pin;
+    const embed_u8 level = GpioMapV.args.level;
 
     (void)pin;
     (void)level;
@@ -315,7 +316,7 @@ void protocore_gpio_map_write(const uint8_t *work)
 //
 // This stub is weak. Thus the pin core links on its own, and the host tests cover the serializer and the parser
 // without the server. The route file overrides this stub in each build that has it.
-__attribute__((weak)) void protocore_gpio_map_begin(const uint8_t *work)
+__attribute__((weak)) void protocore_gpio_map_begin(const embed_u8 *work)
 {
     (void)work;
 }

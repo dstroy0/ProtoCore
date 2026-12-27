@@ -51,21 +51,21 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 
 
 // Private enterprise subtree: 1.3.6.1.4.1.49374
-static const uint32_t OID_FREE_HEAP[] = {1, 3, 6, 1, 4, 1, 49374, 10, 0}; // Gauge32, read-only
-static const uint32_t OID_LED[] = {1, 3, 6, 1, 4, 1, 49374, 20, 0};       // INTEGER, writable
+static const embed_u32 OID_FREE_HEAP[] = {1, 3, 6, 1, 4, 1, 49374, 10, 0}; // Gauge32, read-only
+static const embed_u32 OID_LED[] = {1, 3, 6, 1, 4, 1, 49374, 20, 0};       // INTEGER, writable
 
 // Dynamic read: report the current free heap as a Gauge32.
 bool get_free_heap(SnmpValue *out)
 {
-    out->type = (uint8_t)SNMP_TAG_SNMP_GAUGE32;
-    out->uval = (uint32_t)ESP.getFreeHeap();
+    out->type = (embed_u8)SNMP_TAG_SNMP_GAUGE32;
+    out->uval = (embed_u32)ESP.getFreeHeap();
     return true;
 }
 
 // Writable: drive the on-board LED from an INTEGER (0 = off, non-zero = on).
 bool set_led(const SnmpValue *in)
 {
-    if (in->type != (uint8_t)SNMP_TAG_BER_INTEGER)
+    if (in->type != (embed_u8)SNMP_TAG_BER_INTEGER)
     {
         return false; // wrong type -> the agent replies wrongType
     }
@@ -103,7 +103,7 @@ void setup()
     SnmpAgent.set_system(protocore_snmp_agent_span());
     SnmpAgentV.object.oid = OID_FREE_HEAP;
     SnmpAgentV.object.oid_len = 9;
-    SnmpAgentV.object.type = (uint8_t)SNMP_TAG_SNMP_GAUGE32;
+    SnmpAgentV.object.type = (embed_u8)SNMP_TAG_SNMP_GAUGE32;
     SnmpAgentV.object.getter = get_free_heap;
     SnmpAgent.add_dynamic(protocore_snmp_agent_span());
     SnmpAgentV.object.oid = OID_LED; // writable
@@ -126,7 +126,7 @@ void setup()
     SnmpAgent.listen(protocore_snmp_agent_span());
     Serial.println("SNMP agent listening on UDP/161 (try: snmpwalk -v2c -c public <ip> system)");
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

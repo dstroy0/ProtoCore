@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the telemetry primitives (services/iot/telemetry): the rolling
@@ -9,10 +9,10 @@
 #include "device_bench.h"
 #include "services/iot/telemetry/telemetry.h"
 
-static uint8_t telemetry_work[16]; // the borrow an entry takes; Telemetry never reads it
+static embed_u8 telemetry_work[16]; // the borrow an entry takes; Telemetry never reads it
 
 /** @brief Bind @p buf as @p w's sample storage and empty it. */
-static void window_init(TelemetryWindow *w, float *buf, uint16_t cap)
+static void window_init(TelemetryWindow *w, float *buf, embed_u16 cap)
 {
     TelemetryV.window.w = w;
     TelemetryV.window.buf = buf;
@@ -52,7 +52,7 @@ static void rate_init(TelemetryRate *r)
 }
 
 /** @brief Feed @p v at @p now_ms; the change per second since the previous sample. */
-static float rate_update(TelemetryRate *r, float v, uint32_t now_ms)
+static float rate_update(TelemetryRate *r, float v, embed_u32 now_ms)
 {
     TelemetryV.rate.r = r;
     TelemetryV.rate.value = v;
@@ -69,7 +69,7 @@ static void totalizer_init(TelemetryTotalizer *t)
 }
 
 /** @brief Integrate @p rate up to @p now_ms by the trapezoidal rule; the running total. */
-static double totalizer_add(TelemetryTotalizer *t, float rate, uint32_t now_ms)
+static double totalizer_add(TelemetryTotalizer *t, float rate, embed_u32 now_ms)
 {
     TelemetryV.totalizer.t = t;
     TelemetryV.totalizer.rate = rate;
@@ -98,7 +98,7 @@ void dbench_run(void)
         DBENCH_OP("Telemetry.window_mean", 200000, sink += window_mean(&win));
         DBENCH_OP("Telemetry.window_variance", 200000, sink += window_variance(&win));
         rate_init(&rate);
-        uint32_t t = 0;
+        embed_u32 t = 0;
         DBENCH_OP("Telemetry.rate_update", 200000, {
             sink += rate_update(&rate, sink + 1.0f, t);
             t += 10;

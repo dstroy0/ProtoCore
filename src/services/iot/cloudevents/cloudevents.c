@@ -47,12 +47,12 @@ EMBED_BEGIN_DECLS
 // non-empty string", and a present subject "MUST be a non-empty string" (CloudEvents 1.0.2).
 static embed_bool ce_present(const char *s)
 {
-    return s != NULL && s[0] != '\0';
+    return s != EMBED_NULL && s[0] != '\0';
 }
 
 // Build the one JSON object of Structured Content Mode into ns->envelope, and report its octet
 // count in ns->n.
-void protocore_cloud_events_build_structured(const uint8_t *work)
+void protocore_cloud_events_build_structured(const embed_u8 *work)
 {
     (void)work;
     CloudEventsV.ok = EMBED_FALSE;
@@ -158,18 +158,18 @@ void protocore_cloud_events_build_structured(const uint8_t *work)
 // Take the context attributes off the message's headers, and report whether the three REQUIRED ones
 // arrived. The payload is the HTTP body in this mode (HTTP Protocol Binding 1.0.2 sec 3.1.2). Thus the
 // data members are cleared and not filled.
-void protocore_cloud_events_read_binary(const uint8_t *work)
+void protocore_cloud_events_read_binary(const embed_u8 *work)
 {
     (void)work;
     CloudEventsV.ok = EMBED_FALSE;
     CloudEventsV.n = 0;
-    CloudEventsV.attr.id = NULL;
-    CloudEventsV.attr.source = NULL;
-    CloudEventsV.attr.type = NULL;
-    CloudEventsV.attr.subject = NULL;
-    CloudEventsV.attr.datacontenttype = NULL;
-    CloudEventsV.data.json = NULL;
-    CloudEventsV.data.str = NULL;
+    CloudEventsV.attr.id = EMBED_NULL;
+    CloudEventsV.attr.source = EMBED_NULL;
+    CloudEventsV.attr.type = EMBED_NULL;
+    CloudEventsV.attr.subject = EMBED_NULL;
+    CloudEventsV.attr.datacontenttype = EMBED_NULL;
+    CloudEventsV.data.json = EMBED_NULL;
+    CloudEventsV.data.str = EMBED_NULL;
     if (!CloudEventsV.msg.req)
     {
         return;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the EUROMAP 77 (OPC 40077) IMM_MES_Interface model
@@ -28,7 +28,7 @@
 #include "services/opcua/opcua.h"
 
 // Node ids (must track the internal enum in euromap77.cpp / test_euromap77.cpp).
-enum : uint32_t
+enum : embed_u32
 {
     N_IMM = 7000,
     N_MACHINEINFO = 7100,
@@ -78,14 +78,14 @@ void dbench_run(void)
     static OpcUaReference refs[8];
     const OpcUaBrowseWindow window = {refs, 0u, 8u};
     static OpcUaVariant v;
-    static uint8_t wire[16];
+    static embed_u8 wire[16];
     static UaWriter w;
 
     for (;;)
     {
         DBENCH_BANNER("euromap77");
         volatile embed_bool sinkb = EMBED_FALSE;
-        volatile int32_t sinki = 0;
+        volatile embed_i32 sinki = 0;
 
         DBENCH_OP("em77_read (string leaf)", 100000,
                   sinkb = em77_read(PROTOCORE_EM77_NS, N_MI_MANUFACTURER, OPCUA_ATTR_VALUE, &v));

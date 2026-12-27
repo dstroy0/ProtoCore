@@ -19,7 +19,7 @@
 
 #include <unity.h>
 
-static uint8_t grpcweb_work[16]; // the borrow an entry takes; GrpcWeb never reads it
+static embed_u8 grpcweb_work[16]; // the borrow an entry takes; GrpcWeb never reads it
 
 void setUp(void)
 {
@@ -28,9 +28,9 @@ void tearDown(void)
 {
 }
 
-static uint8_t g_buf[1024];
+static embed_u8 g_buf[1024];
 
-static embed_word frame_message(const uint8_t *body, embed_word len, embed_bool compressed)
+static embed_word frame_message(const embed_u8 *body, embed_word len, embed_bool compressed)
 {
     GrpcWebV.out.buf = g_buf;
     GrpcWebV.out.cap = sizeof(g_buf);
@@ -41,7 +41,7 @@ static embed_word frame_message(const uint8_t *body, embed_word len, embed_bool 
     return GrpcWebV.n;
 }
 
-static embed_word frame_trailers(int32_t status, const char *message)
+static embed_word frame_trailers(embed_i32 status, const char *message)
 {
     GrpcWebV.out.buf = g_buf;
     GrpcWebV.out.cap = sizeof(g_buf);
@@ -51,7 +51,7 @@ static embed_word frame_trailers(int32_t status, const char *message)
     return GrpcWebV.n;
 }
 
-static embed_bool parse(const uint8_t *data, embed_word len)
+static embed_bool parse(const embed_u8 *data, embed_word len)
 {
     GrpcWebV.in.data = data;
     GrpcWebV.in.len = len;
@@ -63,10 +63,10 @@ static embed_bool parse(const uint8_t *data, embed_word len)
 // 258 = 0x00000102. Thus the four octets are 00 00 00 01 02 and not the little-endian spelling.
 void test_message_length_is_four_octets_big_endian(void)
 {
-    static uint8_t body[258];
+    static embed_u8 body[258];
     for (embed_word i = 0; i < sizeof(body); i++)
     {
-        body[i] = (uint8_t)i;
+        body[i] = (embed_u8)i;
     }
     TEST_ASSERT_EQUAL_UINT(5u, (unsigned)PROTOCORE_GRPCWEB_PREFIX_LEN);
     TEST_ASSERT_EQUAL_UINT(5u + 258u, frame_message(body, sizeof(body), EMBED_FALSE));
@@ -89,7 +89,7 @@ void test_message_length_is_four_octets_big_endian(void)
 // frame byte, with the MSB left clear on a data frame.
 void test_compressed_flag_is_bit_zero_of_the_frame_byte(void)
 {
-    static const uint8_t BODY[3] = {0x0a, 0x0b, 0x0c};
+    static const embed_u8 BODY[3] = {0x0a, 0x0b, 0x0c};
     TEST_ASSERT_EQUAL_HEX8(0x01, PROTOCORE_GRPCWEB_COMPRESSED);
 
     TEST_ASSERT_EQUAL_UINT(8u, frame_message(BODY, sizeof(BODY), EMBED_FALSE));
@@ -111,20 +111,20 @@ void test_msb_of_the_frame_byte_is_the_trailers_bit(void)
 {
     TEST_ASSERT_EQUAL_HEX8(0x80, PROTOCORE_GRPCWEB_TRAILERS);
 
-    static const uint8_t UNCOMPRESSED_TRAILER[6] = {0x80, 0x00, 0x00, 0x00, 0x01, 'x'};
+    static const embed_u8 UNCOMPRESSED_TRAILER[6] = {0x80, 0x00, 0x00, 0x00, 0x01, 'x'};
     TEST_ASSERT_TRUE(parse(UNCOMPRESSED_TRAILER, sizeof(UNCOMPRESSED_TRAILER)));
     TEST_ASSERT_TRUE(GrpcWebV.parsed.trailers);
     TEST_ASSERT_FALSE(GrpcWebV.parsed.compressed);
     TEST_ASSERT_EQUAL_HEX8(0x80, GrpcWebV.parsed.flags);
 
-    static const uint8_t COMPRESSED_TRAILER[6] = {0x81, 0x00, 0x00, 0x00, 0x01, 'x'};
+    static const embed_u8 COMPRESSED_TRAILER[6] = {0x81, 0x00, 0x00, 0x00, 0x01, 'x'};
     TEST_ASSERT_TRUE(parse(COMPRESSED_TRAILER, sizeof(COMPRESSED_TRAILER)));
     TEST_ASSERT_TRUE(GrpcWebV.parsed.trailers);
     TEST_ASSERT_TRUE(GrpcWebV.parsed.compressed);
     TEST_ASSERT_EQUAL_HEX8(0x81, GrpcWebV.parsed.flags);
 
     // A build stamps the same MSB.
-    TEST_ASSERT_TRUE(frame_trailers(0, NULL) > 0);
+    TEST_ASSERT_TRUE(frame_trailers(0, EMBED_NULL) > 0);
     TEST_ASSERT_EQUAL_HEX8(0x80, g_buf[0]);
 }
 
@@ -141,12 +141,12 @@ void test_trailer_section_is_lower_case_field_lines(void)
     TEST_ASSERT_EQUAL_HEX8(0x00, g_buf[1]);
     TEST_ASSERT_EQUAL_HEX8(0x00, g_buf[2]);
     TEST_ASSERT_EQUAL_HEX8(0x00, g_buf[3]);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)want_len, g_buf[4]);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)want_len, g_buf[4]);
     TEST_ASSERT_EQUAL_MEMORY(WANT, g_buf + 5, want_len);
 
     // A null or empty Status-Message omits the whole grpc-message line.
     static const char ONLY_STATUS[] = "grpc-status:5\r\n";
-    TEST_ASSERT_EQUAL_UINT(5u + sizeof(ONLY_STATUS) - 1, frame_trailers(5, NULL));
+    TEST_ASSERT_EQUAL_UINT(5u + sizeof(ONLY_STATUS) - 1, frame_trailers(5, EMBED_NULL));
     TEST_ASSERT_EQUAL_MEMORY(ONLY_STATUS, g_buf + 5, sizeof(ONLY_STATUS) - 1);
     TEST_ASSERT_EQUAL_UINT(5u + sizeof(ONLY_STATUS) - 1, frame_trailers(5, ""));
     TEST_ASSERT_EQUAL_MEMORY(ONLY_STATUS, g_buf + 5, sizeof(ONLY_STATUS) - 1);
@@ -157,7 +157,7 @@ void test_trailer_section_is_lower_case_field_lines(void)
 void test_status_round_trips_the_published_code_values(void)
 {
     // The gRPC status codes, by name and number, as the project publishes them.
-    static const int32_t CODE[] = {
+    static const embed_i32 CODE[] = {
         0,  // OK
         1,  // CANCELLED
         2,  // UNKNOWN
@@ -183,7 +183,7 @@ void test_status_round_trips_the_published_code_values(void)
         TEST_ASSERT_EQUAL_INT32(CODE[i], GrpcWebV.i32);
     }
     // 1*DIGIT: two digits are written without a leading zero.
-    TEST_ASSERT_TRUE(frame_trailers(12, NULL) > 0);
+    TEST_ASSERT_TRUE(frame_trailers(12, EMBED_NULL) > 0);
     TEST_ASSERT_EQUAL_MEMORY("grpc-status:12\r\n", g_buf + 5, 16);
 }
 
@@ -192,7 +192,7 @@ void test_status_round_trips_the_published_code_values(void)
 void test_message_slice_stays_percent_encoded(void)
 {
     static const char SECTION[] = "grpc-status:2\r\ngrpc-message:not%20found\r\n";
-    GrpcWebV.in.data = (const uint8_t *)SECTION;
+    GrpcWebV.in.data = (const embed_u8 *)SECTION;
     GrpcWebV.in.len = sizeof(SECTION) - 1;
     GrpcWeb.trailers_message(grpcweb_work);
     TEST_ASSERT_TRUE(GrpcWebV.ok);
@@ -212,7 +212,7 @@ void test_message_slice_stays_percent_encoded(void)
 void test_a_key_inside_a_value_is_not_a_field_name(void)
 {
     static const char SECTION[] = "grpc-message:see grpc-status:9\r\n";
-    GrpcWebV.in.data = (const uint8_t *)SECTION;
+    GrpcWebV.in.data = (const embed_u8 *)SECTION;
     GrpcWebV.in.len = sizeof(SECTION) - 1;
     GrpcWeb.trailers_status(grpcweb_work);
     TEST_ASSERT_FALSE(GrpcWebV.ok);
@@ -220,18 +220,18 @@ void test_a_key_inside_a_value_is_not_a_field_name(void)
 
     // A section with no Status at all, and one whose value is not 1*DIGIT.
     static const char NONE[] = "grpc-message:x\r\n";
-    GrpcWebV.in.data = (const uint8_t *)NONE;
+    GrpcWebV.in.data = (const embed_u8 *)NONE;
     GrpcWebV.in.len = sizeof(NONE) - 1;
     GrpcWeb.trailers_status(grpcweb_work);
     TEST_ASSERT_FALSE(GrpcWebV.ok);
 
     static const char NOT_A_DIGIT[] = "grpc-status:x\r\n";
-    GrpcWebV.in.data = (const uint8_t *)NOT_A_DIGIT;
+    GrpcWebV.in.data = (const embed_u8 *)NOT_A_DIGIT;
     GrpcWebV.in.len = sizeof(NOT_A_DIGIT) - 1;
     GrpcWeb.trailers_status(grpcweb_work);
     TEST_ASSERT_FALSE(GrpcWebV.ok);
 
-    GrpcWebV.in.data = (const uint8_t *)NOT_A_DIGIT;
+    GrpcWebV.in.data = (const embed_u8 *)NOT_A_DIGIT;
     GrpcWebV.in.len = sizeof(NOT_A_DIGIT) - 1;
     GrpcWeb.trailers_message(grpcweb_work);
     TEST_ASSERT_FALSE(GrpcWebV.ok);
@@ -242,7 +242,7 @@ void test_a_key_inside_a_value_is_not_a_field_name(void)
 // A Message of zero octets is a legal frame: the bare 5-octet prefix with Message-Length 0.
 void test_empty_message_is_a_bare_prefix(void)
 {
-    TEST_ASSERT_EQUAL_UINT(5u, frame_message(NULL, 0, EMBED_FALSE));
+    TEST_ASSERT_EQUAL_UINT(5u, frame_message(EMBED_NULL, 0, EMBED_FALSE));
     TEST_ASSERT_TRUE(GrpcWebV.ok);
     TEST_ASSERT_EQUAL_HEX8(0x00, g_buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0x00, g_buf[4]);
@@ -255,7 +255,7 @@ void test_empty_message_is_a_bare_prefix(void)
 // reports a Message it has not yet seen every octet of.
 void test_parse_waits_for_the_whole_message(void)
 {
-    static const uint8_t BODY[4] = {1, 2, 3, 4};
+    static const embed_u8 BODY[4] = {1, 2, 3, 4};
     const embed_word total = frame_message(BODY, sizeof(BODY), EMBED_FALSE);
     TEST_ASSERT_EQUAL_UINT(9u, total);
     for (embed_word have = 0; have < total; have++)
@@ -264,16 +264,16 @@ void test_parse_waits_for_the_whole_message(void)
         TEST_ASSERT_EQUAL_UINT(0u, GrpcWebV.n);
     }
     TEST_ASSERT_TRUE(parse(g_buf, total));
-    TEST_ASSERT_FALSE(parse(NULL, total));
+    TEST_ASSERT_FALSE(parse(EMBED_NULL, total));
 }
 
 // A response is zero or more data frames then the trailers frame, and the octet count each parse
 // reports is what advances the reader to the next one.
 void test_a_stream_walks_frame_by_frame(void)
 {
-    static const uint8_t A[2] = {0xaa, 0xbb};
-    static const uint8_t B[1] = {0xcc};
-    uint8_t stream[64];
+    static const embed_u8 A[2] = {0xaa, 0xbb};
+    static const embed_u8 B[1] = {0xcc};
+    embed_u8 stream[64];
     embed_word n = 0;
 
     n += frame_message(A, sizeof(A), EMBED_FALSE);
@@ -281,7 +281,7 @@ void test_a_stream_walks_frame_by_frame(void)
     embed_word part = frame_message(B, sizeof(B), EMBED_TRUE);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (stream + n), .src = (g_buf), .bytes = (part));
     n += part;
-    part = frame_trailers(0, NULL);
+    part = frame_trailers(0, EMBED_NULL);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (stream + n), .src = (g_buf), .bytes = (part));
     n += part;
 
@@ -307,7 +307,7 @@ void test_a_stream_walks_frame_by_frame(void)
 // constant for still reaches the wire.
 void test_frame_writes_the_given_frame_byte(void)
 {
-    static const uint8_t BODY[1] = {0x7f};
+    static const embed_u8 BODY[1] = {0x7f};
     GrpcWebV.out.buf = g_buf;
     GrpcWebV.out.cap = sizeof(g_buf);
     GrpcWebV.msg.body = BODY;
@@ -322,9 +322,9 @@ void test_frame_writes_the_given_frame_byte(void)
 // A builder that cannot fit the whole frame writes nothing and says so.
 void test_builders_refuse_a_short_buffer(void)
 {
-    static const uint8_t BODY[4] = {1, 2, 3, 4};
-    uint8_t small[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)(0xAA), .bytes = (sizeof(small)));
+    static const embed_u8 BODY[4] = {1, 2, 3, 4};
+    embed_u8 small[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)(0xAA), .bytes = (sizeof(small)));
 
     GrpcWebV.out.buf = small;
     GrpcWebV.out.cap = 8; // one short of the prefix plus four octets
@@ -340,7 +340,7 @@ void test_builders_refuse_a_short_buffer(void)
     GrpcWebV.out.buf = small;
     GrpcWebV.out.cap = 4;
     GrpcWebV.trailers.status = 0;
-    GrpcWebV.trailers.message = NULL;
+    GrpcWebV.trailers.message = EMBED_NULL;
     GrpcWeb.frame_trailers(grpcweb_work);
     TEST_ASSERT_FALSE(GrpcWebV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, GrpcWebV.n);
@@ -354,12 +354,12 @@ void test_builders_refuse_a_short_buffer(void)
     // A body with no octets behind it, and a null destination.
     GrpcWebV.out.buf = g_buf;
     GrpcWebV.out.cap = sizeof(g_buf);
-    GrpcWebV.msg.body = NULL;
+    GrpcWebV.msg.body = EMBED_NULL;
     GrpcWebV.msg.body_len = 4;
     GrpcWeb.frame_message(grpcweb_work);
     TEST_ASSERT_FALSE(GrpcWebV.ok);
 
-    GrpcWebV.out.buf = NULL;
+    GrpcWebV.out.buf = EMBED_NULL;
     GrpcWebV.msg.body = BODY;
     GrpcWeb.frame_message(grpcweb_work);
     TEST_ASSERT_FALSE(GrpcWebV.ok);
@@ -369,14 +369,14 @@ void test_builders_refuse_a_short_buffer(void)
 // with a sign the grammar does not allow.
 void test_a_negative_status_is_refused(void)
 {
-    TEST_ASSERT_EQUAL_UINT(0u, frame_trailers(-1, NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, frame_trailers(-1, EMBED_NULL));
     TEST_ASSERT_FALSE(GrpcWebV.ok);
 }
 
 // Message-Length has 32 bits. A sum with the length wraps in 32 bits, and the reader must refuse it on each target.
 void test_a_message_length_near_two_to_the_32_is_refused(void)
 {
-    static const uint8_t FRAME[8] = {0x00, 0xFF, 0xFF, 0xFF, 0xFC, 0x01, 0x02, 0x03};
+    static const embed_u8 FRAME[8] = {0x00, 0xFF, 0xFF, 0xFF, 0xFC, 0x01, 0x02, 0x03};
     TEST_ASSERT_FALSE(parse(FRAME, sizeof(FRAME)));
     TEST_ASSERT_EQUAL_UINT(0u, GrpcWebV.n);
 }

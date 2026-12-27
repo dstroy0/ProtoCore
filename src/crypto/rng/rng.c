@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -34,19 +34,19 @@ EMBED_STATIC_ASSERT(IDEMIP_RNG_RESEED_BYTES == PROTOCORE_RAND_RESEED_BYTES,
 // A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_RNG_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_RNG_BORROW persistent bytes
 } RngOwnCtx;
 static RngOwnCtx s_rng;
 
 // The entropy source of the platform, in the form that the generator takes.
-static embed_bool rng_platform_seed(uint8_t *out, size_t len)
+static embed_bool rng_platform_seed(embed_u8 *out, size_t len)
 {
     protocore_platform_rand_fill(out, len);
     return EMBED_TRUE;
 }
 
 // The generator in @p work, ready for a draw.
-static uint8_t *rng_begun(uint8_t *work)
+static embed_u8 *rng_begun(embed_u8 *work)
 {
     if (work[RNG_OFF_BEGUN] == 0u)
     {
@@ -70,18 +70,18 @@ LocusCarcerum(rng_span_site, MMGR_MAXIMUM_SECURITY(rng_span_cells));
 // the life of the program: the lifetime the seed and the ratchet need. Taken once and handed back on
 // every later call. A caller that took its own PROTOCORE_RNG_BORROW span passes that instead and is a
 // separate generator.
-uint8_t *protocore_rng_span(void)
+embed_u8 *protocore_rng_span(void)
 {
-    if (s_rng.span == NULL)
+    if (s_rng.span == EMBED_NULL)
     {
-        s_rng.span = (uint8_t *)protocore_secure_persist_from(&rng_span_site.rng_span_cells, PROTOCORE_RNG_BORROW);
+        s_rng.span = (embed_u8 *)protocore_secure_persist_from(&rng_span_site.rng_span_cells, PROTOCORE_RNG_BORROW);
     }
     return s_rng.span;
 }
 
 // --- the entries -----------------------------------------------------------
 
-void protocore_rng_fill(uint8_t *work)
+void protocore_rng_fill(embed_u8 *work)
 {
     RngV.ok = EMBED_FALSE;
     if (!RngV.fill_args.out || RngV.fill_args.len == 0)
@@ -91,12 +91,12 @@ void protocore_rng_fill(uint8_t *work)
     RngV.ok = chacha20_rng.fill(rng_begun(work), RngV.fill_args.out, RngV.fill_args.len);
 }
 
-void protocore_rng_reseed(uint8_t *work)
+void protocore_rng_reseed(embed_u8 *work)
 {
     RngV.ok = chacha20_rng.reseed(rng_begun(work));
 }
 
-embed_bool protocore_rng_octets(uint8_t *out, size_t len)
+embed_bool protocore_rng_octets(embed_u8 *out, size_t len)
 {
     RngV.fill_args.out = out;
     RngV.fill_args.len = len;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -45,11 +45,11 @@ extern SshForwardVars SshForwardV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const begin)(const uint8_t *work);
+    void (*const begin)(const embed_u8 *work);
 } SshForwardNs;
 
 // What the table binds, defined once in the .c, with one parameter each.
-void protocore_ssh_forward_begin(const uint8_t *work);
+void protocore_ssh_forward_begin(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SshForward.begin(work)` resolves to a named

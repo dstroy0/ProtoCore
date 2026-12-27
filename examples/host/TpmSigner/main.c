@@ -53,11 +53,11 @@ static void tpm_signer_say(const char *text)
 {
     const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     // Explicit cast narrows the length, which the cap of 256 holds within 32 bits
-    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (uint32_t)len);
+    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (embed_u32)len);
 }
 
 // The milliseconds of the monotonic clock of the host, modulo 2^32.
-static uint32_t tpm_signer_now_ms(void)
+static embed_u32 tpm_signer_now_ms(void)
 {
     return protocore_platform_monotonic_ms();
 }
@@ -77,7 +77,7 @@ static TpmLink tpm_signer_place(const char *bus)
     if (on_i2c)
     {
         link.bus = PROTOCORE_TPM_BUS_I2C;
-        link.i2c_addr = (uint8_t)PROTOCORE_TPM_I2C_ADDR;
+        link.i2c_addr = (embed_u8)PROTOCORE_TPM_I2C_ADDR;
         (void)protocore_tpm_dev_place_i2c(&s_tpm, PROTOCORE_TPM_I2C_ADDR);
         tpm_signer_say("tpm-signer: the TPM model is on I2C at 0x2E\n");
     }
@@ -115,7 +115,7 @@ int main(int argc, char **argv)
         tpm_signer_say("tpm-signer: the TPM did not start, or did not make the key\n");
         return 1;
     }
-    if (begin_http(80, NULL) < 0)
+    if (begin_http(80, EMBED_NULL) < 0)
     {
         tpm_signer_say("tpm-signer: the server did not start\n");
         return 1;

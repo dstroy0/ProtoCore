@@ -53,41 +53,41 @@ EMBED_BEGIN_DECLS
 /** @brief What crc8 takes: data, len. */
 typedef struct
 {
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word len;
 } Sht3xCrc8Args;
 
 /** @brief What temp_mc takes: raw. */
 typedef struct
 {
-    uint16_t raw;
+    embed_u16 raw;
 } Sht3xTempMcArgs;
 
 /** @brief What rh_mpct takes: raw. */
 typedef struct
 {
-    uint16_t raw;
+    embed_u16 raw;
 } Sht3xRhMpctArgs;
 
 /** @brief What parse takes: resp, temp_mc, rh_mpct. */
 typedef struct
 {
-    const uint8_t *resp; ///< 6 bytes.
-    int32_t *temp_mc;
-    int32_t *rh_mpct;
+    const embed_u8 *resp; ///< 6 bytes.
+    embed_i32 *temp_mc;
+    embed_i32 *rh_mpct;
 } Sht3xParseArgs;
 
 /** @brief What begin takes: addr. */
 typedef struct
 {
-    uint8_t addr;
+    embed_u8 addr;
 } Sht3xBeginArgs;
 
 /** @brief What read takes: temp_mc, rh_mpct. */
 typedef struct
 {
-    int32_t *temp_mc;
-    int32_t *rh_mpct;
+    embed_i32 *temp_mc;
+    embed_i32 *rh_mpct;
 } Sht3xReadArgs;
 
 /**
@@ -147,8 +147,8 @@ typedef struct
     Sht3xBeginArgs begin_args;
     Sht3xReadArgs read_args;
     embed_bool ok;
-    uint8_t crc;
-    int32_t milli;
+    embed_u8 crc;
+    embed_i32 milli;
 } Sht3xVars;
 
 /** @brief The operands and the outcome. */
@@ -157,22 +157,22 @@ extern Sht3xVars Sht3xV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const crc8)(const uint8_t *work);
-    void (*const temp_mc)(const uint8_t *work);
-    void (*const rh_mpct)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const read)(uint8_t *work);
+    void (*const crc8)(const embed_u8 *work);
+    void (*const temp_mc)(const embed_u8 *work);
+    void (*const rh_mpct)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const read)(embed_u8 *work);
 } Sht3xNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Sht3xV, or a region of the borrow at a fixed offset.
-void protocore_sht3x_crc8(const uint8_t *work);
-void protocore_sht3x_temp_mc(const uint8_t *work);
-void protocore_sht3x_rh_mpct(const uint8_t *work);
-void protocore_sht3x_parse(const uint8_t *work);
-void protocore_sht3x_begin(uint8_t *work);
-void protocore_sht3x_read(uint8_t *work);
+void protocore_sht3x_crc8(const embed_u8 *work);
+void protocore_sht3x_temp_mc(const embed_u8 *work);
+void protocore_sht3x_rh_mpct(const embed_u8 *work);
+void protocore_sht3x_parse(const embed_u8 *work);
+void protocore_sht3x_begin(embed_u8 *work);
+void protocore_sht3x_read(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Sht3x.crc8(work)` resolves to a named function and
@@ -196,7 +196,7 @@ static const Sht3xNs Sht3x __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_sht3x_span(void);
+embed_u8 *protocore_sht3x_span(void);
 
 EMBED_END_DECLS
 

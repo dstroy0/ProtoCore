@@ -44,9 +44,9 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    uint8_t protocore_sse_id; ///< Index into protocore_sse_pool[] (set at init).
-    uint8_t slot_id;          ///< The connection of this stream in conn_pool[].
-    embed_bool active;        ///< True when this entry is in use.
+    embed_u8 protocore_sse_id; ///< Index into protocore_sse_pool[] (set at init).
+    embed_u8 slot_id;          ///< The connection of this stream in conn_pool[].
+    embed_bool active;         ///< True when this entry is in use.
 
     /** Path this client subscribed to (for protocore_sse_broadcast() matching). */
     char path[MAX_PATH_LEN];
@@ -62,7 +62,7 @@ extern SseConn protocore_sse_pool[MAX_SSE_CONNS];
  *
  * @param protocore_sse_id  Index into protocore_sse_pool[] for this connection.
  */
-typedef void (*SseConnectHandler)(uint8_t protocore_sse_id);
+typedef void (*SseConnectHandler)(embed_u8 protocore_sse_id);
 
 /** @brief One subscribe route: the path, and what an open on it runs. */
 typedef struct
@@ -118,9 +118,9 @@ typedef struct
  * @var SseVars::n
  *                           bytes that format wrote, without the NUL at the end
  * @var SseVars::conn
- *                           the stream an alloc or a find reports, or NULL
+ *                           the stream an alloc or a find reports, or EMBED_NULL
  * @var SseVars::handler
- *                           the subscribe handler a lookup reports, or NULL
+ *                           the subscribe handler a lookup reports, or EMBED_NULL
  * @var SseNs::route_add
  *                             record one route's subscribe handler
  * @var SseNs::route_reset
@@ -155,14 +155,14 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t slot;            ///< the connection that a call acts on
-    uint8_t id;              ///< the route id a lookup names
+    embed_u8 slot;           ///< the connection that a call acts on
+    embed_u8 id;             ///< the route id a lookup names
     SseConn *stream;         ///< the stream a write goes to
     SseRouteArgs route;      ///< what one subscribe route records
     SseEventArgs event_args; ///< the fields of one event record
     SseOutArgs out;          ///< where a format writes
     embed_bool ok;
-    uint8_t u8;
+    embed_u8 u8;
     int n;
     SseConn *conn;
     SseConnectHandler handler;
@@ -174,32 +174,32 @@ extern SseVars SseV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const route_add)(uint8_t *work);
-    void (*const route_reset)(uint8_t *work);
-    void (*const route_connect)(uint8_t *work);
-    void (*const init)(uint8_t *work);
-    void (*const alloc)(uint8_t *work);
-    void (*const find)(uint8_t *work);
-    void (*const free)(uint8_t *work);
-    void (*const stream_open)(uint8_t *work);
-    void (*const stream_close)(uint8_t *work);
-    void (*const format)(uint8_t *work);
-    void (*const write)(uint8_t *work);
+    void (*const route_add)(embed_u8 *work);
+    void (*const route_reset)(embed_u8 *work);
+    void (*const route_connect)(embed_u8 *work);
+    void (*const init)(embed_u8 *work);
+    void (*const alloc)(embed_u8 *work);
+    void (*const find)(embed_u8 *work);
+    void (*const free)(embed_u8 *work);
+    void (*const stream_open)(embed_u8 *work);
+    void (*const stream_close)(embed_u8 *work);
+    void (*const format)(embed_u8 *work);
+    void (*const write)(embed_u8 *work);
 } SseNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SseV, or a region of the borrow at a fixed offset.
-void protocore_sse_route_add(uint8_t *work);
-void protocore_sse_route_reset(uint8_t *work);
-void protocore_sse_route_connect(uint8_t *work);
-void protocore_sse_init(uint8_t *work);
-void protocore_sse_alloc(uint8_t *work);
-void protocore_sse_find(uint8_t *work);
-void protocore_sse_free(uint8_t *work);
-void protocore_sse_stream_open(uint8_t *work);
-void protocore_sse_stream_close(uint8_t *work);
-void protocore_sse_format(uint8_t *work);
-void protocore_sse_write(uint8_t *work);
+void protocore_sse_route_add(embed_u8 *work);
+void protocore_sse_route_reset(embed_u8 *work);
+void protocore_sse_route_connect(embed_u8 *work);
+void protocore_sse_init(embed_u8 *work);
+void protocore_sse_alloc(embed_u8 *work);
+void protocore_sse_find(embed_u8 *work);
+void protocore_sse_free(embed_u8 *work);
+void protocore_sse_stream_open(embed_u8 *work);
+void protocore_sse_stream_close(embed_u8 *work);
+void protocore_sse_format(embed_u8 *work);
+void protocore_sse_write(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Sse.route_add(work)` resolves to a named function
@@ -220,7 +220,7 @@ static const SseNs Sse __attribute__((unused)) = {
 };
 
 /** @brief Not an entry. An entry takes a borrow, and that borrow comes from here. */
-uint8_t *protocore_sse_span(void);
+embed_u8 *protocore_sse_span(void);
 
 EMBED_END_DECLS
 

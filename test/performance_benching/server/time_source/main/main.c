@@ -12,7 +12,7 @@
 
 #include "server/io/http_clock/http_clock.h"
 
-static uint32_t fixed_epoch(void)
+static embed_u32 fixed_epoch(void)
 {
     return 1720700000u; // 2024-07-11T12:13:20Z, a stable value for the formatter bench
 }

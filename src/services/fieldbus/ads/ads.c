@@ -19,8 +19,8 @@ EMBED_BEGIN_DECLS
 
 // Write the AMS/TCP header (with the final total length) + the 32-octet AMS header. The caller appends the
 // payload: `fixed_len` octets of fields, then `data_len` octets of data. Returns ADS_HDR_LEN, or 0 if too small.
-static embed_word write_header(uint8_t *buf, embed_word cap, const AdsRequest *r, AdsCommand cmd, uint32_t fixed_len,
-                               uint32_t data_len)
+static embed_word write_header(embed_u8 *buf, embed_word cap, const AdsRequest *r, AdsCommand cmd, embed_u32 fixed_len,
+                               embed_u32 data_len)
 {
     if (!buf || !r || cap < (embed_word)ADS_HDR_LEN + fixed_len)
     {
@@ -31,12 +31,12 @@ static embed_word write_header(uint8_t *buf, embed_word cap, const AdsRequest *r
     {
         return 0;
     }
-    const uint32_t payload_len = fixed_len + data_len; // cbData
+    const embed_u32 payload_len = fixed_len + data_len; // cbData
     embed_word p = 0;
     // AMS/TCP header: reserved(2) + length(4). length covers the AMS header + payload.
     buf[p++] = 0x00;
     buf[p++] = 0x00;
-    p += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf + p, .val = (uint32_t)ADS_AMS_HDR_LEN + payload_len,
+    p += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf + p, .val = (embed_u32)ADS_AMS_HDR_LEN + payload_len,
                     .width = MMGR_ENDIAN_32);
     // AMS header.
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + p, .src = r->target.net_id, .bytes = ADS_NET_ID_LEN);
@@ -46,7 +46,7 @@ static embed_word write_header(uint8_t *buf, embed_word cap, const AdsRequest *r
     p += ADS_NET_ID_LEN;
     p += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf + p, .val = r->source.port, .width = MMGR_ENDIAN_16);
     // wire byte in
-    p += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf + p, .val = (uint16_t)cmd, .width = MMGR_ENDIAN_16);
+    p += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf + p, .val = (embed_u16)cmd, .width = MMGR_ENDIAN_16);
     p += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf + p, .val = ADS_STATE_REQUEST, .width = MMGR_ENDIAN_16);
     // cbData
     p += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf + p, .val = payload_len, .width = MMGR_ENDIAN_32);
@@ -61,35 +61,35 @@ static embed_word write_header(uint8_t *buf, embed_word cap, const AdsRequest *r
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_ads_build_read_device_info(const uint8_t *work)
+void protocore_ads_build_read_device_info(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = AdsV.build_read_device_info_args.buf;
+    embed_u8 *buf = AdsV.build_read_device_info_args.buf;
     embed_word cap = AdsV.build_read_device_info_args.cap;
     const AdsRequest *r = AdsV.build_read_device_info_args.r;
 
     AdsV.n = write_header(buf, cap, r, ADS_COMMAND_READ_DEVICE_INFO, 0, 0);
 }
 
-void protocore_ads_build_read_state(const uint8_t *work)
+void protocore_ads_build_read_state(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = AdsV.build_read_state_args.buf;
+    embed_u8 *buf = AdsV.build_read_state_args.buf;
     embed_word cap = AdsV.build_read_state_args.cap;
     const AdsRequest *r = AdsV.build_read_state_args.r;
 
     AdsV.n = write_header(buf, cap, r, ADS_COMMAND_READ_STATE, 0, 0);
 }
 
-void protocore_ads_build_read(const uint8_t *work)
+void protocore_ads_build_read(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = AdsV.build_read_args.buf;
+    embed_u8 *buf = AdsV.build_read_args.buf;
     embed_word cap = AdsV.build_read_args.cap;
     const AdsRequest *r = AdsV.build_read_args.r;
-    uint32_t index_group = AdsV.build_read_args.index_group;
-    uint32_t index_offset = AdsV.build_read_args.index_offset;
-    uint32_t read_len = AdsV.build_read_args.read_len;
+    embed_u32 index_group = AdsV.build_read_args.index_group;
+    embed_u32 index_offset = AdsV.build_read_args.index_offset;
+    embed_u32 read_len = AdsV.build_read_args.read_len;
 
     embed_word p = write_header(buf, cap, r, ADS_COMMAND_READ, 12, 0);
     if (!p)
@@ -103,16 +103,16 @@ void protocore_ads_build_read(const uint8_t *work)
     AdsV.n = p;
 }
 
-void protocore_ads_build_write(const uint8_t *work)
+void protocore_ads_build_write(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = AdsV.build_write_args.buf;
+    embed_u8 *buf = AdsV.build_write_args.buf;
     embed_word cap = AdsV.build_write_args.cap;
     const AdsRequest *r = AdsV.build_write_args.r;
-    uint32_t index_group = AdsV.build_write_args.index_group;
-    uint32_t index_offset = AdsV.build_write_args.index_offset;
-    const uint8_t *data = AdsV.build_write_args.data;
-    uint32_t len = AdsV.build_write_args.len;
+    embed_u32 index_group = AdsV.build_write_args.index_group;
+    embed_u32 index_offset = AdsV.build_write_args.index_offset;
+    const embed_u8 *data = AdsV.build_write_args.data;
+    embed_u32 len = AdsV.build_write_args.len;
 
     if (len && !data)
     {
@@ -136,17 +136,17 @@ void protocore_ads_build_write(const uint8_t *work)
     AdsV.n = p;
 }
 
-void protocore_ads_build_read_write(const uint8_t *work)
+void protocore_ads_build_read_write(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = AdsV.build_read_write_args.buf;
+    embed_u8 *buf = AdsV.build_read_write_args.buf;
     embed_word cap = AdsV.build_read_write_args.cap;
     const AdsRequest *r = AdsV.build_read_write_args.r;
-    uint32_t index_group = AdsV.build_read_write_args.index_group;
-    uint32_t index_offset = AdsV.build_read_write_args.index_offset;
-    uint32_t read_len = AdsV.build_read_write_args.read_len;
-    const uint8_t *write_data = AdsV.build_read_write_args.write_data;
-    uint32_t write_len = AdsV.build_read_write_args.write_len;
+    embed_u32 index_group = AdsV.build_read_write_args.index_group;
+    embed_u32 index_offset = AdsV.build_read_write_args.index_offset;
+    embed_u32 read_len = AdsV.build_read_write_args.read_len;
+    const embed_u8 *write_data = AdsV.build_read_write_args.write_data;
+    embed_u32 write_len = AdsV.build_read_write_args.write_len;
 
     if (write_len && !write_data)
     {
@@ -171,16 +171,16 @@ void protocore_ads_build_read_write(const uint8_t *work)
     AdsV.n = p;
 }
 
-void protocore_ads_build_write_control(const uint8_t *work)
+void protocore_ads_build_write_control(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = AdsV.build_write_control_args.buf;
+    embed_u8 *buf = AdsV.build_write_control_args.buf;
     embed_word cap = AdsV.build_write_control_args.cap;
     const AdsRequest *r = AdsV.build_write_control_args.r;
-    uint16_t protocore_ads_state = AdsV.build_write_control_args.protocore_ads_state;
-    uint16_t device_state = AdsV.build_write_control_args.device_state;
-    const uint8_t *data = AdsV.build_write_control_args.data;
-    uint32_t len = AdsV.build_write_control_args.len;
+    embed_u16 protocore_ads_state = AdsV.build_write_control_args.protocore_ads_state;
+    embed_u16 device_state = AdsV.build_write_control_args.device_state;
+    const embed_u8 *data = AdsV.build_write_control_args.data;
+    embed_u32 len = AdsV.build_write_control_args.len;
 
     if (len && !data)
     {
@@ -205,18 +205,18 @@ void protocore_ads_build_write_control(const uint8_t *work)
     AdsV.n = p;
 }
 
-void protocore_ads_build_add_notification(const uint8_t *work)
+void protocore_ads_build_add_notification(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = AdsV.build_add_notification_args.buf;
+    embed_u8 *buf = AdsV.build_add_notification_args.buf;
     embed_word cap = AdsV.build_add_notification_args.cap;
     const AdsRequest *r = AdsV.build_add_notification_args.r;
-    uint32_t index_group = AdsV.build_add_notification_args.index_group;
-    uint32_t index_offset = AdsV.build_add_notification_args.index_offset;
-    uint32_t length = AdsV.build_add_notification_args.length;
+    embed_u32 index_group = AdsV.build_add_notification_args.index_group;
+    embed_u32 index_offset = AdsV.build_add_notification_args.index_offset;
+    embed_u32 length = AdsV.build_add_notification_args.length;
     AdsTransMode mode = AdsV.build_add_notification_args.mode;
-    uint32_t max_delay = AdsV.build_add_notification_args.max_delay;
-    uint32_t cycle_time = AdsV.build_add_notification_args.cycle_time;
+    embed_u32 max_delay = AdsV.build_add_notification_args.max_delay;
+    embed_u32 cycle_time = AdsV.build_add_notification_args.cycle_time;
 
     // IndexGroup + IndexOffset + Length + TransMode + MaxDelay + CycleTime + Reserved(16) = 40.
     embed_word p = write_header(buf, cap, r, ADS_COMMAND_ADD_NOTIFICATION, 40, 0);
@@ -229,7 +229,7 @@ void protocore_ads_build_add_notification(const uint8_t *work)
     p += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf + p, .val = index_offset, .width = MMGR_ENDIAN_32);
     p += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf + p, .val = length, .width = MMGR_ENDIAN_32);
     // wire byte in
-    p += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf + p, .val = (uint32_t)mode, .width = MMGR_ENDIAN_32);
+    p += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf + p, .val = (embed_u32)mode, .width = MMGR_ENDIAN_32);
     p += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf + p, .val = max_delay, .width = MMGR_ENDIAN_32);
     p += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf + p, .val = cycle_time, .width = MMGR_ENDIAN_32);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = buf + p, .val = 0, .bytes = 16); // reserved
@@ -237,13 +237,13 @@ void protocore_ads_build_add_notification(const uint8_t *work)
     AdsV.n = p;
 }
 
-void protocore_ads_build_del_notification(const uint8_t *work)
+void protocore_ads_build_del_notification(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *buf = AdsV.build_del_notification_args.buf;
+    embed_u8 *buf = AdsV.build_del_notification_args.buf;
     embed_word cap = AdsV.build_del_notification_args.cap;
     const AdsRequest *r = AdsV.build_del_notification_args.r;
-    uint32_t notification_handle = AdsV.build_del_notification_args.notification_handle;
+    embed_u32 notification_handle = AdsV.build_del_notification_args.notification_handle;
 
     embed_word p = write_header(buf, cap, r, ADS_COMMAND_DEL_NOTIFICATION, 4, 0);
     if (!p)
@@ -256,10 +256,10 @@ void protocore_ads_build_del_notification(const uint8_t *work)
     AdsV.n = p;
 }
 
-void protocore_ads_parse_ams_header(const uint8_t *work)
+void protocore_ads_parse_ams_header(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *buf = AdsV.parse_ams_header_args.buf;
+    const embed_u8 *buf = AdsV.parse_ams_header_args.buf;
     embed_word len = AdsV.parse_ams_header_args.len;
     AdsAmsHeader *out = AdsV.parse_ams_header_args.out;
 
@@ -274,8 +274,9 @@ void protocore_ads_parse_ams_header(const uint8_t *work)
         return;
     }
     // AMS header + payload
-    uint32_t frame_len = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = buf + 2, .width = MMGR_ENDIAN_32);
-    if (frame_len < (uint32_t)ADS_AMS_HDR_LEN)
+    embed_u32 frame_len =
+        (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = buf + 2, .width = MMGR_ENDIAN_32);
+    if (frame_len < (embed_u32)ADS_AMS_HDR_LEN)
     {
         AdsV.ok = EMBED_FALSE;
         return;
@@ -286,19 +287,20 @@ void protocore_ads_parse_ams_header(const uint8_t *work)
         AdsV.ok = EMBED_FALSE;
         return;
     }
-    const uint8_t *a = buf + ADS_AMSTCP_HDR_LEN;
+    const embed_u8 *a = buf + ADS_AMSTCP_HDR_LEN;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->target.net_id, .src = a, .bytes = ADS_NET_ID_LEN);
-    out->target.port = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = a + 6, .width = MMGR_ENDIAN_16);
+    out->target.port = (embed_u16)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = a + 6, .width = MMGR_ENDIAN_16);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->source.net_id, .src = a + 8, .bytes = ADS_NET_ID_LEN);
-    out->source.port = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = a + 14, .width = MMGR_ENDIAN_16);
+    out->source.port = (embed_u16)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = a + 14, .width = MMGR_ENDIAN_16);
     // wire byte out
-    out->cmd = (AdsCommand)(uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = a + 16, .width = MMGR_ENDIAN_16);
-    out->state_flags = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = a + 18, .width = MMGR_ENDIAN_16);
-    out->data_len = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = a + 20, .width = MMGR_ENDIAN_32);
-    out->error_code = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = a + 24, .width = MMGR_ENDIAN_32);
-    out->invoke_id = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = a + 28, .width = MMGR_ENDIAN_32);
+    out->cmd =
+        (AdsCommand)(embed_u16)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = a + 16, .width = MMGR_ENDIAN_16);
+    out->state_flags = (embed_u16)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = a + 18, .width = MMGR_ENDIAN_16);
+    out->data_len = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = a + 20, .width = MMGR_ENDIAN_32);
+    out->error_code = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = a + 24, .width = MMGR_ENDIAN_32);
+    out->invoke_id = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = a + 28, .width = MMGR_ENDIAN_32);
     // cbData must fit inside the frame the AMS/TCP length promised.
-    if (out->data_len > frame_len - (uint32_t)ADS_AMS_HDR_LEN)
+    if (out->data_len > frame_len - (embed_u32)ADS_AMS_HDR_LEN)
     {
         AdsV.ok = EMBED_FALSE;
         return;
@@ -307,10 +309,10 @@ void protocore_ads_parse_ams_header(const uint8_t *work)
     AdsV.ok = EMBED_TRUE;
 }
 
-void protocore_ads_parse_read(const uint8_t *work)
+void protocore_ads_parse_read(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *data = AdsV.parse_read_args.data;
+    const embed_u8 *data = AdsV.parse_read_args.data;
     embed_word data_len = AdsV.parse_read_args.data_len;
     AdsReadResult *out = AdsV.parse_read_args.out;
 
@@ -319,8 +321,8 @@ void protocore_ads_parse_read(const uint8_t *work)
         AdsV.ok = EMBED_FALSE;
         return;
     }
-    out->result = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data, .width = MMGR_ENDIAN_32);
-    out->len = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + 4, .width = MMGR_ENDIAN_32);
+    out->result = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data, .width = MMGR_ENDIAN_32);
+    out->len = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + 4, .width = MMGR_ENDIAN_32);
     if (out->len > data_len - 8u)
     {
         AdsV.ok = EMBED_FALSE;
@@ -330,26 +332,26 @@ void protocore_ads_parse_read(const uint8_t *work)
     AdsV.ok = EMBED_TRUE;
 }
 
-void protocore_ads_parse_result(const uint8_t *work)
+void protocore_ads_parse_result(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *data = AdsV.parse_result_args.data;
+    const embed_u8 *data = AdsV.parse_result_args.data;
     embed_word data_len = AdsV.parse_result_args.data_len;
-    uint32_t *result = AdsV.parse_result_args.result;
+    embed_u32 *result = AdsV.parse_result_args.result;
 
     if (!data || !result || data_len < 4)
     {
         AdsV.ok = EMBED_FALSE;
         return;
     }
-    *result = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data, .width = MMGR_ENDIAN_32);
+    *result = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data, .width = MMGR_ENDIAN_32);
     AdsV.ok = EMBED_TRUE;
 }
 
-void protocore_ads_parse_read_state(const uint8_t *work)
+void protocore_ads_parse_read_state(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *data = AdsV.parse_read_state_args.data;
+    const embed_u8 *data = AdsV.parse_read_state_args.data;
     embed_word data_len = AdsV.parse_read_state_args.data_len;
     AdsReadStateResult *out = AdsV.parse_read_state_args.out;
 
@@ -358,17 +360,17 @@ void protocore_ads_parse_read_state(const uint8_t *work)
         AdsV.ok = EMBED_FALSE;
         return;
     }
-    out->result = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data, .width = MMGR_ENDIAN_32);
+    out->result = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data, .width = MMGR_ENDIAN_32);
     out->protocore_ads_state =
-        (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + 4, .width = MMGR_ENDIAN_16);
-    out->device_state = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + 6, .width = MMGR_ENDIAN_16);
+        (embed_u16)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + 4, .width = MMGR_ENDIAN_16);
+    out->device_state = (embed_u16)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + 6, .width = MMGR_ENDIAN_16);
     AdsV.ok = EMBED_TRUE;
 }
 
-void protocore_ads_parse_read_device_info(const uint8_t *work)
+void protocore_ads_parse_read_device_info(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *data = AdsV.parse_read_device_info_args.data;
+    const embed_u8 *data = AdsV.parse_read_device_info_args.data;
     embed_word data_len = AdsV.parse_read_device_info_args.data_len;
     AdsDeviceInfo *out = AdsV.parse_read_device_info_args.out;
 
@@ -377,37 +379,38 @@ void protocore_ads_parse_read_device_info(const uint8_t *work)
         AdsV.ok = EMBED_FALSE;
         return;
     }
-    out->result = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data, .width = MMGR_ENDIAN_32);
+    out->result = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data, .width = MMGR_ENDIAN_32);
     out->version_major = data[4];
     out->version_minor = data[5];
-    out->version_build = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + 6, .width = MMGR_ENDIAN_16);
+    out->version_build =
+        (embed_u16)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + 6, .width = MMGR_ENDIAN_16);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->device_name, .src = data + 8, .bytes = ADS_DEVICE_NAME_LEN);
     out->device_name[ADS_DEVICE_NAME_LEN] = '\0'; // the field can have no NUL
     AdsV.ok = EMBED_TRUE;
 }
 
-void protocore_ads_parse_add_notification(const uint8_t *work)
+void protocore_ads_parse_add_notification(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *data = AdsV.parse_add_notification_args.data;
+    const embed_u8 *data = AdsV.parse_add_notification_args.data;
     embed_word data_len = AdsV.parse_add_notification_args.data_len;
-    uint32_t *result = AdsV.parse_add_notification_args.result;
-    uint32_t *handle = AdsV.parse_add_notification_args.handle;
+    embed_u32 *result = AdsV.parse_add_notification_args.result;
+    embed_u32 *handle = AdsV.parse_add_notification_args.handle;
 
     if (!data || !result || !handle || data_len < 8)
     {
         AdsV.ok = EMBED_FALSE;
         return;
     }
-    *result = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data, .width = MMGR_ENDIAN_32);
-    *handle = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + 4, .width = MMGR_ENDIAN_32);
+    *result = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data, .width = MMGR_ENDIAN_32);
+    *handle = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + 4, .width = MMGR_ENDIAN_32);
     AdsV.ok = EMBED_TRUE;
 }
 
-void protocore_ads_parse_notification(const uint8_t *work)
+void protocore_ads_parse_notification(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *data = AdsV.parse_notification_args.data;
+    const embed_u8 *data = AdsV.parse_notification_args.data;
     embed_word data_len = AdsV.parse_notification_args.data_len;
     AdsNotificationSampleFn on_sample = AdsV.parse_notification_args.on_sample;
     void *user = AdsV.parse_notification_args.user;
@@ -419,36 +422,36 @@ void protocore_ads_parse_notification(const uint8_t *work)
         return;
     }
     // octets after this field
-    uint32_t length = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data, .width = MMGR_ENDIAN_32);
-    uint32_t stamps = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + 4, .width = MMGR_ENDIAN_32);
+    embed_u32 length = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data, .width = MMGR_ENDIAN_32);
+    embed_u32 stamps = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + 4, .width = MMGR_ENDIAN_32);
     if (length > data_len - 4u)
     {
         AdsV.ok = EMBED_FALSE;
         return;
     }
     embed_word p = 8;
-    for (uint32_t s = 0; s < stamps; s++)
+    for (embed_u32 s = 0; s < stamps; s++)
     {
         if (p + 12 > data_len) // timestamp(8) + samples(4)
         {
             AdsV.ok = EMBED_FALSE;
             return;
         }
-        uint64_t timestamp = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + p, .width = MMGR_ENDIAN_64);
-        uint32_t samples =
-            (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + p + 8, .width = MMGR_ENDIAN_32);
+        embed_u64 timestamp = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + p, .width = MMGR_ENDIAN_64);
+        embed_u32 samples =
+            (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + p + 8, .width = MMGR_ENDIAN_32);
         p += 12;
-        for (uint32_t i = 0; i < samples; i++)
+        for (embed_u32 i = 0; i < samples; i++)
         {
             if (p + 8 > data_len) // handle(4) + size(4)
             {
                 AdsV.ok = EMBED_FALSE;
                 return;
             }
-            uint32_t handle =
-                (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + p, .width = MMGR_ENDIAN_32);
-            uint32_t size =
-                (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + p + 4, .width = MMGR_ENDIAN_32);
+            embed_u32 handle =
+                (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + p, .width = MMGR_ENDIAN_32);
+            embed_u32 size =
+                (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + p + 4, .width = MMGR_ENDIAN_32);
             p += 8;
             if (size > data_len - p)
             {

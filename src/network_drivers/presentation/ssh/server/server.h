@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -37,7 +37,7 @@ struct ProtoHandler;
  * @var SshServerVars::bind_port
  *                                the port a remote forward (RFC 4254 sec 7.1) binds
  * @var SshServerVars::bind_ip
- *                                the one address of that port, or NULL for each address
+ *                                the one address of that port, or EMBED_NULL for each address
  * @var SshServerVars::handle
  *                                the listener a close releases
  * @var SshServerVars::i32
@@ -55,7 +55,7 @@ struct ProtoHandler;
  */
 typedef struct
 {
-    uint16_t bind_port;
+    embed_u16 bind_port;
     const protocore_ip *bind_ip;
     int handle;
     int i32;
@@ -68,10 +68,10 @@ extern SshServerVars SshServerV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const rfwd_listener_open)(const uint8_t *work);
-    void (*const rfwd_listener_close)(const uint8_t *work);
-    void (*const proto_handler)(const uint8_t *work);
-    void (*const rfwd_proto_handler)(const uint8_t *work);
+    void (*const rfwd_listener_open)(const embed_u8 *work);
+    void (*const rfwd_listener_close)(const embed_u8 *work);
+    void (*const proto_handler)(const embed_u8 *work);
+    void (*const rfwd_proto_handler)(const embed_u8 *work);
 } SshServerNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
@@ -86,11 +86,11 @@ typedef struct
  * @post SshServerV.i32: An opaque handle for ssh_rfwd_listener_close() and protocore_ssh_forward_binding(),
  *         or -1 when there is no listener capacity or the port could not be bound.
  */
-void protocore_ssh_server_rfwd_listener_open(const uint8_t *work);
+void protocore_ssh_server_rfwd_listener_open(const embed_u8 *work);
 /** @brief Stop the accept on a handle from ssh_rfwd_listener_open(). Open bridges stay open. */
-void protocore_ssh_server_rfwd_listener_close(const uint8_t *work);
-void protocore_ssh_server_proto_handler(const uint8_t *work);
-void protocore_ssh_server_rfwd_proto_handler(const uint8_t *work);
+void protocore_ssh_server_rfwd_listener_close(const embed_u8 *work);
+void protocore_ssh_server_proto_handler(const embed_u8 *work);
+void protocore_ssh_server_rfwd_proto_handler(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SshServer.rfwd_listener_open(work)` resolves to a
@@ -112,7 +112,7 @@ static const SshServerNs SshServer __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_ssh_server_span(void);
+embed_u8 *protocore_ssh_server_span(void);
 
 EMBED_END_DECLS
 

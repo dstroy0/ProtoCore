@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_RTC_H
@@ -34,11 +34,11 @@ EMBED_BEGIN_DECLS
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_bool (*regs_to_epoch)(const uint8_t *, const uint8_t *, uint32_t *);
-    void (*epoch_to_regs)(const uint8_t *, uint32_t, uint8_t *);
-    embed_bool (*begin)(const uint8_t *);
-    uint32_t (*read_epoch)(uint8_t *);
-    embed_bool (*set_epoch)(uint8_t *, uint32_t);
+    embed_bool (*regs_to_epoch)(const embed_u8 *, const embed_u8 *, embed_u32 *);
+    void (*epoch_to_regs)(const embed_u8 *, embed_u32, embed_u8 *);
+    embed_bool (*begin)(const embed_u8 *);
+    embed_u32 (*read_epoch)(embed_u8 *);
+    embed_bool (*set_epoch)(embed_u8 *, embed_u32);
 } RtcNs;
 PROTOCORE_NS_LAYOUT(RtcNs, regs_to_epoch, epoch_to_regs, begin, read_epoch, set_epoch);
 
@@ -51,7 +51,7 @@ PROTOCORE_NS_LAYOUT(RtcNs, regs_to_epoch, epoch_to_regs, begin, read_epoch, set_
  * @param epoch out: seconds since 1970-01-01 UTC
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_rtc_regs_to_epoch(const uint8_t *work, const uint8_t *regs, uint32_t *epoch);
+embed_bool protocore_rtc_regs_to_epoch(const embed_u8 *work, const embed_u8 *regs, embed_u32 *epoch);
 /**
  * @brief Convert a Unix timestamp to the 7 RTC time registers (BCD, 24-hour). Pure - no I2C.
  * The call also fills the day-of-week register (1=Mon..7=Sun).
@@ -59,31 +59,31 @@ embed_bool protocore_rtc_regs_to_epoch(const uint8_t *work, const uint8_t *regs,
  * @param epoch Epoch
  * @param regs RTC_REG_COUNT bytes
  */
-void protocore_rtc_epoch_to_regs(const uint8_t *work, uint32_t epoch, uint8_t *regs);
+void protocore_rtc_epoch_to_regs(const embed_u8 *work, embed_u32 epoch, embed_u8 *regs);
 /**
  * @brief Initialize the I2C bus for the RTC. true; with no bus seam it is a .
  * @param work PROTOCORE_RTC_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_rtc_begin(const uint8_t *work);
+embed_bool protocore_rtc_begin(const embed_u8 *work);
 /**
  * @brief Read the current time from the RTC over I2C.
  * @param work PROTOCORE_RTC_BORROW bytes the caller took. The call does not keep it after it returns.
  * @return seconds since 1970-01-01 UTC, or 0 if the RTC is absent / holds an invalid time.
  */
-uint32_t protocore_rtc_read_epoch(uint8_t *work);
+embed_u32 protocore_rtc_read_epoch(embed_u8 *work);
 /**
  * @brief Set the RTC to epoch over I2C. true if the write succeeded.
  * @param work PROTOCORE_RTC_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param epoch Epoch
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_rtc_set_epoch(uint8_t *work, uint32_t epoch);
+embed_bool protocore_rtc_set_epoch(embed_u8 *work, embed_u32 epoch);
 /**
  * @brief The RTC as a ::TimeSourceFn: protocore_rtc_read_epoch() over this module's own borrow.
  * @return the RTC's Unix time, or 0 when it cannot be read.
  */
-uint32_t protocore_rtc_time_source(void);
+embed_u32 protocore_rtc_time_source(void);
 
 /**
  * @brief The PROTOCORE_I2C_DEVICE_BORROW bytes this module's state lives in.
@@ -94,7 +94,7 @@ uint32_t protocore_rtc_time_source(void);
  *
  * @return the span.
  */
-uint8_t *protocore_rtc_span(void);
+embed_u8 *protocore_rtc_span(void);
 
 /** @brief Module namespace. */
 PROTOCORE_NS RtcNs Rtc PROTOCORE_UNUSED = {.regs_to_epoch = protocore_rtc_regs_to_epoch,

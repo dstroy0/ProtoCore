@@ -149,8 +149,8 @@ void test_a_full_volume_refuses_rather_than_pretending()
 {
 
     const protocore_mnt_backend *b = lfsm();
-    static uint8_t chunk[512];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk), .val = (uint8_t)('A'), .bytes = (sizeof(chunk)));
+    static embed_u8 chunk[512];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk), .val = (embed_u8)('A'), .bytes = (sizeof(chunk)));
 
     int h = b->open("/big.bin", PROTOCORE_MNT_WRITE);
     TEST_ASSERT_GREATER_OR_EQUAL_INT(0, h);
@@ -184,8 +184,8 @@ void test_fill_leaving_room_still_creates_but_cannot_write()
     lfsm_fill_volume_leaving(2);
     int h = b->open("/hdr.bin", PROTOCORE_MNT_WRITE);
     TEST_ASSERT_GREATER_OR_EQUAL_INT(0, h);
-    static uint8_t big[4096];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('B'), .bytes = (sizeof(big)));
+    static embed_u8 big[4096];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('B'), .bytes = (sizeof(big)));
     int total = 0, rc = 0;
     for (int i = 0; i < 8; i++)
     {

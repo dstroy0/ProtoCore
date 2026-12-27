@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -16,7 +16,7 @@
 #include "protocore.h"
 #include "shared/mime/mime.h"
 
-static uint8_t gpio_map_work[16]; // the borrow an entry takes; GpioMap never reads it
+static embed_u8 gpio_map_work[16]; // the borrow an entry takes; GpioMap never reads it
 
 EMBED_BEGIN_DECLS
 
@@ -26,11 +26,11 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     protocore_gpio_pin *pins;
-    uint8_t count;
+    embed_u8 count;
 } GpioRoutesCtx;
 static GpioRoutesCtx s_gpior;
 
-static void gpio_get_handler(uint8_t slot_id, HttpReq *req)
+static void gpio_get_handler(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     GpioMapV.args.pins_rw = s_gpior.pins;
@@ -46,10 +46,10 @@ static void gpio_get_handler(uint8_t slot_id, HttpReq *req)
     send_text(slot_id, 200, PROTOCORE_MIME_JSON, buf);
 }
 
-static void gpio_post_handler(uint8_t slot_id, HttpReq *req)
+static void gpio_post_handler(embed_u8 slot_id, HttpReq *req)
 {
-    uint8_t pin;
-    uint8_t level;
+    embed_u8 pin;
+    embed_u8 level;
     GpioMapV.parse_args.body = (const char *)req->body;
     GpioMapV.parse_args.len = req->body_len;
     GpioMapV.parse_args.pin_out = &pin;
@@ -83,11 +83,11 @@ static void gpio_post_handler(uint8_t slot_id, HttpReq *req)
     send_text(slot_id, 200, PROTOCORE_MIME_JSON, buf);
 }
 
-void protocore_gpio_map_begin(const uint8_t *work)
+void protocore_gpio_map_begin(const embed_u8 *work)
 {
     (void)work;
     protocore_gpio_pin *pins = GpioMapV.args.pins_rw;
-    const uint8_t count = GpioMapV.args.count;
+    const embed_u8 count = GpioMapV.args.count;
     const char *path = GpioMapV.args.path;
 
     s_gpior.pins = pins;

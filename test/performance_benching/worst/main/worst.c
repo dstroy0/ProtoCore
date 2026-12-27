@@ -51,38 +51,38 @@
 /** @brief One function: its address, and the cycles of its longest call. */
 typedef struct
 {
-    uint32_t place;
-    uint32_t cycles;
+    embed_u32 place;
+    embed_u32 cycles;
 } WorstRow;
 
-extern uint8_t _worst_shared_start[]; ///< the linker gives it: the memory that the arrays of all suites share
-extern uint8_t _worst_shared_end[];
+extern embed_u8 _worst_shared_start[]; ///< the linker gives it: the memory that the arrays of all suites share
+extern embed_u8 _worst_shared_end[];
 static WorstRow s_rows[WORST_ROWS];
-static uint32_t s_count;
-static uint32_t s_lost;   ///< the functions that found no free row
-static uint32_t s_depth;  ///< the functions that are open
-static uint32_t s_wanted; ///< the depth that this run measures
-static uint32_t s_seen;   ///< the calls of that depth
-static uint32_t s_began;
-static uint32_t s_state; ///< the interrupts before the call
+static embed_u32 s_count;
+static embed_u32 s_lost;   ///< the functions that found no free row
+static embed_u32 s_depth;  ///< the functions that are open
+static embed_u32 s_wanted; ///< the depth that this run measures
+static embed_u32 s_seen;   ///< the calls of that depth
+static embed_u32 s_began;
+static embed_u32 s_state; ///< the interrupts before the call
 static volatile embed_bool s_on;
-static embed_bool s_open; ///< a measured call did not end yet
-static uint32_t s_test;   ///< the number of the next test of the suite
-static uint32_t s_failed; ///< the tests that did not pass
+static embed_bool s_open;  ///< a measured call did not end yet
+static embed_u32 s_test;   ///< the number of the next test of the suite
+static embed_u32 s_failed; ///< the tests that did not pass
 
-static RTC_NOINIT_ATTR uint32_t s_mark;
-static RTC_NOINIT_ATTR uint32_t s_bench;   ///< the bench that runs now
-static RTC_NOINIT_ATTR uint32_t s_running; ///< the test that runs now
-static RTC_NOINIT_ATTR uint32_t s_skips;
-static RTC_NOINIT_ATTR uint32_t s_planned;           ///< not 0: the program made the last start of the board
-static RTC_NOINIT_ATTR uint32_t s_skip[WORST_SKIPS]; ///< the tests of this suite that stopped the board
+static RTC_NOINIT_ATTR embed_u32 s_mark;
+static RTC_NOINIT_ATTR embed_u32 s_bench;   ///< the bench that runs now
+static RTC_NOINIT_ATTR embed_u32 s_running; ///< the test that runs now
+static RTC_NOINIT_ATTR embed_u32 s_skips;
+static RTC_NOINIT_ATTR embed_u32 s_planned;           ///< not 0: the program made the last start of the board
+static RTC_NOINIT_ATTR embed_u32 s_skip[WORST_SKIPS]; ///< the tests of this suite that stopped the board
 
 void __cyg_profile_func_enter(void *place, void *from);
 void __cyg_profile_func_exit(void *place, void *from);
 
-static void worst_keep(uint32_t place, uint32_t cycles)
+static void worst_keep(embed_u32 place, embed_u32 cycles)
 {
-    uint32_t at = 0u;
+    embed_u32 at = 0u;
     while (at < s_count && s_rows[at].place != place)
     {
         at++;
@@ -109,7 +109,7 @@ IRAM_ATTR void __cyg_profile_func_enter(void *place, void *from)
     {
         return;
     }
-    const uint32_t depth = s_depth;
+    const embed_u32 depth = s_depth;
     s_depth = depth + 1u;
     if (depth == s_wanted && s_seen < WORST_CALLS)
     {
@@ -123,7 +123,7 @@ IRAM_ATTR void __cyg_profile_func_enter(void *place, void *from)
 
 IRAM_ATTR void __cyg_profile_func_exit(void *place, void *from)
 {
-    const uint32_t now = esp_cpu_get_cycle_count();
+    const embed_u32 now = esp_cpu_get_cycle_count();
     (void)from;
     if (!s_on)
     {
@@ -136,11 +136,11 @@ IRAM_ATTR void __cyg_profile_func_exit(void *place, void *from)
         s_open = EMBED_FALSE;
         s_seen++;
         // Explicit cast takes the address of a function, which has 32 bits on this processor
-        worst_keep((uint32_t)place, now - s_began);
+        worst_keep((embed_u32)place, now - s_began);
     }
 }
 
-void worst_begin(uint32_t depth)
+void worst_begin(embed_u32 depth)
 {
     s_depth = 0u;
     s_wanted = depth;
@@ -161,7 +161,7 @@ embed_bool worst_end(void)
 }
 
 // One line of the console: a word, a number, a second number.
-static void worst_say(const char *word, uint32_t first, uint32_t second)
+static void worst_say(const char *word, embed_u32 first, embed_u32 second)
 {
     protocore_console_put(PROTOCORE_CONSOLE_OUT,
                           (const mmgr_field[]){{MMGR_FK_LIT, 0u, 3u, "WC "},
@@ -177,7 +177,7 @@ static void worst_say(const char *word, uint32_t first, uint32_t second)
 
 // The text of the first check that fails in a test. The test framework writes it one octet at a time.
 static char s_text[WORST_TEXT];
-static uint32_t s_text_len;
+static embed_u32 s_text_len;
 void __wrap_unity_putc(int octet);
 void __wrap_unity_putc(int octet)
 {
@@ -191,9 +191,9 @@ void __wrap_unity_putc(int octet)
 
 void worst_test(WorstStep test, WorstStep before, WorstStep after)
 {
-    const uint32_t number = s_test;
+    const embed_u32 number = s_test;
     s_test = number + 1u;
-    for (uint32_t at = 0u; at < s_skips; at++)
+    for (embed_u32 at = 0u; at < s_skips; at++)
     {
         if (s_skip[at] == number)
         {
@@ -201,12 +201,12 @@ void worst_test(WorstStep test, WorstStep before, WorstStep after)
         }
     }
     s_running = number;
-    const int64_t began = esp_timer_get_time();
+    const embed_i64 began = esp_timer_get_time();
     embed_bool more = EMBED_TRUE;
-    uint32_t failed = WORST_NO_TEST; // the depth of the first run that did not pass
+    embed_u32 failed = WORST_NO_TEST; // the depth of the first run that did not pass
     Unity.CurrentTestFailed = 0u;
     s_text_len = 0u;
-    for (uint32_t depth = 0u; more && esp_timer_get_time() - began < WORST_TEST_US; depth++)
+    for (embed_u32 depth = 0u; more && esp_timer_get_time() - began < WORST_TEST_US; depth++)
     {
         worst_begin(depth);
         if (TEST_PROTECT())
@@ -244,12 +244,12 @@ static void worst_prove(void)
     void *const place = (void *)worst_prove;
     s_count = 0u;
     worst_begin(0u);
-    __cyg_profile_func_enter(place, NULL);
-    const uint32_t start = esp_cpu_get_cycle_count();
+    __cyg_profile_func_enter(place, EMBED_NULL);
+    const embed_u32 start = esp_cpu_get_cycle_count();
     while (esp_cpu_get_cycle_count() - start < WORST_PROOF)
     {
     }
-    __cyg_profile_func_exit(place, NULL);
+    __cyg_profile_func_exit(place, EMBED_NULL);
     (void)worst_end();
     worst_say("proof", s_rows[0].cycles, WORST_PROOF);
     vTaskDelay(20u);
@@ -273,7 +273,7 @@ static void worst_task(void *arg)
         vTaskDelay(20u);
         worst_list[s_bench].run();
         s_on = EMBED_FALSE;
-        for (uint32_t at = 0u; at < s_count; at++)
+        for (embed_u32 at = 0u; at < s_count; at++)
         {
             worst_say("f", s_rows[at].place, s_rows[at].cycles);
             // The port of the console sends a small number of lines in one tick.
@@ -327,5 +327,5 @@ void app_main(void)
         s_skips = 0u;
     }
     s_planned = 0u;
-    xTaskCreatePinnedToCore(worst_task, "worst", WORST_STACK, NULL, 24, NULL, 0);
+    xTaskCreatePinnedToCore(worst_task, "worst", WORST_STACK, EMBED_NULL, 24, EMBED_NULL, 0);
 }

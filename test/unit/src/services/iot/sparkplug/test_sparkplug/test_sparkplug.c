@@ -26,7 +26,7 @@ void tearDown(void)
 }
 
 static char g_topic[128];
-static uint8_t g_out[256];
+static embed_u8 g_out[256];
 
 // Join the four sec 4.1 elements and return the buffer.
 static const char *topic(const char *group, const char *type, const char *node, const char *device)
@@ -57,7 +57,8 @@ static embed_word encode_metric(const SpbMetric *m)
 // "spBv1.0/Group1/NBIRTH/EdgeNode1" verbatim.
 void test_topic_namespace(void)
 {
-    TEST_ASSERT_EQUAL_STRING("spBv1.0/Group1/NBIRTH/EdgeNode1", topic("Group1", SPB_MSG_NBIRTH, "EdgeNode1", NULL));
+    TEST_ASSERT_EQUAL_STRING("spBv1.0/Group1/NBIRTH/EdgeNode1",
+                             topic("Group1", SPB_MSG_NBIRTH, "EdgeNode1", EMBED_NULL));
     TEST_ASSERT_TRUE(SparkplugV.ok);
     TEST_ASSERT_EQUAL_UINT(
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("spBv1.0/Group1/NBIRTH/EdgeNode1"), .cap = MMGR_CARCER_MAX),
@@ -76,7 +77,7 @@ void test_topic_every_message_type(void)
                                        SPB_MSG_DDATA,  SPB_MSG_NCMD,   SPB_MSG_DCMD,   SPB_MSG_STATE};
     for (embed_word i = 0; i < sizeof(TYPE) / sizeof(TYPE[0]); i++)
     {
-        const char *t = topic("G", TYPE[i], "N", NULL);
+        const char *t = topic("G", TYPE[i], "N", EMBED_NULL);
         const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TYPE[i]), .cap = MMGR_CARCER_MAX);
         TEST_ASSERT_TRUE_MESSAGE(SparkplugV.ok, TYPE[i]);
         // "spBv1.0/G/" is 10 octets, then the type, then "/N".
@@ -89,14 +90,14 @@ void test_topic_every_message_type(void)
 // A required element the caller left unset joins nothing and not a topic with an empty level.
 void test_topic_refuses_a_missing_element(void)
 {
-    (void)topic(NULL, SPB_MSG_NDATA, "N", NULL);
+    (void)topic(EMBED_NULL, SPB_MSG_NDATA, "N", EMBED_NULL);
     TEST_ASSERT_FALSE(SparkplugV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, SparkplugV.n);
 
-    (void)topic("G", NULL, "N", NULL);
+    (void)topic("G", EMBED_NULL, "N", EMBED_NULL);
     TEST_ASSERT_FALSE(SparkplugV.ok);
 
-    (void)topic("G", SPB_MSG_NDATA, NULL, NULL);
+    (void)topic("G", SPB_MSG_NDATA, EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_FALSE(SparkplugV.ok);
 }
 
@@ -108,7 +109,7 @@ void test_topic_refuses_a_short_buffer(void)
     SparkplugV.topic.group_id = "Group1";
     SparkplugV.topic.message_type = SPB_MSG_NBIRTH;
     SparkplugV.topic.edge_node_id = "EdgeNode1";
-    SparkplugV.topic.device_id = NULL;
+    SparkplugV.topic.device_id = EMBED_NULL;
     SparkplugV.topic_out.out = small;
     SparkplugV.topic_out.cap = sizeof(small);
     Sparkplug.build_topic(protocore_sparkplug_span());
@@ -125,7 +126,7 @@ void test_topic_refuses_a_short_buffer(void)
 //   int_value(10),VAR: (10 << 3) | 0 = 0x50, varint 42 = 2a
 void test_metric_wire_octets(void)
 {
-    static const uint8_t WANT[] = {0x0A, 0x04, 0x74, 0x65, 0x6D, 0x70, 0x20, 0x03, 0x50, 0x2A};
+    static const embed_u8 WANT[] = {0x0A, 0x04, 0x74, 0x65, 0x6D, 0x70, 0x20, 0x03, 0x50, 0x2A};
     SpbMetric m = {0};
     m.name = "temp";
     m.datatype = SPB_DT_INT32;
@@ -142,7 +143,7 @@ void test_metric_wire_octets(void)
 // tag is (2 << 3) | 0 = 0x10.
 void test_metric_alias_varint(void)
 {
-    static const uint8_t WANT[] = {0x10, 0x96, 0x01, 0x20, 0x03, 0x50, 0x00};
+    static const embed_u8 WANT[] = {0x10, 0x96, 0x01, 0x20, 0x03, 0x50, 0x00};
     SpbMetric m = {0};
     m.has_alias = EMBED_TRUE;
     m.alias = 150;
@@ -158,7 +159,7 @@ void test_metric_alias_varint(void)
 // carries "testing" as the length 07 followed by 74 65 73 74 69 6e 67. sec 6.4.16 String = 12.
 void test_metric_string_value(void)
 {
-    static const uint8_t WANT[] = {0x20, 0x0C, 0x7A, 0x07, 0x74, 0x65, 0x73, 0x74, 0x69, 0x6E, 0x67};
+    static const embed_u8 WANT[] = {0x20, 0x0C, 0x7A, 0x07, 0x74, 0x65, 0x73, 0x74, 0x69, 0x6E, 0x67};
     SpbMetric m = {0};
     m.datatype = SPB_DT_STRING;
     m.kind = SPB_M_STRING;
@@ -173,8 +174,8 @@ void test_metric_string_value(void)
 // least significant octet first: 1.0f is 0x3F800000 and 1.0 is 0x3FF0000000000000.
 void test_metric_float_and_double_payloads(void)
 {
-    static const uint8_t WANT_F[] = {0x20, 0x09, 0x65, 0x00, 0x00, 0x80, 0x3F};
-    static const uint8_t WANT_D[] = {0x20, 0x0A, 0x69, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF0, 0x3F};
+    static const embed_u8 WANT_F[] = {0x20, 0x09, 0x65, 0x00, 0x00, 0x80, 0x3F};
+    static const embed_u8 WANT_D[] = {0x20, 0x0A, 0x69, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF0, 0x3F};
 
     SpbMetric f = {0};
     f.datatype = SPB_DT_FLOAT;
@@ -195,8 +196,8 @@ void test_metric_float_and_double_payloads(void)
 // Boolean = 11.
 void test_metric_boolean_payload(void)
 {
-    static const uint8_t WANT_T[] = {0x20, 0x0B, 0x70, 0x01};
-    static const uint8_t WANT_F[] = {0x20, 0x0B, 0x70, 0x00};
+    static const embed_u8 WANT_T[] = {0x20, 0x0B, 0x70, 0x01};
+    static const embed_u8 WANT_F[] = {0x20, 0x0B, 0x70, 0x00};
     SpbMetric m = {0};
     m.datatype = SPB_DT_BOOLEAN;
     m.kind = SPB_M_BOOL;
@@ -215,8 +216,8 @@ void test_metric_boolean_payload(void)
 // derives. Thus the whole Payload is 2 + 2 + 10 + 2 = 16 octets.
 void test_payload_wire_octets(void)
 {
-    static const uint8_t WANT[] = {0x08, 0x01, 0x12, 0x0A, 0x0A, 0x04, 0x74, 0x65,
-                                   0x6D, 0x70, 0x20, 0x03, 0x50, 0x2A, 0x18, 0x00};
+    static const embed_u8 WANT[] = {0x08, 0x01, 0x12, 0x0A, 0x0A, 0x04, 0x74, 0x65,
+                                    0x6D, 0x70, 0x20, 0x03, 0x50, 0x2A, 0x18, 0x00};
     SpbMetric m = {0};
     m.name = "temp";
     m.datatype = SPB_DT_INT32;
@@ -276,7 +277,7 @@ void test_payload_round_trip(void)
     SparkplugV.source.cursor = 0;
     Sparkplug.next_metric(protocore_sparkplug_span());
     TEST_ASSERT_TRUE(SparkplugV.ok);
-    const uint8_t *m0 = SparkplugV.metric_bytes;
+    const embed_u8 *m0 = SparkplugV.metric_bytes;
     const embed_word m0len = SparkplugV.metric_len;
     const embed_word after0 = SparkplugV.source.cursor;
 
@@ -297,7 +298,7 @@ void test_payload_round_trip(void)
     SparkplugV.source.cursor = after0;
     Sparkplug.next_metric(protocore_sparkplug_span());
     TEST_ASSERT_TRUE(SparkplugV.ok);
-    const uint8_t *m1 = SparkplugV.metric_bytes;
+    const embed_u8 *m1 = SparkplugV.metric_bytes;
     const embed_word m1len = SparkplugV.metric_len;
     const embed_word after1 = SparkplugV.source.cursor;
 
@@ -343,7 +344,7 @@ void test_decoded_strings_point_into_the_source(void)
 // than a stale value.
 void test_parse_reports_absent_header_fields(void)
 {
-    static const uint8_t EMPTY[1] = {0};
+    static const embed_u8 EMPTY[1] = {0};
     SparkplugV.source.buf = EMPTY;
     SparkplugV.source.len = 0;
     Sparkplug.parse_payload(protocore_sparkplug_span());
@@ -357,7 +358,7 @@ void test_parse_reports_absent_header_fields(void)
 // the record cannot be read and the parse fails and not reporting half a value.
 void test_parse_rejects_a_truncated_varint(void)
 {
-    static const uint8_t BAD[] = {0x08, 0x80}; // timestamp(1) VARINT, continuation set, nothing after
+    static const embed_u8 BAD[] = {0x08, 0x80}; // timestamp(1) VARINT, continuation set, nothing after
     SparkplugV.source.buf = BAD;
     SparkplugV.source.len = sizeof(BAD);
     Sparkplug.parse_payload(protocore_sparkplug_span());
@@ -368,7 +369,7 @@ void test_parse_rejects_a_truncated_varint(void)
 // never be reported outside the octets the caller handed in.
 void test_next_metric_rejects_an_overlong_length(void)
 {
-    static const uint8_t BAD[] = {0x12, 0x7F, 0x00}; // metrics(2) LEN, length 127, one octet present
+    static const embed_u8 BAD[] = {0x12, 0x7F, 0x00}; // metrics(2) LEN, length 127, one octet present
     SparkplugV.source.buf = BAD;
     SparkplugV.source.len = sizeof(BAD);
     SparkplugV.source.cursor = 0;
@@ -387,7 +388,7 @@ void test_build_refuses_a_short_buffer(void)
     m.kind = SPB_M_INT;
     m.int_value = 42;
 
-    uint8_t small[8];
+    embed_u8 small[8];
     SparkplugV.out.buf = small;
     SparkplugV.out.cap = sizeof(small);
     SparkplugV.payload.timestamp = 1;
@@ -406,7 +407,7 @@ void test_build_refuses_a_null_buffer(void)
     m.datatype = SPB_DT_INT32;
     m.kind = SPB_M_INT;
 
-    SparkplugV.out.buf = NULL;
+    SparkplugV.out.buf = EMBED_NULL;
     SparkplugV.out.cap = 0;
     SparkplugV.metrics.list = &m;
     SparkplugV.metrics.count = 1;
@@ -422,12 +423,12 @@ void test_build_refuses_a_null_buffer(void)
 // A Payload with no Metrics still carries its header: timestamp(1) then seq(3), 4 octets.
 void test_payload_with_no_metrics(void)
 {
-    static const uint8_t WANT[] = {0x08, 0x02, 0x18, 0x03};
+    static const embed_u8 WANT[] = {0x08, 0x02, 0x18, 0x03};
     SparkplugV.out.buf = g_out;
     SparkplugV.out.cap = sizeof(g_out);
     SparkplugV.payload.timestamp = 2;
     SparkplugV.payload.seq = 3;
-    SparkplugV.metrics.list = NULL;
+    SparkplugV.metrics.list = EMBED_NULL;
     SparkplugV.metrics.count = 0;
     Sparkplug.build_payload(protocore_sparkplug_span());
     TEST_ASSERT_TRUE(SparkplugV.ok);
@@ -436,7 +437,7 @@ void test_payload_with_no_metrics(void)
 }
 
 // Decode @p len octets of @p metric.
-static void decode_metric(const uint8_t *metric, embed_word len)
+static void decode_metric(const embed_u8 *metric, embed_word len)
 {
     SparkplugV.source.buf = metric;
     SparkplugV.source.len = len;
@@ -476,7 +477,7 @@ void test_each_value_kind_round_trips(void)
 
     // A text metric with no text has no value
     m.kind = SPB_M_STRING;
-    m.string_value = NULL;
+    m.string_value = EMBED_NULL;
     decode_metric(g_out, encode_metric(&m));
     TEST_ASSERT_TRUE(SparkplugV.ok);
     TEST_ASSERT_FALSE(SparkplugV.metric.has_value);
@@ -486,8 +487,8 @@ void test_each_value_kind_round_trips(void)
 void test_a_field_of_another_wire_type_gives_no_value(void)
 {
     // The fields 1, 12, 13 and 15 are VARINT here, and the fields 2, 3, 4, 10, 11 and 14 are LEN
-    static const uint8_t METRIC[] = {0x08u, 0x01u, 0x12u, 0x00u, 0x1Au, 0x00u, 0x22u, 0x00u, 0x52u, 0x00u,
-                                     0x5Au, 0x00u, 0x60u, 0x01u, 0x68u, 0x01u, 0x72u, 0x00u, 0x78u, 0x01u};
+    static const embed_u8 METRIC[] = {0x08u, 0x01u, 0x12u, 0x00u, 0x1Au, 0x00u, 0x22u, 0x00u, 0x52u, 0x00u,
+                                      0x5Au, 0x00u, 0x60u, 0x01u, 0x68u, 0x01u, 0x72u, 0x00u, 0x78u, 0x01u};
     decode_metric(METRIC, sizeof(METRIC));
     TEST_ASSERT_TRUE(SparkplugV.ok);
     TEST_ASSERT_NULL(SparkplugV.metric.name);
@@ -496,7 +497,7 @@ void test_a_field_of_another_wire_type_gives_no_value(void)
     TEST_ASSERT_EQUAL_UINT32(0u, SparkplugV.metric.datatype);
     TEST_ASSERT_FALSE(SparkplugV.metric.has_value);
 
-    static const uint8_t PAYLOAD[] = {
+    static const embed_u8 PAYLOAD[] = {
         0x0Au, 0x00u, // timestamp(1) as LEN
         0x1Au, 0x00u, // seq(3) as LEN
         0x10u, 0x05u, // metrics(2) as VARINT
@@ -515,7 +516,7 @@ void test_a_field_of_another_wire_type_gives_no_value(void)
 
 void test_a_call_with_no_operand_is_refused(void)
 {
-    SparkplugV.source.buf = NULL;
+    SparkplugV.source.buf = EMBED_NULL;
     SparkplugV.source.len = 4u;
     SparkplugV.source.cursor = 0u;
     Sparkplug.parse_payload(protocore_sparkplug_span());
@@ -524,17 +525,17 @@ void test_a_call_with_no_operand_is_refused(void)
     TEST_ASSERT_FALSE(SparkplugV.ok);
     Sparkplug.parse_metric(protocore_sparkplug_span());
     TEST_ASSERT_FALSE(SparkplugV.ok);
-    static const uint8_t OPEN[] = {0x20u, 0x80u}; // the datatype does not end
+    static const embed_u8 OPEN[] = {0x20u, 0x80u}; // the datatype does not end
     decode_metric(OPEN, sizeof(OPEN));
     TEST_ASSERT_FALSE(SparkplugV.ok);
 
-    TEST_ASSERT_EQUAL_UINT(0u, encode_metric(NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, encode_metric(EMBED_NULL));
     TEST_ASSERT_FALSE(SparkplugV.ok);
     Sparkplug.build_payload(protocore_sparkplug_span()); // one metric, and no list
     TEST_ASSERT_FALSE(SparkplugV.ok);
 
     SparkplugV.topic = (SpbTopicArgs){.group_id = "g", .message_type = SPB_MSG_NDATA, .edge_node_id = "n"};
-    SparkplugV.topic_out = (SpbTopicOutArgs){.out = NULL, .cap = sizeof(g_topic)};
+    SparkplugV.topic_out = (SpbTopicOutArgs){.out = EMBED_NULL, .cap = sizeof(g_topic)};
     Sparkplug.build_topic(protocore_sparkplug_span());
     TEST_ASSERT_FALSE(SparkplugV.ok);
 }
@@ -543,8 +544,8 @@ void test_a_call_with_no_operand_is_refused(void)
 void test_a_metric_past_its_store_fails_the_payload(void)
 {
     static char text[PROTOCORE_SPB_METRIC_MAX + 1u];
-    static uint8_t out[2u * PROTOCORE_SPB_METRIC_MAX];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = (uint8_t)'x', .bytes = sizeof(text) - 1u);
+    static embed_u8 out[2u * PROTOCORE_SPB_METRIC_MAX];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = (embed_u8)'x', .bytes = sizeof(text) - 1u);
     const SpbMetric m = {.datatype = SPB_DT_STRING, .kind = SPB_M_STRING, .string_value = text};
     SparkplugV.out = (SpbOutArgs){.buf = out, .cap = sizeof(out)};
     SparkplugV.metrics = (SpbMetricsArgs){.list = &m, .count = 1u};

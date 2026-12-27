@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -26,7 +26,7 @@
 EMBED_BEGIN_DECLS
 
 /** @brief OTA image states, mirroring PROTOCORE_PLATFORM_IMG_* so the core is host-pure. These arrive
- *  from the platform seam as a uint8_t and are compared. Thus integer constants - cast-free. */
+ *  from the platform seam as a embed_u8 and are compared. Thus integer constants - cast-free. */
 #define PROTOCORE_OTA_IMG_NEW 0
 #define PROTOCORE_OTA_IMG_PENDING_VERIFY 1
 #define PROTOCORE_OTA_IMG_VALID 2
@@ -48,10 +48,10 @@ EMBED_ENUM_BYTE(protocore_ota_action,
 /** @brief What the pure decision reads. */
 typedef struct
 {
-    uint8_t img_state;       ///< the running image's state (PROTOCORE_OTA_IMG_*)
+    embed_u8 img_state;      ///< the running image's state (PROTOCORE_OTA_IMG_*)
     embed_bool self_test_ok; ///< the application has confirmed itself healthy
-    uint32_t ms_since_boot;  ///< how long this image has been running
-    uint32_t window_ms;      ///< how long it has to confirm before the rollback self-heals
+    embed_u32 ms_since_boot; ///< how long this image has been running
+    embed_u32 window_ms;     ///< how long it has to confirm before the rollback self-heals
 } OtaDecideArgs;
 
 /**
@@ -86,7 +86,7 @@ typedef struct
     OtaDecideArgs decide_args;
     embed_bool self_test_ok;
     protocore_ota_action action;
-    uint8_t img_state;
+    embed_u8 img_state;
 } OtaRollbackVars;
 
 /** @brief The operands and the outcome. */
@@ -95,20 +95,20 @@ extern OtaRollbackVars OtaRollbackV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const decide)(const uint8_t *work);
-    void (*const state)(const uint8_t *work);
-    void (*const commit)(const uint8_t *work);
-    void (*const rollback)(const uint8_t *work);
-    void (*const tick)(const uint8_t *work);
+    void (*const decide)(const embed_u8 *work);
+    void (*const state)(const embed_u8 *work);
+    void (*const commit)(const embed_u8 *work);
+    void (*const rollback)(const embed_u8 *work);
+    void (*const tick)(const embed_u8 *work);
 } OtaRollbackNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in OtaRollbackV, or a region of the borrow at a fixed offset.
-void protocore_ota_rollback_decide(const uint8_t *work);
-void protocore_ota_rollback_state(const uint8_t *work);
-void protocore_ota_rollback_commit(const uint8_t *work);
-void protocore_ota_rollback_rollback(const uint8_t *work);
-void protocore_ota_rollback_tick(const uint8_t *work);
+void protocore_ota_rollback_decide(const embed_u8 *work);
+void protocore_ota_rollback_state(const embed_u8 *work);
+void protocore_ota_rollback_commit(const embed_u8 *work);
+void protocore_ota_rollback_rollback(const embed_u8 *work);
+void protocore_ota_rollback_tick(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `OtaRollback.decide(work)` resolves to a named

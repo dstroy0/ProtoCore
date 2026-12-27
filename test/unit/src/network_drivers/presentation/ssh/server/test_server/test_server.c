@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // server/server.c (RFC 4253 sec 4.1, RFC 4254 sec 7.1): the role that listens. It has the handler that the session loop
@@ -31,7 +31,7 @@ static const ProtoHandler *forward_handler(void)
 }
 
 // The remote-forward listener table, reached through the server namespace.
-static int rfwd_listener_open(uint16_t bind_port)
+static int rfwd_listener_open(embed_u16 bind_port)
 {
     SshServerV.bind_port = bind_port;
     SshServer.rfwd_listener_open(protocore_ssh_server_span());
@@ -53,7 +53,7 @@ void setUp(void)
 // Each listener of a case stops, and the next case has the whole pool.
 void tearDown(void)
 {
-    for (uint8_t idx = 0u; idx < MAX_LISTENERS; idx++)
+    for (embed_u8 idx = 0u; idx < MAX_LISTENERS; idx++)
     {
         TcpListenerV.idx = idx;
         TcpListener.stop(protocore_tcp_listener_span());
@@ -97,9 +97,9 @@ static void test_sec4_1_the_handler_is_one_instance(void)
 }
 
 #if PROTOCORE_ENABLE_SSH_SCP || PROTOCORE_ENABLE_SSH_SFTP
-static uint8_t s_closed_ssh_slot;
-static uint8_t s_closed_count;
-static void record_close(uint8_t slot)
+static embed_u8 s_closed_ssh_slot;
+static embed_u8 s_closed_count;
+static void record_close(embed_u8 slot)
 {
     s_closed_ssh_slot = slot;
     s_closed_count++;
@@ -120,30 +120,30 @@ static void test_sec4_1_the_close_tells_each_transfer_its_ssh_index(void)
 #endif
     s_closed_ssh_slot = 0xFFu;
     s_closed_count = 0u;
-    conn_pool[0].proto_slot = (uint8_t)(MAX_SSH_CONNS - 1);
+    conn_pool[0].proto_slot = (embed_u8)(MAX_SSH_CONNS - 1);
 
     h->on_close(0);
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)(MAX_SSH_CONNS - 1), s_closed_ssh_slot);
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)(PROTOCORE_ENABLE_SSH_SCP + PROTOCORE_ENABLE_SSH_SFTP), s_closed_count);
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)(MAX_SSH_CONNS - 1), s_closed_ssh_slot);
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)(PROTOCORE_ENABLE_SSH_SCP + PROTOCORE_ENABLE_SSH_SFTP), s_closed_count);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_PROTO_SLOT_NONE, conn_pool[0].proto_slot);
 
     // The connection has no SSH index now. Thus a second close tells no transfer.
     h->on_close(0);
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)(PROTOCORE_ENABLE_SSH_SCP + PROTOCORE_ENABLE_SSH_SFTP), s_closed_count);
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)(PROTOCORE_ENABLE_SSH_SCP + PROTOCORE_ENABLE_SSH_SFTP), s_closed_count);
 
 #if PROTOCORE_ENABLE_SSH_SCP
-    SshConnectionV.scp_close_cb = NULL;
+    SshConnectionV.scp_close_cb = EMBED_NULL;
     SshConnection.set_scp_close_cb(protocore_ssh_connection_span());
 #endif
 #if PROTOCORE_ENABLE_SSH_SFTP
-    SshConnectionV.sftp_close_cb = NULL;
+    SshConnectionV.sftp_close_cb = EMBED_NULL;
     SshConnection.set_sftp_close_cb(protocore_ssh_connection_span());
 #endif
     // An application that serves no files sets no callback, and the close still gives the index back.
     conn_pool[0].proto_slot = 0u;
     h->on_close(0);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_PROTO_SLOT_NONE, conn_pool[0].proto_slot);
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)(PROTOCORE_ENABLE_SSH_SCP + PROTOCORE_ENABLE_SSH_SFTP), s_closed_count);
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)(PROTOCORE_ENABLE_SSH_SCP + PROTOCORE_ENABLE_SSH_SFTP), s_closed_count);
 }
 #endif
 
@@ -218,7 +218,7 @@ static void test_sec7_1_a_full_pool_gives_no_listener(void)
     for (int taken = 0; taken < MAX_LISTENERS; taken++)
     {
         // Explicit cast narrows a port that the bound of the pool keeps in 16 bits
-        TEST_ASSERT_EQUAL_INT(taken, rfwd_listener_open((uint16_t)(48090 + taken)));
+        TEST_ASSERT_EQUAL_INT(taken, rfwd_listener_open((embed_u16)(48090 + taken)));
     }
     TEST_ASSERT_EQUAL_INT(-1, rfwd_listener_open(48099));
     for (int taken = 0; taken < MAX_LISTENERS; taken++)

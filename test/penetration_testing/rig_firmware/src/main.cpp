@@ -87,36 +87,36 @@ PC server;
 
 // Shared HS256 secret for the /jwt/verify device-as-server route + the /bench op (the interop peer and the
 // jwt_forgery attack sign/forge with the same value). A rig test secret, never a real credential.
-static const uint8_t JWT_RIG_SECRET[] = "pc-rig-jwt-secret-2026";
+static const embed_u8 JWT_RIG_SECRET[] = "pc-rig-jwt-secret-2026";
 
-static void h_root(uint8_t id, HttpReq *)
+static void h_root(embed_u8 id, HttpReq *)
 {
     server.send(id, 200, "text/plain", "pc-s3-rig");
 }
 
 // Free-heap JSON. The determinism oracle of the pentest tool samples this before and after each attack, and flags each
 // drift. The core promise is "no heap allocation after begin()".
-static void h_health(uint8_t id, HttpReq *)
+static void h_health(embed_u8 id, HttpReq *)
 {
     char b[48];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"heap\":") - 1u), "{\"heap\":"},
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"heap\":") - 1u), "{\"heap\":"},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
                                           MMGR_END};
-        const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
     server.send(id, 200, "application/json", b);
 }
 
-static void h_echo(uint8_t id, HttpReq *r)
+static void h_echo(embed_u8 id, HttpReq *r)
 {
     server.send(id, 200, "text/plain", (const char *)r->body);
 }
 
-static void h_secure(uint8_t id, HttpReq *)
+static void h_secure(embed_u8 id, HttpReq *)
 {
     server.send(id, 200, "text/plain", "authed");
 }
@@ -130,11 +130,11 @@ struct SmtpScript
     embed_word count;
     embed_word idx;
 };
-static int smtp_script_send(void *, const uint8_t *, embed_word len)
+static int smtp_script_send(void *, const embed_u8 *, embed_word len)
 {
     return (int)len;
 }
-static int smtp_script_recv(void *ctx, uint8_t *buf, embed_word cap)
+static int smtp_script_recv(void *ctx, embed_u8 *buf, embed_word cap)
 {
     SmtpScript *s = (SmtpScript *)ctx;
     if (s->idx >= s->count)
@@ -162,7 +162,7 @@ static const char *const SMTP_HAPPY[] = {
 
 // Fixed DNS resolver for the /bench op: always resolves (192.168.1.5) so build_response takes the A-answer
 // path (the heaviest). The live server uses dns_server_lookup against the seeded table instead.
-static uint32_t bench_dns_resolve(const char *)
+static embed_u32 bench_dns_resolve(const char *)
 {
     return 0xC0A80105u; // 192.168.1.5
 }
@@ -175,10 +175,10 @@ static uint32_t bench_dns_resolve(const char *)
 // http_parser_reset, the full HttpReq zero, one time for each request. The second is the per-byte state machine,
 // http_parser_feed over a whole request. Reports cycles/op for reset, a 6-header GET, and a POST+JSON body. feed-only =
 // total - reset.
-static void h_bench_reqparse(uint8_t id, HttpReq *)
+static void h_bench_reqparse(embed_u8 id, HttpReq *)
 {
     const int N = 20000;
-    const uint32_t mhz = getCpuFrequencyMhz();
+    const embed_u32 mhz = getCpuFrequencyMhz();
     static const char GET_REQ[] = "GET /api/v1/status?verbose=1 HTTP/1.1\r\n"
                                   "Host: device.local\r\n"
                                   "User-Agent: Mozilla/5.0 (X11; Linux x86_64)\r\n"
@@ -199,13 +199,13 @@ static void h_bench_reqparse(uint8_t id, HttpReq *)
     volatile int sink = 0;
 
     // reset-only (the *req = {} zero of the whole HttpReq).
-    uint32_t c0 = ESP.getCycleCount();
+    embed_u32 c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
         http_parser_reset(&rp);
         sink += (int)rp.parse_state;
     }
-    uint32_t resetcyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 resetcyc = (ESP.getCycleCount() - c0) / N;
 
     // GET (6 headers): reset + feed every byte.
     c0 = ESP.getCycleCount();
@@ -214,11 +214,11 @@ static void h_bench_reqparse(uint8_t id, HttpReq *)
         http_parser_reset(&rp);
         for (embed_word k = 0; k < glen; k++)
         {
-            http_parser_feed(&rp, (uint8_t)GET_REQ[k]);
+            http_parser_feed(&rp, (embed_u8)GET_REQ[k]);
         }
         sink += (int)rp.parse_state;
     }
-    uint32_t getcyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 getcyc = (ESP.getCycleCount() - c0) / N;
 
     // POST + JSON body.
     c0 = ESP.getCycleCount();
@@ -227,100 +227,100 @@ static void h_bench_reqparse(uint8_t id, HttpReq *)
         http_parser_reset(&rp);
         for (embed_word k = 0; k < plen; k++)
         {
-            http_parser_feed(&rp, (uint8_t)POST_REQ[k]);
+            http_parser_feed(&rp, (embed_u8)POST_REQ[k]);
         }
         sink += (int)rp.parse_state;
     }
-    uint32_t postcyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 postcyc = (ESP.getCycleCount() - c0) / N;
     (void)sink;
 
     char b[288];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"n\":") - 1u), ",\"n\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"n\":") - 1u), ",\"n\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"httpreq_bytes\":") - 1u), ",\"httpreq_bytes\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"httpreq_bytes\":") - 1u), ",\"httpreq_bytes\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"reset\":{\"cyc\":") - 1u), ",\"reset\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"reset\":{\"cyc\":") - 1u), ",\"reset\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"get6hdr\":{\"cyc\":") - 1u), "},\"get6hdr\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"get6hdr\":{\"cyc\":") - 1u), "},\"get6hdr\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"bytes\":") - 1u), ",\"bytes\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"bytes\":") - 1u), ",\"bytes\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"feed_cyc\":") - 1u), ",\"feed_cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"feed_cyc\":") - 1u), ",\"feed_cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"post_json\":{\"cyc\":") - 1u), "},\"post_json\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"post_json\":{\"cyc\":") - 1u), "},\"post_json\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"bytes\":") - 1u), ",\"bytes\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"bytes\":") - 1u), ",\"bytes\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"feed_cyc\":") - 1u), ",\"feed_cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"feed_cyc\":") - 1u), ",\"feed_cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}}") - 1u), "}}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}}") - 1u), "}}"},
             MMGR_END};
-        const mmgr_fval values[] = {MMGR_VU64((uint64_t)(mhz)),
-                                    MMGR_VI64((int64_t)(N)),
-                                    MMGR_VU64((uint64_t)((unsigned)sizeof(HttpReq))),
-                                    MMGR_VU64((uint64_t)(resetcyc)),
-                                    MMGR_VU64((uint64_t)(resetcyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(getcyc)),
-                                    MMGR_VU64((uint64_t)(getcyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)((unsigned)glen)),
-                                    MMGR_VU64((uint64_t)(getcyc > resetcyc ? getcyc - resetcyc : 0)),
-                                    MMGR_VU64((uint64_t)(postcyc)),
-                                    MMGR_VU64((uint64_t)(postcyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)((unsigned)plen)),
-                                    MMGR_VU64((uint64_t)(postcyc > resetcyc ? postcyc - resetcyc : 0))};
+        const mmgr_fval values[] = {MMGR_VU64((embed_u64)(mhz)),
+                                    MMGR_VI64((embed_i64)(N)),
+                                    MMGR_VU64((embed_u64)((unsigned)sizeof(HttpReq))),
+                                    MMGR_VU64((embed_u64)(resetcyc)),
+                                    MMGR_VU64((embed_u64)(resetcyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(getcyc)),
+                                    MMGR_VU64((embed_u64)(getcyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)((unsigned)glen)),
+                                    MMGR_VU64((embed_u64)(getcyc > resetcyc ? getcyc - resetcyc : 0)),
+                                    MMGR_VU64((embed_u64)(postcyc)),
+                                    MMGR_VU64((embed_u64)(postcyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)((unsigned)plen)),
+                                    MMGR_VU64((embed_u64)(postcyc > resetcyc ? postcyc - resetcyc : 0))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 13u);
     }());
     server.send(id, 200, "application/json", b);
 }
 
-static void h_bench(uint8_t id, HttpReq *)
+static void h_bench(embed_u8 id, HttpReq *)
 {
     const int N = 20000;
-    const uint32_t mhz = getCpuFrequencyMhz();
+    const embed_u32 mhz = getCpuFrequencyMhz();
 
-    uint8_t hin[16];
+    embed_u8 hin[16];
     for (int i = 0; i < 16; i++)
     {
-        hin[i] = (uint8_t)(i * 7 + 1);
+        hin[i] = (embed_u8)(i * 7 + 1);
     }
     char hout[33];
-    uint32_t c0 = ESP.getCycleCount();
+    embed_u32 c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
         protocore_hex_encode(hin, 16, hout);
     }
-    uint32_t hexenc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 hexenc = (ESP.getCycleCount() - c0) / N;
 
-    uint8_t hdout[16];
+    embed_u8 hdout[16];
     volatile int hd = 0;
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
         hd = protocore_hex_decode(hout, 32, hdout, sizeof(hdout));
     }
-    uint32_t hexdec = (ESP.getCycleCount() - c0) / N;
+    embed_u32 hexdec = (ESP.getCycleCount() - c0) / N;
     (void)hd;
 
     const char *b64 = "YWRtaW46YWRtaW4="; // "admin:admin"
-    uint8_t bout[24];
+    embed_u8 bout[24];
     volatile embed_word bn = 0;
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
         bn = base64_decode(b64, bout, sizeof(bout));
     }
-    uint32_t b64dec = (ESP.getCycleCount() - c0) / N;
+    embed_u32 b64dec = (ESP.getCycleCount() - c0) / N;
     (void)bn;
 
     // mime_type: the content-type lookup on every file response (request-path hot op).
@@ -330,7 +330,7 @@ static void h_bench(uint8_t id, HttpReq *)
     {
         ms = PC::mime_type("/assets/app.bundle.min.js");
     }
-    uint32_t mimecyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 mimecyc = (ESP.getCycleCount() - c0) / N;
     (void)ms;
 
     // sse_format: the event-record framing on every sse_send()/sse_broadcast() (push hot op).
@@ -341,7 +341,7 @@ static void h_bench(uint8_t id, HttpReq *)
     {
         sn = sse_format(sbuf, sizeof(sbuf), "sensor=21.4C rh=48%", "telemetry", "12345");
     }
-    uint32_t ssecyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 ssecyc = (ESP.getCycleCount() - c0) / N;
     (void)sn;
 
     // webdav_ms_entry: one <response> in the 207 Multi-Status body, built per directory child on
@@ -354,37 +354,37 @@ static void h_bench(uint8_t id, HttpReq *)
         dn = webdav_ms_entry(dbuf, sizeof(dbuf), 0, "/dav/sensor-log.csv", false, 12800,
                              "Mon, 07 Jul 2026 12:00:00 GMT", "text/csv");
     }
-    uint32_t davcyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 davcyc = (ESP.getCycleCount() - c0) / N;
     (void)dn;
 
     // coap_server_process: parse a CoAP request datagram + dispatch + encode the reply (RFC 7252).
     // CON GET /info: ver1 con tkl0, code 0.01 GET, MID, Uri-Path "info".
-    static const uint8_t creq[] = {0x40, 0x01, 0x12, 0x34, 0xB4, 'i', 'n', 'f', 'o'};
-    static uint8_t crsp[128];
+    static const embed_u8 creq[] = {0x40, 0x01, 0x12, 0x34, 0xB4, 'i', 'n', 'f', 'o'};
+    static embed_u8 crsp[128];
     volatile embed_word cn = 0;
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
         cn = coap_server_process(creq, sizeof(creq), crsp, sizeof(crsp));
     }
-    uint32_t coapcyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 coapcyc = (ESP.getCycleCount() - c0) / N;
     (void)cn;
 
     // snmp_agent_process: BER-decode a v2c GET sysDescr.0, walk the MIB, and BER-encode the reply. The code builds the
     // request datagram one time, with no timer. The timer measures only the process call.
-    static const uint32_t oid_sysdescr[] = {1, 3, 6, 1, 2, 1, 1, 1, 0};
-    static uint8_t sreq[96];
+    static const embed_u32 oid_sysdescr[] = {1, 3, 6, 1, 2, 1, 1, 1, 0};
+    static embed_u8 sreq[96];
     BerEnc be;
     ber_enc_init(&be, sreq, sizeof(sreq));
-    embed_word smsg = ber_seq_begin(&be, (uint8_t)SnmpTag::BER_SEQUENCE);
+    embed_word smsg = ber_seq_begin(&be, (embed_u8)SnmpTag::BER_SEQUENCE);
     ber_put_integer(&be, 1); // v2c
-    ber_put_octet_string(&be, (uint8_t)SnmpTag::BER_OCTET_STRING, (const uint8_t *)"public", 6);
-    embed_word spdu = ber_seq_begin(&be, (uint8_t)SnmpTag::SNMP_PDU_GET);
+    ber_put_octet_string(&be, (embed_u8)SnmpTag::BER_OCTET_STRING, (const embed_u8 *)"public", 6);
+    embed_word spdu = ber_seq_begin(&be, (embed_u8)SnmpTag::SNMP_PDU_GET);
     ber_put_integer(&be, 0x0102);
     ber_put_integer(&be, 0);
     ber_put_integer(&be, 0);
-    embed_word svbl = ber_seq_begin(&be, (uint8_t)SnmpTag::BER_SEQUENCE);
-    embed_word svb = ber_seq_begin(&be, (uint8_t)SnmpTag::BER_SEQUENCE);
+    embed_word svbl = ber_seq_begin(&be, (embed_u8)SnmpTag::BER_SEQUENCE);
+    embed_word svb = ber_seq_begin(&be, (embed_u8)SnmpTag::BER_SEQUENCE);
     ber_put_oid(&be, oid_sysdescr, 9);
     ber_put_null(&be);
     ber_seq_end(&be, svb);
@@ -392,23 +392,23 @@ static void h_bench(uint8_t id, HttpReq *)
     ber_seq_end(&be, spdu);
     ber_seq_end(&be, smsg);
     embed_word sreqlen = be.ok ? be.len : 0;
-    static uint8_t srsp[256];
+    static embed_u8 srsp[256];
     volatile embed_word snn = 0;
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
         snn = snmp_agent_process(sreq, sreqlen, srsp, sizeof(srsp));
     }
-    uint32_t snmpcyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 snmpcyc = (ESP.getCycleCount() - c0) / N;
     (void)snn;
 
     // OPC UA handshake: parse a UACP HEL, negotiate + build the ACK (the connection-setup hot path).
-    static uint8_t hel[64];
+    static embed_u8 hel[64];
     const char *ep = "opc.tcp://192.168.1.29:4840";
     int ul = (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ep), .cap = MMGR_CARCER_MAX);
-    uint32_t heltot = (uint32_t)(8 + 20 + 4 + ul);
+    embed_u32 heltot = (embed_u32)(8 + 20 + 4 + ul);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (hel), .src = ("HELF"), .bytes = (4));
-    uint32_t hf[7] = {heltot, 0, 65535, 65535, 4u << 20, 5000, (uint32_t)ul};
+    embed_u32 hf[7] = {heltot, 0, 65535, 65535, 4u << 20, 5000, (embed_u32)ul};
     for (int k = 0; k < 7; k++)
     {
         hel[4 + k * 4 + 0] = hf[k] & 0xFF;
@@ -418,7 +418,7 @@ static void h_bench(uint8_t id, HttpReq *)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (hel + 32), .src = (ep), .bytes = ((embed_word)ul));
     OpcUaHello uahello;
-    static uint8_t uaack[64];
+    static embed_u8 uaack[64];
     volatile embed_word un = 0;
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
@@ -426,34 +426,34 @@ static void h_bench(uint8_t id, HttpReq *)
         opcua_parse_hello(hel, heltot, &uahello);
         un = opcua_build_ack(&uahello, uaack, sizeof(uaack));
     }
-    uint32_t opcuacyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 opcuacyc = (ESP.getCycleCount() - c0) / N;
     (void)un;
 
     // modbus_process_adu: parse the MBAP header + PDU, dispatch the function code, build the reply.
     // Read Holding Registers (FC 0x03), 8 regs from addr 0 (the rig seeds 16 holding regs).
-    static const uint8_t madu[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x08};
-    static uint8_t mrsp[260];
+    static const embed_u8 madu[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x08};
+    static embed_u8 mrsp[260];
     volatile embed_word mn = 0;
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
         mn = modbus_process_adu(madu, sizeof(madu), mrsp, sizeof(mrsp));
     }
-    uint32_t modbuscyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 modbuscyc = (ESP.getCycleCount() - c0) / N;
     (void)mn;
 
     // inflate_raw: permessage-deflate (RFC 7692) decompress - the RX hot op (and the deflate-bomb
     // defense). Deflate a JSON message once, append the 00 00 FF FF trailer, then time the inflate.
     static const char wmsg[] = "{\"type\":\"telemetry\",\"t\":21.4,\"h\":48,\"p\":1013,\"ok\":true,\"seq\":12345}";
-    static uint8_t wcomp[256];
-    static uint8_t wscr[DEFLATE_SCRATCH_SIZE > INFLATE_SCRATCH_SIZE ? DEFLATE_SCRATCH_SIZE : INFLATE_SCRATCH_SIZE];
+    static embed_u8 wcomp[256];
+    static embed_u8 wscr[DEFLATE_SCRATCH_SIZE > INFLATE_SCRATCH_SIZE ? DEFLATE_SCRATCH_SIZE : INFLATE_SCRATCH_SIZE];
     embed_word wclen = 0;
-    deflate_raw((const uint8_t *)wmsg, sizeof(wmsg) - 1, wcomp, sizeof(wcomp) - 4, &wclen, wscr, DEFLATE_SCRATCH_SIZE);
+    deflate_raw((const embed_u8 *)wmsg, sizeof(wmsg) - 1, wcomp, sizeof(wcomp) - 4, &wclen, wscr, DEFLATE_SCRATCH_SIZE);
     wcomp[wclen] = 0x00;
     wcomp[wclen + 1] = 0x00;
     wcomp[wclen + 2] = 0xFF;
     wcomp[wclen + 3] = 0xFF;
-    static uint8_t wout[512];
+    static embed_u8 wout[512];
     volatile int wr = 0;
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
@@ -461,13 +461,13 @@ static void h_bench(uint8_t id, HttpReq *)
         embed_word wo = 0;
         wr = (int)inflate_raw(wcomp, wclen + 4, wout, sizeof(wout), &wo, wscr, INFLATE_SCRATCH_SIZE);
     }
-    uint32_t inflcyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 inflcyc = (ESP.getCycleCount() - c0) / N;
     (void)wr;
 
     // mqtt_build_publish: the MQTT 3.1.1 client's PUBLISH encode (the device is a client; codec-only
     // here - no broker connection). QoS 1 to a typical telemetry topic.
-    static const uint8_t mqpl[] = "{\"v\":21.4,\"u\":\"C\",\"ts\":1720700000}";
-    static uint8_t mqpkt[128];
+    static const embed_u8 mqpl[] = "{\"v\":21.4,\"u\":\"C\",\"ts\":1720700000}";
+    static embed_u8 mqpkt[128];
     volatile embed_word mqn = 0;
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
@@ -475,11 +475,11 @@ static void h_bench(uint8_t id, HttpReq *)
         mqn = mqtt_build_publish(mqpkt, sizeof(mqpkt), "factory/line1/sensor/temp", mqpl, sizeof(mqpl) - 1, 1, 0x1234,
                                  false, false);
     }
-    uint32_t mqttcyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 mqttcyc = (ESP.getCycleCount() - c0) / N;
     (void)mqn;
 
     // resp_parse: decode one RESP value (a Redis client's reply-decode hot op). Parse the array header.
-    static const uint8_t rrep[] = "*3\r\n$5\r\nhello\r\n:12345\r\n$-1\r\n";
+    static const embed_u8 rrep[] = "*3\r\n$5\r\nhello\r\n:12345\r\n$-1\r\n";
     volatile int rn = 0;
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
@@ -488,7 +488,7 @@ static void h_bench(uint8_t id, HttpReq *)
         embed_word ru = 0;
         rn = resp_parse(rrep, sizeof(rrep) - 1, &rr, &ru) ? (int)ru : 0;
     }
-    uint32_t rediscyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 rediscyc = (ESP.getCycleCount() - c0) / N;
     (void)rn;
 
     // ftp_parse_reply: measure + validate a multiline control-channel reply (RFC 959 4.2), the
@@ -502,7 +502,7 @@ static void h_bench(uint8_t id, HttpReq *)
         embed_word fu = 0;
         fn = ftp_parse_reply(freq, sizeof(freq) - 1, &fc, &fu) ? (int)fu : 0;
     }
-    uint32_t ftpcyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 ftpcyc = (ESP.getCycleCount() - c0) / N;
     (void)fn;
 
     // smtp_run: the full RFC 5321 client dialogue from end to end, over the scripted in-memory transport. The steps are
@@ -519,7 +519,7 @@ static void h_bench(uint8_t id, HttpReq *)
         SmtpScript sc = {SMTP_HAPPY, 7, 0};
         smtpn = (int)smtp_run(&smtpcfg, &smtpmsg, smtp_script_send, smtp_script_recv, &sc);
     }
-    uint32_t smtpcyc = (ESP.getCycleCount() - c0) / SN;
+    embed_u32 smtpcyc = (ESP.getCycleCount() - c0) / SN;
     (void)smtpn;
 
     // syslog_format: build one RFC 5424 line (<PRI>1 - HOST APP - - - MSG) into a caller buffer - the
@@ -532,13 +532,13 @@ static void h_bench(uint8_t id, HttpReq *)
         sln = syslog_format(slbuf, sizeof(slbuf), SyslogFacility::SYSLOG_FAC_LOCAL0, SyslogSeverity::SYSLOG_INFO,
                             "pc-rig", "rig-app", "sensor=21.4C rh=48% link=up heap=131072");
     }
-    uint32_t syslogcyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 syslogcyc = (ESP.getCycleCount() - c0) / N;
     (void)sln;
 
     // ntp_server_build_response: parse a 48-octet client request + stamp the mode-4 server reply (RFC 5905
     // server mode) - the per-query hot op of the UDP/123 NTP server (pure. No clock/socket).
-    static const uint8_t nreq[NTP_PACKET_LEN] = {0x23}; // LI 0, VN 4, mode 3 (client); rest zero
-    static uint8_t nrsp[NTP_PACKET_LEN];
+    static const embed_u8 nreq[NTP_PACKET_LEN] = {0x23}; // LI 0, VN 4, mode 3 (client); rest zero
+    static embed_u8 nrsp[NTP_PACKET_LEN];
     volatile embed_word nn = 0;
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
@@ -546,21 +546,21 @@ static void h_bench(uint8_t id, HttpReq *)
         nn = ntp_server_build_response(nreq, sizeof(nreq), 2, NTP_REFID_LOCL, 0xE9A1B2C3u, 0x80000000u, nrsp,
                                        sizeof(nrsp));
     }
-    uint32_t ntpcyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 ntpcyc = (ESP.getCycleCount() - c0) / N;
     (void)nn;
 
     // dns_server_build_response: parse an A/IN query + append the compressed A answer (RFC 1035) - the
     // per-query hot op of the UDP/53 authoritative DNS server (pure). Query for "test.lan" A IN.
-    static const uint8_t dq[] = {0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
-                                 't',  'e',  's',  't',  0x03, 'l',  'a',  'n',  0x00, 0x00, 0x01, 0x00, 0x01};
-    static uint8_t drsp[PROTOCORE_DNS_NAME_MAX + 32];
+    static const embed_u8 dq[] = {0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+                                  't',  'e',  's',  't',  0x03, 'l',  'a',  'n',  0x00, 0x00, 0x01, 0x00, 0x01};
+    static embed_u8 drsp[PROTOCORE_DNS_NAME_MAX + 32];
     volatile embed_word dnn = 0;
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
         dnn = dns_server_build_response(dq, sizeof(dq), 60, bench_dns_resolve, drsp, sizeof(drsp));
     }
-    uint32_t dnscyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 dnscyc = (ESP.getCycleCount() - c0) / N;
     (void)dnn;
 
     // nats_parse: decode one inbound MSG at the buffer head (the untrusted-input hot op a NATS client runs on
@@ -574,7 +574,7 @@ static void h_bench(uint8_t id, HttpReq *)
         embed_word nu = 0;
         npn = nats_parse(nmsg, sizeof(nmsg) - 1, &nm, &nu) ? (int)nu : 0;
     }
-    uint32_t natscyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 natscyc = (ESP.getCycleCount() - c0) / N;
     (void)npn;
 
     // stomp_parse_frame: parse one STOMP 1.2 frame (command + headers + content-length body) at the buffer
@@ -590,7 +590,7 @@ static void h_bench(uint8_t id, HttpReq *)
         embed_word su = 0;
         spn = stomp_parse_frame(sfr, sfrlen, &sf, &su) ? (int)su : 0;
     }
-    uint32_t stompcyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 stompcyc = (ESP.getCycleCount() - c0) / N;
     (void)spn;
 
     // statsd_format: build one StatsD line (name:value|type[|@rate][|#tags]) - the per-metric hot op of the
@@ -603,7 +603,7 @@ static void h_bench(uint8_t id, HttpReq *)
         stn = statsd_format(stbuf, sizeof(stbuf), "api.requests", "1", StatsdType::STATSD_COUNTER, 0.1f,
                             "env:prod,host:pc-rig");
     }
-    uint32_t statsdcyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 statsdcyc = (ESP.getCycleCount() - c0) / N;
     (void)stn;
 
     // jwt_verify_hs256: split the compact JWT, enforce alg==HS256, HMAC-SHA256 the signing input, base64url
@@ -618,21 +618,21 @@ static void h_bench(uint8_t id, HttpReq *)
     {
         jvn = jwt_verify_hs256(jtok, sizeof(jtok) - 1, JWT_RIG_SECRET, sizeof(JWT_RIG_SECRET) - 1) ? 1 : 0;
     }
-    uint32_t jwtcyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 jwtcyc = (ESP.getCycleCount() - c0) / N;
     (void)jvn;
 
     // nts_ke_parse: walk an NTS-KE server response (RFC 8915) to End-of-Message - the client's
     // key-establishment receive hot op. Build a 4-record response once (next-proto NTPv4, AES-SIV AEAD,
     // a 32-byte cookie, EOM), then parse it N times. Pure framing (no TLS/AEAD here).
-    static uint8_t ntsresp[256];
+    static embed_u8 ntsresp[256];
     embed_word ntsrl = 0;
     {
-        const uint8_t np[2] = {0, (uint8_t)Nts::NTS_NEXT_PROTO_NTPV4};
-        const uint8_t ad[2] = {0, (uint8_t)Nts::NTS_AEAD_AES_SIV_CMAC_256};
-        uint8_t ck[32];
+        const embed_u8 np[2] = {0, (embed_u8)Nts::NTS_NEXT_PROTO_NTPV4};
+        const embed_u8 ad[2] = {0, (embed_u8)Nts::NTS_AEAD_AES_SIV_CMAC_256};
+        embed_u8 ck[32];
         for (int i = 0; i < 32; i++)
         {
-            ck[i] = (uint8_t)(i * 7 + 3);
+            ck[i] = (embed_u8)(i * 7 + 3);
         }
         ntsrl +=
             protocore_nts_ke_record(true, Nts::NTS_KE_NEXT_PROTOCOL, np, 2, ntsresp + ntsrl, sizeof(ntsresp) - ntsrl);
@@ -647,22 +647,22 @@ static void h_bench(uint8_t id, HttpReq *)
     for (int i = 0; i < N; i++)
     {
         ntsn = protocore_nts_ke_parse(
-                   ntsresp, ntsrl, [](bool, uint16_t, const uint8_t *, embed_word, void *) {}, nullptr)
+                   ntsresp, ntsrl, [](bool, embed_u16, const embed_u8 *, embed_word, void *) {}, nullptr)
                    ? 1
                    : 0;
     }
-    uint32_t ntscyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 ntscyc = (ESP.getCycleCount() - c0) / N;
     (void)ntsn;
 
     // dnp3_parse_frame: parse + CRC-validate a DNP3 (IEEE 1815) data-link frame, and remove the block format from the
     // user data. It checks the header CRC and the CRC of each 16-octet block. Build a frame with 32 octets of user data
     // (header + 2 blocks) one time.
-    static uint8_t dnp3user[32];
+    static embed_u8 dnp3user[32];
     for (int i = 0; i < 32; i++)
     {
-        dnp3user[i] = (uint8_t)(i * 5 + 1);
+        dnp3user[i] = (embed_u8)(i * 5 + 1);
     }
-    static uint8_t dnp3frame[64];
+    static embed_u8 dnp3frame[64];
     embed_word dnp3flen =
         dnp3_build_frame(dnp3frame, sizeof(dnp3frame), 0x44, 0x0001, 0x0002, dnp3user, sizeof(dnp3user));
     volatile embed_word dnp3n = 0;
@@ -670,22 +670,22 @@ static void h_bench(uint8_t id, HttpReq *)
     for (int i = 0; i < N; i++)
     {
         Dnp3Frame df;
-        uint8_t du[64];
+        embed_u8 du[64];
         embed_word dul = 0;
         dnp3n += dnp3_parse_frame(dnp3frame, dnp3flen, &df, du, sizeof(du), &dul) ? dul : 0;
     }
-    uint32_t dnp3cyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 dnp3cyc = (ESP.getCycleCount() - c0) / N;
     (void)dnp3n;
 
     // bacnet npdu_parse: validate the NPDU version/control, walk the optional address fields, and slice the APDU (the
     // BACnet/IP network-layer receive op). Build an NPDU with dest address fields + hop count one time.
-    static uint8_t bacapdu[8];
+    static embed_u8 bacapdu[8];
     for (int i = 0; i < 8; i++)
     {
-        bacapdu[i] = (uint8_t)(i * 9 + 2);
+        bacapdu[i] = (embed_u8)(i * 9 + 2);
     }
-    const uint8_t bacdadr[2] = {0x01, 0x02};
-    static uint8_t bacnpdu[64];
+    const embed_u8 bacdadr[2] = {0x01, 0x02};
+    static embed_u8 bacnpdu[64];
     embed_word bacnpdulen =
         npdu_build(bacnpdu, sizeof(bacnpdu), true, NPDU_PRIO_NORMAL, true, 100, bacdadr, 2, 255, bacapdu, 8);
     volatile embed_word bacn = 0;
@@ -695,14 +695,14 @@ static void h_bench(uint8_t id, HttpReq *)
         NpduInfo bi;
         bacn += npdu_parse(bacnpdu, bacnpdulen, &bi) ? bi.apdu_len : 0;
     }
-    uint32_t bacnetcyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 bacnetcyc = (ESP.getCycleCount() - c0) / N;
     (void)bacn;
 
     // s7_parse_header: validate the S7 protocol id + ROSCTR + param/data lengths and slice (the receive op).
     // Build a 3-item Read Var request once, then parse its header N times.
     static const S7ReadItem s7items[3] = {
         {S7_AREA_DB, 1, 0, S7_TS_BYTE, 16}, {S7_AREA_DB, 2, 4, S7_TS_WORD, 8}, {S7_AREA_FLAGS, 0, 0, S7_TS_BIT, 1}};
-    static uint8_t s7req[256];
+    static embed_u8 s7req[256];
     embed_word s7reqlen = s7_build_read_request(s7req, sizeof(s7req), 0x0002, s7items, 3);
     volatile embed_word s7n = 0;
     c0 = ESP.getCycleCount();
@@ -711,7 +711,7 @@ static void h_bench(uint8_t id, HttpReq *)
         S7Header sh;
         s7n += s7_parse_header(s7req, s7reqlen, &sh) ? sh.header_len : 0;
     }
-    uint32_t s7cyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 s7cyc = (ESP.getCycleCount() - c0) / N;
     (void)s7n;
 
     // iec104_parse: validate the -104 APCI start(0x68)/length + decode the I/S/U format and slice the ASDU (the
@@ -721,13 +721,13 @@ static void h_bench(uint8_t id, HttpReq *)
     iecah.count = 1;
     iecah.cot = IEC_COT_SPONTANEOUS;
     iecah.common_addr = 1;
-    static uint8_t iecasdu[32];
+    static embed_u8 iecasdu[32];
     embed_word iecal = iec_asdu_build_header(iecasdu, sizeof(iecasdu), &iecah);
     iecal += iec_put_ioa(iecasdu + iecal, sizeof(iecasdu) - iecal, 100);
     iecasdu[iecal++] = 0x12; // normalized value LSB
     iecasdu[iecal++] = 0x34; // normalized value MSB
     iecasdu[iecal++] = 0x00; // quality descriptor
-    static uint8_t iecframe[64];
+    static embed_u8 iecframe[64];
     embed_word iecflen = iec104_build_i(iecframe, sizeof(iecframe), 0, 0, iecasdu, iecal);
     volatile embed_word iecn = 0;
     c0 = ESP.getCycleCount();
@@ -737,187 +737,187 @@ static void h_bench(uint8_t id, HttpReq *)
         embed_word iused = 0;
         iecn += iec104_parse(iecframe, iecflen, &ia, &iused) ? ia.asdu_len : 0;
     }
-    uint32_t iec104cyc = (ESP.getCycleCount() - c0) / N;
+    embed_u32 iec104cyc = (ESP.getCycleCount() - c0) / N;
     (void)iecn;
 
     char b[1728];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"n\":") - 1u), ",\"n\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"n\":") - 1u), ",\"n\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"hex_encode16\":{\"cyc\":") - 1u), ",\"hex_encode16\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"hex_encode16\":{\"cyc\":") - 1u), ",\"hex_encode16\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"hex_decode16\":{\"cyc\":") - 1u), "},\"hex_decode16\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"hex_decode16\":{\"cyc\":") - 1u), "},\"hex_decode16\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"base64_decode11\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"base64_decode11\":{\"cyc\":") - 1u),
              "},\"base64_decode11\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"mime_type\":{\"cyc\":") - 1u), "},\"mime_type\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"mime_type\":{\"cyc\":") - 1u), "},\"mime_type\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"sse_format\":{\"cyc\":") - 1u), "},\"sse_format\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"sse_format\":{\"cyc\":") - 1u), "},\"sse_format\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"webdav_ms_entry\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"webdav_ms_entry\":{\"cyc\":") - 1u),
              "},\"webdav_ms_entry\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"coap_process\":{\"cyc\":") - 1u), "},\"coap_process\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"coap_process\":{\"cyc\":") - 1u), "},\"coap_process\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"snmp_process\":{\"cyc\":") - 1u), "},\"snmp_process\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"snmp_process\":{\"cyc\":") - 1u), "},\"snmp_process\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"opcua_handshake\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"opcua_handshake\":{\"cyc\":") - 1u),
              "},\"opcua_handshake\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"modbus_process\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"modbus_process\":{\"cyc\":") - 1u),
              "},\"modbus_process\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"ws_inflate\":{\"cyc\":") - 1u), "},\"ws_inflate\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"ws_inflate\":{\"cyc\":") - 1u), "},\"ws_inflate\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"mqtt_publish\":{\"cyc\":") - 1u), "},\"mqtt_publish\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"mqtt_publish\":{\"cyc\":") - 1u), "},\"mqtt_publish\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"resp_parse\":{\"cyc\":") - 1u), "},\"resp_parse\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"resp_parse\":{\"cyc\":") - 1u), "},\"resp_parse\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"ftp_parse_reply\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"ftp_parse_reply\":{\"cyc\":") - 1u),
              "},\"ftp_parse_reply\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"smtp_run\":{\"cyc\":") - 1u), "},\"smtp_run\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"smtp_run\":{\"cyc\":") - 1u), "},\"smtp_run\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"syslog_format\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"syslog_format\":{\"cyc\":") - 1u),
              "},\"syslog_format\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"ntp_build_response\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"ntp_build_response\":{\"cyc\":") - 1u),
              "},\"ntp_build_response\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"dns_build_response\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"dns_build_response\":{\"cyc\":") - 1u),
              "},\"dns_build_response\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"nats_parse\":{\"cyc\":") - 1u), "},\"nats_parse\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"nats_parse\":{\"cyc\":") - 1u), "},\"nats_parse\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"stomp_parse_frame\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"stomp_parse_frame\":{\"cyc\":") - 1u),
              "},\"stomp_parse_frame\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"statsd_format\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"statsd_format\":{\"cyc\":") - 1u),
              "},\"statsd_format\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"nts_ke_parse\":{\"cyc\":") - 1u), "},\"nts_ke_parse\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"nts_ke_parse\":{\"cyc\":") - 1u), "},\"nts_ke_parse\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"dnp3_parse_frame\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"dnp3_parse_frame\":{\"cyc\":") - 1u),
              "},\"dnp3_parse_frame\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"bacnet_npdu_parse\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"bacnet_npdu_parse\":{\"cyc\":") - 1u),
              "},\"bacnet_npdu_parse\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"s7_parse_header\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"s7_parse_header\":{\"cyc\":") - 1u),
              "},\"s7_parse_header\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"iec104_parse\":{\"cyc\":") - 1u), "},\"iec104_parse\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"iec104_parse\":{\"cyc\":") - 1u), "},\"iec104_parse\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"jwt_verify_hs256\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"jwt_verify_hs256\":{\"cyc\":") - 1u),
              "},\"jwt_verify_hs256\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}}") - 1u), "}}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}}") - 1u), "}}"},
             MMGR_END};
-        const mmgr_fval values[] = {MMGR_VU64((uint64_t)(mhz)),       MMGR_VI64((int64_t)(N)),
-                                    MMGR_VU64((uint64_t)(hexenc)),    MMGR_VU64((uint64_t)(hexenc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(hexdec)),    MMGR_VU64((uint64_t)(hexdec * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(b64dec)),    MMGR_VU64((uint64_t)(b64dec * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(mimecyc)),   MMGR_VU64((uint64_t)(mimecyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(ssecyc)),    MMGR_VU64((uint64_t)(ssecyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(davcyc)),    MMGR_VU64((uint64_t)(davcyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(coapcyc)),   MMGR_VU64((uint64_t)(coapcyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(snmpcyc)),   MMGR_VU64((uint64_t)(snmpcyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(opcuacyc)),  MMGR_VU64((uint64_t)(opcuacyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(modbuscyc)), MMGR_VU64((uint64_t)(modbuscyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(inflcyc)),   MMGR_VU64((uint64_t)(inflcyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(mqttcyc)),   MMGR_VU64((uint64_t)(mqttcyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(rediscyc)),  MMGR_VU64((uint64_t)(rediscyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(ftpcyc)),    MMGR_VU64((uint64_t)(ftpcyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(smtpcyc)),   MMGR_VU64((uint64_t)(smtpcyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(syslogcyc)), MMGR_VU64((uint64_t)(syslogcyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(ntpcyc)),    MMGR_VU64((uint64_t)(ntpcyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(dnscyc)),    MMGR_VU64((uint64_t)(dnscyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(natscyc)),   MMGR_VU64((uint64_t)(natscyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(stompcyc)),  MMGR_VU64((uint64_t)(stompcyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(statsdcyc)), MMGR_VU64((uint64_t)(statsdcyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(ntscyc)),    MMGR_VU64((uint64_t)(ntscyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(dnp3cyc)),   MMGR_VU64((uint64_t)(dnp3cyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(bacnetcyc)), MMGR_VU64((uint64_t)(bacnetcyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(s7cyc)),     MMGR_VU64((uint64_t)(s7cyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(iec104cyc)), MMGR_VU64((uint64_t)(iec104cyc * 1000 / mhz)),
-                                    MMGR_VU64((uint64_t)(jwtcyc)),    MMGR_VU64((uint64_t)(jwtcyc * 1000 / mhz))};
+        const mmgr_fval values[] = {MMGR_VU64((embed_u64)(mhz)),       MMGR_VI64((embed_i64)(N)),
+                                    MMGR_VU64((embed_u64)(hexenc)),    MMGR_VU64((embed_u64)(hexenc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(hexdec)),    MMGR_VU64((embed_u64)(hexdec * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(b64dec)),    MMGR_VU64((embed_u64)(b64dec * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(mimecyc)),   MMGR_VU64((embed_u64)(mimecyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(ssecyc)),    MMGR_VU64((embed_u64)(ssecyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(davcyc)),    MMGR_VU64((embed_u64)(davcyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(coapcyc)),   MMGR_VU64((embed_u64)(coapcyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(snmpcyc)),   MMGR_VU64((embed_u64)(snmpcyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(opcuacyc)),  MMGR_VU64((embed_u64)(opcuacyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(modbuscyc)), MMGR_VU64((embed_u64)(modbuscyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(inflcyc)),   MMGR_VU64((embed_u64)(inflcyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(mqttcyc)),   MMGR_VU64((embed_u64)(mqttcyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(rediscyc)),  MMGR_VU64((embed_u64)(rediscyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(ftpcyc)),    MMGR_VU64((embed_u64)(ftpcyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(smtpcyc)),   MMGR_VU64((embed_u64)(smtpcyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(syslogcyc)), MMGR_VU64((embed_u64)(syslogcyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(ntpcyc)),    MMGR_VU64((embed_u64)(ntpcyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(dnscyc)),    MMGR_VU64((embed_u64)(dnscyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(natscyc)),   MMGR_VU64((embed_u64)(natscyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(stompcyc)),  MMGR_VU64((embed_u64)(stompcyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(statsdcyc)), MMGR_VU64((embed_u64)(statsdcyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(ntscyc)),    MMGR_VU64((embed_u64)(ntscyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(dnp3cyc)),   MMGR_VU64((embed_u64)(dnp3cyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(bacnetcyc)), MMGR_VU64((embed_u64)(bacnetcyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(s7cyc)),     MMGR_VU64((embed_u64)(s7cyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(iec104cyc)), MMGR_VU64((embed_u64)(iec104cyc * 1000 / mhz)),
+                                    MMGR_VU64((embed_u64)(jwtcyc)),    MMGR_VU64((embed_u64)(jwtcyc * 1000 / mhz))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 56u);
     }());
     server.send(id, 200, "application/json", b);
 }
 
-static void ws_open(uint8_t)
+static void ws_open(embed_u8)
 {
 }
-static void ws_msg(uint8_t)
+static void ws_msg(embed_u8)
 {
 }
-static void ws_close_cb(uint8_t)
+static void ws_close_cb(embed_u8)
 {
 }
 // Push an initial event burst on subscribe. Thus the interop peer (test/servers/peers/sse_peer.py) has real event
 // records to parse (event/id/data frames). The exhaustion attack also has a live stream to hold. Covers the three field
 // shapes: named+id+data, data-only, and named+id+data.
-static void sse_open(uint8_t sse_id)
+static void sse_open(embed_u8 sse_id)
 {
     server.sse_send(sse_id, "connected", "welcome", "1");
     server.sse_send(sse_id, "hello world", nullptr, "2");
@@ -929,20 +929,20 @@ static void coap_info(const CoapRequest *, CoapResponse *resp)
 {
     int n = ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
             MMGR_END};
-        const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)millis())),
-                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned long)millis())),
+                                    MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)resp->payload),
                                .cap = (embed_word)(resp->payload_cap), .spec = spec, .vals = values, .nvals = 2u);
     }());
     resp->payload_len = (n < 0) ? 0 : (embed_word)n;
     resp->content_format = CoapContentFormat::COAP_CF_JSON;
-    resp->code = (uint8_t)CoapResponseCode::COAP_RSP_CONTENT;
+    resp->code = (embed_u8)CoapResponseCode::COAP_RSP_CONTENT;
 }
 
 static void coap_hello(const CoapRequest *, CoapResponse *resp)
@@ -956,7 +956,7 @@ static void coap_hello(const CoapRequest *, CoapResponse *resp)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (resp->payload), .src = (msg), .bytes = (n));
     resp->payload_len = n;
     resp->content_format = CoapContentFormat::COAP_CF_TEXT;
-    resp->code = (uint8_t)CoapResponseCode::COAP_RSP_CONTENT;
+    resp->code = (embed_u8)CoapResponseCode::COAP_RSP_CONTENT;
 }
 
 // POST/PUT /echo: echo the request payload back (a bounded write surface for block-wise + fuzz attacks).
@@ -973,22 +973,22 @@ static void coap_echo(const CoapRequest *req, CoapResponse *resp)
     }
     resp->payload_len = n;
     resp->content_format = CoapContentFormat::COAP_CF_OCTET;
-    resp->code = (uint8_t)CoapResponseCode::COAP_RSP_CHANGED;
+    resp->code = (embed_u8)CoapResponseCode::COAP_RSP_CHANGED;
 }
 
 // SNMP private object: free heap as a Gauge32 (a dynamic read for snmpget/snmpwalk + the attacks).
-static const uint32_t OID_FREE_HEAP[] = {1, 3, 6, 1, 4, 1, 49374, 10, 0};
+static const embed_u32 OID_FREE_HEAP[] = {1, 3, 6, 1, 4, 1, 49374, 10, 0};
 static bool snmp_free_heap(SnmpValue *out)
 {
-    out->type = (uint8_t)SnmpTag::SNMP_GAUGE32;
-    out->uval = (uint32_t)ESP.getFreeHeap();
+    out->type = (embed_u8)SnmpTag::SNMP_GAUGE32;
+    out->uval = (embed_u32)ESP.getFreeHeap();
     return true;
 }
 
 // OPC UA (TCP/4840) resolvers: a tiny ns=1 address space (uptime/heap/temp/setpoint), and a Browse of the Objects
 // folder. For the attacks, it gives a live handshake + SecureChannel + Session + Read/Browse surface.
-static uint32_t opcua_setpoint = 100;
-static bool opcua_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaVariant *out)
+static embed_u32 opcua_setpoint = 100;
+static bool opcua_read(embed_u16 ns, embed_u32 id, embed_u32 attribute, OpcUaVariant *out)
 {
     if (ns != 1 || attribute != OPCUA_ATTR_VALUE)
     {
@@ -1016,7 +1016,7 @@ static bool opcua_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaVarian
         return false;
     }
 }
-static uint32_t opcua_write(uint16_t ns, uint32_t id, uint32_t attribute, const OpcUaVariant *value)
+static embed_u32 opcua_write(embed_u16 ns, embed_u32 id, embed_u32 attribute, const OpcUaVariant *value)
 {
     if (ns == 1 && id == 10 && attribute == OPCUA_ATTR_VALUE && value->type == OpcUaVariantType::OPCUA_VAR_UINT32)
     {
@@ -1025,14 +1025,14 @@ static uint32_t opcua_write(uint16_t ns, uint32_t id, uint32_t attribute, const 
     }
     return (ns == 1 && id == 10) ? OPCUA_STATUS_BAD_NOT_WRITABLE : OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
 }
-static int32_t opcua_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
+static embed_i32 opcua_browse(embed_u16 ns, embed_u32 id, const OpcUaBrowseWindow *window)
 {
     if (ns != 0 || id != 85) // Objects folder
     {
         return -1;
     }
     static const char *names[3] = {"Uptime", "FreeHeap", "Temperature"};
-    for (uint32_t i = 0; i < 3; i++)
+    for (embed_u32 i = 0; i < 3; i++)
     {
         OpcUaReference *out = protocore_opcua_browse_entry(window, i);
         if (!out)
@@ -1057,11 +1057,11 @@ static int32_t opcua_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *w
 // (mqtt_parse_connack/publish/suback) against a broker run by pc_pentest.py - possibly a malicious one.
 // mqtt_connect blocks up to 8 s (bounded). The whole probe returns to keep the server responsive.
 static volatile int g_mqtt_rx = 0;
-static void mqtt_msg_cb(const char *, const uint8_t *, embed_word)
+static void mqtt_msg_cb(const char *, const embed_u8 *, embed_word)
 {
     g_mqtt_rx++;
 }
-static void h_mqtt_probe(uint8_t id, HttpReq *r)
+static void h_mqtt_probe(embed_u8 id, HttpReq *r)
 {
     const char *host = http_get_query(r, "host");
     const char *ports = http_get_query(r, "port");
@@ -1070,10 +1070,10 @@ static void h_mqtt_probe(uint8_t id, HttpReq *r)
         server.send(id, 400, "application/json", "{\"err\":\"host+port required\"}");
         return;
     }
-    uint16_t port = 0;
+    embed_u16 port = 0;
     for (const char *p = ports; *p >= '0' && *p <= '9'; p++)
     {
-        port = (uint16_t)(port * 10 + (*p - '0'));
+        port = (embed_u16)(port * 10 + (*p - '0'));
     }
 
     g_mqtt_rx = 0;
@@ -1087,7 +1087,7 @@ static void h_mqtt_probe(uint8_t id, HttpReq *r)
     if (conn)
     {
         sub = mqtt_subscribe("pc/rig/#", 0);
-        pub = mqtt_publish("pc/rig/up", (const uint8_t *)"1", 1, 0, false);
+        pub = mqtt_publish("pc/rig/up", (const embed_u8 *)"1", 1, 0, false);
         for (int i = 0; i < 40 && mqtt_loop(); i++)
         {
             delay(2); // pump inbound (the broker's malformed packets) through the client parser
@@ -1097,21 +1097,21 @@ static void h_mqtt_probe(uint8_t id, HttpReq *r)
     char b[112];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":") - 1u), "{\"connected\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":") - 1u), "{\"connected\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"sub\":") - 1u), ",\"sub\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"sub\":") - 1u), ",\"sub\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"pub\":") - 1u), ",\"pub\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"pub\":") - 1u), ",\"pub\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"rx\":") - 1u), ",\"rx\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"rx\":") - 1u), ",\"rx\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
             MMGR_END};
-        const mmgr_fval values[] = {MMGR_VI64((int64_t)(conn)), MMGR_VI64((int64_t)(sub)), MMGR_VI64((int64_t)(pub)),
-                                    MMGR_VI64((int64_t)(g_mqtt_rx)),
-                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {MMGR_VI64((embed_i64)(conn)), MMGR_VI64((embed_i64)(sub)),
+                                    MMGR_VI64((embed_i64)(pub)), MMGR_VI64((embed_i64)(g_mqtt_rx)),
+                                    MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 5u);
     }());
@@ -1122,7 +1122,7 @@ static void h_mqtt_probe(uint8_t id, HttpReq *r)
 // Sparkplug B device-as-client. Connect to an MQTT broker (?host=&port=). Build an NBIRTH payload (the Tahu Payload
 // protobuf) with a float / uint32 / string metric. Publish it to spBv1.0/<group>/NBIRTH/<node>. A real Sparkplug
 // subscriber decodes + verifies the payload (interop). group/node have defaults, and a caller can override them.
-static void h_sparkplug_probe(uint8_t id, HttpReq *r)
+static void h_sparkplug_probe(embed_u8 id, HttpReq *r)
 {
     const char *host = http_get_query(r, "host");
     const char *ports = http_get_query(r, "port");
@@ -1131,10 +1131,10 @@ static void h_sparkplug_probe(uint8_t id, HttpReq *r)
         server.send(id, 400, "application/json", "{\"err\":\"host+port required\"}");
         return;
     }
-    uint16_t port = 0;
+    embed_u16 port = 0;
     for (const char *p = ports; *p >= '0' && *p <= '9'; p++)
     {
-        port = (uint16_t)(port * 10 + (*p - '0'));
+        port = (embed_u16)(port * 10 + (*p - '0'));
     }
     const char *group = http_get_query(r, "group");
     if (!group)
@@ -1155,14 +1155,14 @@ static void h_sparkplug_probe(uint8_t id, HttpReq *r)
     m[1].name = "Node Control/Uptime";
     m[1].datatype = SPB_DT_UINT32;
     m[1].kind = SpbMetricKind::SPB_M_INT;
-    m[1].int_value = (uint32_t)(millis() / 1000);
+    m[1].int_value = (embed_u32)(millis() / 1000);
     m[2].name = "Node Control/Firmware";
     m[2].datatype = SPB_DT_STRING;
     m[2].kind = SpbMetricKind::SPB_M_STRING;
     m[2].string_value = "pc-rig";
 
-    static uint8_t payload[256];
-    embed_word plen = spb_build_payload(payload, sizeof(payload), (uint64_t)millis(), 0 /*seq*/, m, 3);
+    static embed_u8 payload[256];
+    embed_word plen = spb_build_payload(payload, sizeof(payload), (embed_u64)millis(), 0 /*seq*/, m, 3);
     char topic[96];
     spb_build_topic(topic, sizeof(topic), group, "NBIRTH", node, nullptr);
 
@@ -1184,21 +1184,21 @@ static void h_sparkplug_probe(uint8_t id, HttpReq *r)
     char b[208];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":") - 1u), "{\"connected\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":") - 1u), "{\"connected\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"published\":") - 1u), ",\"published\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"published\":") - 1u), ",\"published\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"topic\":\"") - 1u), ",\"topic\":\""},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"topic\":\"") - 1u), ",\"topic\":\""},
             MMGR_STR,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"len\":") - 1u), "\",\"len\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\",\"len\":") - 1u), "\",\"len\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"metrics\":3,\"heap\":") - 1u), ",\"metrics\":3,\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"metrics\":3,\"heap\":") - 1u), ",\"metrics\":3,\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
             MMGR_END};
-        const mmgr_fval values[] = {MMGR_VI64((int64_t)(conn)), MMGR_VI64((int64_t)(pub)),
-                                    MMGR_VSTR((const char *)(topic)), MMGR_VU64((uint64_t)((unsigned)plen)),
-                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {MMGR_VI64((embed_i64)(conn)), MMGR_VI64((embed_i64)(pub)),
+                                    MMGR_VSTR((const char *)(topic)), MMGR_VU64((embed_u64)((unsigned)plen)),
+                                    MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 5u);
     }());
@@ -1210,7 +1210,7 @@ static void h_sparkplug_probe(uint8_t id, HttpReq *r)
 // and a ring sample buffer are static (zero heap). The from/count on /sample are the attack surface. The query must
 // have a bound, and must never read past the ring.
 static protocore_mtc_sample_buffer g_mtc;
-static const uint64_t g_mtc_instance = 1;
+static const embed_u64 g_mtc_instance = 1;
 
 static void mtc_seed()
 {
@@ -1225,17 +1225,17 @@ static void mtc_seed()
                                     "2026-07-11T10:00:03Z", "13.0");
 }
 
-static uint64_t mtc_parse_u64(const char *p)
+static embed_u64 mtc_parse_u64(const char *p)
 {
-    uint64_t v = 0;
+    embed_u64 v = 0;
     for (; p && *p >= '0' && *p <= '9'; p++)
     {
-        v = v * 10 + (uint64_t)(*p - '0');
+        v = v * 10 + (embed_u64)(*p - '0');
     }
     return v;
 }
 
-static void h_mtc_probe(uint8_t id, HttpReq *)
+static void h_mtc_probe(embed_u8 id, HttpReq *)
 {
     static char buf[4096];
     protocore_mtc_streams s;
@@ -1250,7 +1250,7 @@ static void h_mtc_probe(uint8_t id, HttpReq *)
     server.send(id, s.ok ? 200 : 500, "application/xml", buf);
 }
 
-static void h_mtc_current(uint8_t id, HttpReq *)
+static void h_mtc_current(embed_u8 id, HttpReq *)
 {
     static char buf[4096];
     protocore_mtc_streams s;
@@ -1263,12 +1263,12 @@ static void h_mtc_current(uint8_t id, HttpReq *)
     server.send(id, s.ok ? 200 : 500, "application/xml", buf);
 }
 
-static void h_mtc_sample(uint8_t id, HttpReq *r)
+static void h_mtc_sample(embed_u8 id, HttpReq *r)
 {
     const char *froms = http_get_query(r, "from");
     const char *counts = http_get_query(r, "count");
-    uint64_t from = froms ? mtc_parse_u64(froms) : g_mtc.first_seq;
-    uint32_t count = counts ? (uint32_t)mtc_parse_u64(counts) : 100;
+    embed_u64 from = froms ? mtc_parse_u64(froms) : g_mtc.first_seq;
+    embed_u32 count = counts ? (embed_u32)mtc_parse_u64(counts) : 100;
     static char buf[4096];
     embed_word n = protocore_mtc_sample_query(&g_mtc, buf, sizeof(buf), g_mtc_instance, "pc-rig", from, count);
     if (n == 0)
@@ -1285,9 +1285,9 @@ static void h_mtc_sample(uint8_t id, HttpReq *r)
 // Redis RESP parser fuzz surface. POST a raw RESP reply. The device runs resp_parse over it, as a Redis client decodes
 // the reply of an untrusted server. It reports the count of decoded values, and if the parse stayed in its bound. The
 // parser must never read past the end, or loop, on malformed input.
-static void h_redis_parse(uint8_t id, HttpReq *r)
+static void h_redis_parse(embed_u8 id, HttpReq *r)
 {
-    const uint8_t *body = r->body;
+    const embed_u8 *body = r->body;
     embed_word blen = r->body_len;
     int values = 0;
     bool clean = true;
@@ -1307,21 +1307,21 @@ static void h_redis_parse(uint8_t id, HttpReq *r)
     char b[112];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"values\":") - 1u), "{\"values\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"values\":") - 1u), "{\"values\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"consumed\":") - 1u), ",\"consumed\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"consumed\":") - 1u), ",\"consumed\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"len\":") - 1u), ",\"len\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"len\":") - 1u), ",\"len\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"clean\":") - 1u), ",\"clean\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"clean\":") - 1u), ",\"clean\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
             MMGR_END};
-        const mmgr_fval values[] = {MMGR_VI64((int64_t)(values)), MMGR_VU64((uint64_t)((unsigned)off)),
-                                    MMGR_VU64((uint64_t)((unsigned)blen)), MMGR_VI64((int64_t)(clean ? 1 : 0)),
-                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {MMGR_VI64((embed_i64)(values)), MMGR_VU64((embed_u64)((unsigned)off)),
+                                    MMGR_VU64((embed_u64)((unsigned)blen)), MMGR_VI64((embed_i64)(clean ? 1 : 0)),
+                                    MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 5u);
     }());
@@ -1333,28 +1333,28 @@ static void h_redis_parse(uint8_t id, HttpReq *r)
 //
 // The parser must reject a bad start word / LEN / header or block CRC / truncation. It must not read past the end, or
 // loop.
-static void h_dnp3_parse(uint8_t id, HttpReq *r)
+static void h_dnp3_parse(embed_u8 id, HttpReq *r)
 {
     Dnp3Frame f;
-    static uint8_t out[300];
+    static embed_u8 out[300];
     embed_word ul = 0;
     bool ok = dnp3_parse_frame(r->body, r->body_len, &f, out, sizeof(out), &ul);
     char b[128];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"parsed\":") - 1u), "{\"parsed\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"parsed\":") - 1u), "{\"parsed\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"user_len\":") - 1u), ",\"user_len\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"user_len\":") - 1u), ",\"user_len\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"len\":") - 1u), ",\"len\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"len\":") - 1u), ",\"len\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
             MMGR_END};
-        const mmgr_fval values[] = {MMGR_VI64((int64_t)(ok ? 1 : 0)), MMGR_VU64((uint64_t)((unsigned)ul)),
-                                    MMGR_VU64((uint64_t)((unsigned)r->body_len)),
-                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {MMGR_VI64((embed_i64)(ok ? 1 : 0)), MMGR_VU64((embed_u64)((unsigned)ul)),
+                                    MMGR_VU64((embed_u64)((unsigned)r->body_len)),
+                                    MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 4u);
     }());
@@ -1364,10 +1364,10 @@ static void h_dnp3_parse(uint8_t id, HttpReq *r)
 // BACnet/IP parser fuzz surface. POST a raw BVLC datagram. The device runs bvlc_parse, then npdu_parse (ASHRAE 135
 // Annex J + Clause 6), over it. It reports what it validated and sliced. The parsers must reject a bad type/version, a
 // length lie, or truncated address fields. They must not read past the end (BACnet has no CRC).
-static void h_bacnet_parse(uint8_t id, HttpReq *r)
+static void h_bacnet_parse(embed_u8 id, HttpReq *r)
 {
-    uint8_t func = 0;
-    const uint8_t *np = nullptr;
+    embed_u8 func = 0;
+    const embed_u8 *np = nullptr;
     embed_word nl = 0;
     bool bvlc = bvlc_parse(r->body, r->body_len, &func, &np, &nl);
     NpduInfo info;
@@ -1375,22 +1375,22 @@ static void h_bacnet_parse(uint8_t id, HttpReq *r)
     char b[128];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"bvlc\":") - 1u), "{\"bvlc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"bvlc\":") - 1u), "{\"bvlc\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"npdu\":") - 1u), ",\"npdu\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"npdu\":") - 1u), ",\"npdu\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"apdu_len\":") - 1u), ",\"apdu_len\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"apdu_len\":") - 1u), ",\"apdu_len\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"len\":") - 1u), ",\"len\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"len\":") - 1u), ",\"len\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
             MMGR_END};
-        const mmgr_fval values[] = {MMGR_VI64((int64_t)(bvlc ? 1 : 0)), MMGR_VI64((int64_t)(npdu ? 1 : 0)),
-                                    MMGR_VU64((uint64_t)(npdu ? (unsigned)info.apdu_len : 0)),
-                                    MMGR_VU64((uint64_t)((unsigned)r->body_len)),
-                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {MMGR_VI64((embed_i64)(bvlc ? 1 : 0)), MMGR_VI64((embed_i64)(npdu ? 1 : 0)),
+                                    MMGR_VU64((embed_u64)(npdu ? (unsigned)info.apdu_len : 0)),
+                                    MMGR_VU64((embed_u64)((unsigned)r->body_len)),
+                                    MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 5u);
     }());
@@ -1400,29 +1400,29 @@ static void h_bacnet_parse(uint8_t id, HttpReq *r)
 // S7comm (Siemens S7) parser fuzz surface. POST a raw S7 PDU. The device runs s7_parse_header over it, and reports what
 // it validated. The parser must reject a bad protocol id / ROSCTR, a param/data length lie, or a truncated header (also
 // the 12-octet Ack_Data form). It must not read past the end.
-static void h_s7_parse(uint8_t id, HttpReq *r)
+static void h_s7_parse(embed_u8 id, HttpReq *r)
 {
     S7Header h;
     bool ok = s7_parse_header(r->body, r->body_len, &h);
     char b[128];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"parsed\":") - 1u), "{\"parsed\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"parsed\":") - 1u), "{\"parsed\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"header_len\":") - 1u), ",\"header_len\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"header_len\":") - 1u), ",\"header_len\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"rosctr\":") - 1u), ",\"rosctr\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"rosctr\":") - 1u), ",\"rosctr\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"len\":") - 1u), ",\"len\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"len\":") - 1u), ",\"len\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
             MMGR_END};
         const mmgr_fval values[] = {
-            MMGR_VI64((int64_t)(ok ? 1 : 0)), MMGR_VU64((uint64_t)(ok ? (unsigned)h.header_len : 0)),
-            MMGR_VU64((uint64_t)(ok ? (unsigned)h.rosctr : 0)), MMGR_VU64((uint64_t)((unsigned)r->body_len)),
-            MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+            MMGR_VI64((embed_i64)(ok ? 1 : 0)), MMGR_VU64((embed_u64)(ok ? (unsigned)h.header_len : 0)),
+            MMGR_VU64((embed_u64)(ok ? (unsigned)h.rosctr : 0)), MMGR_VU64((embed_u64)((unsigned)r->body_len)),
+            MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 5u);
     }());
@@ -1432,7 +1432,7 @@ static void h_s7_parse(uint8_t id, HttpReq *r)
 // IEC 60870-5-104 (SCADA telecontrol over TCP) parser fuzz surface. POST a raw APDU. The device runs iec104_parse over
 // it. On an I-frame, it also runs iec_asdu_parse_header over the sliced ASDU. The parser must reject a bad start octet
 // (!= 0x68), a length lie, a truncated APCI, or bad I/S/U control bits. It must not read past the end.
-static void h_iec104_parse(uint8_t id, HttpReq *r)
+static void h_iec104_parse(embed_u8 id, HttpReq *r)
 {
     Iec104Apci a;
     embed_word used = 0;
@@ -1443,26 +1443,26 @@ static void h_iec104_parse(uint8_t id, HttpReq *r)
         ok && a.format == Iec104Format::IEC104_I && a.asdu && iec_asdu_parse_header(a.asdu, a.asdu_len, &h, &hused);
     char b[160];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"parsed\":") - 1u), "{\"parsed\":"},
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"parsed\":") - 1u), "{\"parsed\":"},
                                           MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"format\":") - 1u), ",\"format\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"format\":") - 1u), ",\"format\":"},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"asdu\":") - 1u), ",\"asdu\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"asdu\":") - 1u), ",\"asdu\":"},
                                           MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"type\":") - 1u), ",\"type\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"type\":") - 1u), ",\"type\":"},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"len\":") - 1u), ",\"len\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"len\":") - 1u), ",\"len\":"},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
                                           MMGR_END};
-        const mmgr_fval values[] = {MMGR_VI64((int64_t)(ok ? 1 : 0)),
-                                    MMGR_VU64((uint64_t)(ok ? (unsigned)a.format : 0)),
-                                    MMGR_VI64((int64_t)(asdu ? 1 : 0)),
-                                    MMGR_VU64((uint64_t)(asdu ? (unsigned)h.type_id : 0)),
-                                    MMGR_VU64((uint64_t)((unsigned)r->body_len)),
-                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {MMGR_VI64((embed_i64)(ok ? 1 : 0)),
+                                    MMGR_VU64((embed_u64)(ok ? (unsigned)a.format : 0)),
+                                    MMGR_VI64((embed_i64)(asdu ? 1 : 0)),
+                                    MMGR_VU64((embed_u64)(asdu ? (unsigned)h.type_id : 0)),
+                                    MMGR_VU64((embed_u64)((unsigned)r->body_len)),
+                                    MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 6u);
     }());
@@ -1525,7 +1525,7 @@ static bool rig_gql_resolver(const char *path, const protocore_gql_args *args, p
 
 // POST /graphql: run the query body through the engine and return the {"data":...} / {"errors":...} JSON.
 // The device-as-GraphQL-server interop surface: the peer picks the field shape, the response must mirror it.
-static void h_graphql(uint8_t id, HttpReq *r)
+static void h_graphql(embed_u8 id, HttpReq *r)
 {
     static char out[512];
     out[0] = 0;
@@ -1541,7 +1541,7 @@ static void h_graphql(uint8_t id, HttpReq *r)
 // body is a HelloRequest protobuf { name = field 1, string }. Reply with a HelloReply { message = field 1 } =
 // "hello, <name>" as a gRPC-web message frame followed by a trailers frame (grpc-status: 0). Exercises the
 // grpcweb framing + protobuf codec + the binary (length-aware) send. Media type application/grpc-web+proto.
-static void h_grpc(uint8_t id, HttpReq *r)
+static void h_grpc(embed_u8 id, HttpReq *r)
 {
     char name[64] = {0};
     GrpcWebFrame req;
@@ -1568,18 +1568,18 @@ static void h_grpc(uint8_t id, HttpReq *r)
     char msg[96];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("hello, ") - 1u), "hello, "}, MMGR_STR, MMGR_END};
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("hello, ") - 1u), "hello, "}, MMGR_STR, MMGR_END};
         const mmgr_fval values[] = {MMGR_VSTR((const char *)(name))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
-    uint8_t pbbody[128];
+    embed_u8 pbbody[128];
     PbWriter w;
     pb_writer_init(&w, pbbody, sizeof(pbbody));
     pb_string(&w, 1, msg); // HelloReply.message
     embed_word blen = pb_writer_finish(&w);
 
-    static uint8_t out[256];
+    static embed_u8 out[256];
     embed_word off = grpcweb_frame_message(out, sizeof(out), pbbody, blen, false);
     off += grpcweb_frame_trailer(out + off, sizeof(out) - off, 0, nullptr); // grpc-status: 0 trailer
     server.send(id, 200, "application/grpc-web+proto", out, off);
@@ -1589,7 +1589,7 @@ static void h_grpc(uint8_t id, HttpReq *r)
 // Redis device-as-client probe. Connect OUT to a Redis server (?host=&port=) with the shared outbound client transport
 // (protocore_client_*). Run PING / SET / GET with the RESP codec, and report. Drives the full client round trip against
 // a real redis-server (interop). When the server is malicious, it drives the reply parser, as the MQTT harness does.
-static void h_redis_probe(uint8_t id, HttpReq *r)
+static void h_redis_probe(embed_u8 id, HttpReq *r)
 {
     const char *host = http_get_query(r, "host");
     const char *ports = http_get_query(r, "port");
@@ -1598,10 +1598,10 @@ static void h_redis_probe(uint8_t id, HttpReq *r)
         server.send(id, 400, "application/json", "{\"err\":\"host+port required\"}");
         return;
     }
-    uint16_t port = 0;
+    embed_u16 port = 0;
     for (const char *p = ports; *p >= '0' && *p <= '9'; p++)
     {
-        port = (uint16_t)(port * 10 + (*p - '0'));
+        port = (embed_u16)(port * 10 + (*p - '0'));
     }
 
     int cid = protocore_client_open(host, port, 4000);
@@ -1611,10 +1611,10 @@ static void h_redis_probe(uint8_t id, HttpReq *r)
         return;
     }
 
-    static uint8_t rx[512];
+    static embed_u8 rx[512];
     embed_word rxlen = 0;
     auto read_reply = [&](RespReply *out) -> bool {
-        uint32_t t0 = millis();
+        embed_u32 t0 = millis();
         while (millis() - t0 < 2000)
         {
             embed_word used = 0;
@@ -1651,18 +1651,18 @@ static void h_redis_probe(uint8_t id, HttpReq *r)
     char b[128];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"ping\":") - 1u), "{\"connected\":1,\"ping\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":1,\"ping\":") - 1u), "{\"connected\":1,\"ping\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"set\":") - 1u), ",\"set\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"set\":") - 1u), ",\"set\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"get\":") - 1u), ",\"get\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"get\":") - 1u), ",\"get\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
             MMGR_END};
-        const mmgr_fval values[] = {MMGR_VI64((int64_t)(pong)), MMGR_VI64((int64_t)(setok)),
-                                    MMGR_VI64((int64_t)(getok)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {MMGR_VI64((embed_i64)(pong)), MMGR_VI64((embed_i64)(setok)),
+                                    MMGR_VI64((embed_i64)(getok)), MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 4u);
     }());
@@ -1676,7 +1676,7 @@ static void h_redis_probe(uint8_t id, HttpReq *r)
 // Drives the full control+data client dialog against a real FTP server (interop). When the server is malicious, it
 // tests the reply / PASV parsers. That is the malicious-FTP-server harness, as with the MQTT/Redis probes.
 static const char FTP_UPLOAD[] = "pc-ftp-rig-upload\n"; // 21 bytes; the peer verifies this landed
-static void h_ftp_probe(uint8_t id, HttpReq *r)
+static void h_ftp_probe(embed_u8 id, HttpReq *r)
 {
     const char *host = http_get_query(r, "host");
     const char *ports = http_get_query(r, "port");
@@ -1695,10 +1695,10 @@ static void h_ftp_probe(uint8_t id, HttpReq *r)
     {
         pass = "pc@rig";
     }
-    uint16_t port = 0;
+    embed_u16 port = 0;
     for (const char *p = ports; *p >= '0' && *p <= '9'; p++)
     {
-        port = (uint16_t)(port * 10 + (*p - '0'));
+        port = (embed_u16)(port * 10 + (*p - '0'));
     }
 
     int cc = protocore_client_open(host, port, 4000);
@@ -1713,7 +1713,7 @@ static void h_ftp_probe(uint8_t id, HttpReq *r)
     // Read one complete control-channel reply (single- or multi-line) with a 3s deadline; keep any
     // pipelined bytes for the next call. Returns the 3-digit code (0 on timeout / malformed head).
     auto read_reply = [&]() -> int {
-        uint32_t t0 = millis();
+        embed_u32 t0 = millis();
         while (millis() - t0 < 3000)
         {
             int code = 0;
@@ -1724,7 +1724,7 @@ static void h_ftp_probe(uint8_t id, HttpReq *r)
                 rxlen -= used;
                 return code;
             }
-            embed_word got = protocore_client_read(cc, (uint8_t *)rx + rxlen, sizeof(rx) - rxlen);
+            embed_word got = protocore_client_read(cc, (embed_u8 *)rx + rxlen, sizeof(rx) - rxlen);
             rxlen += got;
             if (got == 0)
             {
@@ -1745,14 +1745,14 @@ static void h_ftp_probe(uint8_t id, HttpReq *r)
     bool typeok = send_cmd("TYPE", "I") && ftp_reply_ok(read_reply());          // 200 binary mode
 
     // Passive mode: parse the 227 (h1,h2,h3,h4,p1,p2) data address, then connect the data channel.
-    uint8_t dip[4] = {0, 0, 0, 0};
-    uint16_t dport = 0;
+    embed_u8 dip[4] = {0, 0, 0, 0};
+    embed_u16 dport = 0;
     bool pasvok = false;
     if (send_cmd("PASV", nullptr))
     {
         // Inline read, and not read_reply. Thus the code can capture the 227 line for the (h1..p2) tuple parse.
         char line[160];
-        uint32_t t0 = millis();
+        embed_u32 t0 = millis();
         embed_word ll = 0;
         while (millis() - t0 < 3000 && ll == 0)
         {
@@ -1768,7 +1768,7 @@ static void h_ftp_probe(uint8_t id, HttpReq *r)
                 pasvok = (code == 227) && ftp_parse_pasv(line, ll, dip, &dport);
                 break;
             }
-            embed_word got = protocore_client_read(cc, (uint8_t *)rx + rxlen, sizeof(rx) - rxlen);
+            embed_word got = protocore_client_read(cc, (embed_u8 *)rx + rxlen, sizeof(rx) - rxlen);
             rxlen += got;
             if (got == 0)
             {
@@ -1783,12 +1783,12 @@ static void h_ftp_probe(uint8_t id, HttpReq *r)
     {
         char dipstr[16];
         ([&]() -> int {
-            static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."},
-                                              MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."},
-                                              MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."},
+            static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."},
+                                              MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."},
+                                              MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."},
                                               MMGR_U64, MMGR_END};
-            const mmgr_fval values[] = {MMGR_VU64((uint64_t)(dip[0])), MMGR_VU64((uint64_t)(dip[1])),
-                                        MMGR_VU64((uint64_t)(dip[2])), MMGR_VU64((uint64_t)(dip[3]))};
+            const mmgr_fval values[] = {MMGR_VU64((embed_u64)(dip[0])), MMGR_VU64((embed_u64)(dip[1])),
+                                        MMGR_VU64((embed_u64)(dip[2])), MMGR_VU64((embed_u64)(dip[3]))};
             return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(dipstr),
                                    .cap = (embed_word)(sizeof(dipstr)), .spec = spec, .vals = values, .nvals = 4u);
         }());
@@ -1815,35 +1815,35 @@ static void h_ftp_probe(uint8_t id, HttpReq *r)
     char b[192];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"greet\":") - 1u), "{\"connected\":1,\"greet\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":1,\"greet\":") - 1u), "{\"connected\":1,\"greet\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"user\":") - 1u), ",\"user\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"user\":") - 1u), ",\"user\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"pass\":") - 1u), ",\"pass\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"pass\":") - 1u), ",\"pass\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"type\":") - 1u), ",\"type\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"type\":") - 1u), ",\"type\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"pasv\":") - 1u), ",\"pasv\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"pasv\":") - 1u), ",\"pasv\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"stor\":") - 1u), ",\"stor\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"stor\":") - 1u), ",\"stor\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"sent\":") - 1u), ",\"sent\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"sent\":") - 1u), ",\"sent\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"size\":") - 1u), ",\"size\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"size\":") - 1u), ",\"size\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
             MMGR_END};
-        const mmgr_fval values[] = {MMGR_VI64((int64_t)(greet)),
-                                    MMGR_VI64((int64_t)(userok)),
-                                    MMGR_VI64((int64_t)(passok)),
-                                    MMGR_VI64((int64_t)(typeok)),
-                                    MMGR_VI64((int64_t)(pasvok)),
-                                    MMGR_VI64((int64_t)(storok)),
-                                    MMGR_VI64((int64_t)(sent)),
-                                    MMGR_VI64((int64_t)(sizeok)),
-                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {MMGR_VI64((embed_i64)(greet)),
+                                    MMGR_VI64((embed_i64)(userok)),
+                                    MMGR_VI64((embed_i64)(passok)),
+                                    MMGR_VI64((embed_i64)(typeok)),
+                                    MMGR_VI64((embed_i64)(pasvok)),
+                                    MMGR_VI64((embed_i64)(storok)),
+                                    MMGR_VI64((embed_i64)(sent)),
+                                    MMGR_VI64((embed_i64)(sizeok)),
+                                    MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 9u);
     }());
@@ -1856,7 +1856,7 @@ static void h_ftp_probe(uint8_t id, HttpReq *r)
 // Drives the full RFC 5321 dialogue against a real mail server (interop). The steps are
 // banner/EHLO/[AUTH]/MAIL/RCPT/DATA/message/QUIT. When the server is malicious, it tests the reply parser, as the
 // MQTT/Redis/FTP probes do. Returns the SmtpResult (0 = delivered; negative = a distinct failure code).
-static void h_smtp_probe(uint8_t id, HttpReq *r)
+static void h_smtp_probe(embed_u8 id, HttpReq *r)
 {
     const char *host = http_get_query(r, "host");
     const char *ports = http_get_query(r, "port");
@@ -1870,10 +1870,10 @@ static void h_smtp_probe(uint8_t id, HttpReq *r)
     const char *user = http_get_query(r, "user");
     const char *pass = http_get_query(r, "pass");
     const char *subject = http_get_query(r, "subject");
-    uint16_t port = 0;
+    embed_u16 port = 0;
     for (const char *p = ports; *p >= '0' && *p <= '9'; p++)
     {
-        port = (uint16_t)(port * 10 + (*p - '0'));
+        port = (embed_u16)(port * 10 + (*p - '0'));
     }
 
     SmtpConfig cfg = {host, port, false, (user && user[0]) ? user : nullptr, pass, from, "pc-rig"};
@@ -1883,17 +1883,17 @@ static void h_smtp_probe(uint8_t id, HttpReq *r)
 
     char b[96];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"result\":") - 1u), "{\"result\":"},
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"result\":") - 1u), "{\"result\":"},
                                           MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ok\":") - 1u), ",\"ok\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ok\":") - 1u), ",\"ok\":"},
                                           MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
                                           MMGR_END};
-        const mmgr_fval values[] = {MMGR_VI64((int64_t)((int)rc)),
-                                    MMGR_VI64((int64_t)(rc == SmtpResult::SMTP_OK ? 1 : 0)),
-                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {MMGR_VI64((embed_i64)((int)rc)),
+                                    MMGR_VI64((embed_i64)(rc == SmtpResult::SMTP_OK ? 1 : 0)),
+                                    MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 3u);
     }());
@@ -1940,7 +1940,7 @@ static void url_decode(const char *src, char *out, embed_word cap)
 // Syslog device-as-client probe. Send one RFC 5424 log line OUT to a collector (?host=&port=&msg=&sev=) through the UDP
 // syslog client. Drives syslog_init + syslog_log -> protocore_udp_sendto against a real collector (interop). With a
 // percent-encoded msg, it tests the surface for forged log lines (embedded CR/LF/control).
-static void h_syslog_probe(uint8_t id, HttpReq *r)
+static void h_syslog_probe(embed_u8 id, HttpReq *r)
 {
     const char *host = http_get_query(r, "host");
     const char *ports = http_get_query(r, "port");
@@ -1951,15 +1951,15 @@ static void h_syslog_probe(uint8_t id, HttpReq *r)
         server.send(id, 400, "application/json", "{\"err\":\"host+port required\"}");
         return;
     }
-    uint16_t port = 0;
+    embed_u16 port = 0;
     for (const char *p = ports; *p >= '0' && *p <= '9'; p++)
     {
-        port = (uint16_t)(port * 10 + (*p - '0'));
+        port = (embed_u16)(port * 10 + (*p - '0'));
     }
-    uint8_t sev = 6; // INFO
+    embed_u8 sev = 6; // INFO
     if (sevs && sevs[0] >= '0' && sevs[0] <= '7')
     {
-        sev = (uint8_t)(sevs[0] - '0');
+        sev = (embed_u8)(sevs[0] - '0');
     }
 
     static char msg[512]; // larger than PROTOCORE_SYSLOG_MSG_MAX so oversized inputs test the format bound
@@ -1970,18 +1970,18 @@ static void h_syslog_probe(uint8_t id, HttpReq *r)
 
     char b[96];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"sent\":") - 1u), "{\"sent\":"},
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"sent\":") - 1u), "{\"sent\":"},
                                           MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"msglen\":") - 1u), ",\"msglen\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"msglen\":") - 1u), ",\"msglen\":"},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
                                           MMGR_END};
-        const mmgr_fval values[] = {MMGR_VI64((int64_t)(sent ? 1 : 0)),
-                                    MMGR_VU64((uint64_t)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (msg),
-                                                                              .cap = MMGR_CARCER_MAX))),
-                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {MMGR_VI64((embed_i64)(sent ? 1 : 0)),
+                                    MMGR_VU64((embed_u64)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg,
+                                                                               .src = (msg), .cap = MMGR_CARCER_MAX))),
+                                    MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 3u);
     }());
@@ -1994,7 +1994,7 @@ static void h_syslog_probe(uint8_t id, HttpReq *r)
 //
 // Drives the full client round trip against a real nats-server (interop). When the server is malicious, it drives the
 // INFO/MSG parser, as the MQTT/FTP harnesses do.
-static void h_nats_probe(uint8_t id, HttpReq *r)
+static void h_nats_probe(embed_u8 id, HttpReq *r)
 {
     const char *host = http_get_query(r, "host");
     const char *ports = http_get_query(r, "port");
@@ -2008,10 +2008,10 @@ static void h_nats_probe(uint8_t id, HttpReq *r)
     {
         subject = "pc.rig";
     }
-    uint16_t port = 0;
+    embed_u16 port = 0;
     for (const char *p = ports; *p >= '0' && *p <= '9'; p++)
     {
-        port = (uint16_t)(port * 10 + (*p - '0'));
+        port = (embed_u16)(port * 10 + (*p - '0'));
     }
 
     int cid = protocore_client_open(host, port, 4000);
@@ -2026,7 +2026,7 @@ static void h_nats_probe(uint8_t id, HttpReq *r)
     // Read one complete inbound NATS message (control line + each MSG payload) with a deadline. Keep pipelined bytes.
     // Answers a server PING with PONG automatically. Thus the server does not drop the connection during the probe.
     auto read_msg = [&](NatsMsg *out) -> bool {
-        uint32_t t0 = millis();
+        embed_u32 t0 = millis();
         while (millis() - t0 < 3000)
         {
             embed_word used = 0;
@@ -2043,7 +2043,7 @@ static void h_nats_probe(uint8_t id, HttpReq *r)
                 }
                 return true;
             }
-            embed_word got = protocore_client_read(cid, (uint8_t *)rx + rxlen, sizeof(rx) - rxlen);
+            embed_word got = protocore_client_read(cid, (embed_u8 *)rx + rxlen, sizeof(rx) - rxlen);
             rxlen += got;
             if (got == 0)
             {
@@ -2060,7 +2060,7 @@ static void h_nats_probe(uint8_t id, HttpReq *r)
     bool sent_connect = n > 0 && protocore_client_send(cid, line, n);
     n = nats_build_sub(line, sizeof(line), subject, nullptr, "1");
     bool subd = n > 0 && protocore_client_send(cid, line, n);
-    static const uint8_t payload[] = "hello-from-pc-rig";
+    static const embed_u8 payload[] = "hello-from-pc-rig";
     n = nats_build_pub(line, sizeof(line), subject, nullptr, payload, sizeof(payload) - 1);
     bool pubd = n > 0 && protocore_client_send(cid, line, n);
 
@@ -2074,24 +2074,24 @@ static void h_nats_probe(uint8_t id, HttpReq *r)
     char b[160];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"info\":") - 1u), "{\"connected\":1,\"info\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":1,\"info\":") - 1u), "{\"connected\":1,\"info\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"connect\":") - 1u), ",\"connect\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"connect\":") - 1u), ",\"connect\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"sub\":") - 1u), ",\"sub\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"sub\":") - 1u), ",\"sub\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"pub\":") - 1u), ",\"pub\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"pub\":") - 1u), ",\"pub\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"msg\":") - 1u), ",\"msg\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"msg\":") - 1u), ",\"msg\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
             MMGR_END};
         const mmgr_fval values[] = {
-            MMGR_VI64((int64_t)(info)),       MMGR_VI64((int64_t)(sent_connect && subd)),
-            MMGR_VI64((int64_t)(subd)),       MMGR_VI64((int64_t)(pubd)),
-            MMGR_VI64((int64_t)(payload_ok)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+            MMGR_VI64((embed_i64)(info)),       MMGR_VI64((embed_i64)(sent_connect && subd)),
+            MMGR_VI64((embed_i64)(subd)),       MMGR_VI64((embed_i64)(pubd)),
+            MMGR_VI64((embed_i64)(payload_ok)), MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 6u);
     }());
@@ -2104,7 +2104,7 @@ static void h_nats_probe(uint8_t id, HttpReq *r)
 //
 // Drives the full frame round trip against a real broker (interop). When the broker is malicious, it drives the frame
 // parser, as the NATS/MQTT harnesses do.
-static void h_stomp_probe(uint8_t id, HttpReq *r)
+static void h_stomp_probe(embed_u8 id, HttpReq *r)
 {
     const char *host = http_get_query(r, "host");
     const char *ports = http_get_query(r, "port");
@@ -2118,10 +2118,10 @@ static void h_stomp_probe(uint8_t id, HttpReq *r)
     {
         dest = "/topic/pc";
     }
-    uint16_t port = 0;
+    embed_u16 port = 0;
     for (const char *p = ports; *p >= '0' && *p <= '9'; p++)
     {
-        port = (uint16_t)(port * 10 + (*p - '0'));
+        port = (embed_u16)(port * 10 + (*p - '0'));
     }
 
     int cid = protocore_client_open(host, port, 4000);
@@ -2135,7 +2135,7 @@ static void h_stomp_probe(uint8_t id, HttpReq *r)
     embed_word rxlen = 0;
     // Read the next complete STOMP frame with a deadline; keep any pipelined bytes for the next call.
     auto read_frame = [&](StompFrame *out) -> bool {
-        uint32_t t0 = millis();
+        embed_u32 t0 = millis();
         while (millis() - t0 < 3000)
         {
             embed_word used = 0;
@@ -2145,7 +2145,7 @@ static void h_stomp_probe(uint8_t id, HttpReq *r)
                 rxlen -= used;
                 return true;
             }
-            embed_word got = protocore_client_read(cid, (uint8_t *)rx + rxlen, sizeof(rx) - rxlen);
+            embed_word got = protocore_client_read(cid, (embed_u8 *)rx + rxlen, sizeof(rx) - rxlen);
             rxlen += got;
             if (got == 0)
             {
@@ -2200,21 +2200,21 @@ static void h_stomp_probe(uint8_t id, HttpReq *r)
     char b[176];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"stomp\":") - 1u), "{\"connected\":1,\"stomp\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":1,\"stomp\":") - 1u), "{\"connected\":1,\"stomp\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"sub\":") - 1u), ",\"sub\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"sub\":") - 1u), ",\"sub\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"send\":") - 1u), ",\"send\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"send\":") - 1u), ",\"send\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"msg\":") - 1u), ",\"msg\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"msg\":") - 1u), ",\"msg\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
             MMGR_END};
-        const mmgr_fval values[] = {MMGR_VI64((int64_t)(connected)), MMGR_VI64((int64_t)(subd)),
-                                    MMGR_VI64((int64_t)(sent)), MMGR_VI64((int64_t)(got_msg)),
-                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {MMGR_VI64((embed_i64)(connected)), MMGR_VI64((embed_i64)(subd)),
+                                    MMGR_VI64((embed_i64)(sent)), MMGR_VI64((embed_i64)(got_msg)),
+                                    MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 5u);
     }());
@@ -2230,7 +2230,7 @@ static void h_stomp_probe(uint8_t id, HttpReq *r)
 //
 // Drives the stream/message/presence/iq builders against a real RFC 6120 c2s server (interop). XMPP is an XML stream
 // with no frames. Thus reads scan for a marker substring with a deadline, as the reply-based probes do.
-static void h_xmpp_probe(uint8_t id, HttpReq *r)
+static void h_xmpp_probe(embed_u8 id, HttpReq *r)
 {
     const char *host = http_get_query(r, "host");
     const char *ports = http_get_query(r, "port");
@@ -2255,10 +2255,10 @@ static void h_xmpp_probe(uint8_t id, HttpReq *r)
     {
         pass = "s3cret";
     }
-    uint16_t port = 0;
+    embed_u16 port = 0;
     for (const char *p = ports; *p >= '0' && *p <= '9'; p++)
     {
-        port = (uint16_t)(port * 10 + (*p - '0'));
+        port = (embed_u16)(port * 10 + (*p - '0'));
     }
 
     int cid = protocore_client_open(host, port, 4000);
@@ -2274,7 +2274,7 @@ static void h_xmpp_probe(uint8_t id, HttpReq *r)
     // has no frames. Thus the code scans a ring buffer. If the buffer fills with no hit, the code drops the older half.
     auto read_until = [&](const char *marker) -> bool {
         embed_word ml = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (marker), .cap = MMGR_CARCER_MAX);
-        uint32_t t0 = millis();
+        embed_u32 t0 = millis();
         while (millis() - t0 < 3000)
         {
             for (embed_word i = 0; ml && i + ml <= rxlen; i++)
@@ -2288,7 +2288,7 @@ static void h_xmpp_probe(uint8_t id, HttpReq *r)
                     return true;
                 }
             }
-            embed_word got = protocore_client_read(cid, (uint8_t *)rx + rxlen, sizeof(rx) - 1 - rxlen);
+            embed_word got = protocore_client_read(cid, (embed_u8 *)rx + rxlen, sizeof(rx) - 1 - rxlen);
             rxlen += got;
             if (got == 0)
             {
@@ -2308,7 +2308,7 @@ static void h_xmpp_probe(uint8_t id, HttpReq *r)
     char jid[128];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("@") - 1u), "@"}, MMGR_STR, MMGR_END};
+            MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("@") - 1u), "@"}, MMGR_STR, MMGR_END};
         const mmgr_fval values[] = {MMGR_VSTR((const char *)(user)), MMGR_VSTR((const char *)(domain))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(jid), .cap = (embed_word)(sizeof(jid)),
                                .spec = spec, .vals = values, .nvals = 2u);
@@ -2320,27 +2320,27 @@ static void h_xmpp_probe(uint8_t id, HttpReq *r)
     bool features = read_until("</stream:features>");
 
     // 2. SASL PLAIN: base64( authzid \0 authcid \0 passwd ). Built in app code (the codec is stanza-only).
-    uint8_t plain[192];
+    embed_u8 plain[192];
     embed_word pl = 0;
     plain[pl++] = 0;
     for (const char *u = user; *u && pl < sizeof(plain); u++)
     {
-        plain[pl++] = (uint8_t)*u;
+        plain[pl++] = (embed_u8)*u;
     }
     plain[pl++] = 0;
     for (const char *p = pass; *p && pl < sizeof(plain); p++)
     {
-        plain[pl++] = (uint8_t)*p;
+        plain[pl++] = (embed_u8)*p;
     }
     char b64[264];
     base64_encode(plain, pl, b64);
     int an = ([&]() -> int {
         static const mmgr_field spec[] = {
             {MMGR_FK_LIT, 0u,
-             (uint16_t)(sizeof("<auth xmlns='urn:ietf:params:xml:ns:xmpp-sasl' mechanism='PLAIN'>") - 1u),
+             (embed_u16)(sizeof("<auth xmlns='urn:ietf:params:xml:ns:xmpp-sasl' mechanism='PLAIN'>") - 1u),
              "<auth xmlns='urn:ietf:params:xml:ns:xmpp-sasl' mechanism='PLAIN'>"},
             MMGR_STR,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("</auth>") - 1u), "</auth>"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("</auth>") - 1u), "</auth>"},
             MMGR_END};
         const mmgr_fval values[] = {MMGR_VSTR((const char *)(b64))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(bufo), .cap = (embed_word)(sizeof(bufo)),
@@ -2371,24 +2371,25 @@ static void h_xmpp_probe(uint8_t id, HttpReq *r)
 
     char b[192];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"features\":") - 1u),
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":1,\"features\":") - 1u),
                                            "{\"connected\":1,\"features\":"},
                                           MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"auth\":") - 1u), ",\"auth\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"auth\":") - 1u), ",\"auth\":"},
                                           MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"restart\":") - 1u), ",\"restart\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"restart\":") - 1u), ",\"restart\":"},
                                           MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"bind\":") - 1u), ",\"bind\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"bind\":") - 1u), ",\"bind\":"},
                                           MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"message\":") - 1u), ",\"message\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"message\":") - 1u), ",\"message\":"},
                                           MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
                                           MMGR_END};
-        const mmgr_fval values[] = {MMGR_VI64((int64_t)(features)), MMGR_VI64((int64_t)(auth)),
-                                    MMGR_VI64((int64_t)(restart)),  MMGR_VI64((int64_t)(bind)),
-                                    MMGR_VI64((int64_t)(message)),  MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {
+            MMGR_VI64((embed_i64)(features)), MMGR_VI64((embed_i64)(auth)),
+            MMGR_VI64((embed_i64)(restart)),  MMGR_VI64((embed_i64)(bind)),
+            MMGR_VI64((embed_i64)(message)),  MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 6u);
     }());
@@ -2399,30 +2400,30 @@ static void h_xmpp_probe(uint8_t id, HttpReq *r)
 #if PROTOCORE_ENABLE_AMQP
 // AMQP 0-9-1 argument encoders (field types). App code: the amqp.h codec frames these; the method arguments
 // are the application's (per amqp.h). Big-endian per the AMQP 0-9-1 spec.
-static embed_word amqp_put_u16(uint8_t *b, embed_word n, uint16_t v)
+static embed_word amqp_put_u16(embed_u8 *b, embed_word n, embed_u16 v)
 {
-    b[n] = (uint8_t)(v >> 8);
-    b[n + 1] = (uint8_t)v;
+    b[n] = (embed_u8)(v >> 8);
+    b[n + 1] = (embed_u8)v;
     return n + 2;
 }
-static embed_word amqp_put_u32(uint8_t *b, embed_word n, uint32_t v)
+static embed_word amqp_put_u32(embed_u8 *b, embed_word n, embed_u32 v)
 {
-    b[n] = (uint8_t)(v >> 24);
-    b[n + 1] = (uint8_t)(v >> 16);
-    b[n + 2] = (uint8_t)(v >> 8);
-    b[n + 3] = (uint8_t)v;
+    b[n] = (embed_u8)(v >> 24);
+    b[n + 1] = (embed_u8)(v >> 16);
+    b[n + 2] = (embed_u8)(v >> 8);
+    b[n + 3] = (embed_u8)v;
     return n + 4;
 }
-static embed_word amqp_put_shortstr(uint8_t *b, embed_word n, const char *s)
+static embed_word amqp_put_shortstr(embed_u8 *b, embed_word n, const char *s)
 {
     embed_word l = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX);
-    b[n++] = (uint8_t)l;
+    b[n++] = (embed_u8)l;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b + n), .src = (s), .bytes = (l));
     return n + l;
 }
-static embed_word amqp_put_longstr(uint8_t *b, embed_word n, const uint8_t *s, embed_word l)
+static embed_word amqp_put_longstr(embed_u8 *b, embed_word n, const embed_u8 *s, embed_word l)
 {
-    n = amqp_put_u32(b, n, (uint32_t)l);
+    n = amqp_put_u32(b, n, (embed_u32)l);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b + n), .src = (s), .bytes = (l));
     return n + l;
 }
@@ -2435,7 +2436,7 @@ static embed_word amqp_put_longstr(uint8_t *b, embed_word n, const uint8_t *s, e
 //
 // Drives the frame builder + method encoder against a real broker (interop). The method-argument encoders are here (per
 // amqp.h).
-static void h_amqp_probe(uint8_t id, HttpReq *r)
+static void h_amqp_probe(embed_u8 id, HttpReq *r)
 {
     const char *host = http_get_query(r, "host");
     const char *ports = http_get_query(r, "port");
@@ -2459,10 +2460,10 @@ static void h_amqp_probe(uint8_t id, HttpReq *r)
     {
         rk = "pc.q";
     }
-    uint16_t port = 0;
+    embed_u16 port = 0;
     for (const char *p = ports; *p >= '0' && *p <= '9'; p++)
     {
-        port = (uint16_t)(port * 10 + (*p - '0'));
+        port = (embed_u16)(port * 10 + (*p - '0'));
     }
 
     int cid = protocore_client_open(host, port, 4000);
@@ -2472,12 +2473,12 @@ static void h_amqp_probe(uint8_t id, HttpReq *r)
         return;
     }
 
-    static uint8_t rx[1024];
+    static embed_u8 rx[1024];
     embed_word rxlen = 0;
     // Read the next complete frame and, if it is a METHOD, return its class/method. Parses BEFORE the memmove
     // (the AmqpFrame payload points into rx). Thus the returned ids stay valid.
-    auto read_method = [&](uint16_t *cls, uint16_t *mth) -> bool {
-        uint32_t t0 = millis();
+    auto read_method = [&](embed_u16 *cls, embed_u16 *mth) -> bool {
+        embed_u32 t0 = millis();
         while (millis() - t0 < 3000)
         {
             AmqpFrame f;
@@ -2487,7 +2488,7 @@ static void h_amqp_probe(uint8_t id, HttpReq *r)
                 bool ok = false;
                 if (f.type == AMQP_FRAME_METHOD)
                 {
-                    const uint8_t *a = nullptr;
+                    const embed_u8 *a = nullptr;
                     embed_word al = 0;
                     ok = amqp_parse_method(f.payload, f.payload_len, cls, mth, &a, &al);
                 }
@@ -2506,8 +2507,8 @@ static void h_amqp_probe(uint8_t id, HttpReq *r)
         return false;
     };
 
-    uint8_t frame[512], abuf[256];
-    uint16_t cls = 0, mth = 0;
+    embed_u8 frame[512], abuf[256];
+    embed_u16 cls = 0, mth = 0;
 
     // 1. protocol header -> Connection.Start (10,10)
     embed_word hn = amqp_protocol_header(frame, sizeof(frame));
@@ -2517,17 +2518,17 @@ static void h_amqp_probe(uint8_t id, HttpReq *r)
     // 2. Connection.Start-Ok (10,11): empty client-props table, mechanism PLAIN, response = \0user\0pass, en_US
     embed_word an = amqp_put_u32(abuf, 0, 0);
     an = amqp_put_shortstr(abuf, an, "PLAIN");
-    uint8_t resp[160];
+    embed_u8 resp[160];
     embed_word rn = 0;
     resp[rn++] = 0;
     for (const char *u = user; *u && rn < sizeof(resp); u++)
     {
-        resp[rn++] = (uint8_t)*u;
+        resp[rn++] = (embed_u8)*u;
     }
     resp[rn++] = 0;
     for (const char *p = pass; *p && rn < sizeof(resp); p++)
     {
-        resp[rn++] = (uint8_t)*p;
+        resp[rn++] = (embed_u8)*p;
     }
     an = amqp_put_longstr(abuf, an, resp, rn);
     an = amqp_put_shortstr(abuf, an, "en_US");
@@ -2563,14 +2564,14 @@ static void h_amqp_probe(uint8_t id, HttpReq *r)
     protocore_client_send(cid, frame, fn);
     static const char body[] = "hello-from-pc-rig";
     embed_word blen = sizeof(body) - 1;
-    an = amqp_put_u16(abuf, 0, 60);              // content class-id
-    an = amqp_put_u16(abuf, an, 0);              // weight
-    an = amqp_put_u32(abuf, an, 0);              // body-size (high 32 bits of the uint64)
-    an = amqp_put_u32(abuf, an, (uint32_t)blen); // body-size (low 32)
-    an = amqp_put_u16(abuf, an, 0);              // property-flags (none)
+    an = amqp_put_u16(abuf, 0, 60);               // content class-id
+    an = amqp_put_u16(abuf, an, 0);               // weight
+    an = amqp_put_u32(abuf, an, 0);               // body-size (high 32 bits of the uint64)
+    an = amqp_put_u32(abuf, an, (embed_u32)blen); // body-size (low 32)
+    an = amqp_put_u16(abuf, an, 0);               // property-flags (none)
     fn = amqp_build_frame(frame, sizeof(frame), AMQP_FRAME_HEADER, 1, abuf, an);
     protocore_client_send(cid, frame, fn);
-    fn = amqp_build_frame(frame, sizeof(frame), AMQP_FRAME_BODY, 1, (const uint8_t *)body, blen);
+    fn = amqp_build_frame(frame, sizeof(frame), AMQP_FRAME_BODY, 1, (const embed_u8 *)body, blen);
     bool published = fn > 0 && protocore_client_send(cid, frame, fn);
 
     protocore_client_close(cid);
@@ -2578,24 +2579,24 @@ static void h_amqp_probe(uint8_t id, HttpReq *r)
     char b[176];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"start\":") - 1u), "{\"connected\":1,\"start\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":1,\"start\":") - 1u), "{\"connected\":1,\"start\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"tune\":") - 1u), ",\"tune\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"tune\":") - 1u), ",\"tune\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"openok\":") - 1u), ",\"openok\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"openok\":") - 1u), ",\"openok\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"chanok\":") - 1u), ",\"chanok\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"chanok\":") - 1u), ",\"chanok\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"published\":") - 1u), ",\"published\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"published\":") - 1u), ",\"published\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
             MMGR_END};
         const mmgr_fval values[] = {
-            MMGR_VI64((int64_t)(start)),     MMGR_VI64((int64_t)(tune)),
-            MMGR_VI64((int64_t)(openok)),    MMGR_VI64((int64_t)(chanok)),
-            MMGR_VI64((int64_t)(published)), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+            MMGR_VI64((embed_i64)(start)),     MMGR_VI64((embed_i64)(tune)),
+            MMGR_VI64((embed_i64)(openok)),    MMGR_VI64((embed_i64)(chanok)),
+            MMGR_VI64((embed_i64)(published)), MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 6u);
     }());
@@ -2612,7 +2613,7 @@ static void h_amqp_probe(uint8_t id, HttpReq *r)
 // the routed EVENT -> CALL -> read RESULT
 //
 // Drives the client builders and the router-reply parser against a real WAMP router (interop).
-static void h_wamp_probe(uint8_t id, HttpReq *r)
+static void h_wamp_probe(embed_u8 id, HttpReq *r)
 {
     const char *host = http_get_query(r, "host");
     const char *ports = http_get_query(r, "port");
@@ -2626,10 +2627,10 @@ static void h_wamp_probe(uint8_t id, HttpReq *r)
     {
         topic = "com.pc.topic";
     }
-    uint16_t port = 0;
+    embed_u16 port = 0;
     for (const char *p = ports; *p >= '0' && *p <= '9'; p++)
     {
-        port = (uint16_t)(port * 10 + (*p - '0'));
+        port = (embed_u16)(port * 10 + (*p - '0'));
     }
 
     int cid = protocore_client_open(host, port, 4000);
@@ -2639,21 +2640,21 @@ static void h_wamp_probe(uint8_t id, HttpReq *r)
         return;
     }
 
-    static uint8_t rx[1024];
+    static embed_u8 rx[1024];
     embed_word rxlen = 0;
     static char msgbuf[512];
     // Read one WAMP text message (unwrap the server's unmasked WS frame) with a deadline into msgbuf.
     auto read_wamp = [&]() -> bool {
-        uint32_t t0 = millis();
+        embed_u32 t0 = millis();
         while (millis() - t0 < 3000)
         {
-            uint8_t opcode = 0;
+            embed_u8 opcode = 0;
             bool fin = false;
             embed_word poff = 0, plen = 0, consumed = 0;
             if (rxlen && ws_client_parse_frame(rx, rxlen, &opcode, &fin, &poff, &plen, &consumed))
             {
                 bool got = false;
-                if (opcode == (uint8_t)WsClientOpcode::WSC_OP_TEXT && plen < sizeof(msgbuf))
+                if (opcode == (embed_u8)WsClientOpcode::WSC_OP_TEXT && plen < sizeof(msgbuf))
                 {
                     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msgbuf), .src = (rx + poff), .bytes = (plen));
                     msgbuf[plen] = '\0';
@@ -2678,32 +2679,32 @@ static void h_wamp_probe(uint8_t id, HttpReq *r)
         return false;
     };
     auto send_wamp = [&](const char *json, embed_word jlen) -> bool {
-        uint8_t mask[4];
-        uint32_t rnd = esp_random();
+        embed_u8 mask[4];
+        embed_u32 rnd = esp_random();
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (mask), .src = (&rnd), .bytes = (4));
-        static uint8_t fr[640];
+        static embed_u8 fr[640];
         embed_word fn =
-            ws_client_build_frame(fr, sizeof(fr), WsClientOpcode::WSC_OP_TEXT, (const uint8_t *)json, jlen, mask);
+            ws_client_build_frame(fr, sizeof(fr), WsClientOpcode::WSC_OP_TEXT, (const embed_u8 *)json, jlen, mask);
         return fn > 0 && protocore_client_send(cid, fr, fn);
     };
 
     // 1. WebSocket client handshake, with an offer of the wamp.2.json subprotocol.
-    uint8_t keyraw[16];
+    embed_u8 keyraw[16];
     for (int i = 0; i < 4; i++)
     {
-        uint32_t rr = esp_random();
+        embed_u32 rr = esp_random();
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (keyraw + i * 4), .src = (&rr), .bytes = (4));
     }
     char key[25];
     base64_encode(keyraw, sizeof(keyraw), key);
     char expect[32];
     ws_client_accept_for_key(key, expect, sizeof(expect));
-    static uint8_t hs[256];
+    static embed_u8 hs[256];
     embed_word hn = ws_client_build_handshake(hs, sizeof(hs), host, "/ws", key, "wamp.2.json");
     protocore_client_send(cid, hs, hn);
 
     bool upgraded = false;
-    uint32_t t0 = millis();
+    embed_u32 t0 = millis();
     while (millis() - t0 < 3000)
     {
         embed_word g = protocore_client_read(cid, rx + rxlen, sizeof(rx) - rxlen);
@@ -2786,25 +2787,25 @@ static void h_wamp_probe(uint8_t id, HttpReq *r)
     char b[176];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"connected\":1,\"welcome\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":1,\"welcome\":") - 1u),
              "{\"connected\":1,\"welcome\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"subscribed\":") - 1u), ",\"subscribed\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"subscribed\":") - 1u), ",\"subscribed\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"published\":") - 1u), ",\"published\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"published\":") - 1u), ",\"published\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"event\":") - 1u), ",\"event\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"event\":") - 1u), ",\"event\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"result\":") - 1u), ",\"result\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"result\":") - 1u), ",\"result\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
             MMGR_END};
         const mmgr_fval values[] = {
-            MMGR_VI64((int64_t)(welcome)),   MMGR_VI64((int64_t)(subscribed)),
-            MMGR_VI64((int64_t)(published)), MMGR_VI64((int64_t)(event)),
-            MMGR_VI64((int64_t)(result)),    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+            MMGR_VI64((embed_i64)(welcome)),   MMGR_VI64((embed_i64)(subscribed)),
+            MMGR_VI64((embed_i64)(published)), MMGR_VI64((embed_i64)(event)),
+            MMGR_VI64((embed_i64)(result)),    MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 6u);
     }());
@@ -2819,24 +2820,24 @@ static void h_wamp_probe(uint8_t id, HttpReq *r)
 // event (interval + opModFixedW setpoint). A 2030.5 consumer walks /dcap -> the linked resources and validates
 // the namespace + resource graph + values (interop). All served over plain HTTP here; production 2030.5 is
 // over TLS with client certs.
-static void h_sep2_dcap(uint8_t id, HttpReq *)
+static void h_sep2_dcap(embed_u8 id, HttpReq *)
 {
     static char buf[512];
     embed_word n = protocore_sep2_device_capability(900, "/edev", "/derp", buf, sizeof(buf));
-    server.send(id, 200, "application/sep+xml", (const uint8_t *)buf, n);
+    server.send(id, 200, "application/sep+xml", (const embed_u8 *)buf, n);
 }
-static void h_sep2_edev(uint8_t id, HttpReq *)
+static void h_sep2_edev(embed_u8 id, HttpReq *)
 {
     static char buf[512];
     embed_word n =
         protocore_sep2_end_device(123456789ULL, "3E4FA1B2C3D4E5F60718293A4B5C6D7E", "/edev/0", buf, sizeof(buf));
-    server.send(id, 200, "application/sep+xml", (const uint8_t *)buf, n);
+    server.send(id, 200, "application/sep+xml", (const embed_u8 *)buf, n);
 }
-static void h_sep2_derc(uint8_t id, HttpReq *)
+static void h_sep2_derc(embed_u8 id, HttpReq *)
 {
     static char buf[512];
     embed_word n = protocore_sep2_der_control("A1B2C3D4E5F6", 1720000000u, 3600u, -1500, buf, sizeof(buf));
-    server.send(id, 200, "application/sep+xml", (const uint8_t *)buf, n);
+    server.send(id, 200, "application/sep+xml", (const embed_u8 *)buf, n);
 }
 #endif // PROTOCORE_ENABLE_SEP2
 
@@ -2845,7 +2846,7 @@ static void h_sep2_derc(uint8_t id, HttpReq *)
 // demand-response EVENT: a program, a named event, and an intervals array of typed payload points. GET /openadr/report
 // is a VEN REPORT: a resource value that answers an event. An OpenADR 3.0 consumer validates the object model
 // (objectType, programID, intervals/payloads, resources) against the 3.0 schema (interop).
-static void h_openadr_event(uint8_t id, HttpReq *)
+static void h_openadr_event(embed_u8 id, HttpReq *)
 {
     static const OpenAdrInterval iv[2] = {
         {1720000000u, 3600u, "SIMPLE", 1.0},
@@ -2853,13 +2854,13 @@ static void h_openadr_event(uint8_t id, HttpReq *)
     };
     static char buf[512];
     embed_word n = protocore_openadr_event("program-1", "pc-dr-event", iv, 2, buf, sizeof(buf));
-    server.send(id, 200, "application/json", (const uint8_t *)buf, n);
+    server.send(id, 200, "application/json", (const embed_u8 *)buf, n);
 }
-static void h_openadr_report(uint8_t id, HttpReq *)
+static void h_openadr_report(embed_u8 id, HttpReq *)
 {
     static char buf[512];
     embed_word n = protocore_openadr_report("program-1", "event-9", "meter-A", -2.5, 1720000000u, buf, sizeof(buf));
-    server.send(id, 200, "application/json", (const uint8_t *)buf, n);
+    server.send(id, 200, "application/json", (const embed_u8 *)buf, n);
 }
 #endif // PROTOCORE_ENABLE_OPENADR
 
@@ -2867,7 +2868,7 @@ static void h_openadr_report(uint8_t id, HttpReq *)
 // via the UDP StatsD client. Drives statsd_begin + the emit helper -> protocore_udp_sendto against a real collector
 // (interop) - and, with a percent-encoded name, exercises the metric-line-injection surface (embedded newline
 // forges extra metrics. Embedded :/| corrupt the line - StatsD line hygiene is the caller's job).
-static void h_statsd_probe(uint8_t id, HttpReq *r)
+static void h_statsd_probe(embed_u8 id, HttpReq *r)
 {
     const char *host = http_get_query(r, "host");
     const char *ports = http_get_query(r, "port");
@@ -2879,10 +2880,10 @@ static void h_statsd_probe(uint8_t id, HttpReq *r)
         server.send(id, 400, "application/json", "{\"err\":\"host+port required\"}");
         return;
     }
-    uint16_t port = 0;
+    embed_u16 port = 0;
     for (const char *p = ports; *p >= '0' && *p <= '9'; p++)
     {
-        port = (uint16_t)(port * 10 + (*p - '0'));
+        port = (embed_u16)(port * 10 + (*p - '0'));
     }
     if (!value || !value[0])
     {
@@ -2895,7 +2896,7 @@ static void h_statsd_probe(uint8_t id, HttpReq *r)
 
     // Parse the value as a signed integer by hand (no stdlib in the library zone; this is app code but keep it
     // consistent). Sets use the raw string member instead.
-    int64_t v = 0;
+    embed_i64 v = 0;
     bool neg = false;
     const char *vp = value;
     if (*vp == '-')
@@ -2927,7 +2928,7 @@ static void h_statsd_probe(uint8_t id, HttpReq *r)
     }
     else if (st == StatsdType::STATSD_TIMING)
     {
-        statsd_timing(name, (uint32_t)(v < 0 ? 0 : v));
+        statsd_timing(name, (embed_u32)(v < 0 ? 0 : v));
     }
     else if (st == StatsdType::STATSD_SET)
     {
@@ -2940,20 +2941,20 @@ static void h_statsd_probe(uint8_t id, HttpReq *r)
 
     char b[112];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"sent\":") - 1u), "{\"sent\":"},
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"sent\":") - 1u), "{\"sent\":"},
                                           MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"linelen\":") - 1u), ",\"linelen\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"linelen\":") - 1u), ",\"linelen\":"},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"namelen\":") - 1u), ",\"namelen\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"namelen\":") - 1u), ",\"namelen\":"},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
                                           MMGR_END};
-        const mmgr_fval values[] = {MMGR_VI64((int64_t)(plen > 0 ? 1 : 0)), MMGR_VU64((uint64_t)((unsigned)plen)),
-                                    MMGR_VU64((uint64_t)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg,
-                                                                              .src = (name), .cap = MMGR_CARCER_MAX))),
-                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {MMGR_VI64((embed_i64)(plen > 0 ? 1 : 0)), MMGR_VU64((embed_u64)((unsigned)plen)),
+                                    MMGR_VU64((embed_u64)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg,
+                                                                               .src = (name), .cap = MMGR_CARCER_MAX))),
+                                    MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 4u);
     }());
@@ -2968,7 +2969,7 @@ static void h_statsd_probe(uint8_t id, HttpReq *r)
 // alg==HS256, and rejects alg=none / RS256 / HS384 before the HMAC. The full check is jwt_bearer_valid_at, which also
 // enforces exp/nbf against the rig clock. Thus the jwt_forgery attack can tell a rejected forgery (sig=0) from an
 // expired but signed token (sig=1,valid=0).
-static void h_jwt_verify(uint8_t id, HttpReq *r)
+static void h_jwt_verify(embed_u8 id, HttpReq *r)
 {
     const char *auth = r->authorization;
     if (!auth || !auth[0])
@@ -2982,22 +2983,23 @@ static void h_jwt_verify(uint8_t id, HttpReq *r)
 
     char b[128];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"sig\":") - 1u), "{\"sig\":"},
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"sig\":") - 1u), "{\"sig\":"},
                                           MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"valid\":") - 1u), ",\"valid\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"valid\":") - 1u), ",\"valid\":"},
                                           MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"now\":") - 1u), ",\"now\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"now\":") - 1u), ",\"now\":"},
                                           MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"tlen\":") - 1u), ",\"tlen\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"tlen\":") - 1u), ",\"tlen\":"},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
                                           MMGR_END};
-        const mmgr_fval values[] = {MMGR_VI64((int64_t)(sig)), MMGR_VI64((int64_t)(valid)), MMGR_VI64((int64_t)(now)),
-                                    MMGR_VU64((uint64_t)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg,
-                                                                              .src = (auth), .cap = MMGR_CARCER_MAX))),
-                                    MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
+        const mmgr_fval values[] = {MMGR_VI64((embed_i64)(sig)), MMGR_VI64((embed_i64)(valid)),
+                                    MMGR_VI64((embed_i64)(now)),
+                                    MMGR_VU64((embed_u64)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg,
+                                                                               .src = (auth), .cap = MMGR_CARCER_MAX))),
+                                    MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
         return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
                                .spec = spec, .vals = values, .nvals = 5u);
     }());
@@ -3007,10 +3009,10 @@ static void h_jwt_verify(uint8_t id, HttpReq *r)
 // Synthetic wall clock for the NTP server: a fixed base epoch (2026-07-11) + device uptime. Thus the rig serves a
 // deterministic, plausible time, with no need for the public NTP pool. Registered in the protocore_time_source
 // registry, which the NTP server reads through protocore_time_now().
-static const uint32_t RIG_BASE_EPOCH = 1783900000u; // ~2026-07-11 00:00 UTC
-static uint32_t rig_time_source(void)
+static const embed_u32 RIG_BASE_EPOCH = 1783900000u; // ~2026-07-11 00:00 UTC
+static embed_u32 rig_time_source(void)
 {
-    return RIG_BASE_EPOCH + (uint32_t)(millis() / 1000u);
+    return RIG_BASE_EPOCH + (embed_u32)(millis() / 1000u);
 }
 
 void setup()
@@ -3020,7 +3022,7 @@ void setup()
     PhysicalV.wifi.ssid = SSID;
     PhysicalV.wifi.password = PASSWORD;
     Physical.wifi_init(protocore_physical_span());
-    const uint32_t t0 = millis();
+    const embed_u32 t0 = millis();
     while (!protocore_physical_wifi_up() && millis() - t0 < 30000)
     {
         delay(200);
@@ -3066,7 +3068,7 @@ void setup()
     snmp_agent_init("public");
     snmp_agent_set_rw_community("private");
     snmp_agent_set_system("pc-s3 rig SNMP agent", "admin@example.com", "esp32-pc-rig", "lab bench");
-    snmp_agent_add_dynamic(OID_FREE_HEAP, 9, (uint8_t)SnmpTag::SNMP_GAUGE32, snmp_free_heap);
+    snmp_agent_add_dynamic(OID_FREE_HEAP, 9, (embed_u8)SnmpTag::SNMP_GAUGE32, snmp_free_heap);
     snmp_agent_begin_udp(161);
     Serial.println("SNMP=udp/161");
 
@@ -3081,9 +3083,9 @@ void setup()
 
     // Modbus TCP slave (Modbus Application Protocol) on TCP/502 - a small holding/input register model.
     modbus_server_init();
-    for (uint16_t i = 0; i < 16; i++)
+    for (embed_u16 i = 0; i < 16; i++)
     {
-        modbus_set_holding_reg(i, (uint16_t)(0x1000 + i));
+        modbus_set_holding_reg(i, (embed_u16)(0x1000 + i));
     }
     modbus_set_input_reg(0, 0);
 #if PROTOCORE_ENABLE_SUNSPEC
@@ -3091,7 +3093,7 @@ void setup()
     // low regs the plain-Modbus interop uses). Thus a real SunSpec client (pysunspec2) can discover + read it
     // over Modbus TCP: "SunS" marker + Common model (ID 1, L=66) + end model.
     {
-        static uint8_t ssregs[160]; // (2 marker + 2 header + 66 body + 2 end) regs * 2 bytes = 144
+        static embed_u8 ssregs[160]; // (2 marker + 2 header + 66 body + 2 end) regs * 2 bytes = 144
         SunSpecWriter w;
         sunspec_writer_init(&w, ssregs, sizeof(ssregs));
         sunspec_write_marker(&w);
@@ -3107,7 +3109,7 @@ void setup()
         embed_word n = sunspec_writer_finish(&w);
         for (embed_word i = 0; i + 1 < n; i += 2)
         {
-            modbus_set_holding_reg((uint16_t)(SUNSPEC_BASE + i / 2), (uint16_t)((ssregs[i] << 8) | ssregs[i + 1]));
+            modbus_set_holding_reg((embed_u16)(SUNSPEC_BASE + i / 2), (embed_u16)((ssregs[i] << 8) | ssregs[i + 1]));
         }
         Serial.printf("SUNSPEC=modbus/502 base=%d regs=%u\n", SUNSPEC_BASE, (unsigned)(n / 2));
     }
@@ -3147,9 +3149,9 @@ void setup()
     server.on("/", HttpMethod::HTTP_GET, h_root);
     server.on("/health", HttpMethod::HTTP_GET, h_health);
     server.on("/api/echo", HttpMethod::HTTP_POST, h_echo);
-    server.on("/diag", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.diag(id); });
-    server.on("/stats", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.stats(id); });
-    server.on("/metrics", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.metrics(id); });
+    server.on("/diag", HttpMethod::HTTP_GET, [](embed_u8 id, HttpReq *) { server.diag(id); });
+    server.on("/stats", HttpMethod::HTTP_GET, [](embed_u8 id, HttpReq *) { server.stats(id); });
+    server.on("/metrics", HttpMethod::HTTP_GET, [](embed_u8 id, HttpReq *) { server.metrics(id); });
     server.on("/bench", HttpMethod::HTTP_GET, h_bench);
     server.on("/bench/reqparse", HttpMethod::HTTP_GET, h_bench_reqparse); // core request-path CCOUNT (reset + feed)
     server.on("/mqtt/probe", HttpMethod::HTTP_GET, h_mqtt_probe);         // device-as-client MQTT trigger
@@ -3204,7 +3206,7 @@ void setup()
     server.on_ws("/ws", ws_open, ws_msg, ws_close_cb);
     server.on_sse("/events", sse_open);
 
-    int32_t rc = server.begin(80);
+    embed_i32 rc = server.begin(80);
     Serial.print("BEGIN=");
     Serial.println(rc);
 }

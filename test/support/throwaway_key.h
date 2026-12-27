@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Test-only throwaway key material. A functional test that needs "a host key"
@@ -47,14 +47,14 @@ static inline int throwaway_nib(char c)
 // Fill out[32] with a throwaway Ed25519 seed. If PROTOCORE_TEST_KEY_SEED holds 64 hex
 // chars it is used verbatim (reproduce a run); otherwise a fresh random seed is
 // drawn. Either way the seed is logged with the exact re-pin command.
-static inline void throwaway_ed25519_seed(uint8_t out[32])
+static inline void throwaway_ed25519_seed(embed_u8 out[32])
 {
     char pin[80];
     embed_bool pinned = EMBED_FALSE;
     if (protocore_platform_env_get("PROTOCORE_TEST_KEY_SEED", pin, sizeof(pin)) &&
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (pin), .cap = sizeof(pin)) >= 64)
     {
-        uint8_t tmp[32]; // parse into a scratch buffer; only commit to out[] once fully valid
+        embed_u8 tmp[32]; // parse into a scratch buffer; only commit to out[] once fully valid
         pinned = EMBED_TRUE;
         for (int i = 0; i < 32 && pinned; i++)
         {
@@ -65,7 +65,7 @@ static inline void throwaway_ed25519_seed(uint8_t out[32])
             }
             else
             {
-                tmp[i] = (uint8_t)((hi << 4) | lo);
+                tmp[i] = (embed_u8)((hi << 4) | lo);
             }
         }
         if (pinned)
@@ -81,10 +81,10 @@ static inline void throwaway_ed25519_seed(uint8_t out[32])
             PROTOCORE_CONSOLE_OUT,
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (uint16_t)(sizeof("[throwaway-key] ed25519 seed pinned via PROTOCORE_TEST_KEY_SEED\n") - 1u),
+                 (embed_u16)(sizeof("[throwaway-key] ed25519 seed pinned via PROTOCORE_TEST_KEY_SEED\n") - 1u),
                  "[throwaway-key] ed25519 seed pinned via PROTOCORE_TEST_KEY_SEED\n"},
                 MMGR_END},
-            NULL, 0u);
+            EMBED_NULL, 0u);
         return;
     }
 
@@ -113,13 +113,13 @@ static inline void throwaway_ed25519_seed(uint8_t out[32])
     hex[64] = '\0';
     protocore_console_put(
         PROTOCORE_CONSOLE_OUT,
-        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[throwaway-key] ed25519 seed=") - 1u),
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("[throwaway-key] ed25519 seed=") - 1u),
                               "[throwaway-key] ed25519 seed="},
                              MMGR_STR,
-                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" (re-pin: PROTOCORE_TEST_KEY_SEED=") - 1u),
+                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" (re-pin: PROTOCORE_TEST_KEY_SEED=") - 1u),
                               " (re-pin: PROTOCORE_TEST_KEY_SEED="},
                              MMGR_STR,
-                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(")\n") - 1u), ")\n"},
+                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(")\n") - 1u), ")\n"},
                              MMGR_END},
         (const mmgr_fval[]){MMGR_VSTR((const char *)(hex)), MMGR_VSTR((const char *)(hex))}, 2u);
 }

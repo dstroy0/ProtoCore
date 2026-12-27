@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The authentication gate of the HTTP dispatcher (network_drivers/presentation/http/http.c). The build has the lockout
@@ -21,9 +21,9 @@
 #define GOOD "Authorization: Basic dXNlcjpwYXNz\r\n"      // user:pass
 #define WRONG "Authorization: Basic dXNlcjp3cm9uZw==\r\n" // user:wrong
 
-static uint32_t s_answers; // how many times the handler ran
+static embed_u32 s_answers; // how many times the handler ran
 
-static void handle_ok(uint8_t slot_id, HttpReq *req)
+static void handle_ok(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     s_answers++;
@@ -41,7 +41,7 @@ void setUp(void)
     {
         conn_pool[i] = (TcpConn){0};
         // Explicit cast stores the index of the entry, which is below MAX_CONNS, in its octet
-        conn_pool[i].id = (uint8_t)i;
+        conn_pool[i].id = (embed_u8)i;
     }
     Ws.init(protocore_ws_span());
     Sse.init(protocore_sse_span());
@@ -71,13 +71,13 @@ static embed_bool answer_has(const char *fields, const char *expect)
     HttpConn.parse(protocore_http_conn_span());
     handle();
     return (embed_bool)(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                   .other = expect, .other_cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE) != NULL);
+                                   .other = expect, .other_cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE) != EMBED_NULL);
 }
 
 // Sends as many wrong passwords as the lockout permits. Each one gets the challenge.
 static void spend_the_attempts(const char *fields)
 {
-    for (uint32_t i = 0u; i < PROTOCORE_AUTH_LOCKOUT_THRESHOLD; i++)
+    for (embed_u32 i = 0u; i < PROTOCORE_AUTH_LOCKOUT_THRESHOLD; i++)
     {
         TEST_ASSERT_TRUE(answer_has(fields, "401 Unauthorized"));
     }
@@ -97,9 +97,9 @@ void test_wrong_passwords_lock_the_address_for_a_time(void)
 
 void test_a_good_password_clears_the_count(void)
 {
-    for (uint32_t round = 0u; round < 2u; round++)
+    for (embed_u32 round = 0u; round < 2u; round++)
     {
-        for (uint32_t i = 1u; i < PROTOCORE_AUTH_LOCKOUT_THRESHOLD; i++)
+        for (embed_u32 i = 1u; i < PROTOCORE_AUTH_LOCKOUT_THRESHOLD; i++)
         {
             TEST_ASSERT_TRUE(answer_has(WRONG, "401 Unauthorized"));
         }
@@ -109,7 +109,7 @@ void test_a_good_password_clears_the_count(void)
 
 void test_a_request_with_no_credentials_does_not_count(void)
 {
-    for (uint32_t i = 0u; i < PROTOCORE_AUTH_LOCKOUT_THRESHOLD * 2u; i++)
+    for (embed_u32 i = 0u; i < PROTOCORE_AUTH_LOCKOUT_THRESHOLD * 2u; i++)
     {
         TEST_ASSERT_TRUE(answer_has("", "401 Unauthorized"));
     }
@@ -147,7 +147,7 @@ void test_a_trusted_proxy_gives_the_address_of_the_client(void)
 void test_a_direct_client_cannot_give_another_address(void)
 {
     TEST_ASSERT_TRUE(answer_has("X-Forwarded-For: 203.0.113.1\r\n" WRONG, "401 Unauthorized"));
-    for (uint32_t i = 1u; i < PROTOCORE_AUTH_LOCKOUT_THRESHOLD; i++)
+    for (embed_u32 i = 1u; i < PROTOCORE_AUTH_LOCKOUT_THRESHOLD; i++)
     {
         TEST_ASSERT_TRUE(answer_has("X-Forwarded-For: 203.0.113.2\r\n" WRONG, "401 Unauthorized"));
     }

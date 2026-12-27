@@ -109,7 +109,7 @@ typedef struct
 typedef struct
 {
     const protocore_codec *codec; ///< the encoding the Table 4 integer labels are written through
-    uint8_t *buf;                 ///< the buffer the encoded Pack is written into
+    embed_u8 *buf;                ///< the buffer the encoded Pack is written into
     embed_word cap;               ///< how much room it has
 } SenmlBinaryArgs;
 
@@ -168,16 +168,16 @@ extern SenmlVars SenmlV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const json_build)(const uint8_t *work);
-    void (*const binary_build)(const uint8_t *work);
-    void (*const resolve)(const uint8_t *work);
+    void (*const json_build)(const embed_u8 *work);
+    void (*const binary_build)(const embed_u8 *work);
+    void (*const resolve)(const embed_u8 *work);
 } SenmlNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SenmlV, or a region of the borrow at a fixed offset.
-void protocore_senml_json_build(const uint8_t *work);
-void protocore_senml_binary_build(const uint8_t *work);
-void protocore_senml_resolve(const uint8_t *work);
+void protocore_senml_json_build(const embed_u8 *work);
+void protocore_senml_binary_build(const embed_u8 *work);
+void protocore_senml_resolve(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Senml.json_build(work)` resolves to a named

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -16,7 +16,7 @@
 
 // Each C library of Linux keeps the code of a thread at this address.
 #ifdef __cplusplus
-extern "C" int *__errno_location(void) noexcept(true);
+extern "C" int *__errno_location(void) noexcept(EMBED_TRUE);
 #else
 extern int *__errno_location(void);
 #endif

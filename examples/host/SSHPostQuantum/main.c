@@ -57,11 +57,11 @@ static void ssh_pq_say(const char *text)
 {
     const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     // Explicit cast narrows the length, which the cap of 256 holds within 32 bits
-    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (uint32_t)len);
+    (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (embed_u32)len);
 }
 
 // The milliseconds of the monotonic clock of the host, modulo 2^32.
-static uint32_t ssh_pq_now_ms(void)
+static embed_u32 ssh_pq_now_ms(void)
 {
     return protocore_platform_monotonic_ms();
 }
@@ -82,7 +82,7 @@ static embed_bool ssh_pq_password(const char *user, const char *password)
 }
 
 // Sends each byte that the client puts on a channel back on the same channel (RFC 4254 sec 5.2).
-static void ssh_pq_echo(uint8_t slot_id, uint32_t channel, const uint8_t *data, embed_word len)
+static void ssh_pq_echo(embed_u8 slot_id, embed_u32 channel, const embed_u8 *data, embed_word len)
 {
     SshConnectionV.chan.slot = slot_id;
     SshConnectionV.chan.channel = channel;
@@ -94,7 +94,7 @@ static void ssh_pq_echo(uint8_t slot_id, uint32_t channel, const uint8_t *data, 
 // Draws a new ssh-ed25519 seed, installs the host key, and wipes the seed.
 static void ssh_pq_key(void)
 {
-    uint8_t seed[32];
+    embed_u8 seed[32];
     RngV.fill_args.out = seed;
     RngV.fill_args.len = sizeof(seed);
     Rng.fill(protocore_rng_span());
@@ -125,7 +125,7 @@ int main(int argc, char **argv)
     SshConnectionV.data_cb = ssh_pq_echo;
     SshConnection.set_data_cb(protocore_ssh_connection_span());
     listen(22u, PROTO_SSH);
-    if (proto_begin(NULL) < 0)
+    if (proto_begin(EMBED_NULL) < 0)
     {
         ssh_pq_say("ssh-pq: the server did not start\n");
         return 1;

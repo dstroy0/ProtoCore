@@ -11,11 +11,11 @@
 
 #include "ssh_inflate_vectors.inc"
 
-static uint8_t inflate_work[16]; // the borrow an entry takes; SshInflater never reads it
+static embed_u8 inflate_work[16]; // the borrow an entry takes; SshInflater never reads it
 
-static uint8_t s_window[SSH_INFLATE_WINDOW];
+static embed_u8 s_window[SSH_INFLATE_WINDOW];
 static SshInflate s_inflate;
-static uint8_t s_plain[1024];
+static embed_u8 s_plain[1024];
 
 void setUp(void)
 {

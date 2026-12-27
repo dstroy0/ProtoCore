@@ -42,28 +42,28 @@ static embed_word element_size(embed_word contents)
 }
 
 // Write the tag and the length field of an element. Returns the octets that it wrote.
-static embed_word put_head(uint8_t *p, uint8_t tag, embed_word contents)
+static embed_word put_head(embed_u8 *p, embed_u8 tag, embed_word contents)
 {
     p[0] = tag;
     if (contents < 0x80u)
     {
-        p[1] = (uint8_t)contents;
+        p[1] = (embed_u8)contents;
         return 2u;
     }
     if (contents < 0x100u)
     {
         p[1] = 0x81;
-        p[2] = (uint8_t)contents;
+        p[2] = (embed_u8)contents;
         return 3u;
     }
     p[1] = 0x82;
-    p[2] = (uint8_t)(contents >> 8); // the high octet of two
-    p[3] = (uint8_t)contents;        // the low octet of two
+    p[2] = (embed_u8)(contents >> 8); // the high octet of two
+    p[3] = (embed_u8)contents;        // the low octet of two
     return 4u;
 }
 
 // The octets of an INTEGER with the value v: the fewest that keep the sign bit clear (X.690 sec 8.3.2).
-static embed_word integer_size(uint32_t v)
+static embed_word integer_size(embed_u32 v)
 {
     embed_word n = 1;
     while (n < 5u && (v >> (8u * n - 1u)) != 0u)
@@ -75,7 +75,7 @@ static embed_word integer_size(uint32_t v)
 
 // Write the outer head of a confirmed PDU and its invokeID, for a service element of `service` octets. Returns the
 // octets that it wrote, or 0 when the whole PDU does not fit.
-static embed_word put_pdu(uint8_t *out, embed_word cap, uint8_t tag, uint32_t invoke_id, embed_word service)
+static embed_word put_pdu(embed_u8 *out, embed_word cap, embed_u8 tag, embed_u32 invoke_id, embed_word service)
 {
     const embed_word id_len = integer_size(invoke_id);
     const embed_word contents = element_size(id_len) + service;
@@ -88,12 +88,12 @@ static embed_word put_pdu(uint8_t *out, embed_word cap, uint8_t tag, uint32_t in
     for (embed_word i = id_len; i > 0u; i--)
     {
         // The fifth octet is the sign, and it is 0.
-        out[at++] = (i == 5u) ? 0u : (uint8_t)(invoke_id >> (8u * (i - 1u)));
+        out[at++] = (i == 5u) ? 0u : (embed_u8)(invoke_id >> (8u * (i - 1u)));
     }
     return at;
 }
 
-embed_word protocore_mms_read_request(uint32_t invoke_id, const char *item_name, uint8_t *out, embed_word cap)
+embed_word protocore_mms_read_request(embed_u32 invoke_id, const char *item_name, embed_u8 *out, embed_word cap)
 {
     if (!out || !item_name)
     {
@@ -126,7 +126,7 @@ embed_word protocore_mms_read_request(uint32_t invoke_id, const char *item_name,
     return at + name_len;
 }
 
-embed_word protocore_mms_read_response(uint32_t invoke_id, const uint8_t *data, embed_word data_len, uint8_t *out,
+embed_word protocore_mms_read_response(embed_u32 invoke_id, const embed_u8 *data, embed_word data_len, embed_u8 *out,
                                        embed_word cap)
 {
     if (!out || (data_len && !data) || data_len > MMS_DATA_MAX)
@@ -151,7 +151,7 @@ embed_word protocore_mms_read_response(uint32_t invoke_id, const uint8_t *data, 
 // Decode a BER definite length at pdu[at]. Sets *value and *hdr (octets the length field spans: 1 for
 // short form, 1+nb for long form). Returns false for an out-of-bounds field or an unsupported long form
 // (nb outside 1..2). Only short/2-byte lengths occur in the PDUs this codec accepts.
-static embed_bool protocore_ber_len(const uint8_t *pdu, embed_word len, embed_word at, embed_word *value,
+static embed_bool protocore_ber_len(const embed_u8 *pdu, embed_word len, embed_word at, embed_word *value,
                                     embed_word *hdr)
 {
     if (at >= len)
@@ -181,7 +181,7 @@ static embed_bool protocore_ber_len(const uint8_t *pdu, embed_word len, embed_wo
     return EMBED_TRUE;
 }
 
-embed_bool protocore_mms_parse(const uint8_t *pdu, embed_word len, MmsPdu *out)
+embed_bool protocore_mms_parse(const embed_u8 *pdu, embed_word len, MmsPdu *out)
 {
     if (!pdu || !out || len < 2)
     {
@@ -226,7 +226,7 @@ embed_bool protocore_mms_parse(const uint8_t *pdu, embed_word len, MmsPdu *out)
     {
         return EMBED_FALSE;
     }
-    uint32_t id = 0;
+    embed_u32 id = 0;
     for (embed_word i = 0; i < idlen; i++)
     {
         id = (id << 8) | pdu[off + 2 + i];
@@ -255,7 +255,7 @@ embed_bool protocore_mms_parse(const uint8_t *pdu, embed_word len, MmsPdu *out)
     else
     {
         out->service_tag = 0;
-        out->service_body = NULL;
+        out->service_body = EMBED_NULL;
         out->service_len = 0;
     }
     return EMBED_TRUE;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -34,10 +34,10 @@ EMBED_BEGIN_DECLS
  * @brief Set the mode of the model, and start its sample count at 0.
  * @param mode  PROTOCORE_HOST_NOISE_SOUND, _STUCK, _BIASED or _SILENT
  */
-void protocore_host_noise_mode(uint8_t mode);
+void protocore_host_noise_mode(embed_u8 mode);
 
 /** @brief The samples that the model gave since the last mode change. */
-uint32_t protocore_host_noise_samples(void);
+embed_u32 protocore_host_noise_samples(void);
 
 EMBED_END_DECLS
 

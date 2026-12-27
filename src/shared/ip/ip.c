@@ -41,7 +41,7 @@ static int hexval(char c)
  * a zero in front. RFC 3986 sec 3.2.2 (dec-octet) has no such form, and RFC 6943 sec 3.1.1 tells that some readers take
  * it as octal. Thus one text could name two addresses.
  */
-static embed_bool parse_v4(const char *s, embed_word len, uint8_t out[4])
+static embed_bool parse_v4(const char *s, embed_word len, embed_u8 out[4])
 {
     int oct = 0;
     int val = -1;
@@ -55,7 +55,7 @@ static embed_bool parse_v4(const char *s, embed_word len, uint8_t out[4])
             {
                 return EMBED_FALSE;
             }
-            out[oct++] = (uint8_t)val;
+            out[oct++] = (embed_u8)val;
             val = -1;
             digits = 0;
         }
@@ -81,12 +81,12 @@ static embed_bool parse_v4(const char *s, embed_word len, uint8_t out[4])
     {
         return EMBED_FALSE;
     }
-    out[3] = (uint8_t)val;
+    out[3] = (embed_u8)val;
     return EMBED_TRUE;
 }
 
 /** Parse one 1-4 digit IPv6 hextet in s[0, len) into *out. False if empty / too long / non-hex. */
-static embed_bool parse_hextet(const char *s, embed_word len, uint16_t *out)
+static embed_bool parse_hextet(const char *s, embed_word len, embed_u16 *out)
 {
     if (len == 0 || len > 4)
     {
@@ -102,7 +102,7 @@ static embed_bool parse_hextet(const char *s, embed_word len, uint16_t *out)
         }
         v = (v << 4) | h;
     }
-    *out = (uint16_t)v;
+    *out = (embed_u16)v;
     return EMBED_TRUE;
 }
 
@@ -111,9 +111,9 @@ static embed_bool parse_hextet(const char *s, embed_word len, uint16_t *out)
  * the
  * "::" start at the left. The @p ntail hextets behind it end at the right. The fields between them are zero.
  */
-static void assemble_v6(const uint16_t *head, int nhead, const uint16_t *tail, int ntail, uint8_t out[16])
+static void assemble_v6(const embed_u16 *head, int nhead, const embed_u16 *tail, int ntail, embed_u8 out[16])
 {
-    uint16_t g[8];
+    embed_u16 g[8];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = g, .val = 0, .bytes = sizeof(g));
     for (int k = 0; k < nhead; k++)
     {
@@ -125,8 +125,8 @@ static void assemble_v6(const uint16_t *head, int nhead, const uint16_t *tail, i
     }
     for (int k = 0; k < 8; k++)
     {
-        out[2 * k] = (uint8_t)(g[k] >> 8);
-        out[2 * k + 1] = (uint8_t)(g[k] & 0xFF);
+        out[2 * k] = (embed_u8)(g[k] >> 8);
+        out[2 * k + 1] = (embed_u8)(g[k] & 0xFF);
     }
 }
 
@@ -137,14 +137,14 @@ static void assemble_v6(const uint16_t *head, int nhead, const uint16_t *tail, i
  * hextets in front of it go to a head list, and the ones behind it go to a tail list. The last token can be an IPv4
  * address, as in ::ffff:1.2.3.4, and gives two hextets.
  */
-static embed_bool parse_v6(const char *s, embed_word len, uint8_t out[16])
+static embed_bool parse_v6(const char *s, embed_word len, embed_u8 out[16])
 {
-    uint16_t head[8];
-    uint16_t tail[8];
+    embed_u16 head[8];
+    embed_u16 tail[8];
     int nhead = 0;
     int ntail = 0;
     embed_bool seen_dc = EMBED_FALSE; // the "::" came
-    uint16_t *cur = head;             // the list that takes the next hextet
+    embed_u16 *cur = head;            // the list that takes the next hextet
     int *ncur = &nhead;
 
     embed_word i = 0;
@@ -171,21 +171,22 @@ static embed_bool parse_v6(const char *s, embed_word len, uint8_t out[16])
         const char *colon = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = s + i, .bytes = len - i, .val = ':');
         const embed_word j = colon ? (embed_word)(colon - s) : len;
         const embed_word tlen = j - i;
-        const embed_bool has_dot = EMBED_CALL(memor.chr, MemoriaCfg, .src = s + i, .bytes = tlen, .val = '.') != NULL;
+        const embed_bool has_dot =
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = s + i, .bytes = tlen, .val = '.') != EMBED_NULL;
 
         if (has_dot) // embedded IPv4 -> two hextets; it must be the final token
         {
-            uint8_t q[4];
+            embed_u8 q[4];
             if (!parse_v4(s + i, tlen, q) || *ncur > 6 || j != len)
             {
                 return EMBED_FALSE;
             }
-            cur[(*ncur)++] = (uint16_t)((q[0] << 8) | q[1]);
-            cur[(*ncur)++] = (uint16_t)((q[2] << 8) | q[3]);
+            cur[(*ncur)++] = (embed_u16)((q[0] << 8) | q[1]);
+            cur[(*ncur)++] = (embed_u16)((q[2] << 8) | q[3]);
             break;
         }
 
-        uint16_t hx;
+        embed_u16 hx;
         if (!parse_hextet(s + i, tlen, &hx) || *ncur >= 8)
         {
             return EMBED_FALSE;
@@ -232,7 +233,7 @@ static embed_bool parse_v6(const char *s, embed_word len, uint8_t out[16])
 // -------------------------------------------------------------------------------------------
 
 /** Append the decimal form of @p v (0-255) at @p o. Returns the digit count (1-3). */
-static embed_word put_u8(uint8_t v, char *o)
+static embed_word put_u8(embed_u8 v, char *o)
 {
     embed_word n = 0;
     if (v >= 100)
@@ -248,7 +249,7 @@ static embed_word put_u8(uint8_t v, char *o)
 }
 
 /** Format the four bytes at @p b as "a.b.c.d" into @p out (NUL-terminated). 0 if it won't fit. */
-static embed_word format_v4(const uint8_t *b, char *out, embed_word cap)
+static embed_word format_v4(const embed_u8 *b, char *out, embed_word cap)
 {
     char tmp[16];
     embed_word n = 0;
@@ -270,7 +271,7 @@ static embed_word format_v4(const uint8_t *b, char *out, embed_word cap)
 }
 
 /** Append @p v as lower-case hex with no leading zeros at @p o. Returns the digit count (1-4). */
-static embed_word put_hex16(uint16_t v, char *o)
+static embed_word put_hex16(embed_u16 v, char *o)
 {
     char t[4];
     int n = 0;
@@ -291,7 +292,7 @@ static embed_word put_hex16(uint16_t v, char *o)
  * Find the longest run of >= 2 zero hextets to compress to "::" (leftmost wins a tie,
  * RFC 5952 §4.2.3). Writes the run start to *start (-1 if none qualifies) and its length to *len.
  */
-static void longest_zero_run(const uint16_t g[8], int *start, int *len)
+static void longest_zero_run(const embed_u16 g[8], int *start, int *len)
 {
     int best_start = -1;
     int best_len = 0;
@@ -327,7 +328,7 @@ static void longest_zero_run(const uint16_t g[8], int *start, int *len)
 // -------------------------------------------------------------------------------------------
 
 /** True if the 16 v6 bytes carry the ::ffff:0:0/96 IPv4-mapped prefix (RFC 4291 §2.5.5.2). */
-static embed_bool is_v4_mapped_bytes(const uint8_t *b)
+static embed_bool is_v4_mapped_bytes(const embed_u8 *b)
 {
     for (int k = 0; k < 10; k++)
     {
@@ -340,7 +341,7 @@ static embed_bool is_v4_mapped_bytes(const uint8_t *b)
 }
 
 /** Classify the four v4 bytes at @p b. */
-static protocore_ip_scope classify_v4(const uint8_t *b)
+static protocore_ip_scope classify_v4(const embed_u8 *b)
 {
     if (b[0] == 0 && b[1] == 0 && b[2] == 0 && b[3] == 0)
     {
@@ -366,7 +367,7 @@ static protocore_ip_scope classify_v4(const uint8_t *b)
 }
 
 /** Classify the sixteen v6 bytes at @p b (v4-mapped addresses defer to their embedded v4). */
-static protocore_ip_scope classify_v6(const uint8_t *b)
+static protocore_ip_scope classify_v6(const embed_u8 *b)
 {
     embed_bool allzero = EMBED_TRUE;
     for (int k = 0; k < 16; k++)
@@ -420,7 +421,7 @@ static protocore_ip_scope classify_v6(const uint8_t *b)
 // Public API
 // -------------------------------------------------------------------------------------------
 
-void protocore_ip_parse(const uint8_t *work)
+void protocore_ip_parse(const embed_u8 *work)
 {
     (void)work;
     const char *s = IpV.args.text;
@@ -439,7 +440,7 @@ void protocore_ip_parse(const uint8_t *work)
     }
     // A ':' is in each IPv6 text and in no IPv4 text. The result goes to the caller only when the whole text is right.
     protocore_ip parsed = {PROTOCORE_IP_NONE, {0}};
-    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = s, .bytes = len, .val = ':') != NULL)
+    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = s, .bytes = len, .val = ':') != EMBED_NULL)
     {
         parsed.family = PROTOCORE_IP_V6;
         IpV.ok = parse_v6(s, len, parsed.bytes);
@@ -455,7 +456,7 @@ void protocore_ip_parse(const uint8_t *work)
     }
 }
 
-void protocore_ip_format(const uint8_t *work)
+void protocore_ip_format(const embed_u8 *work)
 {
     (void)work;
     const protocore_ip *ip = IpV.args.ip;
@@ -495,10 +496,10 @@ void protocore_ip_format(const uint8_t *work)
         return;
     }
 
-    uint16_t g[8];
+    embed_u16 g[8];
     for (int k = 0; k < 8; k++)
     {
-        g[k] = (uint16_t)((ip->bytes[2 * k] << 8) | ip->bytes[2 * k + 1]);
+        g[k] = (embed_u16)((ip->bytes[2 * k] << 8) | ip->bytes[2 * k + 1]);
     }
 
     int zs;
@@ -561,7 +562,7 @@ static protocore_ip_scope classify_of(const protocore_ip *ip)
     return PROTOCORE_IP_SCOPE_UNSPECIFIED;
 }
 
-void protocore_ip_classify(const uint8_t *work)
+void protocore_ip_classify(const embed_u8 *work)
 {
     (void)work;
     IpV.scope = classify_of(IpV.args.ip);
@@ -591,13 +592,13 @@ embed_bool protocore_ip_equal_at(const protocore_ip *a, const protocore_ip *b)
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = a->bytes, .other = b->bytes, .bytes = n) == 0;
 }
 
-void protocore_ip_equal(const uint8_t *work)
+void protocore_ip_equal(const embed_u8 *work)
 {
     (void)work;
     IpV.ok = protocore_ip_equal_at(IpV.args.ip, IpV.args.b);
 }
 
-protocore_ip protocore_ip_from_v4_octets(uint8_t a, uint8_t b, uint8_t c, uint8_t d)
+protocore_ip protocore_ip_from_v4_octets(embed_u8 a, embed_u8 b, embed_u8 c, embed_u8 d)
 {
     protocore_ip ip;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &ip, .val = 0, .bytes = sizeof(ip));
@@ -609,7 +610,7 @@ protocore_ip protocore_ip_from_v4_octets(uint8_t a, uint8_t b, uint8_t c, uint8_
     return ip;
 }
 
-protocore_ip protocore_ip_from_v6_bytes(const uint8_t bytes[16])
+protocore_ip protocore_ip_from_v6_bytes(const embed_u8 bytes[16])
 {
     protocore_ip ip;
     ip.family = PROTOCORE_IP_V6;
@@ -617,26 +618,26 @@ protocore_ip protocore_ip_from_v6_bytes(const uint8_t bytes[16])
     return ip;
 }
 
-uint32_t protocore_ip_to_v4_be(const protocore_ip *ip)
+embed_u32 protocore_ip_to_v4_be(const protocore_ip *ip)
 {
     if (!ip)
     {
         return 0;
     }
-    const uint8_t *b = ip->bytes;
+    const embed_u8 *b = ip->bytes;
     if (ip->family == PROTOCORE_IP_V4)
     {
-        return ((uint32_t)b[0] << 24) | ((uint32_t)b[1] << 16) | ((uint32_t)b[2] << 8) | b[3];
+        return ((embed_u32)b[0] << 24) | ((embed_u32)b[1] << 16) | ((embed_u32)b[2] << 8) | b[3];
     }
     if (protocore_ip_is_v4_mapped(ip))
     {
-        return ((uint32_t)b[12] << 24) | ((uint32_t)b[13] << 16) | ((uint32_t)b[14] << 8) | b[15];
+        return ((embed_u32)b[12] << 24) | ((embed_u32)b[13] << 16) | ((embed_u32)b[14] << 8) | b[15];
     }
     return 0;
 }
 
 // The all-zero address of each family. An unspecified address compares equal to its first octets.
-static const uint8_t ip_unspecified_octets[16] = {0u};
+static const embed_u8 ip_unspecified_octets[16] = {0u};
 
 embed_bool protocore_ip_unspecified_at(const protocore_ip *ip)
 {
@@ -648,13 +649,13 @@ embed_bool protocore_ip_unspecified_at(const protocore_ip *ip)
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = ip->bytes, .other = ip_unspecified_octets, .bytes = n) == 0;
 }
 
-void protocore_ip_is_unspecified(const uint8_t *work)
+void protocore_ip_is_unspecified(const embed_u8 *work)
 {
     (void)work;
     IpV.ok = protocore_ip_unspecified_at(IpV.args.ip);
 }
 
-embed_bool protocore_ip_prefix_match_at(const protocore_ip *addr, const protocore_ip *net, uint8_t prefix_len)
+embed_bool protocore_ip_prefix_match_at(const protocore_ip *addr, const protocore_ip *net, embed_u8 prefix_len)
 {
     if (!addr || !net || addr->family != net->family)
     {
@@ -676,11 +677,11 @@ embed_bool protocore_ip_prefix_match_at(const protocore_ip *addr, const protocor
         return EMBED_TRUE;
     }
     // Explicit cast keeps the high rem bits of the octet, which rem below 8 holds within 8 bits
-    const uint8_t prefix_mask = (uint8_t)(0xFFu << (8u - rem));
+    const embed_u8 prefix_mask = (embed_u8)(0xFFu << (8u - rem));
     return (embed_bool)((addr->bytes[whole] & prefix_mask) == (net->bytes[whole] & prefix_mask));
 }
 
-void protocore_ip_prefix_match(const uint8_t *work)
+void protocore_ip_prefix_match(const embed_u8 *work)
 {
     (void)work;
     IpV.ok = protocore_ip_prefix_match_at(IpV.args.ip, IpV.args.b, IpV.args.prefix_len);

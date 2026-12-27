@@ -22,16 +22,16 @@ void tearDown(void)
 {
 }
 
-static uint8_t g_work[PROTOCORE_XMSS_BORROW] __attribute__((aligned(8)));
+static embed_u8 g_work[PROTOCORE_XMSS_BORROW] __attribute__((aligned(8)));
 
 // A copy of one signature or key that a test can change. The largest vector signature is 16,160 octets.
-static uint8_t g_sig[16384];
-static uint8_t g_pub[128];
+static embed_u8 g_sig[16384];
+static embed_u8 g_pub[128];
 
 #define CASES(table_) (sizeof(table_) / sizeof((table_)[0]))
 
-static embed_bool verify(const XmssKatCase *kat, const uint8_t *pub, embed_word pub_len, const uint8_t *msg,
-                         embed_word msg_len, const uint8_t *sig, embed_word sig_len)
+static embed_bool verify(const XmssKatCase *kat, const embed_u8 *pub, embed_word pub_len, const embed_u8 *msg,
+                         embed_word msg_len, const embed_u8 *sig, embed_word sig_len)
 {
     return kat->multi ? Xmss.xmssmt_verify(g_work, pub, pub_len, msg, msg_len, sig, sig_len)
                       : Xmss.xmss_verify(g_work, pub, pub_len, msg, msg_len, sig, sig_len);
@@ -92,8 +92,9 @@ static embed_word index_len(const XmssKatCase *kat)
     {
         return 4u;
     }
-    const uint32_t oid = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = kat->pub, .width = MMGR_ENDIAN_32);
-    const uint32_t row = (oid <= 8u) ? oid - 1u : (oid - 0x21u) % 8u;
+    const embed_u32 oid =
+        (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = kat->pub, .width = MMGR_ENDIAN_32);
+    const embed_u32 row = (oid <= 8u) ? oid - 1u : (oid - 0x21u) % 8u;
     return (row < 2u) ? 3u : (row < 5u) ? 5u : 8u;
 }
 
@@ -124,7 +125,7 @@ void test_a_changed_message_or_key_fails(void)
     for (embed_word row = 0u; row < CASES(REF_XMSS_CASES); row++)
     {
         const XmssKatCase *const kat = &REF_XMSS_CASES[row];
-        uint8_t msg[64];
+        embed_u8 msg[64];
         TEST_ASSERT_TRUE(kat->msg_len <= sizeof(msg));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg, .src = kat->msg, .bytes = kat->msg_len);
         msg[0] ^= 0x80u;
@@ -168,8 +169,8 @@ void test_a_wrong_length_fails(void)
 // An OID that SP 800-208 does not approve fails: 0, the SHA2_512 and SHAKE128 sets of RFC 8391, and past the last.
 void test_an_unapproved_oid_fails(void)
 {
-    static const uint32_t XMSS_OIDS[] = {0u, 4u, 7u, 10u, 12u, 22u, 0xFFFFFFFFu};
-    static const uint32_t XMSSMT_OIDS[] = {0u, 9u, 0x11u, 0x19u, 0x20u, 0x39u, 0xFFFFFFFFu};
+    static const embed_u32 XMSS_OIDS[] = {0u, 4u, 7u, 10u, 12u, 22u, 0xFFFFFFFFu};
+    static const embed_u32 XMSSMT_OIDS[] = {0u, 9u, 0x11u, 0x19u, 0x20u, 0x39u, 0xFFFFFFFFu};
     const XmssKatCase *const xmss = &REF_XMSS_CASES[1];
     const XmssKatCase *const xmssmt = &REF_XMSS_CASES[2];
     for (embed_word at = 0u; at < sizeof(XMSS_OIDS) / sizeof(XMSS_OIDS[0]); at++)
@@ -218,13 +219,14 @@ void test_sign_refuses_without_a_module(void)
     TEST_ASSERT_TRUE(Xmss.remaining(0u) == 0u);
 }
 
-// The entries refuse a NULL pointer. They refuse a NULL message only where its length is not zero.
+// The entries refuse a EMBED_NULL pointer. They refuse a EMBED_NULL message only where its length is not zero.
 void test_missing_pointers_fail(void)
 {
     const XmssKatCase *const kat = &REF_XMSS_CASES[1];
-    TEST_ASSERT_FALSE(Xmss.xmss_verify(NULL, kat->pub, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len));
-    TEST_ASSERT_FALSE(verify(kat, NULL, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len));
-    TEST_ASSERT_FALSE(verify(kat, kat->pub, kat->pub_len, NULL, kat->msg_len, kat->sig, kat->sig_len));
-    TEST_ASSERT_FALSE(verify(kat, kat->pub, kat->pub_len, kat->msg, kat->msg_len, NULL, kat->sig_len));
-    TEST_ASSERT_FALSE(Xmss.xmssmt_verify(g_work, NULL, 0u, kat->msg, kat->msg_len, kat->sig, kat->sig_len));
+    TEST_ASSERT_FALSE(
+        Xmss.xmss_verify(EMBED_NULL, kat->pub, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len));
+    TEST_ASSERT_FALSE(verify(kat, EMBED_NULL, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len));
+    TEST_ASSERT_FALSE(verify(kat, kat->pub, kat->pub_len, EMBED_NULL, kat->msg_len, kat->sig, kat->sig_len));
+    TEST_ASSERT_FALSE(verify(kat, kat->pub, kat->pub_len, kat->msg, kat->msg_len, EMBED_NULL, kat->sig_len));
+    TEST_ASSERT_FALSE(Xmss.xmssmt_verify(g_work, EMBED_NULL, 0u, kat->msg, kat->msg_len, kat->sig, kat->sig_len));
 }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -33,16 +33,16 @@ EMBED_BEGIN_DECLS
  */
 struct TraceCaptureStorage
 {
-    uint16_t pre_ring[PROTOCORE_TC_MAX_WINDOW_SAMPLES];
-    uint16_t window[PROTOCORE_TC_MAX_WINDOW_SAMPLES];
+    embed_u16 pre_ring[PROTOCORE_TC_MAX_WINDOW_SAMPLES];
+    embed_u16 window[PROTOCORE_TC_MAX_WINDOW_SAMPLES];
     protocore_tc_sink_fn sink;
     void *ctx;
-    uint16_t pretrigger_samples;
-    uint16_t posttrigger_samples;
-    uint16_t pre_head;   // next pre_ring write index [0, pretrigger_samples)
-    uint16_t post_count; // post-trigger samples collected since a trigger [0, posttrigger_samples]
-    uint32_t trace_id;
-    uint32_t trigger_cycles;
+    embed_u16 pretrigger_samples;
+    embed_u16 posttrigger_samples;
+    embed_u16 pre_head;   // next pre_ring write index [0, pretrigger_samples)
+    embed_u16 post_count; // post-trigger samples collected since a trigger [0, posttrigger_samples]
+    embed_u32 trace_id;
+    embed_u32 trigger_cycles;
     protocore_tc_stats stats;
     embed_bool capturing;
     embed_bool configured;
@@ -62,7 +62,7 @@ EMBED_STATIC_ASSERT(TRACE_CAPTURE_OFF_CTX + sizeof(struct TraceCaptureStorage) <
 // The region, at its offset in the caller's borrow.
 #define TRACE_CAPTURE_CTX(w)                                                                                           \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct TraceCaptureStorage *)(const void *)((w) + TRACE_CAPTURE_OFF_CTX),              \
+        const embed_u8 *: (const struct TraceCaptureStorage *)(const void *)((w) + TRACE_CAPTURE_OFF_CTX),             \
         default: (struct TraceCaptureStorage *)(void *)((w) + TRACE_CAPTURE_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -71,7 +71,7 @@ EMBED_STATIC_ASSERT(TRACE_CAPTURE_OFF_CTX + sizeof(struct TraceCaptureStorage) <
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_TRACE_CAPTURE_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_TRACE_CAPTURE_BORROW persistent bytes
 } TraceCaptureOwnCtx;
 static TraceCaptureOwnCtx s_own;
 
@@ -80,17 +80,17 @@ ParsMemoriaeInternae(trace_capture_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCO
 LocusCarcerum(trace_capture_span_site, MMGR_MINIMUM_SECURITY(trace_capture_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_trace_capture_span(void)
+embed_u8 *protocore_trace_capture_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&trace_capture_span_site.trace_capture_span_cells,
-                                                             PROTOCORE_TRACE_CAPTURE_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&trace_capture_span_site.trace_capture_span_cells,
+                                                              PROTOCORE_TRACE_CAPTURE_BORROW);
     }
     return s_own.span;
 }
 
-static void ring_push(uint8_t *work, uint16_t sample)
+static void ring_push(embed_u8 *work, embed_u16 sample)
 {
     if (TRACE_CAPTURE_CTX(work)->pretrigger_samples == 0)
     {
@@ -104,7 +104,7 @@ static void ring_push(uint8_t *work, uint16_t sample)
     }
 }
 
-void protocore_trace_capture_begin(uint8_t *work)
+void protocore_trace_capture_begin(embed_u8 *work)
 {
     const protocore_tc_config *cfg = TraceCaptureV.cfg;
 
@@ -117,7 +117,7 @@ void protocore_trace_capture_begin(uint8_t *work)
     {
         return;
     }
-    uint32_t total = (uint32_t)cfg->pretrigger_samples + (uint32_t)cfg->posttrigger_samples;
+    embed_u32 total = (embed_u32)cfg->pretrigger_samples + (embed_u32)cfg->posttrigger_samples;
     if (total > PROTOCORE_TC_MAX_WINDOW_SAMPLES)
     {
         return;
@@ -133,10 +133,10 @@ void protocore_trace_capture_begin(uint8_t *work)
     TraceCaptureV.ok = EMBED_TRUE;
 }
 
-void protocore_trace_capture_feed_in(uint8_t *work)
+void protocore_trace_capture_feed_in(embed_u8 *work)
 {
-    const uint16_t *samples = TraceCaptureV.feed.samples;
-    const uint16_t n = TraceCaptureV.feed.n;
+    const embed_u16 *samples = TraceCaptureV.feed.samples;
+    const embed_u16 n = TraceCaptureV.feed.n;
 
     if (!TRACE_CAPTURE_CTX(work)->configured || !samples)
     {
@@ -144,9 +144,9 @@ void protocore_trace_capture_feed_in(uint8_t *work)
         TraceCaptureV.accepted = 0;
         return;
     }
-    for (uint16_t i = 0; i < n; i++)
+    for (embed_u16 i = 0; i < n; i++)
     {
-        uint16_t s = samples[i];
+        embed_u16 s = samples[i];
         ring_push(work, s);
         if (TRACE_CAPTURE_CTX(work)->capturing &&
             TRACE_CAPTURE_CTX(work)->post_count < TRACE_CAPTURE_CTX(work)->posttrigger_samples)
@@ -158,8 +158,8 @@ void protocore_trace_capture_feed_in(uint8_t *work)
             {
                 protocore_tc_window win;
                 win.samples = TRACE_CAPTURE_CTX(work)->window;
-                win.n_samples = (uint16_t)(TRACE_CAPTURE_CTX(work)->pretrigger_samples +
-                                           TRACE_CAPTURE_CTX(work)->posttrigger_samples);
+                win.n_samples = (embed_u16)(TRACE_CAPTURE_CTX(work)->pretrigger_samples +
+                                            TRACE_CAPTURE_CTX(work)->posttrigger_samples);
                 win.pretrigger_samples = TRACE_CAPTURE_CTX(work)->pretrigger_samples;
                 win.trace_id = TRACE_CAPTURE_CTX(work)->trace_id++;
                 Clock.cycles(Clock.internal);
@@ -173,7 +173,7 @@ void protocore_trace_capture_feed_in(uint8_t *work)
     TraceCaptureV.accepted = n;
 }
 
-void protocore_trace_capture_trigger(uint8_t *work)
+void protocore_trace_capture_trigger(embed_u8 *work)
 {
     TraceCaptureV.ok = EMBED_FALSE;
     if (!TRACE_CAPTURE_CTX(work)->configured)
@@ -185,7 +185,7 @@ void protocore_trace_capture_trigger(uint8_t *work)
         TRACE_CAPTURE_CTX(work)->stats.triggers_dropped++;
         return;
     }
-    for (uint16_t i = 0; i < TRACE_CAPTURE_CTX(work)->pretrigger_samples; i++)
+    for (embed_u16 i = 0; i < TRACE_CAPTURE_CTX(work)->pretrigger_samples; i++)
     {
         TRACE_CAPTURE_CTX(work)->window[i] =
             TRACE_CAPTURE_CTX(work)
@@ -198,7 +198,7 @@ void protocore_trace_capture_trigger(uint8_t *work)
     TraceCaptureV.ok = EMBED_TRUE;
 }
 
-void protocore_trace_capture_get_stats(uint8_t *work)
+void protocore_trace_capture_get_stats(embed_u8 *work)
 {
     if (TraceCaptureV.feed.stats)
     {
@@ -206,12 +206,12 @@ void protocore_trace_capture_get_stats(uint8_t *work)
     }
 }
 
-void protocore_trace_capture_capturing(uint8_t *work)
+void protocore_trace_capture_capturing(embed_u8 *work)
 {
     TraceCaptureV.ok = TRACE_CAPTURE_CTX(work)->configured && TRACE_CAPTURE_CTX(work)->capturing;
 }
 
-void protocore_trace_capture_end(uint8_t *work)
+void protocore_trace_capture_end(embed_u8 *work)
 {
     TRACE_CAPTURE_CTX(work)->configured = EMBED_FALSE;
     TRACE_CAPTURE_CTX(work)->capturing = EMBED_FALSE;

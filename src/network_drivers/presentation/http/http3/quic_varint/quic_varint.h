@@ -36,9 +36,9 @@ EMBED_BEGIN_DECLS
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_word (*len)(const uint8_t *, uint64_t);
-    embed_word (*encode)(const uint8_t *, uint8_t *, embed_word, uint64_t);
-    embed_bool (*decode)(const uint8_t *, const uint8_t *, embed_word, uint64_t *, embed_word *);
+    embed_word (*len)(const embed_u8 *, embed_u64);
+    embed_word (*encode)(const embed_u8 *, embed_u8 *, embed_word, embed_u64);
+    embed_bool (*decode)(const embed_u8 *, const embed_u8 *, embed_word, embed_u64 *, embed_word *);
 } QuicVarintNs;
 PROTOCORE_NS_LAYOUT(QuicVarintNs, len, encode, decode);
 
@@ -48,7 +48,7 @@ PROTOCORE_NS_LAYOUT(QuicVarintNs, len, encode, decode);
  * @param value Value
  * @return The embed_word.
  */
-embed_word protocore_quic_varint_len(const uint8_t *work, uint64_t value);
+embed_word protocore_quic_varint_len(const embed_u8 *work, embed_u64 value);
 /**
  * @brief Encode value in its shortest form. bytes written, or 0 on overflow .
  * @param work PROTOCORE_QUIC_VARINT_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -57,7 +57,7 @@ embed_word protocore_quic_varint_len(const uint8_t *work, uint64_t value);
  * @param value Value
  * @return The embed_word.
  */
-embed_word protocore_quic_varint_encode(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t value);
+embed_word protocore_quic_varint_encode(const embed_u8 *work, embed_u8 *out, embed_word cap, embed_u64 value);
 /**
  * @brief Decode a varint at in. Sets value and consumed (1/2/4/8). false if .
  * @param work PROTOCORE_QUIC_VARINT_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -67,7 +67,7 @@ embed_word protocore_quic_varint_encode(const uint8_t *work, uint8_t *out, embed
  * @param consumed Consumed
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_quic_varint_decode(const uint8_t *work, const uint8_t *in, embed_word len, uint64_t *value,
+embed_bool protocore_quic_varint_decode(const embed_u8 *work, const embed_u8 *in, embed_word len, embed_u64 *value,
                                         embed_word *consumed);
 
 /** @brief Module namespace. */

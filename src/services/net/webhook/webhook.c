@@ -82,7 +82,7 @@ static embed_bool json_append_escaped(char *out, embed_word cap, embed_word *pos
 
 // Build "https://maker.ifttt.com/trigger/<event>/with/key/<key>" into the build region: an https
 // URI (RFC 9110 sec 4.2.2) whose last two segments are the event and the key.
-void protocore_webhook_ifttt_url(const uint8_t *work)
+void protocore_webhook_ifttt_url(const embed_u8 *work)
 {
     (void)work;
     char *out = WebhookV.build.out;
@@ -118,9 +118,9 @@ void protocore_webhook_ifttt_url(const uint8_t *work)
 }
 
 // Build the object {"value1":..,"value2":..,"value3":..} into the build region: begin-object,
-// members separated by a value-separator, end-object (RFC 8259 sec 4). A NULL value omits its
+// members separated by a value-separator, end-object (RFC 8259 sec 4). A EMBED_NULL value omits its
 // member. Thus three NULLs yield {}.
-void protocore_webhook_ifttt_payload(const uint8_t *work)
+void protocore_webhook_ifttt_payload(const embed_u8 *work)
 {
     (void)work;
     char *out = WebhookV.build.out;
@@ -173,7 +173,7 @@ void protocore_webhook_ifttt_payload(const uint8_t *work)
 // POST the content to the target URI (RFC 9110 sec 9.3.3), typed application/json
 // (RFC 9110 sec 8.3), its length measured for the Content-Length the client sends
 // (RFC 9110 sec 8.6). Reports the status code (RFC 9110 sec 15.1) or a negative transport error.
-void protocore_webhook_post(const uint8_t *work)
+void protocore_webhook_post(const embed_u8 *work)
 {
     (void)work;
     const char *target_uri = WebhookV.request.target_uri;
@@ -185,7 +185,7 @@ void protocore_webhook_post(const uint8_t *work)
     }
     HttpClientV.target.url = target_uri;
     HttpClientV.request.content_type = PROTOCORE_MIME_JSON;
-    HttpClientV.request.body = (const uint8_t *)content;
+    HttpClientV.request.body = (const embed_u8 *)content;
     HttpClientV.request.body_len =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = content, .cap = PROTOCORE_HTTP_CLIENT_BUF_SIZE);
     // The borrow of the HTTP client, and not the one of this module, as oauth2.c post_and_parse does.
@@ -197,7 +197,7 @@ void protocore_webhook_post(const uint8_t *work)
 #else // no outbound HTTP client in this build
 
 // The build cannot send. Thus each POST reports -1 and makes no request.
-void protocore_webhook_post(const uint8_t *work)
+void protocore_webhook_post(const embed_u8 *work)
 {
     (void)work;
     WebhookV.i32 = -1;
@@ -208,7 +208,7 @@ void protocore_webhook_post(const uint8_t *work)
 // Build the target URI and the object into this call's own frames, then POST them. A build that
 // does not fit reports -1 and sends nothing. The frames die at return. Thus the handle stops naming
 // them before the call ends.
-void protocore_webhook_ifttt_trigger(const uint8_t *work)
+void protocore_webhook_ifttt_trigger(const embed_u8 *work)
 {
     char uri[PROTOCORE_WEBHOOK_URI_CAP];
     char content[PROTOCORE_WEBHOOK_CONTENT_CAP];
@@ -218,7 +218,7 @@ void protocore_webhook_ifttt_trigger(const uint8_t *work)
     protocore_webhook_ifttt_url(work);
     if (WebhookV.n == 0)
     {
-        WebhookV.build.out = NULL;
+        WebhookV.build.out = EMBED_NULL;
         WebhookV.i32 = -1;
         return;
     }
@@ -227,16 +227,16 @@ void protocore_webhook_ifttt_trigger(const uint8_t *work)
     protocore_webhook_ifttt_payload(work);
     if (WebhookV.n == 0)
     {
-        WebhookV.build.out = NULL;
+        WebhookV.build.out = EMBED_NULL;
         WebhookV.i32 = -1;
         return;
     }
     WebhookV.request.target_uri = uri;
     WebhookV.request.content = content;
     protocore_webhook_post(work);
-    WebhookV.request.target_uri = NULL;
-    WebhookV.request.content = NULL;
-    WebhookV.build.out = NULL;
+    WebhookV.request.target_uri = EMBED_NULL;
+    WebhookV.request.content = EMBED_NULL;
+    WebhookV.build.out = EMBED_NULL;
 }
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.

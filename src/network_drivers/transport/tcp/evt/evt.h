@@ -85,7 +85,7 @@ EMBED_STATIC_ASSERT(
 typedef struct TcpEvt
 {
     EvtType type;        ///< What happened.
-    uint8_t slot_id;     ///< The connection entry that the event concerns.
+    embed_u8 slot_id;    ///< The connection entry that the event concerns.
     embed_word data_len; ///< Bytes copied (EVT_DATA only); 0 for other types.
 } TcpEvt;
 
@@ -111,15 +111,15 @@ EMBED_STATIC_ASSERT(sizeof(protocore_conn_reason) == 1, "protocore_conn_reason m
 /** @brief Snapshot of the transport's lifetime counters (plus a live gauge). */
 typedef struct protocore_conn_counters
 {
-    uint32_t accepts;        ///< Connections accepted.
-    uint32_t closes_remote;  ///< Closed by peer FIN.
-    uint32_t closes_local;   ///< Closed by the application.
-    uint32_t closes_error;   ///< Closed by a stack error.
-    uint32_t closes_timeout; ///< Reaped by the idle-timeout sweep.
-    uint32_t closes_abort;   ///< Force-aborted (stop / reset / data after close).
-    uint32_t backpressure;   ///< RX segments refused for lack of ring space.
-    uint32_t defer_drops;    ///< Deferred events dropped because the queue was full.
-    uint32_t closing_gauge;  ///< Entries in CONN_CLOSING now (live, not cumulative).
+    embed_u32 accepts;        ///< Connections accepted.
+    embed_u32 closes_remote;  ///< Closed by peer FIN.
+    embed_u32 closes_local;   ///< Closed by the application.
+    embed_u32 closes_error;   ///< Closed by a stack error.
+    embed_u32 closes_timeout; ///< Reaped by the idle-timeout sweep.
+    embed_u32 closes_abort;   ///< Force-aborted (stop / reset / data after close).
+    embed_u32 backpressure;   ///< RX segments refused for lack of ring space.
+    embed_u32 defer_drops;    ///< Deferred events dropped because the queue was full.
+    embed_u32 closing_gauge;  ///< Entries in CONN_CLOSING now (live, not cumulative).
 } protocore_conn_counters;
 
 /**
@@ -129,13 +129,13 @@ typedef struct protocore_conn_counters
  * close / timeout). Thus keep it short, do not block in it, and do not call back into the server from it. For the
  * non-transition notices (backpressure, defer-drop), @p old_state == @p new_state.
  */
-typedef void (*protocore_conn_event_cb)(uint8_t slot, ConnState old_state, ConnState new_state,
+typedef void (*protocore_conn_event_cb)(embed_u8 slot, ConnState old_state, ConnState new_state,
                                         protocore_conn_reason reason);
 
 // Internal notify points (protocol/protocol.c), reached via the macros below so the protocol
 // engine and the server's accept path both record through one path.
-void protocore_obs_transition(uint8_t slot, ConnState olds, ConnState news, protocore_conn_reason reason);
-void protocore_obs_notice(uint8_t slot, ConnState st, protocore_conn_reason reason);
+void protocore_obs_transition(embed_u8 slot, ConnState olds, ConnState news, protocore_conn_reason reason);
+void protocore_obs_notice(embed_u8 slot, ConnState st, protocore_conn_reason reason);
 #define PROTOCORE_OBS_TRANSITION(slot, olds, news, reason) protocore_obs_transition((slot), (olds), (news), (reason))
 #define PROTOCORE_OBS_NOTICE(slot, st, reason) protocore_obs_notice((slot), (st), (reason))
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -19,7 +19,7 @@
 #include "freertos/task.h"
 
 /** @brief Starts the measurement of the functions of the call depth @p depth. */
-void worst_begin(uint32_t depth);
+void worst_begin(embed_u32 depth);
 
 /**
  * @brief Stops the measurement.
@@ -31,7 +31,7 @@ embed_bool worst_end(void);
 #define DBENCH_WORST(expr)                                                                                             \
     do                                                                                                                 \
     {                                                                                                                  \
-        uint32_t worst_depth_ = 0u;                                                                                    \
+        embed_u32 worst_depth_ = 0u;                                                                                   \
         embed_bool worst_more_ = EMBED_TRUE;                                                                           \
         while (worst_more_)                                                                                            \
         {                                                                                                              \

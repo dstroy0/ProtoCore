@@ -27,11 +27,11 @@ static const mmgr_field LOG_LINE[] = {MMGR_CH, {MMGR_FK_LIT, 0, 1, " "}, MMGR_ST
 struct LogbufStorage
 {
     char lines[PROTOCORE_LOG_LINES][PROTOCORE_LOG_LINE_LEN]; // ring storage (BSS)
-    uint8_t level[PROTOCORE_LOG_LINES];                      // per-line severity
-    uint16_t head;                                           // index of the oldest line
-    uint16_t count;                                          // lines currently held
-    uint8_t trap_threshold;                                  // set with `trap` by the set_trap call; 0xFF disables
-    protocore_log_trap_fn trap;                              // NULL until set. The null check gates trap_threshold
+    embed_u8 level[PROTOCORE_LOG_LINES];                     // per-line severity
+    embed_u16 head;                                          // index of the oldest line
+    embed_u16 count;                                         // lines currently held
+    embed_u8 trap_threshold;                                 // set with `trap` by the set_trap call; 0xFF disables
+    protocore_log_trap_fn trap; // EMBED_NULL until set. The null check gates trap_threshold
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
@@ -45,7 +45,7 @@ EMBED_STATIC_ASSERT(LOGBUF_OFF_CTX + sizeof(struct LogbufStorage) <= PROTOCORE_L
 // The region, at its offset in the caller's borrow.
 #define LOGBUF_CTX(w)                                                                                                  \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct LogbufStorage *)(const void *)((w) + LOGBUF_OFF_CTX),                           \
+        const embed_u8 *: (const struct LogbufStorage *)(const void *)((w) + LOGBUF_OFF_CTX),                          \
         default: (struct LogbufStorage *)(void *)((w) + LOGBUF_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -54,7 +54,7 @@ EMBED_STATIC_ASSERT(LOGBUF_OFF_CTX + sizeof(struct LogbufStorage) <= PROTOCORE_L
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_LOGBUF_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_LOGBUF_BORROW persistent bytes
 } LogbufOwnCtx;
 static LogbufOwnCtx s_own;
 
@@ -63,17 +63,17 @@ PROTOCORE_POOL_STORAGE(logbuf_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_LO
 LocusCarcerum(logbuf_span_site, MMGR_MINIMUM_SECURITY(logbuf_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_logbuf_span(void)
+embed_u8 *protocore_logbuf_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&logbuf_span_site.logbuf_span_cells, PROTOCORE_LOGBUF_BORROW);
+            (embed_u8 *)protocore_plain_persist_from(&logbuf_span_site.logbuf_span_cells, PROTOCORE_LOGBUF_BORROW);
     }
     return s_own.span;
 }
 
-static char level_letter(uint8_t level)
+static char level_letter(embed_u8 level)
 {
     switch (level)
     {
@@ -88,28 +88,28 @@ static char level_letter(uint8_t level)
     }
 }
 
-void protocore_logbuf_reset(uint8_t *work)
+void protocore_logbuf_reset(embed_u8 *work)
 {
     LOGBUF_CTX(work)->head = 0;
     LOGBUF_CTX(work)->count = 0;
 }
 
-void protocore_logbuf_put(uint8_t *work)
+void protocore_logbuf_put(embed_u8 *work)
 {
-    const uint8_t level = LogbufV.line.level;
-    uint16_t slot;
+    const embed_u8 level = LogbufV.line.level;
+    embed_u16 slot;
 
     if (LOGBUF_CTX(work)->count < PROTOCORE_LOG_LINES)
     {
-        slot = (uint16_t)((LOGBUF_CTX(work)->head + LOGBUF_CTX(work)->count) % PROTOCORE_LOG_LINES);
+        slot = (embed_u16)((LOGBUF_CTX(work)->head + LOGBUF_CTX(work)->count) % PROTOCORE_LOG_LINES);
         LOGBUF_CTX(work)->count++;
     }
     else // full: overwrite the oldest and advance head
     {
         slot = LOGBUF_CTX(work)->head;
-        LOGBUF_CTX(work)->head = (uint16_t)((LOGBUF_CTX(work)->head + 1) % PROTOCORE_LOG_LINES);
+        LOGBUF_CTX(work)->head = (embed_u16)((LOGBUF_CTX(work)->head + 1) % PROTOCORE_LOG_LINES);
     }
-    // A NULL msg renders empty and an over-long line empties the slot, both from the frame contract.
+    // A EMBED_NULL msg renders empty and an over-long line empties the slot, both from the frame contract.
     EMBED_CALL(numer.build, NumerosCfg, .out = LOGBUF_CTX(work)->lines[slot], .cap = PROTOCORE_LOG_LINE_LEN,
                .spec = LOG_LINE,
                .vals = (const mmgr_fval[]){MMGR_VCH(level_letter(level)), MMGR_VSTR(LogbufV.line.msg)}, .nvals = 2);
@@ -121,16 +121,16 @@ void protocore_logbuf_put(uint8_t *work)
     }
 }
 
-void protocore_logbuf_held(uint8_t *work)
+void protocore_logbuf_held(embed_u8 *work)
 {
     LogbufV.count = LOGBUF_CTX(work)->count;
 }
 
-void protocore_logbuf_at(uint8_t *work)
+void protocore_logbuf_at(embed_u8 *work)
 {
-    const uint16_t i = LogbufV.read.i;
+    const embed_u16 i = LogbufV.read.i;
 
-    LogbufV.text = NULL;
+    LogbufV.text = EMBED_NULL;
     if (i >= LOGBUF_CTX(work)->count)
     {
         return;
@@ -138,7 +138,7 @@ void protocore_logbuf_at(uint8_t *work)
     LogbufV.text = LOGBUF_CTX(work)->lines[(LOGBUF_CTX(work)->head + i) % PROTOCORE_LOG_LINES];
 }
 
-void protocore_logbuf_dump(uint8_t *work)
+void protocore_logbuf_dump(embed_u8 *work)
 {
     char *out = LogbufV.read.out;
     const embed_word cap = LogbufV.read.cap;
@@ -150,7 +150,7 @@ void protocore_logbuf_dump(uint8_t *work)
     }
     out[0] = '\0';
     embed_word pos = 0;
-    for (uint16_t i = 0; i < LOGBUF_CTX(work)->count; i++)
+    for (embed_u16 i = 0; i < LOGBUF_CTX(work)->count; i++)
     {
         const char *line = LOGBUF_CTX(work)->lines[(LOGBUF_CTX(work)->head + i) % PROTOCORE_LOG_LINES];
         embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = cap);
@@ -171,7 +171,7 @@ void protocore_logbuf_dump(uint8_t *work)
     LogbufV.n = (int)pos;
 }
 
-void protocore_logbuf_set_trap(uint8_t *work)
+void protocore_logbuf_set_trap(embed_u8 *work)
 {
     LOGBUF_CTX(work)->trap_threshold = LogbufV.trap.threshold;
     LOGBUF_CTX(work)->trap = LogbufV.trap.cb;

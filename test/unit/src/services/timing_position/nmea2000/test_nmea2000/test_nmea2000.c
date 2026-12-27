@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NMEA 2000 codec (services/timing_position/nmea2000/nmea2000.h).
@@ -41,7 +41,7 @@ static double dabs(double v)
 // carries seven. So a message of n octets needs 1 + ceil((n - 6) / 7) frames once n exceeds 6.
 void test_fastpacket_frame_count(void)
 {
-    for (uint16_t n = 1; n <= 6; n++)
+    for (embed_u16 n = 1; n <= 6; n++)
     {
         TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, protocore_n2k_fastpacket_num_frames(n), "up to six fits one frame");
     }
@@ -53,9 +53,9 @@ void test_fastpacket_frame_count(void)
     // The transport tops out at 223 octets: 6 + 31 * 7 = 223. Thus exactly 32 frames.
     TEST_ASSERT_EQUAL_UINT8(32, protocore_n2k_fastpacket_num_frames(223));
 
-    for (uint16_t n = 7; n <= 223; n++)
+    for (embed_u16 n = 7; n <= 223; n++)
     {
-        const uint8_t want = (uint8_t)(1u + ((n - N2K_FP_F0_DATA) + N2K_FP_FN_DATA - 1u) / N2K_FP_FN_DATA);
+        const embed_u8 want = (embed_u8)(1u + ((n - N2K_FP_F0_DATA) + N2K_FP_FN_DATA - 1u) / N2K_FP_FN_DATA);
         TEST_ASSERT_EQUAL_UINT8(want, protocore_n2k_fastpacket_num_frames(n));
     }
 }
@@ -65,34 +65,34 @@ void test_fastpacket_frame_count(void)
 // body that comes back is the same.
 void test_fastpacket_split_and_reassemble(void)
 {
-    static const uint16_t LENGTHS[6] = {7, 8, 13, 14, 100, 223};
+    static const embed_u16 LENGTHS[6] = {7, 8, 13, 14, 100, 223};
     for (unsigned c = 0; c < 6; c++)
     {
-        const uint16_t total = LENGTHS[c];
-        uint8_t body[223];
-        for (uint16_t i = 0; i < total; i++)
+        const embed_u16 total = LENGTHS[c];
+        embed_u8 body[223];
+        for (embed_u16 i = 0; i < total; i++)
         {
-            body[i] = (uint8_t)(i * 3u + c);
+            body[i] = (embed_u8)(i * 3u + c);
         }
-        const uint8_t seq = (uint8_t)(c % 8u);
-        const uint8_t frames = protocore_n2k_fastpacket_num_frames(total);
+        const embed_u8 seq = (embed_u8)(c % 8u);
+        const embed_u8 frames = protocore_n2k_fastpacket_num_frames(total);
 
         N2kFastPacketRx rx;
         protocore_n2k_fastpacket_reset(&rx);
         N2kFpResult last = N2K_FP_IGNORED;
 
-        for (uint8_t i = 0; i < frames; i++)
+        for (embed_u8 i = 0; i < frames; i++)
         {
             CanFrame f;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
             TEST_ASSERT_TRUE(
                 protocore_n2k_fastpacket_build_frame(&f, seq, i, 3, N2K_PGN_ENGINE_DYNAMIC, 0x11, 0xFF, body, total));
             TEST_ASSERT_TRUE(f.extended); // a 29-bit J1939 identifier
-            TEST_ASSERT_EQUAL_UINT8(seq, (uint8_t)(f.data[0] >> N2K_FP_SEQ_SHIFT));
-            TEST_ASSERT_EQUAL_UINT8(i, (uint8_t)(f.data[0] & N2K_FP_FRAME_MASK));
+            TEST_ASSERT_EQUAL_UINT8(seq, (embed_u8)(f.data[0] >> N2K_FP_SEQ_SHIFT));
+            TEST_ASSERT_EQUAL_UINT8(i, (embed_u8)(f.data[0] & N2K_FP_FRAME_MASK));
             if (i == 0)
             {
-                TEST_ASSERT_EQUAL_UINT8((uint8_t)total, f.data[1]);
+                TEST_ASSERT_EQUAL_UINT8((embed_u8)total, f.data[1]);
             }
 
             last = protocore_n2k_fastpacket_feed(&rx, &f);
@@ -119,17 +119,17 @@ void test_fastpacket_split_and_reassemble(void)
 // the message under way.
 void test_fastpacket_rejects_out_of_order_and_foreign_frames(void)
 {
-    uint8_t body[20];
+    embed_u8 body[20];
     for (unsigned i = 0; i < sizeof(body); i++)
     {
-        body[i] = (uint8_t)i;
+        body[i] = (embed_u8)i;
     }
     CanFrame f0;
     CanFrame f1;
     CanFrame f2;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f0), .val = (uint8_t)(0), .bytes = (sizeof(f0)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f1), .val = (uint8_t)(0), .bytes = (sizeof(f1)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f2), .val = (uint8_t)(0), .bytes = (sizeof(f2)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f0), .val = (embed_u8)(0), .bytes = (sizeof(f0)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f1), .val = (embed_u8)(0), .bytes = (sizeof(f1)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f2), .val = (embed_u8)(0), .bytes = (sizeof(f2)));
     TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&f0, 2, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, body, 20));
     TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&f1, 2, 1, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, body, 20));
     TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&f2, 2, 2, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, body, 20));
@@ -142,7 +142,7 @@ void test_fastpacket_rejects_out_of_order_and_foreign_frames(void)
 
     // A continuation with a different sequence counter belongs to another message.
     CanFrame other;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&other), .val = (uint8_t)(0), .bytes = (sizeof(other)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&other), .val = (embed_u8)(0), .bytes = (sizeof(other)));
     TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&other, 5, 1, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, body, 20));
     protocore_n2k_fastpacket_reset(&rx);
     TEST_ASSERT_EQUAL_INT(N2K_FP_STARTED, (int)protocore_n2k_fastpacket_feed(&rx, &f0));
@@ -165,59 +165,61 @@ void test_fastpacket_rejects_out_of_order_and_foreign_frames(void)
 // are both refused and not written past the end.
 void test_fastpacket_bounds(void)
 {
-    uint8_t body[8] = {0};
+    embed_u8 body[8] = {0};
     CanFrame f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
     TEST_ASSERT_FALSE(protocore_n2k_fastpacket_build_frame(&f, 0, 2, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, body, 8));
-    TEST_ASSERT_FALSE(protocore_n2k_fastpacket_build_frame(NULL, 0, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, body, 8));
-    TEST_ASSERT_FALSE(protocore_n2k_fastpacket_build_frame(&f, 0, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, NULL, 8));
-
-    uint8_t big[PROTOCORE_N2K_FP_MAX + 8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0), .bytes = (sizeof(big)));
     TEST_ASSERT_FALSE(
-        protocore_n2k_fastpacket_build_frame(&f, 0, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, big, (uint16_t)sizeof(big)));
+        protocore_n2k_fastpacket_build_frame(EMBED_NULL, 0, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, body, 8));
+    TEST_ASSERT_FALSE(
+        protocore_n2k_fastpacket_build_frame(&f, 0, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, EMBED_NULL, 8));
+
+    embed_u8 big[PROTOCORE_N2K_FP_MAX + 8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0), .bytes = (sizeof(big)));
+    TEST_ASSERT_FALSE(protocore_n2k_fastpacket_build_frame(&f, 0, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, big,
+                                                           (embed_u16)sizeof(big)));
 
     N2kFastPacketRx rx;
     protocore_n2k_fastpacket_reset(&rx);
     TEST_ASSERT_FALSE(rx.active);
-    TEST_ASSERT_EQUAL_INT(N2K_FP_IGNORED, (int)protocore_n2k_fastpacket_feed(&rx, NULL));
+    TEST_ASSERT_EQUAL_INT(N2K_FP_IGNORED, (int)protocore_n2k_fastpacket_feed(&rx, EMBED_NULL));
 }
 
 // A single-frame message is a plain J1939 frame: the identifier carries the PGN, the priority and
 // the source address, and the payload is the frame's data.
 void test_single_frame_message(void)
 {
-    static const uint8_t DATA[8] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
+    static const embed_u8 DATA[8] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
     CanFrame f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
     TEST_ASSERT_TRUE(protocore_n2k_build_single(&f, 2, N2K_PGN_POSITION_RAPID, 0x23, 0xFF, DATA, 8));
     TEST_ASSERT_TRUE(f.extended);
     TEST_ASSERT_EQUAL_UINT8(8, f.dlc);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, f.data, 8);
-    TEST_ASSERT_EQUAL_HEX8(0x23, (uint8_t)(f.id & 0xFFu));       // J1939 source address is the low octet
-    TEST_ASSERT_EQUAL_UINT8(2, (uint8_t)((f.id >> 26) & 0x07u)); // priority is the top three bits
+    TEST_ASSERT_EQUAL_HEX8(0x23, (embed_u8)(f.id & 0xFFu));       // J1939 source address is the low octet
+    TEST_ASSERT_EQUAL_UINT8(2, (embed_u8)((f.id >> 26) & 0x07u)); // priority is the top three bits
 
     // More than eight octets is not a single frame.
-    static const uint8_t TOO_LONG[9] = {0};
+    static const embed_u8 TOO_LONG[9] = {0};
     TEST_ASSERT_FALSE(protocore_n2k_build_single(&f, 2, N2K_PGN_POSITION_RAPID, 0x23, 0xFF, TOO_LONG, 9));
-    TEST_ASSERT_FALSE(protocore_n2k_build_single(NULL, 2, N2K_PGN_POSITION_RAPID, 0x23, 0xFF, DATA, 8));
+    TEST_ASSERT_FALSE(protocore_n2k_build_single(EMBED_NULL, 2, N2K_PGN_POSITION_RAPID, 0x23, 0xFF, DATA, 8));
 }
 
 // Position Rapid Update (129025): two 32-bit signed little-endian coordinates at 1e-7 degrees per
 // bit, with 0x7FFFFFFF meaning "not available". 44.0690060 deg is 440690060 raw.
 void test_position_rapid_update(void)
 {
-    uint8_t p[8];
-    const int32_t lat_raw = 440690060;   // 44.0690060 / 1e-7
-    const int32_t lon_raw = -1213143268; // -121.3143268 / 1e-7
-    p[0] = (uint8_t)(lat_raw & 0xFF);
-    p[1] = (uint8_t)((lat_raw >> 8) & 0xFF);
-    p[2] = (uint8_t)((lat_raw >> 16) & 0xFF);
-    p[3] = (uint8_t)((lat_raw >> 24) & 0xFF);
-    p[4] = (uint8_t)(lon_raw & 0xFF);
-    p[5] = (uint8_t)((lon_raw >> 8) & 0xFF);
-    p[6] = (uint8_t)((lon_raw >> 16) & 0xFF);
-    p[7] = (uint8_t)((lon_raw >> 24) & 0xFF);
+    embed_u8 p[8];
+    const embed_i32 lat_raw = 440690060;   // 44.0690060 / 1e-7
+    const embed_i32 lon_raw = -1213143268; // -121.3143268 / 1e-7
+    p[0] = (embed_u8)(lat_raw & 0xFF);
+    p[1] = (embed_u8)((lat_raw >> 8) & 0xFF);
+    p[2] = (embed_u8)((lat_raw >> 16) & 0xFF);
+    p[3] = (embed_u8)((lat_raw >> 24) & 0xFF);
+    p[4] = (embed_u8)(lon_raw & 0xFF);
+    p[5] = (embed_u8)((lon_raw >> 8) & 0xFF);
+    p[6] = (embed_u8)((lon_raw >> 16) & 0xFF);
+    p[7] = (embed_u8)((lon_raw >> 24) & 0xFF);
 
     N2kPositionRapid pos;
     TEST_ASSERT_TRUE(protocore_n2k_decode_position_rapid(p, sizeof(p), &pos));
@@ -250,14 +252,14 @@ void test_position_rapid_update(void)
 // at 0.01 m/s per bit, both unsigned 16-bit little-endian with 0xFFFF not available.
 void test_cog_sog_rapid_update(void)
 {
-    uint8_t p[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
-    p[0] = 0x2A;                    // SID
-    p[1] = N2K_COG_REF_TRUE;        // reference in the low two bits
-    p[2] = (uint8_t)(31416 & 0xFF); // 3.1416 rad
-    p[3] = (uint8_t)(31416 >> 8);
-    p[4] = (uint8_t)(550 & 0xFF); // 5.50 m/s
-    p[5] = (uint8_t)(550 >> 8);
+    embed_u8 p[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
+    p[0] = 0x2A;                     // SID
+    p[1] = N2K_COG_REF_TRUE;         // reference in the low two bits
+    p[2] = (embed_u8)(31416 & 0xFF); // 3.1416 rad
+    p[3] = (embed_u8)(31416 >> 8);
+    p[4] = (embed_u8)(550 & 0xFF); // 5.50 m/s
+    p[5] = (embed_u8)(550 >> 8);
 
     N2kCogSogRapid c;
     TEST_ASSERT_TRUE(protocore_n2k_decode_cog_sog_rapid(p, sizeof(p), &c));
@@ -282,14 +284,14 @@ void test_cog_sog_rapid_update(void)
 // and a signed tilt/trim percentage.
 void test_engine_rapid_update(void)
 {
-    uint8_t p[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (uint8_t)(0xFF), .bytes = (sizeof(p)));
-    p[0] = 1;                      // instance
-    p[1] = (uint8_t)(7200 & 0xFF); // 1800 rpm at 0.25 rpm/bit
-    p[2] = (uint8_t)(7200 >> 8);
-    p[3] = (uint8_t)(1200 & 0xFF); // 120000 Pa at 100 Pa/bit
-    p[4] = (uint8_t)(1200 >> 8);
-    p[5] = (uint8_t)(int8_t)(-25); // tilt/trim
+    embed_u8 p[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0xFF), .bytes = (sizeof(p)));
+    p[0] = 1;                       // instance
+    p[1] = (embed_u8)(7200 & 0xFF); // 1800 rpm at 0.25 rpm/bit
+    p[2] = (embed_u8)(7200 >> 8);
+    p[3] = (embed_u8)(1200 & 0xFF); // 120000 Pa at 100 Pa/bit
+    p[4] = (embed_u8)(1200 >> 8);
+    p[5] = (embed_u8)(embed_i8)(-25); // tilt/trim
 
     N2kEngineRapid e;
     TEST_ASSERT_TRUE(protocore_n2k_decode_engine_rapid(p, sizeof(p), &e));
@@ -312,13 +314,13 @@ void test_engine_rapid_update(void)
 // reference in the low three bits of the fifth octet.
 void test_wind_data(void)
 {
-    uint8_t p[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (uint8_t)(0xFF), .bytes = (sizeof(p)));
+    embed_u8 p[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0xFF), .bytes = (sizeof(p)));
     p[0] = 7;
-    p[1] = (uint8_t)(1234 & 0xFF); // 12.34 m/s
-    p[2] = (uint8_t)(1234 >> 8);
-    p[3] = (uint8_t)(15708 & 0xFF); // 1.5708 rad
-    p[4] = (uint8_t)(15708 >> 8);
+    p[1] = (embed_u8)(1234 & 0xFF); // 12.34 m/s
+    p[2] = (embed_u8)(1234 >> 8);
+    p[3] = (embed_u8)(15708 & 0xFF); // 1.5708 rad
+    p[4] = (embed_u8)(15708 >> 8);
     p[5] = N2K_WIND_REF_APPARENT;
 
     N2kWindData w;
@@ -341,17 +343,17 @@ void test_wind_data(void)
 // at 0.001 m/bit.
 void test_water_depth(void)
 {
-    uint8_t p[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (uint8_t)(0xFF), .bytes = (sizeof(p)));
+    embed_u8 p[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0xFF), .bytes = (sizeof(p)));
     p[0] = 3;
-    const uint32_t depth_raw = 1234; // 12.34 m
-    p[1] = (uint8_t)(depth_raw & 0xFF);
-    p[2] = (uint8_t)((depth_raw >> 8) & 0xFF);
-    p[3] = (uint8_t)((depth_raw >> 16) & 0xFF);
-    p[4] = (uint8_t)((depth_raw >> 24) & 0xFF);
-    const int16_t offset_raw = -500;
-    p[5] = (uint8_t)((uint16_t)offset_raw & 0xFF);
-    p[6] = (uint8_t)(((uint16_t)offset_raw >> 8) & 0xFF);
+    const embed_u32 depth_raw = 1234; // 12.34 m
+    p[1] = (embed_u8)(depth_raw & 0xFF);
+    p[2] = (embed_u8)((depth_raw >> 8) & 0xFF);
+    p[3] = (embed_u8)((depth_raw >> 16) & 0xFF);
+    p[4] = (embed_u8)((depth_raw >> 24) & 0xFF);
+    const embed_i16 offset_raw = -500;
+    p[5] = (embed_u8)((embed_u16)offset_raw & 0xFF);
+    p[6] = (embed_u8)(((embed_u16)offset_raw >> 8) & 0xFF);
 
     N2kWaterDepth d;
     TEST_ASSERT_TRUE(protocore_n2k_decode_water_depth(p, sizeof(p), &d));
@@ -379,11 +381,11 @@ void test_water_depth(void)
 // the heading reference in the low two bits of the last octet.
 void test_vessel_heading(void)
 {
-    uint8_t p[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (uint8_t)(0xFF), .bytes = (sizeof(p)));
+    embed_u8 p[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0xFF), .bytes = (sizeof(p)));
     p[0] = 9;
-    p[1] = (uint8_t)(17453 & 0xFF); // 1.7453 rad, about 100 degrees
-    p[2] = (uint8_t)(17453 >> 8);
+    p[1] = (embed_u8)(17453 & 0xFF); // 1.7453 rad, about 100 degrees
+    p[2] = (embed_u8)(17453 >> 8);
     p[3] = 0;
     p[4] = 0;
     p[5] = 0;
@@ -419,15 +421,15 @@ void test_vessel_heading(void)
 // 293.15 K = 20.00 C - the 273.15 offset is the whole of the conversion.
 void test_temperature_converts_kelvin_to_celsius(void)
 {
-    uint8_t p[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (uint8_t)(0xFF), .bytes = (sizeof(p)));
+    embed_u8 p[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0xFF), .bytes = (sizeof(p)));
     p[0] = 1;
     p[1] = 2;
     p[2] = N2K_TEMP_SRC_SEA;
-    p[3] = (uint8_t)(29315 & 0xFF);
-    p[4] = (uint8_t)(29315 >> 8);
-    p[5] = (uint8_t)(30315 & 0xFF); // 303.15 K = 30.00 C
-    p[6] = (uint8_t)(30315 >> 8);
+    p[3] = (embed_u8)(29315 & 0xFF);
+    p[4] = (embed_u8)(29315 >> 8);
+    p[5] = (embed_u8)(30315 & 0xFF); // 303.15 K = 30.00 C
+    p[6] = (embed_u8)(30315 >> 8);
 
     N2kTemperature t;
     TEST_ASSERT_TRUE(protocore_n2k_decode_temperature(p, sizeof(p), &t));
@@ -450,17 +452,17 @@ void test_temperature_converts_kelvin_to_celsius(void)
 // angle and not a large positive one.
 void test_attitude_angles_are_signed(void)
 {
-    uint8_t p[7];
+    embed_u8 p[7];
     p[0] = 4;
-    const int16_t yaw = 15708;   // +1.5708 rad
-    const int16_t pitch = -1000; // -0.1000 rad
-    const int16_t roll = 500;    // +0.0500 rad
-    p[1] = (uint8_t)((uint16_t)yaw & 0xFF);
-    p[2] = (uint8_t)(((uint16_t)yaw >> 8) & 0xFF);
-    p[3] = (uint8_t)((uint16_t)pitch & 0xFF);
-    p[4] = (uint8_t)(((uint16_t)pitch >> 8) & 0xFF);
-    p[5] = (uint8_t)((uint16_t)roll & 0xFF);
-    p[6] = (uint8_t)(((uint16_t)roll >> 8) & 0xFF);
+    const embed_i16 yaw = 15708;   // +1.5708 rad
+    const embed_i16 pitch = -1000; // -0.1000 rad
+    const embed_i16 roll = 500;    // +0.0500 rad
+    p[1] = (embed_u8)((embed_u16)yaw & 0xFF);
+    p[2] = (embed_u8)(((embed_u16)yaw >> 8) & 0xFF);
+    p[3] = (embed_u8)((embed_u16)pitch & 0xFF);
+    p[4] = (embed_u8)(((embed_u16)pitch >> 8) & 0xFF);
+    p[5] = (embed_u8)((embed_u16)roll & 0xFF);
+    p[6] = (embed_u8)(((embed_u16)roll >> 8) & 0xFF);
 
     N2kAttitude a;
     TEST_ASSERT_TRUE(protocore_n2k_decode_attitude(p, sizeof(p), &a));
@@ -478,17 +480,17 @@ void test_attitude_angles_are_signed(void)
 // a Kelvin temperature at 0.01 K/bit, and the SID.
 void test_battery_status(void)
 {
-    uint8_t p[8];
+    embed_u8 p[8];
     p[0] = 0;
-    const int16_t volt = 1264;     // 12.64 V
-    const int16_t amp = -152;      // -15.2 A (discharging)
-    const uint16_t kelvin = 29815; // 298.15 K = 25.00 C
-    p[1] = (uint8_t)((uint16_t)volt & 0xFF);
-    p[2] = (uint8_t)(((uint16_t)volt >> 8) & 0xFF);
-    p[3] = (uint8_t)((uint16_t)amp & 0xFF);
-    p[4] = (uint8_t)(((uint16_t)amp >> 8) & 0xFF);
-    p[5] = (uint8_t)(kelvin & 0xFF);
-    p[6] = (uint8_t)(kelvin >> 8);
+    const embed_i16 volt = 1264;    // 12.64 V
+    const embed_i16 amp = -152;     // -15.2 A (discharging)
+    const embed_u16 kelvin = 29815; // 298.15 K = 25.00 C
+    p[1] = (embed_u8)((embed_u16)volt & 0xFF);
+    p[2] = (embed_u8)(((embed_u16)volt >> 8) & 0xFF);
+    p[3] = (embed_u8)((embed_u16)amp & 0xFF);
+    p[4] = (embed_u8)(((embed_u16)amp >> 8) & 0xFF);
+    p[5] = (embed_u8)(kelvin & 0xFF);
+    p[6] = (embed_u8)(kelvin >> 8);
     p[7] = 6;
 
     N2kBatteryStatus b;
@@ -508,24 +510,24 @@ void test_battery_status(void)
 // full 26-octet record, which is more than one CAN frame can carry.
 void test_engine_dynamic_rides_the_fast_packet(void)
 {
-    uint8_t body[26];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (uint8_t)(0xFF), .bytes = (sizeof(body)));
-    body[0] = 0;                      // instance
-    body[1] = (uint8_t)(4500 & 0xFF); // oil pressure 450000 Pa at 100 Pa/bit
-    body[2] = (uint8_t)(4500 >> 8);
+    embed_u8 body[26];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (embed_u8)(0xFF), .bytes = (sizeof(body)));
+    body[0] = 0;                       // instance
+    body[1] = (embed_u8)(4500 & 0xFF); // oil pressure 450000 Pa at 100 Pa/bit
+    body[2] = (embed_u8)(4500 >> 8);
 
     // 26 octets is 6 + 7 + 7 + 6. Thus four frames.
-    TEST_ASSERT_EQUAL_UINT8(4, protocore_n2k_fastpacket_num_frames((uint16_t)sizeof(body)));
+    TEST_ASSERT_EQUAL_UINT8(4, protocore_n2k_fastpacket_num_frames((embed_u16)sizeof(body)));
 
     N2kFastPacketRx rx;
     protocore_n2k_fastpacket_reset(&rx);
     N2kFpResult last = N2K_FP_IGNORED;
-    for (uint8_t i = 0; i < 4; i++)
+    for (embed_u8 i = 0; i < 4; i++)
     {
         CanFrame f;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
         TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&f, 1, i, 2, N2K_PGN_ENGINE_DYNAMIC, 0x0A, 0xFF, body,
-                                                              (uint16_t)sizeof(body)));
+                                                              (embed_u16)sizeof(body)));
         last = protocore_n2k_fastpacket_feed(&rx, &f);
     }
     TEST_ASSERT_EQUAL_INT(N2K_FP_COMPLETE, (int)last);
@@ -544,8 +546,8 @@ void test_engine_dynamic_rides_the_fast_packet(void)
 // yields a fabricated instrument reading.
 void test_short_payloads_are_refused(void)
 {
-    uint8_t p[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
+    embed_u8 p[32];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
     N2kPositionRapid pos;
     N2kCogSogRapid cog;
     N2kEngineRapid eng;
@@ -575,7 +577,7 @@ void test_short_payloads_are_refused(void)
     TEST_ASSERT_FALSE(protocore_n2k_decode_actual_pressure(p, 0, &pr));
 
     // At their documented minimum lengths they all succeed.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
     TEST_ASSERT_TRUE(protocore_n2k_decode_position_rapid(p, 8, &pos));
     TEST_ASSERT_TRUE(protocore_n2k_decode_cog_sog_rapid(p, 6, &cog));
     TEST_ASSERT_TRUE(protocore_n2k_decode_engine_rapid(p, 6, &eng));
@@ -594,19 +596,19 @@ void test_short_payloads_are_refused(void)
 // A build with a sequence counter past 7, with no octet, or with a priority past 7 gives no frame.
 void test_fastpacket_build_ranges(void)
 {
-    static const uint8_t BODY[8] = {1u};
+    static const embed_u8 BODY[8] = {1u};
     CanFrame f;
     TEST_ASSERT_FALSE(protocore_n2k_fastpacket_build_frame(&f, 8, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, BODY, 8));
     TEST_ASSERT_FALSE(protocore_n2k_fastpacket_build_frame(&f, 0, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, BODY, 0));
     TEST_ASSERT_FALSE(protocore_n2k_fastpacket_build_frame(&f, 0, 0, 8, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, BODY, 8));
-    protocore_n2k_fastpacket_reset(NULL);
+    protocore_n2k_fastpacket_reset(EMBED_NULL);
 }
 
 // A message of six octets or fewer is complete with its first frame. The octets behind it are 0xFF.
 void test_fastpacket_of_one_frame(void)
 {
-    static const uint8_t BODY[3] = {0x11, 0x22, 0x33};
-    static const uint8_t WIRE[8] = {0x40, 0x03, 0x11, 0x22, 0x33, 0xFF, 0xFF, 0xFF};
+    static const embed_u8 BODY[3] = {0x11, 0x22, 0x33};
+    static const embed_u8 WIRE[8] = {0x40, 0x03, 0x11, 0x22, 0x33, 0xFF, 0xFF, 0xFF};
     CanFrame f;
     TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&f, 2, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, BODY, 3));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WIRE, f.data, 8);
@@ -622,12 +624,12 @@ void test_fastpacket_of_one_frame(void)
 // of more than 223 octets is an error.
 void test_fastpacket_feed_refuses_a_bad_first_frame(void)
 {
-    static const uint8_t BODY[20] = {0};
+    static const embed_u8 BODY[20] = {0};
     CanFrame f;
     TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&f, 2, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, BODY, 20));
     N2kFastPacketRx rx;
     protocore_n2k_fastpacket_reset(&rx);
-    TEST_ASSERT_EQUAL_INT(N2K_FP_IGNORED, (int)protocore_n2k_fastpacket_feed(NULL, &f));
+    TEST_ASSERT_EQUAL_INT(N2K_FP_IGNORED, (int)protocore_n2k_fastpacket_feed(EMBED_NULL, &f));
     f.extended = EMBED_FALSE;
     TEST_ASSERT_EQUAL_INT(N2K_FP_IGNORED, (int)protocore_n2k_fastpacket_feed(&rx, &f));
     f.extended = EMBED_TRUE;
@@ -645,7 +647,7 @@ void test_fastpacket_feed_refuses_a_bad_first_frame(void)
 // length are not a part of the message.
 void test_fastpacket_frame_without_its_octets(void)
 {
-    static const uint8_t BODY[10] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+    static const embed_u8 BODY[10] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
     CanFrame first;
     CanFrame second;
     TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&first, 2, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, BODY, 10));
@@ -670,7 +672,7 @@ void test_fastpacket_frame_without_its_octets(void)
 // A later frame from another source, or of another PGN, is not a part of the message in progress.
 void test_fastpacket_ignores_another_sender(void)
 {
-    static const uint8_t BODY[20] = {0};
+    static const embed_u8 BODY[20] = {0};
     CanFrame first;
     CanFrame other;
     TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&first, 2, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, BODY, 20));
@@ -687,8 +689,8 @@ void test_fastpacket_ignores_another_sender(void)
 // A decoder with no payload or with no output gives nothing.
 void test_a_decoder_needs_a_payload_and_an_output(void)
 {
-    static const uint8_t RECORD[8] = {0};
+    static const embed_u8 RECORD[8] = {0};
     N2kPositionRapid pos;
-    TEST_ASSERT_FALSE(protocore_n2k_decode_position_rapid(NULL, 8, &pos));
-    TEST_ASSERT_FALSE(protocore_n2k_decode_position_rapid(RECORD, 8, NULL));
+    TEST_ASSERT_FALSE(protocore_n2k_decode_position_rapid(EMBED_NULL, 8, &pos));
+    TEST_ASSERT_FALSE(protocore_n2k_decode_position_rapid(RECORD, 8, EMBED_NULL));
 }

@@ -33,7 +33,7 @@
 #include "network_drivers/physical/physical/physical.h"
 #include "services/security/jwt/jwt.h"
 
-static uint8_t jwt_work[16]; // the borrow an entry takes; Jwt never reads it
+static embed_u8 jwt_work[16]; // the borrow an entry takes; Jwt never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -42,12 +42,12 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 static const char *JWT_SECRET = "s3cr3t-key";
 
 
-static void protected_handler(uint8_t id, HttpReq *req)
+static void protected_handler(embed_u8 id, HttpReq *req)
 {
     // req->authorization holds the FULL Authorization header (JWTs exceed
     // MAX_VAL_LEN; the parser captures it whole when PROTOCORE_ENABLE_JWT is set).
     JwtV.token.credentials = req->authorization;
-    JwtV.key.secret = (const uint8_t *)JWT_SECRET;
+    JwtV.key.secret = (const embed_u8 *)JWT_SECRET;
     JwtV.key.secret_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (JWT_SECRET), .cap = MMGR_CARCER_MAX);
     Jwt.verify_bearer(jwt_work);
     if (!JwtV.ok)
@@ -103,9 +103,9 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/protected", HTTP_GET, protected_handler);
-    on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "public"); });
+    on_http("/", HTTP_GET, [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/plain", "public"); });
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);

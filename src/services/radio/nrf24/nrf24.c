@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -50,45 +50,45 @@
 #define ST_TX_DS 0x20
 #define ST_RX_P_NO 0x0E // bits 3:1 = pipe of the payload at the RX FIFO head
 
-static void reg_write(const nrf_bus *b, uint8_t reg, uint8_t val)
+static void reg_write(const nrf_bus *b, embed_u8 reg, embed_u8 val)
 {
-    uint8_t tx[2] = {(uint8_t)(CMD_W_REGISTER | reg), val};
-    uint8_t rx[2];
+    embed_u8 tx[2] = {(embed_u8)(CMD_W_REGISTER | reg), val};
+    embed_u8 rx[2];
     b->spi(tx, rx, 2, b->ctx);
 }
 
-static uint8_t reg_read(const nrf_bus *b, uint8_t reg)
+static embed_u8 reg_read(const nrf_bus *b, embed_u8 reg)
 {
-    uint8_t tx[2] = {(uint8_t)(CMD_R_REGISTER | reg), 0xFF};
-    uint8_t rx[2];
+    embed_u8 tx[2] = {(embed_u8)(CMD_R_REGISTER | reg), 0xFF};
+    embed_u8 rx[2];
     b->spi(tx, rx, 2, b->ctx);
     return rx[1];
 }
 
-static void reg_write_buf(const nrf_bus *b, uint8_t reg, const uint8_t *buf, uint8_t n)
+static void reg_write_buf(const nrf_bus *b, embed_u8 reg, const embed_u8 *buf, embed_u8 n)
 {
-    uint8_t tx[6];
-    uint8_t rx[6];
-    tx[0] = (uint8_t)(CMD_W_REGISTER | reg);
-    for (uint8_t i = 0; i < n; i++)
+    embed_u8 tx[6];
+    embed_u8 rx[6];
+    tx[0] = (embed_u8)(CMD_W_REGISTER | reg);
+    for (embed_u8 i = 0; i < n; i++)
     {
         tx[1 + i] = buf[i];
     }
-    b->spi(tx, rx, (uint8_t)(n + 1), b->ctx);
+    b->spi(tx, rx, (embed_u8)(n + 1), b->ctx);
 }
 
-static uint8_t status(const nrf_bus *b)
+static embed_u8 status(const nrf_bus *b)
 {
-    uint8_t tx[1] = {CMD_NOP};
-    uint8_t rx[1];
+    embed_u8 tx[1] = {CMD_NOP};
+    embed_u8 rx[1];
     b->spi(tx, rx, 1, b->ctx);
     return rx[0];
 }
 
-static void cmd(const nrf_bus *b, uint8_t c)
+static void cmd(const nrf_bus *b, embed_u8 c)
 {
-    uint8_t tx[1] = {c};
-    uint8_t rx[1];
+    embed_u8 tx[1] = {c};
+    embed_u8 rx[1];
     b->spi(tx, rx, 1, b->ctx);
 }
 
@@ -97,7 +97,7 @@ static void cmd(const nrf_bus *b, uint8_t c)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-embed_bool protocore_nrf24_init(const uint8_t *work, const nrf_bus *bus, const nrf_config *cfg)
+embed_bool protocore_nrf24_init(const embed_u8 *work, const nrf_bus *bus, const nrf_config *cfg)
 {
     embed_bool ok = EMBED_FALSE;
     (void)work;
@@ -120,7 +120,7 @@ embed_bool protocore_nrf24_init(const uint8_t *work, const nrf_bus *bus, const n
     reg_write(bus, REG_EN_RXADDR, 0x01);  // enable pipe 0
     reg_write(bus, REG_EN_AA, 0x00);      // raw mode (no auto-ack)
     reg_write(bus, REG_SETUP_RETR, 0x00); // no auto-retransmit
-    uint8_t dr = 0x00;                    // 1 Mbps
+    embed_u8 dr = 0x00;                   // 1 Mbps
     if (cfg->data_rate == 1)
     {
         dr = 0x08; // 2 Mbps
@@ -129,7 +129,7 @@ embed_bool protocore_nrf24_init(const uint8_t *work, const nrf_bus *bus, const n
     {
         dr = 0x20; // 250 kbps
     }
-    reg_write(bus, REG_RF_SETUP, (uint8_t)(dr | ((cfg->tx_power & 0x03) << 1)));
+    reg_write(bus, REG_RF_SETUP, (embed_u8)(dr | ((cfg->tx_power & 0x03) << 1)));
     reg_write(bus, REG_RX_PW_P0, PROTOCORE_NRF24_PAYLOAD);
     reg_write_buf(bus, REG_RX_ADDR_P0, cfg->address, 5);
     reg_write_buf(bus, REG_TX_ADDR, cfg->address, 5);
@@ -143,7 +143,7 @@ embed_bool protocore_nrf24_init(const uint8_t *work, const nrf_bus *bus, const n
     return EMBED_TRUE;
 }
 
-embed_bool protocore_nrf24_send(const uint8_t *work, const nrf_bus *bus, const uint8_t *data, uint8_t len)
+embed_bool protocore_nrf24_send(const embed_u8 *work, const nrf_bus *bus, const embed_u8 *data, embed_u8 len)
 {
     (void)work;
 
@@ -155,20 +155,20 @@ embed_bool protocore_nrf24_send(const uint8_t *work, const nrf_bus *bus, const u
     reg_write(bus, REG_CONFIG,
               CFG_EN_CRC | CFG_CRCO | CFG_PWR_UP); // PRIM_RX = 0 -> PTX
 
-    uint8_t tx[1 + PROTOCORE_NRF24_PAYLOAD];
-    uint8_t rx[1 + PROTOCORE_NRF24_PAYLOAD];
+    embed_u8 tx[1 + PROTOCORE_NRF24_PAYLOAD];
+    embed_u8 rx[1 + PROTOCORE_NRF24_PAYLOAD];
     tx[0] = CMD_W_TX_PAYLOAD;
-    for (uint8_t i = 0; i < PROTOCORE_NRF24_PAYLOAD; i++)
+    for (embed_u8 i = 0; i < PROTOCORE_NRF24_PAYLOAD; i++)
     {
         tx[1 + i] = (i < len) ? data[i] : 0x00; // zero-pad to the static width
     }
-    bus->spi(tx, rx, (uint8_t)(PROTOCORE_NRF24_PAYLOAD + 1), bus->ctx);
+    bus->spi(tx, rx, (embed_u8)(PROTOCORE_NRF24_PAYLOAD + 1), bus->ctx);
 
     bus->ce(EMBED_TRUE, bus->ctx); // key the transmit
     return EMBED_TRUE;
 }
 
-embed_bool protocore_nrf24_tx_done(const uint8_t *work, const nrf_bus *bus)
+embed_bool protocore_nrf24_tx_done(const embed_u8 *work, const nrf_bus *bus)
 {
     (void)work;
 
@@ -184,7 +184,7 @@ embed_bool protocore_nrf24_tx_done(const uint8_t *work, const nrf_bus *bus)
     return EMBED_FALSE;
 }
 
-void protocore_nrf24_set_rx(const uint8_t *work, const nrf_bus *bus)
+void protocore_nrf24_set_rx(const embed_u8 *work, const nrf_bus *bus)
 {
     (void)work;
 
@@ -197,7 +197,7 @@ void protocore_nrf24_set_rx(const uint8_t *work, const nrf_bus *bus)
     bus->ce(EMBED_TRUE, bus->ctx);
 }
 
-int protocore_nrf24_recv(const uint8_t *work, const nrf_bus *bus, uint8_t *buf, uint8_t cap, uint8_t *pipe)
+int protocore_nrf24_recv(const embed_u8 *work, const nrf_bus *bus, embed_u8 *buf, embed_u8 cap, embed_u8 *pipe)
 {
     int n_result = 0;
     (void)work;
@@ -206,29 +206,29 @@ int protocore_nrf24_recv(const uint8_t *work, const nrf_bus *bus, uint8_t *buf, 
     {
         return -1;
     }
-    uint8_t st = status(bus);
+    embed_u8 st = status(bus);
     if (!(st & ST_RX_DR))
     {
         n_result = -1; // nothing received
         return n_result;
     }
-    uint8_t p = (uint8_t)((st & ST_RX_P_NO) >> 1);
+    embed_u8 p = (embed_u8)((st & ST_RX_P_NO) >> 1);
     if (p > 5) // 0x07 = RX FIFO empty
     {
         reg_write(bus, REG_STATUS, ST_RX_DR);
         return -1;
     }
-    uint8_t tx[1 + PROTOCORE_NRF24_PAYLOAD];
-    uint8_t rx[1 + PROTOCORE_NRF24_PAYLOAD];
+    embed_u8 tx[1 + PROTOCORE_NRF24_PAYLOAD];
+    embed_u8 rx[1 + PROTOCORE_NRF24_PAYLOAD];
     tx[0] = CMD_R_RX_PAYLOAD;
-    for (uint8_t i = 0; i < PROTOCORE_NRF24_PAYLOAD; i++)
+    for (embed_u8 i = 0; i < PROTOCORE_NRF24_PAYLOAD; i++)
     {
         tx[1 + i] = 0xFF;
     }
-    bus->spi(tx, rx, (uint8_t)(PROTOCORE_NRF24_PAYLOAD + 1), bus->ctx);
+    bus->spi(tx, rx, (embed_u8)(PROTOCORE_NRF24_PAYLOAD + 1), bus->ctx);
 
-    uint8_t n = (PROTOCORE_NRF24_PAYLOAD < cap) ? PROTOCORE_NRF24_PAYLOAD : cap;
-    for (uint8_t i = 0; i < n; i++)
+    embed_u8 n = (PROTOCORE_NRF24_PAYLOAD < cap) ? PROTOCORE_NRF24_PAYLOAD : cap;
+    for (embed_u8 i = 0; i < n; i++)
     {
         buf[i] = rx[1 + i];
     }

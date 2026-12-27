@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host device model: NXP PCA9685 16-channel 12-bit PWM controller.
@@ -56,14 +56,14 @@
 
 typedef struct
 {
-    uint8_t reg[256]; /**< the whole register file, addressed as the part addresses it */
-    uint8_t ptr;      /**< the control register the last transfer named */
+    embed_u8 reg[256]; /**< the whole register file, addressed as the part addresses it */
+    embed_u8 ptr;      /**< the control register the last transfer named */
 } protocore_pca9685_dev;
 
 /** @brief Power-up state: 7.3.1 / 7.3.2 / 7.3.4 reset values, every PWM count 0. */
 static inline void protocore_pca9685_dev_init(protocore_pca9685_dev *d)
 {
-    for (uint32_t i = 0; i < 256u; i++)
+    for (embed_u32 i = 0; i < 256u; i++)
     {
         d->reg[i] = 0;
     }
@@ -75,23 +75,23 @@ static inline void protocore_pca9685_dev_init(protocore_pca9685_dev *d)
 }
 
 // One channel's four registers: ON_L, ON_H, OFF_L, OFF_H at 06h + 4 * channel (7.3 Table 4).
-static inline uint8_t protocore_pca9685_dev_channel_reg(uint8_t channel)
+static inline embed_u8 protocore_pca9685_dev_channel_reg(embed_u8 channel)
 {
-    return (uint8_t)(PROTOCORE_PCA9685_DEV_LED0_ON_L + 4u * channel);
+    return (embed_u8)(PROTOCORE_PCA9685_DEV_LED0_ON_L + 4u * channel);
 }
 
 /** @brief A channel's 12-bit ON count. Bit 4 of the _H register is the full-ON flag, not a count. */
-static inline uint16_t protocore_pca9685_dev_on(const protocore_pca9685_dev *d, uint8_t channel)
+static inline embed_u16 protocore_pca9685_dev_on(const protocore_pca9685_dev *d, embed_u8 channel)
 {
-    const uint8_t base = protocore_pca9685_dev_channel_reg(channel);
-    return (uint16_t)(((uint16_t)(d->reg[base + 1u] & 0x0Fu) << 8) | d->reg[base]);
+    const embed_u8 base = protocore_pca9685_dev_channel_reg(channel);
+    return (embed_u16)(((embed_u16)(d->reg[base + 1u] & 0x0Fu) << 8) | d->reg[base]);
 }
 
 /** @brief A channel's 12-bit OFF count. */
-static inline uint16_t protocore_pca9685_dev_off(const protocore_pca9685_dev *d, uint8_t channel)
+static inline embed_u16 protocore_pca9685_dev_off(const protocore_pca9685_dev *d, embed_u8 channel)
 {
-    const uint8_t base = protocore_pca9685_dev_channel_reg(channel);
-    return (uint16_t)(((uint16_t)(d->reg[base + 3u] & 0x0Fu) << 8) | d->reg[base + 2u]);
+    const embed_u8 base = protocore_pca9685_dev_channel_reg(channel);
+    return (embed_u16)(((embed_u16)(d->reg[base + 3u] & 0x0Fu) << 8) | d->reg[base + 2u]);
 }
 
 /**
@@ -100,14 +100,14 @@ static inline uint16_t protocore_pca9685_dev_off(const protocore_pca9685_dev *d,
  * Truncating, and a rounded prescale does not invert exactly: prescale 30 is what Eq 1 returns for
  * a 200 Hz request and gives 196.9 Hz.
  */
-static inline uint32_t protocore_pca9685_dev_freq_hz(const protocore_pca9685_dev *d)
+static inline embed_u32 protocore_pca9685_dev_freq_hz(const protocore_pca9685_dev *d)
 {
-    return 25000000u / (4096u * ((uint32_t)d->reg[PROTOCORE_PCA9685_DEV_PRE_SCALE] + 1u));
+    return 25000000u / (4096u * ((embed_u32)d->reg[PROTOCORE_PCA9685_DEV_PRE_SCALE] + 1u));
 }
 
 // One byte into the register the control pointer names. The two registers that do not simply store
 // what arrives are handled first.
-static inline void protocore_pca9685_dev_store(protocore_pca9685_dev *d, uint8_t v)
+static inline void protocore_pca9685_dev_store(protocore_pca9685_dev *d, embed_u8 v)
 {
     if (d->ptr == PROTOCORE_PCA9685_DEV_PRE_SCALE &&
         !(d->reg[PROTOCORE_PCA9685_DEV_MODE1] & PROTOCORE_PCA9685_DEV_SLEEP))
@@ -118,10 +118,11 @@ static inline void protocore_pca9685_dev_store(protocore_pca9685_dev *d, uint8_t
     {
         // 7.3.1 Table 5: RESTART is read-only except that writing 1 clears it. Thus it never takes
         // the written bit. Every other bit stores.
-        const uint8_t restart = (uint8_t)(v & PROTOCORE_PCA9685_DEV_RESTART
-                                              ? 0u
-                                              : (d->reg[PROTOCORE_PCA9685_DEV_MODE1] & PROTOCORE_PCA9685_DEV_RESTART));
-        d->reg[PROTOCORE_PCA9685_DEV_MODE1] = (uint8_t)((v & (uint8_t)~PROTOCORE_PCA9685_DEV_RESTART) | restart);
+        const embed_u8 restart =
+            (embed_u8)(v & PROTOCORE_PCA9685_DEV_RESTART
+                           ? 0u
+                           : (d->reg[PROTOCORE_PCA9685_DEV_MODE1] & PROTOCORE_PCA9685_DEV_RESTART));
+        d->reg[PROTOCORE_PCA9685_DEV_MODE1] = (embed_u8)((v & (embed_u8)~PROTOCORE_PCA9685_DEV_RESTART) | restart);
         return;
     }
     d->reg[d->ptr] = v;
@@ -130,13 +131,14 @@ static inline void protocore_pca9685_dev_store(protocore_pca9685_dev *d, uint8_t
 // One transfer. The first byte written is the control register. The bytes after it land there, and
 // the pointer advances past each one when AI is set (7.3.1 note [1]). A read returns the register
 // the pointer names, advancing the same way.
-static inline uint32_t protocore_pca9685_dev_txn(void *ctx, const uint8_t *w, uint32_t wlen, uint8_t *r, uint32_t rlen)
+static inline embed_u32 protocore_pca9685_dev_txn(void *ctx, const embed_u8 *w, embed_u32 wlen, embed_u8 *r,
+                                                  embed_u32 rlen)
 {
     protocore_pca9685_dev *d = (protocore_pca9685_dev *)ctx;
     if (w && wlen)
     {
         d->ptr = w[0];
-        for (uint32_t i = 1; i < wlen; i++)
+        for (embed_u32 i = 1; i < wlen; i++)
         {
             protocore_pca9685_dev_store(d, w[i]);
             if (d->reg[PROTOCORE_PCA9685_DEV_MODE1] & PROTOCORE_PCA9685_DEV_AI)
@@ -145,7 +147,7 @@ static inline uint32_t protocore_pca9685_dev_txn(void *ctx, const uint8_t *w, ui
             }
         }
     }
-    uint32_t n = 0;
+    embed_u32 n = 0;
     while (n < rlen)
     {
         r[n++] = d->reg[d->ptr];
@@ -158,7 +160,7 @@ static inline uint32_t protocore_pca9685_dev_txn(void *ctx, const uint8_t *w, ui
 }
 
 /** @brief Reset the model and put it on the I2C bus at one address. 0 when the table is full. */
-static inline int protocore_pca9685_dev_place(protocore_pca9685_dev *d, uint16_t addr)
+static inline int protocore_pca9685_dev_place(protocore_pca9685_dev *d, embed_u16 addr)
 {
     protocore_pca9685_dev_init(d);
     return protocore_bus_host_attach(PROTOCORE_BUS_HOST_I2C, addr, d, protocore_pca9685_dev_txn);

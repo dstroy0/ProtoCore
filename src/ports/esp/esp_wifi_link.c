@@ -38,15 +38,15 @@ _Static_assert(IDEMIP_RX_DESCRIPTORS <= 256u, "the byte stream carries the numbe
 // The receive ring: its loculi are the receive buffers, and its byte stream holds the number of each filled buffer.
 // The stream has room for each buffer at once, and a power of two of octets.
 static mmgr_ring s_link_rx;
-static uint8_t s_link_rx_order[2u * IDEMIP_RX_DESCRIPTORS];
+static embed_u8 s_link_rx_order[2u * IDEMIP_RX_DESCRIPTORS];
 
 /** @brief The state of the link. Of these, only the word of the join is one that two tasks touch. */
 typedef struct
 {
-    uint32_t tx_next;     ///< the transmit buffer that the next claim gives
-    uint8_t *tx_claimed;  ///< the buffer of the last claim
+    embed_u32 tx_next;    ///< the transmit buffer that the next claim gives
+    embed_u8 *tx_claimed; ///< the buffer of the last claim
     embed_atomic_u32 up;  ///< 1 while the station has a join to its network
-    uint8_t mac[6];       ///< the address of the station
+    embed_u8 mac[6];      ///< the address of the station
     embed_bool radio;     ///< the driver of the radio has its NVS, its event loop and its init
     embed_bool started;   ///< the station runs
     embed_word rx_window; ///< the frames that the open pass can still claim. Only the stack task touches it.
@@ -55,21 +55,21 @@ typedef struct
 // The radio and the stack run for the whole program. Thus nothing else holds it.
 static EspWifiLink s_link;
 
-static uint32_t link_load(embed_atomic_u32 *word)
+static embed_u32 link_load(embed_atomic_u32 *word)
 {
     return EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = word);
 }
 
-static void link_store(embed_atomic_u32 *word, uint32_t value)
+static void link_store(embed_atomic_u32 *word, embed_u32 value)
 {
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = word, .value = value);
 }
 
 // The station gives each received frame here, in the task of the driver. A frame with no free buffer drops, as a
 // full ring of a MAC drops one. The buffer of the driver goes back in each case.
-static esp_err_t link_receive(void *buffer, uint16_t len, void *driver_buffer)
+static esp_err_t link_receive(void *buffer, embed_u16 len, void *driver_buffer)
 {
-    if (buffer != NULL && len != 0u && len <= IDEMIP_DMA_FRAME_MAX)
+    if (buffer != EMBED_NULL && len != 0u && len <= IDEMIP_DMA_FRAME_MAX)
     {
         // The first free buffer, as in the allocation of the connection pool. It must be free and have no hold.
         // The mask has one bit for each buffer, from bit 0.
@@ -79,7 +79,7 @@ static esp_err_t link_receive(void *buffer, uint16_t len, void *driver_buffer)
         const embed_word ready = EMBED_CALL(anularis.loculus_ready, AnularisCfg, .ring = &s_link_rx);
         const embed_iword slot = EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = ready & buffers);
         embed_bool held = EMBED_FALSE;
-        uint8_t *frame = NULL;
+        embed_u8 *frame = EMBED_NULL;
         if (slot >= 0)
         {
             // Explicit cast widens the index, which the test above holds at 0 or above
@@ -92,7 +92,7 @@ static esp_err_t link_receive(void *buffer, uint16_t len, void *driver_buffer)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = frame, .src = buffer, .bytes = len);
             // Explicit cast narrows the index, which IDEMIP_RX_DESCRIPTORS holds below 256
-            const uint8_t number = (uint8_t)slot;
+            const embed_u8 number = (embed_u8)slot;
             (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &s_link_rx, .src = &number, .bytes = 1u);
             protocore_net_link_notify();
         }
@@ -109,7 +109,7 @@ static IdemIpPhyLink link_state(void)
     return state;
 }
 
-static const uint8_t *link_mac(void)
+static const embed_u8 *link_mac(void)
 {
     return s_link.mac;
 }
@@ -120,14 +120,14 @@ static void link_rx_open(void)
     s_link.rx_window = EMBED_CALL(anularis.available, AnularisCfg, .ring = &s_link_rx);
 }
 
-static size_t link_rx_claim(const uint8_t **frame)
+static size_t link_rx_claim(const embed_u8 **frame)
 {
     if (s_link.rx_window == 0u)
     {
         return 0u;
     }
     s_link.rx_window--;
-    uint8_t number = 0u;
+    embed_u8 number = 0u;
     const embed_bool filled = EMBED_CALL(anularis.read_byte, AnularisCfg, .ring = &s_link_rx, .dst = &number);
     if (!filled)
     {
@@ -139,19 +139,19 @@ static size_t link_rx_claim(const uint8_t **frame)
     return held->bytes;
 }
 
-static void link_rx_release(const uint8_t *frame)
+static void link_rx_release(const embed_u8 *frame)
 {
     const embed_word slot = (embed_word)(frame - protocore_net_rx_frames()) / IDEMIP_DMA_BUF_STRIDE;
     EMBED_CALL(anularis.loculus_drop, AnularisCfg, .ring = &s_link_rx, .index = slot);
 }
 
-static uint8_t *link_tx_claim(size_t len)
+static embed_u8 *link_tx_claim(size_t len)
 {
     if (len > IDEMIP_DMA_BUF_STRIDE)
     {
-        return NULL;
+        return EMBED_NULL;
     }
-    const uint32_t slot = s_link.tx_next % IDEMIP_TX_DESCRIPTORS;
+    const embed_u32 slot = s_link.tx_next % IDEMIP_TX_DESCRIPTORS;
     s_link.tx_next++;
     s_link.tx_claimed = protocore_net_tx_frames() + ((embed_word)slot * IDEMIP_DMA_BUF_STRIDE);
     return s_link.tx_claimed;
@@ -159,13 +159,13 @@ static uint8_t *link_tx_claim(size_t len)
 
 static embed_bool link_tx_commit(size_t len)
 {
-    if (s_link.tx_claimed == NULL || link_load(&s_link.up) == 0u)
+    if (s_link.tx_claimed == EMBED_NULL || link_load(&s_link.up) == 0u)
     {
         return EMBED_FALSE;
     }
     // The driver copies the frame before the call returns. Thus the buffer is free for the next claim.
     // Explicit cast narrows the length, which IDEMIP_DMA_FRAME_MAX holds below 65536
-    return esp_wifi_internal_tx(WIFI_IF_STA, s_link.tx_claimed, (uint16_t)len) == ESP_OK;
+    return esp_wifi_internal_tx(WIFI_IF_STA, s_link.tx_claimed, (embed_u16)len) == ESP_OK;
 }
 
 // The buffers are in internal RAM, which the data cache of the part does not cover for the radio.
@@ -176,7 +176,7 @@ static void link_cache(const void *p, size_t len)
 }
 
 // An 802.11 station has no Clause 22 management interface.
-static embed_bool link_mdio_read(uint8_t phy_addr, uint8_t reg, uint16_t *out)
+static embed_bool link_mdio_read(embed_u8 phy_addr, embed_u8 reg, embed_u16 *out)
 {
     (void)phy_addr;
     (void)reg;
@@ -184,7 +184,7 @@ static embed_bool link_mdio_read(uint8_t phy_addr, uint8_t reg, uint16_t *out)
     return EMBED_FALSE;
 }
 
-static embed_bool link_mdio_write(uint8_t phy_addr, uint8_t reg, uint16_t val)
+static embed_bool link_mdio_write(embed_u8 phy_addr, embed_u8 reg, embed_u16 val)
 {
     (void)phy_addr;
     (void)reg;
@@ -213,7 +213,7 @@ const IdemIpPhyDriver *protocore_net_link_driver(void)
 
 // The events of the station. The receive callback goes in at the start, because the driver takes one only for an
 // interface that runs. A station that leaves its network joins it again.
-static void link_event(void *handler_arg, esp_event_base_t base, int32_t id, void *event_data)
+static void link_event(void *handler_arg, esp_event_base_t base, embed_i32 id, void *event_data)
 {
     (void)handler_arg;
     (void)base;
@@ -239,9 +239,9 @@ static void link_event(void *handler_arg, esp_event_base_t base, int32_t id, voi
 }
 
 // Copies the string at @p text into the field at @p field, of @p capacity octets. False where it does not fit.
-static embed_bool link_text(uint8_t *field, embed_word capacity, const char *text)
+static embed_bool link_text(embed_u8 *field, embed_word capacity, const char *text)
 {
-    if (text == NULL)
+    if (text == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -283,7 +283,7 @@ static embed_bool link_radio_init(void)
     return s_link.radio;
 }
 
-embed_bool protocore_esp_wifi_radio_start(uint8_t channel)
+embed_bool protocore_esp_wifi_radio_start(embed_u8 channel)
 {
     if (!link_radio_init())
     {
@@ -307,7 +307,7 @@ embed_bool protocore_esp_wifi_link_start(const char *ssid, const char *password)
     (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &s_link_rx, .buf = s_link_rx_order,
                      .capacity = sizeof(s_link_rx_order), .segment_count = 1u);
     wifi_config_t config = {0};
-    const embed_bool has_key = password != NULL && password[0] != '\0';
+    const embed_bool has_key = password != EMBED_NULL && password[0] != '\0';
     if (!link_text(config.sta.ssid, sizeof config.sta.ssid, ssid) ||
         (has_key && !link_text(config.sta.password, sizeof config.sta.password, password)))
     {
@@ -328,7 +328,7 @@ embed_bool protocore_esp_wifi_link_start(const char *ssid, const char *password)
     {
         return EMBED_FALSE;
     }
-    s_link.started = esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, link_event, NULL) == ESP_OK &&
+    s_link.started = esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, link_event, EMBED_NULL) == ESP_OK &&
                      esp_wifi_set_mode(WIFI_MODE_STA) == ESP_OK &&
                      esp_wifi_set_config(WIFI_IF_STA, &config) == ESP_OK &&
                      esp_wifi_disable_pmf_config(WIFI_IF_STA) == ESP_OK && esp_wifi_start() == ESP_OK;

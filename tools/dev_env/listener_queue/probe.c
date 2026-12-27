@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 // Reports the size of a listener row, and of the listener pool, at one worker count.
@@ -26,99 +26,100 @@ int main(void)
     const unsigned long pool = (unsigned long)sizeof(listener_pool);
 
     protocore_console_put(PROTOCORE_CONSOLE_OUT,
-                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("PROTOCORE_WORKER_COUNT   ") - 1u),
+                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("PROTOCORE_WORKER_COUNT   ") - 1u),
                                                 "PROTOCORE_WORKER_COUNT   "},
                                                MMGR_I64,
-                                               {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                               {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
                                                MMGR_END},
-                          (const mmgr_fval[]){MMGR_VI64((int64_t)((int)PROTOCORE_WORKER_COUNT))}, 1u);
+                          (const mmgr_fval[]){MMGR_VI64((embed_i64)((int)PROTOCORE_WORKER_COUNT))}, 1u);
     protocore_console_put(PROTOCORE_CONSOLE_OUT,
-                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("MAX_LISTENERS            ") - 1u),
+                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("MAX_LISTENERS            ") - 1u),
                                                 "MAX_LISTENERS            "},
                                                MMGR_I64,
-                                               {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                               {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
                                                MMGR_END},
-                          (const mmgr_fval[]){MMGR_VI64((int64_t)((int)MAX_LISTENERS))}, 1u);
+                          (const mmgr_fval[]){MMGR_VI64((embed_i64)((int)MAX_LISTENERS))}, 1u);
     protocore_console_put(PROTOCORE_CONSOLE_OUT,
-                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("EVT_QUEUE_DEPTH          ") - 1u),
+                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("EVT_QUEUE_DEPTH          ") - 1u),
                                                 "EVT_QUEUE_DEPTH          "},
                                                MMGR_I64,
-                                               {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                               {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
                                                MMGR_END},
-                          (const mmgr_fval[]){MMGR_VI64((int64_t)((int)EVT_QUEUE_DEPTH))}, 1u);
+                          (const mmgr_fval[]){MMGR_VI64((embed_i64)((int)EVT_QUEUE_DEPTH))}, 1u);
     protocore_console_put(PROTOCORE_CONSOLE_OUT,
-                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("sizeof(TcpEvt)           ") - 1u),
+                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("sizeof(TcpEvt)           ") - 1u),
                                                 "sizeof(TcpEvt)           "},
                                                MMGR_I64,
-                                               {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                               {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
                                                MMGR_END},
-                          (const mmgr_fval[]){MMGR_VI64((int64_t)((int)sizeof(TcpEvt)))}, 1u);
+                          (const mmgr_fval[]){MMGR_VI64((embed_i64)((int)sizeof(TcpEvt)))}, 1u);
     protocore_console_put(PROTOCORE_CONSOLE_OUT,
-                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("sizeof(EvtType)          ") - 1u),
+                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("sizeof(EvtType)          ") - 1u),
                                                 "sizeof(EvtType)          "},
                                                MMGR_I64,
-                                               {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                               {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
                                                MMGR_END},
-                          (const mmgr_fval[]){MMGR_VI64((int64_t)((int)sizeof(EvtType)))}, 1u);
+                          (const mmgr_fval[]){MMGR_VI64((embed_i64)((int)sizeof(EvtType)))}, 1u);
     protocore_console_put(PROTOCORE_CONSOLE_OUT,
-                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("sizeof(ConnState)        ") - 1u),
+                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("sizeof(ConnState)        ") - 1u),
                                                 "sizeof(ConnState)        "},
                                                MMGR_I64,
-                                               {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                               {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
                                                MMGR_END},
-                          (const mmgr_fval[]){MMGR_VI64((int64_t)((int)sizeof(ConnState)))}, 1u);
+                          (const mmgr_fval[]){MMGR_VI64((embed_i64)((int)sizeof(ConnState)))}, 1u);
     protocore_console_put(
         PROTOCORE_CONSOLE_OUT,
         (const mmgr_field[]){
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("sizeof(Listener)         ") - 1u), "sizeof(Listener)         "},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("sizeof(Listener)         ") - 1u), "sizeof(Listener)         "},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes   <- measured\n") - 1u), " bytes   <- measured\n"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" bytes   <- measured\n") - 1u), " bytes   <- measured\n"},
             MMGR_END},
-        (const mmgr_fval[]){MMGR_VU64((uint64_t)(row))}, 1u);
+        (const mmgr_fval[]){MMGR_VU64((embed_u64)(row))}, 1u);
     protocore_console_put(
         PROTOCORE_CONSOLE_OUT,
         (const mmgr_field[]){
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("sizeof(listener_pool)    ") - 1u), "sizeof(listener_pool)    "},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("sizeof(listener_pool)    ") - 1u), "sizeof(listener_pool)    "},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes   <- measured\n") - 1u), " bytes   <- measured\n"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" bytes   <- measured\n") - 1u), " bytes   <- measured\n"},
             MMGR_END},
-        (const mmgr_fval[]){MMGR_VU64((uint64_t)(pool))}, 1u);
+        (const mmgr_fval[]){MMGR_VU64((embed_u64)(pool))}, 1u);
     protocore_console_put(PROTOCORE_CONSOLE_OUT,
-                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("queue would cost         ") - 1u),
+                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("queue would cost         ") - 1u),
                                                 "queue would cost         "},
                                                MMGR_U64,
-                                               {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes\n") - 1u), " bytes\n"},
+                                               {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" bytes\n") - 1u), " bytes\n"},
                                                MMGR_END},
-                          (const mmgr_fval[]){MMGR_VU64((uint64_t)(would_cost))}, 1u);
+                          (const mmgr_fval[]){MMGR_VU64((embed_u64)(would_cost))}, 1u);
     protocore_console_put(PROTOCORE_CONSOLE_OUT,
-                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("per-worker queues        ") - 1u),
+                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("per-worker queues        ") - 1u),
                                                 "per-worker queues        "},
                                                MMGR_U64,
-                                               {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes\n") - 1u), " bytes\n"},
+                                               {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" bytes\n") - 1u), " bytes\n"},
                                                MMGR_END},
-                          (const mmgr_fval[]){MMGR_VU64((uint64_t)(workers))}, 1u);
+                          (const mmgr_fval[]){MMGR_VU64((embed_u64)(workers))}, 1u);
 #if PROTOCORE_WORKER_COUNT > 1
     protocore_console_put(
         PROTOCORE_CONSOLE_OUT,
-        (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                              (uint16_t)(sizeof("verdict                  listener queues GUARDED OUT: pool is ") - 1u),
-                              "verdict                  listener queues GUARDED OUT: pool is "},
-                             MMGR_U64,
-                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(", not ") - 1u), ", not "},
-                             MMGR_U64,
-                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
-                             MMGR_END},
-        (const mmgr_fval[]){MMGR_VU64((uint64_t)(pool)), MMGR_VU64((uint64_t)(pool + would_cost))}, 2u);
+        (const mmgr_field[]){
+            {MMGR_FK_LIT, 0u,
+             (embed_u16)(sizeof("verdict                  listener queues GUARDED OUT: pool is ") - 1u),
+             "verdict                  listener queues GUARDED OUT: pool is "},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(", not ") - 1u), ", not "},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
+            MMGR_END},
+        (const mmgr_fval[]){MMGR_VU64((embed_u64)(pool)), MMGR_VU64((embed_u64)(pool + would_cost))}, 2u);
 #else
     protocore_console_put(
         PROTOCORE_CONSOLE_OUT,
         (const mmgr_field[]){
             {MMGR_FK_LIT, 0u,
-             (uint16_t)(sizeof("verdict                  listener queues PRESENT: the only path an event takes\n") -
-                        1u),
+             (embed_u16)(sizeof("verdict                  listener queues PRESENT: the only path an event takes\n") -
+                         1u),
              "verdict                  listener queues PRESENT: the only path an event takes\n"},
             MMGR_END},
-        NULL, 0u);
+        EMBED_NULL, 0u);
 #endif
     return 0;
 }

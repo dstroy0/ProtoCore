@@ -17,7 +17,7 @@
 // Both arms of the gate below format the HTTP Date header. Thus the formatter and the borrow its
 // entry takes sit above the gate and not inside one arm.
 #include "shared/http_date/http_date.h" // HttpDate.format - the shared IMF-fixdate formatter
-static uint8_t http_date_work[16];      // the borrow an entry takes; HttpDate never reads it
+static embed_u8 http_date_work[16];     // the borrow an entry takes; HttpDate never reads it
 
 #if PROTOCORE_ENABLE_NTP
 
@@ -35,17 +35,17 @@ EMBED_BEGIN_DECLS
 
 // A successful sync moves the clock well past this sentinel (2021-01-01 UTC);
 // a cold-booted RTC sits near the Unix epoch.
-static const int64_t PROTOCORE_NTP_PLAUSIBLE_EPOCH = 1609459200;
+static const embed_i64 PROTOCORE_NTP_PLAUSIBLE_EPOCH = 1609459200;
 
 // All SNTP client state, owned by one instance (internal linkage): the epoch the last reply
 // carried, the millisecond it arrived so the clock can advance between syncs, the cookie that
 // reply had to echo, and the request buffer. One named owner, unreachable cross-TU.
 typedef struct
 {
-    int64_t epoch;    ///< Unix seconds at the moment of the last accepted reply, 0 when never synced
-    uint32_t sync_ms; ///< protocore_millis() when that reply arrived
-    uint32_t cookie;  ///< the transmit stamp the reply must echo as its origin
-    mmgr_span req;    ///< the request in flight, borrowed once and held
+    embed_i64 epoch;   ///< Unix seconds at the moment of the last accepted reply, 0 when never synced
+    embed_u32 sync_ms; ///< protocore_millis() when that reply arrived
+    embed_u32 cookie;  ///< the transmit stamp the reply must echo as its origin
+    mmgr_span req;     ///< the request in flight, borrowed once and held
 } NtpSvcCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -68,7 +68,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define NTP_SERVICE_CTX(w)                                                                                             \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const NtpSvcCtx *)(const void *)((w) + NTP_SERVICE_OFF_CTX),                                 \
+        const embed_u8 *: (const NtpSvcCtx *)(const void *)((w) + NTP_SERVICE_OFF_CTX),                                \
         default: (NtpSvcCtx *)(void *)((w) + NTP_SERVICE_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -77,7 +77,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_NTP_SERVICE_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_NTP_SERVICE_BORROW persistent bytes
 } NtpServiceOwnCtx;
 static NtpServiceOwnCtx s_own;
 
@@ -90,12 +90,12 @@ PROTOCORE_POOL_STORAGE(ntp_service_text_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCO
 LocusCarcerum(ntp_service_text_site, MMGR_MAXIMUM_SECURITY(ntp_service_text_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_ntp_service_span(void)
+embed_u8 *protocore_ntp_service_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&ntp_service_span_site.ntp_service_span_cells,
-                                                             PROTOCORE_NTP_SERVICE_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&ntp_service_span_site.ntp_service_span_cells,
+                                                              PROTOCORE_NTP_SERVICE_BORROW);
     }
     return s_own.span;
 }
@@ -103,7 +103,7 @@ uint8_t *protocore_ntp_service_span(void)
 // Take the request borrow on first use and hold it for the life of the program. The cookie it
 // carries is what authenticates the reply. Thus the bytes come from the secure pool, whose release
 // wipes. False when the pool cannot cover it, and begin() fails closed on that.
-static embed_bool ntp_mem_bind(uint8_t *work)
+static embed_bool ntp_mem_bind(embed_u8 *work)
 {
     if (EMBED_CALL(spat.has_storage, SpatiumCfg, .span = NTP_SERVICE_CTX(work)->req))
     {
@@ -111,8 +111,8 @@ static embed_bool ntp_mem_bind(uint8_t *work)
     }
     NTP_SERVICE_CTX(work)->req =
         EMBED_CALL(spat.from, SpatiumCfg,
-                   .buf = (uint8_t *)protocore_secure_persist_from(&ntp_service_text_site.ntp_service_text_cells,
-                                                                   PROTOCORE_NTP_PACKET_LEN),
+                   .buf = (embed_u8 *)protocore_secure_persist_from(&ntp_service_text_site.ntp_service_text_cells,
+                                                                    PROTOCORE_NTP_PACKET_LEN),
                    .cap = PROTOCORE_NTP_PACKET_LEN);
     return EMBED_CALL(spat.has_storage, SpatiumCfg, .span = NTP_SERVICE_CTX(work)->req);
 }
@@ -127,17 +127,17 @@ static embed_bool ntp_mem_bind(uint8_t *work)
 // The one time source (server/clock/clock.h). Clock.ms is where the last reading landed. Thus a
 // caller that only reads it measures against whichever instant something else stamped. Take the
 // reading, then report it.
-static uint32_t ntp_now(void)
+static embed_u32 ntp_now(void)
 {
     Clock.millis(Clock.internal);
     return Clock.ms;
 }
 
-static void ntp_reply(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
+static void ntp_reply(const embed_u8 *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_ntp_service_span();
+    embed_u8 *work = protocore_ntp_service_span();
 
     (void)peer;
     (void)ctx;
@@ -153,18 +153,18 @@ static void ntp_reply(const uint8_t *data, embed_word len, const struct protocor
     {
         return; // stratum 0 is a kiss-o'-death; past 15 is unsynchronized
     }
-    if ((uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = data + PROTOCORE_NTP_OFF_ORIGIN_SEC,
-                             .width = MMGR_ENDIAN_32) != NTP_SERVICE_CTX(work)->cookie)
+    if ((embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = data + PROTOCORE_NTP_OFF_ORIGIN_SEC,
+                              .width = MMGR_ENDIAN_32) != NTP_SERVICE_CTX(work)->cookie)
     {
         return; // not an answer to what this client asked
     }
-    uint32_t secs = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = data + PROTOCORE_NTP_OFF_TX_SEC,
-                                         .width = MMGR_ENDIAN_32);
+    embed_u32 secs = (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = data + PROTOCORE_NTP_OFF_TX_SEC,
+                                           .width = MMGR_ENDIAN_32);
     if (secs <= PROTOCORE_NTP_UNIX_OFFSET)
     {
         return;
     }
-    const int64_t epoch = (int64_t)(secs - PROTOCORE_NTP_UNIX_OFFSET);
+    const embed_i64 epoch = (embed_i64)(secs - PROTOCORE_NTP_UNIX_OFFSET);
     if (epoch <= PROTOCORE_NTP_PLAUSIBLE_EPOCH)
     {
         return; // a server that answers with a pre-2021 clock is not one to follow
@@ -174,9 +174,9 @@ static void ntp_reply(const uint8_t *data, embed_word len, const struct protocor
 }
 
 // The entries that this file calls before their definitions.
-void protocore_ntp_service_epoch(uint8_t *work);
+void protocore_ntp_service_epoch(embed_u8 *work);
 
-void protocore_ntp_service_begin(uint8_t *work)
+void protocore_ntp_service_begin(embed_u8 *work)
 {
     const char *tz = NtpServiceV.begin_args.tz;
     const char *server1 = NtpServiceV.begin_args.server1;
@@ -185,7 +185,7 @@ void protocore_ntp_service_begin(uint8_t *work)
     (void)tz; // the epoch this client reports is UTC; nothing here formats a local time
     (void)server2;
     const char *host = PROTOCORE_NTP_SERVER1;
-    if (server1 != NULL)
+    if (server1 != EMBED_NULL)
     {
         host = server1;
     }
@@ -197,7 +197,7 @@ void protocore_ntp_service_begin(uint8_t *work)
     }
     // RFC 2132 sec 8.3 and RFC 5908 sec 4: with no server named, the time server of the lease goes before
     // PROTOCORE_NTP_SERVER1.
-    if (server1 != NULL || !protocore_net_ntp_server_get(&dst))
+    if (server1 != EMBED_NULL || !protocore_net_ntp_server_get(&dst))
     {
         IpV.args.text = host;
         IpV.args.out = &dst;
@@ -213,8 +213,8 @@ void protocore_ntp_service_begin(uint8_t *work)
     // from a slot that no longer exists.
     UdpListenerV.port = PROTOCORE_NTP_CLIENT_PORT;
     UdpListenerV.bind.handler = ntp_reply;
-    UdpListenerV.bind.handler_ctx = NULL;
-    UdpListenerV.bind.group_ip = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
+    UdpListenerV.bind.group_ip = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
     if (!UdpListenerV.ok)
     {
@@ -224,7 +224,7 @@ void protocore_ntp_service_begin(uint8_t *work)
     // The transmit stamp doubles as the cookie the reply has to echo. Ticks, not a clock: this runs
     // before there is one.
     NTP_SERVICE_CTX(work)->cookie = ntp_now() | 1u;
-    uint8_t *req = NTP_SERVICE_CTX(work)->req.buf;
+    embed_u8 *req = NTP_SERVICE_CTX(work)->req.buf;
     for (embed_word i = 0; i < PROTOCORE_NTP_PACKET_LEN; i++)
     {
         req[i] = 0;
@@ -240,12 +240,12 @@ void protocore_ntp_service_begin(uint8_t *work)
     NtpServiceV.ok = UdpListenerV.ok;
 }
 
-void protocore_ntp_service_synced(uint8_t *work)
+void protocore_ntp_service_synced(embed_u8 *work)
 {
     NtpServiceV.ok = NTP_SERVICE_CTX(work)->epoch != 0;
 }
 
-void protocore_ntp_service_epoch(uint8_t *work)
+void protocore_ntp_service_epoch(embed_u8 *work)
 {
     if (NTP_SERVICE_CTX(work)->epoch == 0)
     {
@@ -253,13 +253,13 @@ void protocore_ntp_service_epoch(uint8_t *work)
         return;
     }
     // The reply fixed one instant; the monotonic clock carries it forward from there.
-    uint32_t elapsed = ntp_now() - NTP_SERVICE_CTX(work)->sync_ms;
-    NtpServiceV.value = NTP_SERVICE_CTX(work)->epoch + (int64_t)(elapsed / 1000u);
+    embed_u32 elapsed = ntp_now() - NTP_SERVICE_CTX(work)->sync_ms;
+    NtpServiceV.value = NTP_SERVICE_CTX(work)->epoch + (embed_i64)(elapsed / 1000u);
 }
 
-void protocore_ntp_service_set_test_epoch(uint8_t *work)
+void protocore_ntp_service_set_test_epoch(embed_u8 *work)
 {
-    const int64_t epoch = NtpServiceV.set_test_epoch_args.epoch;
+    const embed_i64 epoch = NtpServiceV.set_test_epoch_args.epoch;
 
     NTP_SERVICE_CTX(work)->epoch = epoch;
     NTP_SERVICE_CTX(work)->sync_ms = ntp_now();
@@ -271,10 +271,10 @@ void protocore_ntp_service_set_test_epoch(uint8_t *work)
 // NTP as a registry time source (protocore_ntp_epoch is 0 until a reply lands). Register it with
 // protocore_time_source_add() so the aggregated protocore_time_now() - and the HTTP Date header - can be fed by
 // NTP alongside an RTC / GPS.
-void protocore_ntp_service_time_source(uint8_t *work)
+void protocore_ntp_service_time_source(embed_u8 *work)
 {
     protocore_ntp_service_epoch(work);
-    NtpServiceV.ms = (uint32_t)NtpServiceV.value;
+    NtpServiceV.ms = (embed_u32)NtpServiceV.value;
 }
 /** @brief The operands and the outcome. */
 NtpServiceVars NtpServiceV;

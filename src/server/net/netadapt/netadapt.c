@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -19,15 +19,15 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_netadapt_window(const uint8_t *work)
+void protocore_netadapt_window(const embed_u8 *work)
 {
     (void)work;
     const embed_word free_heap = NetadaptV.window_args.free_heap;
     const embed_word reserve = NetadaptV.window_args.reserve;
-    const uint32_t min_win = NetadaptV.window_args.min_win;
-    const uint32_t max_win = NetadaptV.window_args.max_win;
+    const embed_u32 min_win = NetadaptV.window_args.min_win;
+    const embed_u32 max_win = NetadaptV.window_args.max_win;
 
-    const uint32_t ceil_win = max_win < min_win ? min_win : max_win;
+    const embed_u32 ceil_win = max_win < min_win ? min_win : max_win;
     if (free_heap <= reserve)
     {
         NetadaptV.u32 = min_win;
@@ -43,17 +43,17 @@ void protocore_netadapt_window(const uint8_t *work)
         return;
     }
     // Explicit cast narrows the quarter, which the test above holds at or under a 32-bit ceiling
-    const uint32_t win = (uint32_t)quarter;
+    const embed_u32 win = (embed_u32)quarter;
     NetadaptV.u32 = win < min_win ? min_win : win;
 }
 
-void protocore_netadapt_dhcp_fallback(const uint8_t *work)
+void protocore_netadapt_dhcp_fallback(const embed_u8 *work)
 {
     (void)work;
-    uint32_t elapsed_ms = NetadaptV.dhcp_fallback_args.elapsed_ms;
-    uint32_t attempts = NetadaptV.dhcp_fallback_args.attempts;
-    uint32_t timeout_ms = NetadaptV.dhcp_fallback_args.timeout_ms;
-    uint32_t max_attempts = NetadaptV.dhcp_fallback_args.max_attempts;
+    embed_u32 elapsed_ms = NetadaptV.dhcp_fallback_args.elapsed_ms;
+    embed_u32 attempts = NetadaptV.dhcp_fallback_args.attempts;
+    embed_u32 timeout_ms = NetadaptV.dhcp_fallback_args.timeout_ms;
+    embed_u32 max_attempts = NetadaptV.dhcp_fallback_args.max_attempts;
 
     if (elapsed_ms >= timeout_ms)
     {

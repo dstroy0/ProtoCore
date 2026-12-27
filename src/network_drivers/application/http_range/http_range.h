@@ -30,7 +30,7 @@ edge cache (PROTOCORE_ENABLE_RANGE).
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    int (*http_parse_byte_range)(uint8_t *, const char *, embed_word, embed_word *, embed_word *);
+    int (*http_parse_byte_range)(embed_u8 *, const char *, embed_word, embed_word *, embed_word *);
 } HttpRangeNs;
 PROTOCORE_NS_LAYOUT(HttpRangeNs, http_parse_byte_range);
 
@@ -43,7 +43,7 @@ PROTOCORE_NS_LAYOUT(HttpRangeNs, http_parse_byte_range);
  * @param out_end Out end
  * @return The int.
  */
-int protocore_http_range_http_parse_byte_range(uint8_t *work, const char *hdr, embed_word size, embed_word *out_start,
+int protocore_http_range_http_parse_byte_range(embed_u8 *work, const char *hdr, embed_word size, embed_word *out_start,
                                                embed_word *out_end);
 
 /** @brief Module namespace. */

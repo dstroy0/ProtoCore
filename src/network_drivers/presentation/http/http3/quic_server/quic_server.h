@@ -49,7 +49,7 @@ EMBED_BEGIN_DECLS
  *
  * The texts have no NUL, and are valid only during the call.
  */
-typedef void (*QuicServerFieldFn)(void *app, uint32_t conn_id, uint64_t stream_id, const char *name,
+typedef void (*QuicServerFieldFn)(void *app, embed_u32 conn_id, embed_u64 stream_id, const char *name,
                                   embed_word name_len, const char *value, embed_word value_len);
 
 /**
@@ -58,7 +58,7 @@ typedef void (*QuicServerFieldFn)(void *app, uint32_t conn_id, uint64_t stream_i
  * The response goes out through ::H3Conn on the span of protocore_quic_server_h3(). It can go out in this call, or
  * later on the same thread. @p body and @p body_len are valid only during the call.
  */
-typedef void (*QuicServerRequestFn)(void *app, uint32_t conn_id, uint64_t stream_id, const uint8_t *body,
+typedef void (*QuicServerRequestFn)(void *app, embed_u32 conn_id, embed_u64 stream_id, const embed_u8 *body,
                                     embed_word body_len);
 
 /** @brief Whether the application takes a request now. On a FALSE the server keeps it, and asks again at each poll. */
@@ -67,20 +67,20 @@ typedef embed_bool (*QuicServerReadyFn)(void);
 /** @brief Server configuration: the Ed25519 leaf certificate + its key, and a randomness source. */
 typedef struct
 {
-    const uint8_t *cert_der; ///< DER X.509 leaf certificate (Ed25519 public key)
+    const embed_u8 *cert_der; ///< DER X.509 leaf certificate (Ed25519 public key)
     embed_word cert_len;
-    uint8_t ed25519_seed[32];                  ///< Ed25519 private seed matching the certificate
-    void (*rng)(uint8_t *out, embed_word len); ///< fills @p out with @p len random bytes (ephemeral keys, SCIDs)
+    embed_u8 ed25519_seed[32];                  ///< Ed25519 private seed matching the certificate
+    void (*rng)(embed_u8 *out, embed_word len); ///< fills @p out with @p len random bytes (ephemeral keys, SCIDs)
 } QuicServerConfig;
 
 /** @brief What binding the server takes: the port, its keys, and where requests go. */
 typedef struct
 {
-    uint16_t port;                  ///< the UDP port a begin binds
+    embed_u16 port;                 ///< the UDP port a begin binds
     const QuicServerConfig *cfg;    ///< the certificate, its key, and the randomness source
     QuicServerFieldFn on_field;     ///< what each field of a request goes to, on the poll thread
     QuicServerRequestFn on_request; ///< the function that takes a whole request, on the poll thread
-    QuicServerReadyFn ready;        ///< asked before each request; NULL is an application that is always ready
+    QuicServerReadyFn ready;        ///< asked before each request; EMBED_NULL is an application that is always ready
     void *app;                      ///< the opaque pointer that each callback gets
 } QuicBeginArgs;
 
@@ -110,17 +110,17 @@ typedef struct
  */
 typedef struct
 {
-    uint32_t now_ms; ///< the caller's monotonic clock. Thus this module stays platform-agnostic
+    embed_u32 now_ms; ///< the caller's monotonic clock. Thus this module stays platform-agnostic
 
     QuicBeginArgs begin_args; ///< what binding the server takes
 
     embed_bool ok;
-    uint8_t u8;
+    embed_u8 u8;
 
-    void (*const begin)(uint8_t *work);
-    void (*const poll)(uint8_t *work);
-    void (*const active_conns)(uint8_t *work);
-    void (*const stop)(uint8_t *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const poll)(embed_u8 *work);
+    void (*const active_conns)(embed_u8 *work);
+    void (*const stop)(embed_u8 *work);
 
 } QuicServerNs;
 
@@ -136,13 +136,13 @@ extern QuicServerNs QuicServer;
  *
  * @return the span.
  */
-uint8_t *protocore_quic_server_span(void);
+embed_u8 *protocore_quic_server_span(void);
 /**
  * @brief The HTTP/3 connection @p conn_id, for the steps of a response through ::H3Conn.
  *
- * @return its span, with its QUIC connection in ::H3ConnVars::bind, or NULL for a connection that ended.
+ * @return its span, with its QUIC connection in ::H3ConnVars::bind, or EMBED_NULL for a connection that ended.
  */
-uint8_t *protocore_quic_server_h3(uint32_t conn_id);
+embed_u8 *protocore_quic_server_h3(embed_u32 conn_id);
 
 EMBED_END_DECLS
 

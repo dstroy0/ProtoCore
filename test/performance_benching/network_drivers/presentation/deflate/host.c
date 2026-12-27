@@ -25,9 +25,9 @@
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "host_bench.h"
 
-static uint8_t inflate_work[16]; // the borrow an entry takes; Inflate never reads it
+static embed_u8 inflate_work[16]; // the borrow an entry takes; Inflate never reads it
 
-static uint8_t deflate_work[16]; // the borrow an entry takes; Deflate never reads it
+static embed_u8 deflate_work[16]; // the borrow an entry takes; Deflate never reads it
 
 // A realistic WebSocket text frame: a JSON telemetry message (structured + repetitive -> compressible).
 static const char *MSG = "{\"type\":\"telemetry\",\"ts\":1720700000,\"sensors\":["
@@ -37,14 +37,14 @@ static const char *MSG = "{\"type\":\"telemetry\",\"ts\":1720700000,\"sensors\":
 
 int main(void)
 {
-    static uint8_t dscratch[DEFLATE_SCRATCH_SIZE];
-    static uint8_t iscratch[INFLATE_SCRATCH_SIZE];
+    static embed_u8 dscratch[DEFLATE_SCRATCH_SIZE];
+    static embed_u8 iscratch[INFLATE_SCRATCH_SIZE];
     const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (MSG), .cap = MMGR_CARCER_MAX);
-    uint8_t comp[512];
-    uint8_t plain[512];
+    embed_u8 comp[512];
+    embed_u8 plain[512];
     embed_word clen = 0, plen = 0;
 
-    Deflate.raw(deflate_work, (const uint8_t *)MSG, n, comp, sizeof(comp), &clen, dscratch, DEFLATE_SCRATCH_SIZE);
+    Deflate.raw(deflate_work, (const embed_u8 *)MSG, n, comp, sizeof(comp), &clen, dscratch, DEFLATE_SCRATCH_SIZE);
     // The permessage-deflate extension (RFC 7692) strips the 00 00 FF FF sync-flush trailer on send. The receiver
     // appends it back before the inflate, and calls Inflate.raw with comp_len + 4.
     comp[clen] = 0x00;
@@ -62,8 +62,8 @@ int main(void)
             200000,
             {
                 embed_word o = 0;
-                DeflateResult deflate_value = Deflate.raw(deflate_work, (const uint8_t *)MSG, n, comp, sizeof(comp), &o,
-                                                          dscratch, DEFLATE_SCRATCH_SIZE);
+                DeflateResult deflate_value = Deflate.raw(deflate_work, (const embed_u8 *)MSG, n, comp, sizeof(comp),
+                                                          &o, dscratch, DEFLATE_SCRATCH_SIZE);
                 sink += (int)deflate_value;
             },
             ns);
@@ -95,18 +95,18 @@ int main(void)
 
     protocore_console_put(
         PROTOCORE_CONSOLE_OUT,
-        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("compressed ") - 1u), "compressed "},
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("compressed ") - 1u), "compressed "},
                              MMGR_U64,
-                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" -> ") - 1u), " -> "},
+                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" -> ") - 1u), " -> "},
                              MMGR_U64,
-                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes (") - 1u), " bytes ("},
-                             {MMGR_FK_FIX, 0u, 0u, NULL},
-                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("%); round-trip ") - 1u), "%); round-trip "},
+                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" bytes (") - 1u), " bytes ("},
+                             {MMGR_FK_FIX, 0u, 0u, EMBED_NULL},
+                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("%); round-trip ") - 1u), "%); round-trip "},
                              MMGR_STR,
-                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
                              MMGR_END},
         (const mmgr_fval[]){
-            MMGR_VU64((uint64_t)(n)), MMGR_VU64((uint64_t)(clen)),
+            MMGR_VU64((embed_u64)(n)), MMGR_VU64((embed_u64)(clen)),
             MMGR_VFIX((double)(100.0 * (double)clen / (double)n)),
             MMGR_VSTR((const char *)((plen == n && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (plain),
                                                                     .other = (MSG), .bytes = (n))) == 0)

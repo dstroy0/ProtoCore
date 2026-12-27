@@ -13,7 +13,7 @@
 
 #include <unity.h>
 
-static uint8_t quic_frame_work[16]; // the borrow an entry takes; QuicFrame never reads it
+static embed_u8 quic_frame_work[16]; // the borrow an entry takes; QuicFrame never reads it
 
 void setUp(void)
 {
@@ -22,7 +22,7 @@ void tearDown(void)
 {
 }
 
-static uint8_t g_out[64];
+static embed_u8 g_out[64];
 
 // RFC 9000 sec 19 Table 3: the type value of each frame.
 void test_rfc9000_frame_type_table(void)
@@ -76,7 +76,7 @@ void test_rfc9000_single_octet_frames(void)
     TEST_ASSERT_EQUAL_HEX64(QUIC_FT_HANDSHAKE_DONE, f.type);
 
     // sec 19.1: n PADDING frames are n zero octets, and the parser takes one at a time
-    static const uint8_t ZEROS[5] = {0, 0, 0, 0, 0};
+    static const embed_u8 ZEROS[5] = {0, 0, 0, 0, 0};
     quic_frame_n = QuicFrame.build_padding(quic_frame_work, g_out, sizeof(g_out), 5);
     TEST_ASSERT_EQUAL_UINT(5u, quic_frame_n);
     TEST_ASSERT_EQUAL_MEMORY(ZEROS, g_out, 5);
@@ -89,7 +89,7 @@ void test_rfc9000_single_octet_frames(void)
 // Range. The values are samples of RFC 9000 Appendix A.1: 15,293 is 0x7bbd, and 37 is 0x25.
 void test_rfc9000_ack_frame_fields(void)
 {
-    static const uint8_t WANT[6] = {0x02, 0x7b, 0xbd, 0x25, 0x00, 0x01};
+    static const embed_u8 WANT[6] = {0x02, 0x7b, 0xbd, 0x25, 0x00, 0x01};
     QuicFrameHeader f;
     embed_word quic_frame_n = QuicFrame.build_ack(quic_frame_work, g_out, sizeof(g_out), 15293u, 37u, 1u);
     TEST_ASSERT_EQUAL_UINT(6u, quic_frame_n);
@@ -109,7 +109,7 @@ void test_rfc9000_ack_frame_fields(void)
 void test_rfc9000_ack_ranges_and_ecn_are_consumed(void)
 {
     // largest 10, delay 0, range count 2, first range 1, then (gap, len) twice
-    static const uint8_t WITH_RANGES[9] = {0x02, 0x0a, 0x00, 0x02, 0x01, 0x00, 0x00, 0x00, 0x00};
+    static const embed_u8 WITH_RANGES[9] = {0x02, 0x0a, 0x00, 0x02, 0x01, 0x00, 0x00, 0x00, 0x00};
     QuicFrameHeader f;
     embed_word quic_frame_n = QuicFrame.parse(quic_frame_work, WITH_RANGES, sizeof(WITH_RANGES), &f);
     TEST_ASSERT_EQUAL_UINT(9u, quic_frame_n);
@@ -117,14 +117,14 @@ void test_rfc9000_ack_ranges_and_ecn_are_consumed(void)
     TEST_ASSERT_EQUAL_HEX64(1u, f.ack.first_range);
 
     // ACK_ECN: no ranges, then ECT0 / ECT1 / CE
-    static const uint8_t WITH_ECN[8] = {0x03, 0x0a, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00};
+    static const embed_u8 WITH_ECN[8] = {0x03, 0x0a, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00};
     quic_frame_n = QuicFrame.parse(quic_frame_work, WITH_ECN, sizeof(WITH_ECN), &f);
     TEST_ASSERT_EQUAL_UINT(8u, quic_frame_n);
     TEST_ASSERT_EQUAL_HEX64(QUIC_FT_ACK_ECN, f.type);
     TEST_ASSERT_EQUAL_HEX64(10u, f.ack.largest);
 
     // The same octets with type 0x02 end before the ECN counts. Thus the type gives the start of the next frame.
-    static const uint8_t NO_ECN[8] = {0x02, 0x0a, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00};
+    static const embed_u8 NO_ECN[8] = {0x02, 0x0a, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00};
     quic_frame_n = QuicFrame.parse(quic_frame_work, NO_ECN, sizeof(NO_ECN), &f);
     TEST_ASSERT_EQUAL_UINT(5u, quic_frame_n);
 }
@@ -132,8 +132,8 @@ void test_rfc9000_ack_ranges_and_ecn_are_consumed(void)
 // sec 19.6 Figure 30: Type 0x06, Offset, Length, Crypto Data. The data points into the packet buffer of the caller.
 void test_rfc9000_crypto_frame(void)
 {
-    static const uint8_t DATA[3] = {0xAB, 0xCD, 0xEF};
-    static const uint8_t WANT[7] = {0x06, 0x7b, 0xbd, 0x03, 0xAB, 0xCD, 0xEF};
+    static const embed_u8 DATA[3] = {0xAB, 0xCD, 0xEF};
+    static const embed_u8 WANT[7] = {0x06, 0x7b, 0xbd, 0x03, 0xAB, 0xCD, 0xEF};
     QuicFrameHeader f;
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, g_out, sizeof(g_out), 15293u, DATA, sizeof(DATA));
     TEST_ASSERT_EQUAL_UINT(7u, quic_frame_n);
@@ -155,9 +155,9 @@ void test_rfc9000_stream_frame_type_bits(void)
     QuicFrameHeader f;
 
     // LEN only: 0x08 | 0x02 = 0x0a, then id, length, data
-    static const uint8_t LEN_ONLY[5] = {0x0a, 0x04, 0x02, 'h', 'i'};
+    static const embed_u8 LEN_ONLY[5] = {0x0a, 0x04, 0x02, 'h', 'i'};
     embed_word quic_frame_n =
-        QuicFrame.build_stream(quic_frame_work, g_out, sizeof(g_out), 4u, 0u, (const uint8_t *)"hi", 2, EMBED_FALSE);
+        QuicFrame.build_stream(quic_frame_work, g_out, sizeof(g_out), 4u, 0u, (const embed_u8 *)"hi", 2, EMBED_FALSE);
     TEST_ASSERT_EQUAL_UINT(5u, quic_frame_n);
     TEST_ASSERT_EQUAL_MEMORY(LEN_ONLY, g_out, 5);
     quic_frame_n = QuicFrame.parse(quic_frame_work, LEN_ONLY, sizeof(LEN_ONLY), &f);
@@ -170,9 +170,9 @@ void test_rfc9000_stream_frame_type_bits(void)
     TEST_ASSERT_EQUAL_MEMORY("hi", f.stream.data, 2);
 
     // OFF | LEN | FIN = 0x08 | 0x04 | 0x02 | 0x01 = 0x0f. Thus the Offset is between the ID and the Length.
-    static const uint8_t ALL_BITS[6] = {0x0f, 0x04, 0x08, 0x02, 'h', 'i'};
+    static const embed_u8 ALL_BITS[6] = {0x0f, 0x04, 0x08, 0x02, 'h', 'i'};
     quic_frame_n =
-        QuicFrame.build_stream(quic_frame_work, g_out, sizeof(g_out), 4u, 8u, (const uint8_t *)"hi", 2, EMBED_TRUE);
+        QuicFrame.build_stream(quic_frame_work, g_out, sizeof(g_out), 4u, 8u, (const embed_u8 *)"hi", 2, EMBED_TRUE);
     TEST_ASSERT_EQUAL_UINT(6u, quic_frame_n);
     TEST_ASSERT_EQUAL_MEMORY(ALL_BITS, g_out, 6);
     quic_frame_n = QuicFrame.parse(quic_frame_work, ALL_BITS, sizeof(ALL_BITS), &f);
@@ -183,7 +183,7 @@ void test_rfc9000_stream_frame_type_bits(void)
     TEST_ASSERT_EQUAL_HEX8(1, f.stream.fin);
 
     // LEN clear: the Stream Data goes to the end of the input
-    static const uint8_t NO_LEN[5] = {0x08, 0x04, 'a', 'b', 'c'};
+    static const embed_u8 NO_LEN[5] = {0x08, 0x04, 'a', 'b', 'c'};
     quic_frame_n = QuicFrame.parse(quic_frame_work, NO_LEN, sizeof(NO_LEN), &f);
     TEST_ASSERT_EQUAL_UINT(5u, quic_frame_n);
     TEST_ASSERT_EQUAL_HEX64(4u, f.stream.id);
@@ -193,7 +193,7 @@ void test_rfc9000_stream_frame_type_bits(void)
     TEST_ASSERT_EQUAL_MEMORY("abc", f.stream.data, 3);
 
     // FIN alone, with no data: sec 19.8 has a frame of no length that ends the stream
-    static const uint8_t FIN_ONLY[2] = {0x09, 0x04};
+    static const embed_u8 FIN_ONLY[2] = {0x09, 0x04};
     quic_frame_n = QuicFrame.parse(quic_frame_work, FIN_ONLY, sizeof(FIN_ONLY), &f);
     TEST_ASSERT_EQUAL_UINT(2u, quic_frame_n);
     TEST_ASSERT_EQUAL_HEX64(0u, f.stream.length);
@@ -204,7 +204,7 @@ void test_rfc9000_stream_frame_type_bits(void)
 // of that form are 10. Thus its octets are 0x80 0x10 0x00 0x00.
 void test_rfc9000_max_data(void)
 {
-    static const uint8_t WANT[5] = {0x10, 0x80, 0x10, 0x00, 0x00};
+    static const embed_u8 WANT[5] = {0x10, 0x80, 0x10, 0x00, 0x00};
     QuicFrameHeader f;
     embed_word quic_frame_n = QuicFrame.build_max_data(quic_frame_work, g_out, sizeof(g_out), 1048576u);
     TEST_ASSERT_EQUAL_UINT(5u, quic_frame_n);
@@ -222,7 +222,7 @@ void test_rfc9000_connection_close_variants(void)
     QuicFrameHeader f;
 
     // The transport form: 0x1c, PROTOCOL_VIOLATION (0x0a), and the type of the frame at fault, CRYPTO (0x06)
-    static const uint8_t TRANSPORT[6] = {0x1c, 0x0a, 0x06, 0x02, 'n', 'o'};
+    static const embed_u8 TRANSPORT[6] = {0x1c, 0x0a, 0x06, 0x02, 'n', 'o'};
     embed_word quic_frame_n = QuicFrame.build_connection_close(quic_frame_work, g_out, sizeof(g_out), EMBED_FALSE,
                                                                QUIC_ERR_PROTOCOL_VIOLATION, QUIC_FT_CRYPTO, "no", 2);
     TEST_ASSERT_EQUAL_UINT(6u, quic_frame_n);
@@ -238,9 +238,9 @@ void test_rfc9000_connection_close_variants(void)
 
     // The application form: 0x1d, and an application error code. 0x0100 needs the 14-bit varint form, and the first
     // two bits of that form are 01. Thus its octets are 0x41 0x00.
-    static const uint8_t APP[4] = {0x1d, 0x41, 0x00, 0x00};
+    static const embed_u8 APP[4] = {0x1d, 0x41, 0x00, 0x00};
     quic_frame_n = QuicFrame.build_connection_close(quic_frame_work, g_out, sizeof(g_out), EMBED_TRUE, 0x0100u,
-                                                    QUIC_FT_CRYPTO, NULL, 0);
+                                                    QUIC_FT_CRYPTO, EMBED_NULL, 0);
     TEST_ASSERT_EQUAL_UINT(4u, quic_frame_n);
     TEST_ASSERT_EQUAL_MEMORY(APP, g_out, 4);
     quic_frame_n = QuicFrame.parse(quic_frame_work, APP, sizeof(APP), &f);
@@ -255,15 +255,15 @@ void test_rfc9000_connection_close_variants(void)
 // sec 20.1: the transport error codes that this module names.
 void test_rfc9000_transport_error_codes(void)
 {
-    TEST_ASSERT_EQUAL_HEX64(0x00u, (uint64_t)QUIC_ERR_NO_ERROR);
-    TEST_ASSERT_EQUAL_HEX64(0x01u, (uint64_t)QUIC_ERR_INTERNAL);
-    TEST_ASSERT_EQUAL_HEX64(0x03u, (uint64_t)QUIC_ERR_FLOW_CONTROL);
-    TEST_ASSERT_EQUAL_HEX64(0x04u, (uint64_t)QUIC_ERR_STREAM_LIMIT);
-    TEST_ASSERT_EQUAL_HEX64(0x07u, (uint64_t)QUIC_ERR_FRAME_ENCODING);
-    TEST_ASSERT_EQUAL_HEX64(0x0au, (uint64_t)QUIC_ERR_PROTOCOL_VIOLATION);
-    TEST_ASSERT_EQUAL_HEX64(0x0cu, (uint64_t)QUIC_ERR_APPLICATION);
+    TEST_ASSERT_EQUAL_HEX64(0x00u, (embed_u64)QUIC_ERR_NO_ERROR);
+    TEST_ASSERT_EQUAL_HEX64(0x01u, (embed_u64)QUIC_ERR_INTERNAL);
+    TEST_ASSERT_EQUAL_HEX64(0x03u, (embed_u64)QUIC_ERR_FLOW_CONTROL);
+    TEST_ASSERT_EQUAL_HEX64(0x04u, (embed_u64)QUIC_ERR_STREAM_LIMIT);
+    TEST_ASSERT_EQUAL_HEX64(0x07u, (embed_u64)QUIC_ERR_FRAME_ENCODING);
+    TEST_ASSERT_EQUAL_HEX64(0x0au, (embed_u64)QUIC_ERR_PROTOCOL_VIOLATION);
+    TEST_ASSERT_EQUAL_HEX64(0x0cu, (embed_u64)QUIC_ERR_APPLICATION);
     // RFC 9001 sec 4.8: the code of a TLS alert is 0x0100 plus the alert description
-    TEST_ASSERT_EQUAL_HEX64(0x0100u, (uint64_t)QUIC_ERR_CRYPTO_BASE);
+    TEST_ASSERT_EQUAL_HEX64(0x0100u, (embed_u64)QUIC_ERR_CRYPTO_BASE);
 }
 
 // sec 12.4: the parser steps past each frame that the server does not act on, by the fields of that frame. Thus it
@@ -272,30 +272,30 @@ void test_rfc9000_unhandled_frames_consume_their_shape(void)
 {
     struct
     {
-        const uint8_t *buf;
+        const embed_u8 *buf;
         embed_word len;
-        uint64_t type;
+        embed_u64 type;
     } static const CASES[] = {
         // 19.4 RESET_STREAM: Stream ID, Application Error Code, Final Size
-        {(const uint8_t *)"\x04\x04\x00\x0a", 4, 0x04},
+        {(const embed_u8 *)"\x04\x04\x00\x0a", 4, 0x04},
         // 19.5 STOP_SENDING: Stream ID, Application Error Code
-        {(const uint8_t *)"\x05\x04\x00", 3, 0x05},
+        {(const embed_u8 *)"\x05\x04\x00", 3, 0x05},
         // 19.7 NEW_TOKEN: Token Length then the token
-        {(const uint8_t *)"\x07\x02\xaa\xbb", 4, 0x07},
+        {(const embed_u8 *)"\x07\x02\xaa\xbb", 4, 0x07},
         // 19.10 MAX_STREAM_DATA: Stream ID, Maximum Stream Data
-        {(const uint8_t *)"\x11\x04\x40\x64", 4, 0x11},
+        {(const embed_u8 *)"\x11\x04\x40\x64", 4, 0x11},
         // 19.11 MAX_STREAMS (bidi / uni): Maximum Streams
-        {(const uint8_t *)"\x12\x10", 2, 0x12},
-        {(const uint8_t *)"\x13\x10", 2, 0x13},
+        {(const embed_u8 *)"\x12\x10", 2, 0x12},
+        {(const embed_u8 *)"\x13\x10", 2, 0x13},
         // 19.12 DATA_BLOCKED: Maximum Data
-        {(const uint8_t *)"\x14\x10", 2, 0x14},
+        {(const embed_u8 *)"\x14\x10", 2, 0x14},
         // 19.13 STREAM_DATA_BLOCKED: Stream ID, Maximum Stream Data
-        {(const uint8_t *)"\x15\x04\x10", 3, 0x15},
+        {(const embed_u8 *)"\x15\x04\x10", 3, 0x15},
         // 19.14 STREAMS_BLOCKED (bidi / uni): Maximum Streams
-        {(const uint8_t *)"\x16\x10", 2, 0x16},
-        {(const uint8_t *)"\x17\x10", 2, 0x17},
+        {(const embed_u8 *)"\x16\x10", 2, 0x16},
+        {(const embed_u8 *)"\x17\x10", 2, 0x17},
         // 19.16 RETIRE_CONNECTION_ID: Sequence Number
-        {(const uint8_t *)"\x19\x01", 2, 0x19},
+        {(const embed_u8 *)"\x19\x01", 2, 0x19},
     };
     for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
@@ -311,9 +311,9 @@ void test_rfc9000_unhandled_frames_consume_their_shape(void)
 // data.
 void test_rfc9000_fixed_width_frames(void)
 {
-    uint8_t buf[24];
+    embed_u8 buf[24];
     QuicFrameHeader f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (sizeof(buf)));
     buf[0] = QUIC_FT_NEW_CONNECTION_ID;
     buf[1] = 0x01; // Sequence Number
     buf[2] = 0x00; // the lowest ID that stays
@@ -322,8 +322,8 @@ void test_rfc9000_fixed_width_frames(void)
     TEST_ASSERT_EQUAL_UINT(24u, quic_frame_n);
     TEST_ASSERT_EQUAL_HEX64(QUIC_FT_NEW_CONNECTION_ID, f.type);
 
-    uint8_t path[9];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (path), .val = (uint8_t)(0x5a), .bytes = (sizeof(path)));
+    embed_u8 path[9];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (path), .val = (embed_u8)(0x5a), .bytes = (sizeof(path)));
     path[0] = QUIC_FT_PATH_CHALLENGE;
     quic_frame_n = QuicFrame.parse(quic_frame_work, path, sizeof(path), &f);
     TEST_ASSERT_EQUAL_UINT(9u, quic_frame_n);
@@ -341,23 +341,23 @@ void test_truncated_frames_are_refused(void)
     QuicFrameHeader f;
     struct
     {
-        const uint8_t *buf;
+        const embed_u8 *buf;
         embed_word len;
     } static const BAD[] = {
         // A CRYPTO frame, a STREAM frame and a CONNECTION_CLOSE frame have 1 of the 5 octets that they name.
         // An ACK frame ends behind its first field, and one names a range that is absent. A NEW_TOKEN frame
         // has 1 of 4 octets, a NEW_CONNECTION_ID frame has no token, and a PATH_CHALLENGE frame has 3 of 8.
         // A MAX_DATA frame has no value. The last type is unknown.
-        {(const uint8_t *)"\x06\x00\x05\x61", 4},
-        {(const uint8_t *)"\x0a\x04\x05\x61", 4},
-        {(const uint8_t *)"\x1c\x00\x00\x05\x61", 5},
-        {(const uint8_t *)"\x02\x0a", 2},
-        {(const uint8_t *)"\x02\x0a\x00\x01\x01", 5},
-        {(const uint8_t *)"\x07\x04\xaa", 3},
-        {(const uint8_t *)"\x18\x01\x00\x04\x01\x02", 6},
-        {(const uint8_t *)"\x1a\x00\x00\x00", 4},
-        {(const uint8_t *)"\x10", 1},
-        {(const uint8_t *)"\x30", 1},
+        {(const embed_u8 *)"\x06\x00\x05\x61", 4},
+        {(const embed_u8 *)"\x0a\x04\x05\x61", 4},
+        {(const embed_u8 *)"\x1c\x00\x00\x05\x61", 5},
+        {(const embed_u8 *)"\x02\x0a", 2},
+        {(const embed_u8 *)"\x02\x0a\x00\x01\x01", 5},
+        {(const embed_u8 *)"\x07\x04\xaa", 3},
+        {(const embed_u8 *)"\x18\x01\x00\x04\x01\x02", 6},
+        {(const embed_u8 *)"\x1a\x00\x00\x00", 4},
+        {(const embed_u8 *)"\x10", 1},
+        {(const embed_u8 *)"\x30", 1},
     };
     for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
@@ -371,7 +371,7 @@ void test_truncated_frames_are_refused(void)
 // A builder gives 0 where the frame does not fit, and never a part of a frame.
 void test_builders_refuse_a_short_destination(void)
 {
-    static const uint8_t DATA[5] = {1, 2, 3, 4, 5};
+    static const embed_u8 DATA[5] = {1, 2, 3, 4, 5};
     embed_word quic_frame_n = QuicFrame.build_ping(quic_frame_work, g_out, 0);
     TEST_ASSERT_EQUAL_UINT(0u, quic_frame_n);
     quic_frame_n = QuicFrame.build_handshake_done(quic_frame_work, g_out, 0);
@@ -394,9 +394,9 @@ void test_builders_refuse_a_short_destination(void)
 void test_rfc9000_ack_range_below_zero_is_refused(void)
 {
     QuicFrameHeader f;
-    static const uint8_t FIRST[5] = {0x02, 0x03, 0x00, 0x00, 0x04};              // first range 4 from largest 3
-    static const uint8_t GAP[7] = {0x02, 0x03, 0x00, 0x01, 0x02, 0x00, 0x00};    // smallest 1, and the gap needs 2
-    static const uint8_t LENGTH[7] = {0x02, 0x05, 0x00, 0x01, 0x01, 0x00, 0x03}; // the next range ends at 2
+    static const embed_u8 FIRST[5] = {0x02, 0x03, 0x00, 0x00, 0x04};              // first range 4 from largest 3
+    static const embed_u8 GAP[7] = {0x02, 0x03, 0x00, 0x01, 0x02, 0x00, 0x00};    // smallest 1, and the gap needs 2
+    static const embed_u8 LENGTH[7] = {0x02, 0x05, 0x00, 0x01, 0x01, 0x00, 0x03}; // the next range ends at 2
     TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.parse(quic_frame_work, FIRST, sizeof(FIRST), &f));
     TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.parse(quic_frame_work, GAP, sizeof(GAP), &f));
     TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.parse(quic_frame_work, LENGTH, sizeof(LENGTH), &f));
@@ -406,7 +406,7 @@ void test_rfc9000_ack_range_below_zero_is_refused(void)
 void test_rfc9000_ack_with_ranges(void)
 {
     // 10, 9 and 8 came, 7 and 6 did not, 5 came, 4 did not, 3 came.
-    static const uint8_t WANT[9] = {0x02, 0x0a, 0x00, 0x02, 0x02, 0x01, 0x00, 0x00, 0x00};
+    static const embed_u8 WANT[9] = {0x02, 0x0a, 0x00, 0x02, 0x02, 0x01, 0x00, 0x00, 0x00};
     TEST_ASSERT_EQUAL_UINT(9u, QuicFrame.build_ack_ranges(quic_frame_work, g_out, sizeof(g_out), 10u, 0xA7u));
     TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, 9);
     QuicFrameHeader f;
@@ -415,7 +415,8 @@ void test_rfc9000_ack_with_ranges(void)
     TEST_ASSERT_EQUAL_UINT(4u, f.ack.ranges_len);
 
     TEST_ASSERT_EQUAL_UINT(5u, QuicFrame.build_ack_ranges(quic_frame_work, g_out, sizeof(g_out), 0u, 1u));
-    TEST_ASSERT_EQUAL_UINT(5u, QuicFrame.build_ack_ranges(quic_frame_work, g_out, sizeof(g_out), 63u, UINT64_MAX));
+    TEST_ASSERT_EQUAL_UINT(
+        5u, QuicFrame.build_ack_ranges(quic_frame_work, g_out, sizeof(g_out), 63u, 0xFFFFFFFFFFFFFFFFull));
     for (embed_word cap = 0u; cap < 9u; cap++)
     {
         TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.build_ack_ranges(quic_frame_work, g_out, cap, 10u, 0xA7u));
@@ -426,7 +427,7 @@ void test_rfc9000_ack_with_ranges(void)
 void test_rfc9000_stream_control_frames(void)
 {
     QuicFrameHeader f;
-    static const uint8_t RESET[4] = {0x04, 0x08, 0x25, 0x07};
+    static const embed_u8 RESET[4] = {0x04, 0x08, 0x25, 0x07};
     TEST_ASSERT_EQUAL_UINT(4u, QuicFrame.build_reset_stream(quic_frame_work, g_out, sizeof(g_out), 8u, 37u, 7u));
     TEST_ASSERT_EQUAL_MEMORY(RESET, g_out, 4);
     TEST_ASSERT_EQUAL_UINT(4u, QuicFrame.parse(quic_frame_work, RESET, 4, &f));
@@ -434,26 +435,26 @@ void test_rfc9000_stream_control_frames(void)
     TEST_ASSERT_EQUAL_UINT64(37u, f.stream_ctl.value);
     TEST_ASSERT_EQUAL_UINT64(7u, f.stream_ctl.size);
 
-    static const uint8_t STOP[3] = {0x05, 0x08, 0x25};
+    static const embed_u8 STOP[3] = {0x05, 0x08, 0x25};
     TEST_ASSERT_EQUAL_UINT(3u, QuicFrame.build_stop_sending(quic_frame_work, g_out, sizeof(g_out), 8u, 37u));
     TEST_ASSERT_EQUAL_MEMORY(STOP, g_out, 3);
     TEST_ASSERT_EQUAL_UINT(3u, QuicFrame.parse(quic_frame_work, STOP, 3, &f));
     TEST_ASSERT_EQUAL_UINT64(8u, f.stream_ctl.id);
     TEST_ASSERT_EQUAL_UINT64(37u, f.stream_ctl.value);
 
-    static const uint8_t LIMIT[4] = {0x11, 0x04, 0x7b, 0xbd};
+    static const embed_u8 LIMIT[4] = {0x11, 0x04, 0x7b, 0xbd};
     TEST_ASSERT_EQUAL_UINT(4u, QuicFrame.parse(quic_frame_work, LIMIT, 4, &f));
     TEST_ASSERT_EQUAL_UINT64(4u, f.stream_ctl.id);
     TEST_ASSERT_EQUAL_UINT64(15293u, f.stream_ctl.value);
 
-    static const uint8_t BIDI[2] = {0x12, 0x25};
-    static const uint8_t UNI[2] = {0x13, 0x25};
+    static const embed_u8 BIDI[2] = {0x12, 0x25};
+    static const embed_u8 UNI[2] = {0x13, 0x25};
     TEST_ASSERT_EQUAL_UINT(2u, QuicFrame.build_max_streams(quic_frame_work, g_out, sizeof(g_out), EMBED_FALSE, 37u));
     TEST_ASSERT_EQUAL_MEMORY(BIDI, g_out, 2);
     TEST_ASSERT_EQUAL_UINT(2u, QuicFrame.build_max_streams(quic_frame_work, g_out, sizeof(g_out), EMBED_TRUE, 37u));
     TEST_ASSERT_EQUAL_MEMORY(UNI, g_out, 2);
 
-    static const uint8_t PATH[9] = {0x1b, 1, 2, 3, 4, 5, 6, 7, 8};
+    static const embed_u8 PATH[9] = {0x1b, 1, 2, 3, 4, 5, 6, 7, 8};
     TEST_ASSERT_EQUAL_UINT(9u, QuicFrame.build_path_response(quic_frame_work, g_out, sizeof(g_out), PATH + 1));
     TEST_ASSERT_EQUAL_MEMORY(PATH, g_out, 9);
     TEST_ASSERT_EQUAL_UINT(9u, QuicFrame.parse(quic_frame_work, PATH, 9, &f));
@@ -465,7 +466,7 @@ void test_rfc9000_stream_control_frames(void)
 void test_stream_control_frames_without_room(void)
 {
     QuicFrameHeader f;
-    static const uint8_t RESET[4] = {0x04, 0x08, 0x25, 0x07};
+    static const embed_u8 RESET[4] = {0x04, 0x08, 0x25, 0x07};
     for (embed_word cap = 0u; cap < 4u; cap++)
     {
         TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.build_reset_stream(quic_frame_work, g_out, cap, 8u, 37u, 7u));
@@ -483,7 +484,7 @@ void test_stream_control_frames_without_room(void)
 }
 
 // The frame of @p len octets at @p frame parses whole, and no shorter part of it parses.
-static void expect_whole_only(const uint8_t *frame, embed_word len)
+static void expect_whole_only(const embed_u8 *frame, embed_word len)
 {
     QuicFrameHeader f;
     TEST_ASSERT_EQUAL_UINT(len, QuicFrame.parse(quic_frame_work, frame, len, &f));
@@ -494,7 +495,7 @@ static void expect_whole_only(const uint8_t *frame, embed_word len)
 }
 
 // No part of the @p len octets at @p frame parses as a frame.
-static void expect_refused(const uint8_t *frame, embed_word len)
+static void expect_refused(const embed_u8 *frame, embed_word len)
 {
     QuicFrameHeader f;
     TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.parse(quic_frame_work, frame, len, &f));
@@ -503,19 +504,19 @@ static void expect_refused(const uint8_t *frame, embed_word len)
 // RFC 9000 sec 12.4: a frame does not go past the end of its packet. Thus a cut at any octet makes it an error.
 void test_each_frame_is_refused_at_each_cut(void)
 {
-    static const uint8_t ack_ecn[] = {0x03, 0x14, 0x00, 0x01, 0x02, 0x01, 0x03, 0x05, 0x06, 0x07};
-    static const uint8_t crypto[] = {0x06, 0x01, 0x02, 0xaa, 0xbb};
-    static const uint8_t stream[] = {0x0f, 0x04, 0x01, 0x02, 0xaa, 0xbb};
-    static const uint8_t max_data[] = {0x10, 0x40, 0x64};
-    static const uint8_t close[] = {0x1c, 0x07, 0x06, 0x02, 'n', 'o'};
-    static const uint8_t close_app[] = {0x1d, 0x07, 0x02, 'n', 'o'};
-    static const uint8_t max_streams[] = {0x12, 0x05};
-    static const uint8_t reset_stream[] = {0x04, 0x04, 0x01, 0x02};
-    static const uint8_t stop_sending[] = {0x05, 0x04, 0x01};
-    static const uint8_t new_token[] = {0x07, 0x02, 0xaa, 0xbb};
-    static const uint8_t new_cid[] = {0x18, 0x02, 0x01, 0x01, 0xaa, 0,  1,  2,  3,  4, 5,
-                                      6,    7,    8,    9,    10,   11, 12, 13, 14, 15};
-    static const uint8_t path[] = {0x1a, 1, 2, 3, 4, 5, 6, 7, 8};
+    static const embed_u8 ack_ecn[] = {0x03, 0x14, 0x00, 0x01, 0x02, 0x01, 0x03, 0x05, 0x06, 0x07};
+    static const embed_u8 crypto[] = {0x06, 0x01, 0x02, 0xaa, 0xbb};
+    static const embed_u8 stream[] = {0x0f, 0x04, 0x01, 0x02, 0xaa, 0xbb};
+    static const embed_u8 max_data[] = {0x10, 0x40, 0x64};
+    static const embed_u8 close[] = {0x1c, 0x07, 0x06, 0x02, 'n', 'o'};
+    static const embed_u8 close_app[] = {0x1d, 0x07, 0x02, 'n', 'o'};
+    static const embed_u8 max_streams[] = {0x12, 0x05};
+    static const embed_u8 reset_stream[] = {0x04, 0x04, 0x01, 0x02};
+    static const embed_u8 stop_sending[] = {0x05, 0x04, 0x01};
+    static const embed_u8 new_token[] = {0x07, 0x02, 0xaa, 0xbb};
+    static const embed_u8 new_cid[] = {0x18, 0x02, 0x01, 0x01, 0xaa, 0,  1,  2,  3,  4, 5,
+                                       6,    7,    8,    9,    10,   11, 12, 13, 14, 15};
+    static const embed_u8 path[] = {0x1a, 1, 2, 3, 4, 5, 6, 7, 8};
     expect_whole_only(ack_ecn, sizeof(ack_ecn));
     expect_whole_only(crypto, sizeof(crypto));
     expect_whole_only(stream, sizeof(stream));
@@ -534,26 +535,26 @@ void test_each_frame_is_refused_at_each_cut(void)
 // 19.14: a count of streams is 2^60 at most. Each one is a FRAME_ENCODING_ERROR.
 void test_a_value_past_its_limit_is_refused(void)
 {
-    static const uint8_t crypto_end[] = {0x06, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01, 0xaa};
-    static const uint8_t stream_end[] = {0x0e, 0x04, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01, 0xaa};
-    static const uint8_t empty_token[] = {0x07, 0x00, 0xaa};
+    static const embed_u8 crypto_end[] = {0x06, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01, 0xaa};
+    static const embed_u8 stream_end[] = {0x0e, 0x04, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01, 0xaa};
+    static const embed_u8 empty_token[] = {0x07, 0x00, 0xaa};
     expect_refused(crypto_end, sizeof(crypto_end));
     expect_refused(stream_end, sizeof(stream_end));
     expect_refused(empty_token, sizeof(empty_token));
 
-    static const uint8_t counts[] = {QUIC_FT_MAX_STREAMS_BIDI, QUIC_FT_MAX_STREAMS_UNI, QUIC_FT_STREAMS_BLOCKED_BIDI,
-                                     QUIC_FT_STREAMS_BLOCKED_UNI};
+    static const embed_u8 counts[] = {QUIC_FT_MAX_STREAMS_BIDI, QUIC_FT_MAX_STREAMS_UNI, QUIC_FT_STREAMS_BLOCKED_BIDI,
+                                      QUIC_FT_STREAMS_BLOCKED_UNI};
     for (embed_word i = 0u; i < sizeof(counts); i++)
     {
         // 2^60 as a varint of 8 octets, and then the value above it
-        uint8_t frame[] = {counts[i], 0xd0, 0, 0, 0, 0, 0, 0, 0};
+        embed_u8 frame[] = {counts[i], 0xd0, 0, 0, 0, 0, 0, 0, 0};
         expect_whole_only(frame, sizeof(frame));
         frame[8] = 1u;
         expect_refused(frame, sizeof(frame));
     }
     // DATA_BLOCKED and RETIRE_CONNECTION_ID have no such limit.
-    static const uint8_t data_blocked[] = {0x14, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
-    static const uint8_t retire[] = {0x19, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    static const embed_u8 data_blocked[] = {0x14, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    static const embed_u8 retire[] = {0x19, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
     expect_whole_only(data_blocked, sizeof(data_blocked));
     expect_whole_only(retire, sizeof(retire));
 }
@@ -562,7 +563,7 @@ void test_a_value_past_its_limit_is_refused(void)
 // sequence number.
 void test_a_wrong_new_connection_id_is_refused(void)
 {
-    uint8_t frame[4u + 21u + 16u] = {0x18, 0x02, 0x02, 20u};
+    embed_u8 frame[4u + 21u + 16u] = {0x18, 0x02, 0x02, 20u};
     expect_whole_only(frame, sizeof(frame) - 1u);
     frame[3] = 21u;
     expect_refused(frame, sizeof(frame));
@@ -576,8 +577,8 @@ void test_a_wrong_new_connection_id_is_refused(void)
 // Each builder writes its frame where the room is exact, and writes no frame where the room is smaller.
 void test_each_builder_is_refused_at_each_smaller_room(void)
 {
-    static const uint8_t data[2] = {0xaa, 0xbb};
-    static const uint8_t path[PROTOCORE_QUIC_PATH_DATA_LEN] = {1, 2, 3, 4, 5, 6, 7, 8};
+    static const embed_u8 data[2] = {0xaa, 0xbb};
+    static const embed_u8 path[PROTOCORE_QUIC_PATH_DATA_LEN] = {1, 2, 3, 4, 5, 6, 7, 8};
     enum
     {
         BUILDERS = 14
@@ -593,14 +594,14 @@ void test_each_builder_is_refused_at_each_smaller_room(void)
             QuicFrame.build_ack_ranges(quic_frame_work, g_out, cap, 9u, 0x0du),
             QuicFrame.build_crypto(quic_frame_work, g_out, cap, 1u, data, sizeof(data)),
             QuicFrame.build_stream(quic_frame_work, g_out, cap, 4u, 1u, data, sizeof(data), EMBED_TRUE),
-            QuicFrame.build_stream(quic_frame_work, g_out, cap, 4u, 0u, NULL, 0u, EMBED_FALSE),
+            QuicFrame.build_stream(quic_frame_work, g_out, cap, 4u, 0u, EMBED_NULL, 0u, EMBED_FALSE),
             QuicFrame.build_max_data(quic_frame_work, g_out, cap, 100u),
             QuicFrame.build_max_streams(quic_frame_work, g_out, cap, EMBED_TRUE, 5u),
             QuicFrame.build_reset_stream(quic_frame_work, g_out, cap, 4u, 1u, 2u),
             QuicFrame.build_stop_sending(quic_frame_work, g_out, cap, 4u, 1u),
             QuicFrame.build_path_response(quic_frame_work, g_out, cap, path),
             QuicFrame.build_connection_close(quic_frame_work, g_out, cap, EMBED_FALSE, 7u, 6u, "no", 2u),
-            QuicFrame.build_connection_close(quic_frame_work, g_out, cap, EMBED_TRUE, 7u, 0u, NULL, 0u)};
+            QuicFrame.build_connection_close(quic_frame_work, g_out, cap, EMBED_TRUE, 7u, 0u, EMBED_NULL, 0u)};
         for (embed_word i = 0u; i < BUILDERS; i++)
         {
             whole[i] = cap == sizeof(g_out) ? built[i] : whole[i];
@@ -609,6 +610,6 @@ void test_each_builder_is_refused_at_each_smaller_room(void)
         }
     }
     TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.build_padding(quic_frame_work, g_out, 4u, 5u));
-    TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.build_crypto(quic_frame_work, g_out, 2u, 1u, NULL, 0u));
-    TEST_ASSERT_EQUAL_UINT(3u, QuicFrame.build_crypto(quic_frame_work, g_out, 3u, 1u, NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.build_crypto(quic_frame_work, g_out, 2u, 1u, EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(3u, QuicFrame.build_crypto(quic_frame_work, g_out, 3u, 1u, EMBED_NULL, 0u));
 }

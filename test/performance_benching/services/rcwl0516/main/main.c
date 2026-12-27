@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the RCWL-0516 presence core (server/peripherals/rcwl0516): the pure
@@ -19,10 +19,10 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("rcwl0516");
-        volatile uint32_t sink = 0;
+        volatile embed_u32 sink = 0;
         PresenceCore c;
         Rcwl0516.presence_init(protocore_rcwl0516_span(), &c, 50, 2000, 0);
-        uint32_t t = 0;
+        embed_u32 t = 0;
         // Alternate the pin each call so both edges + debounce/hold paths are exercised.
         DBENCH_OP("protocore_presence_core_update", 200000, {
             embed_bool rcwl0516_ok = Rcwl0516.presence_update(protocore_rcwl0516_span(), &c, (t & 64) != 0, t);

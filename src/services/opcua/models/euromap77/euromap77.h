@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -125,21 +125,21 @@ typedef struct
     const char *product_name;    ///< ProductName.
     const char *mould_id;        ///< MouldId.
     double expected_cycle_time;  ///< ExpectedCycleTime (Duration, seconds -> Double).
-    uint32_t num_cavities;       ///< NumCavities.
-    uint64_t nominal_parts;      ///< NominalParts.
+    embed_u32 num_cavities;      ///< NumCavities.
+    embed_u64 nominal_parts;     ///< NominalParts.
 } EmActiveJob;
 
 /** @brief The active job's live production counters (EUROMAP 77 Jobs.ActiveJobValues; counters UInt64). */
 typedef struct
 {
-    uint64_t job_cycle_counter;      ///< JobCycleCounter.
-    uint64_t machine_cycle_counter;  ///< MachineCycleCounter.
-    double last_cycle_time;          ///< LastCycleTime (Duration -> Double).
-    double average_cycle_time;       ///< AverageCycleTime (Duration -> Double).
-    uint64_t job_parts_counter;      ///< JobPartsCounter.
-    uint64_t job_good_parts_counter; ///< JobGoodPartsCounter.
-    uint64_t job_bad_parts_counter;  ///< JobBadPartsCounter.
-    EmJobStatus job_status;          ///< JobStatus.
+    embed_u64 job_cycle_counter;      ///< JobCycleCounter.
+    embed_u64 machine_cycle_counter;  ///< MachineCycleCounter.
+    double last_cycle_time;           ///< LastCycleTime (Duration -> Double).
+    double average_cycle_time;        ///< AverageCycleTime (Duration -> Double).
+    embed_u64 job_parts_counter;      ///< JobPartsCounter.
+    embed_u64 job_good_parts_counter; ///< JobGoodPartsCounter.
+    embed_u64 job_bad_parts_counter;  ///< JobBadPartsCounter.
+    EmJobStatus job_status;           ///< JobStatus.
 } EmActiveJobValues;
 
 /**
@@ -201,7 +201,7 @@ typedef struct
     Euromap77BindArgs bind_args;
     Euromap77InstallArgs install_args;
     embed_bool ok;
-    uint16_t ns;
+    embed_u16 ns;
 } Euromap77Vars;
 
 /** @brief The operands and the outcome. */
@@ -210,14 +210,14 @@ extern Euromap77Vars Euromap77V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const bind)(uint8_t *work);
-    void (*const install)(uint8_t *work);
+    void (*const bind)(embed_u8 *work);
+    void (*const install)(embed_u8 *work);
 } Euromap77Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Euromap77V, or a region of the borrow at a fixed offset.
-void protocore_euromap77_bind(uint8_t *work);
-void protocore_euromap77_install(uint8_t *work);
+void protocore_euromap77_bind(embed_u8 *work);
+void protocore_euromap77_install(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Euromap77.bind(work)` resolves to a named function
@@ -237,7 +237,7 @@ static const Euromap77Ns Euromap77 __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_euromap77_span(void);
+embed_u8 *protocore_euromap77_span(void);
 
 EMBED_END_DECLS
 

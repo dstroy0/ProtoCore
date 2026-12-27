@@ -54,9 +54,9 @@ typedef struct
     int miso;
     int sclk;
     spi_device_handle_t dev;
-    uint32_t hz; ///< clock of the attached device; re-attach when it changes
-    uint8_t mode;
-    uint8_t bit_order;
+    embed_u32 hz; ///< clock of the attached device; re-attach when it changes
+    embed_u8 mode;
+    embed_u8 bit_order;
     embed_bool half_duplex; ///< dual and quad lane widths need the device in half duplex
 } EspSpiHost;
 
@@ -67,8 +67,8 @@ typedef struct
     embed_bool up;
     int sda;
     int scl;
-    uint32_t hz;
-    uint8_t link[I2C_LINK_RECOMMENDED_SIZE(PROTOCORE_I2C_LINK_CMDS)];
+    embed_u32 hz;
+    embed_u8 link[I2C_LINK_RECOMMENDED_SIZE(PROTOCORE_I2C_LINK_CMDS)];
 } EspI2cBus;
 
 typedef struct
@@ -84,7 +84,7 @@ static EspBusCtx s_bus;
 
 // host index -> the IDF controller id. SPI3_HOST is absent on the C-series parts, which have one
 // general-purpose host. Thus index 1 folds onto index 0 there.
-static spi_host_device_t spi_host_id(uint8_t host)
+static spi_host_device_t spi_host_id(embed_u8 host)
 {
 #ifdef SPI3_HOST
     return host ? SPI3_HOST : SPI2_HOST;
@@ -94,7 +94,7 @@ static spi_host_device_t spi_host_id(uint8_t host)
 #endif
 }
 
-int protocore_platform_spi_begin(uint8_t host, int mosi, int miso, int sclk, int quadwp, int quadhd)
+int protocore_platform_spi_begin(embed_u8 host, int mosi, int miso, int sclk, int quadwp, int quadhd)
 {
     if (host >= PROTOCORE_SPI_HOSTS)
     {
@@ -127,17 +127,18 @@ int protocore_platform_spi_begin(uint8_t host, int mosi, int miso, int sclk, int
 
 // Attach (or re-attach) the shared device at the requested clock, mode, bit order and duplex. The caller drives CS
 // through the GPIO seam. Thus the device registers with no CS pin of its own.
-static embed_bool spi_device_for(EspSpiHost *h, uint8_t host, uint32_t hz, uint8_t bit_order, uint8_t mode,
+static embed_bool spi_device_for(EspSpiHost *h, embed_u8 host, embed_u32 hz, embed_u8 bit_order, embed_u8 mode,
                                  embed_bool half_duplex)
 {
-    if (h->dev != NULL && h->hz == hz && h->mode == mode && h->bit_order == bit_order && h->half_duplex == half_duplex)
+    if (h->dev != EMBED_NULL && h->hz == hz && h->mode == mode && h->bit_order == bit_order &&
+        h->half_duplex == half_duplex)
     {
         return EMBED_TRUE;
     }
-    if (h->dev != NULL)
+    if (h->dev != EMBED_NULL)
     {
         spi_bus_remove_device(h->dev);
-        h->dev = NULL;
+        h->dev = EMBED_NULL;
     }
     spi_device_interface_config_t d = {0};
     d.clock_speed_hz = (int)hz;
@@ -151,7 +152,7 @@ static embed_bool spi_device_for(EspSpiHost *h, uint8_t host, uint32_t hz, uint8
     }
     if (spi_bus_add_device(spi_host_id(host), &d, &h->dev) != ESP_OK)
     {
-        h->dev = NULL;
+        h->dev = EMBED_NULL;
         return EMBED_FALSE;
     }
     h->hz = hz;
@@ -161,8 +162,8 @@ static embed_bool spi_device_for(EspSpiHost *h, uint8_t host, uint32_t hz, uint8
     return EMBED_TRUE;
 }
 
-int protocore_platform_spi_txn(uint8_t host, uint32_t hz, uint8_t bit_order, uint8_t mode, const uint8_t *tx,
-                               uint8_t *rx, uint32_t len)
+int protocore_platform_spi_txn(embed_u8 host, embed_u32 hz, embed_u8 bit_order, embed_u8 mode, const embed_u8 *tx,
+                               embed_u8 *rx, embed_u32 len)
 {
     if (host >= PROTOCORE_SPI_HOSTS)
     {
@@ -180,9 +181,9 @@ int protocore_platform_spi_txn(uint8_t host, uint32_t hz, uint8_t bit_order, uin
     return spi_device_polling_transmit(h->dev, &t) == ESP_OK ? 1 : 0;
 }
 
-int protocore_platform_spi_txn_ext(uint8_t host, uint32_t hz, uint8_t bit_order, uint8_t mode, uint16_t cmd,
-                                   uint8_t cmd_bits, uint32_t addr, uint8_t addr_bits, uint8_t dummy_bits,
-                                   uint8_t lanes, const uint8_t *tx, uint8_t *rx, uint32_t len)
+int protocore_platform_spi_txn_ext(embed_u8 host, embed_u32 hz, embed_u8 bit_order, embed_u8 mode, embed_u16 cmd,
+                                   embed_u8 cmd_bits, embed_u32 addr, embed_u8 addr_bits, embed_u8 dummy_bits,
+                                   embed_u8 lanes, const embed_u8 *tx, embed_u8 *rx, embed_u32 len)
 {
     if (host >= PROTOCORE_SPI_HOSTS)
     {
@@ -214,8 +215,8 @@ int protocore_platform_spi_txn_ext(uint8_t host, uint32_t hz, uint8_t bit_order,
     // Full duplex clocks one span both ways. Thus rxlength stays 0 and follows length.
     if (half)
     {
-        t.base.length = (tx != NULL) ? (embed_word)len * 8u : 0u;
-        t.base.rxlength = (rx != NULL) ? (embed_word)len * 8u : 0u;
+        t.base.length = (tx != EMBED_NULL) ? (embed_word)len * 8u : 0u;
+        t.base.rxlength = (rx != EMBED_NULL) ? (embed_word)len * 8u : 0u;
     }
     else
     {
@@ -234,7 +235,7 @@ int protocore_platform_spi_txn_ext(uint8_t host, uint32_t hz, uint8_t bit_order,
 // The bus index -> the IDF port. Wire uses port 0. Thus a sketch and the core share it. A die with one HP I2C unit
 // (SOC_HP_I2C_NUM) has no second port. Its second bus is I2C_NUM_MAX, which each IDF I2C call refuses with
 // ESP_ERR_INVALID_ARG.
-static i2c_port_t i2c_port_id(uint8_t bus)
+static i2c_port_t i2c_port_id(embed_u8 bus)
 {
 #if SOC_HP_I2C_NUM > 1
     return bus ? I2C_NUM_1 : I2C_NUM_0;
@@ -245,34 +246,34 @@ static i2c_port_t i2c_port_id(uint8_t bus)
 
 // Put the address on the bus in the write direction. A 7-bit address is one byte. A 10-bit address is the 11110xx
 // prefix byte with bits 9:8, then the low eight bits.
-static esp_err_t i2c_addr_w(i2c_cmd_handle_t cmd, uint16_t addr)
+static esp_err_t i2c_addr_w(i2c_cmd_handle_t cmd, embed_u16 addr)
 {
     if ((addr & PROTOCORE_I2C_ADDR_10BIT) != 0)
     {
-        uint16_t a = (uint16_t)(addr & PROTOCORE_I2C_ADDR_MASK);
-        esp_err_t e = i2c_master_write_byte(cmd, (uint8_t)(0xF0u | ((a >> 7) & 0x06u)), EMBED_TRUE);
+        embed_u16 a = (embed_u16)(addr & PROTOCORE_I2C_ADDR_MASK);
+        esp_err_t e = i2c_master_write_byte(cmd, (embed_u8)(0xF0u | ((a >> 7) & 0x06u)), EMBED_TRUE);
         if (e != ESP_OK)
         {
             return e;
         }
-        return i2c_master_write_byte(cmd, (uint8_t)(a & 0xFFu), EMBED_TRUE);
+        return i2c_master_write_byte(cmd, (embed_u8)(a & 0xFFu), EMBED_TRUE);
     }
-    return i2c_master_write_byte(cmd, (uint8_t)(((addr & 0x7Fu) << 1) | 0u), EMBED_TRUE);
+    return i2c_master_write_byte(cmd, (embed_u8)(((addr & 0x7Fu) << 1) | 0u), EMBED_TRUE);
 }
 
 // Put the address on the bus in the read direction. A 10-bit read repeats only the prefix byte. The write phase before
 // it already sent the low eight bits.
-static esp_err_t i2c_addr_r(i2c_cmd_handle_t cmd, uint16_t addr)
+static esp_err_t i2c_addr_r(i2c_cmd_handle_t cmd, embed_u16 addr)
 {
     if ((addr & PROTOCORE_I2C_ADDR_10BIT) != 0)
     {
-        uint16_t a = (uint16_t)(addr & PROTOCORE_I2C_ADDR_MASK);
-        return i2c_master_write_byte(cmd, (uint8_t)(0xF0u | ((a >> 7) & 0x06u) | 1u), EMBED_TRUE);
+        embed_u16 a = (embed_u16)(addr & PROTOCORE_I2C_ADDR_MASK);
+        return i2c_master_write_byte(cmd, (embed_u8)(0xF0u | ((a >> 7) & 0x06u) | 1u), EMBED_TRUE);
     }
-    return i2c_master_write_byte(cmd, (uint8_t)(((addr & 0x7Fu) << 1) | 1u), EMBED_TRUE);
+    return i2c_master_write_byte(cmd, (embed_u8)(((addr & 0x7Fu) << 1) | 1u), EMBED_TRUE);
 }
 
-int protocore_platform_i2c_begin(uint8_t bus, int sda, int scl, uint32_t hz)
+int protocore_platform_i2c_begin(embed_u8 bus, int sda, int scl, embed_u32 hz)
 {
     if (bus >= PROTOCORE_I2C_BUSES)
     {
@@ -310,7 +311,7 @@ int protocore_platform_i2c_begin(uint8_t bus, int sda, int scl, uint32_t hz)
     return 1;
 }
 
-int protocore_platform_i2c_set_clock(uint8_t bus, uint32_t hz)
+int protocore_platform_i2c_set_clock(embed_u8 bus, embed_u32 hz)
 {
     if (bus >= PROTOCORE_I2C_BUSES || hz == 0)
     {
@@ -340,9 +341,9 @@ int protocore_platform_i2c_set_clock(uint8_t bus, uint32_t hz)
     return 1;
 }
 
-int protocore_platform_i2c_write(uint8_t bus, uint16_t addr, const uint8_t *buf, uint32_t len, uint32_t ms)
+int protocore_platform_i2c_write(embed_u8 bus, embed_u16 addr, const embed_u8 *buf, embed_u32 len, embed_u32 ms)
 {
-    if (bus >= PROTOCORE_I2C_BUSES || buf == NULL || len == 0)
+    if (bus >= PROTOCORE_I2C_BUSES || buf == EMBED_NULL || len == 0)
     {
         return 0;
     }
@@ -352,7 +353,7 @@ int protocore_platform_i2c_write(uint8_t bus, uint16_t addr, const uint8_t *buf,
         return 0;
     }
     i2c_cmd_handle_t cmd = i2c_cmd_link_create_static(b->link, sizeof(b->link));
-    if (cmd == NULL)
+    if (cmd == EMBED_NULL)
     {
         return 0;
     }
@@ -377,9 +378,9 @@ int protocore_platform_i2c_write(uint8_t bus, uint16_t addr, const uint8_t *buf,
     return e == ESP_OK ? 1 : 0;
 }
 
-int protocore_platform_i2c_read(uint8_t bus, uint16_t addr, uint8_t *buf, uint32_t len, uint32_t ms)
+int protocore_platform_i2c_read(embed_u8 bus, embed_u16 addr, embed_u8 *buf, embed_u32 len, embed_u32 ms)
 {
-    if (bus >= PROTOCORE_I2C_BUSES || buf == NULL || len == 0)
+    if (bus >= PROTOCORE_I2C_BUSES || buf == EMBED_NULL || len == 0)
     {
         return 0;
     }
@@ -389,7 +390,7 @@ int protocore_platform_i2c_read(uint8_t bus, uint16_t addr, uint8_t *buf, uint32
         return 0;
     }
     i2c_cmd_handle_t cmd = i2c_cmd_link_create_static(b->link, sizeof(b->link));
-    if (cmd == NULL)
+    if (cmd == EMBED_NULL)
     {
         return 0;
     }
@@ -424,10 +425,10 @@ int protocore_platform_i2c_read(uint8_t bus, uint16_t addr, uint8_t *buf, uint32
     return e == ESP_OK ? 1 : 0;
 }
 
-int protocore_platform_i2c_write_read(uint8_t bus, uint16_t addr, const uint8_t *w, uint32_t wlen, uint8_t *r,
-                                      uint32_t rlen, uint32_t ms)
+int protocore_platform_i2c_write_read(embed_u8 bus, embed_u16 addr, const embed_u8 *w, embed_u32 wlen, embed_u8 *r,
+                                      embed_u32 rlen, embed_u32 ms)
 {
-    if (bus >= PROTOCORE_I2C_BUSES || w == NULL || wlen == 0 || r == NULL || rlen == 0)
+    if (bus >= PROTOCORE_I2C_BUSES || w == EMBED_NULL || wlen == 0 || r == EMBED_NULL || rlen == 0)
     {
         return 0;
     }
@@ -439,7 +440,7 @@ int protocore_platform_i2c_write_read(uint8_t bus, uint16_t addr, const uint8_t 
     // One transaction with a repeated start between the write and the read. A register read has this shape: address the
     // register, then turn the bus around and keep it.
     i2c_cmd_handle_t cmd = i2c_cmd_link_create_static(b->link, sizeof(b->link));
-    if (cmd == NULL)
+    if (cmd == EMBED_NULL)
     {
         return 0;
     }
@@ -476,7 +477,7 @@ int protocore_platform_i2c_write_read(uint8_t bus, uint16_t addr, const uint8_t 
     return e == ESP_OK ? 1 : 0;
 }
 
-int protocore_platform_i2c_probe(uint8_t bus, uint16_t addr, uint32_t ms)
+int protocore_platform_i2c_probe(embed_u8 bus, embed_u16 addr, embed_u32 ms)
 {
     if (bus >= PROTOCORE_I2C_BUSES)
     {
@@ -488,7 +489,7 @@ int protocore_platform_i2c_probe(uint8_t bus, uint16_t addr, uint32_t ms)
         return 0;
     }
     i2c_cmd_handle_t cmd = i2c_cmd_link_create_static(b->link, sizeof(b->link));
-    if (cmd == NULL)
+    if (cmd == EMBED_NULL)
     {
         return 0;
     }
@@ -516,14 +517,14 @@ int protocore_platform_i2c_probe(uint8_t bus, uint16_t addr, uint32_t ms)
 // plus its ACK.
 #define PROTOCORE_I2C_RECOVER_CLOCKS 9u
 
-int protocore_platform_i2c_recover(uint8_t bus, int sda, int scl)
+int protocore_platform_i2c_recover(embed_u8 bus, int sda, int scl)
 {
     if (bus >= PROTOCORE_I2C_BUSES || sda < 0 || scl < 0)
     {
         return 0;
     }
     EspI2cBus *b = &s_bus.i2c[bus];
-    uint32_t hz = b->up ? b->hz : 100000u;
+    embed_u32 hz = b->up ? b->hz : 100000u;
     if (b->up)
     {
         i2c_driver_delete(i2c_port_id(bus));
@@ -531,26 +532,26 @@ int protocore_platform_i2c_recover(uint8_t bus, int sda, int scl)
     }
     // Drive SCL and let SDA float. Only a device that holds the line low pulls it down. Thus it reads high when that
     // device lets go.
-    protocore_platform_gpio_mode((uint8_t)scl, PROTOCORE_GPIO_OUT);
-    protocore_platform_gpio_mode((uint8_t)sda, PROTOCORE_GPIO_IN_PULLUP);
-    protocore_platform_gpio_write((uint8_t)scl, PROTOCORE_GPIO_HIGH);
+    protocore_platform_gpio_mode((embed_u8)scl, PROTOCORE_GPIO_OUT);
+    protocore_platform_gpio_mode((embed_u8)sda, PROTOCORE_GPIO_IN_PULLUP);
+    protocore_platform_gpio_write((embed_u8)scl, PROTOCORE_GPIO_HIGH);
     esp_rom_delay_us(PROTOCORE_I2C_RECOVER_HALF_US);
-    for (uint32_t i = 0; i < PROTOCORE_I2C_RECOVER_CLOCKS && protocore_platform_gpio_read((uint8_t)sda) == 0; i++)
+    for (embed_u32 i = 0; i < PROTOCORE_I2C_RECOVER_CLOCKS && protocore_platform_gpio_read((embed_u8)sda) == 0; i++)
     {
-        protocore_platform_gpio_write((uint8_t)scl, PROTOCORE_GPIO_LOW);
+        protocore_platform_gpio_write((embed_u8)scl, PROTOCORE_GPIO_LOW);
         esp_rom_delay_us(PROTOCORE_I2C_RECOVER_HALF_US);
-        protocore_platform_gpio_write((uint8_t)scl, PROTOCORE_GPIO_HIGH);
+        protocore_platform_gpio_write((embed_u8)scl, PROTOCORE_GPIO_HIGH);
         esp_rom_delay_us(PROTOCORE_I2C_RECOVER_HALF_US);
     }
     // A stop is a rise of SDA while SCL is high, which returns every device to its idle state.
-    protocore_platform_gpio_mode((uint8_t)sda, PROTOCORE_GPIO_OUT);
-    protocore_platform_gpio_write((uint8_t)sda, PROTOCORE_GPIO_LOW);
+    protocore_platform_gpio_mode((embed_u8)sda, PROTOCORE_GPIO_OUT);
+    protocore_platform_gpio_write((embed_u8)sda, PROTOCORE_GPIO_LOW);
     esp_rom_delay_us(PROTOCORE_I2C_RECOVER_HALF_US);
-    protocore_platform_gpio_write((uint8_t)scl, PROTOCORE_GPIO_HIGH);
+    protocore_platform_gpio_write((embed_u8)scl, PROTOCORE_GPIO_HIGH);
     esp_rom_delay_us(PROTOCORE_I2C_RECOVER_HALF_US);
-    protocore_platform_gpio_mode((uint8_t)sda, PROTOCORE_GPIO_IN_PULLUP);
+    protocore_platform_gpio_mode((embed_u8)sda, PROTOCORE_GPIO_IN_PULLUP);
     esp_rom_delay_us(PROTOCORE_I2C_RECOVER_HALF_US);
-    embed_bool freed = protocore_platform_gpio_read((uint8_t)sda) != 0;
+    embed_bool freed = protocore_platform_gpio_read((embed_u8)sda) != 0;
     return (protocore_platform_i2c_begin(bus, sda, scl, hz) != 0 && freed) ? 1 : 0;
 }
 

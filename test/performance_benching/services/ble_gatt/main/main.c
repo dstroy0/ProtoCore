@@ -19,18 +19,18 @@
 #include "device_bench.h"
 #include "services/radio/ble_gatt/ble_gatt.h"
 
-static uint8_t ble_gatt_work[16]; // the borrow an entry takes; BleGatt never reads it
+static embed_u8 ble_gatt_work[16]; // the borrow an entry takes; BleGatt never reads it
 
 void dbench_run(void)
 {
     // Sample data lifted straight from test/test_ble_gatt/test_ble_gatt.cpp (known-good).
-    static const uint8_t wr_val[3] = {0xDE, 0xAD, 0xBE};
-    static const uint8_t write_req_pdu[] = {ATT_OP_WRITE_REQ, 0x31, 0x00, 0x01, 0x02};
+    static const embed_u8 wr_val[3] = {0xDE, 0xAD, 0xBE};
+    static const embed_u8 write_req_pdu[] = {ATT_OP_WRITE_REQ, 0x31, 0x00, 0x01, 0x02};
     static const GattChar chars[2] = {
-        {0x0025, 0x2A37, (uint8_t)(GATT_PROP_READ | GATT_PROP_NOTIFY)}, // Heart Rate Measurement
-        {0x0031, 0x2A6E, GATT_PROP_READ}};                              // Temperature
+        {0x0025, 0x2A37, (embed_u8)(GATT_PROP_READ | GATT_PROP_NOTIFY)}, // Heart Rate Measurement
+        {0x0031, 0x2A6E, GATT_PROP_READ}};                               // Temperature
 
-    static uint8_t buf[32];
+    static embed_u8 buf[32];
     static char json[160];
 
     for (;;)

@@ -15,7 +15,7 @@
 
 #include <unity.h>
 
-static uint8_t quic_varint_work[16]; // the borrow an entry takes; QuicVarint never reads it
+static embed_u8 quic_varint_work[16]; // the borrow an entry takes; QuicVarint never reads it
 
 void setUp(void)
 {
@@ -25,16 +25,16 @@ void tearDown(void)
 }
 
 // One published pair: the length, the encoding, and the decode all have to agree.
-static void vector(uint64_t value, const uint8_t *bytes, embed_word n)
+static void vector(embed_u64 value, const embed_u8 *bytes, embed_word n)
 {
-    uint8_t out[8];
-    uint64_t v = 0;
+    embed_u8 out[8];
+    embed_u64 v = 0;
     embed_word consumed = 0;
 
     embed_word quic_varint_n = QuicVarint.len(quic_varint_work, value);
     TEST_ASSERT_EQUAL_UINT(n, quic_varint_n);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xAA), .bytes = (sizeof(out)));
     quic_varint_n = QuicVarint.encode(quic_varint_work, out, sizeof(out), value);
     TEST_ASSERT_EQUAL_UINT(n, quic_varint_n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(bytes, out, n);
@@ -50,10 +50,10 @@ static void vector(uint64_t value, const uint8_t *bytes, embed_word n)
 // sequence 0x7bbd decodes to 15,293; and the single byte 0x25 decodes to 37".
 void test_rfc9000_appendix_a1_vectors(void)
 {
-    static const uint8_t ONE[1] = {0x25};
-    static const uint8_t TWO[2] = {0x7b, 0xbd};
-    static const uint8_t FOUR[4] = {0x9d, 0x7f, 0x3e, 0x7d};
-    static const uint8_t EIGHT[8] = {0xc2, 0x19, 0x7c, 0x5e, 0xff, 0x14, 0xe8, 0x8c};
+    static const embed_u8 ONE[1] = {0x25};
+    static const embed_u8 TWO[2] = {0x7b, 0xbd};
+    static const embed_u8 FOUR[4] = {0x9d, 0x7f, 0x3e, 0x7d};
+    static const embed_u8 EIGHT[8] = {0xc2, 0x19, 0x7c, 0x5e, 0xff, 0x14, 0xe8, 0x8c};
 
     vector(37u, ONE, 1);
     vector(15293u, TWO, 2);
@@ -65,8 +65,8 @@ void test_rfc9000_appendix_a1_vectors(void)
 // every field but a frame type. Thus the decoder must take it and report two bytes consumed.
 void test_non_minimal_encoding_decodes(void)
 {
-    static const uint8_t NM[2] = {0x40, 0x25};
-    uint64_t v = 0;
+    static const embed_u8 NM[2] = {0x40, 0x25};
+    embed_u64 v = 0;
     embed_word consumed = 0;
     embed_bool quic_varint_ok = QuicVarint.decode(quic_varint_work, NM, sizeof(NM), &v, &consumed);
     TEST_ASSERT_TRUE(quic_varint_ok);
@@ -74,7 +74,7 @@ void test_non_minimal_encoding_decodes(void)
     TEST_ASSERT_EQUAL_UINT64(37u, v);
 
     // The encoder still emits the shortest form for the same value.
-    uint8_t out[8];
+    embed_u8 out[8];
     embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, out, sizeof(out), 37u);
     TEST_ASSERT_EQUAL_UINT(1u, quic_varint_n);
     TEST_ASSERT_EQUAL_HEX8(0x25, out[0]);
@@ -102,7 +102,7 @@ void test_table4_length_boundaries(void)
     TEST_ASSERT_EQUAL_UINT(8u, quic_varint_n);
 
     // 2^62-1 is the top of the last row, and QUIC_VARINT_MAX must be that same number.
-    TEST_ASSERT_EQUAL_UINT64(4611686018427387903ull, (uint64_t)QUIC_VARINT_MAX);
+    TEST_ASSERT_EQUAL_UINT64(4611686018427387903ull, (embed_u64)QUIC_VARINT_MAX);
 }
 
 // Each row's boundary value encodes with its row's 2MSB prefix (00 / 01 / 10 / 11) and zero body
@@ -110,28 +110,28 @@ void test_table4_length_boundaries(void)
 // previous one on the wire.
 void test_boundary_encodings_carry_their_prefix(void)
 {
-    uint8_t out[8];
+    embed_u8 out[8];
 
     embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, out, sizeof(out), 63u);
     TEST_ASSERT_EQUAL_UINT(1u, quic_varint_n);
     TEST_ASSERT_EQUAL_HEX8(0x3f, out[0]); // 00 111111
 
-    static const uint8_t WANT64[2] = {0x40, 0x40}; // 01 000000 01000000
+    static const embed_u8 WANT64[2] = {0x40, 0x40}; // 01 000000 01000000
     quic_varint_n = QuicVarint.encode(quic_varint_work, out, sizeof(out), 64u);
     TEST_ASSERT_EQUAL_UINT(2u, quic_varint_n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT64, out, 2);
 
-    static const uint8_t WANT16383[2] = {0x7f, 0xff}; // 01 111111 11111111
+    static const embed_u8 WANT16383[2] = {0x7f, 0xff}; // 01 111111 11111111
     quic_varint_n = QuicVarint.encode(quic_varint_work, out, sizeof(out), 16383u);
     TEST_ASSERT_EQUAL_UINT(2u, quic_varint_n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT16383, out, 2);
 
-    static const uint8_t WANT16384[4] = {0x80, 0x00, 0x40, 0x00}; // 10 + 0x00004000
+    static const embed_u8 WANT16384[4] = {0x80, 0x00, 0x40, 0x00}; // 10 + 0x00004000
     quic_varint_n = QuicVarint.encode(quic_varint_work, out, sizeof(out), 16384u);
     TEST_ASSERT_EQUAL_UINT(4u, quic_varint_n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT16384, out, 4);
 
-    static const uint8_t WANTMAX[8] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}; // 11 + all ones
+    static const embed_u8 WANTMAX[8] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}; // 11 + all ones
     quic_varint_n = QuicVarint.encode(quic_varint_work, out, sizeof(out), QUIC_VARINT_MAX);
     TEST_ASSERT_EQUAL_UINT(8u, quic_varint_n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANTMAX, out, 8);
@@ -140,7 +140,7 @@ void test_boundary_encodings_carry_their_prefix(void)
 // Table 4 stops at 2^62-1. Thus anything above it has no encoding at all.
 void test_above_the_62_bit_range_is_refused(void)
 {
-    uint8_t out[8];
+    embed_u8 out[8];
     embed_word quic_varint_n = QuicVarint.len(quic_varint_work, QUIC_VARINT_MAX + 1u);
     TEST_ASSERT_EQUAL_UINT(0u, quic_varint_n);
     quic_varint_n = QuicVarint.len(quic_varint_work, 0xFFFFFFFFFFFFFFFFull);
@@ -152,8 +152,8 @@ void test_above_the_62_bit_range_is_refused(void)
 // A buffer shorter than the encoding writes nothing and not a truncated integer.
 void test_encode_refuses_a_short_buffer(void)
 {
-    uint8_t out[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
+    embed_u8 out[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xAA), .bytes = (sizeof(out)));
     embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, out, 1, 16384u);
     TEST_ASSERT_EQUAL_UINT(0u, quic_varint_n);
     TEST_ASSERT_EQUAL_HEX8(0xAA, out[0]);
@@ -173,10 +173,10 @@ void test_encode_refuses_a_short_buffer(void)
 // and not read past its end.
 void test_decode_refuses_a_truncated_input(void)
 {
-    static const uint8_t TRUNC4[2] = {0x9d, 0x7f}; // prefix 10 -> 4 bytes, only 2 present
-    static const uint8_t TRUNC8[7] = {0xc2, 0x19, 0x7c, 0x5e, 0xff, 0x14, 0xe8};
-    static const uint8_t TRUNC2[1] = {0x7b};
-    uint64_t v = 0xDEADBEEFu;
+    static const embed_u8 TRUNC4[2] = {0x9d, 0x7f}; // prefix 10 -> 4 bytes, only 2 present
+    static const embed_u8 TRUNC8[7] = {0xc2, 0x19, 0x7c, 0x5e, 0xff, 0x14, 0xe8};
+    static const embed_u8 TRUNC2[1] = {0x7b};
+    embed_u64 v = 0xDEADBEEFu;
     embed_word consumed = 99u;
 
     embed_bool quic_varint_ok = QuicVarint.decode(quic_varint_work, TRUNC4, sizeof(TRUNC4), &v, &consumed);
@@ -192,7 +192,7 @@ void test_decode_refuses_a_truncated_input(void)
 // Encode then decode returns the same value for every length class and both ends of each row.
 void test_round_trip_over_every_length_class(void)
 {
-    static const uint64_t VALUES[] = {
+    static const embed_u64 VALUES[] = {
         0u,
         1u,
         63u,
@@ -208,8 +208,8 @@ void test_round_trip_over_every_length_class(void)
     };
     for (embed_word i = 0; i < sizeof(VALUES) / sizeof(VALUES[0]); i++)
     {
-        uint8_t buf[8];
-        uint64_t v = 0;
+        embed_u8 buf[8];
+        embed_u64 v = 0;
         embed_word consumed = 0;
         embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, buf, sizeof(buf), VALUES[i]);
         embed_word n = quic_varint_n;

@@ -36,22 +36,22 @@ EMBED_BEGIN_DECLS
 /** @brief What build_response takes: req, req_len, stratum, refid, ... */
 typedef struct
 {
-    const uint8_t *req; ///< the received request bytes
-    embed_word req_len; ///< length of req (must be >= PROTOCORE_NTP_PACKET_LEN)
-    uint8_t stratum;    ///< stratum to advertise (1-15)
-    uint32_t refid;     ///< reference identifier (e.g. PROTOCORE_NTP_REFID_LOCL)
-    uint32_t
+    const embed_u8 *req; ///< the received request bytes
+    embed_word req_len;  ///< length of req (must be >= PROTOCORE_NTP_PACKET_LEN)
+    embed_u8 stratum;    ///< stratum to advertise (1-15)
+    embed_u32 refid;     ///< reference identifier (e.g. PROTOCORE_NTP_REFID_LOCL)
+    embed_u32
         protocore_ntp_secs; ///< current time, seconds since the NTP epoch (Unix seconds + PROTOCORE_NTP_UNIX_OFFSET)
-    uint32_t protocore_ntp_frac; ///< sub-second fraction as a 32-bit binary fraction of a second
-    uint8_t *out;                ///< output buffer
-    embed_word out_cap;          ///< capacity of out (must be >= PROTOCORE_NTP_PACKET_LEN)
+    embed_u32 protocore_ntp_frac; ///< sub-second fraction as a 32-bit binary fraction of a second
+    embed_u8 *out;                ///< output buffer
+    embed_word out_cap;           ///< capacity of out (must be >= PROTOCORE_NTP_PACKET_LEN)
 } NtpServerBuildResponseArgs;
 
 /** @brief What begin takes: stratum, refid. */
 typedef struct
 {
-    uint8_t stratum; ///< the stratum to advertise (1 for a GPS/reference clock, 2-15 for a relay)
-    uint32_t refid;  ///< the reference identifier to advertise (PROTOCORE_NTP_REFID_LOCL, PROTOCORE_NTP_REFID_GPS, ...
+    embed_u8 stratum; ///< the stratum to advertise (1 for a GPS/reference clock, 2-15 for a relay)
+    embed_u32 refid;  ///< the reference identifier to advertise (PROTOCORE_NTP_REFID_LOCL, PROTOCORE_NTP_REFID_GPS, ...
 } NtpServerBeginArgs;
 
 /**
@@ -104,14 +104,14 @@ extern NtpServerVars NtpServerV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_response)(const uint8_t *work);
-    void (*const begin)(uint8_t *work);
+    void (*const build_response)(const embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
 } NtpServerNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in NtpServerV, or a region of the borrow at a fixed offset.
-void protocore_ntp_server_build_response(const uint8_t *work);
-void protocore_ntp_server_begin(uint8_t *work);
+void protocore_ntp_server_build_response(const embed_u8 *work);
+void protocore_ntp_server_begin(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `NtpServer.build_response(work)` resolves to a
@@ -131,7 +131,7 @@ static const NtpServerNs NtpServer __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_ntp_server_span(void);
+embed_u8 *protocore_ntp_server_span(void);
 
 EMBED_END_DECLS
 

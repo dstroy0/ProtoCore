@@ -33,7 +33,7 @@ EMBED_STATIC_ASSERT(IDEMIP_RSA_VERIFY_BYTES <= PROTOCORE_X509_VERIFY_BORROW &&
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_X509_VERIFY_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_X509_VERIFY_BORROW persistent bytes
 } X509VerifyOwnCtx;
 static X509VerifyOwnCtx s_own;
 
@@ -42,12 +42,12 @@ PROTOCORE_POOL_STORAGE(x509_verify_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCO
 LocusCarcerum(x509_verify_span_site, MMGR_MINIMUM_SECURITY(x509_verify_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_x509_verify_span(void)
+embed_u8 *protocore_x509_verify_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&x509_verify_span_site.x509_verify_span_cells,
-                                                             PROTOCORE_X509_VERIFY_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&x509_verify_span_site.x509_verify_span_cells,
+                                                              PROTOCORE_X509_VERIFY_BORROW);
     }
     return s_own.span;
 }
@@ -67,7 +67,7 @@ static void verdict(protocore_x509_status st)
 //
 // The key has the two numbers where the certificate has them, each without its sign octet. The module of RSA refuses a
 // modulus of a size that it does not have, and an exponent out of its range.
-static embed_bool rsa_key_split(const uint8_t *der, embed_word len, RsaKey *key)
+static embed_bool rsa_key_split(const embed_u8 *der, embed_word len, RsaKey *key)
 {
     DerV.read_args.buf = der;
     DerV.read_args.len = len;
@@ -77,7 +77,7 @@ static embed_bool rsa_key_split(const uint8_t *der, embed_word len, RsaKey *key)
     {
         return EMBED_FALSE;
     }
-    const uint8_t *m = DerV.tlv.content;
+    const embed_u8 *m = DerV.tlv.content;
     embed_word mlen = DerV.tlv.len;
     const embed_word after_mod = DerV.tlv.next;
     // X.690 sec 8.3.2: the leading zero is there to keep the modulus positive, and is not part of it.
@@ -97,7 +97,7 @@ static embed_bool rsa_key_split(const uint8_t *der, embed_word len, RsaKey *key)
     {
         return EMBED_FALSE;
     }
-    const uint8_t *e = DerV.tlv.content;
+    const embed_u8 *e = DerV.tlv.content;
     embed_word elen = DerV.tlv.len;
     if (elen > 0u && e[0] == 0x00u)
     {
@@ -114,7 +114,7 @@ static embed_bool rsa_key_split(const uint8_t *der, embed_word len, RsaKey *key)
 
 // RFC 3279 sec 2.2.3: an ECDSA signature is SEQUENCE { r INTEGER, s INTEGER }, and the verifier
 // takes r || s as two fixed 32-octet big-endian fields. Each is left-padded into its half.
-static embed_bool ecdsa_sig_split(const uint8_t *der, embed_word len, uint8_t out[IDEMIP_ECDSA_P256_SIG_LEN])
+static embed_bool ecdsa_sig_split(const embed_u8 *der, embed_word len, embed_u8 out[IDEMIP_ECDSA_P256_SIG_LEN])
 {
     DerV.read_args.buf = der;
     DerV.read_args.len = len;
@@ -136,7 +136,7 @@ static embed_bool ecdsa_sig_split(const uint8_t *der, embed_word len, uint8_t ou
                 return EMBED_FALSE;
             }
         }
-        const uint8_t *v = DerV.tlv.content;
+        const embed_u8 *v = DerV.tlv.content;
         embed_word vlen = DerV.tlv.len;
         if (vlen > 0u && v[0] == 0x00u)
         {
@@ -163,8 +163,8 @@ static embed_bool ecdsa_sig_split(const uint8_t *der, embed_word len, uint8_t ou
 // One signature check: @p msg under the key a certificate carries, in @p alg. A certificate's TBS
 // under its issuer's key and a TLS CertificateVerify under a leaf's key are the same operation. Thus
 // the algorithm dispatch is written once and both entries below reach it.
-static void verify_under(const X509Cert *signer, protocore_x509_sig_alg alg, const uint8_t *msg, embed_word msg_len,
-                         const uint8_t *sig, embed_word sig_len, uint8_t *work)
+static void verify_under(const X509Cert *signer, protocore_x509_sig_alg alg, const embed_u8 *msg, embed_word msg_len,
+                         const embed_u8 *sig, embed_word sig_len, embed_u8 *work)
 {
     switch (alg)
     {
@@ -185,7 +185,7 @@ static void verify_under(const X509Cert *signer, protocore_x509_sig_alg alg, con
             verdict(PROTOCORE_X509_ERR_KEY_MALFORMED);
             return;
         }
-        uint8_t rs[IDEMIP_ECDSA_P256_SIG_LEN];
+        embed_u8 rs[IDEMIP_ECDSA_P256_SIG_LEN];
         if (!ecdsa_sig_split(sig, sig_len, rs))
         {
             verdict(PROTOCORE_X509_ERR_SIG_MALFORMED);
@@ -235,11 +235,12 @@ static void verify_under(const X509Cert *signer, protocore_x509_sig_alg alg, con
     }
 }
 
-void protocore_x509_verify_signature(uint8_t *work)
+void protocore_x509_verify_signature(embed_u8 *work)
 {
     const X509Cert *cert = X509VerifyV.link_args.cert;
     const X509Cert *issuer = X509VerifyV.link_args.issuer;
-    if (cert == NULL || issuer == NULL || cert->tbs.p == NULL || cert->sig.p == NULL || issuer->key.p == NULL)
+    if (cert == EMBED_NULL || issuer == EMBED_NULL || cert->tbs.p == EMBED_NULL || cert->sig.p == EMBED_NULL ||
+        issuer->key.p == EMBED_NULL)
     {
         verdict(PROTOCORE_X509_ERR_ARGS);
         return;
@@ -247,12 +248,12 @@ void protocore_x509_verify_signature(uint8_t *work)
     verify_under(issuer, cert->sig_alg, cert->tbs.p, cert->tbs.len, cert->sig.p, cert->sig.len, work);
 }
 
-void protocore_x509_verify_message(uint8_t *work)
+void protocore_x509_verify_message(embed_u8 *work)
 {
     const X509Cert *signer = X509VerifyV.message_args.signer;
-    const uint8_t *msg = X509VerifyV.message_args.msg;
-    const uint8_t *sig = X509VerifyV.message_args.sig;
-    if (signer == NULL || signer->key.p == NULL || msg == NULL || sig == NULL)
+    const embed_u8 *msg = X509VerifyV.message_args.msg;
+    const embed_u8 *sig = X509VerifyV.message_args.sig;
+    if (signer == EMBED_NULL || signer->key.p == EMBED_NULL || msg == EMBED_NULL || sig == EMBED_NULL)
     {
         verdict(PROTOCORE_X509_ERR_ARGS);
         return;
@@ -261,18 +262,18 @@ void protocore_x509_verify_message(uint8_t *work)
                  X509VerifyV.message_args.sig_len, work);
 }
 
-void protocore_x509_verify_validity(const uint8_t *work)
+void protocore_x509_verify_validity(const embed_u8 *work)
 {
     (void)work;
     const X509Cert *cert = X509VerifyV.time_args.cert;
-    if (cert == NULL)
+    if (cert == EMBED_NULL)
     {
         verdict(PROTOCORE_X509_ERR_ARGS);
         return;
     }
     // RFC 5280 sec 6.1.3 (a)(2): the period includes the current time. Both ends are inclusive
     // (sec 4.1.2.5 makes them the first and last instant the certificate is valid).
-    const uint64_t now = X509VerifyV.time_args.now;
+    const embed_u64 now = X509VerifyV.time_args.now;
     if (now < cert->not_before)
     {
         verdict(PROTOCORE_X509_ERR_NOT_YET_VALID);
@@ -286,11 +287,11 @@ void protocore_x509_verify_validity(const uint8_t *work)
     verdict(PROTOCORE_X509_OK);
 }
 
-void protocore_x509_verify_may_sign(const uint8_t *work)
+void protocore_x509_verify_may_sign(const embed_u8 *work)
 {
     (void)work;
     const X509Cert *issuer = X509VerifyV.issuer_args.issuer;
-    if (issuer == NULL)
+    if (issuer == EMBED_NULL)
     {
         verdict(PROTOCORE_X509_ERR_ARGS);
         return;
@@ -319,11 +320,11 @@ void protocore_x509_verify_may_sign(const uint8_t *work)
     verdict(PROTOCORE_X509_OK);
 }
 
-void protocore_x509_verify_tls_server(const uint8_t *work)
+void protocore_x509_verify_tls_server(const embed_u8 *work)
 {
     (void)work;
     const X509Cert *const cert = X509VerifyV.link_args.cert;
-    if (cert == NULL)
+    if (cert == EMBED_NULL)
     {
         verdict(PROTOCORE_X509_ERR_ARGS);
         return;
@@ -343,11 +344,11 @@ void protocore_x509_verify_tls_server(const uint8_t *work)
     verdict(PROTOCORE_X509_OK);
 }
 
-void protocore_x509_verify_link(uint8_t *work)
+void protocore_x509_verify_link(embed_u8 *work)
 {
     const X509Cert *cert = X509VerifyV.link_args.cert;
     const X509Cert *issuer = X509VerifyV.link_args.issuer;
-    if (cert == NULL || issuer == NULL)
+    if (cert == EMBED_NULL || issuer == EMBED_NULL)
     {
         verdict(PROTOCORE_X509_ERR_ARGS);
         return;

@@ -35,7 +35,7 @@ static void on_breach(int id, const char *name, void *arg)
 }
 
 /** @brief Arm one lifeline named @p name against @p now with deadline @p deadline_ms. */
-static int failsafe_add(const char *name, uint32_t deadline_ms, uint32_t now)
+static int failsafe_add(const char *name, embed_u32 deadline_ms, embed_u32 now)
 {
     FailsafeV.args.name = name;
     FailsafeV.args.deadline_ms = deadline_ms;
@@ -45,7 +45,7 @@ static int failsafe_add(const char *name, uint32_t deadline_ms, uint32_t now)
 }
 
 /** @brief Check lifeline @p id in against @p now. */
-static embed_bool failsafe_feed(int id, uint32_t now)
+static embed_bool failsafe_feed(int id, embed_u32 now)
 {
     FailsafeV.args.id = id;
     FailsafeV.args.now = now;
@@ -54,7 +54,7 @@ static embed_bool failsafe_feed(int id, uint32_t now)
 }
 
 /** @brief Judge every armed lifeline against @p now; one bit per lifeline that went overdue. */
-static uint32_t failsafe_check(uint32_t now)
+static embed_u32 failsafe_check(embed_u32 now)
 {
     FailsafeV.args.now = now;
     Failsafe.check(protocore_failsafe_span());
@@ -62,7 +62,7 @@ static uint32_t failsafe_check(uint32_t now)
 }
 
 /** @brief Report every armed lifeline as JSON into @p out; the characters written. */
-static int failsafe_json(uint32_t now, char *out, embed_word cap)
+static int failsafe_json(embed_u32 now, char *out, embed_word cap)
 {
     FailsafeV.args.now = now;
     FailsafeV.out_args.out = out;
@@ -75,7 +75,7 @@ void dbench_run(void)
 {
     Failsafe.reset(protocore_failsafe_span());
     FailsafeV.out_args.cb = on_breach;
-    FailsafeV.out_args.arg = NULL;
+    FailsafeV.out_args.arg = EMBED_NULL;
     Failsafe.on_breach(protocore_failsafe_span());
 
     // Fill the registry (PROTOCORE_FAILSAFE_MAX_LIFELINES lifelines), mirroring test_failsafe.cpp's
@@ -95,7 +95,7 @@ void dbench_run(void)
         DBENCH_BANNER("failsafe");
         volatile embed_bool sinkb = EMBED_FALSE;
         volatile embed_bool sinkf = EMBED_FALSE;
-        volatile uint32_t sinkm = 0;
+        volatile embed_u32 sinkm = 0;
         volatile int sinkj = 0;
 
         // The wrap-safe overdue predicate - the hottest primitive, evaluated per lifeline per check.

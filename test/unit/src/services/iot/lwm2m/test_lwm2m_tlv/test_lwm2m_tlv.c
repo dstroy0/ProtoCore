@@ -25,14 +25,14 @@ void tearDown(void)
 {
 }
 
-static uint8_t g_buf[512];
+static embed_u8 g_buf[512];
 
 // One decoded entry, copied off the handle. Thus a nested parse can bind the reader cursor again.
 typedef struct
 {
     Lwm2mTlvIdType id_type;
-    uint16_t id;
-    const uint8_t *value;
+    embed_u16 id;
+    const embed_u8 *value;
     embed_word len;
 } Entry;
 
@@ -43,16 +43,16 @@ static void open_sink(embed_word cap)
     Lwm2mTlv.open(protocore_lwm2m_tlv_span());
 }
 
-static void write_opaque(Lwm2mTlvIdType id_type, uint16_t id, const void *value, embed_word len)
+static void write_opaque(Lwm2mTlvIdType id_type, embed_u16 id, const void *value, embed_word len)
 {
     Lwm2mTlvV.hdr.id_type = id_type;
     Lwm2mTlvV.hdr.id = id;
-    Lwm2mTlvV.val.opaque = (const uint8_t *)value;
+    Lwm2mTlvV.val.opaque = (const embed_u8 *)value;
     Lwm2mTlvV.val.len = len;
     Lwm2mTlv.write(protocore_lwm2m_tlv_span());
 }
 
-static void write_string(Lwm2mTlvIdType id_type, uint16_t id, const char *s)
+static void write_string(Lwm2mTlvIdType id_type, embed_u16 id, const char *s)
 {
     Lwm2mTlvV.hdr.id_type = id_type;
     Lwm2mTlvV.hdr.id = id;
@@ -60,7 +60,7 @@ static void write_string(Lwm2mTlvIdType id_type, uint16_t id, const char *s)
     Lwm2mTlv.write_string(protocore_lwm2m_tlv_span());
 }
 
-static void write_integer(Lwm2mTlvIdType id_type, uint16_t id, int64_t v)
+static void write_integer(Lwm2mTlvIdType id_type, embed_u16 id, embed_i64 v)
 {
     Lwm2mTlvV.hdr.id_type = id_type;
     Lwm2mTlvV.hdr.id = id;
@@ -75,7 +75,7 @@ static embed_word finish(void)
 }
 
 // Decode every entry of [buf, buf+len) into out, and report how many there were.
-static embed_word walk(const uint8_t *buf, embed_word len, Entry *out, embed_word max)
+static embed_word walk(const embed_u8 *buf, embed_word len, Entry *out, embed_word max)
 {
     Lwm2mTlvV.source.buf = buf;
     Lwm2mTlvV.source.len = len;
@@ -99,7 +99,7 @@ static embed_word walk(const uint8_t *buf, embed_word len, Entry *out, embed_wor
     return n;
 }
 
-static int64_t as_integer(const Entry *e)
+static embed_i64 as_integer(const Entry *e)
 {
     Lwm2mTlvV.val.opaque = e->value;
     Lwm2mTlvV.val.len = e->len;
@@ -152,7 +152,7 @@ void test_published_device_object_entries(void)
     write_integer(LWM2M_TLV_RESOURCE_INSTANCE, 0x01, 0x05);
     TEST_ASSERT_EQUAL_UINT(6u, finish());
     TEST_ASSERT_EQUAL_MEMORY("\x41\x00\x01\x41\x01\x05", g_buf, 6);
-    uint8_t inner[6];
+    embed_u8 inner[6];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (inner), .src = (g_buf), .bytes = (6));
     open_sink(sizeof(g_buf));
     write_opaque(LWM2M_TLV_MULTIPLE_RESOURCE, 0x06, inner, 6);
@@ -166,7 +166,7 @@ void test_published_device_object_entries(void)
     write_integer(LWM2M_TLV_RESOURCE_INSTANCE, 0x01, 0x1388);
     TEST_ASSERT_EQUAL_UINT(8u, finish());
     TEST_ASSERT_EQUAL_MEMORY("\x42\x00\x0E\xD8\x42\x01\x13\x88", g_buf, 8);
-    uint8_t volts[8];
+    embed_u8 volts[8];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (volts), .src = (g_buf), .bytes = (8));
     open_sink(sizeof(g_buf));
     write_opaque(LWM2M_TLV_MULTIPLE_RESOURCE, 0x07, volts, 8);
@@ -199,9 +199,9 @@ void test_published_device_object_entries(void)
 }
 
 // LwM2M Core sec 7.4.5.2 B), the 38-octet "Read /2" Access Control payload, verbatim.
-static const uint8_t ACCESS_CONTROL[38] = {0x08, 0x00, 0x0E, 0xC1, 0x00, 0x01, 0xC1, 0x01, 0x00, 0x83, 0x02, 0x41, 0x7F,
-                                           0x07, 0xC1, 0x03, 0x7F, 0x08, 0x02, 0x12, 0xC1, 0x00, 0x03, 0xC1, 0x01, 0x00,
-                                           0x87, 0x02, 0x41, 0x7F, 0x07, 0x61, 0x01, 0x36, 0x01, 0xC1, 0x03, 0x7F};
+static const embed_u8 ACCESS_CONTROL[38] = {
+    0x08, 0x00, 0x0E, 0xC1, 0x00, 0x01, 0xC1, 0x01, 0x00, 0x83, 0x02, 0x41, 0x7F, 0x07, 0xC1, 0x03, 0x7F, 0x08, 0x02,
+    0x12, 0xC1, 0x00, 0x03, 0xC1, 0x01, 0x00, 0x87, 0x02, 0x41, 0x7F, 0x07, 0x61, 0x01, 0x36, 0x01, 0xC1, 0x03, 0x7F};
 
 // Every row of Table 7.4.5.2.-2 read back out of that payload, three levels deep.
 void test_published_access_control_payload(void)
@@ -218,8 +218,8 @@ void test_published_access_control_payload(void)
     TEST_ASSERT_EQUAL_UINT16(0x02, top[1].id);
     TEST_ASSERT_EQUAL_UINT(0x12u, top[1].len);
 
-    uint8_t inst0[0x0E];
-    uint8_t inst2[0x12];
+    embed_u8 inst0[0x0E];
+    embed_u8 inst2[0x12];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (inst0), .src = (top[0].value), .bytes = (sizeof(inst0)));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (inst2), .src = (top[1].value), .bytes = (sizeof(inst2)));
 
@@ -238,7 +238,7 @@ void test_published_access_control_payload(void)
     TEST_ASSERT_EQUAL_UINT16(0x03, r[3].id);
     TEST_ASSERT_EQUAL_INT64(0x7F, as_integer(&r[3]));
 
-    uint8_t acl0[3];
+    embed_u8 acl0[3];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (acl0), .src = (r[2].value), .bytes = (sizeof(acl0)));
     Entry ri[4];
     TEST_ASSERT_EQUAL_UINT(1u, walk(acl0, sizeof(acl0), ri, 4));
@@ -254,7 +254,7 @@ void test_published_access_control_payload(void)
     TEST_ASSERT_EQUAL_UINT(7u, r[2].len);
     TEST_ASSERT_EQUAL_INT64(0x7F, as_integer(&r[3]));
 
-    uint8_t acl2[7];
+    embed_u8 acl2[7];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (acl2), .src = (r[2].value), .bytes = (sizeof(acl2)));
     TEST_ASSERT_EQUAL_UINT(2u, walk(acl2, sizeof(acl2), ri, 4));
     TEST_ASSERT_EQUAL_UINT16(0x7F, ri[0].id); // ACL [127]
@@ -286,15 +286,15 @@ void test_sixteen_bit_identifier(void)
 
 // Table 7.4.5.-1 bits 4-3: 00 no Length field with the Length in bits 2-0, 01 an 8-bit Length field,
 // 10 a 16-bit one, 11 a 24-bit one. The boundaries are 7/8, 255/256 and 65535/65536.
-static uint8_t g_big[65536 + 8];
-static uint8_t g_value[65536];
+static embed_u8 g_big[65536 + 8];
+static embed_u8 g_value[65536];
 
 void test_length_field_widths(void)
 {
     struct
     {
         embed_word len;
-        uint8_t type;
+        embed_u8 type;
         embed_word header; // Type + Identifier + Length field
     } static const CASES[] = {
         {0, 0xC0, 2},   // 0b11 0 00 000.
@@ -354,9 +354,9 @@ void test_integer_takes_the_shortest_signed_width(void)
     // of 7. Thus it takes an 8-bit Length field and the Type byte becomes 0xC8.
     struct
     {
-        int64_t v;
+        embed_i64 v;
         embed_word len;
-        uint8_t type;
+        embed_u8 type;
         embed_word header;
     } static const CASES[] = {
         {0, 1, 0xC1, 2},
@@ -387,9 +387,9 @@ void test_integer_takes_the_shortest_signed_width(void)
     }
 
     // The published two's complement patterns for -1 at every width.
-    static const uint8_t MINUS_ONE_1[3] = {0xC1, 0x01, 0xFF};
-    static const uint8_t MINUS_ONE_2[4] = {0xC2, 0x01, 0xFF, 0xFF};
-    static const uint8_t MINUS_ONE_4[6] = {0xC4, 0x01, 0xFF, 0xFF, 0xFF, 0xFF};
+    static const embed_u8 MINUS_ONE_1[3] = {0xC1, 0x01, 0xFF};
+    static const embed_u8 MINUS_ONE_2[4] = {0xC2, 0x01, 0xFF, 0xFF};
+    static const embed_u8 MINUS_ONE_4[6] = {0xC4, 0x01, 0xFF, 0xFF, 0xFF, 0xFF};
     Entry e[2];
     TEST_ASSERT_EQUAL_UINT(1u, walk(MINUS_ONE_1, sizeof(MINUS_ONE_1), e, 2));
     TEST_ASSERT_EQUAL_INT64(-1, as_integer(&e[0]));
@@ -453,7 +453,7 @@ void test_writer_fails_closed(void)
     TEST_ASSERT_EQUAL_UINT(0u, Lwm2mTlvV.n);
 
     // A sink with no buffer starts poisoned.
-    Lwm2mTlvV.sink.buf = NULL;
+    Lwm2mTlvV.sink.buf = EMBED_NULL;
     Lwm2mTlvV.sink.cap = 64;
     Lwm2mTlv.open(protocore_lwm2m_tlv_span());
     TEST_ASSERT_FALSE(Lwm2mTlvV.ok);
@@ -463,10 +463,10 @@ void test_writer_fails_closed(void)
 
     // The writer refuses a write with a Value length but no Value, and does not read through it.
     open_sink(sizeof(g_buf));
-    write_opaque(LWM2M_TLV_RESOURCE_WITH_VALUE, 0x01, NULL, 4);
+    write_opaque(LWM2M_TLV_RESOURCE_WITH_VALUE, 0x01, EMBED_NULL, 4);
     TEST_ASSERT_FALSE(Lwm2mTlvV.ok);
     // The writer also refuses a string write with no string.
-    write_string(LWM2M_TLV_RESOURCE_WITH_VALUE, 0x01, NULL);
+    write_string(LWM2M_TLV_RESOURCE_WITH_VALUE, 0x01, EMBED_NULL);
     TEST_ASSERT_FALSE(Lwm2mTlvV.ok);
 
     // The Length field is 24 bits at most. Thus a Value of 0x1000000 octets has no encoding. The writer refuses it
@@ -479,7 +479,7 @@ void test_writer_fails_closed(void)
 // The reader refuses an entry that the source cuts short. It does not point a Value past the end of the buffer.
 void test_reader_refuses_a_truncated_entry(void)
 {
-    static const uint8_t GOOD[6] = {0xC4, 0x0D, 0x51, 0x82, 0x42, 0x8F};
+    static const embed_u8 GOOD[6] = {0xC4, 0x0D, 0x51, 0x82, 0x42, 0x8F};
     Entry e[2];
     TEST_ASSERT_EQUAL_UINT(1u, walk(GOOD, sizeof(GOOD), e, 2));
     for (embed_word len = 1; len < sizeof(GOOD); len++)
@@ -493,7 +493,7 @@ void test_reader_refuses_a_truncated_entry(void)
     }
 
     // A 16-bit Identifier with only one octet behind it.
-    static const uint8_t SHORT_ID[2] = {0x61, 0x01};
+    static const embed_u8 SHORT_ID[2] = {0x61, 0x01};
     Lwm2mTlvV.source.buf = SHORT_ID;
     Lwm2mTlvV.source.len = sizeof(SHORT_ID);
     Lwm2mTlv.parse(protocore_lwm2m_tlv_span());
@@ -501,7 +501,7 @@ void test_reader_refuses_a_truncated_entry(void)
     TEST_ASSERT_FALSE(Lwm2mTlvV.ok);
 
     // An 8-bit Length field with no octet behind it.
-    static const uint8_t SHORT_LEN[2] = {0xC8, 0x01};
+    static const embed_u8 SHORT_LEN[2] = {0xC8, 0x01};
     Lwm2mTlvV.source.buf = SHORT_LEN;
     Lwm2mTlvV.source.len = sizeof(SHORT_LEN);
     Lwm2mTlv.parse(protocore_lwm2m_tlv_span());
@@ -509,7 +509,7 @@ void test_reader_refuses_a_truncated_entry(void)
     TEST_ASSERT_FALSE(Lwm2mTlvV.ok);
 
     // A source with no buffer decodes nothing.
-    Lwm2mTlvV.source.buf = NULL;
+    Lwm2mTlvV.source.buf = EMBED_NULL;
     Lwm2mTlvV.source.len = 8;
     Lwm2mTlv.parse(protocore_lwm2m_tlv_span());
     TEST_ASSERT_FALSE(Lwm2mTlvV.ok);
@@ -520,7 +520,7 @@ void test_reader_refuses_a_truncated_entry(void)
 // value_integer only accepts the 1, 2, 4 and 8 octet widths Appendix C Table C.-2 lists.
 void test_value_integer_refuses_other_widths(void)
 {
-    static const uint8_t V[8] = {0};
+    static const embed_u8 V[8] = {0};
     static const embed_word GOOD[] = {1, 2, 4, 8};
     static const embed_word BAD[] = {0, 3, 5, 6, 7};
     for (embed_word i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
@@ -537,7 +537,7 @@ void test_value_integer_refuses_other_widths(void)
         Lwm2mTlv.value_integer(protocore_lwm2m_tlv_span());
         TEST_ASSERT_FALSE(Lwm2mTlvV.ok);
     }
-    Lwm2mTlvV.val.opaque = NULL;
+    Lwm2mTlvV.val.opaque = EMBED_NULL;
     Lwm2mTlvV.val.len = 4;
     Lwm2mTlv.value_integer(protocore_lwm2m_tlv_span());
     TEST_ASSERT_FALSE(Lwm2mTlvV.ok);

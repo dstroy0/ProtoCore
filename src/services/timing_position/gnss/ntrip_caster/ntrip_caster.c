@@ -59,11 +59,11 @@ static void fmt_deg2(char *out, embed_word cap, double v)
     const char *sign = (v < 0.0 && whole == 0) ? "-" : ""; // preserve "-0.xx"
     embed_word sb_out = 0;
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = sign);
-    sb_out =
-        EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out, .sval = (int64_t)(whole));
+    sb_out = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
+                        .sval = (embed_i64)(whole));
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = ".");
     sb_out = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
-                        .val = (uint32_t)(frac), .min = 2);
+                        .val = (embed_u32)(frac), .min = 2);
     if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out) == 0)
     {
         out[0] = '\0';
@@ -129,7 +129,7 @@ static void scan_headers(const char *buf, const char *end, NtripRequest *out)
             {
                 v = skip_ws(v + 6, lend);
                 out->auth_b64 = v;
-                out->auth_b64_len = (uint16_t)(lend - v);
+                out->auth_b64_len = (embed_u16)(lend - v);
             }
         }
         line = le + 1;
@@ -300,7 +300,7 @@ embed_word protocore_ntrip_build_str_record(char *out, embed_word cap, const Ntr
     sb_out8 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out8, .text = lon);
     sb_out8 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out8, .text = ";");
     sb_out8 = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out8,
-                         .sval = (int64_t)(m->nmea_required ? 1 : 0));
+                         .sval = (embed_i64)(m->nmea_required ? 1 : 0));
     sb_out8 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out8, .text = ";0;");
     sb_out8 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out8, .text = gen);
     sb_out8 =
@@ -342,7 +342,7 @@ embed_word protocore_ntrip_build_sourcetable(char *out, embed_word cap, NtripVer
                        .text = "HTTP/1.1 200 OK\r\nNtrip-Version: Ntrip/2.0\r\nServer: ProtoCore/2.0\r\nContent-Type: "
                                "gnss/sourcetable\r\nContent-Length: ");
         sb_out9 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out9,
-                             .val = (uint32_t)((unsigned)body_len));
+                             .val = (embed_u32)((unsigned)body_len));
         sb_out9 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out9,
                              .text = "\r\nConnection: close\r\n\r\n");
         hn = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out9);
@@ -354,7 +354,7 @@ embed_word protocore_ntrip_build_sourcetable(char *out, embed_word cap, NtripVer
             verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out10,
             .text = "SOURCETABLE 200 OK\r\nServer: ProtoCore/1.0\r\nContent-Type: text/plain\r\nContent-Length: ");
         sb_out10 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out10,
-                              .val = (uint32_t)((unsigned)body_len));
+                              .val = (embed_u32)((unsigned)body_len));
         sb_out10 =
             EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out10, .text = "\r\n\r\n");
         hn = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out10);

@@ -50,8 +50,8 @@ typedef struct
 typedef struct
 {
     WsRoute route[MAX_ROUTES]; ///< one handler set per route
-    uint8_t route_count;       ///< how many routes recorded one
-    uint16_t frag_size;        ///< outbound fragmentation size; 0 = one frame per message
+    embed_u8 route_count;      ///< how many routes recorded one
+    embed_u16 frag_size;       ///< outbound fragmentation size; 0 = one frame per message
 } WsCtx;
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every region is
@@ -73,41 +73,42 @@ EMBED_STATIC_ASSERT(WS_OFF_CTX % _Alignof(WsCtx) == 0,
 // The region, at its offset in the caller's borrow.
 #define WS_CTX(w)                                                                                                      \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const WsCtx *)(const void *)((w) + WS_OFF_CTX),                                              \
+        const embed_u8 *: (const WsCtx *)(const void *)((w) + WS_OFF_CTX),                                             \
         default: (WsCtx *)(void *)((w) + WS_OFF_CTX))
 
-void protocore_ws_init(uint8_t *work)
+void protocore_ws_init(embed_u8 *work)
 {
     (void)work;
     for (int i = 0; i < MAX_WS_CONNS; i++)
     {
         ws_pool[i] = (WsConn){0};
-        ws_pool[i].ws_id = (uint8_t)i;
+        ws_pool[i].ws_id = (embed_u8)i;
     }
 }
 
-void protocore_ws_active(uint8_t *work)
+void protocore_ws_active(embed_u8 *work)
 {
     (void)work;
     WsV.ok = WsV.ws_id < MAX_WS_CONNS && ws_pool[WsV.ws_id].active;
 }
 
-void protocore_ws_payload_of(uint8_t *work)
+void protocore_ws_payload_of(embed_u8 *work)
 {
     (void)work;
-    WsV.text = (WsV.ws_id < MAX_WS_CONNS && ws_pool[WsV.ws_id].active) ? (const char *)ws_pool[WsV.ws_id].buf : NULL;
+    WsV.text =
+        (WsV.ws_id < MAX_WS_CONNS && ws_pool[WsV.ws_id].active) ? (const char *)ws_pool[WsV.ws_id].buf : EMBED_NULL;
 }
 
-void protocore_ws_alloc(uint8_t *work)
+void protocore_ws_alloc(embed_u8 *work)
 {
     (void)work;
-    WsV.found = NULL;
+    WsV.found = EMBED_NULL;
     for (int i = 0; i < MAX_WS_CONNS; i++)
     {
         if (!ws_pool[i].active)
         {
             ws_pool[i] = (WsConn){0};
-            ws_pool[i].ws_id = (uint8_t)i;
+            ws_pool[i].ws_id = (embed_u8)i;
             ws_pool[i].slot_id = WsV.slot;
             ws_pool[i].route_id = WsV.id;
 #if PROTOCORE_ENABLE_WS_DEFLATE
@@ -121,10 +122,10 @@ void protocore_ws_alloc(uint8_t *work)
     }
 }
 
-void protocore_ws_find(uint8_t *work)
+void protocore_ws_find(embed_u8 *work)
 {
     (void)work;
-    WsV.found = NULL;
+    WsV.found = EMBED_NULL;
     for (int i = 0; i < MAX_WS_CONNS; i++)
     {
         if (ws_pool[i].active && ws_pool[i].slot_id == WsV.slot)
@@ -135,7 +136,7 @@ void protocore_ws_find(uint8_t *work)
     }
 }
 
-void protocore_ws_free(uint8_t *work)
+void protocore_ws_free(embed_u8 *work)
 {
     (void)work;
     for (int i = 0; i < MAX_WS_CONNS; i++)
@@ -143,7 +144,7 @@ void protocore_ws_free(uint8_t *work)
         if (ws_pool[i].active && ws_pool[i].slot_id == WsV.slot)
         {
             ws_pool[i] = (WsConn){0};
-            ws_pool[i].ws_id = (uint8_t)i;
+            ws_pool[i].ws_id = (embed_u8)i;
             return;
         }
     }
@@ -151,17 +152,17 @@ void protocore_ws_free(uint8_t *work)
 
 // Run the connect of the route for the channel that Ws.alloc took. The caller sends the answer of the handshake between
 // the two. Thus a full table refuses the handshake, and the first frame of a connect handler comes behind the answer.
-void protocore_ws_channel_open(uint8_t *work)
+void protocore_ws_channel_open(embed_u8 *work)
 {
     Ws.find(work);
-    WsV.ok = WsV.found != NULL;
+    WsV.ok = WsV.found != EMBED_NULL;
     if (!WsV.ok)
     {
         return; // no channel on this connection
     }
     WsV.id = WsV.found->route_id;
     Ws.route_connect(work);
-    if (WsV.connect_handler != NULL)
+    if (WsV.connect_handler != EMBED_NULL)
     {
         WsV.connect_handler(WsV.found->ws_id);
     }
@@ -170,18 +171,18 @@ void protocore_ws_channel_open(uint8_t *work)
 // Run the close of the route, then release the channel. RFC 9293 sec 3.6 MUST-12: the application must know that the
 // connection closed. Thus the close handler runs first. A number that the code frees first can go to the next
 // connection while the handler still names it. RFC 4254 sec 5.3: after the close, the number is free for a new channel.
-void protocore_ws_channel_close(uint8_t *work)
+void protocore_ws_channel_close(embed_u8 *work)
 {
     Ws.find(work);
-    WsV.ok = WsV.found != NULL;
+    WsV.ok = WsV.found != EMBED_NULL;
     if (!WsV.ok)
     {
         return; // no channel on this connection: nothing to inform and nothing to release
     }
-    const uint8_t ws_id = WsV.found->ws_id;
+    const embed_u8 ws_id = WsV.found->ws_id;
     WsV.id = WsV.found->route_id;
     Ws.route_close(work);
-    if (WsV.close_handler != NULL)
+    if (WsV.close_handler != EMBED_NULL)
     {
         WsV.close_handler(ws_id);
     }
@@ -218,7 +219,7 @@ void ws_reset_frame(WsConn *ws)
 // Frame send helpers
 // ---------------------------------------------------------------------------
 
-void protocore_ws_route_add(uint8_t *work)
+void protocore_ws_route_add(embed_u8 *work)
 {
     if (WS_CTX(work)->route_count >= MAX_ROUTES)
     {
@@ -235,27 +236,27 @@ void protocore_ws_route_add(uint8_t *work)
 // Empty the handler table. A route holds the id that an add returned. Thus this call belongs with the code that empties
 // the routes. If not, every new registration appends a set that nothing can get to. The bounded table then fills, and
 // starts to refuse.
-void protocore_ws_route_reset(uint8_t *work)
+void protocore_ws_route_reset(embed_u8 *work)
 {
     WS_CTX(work)->route_count = 0;
 }
 
-void protocore_ws_route_connect(uint8_t *work)
+void protocore_ws_route_connect(embed_u8 *work)
 {
-    WsV.connect_handler = (WsV.id >= WS_CTX(work)->route_count) ? NULL : WS_CTX(work)->route[WsV.id].on_connect;
+    WsV.connect_handler = (WsV.id >= WS_CTX(work)->route_count) ? EMBED_NULL : WS_CTX(work)->route[WsV.id].on_connect;
 }
 
-void protocore_ws_route_message(uint8_t *work)
+void protocore_ws_route_message(embed_u8 *work)
 {
-    WsV.message_handler = (WsV.id >= WS_CTX(work)->route_count) ? NULL : WS_CTX(work)->route[WsV.id].on_message;
+    WsV.message_handler = (WsV.id >= WS_CTX(work)->route_count) ? EMBED_NULL : WS_CTX(work)->route[WsV.id].on_message;
 }
 
-void protocore_ws_route_close(uint8_t *work)
+void protocore_ws_route_close(embed_u8 *work)
 {
-    WsV.close_handler = (WsV.id >= WS_CTX(work)->route_count) ? NULL : WS_CTX(work)->route[WsV.id].on_close;
+    WsV.close_handler = (WsV.id >= WS_CTX(work)->route_count) ? EMBED_NULL : WS_CTX(work)->route[WsV.id].on_close;
 }
 
-void protocore_ws_set_frag_size(uint8_t *work)
+void protocore_ws_set_frag_size(embed_u8 *work)
 {
     WS_CTX(work)->frag_size = WsV.frag_size;
 }
@@ -266,21 +267,21 @@ void protocore_ws_set_frag_size(uint8_t *work)
 // RFC 6455 sec 5.1: "A server MUST NOT mask any frames that it sends to the client."
 //
 // RFC 6455 sec 6.1: "An endpoint MUST encapsulate the /data/ in a WebSocket frame as defined in Section 5.2."
-static embed_bool ws_emit_one(uint8_t slot, uint8_t b0, const uint8_t *payload, uint16_t len)
+static embed_bool ws_emit_one(embed_u8 slot, embed_u8 b0, const embed_u8 *payload, embed_u16 len)
 {
-    uint8_t header[4];
-    uint8_t hlen;
+    embed_u8 header[4];
+    embed_u8 hlen;
     header[0] = b0;
     if (len <= 125)
     {
-        header[1] = (uint8_t)len;
+        header[1] = (embed_u8)len;
         hlen = 2;
     }
     else
     {
         header[1] = 126;
-        header[2] = (uint8_t)(len >> 8);
-        header[3] = (uint8_t)len;
+        header[2] = (embed_u8)(len >> 8);
+        header[3] = (embed_u8)len;
         hlen = 4;
     }
     ConnPoolV.slot = slot;
@@ -312,13 +313,13 @@ static embed_bool ws_emit_one(uint8_t slot, uint8_t b0, const uint8_t *payload, 
 //
 // RFC 6455 sec 5.4: "the type for all fragments in a message MUST be either text, binary, or one of the reserved
 // opcodes."
-void protocore_ws_send_frame(uint8_t *work)
+void protocore_ws_send_frame(embed_u8 *work)
 {
     WsConn *ws = WsV.conn;
     WsOpcode opcode = WsV.frame.opcode;
-    const uint8_t *payload = WsV.frame.payload;
-    uint16_t len = WsV.frame.len;
-    const uint8_t slot = ws->slot_id;
+    const embed_u8 *payload = WsV.frame.payload;
+    embed_u16 len = WsV.frame.len;
+    const embed_u8 slot = ws->slot_id;
 
     WsV.ok = EMBED_FALSE;
     ConnPoolV.slot = slot;
@@ -328,7 +329,7 @@ void protocore_ws_send_frame(uint8_t *work)
         return;
     }
 
-    uint8_t rsv1 = 0; // permessage-deflate per-message "compressed" flag (RFC 7692)
+    embed_u8 rsv1 = 0; // permessage-deflate per-message "compressed" flag (RFC 7692)
 
 #if PROTOCORE_ENABLE_WS_DEFLATE
     // Compress data frames when the handshake negotiated permessage-deflate. Control frames (close/ping/pong) never get
@@ -344,12 +345,12 @@ void protocore_ws_send_frame(uint8_t *work)
     // `payload` below points at the compressed buffer, and the emit calls at the end of this function
     // read it. Thus the borrow spans the whole function, and each exit releases it. The function
     // releases the compressor scratch when the compressor returns.
-    uint8_t *cbuf = NULL;
+    embed_u8 *cbuf = EMBED_NULL;
     if (ws->pmd && len > 0 && len <= PROTOCORE_WS_DEFLATE_MAX && (opcode == WS_OP_TEXT || opcode == WS_OP_BINARY))
     {
         embed_word cap = (embed_word)len + len / 8 + 16; // static-Huffman worst-case headroom
         void *const scr = protocore_plain_guard()->temporary_buf_alloc(DEFLATE_SCRATCH_SIZE, protocore_plain_owner());
-        cbuf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(cap, protocore_plain_owner());
+        cbuf = (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(cap, protocore_plain_owner());
         if (scr && cbuf)
         {
             embed_word clen = 0;
@@ -366,7 +367,7 @@ void protocore_ws_send_frame(uint8_t *work)
             if (rc == DEFLATE_OK && clen < len)
             {
                 payload = cbuf;
-                len = (uint16_t)clen;
+                len = (embed_u16)clen;
                 rsv1 = 0x40;
             }
         }
@@ -378,10 +379,10 @@ void protocore_ws_send_frame(uint8_t *work)
     // == 0, a non-data frame, or a message that already fits give a single FIN frame (the default, unchanged).
     // Server-to-client frames never have a mask (§5.1).
     embed_bool data = (opcode == WS_OP_TEXT || opcode == WS_OP_BINARY);
-    uint16_t frag = WS_CTX(work)->frag_size;
+    embed_u16 frag = WS_CTX(work)->frag_size;
     if (!data || frag == 0 || len <= frag)
     {
-        embed_bool sent = ws_emit_one(slot, (uint8_t)(0x80 | rsv1 | (uint8_t)opcode), payload, len);
+        embed_bool sent = ws_emit_one(slot, (embed_u8)(0x80 | rsv1 | (embed_u8)opcode), payload, len);
 #if PROTOCORE_ENABLE_WS_DEFLATE
         protocore_plain_guard()->buf_release(cbuf, protocore_plain_owner());
 #endif
@@ -392,13 +393,14 @@ void protocore_ws_send_frame(uint8_t *work)
     // Split into <= frag-byte frames. The opcode (+ RSV1) goes in the first frame, the rest are CONTINUATION, and FIN
     // marks the last. The split does not change the compressed bytes (RFC 7692). The peer concatenates the fragment
     // payloads back into one stream before it inflates them.
-    uint16_t off = 0;
+    embed_u16 off = 0;
     embed_bool first = EMBED_TRUE;
     while (off < len)
     {
-        uint16_t chunk = (uint16_t)(len - off) < frag ? (uint16_t)(len - off) : frag;
-        embed_bool last = (uint16_t)(off + chunk) >= len;
-        uint8_t b0 = (uint8_t)((last ? 0x80 : 0x00) | (first ? (rsv1 | (uint8_t)opcode) : (uint8_t)WS_OP_CONTINUATION));
+        embed_u16 chunk = (embed_u16)(len - off) < frag ? (embed_u16)(len - off) : frag;
+        embed_bool last = (embed_u16)(off + chunk) >= len;
+        embed_u8 b0 =
+            (embed_u8)((last ? 0x80 : 0x00) | (first ? (rsv1 | (embed_u8)opcode) : (embed_u8)WS_OP_CONTINUATION));
         if (!ws_emit_one(slot, b0, payload + off, chunk))
         {
 #if PROTOCORE_ENABLE_WS_DEFLATE
@@ -406,7 +408,7 @@ void protocore_ws_send_frame(uint8_t *work)
 #endif
             return;
         }
-        off = (uint16_t)(off + chunk);
+        off = (embed_u16)(off + chunk);
         first = EMBED_FALSE;
     }
 #if PROTOCORE_ENABLE_WS_DEFLATE
@@ -415,12 +417,12 @@ void protocore_ws_send_frame(uint8_t *work)
     WsV.ok = EMBED_TRUE;
 }
 
-void protocore_ws_close(uint8_t *work)
+void protocore_ws_close(embed_u8 *work)
 {
     (void)work;
     WsConn *ws = WsV.conn;
     // Send Close frame with 2-byte status code payload
-    uint8_t payload[2] = {(uint8_t)((uint16_t)WsV.frame.code >> 8), (uint8_t)WsV.frame.code};
+    embed_u8 payload[2] = {(embed_u8)((embed_u16)WsV.frame.code >> 8), (embed_u8)WsV.frame.code};
     WsV.frame.opcode = WS_OP_CLOSE;
     WsV.frame.payload = payload;
     WsV.frame.len = 2;
@@ -443,7 +445,7 @@ void protocore_ws_close(uint8_t *work)
 // RFC 6455 §5.5: opcodes 0x8 (close), 0x9 (ping), 0xA (pong) are control frames.
 static inline embed_bool ws_is_control(WsOpcode op)
 {
-    return ((uint8_t)op & 0x08) != 0;
+    return ((embed_u8)op & 0x08) != 0;
 }
 
 // The code that answers a Close frame with this body: the code of the client, or the error of the body. A frame with no
@@ -461,14 +463,14 @@ static inline embed_bool ws_is_control(WsOpcode op)
 //
 // RFC 6455 sec 7.4.1: "1015 is a reserved value and MUST NOT be set as a status code in a Close control frame by an
 // endpoint."
-static WsCloseCode close_answer(const uint8_t *work, const uint8_t *body, embed_word length)
+static WsCloseCode close_answer(const embed_u8 *work, const embed_u8 *body, embed_word length)
 {
     if (length == 0u)
     {
         return WS_CLOSE_NORMAL;
     }
     // One byte is no code. The buffer has a NUL behind the body. Thus the second byte is always there to read.
-    const uint16_t code = (uint16_t)((uint16_t)(body[0] << 8) | body[1]);
+    const embed_u16 code = (embed_u16)((embed_u16)(body[0] << 8) | body[1]);
     const embed_bool known = (embed_bool)((code >= 1000u && code <= 1003u) || (code >= 1007u && code <= 1014u) ||
                                           (code >= 3000u && code <= 4999u));
     if (length == 1u || !known)
@@ -492,7 +494,7 @@ static WsCloseCode close_answer(const uint8_t *work, const uint8_t *body, embed_
 //
 // RFC 6455 sec 8.1: "When an endpoint is to interpret a byte stream as UTF-8 but finds that the byte stream is not, in
 // fact, a valid UTF-8 stream, that endpoint MUST _Fail the WebSocket Connection_."
-static void ws_finish_frame(uint8_t *work, WsConn *ws)
+static void ws_finish_frame(embed_u8 *work, WsConn *ws)
 {
     // ---- Control frames (ping/pong/close): use the separate ctl_buf ----
     if (ws_is_control(ws->opcode))
@@ -505,7 +507,7 @@ static void ws_finish_frame(uint8_t *work, WsConn *ws)
             WsV.conn = ws;
             WsV.frame.opcode = WS_OP_PONG;
             WsV.frame.payload = ws->ctl_buf;
-            WsV.frame.len = (uint16_t)ws->payload_idx;
+            WsV.frame.len = (embed_u16)ws->payload_idx;
             protocore_ws_send_frame(work);
             ConnPoolV.slot = ws->slot_id;
             ConnPool.active(protocore_conn_pool_span());
@@ -545,12 +547,12 @@ static void ws_finish_frame(uint8_t *work, WsConn *ws)
                                     PROTOCORE_PLAIN_WORK_WS_RECV,
                                 "PROTOCORE_PLAIN_WORK_WS_RECV must cover the decompressor of one message");
             embed_word comp_len = ws->msg_len;
-            uint8_t *in =
-                (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(comp_len + 4, protocore_plain_owner());
-            uint8_t *out =
-                (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(WS_FRAME_SIZE, protocore_plain_owner());
-            uint8_t *tbl =
-                (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(INFLATE_SCRATCH_SIZE, protocore_plain_owner());
+            embed_u8 *in =
+                (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(comp_len + 4, protocore_plain_owner());
+            embed_u8 *out =
+                (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(WS_FRAME_SIZE, protocore_plain_owner());
+            embed_u8 *tbl =
+                (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(INFLATE_SCRATCH_SIZE, protocore_plain_owner());
             if (!in || !out || !tbl)
             {
                 protocore_plain_guard()->buf_release(tbl, protocore_plain_owner());
@@ -638,7 +640,7 @@ static void ws_finish_frame(uint8_t *work, WsConn *ws)
 }
 
 // Called by parse above its definition.
-void protocore_ws_feed_byte(uint8_t *work);
+void protocore_ws_feed_byte(embed_u8 *work);
 
 // True while the parser takes octets. It stops at a whole message, and at the end of the connection.
 //
@@ -652,7 +654,7 @@ static embed_bool ws_takes_octets(const WsConn *ws)
 
 // Takes the octets of the connection one at a time, because each of them is a step of the frame state machine. An octet
 // behind a whole message stays in the ring for the next call.
-void protocore_ws_parse(uint8_t *work)
+void protocore_ws_parse(embed_u8 *work)
 {
     WsConn *ws = WsV.conn;
     ConnPoolV.slot = ws->slot_id;
@@ -700,11 +702,11 @@ void protocore_ws_parse(uint8_t *work)
 // RFC 6455 sec 5.4: "Control frames themselves MUST NOT be fragmented."
 //
 // RFC 6455 sec 6.2: "Incoming data MUST be parsed as WebSocket frames as defined in Section 5.2."
-void protocore_ws_feed_byte(uint8_t *work)
+void protocore_ws_feed_byte(embed_u8 *work)
 {
     (void)work;
     WsConn *ws = WsV.conn;
-    const uint8_t byte = WsV.byte;
+    const embed_u8 byte = WsV.byte;
     {
         switch (ws->parse_state)
         {
@@ -712,7 +714,7 @@ void protocore_ws_feed_byte(uint8_t *work)
             ws->fin = (byte & 0x80) != 0;
             // The parser validates the RSV bits below, when it knows the opcode / message position. RSV1 is the
             // "compressed" flag of permessage-deflate for each message.
-            uint8_t rsv = byte & 0x70;
+            embed_u8 rsv = byte & 0x70;
             ws->opcode = (WsOpcode)(byte & 0x0F);
             // RFC 6455 §5.2 defines only opcodes 0x0/0x1/0x2 (data) and 0x8/0x9/0xA (control). Each other opcode MUST
             // fail the connection.
@@ -804,7 +806,7 @@ void protocore_ws_feed_byte(uint8_t *work)
                 return;
             }
             {
-                uint8_t len7 = byte & 0x7F;
+                embed_u8 len7 = byte & 0x7F;
                 // RFC 6455 §5.5: control frames MUST have payload length <= 125.
                 if (ws_is_control(ws->opcode) && len7 > 125)
                 {
@@ -845,7 +847,7 @@ void protocore_ws_feed_byte(uint8_t *work)
             break;
 
         case WS_LEN16_HI:
-            ws->payload_len = (uint32_t)byte << 8;
+            ws->payload_len = (embed_u32)byte << 8;
             ws->parse_state = WS_LEN16_LO;
             break;
 
@@ -903,7 +905,7 @@ void protocore_ws_feed_byte(uint8_t *work)
 
         case WS_PAYLOAD: {
             // The mask applies to each frame. Thus the keystream index is the position in the frame.
-            uint8_t unmasked = byte ^ ws->mask_key[ws->payload_idx % 4];
+            embed_u8 unmasked = byte ^ ws->mask_key[ws->payload_idx % 4];
             if (ws_is_control(ws->opcode))
             {
                 // Control payload goes to its own buffer. Thus it never changes a partly assembled data message.
@@ -915,7 +917,7 @@ void protocore_ws_feed_byte(uint8_t *work)
             else
             {
                 // Data payload appends after any earlier fragments.
-                uint32_t pos = ws->msg_len + ws->payload_idx;
+                embed_u32 pos = ws->msg_len + ws->payload_idx;
                 if (pos < WS_FRAME_SIZE)
                 {
                     ws->buf[pos] = unmasked;
@@ -936,7 +938,7 @@ void protocore_ws_feed_byte(uint8_t *work)
     }
 }
 
-void protocore_ws_reset_frame(uint8_t *work)
+void protocore_ws_reset_frame(embed_u8 *work)
 {
     (void)work;
     ws_reset_frame(WsV.conn);
@@ -948,12 +950,12 @@ LocusCarcerum(ws_span_site, MMGR_MAXIMUM_SECURITY(ws_span_cells));
 
 // Designated. Thus a member's position in the struct does not decide what it binds to. This function is not an entry.
 // An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_ws_span(void)
+embed_u8 *protocore_ws_span(void)
 {
-    static uint8_t *s_span;
-    if (s_span == NULL)
+    static embed_u8 *s_span;
+    if (s_span == EMBED_NULL)
     {
-        s_span = (uint8_t *)protocore_secure_persist_from(&ws_span_site.ws_span_cells, PROTOCORE_WS_BORROW);
+        s_span = (embed_u8 *)protocore_secure_persist_from(&ws_span_site.ws_span_cells, PROTOCORE_WS_BORROW);
     }
     return s_span;
 }

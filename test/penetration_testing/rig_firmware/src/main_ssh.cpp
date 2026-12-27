@@ -33,12 +33,12 @@ static const char *SSID = WIFI_SSID;
 static const char *PASSWORD = WIFI_PASS;
 
 // Throwaway Ed25519 host-key seed (32 bytes). DEMO ONLY - never a real key.
-static const uint8_t SSH_HOST_SEED[32] = {
+static const embed_u8 SSH_HOST_SEED[32] = {
     0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x00,
     0x0f, 0x1e, 0x2d, 0x3c, 0x4b, 0x5a, 0x69, 0x78, 0x87, 0x96, 0xa5, 0xb4, 0xc3, 0xd2, 0xe1, 0xf0,
 };
 
-static uint8_t mnt_work[16]; // the borrow an entry takes; Mnt never reads it
+static embed_u8 mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
 static bool ssh_password_auth(const char *user, const char *pass)
 {
@@ -49,7 +49,7 @@ static bool ssh_password_auth(const char *user, const char *pass)
 }
 
 // Echo each byte of a shell channel back on the same channel.
-static void ssh_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len)
+static void ssh_on_data(embed_u8 slot, embed_u32 channel, const embed_u8 *data, embed_word len)
 {
     SshConnectionV.chan.slot = slot;
     SshConnectionV.chan.channel = channel;
@@ -65,13 +65,13 @@ static void ssh_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, emb
 static wifi_ap_record_t s_scan_records[RIG_SCAN_RECORDS];
 
 // The reason of each drop of the station (IEEE 802.11 reason code).
-static void rig_station_drop(void *handler_arg, esp_event_base_t base, int32_t id, void *event_data)
+static void rig_station_drop(void *handler_arg, esp_event_base_t base, embed_i32 id, void *event_data)
 {
     (void)handler_arg;
     (void)base;
     (void)id;
     const wifi_event_sta_disconnected_t *const drop = (const wifi_event_sta_disconnected_t *)event_data;
-    Serial.printf("WIFI DROP reason=%d\n", drop != NULL ? (int)drop->reason : -1);
+    Serial.printf("WIFI DROP reason=%d\n", drop != EMBED_NULL ? (int)drop->reason : -1);
 }
 
 void setup()
@@ -81,27 +81,27 @@ void setup()
                   (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SSID), .cap = MMGR_CARCER_MAX));
 
     // Print one scan of the networks before the join, and the reason of each drop of the station.
-    uint16_t found = RIG_SCAN_RECORDS;
-    if (!protocore_esp_wifi_radio_start(0u) || esp_wifi_scan_start(NULL, true) != ESP_OK ||
+    embed_u16 found = RIG_SCAN_RECORDS;
+    if (!protocore_esp_wifi_radio_start(0u) || esp_wifi_scan_start(EMBED_NULL, true) != ESP_OK ||
         esp_wifi_scan_get_ap_records(&found, s_scan_records) != ESP_OK)
     {
         found = 0u;
     }
-    for (uint16_t index = 0u; index < found; index++)
+    for (embed_u16 index = 0u; index < found; index++)
     {
         const wifi_ap_record_t *const record = &s_scan_records[index];
         Serial.printf("WIFI SCAN %s ch=%d rssi=%d auth=%d\n", (const char *)record->ssid, (int)record->primary,
                       (int)record->rssi, (int)record->authmode);
     }
     Serial.printf("WIFI SCAN done=%d\n", (int)found);
-    (void)esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, rig_station_drop, NULL);
+    (void)esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, rig_station_drop, EMBED_NULL);
 
     PhysicalV.wifi.ssid = SSID;
     PhysicalV.wifi.password = PASSWORD;
     Physical.wifi_init(protocore_physical_span());
     Serial.printf("WIFI INIT=%d\n", (int)PhysicalV.ok);
     // Print the station status each second while the link is down.
-    uint32_t waited = 0u;
+    embed_u32 waited = 0u;
     while (!protocore_physical_wifi_up())
     {
         delay(250);
@@ -121,7 +121,7 @@ void setup()
     SshConnection.set_data_cb(protocore_ssh_connection_span());
 
     listen(22, PROTO_SSH);
-    const int32_t rc = proto_begin(NULL);
+    const embed_i32 rc = proto_begin(EMBED_NULL);
     Serial.printf("SSH BEGIN=%ld  (port 22, admin/s3cret)\n", (long)rc);
 
     // SFTP and SCP serve LittleFS on the internal flash, formatted on the first run. The forward takes every target:
@@ -135,7 +135,7 @@ void setup()
     SshSftp.begin(protocore_ssh_sftp_span());
     SshScp.begin(protocore_ssh_scp_span());
 #if PROTOCORE_SSH_PORT_FORWARD
-    SshForward.begin(NULL);
+    SshForward.begin(EMBED_NULL);
     Serial.printf("SSH FORWARD=%d\n", (int)SshForwardV.ok);
 #endif
 }

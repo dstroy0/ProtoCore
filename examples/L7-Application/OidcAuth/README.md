@@ -90,7 +90,7 @@ The complete sketch ([`OidcAuth.ino`](OidcAuth.ino)), the same as the file:
 #include "network_drivers/physical/physical/physical.h"
 #include "services/security/oidc/oidc.h"
 
-static uint8_t oidc_work[16]; // the borrow an entry takes; Oidc never reads it
+static embed_u8 oidc_work[16]; // the borrow an entry takes; Oidc never reads it
 
 
 static const char *SSID = "YOUR_SSID";
@@ -116,7 +116,7 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    on_http("/whoami", HTTP_GET, [](uint8_t id, HttpReq *req) {
+    on_http("/whoami", HTTP_GET, [](embed_u8 id, HttpReq *req) {
         // req->authorization holds the FULL Authorization header (ID tokens exceed
         // the normal header value cap). Step past the "Bearer " scheme.
         const char *hdr = req->authorization;
@@ -127,7 +127,7 @@ void setup()
             return;
         }
         const char *token = hdr + 7;
-        uint32_t now = 1700000100; // production: read from NTP
+        embed_u32 now = 1700000100; // production: read from NTP
 
         OidcV.token = token;
         OidcV.token_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = MMGR_CARCER_MAX);
@@ -141,17 +141,17 @@ void setup()
         if (rc != protocore_oidc_result::PROTOCORE_OIDC_OK)
         {
             char b[40];
-            ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"error\":") - 1u), "{\"error\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)((int)rc))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
+            ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"error\":") - 1u), "{\"error\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((embed_i64)((int)rc))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
             proto_add_response_header(id, "WWW-Authenticate", "Bearer");
             send_text(id, 401, "application/json", b);
             return;
         }
         char b[192];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"sub\":\"") - 1u), "{\"sub\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"email\":\"") - 1u), "\",\"email\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(claims.sub)), MMGR_VSTR((const char *)(claims.email))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 2u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"sub\":\"") - 1u), "{\"sub\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\",\"email\":\"") - 1u), "\",\"email\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(claims.sub)), MMGR_VSTR((const char *)(claims.email))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 2u); }());
         send_text(id, 200, "application/json", b);
     });
 
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

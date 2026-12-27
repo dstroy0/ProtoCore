@@ -53,21 +53,22 @@ struct TlsStorage
     TlsConnConfig cfg[MAX_CONNS];  ///< per connection: the shared credential plus its own randomness
     protocore_pcb *pcb[MAX_CONNS]; ///< captured at begin; a response sender nulls TcpConn::pcb
     embed_bool begun[MAX_CONNS];   ///< the connection has its handshake state, from begin until free
-    uint8_t eph[MAX_CONNS][32];    ///< X25519 ephemeral private key, fresh per handshake (RFC 8446 sec 4.2.8)
-    uint8_t rnd[MAX_CONNS][32];    ///< Hello random, fresh per handshake (sec 4.1.2)
-    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t out[PROTOCORE_TLS_SEAM_OUT_CAP]; ///< what one pump owes the wire, built then sent
-    uint8_t ed_seed[32];     ///< the Ed25519 signing seed this end presents (RFC 7250)
-    uint8_t ed_pub[32];      ///< the raw public key that matches it
-    const uint8_t *cert_der; ///< the caller's DER certificate of that key, or NULL for the raw key
-    embed_word cert_len;     ///< its length
-    embed_bool ready;        ///< true when this end has a credential
+    embed_u8 eph[MAX_CONNS][32];   ///< X25519 ephemeral private key, fresh per handshake (RFC 8446 sec 4.2.8)
+    embed_u8 rnd[MAX_CONNS][32];   ///< Hello random, fresh per handshake (sec 4.1.2)
+    EMBED_ALIGN(IDEMIP_ALIGN)
+    embed_u8 out[PROTOCORE_TLS_SEAM_OUT_CAP]; ///< what one pump owes the wire, built then sent
+    embed_u8 ed_seed[32];                     ///< the Ed25519 signing seed this end presents (RFC 7250)
+    embed_u8 ed_pub[32];                      ///< the raw public key that matches it
+    const embed_u8 *cert_der; ///< the caller's DER certificate of that key, or EMBED_NULL for the raw key
+    embed_word cert_len;      ///< its length
+    embed_bool ready;         ///< true when this end has a credential
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     EMBED_ALIGN(IDEMIP_ALIGN)
-    uint8_t ticket_key[2][IDEMIP_AES_GCM_WORK_BYTES]; ///< the AES-256-GCM contexts of the two ticket keys
-    uint8_t ticket_key_seed[IDEMIP_AES256_KEY_LEN];   ///< the fresh key that keys a context, then zero
-    uint8_t ticket_random[MAX_CONNS][PROTOCORE_TLS_TICKET_RANDOM_LEN]; ///< per connection: for its ticket
-    uint32_t ticket_period;           ///< the period of the current key, in key lifetimes
-    uint8_t ticket_current;           ///< the index of the current key, 0 or 1
+    embed_u8 ticket_key[2][IDEMIP_AES_GCM_WORK_BYTES]; ///< the AES-256-GCM contexts of the two ticket keys
+    embed_u8 ticket_key_seed[IDEMIP_AES256_KEY_LEN];   ///< the fresh key that keys a context, then zero
+    embed_u8 ticket_random[MAX_CONNS][PROTOCORE_TLS_TICKET_RANDOM_LEN]; ///< per connection: for its ticket
+    embed_u32 ticket_period;          ///< the period of the current key, in key lifetimes
+    embed_u8 ticket_current;          ///< the index of the current key, 0 or 1
     embed_bool ticket_current_ready;  ///< the current key has its context
     embed_bool ticket_previous_ready; ///< the key before it has its context
 #endif
@@ -84,7 +85,7 @@ EMBED_STATIC_ASSERT(TLS_OFF_CTX + sizeof(struct TlsStorage) <= PROTOCORE_TLS_BOR
 // The region, at its offset in the caller's borrow.
 #define TLS_CTX(w)                                                                                                     \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct TlsStorage *)(const void *)((w) + TLS_OFF_CTX),                                 \
+        const embed_u8 *: (const struct TlsStorage *)(const void *)((w) + TLS_OFF_CTX),                                \
         default: (struct TlsStorage *)(void *)((w) + TLS_OFF_CTX))
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -93,7 +94,7 @@ EMBED_STATIC_ASSERT(TLS_OFF_CTX + sizeof(struct TlsStorage) <= PROTOCORE_TLS_BOR
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_TLS_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_TLS_BORROW persistent bytes
 } TlsOwnCtx;
 static TlsOwnCtx s_own;
 
@@ -102,25 +103,25 @@ PROTOCORE_POOL_STORAGE(tls_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TLS_B
 LocusCarcerum(tls_span_site, MMGR_MAXIMUM_SECURITY(tls_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_tls_span(void)
+embed_u8 *protocore_tls_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist_from(&tls_span_site.tls_span_cells, PROTOCORE_TLS_BORROW);
+        s_own.span = (embed_u8 *)protocore_secure_persist_from(&tls_span_site.tls_span_cells, PROTOCORE_TLS_BORROW);
     }
     return s_own.span; // null while the pool was short, which every call refuses
 }
 
-TlsConn *protocore_tls_conn_at(uint8_t slot)
+TlsConn *protocore_tls_conn_at(embed_u8 slot)
 {
-    uint8_t *work = protocore_tls_span();
-    return (work && slot < MAX_CONNS) ? &TLS_CTX(work)->conn[slot] : NULL;
+    embed_u8 *work = protocore_tls_span();
+    return (work && slot < MAX_CONNS) ? &TLS_CTX(work)->conn[slot] : EMBED_NULL;
 }
 
-const char *protocore_tls_alpn(uint8_t slot)
+const char *protocore_tls_alpn(embed_u8 slot)
 {
     const TlsConn *c = protocore_tls_conn_at(slot);
-    return c ? c->alpn : NULL;
+    return c ? c->alpn : EMBED_NULL;
 }
 
 // ---------------------------------------------------------------------------
@@ -132,7 +133,7 @@ const char *protocore_tls_alpn(uint8_t slot)
 
 // Moves octets of the ring behind the part of a record that RX has, up to @p want octets of the record. The result says
 // if the record has that many now.
-static embed_bool record_fill(uint8_t slot, TlsConn *c, embed_word want)
+static embed_bool record_fill(embed_u8 slot, TlsConn *c, embed_word want)
 {
     if (c->rx_got < want)
     {
@@ -151,13 +152,13 @@ static embed_bool record_fill(uint8_t slot, TlsConn *c, embed_word want)
 //
 // The result is the length of the record, or 0 when it is not whole. A record past the bound of sec 5.1 or 5.2, and
 // one that RX has no room for, fail the connection.
-static embed_word frame_one(const uint8_t *work, uint8_t slot, TlsConn *c)
+static embed_word frame_one(const embed_u8 *work, embed_u8 slot, TlsConn *c)
 {
     if (!record_fill(slot, c, PROTOCORE_TLS_PLAINTEXT_HDR_LEN))
     {
         return 0u;
     }
-    const uint8_t *const header = c->rx + c->rx_held;
+    const embed_u8 *const header = c->rx + c->rx_held;
     const embed_word fragment = ((embed_word)header[3] << 8) | (embed_word)header[4];
     const embed_word total = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + fragment;
     const embed_word longest = c->hs_keys_ready ? TLS_CIPHERTEXT_MAX : PROTOCORE_TLS_MAX_PLAINTEXT;
@@ -178,14 +179,14 @@ static embed_word frame_one(const uint8_t *work, uint8_t slot, TlsConn *c)
 
 // The bytes that the handshake owes, through the context-safe raw write of the transport. The pump
 // runs on a worker, and the stack thread is a different task. Thus this is the only write that it can make.
-static embed_bool emit(uint8_t *work, uint8_t slot, embed_word len)
+static embed_bool emit(embed_u8 *work, embed_u8 slot, embed_word len)
 {
     if (len == 0)
     {
         return EMBED_TRUE;
     }
     protocore_pcb *pcb = TLS_CTX(work)->pcb[slot];
-    if (pcb == NULL)
+    if (pcb == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -229,7 +230,7 @@ EMBED_STATIC_ASSERT(PROTOCORE_TLS_SEAM_OUT_CAP >= IDEMIP_ED25519_WORK_BYTES,
 
 // The DER certificate @p cert speaks for the key of the seed @p key. The certificate parses (RFC 5280 sec 4.1), its key
 // is Ed25519 (RFC 8410 sec 4), and that key is the public key of the seed. The public key goes to ed_pub.
-static embed_bool tls_cert_of_seed(uint8_t *work, const uint8_t *cert, embed_word cert_len, const uint8_t *key)
+static embed_bool tls_cert_of_seed(embed_u8 *work, const embed_u8 *cert, embed_word cert_len, const embed_u8 *key)
 {
     struct TlsStorage *const storage = TLS_CTX(work);
     X509V.parse_args.der = cert;
@@ -246,17 +247,17 @@ static embed_bool tls_cert_of_seed(uint8_t *work, const uint8_t *cert, embed_wor
 }
 #endif
 
-embed_bool protocore_tls_global_init(const uint8_t *cert, embed_word cert_len, const uint8_t *key, embed_word key_len)
+embed_bool protocore_tls_global_init(const embed_u8 *cert, embed_word cert_len, const embed_u8 *key, embed_word key_len)
 {
-    uint8_t *work = protocore_tls_span();
+    embed_u8 *work = protocore_tls_span();
     // The key of this engine is Ed25519: the 32-byte signing seed. A 32-byte cert is its public key, which this end
     // presents as an RFC 7250 raw public key. A longer cert is the DER of an X.509 certificate of that key.
-    if (cert == NULL || key == NULL || cert_len < 32u || key_len != 32u)
+    if (cert == EMBED_NULL || key == EMBED_NULL || cert_len < 32u || key_len != 32u)
     {
         return EMBED_FALSE;
     }
     struct TlsStorage *const storage = TLS_CTX(work);
-    storage->cert_der = NULL;
+    storage->cert_der = EMBED_NULL;
     storage->cert_len = 0u;
     if (cert_len == 32u)
     {
@@ -285,7 +286,7 @@ embed_bool protocore_tls_global_init(const uint8_t *cert, embed_word cert_len, c
 
 embed_bool protocore_tls_ready(void)
 {
-    uint8_t *work = protocore_tls_span();
+    embed_u8 *work = protocore_tls_span();
     return work ? TLS_CTX(work)->ready : EMBED_FALSE;
 }
 
@@ -294,15 +295,15 @@ embed_bool protocore_tls_ready(void)
 // PROTOCORE_TLS_TICKET_LIFETIME_S. The next key then seals, and the old key opens tickets for one more
 // period. A period that jumps by two or more, or back, keeps no old key. Clock.ms wraps at 2^32
 // milliseconds, and the period then goes back. Thus a wrap of the clock gives a new key and no old key.
-static void ticket_keys_rotate(uint8_t *work, uint32_t now_seconds)
+static void ticket_keys_rotate(embed_u8 *work, embed_u32 now_seconds)
 {
     struct TlsStorage *const storage = TLS_CTX(work);
-    const uint32_t period = now_seconds / PROTOCORE_TLS_TICKET_LIFETIME_S;
+    const embed_u32 period = now_seconds / PROTOCORE_TLS_TICKET_LIFETIME_S;
     if (storage->ticket_current_ready && period == storage->ticket_period)
     {
         return;
     }
-    const uint8_t next = (storage->ticket_current == 0u) ? 1u : 0u;
+    const embed_u8 next = (storage->ticket_current == 0u) ? 1u : 0u;
     const embed_bool previous_kept = storage->ticket_current_ready && period == storage->ticket_period + 1u;
     if (storage->ticket_previous_ready)
     {
@@ -326,9 +327,9 @@ static void ticket_keys_rotate(uint8_t *work, uint32_t now_seconds)
 }
 #endif
 
-embed_bool protocore_tls_conn_begin(uint8_t slot)
+embed_bool protocore_tls_conn_begin(embed_u8 slot)
 {
-    uint8_t *work = protocore_tls_span();
+    embed_u8 *work = protocore_tls_span();
     if (slot >= MAX_CONNS || !TLS_CTX(work)->ready)
     {
         return EMBED_FALSE;
@@ -346,7 +347,7 @@ embed_bool protocore_tls_conn_begin(uint8_t slot)
     TlsConnConfig *cfg = &TLS_CTX(work)->cfg[slot];
     cfg->ed25519_seed = TLS_CTX(work)->ed_seed;
     cfg->ed25519_pub = TLS_CTX(work)->ed_pub;
-    cfg->peer_pub = NULL; // a server verifies a client only under mTLS, which sets it
+    cfg->peer_pub = EMBED_NULL; // a server verifies a client only under mTLS, which sets it
     cfg->cert_der = TLS_CTX(work)->cert_der;
     cfg->cert_len = TLS_CTX(work)->cert_len;
     cfg->ephemeral_priv = TLS_CTX(work)->eph[slot];
@@ -354,7 +355,7 @@ embed_bool protocore_tls_conn_begin(uint8_t slot)
 #if PROTOCORE_ENABLE_PQC_KEX
     cfg->draw = protocore_rng_octets;
 #endif
-    cfg->hostname = NULL; // server: the SNI is the client's to offer
+    cfg->hostname = EMBED_NULL; // server: the SNI is the client's to offer
 
     ConnPoolV.slot = slot;
     ConnPool.pcb_of(protocore_conn_pool_span());
@@ -363,15 +364,15 @@ embed_bool protocore_tls_conn_begin(uint8_t slot)
     // The ticket keys of this period, and the fresh bytes of the one ticket that this connection gets.
     struct TlsStorage *const storage = TLS_CTX(work);
     Clock.millis(Clock.internal);
-    const uint32_t now_seconds = Clock.ms / 1000u;
+    const embed_u32 now_seconds = Clock.ms / 1000u;
     ticket_keys_rotate(work, now_seconds);
     RngV.fill_args.out = storage->ticket_random[slot];
     RngV.fill_args.len = sizeof(storage->ticket_random[slot]);
     Rng.fill(protocore_rng_span());
-    const uint8_t previous = (storage->ticket_current == 0u) ? 1u : 0u;
+    const embed_u8 previous = (storage->ticket_current == 0u) ? 1u : 0u;
     cfg->now_seconds = now_seconds;
     cfg->ticket_key = storage->ticket_key[storage->ticket_current];
-    cfg->ticket_key_previous = storage->ticket_previous_ready ? storage->ticket_key[previous] : NULL;
+    cfg->ticket_key_previous = storage->ticket_previous_ready ? storage->ticket_key[previous] : EMBED_NULL;
     cfg->ticket_random = storage->ticket_random[slot];
 #endif
 
@@ -383,10 +384,10 @@ embed_bool protocore_tls_conn_begin(uint8_t slot)
     return TlsConnectionV.ok;
 }
 
-int protocore_tls_handshake(uint8_t slot)
+int protocore_tls_handshake(embed_u8 slot)
 {
-    uint8_t *work = protocore_tls_span();
-    if (work == NULL || slot >= MAX_CONNS)
+    embed_u8 *work = protocore_tls_span();
+    if (work == EMBED_NULL || slot >= MAX_CONNS)
     {
         return -1;
     }
@@ -443,9 +444,9 @@ int protocore_tls_handshake(uint8_t slot)
     return TlsConnectionV.ok ? 1 : 0;
 }
 
-embed_bool protocore_tls_established(uint8_t slot)
+embed_bool protocore_tls_established(embed_u8 slot)
 {
-    uint8_t *work = protocore_tls_span();
+    embed_u8 *work = protocore_tls_span();
     if (slot >= MAX_CONNS)
     {
         return EMBED_FALSE;
@@ -457,7 +458,7 @@ embed_bool protocore_tls_established(uint8_t slot)
 
 // Open the next application record of the ring, in place in RX. The result is 1 with a record open, 0 with no whole
 // record in the ring, and -1 on a failure.
-static int app_record_open(const uint8_t *work, uint8_t slot, TlsConn *c)
+static int app_record_open(const embed_u8 *work, embed_u8 slot, TlsConn *c)
 {
     const embed_word rec = frame_one(work, slot, c);
     if (c->state == TLS_CONN_FAILED)
@@ -488,10 +489,10 @@ static int app_record_open(const uint8_t *work, uint8_t slot, TlsConn *c)
 // The peer chooses the size of a record, and the caller chooses the size of its buffer. Thus the plaintext of a record
 // stays in RX until the caller took it all. A record can be empty (RFC 8446 sec 5.4), and the read goes to the next
 // one.
-int protocore_tls_read(uint8_t slot, uint8_t *buf, embed_word len)
+int protocore_tls_read(embed_u8 slot, embed_u8 *buf, embed_word len)
 {
-    uint8_t *work = protocore_tls_span();
-    if (slot >= MAX_CONNS || buf == NULL)
+    embed_u8 *work = protocore_tls_span();
+    if (slot >= MAX_CONNS || buf == EMBED_NULL)
     {
         return -1;
     }
@@ -513,15 +514,15 @@ int protocore_tls_read(uint8_t slot, uint8_t *buf, embed_word len)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = c->rx + c->app_at, .bytes = take);
     c->app_at += take;
     c->app_left -= take;
-    // One record bounds the count, and PROTOCORE_TLS_CONN_REC_CAP is far below INT_MAX. Thus the int holds it.
+    // One record bounds the count, and PROTOCORE_TLS_CONN_REC_CAP is far below 2147483647. Thus the int holds it.
     return (int)take;
 }
 
-int protocore_tls_write(uint8_t slot, const void *data, embed_word len)
+int protocore_tls_write(embed_u8 slot, const void *data, embed_word len)
 {
-    uint8_t *work = protocore_tls_span();
+    embed_u8 *work = protocore_tls_span();
     // The length of a send of the transport has 16 bits. Thus the int holds it.
-    if (slot >= MAX_CONNS || data == NULL || len > UINT16_MAX)
+    if (slot >= MAX_CONNS || data == EMBED_NULL || len > 0xFFFFu)
     {
         return -1;
     }
@@ -529,12 +530,12 @@ int protocore_tls_write(uint8_t slot, const void *data, embed_word len)
     TlsConn *const connection = &storage->conn[slot];
     // Each record takes the next number of its key (RFC 8446 sec 5.3). A sealed record that does not go out puts the
     // two ends out of step. Thus the test of the room comes before the first seal.
-    if (!connection->ap_keys_ready || storage->pcb[slot] == NULL ||
+    if (!connection->ap_keys_ready || storage->pcb[slot] == EMBED_NULL ||
         len > tls_room(protocore_net_sndbuf(storage->pcb[slot])))
     {
         return -1;
     }
-    const uint8_t *const text = (const uint8_t *)data;
+    const embed_u8 *const text = (const embed_u8 *)data;
     embed_word done = 0u;
     while (done < len)
     {
@@ -560,7 +561,7 @@ int protocore_tls_write(uint8_t slot, const void *data, embed_word len)
 // write side, unless it sent an error alert before. Sec 6.2: a connection that this end failed ends with its fatal
 // alert. One that an alert of the peer ended sends nothing. The alert goes under the write keys that the connection
 // holds (sec 5.2). A connection with no write keys sends it in a TLSPlaintext record (sec 5.1).
-static void end_alert_send(uint8_t *work, uint8_t slot)
+static void end_alert_send(embed_u8 *work, embed_u8 slot)
 {
     TlsConn *const connection = &TLS_CTX(work)->conn[slot];
     const embed_bool failed = (embed_bool)(connection->state == TLS_CONN_FAILED);
@@ -569,9 +570,9 @@ static void end_alert_send(uint8_t *work, uint8_t slot)
         return;
     }
     // Sec 6 Alert: the level, warning(1) or fatal(2), then the description. A close_notify is the description 0.
-    uint8_t *const alert = connection->rx;
+    embed_u8 *const alert = connection->rx;
     alert[0] = failed ? 2u : 1u;
-    alert[1] = failed ? connection->alert : (uint8_t)TLS_ALERT_CLOSE_NOTIFY;
+    alert[1] = failed ? connection->alert : (embed_u8)TLS_ALERT_CLOSE_NOTIFY;
     TlsRecordV.content_type = PROTOCORE_TLS_CT_ALERT;
     TlsRecordV.out_args.out = TLS_CTX(work)->out;
     TlsRecordV.out_args.out_cap = sizeof(TLS_CTX(work)->out);
@@ -591,10 +592,10 @@ static void end_alert_send(uint8_t *work, uint8_t slot)
     (void)emit(work, slot, TlsRecordV.n);
 }
 
-void protocore_tls_conn_end(uint8_t slot)
+void protocore_tls_conn_end(embed_u8 slot)
 {
-    uint8_t *const work = protocore_tls_span();
-    if (work == NULL || slot >= MAX_CONNS)
+    embed_u8 *const work = protocore_tls_span();
+    if (work == EMBED_NULL || slot >= MAX_CONNS)
     {
         return;
     }
@@ -602,10 +603,10 @@ void protocore_tls_conn_end(uint8_t slot)
     protocore_tls_conn_free(slot);
 }
 
-void protocore_tls_conn_free(uint8_t slot)
+void protocore_tls_conn_free(embed_u8 slot)
 {
-    uint8_t *work = protocore_tls_span();
-    if (work == NULL || slot >= MAX_CONNS)
+    embed_u8 *work = protocore_tls_span();
+    if (work == EMBED_NULL || slot >= MAX_CONNS)
     {
         return;
     }
@@ -631,7 +632,7 @@ void protocore_tls_conn_free(uint8_t slot)
                .bytes = sizeof(TLS_CTX(work)->cfg[slot]));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = TLS_CTX(work)->eph[slot], .val = 0, .bytes = 32u);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = TLS_CTX(work)->rnd[slot], .val = 0, .bytes = 32u);
-    TLS_CTX(work)->pcb[slot] = NULL;
+    TLS_CTX(work)->pcb[slot] = EMBED_NULL;
     TLS_CTX(work)->begun[slot] = EMBED_FALSE;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     EMBED_CALL(memor.set, MemoriaCfg, .dst = TLS_CTX(work)->ticket_random[slot], .val = 0u,

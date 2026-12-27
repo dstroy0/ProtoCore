@@ -21,16 +21,16 @@
 #include "device_bench.h"
 #include "services/fieldbus/directnet/directnet.h"
 
-static uint8_t directnet_work[16]; // the borrow an entry takes; Directnet never reads it
+static embed_u8 directnet_work[16]; // the borrow an entry takes; Directnet never reads it
 
 void dbench_run(void)
 {
     // Header/enquiry frame: slave 1, READ, V-memory address 0x0040, 2 blocks (matches
     // test/test_directnet/test_directnet.cpp's test_header_frame).
-    static uint8_t hdr[16];
+    static embed_u8 hdr[16];
     // Data frame: STX + "ABCD" + ETX + LRC (matches test_data_frame_roundtrip).
-    static const uint8_t payload[4] = {'A', 'B', 'C', 'D'};
-    static uint8_t data_frame[16];
+    static const embed_u8 payload[4] = {'A', 'B', 'C', 'D'};
+    static embed_u8 data_frame[16];
     DirectnetV.data_args.data = payload;
     DirectnetV.data_args.data_len = sizeof(payload);
     DirectnetV.data_args.out = data_frame;
@@ -39,12 +39,12 @@ void dbench_run(void)
     embed_word data_frame_len = DirectnetV.n;
 
     // Buffer for the standalone LRC bulk bench (10 bytes of frame body).
-    static const uint8_t lrc_buf[10] = {'0', '1', 0x30, '0', '0', '4', '0', '0', '2', DNET_ETB};
+    static const embed_u8 lrc_buf[10] = {'0', '1', 0x30, '0', '0', '4', '0', '0', '2', DNET_ETB};
 
     for (;;)
     {
         DBENCH_BANNER("directnet");
-        volatile uint8_t sink8 = 0;
+        volatile embed_u8 sink8 = 0;
         volatile embed_word sinkz = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
 
@@ -68,7 +68,7 @@ void dbench_run(void)
         DBENCH_OP("Directnet.data build (4B)", 100000, sinkz += (Directnet.data(directnet_work), DirectnetV.n));
 
         {
-            const uint8_t *d = NULL;
+            const embed_u8 *d = EMBED_NULL;
             embed_word dl = 0;
             DirectnetV.data_parse_args.frame = data_frame;
             DirectnetV.data_parse_args.len = data_frame_len;

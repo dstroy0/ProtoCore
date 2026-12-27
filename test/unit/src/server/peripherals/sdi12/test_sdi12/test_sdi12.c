@@ -19,7 +19,7 @@
 
 #include <unity.h>
 
-static uint8_t sdi12_work[16]; // the borrow an entry takes; Sdi12 never reads it
+static embed_u8 sdi12_work[16]; // the borrow an entry takes; Sdi12 never reads it
 
 void setUp(void)
 {
@@ -51,10 +51,10 @@ void test_spec_crc_vectors(void)
         // and the encoder reproduces those same three octets from the data before them
         char enc[SDI12_CRC_CHARS];
         // The case keeps the checksum before the encode: both report through the one namespace.
-        Sdi12V.crc16_args.data = (const uint8_t *)CASES[i];
+        Sdi12V.crc16_args.data = (const embed_u8 *)CASES[i];
         Sdi12V.crc16_args.len = n - SDI12_CRC_CHARS;
         Sdi12.crc16(sdi12_work);
-        const uint16_t crc = Sdi12V.crc;
+        const embed_u16 crc = Sdi12V.crc;
         Sdi12V.crc_encode_args.crc = crc;
         Sdi12V.crc_encode_args.out = enc;
         Sdi12.crc_encode(sdi12_work);
@@ -73,7 +73,7 @@ void test_spec_crc_vectors(void)
 // ```
 void test_crc16_arc_check_value(void)
 {
-    static const uint8_t CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    static const embed_u8 CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
     Sdi12V.crc16_args.data = CHECK;
     Sdi12V.crc16_args.len = sizeof(CHECK);
     Sdi12.crc16(sdi12_work);
@@ -94,7 +94,7 @@ void test_crc16_arc_check_value(void)
 // printable ASCII. Thus the CRC goes on the same 7-bit line as the data.
 void test_crc_encoding_is_always_printable(void)
 {
-    static const uint16_t CRCS[5] = {0x0000, 0xFFFF, 0xBB3D, 0x8000, 0x0FFF};
+    static const embed_u16 CRCS[5] = {0x0000, 0xFFFF, 0xBB3D, 0x8000, 0x0FFF};
     for (embed_word i = 0; i < 5; i++)
     {
         char enc[SDI12_CRC_CHARS];
@@ -103,12 +103,12 @@ void test_crc_encoding_is_always_printable(void)
         Sdi12.crc_encode(sdi12_work);
         for (int c = 0; c < SDI12_CRC_CHARS; c++)
         {
-            TEST_ASSERT_TRUE((uint8_t)enc[c] >= 0x40 && (uint8_t)enc[c] <= 0x7F);
+            TEST_ASSERT_TRUE((embed_u8)enc[c] >= 0x40 && (embed_u8)enc[c] <= 0x7F);
         }
         // and the three fields are the CRC's own bits, per the published algorithm
-        TEST_ASSERT_EQUAL_HEX8(0x40 | (CRCS[i] >> 12), (uint8_t)enc[0]);
-        TEST_ASSERT_EQUAL_HEX8(0x40 | ((CRCS[i] >> 6) & 0x3F), (uint8_t)enc[1]);
-        TEST_ASSERT_EQUAL_HEX8(0x40 | (CRCS[i] & 0x3F), (uint8_t)enc[2]);
+        TEST_ASSERT_EQUAL_HEX8(0x40 | (CRCS[i] >> 12), (embed_u8)enc[0]);
+        TEST_ASSERT_EQUAL_HEX8(0x40 | ((CRCS[i] >> 6) & 0x3F), (embed_u8)enc[1]);
+        TEST_ASSERT_EQUAL_HEX8(0x40 | (CRCS[i] & 0x3F), (embed_u8)enc[2]);
     }
 }
 
@@ -142,7 +142,7 @@ void test_corrupt_data_fails_the_crc(void)
     Sdi12.check_crc(sdi12_work);
     TEST_ASSERT_FALSE(Sdi12V.ok);
 
-    Sdi12V.check_crc_args.resp = NULL;
+    Sdi12V.check_crc_args.resp = EMBED_NULL;
     Sdi12V.check_crc_args.len = 9;
     Sdi12.check_crc(sdi12_work);
     TEST_ASSERT_FALSE(Sdi12V.ok);
@@ -233,7 +233,7 @@ void test_spec_indexed_commands(void)
 {
     char buf[16];
 
-    for (uint8_t d = 0; d <= 9; d++)
+    for (embed_u8 d = 0; d <= 9; d++)
     {
         char want[5] = {'0', 'D', (char)('0' + d), '!', '\0'};
         Sdi12V.build_data_args.buf = buf;
@@ -357,8 +357,8 @@ void test_spec_measurement_responses(void)
     {
         const char *resp;
         char addr;
-        uint16_t ready;
-        uint8_t values;
+        embed_u16 ready;
+        embed_u8 values;
     } static const CASES[5] = {
         {"00001\r\n", '0', 0, 1},  // 4.4.8.4 a: one value, immediately available
         {"00053\r\n", '0', 5, 3},  // 4.4.8.4 b: three values in 5 seconds
@@ -369,8 +369,8 @@ void test_spec_measurement_responses(void)
     for (embed_word i = 0; i < 5; i++)
     {
         char addr = 0;
-        uint16_t ready = 0xFFFF;
-        uint8_t n = 0xFF;
+        embed_u16 ready = 0xFFFF;
+        embed_u8 n = 0xFF;
         Sdi12V.parse_measure_args.resp = CASES[i].resp;
         Sdi12V.parse_measure_args.len =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i].resp), .cap = MMGR_CARCER_MAX);
@@ -390,8 +390,8 @@ void test_spec_measurement_responses(void)
 void test_spec_concurrent_response_has_two_count_digits(void)
 {
     char addr = 0;
-    uint16_t ready = 0;
-    uint8_t n = 0;
+    embed_u16 ready = 0;
+    embed_u8 n = 0;
     Sdi12V.parse_measure_args.resp = "001320\r\n";
     Sdi12V.parse_measure_args.len = 8;
     Sdi12V.parse_measure_args.addr = &addr;
@@ -406,7 +406,7 @@ void test_spec_concurrent_response_has_two_count_digits(void)
     // and the ttt field keeps its full three-digit range
     Sdi12V.parse_measure_args.resp = "099901\r\n";
     Sdi12V.parse_measure_args.len = 8;
-    Sdi12V.parse_measure_args.addr = NULL;
+    Sdi12V.parse_measure_args.addr = EMBED_NULL;
     Sdi12V.parse_measure_args.ready_sec = &ready;
     Sdi12V.parse_measure_args.num_values = &n;
     Sdi12.parse_measure(sdi12_work);
@@ -420,17 +420,17 @@ void test_spec_concurrent_response_has_two_count_digits(void)
 void test_measurement_response_edges(void)
 {
     char addr = 0;
-    uint16_t ready = 0;
-    uint8_t n = 0;
+    embed_u16 ready = 0;
+    embed_u8 n = 0;
     Sdi12V.parse_measure_args.resp = "00122\r\n";
     Sdi12V.parse_measure_args.len = 7;
-    Sdi12V.parse_measure_args.addr = NULL;
-    Sdi12V.parse_measure_args.ready_sec = NULL;
-    Sdi12V.parse_measure_args.num_values = NULL;
+    Sdi12V.parse_measure_args.addr = EMBED_NULL;
+    Sdi12V.parse_measure_args.ready_sec = EMBED_NULL;
+    Sdi12V.parse_measure_args.num_values = EMBED_NULL;
     Sdi12.parse_measure(sdi12_work);
     TEST_ASSERT_TRUE(Sdi12V.ok);
 
-    Sdi12V.parse_measure_args.resp = NULL;
+    Sdi12V.parse_measure_args.resp = EMBED_NULL;
     Sdi12V.parse_measure_args.len = 7;
     Sdi12V.parse_measure_args.addr = &addr;
     Sdi12V.parse_measure_args.ready_sec = &ready;
@@ -571,7 +571,7 @@ void test_values_are_bounded(void)
     TEST_ASSERT_TRUE(Sdi12V.ok); // an aborted measurement
     TEST_ASSERT_EQUAL_size_t(0, n);
 
-    Sdi12V.parse_values_args.resp = NULL;
+    Sdi12V.parse_values_args.resp = EMBED_NULL;
     Sdi12V.parse_values_args.len = 3;
     Sdi12V.parse_values_args.out = v;
     Sdi12V.parse_values_args.max = 8;
@@ -580,7 +580,7 @@ void test_values_are_bounded(void)
     TEST_ASSERT_FALSE(Sdi12V.ok);
     Sdi12V.parse_values_args.resp = "0+1";
     Sdi12V.parse_values_args.len = 3;
-    Sdi12V.parse_values_args.out = NULL;
+    Sdi12V.parse_values_args.out = EMBED_NULL;
     Sdi12V.parse_values_args.max = 8;
     Sdi12V.parse_values_args.n = &n;
     Sdi12.parse_values(sdi12_work);
@@ -589,7 +589,7 @@ void test_values_are_bounded(void)
     Sdi12V.parse_values_args.len = 3;
     Sdi12V.parse_values_args.out = v;
     Sdi12V.parse_values_args.max = 8;
-    Sdi12V.parse_values_args.n = NULL;
+    Sdi12V.parse_values_args.n = EMBED_NULL;
     Sdi12.parse_values(sdi12_work);
     TEST_ASSERT_FALSE(Sdi12V.ok);
 
@@ -613,11 +613,11 @@ void test_values_are_bounded(void)
     TEST_ASSERT_FLOAT_WITHIN(0.0001f, 2.5f, v[0]);
 
     // A measure response with no CR LF ends at its length.
-    uint8_t count = 0u;
+    embed_u8 count = 0u;
     Sdi12V.parse_measure_args.resp = "00122";
     Sdi12V.parse_measure_args.len = 5;
-    Sdi12V.parse_measure_args.addr = NULL;
-    Sdi12V.parse_measure_args.ready_sec = NULL;
+    Sdi12V.parse_measure_args.addr = EMBED_NULL;
+    Sdi12V.parse_measure_args.ready_sec = EMBED_NULL;
     Sdi12V.parse_measure_args.num_values = &count;
     Sdi12.parse_measure(sdi12_work);
     TEST_ASSERT_TRUE(Sdi12V.ok);
@@ -663,14 +663,14 @@ void test_spec_identify_field_widths(void)
     Sdi12V.parse_identify_args.out = &id;
     Sdi12.parse_identify(sdi12_work);
     TEST_ASSERT_FALSE(Sdi12V.ok);
-    Sdi12V.parse_identify_args.resp = NULL;
+    Sdi12V.parse_identify_args.resp = EMBED_NULL;
     Sdi12V.parse_identify_args.len = 20;
     Sdi12V.parse_identify_args.out = &id;
     Sdi12.parse_identify(sdi12_work);
     TEST_ASSERT_FALSE(Sdi12V.ok);
     Sdi12V.parse_identify_args.resp = resp;
     Sdi12V.parse_identify_args.len = 20;
-    Sdi12V.parse_identify_args.out = NULL;
+    Sdi12V.parse_identify_args.out = EMBED_NULL;
     Sdi12.parse_identify(sdi12_work);
     TEST_ASSERT_FALSE(Sdi12V.ok);
 }
@@ -681,7 +681,7 @@ void test_build_refuses_a_short_buffer(void)
 {
     char buf[16];
     buf[0] = 'x';
-    Sdi12V.build_args.buf = NULL;
+    Sdi12V.build_args.buf = EMBED_NULL;
     Sdi12V.build_args.cap = sizeof(buf);
     Sdi12V.build_args.addr = '0';
     Sdi12V.build_args.body = "M";
@@ -690,7 +690,7 @@ void test_build_refuses_a_short_buffer(void)
     Sdi12V.build_args.buf = buf;
     Sdi12V.build_args.cap = sizeof(buf);
     Sdi12V.build_args.addr = '0';
-    Sdi12V.build_args.body = NULL;
+    Sdi12V.build_args.body = EMBED_NULL;
     Sdi12.build(sdi12_work);
     TEST_ASSERT_EQUAL_size_t(0, Sdi12V.n);
     Sdi12V.build_args.buf = buf;

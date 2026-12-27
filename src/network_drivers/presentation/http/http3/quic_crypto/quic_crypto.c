@@ -21,27 +21,28 @@
 #include "src/sha256.h"                // IDEMIP_SHA256_LEN
 
 // RFC 9001 sec 5.2: the version-1 Initial salt.
-static const uint8_t INITIAL_SALT[20] = {0x38, 0x76, 0x2c, 0xf7, 0xf5, 0x59, 0x34, 0xb3, 0x4d, 0x17,
-                                         0x9a, 0xe6, 0xa4, 0xc8, 0x0c, 0xad, 0xcc, 0xbb, 0x7f, 0x0a};
+static const embed_u8 INITIAL_SALT[20] = {0x38, 0x76, 0x2c, 0xf7, 0xf5, 0x59, 0x34, 0xb3, 0x4d, 0x17,
+                                          0x9a, 0xe6, 0xa4, 0xc8, 0x0c, 0xad, 0xcc, 0xbb, 0x7f, 0x0a};
 
 // RFC 9001 sec 5.8: the version-1 Retry integrity key and nonce.
-static const uint8_t RETRY_KEY[16] = {0xbe, 0x0c, 0x69, 0x0b, 0x9f, 0x66, 0x57, 0x5a,
-                                      0x1d, 0x76, 0x6b, 0x54, 0xe3, 0x68, 0xc8, 0x4e};
-static const uint8_t RETRY_NONCE[12] = {0x46, 0x15, 0x99, 0xd3, 0x5d, 0x63, 0x2b, 0xf2, 0x23, 0x98, 0x25, 0xbb};
+static const embed_u8 RETRY_KEY[16] = {0xbe, 0x0c, 0x69, 0x0b, 0x9f, 0x66, 0x57, 0x5a,
+                                       0x1d, 0x76, 0x6b, 0x54, 0xe3, 0x68, 0xc8, 0x4e};
+static const embed_u8 RETRY_NONCE[12] = {0x46, 0x15, 0x99, 0xd3, 0x5d, 0x63, 0x2b, 0xf2, 0x23, 0x98, 0x25, 0xbb};
 
 // Build the AEAD nonce: the packet number, left-padded to the 12-byte IV width, XOR the IV.
-static void build_nonce(const uint8_t iv[12], uint64_t full_pn, uint8_t nonce[12])
+static void build_nonce(const embed_u8 iv[12], embed_u64 full_pn, embed_u8 nonce[12])
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = nonce, .src = iv, .bytes = 12);
     for (int i = 0; i < 8; i++)
     {
-        nonce[11 - i] ^= (uint8_t)(full_pn >> (8 * i));
+        nonce[11 - i] ^= (embed_u8)(full_pn >> (8 * i));
     }
 }
 
 // HKDF-Expand-Label of @p secret under SHA-256, the prefix "tls13 " and an empty context (RFC 9001 sec 5.1). Each
 // label and each length of this file is in range, thus the call has no refusal.
-static void expand_label(uint8_t *keys_work, const uint8_t *secret, const char *label, uint8_t *out, embed_word out_len)
+static void expand_label(embed_u8 *keys_work, const embed_u8 *secret, const char *label, embed_u8 *out,
+                         embed_word out_len)
 {
     const HkdfLabel terms = {.secret = secret, .prefix = "tls13 ", .label = label};
     (void)hkdf.expand_label(keys_work, IDEMIP_SHA256_LEN, &terms, out, out_len);
@@ -55,7 +56,7 @@ static void expand_label(uint8_t *keys_work, const uint8_t *secret, const char *
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_quic_crypto_keys_from_secret(const uint8_t *work, uint8_t *keys_work, const uint8_t *secret,
+void protocore_quic_crypto_keys_from_secret(const embed_u8 *work, embed_u8 *keys_work, const embed_u8 *secret,
                                             QuicPacketKeys *out)
 {
     (void)work;
@@ -63,8 +64,8 @@ void protocore_quic_crypto_keys_from_secret(const uint8_t *work, uint8_t *keys_w
     // RFC 9001 sec 5.1: the packet keys of each encryption level are these three Expand-Labels of its traffic
     // secret. That secret is an Initial secret below, or a TLS handshake or application secret. The key becomes a
     // context here, and this call wipes the raw bytes, because no later step reads them.
-    uint8_t *k = keys_work + IDEMIP_HKDF_WORK_BYTES;
-    uint8_t *hpk = k + IDEMIP_AES128_KEY_LEN;
+    embed_u8 *k = keys_work + IDEMIP_HKDF_WORK_BYTES;
+    embed_u8 *hpk = k + IDEMIP_AES128_KEY_LEN;
     expand_label(keys_work, secret, "quic key", k, IDEMIP_AES128_KEY_LEN);
     (void)aes_gcm.key(out->gcm, k, IDEMIP_AES128_KEY_LEN); // the key length is right
     expand_label(keys_work, secret, "quic iv", out->iv, sizeof(out->iv));
@@ -73,17 +74,17 @@ void protocore_quic_crypto_keys_from_secret(const uint8_t *work, uint8_t *keys_w
     mmgr_buf_zero(k, 2 * IDEMIP_AES128_KEY_LEN);
 }
 
-void protocore_quic_crypto_derive_initial_secrets(const uint8_t *work, uint8_t *keys_work, const uint8_t *dcid,
+void protocore_quic_crypto_derive_initial_secrets(const embed_u8 *work, embed_u8 *keys_work, const embed_u8 *dcid,
                                                   embed_word dcid_len, QuicInitialSecrets *out)
 {
 
-    uint8_t initial_secret[IDEMIP_SHA256_LEN];
+    embed_u8 initial_secret[IDEMIP_SHA256_LEN];
     (void)hkdf.extract(keys_work, IDEMIP_SHA256_LEN, INITIAL_SALT, sizeof(INITIAL_SALT), dcid, dcid_len,
                        initial_secret); // the length of the digest is right
     mmgr_buf_zero(keys_work, IDEMIP_HKDF_WORK_BYTES);
 
-    uint8_t client_secret[IDEMIP_SHA256_LEN];
-    uint8_t server_secret[IDEMIP_SHA256_LEN];
+    embed_u8 client_secret[IDEMIP_SHA256_LEN];
+    embed_u8 server_secret[IDEMIP_SHA256_LEN];
     expand_label(keys_work, initial_secret, "client in", client_secret, sizeof(client_secret));
     expand_label(keys_work, initial_secret, "server in", server_secret, sizeof(server_secret));
 
@@ -91,9 +92,9 @@ void protocore_quic_crypto_derive_initial_secrets(const uint8_t *work, uint8_t *
     QuicCrypto.keys_from_secret(work, keys_work, server_secret, &out->server);
 }
 
-embed_word protocore_quic_crypto_packet_protect(const uint8_t *work, uint8_t *pkt, embed_word cap, embed_word pn_offset,
-                                                uint8_t pn_len, uint64_t full_pn, embed_word payload_len,
-                                                QuicPacketKeys *keys, embed_bool is_long)
+embed_word protocore_quic_crypto_packet_protect(const embed_u8 *work, embed_u8 *pkt, embed_word cap,
+                                                embed_word pn_offset, embed_u8 pn_len, embed_u64 full_pn,
+                                                embed_word payload_len, QuicPacketKeys *keys, embed_bool is_long)
 {
     (void)work;
 
@@ -109,7 +110,7 @@ embed_word protocore_quic_crypto_packet_protect(const uint8_t *work, uint8_t *pk
     }
 
     // AEAD-seal the payload in place; associated data is the unprotected header.
-    uint8_t nonce[12];
+    embed_u8 nonce[12];
     build_nonce(keys->iv, full_pn, nonce);
     if (!aes_gcm.seal(keys->gcm,
                       &(AeadRecord){.nonce = nonce,
@@ -127,11 +128,11 @@ embed_word protocore_quic_crypto_packet_protect(const uint8_t *work, uint8_t *pk
     // Header protection (RFC 9001 sec 5.4): take a sample of 16 bytes at pn_offset + 4. Because pn_len <= 4, the
     // sample is always inside the ciphertext. Encrypt it with AES-ECB under hp, and mask the low bits of the first
     // byte and the PN. The key material holds the expanded header protection key.
-    uint8_t protection_mask[16];
+    embed_u8 protection_mask[16];
     aes.encrypt(keys->header_key, pkt + pn_offset + 4, protection_mask, 1u);
 
     pkt[0] ^= protection_mask[0] & (is_long ? 0x0f : 0x1f);
-    for (uint8_t i = 0; i < pn_len; i++)
+    for (embed_u8 i = 0; i < pn_len; i++)
     {
         pkt[pn_offset + i] ^= protection_mask[1 + i];
     }
@@ -139,9 +140,9 @@ embed_word protocore_quic_crypto_packet_protect(const uint8_t *work, uint8_t *pk
     return total;
 }
 
-embed_word protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *pkt, embed_word pn_offset,
-                                                  embed_word length, uint64_t largest_pn, QuicPacketKeys *keys,
-                                                  embed_bool is_long, uint8_t *out, uint64_t *out_pn)
+embed_word protocore_quic_crypto_packet_unprotect(const embed_u8 *work, embed_u8 *pkt, embed_word pn_offset,
+                                                  embed_word length, embed_u64 largest_pn, QuicPacketKeys *keys,
+                                                  embed_bool is_long, embed_u8 *out, embed_u64 *out_pn)
 {
     // Header protection needs a full sample of 16 bytes from pn_offset + 4. Without the packet number of up to 4
     // bytes, the AEAD region must hold at least the 16-byte tag.
@@ -151,20 +152,20 @@ embed_word protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *
     }
 
     // The key material holds the expanded header protection key.
-    uint8_t protection_mask[16];
+    embed_u8 protection_mask[16];
     aes.encrypt(keys->header_key, pkt + pn_offset + 4, protection_mask, 1u);
 
     pkt[0] ^= protection_mask[0] & (is_long ? 0x0f : 0x1f);
-    uint8_t pn_len = (uint8_t)((pkt[0] & 0x03) + 1);
+    embed_u8 pn_len = (embed_u8)((pkt[0] & 0x03) + 1);
 
-    uint64_t truncated_pn = 0;
-    for (uint8_t i = 0; i < pn_len; i++)
+    embed_u64 truncated_pn = 0;
+    for (embed_u8 i = 0; i < pn_len; i++)
     {
         pkt[pn_offset + i] ^= protection_mask[1 + i];
         truncated_pn = (truncated_pn << 8) | pkt[pn_offset + i];
     }
-    uint64_t quic_packet_u64 = QuicPacket.pn_decode(work, largest_pn, truncated_pn, (uint8_t)(pn_len * 8));
-    uint64_t full_pn = quic_packet_u64;
+    embed_u64 quic_packet_u64 = QuicPacket.pn_decode(work, largest_pn, truncated_pn, (embed_u8)(pn_len * 8));
+    embed_u64 full_pn = quic_packet_u64;
     if (out_pn)
     {
         *out_pn = full_pn;
@@ -179,7 +180,7 @@ embed_word protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *
     {
         return (embed_word)-1;
     }
-    uint8_t nonce[12];
+    embed_u8 nonce[12];
     build_nonce(keys->iv, full_pn, nonce);
     const embed_word pt_len = ct_len - IDEMIP_AEAD_TAG_LEN;
     if (!aes_gcm.open(keys->gcm,
@@ -201,16 +202,16 @@ embed_word protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *
     return ct_len - IDEMIP_AEAD_TAG_LEN;
 }
 
-void protocore_quic_crypto_retry_integrity_tag(const uint8_t *work, const uint8_t *odcid, embed_word odcid_len,
-                                               const uint8_t *retry, embed_word retry_len, uint8_t *tag)
+void protocore_quic_crypto_retry_integrity_tag(const embed_u8 *work, const embed_u8 *odcid, embed_word odcid_len,
+                                               const embed_u8 *retry, embed_word retry_len, embed_u8 *tag)
 {
     (void)work;
 
     // AAD = Retry Pseudo-Packet: ODCID Length (1 byte) || ODCID || Retry packet (sans tag).
     // Assemble it into a scratch buffer; a Retry is small (short token). Thus a fixed cap suffices.
-    uint8_t aad[1 + QUIC_MAX_CID_LEN + 256];
+    embed_u8 aad[1 + QUIC_MAX_CID_LEN + 256];
     embed_word p = 0;
-    aad[p++] = (uint8_t)odcid_len;
+    aad[p++] = (embed_u8)odcid_len;
     if (odcid_len > QUIC_MAX_CID_LEN || 1 + odcid_len + retry_len > sizeof(aad))
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = tag, .val = 0, .bytes = 16);
@@ -224,9 +225,9 @@ void protocore_quic_crypto_retry_integrity_tag(const uint8_t *work, const uint8_
     // The seal has no plaintext, and writes only the 16-byte tag. The fixed key of RFC 9001 sec 5.8 gets a context
     // from the secure pool once for each Retry packet. A full pool or a seal that fails gives a zero tag, as a bad
     // input does, and the peer drops the Retry.
-    uint8_t *const rk =
-        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_AES_GCM_WORK_BYTES, protocore_secure_owner());
-    if (rk == NULL)
+    embed_u8 *const rk =
+        (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_AES_GCM_WORK_BYTES, protocore_secure_owner());
+    if (rk == EMBED_NULL)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = tag, .val = 0, .bytes = 16);
         return;

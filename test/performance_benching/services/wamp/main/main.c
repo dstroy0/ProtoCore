@@ -9,7 +9,7 @@
 #include "device_bench.h"
 #include "services/iot/wamp/wamp.h"
 
-static uint8_t wamp_work[16]; // the borrow an entry takes; Wamp never reads it
+static embed_u8 wamp_work[16]; // the borrow an entry takes; Wamp never reads it
 
 /** @brief Build `[HELLO, Realm|uri, Details|dict]` into @p buf; the octets written. */
 static embed_word wamp_hello(char *buf, embed_word cap)
@@ -29,7 +29,7 @@ static embed_word wamp_subscribe(char *buf, embed_word cap)
     WampV.out.cap = cap;
     WampV.id.request = 713845233ull;
     WampV.uri.topic = "com.pc.telemetry";
-    WampV.payload.options = NULL;
+    WampV.payload.options = EMBED_NULL;
     Wamp.build_subscribe(wamp_work);
     return WampV.n;
 }
@@ -40,13 +40,13 @@ static embed_word wamp_goodbye(char *buf, embed_word cap)
     WampV.out.buf = buf;
     WampV.out.cap = cap;
     WampV.uri.reason = "wamp.close.normal";
-    WampV.payload.details = NULL;
+    WampV.payload.details = EMBED_NULL;
     Wamp.build_goodbye(wamp_work);
     return WampV.n;
 }
 
 /** @brief Read the message type code of @p msg into @p type; whether element 0 held one. */
-static embed_bool wamp_type(const char *msg, int32_t *type)
+static embed_bool wamp_type(const char *msg, embed_i32 *type)
 {
     WampV.parse.msg = msg;
     Wamp.get_type(wamp_work);
@@ -66,7 +66,7 @@ void dbench_run(void)
         DBENCH_OP("Wamp.build_hello", 200000, sink += wamp_hello(buf, sizeof(buf)));
         DBENCH_OP("Wamp.build_subscribe", 200000, sink += wamp_subscribe(buf, sizeof(buf)));
         DBENCH_OP("Wamp.build_goodbye", 200000, sink += wamp_goodbye(buf, sizeof(buf)));
-        int32_t type = 0;
+        embed_i32 type = 0;
         DBENCH_OP("Wamp.get_type (parse)", 200000, sink += wamp_type(welcome, &type) ? 1u : 0u);
         (void)sink;
         DBENCH_DONE();

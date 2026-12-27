@@ -79,15 +79,15 @@ embed_bool protocore_worker_is_bound(int id);
  * @brief Give worker @p worker the guards that it borrows through.
  *
  * @param worker a worker id in [0, PROTOCORE_WORKER_COUNT); the call ignores each other value.
- * @param plain  the minimum-security guard for plaintext, or NULL to leave the slot on the ghost's.
- * @param secure the maximum-security guard for key material, or NULL to leave it on the ghost's.
+ * @param plain  the minimum-security guard for plaintext, or EMBED_NULL to leave the slot on the ghost's.
+ * @param secure the maximum-security guard for key material, or EMBED_NULL to leave it on the ghost's.
  */
 void protocore_cellblocks_bind(int worker, const MinimumSecurityGuard *plain, const MaxSecurityGuard *secure);
 
-/** @brief The plaintext guard that the worker that calls borrows through. Never NULL. */
+/** @brief The plaintext guard that the worker that calls borrows through. Never EMBED_NULL. */
 const MinimumSecurityGuard *protocore_plain_guard(void);
 
-/** @brief The key-material guard that the worker that calls borrows through. Never NULL. */
+/** @brief The key-material guard that the worker that calls borrows through. Never EMBED_NULL. */
 const MaxSecurityGuard *protocore_secure_guard(void);
 
 /**
@@ -102,14 +102,15 @@ const MaxSecurityGuard *protocore_secure_guard(void);
 
 PROTOCORE_OWNERS(MMGR_OWNER_EXTERN)
 
-/** @brief The owner that every plaintext take in the library names. Never NULL. */
+/** @brief The owner that every plaintext take in the library names. Never EMBED_NULL. */
 const CellOwner *protocore_plain_owner(void);
 
-/** @brief The owner that every key-material take in the library names. Never NULL. */
+/** @brief The owner that every key-material take in the library names. Never EMBED_NULL. */
 const CellOwner *protocore_secure_owner(void);
 
 /**
- * @brief @p n persistent plaintext bytes from the cellblock of a module, zeroed, or NULL if that cellblock is full.
+ * @brief @p n persistent plaintext bytes from the cellblock of a module, zeroed, or EMBED_NULL if that cellblock is
+ * full.
  *
  * State that lasts across dispatches starts from zero, and a cellblock gives its cells back as they were. Thus this is
  * the persistent borrow, and then a zero fill. A module span has a cellblock of its own, apart from the plaintext
@@ -118,7 +119,7 @@ const CellOwner *protocore_secure_owner(void);
 void *protocore_plain_persist_from(const MinimumSecurityGuard *cellblock, embed_word n);
 
 /**
- * @brief A cell of @p n octets for a body that stays after the call, or NULL when the arena has no room for it.
+ * @brief A cell of @p n octets for a body that stays after the call, or EMBED_NULL when the arena has no room for it.
  *
  * The cell is on the persistent end of the plaintext arena of the caller. The call leaves PROTOCORE_PLAINTEXT_SCRATCH
  * free for each worker that borrows from that arena. Thus a body never takes the octets of a temporary borrow. The
@@ -126,7 +127,7 @@ void *protocore_plain_persist_from(const MinimumSecurityGuard *cellblock, embed_
  */
 void *protocore_plain_body_alloc(embed_word n);
 
-/** @brief @p n persistent key-material bytes from the cellblock of a module, zeroed, or NULL if it is full. */
+/** @brief @p n persistent key-material bytes from the cellblock of a module, zeroed, or EMBED_NULL if it is full. */
 void *protocore_secure_persist_from(const MaxSecurityGuard *cellblock, embed_word n);
 
 // This header also does the schedule: it starts, wakes and stops those workers, and defers work onto them.
@@ -216,28 +217,28 @@ extern WorkersVars WorkersV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const run_deferred)(uint8_t *work);
-    void (*const running)(uint8_t *work);
-    void (*const start)(uint8_t *work);
-    void (*const stop)(uint8_t *work);
-    void (*const wake)(const uint8_t *work);
-    void (*const defer)(uint8_t *work);
+    void (*const run_deferred)(embed_u8 *work);
+    void (*const running)(embed_u8 *work);
+    void (*const start)(embed_u8 *work);
+    void (*const stop)(embed_u8 *work);
+    void (*const wake)(const embed_u8 *work);
+    void (*const defer)(embed_u8 *work);
 } WorkerNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs is an
 // operand in WorkersV, or a region of the borrow at a fixed offset.
-void protocore_workers_run_deferred(uint8_t *work);
-void protocore_workers_running(uint8_t *work);
-void protocore_workers_start(uint8_t *work);
-void protocore_workers_stop(uint8_t *work);
-void protocore_workers_wake(const uint8_t *work);
+void protocore_workers_run_deferred(embed_u8 *work);
+void protocore_workers_running(embed_u8 *work);
+void protocore_workers_start(embed_u8 *work);
+void protocore_workers_stop(embed_u8 *work);
+void protocore_workers_wake(const embed_u8 *work);
 
 /**
  * @brief Wake worker @p worker_id, from any task. The stack task wakes the owner of a connection from its callbacks
  *        while the workers write WorkersV. Thus the call takes the worker as a parameter.
  */
 void protocore_workers_wake_id(int worker_id);
-void protocore_workers_defer(uint8_t *work);
+void protocore_workers_defer(embed_u8 *work);
 #if PROTOCORE_ENABLE_PREEMPT_QUEUE
 #endif
 
@@ -265,7 +266,7 @@ static const WorkerNs Workers __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_worker_span(void);
+embed_u8 *protocore_worker_span(void);
 
 EMBED_END_DECLS
 

@@ -39,11 +39,11 @@ typedef struct
 
 static void mock_init(MockCtrl *m, DncCode code)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (m), .val = (uint8_t)(0), .bytes = (sizeof(*m)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (m), .val = (embed_u8)(0), .bytes = (sizeof(*m)));
     protocore_dnc_decode_init(&m->dec, code);
 }
 
-static int mock_send(void *c, const uint8_t *d, embed_word len)
+static int mock_send(void *c, const embed_u8 *d, embed_word len)
 {
     MockCtrl *m = (MockCtrl *)c;
     m->send_calls++;
@@ -73,7 +73,7 @@ static int mock_send(void *c, const uint8_t *d, embed_word len)
     return (int)len;
 }
 
-static int mock_recv(void *c, uint8_t *buf, embed_word cap)
+static int mock_recv(void *c, embed_u8 *buf, embed_word cap)
 {
     MockCtrl *m = (MockCtrl *)c;
     if (cap == 0)
@@ -93,14 +93,14 @@ static int mock_recv(void *c, uint8_t *buf, embed_word cap)
         {
             m->xon_countdown = 3;
         }
-        buf[0] = (uint8_t)DNC_XOFF;
+        buf[0] = (embed_u8)DNC_XOFF;
         return 1;
     }
     if (m->xon_countdown > 0)
     {
         if (--m->xon_countdown == 0)
         {
-            buf[0] = (uint8_t)DNC_XON;
+            buf[0] = (embed_u8)DNC_XON;
             return 1;
         }
         return 0;
@@ -111,7 +111,7 @@ static int mock_recv(void *c, uint8_t *buf, embed_word cap)
 static DncCfg iso_cfg()
 {
     DncCfg c;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (uint8_t)(0), .bytes = (sizeof(c)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (embed_u8)(0), .bytes = (sizeof(c)));
     c.code = DNC_CODE_ISO;
     return c;
 }
@@ -238,8 +238,8 @@ void test_io_error_and_args()
     DncCfg cfg = iso_cfg();
     TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_IO, dnc_stream(&cfg, "M30", 3, mock_send, mock_recv, &m));
 
-    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_ARG, dnc_stream(NULL, "M30", 3, mock_send, mock_recv, &m));
-    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_ARG, dnc_stream(&cfg, NULL, 3, mock_send, mock_recv, &m));
+    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_ARG, dnc_stream(EMBED_NULL, "M30", 3, mock_send, mock_recv, &m));
+    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_ARG, dnc_stream(&cfg, EMBED_NULL, 3, mock_send, mock_recv, &m));
 }
 
 void test_null_send_or_recv_rejected()
@@ -248,8 +248,8 @@ void test_null_send_or_recv_rejected()
     MockCtrl m;
     mock_init(&m, DNC_CODE_ISO);
     DncCfg cfg = iso_cfg();
-    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_ARG, dnc_stream(&cfg, "M30", 3, NULL, mock_recv, &m));
-    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_ARG, dnc_stream(&cfg, "M30", 3, mock_send, NULL, &m));
+    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_ARG, dnc_stream(&cfg, "M30", 3, EMBED_NULL, mock_recv, &m));
+    TEST_ASSERT_EQUAL_INT(DNC_STREAM_ERR_ARG, dnc_stream(&cfg, "M30", 3, mock_send, EMBED_NULL, &m));
     TEST_ASSERT_EQUAL_INT(0, m.send_calls);
 }
 

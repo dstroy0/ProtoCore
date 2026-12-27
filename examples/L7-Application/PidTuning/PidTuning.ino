@@ -31,7 +31,7 @@
 #include "network_drivers/physical/physical/physical.h"
 #include "services/system/control/control.h"
 
-static uint8_t control_work[16]; // the borrow an entry takes; Control never reads it
+static embed_u8 control_work[16]; // the borrow an entry takes; Control never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -42,7 +42,7 @@ static const float KI = 4.0f;
 static const float KD = 0.05f;
 static const float OUT_MIN = 0.0f;
 static const float OUT_MAX = 50.0f;
-static const uint32_t PERIOD_MS = 20; // 50 Hz control rate
+static const embed_u32 PERIOD_MS = 20; // 50 Hz control rate
 
 static Pid pid;
 
@@ -67,7 +67,7 @@ static void plant_write(float u, float dt)
     sim_y += (K * u - sim_y) / tau * dt; // e.g. ledcWrite(CH, (int)u)
 }
 
-static float setpoint_now(uint32_t ms)
+static float setpoint_now(embed_u32 ms)
 {
     return ((ms / 2000) & 1) ? 10.0f : 0.0f; // a 0.25 Hz square wave -> a step to tune against
 }
@@ -78,35 +78,35 @@ struct LogCtx
 {
     int i;
 };
-static embed_word log_source(uint8_t *buf, embed_word cap, void *vctx)
+static embed_word log_source(embed_u8 *buf, embed_word cap, void *vctx)
 {
     LogCtx *c = (LogCtx *)vctx;
     int s = c->i++;
     if (s == 0)
     {
-        return (embed_word)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("# pid kp=") - 1u), "# pid kp="}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ki=") - 1u), " ki="}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" kd=") - 1u), " kd="}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" out_min=") - 1u), " out_min="}, {MMGR_FK_FIX, 1u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" out_max=") - 1u), " out_max="}, {MMGR_FK_FIX, 1u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" dt=") - 1u), " dt="}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VFIX((double)(KP)), MMGR_VFIX((double)(KI)), MMGR_VFIX((double)(KD)), MMGR_VFIX((double)(OUT_MIN)), MMGR_VFIX((double)(OUT_MAX)), MMGR_VFIX((double)(PERIOD_MS / 1000.0f))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (embed_word)(cap), .spec = spec, .vals = values, .nvals = 6u); }());
+        return (embed_word)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("# pid kp=") - 1u), "# pid kp="}, {MMGR_FK_FIX, 4u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" ki=") - 1u), " ki="}, {MMGR_FK_FIX, 4u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" kd=") - 1u), " kd="}, {MMGR_FK_FIX, 4u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" out_min=") - 1u), " out_min="}, {MMGR_FK_FIX, 1u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" out_max=") - 1u), " out_max="}, {MMGR_FK_FIX, 1u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" dt=") - 1u), " dt="}, {MMGR_FK_FIX, 4u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VFIX((double)(KP)), MMGR_VFIX((double)(KI)), MMGR_VFIX((double)(KD)), MMGR_VFIX((double)(OUT_MIN)), MMGR_VFIX((double)(OUT_MAX)), MMGR_VFIX((double)(PERIOD_MS / 1000.0f))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (embed_word)(cap), .spec = spec, .vals = values, .nvals = 6u); }());
     }
     if (s == 1)
     {
-        return (embed_word)([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(CONTROL_LOG_HEADER))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (embed_word)(cap), .spec = spec, .vals = values, .nvals = 1u); }());
+        return (embed_word)([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(CONTROL_LOG_HEADER))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (embed_word)(cap), .spec = spec, .vals = values, .nvals = 1u); }());
     }
     int idx = s - 2;
     if (idx >= g_count)
     {
         return 0; // done
     }
-    return (embed_word)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",") - 1u), ","}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",") - 1u), ","}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",") - 1u), ","}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",") - 1u), ","}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VFIX((double)(g_t[idx])), MMGR_VFIX((double)(g_sp[idx])), MMGR_VFIX((double)(g_meas[idx])), MMGR_VFIX((double)(g_out[idx])), MMGR_VFIX((double)(g_dt[idx]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (embed_word)(cap), .spec = spec, .vals = values, .nvals = 5u); }());
+    return (embed_word)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_FIX, 4u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",") - 1u), ","}, {MMGR_FK_FIX, 4u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",") - 1u), ","}, {MMGR_FK_FIX, 4u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",") - 1u), ","}, {MMGR_FK_FIX, 4u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",") - 1u), ","}, {MMGR_FK_FIX, 4u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VFIX((double)(g_t[idx])), MMGR_VFIX((double)(g_sp[idx])), MMGR_VFIX((double)(g_meas[idx])), MMGR_VFIX((double)(g_out[idx])), MMGR_VFIX((double)(g_dt[idx]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (embed_word)(cap), .spec = spec, .vals = values, .nvals = 5u); }());
 }
 
 static LogCtx s_log_ctx; // must outlive the chunked response
 
-void handle_log(uint8_t slot, HttpReq *)
+void handle_log(embed_u8 slot, HttpReq *)
 {
     s_log_ctx.i = 0;
     send_chunked(slot, 200, "text/csv", log_source, &s_log_ctx);
 }
 
-void handle_reset(uint8_t slot, HttpReq *)
+void handle_reset(embed_u8 slot, HttpReq *)
 {
     g_count = 0;
     ControlV.pid_reset_args.p = &pid;
@@ -115,10 +115,10 @@ void handle_reset(uint8_t slot, HttpReq *)
     send_text(slot, 200, "text/plain", "recording restarted\n");
 }
 
-void handle_root(uint8_t slot, HttpReq *)
+void handle_root(embed_u8 slot, HttpReq *)
 {
     char page[512];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("PID tuning demo\n\ngains: Kp=") - 1u), "PID tuning demo\n\ngains: Kp="}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" Ki=") - 1u), " Ki="}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" Kd=") - 1u), " Kd="}, {MMGR_FK_FIX, 4u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("  (rate ") - 1u), "  (rate "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" Hz)\nstate: setpoint=") - 1u), " Hz)\nstate: setpoint="}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" measurement=") - 1u), " measurement="}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" output=") - 1u), " output="}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("  samples=") - 1u), "  samples="}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/") - 1u), "/"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n\ntune it:\n  curl http://<ip>/log.csv > run.csv\n  python tools/pid_tune.py run.csv --autotune --png tune.png\nthen edit KP/KI/KD, re-flash, and GET /reset to record a fresh run.\n") - 1u), "\n\ntune it:\n  curl http://<ip>/log.csv > run.csv\n  python tools/pid_tune.py run.csv --autotune --png tune.png\nthen edit KP/KI/KD, re-flash, and GET /reset to record a fresh run.\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VFIX((double)(KP)), MMGR_VFIX((double)(KI)), MMGR_VFIX((double)(KD)), MMGR_VU64((uint64_t)(1000UL / PERIOD_MS)), MMGR_VFIX((double)(g_count ? g_sp[g_count - 1] : 0.0f)), MMGR_VFIX((double)(g_count ? g_meas[g_count - 1] : 0.0f)), MMGR_VFIX((double)(g_count ? g_out[g_count - 1] : 0.0f)), MMGR_VI64((int64_t)(g_count)), MMGR_VI64((int64_t)(LOG_N))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(page), .cap = (embed_word)(sizeof(page)), .spec = spec, .vals = values, .nvals = 9u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("PID tuning demo\n\ngains: Kp=") - 1u), "PID tuning demo\n\ngains: Kp="}, {MMGR_FK_FIX, 4u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" Ki=") - 1u), " Ki="}, {MMGR_FK_FIX, 4u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" Kd=") - 1u), " Kd="}, {MMGR_FK_FIX, 4u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("  (rate ") - 1u), "  (rate "}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" Hz)\nstate: setpoint=") - 1u), " Hz)\nstate: setpoint="}, {MMGR_FK_FIX, 3u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" measurement=") - 1u), " measurement="}, {MMGR_FK_FIX, 3u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" output=") - 1u), " output="}, {MMGR_FK_FIX, 3u, 0u, EMBED_NULL}, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("  samples=") - 1u), "  samples="}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("/") - 1u), "/"}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n\ntune it:\n  curl http://<ip>/log.csv > run.csv\n  python tools/pid_tune.py run.csv --autotune --png tune.png\nthen edit KP/KI/KD, re-flash, and GET /reset to record a fresh run.\n") - 1u), "\n\ntune it:\n  curl http://<ip>/log.csv > run.csv\n  python tools/pid_tune.py run.csv --autotune --png tune.png\nthen edit KP/KI/KD, re-flash, and GET /reset to record a fresh run.\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VFIX((double)(KP)), MMGR_VFIX((double)(KI)), MMGR_VFIX((double)(KD)), MMGR_VU64((embed_u64)(1000UL / PERIOD_MS)), MMGR_VFIX((double)(g_count ? g_sp[g_count - 1] : 0.0f)), MMGR_VFIX((double)(g_count ? g_meas[g_count - 1] : 0.0f)), MMGR_VFIX((double)(g_count ? g_out[g_count - 1] : 0.0f)), MMGR_VI64((embed_i64)(g_count)), MMGR_VI64((embed_i64)(LOG_N))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(page), .cap = (embed_word)(sizeof(page)), .spec = spec, .vals = values, .nvals = 9u); }());
     send_text(slot, 200, "text/plain", page);
 }
 
@@ -151,7 +151,7 @@ void setup()
     on_http("/", HTTP_GET, handle_root);
     on_http("/log.csv", HTTP_GET, handle_log);
     on_http("/reset", HTTP_GET, handle_reset);
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
     Serial.println("GET /log.csv to capture the run for tools/pid_tune.py");
 }
 
@@ -159,8 +159,8 @@ void loop()
 {
     handle();
 
-    static uint32_t last = 0;
-    uint32_t now = millis();
+    static embed_u32 last = 0;
+    embed_u32 now = millis();
     if (now - last < PERIOD_MS)
     {
         return;

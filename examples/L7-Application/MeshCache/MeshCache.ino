@@ -46,27 +46,27 @@ static const char *ORIGIN = "http://192.168.1.60:8000";
 
 // --- CHANGE ME: the OTHER node's IP (node A -> B's IP; node B -> A's IP) and the shared mesh port ---
 static const char *PEER_IP = "192.168.1.51";
-static const uint16_t MESH_PORT = 7645;
+static const embed_u16 MESH_PORT = 7645;
 
 
 // GET /cache/stats - the cache counters as JSON (mesh_hits/mesh_misses show the sibling sharing at work).
-static void handle_stats(uint8_t slot, HttpReq *req)
+static void handle_stats(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     EdgeCacheStats st;
     EdgeProxy.stats(protocore_edge_cache_proxy_span(), &st);
     char body[320];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"hits\":") - 1u), "{\"hits\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"misses\":") - 1u), ",\"misses\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"mesh_hits\":") - 1u), ",\"mesh_hits\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"mesh_misses\":") - 1u), ",\"mesh_misses\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"revalidations\":") - 1u), ",\"revalidations\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"stores\":") - 1u), ",\"stores\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"evictions\":") - 1u), ",\"evictions\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"purges\":") - 1u), ",\"purges\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)st.hits)), MMGR_VU64((uint64_t)((unsigned)st.misses)), MMGR_VU64((uint64_t)((unsigned)st.mesh_hits)), MMGR_VU64((uint64_t)((unsigned)st.mesh_misses)), MMGR_VU64((uint64_t)((unsigned)st.revalidations_304)), MMGR_VU64((uint64_t)((unsigned)st.stores)), MMGR_VU64((uint64_t)((unsigned)st.evictions)), MMGR_VU64((uint64_t)((unsigned)st.purges))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 8u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"hits\":") - 1u), "{\"hits\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"misses\":") - 1u), ",\"misses\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"mesh_hits\":") - 1u), ",\"mesh_hits\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"mesh_misses\":") - 1u), ",\"mesh_misses\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"revalidations\":") - 1u), ",\"revalidations\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"stores\":") - 1u), ",\"stores\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"evictions\":") - 1u), ",\"evictions\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"purges\":") - 1u), ",\"purges\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)st.hits)), MMGR_VU64((embed_u64)((unsigned)st.misses)), MMGR_VU64((embed_u64)((unsigned)st.mesh_hits)), MMGR_VU64((embed_u64)((unsigned)st.mesh_misses)), MMGR_VU64((embed_u64)((unsigned)st.revalidations_304)), MMGR_VU64((embed_u64)((unsigned)st.stores)), MMGR_VU64((embed_u64)((unsigned)st.evictions)), MMGR_VU64((embed_u64)((unsigned)st.purges))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 8u); }());
     send_text(slot, 200, "application/json", body);
 }
 
 // POST /cache/purge - invalidate everything cached under the mapped prefix (local only).
-static void handle_purge(uint8_t slot, HttpReq *req)
+static void handle_purge(embed_u8 slot, HttpReq *req)
 {
     (void)req;
-    uint32_t n = EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), "/cdn/");
+    embed_u32 n = EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), "/cdn/");
     char body[48];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"purged\":") - 1u), "{\"purged\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"purged\":") - 1u), "{\"purged\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
     send_text(slot, 200, "application/json", body);
 }
 
@@ -91,7 +91,7 @@ void setup()
     EdgeProxy.enable(protocore_edge_cache_proxy_span());
 
     // Mesh: open the sibling port, answer peers from the local cache, and list the other node as a peer.
-    int32_t li = listen(MESH_PORT, PROTO_MESH);
+    embed_i32 li = listen(MESH_PORT, PROTO_MESH);
     if (li < 0)
     {
         Serial.println("mesh: could not open the sibling listener");
@@ -101,7 +101,7 @@ void setup()
 
     on_http("/cache/stats", HTTP_GET, handle_stats);
     on_http("/cache/purge", HTTP_POST, handle_purge);
-    begin_http(80, NULL); // serve HTTP on port 80
+    begin_http(80, EMBED_NULL); // serve HTTP on port 80
 
     Serial.printf("mesh edge cache in front of %s (peer %s:%u)\n", ORIGIN, PEER_IP, MESH_PORT);
     Serial.printf("GET http://%u.%u.%u.%u/cdn/<path> - a cold miss pulls from the peer (X-Cache: MESH) before the "

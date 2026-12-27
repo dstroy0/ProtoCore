@@ -20,7 +20,7 @@
 
 #include <unity.h>
 
-static uint8_t mbplus_work[16]; // the borrow an entry takes; Mbplus never reads it
+static embed_u8 mbplus_work[16]; // the borrow an entry takes; Mbplus never reads it
 
 void setUp(void)
 {
@@ -32,7 +32,7 @@ void tearDown(void)
 // CRC RevEng catalogue, CRC-16/IBM-SDLC: check=0x906e over the nine ASCII digits "123456789".
 void test_published_check_value(void)
 {
-    static const uint8_t CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    static const embed_u8 CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
     MbplusV.crc_args.bytes = CHECK;
     MbplusV.crc_args.len = sizeof(CHECK);
     Mbplus.crc(mbplus_work);
@@ -57,8 +57,8 @@ void test_published_constants(void)
 // the address through the last payload octet, not the flags.
 void test_frame_layout(void)
 {
-    static const uint8_t PAYLOAD[3] = {0x03, 0x00, 0x01}; // a Modbus read-holding-registers stub
-    uint8_t out[16];
+    static const embed_u8 PAYLOAD[3] = {0x03, 0x00, 0x01}; // a Modbus read-holding-registers stub
+    embed_u8 out[16];
     MbplusV.build_args.address = 5;
     MbplusV.build_args.control = MBPLUS_CTRL_DATA;
     MbplusV.build_args.payload = PAYLOAD;
@@ -78,12 +78,12 @@ void test_frame_layout(void)
     MbplusV.crc_args.bytes = out + 1;
     MbplusV.crc_args.len = 5;
     Mbplus.crc(mbplus_work);
-    uint16_t crc = MbplusV.value;                 // address + control + payload
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)crc, out[6]); // low octet first, the HDLC order
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(crc >> 8), out[7]);
+    embed_u16 crc = MbplusV.value;                 // address + control + payload
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)crc, out[6]); // low octet first, the HDLC order
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)(crc >> 8), out[7]);
 
     MbPlusFrame f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
     MbplusV.parse_args.frame = out;
     MbplusV.parse_args.len = n;
     MbplusV.parse_args.out = &f;
@@ -98,10 +98,10 @@ void test_frame_layout(void)
 // A token pass carries no payload: flags, address, control, CRC, flag.
 void test_token_frame_has_no_payload(void)
 {
-    uint8_t out[16];
+    embed_u8 out[16];
     MbplusV.build_args.address = 1;
     MbplusV.build_args.control = MBPLUS_CTRL_TOKEN;
-    MbplusV.build_args.payload = NULL;
+    MbplusV.build_args.payload = EMBED_NULL;
     MbplusV.build_args.payload_len = 0;
     MbplusV.build_args.out = out;
     MbplusV.build_args.cap = sizeof(out);
@@ -111,7 +111,7 @@ void test_token_frame_has_no_payload(void)
     TEST_ASSERT_EQUAL_HEX8(MBPLUS_CTRL_TOKEN, out[2]);
 
     MbPlusFrame f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
     MbplusV.parse_args.frame = out;
     MbplusV.parse_args.len = n;
     MbplusV.parse_args.out = &f;
@@ -126,15 +126,15 @@ void test_token_frame_has_no_payload(void)
 // Every address, control and payload length survives build then parse unchanged.
 void test_round_trip(void)
 {
-    static const uint8_t PAYLOAD[8] = {0x7E, 0x00, 0xFF, 0x7D, 0x5E, 0x01, 0x02, 0x03};
-    for (uint8_t addr = 1; addr <= MBPLUS_MAX_STATION; addr++)
+    static const embed_u8 PAYLOAD[8] = {0x7E, 0x00, 0xFF, 0x7D, 0x5E, 0x01, 0x02, 0x03};
+    for (embed_u8 addr = 1; addr <= MBPLUS_MAX_STATION; addr++)
     {
         for (embed_word len = 0; len <= sizeof(PAYLOAD); len += 4)
         {
-            uint8_t frame[24];
+            embed_u8 frame[24];
             MbplusV.build_args.address = addr;
             MbplusV.build_args.control = MBPLUS_CTRL_DATA;
-            MbplusV.build_args.payload = len ? PAYLOAD : NULL;
+            MbplusV.build_args.payload = len ? PAYLOAD : EMBED_NULL;
             MbplusV.build_args.payload_len = len;
             MbplusV.build_args.out = frame;
             MbplusV.build_args.cap = sizeof(frame);
@@ -143,7 +143,7 @@ void test_round_trip(void)
             TEST_ASSERT_EQUAL_size_t(len + 6u, n);
 
             MbPlusFrame f;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (uint8_t)(0), .bytes = (sizeof(f)));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
             MbplusV.parse_args.frame = frame;
             MbplusV.parse_args.len = n;
             MbplusV.parse_args.out = &f;
@@ -163,8 +163,8 @@ void test_round_trip(void)
 // dropped. This is the whole reason the data link carries a CRC-16 and not a parity octet.
 void test_single_bit_corruption_is_refused(void)
 {
-    static const uint8_t PAYLOAD[4] = {0x11, 0x22, 0x33, 0x44};
-    uint8_t frame[16];
+    static const embed_u8 PAYLOAD[4] = {0x11, 0x22, 0x33, 0x44};
+    embed_u8 frame[16];
     MbplusV.build_args.address = 9;
     MbplusV.build_args.control = MBPLUS_CTRL_DATA;
     MbplusV.build_args.payload = PAYLOAD;
@@ -178,9 +178,9 @@ void test_single_bit_corruption_is_refused(void)
     {
         for (int bit = 0; bit < 8; bit++)
         {
-            uint8_t bad[16];
+            embed_u8 bad[16];
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (frame), .bytes = (len));
-            bad[i] ^= (uint8_t)(1u << bit);
+            bad[i] ^= (embed_u8)(1u << bit);
             MbPlusFrame f;
             MbplusV.parse_args.frame = bad;
             MbplusV.parse_args.len = len;
@@ -194,8 +194,8 @@ void test_single_bit_corruption_is_refused(void)
 // Both flags must be present, and a frame shorter than flag/address/control/CRC/flag is refused.
 void test_parse_rejects_bad_framing(void)
 {
-    static const uint8_t PAYLOAD[2] = {0xAA, 0xBB};
-    uint8_t frame[16];
+    static const embed_u8 PAYLOAD[2] = {0xAA, 0xBB};
+    embed_u8 frame[16];
     MbplusV.build_args.address = 3;
     MbplusV.build_args.control = MBPLUS_CTRL_DATA;
     MbplusV.build_args.payload = PAYLOAD;
@@ -211,7 +211,7 @@ void test_parse_rejects_bad_framing(void)
     Mbplus.parse(mbplus_work);
     TEST_ASSERT_TRUE(MbplusV.ok);
 
-    uint8_t bad[16];
+    embed_u8 bad[16];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (frame), .bytes = (len));
     bad[0] = 0x00;
     MbplusV.parse_args.frame = bad;
@@ -233,14 +233,14 @@ void test_parse_rejects_bad_framing(void)
     MbplusV.parse_args.out = &f;
     Mbplus.parse(mbplus_work);
     TEST_ASSERT_FALSE(MbplusV.ok); // shorter than the smallest frame
-    MbplusV.parse_args.frame = NULL;
+    MbplusV.parse_args.frame = EMBED_NULL;
     MbplusV.parse_args.len = len;
     MbplusV.parse_args.out = &f;
     Mbplus.parse(mbplus_work);
     TEST_ASSERT_FALSE(MbplusV.ok);
     MbplusV.parse_args.frame = frame;
     MbplusV.parse_args.len = len;
-    MbplusV.parse_args.out = NULL;
+    MbplusV.parse_args.out = EMBED_NULL;
     Mbplus.parse(mbplus_work);
     TEST_ASSERT_FALSE(MbplusV.ok);
 }
@@ -249,16 +249,16 @@ void test_parse_rejects_bad_framing(void)
 // station is ever skipped or visited twice in one lap.
 void test_token_ring_rotation(void)
 {
-    static const uint8_t MAX_STATIONS[3] = {1, 8, MBPLUS_MAX_STATION};
+    static const embed_u8 MAX_STATIONS[3] = {1, 8, MBPLUS_MAX_STATION};
     for (embed_word m = 0; m < sizeof(MAX_STATIONS) / sizeof(MAX_STATIONS[0]); m++)
     {
-        uint8_t max = MAX_STATIONS[m];
-        for (uint8_t start = 1; start <= max; start++)
+        embed_u8 max = MAX_STATIONS[m];
+        for (embed_u8 start = 1; start <= max; start++)
         {
-            uint8_t seen[MBPLUS_MAX_STATION + 1];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = (seen), .val = (uint8_t)(0), .bytes = (sizeof(seen)));
-            uint8_t at = start;
-            for (uint8_t step = 0; step < max; step++)
+            embed_u8 seen[MBPLUS_MAX_STATION + 1];
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (seen), .val = (embed_u8)(0), .bytes = (sizeof(seen)));
+            embed_u8 at = start;
+            for (embed_u8 step = 0; step < max; step++)
             {
                 TEST_ASSERT_TRUE(at >= 1 && at <= max);
                 TEST_ASSERT_EQUAL_UINT8(0u, seen[at]); // no station twice in one lap
@@ -296,8 +296,8 @@ void test_token_ring_rotation(void)
 // yields 0 and not a frame with no closing flag.
 void test_build_refuses_bad_arguments(void)
 {
-    static const uint8_t PAYLOAD[2] = {0xAA, 0xBB};
-    uint8_t out[16];
+    static const embed_u8 PAYLOAD[2] = {0xAA, 0xBB};
+    embed_u8 out[16];
 
     MbplusV.build_args.address = 0;
     MbplusV.build_args.control = MBPLUS_CTRL_DATA;
@@ -344,13 +344,13 @@ void test_build_refuses_bad_arguments(void)
     MbplusV.build_args.control = MBPLUS_CTRL_DATA;
     MbplusV.build_args.payload = PAYLOAD;
     MbplusV.build_args.payload_len = 2;
-    MbplusV.build_args.out = NULL;
+    MbplusV.build_args.out = EMBED_NULL;
     MbplusV.build_args.cap = sizeof(out);
     Mbplus.build(mbplus_work);
     TEST_ASSERT_EQUAL_size_t(0u, MbplusV.n);
     MbplusV.build_args.address = 1;
     MbplusV.build_args.control = MBPLUS_CTRL_DATA;
-    MbplusV.build_args.payload = NULL;
+    MbplusV.build_args.payload = EMBED_NULL;
     MbplusV.build_args.payload_len = 2;
     MbplusV.build_args.out = out;
     MbplusV.build_args.cap = sizeof(out);

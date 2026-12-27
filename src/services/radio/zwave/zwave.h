@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_ZWAVE_H
@@ -55,13 +55,14 @@ EMBED_ENUM_BYTE(protocore_zwave_type,
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    uint16_t (*build_frame)(const uint8_t *, protocore_zwave_type, uint8_t, const uint8_t *, uint8_t, uint8_t *,
-                            uint16_t);
-    int (*parse_frame)(const uint8_t *, const uint8_t *, uint16_t, uint8_t *, uint8_t *, const uint8_t **, uint8_t *);
-    embed_bool (*is_ack)(const uint8_t *, uint8_t);
-    embed_bool (*is_nak)(const uint8_t *, uint8_t);
-    embed_bool (*is_can)(const uint8_t *, uint8_t);
-    uint16_t (*build_ack)(const uint8_t *, uint8_t *, uint16_t);
+    embed_u16 (*build_frame)(const embed_u8 *, protocore_zwave_type, embed_u8, const embed_u8 *, embed_u8, embed_u8 *,
+                             embed_u16);
+    int (*parse_frame)(const embed_u8 *, const embed_u8 *, embed_u16, embed_u8 *, embed_u8 *, const embed_u8 **,
+                       embed_u8 *);
+    embed_bool (*is_ack)(const embed_u8 *, embed_u8);
+    embed_bool (*is_nak)(const embed_u8 *, embed_u8);
+    embed_bool (*is_can)(const embed_u8 *, embed_u8);
+    embed_u16 (*build_ack)(const embed_u8 *, embed_u8 *, embed_u16);
 } ZwaveNs;
 PROTOCORE_NS_LAYOUT(ZwaveNs, build_frame, parse_frame, is_ack, is_nak, is_can, build_ack);
 
@@ -77,8 +78,8 @@ PROTOCORE_NS_LAYOUT(ZwaveNs, build_frame, parse_frame, is_ack, is_nak, is_can, b
  * @return the total frame length, or 0 if it would not fit @p cap or @p data_len exceeds
  *         PROTOCORE_ZWAVE_MAX_DATA.
  */
-uint16_t protocore_zwave_build_frame(const uint8_t *work, protocore_zwave_type type, uint8_t cmd, const uint8_t *data,
-                                     uint8_t data_len, uint8_t *out, uint16_t cap);
+embed_u16 protocore_zwave_build_frame(const embed_u8 *work, protocore_zwave_type type, embed_u8 cmd,
+                                      const embed_u8 *data, embed_u8 data_len, embed_u8 *out, embed_u16 cap);
 /**
  * @brief Frame one data frame from the front of raw and verify the checksum.
  * @param work PROTOCORE_ZWAVE_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -93,37 +94,37 @@ uint16_t protocore_zwave_build_frame(const uint8_t *work, protocore_zwave_type t
  *         bad checksum. A single control byte (ACK / NAK / CAN) is not a data frame. Test it with
  *         the helpers below before you call this.
  */
-int protocore_zwave_parse_frame(const uint8_t *work, const uint8_t *raw, uint16_t len, uint8_t *type, uint8_t *cmd,
-                                const uint8_t **pdata, uint8_t *pdata_len);
+int protocore_zwave_parse_frame(const embed_u8 *work, const embed_u8 *raw, embed_u16 len, embed_u8 *type, embed_u8 *cmd,
+                                const embed_u8 **pdata, embed_u8 *pdata_len);
 /**
  * @brief True if b is the ACK control byte.
  * @param work PROTOCORE_ZWAVE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param b B
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_zwave_is_ack(const uint8_t *work, uint8_t b);
+embed_bool protocore_zwave_is_ack(const embed_u8 *work, embed_u8 b);
 /**
  * @brief True if b is the NAK control byte.
  * @param work PROTOCORE_ZWAVE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param b B
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_zwave_is_nak(const uint8_t *work, uint8_t b);
+embed_bool protocore_zwave_is_nak(const embed_u8 *work, embed_u8 b);
 /**
  * @brief True if b is the CAN control byte.
  * @param work PROTOCORE_ZWAVE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param b B
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_zwave_is_can(const uint8_t *work, uint8_t b);
+embed_bool protocore_zwave_is_can(const embed_u8 *work, embed_u8 b);
 /**
  * @brief Write the single ACK byte into out. 1, or 0 if cap < 1.
  * @param work PROTOCORE_ZWAVE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
- * @return The uint16_t.
+ * @return The embed_u16.
  */
-uint16_t protocore_zwave_build_ack(const uint8_t *work, uint8_t *out, uint16_t cap);
+embed_u16 protocore_zwave_build_ack(const embed_u8 *work, embed_u8 *out, embed_u16 cap);
 
 /** @brief Module namespace. */
 PROTOCORE_NS ZwaveNs Zwave PROTOCORE_UNUSED = {.build_frame = protocore_zwave_build_frame,

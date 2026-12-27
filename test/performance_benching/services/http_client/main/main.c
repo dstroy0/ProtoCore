@@ -39,14 +39,14 @@ static const char RESP_CL[] = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCo
 static const char RESP_CHUNKED[] =
     "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nWiki\r\n5\r\npedia\r\n0\r\n\r\n";
 
-static uint8_t http_client_work[16]; // the borrow an entry takes; HttpClient never reads it
+static embed_u8 http_client_work[16]; // the borrow an entry takes; HttpClient never reads it
 
 void dbench_run(void)
 {
     // Scratch buffers.
-    static char reqbuf[768];    // request-builder output
-    static uint8_t clbuf[128];  // Content-Length response (parsed in place, but unmutated)
-    static uint8_t chkbuf[128]; // chunked response working copy (rewritten in place each parse)
+    static char reqbuf[768];     // request-builder output
+    static embed_u8 clbuf[128];  // Content-Length response (parsed in place, but unmutated)
+    static embed_u8 chkbuf[128]; // chunked response working copy (rewritten in place each parse)
     const embed_word cl_len = sizeof(RESP_CL) - 1;
     const embed_word chk_len = sizeof(RESP_CHUNKED) - 1;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (clbuf), .src = (RESP_CL), .bytes = (cl_len));
@@ -61,7 +61,7 @@ void dbench_run(void)
 
         embed_bool is_https;
         char host[80], path[160];
-        uint16_t port;
+        embed_u16 port;
         embed_word body_off, body_len;
 
         // 1) URL parse: http:// with an explicit path.
@@ -80,8 +80,8 @@ void dbench_run(void)
         HttpClientV.target.url = "http://example.com/path";
         HttpClient.parse_target_uri(http_client_work);
         HttpClientV.request.method = "GET";
-        HttpClientV.request.content_type = NULL;
-        HttpClientV.request.body = NULL;
+        HttpClientV.request.content_type = EMBED_NULL;
+        HttpClientV.request.body = EMBED_NULL;
         HttpClientV.request.body_len = 0;
         HttpClientV.request.out = reqbuf;
         HttpClientV.request.cap = sizeof(reqbuf);
@@ -91,16 +91,16 @@ void dbench_run(void)
         HttpClient.parse_target_uri(http_client_work);
         HttpClientV.request.method = "POST";
         HttpClientV.request.content_type = "application/json";
-        HttpClientV.request.body = (const uint8_t *)POST_BODY;
+        HttpClientV.request.body = (const embed_u8 *)POST_BODY;
         HttpClientV.request.body_len = sizeof(POST_BODY) - 1;
         DBENCH_OP("build_request POST+body", 50000,
                   (HttpClient.build_request(http_client_work), sinkn += HttpClientV.n));
         // 5) Response parse: Content-Length framed (buffer is not mutated -> reuse directly).
-        HttpClientV.message.buf = (uint8_t *)clbuf;
+        HttpClientV.message.buf = (embed_u8 *)clbuf;
         HttpClientV.message.len = cl_len;
         DBENCH_OP("parse_response ContentLength", 100000,
                   (HttpClient.parse_response(http_client_work), sinks += HttpClientV.status));
-        HttpClientV.message.buf = (uint8_t *)chkbuf;
+        HttpClientV.message.buf = (embed_u8 *)chkbuf;
         HttpClientV.message.len = chk_len;
         // 6) Response parse: chunked transfer-decode. The decode rewrites the body in place. Thus a
         //    fresh copy is staged each iteration. The small memcpy is part of the measured op.

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -32,34 +32,34 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     char label[17];     ///< partition label (null-terminated).
-    uint8_t type;       ///< esp_partition type (0 = app, 1 = data).
-    uint8_t subtype;    ///< esp_partition subtype.
-    uint32_t address;   ///< flash offset (bytes).
-    uint32_t size;      ///< partition size (bytes).
+    embed_u8 type;      ///< esp_partition type (0 = app, 1 = data).
+    embed_u8 subtype;   ///< esp_partition subtype.
+    embed_u32 address;  ///< flash offset (bytes).
+    embed_u32 size;     ///< partition size (bytes).
     embed_bool running; ///< true for the currently-running app partition.
 } protocore_partition_info;
 
 /** @brief What kind takes: type, subtype. */
 typedef struct
 {
-    uint8_t type;
-    uint8_t subtype;
+    embed_u8 type;
+    embed_u8 subtype;
 } PartitionMonitorKindArgs;
 
 /** @brief What json takes: parts, count, out, cap. */
 typedef struct
 {
     const protocore_partition_info *parts;
-    uint8_t count;
+    embed_u8 count;
     char *out;
-    uint32_t cap;
+    embed_u32 cap;
 } PartitionMonitorJsonArgs;
 
 /** @brief What collect takes: out, max. */
 typedef struct
 {
     protocore_partition_info *out;
-    uint8_t max;
+    embed_u8 max;
 } PartitionMonitorCollectArgs;
 
 /** @brief What begin takes: path. */
@@ -118,8 +118,8 @@ typedef struct
     PartitionMonitorBeginArgs begin_args;
     embed_bool ok;
     const char *text;
-    int32_t n;
-    uint8_t u8;
+    embed_i32 n;
+    embed_u8 u8;
 } PartitionMonitorVars;
 
 /** @brief The operands and the outcome. */
@@ -128,18 +128,18 @@ extern PartitionMonitorVars PartitionMonitorV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const kind)(const uint8_t *work);
-    void (*const json)(const uint8_t *work);
-    void (*const collect)(const uint8_t *work);
-    void (*const begin)(const uint8_t *work);
+    void (*const kind)(const embed_u8 *work);
+    void (*const json)(const embed_u8 *work);
+    void (*const collect)(const embed_u8 *work);
+    void (*const begin)(const embed_u8 *work);
 } PartitionMonitorNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in PartitionMonitorV, or a region of the borrow at a fixed offset.
-void protocore_partition_monitor_kind(const uint8_t *work);
-void protocore_partition_monitor_json(const uint8_t *work);
-void protocore_partition_monitor_collect(const uint8_t *work);
-void protocore_partition_monitor_begin(const uint8_t *work);
+void protocore_partition_monitor_kind(const embed_u8 *work);
+void protocore_partition_monitor_json(const embed_u8 *work);
+void protocore_partition_monitor_collect(const embed_u8 *work);
+void protocore_partition_monitor_begin(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `PartitionMonitor.kind(work)` resolves to a named

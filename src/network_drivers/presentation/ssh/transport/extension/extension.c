@@ -30,28 +30,28 @@
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-const char *protocore_extension_info_indicator(const uint8_t *work, embed_bool client_role)
+const char *protocore_extension_info_indicator(const embed_u8 *work, embed_bool client_role)
 {
     (void)work;
 
     return client_role ? EXT_INFO_C : EXT_INFO_S;
 }
 
-const char *protocore_extension_strict_indicator(const uint8_t *work, embed_bool client_role)
+const char *protocore_extension_strict_indicator(const embed_u8 *work, embed_bool client_role)
 {
     (void)work;
 
     return client_role ? STRICT_C : STRICT_S;
 }
 
-const char *protocore_extension_indicators(const uint8_t *work, embed_bool client_role)
+const char *protocore_extension_indicators(const embed_u8 *work, embed_bool client_role)
 {
     (void)work;
 
     return client_role ? EXT_INFO_C "," STRICT_C : EXT_INFO_S "," STRICT_S;
 }
 
-int protocore_extension_build(const uint8_t *work, uint8_t *out, embed_word *len, embed_word cap)
+int protocore_extension_build(const embed_u8 *work, embed_u8 *out, embed_word *len, embed_word cap)
 {
     (void)work;
 

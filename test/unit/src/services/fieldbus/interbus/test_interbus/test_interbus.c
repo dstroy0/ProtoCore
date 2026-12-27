@@ -20,7 +20,7 @@
 
 #include <unity.h>
 
-static uint8_t interbus_work[16]; // the borrow an entry takes; Interbus never reads it
+static embed_u8 interbus_work[16]; // the borrow an entry takes; Interbus never reads it
 
 void setUp(void)
 {
@@ -32,7 +32,7 @@ void tearDown(void)
 // CRC RevEng catalogue, CRC-16/IBM-3740: check=0x29b1 over the nine ASCII digits "123456789".
 void test_published_check_value(void)
 {
-    static const uint8_t CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    static const embed_u8 CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
     InterbusV.fcs_args.bytes = CHECK;
     InterbusV.fcs_args.len = sizeof(CHECK);
     Interbus.fcs(interbus_work);
@@ -47,7 +47,7 @@ void test_published_check_value(void)
 // The loopback word that opens every summation frame, all ones so an open ring cannot spell it.
 void test_loopback_word(void)
 {
-    TEST_ASSERT_EQUAL_HEX16(0xFFFFu, (uint16_t)PROTOCORE_INTERBUS_LOOPBACK);
+    TEST_ASSERT_EQUAL_HEX16(0xFFFFu, (embed_u16)PROTOCORE_INTERBUS_LOOPBACK);
 }
 
 // A frame is loopback(2) + device words(2 each, big-endian) + FCS(2), and the FCS covers the
@@ -58,8 +58,8 @@ void test_loopback_word(void)
 // ```
 void test_frame_layout(void)
 {
-    static const uint16_t WORDS[2] = {0x1234, 0x5678};
-    uint8_t out[16];
+    static const embed_u16 WORDS[2] = {0x1234, 0x5678};
+    embed_u8 out[16];
     InterbusV.build_args.words = WORDS;
     InterbusV.build_args.word_count = 2;
     InterbusV.build_args.out = out;
@@ -68,16 +68,16 @@ void test_frame_layout(void)
     embed_word n = InterbusV.n;
     TEST_ASSERT_EQUAL_size_t(8u, n); // 2 + 2*2 + 2
 
-    static const uint8_t HEAD[6] = {0xFF, 0xFF, 0x12, 0x34, 0x56, 0x78};
+    static const embed_u8 HEAD[6] = {0xFF, 0xFF, 0x12, 0x34, 0x56, 0x78};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(HEAD, out, sizeof(HEAD));
 
     // The trailing FCS is the CRC of everything before it, big-endian.
     InterbusV.fcs_args.bytes = out;
     InterbusV.fcs_args.len = 6;
     Interbus.fcs(interbus_work);
-    uint16_t fcs = InterbusV.value;
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(fcs >> 8), out[6]);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)fcs, out[7]);
+    embed_u16 fcs = InterbusV.value;
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)(fcs >> 8), out[6]);
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)fcs, out[7]);
 
     // residue=0x0000: the CRC over the frame including its own FCS folds to zero.
     InterbusV.fcs_args.bytes = out;
@@ -89,8 +89,8 @@ void test_frame_layout(void)
 // An empty ring is still a frame: loopback plus FCS, no device slices.
 void test_zero_word_frame(void)
 {
-    uint8_t out[16];
-    InterbusV.build_args.words = NULL;
+    embed_u8 out[16];
+    InterbusV.build_args.words = EMBED_NULL;
     InterbusV.build_args.word_count = 0;
     InterbusV.build_args.out = out;
     InterbusV.build_args.cap = sizeof(out);
@@ -104,7 +104,7 @@ void test_zero_word_frame(void)
     Interbus.fcs(interbus_work);
     TEST_ASSERT_EQUAL_HEX16(0x0000u, InterbusV.value);
 
-    uint16_t words[4];
+    embed_u16 words[4];
     embed_word count = 99;
     InterbusV.parse_args.frame = out;
     InterbusV.parse_args.len = n;
@@ -119,11 +119,11 @@ void test_zero_word_frame(void)
 // Every word slice survives assembly then disassembly, in order and with its octets unswapped.
 void test_round_trip(void)
 {
-    static const uint16_t WORDS[6] = {0x0000, 0xFFFF, 0x00FF, 0xFF00, 0x8001, 0x1234};
+    static const embed_u16 WORDS[6] = {0x0000, 0xFFFF, 0x00FF, 0xFF00, 0x8001, 0x1234};
     for (embed_word n = 0; n <= sizeof(WORDS) / sizeof(WORDS[0]); n++)
     {
-        uint8_t frame[32];
-        InterbusV.build_args.words = n ? WORDS : NULL;
+        embed_u8 frame[32];
+        InterbusV.build_args.words = n ? WORDS : EMBED_NULL;
         InterbusV.build_args.word_count = n;
         InterbusV.build_args.out = frame;
         InterbusV.build_args.cap = sizeof(frame);
@@ -131,9 +131,9 @@ void test_round_trip(void)
         embed_word len = InterbusV.n;
         TEST_ASSERT_EQUAL_size_t(4u + n * 2u, len);
 
-        uint16_t got[8];
+        embed_u16 got[8];
         embed_word count = 0;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (got), .val = (uint8_t)(0), .bytes = (sizeof(got)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (got), .val = (embed_u8)(0), .bytes = (sizeof(got)));
         InterbusV.parse_args.frame = frame;
         InterbusV.parse_args.len = len;
         InterbusV.parse_args.out_words = got;
@@ -153,8 +153,8 @@ void test_round_trip(void)
 // property a CRC-16 buys over a parity byte.
 void test_single_bit_corruption_is_refused(void)
 {
-    static const uint16_t WORDS[3] = {0x1111, 0x2222, 0x3333};
-    uint8_t frame[16];
+    static const embed_u16 WORDS[3] = {0x1111, 0x2222, 0x3333};
+    embed_u8 frame[16];
     InterbusV.build_args.words = WORDS;
     InterbusV.build_args.word_count = 3;
     InterbusV.build_args.out = frame;
@@ -166,10 +166,10 @@ void test_single_bit_corruption_is_refused(void)
     {
         for (int bit = 0; bit < 8; bit += 3) // bits 0, 3, 6 of every octet
         {
-            uint8_t bad[16];
+            embed_u8 bad[16];
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (frame), .bytes = (len));
-            bad[i] ^= (uint8_t)(1u << bit);
-            uint16_t got[4];
+            bad[i] ^= (embed_u8)(1u << bit);
+            embed_u16 got[4];
             embed_word count = 0;
             InterbusV.parse_args.frame = bad;
             InterbusV.parse_args.len = len;
@@ -186,8 +186,8 @@ void test_single_bit_corruption_is_refused(void)
 // its FCS is even considered.
 void test_open_ring_is_refused(void)
 {
-    static const uint16_t WORDS[1] = {0xABCD};
-    uint8_t frame[16];
+    static const embed_u16 WORDS[1] = {0xABCD};
+    embed_u8 frame[16];
     InterbusV.build_args.words = WORDS;
     InterbusV.build_args.word_count = 1;
     InterbusV.build_args.out = frame;
@@ -195,7 +195,7 @@ void test_open_ring_is_refused(void)
     Interbus.build(interbus_work);
     embed_word len = InterbusV.n;
 
-    uint16_t got[4];
+    embed_u16 got[4];
     embed_word count = 0;
     InterbusV.parse_args.frame = frame;
     InterbusV.parse_args.len = len;
@@ -219,8 +219,8 @@ void test_open_ring_is_refused(void)
 // and a word count the caller's buffer cannot hold are all refused.
 void test_parse_refuses_malformed_lengths(void)
 {
-    uint8_t frame[16];
-    static const uint16_t WORDS[2] = {0x1234, 0x5678};
+    embed_u8 frame[16];
+    static const embed_u16 WORDS[2] = {0x1234, 0x5678};
     InterbusV.build_args.words = WORDS;
     InterbusV.build_args.word_count = 2;
     InterbusV.build_args.out = frame;
@@ -229,7 +229,7 @@ void test_parse_refuses_malformed_lengths(void)
     embed_word len = InterbusV.n;
     TEST_ASSERT_EQUAL_size_t(8u, len);
 
-    uint16_t got[4];
+    embed_u16 got[4];
     embed_word count = 0;
     InterbusV.parse_args.frame = frame;
     InterbusV.parse_args.len = 7;
@@ -260,7 +260,7 @@ void test_parse_refuses_malformed_lengths(void)
     Interbus.parse(interbus_work);
     TEST_ASSERT_TRUE(InterbusV.ok); // exactly enough room
 
-    InterbusV.parse_args.frame = NULL;
+    InterbusV.parse_args.frame = EMBED_NULL;
     InterbusV.parse_args.len = len;
     InterbusV.parse_args.out_words = got;
     InterbusV.parse_args.max_words = 4;
@@ -269,7 +269,7 @@ void test_parse_refuses_malformed_lengths(void)
     TEST_ASSERT_FALSE(InterbusV.ok);
     InterbusV.parse_args.frame = frame;
     InterbusV.parse_args.len = len;
-    InterbusV.parse_args.out_words = NULL;
+    InterbusV.parse_args.out_words = EMBED_NULL;
     InterbusV.parse_args.max_words = 4;
     InterbusV.parse_args.out_count = &count;
     Interbus.parse(interbus_work);
@@ -278,7 +278,7 @@ void test_parse_refuses_malformed_lengths(void)
     InterbusV.parse_args.len = len;
     InterbusV.parse_args.out_words = got;
     InterbusV.parse_args.max_words = 4;
-    InterbusV.parse_args.out_count = NULL;
+    InterbusV.parse_args.out_count = EMBED_NULL;
     Interbus.parse(interbus_work);
     TEST_ASSERT_FALSE(InterbusV.ok);
 }
@@ -286,8 +286,8 @@ void test_parse_refuses_malformed_lengths(void)
 // A buffer that cannot hold the whole frame yields 0 and not a frame with no FCS.
 void test_build_refuses_a_short_buffer(void)
 {
-    static const uint16_t WORDS[2] = {0x1234, 0x5678};
-    uint8_t out[16];
+    static const embed_u16 WORDS[2] = {0x1234, 0x5678};
+    embed_u8 out[16];
     InterbusV.build_args.words = WORDS;
     InterbusV.build_args.word_count = 2;
     InterbusV.build_args.out = out;
@@ -302,11 +302,11 @@ void test_build_refuses_a_short_buffer(void)
     TEST_ASSERT_EQUAL_size_t(8u, InterbusV.n);
     InterbusV.build_args.words = WORDS;
     InterbusV.build_args.word_count = 2;
-    InterbusV.build_args.out = NULL;
+    InterbusV.build_args.out = EMBED_NULL;
     InterbusV.build_args.cap = sizeof(out);
     Interbus.build(interbus_work);
     TEST_ASSERT_EQUAL_size_t(0u, InterbusV.n);
-    InterbusV.build_args.words = NULL;
+    InterbusV.build_args.words = EMBED_NULL;
     InterbusV.build_args.word_count = 2;
     InterbusV.build_args.out = out;
     InterbusV.build_args.cap = sizeof(out);

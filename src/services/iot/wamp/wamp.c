@@ -32,10 +32,10 @@ EMBED_STATIC_ASSERT(WAMP_U64_TEXT + PROTOCORE_CELL_COST <= PROTOCORE_PLAIN_WORK_
 
 // Emit a uint64 as a JSON number. The digits go in a borrow from the temporary tier, which the call gives back before
 // it returns. A refused borrow fails the writer, as a full buffer does.
-static void emit_uint(const uint8_t *work, protocore_json_writer *w, uint64_t v)
+static void emit_uint(const embed_u8 *work, protocore_json_writer *w, embed_u64 v)
 {
     char *const digits = (char *)protocore_plain_guard()->temporary_buf_alloc(WAMP_U64_TEXT, protocore_plain_owner());
-    if (digits == NULL)
+    if (digits == EMBED_NULL)
     {
         w->ok = EMBED_FALSE;
         return;
@@ -50,7 +50,7 @@ static void emit_uint(const uint8_t *work, protocore_json_writer *w, uint64_t v)
 }
 
 // Bind the writer to ns->out and open the list with its message type code (WAMP sec 3.3).
-static void begin_msg(const uint8_t *work, protocore_json_writer *w, int code)
+static void begin_msg(const embed_u8 *work, protocore_json_writer *w, int code)
 {
     JsonV.init_args.w = w;
     JsonV.init_args.buf = WampV.out.buf;
@@ -64,7 +64,7 @@ static void begin_msg(const uint8_t *work, protocore_json_writer *w, int code)
 }
 
 // Close out a build: the byte count in ns->n, 0 unless the writer stayed inside the buffer.
-static void finish(const uint8_t *work, protocore_json_writer *w)
+static void finish(const embed_u8 *work, protocore_json_writer *w)
 {
     JsonV.end_array_args.w = w;
     Json.end_array(work);
@@ -74,7 +74,7 @@ static void finish(const uint8_t *work, protocore_json_writer *w)
 
 // Append Arguments|list and ArgumentsKw|dict at the end of the message. With neither of them, the message ends before
 // them. ArgumentsKw has the position after Arguments. Thus a payload with keywords only gets `[]` for its Arguments.
-static void emit_args(const uint8_t *work, protocore_json_writer *w)
+static void emit_args(const embed_u8 *work, protocore_json_writer *w)
 {
     const char *args = WampV.payload.arguments;
     const char *kwargs = WampV.payload.arguments_kw;
@@ -96,7 +96,7 @@ static void emit_args(const uint8_t *work, protocore_json_writer *w)
 // ---- builders ----
 
 // [HELLO, Realm|uri, Details|dict] (WAMP sec 3.4.1.1).
-void protocore_wamp_build_hello(const uint8_t *work)
+void protocore_wamp_build_hello(const embed_u8 *work)
 {
     WampV.ok = EMBED_FALSE;
     WampV.n = 0;
@@ -116,7 +116,7 @@ void protocore_wamp_build_hello(const uint8_t *work)
 }
 
 // [GOODBYE, Details|dict, Reason|uri] (WAMP sec 3.4.1.4).
-void protocore_wamp_build_goodbye(const uint8_t *work)
+void protocore_wamp_build_goodbye(const embed_u8 *work)
 {
     WampV.ok = EMBED_FALSE;
     WampV.n = 0;
@@ -136,7 +136,7 @@ void protocore_wamp_build_goodbye(const uint8_t *work)
 }
 
 // [SUBSCRIBE, Request|id, Options|dict, Topic|uri] (WAMP sec 3.4.2.3).
-void protocore_wamp_build_subscribe(const uint8_t *work)
+void protocore_wamp_build_subscribe(const embed_u8 *work)
 {
     WampV.ok = EMBED_FALSE;
     WampV.n = 0;
@@ -157,7 +157,7 @@ void protocore_wamp_build_subscribe(const uint8_t *work)
 }
 
 // [UNSUBSCRIBE, Request|id, SUBSCRIBED.Subscription|id] (WAMP sec 3.4.2.5).
-void protocore_wamp_build_unsubscribe(const uint8_t *work)
+void protocore_wamp_build_unsubscribe(const embed_u8 *work)
 {
     WampV.ok = EMBED_FALSE;
     WampV.n = 0;
@@ -173,7 +173,7 @@ void protocore_wamp_build_unsubscribe(const uint8_t *work)
 }
 
 // [PUBLISH, Request|id, Options|dict, Topic|uri] and its payload tail (WAMP sec 3.4.2.1).
-void protocore_wamp_build_publish(const uint8_t *work)
+void protocore_wamp_build_publish(const embed_u8 *work)
 {
     WampV.ok = EMBED_FALSE;
     WampV.n = 0;
@@ -195,7 +195,7 @@ void protocore_wamp_build_publish(const uint8_t *work)
 }
 
 // [CALL, Request|id, Options|dict, Procedure|uri] and its payload tail (WAMP sec 3.4.3.1).
-void protocore_wamp_build_call(const uint8_t *work)
+void protocore_wamp_build_call(const embed_u8 *work)
 {
     WampV.ok = EMBED_FALSE;
     WampV.n = 0;
@@ -217,7 +217,7 @@ void protocore_wamp_build_call(const uint8_t *work)
 }
 
 // [REGISTER, Request|id, Options|dict, Procedure|uri] (WAMP sec 3.4.3.3).
-void protocore_wamp_build_register(const uint8_t *work)
+void protocore_wamp_build_register(const embed_u8 *work)
 {
     WampV.ok = EMBED_FALSE;
     WampV.n = 0;
@@ -238,7 +238,7 @@ void protocore_wamp_build_register(const uint8_t *work)
 }
 
 // [UNREGISTER, Request|id, REGISTERED.Registration|id] (WAMP sec 3.4.3.5).
-void protocore_wamp_build_unregister(const uint8_t *work)
+void protocore_wamp_build_unregister(const embed_u8 *work)
 {
     WampV.ok = EMBED_FALSE;
     WampV.n = 0;
@@ -254,7 +254,7 @@ void protocore_wamp_build_unregister(const uint8_t *work)
 }
 
 // [YIELD, INVOCATION.Request|id, Options|dict] and its payload tail (WAMP sec 3.4.3.8).
-void protocore_wamp_build_yield(const uint8_t *work)
+void protocore_wamp_build_yield(const embed_u8 *work)
 {
     WampV.ok = EMBED_FALSE;
     WampV.n = 0;
@@ -371,11 +371,11 @@ static embed_word scan_value(const char *s, embed_word len, embed_word i)
 
 // Slice the raw element at ns->parse.index out of the received list (WAMP sec 3.3) into ns->text
 // and ns->n.
-void protocore_wamp_element(const uint8_t *work)
+void protocore_wamp_element(const embed_u8 *work)
 {
     (void)work;
     WampV.ok = EMBED_FALSE;
-    WampV.text = NULL;
+    WampV.text = EMBED_NULL;
     WampV.n = 0;
     const char *msg = WampV.parse.msg;
     if (!msg)
@@ -420,7 +420,7 @@ void protocore_wamp_element(const uint8_t *work)
 }
 
 // Read the element at ns->parse.index as an id, decimal digits only (WAMP sec 2.1.2), into ns->u64.
-void protocore_wamp_get_id(const uint8_t *work)
+void protocore_wamp_get_id(const embed_u8 *work)
 {
     WampV.u64 = 0;
     protocore_wamp_element(work);
@@ -438,11 +438,11 @@ void protocore_wamp_get_id(const uint8_t *work)
     }
     // An id is at most 2^53 (WAMP sec 2.1.2). The value stops at that bound, and the read refuses a larger one. Thus
     // it cannot wrap around a uint64.
-    const uint64_t most = (uint64_t)1u << 53;
-    uint64_t v = 0;
+    const embed_u64 most = (embed_u64)1u << 53;
+    embed_u64 v = 0;
     for (embed_word i = 0; i < WampV.n; i++)
     {
-        v = v * 10u + (uint64_t)(WampV.text[i] - '0'); // a digit, which the span above proved
+        v = v * 10u + (embed_u64)(WampV.text[i] - '0'); // a digit, which the span above proved
         if (v > most)
         {
             WampV.ok = EMBED_FALSE;
@@ -453,20 +453,20 @@ void protocore_wamp_get_id(const uint8_t *work)
 }
 
 // Read the message type code, element 0 of the list (WAMP sec 3.5), into ns->i32.
-void protocore_wamp_get_type(const uint8_t *work)
+void protocore_wamp_get_type(const embed_u8 *work)
 {
     WampV.i32 = 0;
     WampV.parse.index = 0;
     protocore_wamp_get_id(work);
     if (WampV.ok)
     {
-        WampV.i32 = (int32_t)WampV.u64;
+        WampV.i32 = (embed_i32)WampV.u64;
     }
 }
 
 // Copy the URI element at ns->parse.index into ns->parse.uri_out, the quotes stripped. WAMP sec
 // 2.1.1 bars whitespace and `#` from URI components. Thus the copy carries no escape to undo.
-void protocore_wamp_get_uri(const uint8_t *work)
+void protocore_wamp_get_uri(const embed_u8 *work)
 {
     char *out = WampV.parse.uri_out;
     const embed_word cap = WampV.parse.uri_cap;

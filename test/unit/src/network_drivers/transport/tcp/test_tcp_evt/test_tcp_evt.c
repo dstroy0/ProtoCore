@@ -22,14 +22,14 @@
 
 #include <unity.h>
 
-static uint8_t g_storage[EVT_QUEUE_DEPTH * sizeof(TcpEvt)];
+static embed_u8 g_storage[EVT_QUEUE_DEPTH * sizeof(TcpEvt)];
 static protocore_platform_queue_ctrl g_ctrl;
 static protocore_platform_queue g_queue;
 
 void setUp(void)
 {
     queue_stage_reset();
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_storage), .val = (uint8_t)(0), .bytes = (sizeof(g_storage)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_storage), .val = (embed_u8)(0), .bytes = (sizeof(g_storage)));
     g_queue = protocore_platform_queue_create(EVT_QUEUE_DEPTH, sizeof(TcpEvt), g_storage, &g_ctrl);
 }
 
@@ -91,8 +91,8 @@ void test_the_slot_field_can_name_every_pool_slot(void)
     TEST_ASSERT_TRUE(CONN_POOL_SLOTS <= 0x100);
 
     TcpEvt e;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&e), .val = (uint8_t)(0), .bytes = (sizeof(e)));
-    e.slot_id = (uint8_t)(CONN_POOL_SLOTS - 1);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&e), .val = (embed_u8)(0), .bytes = (sizeof(e)));
+    e.slot_id = (embed_u8)(CONN_POOL_SLOTS - 1);
     TEST_ASSERT_EQUAL_UINT8(CONN_POOL_SLOTS - 1, e.slot_id);
 }
 
@@ -100,7 +100,7 @@ void test_the_slot_field_can_name_every_pool_slot(void)
 void test_the_length_field_holds_a_full_ring(void)
 {
     TcpEvt e;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&e), .val = (uint8_t)(0), .bytes = (sizeof(e)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&e), .val = (embed_u8)(0), .bytes = (sizeof(e)));
     e.data_len = RX_BUF_SIZE;
     TEST_ASSERT_EQUAL_UINT(RX_BUF_SIZE, e.data_len);
 }
@@ -109,7 +109,7 @@ void test_the_length_field_holds_a_full_ring(void)
 void test_the_fields_are_independent(void)
 {
     TcpEvt e;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&e), .val = (uint8_t)(0), .bytes = (sizeof(e)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&e), .val = (embed_u8)(0), .bytes = (sizeof(e)));
     e.type = EVT_DATA;
     e.slot_id = 5;
     e.data_len = 1234;
@@ -146,7 +146,7 @@ void test_a_record_survives_a_round_trip_through_a_queue(void)
     TEST_ASSERT_EQUAL(PROTOCORE_PLATFORM_OK, protocore_platform_queue_send(g_queue, &sent, 0));
 
     TcpEvt got;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&got), .val = (uint8_t)(0xFF), .bytes = (sizeof(got)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&got), .val = (embed_u8)(0xFF), .bytes = (sizeof(got)));
     TEST_ASSERT_EQUAL(PROTOCORE_PLATFORM_OK, protocore_platform_queue_recv(g_queue, &got, 0));
 
     TEST_ASSERT_EQUAL(EVT_DATA, got.type);
@@ -168,7 +168,7 @@ void test_records_are_drained_in_the_order_they_were_posted(void)
     for (int i = 0; i < n; i++)
     {
         TcpEvt got;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&got), .val = (uint8_t)(0), .bytes = (sizeof(got)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&got), .val = (embed_u8)(0), .bytes = (sizeof(got)));
         TEST_ASSERT_EQUAL(PROTOCORE_PLATFORM_OK, protocore_platform_queue_recv(g_queue, &got, 0));
         TEST_ASSERT_EQUAL(in[i].type, got.type);
         TEST_ASSERT_EQUAL_UINT8(in[i].slot_id, got.slot_id);
@@ -182,14 +182,14 @@ void test_every_event_kind_survives_the_queue(void)
     const EvtType kinds[] = {EVT_CONNECT, EVT_DATA, EVT_DISCONNECT, EVT_ERROR};
     for (int i = 0; i < 4; i++)
     {
-        TcpEvt sent = {kinds[i], (uint8_t)i, (embed_word)i * 100};
+        TcpEvt sent = {kinds[i], (embed_u8)i, (embed_word)i * 100};
         TEST_ASSERT_EQUAL(PROTOCORE_PLATFORM_OK, protocore_platform_queue_send(g_queue, &sent, 0));
 
         TcpEvt got;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&got), .val = (uint8_t)(0), .bytes = (sizeof(got)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&got), .val = (embed_u8)(0), .bytes = (sizeof(got)));
         TEST_ASSERT_EQUAL(PROTOCORE_PLATFORM_OK, protocore_platform_queue_recv(g_queue, &got, 0));
         TEST_ASSERT_EQUAL(kinds[i], got.type);
-        TEST_ASSERT_EQUAL_UINT8((uint8_t)i, got.slot_id);
+        TEST_ASSERT_EQUAL_UINT8((embed_u8)i, got.slot_id);
         TEST_ASSERT_EQUAL_UINT((embed_word)i * 100, got.data_len);
     }
 }
@@ -198,7 +198,7 @@ void test_every_event_kind_survives_the_queue(void)
 void test_an_empty_queue_yields_nothing(void)
 {
     TcpEvt got;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&got), .val = (uint8_t)(0xAB), .bytes = (sizeof(got)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&got), .val = (embed_u8)(0xAB), .bytes = (sizeof(got)));
     TEST_ASSERT_NOT_EQUAL(PROTOCORE_PLATFORM_OK, protocore_platform_queue_recv(g_queue, &got, 0));
     TEST_ASSERT_EQUAL_UINT8(0xAB, got.slot_id); // untouched
 }

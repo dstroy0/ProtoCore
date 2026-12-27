@@ -50,31 +50,31 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_DER_CONSTRUCTED 0x20u
 
 /** @brief X.690 sec 8.1.2.2: a context-specific tag, as an X.509 field's [n]. */
-#define PROTOCORE_DER_CONTEXT(n) (0x80u | (uint8_t)(n))
-#define PROTOCORE_DER_CONTEXT_CONSTRUCTED(n) (0xA0u | (uint8_t)(n))
+#define PROTOCORE_DER_CONTEXT(n) (0x80u | (embed_u8)(n))
+#define PROTOCORE_DER_CONTEXT_CONSTRUCTED(n) (0xA0u | (embed_u8)(n))
 
 /** @brief One value in the caller's bytes: what it is, where its content is, and what follows. */
 typedef struct
 {
-    uint8_t tag;            ///< the identifier octet (X.690 sec 8.1.2)
-    const uint8_t *content; ///< the content octets, in the caller's buffer
-    embed_word len;         ///< how many
-    embed_word next;        ///< the offset the following value begins at
+    embed_u8 tag;            ///< the identifier octet (X.690 sec 8.1.2)
+    const embed_u8 *content; ///< the content octets, in the caller's buffer
+    embed_word len;          ///< how many
+    embed_word next;         ///< the offset the following value begins at
 } DerTlv;
 
 /** @brief The bytes a read walks, and where in them it starts. */
 typedef struct
 {
-    const uint8_t *buf; ///< the encoding, the caller's
-    embed_word len;     ///< how much of it there is
-    embed_word pos;     ///< where this read begins
+    const embed_u8 *buf; ///< the encoding, the caller's
+    embed_word len;      ///< how much of it there is
+    embed_word pos;      ///< where this read begins
 } DerReadArgs;
 
 /** @brief An object identifier a comparison names, in its encoded form (X.690 sec 8.19). */
 typedef struct
 {
-    const uint8_t *oid; ///< the OID's content octets, without the tag and length
-    embed_word oid_len; ///< how many
+    const embed_u8 *oid; ///< the OID's content octets, without the tag and length
+    embed_word oid_len;  ///< how many
 } DerOidArgs;
 
 /**
@@ -117,7 +117,7 @@ typedef struct
     DerOidArgs oid_args;
     DerTlv tlv;
     embed_bool ok;
-    uint64_t u64;
+    embed_u64 u64;
 } DerVars;
 
 /** @brief The operands and the outcome. */
@@ -126,22 +126,22 @@ extern DerVars DerV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const read)(const uint8_t *work);
-    void (*const enter)(const uint8_t *work);
-    void (*const uint)(const uint8_t *work);
-    void (*const bitstring)(const uint8_t *work);
-    void (*const oid_eq)(const uint8_t *work);
-    void (*const time)(const uint8_t *work);
+    void (*const read)(const embed_u8 *work);
+    void (*const enter)(const embed_u8 *work);
+    void (*const uint)(const embed_u8 *work);
+    void (*const bitstring)(const embed_u8 *work);
+    void (*const oid_eq)(const embed_u8 *work);
+    void (*const time)(const embed_u8 *work);
 } DerNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in DerV, or a region of the borrow at a fixed offset.
-void protocore_der_read(const uint8_t *work);
-void protocore_der_enter(const uint8_t *work);
-void protocore_der_uint(const uint8_t *work);
-void protocore_der_bitstring(const uint8_t *work);
-void protocore_der_oid_eq(const uint8_t *work);
-void protocore_der_time(const uint8_t *work);
+void protocore_der_read(const embed_u8 *work);
+void protocore_der_enter(const embed_u8 *work);
+void protocore_der_uint(const embed_u8 *work);
+void protocore_der_bitstring(const embed_u8 *work);
+void protocore_der_oid_eq(const embed_u8 *work);
+void protocore_der_time(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Der.read(work)` resolves to a named function and

@@ -83,24 +83,24 @@ EMBED_ENUM_BYTE(HislipMsg, HISLIP_MSG_INITIALIZE = 0, HISLIP_MSG_INITIALIZE_RESP
 typedef struct
 {
     HislipMsg type;
-    uint8_t control;      ///< ControlCode (message-specific flag; 0 when undefined)
-    uint32_t parameter;   ///< MessageParameter (message-specific; 0 when undefined)
-    uint64_t payload_len; ///< byte length of the payload that follows the 16-byte header
+    embed_u8 control;      ///< ControlCode (message-specific flag; 0 when undefined)
+    embed_u32 parameter;   ///< MessageParameter (message-specific; 0 when undefined)
+    embed_u64 payload_len; ///< byte length of the payload that follows the 16-byte header
 } HislipHeader;
 
 /**
  * @brief Build the 16-byte header into @p buf.
  * @return 16 (@ref PROTOCORE_HISLIP_HEADER_LEN), or 0 if @p cap < 16 or @p buf is null.
  */
-embed_word protocore_hislip_build_header(uint8_t *buf, embed_word cap, HislipMsg type, uint8_t control,
-                                         uint32_t parameter, uint64_t payload_len);
+embed_word protocore_hislip_build_header(embed_u8 *buf, embed_word cap, HislipMsg type, embed_u8 control,
+                                         embed_u32 parameter, embed_u64 payload_len);
 
 /**
  * @brief Parse a 16-byte header from the head of [buf, buf+len).
  * @return true on a valid `"HS"` prologue with @p len >= 16; false otherwise.
  * @note The message type is copied through even if beyond 38 (forward-compat); the caller decides.
  */
-embed_bool protocore_hislip_parse_header(const uint8_t *buf, embed_word len, HislipHeader *out);
+embed_bool protocore_hislip_parse_header(const embed_u8 *buf, embed_word len, HislipHeader *out);
 
 // ── handshake builders ─────────────────────────────────────────────────────────────────────────
 
@@ -109,29 +109,29 @@ embed_bool protocore_hislip_parse_header(const uint8_t *buf, embed_word len, His
  *        | vendor_id, payload = the sub-address string (e.g. "hislip0").
  * @return total bytes written (16 + sub-address length), or 0 on overflow / bad input.
  */
-embed_word protocore_hislip_build_initialize(uint8_t *buf, embed_word cap, uint16_t protocol_version,
-                                             uint16_t vendor_id, const char *sub_address);
+embed_word protocore_hislip_build_initialize(embed_u8 *buf, embed_word cap, embed_u16 protocol_version,
+                                             embed_u16 vendor_id, const char *sub_address);
 
 /**
  * @brief Build an InitializeResponse (server -> client): control (overlap / encryption bits),
  *        parameter = (negotiated version << 16) | session_id, no payload.
  * @return 16, or 0 on overflow.
  */
-embed_word protocore_hislip_build_initialize_response(uint8_t *buf, embed_word cap, uint8_t control,
-                                                      uint16_t protocol_version, uint16_t session_id);
+embed_word protocore_hislip_build_initialize_response(embed_u8 *buf, embed_word cap, embed_u8 control,
+                                                      embed_u16 protocol_version, embed_u16 session_id);
 
 /**
  * @brief Build an AsyncInitialize (client -> server, async channel): parameter = session_id, no payload.
  * @return 16, or 0 on overflow.
  */
-embed_word protocore_hislip_build_async_initialize(uint8_t *buf, embed_word cap, uint16_t session_id);
+embed_word protocore_hislip_build_async_initialize(embed_u8 *buf, embed_word cap, embed_u16 session_id);
 
 /**
  * @brief Build an AsyncInitializeResponse (server -> client): parameter = server_vendor_id, no payload.
  * @return 16, or 0 on overflow.
  */
-embed_word protocore_hislip_build_async_initialize_response(uint8_t *buf, embed_word cap, uint8_t control,
-                                                            uint16_t server_vendor_id);
+embed_word protocore_hislip_build_async_initialize_response(embed_u8 *buf, embed_word cap, embed_u8 control,
+                                                            embed_u16 server_vendor_id);
 
 /**
  * @brief Build a Data (@p is_end false) or DataEND (@p is_end true) message carrying @p payload
@@ -139,19 +139,19 @@ embed_word protocore_hislip_build_async_initialize_response(uint8_t *buf, embed_
  *        PROTOCORE_HISLIP_DATA_RMT_DELIVERED on a server response after a terminator).
  * @return total bytes written (16 + payload_len), or 0 on overflow / bad input.
  */
-embed_word protocore_hislip_build_data(uint8_t *buf, embed_word cap, embed_bool is_end, uint8_t control,
-                                       uint32_t message_id, const uint8_t *payload, embed_word payload_len);
+embed_word protocore_hislip_build_data(embed_u8 *buf, embed_word cap, embed_bool is_end, embed_u8 control,
+                                       embed_u32 message_id, const embed_u8 *payload, embed_word payload_len);
 
 /** @brief The next client MessageID (increments by 2, wraps) - see @ref PROTOCORE_HISLIP_MESSAGE_ID_INIT. */
-uint32_t protocore_hislip_next_message_id(uint32_t id);
+embed_u32 protocore_hislip_next_message_id(embed_u32 id);
 
 // ── handshake parsers ──────────────────────────────────────────────────────────────────────────
 
 /** @brief A decoded Initialize message. @ref sub_address points INTO the source buffer. */
 typedef struct
 {
-    uint16_t protocol_version;
-    uint16_t vendor_id;
+    embed_u16 protocol_version;
+    embed_u16 vendor_id;
     const char *sub_address;
     embed_word sub_address_len;
 } HislipInitialize;
@@ -160,13 +160,13 @@ typedef struct
  * @brief Parse a full Initialize message (header + payload) from [buf, buf+len).
  * @return true on a complete, well-formed Initialize; false otherwise.
  */
-embed_bool protocore_hislip_parse_initialize(const uint8_t *buf, embed_word len, HislipInitialize *out);
+embed_bool protocore_hislip_parse_initialize(const embed_u8 *buf, embed_word len, HislipInitialize *out);
 
 /** @brief A decoded InitializeResponse message. */
 typedef struct
 {
-    uint16_t protocol_version;
-    uint16_t session_id;
+    embed_u16 protocol_version;
+    embed_u16 session_id;
     embed_bool overlap;              ///< ControlCode bit 0 (prefer overlapped)
     embed_bool encryption_mandatory; ///< ControlCode bit 1 (2.0)
 } HislipInitializeResponse;
@@ -175,7 +175,7 @@ typedef struct
  * @brief Parse an InitializeResponse header from [buf, buf+len).
  * @return true on a well-formed InitializeResponse; false otherwise.
  */
-embed_bool protocore_hislip_parse_initialize_response(const uint8_t *buf, embed_word len,
+embed_bool protocore_hislip_parse_initialize_response(const embed_u8 *buf, embed_word len,
                                                       HislipInitializeResponse *out);
 
 EMBED_END_DECLS

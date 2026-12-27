@@ -14,7 +14,7 @@ The connect callback runs for each new subscriber, and there `protocore_sse_send
 client:
 
 ```cpp
-void protocore_sse_connect(uint8_t protocore_sse_id) {
+void protocore_sse_connect(embed_u8 protocore_sse_id) {
     protocore_sse_send(protocore_sse_id, "subscribed", "tick");   // (data, event-name) to this subscriber
 }
 on_sse("/events", protocore_sse_connect);
@@ -78,9 +78,9 @@ static const char PAGE[] = "<!doctype html><meta charset=utf-8><title>SSE</title
                            "var s=new EventSource('/events');"
                            "s.addEventListener('tick',function(e){o.textContent+=e.data+'\\n'})</script>";
 
-void protocore_sse_connect(uint8_t protocore_sse_id)
+void protocore_sse_connect(embed_u8 protocore_sse_id)
 {
-    protocore_sse_send(protocore_sse_id, "subscribed", "tick", NULL);
+    protocore_sse_send(protocore_sse_id, "subscribed", "tick", EMBED_NULL);
 }
 
 void setup()
@@ -98,9 +98,9 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/html", PAGE); });
+    on_http("/", HTTP_GET, [](embed_u8 id, HttpReq *) { send_text(id, 200, "text/html", PAGE); });
     on_sse("/events", protocore_sse_connect);
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()
@@ -113,8 +113,8 @@ void loop()
     {
         last = millis();
         char buf[24];
-        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
-        protocore_sse_broadcast("/events", buf, "tick", NULL);
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
+        protocore_sse_broadcast("/events", buf, "tick", EMBED_NULL);
     }
 }
 ```

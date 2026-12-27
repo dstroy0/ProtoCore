@@ -66,7 +66,7 @@ The complete sketch ([`Webhook.ino`](Webhook.ino)), the same as the file:
 #include "network_drivers/physical/physical/physical.h"
 #include "services/net/webhook/webhook.h"
 
-static uint8_t webhook_work[16]; // the borrow an entry takes; Webhook never reads it
+static embed_u8 webhook_work[16]; // the borrow an entry takes; Webhook never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -88,7 +88,7 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    begin_http(80, NULL);
+    begin_http(80, EMBED_NULL);
 }
 
 void loop()

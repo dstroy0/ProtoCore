@@ -50,23 +50,23 @@
 #endif
 #endif
 
-PROTOCORE_HOST_SHARED uint8_t protocore_bus_host_tx[PROTOCORE_BUS_HOST_CAP];
-PROTOCORE_HOST_SHARED uint32_t protocore_bus_host_tx_len;
-PROTOCORE_HOST_SHARED uint8_t protocore_bus_host_rx[PROTOCORE_BUS_HOST_CAP];
-PROTOCORE_HOST_SHARED uint32_t protocore_bus_host_rx_len;
-PROTOCORE_HOST_SHARED uint32_t protocore_bus_host_rx_pos;
+PROTOCORE_HOST_SHARED embed_u8 protocore_bus_host_tx[PROTOCORE_BUS_HOST_CAP];
+PROTOCORE_HOST_SHARED embed_u32 protocore_bus_host_tx_len;
+PROTOCORE_HOST_SHARED embed_u8 protocore_bus_host_rx[PROTOCORE_BUS_HOST_CAP];
+PROTOCORE_HOST_SHARED embed_u32 protocore_bus_host_rx_len;
+PROTOCORE_HOST_SHARED embed_u32 protocore_bus_host_rx_pos;
 
-static inline void protocore_bus_host_capture(const void *buf, uint32_t len)
+static inline void protocore_bus_host_capture(const void *buf, embed_u32 len)
 {
-    const uint8_t *b = (const uint8_t *)buf;
+    const embed_u8 *b = (const embed_u8 *)buf;
     while (len-- && protocore_bus_host_tx_len < PROTOCORE_BUS_HOST_CAP)
     {
         protocore_bus_host_tx[protocore_bus_host_tx_len++] = *b++;
     }
 }
-static inline uint32_t protocore_bus_host_drain(uint8_t *buf, uint32_t len)
+static inline embed_u32 protocore_bus_host_drain(embed_u8 *buf, embed_u32 len)
 {
-    uint32_t n = 0;
+    embed_u32 n = 0;
     while (n < len && protocore_bus_host_rx_pos < protocore_bus_host_rx_len)
     {
         buf[n++] = protocore_bus_host_rx[protocore_bus_host_rx_pos++];
@@ -88,25 +88,26 @@ static inline uint32_t protocore_bus_host_drain(uint8_t *buf, uint32_t len)
 
 typedef struct
 {
-    uint8_t kind;    /**< PROTOCORE_BUS_HOST_I2C / _SPI / _UART */
-    uint16_t target; /**< I2C address, SPI host, or UART unit */
-    uint32_t woff;   /**< where this transfer's bytes start in the write stream */
-    uint32_t wlen;
-    uint32_t rlen;
-    uint32_t t_us; /**< when it ran. Thus the gap to the next one is assertable */
+    embed_u8 kind;    /**< PROTOCORE_BUS_HOST_I2C / _SPI / _UART */
+    embed_u16 target; /**< I2C address, SPI host, or UART unit */
+    embed_u32 woff;   /**< where this transfer's bytes start in the write stream */
+    embed_u32 wlen;
+    embed_u32 rlen;
+    embed_u32 t_us; /**< when it ran. Thus the gap to the next one is assertable */
 } protocore_bus_host_rec;
 
 PROTOCORE_HOST_SHARED protocore_bus_host_rec protocore_bus_host_log[PROTOCORE_BUS_HOST_MAX_TXN];
-PROTOCORE_HOST_SHARED uint32_t protocore_bus_host_log_len;
-PROTOCORE_HOST_SHARED uint32_t protocore_bus_host_fail;
-PROTOCORE_HOST_SHARED uint32_t protocore_bus_host_fail_skip; /**< the transfers that pass before the failures */
-PROTOCORE_HOST_SHARED int protocore_bus_host_begin_fail;     /**< the next begin of a controller fails */
+PROTOCORE_HOST_SHARED embed_u32 protocore_bus_host_log_len;
+PROTOCORE_HOST_SHARED embed_u32 protocore_bus_host_fail;
+PROTOCORE_HOST_SHARED embed_u32 protocore_bus_host_fail_skip; /**< the transfers that pass before the failures */
+PROTOCORE_HOST_SHARED int protocore_bus_host_begin_fail;      /**< the next begin of a controller fails */
 
 /* Defined with the time base further down; the log stamps every transfer with it. */
-static inline uint32_t protocore_platform_micros(void);
+static inline embed_u32 protocore_platform_micros(void);
 
 /** @brief Record one transfer and capture its write span. 0 when a test asked it to fail. */
-static inline int protocore_bus_host_record(uint8_t kind, uint16_t target, const void *w, uint32_t wlen, uint32_t rlen)
+static inline int protocore_bus_host_record(embed_u8 kind, embed_u16 target, const void *w, embed_u32 wlen,
+                                            embed_u32 rlen)
 {
     if (protocore_bus_host_fail > 0 && protocore_bus_host_fail_skip > 0)
     {
@@ -135,7 +136,7 @@ static inline int protocore_bus_host_record(uint8_t kind, uint16_t target, const
 }
 
 /** @brief Microseconds between transfer @p a and transfer @p b, for a settle-time assertion. */
-static inline uint32_t protocore_bus_host_gap_us(uint32_t a, uint32_t b)
+static inline embed_u32 protocore_bus_host_gap_us(embed_u32 a, embed_u32 b)
 {
     if (a >= protocore_bus_host_log_len || b >= protocore_bus_host_log_len)
     {
@@ -145,23 +146,23 @@ static inline uint32_t protocore_bus_host_gap_us(uint32_t a, uint32_t b)
 }
 
 /** @brief How many transfers ran since the last reset. */
-static inline uint32_t protocore_bus_host_count(void)
+static inline embed_u32 protocore_bus_host_count(void)
 {
     return protocore_bus_host_log_len;
 }
 
-/** @brief Transfer @p i, or NULL past the end. */
-static inline const protocore_bus_host_rec *protocore_bus_host_txn_at(uint32_t i)
+/** @brief Transfer @p i, or EMBED_NULL past the end. */
+static inline const protocore_bus_host_rec *protocore_bus_host_txn_at(embed_u32 i)
 {
     return (i < protocore_bus_host_log_len) ? &protocore_bus_host_log[i] : (const protocore_bus_host_rec *)0;
 }
 
-/** @brief The bytes transfer @p i wrote, or NULL past the end. */
-static inline const uint8_t *protocore_bus_host_txn_bytes(uint32_t i, uint32_t *len)
+/** @brief The bytes transfer @p i wrote, or EMBED_NULL past the end. */
+static inline const embed_u8 *protocore_bus_host_txn_bytes(embed_u32 i, embed_u32 *len)
 {
     if (i >= protocore_bus_host_log_len)
     {
-        return (const uint8_t *)0;
+        return (const embed_u8 *)0;
     }
     if (len)
     {
@@ -171,14 +172,14 @@ static inline const uint8_t *protocore_bus_host_txn_bytes(uint32_t i, uint32_t *
 }
 
 /** @brief Make the next @p n transfers fail, as a device that does not acknowledge would. */
-static inline void protocore_bus_host_fail_next(uint32_t n)
+static inline void protocore_bus_host_fail_next(embed_u32 n)
 {
     protocore_bus_host_fail_skip = 0;
     protocore_bus_host_fail = n;
 }
 
 /** @brief Let @p skip transfers pass, then make the @p n transfers after them fail. */
-static inline void protocore_bus_host_fail_after(uint32_t skip, uint32_t n)
+static inline void protocore_bus_host_fail_after(embed_u32 skip, embed_u32 n)
 {
     protocore_bus_host_fail_skip = skip;
     protocore_bus_host_fail = n;
@@ -214,27 +215,27 @@ static inline int protocore_bus_host_begin_refused(void)
 #define PROTOCORE_PLATFORM_HAS_VENDOR_COREDUMP 1
 #define PROTOCORE_PLATFORM_HAS_VENDOR_CAN 1
 
-static inline int protocore_platform_uart_begin(uint8_t unit, uint32_t baud, int rx, int tx)
+static inline int protocore_platform_uart_begin(embed_u8 unit, embed_u32 baud, int rx, int tx)
 {
     (void)baud;
     (void)rx;
     (void)tx;
     return (unit < PROTOCORE_UART_UNITS) ? 1 : 0;
 }
-static inline int protocore_platform_uart_write(uint8_t unit, const void *buf, uint32_t len)
+static inline int protocore_platform_uart_write(embed_u8 unit, const void *buf, embed_u32 len)
 {
     return protocore_bus_host_record(PROTOCORE_BUS_HOST_UART, unit, buf, len, 0) ? (int)len : 0;
 }
-static inline int protocore_platform_uart_read(uint8_t unit, void *buf, uint32_t len, uint32_t ms)
+static inline int protocore_platform_uart_read(embed_u8 unit, void *buf, embed_u32 len, embed_u32 ms)
 {
     (void)ms;
     if (!protocore_bus_host_record(PROTOCORE_BUS_HOST_UART, unit, 0, 0, len))
     {
         return 0;
     }
-    return (int)protocore_bus_host_drain((uint8_t *)buf, len);
+    return (int)protocore_bus_host_drain((embed_u8 *)buf, len);
 }
-static inline uint32_t protocore_platform_uart_available(uint8_t unit)
+static inline embed_u32 protocore_platform_uart_available(embed_u8 unit)
 {
     (void)unit;
     return protocore_bus_host_rx_len - protocore_bus_host_rx_pos;
@@ -250,11 +251,11 @@ static inline uint32_t protocore_platform_uart_available(uint8_t unit)
 PROTOCORE_HOST_SHARED int protocore_spi_host_up;
 
 /* Defined with the device models further down; a transfer on SPI asks them first. */
-static inline int protocore_bus_host_spi_dev_at(uint8_t host);
-static inline void protocore_bus_host_answer(uint8_t kind, uint16_t addr, const uint8_t *w, uint32_t wlen, uint8_t *r,
-                                             uint32_t rlen);
+static inline int protocore_bus_host_spi_dev_at(embed_u8 host);
+static inline void protocore_bus_host_answer(embed_u8 kind, embed_u16 addr, const embed_u8 *w, embed_u32 wlen,
+                                             embed_u8 *r, embed_u32 rlen);
 
-static inline int protocore_platform_spi_begin(uint8_t host, int mosi, int miso, int sclk, int quadwp, int quadhd)
+static inline int protocore_platform_spi_begin(embed_u8 host, int mosi, int miso, int sclk, int quadwp, int quadhd)
 {
     (void)host;
     (void)mosi;
@@ -269,8 +270,8 @@ static inline int protocore_platform_spi_begin(uint8_t host, int mosi, int miso,
     protocore_spi_host_up = 1;
     return 1;
 }
-static inline int protocore_platform_spi_txn(uint8_t host, uint32_t hz, uint8_t bit_order, uint8_t mode,
-                                             const uint8_t *tx, uint8_t *rx, uint32_t len)
+static inline int protocore_platform_spi_txn(embed_u8 host, embed_u32 hz, embed_u8 bit_order, embed_u8 mode,
+                                             const embed_u8 *tx, embed_u8 *rx, embed_u32 len)
 {
     (void)host;
     (void)hz;
@@ -293,7 +294,7 @@ static inline int protocore_platform_spi_txn(uint8_t host, uint32_t hz, uint8_t 
     }
     if (rx)
     {
-        uint32_t got = protocore_bus_host_drain(rx, len);
+        embed_u32 got = protocore_bus_host_drain(rx, len);
         while (got < len)
         {
             rx[got++] = 0;
@@ -301,10 +302,10 @@ static inline int protocore_platform_spi_txn(uint8_t host, uint32_t hz, uint8_t 
     }
     return 1;
 }
-static inline int protocore_platform_spi_txn_ext(uint8_t host, uint32_t hz, uint8_t bit_order, uint8_t mode,
-                                                 uint16_t cmd, uint8_t cmd_bits, uint32_t addr, uint8_t addr_bits,
-                                                 uint8_t dummy_bits, uint8_t lanes, const uint8_t *tx, uint8_t *rx,
-                                                 uint32_t len)
+static inline int protocore_platform_spi_txn_ext(embed_u8 host, embed_u32 hz, embed_u8 bit_order, embed_u8 mode,
+                                                 embed_u16 cmd, embed_u8 cmd_bits, embed_u32 addr, embed_u8 addr_bits,
+                                                 embed_u8 dummy_bits, embed_u8 lanes, const embed_u8 *tx, embed_u8 *rx,
+                                                 embed_u32 len)
 {
     (void)cmd;
     (void)cmd_bits;
@@ -331,22 +332,23 @@ static inline int protocore_platform_spi_txn_ext(uint8_t host, uint32_t hz, uint
 
 // One transfer as the part sees it: wlen bytes arrived, and the caller wants rlen back. Returns the count that it
 // supplied. The seam zero-fills the rest.
-typedef uint32_t (*protocore_bus_host_dev_fn)(void *ctx, const uint8_t *w, uint32_t wlen, uint8_t *r, uint32_t rlen);
+typedef embed_u32 (*protocore_bus_host_dev_fn)(void *ctx, const embed_u8 *w, embed_u32 wlen, embed_u8 *r,
+                                               embed_u32 rlen);
 
 typedef struct
 {
     protocore_bus_host_dev_fn txn; /**< null in a free entry */
     void *ctx;                     /**< the model's register file, owned by whoever attached it */
-    uint16_t addr;
-    uint8_t kind; /**< PROTOCORE_BUS_HOST_I2C / _SPI / _UART */
+    embed_u16 addr;
+    embed_u8 kind; /**< PROTOCORE_BUS_HOST_I2C / _SPI / _UART */
 } protocore_bus_host_dev;
 
 PROTOCORE_HOST_SHARED protocore_bus_host_dev protocore_bus_host_dev_tbl[PROTOCORE_BUS_HOST_MAX_DEV];
 
 /** @brief The model at one address on one bus, or null. */
-static inline protocore_bus_host_dev *protocore_bus_host_dev_at(uint8_t kind, uint16_t addr)
+static inline protocore_bus_host_dev *protocore_bus_host_dev_at(embed_u8 kind, embed_u16 addr)
 {
-    for (uint32_t i = 0; i < PROTOCORE_BUS_HOST_MAX_DEV; i++)
+    for (embed_u32 i = 0; i < PROTOCORE_BUS_HOST_MAX_DEV; i++)
     {
         protocore_bus_host_dev *d = &protocore_bus_host_dev_tbl[i];
         if (d->txn && d->kind == kind && d->addr == addr)
@@ -358,10 +360,10 @@ static inline protocore_bus_host_dev *protocore_bus_host_dev_at(uint8_t kind, ui
 }
 
 /** @brief Put a model at one address, in place of a model already there. 0 when the table is full. */
-static inline int protocore_bus_host_attach(uint8_t kind, uint16_t addr, void *ctx, protocore_bus_host_dev_fn txn)
+static inline int protocore_bus_host_attach(embed_u8 kind, embed_u16 addr, void *ctx, protocore_bus_host_dev_fn txn)
 {
     protocore_bus_host_dev *d = protocore_bus_host_dev_at(kind, addr);
-    for (uint32_t i = 0; i < PROTOCORE_BUS_HOST_MAX_DEV && d == 0; i++)
+    for (embed_u32 i = 0; i < PROTOCORE_BUS_HOST_MAX_DEV && d == 0; i++)
     {
         if (protocore_bus_host_dev_tbl[i].txn == 0)
         {
@@ -380,7 +382,7 @@ static inline int protocore_bus_host_attach(uint8_t kind, uint16_t addr, void *c
 }
 
 /** @brief 1 when a model answers the transfers of SPI controller @p host. */
-static inline int protocore_bus_host_spi_dev_at(uint8_t host)
+static inline int protocore_bus_host_spi_dev_at(embed_u8 host)
 {
     return protocore_bus_host_dev_at(PROTOCORE_BUS_HOST_SPI, host) != 0;
 }
@@ -388,7 +390,7 @@ static inline int protocore_bus_host_spi_dev_at(uint8_t host)
 /** @brief Take every model off every bus. */
 static inline void protocore_bus_host_detach_all(void)
 {
-    for (uint32_t i = 0; i < PROTOCORE_BUS_HOST_MAX_DEV; i++)
+    for (embed_u32 i = 0; i < PROTOCORE_BUS_HOST_MAX_DEV; i++)
     {
         protocore_bus_host_dev_tbl[i].txn = 0;
     }
@@ -397,11 +399,11 @@ static inline void protocore_bus_host_detach_all(void)
 // What a transfer reads back: the model at that address, if there is one. If not, the preloaded queue. In both cases,
 // the seam zero-fills to the length that the caller asked for. A write is the same call with rlen 0. Thus a model sees
 // the bytes that the core wrote to it.
-static inline void protocore_bus_host_answer(uint8_t kind, uint16_t addr, const uint8_t *w, uint32_t wlen, uint8_t *r,
-                                             uint32_t rlen)
+static inline void protocore_bus_host_answer(embed_u8 kind, embed_u16 addr, const embed_u8 *w, embed_u32 wlen,
+                                             embed_u8 *r, embed_u32 rlen)
 {
     protocore_bus_host_dev *d = protocore_bus_host_dev_at(kind, addr);
-    uint32_t got = d ? d->txn(d->ctx, w, wlen, r, rlen) : protocore_bus_host_drain(r, rlen);
+    embed_u32 got = d ? d->txn(d->ctx, w, wlen, r, rlen) : protocore_bus_host_drain(r, rlen);
     while (got < rlen)
     {
         r[got++] = 0;
@@ -415,9 +417,9 @@ static inline void protocore_bus_host_answer(uint8_t kind, uint16_t addr, const 
 #define PROTOCORE_I2C_GENERAL_CALL 0x00u
 
 PROTOCORE_HOST_SHARED int protocore_i2c_host_up;
-PROTOCORE_HOST_SHARED uint16_t protocore_bus_host_last_addr;
+PROTOCORE_HOST_SHARED embed_u16 protocore_bus_host_last_addr;
 
-static inline int protocore_platform_i2c_begin(uint8_t bus, int sda, int scl, uint32_t hz)
+static inline int protocore_platform_i2c_begin(embed_u8 bus, int sda, int scl, embed_u32 hz)
 {
     (void)bus;
     (void)sda;
@@ -430,8 +432,8 @@ static inline int protocore_platform_i2c_begin(uint8_t bus, int sda, int scl, ui
     protocore_i2c_host_up = 1;
     return 1;
 }
-static inline int protocore_platform_i2c_write(uint8_t bus, uint16_t addr, const uint8_t *buf, uint32_t len,
-                                               uint32_t ms)
+static inline int protocore_platform_i2c_write(embed_u8 bus, embed_u16 addr, const embed_u8 *buf, embed_u32 len,
+                                               embed_u32 ms)
 {
     (void)bus;
     (void)ms;
@@ -443,7 +445,7 @@ static inline int protocore_platform_i2c_write(uint8_t bus, uint16_t addr, const
     protocore_bus_host_answer(PROTOCORE_BUS_HOST_I2C, addr, buf, len, 0, 0);
     return 1;
 }
-static inline int protocore_platform_i2c_read(uint8_t bus, uint16_t addr, uint8_t *buf, uint32_t len, uint32_t ms)
+static inline int protocore_platform_i2c_read(embed_u8 bus, embed_u16 addr, embed_u8 *buf, embed_u32 len, embed_u32 ms)
 {
     (void)bus;
     (void)ms;
@@ -455,8 +457,8 @@ static inline int protocore_platform_i2c_read(uint8_t bus, uint16_t addr, uint8_
     protocore_bus_host_answer(PROTOCORE_BUS_HOST_I2C, addr, 0, 0, buf, len);
     return 1;
 }
-static inline int protocore_platform_i2c_write_read(uint8_t bus, uint16_t addr, const uint8_t *w, uint32_t wlen,
-                                                    uint8_t *r, uint32_t rlen, uint32_t ms)
+static inline int protocore_platform_i2c_write_read(embed_u8 bus, embed_u16 addr, const embed_u8 *w, embed_u32 wlen,
+                                                    embed_u8 *r, embed_u32 rlen, embed_u32 ms)
 {
     (void)bus;
     (void)ms;
@@ -468,7 +470,7 @@ static inline int protocore_platform_i2c_write_read(uint8_t bus, uint16_t addr, 
     protocore_bus_host_answer(PROTOCORE_BUS_HOST_I2C, addr, w, wlen, r, rlen);
     return 1;
 }
-static inline int protocore_platform_i2c_set_clock(uint8_t bus, uint32_t hz)
+static inline int protocore_platform_i2c_set_clock(embed_u8 bus, embed_u32 hz)
 {
     (void)bus;
     (void)hz;
@@ -476,7 +478,7 @@ static inline int protocore_platform_i2c_set_clock(uint8_t bus, uint32_t hz)
 }
 // A probe is an address cycle with no payload. An attached model answers it; a bare address does
 // not. Thus a scan finds exactly the parts a suite put on the bus.
-static inline int protocore_platform_i2c_probe(uint8_t bus, uint16_t addr, uint32_t ms)
+static inline int protocore_platform_i2c_probe(embed_u8 bus, embed_u16 addr, embed_u32 ms)
 {
     (void)bus;
     (void)ms;
@@ -487,7 +489,7 @@ static inline int protocore_platform_i2c_probe(uint8_t bus, uint16_t addr, uint3
     }
     return protocore_bus_host_dev_at(PROTOCORE_BUS_HOST_I2C, addr) != 0;
 }
-static inline int protocore_platform_i2c_recover(uint8_t bus, int sda, int scl)
+static inline int protocore_platform_i2c_recover(embed_u8 bus, int sda, int scl)
 {
     (void)bus;
     (void)sda;
@@ -496,7 +498,7 @@ static inline int protocore_platform_i2c_recover(uint8_t bus, int sda, int scl)
 }
 
 /** @brief Bytes that the core drove onto each bus since the last reset. */
-static inline const uint8_t *protocore_bus_host_written(uint32_t *len)
+static inline const embed_u8 *protocore_bus_host_written(embed_u32 *len)
 {
     if (len)
     {
@@ -505,11 +507,11 @@ static inline const uint8_t *protocore_bus_host_written(uint32_t *len)
     return protocore_bus_host_tx;
 }
 /** @brief Preload what the next bus reads return. */
-static inline void protocore_bus_host_preload(const uint8_t *data, uint32_t len)
+static inline void protocore_bus_host_preload(const embed_u8 *data, embed_u32 len)
 {
     protocore_bus_host_rx_len = (len > PROTOCORE_BUS_HOST_CAP) ? PROTOCORE_BUS_HOST_CAP : len;
     protocore_bus_host_rx_pos = 0;
-    for (uint32_t i = 0; i < protocore_bus_host_rx_len; i++)
+    for (embed_u32 i = 0; i < protocore_bus_host_rx_len; i++)
     {
         protocore_bus_host_rx[i] = data[i];
     }
@@ -536,11 +538,11 @@ static inline void protocore_bus_host_reset(void)
 //
 // protocore_rand_host_seed() makes a run repeatable from a chosen point.
 
-PROTOCORE_HOST_SHARED uint32_t protocore_rand_host_state = 0x2545F491u;
+PROTOCORE_HOST_SHARED embed_u32 protocore_rand_host_state = 0x2545F491u;
 
-static inline uint32_t protocore_platform_rand_u32(void)
+static inline embed_u32 protocore_platform_rand_u32(void)
 {
-    uint32_t x = protocore_rand_host_state;
+    embed_u32 x = protocore_rand_host_state;
     x ^= x << 13;
     x ^= x >> 17;
     x ^= x << 5;
@@ -549,27 +551,27 @@ static inline uint32_t protocore_platform_rand_u32(void)
 }
 static inline void protocore_platform_rand_fill(void *buf, embed_word len)
 {
-    uint8_t *b = (uint8_t *)buf;
+    embed_u8 *b = (embed_u8 *)buf;
     while (len >= 4)
     {
-        uint32_t v = protocore_platform_rand_u32();
-        b[0] = (uint8_t)v;
-        b[1] = (uint8_t)(v >> 8);
-        b[2] = (uint8_t)(v >> 16);
-        b[3] = (uint8_t)(v >> 24);
+        embed_u32 v = protocore_platform_rand_u32();
+        b[0] = (embed_u8)v;
+        b[1] = (embed_u8)(v >> 8);
+        b[2] = (embed_u8)(v >> 16);
+        b[3] = (embed_u8)(v >> 24);
         b += 4;
         len -= 4;
     }
-    uint32_t v = protocore_platform_rand_u32();
+    embed_u32 v = protocore_platform_rand_u32();
     while (len--)
     {
-        *b++ = (uint8_t)v;
+        *b++ = (embed_u8)v;
         v >>= 8;
     }
 }
 
 /** @brief Start the host generator again from @p seed. Thus a run reproduces. */
-static inline void protocore_rand_host_seed(uint32_t seed)
+static inline void protocore_rand_host_seed(embed_u32 seed)
 {
     protocore_rand_host_state = seed ? seed : 0x2545F491u;
 }
@@ -594,10 +596,10 @@ static inline void protocore_rand_host_seed(uint32_t seed)
 #ifndef PROTOCORE_GPIO_HOST_PINS
 #define PROTOCORE_GPIO_HOST_PINS 64
 #endif
-PROTOCORE_HOST_SHARED uint8_t protocore_gpio_host_mode_tbl[PROTOCORE_GPIO_HOST_PINS];
-PROTOCORE_HOST_SHARED uint8_t protocore_gpio_host_level_tbl[PROTOCORE_GPIO_HOST_PINS];
+PROTOCORE_HOST_SHARED embed_u8 protocore_gpio_host_mode_tbl[PROTOCORE_GPIO_HOST_PINS];
+PROTOCORE_HOST_SHARED embed_u8 protocore_gpio_host_level_tbl[PROTOCORE_GPIO_HOST_PINS];
 
-static inline void protocore_platform_gpio_mode(uint8_t pin, uint8_t mode)
+static inline void protocore_platform_gpio_mode(embed_u8 pin, embed_u8 mode)
 {
     if (pin < PROTOCORE_GPIO_HOST_PINS)
     {
@@ -612,30 +614,30 @@ static inline void protocore_platform_gpio_mode(uint8_t pin, uint8_t mode)
         }
     }
 }
-static inline void protocore_platform_gpio_write(uint8_t pin, uint8_t level)
+static inline void protocore_platform_gpio_write(embed_u8 pin, embed_u8 level)
 {
     if (pin < PROTOCORE_GPIO_HOST_PINS)
     {
         protocore_gpio_host_level_tbl[pin] = level ? 1 : 0;
     }
 }
-static inline uint8_t protocore_platform_gpio_read(uint8_t pin)
+static inline embed_u8 protocore_platform_gpio_read(embed_u8 pin)
 {
     return (pin < PROTOCORE_GPIO_HOST_PINS) ? protocore_gpio_host_level_tbl[pin] : 0;
 }
 
 /** @brief Drive an input pin from a test. */
-static inline void protocore_gpio_host_set(uint8_t pin, uint8_t level)
+static inline void protocore_gpio_host_set(embed_u8 pin, embed_u8 level)
 {
     protocore_platform_gpio_write(pin, level);
 }
 /** @brief What the core last drove (or a test last set) on @p pin. */
-static inline uint8_t protocore_gpio_host_level(uint8_t pin)
+static inline embed_u8 protocore_gpio_host_level(embed_u8 pin)
 {
     return protocore_platform_gpio_read(pin);
 }
 /** @brief The direction the core configured for @p pin. */
-static inline uint8_t protocore_gpio_host_mode(uint8_t pin)
+static inline embed_u8 protocore_gpio_host_mode(embed_u8 pin)
 {
     return (pin < PROTOCORE_GPIO_HOST_PINS) ? protocore_gpio_host_mode_tbl[pin] : 0;
 }
@@ -646,9 +648,9 @@ static inline uint8_t protocore_gpio_host_mode(uint8_t pin)
 //
 // The host has no tick timer. Thus the platform default is the virtual clock in the Arduino mock, and only set_millis()
 // moves it. Thus the default path is deterministic. A timeout test drives that path when it removes an override with
-// protocore_set_clock(NULL, 0).
+// protocore_set_clock(EMBED_NULL, 0).
 
-static inline uint32_t protocore_platform_millis(void)
+static inline embed_u32 protocore_platform_millis(void)
 {
     return millis();
 }
@@ -657,9 +659,9 @@ static inline uint32_t protocore_platform_millis(void)
 // Thus a sub-millisecond spin (the settle time of a part, protocore_delay_us) never sees the counter move, and does not
 // stop. A step on each read makes such a wait finish in bounded time. It also makes the elapsed value deterministic,
 // and a jitter assertion needs that.
-PROTOCORE_HOST_SHARED uint32_t protocore_host_us_tick;
+PROTOCORE_HOST_SHARED embed_u32 protocore_host_us_tick;
 
-static inline uint32_t protocore_platform_micros(void)
+static inline embed_u32 protocore_platform_micros(void)
 {
     protocore_host_us_tick++;
     return millis() * 1000u + protocore_host_us_tick;
@@ -677,28 +679,28 @@ static inline uint32_t protocore_platform_micros(void)
 #define PROTOCORE_HOST_CYCLE_TSC 0
 #endif
 
-static inline uint64_t protocore_host_ns_now(void);
+static inline embed_u64 protocore_host_ns_now(void);
 
 // When not pinned, the count is the own timestamp counter of the CPU, and the code measures the rate below. Thus the
 // host runs at full speed. When pinned with -DPROTOCORE_HOST_CYCLE_MHZ, the count is the elapsed time in cycles AT that
 // rate. Thus the derived times stay real. Only the cycle column then tells the cost on a part with that clock.
-static inline uint64_t protocore_host_cycle_raw(void)
+static inline embed_u64 protocore_host_cycle_raw(void)
 {
 #if defined(PROTOCORE_HOST_CYCLE_MHZ) || !PROTOCORE_HOST_CYCLE_TSC
 #ifdef PROTOCORE_HOST_CYCLE_MHZ
-    return (protocore_host_ns_now() * (uint64_t)PROTOCORE_HOST_CYCLE_MHZ) / 1000ull;
+    return (protocore_host_ns_now() * (embed_u64)PROTOCORE_HOST_CYCLE_MHZ) / 1000ull;
 #else
     return protocore_host_ns_now(); // one tick is one nanosecond: the rate below reports 1000 MHz
 #endif
 #else
-    return (uint64_t)__builtin_ia32_rdtsc();
+    return (embed_u64)__builtin_ia32_rdtsc();
 #endif
 }
 
-static inline uint64_t protocore_host_ns_now(void)
+static inline embed_u64 protocore_host_ns_now(void)
 {
     // Explicit cast drops the fraction of a nanosecond
-    return (uint64_t)protocore_platform_monotonic_ns();
+    return (embed_u64)protocore_platform_monotonic_ns();
 }
 
 /**
@@ -707,29 +709,29 @@ static inline uint64_t protocore_host_ns_now(void)
  * Measured one time against the monotonic clock, with a busy wait over a short window. The host clock is not a
  * compile-time fact, as a pinned rig clock is. Use -DPROTOCORE_HOST_CYCLE_MHZ=<n> to report against a fixed rate.
  */
-static inline uint32_t protocore_platform_cycle_mhz(void)
+static inline embed_u32 protocore_platform_cycle_mhz(void)
 {
 #ifdef PROTOCORE_HOST_CYCLE_MHZ
-    return (uint32_t)PROTOCORE_HOST_CYCLE_MHZ;
+    return (embed_u32)PROTOCORE_HOST_CYCLE_MHZ;
 #else
 #if !PROTOCORE_HOST_CYCLE_TSC
     return 1000u; // one tick is one nanosecond
 #else
-    static uint32_t mhz = 0u;
+    static embed_u32 mhz = 0u;
     if (mhz != 0u)
     {
         return mhz;
     }
-    uint64_t ns0 = protocore_host_ns_now();
-    uint64_t c0 = protocore_host_cycle_raw();
-    uint64_t ns1 = ns0;
+    embed_u64 ns0 = protocore_host_ns_now();
+    embed_u64 c0 = protocore_host_cycle_raw();
+    embed_u64 ns1 = ns0;
     while (ns1 - ns0 < 20000000ull) // 20 ms is long enough for a stable ratio, short enough to pay once
     {
         ns1 = protocore_host_ns_now();
     }
-    uint64_t c1 = protocore_host_cycle_raw();
-    uint64_t dns = ns1 - ns0;
-    mhz = (dns != 0ull) ? (uint32_t)(((c1 - c0) * 1000ull) / dns) : 1000u;
+    embed_u64 c1 = protocore_host_cycle_raw();
+    embed_u64 dns = ns1 - ns0;
+    mhz = (dns != 0ull) ? (embed_u32)(((c1 - c0) * 1000ull) / dns) : 1000u;
     if (mhz == 0u)
     {
         mhz = 1000u;
@@ -739,9 +741,9 @@ static inline uint32_t protocore_platform_cycle_mhz(void)
 #endif
 }
 
-static inline uint32_t protocore_platform_cycles(void)
+static inline embed_u32 protocore_platform_cycles(void)
 {
-    return (uint32_t)protocore_host_cycle_raw();
+    return (embed_u32)protocore_host_cycle_raw();
 }
 
 // ---------------------------------------------------------------------------
@@ -752,7 +754,7 @@ static inline uint32_t protocore_platform_cycles(void)
 // must not exit. If it exits, the suite that asked for it stops before an assert. Thus the call records the request,
 // and the caller continues. A test wants to know that the core asked, and the count of the requests.
 
-PROTOCORE_HOST_SHARED uint32_t protocore_host_restarts;
+PROTOCORE_HOST_SHARED embed_u32 protocore_host_restarts;
 
 static inline void protocore_platform_restart(void)
 {
@@ -760,7 +762,7 @@ static inline void protocore_platform_restart(void)
 }
 
 /** @brief How many times the core asked for a reboot since the last reset. */
-static inline uint32_t protocore_host_restart_count(void)
+static inline embed_u32 protocore_host_restart_count(void)
 {
     return protocore_host_restarts;
 }
@@ -780,12 +782,12 @@ static inline void protocore_host_restart_reset(void)
 typedef void *protocore_platform_queue;
 typedef struct
 {
-    uint8_t opaque[8];
+    embed_u8 opaque[8];
 } protocore_platform_queue_ctrl;
 typedef void *protocore_platform_task;
 typedef void (*protocore_platform_task_fn)(void *);
 typedef int protocore_platform_status;
-typedef uint32_t protocore_platform_ticks;
+typedef embed_u32 protocore_platform_ticks;
 
 #define PROTOCORE_PLATFORM_OK 1
 #define PROTOCORE_PLATFORM_PASS 1
@@ -829,7 +831,7 @@ typedef struct
     embed_word depth[PROTOCORE_QUEUE_MAX]; // what create asked for. Thus a full queue fills where the core says
     embed_word head[PROTOCORE_QUEUE_MAX];
     embed_word tail[PROTOCORE_QUEUE_MAX];
-    uint8_t buf[PROTOCORE_QUEUE_MAX][PROTOCORE_QUEUE_DEPTH * PROTOCORE_QUEUE_ITEM];
+    embed_u8 buf[PROTOCORE_QUEUE_MAX][PROTOCORE_QUEUE_DEPTH * PROTOCORE_QUEUE_ITEM];
 } PcQueueTable;
 PROTOCORE_HOST_SHARED PcQueueTable g_protocore_queues;
 
@@ -862,10 +864,10 @@ static inline protocore_platform_queue protocore_platform_queue_create(embed_wor
     if (protocore_platform_queue_create_fail_once)
     {
         protocore_platform_queue_create_fail_once = 0;
-        return NULL;
+        return EMBED_NULL;
     }
     protocore_platform_queue h = storage;
-    if (h == NULL)
+    if (h == EMBED_NULL)
     {
         h = (void *)1;
     }
@@ -882,7 +884,7 @@ static inline protocore_platform_queue protocore_platform_queue_create(embed_wor
     int slot = protocore_queue_slot(h);
     if (slot < 0)
     {
-        slot = protocore_queue_slot(NULL);
+        slot = protocore_queue_slot(EMBED_NULL);
     }
     if (slot >= 0)
     {
@@ -907,7 +909,7 @@ static inline void mock_queue_send_fail_once(void)
 static inline int protocore_queue_push(protocore_platform_queue q, const void *item, embed_word at)
 {
     int slot = protocore_queue_slot(q);
-    if (slot < 0 || item == NULL)
+    if (slot < 0 || item == EMBED_NULL)
     {
         return PROTOCORE_PLATFORM_FALSE;
     }
@@ -921,7 +923,7 @@ static inline int protocore_queue_push(protocore_platform_queue q, const void *i
     return PROTOCORE_PLATFORM_OK;
 }
 
-static inline int protocore_platform_queue_send(protocore_platform_queue q, const void *item, uint32_t ticks)
+static inline int protocore_platform_queue_send(protocore_platform_queue q, const void *item, embed_u32 ticks)
 {
     (void)ticks;
     if (protocore_platform_queue_send_fail_once)
@@ -942,7 +944,7 @@ static inline int protocore_platform_queue_send(protocore_platform_queue q, cons
     return ok;
 }
 
-static inline int protocore_platform_queue_send_front(protocore_platform_queue q, const void *item, uint32_t ticks)
+static inline int protocore_platform_queue_send_front(protocore_platform_queue q, const void *item, embed_u32 ticks)
 {
     (void)ticks;
     int slot = protocore_queue_slot(q);
@@ -977,10 +979,10 @@ static inline void queue_stage_reset(void)
     }
 }
 
-static inline int protocore_platform_queue_recv(protocore_platform_queue q, void *item, uint32_t ticks)
+static inline int protocore_platform_queue_recv(protocore_platform_queue q, void *item, embed_u32 ticks)
 {
     int slot = protocore_queue_slot(q);
-    if (slot < 0 || item == NULL || g_protocore_queues.head[slot] == g_protocore_queues.tail[slot])
+    if (slot < 0 || item == EMBED_NULL || g_protocore_queues.head[slot] == g_protocore_queues.tail[slot])
     {
         // A task parks on a wait-forever on an empty queue. No other code runs here to fill it. Thus the entry unwinds.
         // A timed receive, or a poll, only reports empty.
@@ -1015,7 +1017,7 @@ static inline void protocore_platform_queue_delete(protocore_platform_queue q)
     int slot = protocore_queue_slot(q);
     if (slot >= 0)
     {
-        g_protocore_queues.handle[slot] = NULL;
+        g_protocore_queues.handle[slot] = EMBED_NULL;
     }
 }
 
@@ -1054,7 +1056,7 @@ static inline void mock_task_start_fail_once(void)
     protocore_platform_task_start_fail_once = 1;
 }
 
-static inline int protocore_platform_task_start(protocore_platform_task_fn fn, const char *name, uint32_t stack,
+static inline int protocore_platform_task_start(protocore_platform_task_fn fn, const char *name, embed_u32 stack,
                                                 void *arg, int prio, protocore_platform_task *out, int core)
 {
     (void)name;
@@ -1073,8 +1075,8 @@ static inline int protocore_platform_task_start(protocore_platform_task_fn fn, c
             g_protocore_tasks.fn[i] = fn;
             g_protocore_tasks.arg[i] = arg;
             g_protocore_tasks.name[i] = name;
-            // The handle is the table entry plus an offset, and it is never NULL. The core tests a task handle against
-            // NULL to decide if there is one.
+            // The handle is the table entry plus an offset, and it is never EMBED_NULL. The core tests a task handle
+            // against EMBED_NULL to decide if there is one.
             g_protocore_tasks.handle[i] = (void *)(embed_address)(i + 1);
             g_protocore_tasks.started[i] = 1;
             if (out)
@@ -1121,7 +1123,7 @@ static inline int protocore_platform_host_task_run(protocore_platform_task t)
 /** @brief Run the started task whose start call had @p name. 0 when there is none. */
 static inline int protocore_platform_host_task_run_named(const char *name)
 {
-    if (name == NULL)
+    if (name == EMBED_NULL)
     {
         return 0;
     }
@@ -1155,14 +1157,14 @@ static inline int protocore_platform_host_tasks_run_all(void)
 static inline void protocore_platform_host_tasks_reset(void)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_protocore_tasks), .bytes = (sizeof(g_protocore_tasks)),
-               .val = (uint8_t)(0));
+               .val = (embed_u8)(0));
     protocore_platform_task_start_fail_once = 0;
 }
 static inline void protocore_platform_task_notify(protocore_platform_task t)
 {
     (void)t;
 }
-static inline uint32_t protocore_platform_task_wait(int clear, uint32_t ticks)
+static inline embed_u32 protocore_platform_task_wait(int clear, embed_u32 ticks)
 {
     (void)clear;
     (void)ticks;
@@ -1186,7 +1188,7 @@ static inline uint32_t protocore_platform_task_wait(int clear, uint32_t ticks)
 typedef void (*protocore_net_host_wait_fn)(void);
 PROTOCORE_HOST_SHARED protocore_net_host_wait_fn protocore_net_host_on_wait;
 
-static inline void protocore_platform_task_delay(uint32_t ticks)
+static inline void protocore_platform_task_delay(embed_u32 ticks)
 {
     if (ticks)
     {

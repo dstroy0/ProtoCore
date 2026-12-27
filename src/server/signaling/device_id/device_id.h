@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -38,8 +38,8 @@ EMBED_BEGIN_DECLS
 /** @brief The address a UUID is derived from, and where the text lands. */
 typedef struct
 {
-    const uint8_t *mac; ///< the six address bytes a format reads, when the caller supplies them
-    char *out;          ///< PROTOCORE_UUID_STR_LEN bytes the formatted UUID is written into
+    const embed_u8 *mac; ///< the six address bytes a format reads, when the caller supplies them
+    char *out;           ///< PROTOCORE_UUID_STR_LEN bytes the formatted UUID is written into
 } DeviceIdArgs;
 
 /**
@@ -65,14 +65,14 @@ extern DeviceIdVars DeviceIdV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const from_mac)(const uint8_t *work);
-    void (*const uuid)(const uint8_t *work);
+    void (*const from_mac)(const embed_u8 *work);
+    void (*const uuid)(const embed_u8 *work);
 } DeviceIdNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in DeviceIdV, or a region of the borrow at a fixed offset.
-void protocore_device_id_from_mac(const uint8_t *work);
-void protocore_device_id_uuid(const uint8_t *work);
+void protocore_device_id_from_mac(const embed_u8 *work);
+void protocore_device_id_uuid(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `DeviceId.from_mac(work)` resolves to a named

@@ -22,22 +22,22 @@
 #include "device_bench.h"
 #include "services/fieldbus/cip/cip.h"
 
-static uint8_t cip_work[16]; // the borrow an entry takes; Cip never reads it
+static embed_u8 cip_work[16]; // the borrow an entry takes; Cip never reads it
 
 void dbench_run(void)
 {
     // class 1 / instance 1 / attribute 7 -> all 8-bit logical segments.
-    static uint8_t epath8[16];
+    static embed_u8 epath8[16];
     // class 0x0100 (>0xFF) / instance 1, no attribute -> 16-bit class segment + 8-bit instance segment.
-    static uint8_t epath16[16];
-    static uint8_t req[16];
-    const uint8_t set_epath[] = {0x20, 0x01, 0x24, 0x01, 0x30, 0x07};
-    const uint8_t set_data[] = {0xAB, 0xCD};
+    static embed_u8 epath16[16];
+    static embed_u8 req[16];
+    const embed_u8 set_epath[] = {0x20, 0x01, 0x24, 0x01, 0x30, 0x07};
+    const embed_u8 set_data[] = {0xAB, 0xCD};
 
     // Get_Attribute_Single reply: service|0x80, reserved, status OK, no addl status, 4B data ("Acme").
-    static const uint8_t resp_ok[] = {0x8E, 0x00, 0x00, 0x00, 'A', 'c', 'm', 'e'};
+    static const embed_u8 resp_ok[] = {0x8E, 0x00, 0x00, 0x00, 'A', 'c', 'm', 'e'};
     // Reply with 1 word of additional status ahead of the data.
-    static const uint8_t resp_addl[] = {0x8E, 0x00, 0x1F, 0x01, 0xAA, 0xBB, 0x12, 0x34};
+    static const embed_u8 resp_addl[] = {0x8E, 0x00, 0x1F, 0x01, 0xAA, 0xBB, 0x12, 0x34};
 
     for (;;)
     {

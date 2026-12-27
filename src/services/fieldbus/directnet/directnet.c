@@ -15,17 +15,17 @@
 
 EMBED_BEGIN_DECLS
 
-static char hex_digit(uint8_t nibble)
+static char hex_digit(embed_u8 nibble)
 {
     nibble &= 0x0F;
     return (char)(nibble < 10 ? ('0' + nibble) : ('A' + nibble - 10));
 }
 // Write @p value as @p digits ASCII-hex chars (big-endian) at p.
-static void put_hex(uint8_t *p, uint32_t value, int digits)
+static void put_hex(embed_u8 *p, embed_u32 value, int digits)
 {
     for (int i = 0; i < digits; i++)
     {
-        p[i] = (uint8_t)hex_digit((uint8_t)(value >> (4 * (digits - 1 - i))));
+        p[i] = (embed_u8)hex_digit((embed_u8)(value >> (4 * (digits - 1 - i))));
     }
 }
 
@@ -35,15 +35,15 @@ static void put_hex(uint8_t *p, uint32_t value, int digits)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_directnet_lrc(const uint8_t *work);
+void protocore_directnet_lrc(const embed_u8 *work);
 
-void protocore_directnet_lrc(const uint8_t *work)
+void protocore_directnet_lrc(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *bytes = DirectnetV.lrc_args.bytes;
+    const embed_u8 *bytes = DirectnetV.lrc_args.bytes;
     embed_word len = DirectnetV.lrc_args.len;
 
-    uint8_t lrc = 0;
+    embed_u8 lrc = 0;
     for (embed_word i = 0; i < len; i++)
     {
         lrc ^= bytes[i];
@@ -51,13 +51,13 @@ void protocore_directnet_lrc(const uint8_t *work)
     DirectnetV.value = lrc;
 }
 
-void protocore_directnet_header(const uint8_t *work)
+void protocore_directnet_header(const embed_u8 *work)
 {
-    uint8_t slave = DirectnetV.header_args.slave;
-    uint8_t type = DirectnetV.header_args.type;
-    uint16_t address = DirectnetV.header_args.address;
-    uint8_t blocks = DirectnetV.header_args.blocks;
-    uint8_t *out = DirectnetV.header_args.out;
+    embed_u8 slave = DirectnetV.header_args.slave;
+    embed_u8 type = DirectnetV.header_args.type;
+    embed_u16 address = DirectnetV.header_args.address;
+    embed_u8 blocks = DirectnetV.header_args.blocks;
+    embed_u8 *out = DirectnetV.header_args.out;
     embed_word cap = DirectnetV.header_args.cap;
 
     // SOH + slave(2) + type(1) + addr(4) + blocks(2) + ETB + LRC = 11 bytes.
@@ -86,11 +86,11 @@ void protocore_directnet_header(const uint8_t *work)
     DirectnetV.n = i;
 }
 
-void protocore_directnet_data(const uint8_t *work)
+void protocore_directnet_data(const embed_u8 *work)
 {
-    const uint8_t *data = DirectnetV.data_args.data;
+    const embed_u8 *data = DirectnetV.data_args.data;
     embed_word data_len = DirectnetV.data_args.data_len;
-    uint8_t *out = DirectnetV.data_args.out;
+    embed_u8 *out = DirectnetV.data_args.out;
     embed_word cap = DirectnetV.data_args.cap;
 
     if (!out || (data_len && !data))
@@ -121,11 +121,11 @@ void protocore_directnet_data(const uint8_t *work)
     DirectnetV.n = i;
 }
 
-void protocore_directnet_data_parse(const uint8_t *work)
+void protocore_directnet_data_parse(const embed_u8 *work)
 {
-    const uint8_t *frame = DirectnetV.data_parse_args.frame;
+    const embed_u8 *frame = DirectnetV.data_parse_args.frame;
     embed_word len = DirectnetV.data_parse_args.len;
-    const uint8_t **data = DirectnetV.data_parse_args.data;
+    const embed_u8 **data = DirectnetV.data_parse_args.data;
     embed_word *data_len = DirectnetV.data_parse_args.data_len;
 
     if (!frame || len < 3) // STX + ETX + LRC minimum
@@ -155,7 +155,7 @@ void protocore_directnet_data_parse(const uint8_t *work)
     }
     if (data)
     {
-        *data = (etx_idx > 1) ? (frame + 1) : NULL;
+        *data = (etx_idx > 1) ? (frame + 1) : EMBED_NULL;
     }
     if (data_len)
     {

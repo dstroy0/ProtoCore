@@ -14,12 +14,12 @@
 
 EMBED_BEGIN_DECLS
 
-void protocore_uper_writer_init(UperWriter *w, uint8_t *buf, embed_word cap)
+void protocore_uper_writer_init(UperWriter *w, embed_u8 *buf, embed_word cap)
 {
     w->buf = buf;
     w->cap = cap;
     w->bit_pos = 0;
-    w->ok = (buf != NULL && cap > 0);
+    w->ok = (buf != EMBED_NULL && cap > 0);
     // Zero the buffer so we can OR bits in - only when it is a real buffer (a null buf leaves ok=false).
     if (buf)
     {
@@ -39,7 +39,7 @@ embed_word protocore_uper_writer_finish(const UperWriter *w)
     return (w->bit_pos + 7) / 8;
 }
 
-void protocore_uper_put_bits(UperWriter *w, uint32_t value, unsigned nbits)
+void protocore_uper_put_bits(UperWriter *w, embed_u32 value, unsigned nbits)
 {
     if (!w->ok || nbits == 0)
     {
@@ -56,7 +56,7 @@ void protocore_uper_put_bits(UperWriter *w, uint32_t value, unsigned nbits)
         if (bit)
         {
             embed_word p = w->bit_pos + i;
-            w->buf[p / 8] |= (uint8_t)(0x80u >> (p % 8));
+            w->buf[p / 8] |= (embed_u8)(0x80u >> (p % 8));
         }
     }
     w->bit_pos += nbits;
@@ -67,14 +67,14 @@ void protocore_uper_put_bool(UperWriter *w, embed_bool v)
     protocore_uper_put_bits(w, v ? 1 : 0, 1);
 }
 
-unsigned protocore_uper_cint_bits(int64_t lo, int64_t hi)
+unsigned protocore_uper_cint_bits(embed_i64 lo, embed_i64 hi)
 {
     if (hi <= lo)
     {
         return 0; // single value: encoded in zero bits
     }
-    // The casts take the difference with no sign, because the widest range does not fit an int64_t.
-    const uint64_t range = (uint64_t)hi - (uint64_t)lo; // number of steps above lo is 0..range
+    // The casts take the difference with no sign, because the widest range does not fit an embed_i64.
+    const embed_u64 range = (embed_u64)hi - (embed_u64)lo; // number of steps above lo is 0..range
     unsigned bits = 0;
     while (bits < 64u && (range >> bits) != 0u)
     {
@@ -83,27 +83,27 @@ unsigned protocore_uper_cint_bits(int64_t lo, int64_t hi)
     return bits;
 }
 
-void protocore_uper_put_cint(UperWriter *w, int64_t value, int64_t lo, int64_t hi)
+void protocore_uper_put_cint(UperWriter *w, embed_i64 value, embed_i64 lo, embed_i64 hi)
 {
     unsigned bits = protocore_uper_cint_bits(lo, hi);
     if (bits == 0)
     {
         return;
     }
-    uint64_t off = (uint64_t)(value - lo);
+    embed_u64 off = (embed_u64)(value - lo);
     // Values wider than 32 bits are not used by the J2735 fields here, but support up to 32.
-    protocore_uper_put_bits(w, (uint32_t)off, bits);
+    protocore_uper_put_bits(w, (embed_u32)off, bits);
 }
 
-void protocore_uper_reader_init(UperReader *r, const uint8_t *buf, embed_word nbits)
+void protocore_uper_reader_init(UperReader *r, const embed_u8 *buf, embed_word nbits)
 {
     r->buf = buf;
     r->nbits = nbits;
     r->bit_pos = 0;
-    r->ok = (buf != NULL);
+    r->ok = (buf != EMBED_NULL);
 }
 
-uint32_t protocore_uper_get_bits(UperReader *r, unsigned nbits)
+embed_u32 protocore_uper_get_bits(UperReader *r, unsigned nbits)
 {
     if (!r->ok || nbits == 0)
     {
@@ -114,7 +114,7 @@ uint32_t protocore_uper_get_bits(UperReader *r, unsigned nbits)
         r->ok = EMBED_FALSE;
         return 0;
     }
-    uint32_t v = 0;
+    embed_u32 v = 0;
     for (unsigned i = 0; i < nbits; i++)
     {
         embed_word p = r->bit_pos + i;
@@ -130,18 +130,18 @@ embed_bool protocore_uper_get_bool(UperReader *r)
     return protocore_uper_get_bits(r, 1) != 0;
 }
 
-int64_t protocore_uper_get_cint(UperReader *r, int64_t lo, int64_t hi)
+embed_i64 protocore_uper_get_cint(UperReader *r, embed_i64 lo, embed_i64 hi)
 {
     unsigned bits = protocore_uper_cint_bits(lo, hi);
     if (bits == 0)
     {
         return lo;
     }
-    uint32_t off = protocore_uper_get_bits(r, bits);
-    return lo + (int64_t)off;
+    embed_u32 off = protocore_uper_get_bits(r, bits);
+    return lo + (embed_i64)off;
 }
 
-embed_word protocore_j2735_bsm_core_encode(const J2735BsmCore *c, uint8_t *out, embed_word cap)
+embed_word protocore_j2735_bsm_core_encode(const J2735BsmCore *c, embed_u8 *out, embed_word cap)
 {
     if (!c || !out)
     {
@@ -160,7 +160,7 @@ embed_word protocore_j2735_bsm_core_encode(const J2735BsmCore *c, uint8_t *out, 
     return protocore_uper_writer_finish(&w);
 }
 
-embed_bool protocore_j2735_bsm_core_decode(const uint8_t *in, embed_word len, J2735BsmCore *c)
+embed_bool protocore_j2735_bsm_core_decode(const embed_u8 *in, embed_word len, J2735BsmCore *c)
 {
     if (!in || !c)
     {
@@ -168,18 +168,19 @@ embed_bool protocore_j2735_bsm_core_decode(const uint8_t *in, embed_word len, J2
     }
     UperReader r;
     protocore_uper_reader_init(&r, in, len * 8);
-    c->msg_count = (uint8_t)protocore_uper_get_cint(&r, 0, 127);
+    c->msg_count = (embed_u8)protocore_uper_get_cint(&r, 0, 127);
     c->id = protocore_uper_get_bits(&r, 32);
-    c->sec_mark = (uint16_t)protocore_uper_get_cint(&r, 0, 65535);
-    c->lat = (int32_t)protocore_uper_get_cint(&r, -900000000, 900000001);
-    c->lon = (int32_t)protocore_uper_get_cint(&r, -1799999999, 1800000001);
-    c->elev = (int32_t)protocore_uper_get_cint(&r, -4096, 61439);
-    c->speed = (uint16_t)protocore_uper_get_cint(&r, 0, 8191);
-    c->heading = (uint16_t)protocore_uper_get_cint(&r, 0, 28800);
+    c->sec_mark = (embed_u16)protocore_uper_get_cint(&r, 0, 65535);
+    c->lat = (embed_i32)protocore_uper_get_cint(&r, -900000000, 900000001);
+    c->lon = (embed_i32)protocore_uper_get_cint(&r, -1799999999, 1800000001);
+    c->elev = (embed_i32)protocore_uper_get_cint(&r, -4096, 61439);
+    c->speed = (embed_u16)protocore_uper_get_cint(&r, 0, 8191);
+    c->heading = (embed_u16)protocore_uper_get_cint(&r, 0, 28800);
     return r.ok;
 }
 
-embed_word protocore_j2735_spat_encode(const J2735MovementState *states, embed_word count, uint8_t *out, embed_word cap)
+embed_word protocore_j2735_spat_encode(const J2735MovementState *states, embed_word count, embed_u8 *out,
+                                       embed_word cap)
 {
     if (!out || (count && !states) || count > 31)
     {
@@ -187,7 +188,7 @@ embed_word protocore_j2735_spat_encode(const J2735MovementState *states, embed_w
     }
     UperWriter w;
     protocore_uper_writer_init(&w, out, cap);
-    protocore_uper_put_cint(&w, (int64_t)count, 0, 31);
+    protocore_uper_put_cint(&w, (embed_i64)count, 0, 31);
     for (embed_word i = 0; i < count; i++)
     {
         protocore_uper_put_cint(&w, states[i].signal_group, 0, 255);
@@ -198,7 +199,7 @@ embed_word protocore_j2735_spat_encode(const J2735MovementState *states, embed_w
     return protocore_uper_writer_finish(&w);
 }
 
-embed_bool protocore_j2735_spat_decode(const uint8_t *in, embed_word len, J2735MovementState *out_states,
+embed_bool protocore_j2735_spat_decode(const embed_u8 *in, embed_word len, J2735MovementState *out_states,
                                        embed_word max_states, embed_word *out_count)
 {
     if (!in || !out_states || !out_count)
@@ -214,10 +215,10 @@ embed_bool protocore_j2735_spat_decode(const uint8_t *in, embed_word len, J2735M
     }
     for (embed_word i = 0; i < count; i++)
     {
-        out_states[i].signal_group = (uint8_t)protocore_uper_get_cint(&r, 0, 255);
-        out_states[i].phase = (uint8_t)protocore_uper_get_cint(&r, 0, 9);
-        out_states[i].min_end_time = (uint16_t)protocore_uper_get_cint(&r, 0, 36000);
-        out_states[i].max_end_time = (uint16_t)protocore_uper_get_cint(&r, 0, 36000);
+        out_states[i].signal_group = (embed_u8)protocore_uper_get_cint(&r, 0, 255);
+        out_states[i].phase = (embed_u8)protocore_uper_get_cint(&r, 0, 9);
+        out_states[i].min_end_time = (embed_u16)protocore_uper_get_cint(&r, 0, 36000);
+        out_states[i].max_end_time = (embed_u16)protocore_uper_get_cint(&r, 0, 36000);
     }
     if (!r.ok)
     {
@@ -228,7 +229,7 @@ embed_bool protocore_j2735_spat_decode(const uint8_t *in, embed_word len, J2735M
 }
 
 embed_word protocore_j2735_map_encode(const J2735MapIntersection *isect, const J2735Lane *lanes, embed_word count,
-                                      uint8_t *out, embed_word cap)
+                                      embed_u8 *out, embed_word cap)
 {
     if (!isect || !out || (count && !lanes) || count > 31)
     {
@@ -239,7 +240,7 @@ embed_word protocore_j2735_map_encode(const J2735MapIntersection *isect, const J
     protocore_uper_put_cint(&w, isect->intersection_id, 0, 65535);
     protocore_uper_put_cint(&w, isect->ref_lat, 0, 65535);
     protocore_uper_put_cint(&w, isect->ref_lon, 0, 65535);
-    protocore_uper_put_cint(&w, (int64_t)count, 0, 31);
+    protocore_uper_put_cint(&w, (embed_i64)count, 0, 31);
     for (embed_word i = 0; i < count; i++)
     {
         protocore_uper_put_cint(&w, lanes[i].lane_id, 0, 255);
@@ -250,7 +251,7 @@ embed_word protocore_j2735_map_encode(const J2735MapIntersection *isect, const J
     return protocore_uper_writer_finish(&w);
 }
 
-embed_bool protocore_j2735_map_decode(const uint8_t *in, embed_word len, J2735MapIntersection *isect,
+embed_bool protocore_j2735_map_decode(const embed_u8 *in, embed_word len, J2735MapIntersection *isect,
                                       J2735Lane *out_lanes, embed_word max_lanes, embed_word *out_count)
 {
     if (!in || !isect || !out_lanes || !out_count)
@@ -259,9 +260,9 @@ embed_bool protocore_j2735_map_decode(const uint8_t *in, embed_word len, J2735Ma
     }
     UperReader r;
     protocore_uper_reader_init(&r, in, len * 8);
-    isect->intersection_id = (uint16_t)protocore_uper_get_cint(&r, 0, 65535);
-    isect->ref_lat = (uint16_t)protocore_uper_get_cint(&r, 0, 65535);
-    isect->ref_lon = (uint16_t)protocore_uper_get_cint(&r, 0, 65535);
+    isect->intersection_id = (embed_u16)protocore_uper_get_cint(&r, 0, 65535);
+    isect->ref_lat = (embed_u16)protocore_uper_get_cint(&r, 0, 65535);
+    isect->ref_lon = (embed_u16)protocore_uper_get_cint(&r, 0, 65535);
     embed_word count = (embed_word)protocore_uper_get_cint(&r, 0, 31);
     if (!r.ok || count > max_lanes)
     {
@@ -269,10 +270,10 @@ embed_bool protocore_j2735_map_decode(const uint8_t *in, embed_word len, J2735Ma
     }
     for (embed_word i = 0; i < count; i++)
     {
-        out_lanes[i].lane_id = (uint8_t)protocore_uper_get_cint(&r, 0, 255);
+        out_lanes[i].lane_id = (embed_u8)protocore_uper_get_cint(&r, 0, 255);
         out_lanes[i].is_ingress = protocore_uper_get_bool(&r);
-        out_lanes[i].node_x = (int16_t)protocore_uper_get_cint(&r, -2048, 2047);
-        out_lanes[i].node_y = (int16_t)protocore_uper_get_cint(&r, -2048, 2047);
+        out_lanes[i].node_x = (embed_i16)protocore_uper_get_cint(&r, -2048, 2047);
+        out_lanes[i].node_y = (embed_i16)protocore_uper_get_cint(&r, -2048, 2047);
     }
     if (!r.ok)
     {

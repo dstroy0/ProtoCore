@@ -49,23 +49,23 @@ EMBED_ENUM_BYTE(Df1Check,
 /** @brief What bcc takes: data, len. */
 typedef struct
 {
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word len;
 } Df1BccArgs;
 
 /** @brief What crc takes: data, len. */
 typedef struct
 {
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word len;
 } Df1CrcArgs;
 
 /** @brief What build_frame takes: buf, cap, data, data_len, check. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word data_len;
     Df1Check check; ///< DF1_CHECK_BCC (1 octet) or DF1_CHECK_CRC (2 octets, low byte first; CRC over the data + ETX)
 } Df1BuildFrameArgs;
@@ -73,10 +73,10 @@ typedef struct
 /** @brief What parse_frame takes: buf, len, check, out, out_cap, ... */
 typedef struct
 {
-    const uint8_t *buf;
+    const embed_u8 *buf;
     embed_word len;
     Df1Check check;
-    uint8_t *out;        ///< receives the de-stuffed application data
+    embed_u8 *out;       ///< receives the de-stuffed application data
     embed_word out_cap;  ///< capacity of out
     embed_word *out_len; ///< receives the application-data length
 } Df1ParseFrameArgs;
@@ -130,8 +130,8 @@ typedef struct
     Df1BuildFrameArgs build_frame_args;
     Df1ParseFrameArgs parse_frame_args;
     embed_bool ok;
-    uint8_t value;
-    uint16_t u16;
+    embed_u8 value;
+    embed_u16 u16;
     embed_word n;
 } Df1Vars;
 
@@ -141,18 +141,18 @@ extern Df1Vars Df1V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const bcc)(const uint8_t *work);
-    void (*const crc)(const uint8_t *work);
-    void (*const build_frame)(const uint8_t *work);
-    void (*const parse_frame)(const uint8_t *work);
+    void (*const bcc)(const embed_u8 *work);
+    void (*const crc)(const embed_u8 *work);
+    void (*const build_frame)(const embed_u8 *work);
+    void (*const parse_frame)(const embed_u8 *work);
 } Df1Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Df1V, or a region of the borrow at a fixed offset.
-void protocore_df1_bcc(const uint8_t *work);
-void protocore_df1_crc(const uint8_t *work);
-void protocore_df1_build_frame(const uint8_t *work);
-void protocore_df1_parse_frame(const uint8_t *work);
+void protocore_df1_bcc(const embed_u8 *work);
+void protocore_df1_crc(const embed_u8 *work);
+void protocore_df1_build_frame(const embed_u8 *work);
+void protocore_df1_parse_frame(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Df1.bcc(work)` resolves to a named function and

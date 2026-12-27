@@ -3217,7 +3217,7 @@ const WebServerConfig cfg PROGMEM = { .conn_timeout_ms = 10000 }; // flash, no R
 begin_http(80, &cfg);
 ```
 
-Pass `NULL` to use the compile-time default [`CONN_TIMEOUT_MS`](@ref CONN_TIMEOUT_MS) (5000 ms).
+Pass `EMBED_NULL` to use the compile-time default [`CONN_TIMEOUT_MS`](@ref CONN_TIMEOUT_MS) (5000 ms).
 
 </details>
 
@@ -3264,7 +3264,7 @@ In `on_message`, read the received payload from `ws_pool[ws_id].buf` (length in 
 | Function                                         | Description                                                  |
 | ------------------------------------------------ | ------------------------------------------------------------ |
 | `on_sse(path, on_connect)`                       | Register an SSE route.                                       |
-| `protocore_sse_send(sse_id, data, event, id)`    | Push an event to one client. `event` and `id` may be `NULL`. |
+| `protocore_sse_send(sse_id, data, event, id)`    | Push an event to one client. `event` and `id` may be `EMBED_NULL`. |
 | `protocore_sse_broadcast(path, data, event, id)` | Push an event to all clients on a path.                      |
 
 **Diagnostic (PROTOCORE_ENABLE_DIAG)**
@@ -3277,15 +3277,15 @@ In `on_message`, read the received payload from `ws_pool[ws_id].buf` (length in 
 
 ```c
 // HTTP
-void handler(uint8_t slot_id, HttpReq *req);
+void handler(embed_u8 slot_id, HttpReq *req);
 
 // WebSocket (PROTOCORE_ENABLE_WEBSOCKET)
-void ws_connect(uint8_t ws_id);
-void ws_message(uint8_t ws_id);  // payload in ws_pool[ws_id].buf
-void ws_close(uint8_t ws_id);
+void ws_connect(embed_u8 ws_id);
+void ws_message(embed_u8 ws_id);  // payload in ws_pool[ws_id].buf
+void ws_close(embed_u8 ws_id);
 
 // SSE (PROTOCORE_ENABLE_SSE)
-void sse_connect(uint8_t sse_id);
+void sse_connect(embed_u8 sse_id);
 ```
 
 **HttpReq Fields**
@@ -3297,11 +3297,11 @@ void sse_connect(uint8_t sse_id);
 | `version`        | [`HttpVersion`](@ref HttpVersion) | [`HTTP_10`](@ref HTTP_10), [`HTTP_11`](@ref HTTP_11), or [`HTTP_UNKNOWN`](@ref HTTP_UNKNOWN) |
 | `query`          | `char[MAX_QUERY_LEN]`             | Raw query string (everything after `?`)                                                      |
 | `query_params`   | `QueryParam[MAX_QUERY_PARAMS]`    | Parsed key=value pairs                                                                       |
-| `query_count`    | `uint8_t`                         | Valid entries in `query_params[]`                                                            |
+| `query_count`    | `embed_u8`                         | Valid entries in `query_params[]`                                                            |
 | `headers`        | `Header[MAX_HEADERS]`             | Captured header fields                                                                       |
-| `header_count`   | `uint8_t`                         | Valid entries in `headers[]`                                                                 |
+| `header_count`   | `embed_u8`                         | Valid entries in `headers[]`                                                                 |
 | `content_length` | `embed_word`                          | Value of `Content-Length` header (0 if absent)                                               |
-| `body`           | `uint8_t[BODY_BUF_SIZE+1]`        | Request body, always null-terminated                                                         |
+| `body`           | `embed_u8[BODY_BUF_SIZE+1]`        | Request body, always null-terminated                                                         |
 | `body_len`       | `embed_word`                          | Bytes stored in `body[]`                                                                     |
 
 **Helper Functions**

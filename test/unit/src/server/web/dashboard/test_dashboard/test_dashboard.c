@@ -49,10 +49,10 @@ void setUp(void)
     g_key[0] = '\0';
     g_value = 0.0f;
     g_calls = 0;
-    DashboardV.on_control_args.cb = NULL;
+    DashboardV.on_control_args.cb = EMBED_NULL;
     Dashboard.on_control(protocore_dashboard_span());
     DashboardV.configure_args.widgets = WIDGETS;
-    DashboardV.configure_args.count = (uint8_t)NW;
+    DashboardV.configure_args.count = (embed_u8)NW;
     Dashboard.configure(protocore_dashboard_span());
 }
 void tearDown(void)
@@ -63,7 +63,7 @@ static const char *layout(void)
 {
     static char buf[2048];
     DashboardV.layout_json_args.out = buf;
-    DashboardV.layout_json_args.cap = (uint32_t)sizeof(buf);
+    DashboardV.layout_json_args.cap = (embed_u32)sizeof(buf);
     Dashboard.layout_json(protocore_dashboard_span());
     return buf;
 }
@@ -72,7 +72,7 @@ static const char *values(void)
 {
     static char buf[2048];
     DashboardV.values_json_args.out = buf;
-    DashboardV.values_json_args.cap = (uint32_t)sizeof(buf);
+    DashboardV.values_json_args.cap = (embed_u32)sizeof(buf);
     Dashboard.values_json(protocore_dashboard_span());
     return buf;
 }
@@ -91,10 +91,11 @@ void test_layout_is_an_rfc8259_array_of_objects(void)
 
     char buf[512];
     DashboardV.layout_json_args.out = buf;
-    DashboardV.layout_json_args.cap = (uint32_t)sizeof(buf);
+    DashboardV.layout_json_args.cap = (embed_u32)sizeof(buf);
     Dashboard.layout_json(protocore_dashboard_span());
-    int32_t n = DashboardV.value;
-    TEST_ASSERT_EQUAL_INT32((int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), n);
+    embed_i32 n = DashboardV.value;
+    TEST_ASSERT_EQUAL_INT32((embed_i32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX),
+                            n);
 }
 
 // RFC 8259 sec 4: the values document is one flat object of key/number members. Every configured widget appears, with
@@ -132,7 +133,7 @@ void test_a_reading_for_an_undeclared_key_is_refused(void)
     DashboardV.set_args.value = 1.0f;
     Dashboard.set(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
-    DashboardV.set_args.key = NULL;
+    DashboardV.set_args.key = EMBED_NULL;
     DashboardV.set_args.value = 1.0f;
     Dashboard.set(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
@@ -152,7 +153,7 @@ void test_rebinding_the_table_clears_the_readings(void)
     Dashboard.set(protocore_dashboard_span());
     TEST_ASSERT_TRUE(DashboardV.ok);
     DashboardV.configure_args.widgets = WIDGETS;
-    DashboardV.configure_args.count = (uint8_t)NW;
+    DashboardV.configure_args.count = (embed_u8)NW;
     Dashboard.configure(protocore_dashboard_span());
     TEST_ASSERT_EQUAL_STRING("{\"temp\":0,\"up\":0}", values());
 }
@@ -175,7 +176,7 @@ void test_every_widget_style_has_a_name(void)
                                         "\"type\":\"value\",\"label\":\"i\""};
 
     DashboardV.configure_args.widgets = ALL;
-    DashboardV.configure_args.count = (uint8_t)(sizeof(ALL) / sizeof(ALL[0]));
+    DashboardV.configure_args.count = (embed_u8)(sizeof(ALL) / sizeof(ALL[0]));
     Dashboard.configure(protocore_dashboard_span());
     const char *doc = layout();
     for (embed_word i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++)
@@ -335,14 +336,14 @@ void test_a_malformed_control_message_is_refused(void)
     TEST_ASSERT_FALSE(DashboardV.ok);
     TEST_ASSERT_EQUAL_STRING("", small);
 
-    DashboardV.parse_control_args.msg = NULL;
+    DashboardV.parse_control_args.msg = EMBED_NULL;
     DashboardV.parse_control_args.key_out = key;
     DashboardV.parse_control_args.key_cap = sizeof(key);
     DashboardV.parse_control_args.value_out = &v;
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
     DashboardV.parse_control_args.msg = "{\"k\":\"led\",\"v\":1}";
-    DashboardV.parse_control_args.key_out = NULL;
+    DashboardV.parse_control_args.key_out = EMBED_NULL;
     DashboardV.parse_control_args.key_cap = sizeof(key);
     DashboardV.parse_control_args.value_out = &v;
     Dashboard.parse_control(protocore_dashboard_span());
@@ -356,7 +357,7 @@ void test_a_malformed_control_message_is_refused(void)
     DashboardV.parse_control_args.msg = "{\"k\":\"led\",\"v\":1}";
     DashboardV.parse_control_args.key_out = key;
     DashboardV.parse_control_args.key_cap = sizeof(key);
-    DashboardV.parse_control_args.value_out = NULL;
+    DashboardV.parse_control_args.value_out = EMBED_NULL;
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
 }
@@ -405,7 +406,7 @@ void test_a_table_past_the_widget_limit_is_clamped(void)
         many[i].unit = "";
     }
     DashboardV.configure_args.widgets = many;
-    DashboardV.configure_args.count = (uint8_t)(sizeof(many) / sizeof(many[0]));
+    DashboardV.configure_args.count = (embed_u8)(sizeof(many) / sizeof(many[0]));
     Dashboard.configure(protocore_dashboard_span());
 
     // One member per widget means one colon per widget. Thus counting them counts the widgets.
@@ -423,11 +424,11 @@ void test_a_table_past_the_widget_limit_is_clamped(void)
 void test_serializing_with_nothing_to_serialize_is_refused(void)
 {
     char out[128];
-    DashboardV.layout_json_args.out = NULL;
+    DashboardV.layout_json_args.out = EMBED_NULL;
     DashboardV.layout_json_args.cap = sizeof(out);
     Dashboard.layout_json(protocore_dashboard_span());
     TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);
-    DashboardV.values_json_args.out = NULL;
+    DashboardV.values_json_args.out = EMBED_NULL;
     DashboardV.values_json_args.cap = sizeof(out);
     Dashboard.values_json(protocore_dashboard_span());
     TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);
@@ -443,7 +444,7 @@ void test_serializing_with_nothing_to_serialize_is_refused(void)
     TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);
     TEST_ASSERT_EQUAL_CHAR('z', sentinel[0]);
 
-    DashboardV.configure_args.widgets = NULL;
+    DashboardV.configure_args.widgets = EMBED_NULL;
     DashboardV.configure_args.count = 2;
     Dashboard.configure(protocore_dashboard_span());
     DashboardV.layout_json_args.out = out;
@@ -469,20 +470,20 @@ void test_a_short_buffer_fails_closed(void)
 {
     char full[512];
     DashboardV.layout_json_args.out = full;
-    DashboardV.layout_json_args.cap = (uint32_t)sizeof(full);
+    DashboardV.layout_json_args.cap = (embed_u32)sizeof(full);
     Dashboard.layout_json(protocore_dashboard_span());
-    int32_t n = DashboardV.value;
+    embed_i32 n = DashboardV.value;
     TEST_ASSERT_TRUE(n > 0);
 
     // One byte short of the whole document: the count fits but the terminator does not.
     char tight[512];
     DashboardV.layout_json_args.out = tight;
-    DashboardV.layout_json_args.cap = (uint32_t)n;
+    DashboardV.layout_json_args.cap = (embed_u32)n;
     Dashboard.layout_json(protocore_dashboard_span());
     TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);
     TEST_ASSERT_EQUAL_STRING("", tight);
     DashboardV.layout_json_args.out = tight;
-    DashboardV.layout_json_args.cap = (uint32_t)n + 1;
+    DashboardV.layout_json_args.cap = (embed_u32)n + 1;
     Dashboard.layout_json(protocore_dashboard_span());
     TEST_ASSERT_EQUAL_INT32(n, DashboardV.value);
 
@@ -511,12 +512,12 @@ void test_a_short_buffer_fails_closed(void)
 
     // The values document one octet short: each pair fits, and the closing brace does not.
     DashboardV.values_json_args.out = full;
-    DashboardV.values_json_args.cap = (uint32_t)sizeof(full);
+    DashboardV.values_json_args.cap = (embed_u32)sizeof(full);
     Dashboard.values_json(protocore_dashboard_span());
     n = DashboardV.value;
     TEST_ASSERT_TRUE(n > 0);
     DashboardV.values_json_args.out = tight;
-    DashboardV.values_json_args.cap = (uint32_t)n;
+    DashboardV.values_json_args.cap = (embed_u32)n;
     Dashboard.values_json(protocore_dashboard_span());
     TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);
     TEST_ASSERT_EQUAL_STRING("", tight);
@@ -548,7 +549,7 @@ static void server_reset(void)
     for (int i = 0; i < MAX_CONNS; i++)
     {
         conn_pool[i] = (TcpConn){0};
-        conn_pool[i].id = (uint8_t)i;
+        conn_pool[i].id = (embed_u8)i;
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
                    .value = CONN_ACTIVE);
         conn_pool[i].proto = PROTO_HTTP;
@@ -566,13 +567,13 @@ static void begin_at(const char *path)
 {
     DashboardV.begin_args.path = path;
     DashboardV.begin_args.widgets = WIDGETS;
-    DashboardV.begin_args.count = (uint8_t)NW;
+    DashboardV.begin_args.count = (embed_u8)NW;
     Dashboard.begin(protocore_dashboard_span());
 }
 
 // Send the request @p text on connection @p slot, and give the octets that the server writes back. A connection that
 // holds a stream or a response in flight takes no new request. Thus each request of a case has its own connection.
-static const char *request_on(uint8_t slot, const char *text)
+static const char *request_on(embed_u8 slot, const char *text)
 {
     tcp_capture_reset();
     push_str(slot, text);
@@ -592,23 +593,23 @@ static const char *request(const char *text)
 static embed_bool sent(const char *text)
 {
     return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
-                      .other = text, .other_cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE) != NULL;
+                      .other = text, .other_cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE) != EMBED_NULL;
 }
 
 // The mask key of the example frames of RFC 6455 sec 5.7.
-static const uint8_t MASK[4] = {0x37u, 0xfau, 0x21u, 0x3du};
+static const embed_u8 MASK[4] = {0x37u, 0xfau, 0x21u, 0x3du};
 
 // Write a single-frame masked text message of @p text into @p frame with the mask key of RFC 6455 sec 5.7, and give
 // the count of octets. The text has fewer than 126 octets (RFC 6455 sec 5.2).
-static embed_word masked_text_frame(const char *text, uint8_t *frame)
+static embed_word masked_text_frame(const char *text, embed_u8 *frame)
 {
     const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = 125u);
     frame[0] = 0x81u;
-    frame[1] = (uint8_t)(0x80u | n);
+    frame[1] = (embed_u8)(0x80u | n);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame + 2), .src = (MASK), .bytes = (sizeof(MASK)));
     for (embed_word i = 0; i < n; i++)
     {
-        frame[6 + i] = (uint8_t)((uint8_t)text[i] ^ MASK[i % 4u]);
+        frame[6 + i] = (embed_u8)((embed_u8)text[i] ^ MASK[i % 4u]);
     }
     return 6u + n;
 }
@@ -616,8 +617,8 @@ static embed_word masked_text_frame(const char *text, uint8_t *frame)
 // RFC 6455 sec 5.7 prints the frame of "Hello" with this mask key. The helper gives the same octets.
 void test_the_frame_helper_gives_the_rfc6455_example(void)
 {
-    static const uint8_t HELLO[] = {0x81, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58};
-    uint8_t frame[16];
+    static const embed_u8 HELLO[] = {0x81, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58};
+    embed_u8 frame[16];
     TEST_ASSERT_EQUAL_UINT(sizeof(HELLO), masked_text_frame("Hello", frame));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(HELLO, frame, sizeof(HELLO));
 }
@@ -628,13 +629,13 @@ void test_the_frame_helper_gives_the_rfc6455_example(void)
 void test_begin_serves_the_page_and_the_layout(void)
 {
     server_reset();
-    begin_at(NULL);
+    begin_at(EMBED_NULL);
     request("GET /dashboard/layout HTTP/1.1\r\nHost: x\r\n\r\n");
     TEST_ASSERT_TRUE(sent("200 OK"));
     TEST_ASSERT_TRUE(sent("application/json"));
     TEST_ASSERT_TRUE(sent("[{\"type\":\"gauge\",\"label\":\"Temperature\",\"key\":\"temp\""));
     server_reset();
-    begin_at(NULL);
+    begin_at(EMBED_NULL);
     request("GET /dashboard HTTP/1.1\r\nHost: x\r\n\r\n");
     TEST_ASSERT_TRUE(sent("200 OK"));
     TEST_ASSERT_TRUE(sent("text/html"));
@@ -674,7 +675,7 @@ void test_a_control_frame_reaches_the_callback(void)
     TEST_ASSERT_TRUE(sent("101"));
     TEST_ASSERT_TRUE(sent("s3pPLMBiTxaQ9kYGzzhZRbK+xOo="));
 
-    uint8_t frame[64];
+    embed_u8 frame[64];
     const embed_word n = masked_text_frame("{\"k\":\"fan\",\"v\":0.5}", frame);
     push_bytes(0, frame, n);
     handle();
@@ -683,7 +684,7 @@ void test_a_control_frame_reaches_the_callback(void)
     TEST_ASSERT_EQUAL_FLOAT(0.5f, g_value);
 
     // RFC 6455 sec 5.5.1: a masked Close frame with no body ends the connection, and the close callback runs.
-    static const uint8_t CLOSE[] = {0x88, 0x80, 0x37, 0xfa, 0x21, 0x3d};
+    static const embed_u8 CLOSE[] = {0x88, 0x80, 0x37, 0xfa, 0x21, 0x3d};
     push_bytes(0, CLOSE, sizeof(CLOSE));
     handle();
     WsV.slot = 0;
@@ -699,7 +700,7 @@ void test_a_stream_without_a_table_sends_no_seed(void)
 {
     server_reset();
     DashboardV.begin_args.path = "/panel";
-    DashboardV.begin_args.widgets = NULL;
+    DashboardV.begin_args.widgets = EMBED_NULL;
     DashboardV.begin_args.count = 0u;
     Dashboard.begin(protocore_dashboard_span());
     request("GET /panel/stream HTTP/1.1\r\nHost: x\r\nAccept: text/event-stream\r\n\r\n");
@@ -709,7 +710,7 @@ void test_a_stream_without_a_table_sends_no_seed(void)
 }
 
 #if PROTOCORE_ENABLE_WEBSOCKET
-void dash_ws_message(uint8_t ws_id);
+void dash_ws_message(embed_u8 ws_id);
 
 // The socket layer names a connection by its index. An index past the table reaches no callback.
 void test_a_message_from_an_unknown_socket_reaches_no_callback(void)
@@ -717,7 +718,7 @@ void test_a_message_from_an_unknown_socket_reaches_no_callback(void)
     DashboardV.on_control_args.cb = on_control;
     Dashboard.on_control(protocore_dashboard_span());
     g_calls = 0;
-    dash_ws_message((uint8_t)MAX_WS_CONNS);
+    dash_ws_message((embed_u8)MAX_WS_CONNS);
     TEST_ASSERT_EQUAL_INT(0, g_calls);
 }
 #endif
@@ -726,10 +727,10 @@ void test_a_base_path_too_long_registers_nothing(void)
 {
     server_reset();
     char path[MAX_PATH_LEN];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (path), .val = (uint8_t)('p'), .bytes = (sizeof(path) - 1u));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (path), .val = (embed_u8)('p'), .bytes = (sizeof(path) - 1u));
     path[0] = '/';
     path[sizeof(path) - 1u] = '\0';
-    const uint8_t before = HttpRoutes.count(protocore_http_route_span());
+    const embed_u8 before = HttpRoutes.count(protocore_http_route_span());
     begin_at(path);
     TEST_ASSERT_EQUAL_UINT8(before, HttpRoutes.count(protocore_http_route_span()));
     tcp_capture_reset();
@@ -750,7 +751,7 @@ void test_a_layout_past_its_buffer_answers_500(void)
         many[i] = (protocore_widget){PROTOCORE_WIDGET_VALUE, LABEL, KEY, 0.0f, 0.0f, ""};
     }
     server_reset();
-    DashboardV.begin_args.path = NULL;
+    DashboardV.begin_args.path = EMBED_NULL;
     DashboardV.begin_args.widgets = many;
     DashboardV.begin_args.count = PROTOCORE_DASHBOARD_MAX_WIDGETS;
     Dashboard.begin(protocore_dashboard_span());
@@ -776,7 +777,7 @@ static embed_word plain_room(void)
         const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = protocore_plain_guard()->temporary_buf_alloc(mid, protocore_plain_owner());
         protocore_plain_guard()->buf_release(p, protocore_plain_owner());
-        if (p != NULL)
+        if (p != EMBED_NULL)
         {
             lo = mid;
         }
@@ -795,7 +796,7 @@ void test_a_full_pool_fails_closed(void)
     server_reset();
     DashboardV.on_control_args.cb = on_control;
     Dashboard.on_control(protocore_dashboard_span());
-    begin_at(NULL);
+    begin_at(EMBED_NULL);
     request("GET /dashboard/stream HTTP/1.1\r\nHost: x\r\nAccept: text/event-stream\r\n\r\n");
 
     void *const hog = protocore_plain_guard()->temporary_buf_alloc(plain_room(), protocore_plain_owner());
@@ -806,16 +807,16 @@ void test_a_full_pool_fails_closed(void)
     DashboardV.dispatch_control_args.msg = "{\"k\":\"fan\",\"v\":1}";
     Dashboard.dispatch_control(protocore_dashboard_span());
     const embed_bool dispatched = DashboardV.ok;
-    const uint8_t before = HttpRoutes.count(protocore_http_route_span());
+    const embed_u8 before = HttpRoutes.count(protocore_http_route_span());
     begin_at("/again");
-    const uint8_t after = HttpRoutes.count(protocore_http_route_span());
+    const embed_u8 after = HttpRoutes.count(protocore_http_route_span());
     protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
     TEST_ASSERT_EQUAL_UINT(0u, published);
     TEST_ASSERT_FALSE(dispatched);
     TEST_ASSERT_EQUAL_INT(0, g_calls);
     TEST_ASSERT_EQUAL_UINT8(before, after);
 
-    begin_at(NULL);
+    begin_at(EMBED_NULL);
     void *const most = protocore_plain_guard()->temporary_buf_alloc(plain_room() - (PROTOCORE_DASHBOARD_JSON_BUF - 64u),
                                                                     protocore_plain_owner());
     TEST_ASSERT_NOT_NULL(most);
@@ -826,7 +827,7 @@ void test_a_full_pool_fails_closed(void)
 
     // A new subscriber with no room for the seed gets the stream and no seed.
     server_reset();
-    begin_at(NULL);
+    begin_at(EMBED_NULL);
     void *const nearly = protocore_plain_guard()->temporary_buf_alloc(
         plain_room() - (PROTOCORE_DASHBOARD_JSON_BUF - 64u), protocore_plain_owner());
     TEST_ASSERT_NOT_NULL(nearly);
@@ -891,7 +892,7 @@ void test_a_control_message_is_a_json_object(void)
 void test_a_widget_with_no_key_and_an_empty_path(void)
 {
     static const protocore_widget NO_KEY[] = {
-        {PROTOCORE_WIDGET_VALUE, "none", NULL, 0.0f, 0.0f, ""},
+        {PROTOCORE_WIDGET_VALUE, "none", EMBED_NULL, 0.0f, 0.0f, ""},
         {PROTOCORE_WIDGET_VALUE, "some", "some", 0.0f, 0.0f, ""},
     };
     DashboardV.configure_args.widgets = NO_KEY;

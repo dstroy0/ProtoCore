@@ -25,8 +25,8 @@ EMBED_STATIC_ASSERT(IDEMIP_MD4_WORK_BYTES <= IDEMIP_MD5_WORK_BYTES,
 // The working set of one digest, and the text that it reads. The secure pool clears them at the release.
 typedef struct
 {
-    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t digest[IDEMIP_MD5_WORK_BYTES];
-    uint8_t text[PROTOCORE_NTLM_TEXT_MAX];
+    EMBED_ALIGN(IDEMIP_ALIGN) embed_u8 digest[IDEMIP_MD5_WORK_BYTES];
+    embed_u8 text[PROTOCORE_NTLM_TEXT_MAX];
 } NtlmCell;
 
 // --- the entries -----------------------------------------------------------
@@ -34,7 +34,7 @@ typedef struct
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-// Take a cell of the secure pool, or NULL when the pool is full.
+// Take a cell of the secure pool, or EMBED_NULL when the pool is full.
 static NtlmCell *ntlm_cell(void)
 {
     // Explicit cast gives the cell its type. The pool aligns each cell for every type.
@@ -43,7 +43,7 @@ static NtlmCell *ntlm_cell(void)
 
 // Put the UTF-16LE form of @p text into the cell at @p at, and step past it. EMBED_FALSE when the text is not UTF-8 or
 // does not fit.
-static embed_bool ntlm_text(const uint8_t *work, NtlmCell *cell, embed_word *at, const char *text, embed_bool upper)
+static embed_bool ntlm_text(const embed_u8 *work, NtlmCell *cell, embed_word *at, const char *text, embed_bool upper)
 {
     Utf8V.utf16_args.text = text;
     Utf8V.utf16_args.out = cell->text + *at;
@@ -54,10 +54,10 @@ static embed_bool ntlm_text(const uint8_t *work, NtlmCell *cell, embed_word *at,
     return Utf8V.ok;
 }
 
-embed_bool protocore_ntlm_nt_hash(const uint8_t *work, const char *password, uint8_t *nt_hash)
+embed_bool protocore_ntlm_nt_hash(const embed_u8 *work, const char *password, embed_u8 *nt_hash)
 {
     NtlmCell *const cell = ntlm_cell();
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -74,11 +74,11 @@ embed_bool protocore_ntlm_nt_hash(const uint8_t *work, const char *password, uin
     return made;
 }
 
-embed_bool protocore_ntlm_ntowfv2(const uint8_t *work, const uint8_t *nt_hash, const char *user, const char *domain,
-                                  uint8_t *owf)
+embed_bool protocore_ntlm_ntowfv2(const embed_u8 *work, const embed_u8 *nt_hash, const char *user, const char *domain,
+                                  embed_u8 *owf)
 {
     NtlmCell *const cell = ntlm_cell();
-    if (cell == NULL)
+    if (cell == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -97,10 +97,10 @@ embed_bool protocore_ntlm_ntowfv2(const uint8_t *work, const uint8_t *nt_hash, c
     return made;
 }
 
-embed_word protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, const uint8_t *server_challenge,
-                                      const uint8_t *client_challenge, const uint8_t *timestamp,
-                                      const uint8_t *target_info, embed_word ti_len, uint8_t *out, embed_word out_cap,
-                                      uint8_t *session_key)
+embed_word protocore_ntlm_v2_response(const embed_u8 *work, const embed_u8 *owf, const embed_u8 *server_challenge,
+                                      const embed_u8 *client_challenge, const embed_u8 *timestamp,
+                                      const embed_u8 *target_info, embed_word ti_len, embed_u8 *out, embed_word out_cap,
+                                      embed_u8 *session_key)
 {
     (void)work;
 
@@ -112,7 +112,7 @@ embed_word protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, c
     }
 
     // Build temp in place at out+16. Thus the result is NTProofStr(16) || temp contiguously.
-    uint8_t *temp = out + 16;
+    embed_u8 *temp = out + 16;
     embed_word k = 0;
     temp[k++] = 0x01;                                                         // Responserversion
     temp[k++] = 0x01;                                                         // HiResponserversion
@@ -130,9 +130,9 @@ embed_word protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, c
                .bytes = 4); // Z(4) ends temp, and temp_len counts it
 
     // A full pool gives no proof and no session key. Then there is no response.
-    uint8_t *const digest_work =
-        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_MD5_WORK_BYTES, protocore_secure_owner());
-    if (digest_work == NULL)
+    embed_u8 *const digest_work =
+        (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_MD5_WORK_BYTES, protocore_secure_owner());
+    if (digest_work == EMBED_NULL)
     {
         return 0;
     }
@@ -154,8 +154,8 @@ embed_word protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, c
     return protocore_resp_len;
 }
 
-embed_word protocore_ntlm_set_mic_flag(const uint8_t *work, const uint8_t *target_info, embed_word ti_len, uint8_t *out,
-                                       embed_word out_cap)
+embed_word protocore_ntlm_set_mic_flag(const embed_u8 *work, const embed_u8 *target_info, embed_word ti_len,
+                                       embed_u8 *out, embed_word out_cap)
 {
     (void)work;
 
@@ -176,8 +176,8 @@ embed_word protocore_ntlm_set_mic_flag(const uint8_t *work, const uint8_t *targe
     embed_word eol = ti_len; // offset of the MsvAvEOL header, if any
     while (p + 4 <= ti_len)
     {
-        uint16_t id = (uint16_t)(out[p] | (out[p + 1] << 8));
-        uint16_t len = (uint16_t)(out[p + 2] | (out[p + 3] << 8));
+        embed_u16 id = (embed_u16)(out[p] | (out[p + 1] << 8));
+        embed_u16 len = (embed_u16)(out[p + 2] | (out[p + 3] << 8));
         if (id == 0) // MsvAvEOL
         {
             eol = p;
@@ -222,16 +222,16 @@ embed_word protocore_ntlm_set_mic_flag(const uint8_t *work, const uint8_t *targe
     return ti_len + 8;
 }
 
-void protocore_ntlm_mic(const uint8_t *work, const uint8_t *session_key, const uint8_t *neg, embed_word neg_len,
-                        const uint8_t *chal, embed_word chal_len, const uint8_t *auth, embed_word auth_len,
-                        uint8_t *out)
+void protocore_ntlm_mic(const embed_u8 *work, const embed_u8 *session_key, const embed_u8 *neg, embed_word neg_len,
+                        const embed_u8 *chal, embed_word chal_len, const embed_u8 *auth, embed_word auth_len,
+                        embed_u8 *out)
 {
     (void)work;
 
     // HMAC-MD5(session_key, neg || chal || auth), as a stream
-    uint8_t *const digest_work =
-        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_MD5_WORK_BYTES, protocore_secure_owner());
-    if (digest_work == NULL)
+    embed_u8 *const digest_work =
+        (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_MD5_WORK_BYTES, protocore_secure_owner());
+    if (digest_work == EMBED_NULL)
     {
         return;
     }

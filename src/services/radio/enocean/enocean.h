@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_ENOCEAN_H
@@ -56,32 +56,33 @@ EMBED_ENUM_BYTE(protocore_esp3_type, ESP3_RADIO_ERP1 = 0x01, ESP3_RESPONSE = 0x0
 /** @brief A parsed ESP3 telegram (pointers alias the caller's buffer). */
 typedef struct
 {
-    const uint8_t *data;      ///< data field
-    const uint8_t *opt;       ///< optional-data field
-    uint16_t data_len;        ///< data length
-    uint8_t opt_len;          ///< optional-data length
+    const embed_u8 *data;     ///< data field
+    const embed_u8 *opt;      ///< optional-data field
+    embed_u16 data_len;       ///< data length
+    embed_u8 opt_len;         ///< optional-data length
     protocore_esp3_type type; ///< packet type (protocore_esp3_type)
 } protocore_esp3_packet;
 
 /** @brief A decoded ERP1 radio telegram (the payload aliases the caller's buffer). */
 typedef struct
 {
-    uint8_t rorg;           ///< telegram type (PROTOCORE_ERP_RORG_*)
-    const uint8_t *payload; ///< RORG-specific data, or nullptr if none
-    uint8_t payload_len;    ///< payload octets (data length - 6)
-    uint32_t sender_id;     ///< 4-octet sender id (big-endian)
-    uint8_t status;         ///< status octet (repeater count + telegram-type bits)
+    embed_u8 rorg;           ///< telegram type (PROTOCORE_ERP_RORG_*)
+    const embed_u8 *payload; ///< RORG-specific data, or nullptr if none
+    embed_u8 payload_len;    ///< payload octets (data length - 6)
+    embed_u32 sender_id;     ///< 4-octet sender id (big-endian)
+    embed_u8 status;         ///< status octet (repeater count + telegram-type bits)
 } protocore_erp1;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    uint8_t (*esp3_crc8)(const uint8_t *, const uint8_t *, uint16_t);
-    int (*esp3_parse)(const uint8_t *, const uint8_t *, uint16_t, protocore_esp3_packet *);
-    uint16_t (*esp3_build)(const uint8_t *, protocore_esp3_type, const uint8_t *, uint16_t, const uint8_t *, uint8_t,
-                           uint8_t *, uint16_t);
-    embed_bool (*erp1_parse)(const uint8_t *, const uint8_t *, uint16_t, protocore_erp1 *);
-    uint16_t (*erp1_build)(const uint8_t *, uint8_t *, uint16_t, uint8_t, const uint8_t *, uint8_t, uint32_t, uint8_t);
+    embed_u8 (*esp3_crc8)(const embed_u8 *, const embed_u8 *, embed_u16);
+    int (*esp3_parse)(const embed_u8 *, const embed_u8 *, embed_u16, protocore_esp3_packet *);
+    embed_u16 (*esp3_build)(const embed_u8 *, protocore_esp3_type, const embed_u8 *, embed_u16, const embed_u8 *,
+                            embed_u8, embed_u8 *, embed_u16);
+    embed_bool (*erp1_parse)(const embed_u8 *, const embed_u8 *, embed_u16, protocore_erp1 *);
+    embed_u16 (*erp1_build)(const embed_u8 *, embed_u8 *, embed_u16, embed_u8, const embed_u8 *, embed_u8, embed_u32,
+                            embed_u8);
 } EnoceanNs;
 PROTOCORE_NS_LAYOUT(EnoceanNs, esp3_crc8, esp3_parse, esp3_build, erp1_parse, erp1_build);
 
@@ -90,9 +91,9 @@ PROTOCORE_NS_LAYOUT(EnoceanNs, esp3_crc8, esp3_parse, esp3_build, erp1_parse, er
  * @param work PROTOCORE_ENOCEAN_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param len Len
- * @return The uint8_t.
+ * @return The embed_u8.
  */
-uint8_t protocore_enocean_esp3_crc8(const uint8_t *work, const uint8_t *buf, uint16_t len);
+embed_u8 protocore_enocean_esp3_crc8(const embed_u8 *work, const embed_u8 *buf, embed_u16 len);
 /**
  * @brief Frame one ESP3 telegram from the front of raw.
  * @param work PROTOCORE_ENOCEAN_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -101,7 +102,7 @@ uint8_t protocore_enocean_esp3_crc8(const uint8_t *work, const uint8_t *buf, uin
  * @param out Out
  * @return The int.
  */
-int protocore_enocean_esp3_parse(const uint8_t *work, const uint8_t *raw, uint16_t len, protocore_esp3_packet *out);
+int protocore_enocean_esp3_parse(const embed_u8 *work, const embed_u8 *raw, embed_u16 len, protocore_esp3_packet *out);
 /**
  * @brief Assemble an ESP3 telegram into out.
  * @param work PROTOCORE_ENOCEAN_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -112,11 +113,11 @@ int protocore_enocean_esp3_parse(const uint8_t *work, const uint8_t *raw, uint16
  * @param opt_len Opt len
  * @param out Out
  * @param cap Cap
- * @return The uint16_t.
+ * @return The embed_u16.
  */
-uint16_t protocore_enocean_esp3_build(const uint8_t *work, protocore_esp3_type type, const uint8_t *data,
-                                      uint16_t data_len, const uint8_t *opt, uint8_t opt_len, uint8_t *out,
-                                      uint16_t cap);
+embed_u16 protocore_enocean_esp3_build(const embed_u8 *work, protocore_esp3_type type, const embed_u8 *data,
+                                       embed_u16 data_len, const embed_u8 *opt, embed_u8 opt_len, embed_u8 *out,
+                                       embed_u16 cap);
 /**
  * @brief Decode an ERP1 radio telegram: RORG + payload + 4-octet sender id + .
  * @param work PROTOCORE_ENOCEAN_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -125,7 +126,7 @@ uint16_t protocore_enocean_esp3_build(const uint8_t *work, protocore_esp3_type t
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_enocean_erp1_parse(const uint8_t *work, const uint8_t *data, uint16_t len, protocore_erp1 *out);
+embed_bool protocore_enocean_erp1_parse(const embed_u8 *work, const embed_u8 *data, embed_u16 len, protocore_erp1 *out);
 /**
  * @brief Assemble an ERP1 radio telegram (the inverse of .
  * @param work PROTOCORE_ENOCEAN_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -136,10 +137,11 @@ embed_bool protocore_enocean_erp1_parse(const uint8_t *work, const uint8_t *data
  * @param payload_len Payload len
  * @param sender_id Sender id
  * @param status Status
- * @return The uint16_t.
+ * @return The embed_u16.
  */
-uint16_t protocore_enocean_erp1_build(const uint8_t *work, uint8_t *out, uint16_t cap, uint8_t rorg,
-                                      const uint8_t *payload, uint8_t payload_len, uint32_t sender_id, uint8_t status);
+embed_u16 protocore_enocean_erp1_build(const embed_u8 *work, embed_u8 *out, embed_u16 cap, embed_u8 rorg,
+                                       const embed_u8 *payload, embed_u8 payload_len, embed_u32 sender_id,
+                                       embed_u8 status);
 
 /** @brief Module namespace. */
 PROTOCORE_NS EnoceanNs Enocean PROTOCORE_UNUSED = {.esp3_crc8 = protocore_enocean_esp3_crc8,

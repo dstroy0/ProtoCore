@@ -20,24 +20,24 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_sercos_idn(const uint8_t *work)
+void protocore_sercos_idn(const embed_u8 *work)
 {
     (void)work;
     embed_bool is_product = SercosV.idn_args.is_product;
-    uint8_t param_set = SercosV.idn_args.param_set;
-    uint16_t data_block = SercosV.idn_args.data_block;
+    embed_u8 param_set = SercosV.idn_args.param_set;
+    embed_u16 data_block = SercosV.idn_args.data_block;
 
     SercosV.value =
-        (uint16_t)(((is_product ? 1u : 0u) << 15) | ((uint32_t)(param_set & 0x7) << 12) | (data_block & 0x0FFF));
+        (embed_u16)(((is_product ? 1u : 0u) << 15) | ((embed_u32)(param_set & 0x7) << 12) | (data_block & 0x0FFF));
 }
 
-void protocore_sercos_idn_parse(const uint8_t *work)
+void protocore_sercos_idn_parse(const embed_u8 *work)
 {
     (void)work;
-    uint16_t idn = SercosV.idn_parse_args.idn;
+    embed_u16 idn = SercosV.idn_parse_args.idn;
     embed_bool *is_product = SercosV.idn_parse_args.is_product;
-    uint8_t *param_set = SercosV.idn_parse_args.param_set;
-    uint16_t *data_block = SercosV.idn_parse_args.data_block;
+    embed_u8 *param_set = SercosV.idn_parse_args.param_set;
+    embed_u16 *data_block = SercosV.idn_parse_args.data_block;
 
     if (is_product)
     {
@@ -45,23 +45,23 @@ void protocore_sercos_idn_parse(const uint8_t *work)
     }
     if (param_set)
     {
-        *param_set = (uint8_t)((idn >> 12) & 0x7);
+        *param_set = (embed_u8)((idn >> 12) & 0x7);
     }
     if (data_block)
     {
-        *data_block = (uint16_t)(idn & 0x0FFF);
+        *data_block = (embed_u16)(idn & 0x0FFF);
     }
 }
 
-void protocore_sercos_build(const uint8_t *work)
+void protocore_sercos_build(const embed_u8 *work)
 {
     (void)work;
-    uint8_t type = SercosV.build_args.type;
-    uint8_t phase = SercosV.build_args.phase;
-    uint16_t cycle = SercosV.build_args.cycle;
-    const uint8_t *data = SercosV.build_args.data;
+    embed_u8 type = SercosV.build_args.type;
+    embed_u8 phase = SercosV.build_args.phase;
+    embed_u16 cycle = SercosV.build_args.cycle;
+    const embed_u8 *data = SercosV.build_args.data;
     embed_word data_len = SercosV.build_args.data_len;
-    uint8_t *out = SercosV.build_args.out;
+    embed_u8 *out = SercosV.build_args.out;
     embed_word cap = SercosV.build_args.cap;
 
     if (!out || (data_len && !data) || (type != SERCOS_TEL_MDT && type != SERCOS_TEL_AT))
@@ -77,8 +77,8 @@ void protocore_sercos_build(const uint8_t *work)
     }
     out[0] = type;
     out[1] = phase;
-    out[2] = (uint8_t)cycle; // little-endian cycle count
-    out[3] = (uint8_t)(cycle >> 8);
+    out[2] = (embed_u8)cycle; // little-endian cycle count
+    out[3] = (embed_u8)(cycle >> 8);
     if (data_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + SERCOS_HDR_LEN, .src = data, .bytes = data_len);
@@ -86,10 +86,10 @@ void protocore_sercos_build(const uint8_t *work)
     SercosV.n = n;
 }
 
-void protocore_sercos_parse(const uint8_t *work)
+void protocore_sercos_parse(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t *frame = SercosV.parse_args.frame;
+    const embed_u8 *frame = SercosV.parse_args.frame;
     embed_word len = SercosV.parse_args.len;
     SercosTelegram *out = SercosV.parse_args.out;
 
@@ -105,8 +105,8 @@ void protocore_sercos_parse(const uint8_t *work)
     }
     out->type = frame[0];
     out->phase = frame[1];
-    out->cycle = (uint16_t)(frame[2] | (frame[3] << 8));
-    out->data = (len > SERCOS_HDR_LEN) ? (frame + SERCOS_HDR_LEN) : NULL;
+    out->cycle = (embed_u16)(frame[2] | (frame[3] << 8));
+    out->data = (len > SERCOS_HDR_LEN) ? (frame + SERCOS_HDR_LEN) : EMBED_NULL;
     out->data_len = len - SERCOS_HDR_LEN;
     SercosV.ok = EMBED_TRUE;
 }

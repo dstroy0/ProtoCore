@@ -43,7 +43,7 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    const uint8_t *pkt;   ///< the message the name sits in
+    const embed_u8 *pkt;  ///< the message the name sits in
     embed_word len;       ///< octets in that message
     embed_word off;       ///< where the name's first length octet sits
     char *out;            ///< where the decode writes the dotted, NUL-terminated name
@@ -57,7 +57,7 @@ typedef struct
 typedef struct
 {
     const char *dotted; ///< the name as text: labels with dots between them, and an optional root dot at the end
-    uint8_t *out;       ///< where the encode writes the labels and the root octet
+    embed_u8 *out;      ///< where the encode writes the labels and the root octet
     embed_word out_cap; ///< octets that buffer holds
 } DnsWireTextArgs;
 
@@ -129,16 +129,16 @@ extern DnsWireVars DnsWireV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const decode)(const uint8_t *work);
-    void (*const encode)(const uint8_t *work);
-    void (*const eq)(const uint8_t *work);
+    void (*const decode)(const embed_u8 *work);
+    void (*const encode)(const embed_u8 *work);
+    void (*const eq)(const embed_u8 *work);
 } DnsWireNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in DnsWireV, or a region of the borrow at a fixed offset.
-void protocore_dns_wire_decode(const uint8_t *work);
-void protocore_dns_wire_encode(const uint8_t *work);
-void protocore_dns_wire_eq(const uint8_t *work);
+void protocore_dns_wire_decode(const embed_u8 *work);
+void protocore_dns_wire_encode(const embed_u8 *work);
+void protocore_dns_wire_eq(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `DnsWire.decode(work)` resolves to a named function

@@ -16,35 +16,35 @@
 EMBED_BEGIN_DECLS
 
 // FOCAS is big-endian throughout.
-static embed_word put16be(uint8_t *p, uint16_t v)
+static embed_word put16be(embed_u8 *p, embed_u16 v)
 {
-    p[0] = (uint8_t)(v >> 8);
-    p[1] = (uint8_t)(v & 0xFF);
+    p[0] = (embed_u8)(v >> 8);
+    p[1] = (embed_u8)(v & 0xFF);
     return 2;
 }
 
-static embed_word put32be(uint8_t *p, uint32_t v)
+static embed_word put32be(embed_u8 *p, embed_u32 v)
 {
-    p[0] = (uint8_t)((v >> 24) & 0xFF);
-    p[1] = (uint8_t)((v >> 16) & 0xFF);
-    p[2] = (uint8_t)((v >> 8) & 0xFF);
-    p[3] = (uint8_t)(v & 0xFF);
+    p[0] = (embed_u8)((v >> 24) & 0xFF);
+    p[1] = (embed_u8)((v >> 16) & 0xFF);
+    p[2] = (embed_u8)((v >> 8) & 0xFF);
+    p[3] = (embed_u8)(v & 0xFF);
     return 4;
 }
 
-static uint16_t get16be(const uint8_t *p)
+static embed_u16 get16be(const embed_u8 *p)
 {
-    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+    return (embed_u16)(((embed_u16)p[0] << 8) | p[1]);
 }
 
-static uint32_t get32be(const uint8_t *p)
+static embed_u32 get32be(const embed_u8 *p)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+    return ((embed_u32)p[0] << 24) | ((embed_u32)p[1] << 16) | ((embed_u32)p[2] << 8) | (embed_u32)p[3];
 }
 
 // Write the 10-octet envelope (magic + version + type + payload length). Returns FOCAS_FRAME_HDR_LEN,
 // or 0 if the buffer cannot hold the header plus its declared payload.
-static embed_word write_envelope(uint8_t *buf, embed_word cap, FocasFrameType type, uint16_t payload_len)
+static embed_word write_envelope(embed_u8 *buf, embed_word cap, FocasFrameType type, embed_u16 payload_len)
 {
     if (!buf || cap < (embed_word)FOCAS_FRAME_HDR_LEN + payload_len)
     {
@@ -56,12 +56,12 @@ static embed_word write_envelope(uint8_t *buf, embed_word cap, FocasFrameType ty
     buf[3] = 0xA0;
     embed_word p = 4;
     p += put16be(buf + p, FOCAS_PROTO_VERSION);
-    p += put16be(buf + p, (uint16_t)type); // wire byte in
+    p += put16be(buf + p, (embed_u16)type); // wire byte in
     p += put16be(buf + p, payload_len);
     return p; // == FOCAS_FRAME_HDR_LEN
 }
 
-embed_word protocore_focas_build_open(uint8_t *buf, embed_word cap)
+embed_word protocore_focas_build_open(embed_u8 *buf, embed_word cap)
 {
     embed_word p = write_envelope(buf, cap, FOCAS_FRAME_TYPE_OPEN_REQ, 2);
     if (!p)
@@ -72,13 +72,14 @@ embed_word protocore_focas_build_open(uint8_t *buf, embed_word cap)
     return p;
 }
 
-embed_word protocore_focas_build_close(uint8_t *buf, embed_word cap)
+embed_word protocore_focas_build_close(embed_u8 *buf, embed_word cap)
 {
     return write_envelope(buf, cap, FOCAS_FRAME_TYPE_CLOSE_REQ, 0);
 }
 
-embed_word protocore_focas_build_request(uint8_t *buf, embed_word cap, FocasCmd cmd, int32_t v1, int32_t v2, int32_t v3,
-                                         int32_t v4, int32_t v5, const uint8_t *extra, embed_word extra_len)
+embed_word protocore_focas_build_request(embed_u8 *buf, embed_word cap, FocasCmd cmd, embed_i32 v1, embed_i32 v2,
+                                         embed_i32 v3, embed_i32 v4, embed_i32 v5, const embed_u8 *extra,
+                                         embed_word extra_len)
 {
     if (extra_len && !extra)
     {
@@ -88,7 +89,7 @@ embed_word protocore_focas_build_request(uint8_t *buf, embed_word cap, FocasCmd 
     {
         return 0;
     }
-    uint16_t payload_len = (uint16_t)(FOCAS_REQ_BODY_LEN + extra_len);
+    embed_u16 payload_len = (embed_u16)(FOCAS_REQ_BODY_LEN + extra_len);
     embed_word p = write_envelope(buf, cap, FOCAS_FRAME_TYPE_COMMAND_REQ, payload_len);
     if (!p)
     {
@@ -97,11 +98,11 @@ embed_word protocore_focas_build_request(uint8_t *buf, embed_word cap, FocasCmd 
     p += put16be(buf + p, cmd.c1);
     p += put16be(buf + p, cmd.c2);
     p += put16be(buf + p, cmd.c3);
-    p += put32be(buf + p, (uint32_t)v1);
-    p += put32be(buf + p, (uint32_t)v2);
-    p += put32be(buf + p, (uint32_t)v3);
-    p += put32be(buf + p, (uint32_t)v4);
-    p += put32be(buf + p, (uint32_t)v5);
+    p += put32be(buf + p, (embed_u32)v1);
+    p += put32be(buf + p, (embed_u32)v2);
+    p += put32be(buf + p, (embed_u32)v3);
+    p += put32be(buf + p, (embed_u32)v4);
+    p += put32be(buf + p, (embed_u32)v5);
     if (extra_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + p, .src = extra, .bytes = extra_len);
@@ -110,42 +111,43 @@ embed_word protocore_focas_build_request(uint8_t *buf, embed_word cap, FocasCmd 
     return p;
 }
 
-embed_word protocore_focas_build_sysinfo(uint8_t *buf, embed_word cap)
+embed_word protocore_focas_build_sysinfo(embed_u8 *buf, embed_word cap)
 {
-    return protocore_focas_build_request(buf, cap, FOCAS_CMD_SYS_INFO, 0, 0, 0, 0, 0, NULL, 0);
+    return protocore_focas_build_request(buf, cap, FOCAS_CMD_SYS_INFO, 0, 0, 0, 0, 0, EMBED_NULL, 0);
 }
 
-embed_word protocore_focas_build_read_alarm(uint8_t *buf, embed_word cap)
+embed_word protocore_focas_build_read_alarm(embed_u8 *buf, embed_word cap)
 {
-    return protocore_focas_build_request(buf, cap, FOCAS_CMD_READ_ALARM, 0, 0, 0, 0, 0, NULL, 0);
+    return protocore_focas_build_request(buf, cap, FOCAS_CMD_READ_ALARM, 0, 0, 0, 0, 0, EMBED_NULL, 0);
 }
 
-embed_word protocore_focas_build_read_param(uint8_t *buf, embed_word cap, int32_t first, int32_t last, int32_t axis)
+embed_word protocore_focas_build_read_param(embed_u8 *buf, embed_word cap, embed_i32 first, embed_i32 last,
+                                            embed_i32 axis)
 {
-    return protocore_focas_build_request(buf, cap, FOCAS_CMD_READ_CNC_PARAM, first, last, axis, 0, 0, NULL, 0);
+    return protocore_focas_build_request(buf, cap, FOCAS_CMD_READ_CNC_PARAM, first, last, axis, 0, 0, EMBED_NULL, 0);
 }
 
-embed_word protocore_focas_build_read_macro(uint8_t *buf, embed_word cap, int32_t first, int32_t last)
+embed_word protocore_focas_build_read_macro(embed_u8 *buf, embed_word cap, embed_i32 first, embed_i32 last)
 {
-    return protocore_focas_build_request(buf, cap, FOCAS_CMD_READ_MACRO, first, last, 0, 0, 0, NULL, 0);
+    return protocore_focas_build_request(buf, cap, FOCAS_CMD_READ_MACRO, first, last, 0, 0, 0, EMBED_NULL, 0);
 }
 
-embed_word protocore_focas_build_read_position(uint8_t *buf, embed_word cap, int32_t kind, int32_t axis)
+embed_word protocore_focas_build_read_position(embed_u8 *buf, embed_word cap, embed_i32 kind, embed_i32 axis)
 {
-    return protocore_focas_build_request(buf, cap, FOCAS_CMD_READ_POSITION, kind, axis, 0, 0, 0, NULL, 0);
+    return protocore_focas_build_request(buf, cap, FOCAS_CMD_READ_POSITION, kind, axis, 0, 0, 0, EMBED_NULL, 0);
 }
 
-embed_word protocore_focas_build_read_feedrate(uint8_t *buf, embed_word cap)
+embed_word protocore_focas_build_read_feedrate(embed_u8 *buf, embed_word cap)
 {
-    return protocore_focas_build_request(buf, cap, FOCAS_CMD_READ_FEEDRATE, 0, 0, 0, 0, 0, NULL, 0);
+    return protocore_focas_build_request(buf, cap, FOCAS_CMD_READ_FEEDRATE, 0, 0, 0, 0, 0, EMBED_NULL, 0);
 }
 
-embed_word protocore_focas_build_read_spindle(uint8_t *buf, embed_word cap)
+embed_word protocore_focas_build_read_spindle(embed_u8 *buf, embed_word cap)
 {
-    return protocore_focas_build_request(buf, cap, FOCAS_CMD_READ_SPINDLE, 0, 0, 0, 0, 0, NULL, 0);
+    return protocore_focas_build_request(buf, cap, FOCAS_CMD_READ_SPINDLE, 0, 0, 0, 0, 0, EMBED_NULL, 0);
 }
 
-embed_bool protocore_focas_parse_frame(const uint8_t *buf, embed_word len, FocasFrame *out)
+embed_bool protocore_focas_parse_frame(const embed_u8 *buf, embed_word len, FocasFrame *out)
 {
     if (!buf || !out || len < (embed_word)FOCAS_FRAME_HDR_LEN)
     {
@@ -166,7 +168,7 @@ embed_bool protocore_focas_parse_frame(const uint8_t *buf, embed_word len, Focas
     return EMBED_TRUE;
 }
 
-embed_bool protocore_focas_parse_response(const uint8_t *payload, embed_word payload_len, FocasResponse *out)
+embed_bool protocore_focas_parse_response(const embed_u8 *payload, embed_word payload_len, FocasResponse *out)
 {
     if (!payload || !out || payload_len < (embed_word)FOCAS_RESP_HDR_LEN)
     {
@@ -175,7 +177,7 @@ embed_bool protocore_focas_parse_response(const uint8_t *payload, embed_word pay
     out->c1 = get16be(payload);
     out->c2 = get16be(payload + 2);
     out->c3 = get16be(payload + 4);
-    out->status = (int16_t)get16be(payload + 6); // signed FOCAS return code
+    out->status = (embed_i16)get16be(payload + 6); // signed FOCAS return code
     out->data_len = get16be(payload + 12);
     if ((embed_word)FOCAS_RESP_HDR_LEN + out->data_len > payload_len)
     {
@@ -185,7 +187,7 @@ embed_bool protocore_focas_parse_response(const uint8_t *payload, embed_word pay
     return EMBED_TRUE;
 }
 
-embed_bool protocore_focas_parse_command_frame(const uint8_t *buf, embed_word len, FocasResponse *out)
+embed_bool protocore_focas_parse_command_frame(const embed_u8 *buf, embed_word len, FocasResponse *out)
 {
     FocasFrame f;
     if (!protocore_focas_parse_frame(buf, len, &f))
@@ -199,7 +201,7 @@ embed_bool protocore_focas_parse_command_frame(const uint8_t *buf, embed_word le
     return protocore_focas_parse_response(f.payload, f.payload_len, out);
 }
 
-embed_bool protocore_focas_parse_sysinfo(const uint8_t *data, embed_word data_len, FocasSysInfo *out)
+embed_bool protocore_focas_parse_sysinfo(const embed_u8 *data, embed_word data_len, FocasSysInfo *out)
 {
     if (!data || !out || data_len < (embed_word)FOCAS_SYSINFO_LEN)
     {
@@ -220,7 +222,7 @@ embed_bool protocore_focas_parse_sysinfo(const uint8_t *data, embed_word data_le
     return EMBED_TRUE;
 }
 
-embed_bool protocore_focas_parse_alarm(const uint8_t *data, embed_word data_len, uint32_t *alarm_status)
+embed_bool protocore_focas_parse_alarm(const embed_u8 *data, embed_word data_len, embed_u32 *alarm_status)
 {
     if (!data || !alarm_status || data_len < 4)
     {
@@ -230,13 +232,13 @@ embed_bool protocore_focas_parse_alarm(const uint8_t *data, embed_word data_len,
     return EMBED_TRUE;
 }
 
-embed_bool protocore_focas_decode8(const uint8_t *chunk, embed_word len, FocasValue *out)
+embed_bool protocore_focas_decode8(const embed_u8 *chunk, embed_word len, FocasValue *out)
 {
     if (!chunk || !out || len < (embed_word)FOCAS_VALUE_LEN)
     {
         return EMBED_FALSE;
     }
-    out->data = (int32_t)get32be(chunk);
+    out->data = (embed_i32)get32be(chunk);
     out->base = chunk[5];
     out->exp = chunk[7];
     // The 0xFFFF sentinel (octets 6-7) marks "no value"; only base 2 and 10 are decimal-scaled.
@@ -251,7 +253,7 @@ float protocore_focas_value_f(const FocasValue *v)
         return 0.0f;
     }
     float div = 1.0f;
-    for (uint8_t i = 0; i < v->exp; i++)
+    for (embed_u8 i = 0; i < v->exp; i++)
     {
         div *= (float)v->base;
     }

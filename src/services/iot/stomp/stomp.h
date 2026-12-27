@@ -10,7 +10,7 @@
  *
  * Sec 9 Augmented BNF gives the frame:
  *
- *     frame       = command EOL *( header EOL ) EOL *OCTET NULL *( EOL )
+ *     frame       = command EOL *( header EOL ) EOL *OCTET EMBED_NULL *( EOL )
  *     header      = header-name ":" header-value
  *     header-name = 1*<any OCTET except CR or LF or ":">
  *     EOL         = [CR] LF
@@ -19,8 +19,8 @@
  * before it. Header entries of the form `<key>:<value>` follow. A blank line ends them, and the body starts there. Sec
  * 6 names the client commands, sec 7 the server commands.
  *
- * Sec 4.3.1: a content-length header gives the number of octets of the body, and the body can have NULL octets then. A
- * NULL octet also ends such a frame. With no such header the body runs to the first NULL.
+ * Sec 4.3.1: a content-length header gives the number of octets of the body, and the body can have EMBED_NULL octets
+ * then. A EMBED_NULL octet also ends such a frame. With no such header the body runs to the first EMBED_NULL.
  *
  * Sec 4.1 Value Encoding escapes four octets inside a header-name or header-value: `\r` is CR,
  * `\n` is LF, `\c` is colon, `\\` is backslash. An undefined escape sequence "MUST be treated as a
@@ -88,7 +88,7 @@ typedef struct
     const char *const *header_names;  ///< NUL-terminated header-name strings, @c header_count of them
     const char *const *header_values; ///< NUL-terminated header-value strings, parallel to @c header_names
     embed_word header_count;          ///< how many header entries
-    const char *body;                 ///< the body octets (sec 4.2); NULL for an empty body
+    const char *body;                 ///< the body octets (sec 4.2); EMBED_NULL for an empty body
     embed_word body_len;              ///< how many
 } StompBuildArgs;
 
@@ -118,7 +118,7 @@ typedef struct
  * @var StompVars::ok
  *                             a call's true/false outcome
  * @var StompVars::n
- *                             octets that a build wrote, with the NULL, or that an unescape decoded; 0 on failure
+ *                             octets that a build wrote, with the EMBED_NULL, or that an unescape decoded; 0 on failure
  * @var StompVars::consumed
  *                             octets the parsed frame occupied, its leading EOLs included
  * @var StompVars::value
@@ -126,7 +126,7 @@ typedef struct
  * @var StompVars::value_len
  *                             how many
  * @var StompNs::build
- *                           write `command EOL *( header EOL ) EOL body NULL` into @c buf.out, with the escapes
+ *                           write `command EOL *( header EOL ) EOL body EMBED_NULL` into @c buf.out, with the escapes
  *                           of each header entry (sec 4.1, sec 9)
  * @var StompNs::parse
  *                           take one frame from the head of @c buf.in into @c *frame, the body sized by
@@ -155,18 +155,18 @@ extern StompVars StompV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build)(const uint8_t *work);
-    void (*const parse)(const uint8_t *work);
-    void (*const header)(const uint8_t *work);
-    void (*const unescape)(const uint8_t *work);
+    void (*const build)(const embed_u8 *work);
+    void (*const parse)(const embed_u8 *work);
+    void (*const header)(const embed_u8 *work);
+    void (*const unescape)(const embed_u8 *work);
 } StompNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in StompV, or a region of the borrow at a fixed offset.
-void protocore_stomp_build(const uint8_t *work);
-void protocore_stomp_parse(const uint8_t *work);
-void protocore_stomp_header(const uint8_t *work);
-void protocore_stomp_unescape(const uint8_t *work);
+void protocore_stomp_build(const embed_u8 *work);
+void protocore_stomp_parse(const embed_u8 *work);
+void protocore_stomp_header(const embed_u8 *work);
+void protocore_stomp_unescape(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Stomp.build(work)` resolves to a named function

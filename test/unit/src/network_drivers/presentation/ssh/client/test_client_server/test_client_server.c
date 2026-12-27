@@ -44,12 +44,12 @@
 // The passes that a handshake gets. A pass moves the octets of each end one time.
 #define RELAY_PASSES 40u
 
-static const uint8_t HOST_SEED[32] = {0x51, 0x02};
-static const uint8_t LOGIN_SEED[32] = {0x71, 0x03};
-static uint8_t s_pin[32];
-static uint8_t s_host_blob[51];
-static uint8_t s_login_pub[32];
-static uint8_t s_copy[PROTOCORE_NET_HOST_TXCAP];
+static const embed_u8 HOST_SEED[32] = {0x51, 0x02};
+static const embed_u8 LOGIN_SEED[32] = {0x71, 0x03};
+static embed_u8 s_pin[32];
+static embed_u8 s_host_blob[51];
+static embed_u8 s_login_pub[32];
+static embed_u8 s_copy[PROTOCORE_NET_HOST_TXCAP];
 static int s_to_server;
 
 // The login that the server takes. A case clears it, and the server then refuses the key.
@@ -66,7 +66,7 @@ static embed_word s_damage_server_at;
 static embed_word s_client_octets;
 static embed_word s_server_octets;
 
-static embed_bool login_check(const char *user, const uint8_t *blob, embed_word blob_len)
+static embed_bool login_check(const char *user, const embed_u8 *blob, embed_word blob_len)
 {
     s_login_checks++;
     // RFC 8709 sec 4: the blob is string "ssh-ed25519", then string key. The key is thus the last 32 octets.
@@ -83,10 +83,10 @@ static protocore_ssh_client_state client_state(void)
 // The pin of the client: the SHA-256 of the host key blob of RFC 8709 sec 4.
 static void pin_of_the_host_key(void)
 {
-    static const uint8_t NAME[15] = {0, 0, 0, 11, 's', 's', 'h', '-', 'e', 'd', '2', '5', '5', '1', '9'};
-    static const uint8_t KEY_LEN[4] = {0, 0, 0, 32};
-    uint8_t *const blob = s_host_blob;
-    EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t work[IDEMIP_ED25519_WORK_BYTES];
+    static const embed_u8 NAME[15] = {0, 0, 0, 11, 's', 's', 'h', '-', 'e', 'd', '2', '5', '5', '1', '9'};
+    static const embed_u8 KEY_LEN[4] = {0, 0, 0, 32};
+    embed_u8 *const blob = s_host_blob;
+    EMBED_ALIGN(IDEMIP_ALIGN) static embed_u8 work[IDEMIP_ED25519_WORK_BYTES];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = blob, .src = NAME, .bytes = sizeof(NAME));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = blob + 15u, .src = KEY_LEN, .bytes = sizeof(KEY_LEN));
     ed25519.public_key(work, HOST_SEED, blob + 19u);
@@ -105,7 +105,7 @@ void setUp(void)
     ConnPoolV.life.conn_timeout_ms = CONN_TIMEOUT_MS;
     ConnPool.init(protocore_conn_pool_span());
     Protocols.register_builtins(protocore_session_span());
-    SshForward.begin(NULL);
+    SshForward.begin(EMBED_NULL);
     ssh_kex_set_prefer_rsa(EMBED_FALSE);
     protocore_ssh_hostkey_ed25519_set(HOST_SEED);
     pin_of_the_host_key();
@@ -134,14 +134,14 @@ static void server_pass(void)
 {
     protocore_worker_set_self(0);
     Session.tick(protocore_session_span());
-    for (uint8_t slot = 0u; slot < MAX_CONNS; slot++)
+    for (embed_u8 slot = 0u; slot < MAX_CONNS; slot++)
     {
         ConnPoolV.slot = slot;
         ConnPool.ack_consumed(protocore_conn_pool_span());
         ConnPool.proto_of(protocore_conn_pool_span());
         ProtocolsV.proto = ConnPoolV.proto;
         Protocols.get(protocore_session_span());
-        if (ProtocolsV.handler != NULL && ProtocolsV.handler->on_poll != NULL)
+        if (ProtocolsV.handler != EMBED_NULL && ProtocolsV.handler->on_poll != EMBED_NULL)
         {
             ProtocolsV.handler->on_poll(slot);
         }
@@ -166,13 +166,13 @@ void tearDown(void)
 static void forward_capture(int conn, embed_word *total, embed_word damage_at)
 {
     embed_word len = 0u;
-    const uint8_t *const sent = protocore_net_host_sent(&len);
+    const embed_u8 *const sent = protocore_net_host_sent(&len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_copy, .src = sent, .bytes = len);
     tcp_capture_reset();
     if (damage_at > *total && damage_at <= *total + len)
     {
         // Explicit cast narrows the inverted octet, which an operator widens to int.
-        s_copy[damage_at - *total - 1u] = (uint8_t)~s_copy[damage_at - *total - 1u];
+        s_copy[damage_at - *total - 1u] = (embed_u8)~s_copy[damage_at - *total - 1u];
     }
     *total += len;
     embed_word at = 0u;
@@ -195,7 +195,7 @@ static void forward_capture(int conn, embed_word *total, embed_word damage_at)
 }
 
 // Start the client toward RELAY_PORT of the peer, and open the connection from the peer to the server.
-static void start(const uint8_t *pin)
+static void start(const embed_u8 *pin)
 {
     const protocore_ssh_client_cfg cfg = {.ipv4 = HOST_PEER_IP,
                                           .port = RELAY_PORT,
@@ -212,7 +212,7 @@ static void start(const uint8_t *pin)
     host_peer_pump();
     // The server sends its identification string when it accepts. The octets of the client leave the capture first.
     embed_word len = 0u;
-    const uint8_t *const ident = protocore_net_host_sent(&len);
+    const embed_u8 *const ident = protocore_net_host_sent(&len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_copy, .src = ident, .bytes = len);
     tcp_capture_reset();
     protocore_worker_set_self(0);
@@ -259,8 +259,8 @@ static void test_the_client_opens_a_tunnel_to_the_server(void)
 #endif
     embed_word client_len = 0u;
     embed_word server_len = 0u;
-    const uint8_t *const client_id = ssh_session_id(CLIENT_SLOT, &client_len);
-    const uint8_t *const server_id = ssh_session_id(SERVER_SLOT, &server_len);
+    const embed_u8 *const client_id = ssh_session_id(CLIENT_SLOT, &client_len);
+    const embed_u8 *const server_id = ssh_session_id(SERVER_SLOT, &server_len);
     TEST_ASSERT_NOT_NULL(client_id);
     TEST_ASSERT_NOT_NULL(server_id);
     TEST_ASSERT_EQUAL_size_t(server_len, client_len);
@@ -289,14 +289,14 @@ static void test_the_tunnel_opens_with_group14(void)
 
 #if !PROTOCORE_ENABLE_PQC_KEX && !PROTOCORE_ENABLE_SSH_SNTRUP761
 // Change each "curve25519" in the @p len octets at @p text to a name that no end knows. The length stays.
-static void hide_curve25519(uint8_t *text, embed_word len)
+static void hide_curve25519(embed_u8 *text, embed_word len)
 {
     static const char NAME[] = "curve25519";
     for (embed_word at = 0u; at + sizeof(NAME) - 1u <= len; at++)
     {
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + at, .other = NAME, .bytes = sizeof(NAME) - 1u) == 0)
         {
-            text[at] = (uint8_t)'x';
+            text[at] = (embed_u8)'x';
         }
     }
 }
@@ -305,7 +305,7 @@ static void hide_curve25519(uint8_t *text, embed_word len)
 static void forward_without_curve25519(int conn)
 {
     embed_word len = 0u;
-    const uint8_t *const sent = protocore_net_host_sent(&len);
+    const embed_u8 *const sent = protocore_net_host_sent(&len);
     TEST_ASSERT_LESS_OR_EQUAL_size_t(sizeof(s_copy), len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_copy, .src = sent, .bytes = len);
     tcp_capture_reset();
@@ -339,7 +339,7 @@ static void test_the_tunnel_opens_with_ecdh_nistp256(void)
 // The client stops before it logs in when the host key is not the pinned key.
 static void test_another_host_key_stops_the_client(void)
 {
-    uint8_t other[32];
+    embed_u8 other[32];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = other, .src = s_pin, .bytes = sizeof(other));
     other[31] ^= 1u;
     start(other);
@@ -361,9 +361,9 @@ static void test_a_refused_login_stops_the_client(void)
 static void test_a_message_behind_a_disconnect_is_not_handled(void)
 {
     // Each packet has 32 octets: packet_length, padding_length, the payload and the padding (sec 6)
-    static const uint8_t PACKETS[64] = {[3] = 28u,  [4] = 14u,  [5] = SSH_MSG_DISCONNECT,   [9] = 11u,
-                                        [35] = 28u, [36] = 11u, [37] = SSH_MSG_KEXDH_REPLY, [41] = 1u,
-                                        [46] = 1u,  [51] = 1u};
+    static const embed_u8 PACKETS[64] = {[3] = 28u,  [4] = 14u,  [5] = SSH_MSG_DISCONNECT,   [9] = 11u,
+                                         [35] = 28u, [36] = 11u, [37] = SSH_MSG_KEXDH_REPLY, [41] = 1u,
+                                         [46] = 1u,  [51] = 1u};
     start(s_pin);
     for (unsigned pass = 0u; pass < RELAY_PASSES && ssh_sess[CLIENT_SLOT].phase != SSH_PHASE_DH_INIT; pass++)
     {
@@ -383,84 +383,84 @@ static void test_a_message_behind_a_disconnect_is_not_handled(void)
 // (RFC 4252 sec 7).
 static void send_logins(unsigned count)
 {
-    static const uint8_t HEAD[] = {SSH_MSG_USERAUTH_REQUEST,
-                                   0,
-                                   0,
-                                   0,
-                                   1,
-                                   'd',
-                                   0,
-                                   0,
-                                   0,
-                                   14,
-                                   's',
-                                   's',
-                                   'h',
-                                   '-',
-                                   'c',
-                                   'o',
-                                   'n',
-                                   'n',
-                                   'e',
-                                   'c',
-                                   't',
-                                   'i',
-                                   'o',
-                                   'n',
-                                   0,
-                                   0,
-                                   0,
-                                   9,
-                                   'p',
-                                   'u',
-                                   'b',
-                                   'l',
-                                   'i',
-                                   'c',
-                                   'k',
-                                   'e',
-                                   'y',
-                                   0,
-                                   0,
-                                   0,
-                                   0,
-                                   11,
-                                   's',
-                                   's',
-                                   'h',
-                                   '-',
-                                   'e',
-                                   'd',
-                                   '2',
-                                   '5',
-                                   '5',
-                                   '1',
-                                   '9',
-                                   0,
-                                   0,
-                                   0,
-                                   51,
-                                   0,
-                                   0,
-                                   0,
-                                   11,
-                                   's',
-                                   's',
-                                   'h',
-                                   '-',
-                                   'e',
-                                   'd',
-                                   '2',
-                                   '5',
-                                   '5',
-                                   '1',
-                                   '9',
-                                   0,
-                                   0,
-                                   0,
-                                   32};
-    static uint8_t s_burst[1024];
-    uint8_t request[sizeof(HEAD) + 32u];
+    static const embed_u8 HEAD[] = {SSH_MSG_USERAUTH_REQUEST,
+                                    0,
+                                    0,
+                                    0,
+                                    1,
+                                    'd',
+                                    0,
+                                    0,
+                                    0,
+                                    14,
+                                    's',
+                                    's',
+                                    'h',
+                                    '-',
+                                    'c',
+                                    'o',
+                                    'n',
+                                    'n',
+                                    'e',
+                                    'c',
+                                    't',
+                                    'i',
+                                    'o',
+                                    'n',
+                                    0,
+                                    0,
+                                    0,
+                                    9,
+                                    'p',
+                                    'u',
+                                    'b',
+                                    'l',
+                                    'i',
+                                    'c',
+                                    'k',
+                                    'e',
+                                    'y',
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    11,
+                                    's',
+                                    's',
+                                    'h',
+                                    '-',
+                                    'e',
+                                    'd',
+                                    '2',
+                                    '5',
+                                    '5',
+                                    '1',
+                                    '9',
+                                    0,
+                                    0,
+                                    0,
+                                    51,
+                                    0,
+                                    0,
+                                    0,
+                                    11,
+                                    's',
+                                    's',
+                                    'h',
+                                    '-',
+                                    'e',
+                                    'd',
+                                    '2',
+                                    '5',
+                                    '5',
+                                    '1',
+                                    '9',
+                                    0,
+                                    0,
+                                    0,
+                                    32};
+    static embed_u8 s_burst[1024];
+    embed_u8 request[sizeof(HEAD) + 32u];
     embed_word at = 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request, .src = HEAD, .bytes = sizeof(HEAD));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request + sizeof(HEAD), .src = s_login_pub, .bytes = 32u);
@@ -512,7 +512,7 @@ static void test_a_changed_encrypted_packet_closes_the_connection(void)
 {
     start(s_pin);
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, relay_to_the_end());
-    static const uint8_t IGNORE[5] = {SSH_MSG_IGNORE, 0, 0, 0, 0};
+    static const embed_u8 IGNORE[5] = {SSH_MSG_IGNORE, 0, 0, 0, 0};
     SshClient.msg.payload = IGNORE;
     SshClient.msg.len = sizeof(IGNORE);
     SshClient.send(protocore_ssh_client_span());
@@ -551,7 +551,7 @@ static void test_a_closed_connection_ends_the_handshake(void)
 }
 
 // Send @p len octets of @p payload from the server to the client, as one packet of the connection of the server.
-static void server_sends(const uint8_t *payload, embed_word len)
+static void server_sends(const embed_u8 *payload, embed_word len)
 {
     protocore_worker_set_self(0);
     SshNetworkV.ssh_slot = SERVER_SLOT;
@@ -571,7 +571,7 @@ static void open_the_tunnel(void)
 // RFC 4253 sec 11.1: after SSH_MSG_DISCONNECT, the receiver takes no more data. The client closes and reports it.
 static void test_a_disconnect_message_ends_the_client(void)
 {
-    static const uint8_t BYE[13] = {SSH_MSG_DISCONNECT, 0, 0, 0, SSH_DISCONNECT_BY_APPLICATION};
+    static const embed_u8 BYE[13] = {SSH_MSG_DISCONNECT, 0, 0, 0, SSH_DISCONNECT_BY_APPLICATION};
     open_the_tunnel();
     server_sends(BYE, sizeof(BYE));
     relay_pass();
@@ -581,7 +581,7 @@ static void test_a_disconnect_message_ends_the_client(void)
 // RFC 4252 sec 5.4: a banner is text for a person. The client has no screen, and the tunnel stays up.
 static void test_a_banner_changes_nothing(void)
 {
-    static const uint8_t BANNER[11] = {SSH_MSG_USERAUTH_BANNER, 0, 0, 0, 2, 'h', 'i', 0, 0, 0, 0};
+    static const embed_u8 BANNER[11] = {SSH_MSG_USERAUTH_BANNER, 0, 0, 0, 2, 'h', 'i', 0, 0, 0, 0};
     open_the_tunnel();
     server_sends(BANNER, sizeof(BANNER));
     relay_pass();
@@ -591,7 +591,7 @@ static void test_a_banner_changes_nothing(void)
 // RFC 4253 sec 6.4: a packet of the server with a changed octet ends the connection at the client.
 static void test_a_changed_packet_of_the_server_ends_the_client(void)
 {
-    static const uint8_t IGNORE[5] = {SSH_MSG_IGNORE, 0, 0, 0, 0};
+    static const embed_u8 IGNORE[5] = {SSH_MSG_IGNORE, 0, 0, 0, 0};
     open_the_tunnel();
     s_damage_server_at = s_server_octets + 8u;
     server_sends(IGNORE, sizeof(IGNORE));
@@ -661,7 +661,7 @@ static void test_a_bind_address_past_the_request_ends_the_client(void)
 // A configuration with no bind address asks for each address of the server (RFC 4254 sec 7.1).
 static void test_no_bind_address_binds_each_address(void)
 {
-    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, run_with("device", NULL));
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, run_with("device", EMBED_NULL));
 }
 
 // RFC 4253 sec 4.1: the port of SSH is 22. A configuration with a port of 0 dials it.
@@ -735,9 +735,9 @@ static void test_a_forwarded_open_with_no_local_service_is_refused(void)
     static const char OPEN[] = "\132\000\000\000\017forwarded-tcpip\000\000\000\001\000\000\020\000\000\000\004\000"
                                "\000\000\000\000\000\000\037\126\000\000\000\000\000\000\000\000";
     open_the_tunnel();
-    const uint32_t before = ssh_pkt[CLIENT_SLOT].seq_no_send;
+    const embed_u32 before = ssh_pkt[CLIENT_SLOT].seq_no_send;
     // Explicit cast reads the message as octets
-    server_sends((const uint8_t *)OPEN, sizeof(OPEN) - 1u);
+    server_sends((const embed_u8 *)OPEN, sizeof(OPEN) - 1u);
     relay_pass();
     relay_pass();
     TEST_ASSERT_EQUAL_UINT32(before + 1u, ssh_pkt[CLIENT_SLOT].seq_no_send);
@@ -751,7 +751,7 @@ static void test_a_forwarded_open_needs_the_port_of_the_request(void)
 {
     // byte 90, string "forwarded-tcpip", uint32 channel, window and packet, string address, uint32 port, string
     // originator, uint32 port.
-    uint8_t open[60] = {SSH_MSG_CHANNEL_OPEN, 0, 0, 0, 15};
+    embed_u8 open[60] = {SSH_MSG_CHANNEL_OPEN, 0, 0, 0, 15};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = open + 5u, .src = "forwarded-tcpip", .bytes = 15u);
     open[23] = 1u;    // channel 1
     open[26] = 0x10u; // a window of 4096
@@ -759,7 +759,7 @@ static void test_a_forwarded_open_needs_the_port_of_the_request(void)
     open[39] = 9u;    // port 9, which the client did not ask for
     local_service_begin();
     open_the_tunnel();
-    const uint32_t before = ssh_pkt[CLIENT_SLOT].seq_no_send;
+    const embed_u32 before = ssh_pkt[CLIENT_SLOT].seq_no_send;
     server_sends(open, 48u);
     relay_pass();
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
@@ -767,8 +767,8 @@ static void test_a_forwarded_open_needs_the_port_of_the_request(void)
     TEST_ASSERT_EQUAL_UINT(0u, forwarded_channels());
 
     // Explicit casts narrow the two octets of the port.
-    open[38] = (uint8_t)(FORWARD_PORT >> 8);
-    open[39] = (uint8_t)FORWARD_PORT;
+    open[38] = (embed_u8)(FORWARD_PORT >> 8);
+    open[39] = (embed_u8)FORWARD_PORT;
     server_sends(open, 48u);
     relay_pass(); // the client dials its local service
     TEST_ASSERT_EQUAL_UINT32(before + 1u, ssh_pkt[CLIENT_SLOT].seq_no_send);
@@ -783,15 +783,15 @@ static void test_a_forwarded_open_needs_the_port_of_the_request(void)
 // then waits, and it gets its answer after the exchange. A malformed one ends the client at that time.
 static void test_a_message_in_a_key_exchange_waits_for_its_end(void)
 {
-    uint8_t open[60] = {SSH_MSG_CHANNEL_OPEN, 0, 0, 0, 15};
+    embed_u8 open[60] = {SSH_MSG_CHANNEL_OPEN, 0, 0, 0, 15};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = open + 5u, .src = "forwarded-tcpip", .bytes = 15u);
     open[23] = 1u;    // channel 1
     open[26] = 0x10u; // a window of 4096
     open[30] = 0x04u; // a packet of 1024
     // Explicit casts narrow the two octets of the port.
-    open[38] = (uint8_t)(FORWARD_PORT >> 8);
-    open[39] = (uint8_t)FORWARD_PORT;
-    static const uint8_t SHORT_OPEN[] = {SSH_MSG_CHANNEL_OPEN, 0u, 0u};
+    open[38] = (embed_u8)(FORWARD_PORT >> 8);
+    open[39] = (embed_u8)FORWARD_PORT;
+    static const embed_u8 SHORT_OPEN[] = {SSH_MSG_CHANNEL_OPEN, 0u, 0u};
     local_service_begin();
     open_the_tunnel();
     ssh_sess[CLIENT_SLOT].kexinit_sent = EMBED_TRUE;
@@ -813,7 +813,7 @@ static void test_a_message_in_a_key_exchange_waits_for_its_end(void)
 }
 
 // The lowest free SSH entry, or 0xFF.
-static uint8_t free_ssh_entry(void)
+static embed_u8 free_ssh_entry(void)
 {
     SshNetwork.slot_free(protocore_ssh_network_span());
     return SshNetworkV.u8;
@@ -921,7 +921,7 @@ static void test_a_hang_up_gives_the_ssh_entry_back(void)
 // SSH entry and its keys go.
 static void test_an_invalid_held_message_gives_the_ssh_entry_back(void)
 {
-    static const uint8_t SHORT_OPEN[] = {SSH_MSG_CHANNEL_OPEN, 0u, 0u};
+    static const embed_u8 SHORT_OPEN[] = {SSH_MSG_CHANNEL_OPEN, 0u, 0u};
     open_the_tunnel();
     TEST_ASSERT_EQUAL_UINT8(0xFFu, free_ssh_entry());
     ssh_sess[SERVER_SLOT].kexinit_sent = EMBED_TRUE;
@@ -970,11 +970,11 @@ static void test_the_client_serves_no_request_of_a_server_role(void)
     } REQUESTS[] = {{SESSION, sizeof(SESSION) - 1u}, {DIRECT, sizeof(DIRECT) - 1u}, {FORWARD, sizeof(FORWARD) - 1u}};
     open_the_tunnel();
     const unsigned channels = client_channels();
-    const uint32_t sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
-    for (uint32_t k = 0u; k < 3u; k++)
+    const embed_u32 sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
+    for (embed_u32 k = 0u; k < 3u; k++)
     {
         // Explicit cast reads the message as octets
-        server_sends((const uint8_t *)REQUESTS[k].message, REQUESTS[k].len);
+        server_sends((const embed_u8 *)REQUESTS[k].message, REQUESTS[k].len);
         relay_pass();
         TEST_ASSERT_EQUAL_UINT_MESSAGE(channels, client_channels(), "the client opened a channel");
         TEST_ASSERT_EQUAL_UINT32(sent + 1u + k, ssh_pkt[CLIENT_SLOT].seq_no_send);
@@ -987,13 +987,13 @@ static void test_the_client_serves_no_request_of_a_server_role(void)
 // RFC 4253 sec 11.2 to sec 11.4 and RFC 8308 sec 2.5: the client takes each of these messages, and answers none.
 static void test_a_control_message_draws_no_answer(void)
 {
-    static const uint8_t IGNORE[5] = {SSH_MSG_IGNORE};
-    static const uint8_t DEBUG[10] = {SSH_MSG_DEBUG};
-    static const uint8_t UNIMPLEMENTED[5] = {SSH_MSG_UNIMPLEMENTED};
-    static const uint8_t EXT_INFO[5] = {SSH_MSG_EXT_INFO};
+    static const embed_u8 IGNORE[5] = {SSH_MSG_IGNORE};
+    static const embed_u8 DEBUG[10] = {SSH_MSG_DEBUG};
+    static const embed_u8 UNIMPLEMENTED[5] = {SSH_MSG_UNIMPLEMENTED};
+    static const embed_u8 EXT_INFO[5] = {SSH_MSG_EXT_INFO};
     open_the_tunnel();
-    const uint32_t sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
-    const uint32_t taken = ssh_pkt[CLIENT_SLOT].seq_no_recv;
+    const embed_u32 sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
+    const embed_u32 taken = ssh_pkt[CLIENT_SLOT].seq_no_recv;
     server_sends(IGNORE, sizeof(IGNORE));
     server_sends(DEBUG, sizeof(DEBUG));
     server_sends(UNIMPLEMENTED, sizeof(UNIMPLEMENTED));
@@ -1005,7 +1005,7 @@ static void test_a_control_message_draws_no_answer(void)
 }
 
 // Run passes until the client is in @p phase. The answer of the server to that phase waits in the capture.
-static void relay_to_phase(uint8_t phase)
+static void relay_to_phase(embed_u8 phase)
 {
     for (unsigned pass = 0u; pass < RELAY_PASSES && ssh_sess[CLIENT_SLOT].phase != phase; pass++)
     {
@@ -1017,9 +1017,9 @@ static void relay_to_phase(uint8_t phase)
 
 // RFC 4253 sec 11.4: a message with an unknown number gets one SSH_MSG_UNIMPLEMENTED, and the login goes on. Each one
 // here follows the answer of the server to phase @p after. Thus the client reads it in the next phase.
-static void an_unknown_message_after(uint8_t after)
+static void an_unknown_message_after(embed_u8 after)
 {
-    static const uint8_t UNKNOWN[1] = {192u};
+    static const embed_u8 UNKNOWN[1] = {192u};
     start(s_pin);
     relay_to_phase(after);
     server_sends(UNKNOWN, sizeof(UNKNOWN));
@@ -1032,12 +1032,12 @@ static void test_an_unknown_message_gets_one_answer_in_each_phase(void)
     // that the client sent before it read SSH_MSG_USERAUTH_SUCCESS has no compression, and the server cannot read it
     // (RFC 8308 sec 3.2). Thus that build does not send the message behind the login request.
 #if PROTOCORE_ENABLE_SSH_ZLIB
-    static const uint8_t AFTER[] = {SSH_PHASE_DH_INIT, SSH_PHASE_AUTH};
+    static const embed_u8 AFTER[] = {SSH_PHASE_DH_INIT, SSH_PHASE_AUTH};
 #else
-    static const uint8_t AFTER[] = {SSH_PHASE_DH_INIT, SSH_PHASE_SERVICE, SSH_PHASE_AUTH};
+    static const embed_u8 AFTER[] = {SSH_PHASE_DH_INIT, SSH_PHASE_SERVICE, SSH_PHASE_AUTH};
 #endif
     open_the_tunnel();
-    const uint32_t sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
+    const embed_u32 sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
     for (embed_word k = 0u; k < sizeof(AFTER); k++)
     {
         tearDown();
@@ -1048,14 +1048,14 @@ static void test_an_unknown_message_gets_one_answer_in_each_phase(void)
 }
 
 // packet_length 12, padding_length 10, the message and the padding (RFC 4253 sec 6).
-static const uint8_t PLAIN_UNKNOWN[16] = {[3] = 12u, [4] = 10u, [5] = 192u};
-static const uint8_t PLAIN_IGNORE[16] = {[3] = 12u, [4] = 10u, [5] = SSH_MSG_IGNORE};
+static const embed_u8 PLAIN_UNKNOWN[16] = {[3] = 12u, [4] = 10u, [5] = 192u};
+static const embed_u8 PLAIN_IGNORE[16] = {[3] = 12u, [4] = 10u, [5] = SSH_MSG_IGNORE};
 
 // Before the keys, the message goes in plain text. The client answers it, and stays in its phase. This is the rule for
 // a server that does not offer the strict key exchange.
 static void test_an_unknown_message_before_the_keys_gets_one_answer(void)
 {
-    static const uint8_t PHASES[2] = {SSH_PHASE_KEXINIT, SSH_PHASE_DH_INIT};
+    static const embed_u8 PHASES[2] = {SSH_PHASE_KEXINIT, SSH_PHASE_DH_INIT};
     for (embed_word k = 0u; k < sizeof(PHASES); k++)
     {
         tearDown();
@@ -1063,7 +1063,7 @@ static void test_an_unknown_message_before_the_keys_gets_one_answer(void)
         start(s_pin);
         relay_to_phase(PHASES[k]);
         ssh_sess[CLIENT_SLOT].strict_kex = EMBED_FALSE;
-        const uint32_t sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
+        const embed_u32 sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
         TEST_ASSERT_EQUAL_size_t(sizeof(PLAIN_UNKNOWN),
                                  host_peer_send(host_peer_conn_to(RELAY_PORT), PLAIN_UNKNOWN, sizeof(PLAIN_UNKNOWN)));
         host_peer_pump();
@@ -1081,15 +1081,15 @@ static void test_an_unknown_message_before_the_keys_gets_one_answer(void)
 // that gets it does not go on to its keys.
 static void test_a_packet_in_the_first_exchange_ends_the_connection(void)
 {
-    static const uint8_t PHASES[2] = {SSH_PHASE_KEXINIT, SSH_PHASE_DH_INIT};
-    static const uint8_t *const PACKETS[2] = {PLAIN_IGNORE, PLAIN_UNKNOWN};
+    static const embed_u8 PHASES[2] = {SSH_PHASE_KEXINIT, SSH_PHASE_DH_INIT};
+    static const embed_u8 *const PACKETS[2] = {PLAIN_IGNORE, PLAIN_UNKNOWN};
     for (embed_word k = 0u; k < 6u; k++)
     {
         tearDown();
         setUp();
         start(s_pin);
         int to = s_to_server;
-        uint8_t slot = SERVER_SLOT;
+        embed_u8 slot = SERVER_SLOT;
         if (k < 4u)
         {
             relay_to_phase(PHASES[k / 2u]);
@@ -1112,7 +1112,7 @@ static void test_a_packet_in_the_first_exchange_ends_the_connection(void)
 // still waits for its answer, and the tunnel opens.
 static void test_a_global_request_before_the_forward_answer(void)
 {
-    static const uint8_t REQUEST[7] = {SSH_MSG_GLOBAL_REQUEST, 0, 0, 0, 1, 'x', 0};
+    static const embed_u8 REQUEST[7] = {SSH_MSG_GLOBAL_REQUEST, 0, 0, 0, 1, 'x', 0};
     start(s_pin);
     relay_to_phase(SSH_PHASE_AUTH);
     server_sends(REQUEST, sizeof(REQUEST));
@@ -1122,7 +1122,7 @@ static void test_a_global_request_before_the_forward_answer(void)
 // RFC 4254 sec 7.1: SSH_MSG_REQUEST_FAILURE tells that the server does not listen. The client ends, and reports it.
 static void test_a_refused_forward_ends_the_client(void)
 {
-    static const uint8_t REFUSED[1] = {SSH_MSG_REQUEST_FAILURE};
+    static const embed_u8 REFUSED[1] = {SSH_MSG_REQUEST_FAILURE};
     start(s_pin);
     relay_to_phase(SSH_PHASE_AUTH);
     server_sends(REFUSED, sizeof(REFUSED));
@@ -1132,7 +1132,7 @@ static void test_a_refused_forward_ends_the_client(void)
 // RFC 4254 sec 4: an answer with no request behind it does not change a tunnel that is up.
 static void test_an_answer_with_no_request_changes_nothing(void)
 {
-    static const uint8_t ANSWERS[2] = {SSH_MSG_REQUEST_SUCCESS, SSH_MSG_REQUEST_FAILURE};
+    static const embed_u8 ANSWERS[2] = {SSH_MSG_REQUEST_SUCCESS, SSH_MSG_REQUEST_FAILURE};
     open_the_tunnel();
     for (embed_word k = 0u; k < sizeof(ANSWERS); k++)
     {
@@ -1149,8 +1149,8 @@ static void test_a_message_that_does_not_go_ends_the_client(void)
 {
     static const struct
     {
-        uint8_t phase;
-        uint32_t seq;
+        embed_u8 phase;
+        embed_u32 seq;
     } STEPS[] = {{SSH_PHASE_IDENT, SSH_SEQ_CLOSE_THRESHOLD},   {SSH_PHASE_KEXINIT, SSH_SEQ_CLOSE_THRESHOLD},
                  {SSH_PHASE_DH_INIT, SSH_SEQ_CLOSE_THRESHOLD}, {SSH_PHASE_DH_INIT, SSH_SEQ_CLOSE_THRESHOLD - 1u},
                  {SSH_PHASE_SERVICE, SSH_SEQ_CLOSE_THRESHOLD}, {SSH_PHASE_AUTH, SSH_SEQ_CLOSE_THRESHOLD}};
@@ -1170,7 +1170,7 @@ static void test_a_message_that_does_not_go_ends_the_client(void)
 // that is only a message number, end the client.
 static void test_a_failed_re_exchange_ends_the_client(void)
 {
-    static const uint8_t SHORT[1] = {SSH_MSG_KEXINIT};
+    static const embed_u8 SHORT[1] = {SSH_MSG_KEXINIT};
     open_the_tunnel();
     server_sends(SHORT, sizeof(SHORT));
     relay_pass();
@@ -1188,9 +1188,9 @@ static void test_a_failed_re_exchange_ends_the_client(void)
 // Octets that arrive with the end of the connection still go to the client. The next poll reports the end.
 static void test_the_last_octets_go_before_the_end(void)
 {
-    static const uint8_t IGNORE[5] = {SSH_MSG_IGNORE};
+    static const embed_u8 IGNORE[5] = {SSH_MSG_IGNORE};
     open_the_tunnel();
-    const uint32_t taken = ssh_pkt[CLIENT_SLOT].seq_no_recv;
+    const embed_u32 taken = ssh_pkt[CLIENT_SLOT].seq_no_recv;
     const int conn = host_peer_conn_to(RELAY_PORT);
     server_sends(IGNORE, sizeof(IGNORE));
     server_pass();
@@ -1206,7 +1206,7 @@ static void test_the_last_octets_go_before_the_end(void)
 }
 
 // No octet of the span, of the session and of the compression streams of @p slot stays after the end of its connection.
-static void nothing_stays_in(uint8_t slot)
+static void nothing_stays_in(embed_u8 slot)
 {
     TEST_ASSERT_EACH_EQUAL_HEX8(0, Ssh.conn_slot(protocore_ssh_span(), slot), SSH_SLOT_BORROW);
     TEST_ASSERT_EACH_EQUAL_HEX8(0, &ssh_sess[slot], sizeof(SshSession));
@@ -1228,7 +1228,7 @@ static void test_the_end_of_a_connection_leaves_no_octet_of_it(void)
 
     tearDown();
     setUp();
-    static const uint8_t GOODBYE[13] = {SSH_MSG_DISCONNECT, 0, 0, 0, 11};
+    static const embed_u8 GOODBYE[13] = {SSH_MSG_DISCONNECT, 0, 0, 0, 11};
     open_the_tunnel();
     server_sends(GOODBYE, sizeof(GOODBYE));
     relay_pass();
@@ -1264,7 +1264,7 @@ static void test_the_first_start_takes_nothing_from_another_module(void)
     SshClient.end(protocore_ssh_client_span());
 
     TcpClientV.cid = 0;
-    TcpClientV.io.data = (const uint8_t *)"x";
+    TcpClientV.io.data = (const embed_u8 *)"x";
     TcpClientV.io.len = 1u;
     TcpClient.send(protocore_tcp_client_span());
     const embed_bool still_open = TcpClientV.ok;
@@ -1289,16 +1289,16 @@ static void test_a_configuration_with_a_part_missing_does_not_start(void)
         .ipv4 = HOST_PEER_IP, .port = RELAY_PORT, .user = "device", .auth_seed = LOGIN_SEED, .host_pin = s_pin};
     protocore_ssh_client_cfg parts[4] = {whole, whole, whole, whole};
     parts[0].ipv4 = 0u;
-    parts[1].user = NULL;
-    parts[2].auth_seed = NULL;
-    parts[3].host_pin = NULL;
+    parts[1].user = EMBED_NULL;
+    parts[2].auth_seed = EMBED_NULL;
+    parts[3].host_pin = EMBED_NULL;
     for (embed_word k = 0u; k < 4u; k++)
     {
         SshClient.cfg = &parts[k];
         SshClient.begin(protocore_ssh_client_span());
         TEST_ASSERT_FALSE(SshClient.ok);
     }
-    SshClient.cfg = NULL;
+    SshClient.cfg = EMBED_NULL;
     SshClient.begin(protocore_ssh_client_span());
     TEST_ASSERT_FALSE(SshClient.ok);
     host_peer_pump();
@@ -1331,9 +1331,9 @@ static void test_a_forwarded_open_with_no_free_connection_is_refused(void)
     }
     host_peer_pump();
     tcp_capture_reset();
-    const uint32_t sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
+    const embed_u32 sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
     // Explicit cast reads the message as octets
-    server_sends((const uint8_t *)OPEN, sizeof(OPEN) - 1u);
+    server_sends((const embed_u8 *)OPEN, sizeof(OPEN) - 1u);
     relay_pass();
     const unsigned channels = forwarded_channels();
     for (embed_word k = 0u; k < count; k++)
@@ -1353,7 +1353,7 @@ static void test_an_empty_exchange_value_ends_the_client(void)
 {
     // packet_length 76, padding_length 11, the message number and the length of the host key. After the key, the
     // lengths of the exchange value and of the signature are zero (RFC 4253 sec 6).
-    uint8_t packet[80] = {[3] = 76u, [4] = 11u, [5] = SSH_MSG_KEXDH_REPLY, [9] = sizeof(s_host_blob)};
+    embed_u8 packet[80] = {[3] = 76u, [4] = 11u, [5] = SSH_MSG_KEXDH_REPLY, [9] = sizeof(s_host_blob)};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = packet + 10u, .src = s_host_blob, .bytes = sizeof(s_host_blob));
     start(s_pin);
     relay_to_phase(SSH_PHASE_DH_INIT);
@@ -1382,13 +1382,13 @@ static void test_a_full_pool_ends_the_key_exchange(void)
     for (embed_word size = SSH_PKT_BUF_SIZE; size >= 16u; size /= 2u)
     {
         void *cell = protocore_plain_guard()->temporary_buf_alloc(size, protocore_plain_owner());
-        while (cell != NULL && held < sizeof(s_hog) / sizeof(s_hog[0]) - 1u)
+        while (cell != EMBED_NULL && held < sizeof(s_hog) / sizeof(s_hog[0]) - 1u)
         {
             s_hog[held] = cell;
             held++;
             cell = protocore_plain_guard()->temporary_buf_alloc(size, protocore_plain_owner());
         }
-        if (cell != NULL)
+        if (cell != EMBED_NULL)
         {
             s_hog[held] = cell;
             held++;
@@ -1410,16 +1410,16 @@ static void test_a_full_pool_ends_the_key_exchange(void)
 
 // RFC 4253 sec 9: end @p starter asks for new keys on an open tunnel. Each end then uses the other key epoch. The
 // session identifier and the state of the connection do not change, and the tunnel still carries messages.
-static void keys_change_from(uint8_t starter)
+static void keys_change_from(embed_u8 starter)
 {
-    static const uint8_t IGNORE[5] = {SSH_MSG_IGNORE, 0, 0, 0, 0};
+    static const embed_u8 IGNORE[5] = {SSH_MSG_IGNORE, 0, 0, 0, 0};
     open_the_tunnel();
     embed_word len = 0u;
-    uint8_t before[SSH_KEXHASH_MAX_LEN];
-    const uint8_t *const id = ssh_session_id(CLIENT_SLOT, &len);
+    embed_u8 before[SSH_KEXHASH_MAX_LEN];
+    const embed_u8 *const id = ssh_session_id(CLIENT_SLOT, &len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = before, .src = id, .bytes = len);
-    const uint8_t client_epoch = ssh_sess[CLIENT_SLOT].out.epoch;
-    const uint8_t server_epoch = ssh_sess[SERVER_SLOT].out.epoch;
+    const embed_u8 client_epoch = ssh_sess[CLIENT_SLOT].out.epoch;
+    const embed_u8 server_epoch = ssh_sess[SERVER_SLOT].out.epoch;
 
     ssh_sess[starter].last_kex_ms = Clock.ms - SSH_REKEY_TIME_MS;
     tcp_capture_reset();
@@ -1447,7 +1447,7 @@ static void keys_change_from(uint8_t starter)
     TEST_ASSERT_EQUAL_UINT32(0u, ssh_pkt[SERVER_SLOT].seq_no_send);
     TEST_ASSERT_EQUAL_UINT32(0u, ssh_pkt[SERVER_SLOT].seq_no_recv);
 
-    const uint32_t taken = ssh_pkt[CLIENT_SLOT].seq_no_recv;
+    const embed_u32 taken = ssh_pkt[CLIENT_SLOT].seq_no_recv;
     server_sends(IGNORE, sizeof(IGNORE));
     relay_pass();
     TEST_ASSERT_EQUAL_UINT32(taken + 1u, ssh_pkt[CLIENT_SLOT].seq_no_recv);
@@ -1465,7 +1465,7 @@ static void test_the_client_changes_the_keys(void)
 }
 
 // Send @p len octets of @p payload from the client to the server, as one packet of the tunnel.
-static void client_sends(const uint8_t *payload, embed_word len)
+static void client_sends(const embed_u8 *payload, embed_word len)
 {
     protocore_worker_set_self(PROTOCORE_GHOST_WORKER_SLOT);
     SshNetworkV.ssh_slot = CLIENT_SLOT;
@@ -1498,7 +1498,7 @@ static void test_the_server_answers_a_request_in_flight_after_the_exchange(void)
     for (unsigned k = 0u; k < ASKED; k++)
     {
         // Explicit cast reads the message as octets
-        client_sends((const uint8_t *)ASK, sizeof(ASK) - 1u);
+        client_sends((const embed_u8 *)ASK, sizeof(ASK) - 1u);
     }
     host_peer_pump();
     forward_capture(s_to_server, &s_client_octets, 0u);
@@ -1517,7 +1517,7 @@ static void test_the_server_answers_a_request_in_flight_after_the_exchange(void)
 // connection stays.
 static void test_a_request_past_the_room_of_an_exchange_gets_a_failure(void)
 {
-    static uint8_t s_ask[PROTOCORE_SSH_HELD_REQUESTS] = {SSH_MSG_GLOBAL_REQUEST, 0, 0, 0, 1, 'x', 1u};
+    static embed_u8 s_ask[PROTOCORE_SSH_HELD_REQUESTS] = {SSH_MSG_GLOBAL_REQUEST, 0, 0, 0, 1, 'x', 1u};
     open_the_tunnel();
     server_starts_an_exchange();
     tcp_capture_reset();
@@ -1561,7 +1561,7 @@ static void volume_changes_the_keys(embed_bool strict)
     ssh_sess[SERVER_SLOT].strict_kex = strict;
     ssh_pkt[CLIENT_SLOT].seq_no_send = SSH_REKEY_PACKET_THRESHOLD * 2u;
     ssh_pkt[SERVER_SLOT].seq_no_recv = SSH_REKEY_PACKET_THRESHOLD * 2u;
-    uint8_t epoch = ssh_sess[SERVER_SLOT].out.epoch;
+    embed_u8 epoch = ssh_sess[SERVER_SLOT].out.epoch;
     unsigned exchanges = 0u;
     for (unsigned pass = 0u; pass < 24u; pass++)
     {
@@ -1619,7 +1619,7 @@ static void test_the_server_refuses_a_malformed_kexdh_init(void)
 #if PROTOCORE_ENABLE_SSH_ZLIB
 // Give end @p slot the "zlib" method in each direction, as a KEXINIT with that name selects it. The end is in its key
 // exchange, and its SSH_MSG_NEWKEYS did not go out.
-static void select_plain_zlib(uint8_t slot)
+static void select_plain_zlib(embed_u8 slot)
 {
     TEST_ASSERT_TRUE(ssh_sess[slot].kex_active);
     TEST_ASSERT_FALSE(ssh_sess[slot].out.enc);

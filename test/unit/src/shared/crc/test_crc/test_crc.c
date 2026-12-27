@@ -18,7 +18,7 @@
 
 #include <unity.h>
 
-static uint8_t crc_work[16]; // the borrow an entry takes; Crc never reads it
+static embed_u8 crc_work[16]; // the borrow an entry takes; Crc never reads it
 
 void setUp(void)
 {
@@ -27,9 +27,9 @@ void tearDown(void)
 {
 }
 
-static const uint8_t CHECK_INPUT[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+static const embed_u8 CHECK_INPUT[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
 
-static uint32_t compute(const protocore_crc_params *p, const uint8_t *d, embed_word n)
+static embed_u32 compute(const protocore_crc_params *p, const embed_u8 *d, embed_word n)
 {
     CrcV.args.params = p;
     CrcV.args.data = d;
@@ -38,14 +38,14 @@ static uint32_t compute(const protocore_crc_params *p, const uint8_t *d, embed_w
     return CrcV.value;
 }
 
-static uint32_t begin(const protocore_crc_params *p)
+static embed_u32 begin(const protocore_crc_params *p)
 {
     CrcV.args.params = p;
     Crc.begin(crc_work);
     return CrcV.value;
 }
 
-static uint32_t update(const protocore_crc_params *p, uint32_t crc, const uint8_t *d, embed_word n)
+static embed_u32 update(const protocore_crc_params *p, embed_u32 crc, const embed_u8 *d, embed_word n)
 {
     CrcV.args.params = p;
     CrcV.args.crc = crc;
@@ -55,7 +55,7 @@ static uint32_t update(const protocore_crc_params *p, uint32_t crc, const uint8_
     return CrcV.value;
 }
 
-static uint32_t finish(const protocore_crc_params *p, uint32_t crc)
+static embed_u32 finish(const protocore_crc_params *p, embed_u32 crc)
 {
     CrcV.args.params = p;
     CrcV.args.crc = crc;
@@ -63,7 +63,7 @@ static uint32_t finish(const protocore_crc_params *p, uint32_t crc)
     return CrcV.value;
 }
 
-static uint32_t check_of(const protocore_crc_params *p)
+static embed_u32 check_of(const protocore_crc_params *p)
 {
     return compute(p, CHECK_INPUT, sizeof(CHECK_INPUT));
 }
@@ -101,18 +101,18 @@ void test_reflection_flags_actually_apply(void)
 void test_streaming_matches_the_one_shot(void)
 {
     const protocore_crc_params *p = &PROTOCORE_CRC32_ISO_HDLC;
-    const uint32_t want = check_of(p);
+    const embed_u32 want = check_of(p);
 
     for (embed_word split = 0; split <= sizeof(CHECK_INPUT); split++)
     {
-        uint32_t c = begin(p);
+        embed_u32 c = begin(p);
         c = update(p, c, CHECK_INPUT, split);
         c = update(p, c, CHECK_INPUT + split, sizeof(CHECK_INPUT) - split);
         TEST_ASSERT_EQUAL_HEX32(want, finish(p, c));
     }
 
     // octet-at-a-time is the same thing taken to the limit
-    uint32_t c = begin(p);
+    embed_u32 c = begin(p);
     for (embed_word i = 0; i < sizeof(CHECK_INPUT); i++)
     {
         c = update(p, c, CHECK_INPUT + i, 1);
@@ -125,7 +125,7 @@ void test_streaming_matches_the_one_shot(void)
 void test_the_intermediate_register_is_not_the_crc(void)
 {
     const protocore_crc_params *p = &PROTOCORE_CRC32_ISO_HDLC;
-    uint32_t raw = update(p, begin(p), CHECK_INPUT, sizeof(CHECK_INPUT));
+    embed_u32 raw = update(p, begin(p), CHECK_INPUT, sizeof(CHECK_INPUT));
     TEST_ASSERT_NOT_EQUAL(raw, finish(p, raw));
     TEST_ASSERT_EQUAL_HEX32(check_of(p), finish(p, raw));
 }
@@ -134,17 +134,17 @@ void test_the_intermediate_register_is_not_the_crc(void)
 void test_single_bit_flip_changes_the_crc(void)
 {
     const protocore_crc_params *p = &PROTOCORE_CRC16_MODBUS;
-    uint8_t buf[9];
+    embed_u8 buf[9];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (CHECK_INPUT), .bytes = (sizeof(buf)));
-    const uint32_t base = compute(p, buf, sizeof(buf));
+    const embed_u32 base = compute(p, buf, sizeof(buf));
 
     for (embed_word byte = 0; byte < sizeof(buf); byte++)
     {
         for (int bit = 0; bit < 8; bit++)
         {
-            buf[byte] ^= (uint8_t)(1u << bit);
+            buf[byte] ^= (embed_u8)(1u << bit);
             TEST_ASSERT_NOT_EQUAL(base, compute(p, buf, sizeof(buf)));
-            buf[byte] ^= (uint8_t)(1u << bit); // restore
+            buf[byte] ^= (embed_u8)(1u << bit); // restore
         }
     }
 }
@@ -153,8 +153,8 @@ void test_single_bit_flip_changes_the_crc(void)
 void test_order_sensitivity(void)
 {
     const protocore_crc_params *p = &PROTOCORE_CRC32_ISO_HDLC;
-    const uint8_t a[3] = {0x01, 0x02, 0x03};
-    const uint8_t b[3] = {0x03, 0x02, 0x01};
+    const embed_u8 a[3] = {0x01, 0x02, 0x03};
+    const embed_u8 b[3] = {0x03, 0x02, 0x01};
     TEST_ASSERT_NOT_EQUAL(compute(p, a, 3), compute(p, b, 3));
 }
 
@@ -162,8 +162,8 @@ void test_order_sensitivity(void)
 void test_leading_zeros_are_significant(void)
 {
     const protocore_crc_params *p = &PROTOCORE_CRC16_MODBUS; // non-zero init. Thus zeros do fold in
-    const uint8_t one[1] = {0x00};
-    const uint8_t two[2] = {0x00, 0x00};
+    const embed_u8 one[1] = {0x00};
+    const embed_u8 two[2] = {0x00, 0x00};
     TEST_ASSERT_NOT_EQUAL(compute(p, one, 1), compute(p, two, 2));
 }
 
@@ -173,7 +173,7 @@ void test_empty_input_is_the_bare_init(void)
     const protocore_crc_params *p = &PROTOCORE_CRC32_ISO_HDLC;
     TEST_ASSERT_EQUAL_HEX32(finish(p, begin(p)), compute(p, CHECK_INPUT, 0));
     // init 0xFFFFFFFF reflected is 0xFFFFFFFF, XORed with 0xFFFFFFFF is 0
-    TEST_ASSERT_EQUAL_HEX32(0x00000000u, compute(p, NULL, 0));
+    TEST_ASSERT_EQUAL_HEX32(0x00000000u, compute(p, EMBED_NULL, 0));
 }
 
 void test_width_is_respected(void)
@@ -207,120 +207,120 @@ void test_out_of_range_width_is_clamped(void)
 // itself and proves nothing.
 
 // services/radio/thread (spinel FCS), services/fieldbus/mbplus, services/transportation/nema_ts2
-static uint16_t ref_x25(const uint8_t *d, embed_word n)
+static embed_u16 ref_x25(const embed_u8 *d, embed_word n)
 {
-    uint16_t crc = 0xFFFF;
+    embed_u16 crc = 0xFFFF;
     for (embed_word i = 0; i < n; i++)
     {
         crc ^= d[i];
         for (int b = 0; b < 8; b++)
         {
-            crc = (crc & 1) ? (uint16_t)((crc >> 1) ^ 0x8408) : (uint16_t)(crc >> 1);
+            crc = (crc & 1) ? (embed_u16)((crc >> 1) ^ 0x8408) : (embed_u16)(crc >> 1);
         }
     }
-    return (uint16_t)(crc ^ 0xFFFF);
+    return (embed_u16)(crc ^ 0xFFFF);
 }
 
 // services/energy/c37118, services/fieldbus/interbus, services/radio/zigbee (CCITT-FALSE)
-static uint16_t ref_ccitt_false(const uint8_t *d, embed_word n)
+static embed_u16 ref_ccitt_false(const embed_u8 *d, embed_word n)
 {
-    uint16_t crc = 0xFFFF;
+    embed_u16 crc = 0xFFFF;
     for (embed_word i = 0; i < n; i++)
     {
-        crc ^= (uint16_t)((uint16_t)d[i] << 8);
+        crc ^= (embed_u16)((embed_u16)d[i] << 8);
         for (int b = 0; b < 8; b++)
         {
-            crc = (crc & 0x8000) ? (uint16_t)((crc << 1) ^ 0x1021) : (uint16_t)(crc << 1);
+            crc = (crc & 0x8000) ? (embed_u16)((crc << 1) ^ 0x1021) : (embed_u16)(crc << 1);
         }
     }
     return crc;
 }
 
 // services/fieldbus/df1, server/peripherals/sdi12 (reflected 0xA001, init 0)
-static uint16_t ref_arc(const uint8_t *d, embed_word n)
+static embed_u16 ref_arc(const embed_u8 *d, embed_word n)
 {
-    uint16_t crc = 0x0000;
+    embed_u16 crc = 0x0000;
     for (embed_word i = 0; i < n; i++)
     {
         crc ^= d[i];
         for (int b = 0; b < 8; b++)
         {
-            crc = (crc & 1) ? (uint16_t)((crc >> 1) ^ 0xA001) : (uint16_t)(crc >> 1);
+            crc = (crc & 1) ? (embed_u16)((crc >> 1) ^ 0xA001) : (embed_u16)(crc >> 1);
         }
     }
     return crc;
 }
 
 // services/fieldbus/modbus
-static uint16_t ref_modbus(const uint8_t *d, embed_word n)
+static embed_u16 ref_modbus(const embed_u8 *d, embed_word n)
 {
-    uint16_t crc = 0xFFFFu;
+    embed_u16 crc = 0xFFFFu;
     for (embed_word i = 0; i < n; i++)
     {
         crc ^= d[i];
         for (int b = 0; b < 8; b++)
         {
-            crc = (crc & 1u) ? (uint16_t)((crc >> 1) ^ 0xA001u) : (uint16_t)(crc >> 1);
+            crc = (crc & 1u) ? (embed_u16)((crc >> 1) ^ 0xA001u) : (embed_u16)(crc >> 1);
         }
     }
     return crc;
 }
 
 // services/energy/dnp3 (reflected 0xA6BC = reflect(0x3D65), xorout 0xFFFF)
-static uint16_t ref_dnp(const uint8_t *d, embed_word n)
+static embed_u16 ref_dnp(const embed_u8 *d, embed_word n)
 {
-    uint16_t crc = 0x0000;
+    embed_u16 crc = 0x0000;
     for (embed_word i = 0; i < n; i++)
     {
         crc ^= d[i];
         for (int b = 0; b < 8; b++)
         {
-            crc = (crc & 1) ? (uint16_t)((crc >> 1) ^ 0xA6BC) : (uint16_t)(crc >> 1);
+            crc = (crc & 1) ? (embed_u16)((crc >> 1) ^ 0xA6BC) : (embed_u16)(crc >> 1);
         }
     }
-    return (uint16_t)(crc ^ 0xFFFF);
+    return (embed_u16)(crc ^ 0xFFFF);
 }
 
 // services/fieldbus/rawl2 (Ethernet FCS), services/storage/wal (same params, table-driven)
-static uint32_t ref_crc32(const uint8_t *d, embed_word n)
+static embed_u32 ref_crc32(const embed_u8 *d, embed_word n)
 {
-    uint32_t crc = 0xFFFFFFFFu;
+    embed_u32 crc = 0xFFFFFFFFu;
     for (embed_word i = 0; i < n; i++)
     {
         crc ^= d[i];
         for (int b = 0; b < 8; b++)
         {
-            crc = (crc >> 1) ^ (0xEDB88320u & (uint32_t)(-(int32_t)(crc & 1)));
+            crc = (crc >> 1) ^ (0xEDB88320u & (embed_u32)(-(embed_i32)(crc & 1)));
         }
     }
     return crc ^ 0xFFFFFFFFu;
 }
 
 // services/radio/enocean (ESP3 CRC-8, poly 0x07 MSB-first, init 0)
-static uint8_t ref_crc8_smbus(const uint8_t *d, embed_word n)
+static embed_u8 ref_crc8_smbus(const embed_u8 *d, embed_word n)
 {
-    uint8_t crc = 0x00;
+    embed_u8 crc = 0x00;
     for (embed_word i = 0; i < n; i++)
     {
         crc ^= d[i];
         for (int b = 0; b < 8; b++)
         {
-            crc = (crc & 0x80) ? (uint8_t)((crc << 1) ^ 0x07) : (uint8_t)(crc << 1);
+            crc = (crc & 0x80) ? (embed_u8)((crc << 1) ^ 0x07) : (embed_u8)(crc << 1);
         }
     }
     return crc;
 }
 
 // server/peripherals/sht3x (Sensirion CRC-8, poly 0x31 MSB-first, init 0xFF)
-static uint8_t ref_sensirion(const uint8_t *d, embed_word n)
+static embed_u8 ref_sensirion(const embed_u8 *d, embed_word n)
 {
-    uint8_t crc = 0xFF;
+    embed_u8 crc = 0xFF;
     for (embed_word i = 0; i < n; i++)
     {
         crc ^= d[i];
         for (int b = 0; b < 8; b++)
         {
-            crc = (crc & 0x80) ? (uint8_t)((crc << 1) ^ 0x31) : (uint8_t)(crc << 1);
+            crc = (crc & 0x80) ? (embed_u8)((crc << 1) ^ 0x31) : (embed_u8)(crc << 1);
         }
     }
     return crc;
@@ -330,10 +330,10 @@ void test_engine_matches_the_hand_rolled_implementations(void)
 {
     // A spread of lengths, including the empty and single-octet degenerate cases, over a buffer with both high-bit-set
     // and zero octets. Thus a sign or shift mistake cannot hide.
-    uint8_t buf[64];
+    embed_u8 buf[64];
     for (embed_word i = 0; i < sizeof(buf); i++)
     {
-        buf[i] = (uint8_t)(i * 37u + (i << 3));
+        buf[i] = (embed_u8)(i * 37u + (i << 3));
     }
     buf[5] = 0x00;
     buf[6] = 0xFF;
@@ -355,12 +355,12 @@ void test_engine_matches_the_hand_rolled_implementations(void)
 // A missing definition or a null buffer with a nonzero length is reported, never read through.
 void test_null_guards(void)
 {
-    TEST_ASSERT_EQUAL_HEX32(0u, begin(NULL));
-    TEST_ASSERT_EQUAL_HEX32(0u, finish(NULL, 0x1234u));
-    TEST_ASSERT_EQUAL_HEX32(0u, compute(NULL, CHECK_INPUT, sizeof(CHECK_INPUT)));
+    TEST_ASSERT_EQUAL_HEX32(0u, begin(EMBED_NULL));
+    TEST_ASSERT_EQUAL_HEX32(0u, finish(EMBED_NULL, 0x1234u));
+    TEST_ASSERT_EQUAL_HEX32(0u, compute(EMBED_NULL, CHECK_INPUT, sizeof(CHECK_INPUT)));
 
     const protocore_crc_params *p = &PROTOCORE_CRC32_ISO_HDLC;
-    const uint32_t start = begin(p);
-    TEST_ASSERT_EQUAL_HEX32(start, update(p, start, NULL, 4));
-    TEST_ASSERT_EQUAL_HEX32(start, update(NULL, start, CHECK_INPUT, 4));
+    const embed_u32 start = begin(p);
+    TEST_ASSERT_EQUAL_HEX32(start, update(p, start, EMBED_NULL, 4));
+    TEST_ASSERT_EQUAL_HEX32(start, update(EMBED_NULL, start, CHECK_INPUT, 4));
 }

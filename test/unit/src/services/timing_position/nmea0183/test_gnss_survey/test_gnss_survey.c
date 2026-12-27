@@ -341,8 +341,8 @@ void test_gga_without_a_fix_is_refused(void)
     protocore_gnss_survey_reset(&s);
 
     TEST_ASSERT_GREATER_THAN_UINT32(
-        0, (uint32_t)protocore_nmea0183_build(buf, sizeof(buf),
-                                              "GNGGA,001043.00,4404.14036,N,12118.85961,W,0,00,,,M,,M,,"));
+        0, (embed_u32)protocore_nmea0183_build(buf, sizeof(buf),
+                                               "GNGGA,001043.00,4404.14036,N,12118.85961,W,0,00,,,M,,M,,"));
     TEST_ASSERT_TRUE(protocore_nmea0183_parse(
         buf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), &m));
     TEST_ASSERT_FALSE(protocore_gnss_gga_to_geodetic(&m, &g));
@@ -415,6 +415,6 @@ void test_gga_with_a_bad_field_is_refused(void)
         TEST_ASSERT_FALSE_MESSAGE(fix_of(BAD[i], &g), BAD[i]);
     }
     Nmea0183 m;
-    TEST_ASSERT_FALSE(protocore_gnss_gga_to_geodetic(NULL, &g));
-    TEST_ASSERT_FALSE(protocore_gnss_gga_to_geodetic(&m, NULL));
+    TEST_ASSERT_FALSE(protocore_gnss_gga_to_geodetic(EMBED_NULL, &g));
+    TEST_ASSERT_FALSE(protocore_gnss_gga_to_geodetic(&m, EMBED_NULL));
 }

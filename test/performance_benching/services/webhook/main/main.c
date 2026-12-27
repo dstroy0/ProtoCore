@@ -9,7 +9,7 @@
 #include "device_bench.h"
 #include "services/net/webhook/webhook.h"
 
-static uint8_t webhook_work[16]; // the borrow an entry takes; Webhook never reads it
+static embed_u8 webhook_work[16]; // the borrow an entry takes; Webhook never reads it
 
 /** @brief Build the Maker target URI into @p out; the octets written. */
 static int ifttt_url(char *out, embed_word cap)

@@ -31,13 +31,13 @@ EMBED_BEGIN_DECLS
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_partition_monitor_kind(const uint8_t *work);
+void protocore_partition_monitor_kind(const embed_u8 *work);
 
-void protocore_partition_monitor_kind(const uint8_t *work)
+void protocore_partition_monitor_kind(const embed_u8 *work)
 {
     (void)work;
-    uint8_t type = PartitionMonitorV.kind_args.type;
-    uint8_t subtype = PartitionMonitorV.kind_args.subtype;
+    embed_u8 type = PartitionMonitorV.kind_args.type;
+    embed_u8 subtype = PartitionMonitorV.kind_args.subtype;
 
     if (type == 0) // ESP_PARTITION_TYPE_APP
     {
@@ -116,13 +116,13 @@ static const mmgr_field PART_ENTRY[] = {
 };
 static const mmgr_field PART_CLOSE[] = {{MMGR_FK_LIT, 0, 2, "]}"}, MMGR_END};
 
-void protocore_partition_monitor_json(const uint8_t *work)
+void protocore_partition_monitor_json(const embed_u8 *work)
 {
     (void)work;
     const protocore_partition_info *parts = PartitionMonitorV.json_args.parts;
-    uint8_t count = PartitionMonitorV.json_args.count;
+    embed_u8 count = PartitionMonitorV.json_args.count;
     char *out = PartitionMonitorV.json_args.out;
-    uint32_t cap = PartitionMonitorV.json_args.cap;
+    embed_u32 cap = PartitionMonitorV.json_args.cap;
 
     if (!out || cap == 0)
     {
@@ -137,13 +137,14 @@ void protocore_partition_monitor_json(const uint8_t *work)
     }
     // Each arm empties the buffer before reporting 0: a frame that did not fit leaves the document
     // open, and a caller measuring the buffer instead of reading the count would ship the fragment.
-    if (EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = PART_OPEN, .vals = NULL, .nvals = 0) == 0)
+    if (EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = PART_OPEN, .vals = EMBED_NULL,
+                   .nvals = 0) == 0)
     {
         out[0] = '\0';
         PartitionMonitorV.n = 0;
         return;
     }
-    for (uint8_t i = 0; i < count; i++)
+    for (embed_u8 i = 0; i < count; i++)
     {
         const protocore_partition_info *p = &parts[i];
         PartitionMonitorV.kind_args.type = p->type;
@@ -152,9 +153,9 @@ void protocore_partition_monitor_json(const uint8_t *work)
         if (EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = PART_ENTRY,
                        .vals =
                            (const mmgr_fval[]){MMGR_VSTR(PROTOCORE_JSON_SEP[!!i]), MMGR_VJSON(p->label),
-                                               MMGR_VJSON(PartitionMonitorV.text), MMGR_VU32((uint32_t)p->type),
-                                               MMGR_VU32((uint32_t)p->subtype), MMGR_VU32((uint32_t)p->address),
-                                               MMGR_VU32((uint32_t)p->size), MMGR_VSTR(p->running ? "true" : "false")},
+                                               MMGR_VJSON(PartitionMonitorV.text), MMGR_VU32((embed_u32)p->type),
+                                               MMGR_VU32((embed_u32)p->subtype), MMGR_VU32((embed_u32)p->address),
+                                               MMGR_VU32((embed_u32)p->size), MMGR_VSTR(p->running ? "true" : "false")},
                        .nvals = 8) == 0)
         {
             out[0] = '\0';
@@ -162,13 +163,13 @@ void protocore_partition_monitor_json(const uint8_t *work)
             return;
         }
     }
-    embed_word n =
-        EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = PART_CLOSE, .vals = NULL, .nvals = 0);
+    embed_word n = EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = PART_CLOSE, .vals = EMBED_NULL,
+                              .nvals = 0);
     if (n == 0)
     {
         out[0] = '\0';
     }
-    PartitionMonitorV.n = (int32_t)n;
+    PartitionMonitorV.n = (embed_i32)n;
 }
 
 // The table walk is the vendor's. So it is reached through the platform seam and not through a
@@ -177,11 +178,11 @@ void protocore_partition_monitor_json(const uint8_t *work)
 #if PROTOCORE_HAS_VENDOR_OTA
 // A part whose SDK owns a partition table: walk it through the seam and translate each entry into
 // the shape this module publishes.
-void protocore_partition_monitor_collect(const uint8_t *work)
+void protocore_partition_monitor_collect(const embed_u8 *work)
 {
     (void)work;
     protocore_partition_info *out = PartitionMonitorV.collect_args.out;
-    const uint8_t max = PartitionMonitorV.collect_args.max;
+    const embed_u8 max = PartitionMonitorV.collect_args.max;
 
     PartitionMonitorV.u8 = 0;
     if (!out || max == 0)
@@ -189,9 +190,9 @@ void protocore_partition_monitor_collect(const uint8_t *work)
         return;
     }
     protocore_platform_partition tbl[PROTOCORE_PARTITION_MAX];
-    const uint8_t want = max < PROTOCORE_PARTITION_MAX ? max : PROTOCORE_PARTITION_MAX;
-    const uint8_t n = protocore_platform_partition_walk(tbl, want);
-    for (uint8_t i = 0; i < n; i++)
+    const embed_u8 want = max < PROTOCORE_PARTITION_MAX ? max : PROTOCORE_PARTITION_MAX;
+    const embed_u8 n = protocore_platform_partition_walk(tbl, want);
+    for (embed_u8 i = 0; i < n; i++)
     {
         protocore_partition_info *d = &out[i];
         (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = d->label, .src = tbl[i].label, .cap = sizeof(d->label));
@@ -209,7 +210,7 @@ void protocore_partition_monitor_collect(const uint8_t *work)
 #if !PROTOCORE_HAS_VENDOR_OTA
 // A part with no partition table reports none, and not inventing entries a caller would then
 // serve as though they described real storage.
-void protocore_partition_monitor_collect(const uint8_t *work)
+void protocore_partition_monitor_collect(const embed_u8 *work)
 {
     (void)work;
     PartitionMonitorV.u8 = 0;
@@ -218,11 +219,11 @@ void protocore_partition_monitor_collect(const uint8_t *work)
 
 // The handler is partition_monitor_routes.c's - it is the arm with an HTTP surface to serve on -
 // and the entry that installs it is here, with the rest of the namespace.
-void partition_route_handler(uint8_t slot_id, HttpReq *req);
+void partition_route_handler(embed_u8 slot_id, HttpReq *req);
 
 // Install the route the handler answers on. Under the module's own gate: a build without the
 // monitor has neither this entry nor the handler.
-void protocore_partition_monitor_begin(const uint8_t *work)
+void protocore_partition_monitor_begin(const embed_u8 *work)
 {
     (void)work;
     const char *path = PartitionMonitorV.begin_args.path;

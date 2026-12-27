@@ -35,10 +35,10 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     protocore_audit_entry ring[PROTOCORE_AUDIT_LOG_ENTRIES];
-    uint16_t head;                            // index of the oldest retained record
-    uint16_t count;                           // records currently retained
-    uint32_t seq;                             // last assigned sequence number (monotonic)
-    uint8_t anchor[PROTOCORE_AUDIT_HASH_LEN]; // prev-hash for the oldest retained record
+    embed_u16 head;                            // index of the oldest retained record
+    embed_u16 count;                           // records currently retained
+    embed_u32 seq;                             // last assigned sequence number (monotonic)
+    embed_u8 anchor[PROTOCORE_AUDIT_HASH_LEN]; // prev-hash for the oldest retained record
     protocore_audit_sink_fn sink;
 } AuditCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
@@ -62,45 +62,46 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define AUDIT_LOG_CTX(w)                                                                                               \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const AuditCtx *)(const void *)((w) + AUDIT_LOG_OFF_CTX),                                    \
+        const embed_u8 *: (const AuditCtx *)(const void *)((w) + AUDIT_LOG_OFF_CTX),                                   \
         default: (AuditCtx *)(void *)((w) + AUDIT_LOG_OFF_CTX))
 
-static inline uint16_t idx(const AuditCtx *c, uint16_t i)
+static inline embed_u16 idx(const AuditCtx *c, embed_u16 i)
 {
-    return (uint16_t)((c->head + i) % PROTOCORE_AUDIT_LOG_ENTRIES);
+    return (embed_u16)((c->head + i) % PROTOCORE_AUDIT_LOG_ENTRIES);
 }
 
-static void put_le32(uint8_t out[4], uint32_t v)
+static void put_le32(embed_u8 out[4], embed_u32 v)
 {
-    out[0] = (uint8_t)(v & 0xFF);
-    out[1] = (uint8_t)((v >> 8) & 0xFF);
-    out[2] = (uint8_t)((v >> 16) & 0xFF);
-    out[3] = (uint8_t)((v >> 24) & 0xFF);
+    out[0] = (embed_u8)(v & 0xFF);
+    out[1] = (embed_u8)((v >> 8) & 0xFF);
+    out[2] = (embed_u8)((v >> 16) & 0xFF);
+    out[3] = (embed_u8)((v >> 24) & 0xFF);
 }
 
 // hash = SHA-256(prev_hash || seq_le || ts_le || category || msg_len || msg).
 // msg_len is length-prefixed so two records can never serialize ambiguously.
-static void chain_hash(uint8_t *work, const uint8_t prev[PROTOCORE_AUDIT_HASH_LEN], const protocore_audit_entry *e,
-                       uint8_t out[PROTOCORE_AUDIT_HASH_LEN])
+static void chain_hash(embed_u8 *work, const embed_u8 prev[PROTOCORE_AUDIT_HASH_LEN], const protocore_audit_entry *e,
+                       embed_u8 out[PROTOCORE_AUDIT_HASH_LEN])
 {
-    uint8_t *const c = work;
+    embed_u8 *const c = work;
     sha256.begin(c);
     sha256.take(c, prev, PROTOCORE_AUDIT_HASH_LEN);
-    uint8_t le[4];
+    embed_u8 le[4];
     put_le32(le, e->seq);
     sha256.take(c, le, 4);
     put_le32(le, e->ts);
     sha256.take(c, le, 4);
-    sha256.take(c, (const uint8_t *)&e->category, 1); // hash the raw category byte
-    uint8_t mlen = (uint8_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = e->msg, .cap = PROTOCORE_AUDIT_MSG_LEN - 1);
+    sha256.take(c, (const embed_u8 *)&e->category, 1); // hash the raw category byte
+    embed_u8 mlen =
+        (embed_u8)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = e->msg, .cap = PROTOCORE_AUDIT_MSG_LEN - 1);
     sha256.take(c, &mlen, 1);
-    sha256.take(c, (const uint8_t *)e->msg, mlen);
+    sha256.take(c, (const embed_u8 *)e->msg, mlen);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = sha256.finish(c),
                .size = (embed_word)PROTOCORE_AUDIT_HASH_LEN);
 }
 
 // The lowercase hex character for one nibble.
-static char hex_digit(uint8_t nibble)
+static char hex_digit(embed_u8 nibble)
 {
     HexV.args.nibble = nibble;
     HexV.args.upper = EMBED_FALSE;
@@ -115,7 +116,7 @@ static embed_word json_escape(char *out, embed_word pos, embed_word cap, const c
     for (embed_word i = 0; s[i]; i++)
     {
         unsigned char ch = (unsigned char)s[i];
-        const char *esc = NULL;
+        const char *esc = EMBED_NULL;
         char ub[7];
         embed_word n;
         if (ch == '"')
@@ -149,8 +150,8 @@ static embed_word json_escape(char *out, embed_word pos, embed_word cap, const c
             ub[1] = 'u';
             ub[2] = '0';
             ub[3] = '0';
-            ub[4] = hex_digit((uint8_t)((ch >> 4) & 0xF));
-            ub[5] = hex_digit((uint8_t)(ch & 0xF));
+            ub[4] = hex_digit((embed_u8)((ch >> 4) & 0xF));
+            ub[5] = hex_digit((embed_u8)(ch & 0xF));
             ub[6] = '\0';
             esc = ub;
             n = 6;
@@ -174,7 +175,7 @@ static embed_word json_escape(char *out, embed_word pos, embed_word cap, const c
     return pos;
 }
 
-static embed_word hex_hash(char *out, embed_word pos, embed_word cap, const uint8_t *h)
+static embed_word hex_hash(char *out, embed_word pos, embed_word cap, const embed_u8 *h)
 {
     if (pos + PROTOCORE_AUDIT_HASH_LEN * 2 > cap)
     {
@@ -182,8 +183,8 @@ static embed_word hex_hash(char *out, embed_word pos, embed_word cap, const uint
     }
     for (embed_word i = 0; i < PROTOCORE_AUDIT_HASH_LEN; i++)
     {
-        out[pos++] = hex_digit((uint8_t)((h[i] >> 4) & 0xF));
-        out[pos++] = hex_digit((uint8_t)(h[i] & 0xF));
+        out[pos++] = hex_digit((embed_u8)((h[i] >> 4) & 0xF));
+        out[pos++] = hex_digit((embed_u8)(h[i] & 0xF));
     }
     return pos;
 }
@@ -194,7 +195,7 @@ static embed_word hex_hash(char *out, embed_word pos, embed_word cap, const uint
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_AUDIT_LOG_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_AUDIT_LOG_BORROW persistent bytes
 } AuditLogOwnCtx;
 static AuditLogOwnCtx s_own;
 
@@ -203,17 +204,17 @@ PROTOCORE_POOL_STORAGE(audit_log_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE
 LocusCarcerum(audit_log_span_site, MMGR_MAXIMUM_SECURITY(audit_log_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_audit_log_span(void)
+embed_u8 *protocore_audit_log_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist_from(&audit_log_span_site.audit_log_span_cells,
-                                                              PROTOCORE_AUDIT_LOG_BORROW);
+        s_own.span = (embed_u8 *)protocore_secure_persist_from(&audit_log_span_site.audit_log_span_cells,
+                                                               PROTOCORE_AUDIT_LOG_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_audit_log_reset(uint8_t *work)
+void protocore_audit_log_reset(embed_u8 *work)
 {
     (void)work;
 
@@ -224,7 +225,7 @@ void protocore_audit_log_reset(uint8_t *work)
                .bytes = sizeof(AUDIT_LOG_CTX(work)->anchor)); // genesis
 }
 
-void protocore_audit_log_set_sink(uint8_t *work)
+void protocore_audit_log_set_sink(embed_u8 *work)
 {
     (void)work;
     protocore_audit_sink_fn sink = AuditLogV.set_sink_args.sink;
@@ -232,7 +233,7 @@ void protocore_audit_log_set_sink(uint8_t *work)
     AUDIT_LOG_CTX(work)->sink = sink;
 }
 
-void protocore_audit_log_append(uint8_t *work)
+void protocore_audit_log_append(embed_u8 *work)
 {
     (void)work;
     AuditLogV.ms = 0;
@@ -240,7 +241,7 @@ void protocore_audit_log_append(uint8_t *work)
     const char *msg = AuditLogV.append_args.msg;
 
     // prev = hash of the current newest record (anchor if the ring is empty).
-    uint8_t prev[PROTOCORE_AUDIT_HASH_LEN];
+    embed_u8 prev[PROTOCORE_AUDIT_HASH_LEN];
     if (AUDIT_LOG_CTX(work)->count == 0)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = prev, .src = AUDIT_LOG_CTX(work)->anchor,
@@ -250,7 +251,8 @@ void protocore_audit_log_append(uint8_t *work)
     {
         EMBED_CALL(
             memor.cpy, MemoriaCfg, .dst = prev,
-            .src = AUDIT_LOG_CTX(work)->ring[idx(AUDIT_LOG_CTX(work), (uint16_t)(AUDIT_LOG_CTX(work)->count - 1))].hash,
+            .src =
+                AUDIT_LOG_CTX(work)->ring[idx(AUDIT_LOG_CTX(work), (embed_u16)(AUDIT_LOG_CTX(work)->count - 1))].hash,
             .bytes = PROTOCORE_AUDIT_HASH_LEN);
     }
 
@@ -261,7 +263,7 @@ void protocore_audit_log_append(uint8_t *work)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = AUDIT_LOG_CTX(work)->anchor,
                    .src = AUDIT_LOG_CTX(work)->ring[AUDIT_LOG_CTX(work)->head].hash, .bytes = PROTOCORE_AUDIT_HASH_LEN);
-        AUDIT_LOG_CTX(work)->head = (uint16_t)((AUDIT_LOG_CTX(work)->head + 1) % PROTOCORE_AUDIT_LOG_ENTRIES);
+        AUDIT_LOG_CTX(work)->head = (embed_u16)((AUDIT_LOG_CTX(work)->head + 1) % PROTOCORE_AUDIT_LOG_ENTRIES);
         AUDIT_LOG_CTX(work)->count--;
     }
 
@@ -282,7 +284,7 @@ void protocore_audit_log_append(uint8_t *work)
     {
         // One borrow for this entry's chain hash, returned before the sink runs.
         mmgr_span ws = EMBED_CALL(spat.from, SpatiumCfg,
-                                  .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(
+                                  .buf = (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(
                                       IDEMIP_SHA256_STREAM_BYTES, protocore_secure_owner()),
                                   .cap = IDEMIP_SHA256_STREAM_BYTES);
         if (EMBED_CALL(spat.ok, SpatiumCfg, .span = ws))
@@ -301,7 +303,7 @@ void protocore_audit_log_append(uint8_t *work)
     return;
 }
 
-void protocore_audit_log_count(uint8_t *work)
+void protocore_audit_log_count(embed_u8 *work)
 {
     (void)work;
     AuditLogV.value = 0;
@@ -310,29 +312,29 @@ void protocore_audit_log_count(uint8_t *work)
     return;
 }
 
-void protocore_audit_log_at(uint8_t *work)
+void protocore_audit_log_at(embed_u8 *work)
 {
     (void)work;
     AuditLogV.ptr = 0;
-    uint16_t i = AuditLogV.at_args.i;
+    embed_u16 i = AuditLogV.at_args.i;
 
     if (i >= AUDIT_LOG_CTX(work)->count)
     {
-        AuditLogV.ptr = NULL;
+        AuditLogV.ptr = EMBED_NULL;
         return;
     }
     AuditLogV.ptr = &AUDIT_LOG_CTX(work)->ring[idx(AUDIT_LOG_CTX(work), i)];
     return;
 }
 
-void protocore_audit_log_verify(uint8_t *work)
+void protocore_audit_log_verify(embed_u8 *work)
 {
     (void)work;
-    uint32_t *first_broken_seq = AuditLogV.verify_args.first_broken_seq;
+    embed_u32 *first_broken_seq = AuditLogV.verify_args.first_broken_seq;
 
     // One borrow for the whole walk: the chain hash re-runs per entry out of the same bytes.
     mmgr_span ws = EMBED_CALL(spat.from, SpatiumCfg,
-                              .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(
+                              .buf = (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(
                                   IDEMIP_SHA256_STREAM_BYTES, protocore_secure_owner()),
                               .cap = IDEMIP_SHA256_STREAM_BYTES);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = ws))
@@ -340,13 +342,13 @@ void protocore_audit_log_verify(uint8_t *work)
         AuditLogV.ok = EMBED_FALSE;
         return;
     }
-    uint8_t expected[PROTOCORE_AUDIT_HASH_LEN];
+    embed_u8 expected[PROTOCORE_AUDIT_HASH_LEN];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = expected, .src = AUDIT_LOG_CTX(work)->anchor,
                .bytes = PROTOCORE_AUDIT_HASH_LEN);
-    for (uint16_t i = 0; i < AUDIT_LOG_CTX(work)->count; i++)
+    for (embed_u16 i = 0; i < AUDIT_LOG_CTX(work)->count; i++)
     {
         const protocore_audit_entry *e = &AUDIT_LOG_CTX(work)->ring[idx(AUDIT_LOG_CTX(work), i)];
-        uint8_t h[PROTOCORE_AUDIT_HASH_LEN];
+        embed_u8 h[PROTOCORE_AUDIT_HASH_LEN];
         chain_hash(ws.buf, expected, e, h);
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = h, .other = e->hash, .bytes = PROTOCORE_AUDIT_HASH_LEN) != 0)
         {
@@ -365,7 +367,7 @@ void protocore_audit_log_verify(uint8_t *work)
     return;
 }
 
-void protocore_audit_log_cat_name(const uint8_t *work)
+void protocore_audit_log_cat_name(const embed_u8 *work)
 {
     (void)work;
     AuditLogV.text = 0;
@@ -394,7 +396,7 @@ void protocore_audit_log_cat_name(const uint8_t *work)
     }
 }
 
-void protocore_audit_log_format(const uint8_t *work)
+void protocore_audit_log_format(const embed_u8 *work)
 {
     (void)work;
     AuditLogV.n = 0;
@@ -410,10 +412,10 @@ void protocore_audit_log_format(const uint8_t *work)
     embed_word sb_out = 0;
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = "{\"seq\":");
     sb_out = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
-                        .val = (uint32_t)((unsigned long)e->seq));
+                        .val = (embed_u32)((unsigned long)e->seq));
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = ",\"ts\":");
     sb_out = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
-                        .val = (uint32_t)((unsigned long)e->ts));
+                        .val = (embed_u32)((unsigned long)e->ts));
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = ",\"cat\":\"");
     AuditLogV.cat_name_args.category = e->category;
     protocore_audit_log_cat_name(work);
@@ -424,7 +426,7 @@ void protocore_audit_log_format(const uint8_t *work)
     // Only head<0 is unreachable here: this format is fixed ("%lu%lu%s...", no floating point,
     // no wide chars) with always-valid args (protocore_audit_cat_name never returns null; the produced
     // text is bounded by PROTOCORE_AUDIT_MSG_LEN/PROTOCORE_AUDIT_HASH_LEN, both small fixed constants. Thus the
-    // result can never approach INT_MAX either) - snprintf cannot signal an encoding error for it.
+    // result can never approach 2147483647 either) - snprintf cannot signal an encoding error for it.
     // The (embed_word)head>=cap arm IS reachable and tested (test_format_fails_closed_all_stages's cap
     // sweep); gcovr has no sub-line exclusion granularity. Thus silencing the dead head<0 arm means
     // excluding the whole line's branch data.
@@ -472,7 +474,7 @@ void protocore_audit_log_format(const uint8_t *work)
     return;
 }
 
-void protocore_audit_log_dump_json(uint8_t *work)
+void protocore_audit_log_dump_json(embed_u8 *work)
 {
     (void)work;
     AuditLogV.n = 0;
@@ -484,7 +486,7 @@ void protocore_audit_log_dump_json(uint8_t *work)
         AuditLogV.n = 0;
         return;
     }
-    uint32_t broken = 0;
+    embed_u32 broken = 0;
     AuditLogV.verify_args.first_broken_seq = &broken;
     protocore_audit_log_verify(work);
     embed_bool intact = AuditLogV.ok;
@@ -496,7 +498,7 @@ void protocore_audit_log_dump_json(uint8_t *work)
         sb_out2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out2,
                              .text = "{\"intact\":true,\"count\":");
         sb_out2 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out2,
-                             .val = (uint32_t)((unsigned)AUDIT_LOG_CTX(work)->count));
+                             .val = (embed_u32)((unsigned)AUDIT_LOG_CTX(work)->count));
         sb_out2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out2,
                              .text = ",\"entries\":[");
         head = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out2);
@@ -507,11 +509,11 @@ void protocore_audit_log_dump_json(uint8_t *work)
         sb_out3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out3,
                              .text = "{\"intact\":false,\"first_broken\":");
         sb_out3 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out3,
-                             .val = (uint32_t)((unsigned long)broken));
+                             .val = (embed_u32)((unsigned long)broken));
         sb_out3 =
             EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out3, .text = ",\"count\":");
         sb_out3 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out3,
-                             .val = (uint32_t)((unsigned)AUDIT_LOG_CTX(work)->count));
+                             .val = (embed_u32)((unsigned)AUDIT_LOG_CTX(work)->count));
         sb_out3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out3,
                              .text = ",\"entries\":[");
         head = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out3);
@@ -519,7 +521,7 @@ void protocore_audit_log_dump_json(uint8_t *work)
     // Only head<0 is unreachable here, for the same reason as protocore_audit_format's identical guard:
     // both snprintf formats above are fixed ("%s...:[" with %u/%lu, no floating point, no wide
     // chars), the args are always valid, and the produced text is bounded by AUDIT_LOG_CTX(work)->count's small
-    // fixed max (PROTOCORE_AUDIT_LOG_ENTRIES). Thus it can never approach INT_MAX. The (embed_word)head>=cap
+    // fixed max (PROTOCORE_AUDIT_LOG_ENTRIES). Thus it can never approach 2147483647. The (embed_word)head>=cap
     // arm IS reachable and tested (test_dump_fails_closed_all_stages's cap sweep); gcovr has no
     // sub-line exclusion granularity. Thus silencing the dead head<0 arm means excluding the whole
     // line's branch data.
@@ -530,7 +532,7 @@ void protocore_audit_log_dump_json(uint8_t *work)
     }
     embed_word pos = (embed_word)head;
 
-    for (uint16_t i = 0; i < AUDIT_LOG_CTX(work)->count; i++)
+    for (embed_u16 i = 0; i < AUDIT_LOG_CTX(work)->count; i++)
     {
         if (i > 0)
         {

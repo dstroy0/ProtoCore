@@ -15,17 +15,17 @@
 
 EMBED_BEGIN_DECLS
 
-uint8_t protocore_nmea0183_checksum(const char *s, embed_word len)
+embed_u8 protocore_nmea0183_checksum(const char *s, embed_word len)
 {
-    uint8_t cs = 0;
+    embed_u8 cs = 0;
     for (embed_word i = 0; i < len; i++)
     {
-        cs ^= (uint8_t)s[i];
+        cs ^= (embed_u8)s[i];
     }
     return cs;
 }
 
-static char hex_digit(uint8_t v)
+static char hex_digit(embed_u8 v)
 {
     v &= 0x0Fu;
     return (char)(v < 10 ? ('0' + v) : ('A' + v - 10));
@@ -60,13 +60,13 @@ embed_word protocore_nmea0183_build(char *buf, embed_word cap, const char *body)
     {
         return 0;
     }
-    uint8_t cs = protocore_nmea0183_checksum(body, blen);
+    embed_u8 cs = protocore_nmea0183_checksum(body, blen);
     embed_word p = 0;
     buf[p++] = '$';
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + p, .src = body, .bytes = blen);
     p += blen;
     buf[p++] = '*';
-    buf[p++] = hex_digit((uint8_t)(cs >> 4));
+    buf[p++] = hex_digit((embed_u8)(cs >> 4));
     buf[p++] = hex_digit(cs);
     buf[p++] = '\r';
     buf[p++] = '\n';
@@ -97,14 +97,14 @@ embed_bool protocore_nmea0183_parse(const char *s, embed_word len, Nmea0183 *out
     {
         return EMBED_FALSE;
     }
-    uint8_t expect = (uint8_t)((hi << 4) | lo);
+    embed_u8 expect = (embed_u8)((hi << 4) | lo);
     if (protocore_nmea0183_checksum(s + 1, star - 1) != expect)
     {
         return EMBED_FALSE;
     }
 
     // Split the payload s[1..star-1] on commas (field 0 is the address).
-    uint8_t fc = 0;
+    embed_u8 fc = 0;
     embed_word fstart = 1;
     for (embed_word i = 1; i <= star; i++)
     {
@@ -113,7 +113,7 @@ embed_bool protocore_nmea0183_parse(const char *s, embed_word len, Nmea0183 *out
             if (fc < PROTOCORE_NMEA0183_MAX_FIELDS)
             {
                 out->fields[fc] = s + fstart;
-                out->field_len[fc] = (uint8_t)(i - fstart);
+                out->field_len[fc] = (embed_u8)(i - fstart);
                 fc++;
             }
             fstart = i + 1;
@@ -125,20 +125,20 @@ embed_bool protocore_nmea0183_parse(const char *s, embed_word len, Nmea0183 *out
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out->talker, .val = 0, .bytes = sizeof(out->talker));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out->type, .val = 0, .bytes = sizeof(out->type));
     // The split always ends at the '*'. Thus field 0 is always present.
-    const uint8_t address_len = out->field_len[0];
+    const embed_u8 address_len = out->field_len[0];
     const char *const address = out->fields[0];
-    for (uint8_t i = 0; i < 2 && i < address_len; i++)
+    for (embed_u8 i = 0; i < 2 && i < address_len; i++)
     {
         out->talker[i] = address[i];
     }
-    for (uint8_t i = 0; i < 3 && (uint8_t)(2 + i) < address_len; i++)
+    for (embed_u8 i = 0; i < 3 && (embed_u8)(2 + i) < address_len; i++)
     {
         out->type[i] = address[2 + i];
     }
     return EMBED_TRUE;
 }
 
-embed_bool protocore_nmea0183_field_float(const Nmea0183 *m, uint8_t idx, float *out)
+embed_bool protocore_nmea0183_field_float(const Nmea0183 *m, embed_u8 idx, float *out)
 {
     if (!m || !out || idx >= m->field_count || m->field_len[idx] == 0)
     {
@@ -155,7 +155,7 @@ embed_bool protocore_nmea0183_field_float(const Nmea0183 *m, uint8_t idx, float 
     return EMBED_TRUE;
 }
 
-embed_bool protocore_nmea0183_field_int(const Nmea0183 *m, uint8_t idx, long *out)
+embed_bool protocore_nmea0183_field_int(const Nmea0183 *m, embed_u8 idx, long *out)
 {
     if (!m || !out || idx >= m->field_count || m->field_len[idx] == 0)
     {
@@ -185,7 +185,7 @@ static double nmea_coord(float ddmm, char hemi)
 
 // Split an hhmmss.ss time field into hour / minute / second (all 0 on a too-short field). Each caller proves first
 // that the sentence has field idx.
-static void nmea_time(const Nmea0183 *m, uint8_t idx, uint8_t *h, uint8_t *mi, float *s)
+static void nmea_time(const Nmea0183 *m, embed_u8 idx, embed_u8 *h, embed_u8 *mi, float *s)
 {
     *h = 0;
     *mi = 0;
@@ -195,8 +195,8 @@ static void nmea_time(const Nmea0183 *m, uint8_t idx, uint8_t *h, uint8_t *mi, f
         return;
     }
     const char *f = m->fields[idx];
-    *h = (uint8_t)((f[0] - '0') * 10 + (f[1] - '0'));
-    *mi = (uint8_t)((f[2] - '0') * 10 + (f[3] - '0'));
+    *h = (embed_u8)((f[0] - '0') * 10 + (f[1] - '0'));
+    *mi = (embed_u8)((f[2] - '0') * 10 + (f[3] - '0'));
     const char *end = f + 4;
     // ss.ss, stopped at the ',' / '*' delimiter
     *s = EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = f + 4, .end = &end);
@@ -204,7 +204,7 @@ static void nmea_time(const Nmea0183 *m, uint8_t idx, uint8_t *h, uint8_t *mi, f
 
 // Split a ddmmyy date field into day / month / (2-digit) year. The caller proves first that the sentence has field
 // idx.
-static void nmea_date(const Nmea0183 *m, uint8_t idx, uint8_t *d, uint8_t *mo, uint8_t *y)
+static void nmea_date(const Nmea0183 *m, embed_u8 idx, embed_u8 *d, embed_u8 *mo, embed_u8 *y)
 {
     *d = 0;
     *mo = 0;
@@ -214,9 +214,9 @@ static void nmea_date(const Nmea0183 *m, uint8_t idx, uint8_t *d, uint8_t *mo, u
         return;
     }
     const char *f = m->fields[idx];
-    *d = (uint8_t)((f[0] - '0') * 10 + (f[1] - '0'));
-    *mo = (uint8_t)((f[2] - '0') * 10 + (f[3] - '0'));
-    *y = (uint8_t)((f[4] - '0') * 10 + (f[5] - '0'));
+    *d = (embed_u8)((f[0] - '0') * 10 + (f[1] - '0'));
+    *mo = (embed_u8)((f[2] - '0') * 10 + (f[3] - '0'));
+    *y = (embed_u8)((f[4] - '0') * 10 + (f[5] - '0'));
 }
 
 embed_bool protocore_nmea0183_parse_gga(const Nmea0183 *m, protocore_nmea_gga *out)
@@ -243,12 +243,12 @@ embed_bool protocore_nmea0183_parse_gga(const Nmea0183 *m, protocore_nmea_gga *o
     long q = 0;
     if (protocore_nmea0183_field_int(m, 6, &q))
     {
-        out->fix_quality = (uint8_t)q;
+        out->fix_quality = (embed_u8)q;
     }
     long ns = 0;
     if (protocore_nmea0183_field_int(m, 7, &ns))
     {
-        out->num_sats = (uint8_t)ns;
+        out->num_sats = (embed_u8)ns;
     }
     protocore_nmea0183_field_float(m, 8, &out->hdop);  // stays 0 if empty (out was zeroed)
     protocore_nmea0183_field_float(m, 9, &out->alt_m); // altitude MSL, field 10 is the 'M' unit
@@ -296,45 +296,45 @@ embed_bool protocore_nmea0183_parse_gsv(const Nmea0183 *m, protocore_nmea_gsv *o
     long v = 0;
     if (protocore_nmea0183_field_int(m, 1, &v))
     {
-        out->total_msgs = (uint8_t)v;
+        out->total_msgs = (embed_u8)v;
     }
     if (protocore_nmea0183_field_int(m, 2, &v))
     {
-        out->msg_num = (uint8_t)v;
+        out->msg_num = (embed_u8)v;
     }
     if (protocore_nmea0183_field_int(m, 3, &v))
     {
-        out->sats_in_view = (uint8_t)v;
+        out->sats_in_view = (embed_u8)v;
     }
 
     // Satellite records begin at field 4, four fields each (PRN, elevation, azimuth, SNR).
-    uint8_t records = (uint8_t)((m->field_count - 4) / 4);
+    embed_u8 records = (embed_u8)((m->field_count - 4) / 4);
     if (records > 4)
     {
         records = 4;
     }
     out->sat_count = records;
-    for (uint8_t i = 0; i < records; i++)
+    for (embed_u8 i = 0; i < records; i++)
     {
-        uint8_t base = (uint8_t)(4 + i * 4);
+        embed_u8 base = (embed_u8)(4 + i * 4);
         protocore_nmea_gsv_sat *s = &out->sats[i];
         if (protocore_nmea0183_field_int(m, base, &v))
         {
-            s->prn = (uint8_t)v;
+            s->prn = (embed_u8)v;
         }
-        if (protocore_nmea0183_field_int(m, (uint8_t)(base + 1), &v))
+        if (protocore_nmea0183_field_int(m, (embed_u8)(base + 1), &v))
         {
-            s->elev_deg = (int16_t)v;
+            s->elev_deg = (embed_i16)v;
         }
-        if (protocore_nmea0183_field_int(m, (uint8_t)(base + 2), &v))
+        if (protocore_nmea0183_field_int(m, (embed_u8)(base + 2), &v))
         {
-            s->azim_deg = (int16_t)v;
+            s->azim_deg = (embed_i16)v;
         }
         // SNR is blank for a satellite in view but not tracked.
-        s->snr_valid = protocore_nmea0183_field_int(m, (uint8_t)(base + 3), &v);
+        s->snr_valid = protocore_nmea0183_field_int(m, (embed_u8)(base + 3), &v);
         if (s->snr_valid)
         {
-            s->snr_db = (uint8_t)v;
+            s->snr_db = (embed_u8)v;
         }
     }
     return EMBED_TRUE;
@@ -354,24 +354,24 @@ embed_bool protocore_nmea0183_parse_zda(const Nmea0183 *m, protocore_nmea_zda *o
     long v = 0;
     if (protocore_nmea0183_field_int(m, 2, &v))
     {
-        out->day = (uint8_t)v;
+        out->day = (embed_u8)v;
     }
     if (protocore_nmea0183_field_int(m, 3, &v))
     {
-        out->month = (uint8_t)v;
+        out->month = (embed_u8)v;
     }
     if (protocore_nmea0183_field_int(m, 4, &v))
     {
-        out->year = (uint16_t)v;
+        out->year = (embed_u16)v;
     }
     // The local-zone offset is optional; a receiver commonly leaves both fields blank.
     if (protocore_nmea0183_field_int(m, 5, &v))
     {
-        out->zone_hours = (int8_t)v;
+        out->zone_hours = (embed_i8)v;
     }
     if (protocore_nmea0183_field_int(m, 6, &v))
     {
-        out->zone_minutes = (uint8_t)v;
+        out->zone_minutes = (embed_u8)v;
     }
     return EMBED_TRUE;
 }
@@ -415,15 +415,15 @@ embed_bool protocore_nmea0183_parse_gsa(const Nmea0183 *m, protocore_nmea_gsa *o
     long v = 0;
     if (protocore_nmea0183_field_int(m, 2, &v))
     {
-        out->fix_type = (uint8_t)v;
+        out->fix_type = (embed_u8)v;
     }
     // Fields 3..14 are the (up to 12) PRNs used; unused slots are blank and skipped.
-    uint8_t cnt = 0;
-    for (uint8_t f = 3; f <= 14; f++)
+    embed_u8 cnt = 0;
+    for (embed_u8 f = 3; f <= 14; f++)
     {
         if (protocore_nmea0183_field_int(m, f, &v))
         {
-            out->sats[cnt++] = (uint8_t)v;
+            out->sats[cnt++] = (embed_u8)v;
         }
     }
     out->sat_count = cnt;

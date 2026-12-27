@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -33,7 +33,7 @@
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_TCP_CLIENT_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_TCP_CLIENT_BORROW persistent bytes
 } TcpClientOwnCtx;
 static TcpClientOwnCtx s_own;
 
@@ -43,12 +43,12 @@ PROTOCORE_POOL_STORAGE_AT(PROTOCORE_TCP_CLIENT_IN_PSRAM, tcp_client_span_cells,
 LocusCarcerum(tcp_client_span_site, MMGR_MINIMUM_SECURITY(tcp_client_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_tcp_client_span(void)
+embed_u8 *protocore_tcp_client_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&tcp_client_span_site.tcp_client_span_cells,
-                                                             PROTOCORE_TCP_CLIENT_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&tcp_client_span_site.tcp_client_span_cells,
+                                                              PROTOCORE_TCP_CLIENT_BORROW);
     }
     return s_own.span;
 }
@@ -63,9 +63,9 @@ typedef struct
     embed_atomic_u32 in_use;
     embed_atomic_u32 connected;
     embed_atomic_u32 closed; // peer FIN or error
-    uint32_t timer;          // millis the open started at
-    uint32_t timeout_ms;     // the time limit of the connect
-    uint8_t rx[PROTOCORE_CLIENT_RX_BUF];
+    embed_u32 timer;         // millis the open started at
+    embed_u32 timeout_ms;    // the time limit of the connect
+    embed_u8 rx[PROTOCORE_CLIENT_RX_BUF];
     mmgr_ring ring; // producer the stack recv cb, consumer the caller: SPSC, same as the server ring
 } ClientConn;
 
@@ -84,7 +84,7 @@ struct TcpClientStorage
 };
 
 // The private step every public call runs first, named here so the binding below can reach it.
-static void cc_pump(uint8_t *work);
+static void cc_pump(embed_u8 *work);
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -97,7 +97,7 @@ EMBED_STATIC_ASSERT(TCP_CLIENT_OFF_CTX + sizeof(struct TcpClientStorage) <= PROT
 // The region, at its offset in the caller's borrow.
 #define TCP_CLIENT_CTX(w)                                                                                              \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct TcpClientStorage *)(const void *)((w) + TCP_CLIENT_OFF_CTX),                    \
+        const embed_u8 *: (const struct TcpClientStorage *)(const void *)((w) + TCP_CLIENT_OFF_CTX),                   \
         default: (struct TcpClientStorage *)(void *)((w) + TCP_CLIENT_OFF_CTX))
 
 // --- stack callbacks (stack context); arg = the ClientConn* of the connection -
@@ -110,7 +110,7 @@ static protocore_net_err cc_recv(void *arg, protocore_pcb *tpcb, protocore_pbuf 
     {
         return PROTOCORE_NET_OK;
     }
-    if (p == NULL)
+    if (p == EMBED_NULL)
     {
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->closed,
                    .value = EMBED_TRUE); // peer closed
@@ -123,9 +123,9 @@ static protocore_net_err cc_recv(void *arg, protocore_pcb *tpcb, protocore_pbuf 
     {
         return PROTOCORE_NET_ERR_MEM;
     }
-    for (protocore_pbuf *q = p; q != NULL; q = q->next)
+    for (protocore_pbuf *q = p; q != EMBED_NULL; q = q->next)
     {
-        (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &c->ring, .src = (const uint8_t *)q->payload,
+        (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &c->ring, .src = (const embed_u8 *)q->payload,
                          .bytes = q->len);
     }
     // Do NOT call protocore_net_recved() here. TcpClient.read opens the window again as the caller
@@ -162,7 +162,7 @@ static void cc_err(void *arg, protocore_net_err err)
     ClientConn *c = (ClientConn *)arg;
     if (c)
     {
-        c->pcb = NULL; // the stack already freed it
+        c->pcb = EMBED_NULL; // the stack already freed it
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->closed, .value = EMBED_TRUE);
     }
 }
@@ -174,7 +174,7 @@ typedef struct
     protocore_net_call base;
     ClientConn *c;
     protocore_net_ip addr;
-    uint16_t port;
+    embed_u16 port;
     protocore_net_err result;
 } CcConnCall;
 typedef struct
@@ -213,7 +213,7 @@ static protocore_net_err cc_do_connect(protocore_net_call *cd)
     {
         // Mark the outbound connection with the server-wide default DSCP (the SYN onward). This runs in
         // the stack task (it is the marshalled connect op). Thus an access to the pcb has no race.
-        uint8_t dscp = protocore_diffserv_default_dscp();
+        embed_u8 dscp = protocore_diffserv_default_dscp();
         if (dscp)
         {
             c->pcb->tos = protocore_tos_with_dscp(c->pcb->tos, dscp);
@@ -247,11 +247,11 @@ static protocore_net_err cc_do_close(protocore_net_call *cd)
     ClientConn *c = k->c;
     if (c->pcb)
     {
-        protocore_net_arg(c->pcb, NULL);
-        protocore_net_on_recv(c->pcb, NULL);
-        protocore_net_on_err(c->pcb, NULL);
+        protocore_net_arg(c->pcb, EMBED_NULL);
+        protocore_net_on_recv(c->pcb, EMBED_NULL);
+        protocore_net_on_err(c->pcb, EMBED_NULL);
         protocore_net_close(c->pcb);
-        c->pcb = NULL;
+        c->pcb = EMBED_NULL;
     }
     return PROTOCORE_NET_OK;
 }
@@ -273,13 +273,13 @@ static protocore_net_err cc_do_recved(protocore_net_call *cd)
 //
 // The one time source (server/clock/clock.h). Clock.ms holds the last reading. The caller of this module
 // polls in a loop of its own, with no dispatch pass in it. Thus this function takes the reading.
-static uint32_t cc_now(void)
+static embed_u32 cc_now(void)
 {
     Clock.millis(Clock.internal);
     return Clock.ms;
 }
 
-static void cc_pump(uint8_t *work)
+static void cc_pump(embed_u8 *work)
 {
     ClientConn *c = TCP_CLIENT_CTX(work)->conn;
     if (!EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &c->in_use) ||
@@ -288,14 +288,14 @@ static void cc_pump(uint8_t *work)
     {
         return;
     }
-    if ((uint32_t)(cc_now() - c->timer) >= c->timeout_ms)
+    if ((embed_u32)(cc_now() - c->timer) >= c->timeout_ms)
     {
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->closed,
                    .value = EMBED_TRUE); // out of time: the connect did not come up
     }
 }
 
-void protocore_tcp_client_open(uint8_t *work)
+void protocore_tcp_client_open(embed_u8 *work)
 {
     if (TcpClientV.dial.ipv4 == 0u)
     {
@@ -318,7 +318,7 @@ void protocore_tcp_client_open(uint8_t *work)
     }
 
     ClientConn *c = &TCP_CLIENT_CTX(work)->cc[TcpClientV.i32];
-    c->pcb = NULL;
+    c->pcb = EMBED_NULL;
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->connected, .value = EMBED_FALSE);
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->closed, .value = EMBED_FALSE);
     (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &c->ring, .buf = c->rx, .capacity = PROTOCORE_CLIENT_RX_BUF,
@@ -329,11 +329,11 @@ void protocore_tcp_client_open(uint8_t *work)
     TCP_CLIENT_CTX(work)->conn = c;
 
     // The connect goes out here, in the opening call.
-    const uint32_t ip = TcpClientV.dial.ipv4;
+    const embed_u32 ip = TcpClientV.dial.ipv4;
     CcConnCall k;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &k, .val = 0, .bytes = sizeof(k));
     k.c = c;
-    protocore_net_ip4_set(&k.addr, (uint8_t)(ip >> 24), (uint8_t)(ip >> 16), (uint8_t)(ip >> 8), (uint8_t)ip);
+    protocore_net_ip4_set(&k.addr, (embed_u8)(ip >> 24), (embed_u8)(ip >> 16), (embed_u8)(ip >> 8), (embed_u8)ip);
     k.port = TcpClientV.dial.port;
     protocore_net_call_marshal(cc_do_connect, &k.base);
     if (k.result != PROTOCORE_NET_OK)
@@ -342,7 +342,7 @@ void protocore_tcp_client_open(uint8_t *work)
     }
 }
 
-void protocore_tcp_client_connected(uint8_t *work)
+void protocore_tcp_client_connected(embed_u8 *work)
 {
     if (TcpClientV.cid < 0 || TcpClientV.cid >= PROTOCORE_CLIENT_CONNS ||
         !EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
@@ -361,7 +361,7 @@ void protocore_tcp_client_connected(uint8_t *work)
 
 // A peer can take the connection, send its octets and close it between two calls. connected() is then false, and this
 // answer is still true.
-void protocore_tcp_client_opened(uint8_t *work)
+void protocore_tcp_client_opened(embed_u8 *work)
 {
     if (TcpClientV.cid < 0 || TcpClientV.cid >= PROTOCORE_CLIENT_CONNS ||
         !EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
@@ -376,7 +376,7 @@ void protocore_tcp_client_opened(uint8_t *work)
                                .word = &TCP_CLIENT_CTX(work)->conn->connected) != 0u;
 }
 
-void protocore_tcp_client_is_closed(uint8_t *work)
+void protocore_tcp_client_is_closed(embed_u8 *work)
 {
     if (TcpClientV.cid < 0 || TcpClientV.cid >= PROTOCORE_CLIENT_CONNS)
     {
@@ -389,7 +389,7 @@ void protocore_tcp_client_is_closed(uint8_t *work)
                                .word = &TCP_CLIENT_CTX(work)->conn->closed) != 0u;
 }
 
-void protocore_tcp_client_send(uint8_t *work)
+void protocore_tcp_client_send(embed_u8 *work)
 {
     if (TcpClientV.cid < 0 || TcpClientV.cid >= PROTOCORE_CLIENT_CONNS ||
         !EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
@@ -409,7 +409,7 @@ void protocore_tcp_client_send(uint8_t *work)
 
 // A peer that sent its FIN can still read, and its socket takes bytes. A socket with no block, or a connect that did
 // not come up in its time, takes none.
-void protocore_tcp_client_sndbuf(uint8_t *work)
+void protocore_tcp_client_sndbuf(embed_u8 *work)
 {
     TcpClientV.n = 0u;
     TcpClientV.ok = EMBED_FALSE;
@@ -422,7 +422,7 @@ void protocore_tcp_client_sndbuf(uint8_t *work)
     const embed_bool failed =
         (embed_bool)(EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &c->closed) != 0u &&
                      EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &c->connected) == 0u);
-    if (pcb == NULL || failed)
+    if (pcb == EMBED_NULL || failed)
     {
         return;
     }
@@ -430,7 +430,7 @@ void protocore_tcp_client_sndbuf(uint8_t *work)
     TcpClientV.ok = EMBED_TRUE;
 }
 
-void protocore_tcp_client_available(uint8_t *work)
+void protocore_tcp_client_available(embed_u8 *work)
 {
     if (TcpClientV.cid < 0 || TcpClientV.cid >= PROTOCORE_CLIENT_CONNS)
     {
@@ -445,7 +445,7 @@ void protocore_tcp_client_available(uint8_t *work)
     TcpClientV.n = EMBED_CALL(anularis.available, AnularisCfg, .ring = &TCP_CLIENT_CTX(work)->conn->ring);
 }
 
-void protocore_tcp_client_read(uint8_t *work)
+void protocore_tcp_client_read(embed_u8 *work)
 {
     if (TcpClientV.cid < 0 || TcpClientV.cid >= PROTOCORE_CLIENT_CONNS)
     {
@@ -467,7 +467,7 @@ void protocore_tcp_client_read(uint8_t *work)
     }
 }
 
-void protocore_tcp_client_close(uint8_t *work)
+void protocore_tcp_client_close(embed_u8 *work)
 {
     if (TcpClientV.cid < 0 || TcpClientV.cid >= PROTOCORE_CLIENT_CONNS ||
         !EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,

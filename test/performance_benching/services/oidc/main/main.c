@@ -52,9 +52,9 @@ static const char *K_JWKS =
 
 static const char *ISS = "https://issuer.example";
 static const char *AUD = "client-123";
-static const uint32_t NOW = 1700000100; // after iat(1700000000), before exp(4102444800)
+static const embed_u32 NOW = 1700000100; // after iat(1700000000), before exp(4102444800)
 
-static uint8_t oidc_work[16]; // the borrow an entry takes; Oidc never reads it
+static embed_u8 oidc_work[16]; // the borrow an entry takes; Oidc never reads it
 
 void dbench_run(void)
 {
@@ -78,13 +78,13 @@ void dbench_run(void)
         DBENCH_BANNER("oidc");
         protocore_console_put(
             PROTOCORE_CONSOLE_OUT,
-            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("DB key_resolved=") - 1u), "DB key_resolved="},
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("DB key_resolved=") - 1u), "DB key_resolved="},
                                  MMGR_I64,
                                  {MMGR_FK_LIT, 0u,
-                                  (uint16_t)(sizeof(" (0 would mean the verify blocks measure the fail path)\n") - 1u),
+                                  (embed_u16)(sizeof(" (0 would mean the verify blocks measure the fail path)\n") - 1u),
                                   " (0 would mean the verify blocks measure the fail path)\n"},
                                  MMGR_END},
-            (const mmgr_fval[]){MMGR_VI64((int64_t)((int)key_ok))}, 1u);
+            (const mmgr_fval[]){MMGR_VI64((embed_i64)((int)key_ok))}, 1u);
 
         volatile int sink = 0;
 

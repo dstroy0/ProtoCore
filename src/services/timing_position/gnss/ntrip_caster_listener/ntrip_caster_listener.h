@@ -13,15 +13,15 @@
  * pushes RTCM as its survey/receiver produces it:
  *
  * @code
- *   int32_t li = server.listen(2101, ProtoConn::PROTO_NTRIP_CASTER);   // 2101 = the IANA NTRIP port
+ *   embed_i32 li = server.listen(2101, ProtoConn::PROTO_NTRIP_CASTER);   // 2101 = the IANA NTRIP port
  *   NtripMount m = {};
  *   m.mountpoint = "BASE1";
  *   m.identifier = "Lab roof";
  *   m.format_details = "1005(1)";
  *   m.lat_deg = 37.77; m.lon_deg = -122.42;
- *   protocore_ntrip_caster_add_mount((uint8_t)li, &m, nullptr);              // null = open (no auth)
+ *   protocore_ntrip_caster_add_mount((embed_u8)li, &m, nullptr);              // null = open (no auth)
  *   ...
- *   uint8_t frame[64];
+ *   embed_u8 frame[64];
  *   embed_word n = protocore_rtcm3_build_1005(frame, sizeof(frame), 2003, x01mm, y01mm, z01mm);
  *   protocore_ntrip_caster_broadcast("BASE1", frame, n);                    // -> every subscribed rover
  * @endcode
@@ -54,13 +54,13 @@ EMBED_BEGIN_DECLS
  *                     access. Referenced, not copied.
  * @return true; false if @p mount / its mountpoint is null or too long, or the mount table is full.
  */
-embed_bool protocore_ntrip_caster_add_mount(uint8_t listener_id, const NtripMount *mount, const char *auth_b64);
+embed_bool protocore_ntrip_caster_add_mount(embed_u8 listener_id, const NtripMount *mount, const char *auth_b64);
 
 /**
  * @brief Push RTCM bytes to every rover currently streaming @p mountpoint.
  * @return the number of rovers the bytes were queued to.
  */
-int protocore_ntrip_caster_broadcast(const char *mountpoint, const uint8_t *data, embed_word len);
+int protocore_ntrip_caster_broadcast(const char *mountpoint, const embed_u8 *data, embed_word len);
 
 /** @brief Number of rovers currently streaming @p mountpoint (observability). */
 int protocore_ntrip_caster_subscriber_count(const char *mountpoint);

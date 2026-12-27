@@ -46,7 +46,7 @@ EMBED_BEGIN_DECLS
 struct StatsdStorage
 {
     protocore_ip server;                  ///< the daemon address, parsed by an init
-    uint16_t port;                        ///< its UDP port
+    embed_u16 port;                       ///< its UDP port
     char tags[PROTOCORE_STATSD_TAGS_MAX]; ///< the DogStatsD list every metric carries
     embed_bool ready;                     ///< the daemon address parsed; every send is gated on it
     char val[PROTOCORE_STATSD_VALUE_MAX]; ///< the value a metric call renders
@@ -64,11 +64,11 @@ EMBED_STATIC_ASSERT(STATSD_OFF_CTX + sizeof(struct StatsdStorage) <= PROTOCORE_S
 // The region, at its offset in the caller's borrow.
 #define STATSD_CTX(w)                                                                                                  \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct StatsdStorage *)(const void *)((w) + STATSD_OFF_CTX),                           \
+        const embed_u8 *: (const struct StatsdStorage *)(const void *)((w) + STATSD_OFF_CTX),                          \
         default: (struct StatsdStorage *)(void *)((w) + STATSD_OFF_CTX))
 
 // Unsigned to decimal, most significant digit first, no terminator. Returns the digit count.
-static embed_word u64_str(char *b, uint64_t v)
+static embed_word u64_str(char *b, embed_u64 v)
 {
     if (v == 0)
     {
@@ -90,23 +90,23 @@ static embed_word u64_str(char *b, uint64_t v)
 }
 
 // Signed to decimal. The most negative value negates through -(v+1)+1, which stays in range.
-static embed_word i64_str(char *b, int64_t v)
+static embed_word i64_str(char *b, embed_i64 v)
 {
     if (v < 0)
     {
         b[0] = '-';
-        return 1 + u64_str(b + 1, (uint64_t)(-(v + 1)) + 1);
+        return 1 + u64_str(b + 1, (embed_u64)(-(v + 1)) + 1);
     }
-    return u64_str(b, (uint64_t)v);
+    return u64_str(b, (embed_u64)v);
 }
 
 // Signed to "+N" or "-N", the signed gauge value that adjusts and not assigns.
-static embed_word i64_delta_str(char *b, int64_t v)
+static embed_word i64_delta_str(char *b, embed_i64 v)
 {
     if (v >= 0)
     {
         b[0] = '+';
-        return 1 + u64_str(b + 1, (uint64_t)v);
+        return 1 + u64_str(b + 1, (embed_u64)v);
     }
     return i64_str(b, v); // already carries the '-'
 }
@@ -159,7 +159,7 @@ static inline embed_bool line_append(char *out, embed_word cap, embed_word *pos,
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_STATSD_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_STATSD_BORROW persistent bytes
 } StatsdOwnCtx;
 static StatsdOwnCtx s_own;
 
@@ -168,12 +168,12 @@ PROTOCORE_POOL_STORAGE(statsd_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_ST
 LocusCarcerum(statsd_span_site, MMGR_MINIMUM_SECURITY(statsd_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_statsd_span(void)
+embed_u8 *protocore_statsd_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_plain_persist_from(&statsd_span_site.statsd_span_cells, PROTOCORE_STATSD_BORROW);
+            (embed_u8 *)protocore_plain_persist_from(&statsd_span_site.statsd_span_cells, PROTOCORE_STATSD_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
         STATSD_CTX(s_own.span)->port = PROTOCORE_STATSD_PORT;
     }
@@ -181,7 +181,7 @@ uint8_t *protocore_statsd_span(void)
 }
 
 // Parse the daemon address and store the port and the tag list every later line carries.
-void protocore_statsd_init(uint8_t *work)
+void protocore_statsd_init(embed_u8 *work)
 {
     STATSD_CTX(work)->ready = EMBED_FALSE;
     StatsdV.ok = EMBED_FALSE;
@@ -207,7 +207,7 @@ void protocore_statsd_init(uint8_t *work)
 }
 
 // Build one metric line into ns->line, and report its length in ns->n.
-void protocore_statsd_format(const uint8_t *work)
+void protocore_statsd_format(const embed_u8 *work)
 {
     (void)work;
     char *out = StatsdV.line.out;
@@ -270,7 +270,7 @@ void protocore_statsd_format(const uint8_t *work)
 }
 
 // Stamp the stored tag list, format into the client's line storage, and send it as one datagram.
-static void statsd_emit(uint8_t *work)
+static void statsd_emit(embed_u8 *work)
 {
     StatsdV.ok = EMBED_FALSE;
     StatsdV.n = 0;
@@ -278,7 +278,7 @@ static void statsd_emit(uint8_t *work)
     {
         return;
     }
-    StatsdV.tags.metric = STATSD_CTX(work)->tags[0] ? STATSD_CTX(work)->tags : NULL;
+    StatsdV.tags.metric = STATSD_CTX(work)->tags[0] ? STATSD_CTX(work)->tags : EMBED_NULL;
     StatsdV.line.out = STATSD_CTX(work)->buf;
     StatsdV.line.cap = sizeof(STATSD_CTX(work)->buf);
     protocore_statsd_format(work);
@@ -289,14 +289,14 @@ static void statsd_emit(uint8_t *work)
     // Nothing acknowledges a datagram. Thus ok reports only that the stack took the octets.
     UdpClientV.dst = &STATSD_CTX(work)->server;
     UdpClientV.dst_port = STATSD_CTX(work)->port;
-    UdpClientV.data = (const uint8_t *)STATSD_CTX(work)->buf;
+    UdpClientV.data = (const embed_u8 *)STATSD_CTX(work)->buf;
     UdpClientV.len = StatsdV.n;
     UdpClient.sendto(protocore_udp_client_span());
     StatsdV.ok = UdpClientV.ok;
 }
 
 // Add value.i64 to the bucket, annotated with metric.rate.
-void protocore_statsd_count(uint8_t *work)
+void protocore_statsd_count(embed_u8 *work)
 {
     STATSD_CTX(work)->val[i64_str(STATSD_CTX(work)->val, StatsdV.value.i64)] = '\0';
     StatsdV.value.text = STATSD_CTX(work)->val;
@@ -305,7 +305,7 @@ void protocore_statsd_count(uint8_t *work)
 }
 
 // Assign value.i64 to the bucket.
-void protocore_statsd_gauge(uint8_t *work)
+void protocore_statsd_gauge(embed_u8 *work)
 {
     STATSD_CTX(work)->val[i64_str(STATSD_CTX(work)->val, StatsdV.value.i64)] = '\0';
     StatsdV.value.text = STATSD_CTX(work)->val;
@@ -315,7 +315,7 @@ void protocore_statsd_gauge(uint8_t *work)
 }
 
 // Adjust the bucket by value.i64, the sign written so the daemon adds and not assigns.
-void protocore_statsd_gauge_delta(uint8_t *work)
+void protocore_statsd_gauge_delta(embed_u8 *work)
 {
     STATSD_CTX(work)->val[i64_delta_str(STATSD_CTX(work)->val, StatsdV.value.i64)] = '\0';
     StatsdV.value.text = STATSD_CTX(work)->val;
@@ -325,7 +325,7 @@ void protocore_statsd_gauge_delta(uint8_t *work)
 }
 
 // Record value.ms milliseconds.
-void protocore_statsd_timing(uint8_t *work)
+void protocore_statsd_timing(embed_u8 *work)
 {
     STATSD_CTX(work)->val[u64_str(STATSD_CTX(work)->val, StatsdV.value.ms)] = '\0';
     StatsdV.value.text = STATSD_CTX(work)->val;
@@ -335,7 +335,7 @@ void protocore_statsd_timing(uint8_t *work)
 }
 
 // Count value.member as one unique occurrence. The member is sent where it lies, not copied.
-void protocore_statsd_set(uint8_t *work)
+void protocore_statsd_set(embed_u8 *work)
 {
     StatsdV.value.text = StatsdV.value.member ? StatsdV.value.member : "";
     StatsdV.metric.type = STATSD_SET;

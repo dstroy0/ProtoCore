@@ -43,56 +43,56 @@ EMBED_BEGIN_DECLS
 /** @brief What touched takes: status_lo, status_hi. */
 typedef struct
 {
-    uint8_t status_lo;
-    uint8_t status_hi;
+    embed_u8 status_lo;
+    embed_u8 status_hi;
 } Mpr121TouchedArgs;
 
 /** @brief What is_touched takes: electrode_bits, e. */
 typedef struct
 {
-    uint16_t electrode_bits;
-    uint8_t e;
+    embed_u16 electrode_bits;
+    embed_u8 e;
 } Mpr121IsTouchedArgs;
 
 /** @brief What proximity takes: status_hi. */
 typedef struct
 {
-    uint8_t status_hi;
+    embed_u8 status_hi;
 } Mpr121ProximityArgs;
 
 /** @brief What overcurrent takes: status_hi. */
 typedef struct
 {
-    uint8_t status_hi;
+    embed_u8 status_hi;
 } Mpr121OvercurrentArgs;
 
 /** @brief What word10 takes: lsb, msb. */
 typedef struct
 {
-    uint8_t lsb;
-    uint8_t msb;
+    embed_u8 lsb;
+    embed_u8 msb;
 } Mpr121Word10Args;
 
 /** @brief What build_init takes: buf, cap, n_electrodes, touch_thr, ... */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint8_t n_electrodes;
-    uint8_t touch_thr;
-    uint8_t release_thr;
+    embed_u8 n_electrodes;
+    embed_u8 touch_thr;
+    embed_u8 release_thr;
 } Mpr121BuildInitArgs;
 
 /** @brief What begin takes: addr. */
 typedef struct
 {
-    uint8_t addr;
+    embed_u8 addr;
 } Mpr121BeginArgs;
 
 /** @brief What read_filtered takes: e. */
 typedef struct
 {
-    uint8_t e;
+    embed_u8 e;
 } Mpr121ReadFilteredArgs;
 
 /**
@@ -163,7 +163,7 @@ typedef struct
     Mpr121BeginArgs begin_args;
     Mpr121ReadFilteredArgs read_filtered_args;
     embed_bool ok;
-    uint16_t value;
+    embed_u16 value;
     embed_word n;
 } Mpr121Vars;
 
@@ -173,28 +173,28 @@ extern Mpr121Vars Mpr121V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const touched)(const uint8_t *work);
-    void (*const is_touched)(const uint8_t *work);
-    void (*const proximity)(const uint8_t *work);
-    void (*const overcurrent)(const uint8_t *work);
-    void (*const word10)(const uint8_t *work);
-    void (*const build_init)(const uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const read_touched)(uint8_t *work);
-    void (*const read_filtered)(uint8_t *work);
+    void (*const touched)(const embed_u8 *work);
+    void (*const is_touched)(const embed_u8 *work);
+    void (*const proximity)(const embed_u8 *work);
+    void (*const overcurrent)(const embed_u8 *work);
+    void (*const word10)(const embed_u8 *work);
+    void (*const build_init)(const embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const read_touched)(embed_u8 *work);
+    void (*const read_filtered)(embed_u8 *work);
 } Mpr121Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Mpr121V, or a region of the borrow at a fixed offset.
-void protocore_mpr121_touched(const uint8_t *work);
-void protocore_mpr121_is_touched(const uint8_t *work);
-void protocore_mpr121_proximity(const uint8_t *work);
-void protocore_mpr121_overcurrent(const uint8_t *work);
-void protocore_mpr121_word10(const uint8_t *work);
-void protocore_mpr121_build_init(const uint8_t *work);
-void protocore_mpr121_begin(uint8_t *work);
-void protocore_mpr121_read_touched(uint8_t *work);
-void protocore_mpr121_read_filtered(uint8_t *work);
+void protocore_mpr121_touched(const embed_u8 *work);
+void protocore_mpr121_is_touched(const embed_u8 *work);
+void protocore_mpr121_proximity(const embed_u8 *work);
+void protocore_mpr121_overcurrent(const embed_u8 *work);
+void protocore_mpr121_word10(const embed_u8 *work);
+void protocore_mpr121_build_init(const embed_u8 *work);
+void protocore_mpr121_begin(embed_u8 *work);
+void protocore_mpr121_read_touched(embed_u8 *work);
+void protocore_mpr121_read_filtered(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Mpr121.touched(work)` resolves to a named function
@@ -221,7 +221,7 @@ static const Mpr121Ns Mpr121 __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_mpr121_span(void);
+embed_u8 *protocore_mpr121_span(void);
 
 EMBED_END_DECLS
 

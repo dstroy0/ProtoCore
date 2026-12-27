@@ -23,22 +23,22 @@
 #include "device_bench.h"
 #include "services/fieldbus/df1/df1.h"
 
-static uint8_t df1_work[16]; // the borrow an entry takes; Df1 never reads it
+static embed_u8 df1_work[16]; // the borrow an entry takes; Df1 never reads it
 
 void dbench_run(void)
 {
     // test_bcc_vector: 0x07 + 0x19 = 0x20 -> BCC 0xE0.
-    static const uint8_t bcc_data[] = {0x07, 0x19};
+    static const embed_u8 bcc_data[] = {0x07, 0x19};
     // test_crc_vector: CRC-16/ARC of "123456789" is the standard check-value string.
-    static const uint8_t crc_data[] = "123456789";
+    static const embed_u8 crc_data[] = "123456789";
 
     // test_round_trip_bcc: two embedded DLE (0x10) bytes, exercises byte-stuffing.
-    static const uint8_t bcc_frame_data[] = {0x10, 0x05, 0x10, 0xAB};
+    static const embed_u8 bcc_frame_data[] = {0x10, 0x05, 0x10, 0xAB};
     // test_round_trip_crc: includes one embedded DLE (0x10) byte.
-    static const uint8_t crc_frame_data[] = {0x00, 0x05, 0x0F, 0x00, 0x10, 0x42};
+    static const embed_u8 crc_frame_data[] = {0x00, 0x05, 0x0F, 0x00, 0x10, 0x42};
 
-    static uint8_t bcc_frame[32];
-    static uint8_t crc_frame[32];
+    static embed_u8 bcc_frame[32];
+    static embed_u8 crc_frame[32];
     Df1V.build_frame_args.buf = bcc_frame;
     Df1V.build_frame_args.cap = sizeof(bcc_frame);
     Df1V.build_frame_args.data = bcc_frame_data;
@@ -54,13 +54,13 @@ void dbench_run(void)
     Df1.build_frame(df1_work);
     embed_word crc_frame_len = Df1V.n;
 
-    static uint8_t out[32];
+    static embed_u8 out[32];
 
     for (;;)
     {
         DBENCH_BANNER("df1");
         volatile embed_word sink = 0;
-        volatile uint16_t sink16 = 0;
+        volatile embed_u16 sink16 = 0;
         embed_word out_len;
 
         Df1V.bcc_args.data = bcc_data;

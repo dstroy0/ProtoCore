@@ -39,21 +39,21 @@ static void h_temp(const CoapRequest *req, CoapResponse *resp)
     switch (req->method)
     {
     case COAP_GET:
-        resp->code = (uint8_t)COAP_RSP_CONTENT;
+        resp->code = (embed_u8)COAP_RSP_CONTENT;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (resp->payload), .src = ("hi"), .bytes = (2));
         resp->payload_len = 2;
         resp->content_format = COAP_CF_TEXT;
         break;
     case COAP_POST:
-        resp->code = (uint8_t)COAP_RSP_CREATED;
+        resp->code = (embed_u8)COAP_RSP_CREATED;
         resp->payload_len = 0;
         break;
     case COAP_PUT:
-        resp->code = (uint8_t)COAP_RSP_CHANGED;
+        resp->code = (embed_u8)COAP_RSP_CHANGED;
         resp->payload_len = 0;
         break;
     case COAP_DELETE:
-        resp->code = (uint8_t)COAP_RSP_DELETED;
+        resp->code = (embed_u8)COAP_RSP_DELETED;
         resp->payload_len = 0;
         break;
     }
@@ -65,12 +65,12 @@ static const embed_word BIG_LEN = 150;
 static void h_big(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
-    resp->code = (uint8_t)COAP_RSP_CONTENT;
+    resp->code = (embed_u8)COAP_RSP_CONTENT;
     resp->content_format = COAP_CF_TEXT;
     resp->payload_len = BIG_LEN;
     for (embed_word i = 0; i < BIG_LEN; i++)
     {
-        resp->payload[i] = (uint8_t)('A' + (int)(i % 26));
+        resp->payload[i] = (embed_u8)('A' + (int)(i % 26));
     }
 }
 
@@ -90,36 +90,36 @@ void dbench_run(void)
 
     // GET /temp, token AA BB CC DD, MID 0x1234 (test_get_content): hdr(Ver1,CON,TKL4) + code GET +
     // MID + token + Uri-Path "temp".
-    static const uint8_t get_temp[] = {0x44, 0x01, 0x12, 0x34, 0xAA, 0xBB, 0xCC, 0xDD, 0xB4, 0x74, 0x65, 0x6D, 0x70};
+    static const embed_u8 get_temp[] = {0x44, 0x01, 0x12, 0x34, 0xAA, 0xBB, 0xCC, 0xDD, 0xB4, 0x74, 0x65, 0x6D, 0x70};
 
     // PUT /temp, payload "25", Content-Format text/plain (0), MID 0x0004 (test_put_with_payload):
     // hdr(Ver1,CON,TKL0) + code PUT + MID + Uri-Path "temp" + Content-Format(0, 0 value bytes) +
     // payload marker + "25".
-    static const uint8_t put_temp[] = {0x40, 0x03, 0x00, 0x04, 0xB4, 0x74, 0x65, 0x6D, 0x70, 0x10, 0xFF, 0x32, 0x35};
+    static const embed_u8 put_temp[] = {0x40, 0x03, 0x00, 0x04, 0xB4, 0x74, 0x65, 0x6D, 0x70, 0x10, 0xFF, 0x32, 0x35};
 
     // GET /.well-known/core, MID 0x0CDE (test_well_known_core_discovery): hdr + code GET + MID +
     // Uri-Path ".well-known" + Uri-Path "core" (two segments of the same option number).
-    static const uint8_t get_discovery[] = {0x40, 0x01, 0x0C, 0xDE, 0xBB, 0x2E, 0x77, 0x65, 0x6C, 0x6C, 0x2D,
-                                            0x6B, 0x6E, 0x6F, 0x77, 0x6E, 0x04, 0x63, 0x6F, 0x72, 0x65};
+    static const embed_u8 get_discovery[] = {0x40, 0x01, 0x0C, 0xDE, 0xBB, 0x2E, 0x77, 0x65, 0x6C, 0x6C, 0x2D,
+                                             0x6B, 0x6E, 0x6F, 0x77, 0x6E, 0x04, 0x63, 0x6F, 0x72, 0x65};
 
     // GET /big with Block2 (NUM=0, M=0, SZX=2 -> 64-byte blocks), MID 0x3000
     // (test_block2_explicit_paging): hdr + code GET + MID + Uri-Path "big" + Block2 option.
-    static const uint8_t get_block2[] = {0x40, 0x01, 0x30, 0x00, 0xB3, 0x62, 0x69, 0x67, 0xC1, 0x02};
+    static const embed_u8 get_block2[] = {0x40, 0x01, 0x30, 0x00, 0xB3, 0x62, 0x69, 0x67, 0xC1, 0x02};
 
     // POST /temp, Block1 (NUM=0, M=1, SZX=2), a 64-byte chunk (0x00..0x3F), MID 0x3600
     // (test_block1_upload_two_blocks, first block): hdr + code POST + MID + Uri-Path "temp" +
     // Block1 option (extended delta: 27-11=16 -> 13 + ext byte 3) + payload marker + chunk.
-    static uint8_t post_block1[13 + 64];
+    static embed_u8 post_block1[13 + 64];
     {
-        static const uint8_t hdr[] = {0x40, 0x02, 0x36, 0x00, 0xB4, 0x74, 0x65, 0x6D, 0x70, 0xD1, 0x03, 0x0A, 0xFF};
+        static const embed_u8 hdr[] = {0x40, 0x02, 0x36, 0x00, 0xB4, 0x74, 0x65, 0x6D, 0x70, 0xD1, 0x03, 0x0A, 0xFF};
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (post_block1), .src = (hdr), .bytes = (sizeof(hdr)));
         for (int i = 0; i < 64; i++)
         {
-            post_block1[sizeof(hdr) + i] = (uint8_t)i;
+            post_block1[sizeof(hdr) + i] = (embed_u8)i;
         }
     }
 
-    static uint8_t resp[300];
+    static embed_u8 resp[300];
 
     CoapV.msg.resp = resp;
     CoapV.msg.resp_cap = sizeof(resp);

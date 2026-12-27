@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_UMATI_H
@@ -83,7 +83,7 @@ typedef struct
     const char *serial_number;        ///< SerialNumber (String).
     const char *software_revision;    ///< SoftwareRevision (String).
     const char *product_instance_uri; ///< ProductInstanceUri (String) - the unique instance URI.
-    uint16_t year_of_construction;    ///< YearOfConstruction (UInt16, exposed as UInt32).
+    embed_u16 year_of_construction;   ///< YearOfConstruction (UInt16, exposed as UInt32).
 } UmatiIdentification;
 
 /** @brief One Channel's live monitoring values (OPC 40501-1 ChannelType, common subset). */
@@ -126,16 +126,16 @@ typedef struct
     UmatiAxis axis_y;                  ///< Monitoring.Axis_Y.
     UmatiAxis axis_z;                  ///< Monitoring.Axis_Z.
     const char *active_program;        ///< Production.ActiveProgram.Name.
-    uint32_t produced_part_count;      ///< Production.ProducedPartCount.
+    embed_u32 produced_part_count;     ///< Production.ProducedPartCount.
     const char *message_text;          ///< Notification.ActiveMessage (most-recent active message text).
-    uint32_t message_severity;         ///< Notification.Severity (0..1000, OPC UA event severity scale).
+    embed_u32 message_severity;        ///< Notification.Severity (0..1000, OPC UA event severity scale).
 } UmatiMachineTool;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*bind)(uint8_t *, const UmatiMachineTool *);
-    void (*install)(uint8_t *, const UmatiMachineTool *);
+    void (*bind)(embed_u8 *, const UmatiMachineTool *);
+    void (*install)(embed_u8 *, const UmatiMachineTool *);
 } UmatiNs;
 PROTOCORE_NS_LAYOUT(UmatiNs, bind, install);
 
@@ -144,13 +144,13 @@ PROTOCORE_NS_LAYOUT(UmatiNs, bind, install);
  * @param work PROTOCORE_UMATI_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param mt Mt
  */
-void protocore_umati_bind(uint8_t *work, const UmatiMachineTool *mt);
+void protocore_umati_bind(embed_u8 *work, const UmatiMachineTool *mt);
 /**
  * @brief Convenience: bind mt and register both resolvers on the OPC UA .
  * @param work PROTOCORE_UMATI_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param mt Mt
  */
-void protocore_umati_install(uint8_t *work, const UmatiMachineTool *mt);
+void protocore_umati_install(embed_u8 *work, const UmatiMachineTool *mt);
 
 /**
  * @brief The PROTOCORE_UMATI_BORROW bytes this module's state lives in.
@@ -161,7 +161,7 @@ void protocore_umati_install(uint8_t *work, const UmatiMachineTool *mt);
  *
  * @return the span.
  */
-uint8_t *protocore_umati_span(void);
+embed_u8 *protocore_umati_span(void);
 
 /** @brief Module namespace. */
 PROTOCORE_NS UmatiNs Umati PROTOCORE_UNUSED = {.bind = protocore_umati_bind, .install = protocore_umati_install};

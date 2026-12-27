@@ -40,10 +40,10 @@ static const mmgr_field RX[] = {
 
 // What the sink last received.
 static int g_sink_calls;
-static uint8_t g_sink_level;
+static embed_u8 g_sink_level;
 static char g_sink_line[PROTOCORE_LOG_LINE_LEN];
 
-static void capture(uint8_t level, const char *line)
+static void capture(embed_u8 level, const char *line)
 {
     g_sink_calls++;
     g_sink_level = level;
@@ -81,13 +81,13 @@ static const mmgr_fval *value_probe(const mmgr_fval *v)
     return v;
 }
 
-static uint16_t held(void)
+static embed_u16 held(void)
 {
     Logbuf.held(protocore_logbuf_span());
     return LogbufV.count;
 }
 
-static const char *line_at(uint16_t i)
+static const char *line_at(embed_u16 i)
 {
     LogbufV.read.i = i;
     Logbuf.at(protocore_logbuf_span());
@@ -97,7 +97,7 @@ static const char *line_at(uint16_t i)
 void setUp(void)
 {
     LogbufV.trap.threshold = 0xFF;
-    LogbufV.trap.cb = NULL;
+    LogbufV.trap.cb = EMBED_NULL;
     Logbuf.set_trap(protocore_logbuf_span());
     Logbuf.reset(protocore_logbuf_span());
     install(capture);
@@ -109,7 +109,7 @@ void setUp(void)
 
 void tearDown(void)
 {
-    install(NULL);
+    install(EMBED_NULL);
 }
 
 // DEBUG is below the floor this build was compiled at. Thus the call reaches neither sink nor ring.
@@ -169,10 +169,10 @@ void test_the_emitted_line_is_the_built_frame(void)
     TEST_ASSERT_EQUAL_STRING("rx 4096", g_sink_line);
 }
 
-// A NULL string field renders as empty and not as "(null)" or a crash.
+// A EMBED_NULL string field renders as empty and not as "(null)" or a crash.
 void test_a_null_string_field_renders_empty(void)
 {
-    static const mmgr_fval V[] = {MMGR_VSTR(NULL)};
+    static const mmgr_fval V[] = {MMGR_VSTR(EMBED_NULL)};
     PROTOCORE_LOGI(IFACE, V, 1);
     TEST_ASSERT_EQUAL_INT(1, g_sink_calls);
     TEST_ASSERT_EQUAL_STRING("iface  up", g_sink_line);
@@ -215,7 +215,7 @@ void test_clearing_the_sink(void)
 {
     static const mmgr_fval V[] = {MMGR_VSTR("eth0")};
 
-    install(NULL);
+    install(EMBED_NULL);
     PROTOCORE_LOGI(IFACE, V, 1);
     TEST_ASSERT_EQUAL_INT(0, g_sink_calls);
     TEST_ASSERT_EQUAL_UINT16(1u, held());
@@ -230,7 +230,7 @@ void test_clearing_the_sink(void)
 void test_a_null_spec_emits_nothing(void)
 {
     static const mmgr_fval V[] = {MMGR_VSTR("eth0")};
-    PROTOCORE_LOGI(NULL, V, 1);
+    PROTOCORE_LOGI(EMBED_NULL, V, 1);
 
     TEST_ASSERT_EQUAL_INT(0, g_sink_calls);
     TEST_ASSERT_EQUAL_UINT16(0u, held());
@@ -258,7 +258,7 @@ void test_mismatched_values_yield_an_empty_line(void)
 void test_a_line_that_does_not_fit_is_emitted_empty(void)
 {
     static char big[PROTOCORE_LOG_LINE_LEN * 2];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('x'), .bytes = (sizeof(big) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('x'), .bytes = (sizeof(big) - 1));
     big[sizeof(big) - 1] = '\0';
 
     const mmgr_fval v[] = {MMGR_VSTR(big)};

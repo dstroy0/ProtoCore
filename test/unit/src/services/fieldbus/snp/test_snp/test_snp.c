@@ -20,7 +20,7 @@
 
 #include <unity.h>
 
-static uint8_t snp_work[16]; // the borrow an entry takes; Snp never reads it
+static embed_u8 snp_work[16]; // the borrow an entry takes; Snp never reads it
 
 void setUp(void)
 {
@@ -45,14 +45,15 @@ void tearDown(void)
 // and p. 7-74 prints the broadcast form (SNP ID FF x8) inline as "17 00 00 00 00 79".
 void test_published_x_attach_block_check_codes(void)
 {
-    static const uint8_t X_ATTACH_REQUEST[23] = {0x1B, 0x58, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x00, 0x00, 0x00, 0x00,
-                                                 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x17, 0x00, 0x00, 0x00, 0x00};
-    static const uint8_t X_ATTACH_RESPONSE[23] = {0x1B, 0x58, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46,
-                                                  0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00,
+    static const embed_u8 X_ATTACH_REQUEST[23] = {0x1B, 0x58, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46,
+                                                  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
                                                   0x00, 0x00, 0x17, 0x00, 0x00, 0x00, 0x00};
-    static const uint8_t X_ATTACH_BROADCAST[23] = {0x1B, 0x58, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-                                                   0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    static const embed_u8 X_ATTACH_RESPONSE[23] = {0x1B, 0x58, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46,
+                                                   0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00,
                                                    0x00, 0x00, 0x17, 0x00, 0x00, 0x00, 0x00};
+    static const embed_u8 X_ATTACH_BROADCAST[23] = {0x1B, 0x58, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+                                                    0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                                    0x00, 0x00, 0x17, 0x00, 0x00, 0x00, 0x00};
 
     SnpV.bcc_args.bytes = X_ATTACH_REQUEST;
     SnpV.bcc_args.len = sizeof(X_ATTACH_REQUEST);
@@ -74,7 +75,7 @@ void test_published_x_attach_block_check_codes(void)
 // where a shift would give 0x00 and a sum would give 0x80.
 void test_rotate_wraps_the_top_bit_into_the_bottom(void)
 {
-    static const uint8_t ONE[] = {0x80};
+    static const embed_u8 ONE[] = {0x80};
     SnpV.bcc_args.bytes = ONE;
     SnpV.bcc_args.len = sizeof(ONE);
     Snp.bcc(snp_work);
@@ -87,7 +88,7 @@ void test_rotate_wraps_the_top_bit_into_the_bottom(void)
     //   0x82 ^ 0x42 = 0xC0, rot -> 0x81
     //   0x81 ^ 0x43 = 0xC2, rot -> 0x85
     // ```
-    static const uint8_t ABC[] = {0x41, 0x42, 0x43};
+    static const embed_u8 ABC[] = {0x41, 0x42, 0x43};
     SnpV.bcc_args.bytes = ABC;
     SnpV.bcc_args.len = sizeof(ABC);
     Snp.bcc(snp_work);
@@ -97,7 +98,7 @@ void test_rotate_wraps_the_top_bit_into_the_bottom(void)
 // The seed is zero. Thus an empty range checks to zero.
 void test_empty_range_is_the_seed(void)
 {
-    SnpV.bcc_args.bytes = NULL;
+    SnpV.bcc_args.bytes = EMBED_NULL;
     SnpV.bcc_args.len = 0;
     Snp.bcc(snp_work);
     TEST_ASSERT_EQUAL_HEX8(0x00, SnpV.value);
@@ -107,13 +108,13 @@ void test_empty_range_is_the_seed(void)
 // order check differently, which a plain sum or a plain XOR could not detect.
 void test_byte_order_changes_the_code(void)
 {
-    static const uint8_t A[] = {0x01, 0x02, 0x04};
-    static const uint8_t B[] = {0x04, 0x02, 0x01};
+    static const embed_u8 A[] = {0x01, 0x02, 0x04};
+    static const embed_u8 B[] = {0x04, 0x02, 0x01};
     // One result member. Thus the first code is taken into a local before the second call lands.
     SnpV.bcc_args.bytes = A;
     SnpV.bcc_args.len = sizeof(A);
     Snp.bcc(snp_work);
-    const uint8_t code_a = SnpV.value;
+    const embed_u8 code_a = SnpV.value;
 
     SnpV.bcc_args.bytes = B;
     SnpV.bcc_args.len = sizeof(B);
@@ -136,8 +137,8 @@ void test_control_characters_match_table_7_1(void)
 // before it.
 void test_frame_layout(void)
 {
-    static const uint8_t DATA[] = {0xAA, 0xBB, 0xCC};
-    uint8_t out[16];
+    static const embed_u8 DATA[] = {0xAA, 0xBB, 0xCC};
+    embed_u8 out[16];
     SnpV.build_args.control = SNP_SOH;
     SnpV.build_args.data = DATA;
     SnpV.build_args.data_len = sizeof(DATA);
@@ -159,17 +160,17 @@ void test_frame_layout(void)
 void test_round_trip(void)
 {
     static const embed_word LENS[] = {0, 1, 2, 254, 255};
-    uint8_t data[255];
-    uint8_t frame[258];
+    embed_u8 data[255];
+    embed_u8 frame[258];
     for (embed_word i = 0; i < sizeof(data); i++)
     {
-        data[i] = (uint8_t)(i * 7u + 3u);
+        data[i] = (embed_u8)(i * 7u + 3u);
     }
     for (embed_word k = 0; k < sizeof(LENS) / sizeof(LENS[0]); k++)
     {
         SnpFrame f;
         SnpV.build_args.control = SNP_ENQ;
-        SnpV.build_args.data = LENS[k] ? data : NULL;
+        SnpV.build_args.data = LENS[k] ? data : EMBED_NULL;
         SnpV.build_args.data_len = LENS[k];
         SnpV.build_args.out = frame;
         SnpV.build_args.cap = sizeof(frame);
@@ -198,8 +199,8 @@ void test_round_trip(void)
 // corrupted payload. Walked over every byte and every bit of a short frame.
 void test_any_single_bit_flip_is_refused(void)
 {
-    static const uint8_t DATA[] = {0x10, 0x20, 0x30, 0x40};
-    uint8_t good[16];
+    static const embed_u8 DATA[] = {0x10, 0x20, 0x30, 0x40};
+    embed_u8 good[16];
     SnpV.build_args.control = SNP_SOH;
     SnpV.build_args.data = DATA;
     SnpV.build_args.data_len = sizeof(DATA);
@@ -211,10 +212,10 @@ void test_any_single_bit_flip_is_refused(void)
     {
         for (int bit = 0; bit < 8; bit++)
         {
-            uint8_t bad[16];
+            embed_u8 bad[16];
             SnpFrame f;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (n));
-            bad[i] ^= (uint8_t)(1u << bit);
+            bad[i] ^= (embed_u8)(1u << bit);
             if (i == 1)
             {
                 continue; // the length byte re-frames the buffer; covered separately
@@ -232,8 +233,8 @@ void test_any_single_bit_flip_is_refused(void)
 // length declares is refused and not read past its end.
 void test_truncation_is_refused(void)
 {
-    static const uint8_t DATA[] = {1, 2, 3, 4, 5, 6, 7, 8};
-    uint8_t frame[16];
+    static const embed_u8 DATA[] = {1, 2, 3, 4, 5, 6, 7, 8};
+    embed_u8 frame[16];
     SnpV.build_args.control = SNP_SOH;
     SnpV.build_args.data = DATA;
     SnpV.build_args.data_len = sizeof(DATA);
@@ -261,8 +262,8 @@ void test_truncation_is_refused(void)
 // Trailing bytes past the framed length are not part of the frame and do not disturb the check.
 void test_trailing_bytes_are_ignored(void)
 {
-    static const uint8_t DATA[] = {0xDE, 0xAD};
-    uint8_t frame[16];
+    static const embed_u8 DATA[] = {0xDE, 0xAD};
+    embed_u8 frame[16];
     SnpFrame f;
     SnpV.build_args.control = SNP_ACK;
     SnpV.build_args.data = DATA;
@@ -285,10 +286,10 @@ void test_trailing_bytes_are_ignored(void)
 // payload longer than the 8-bit length field can name is refused outright.
 void test_builder_refuses_bad_arguments(void)
 {
-    static const uint8_t DATA[] = {1, 2, 3};
-    uint8_t out[16];
-    uint8_t big[300];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0), .bytes = (sizeof(big)));
+    static const embed_u8 DATA[] = {1, 2, 3};
+    embed_u8 out[16];
+    embed_u8 big[300];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0), .bytes = (sizeof(big)));
 
     SnpV.build_args.control = SNP_SOH;
     SnpV.build_args.data = DATA;
@@ -307,12 +308,12 @@ void test_builder_refuses_bad_arguments(void)
     SnpV.build_args.control = SNP_SOH;
     SnpV.build_args.data = DATA;
     SnpV.build_args.data_len = sizeof(DATA);
-    SnpV.build_args.out = NULL;
+    SnpV.build_args.out = EMBED_NULL;
     SnpV.build_args.cap = 16;
     Snp.build(snp_work);
     TEST_ASSERT_EQUAL_UINT(0u, SnpV.n);
     SnpV.build_args.control = SNP_SOH;
-    SnpV.build_args.data = NULL;
+    SnpV.build_args.data = EMBED_NULL;
     SnpV.build_args.data_len = 3;
     SnpV.build_args.out = out;
     SnpV.build_args.cap = 16;
@@ -330,24 +331,24 @@ void test_builder_refuses_bad_arguments(void)
 // The parser refuses null arguments and anything below the three-byte minimum frame.
 void test_parser_refuses_bad_arguments(void)
 {
-    uint8_t frame[8];
+    embed_u8 frame[8];
     SnpFrame f;
     SnpV.build_args.control = SNP_EOT;
-    SnpV.build_args.data = NULL;
+    SnpV.build_args.data = EMBED_NULL;
     SnpV.build_args.data_len = 0;
     SnpV.build_args.out = frame;
     SnpV.build_args.cap = sizeof(frame);
     Snp.build(snp_work);
     embed_word n = SnpV.n;
     TEST_ASSERT_EQUAL_UINT(3u, n);
-    SnpV.parse_args.frame = NULL;
+    SnpV.parse_args.frame = EMBED_NULL;
     SnpV.parse_args.len = n;
     SnpV.parse_args.out = &f;
     Snp.parse(snp_work);
     TEST_ASSERT_FALSE(SnpV.ok);
     SnpV.parse_args.frame = frame;
     SnpV.parse_args.len = n;
-    SnpV.parse_args.out = NULL;
+    SnpV.parse_args.out = EMBED_NULL;
     Snp.parse(snp_work);
     TEST_ASSERT_FALSE(SnpV.ok);
     SnpV.parse_args.frame = frame;

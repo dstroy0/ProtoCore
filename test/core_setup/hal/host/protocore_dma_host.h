@@ -52,7 +52,7 @@ EMBED_STATIC_ASSERT(MMGR_RING_POW2(PROTOCORE_DMA_HOST_STAGE),
 
 typedef struct
 {
-    uint8_t buf[PROTOCORE_DMA_HOST_STAGE];
+    embed_u8 buf[PROTOCORE_DMA_HOST_STAGE];
     embed_atomic_usize head;
     embed_atomic_usize tail;
 } PcDmaStage;
@@ -60,17 +60,17 @@ typedef struct
 typedef struct
 {
     embed_bool open;
-    uint8_t peripheral;
+    embed_u8 peripheral;
     embed_bool loopback;
     const PraetCallbackCfg *on_complete;
 
     PcDmaStage rx; ///< injected, waiting to complete as ingress
     PcDmaStage tx; ///< transmitted, waiting to be read back
 
-    uint16_t tx_pending;                    ///< submitted, not yet completed
-    uint8_t buf[2][PROTOCORE_DMA_BUF_SIZE]; ///< the ping-pong pair an ingress completion points at
-    uint8_t bank;                           ///< the half of the pair the next completion fills
-    uint16_t seq;
+    embed_u16 tx_pending;                    ///< submitted, not yet completed
+    embed_u8 buf[2][PROTOCORE_DMA_BUF_SIZE]; ///< the ping-pong pair an ingress completion points at
+    embed_u8 bank;                           ///< the half of the pair the next completion fills
+    embed_u16 seq;
 } PcDmaHostCh;
 
 // One definition per name across every TU that includes this, kept by the linker: selectany on
@@ -87,16 +87,16 @@ PROTOCORE_HOST_SHARED PcDmaHostCh g_protocore_dma[PROTOCORE_DMA_CHANNELS];
 
 // A transfer that does not fit is refused whole and not truncated: a partial one would put
 // bytes on the line no sender ever submitted. This is the ring's own lossless-backpressure rule.
-static inline embed_bool protocore_dma_stage_put(PcDmaStage *s, const uint8_t *src, uint16_t n)
+static inline embed_bool protocore_dma_stage_put(PcDmaStage *s, const embed_u8 *src, embed_u16 n)
 {
     const embed_word tail = EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s->tail);
     embed_word h = EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s->head);
     const embed_word room = (PROTOCORE_DMA_HOST_STAGE - 1u) - MMGR_RING_WRAP(h - tail, PROTOCORE_DMA_HOST_STAGE);
-    if (src == NULL || n == 0 || n > room)
+    if (src == EMBED_NULL || n == 0 || n > room)
     {
         return EMBED_FALSE;
     }
-    for (uint16_t i = 0; i < n; i++)
+    for (embed_u16 i = 0; i < n; i++)
     {
         s->buf[h] = src[i];
         h = MMGR_RING_WRAP(h + 1u, PROTOCORE_DMA_HOST_STAGE);
@@ -105,11 +105,11 @@ static inline embed_bool protocore_dma_stage_put(PcDmaStage *s, const uint8_t *s
     return EMBED_TRUE;
 }
 
-static inline uint16_t protocore_dma_stage_get(PcDmaStage *s, uint8_t *out, uint16_t max)
+static inline embed_u16 protocore_dma_stage_get(PcDmaStage *s, embed_u8 *out, embed_u16 max)
 {
     const embed_word h = EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s->head);
     embed_word t = EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s->tail);
-    uint16_t n = 0;
+    embed_u16 n = 0;
     while (n < max && t != h)
     {
         out[n] = s->buf[t];
@@ -120,25 +120,25 @@ static inline uint16_t protocore_dma_stage_get(PcDmaStage *s, uint8_t *out, uint
     return n;
 }
 
-static inline void protocore_dma_host_complete(PcDmaHostCh *c, uint8_t ch, uint8_t direction, const uint8_t *data,
-                                               uint16_t len)
+static inline void protocore_dma_host_complete(PcDmaHostCh *c, embed_u8 ch, embed_u8 direction, const embed_u8 *data,
+                                               embed_u16 len)
 {
     mmgr_praet_event ev;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ev), .val = (uint8_t)(0), .bytes = (sizeof(ev)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ev), .val = (embed_u8)(0), .bytes = (sizeof(ev)));
     ev.data = data;
     ev.bytes = len;
     ev.sequence = c->seq;
     ev.channel = ch;
     ev.peripheral = c->peripheral;
     ev.direction = direction;
-    c->seq = (uint16_t)(c->seq + 1u);
+    c->seq = (embed_u16)(c->seq + 1u);
     c->on_complete->callback(&ev, c->on_complete->user);
 }
 
 // --- what a test drives it with ---------------------------------------------
 
 /** @brief Inject @p len bytes as if they arrived on @p ch's RX line. */
-static inline embed_bool protocore_dma_host_feed(uint8_t ch, const uint8_t *bytes, uint16_t len)
+static inline embed_bool protocore_dma_host_feed(embed_u8 ch, const embed_u8 *bytes, embed_u16 len)
 {
     if (ch >= PROTOCORE_DMA_CHANNELS || !g_protocore_dma[ch].open)
     {
@@ -148,9 +148,9 @@ static inline embed_bool protocore_dma_host_feed(uint8_t ch, const uint8_t *byte
 }
 
 /** @brief Read back up to @p max bytes @p ch transmitted. */
-static inline uint16_t protocore_dma_host_capture(uint8_t ch, uint8_t *out, uint16_t max)
+static inline embed_u16 protocore_dma_host_capture(embed_u8 ch, embed_u8 *out, embed_u16 max)
 {
-    if (ch >= PROTOCORE_DMA_CHANNELS || out == NULL || !g_protocore_dma[ch].open)
+    if (ch >= PROTOCORE_DMA_CHANNELS || out == EMBED_NULL || !g_protocore_dma[ch].open)
     {
         return 0;
     }
@@ -160,7 +160,7 @@ static inline uint16_t protocore_dma_host_capture(uint8_t ch, uint8_t *out, uint
 /** @brief Forget every channel. Thus one case cannot inherit another's staging. */
 static inline void protocore_dma_host_reset(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_protocore_dma), .val = (uint8_t)(0),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_protocore_dma), .val = (embed_u8)(0),
                .bytes = (sizeof(g_protocore_dma)));
 }
 
@@ -174,12 +174,12 @@ static inline void protocore_dma_host_reset(void)
 #ifdef PROTOCORE_DMA_HOST_IMPL
 embed_bool mmgr_praet_hw_open(const PraetCfg *args)
 {
-    if (args == NULL || args->channel >= PROTOCORE_DMA_CHANNELS || g_protocore_dma[args->channel].open)
+    if (args == EMBED_NULL || args->channel >= PROTOCORE_DMA_CHANNELS || g_protocore_dma[args->channel].open)
     {
         return EMBED_FALSE;
     }
     PcDmaHostCh *c = &g_protocore_dma[args->channel];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (c), .val = (uint8_t)(0), .bytes = (sizeof(*c)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (c), .val = (embed_u8)(0), .bytes = (sizeof(*c)));
     c->peripheral = args->peripheral;
     c->loopback = args->loopback;
     c->on_complete = args->on_complete;
@@ -189,7 +189,7 @@ embed_bool mmgr_praet_hw_open(const PraetCfg *args)
 
 embed_bool mmgr_praet_hw_tx_submit(const PraetTransferCfg *args)
 {
-    const uint8_t ch = args->channel;
+    const embed_u8 ch = args->channel;
     if (ch >= PROTOCORE_DMA_CHANNELS || !g_protocore_dma[ch].open)
     {
         return EMBED_FALSE;
@@ -213,7 +213,7 @@ void mmgr_praet_hw_close(const PraetTransferCfg *args)
 {
     if (args->channel < PROTOCORE_DMA_CHANNELS)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_protocore_dma[args->channel]), .val = (uint8_t)(0),
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_protocore_dma[args->channel]), .val = (embed_u8)(0),
                    .bytes = (sizeof(g_protocore_dma[args->channel])));
     }
 }
@@ -221,7 +221,7 @@ void mmgr_praet_hw_close(const PraetTransferCfg *args)
 void mmgr_praet_hw_poll(const PraetCfg *args)
 {
     (void)args; // the simulated engine advances every open channel on one poll
-    for (uint8_t ch = 0; ch < PROTOCORE_DMA_CHANNELS; ch++)
+    for (embed_u8 ch = 0; ch < PROTOCORE_DMA_CHANNELS; ch++)
     {
         PcDmaHostCh *c = &g_protocore_dma[ch];
         if (!c->open)
@@ -233,13 +233,13 @@ void mmgr_praet_hw_poll(const PraetCfg *args)
         // poll, which is what a wired loopback does.
         if (c->tx_pending > 0)
         {
-            uint16_t n = c->tx_pending;
+            embed_u16 n = c->tx_pending;
             c->tx_pending = 0;
-            protocore_dma_host_complete(c, ch, PROTOCORE_DMA_TX, NULL, n);
+            protocore_dma_host_complete(c, ch, PROTOCORE_DMA_TX, EMBED_NULL, n);
             if (c->loopback)
             {
-                uint8_t moved[PROTOCORE_DMA_HOST_STAGE];
-                uint16_t got = protocore_dma_stage_get(&c->tx, moved, n);
+                embed_u8 moved[PROTOCORE_DMA_HOST_STAGE];
+                embed_u16 got = protocore_dma_stage_get(&c->tx, moved, n);
                 (void)protocore_dma_stage_put(&c->rx, moved, got);
             }
         }
@@ -247,7 +247,7 @@ void mmgr_praet_hw_poll(const PraetCfg *args)
         // One transfer per poll. Thus a feed larger than the buffer flips through it. The completed
         // half stays intact while the engine fills the other, which is what the pair is for: the
         // callback reads its bytes after the next transfer has already been armed.
-        uint16_t n = protocore_dma_stage_get(&c->rx, c->buf[c->bank], PROTOCORE_DMA_BUF_SIZE);
+        embed_u16 n = protocore_dma_stage_get(&c->rx, c->buf[c->bank], PROTOCORE_DMA_BUF_SIZE);
         if (n > 0)
         {
             protocore_dma_host_complete(c, ch, PROTOCORE_DMA_RX, c->buf[c->bank], n);

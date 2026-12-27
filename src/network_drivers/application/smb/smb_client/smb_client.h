@@ -44,56 +44,56 @@ EMBED_ENUM_BYTE(SmbResult, SMB_OK = 0,
  * @return send: bytes written (must equal @p len), else < 0. recv: bytes read (> 0), else <= 0 on
  *         close / error / timeout.
  */
-typedef int (*SmbSendFn)(void *ctx, const uint8_t *data, embed_word len);
+typedef int (*SmbSendFn)(void *ctx, const embed_u8 *data, embed_word len);
 
-typedef int (*SmbRecvFn)(void *ctx, uint8_t *buf, embed_word cap);
+typedef int (*SmbRecvFn)(void *ctx, embed_u8 *buf, embed_word cap);
 
 /** @brief Server credentials + the file to open. Each text is UTF-8. The messages have it in UTF-16LE. */
 typedef struct
 {
-    const char *user;        ///< account name
-    const char *pass;        ///< password
-    const char *domain;      ///< NTLM domain (null/empty for a local account)
-    const char *workstation; ///< client name to announce (null => none)
-    const char *share;       ///< the tree path, UNC `\\server\share`
-    const char *path;        ///< file name relative to the share root (e.g. `PROGRAMS\A.NC`)
-    uint32_t desired_access; ///< SMB2_FILE_GENERIC_READ and/or _WRITE
-    uint32_t disposition;    ///< SMB2_FILE_OPEN / _OPEN_IF / _OVERWRITE_IF / _CREATE
-    embed_bool encrypt;      ///< request SMB 3.x transport encryption from the session on (client-forced, like
-                             ///< smbclient -e): needed to reach a share whose server requires encryption, which
-                             ///< rejects the unencrypted TREE_CONNECT before it can advertise the share flag.
-                             ///< A server with no cipher, or a guest session, gives SMB_ERR_PROTOCOL. No
-                             ///< request for the share then goes out.
-    uint16_t cipher_pref;    ///< preferred Smb2Cipher to negotiate (moved to the front of the offer); 0 = default
-                             ///< order (AES-128-GCM, AES-256-GCM, AES-128-CCM, AES-256-CCM).
+    const char *user;         ///< account name
+    const char *pass;         ///< password
+    const char *domain;       ///< NTLM domain (null/empty for a local account)
+    const char *workstation;  ///< client name to announce (null => none)
+    const char *share;        ///< the tree path, UNC `\\server\share`
+    const char *path;         ///< file name relative to the share root (e.g. `PROGRAMS\A.NC`)
+    embed_u32 desired_access; ///< SMB2_FILE_GENERIC_READ and/or _WRITE
+    embed_u32 disposition;    ///< SMB2_FILE_OPEN / _OPEN_IF / _OVERWRITE_IF / _CREATE
+    embed_bool encrypt;       ///< request SMB 3.x transport encryption from the session on (client-forced, like
+                              ///< smbclient -e): needed to reach a share whose server requires encryption, which
+                              ///< rejects the unencrypted TREE_CONNECT before it can advertise the share flag.
+                              ///< A server with no cipher, or a guest session, gives SMB_ERR_PROTOCOL. No
+                              ///< request for the share then goes out.
+    embed_u16 cipher_pref;    ///< preferred Smb2Cipher to negotiate (moved to the front of the offer); 0 = default
+                              ///< order (AES-128-GCM, AES-256-GCM, AES-128-CCM, AES-256-CCM).
 } SmbConfig;
 
 /** @brief An open file on an authenticated session; the ids thread the follow-up requests. */
 typedef struct
 {
-    uint64_t session_id;
-    uint32_t tree_id;
-    uint8_t file_id[16];
-    uint64_t file_size;        ///< EndofFile from CREATE (the current size)
-    uint64_t next_message_id;  ///< the MessageId for the next request on this handle
+    embed_u64 session_id;
+    embed_u32 tree_id;
+    embed_u8 file_id[16];
+    embed_u64 file_size;       ///< EndofFile from CREATE (the current size)
+    embed_u64 next_message_id; ///< the MessageId for the next request on this handle
     embed_bool signing_active; ///< each message has a signature: SMB 3.1.1, or the server requires it; not guest/null
     Smb2SignAlgo signing_algo; ///< HMAC-SHA256 (SMB 2.x) or AES-CMAC (SMB 3.x), from the negotiated dialect
-    uint8_t signing_key[16];   ///< the session signing key when @ref signing_active (2.x: NTLMv2 key; 3.x: KDF-derived)
+    embed_u8 signing_key[16];  ///< the session signing key when @ref signing_active (2.x: NTLMv2 key; 3.x: KDF-derived)
     embed_bool encrypt_active; ///< SMB 3.x transport encryption is in force (server session or share required it)
-    uint16_t enc_cipher;       ///< negotiated Smb2Cipher id (selects the key + nonce length) when @ref encrypt_active
-    uint8_t enc_c2s[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN]; ///< client->server cipher key (encrypts requests)
-    uint8_t enc_s2c[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN]; ///< server->client cipher key (decrypts responses)
-    uint64_t enc_nonce; ///< monotonic per-session AEAD nonce counter, persisted across read/write/close
+    embed_u16 enc_cipher;      ///< negotiated Smb2Cipher id (selects the key + nonce length) when @ref encrypt_active
+    embed_u8 enc_c2s[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN]; ///< client->server cipher key (encrypts requests)
+    embed_u8 enc_s2c[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN]; ///< server->client cipher key (decrypts responses)
+    embed_u64 enc_nonce; ///< monotonic per-session AEAD nonce counter, persisted across read/write/close
 } SmbHandle;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    SmbResult (*smb_open)(uint8_t *, const SmbConfig *, SmbHandle *, SmbSendFn, SmbRecvFn, void *);
-    SmbResult (*smb_close)(uint8_t *, SmbHandle *, SmbSendFn, SmbRecvFn, void *);
-    SmbResult (*smb_read)(uint8_t *, SmbHandle *, uint64_t, uint8_t *, embed_word, embed_word *, SmbSendFn, SmbRecvFn,
-                          void *);
-    SmbResult (*smb_write)(uint8_t *, SmbHandle *, uint64_t, const uint8_t *, embed_word, embed_word *, SmbSendFn,
+    SmbResult (*smb_open)(embed_u8 *, const SmbConfig *, SmbHandle *, SmbSendFn, SmbRecvFn, void *);
+    SmbResult (*smb_close)(embed_u8 *, SmbHandle *, SmbSendFn, SmbRecvFn, void *);
+    SmbResult (*smb_read)(embed_u8 *, SmbHandle *, embed_u64, embed_u8 *, embed_word, embed_word *, SmbSendFn,
+                          SmbRecvFn, void *);
+    SmbResult (*smb_write)(embed_u8 *, SmbHandle *, embed_u64, const embed_u8 *, embed_word, embed_word *, SmbSendFn,
                            SmbRecvFn, void *);
 } SmbClientNs;
 PROTOCORE_NS_LAYOUT(SmbClientNs, smb_open, smb_close, smb_read, smb_write);
@@ -108,7 +108,7 @@ PROTOCORE_NS_LAYOUT(SmbClientNs, smb_open, smb_close, smb_read, smb_write);
  * @param ctx Ctx
  * @return The SmbResult.
  */
-SmbResult protocore_smb_client_smb_open(uint8_t *work, const SmbConfig *cfg, SmbHandle *h, SmbSendFn send,
+SmbResult protocore_smb_client_smb_open(embed_u8 *work, const SmbConfig *cfg, SmbHandle *h, SmbSendFn send,
                                         SmbRecvFn recv, void *ctx);
 /**
  * @brief CLOSE the open handle (releases the server-side FileId).
@@ -119,7 +119,7 @@ SmbResult protocore_smb_client_smb_open(uint8_t *work, const SmbConfig *cfg, Smb
  * @param ctx Ctx
  * @return The SmbResult.
  */
-SmbResult protocore_smb_client_smb_close(uint8_t *work, SmbHandle *h, SmbSendFn send, SmbRecvFn recv, void *ctx);
+SmbResult protocore_smb_client_smb_close(embed_u8 *work, SmbHandle *h, SmbSendFn send, SmbRecvFn recv, void *ctx);
 /**
  * @brief Read up to cap bytes from offset of the open handle, with as many READ commands as that takes.
  * @param work PROTOCORE_SMB_CLIENT_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -133,7 +133,7 @@ SmbResult protocore_smb_client_smb_close(uint8_t *work, SmbHandle *h, SmbSendFn 
  * @param ctx Ctx
  * @return The SmbResult.
  */
-SmbResult protocore_smb_client_smb_read(uint8_t *work, SmbHandle *h, uint64_t offset, uint8_t *out, embed_word cap,
+SmbResult protocore_smb_client_smb_read(embed_u8 *work, SmbHandle *h, embed_u64 offset, embed_u8 *out, embed_word cap,
                                         embed_word *out_len, SmbSendFn send, SmbRecvFn recv, void *ctx);
 /**
  * @brief Write len bytes at offset of the open handle, with as many WRITE commands as that takes.
@@ -148,7 +148,7 @@ SmbResult protocore_smb_client_smb_read(uint8_t *work, SmbHandle *h, uint64_t of
  * @param ctx Ctx
  * @return The SmbResult.
  */
-SmbResult protocore_smb_client_smb_write(uint8_t *work, SmbHandle *h, uint64_t offset, const uint8_t *data,
+SmbResult protocore_smb_client_smb_write(embed_u8 *work, SmbHandle *h, embed_u64 offset, const embed_u8 *data,
                                          embed_word len, embed_word *written, SmbSendFn send, SmbRecvFn recv,
                                          void *ctx);
 
@@ -158,7 +158,7 @@ SmbResult protocore_smb_client_smb_write(uint8_t *work, SmbHandle *h, uint64_t o
  * @return send: bytes written (must equal @p len), else < 0. recv: bytes read (> 0), else <= 0 on
  *         close / error / timeout.
  */
-typedef int (*SmbSendFn)(void *ctx, const uint8_t *data, embed_word len);
+typedef int (*SmbSendFn)(void *ctx, const embed_u8 *data, embed_word len);
 /**
  * @brief The PROTOCORE_SMB_CLIENT_BORROW bytes this module's state lives in.
  *
@@ -168,7 +168,7 @@ typedef int (*SmbSendFn)(void *ctx, const uint8_t *data, embed_word len);
  *
  * @return the span.
  */
-uint8_t *protocore_smb_client_span(void);
+embed_u8 *protocore_smb_client_span(void);
 
 /** @brief Module namespace. */
 PROTOCORE_NS SmbClientNs SmbClient PROTOCORE_UNUSED = {.smb_open = protocore_smb_client_smb_open,

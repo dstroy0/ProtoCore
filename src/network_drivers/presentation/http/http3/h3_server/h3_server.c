@@ -21,21 +21,21 @@
 #include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the reserved dispatch entry
 #include "proximus_operor/proximus_operor.h"                 // proxim.read: each field moves into the entry
 
-static uint8_t h3_server_work[16]; // the borrow an entry takes; H3Server never reads it
+static embed_u8 h3_server_work[16]; // the borrow an entry takes; H3Server never reads it
 
 EMBED_BEGIN_DECLS
 
 // The random bytes of QUIC: its ephemeral X25519 key, the random of its ServerHello and its connection IDs. Each draw
 // of the platform gives four bytes. The last draw gives only the bytes that the output still needs.
-static void rng(const uint8_t *work)
+static void rng(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *out = H3Server.rng_args.out;
+    embed_u8 *out = H3Server.rng_args.out;
     const embed_word len = H3Server.rng_args.len;
     embed_word i = 0;
     while (i < len)
     {
-        uint32_t r = protocore_platform_rand_u32();
+        embed_u32 r = protocore_platform_rand_u32();
         embed_word n = 4;
         if (len - i < n)
         {
@@ -51,9 +51,9 @@ static void rng(const uint8_t *work)
 // It puts a response onto the QUIC stream of the request. The entry has the ids of the connection and the stream. Thus
 // no writer of a response needs code of its own for HTTP/3.
 
-static embed_bool answer_head(uint8_t slot, const char *text, embed_word len, embed_bool last)
+static embed_bool answer_head(embed_u8 slot, const char *text, embed_word len, embed_bool last)
 {
-    uint8_t *const h3 = protocore_quic_server_h3(http_h3_conn_id[slot]);
+    embed_u8 *const h3 = protocore_quic_server_h3(http_h3_conn_id[slot]);
     H3ConnV.respond_args.stream_id = http_h3_stream[slot];
     H3ConnV.respond_args.head = text;
     H3ConnV.respond_args.head_len = len;
@@ -62,20 +62,20 @@ static embed_bool answer_head(uint8_t slot, const char *text, embed_word len, em
     return H3ConnV.ok;
 }
 
-static embed_bool answer_room(uint8_t slot, embed_word *octets)
+static embed_bool answer_room(embed_u8 slot, embed_word *octets)
 {
-    uint8_t *const h3 = protocore_quic_server_h3(http_h3_conn_id[slot]);
+    embed_u8 *const h3 = protocore_quic_server_h3(http_h3_conn_id[slot]);
     H3ConnV.respond_args.stream_id = http_h3_stream[slot];
     H3Conn.respond_room(h3);
     *octets = H3ConnV.n;
     return H3ConnV.ok;
 }
 
-static embed_bool answer_body(uint8_t slot, const void *octets, embed_word len, embed_bool last)
+static embed_bool answer_body(embed_u8 slot, const void *octets, embed_word len, embed_bool last)
 {
-    uint8_t *const h3 = protocore_quic_server_h3(http_h3_conn_id[slot]);
+    embed_u8 *const h3 = protocore_quic_server_h3(http_h3_conn_id[slot]);
     H3ConnV.respond_args.stream_id = http_h3_stream[slot];
-    H3ConnV.respond_args.data = (const uint8_t *)octets;
+    H3ConnV.respond_args.data = (const embed_u8 *)octets;
     H3ConnV.respond_args.data_len = len;
     H3ConnV.respond_args.end = last;
     H3Conn.respond_data(h3);
@@ -83,15 +83,15 @@ static embed_bool answer_body(uint8_t slot, const void *octets, embed_word len, 
 }
 
 // RFC 9114 sec 8.1: the code H3_VERSION_FALLBACK tells the client to send the request again over HTTP/1.1.
-static embed_bool answer_end(uint8_t slot, HttpRespEnd how)
+static embed_bool answer_end(embed_u8 slot, HttpRespEnd how)
 {
     if (how == HTTP_RESP_WHOLE)
     {
-        (void)answer_body(slot, NULL, 0u, EMBED_TRUE); // no effect on a stream that has its end
+        (void)answer_body(slot, EMBED_NULL, 0u, EMBED_TRUE); // no effect on a stream that has its end
     }
     else
     {
-        uint8_t *const h3 = protocore_quic_server_h3(http_h3_conn_id[slot]);
+        embed_u8 *const h3 = protocore_quic_server_h3(http_h3_conn_id[slot]);
         H3ConnV.respond_args.stream_id = http_h3_stream[slot];
         H3ConnV.respond_args.error = how == HTTP_RESP_CUT ? H3_INTERNAL_ERROR : H3_VERSION_FALLBACK;
         H3Conn.respond_reset(h3);
@@ -106,9 +106,9 @@ static const HttpRespSink H3_RESP_SINK = {
 // fields and the end of a request in one call.
 typedef struct
 {
-    uint32_t conn_id;
-    uint64_t stream_id;
-    uint8_t seen; ///< what the header section has until now; zero before the first field
+    embed_u32 conn_id;
+    embed_u64 stream_id;
+    embed_u8 seen; ///< what the header section has until now; zero before the first field
 } H3ServerCtx;
 static H3ServerCtx s_ctx;
 
@@ -127,17 +127,17 @@ static HttpReq *current_request(void)
     return r;
 }
 
-static void field(const uint8_t *work)
+static void field(const embed_u8 *work)
 {
     HttpFields.take(work, current_request(), &s_ctx.seen, H3Server.field_args.name, H3Server.field_args.name_len,
                     H3Server.field_args.value, H3Server.field_args.value_len);
 }
 
 // Free the dispatch entry for the next request. A handler with no response leaves the stream open.
-static void entry_release(uint8_t slot)
+static void entry_release(embed_u8 slot)
 {
     http_h3[slot] = 0;
-    http_resp_sink[slot] = NULL;
+    http_resp_sink[slot] = EMBED_NULL;
     ConnPoolV.slot = slot;
     ConnPoolV.st = CONN_FREE;
     ConnPool.set_state(protocore_conn_pool_span()); // a reserved entry has no bit in the bitmask
@@ -145,10 +145,10 @@ static void entry_release(uint8_t slot)
 }
 
 // A response that is larger than the buffer of its stream goes out over many loops. It has the entry until its end.
-static void poll(const uint8_t *work)
+static void poll(const embed_u8 *work)
 {
     (void)work;
-    const uint8_t slot = PROTOCORE_H3_DISPATCH_SLOT;
+    const embed_u8 slot = PROTOCORE_H3_DISPATCH_SLOT;
     if (http_h3[slot] == 0u)
     {
         return;
@@ -160,9 +160,9 @@ static void poll(const uint8_t *work)
     }
 }
 
-static void request(const uint8_t *work)
+static void request(const embed_u8 *work)
 {
-    const uint8_t slot = PROTOCORE_H3_DISPATCH_SLOT;
+    const embed_u8 slot = PROTOCORE_H3_DISPATCH_SLOT;
     HttpReq *const r = current_request();
     // The engine gives the request whole. RFC 9114 sec 4.1.2: a server can answer a malformed request with a 400.
     if (HttpFields.end(work, r, &s_ctx.seen, EMBED_FALSE))
@@ -202,14 +202,14 @@ embed_bool protocore_h3_server_ready(void)
 }
 
 // The QUIC server gives these shapes. Each function puts its arguments onto the handle.
-void protocore_h3_server_rng(uint8_t *out, embed_word len)
+void protocore_h3_server_rng(embed_u8 *out, embed_word len)
 {
     H3Server.rng_args.out = out;
     H3Server.rng_args.len = len;
     rng(h3_server_work);
 }
 
-void protocore_h3_server_field(void *app, uint32_t conn_id, uint64_t stream_id, const char *name, embed_word name_len,
+void protocore_h3_server_field(void *app, embed_u32 conn_id, embed_u64 stream_id, const char *name, embed_word name_len,
                                const char *value, embed_word value_len)
 {
     (void)app; // the route table and the pools have one owner each
@@ -222,7 +222,7 @@ void protocore_h3_server_field(void *app, uint32_t conn_id, uint64_t stream_id, 
     field(h3_server_work);
 }
 
-void protocore_h3_server_request(void *app, uint32_t conn_id, uint64_t stream_id, const uint8_t *body,
+void protocore_h3_server_request(void *app, embed_u32 conn_id, embed_u64 stream_id, const embed_u8 *body,
                                  embed_word body_len)
 {
     (void)app; // the route table and the pools have one owner each

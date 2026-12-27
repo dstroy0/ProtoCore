@@ -31,8 +31,8 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     embed_bool in_use;
-    uint32_t id;        ///< application connection id (e.g. a socket fd / handle).
-    uint32_t last_used; ///< tick of the last acquire/touch (for LRU).
+    embed_u32 id;        ///< application connection id (e.g. a socket fd / handle).
+    embed_u32 last_used; ///< tick of the last acquire/touch (for LRU).
 } SockSlot;
 
 /** @brief A fixed pool of connection entries (the caller owns the storage). */
@@ -61,10 +61,10 @@ typedef struct
 typedef struct
 {
     SockPool *p;
-    uint32_t id;
-    uint32_t now;
+    embed_u32 id;
+    embed_u32 now;
     embed_word *idx; ///< (may be null) receives the chosen entry index
-    uint32_t *evicted_id;
+    embed_u32 *evicted_id;
 } SockpoolAcquireArgs;
 
 /** @brief What touch takes: p, idx, now. */
@@ -72,7 +72,7 @@ typedef struct
 {
     SockPool *p;
     embed_word idx;
-    uint32_t now;
+    embed_u32 now;
 } SockpoolTouchArgs;
 
 /** @brief What release takes: p, idx. */
@@ -86,7 +86,7 @@ typedef struct
 typedef struct
 {
     const SockPool *p;
-    uint32_t id;
+    embed_u32 id;
     embed_word *idx;
 } SockpoolFindArgs;
 
@@ -163,22 +163,22 @@ extern SockpoolVars SockpoolV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(const uint8_t *work);
-    void (*const acquire)(const uint8_t *work);
-    void (*const touch)(const uint8_t *work);
-    void (*const release)(const uint8_t *work);
-    void (*const find)(const uint8_t *work);
-    void (*const in_use)(const uint8_t *work);
+    void (*const init)(const embed_u8 *work);
+    void (*const acquire)(const embed_u8 *work);
+    void (*const touch)(const embed_u8 *work);
+    void (*const release)(const embed_u8 *work);
+    void (*const find)(const embed_u8 *work);
+    void (*const in_use)(const embed_u8 *work);
 } SockpoolNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SockpoolV, or a region of the borrow at a fixed offset.
-void protocore_sockpool_init(const uint8_t *work);
-void protocore_sockpool_acquire(const uint8_t *work);
-void protocore_sockpool_touch(const uint8_t *work);
-void protocore_sockpool_release(const uint8_t *work);
-void protocore_sockpool_find(const uint8_t *work);
-void protocore_sockpool_in_use(const uint8_t *work);
+void protocore_sockpool_init(const embed_u8 *work);
+void protocore_sockpool_acquire(const embed_u8 *work);
+void protocore_sockpool_touch(const embed_u8 *work);
+void protocore_sockpool_release(const embed_u8 *work);
+void protocore_sockpool_find(const embed_u8 *work);
+void protocore_sockpool_in_use(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Sockpool.init(work)` resolves to a named function

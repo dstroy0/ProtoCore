@@ -32,7 +32,7 @@ The two share one interface. `protocore_exc_coredump_read(offset, buf, len)` rea
 a time. The FTP upload code gets a source callback that calls it:
 
 ```cpp
-static embed_word coredump_source(void *ctx, embed_word offset, uint8_t *buf, embed_word cap)
+static embed_word coredump_source(void *ctx, embed_word offset, embed_u8 *buf, embed_word cap)
 {
     return protocore_exc_coredump_read(offset, buf, cap) ? cap : 0;
 }
@@ -127,7 +127,7 @@ $ esp-coredump info_corefile -c crash.bin -t raw CoreDump.ino.elf
 Crashed task handle: 0x3fcc40a8, name: 'protocore_worker'
 exccause  0x1d (StoreProhibitedCause)
 excvaddr  0x0
-pc        0x42002ec1   <crash_handler(uint8_t, HttpReq*)+33>
+pc        0x42002ec1   <crash_handler(embed_u8, HttpReq*)+33>
 ```
 
 `esp-coredump` names the function of the crash and the same task as this decoder, and it does this

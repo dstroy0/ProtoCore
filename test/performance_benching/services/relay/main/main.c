@@ -11,16 +11,16 @@
 #include "memoria_operor/memoria_operor.h"
 #include "server/net/relay/relay/relay.h"
 
-static uint8_t relay_work[16]; // the borrow an entry takes; Relay never reads it
+static embed_u8 relay_work[16]; // the borrow an entry takes; Relay never reads it
 
 // A mock end: recv fills the buffer (never EOF. Thus the relay keeps pumping), send is a sink.
-static int mock_recv(void *, uint8_t *buf, embed_word cap)
+static int mock_recv(void *, embed_u8 *buf, embed_word cap)
 {
     embed_word n = cap > 256 ? 256 : cap;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xA5), .bytes = (n));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xA5), .bytes = (n));
     return (int)n;
 }
-static int mock_send(void *, const uint8_t *, embed_word len)
+static int mock_send(void *, const embed_u8 *, embed_word len)
 {
     return (int)len;
 }
@@ -31,8 +31,8 @@ static void mock_shutdown(void *)
 void dbench_run(void)
 {
     static protocore_relay r;
-    protocore_relay_end client = {mock_recv, mock_send, mock_shutdown, NULL};
-    protocore_relay_end origin = {mock_recv, mock_send, mock_shutdown, NULL};
+    protocore_relay_end client = {mock_recv, mock_send, mock_shutdown, EMBED_NULL};
+    protocore_relay_end origin = {mock_recv, mock_send, mock_shutdown, EMBED_NULL};
 
     for (;;)
     {

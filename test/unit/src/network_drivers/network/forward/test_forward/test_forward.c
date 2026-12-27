@@ -15,8 +15,8 @@
 
 typedef struct
 {
-    uint8_t buf[CAP_FRAMES][CAP_FRAME_MAX];
-    uint16_t len[CAP_FRAMES];
+    embed_u8 buf[CAP_FRAMES][CAP_FRAME_MAX];
+    embed_u16 len[CAP_FRAMES];
     embed_word count;
     embed_bool accept;
 } Cap;
@@ -24,14 +24,14 @@ static Cap g_cap[CAP_IFACES];
 
 static void cap_reset(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cap), .val = (uint8_t)(0), .bytes = (sizeof(g_cap)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cap), .val = (embed_u8)(0), .bytes = (sizeof(g_cap)));
     for (embed_word i = 0; i < CAP_IFACES; i++)
     {
         g_cap[i].accept = EMBED_TRUE;
     }
 }
 
-static embed_bool cap_send(uint8_t id, const uint8_t *d, uint16_t n, void *ctx)
+static embed_bool cap_send(embed_u8 id, const embed_u8 *d, embed_u16 n, void *ctx)
 {
     (void)ctx;
     Cap *c = &g_cap[id];
@@ -41,7 +41,7 @@ static embed_bool cap_send(uint8_t id, const uint8_t *d, uint16_t n, void *ctx)
     }
     if (c->count < CAP_FRAMES)
     {
-        uint16_t k = (n < CAP_FRAME_MAX) ? n : CAP_FRAME_MAX;
+        embed_u16 k = (n < CAP_FRAME_MAX) ? n : CAP_FRAME_MAX;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (c->buf[c->count]), .src = (d), .bytes = (k));
         c->len[c->count] = k;
         c->count++;
@@ -49,21 +49,21 @@ static embed_bool cap_send(uint8_t id, const uint8_t *d, uint16_t n, void *ctx)
     return EMBED_TRUE;
 }
 
-static embed_bool add_if(uint8_t id)
+static embed_bool add_if(embed_u8 id)
 {
     PhysicalV.iface.id = id;
     PhysicalV.iface.kind = PROTOCORE_IF_ANY;
     PhysicalV.iface.send = cap_send;
-    PhysicalV.iface.ctx = NULL;
+    PhysicalV.iface.ctx = EMBED_NULL;
     Physical.iface_add(protocore_physical_span());
     return PhysicalV.ok;
 }
 
-static uint8_t ingress(uint8_t src, const char *s)
+static embed_u8 ingress(embed_u8 src, const char *s)
 {
     ForwardV.src_if = src;
-    ForwardV.frame.data = (const uint8_t *)s;
-    ForwardV.frame.len = (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX);
+    ForwardV.frame.data = (const embed_u8 *)s;
+    ForwardV.frame.len = (embed_u16)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX);
     Forward.ingress(protocore_forward_span());
     return ForwardV.n;
 }
@@ -74,12 +74,12 @@ static protocore_forward_stats stats(void)
     return ForwardV.stats;
 }
 
-static uint32_t g_now_ms;
-static uint32_t test_clock(void)
+static embed_u32 g_now_ms;
+static embed_u32 test_clock(void)
 {
     return g_now_ms;
 }
-static void set_now(uint32_t ms)
+static void set_now(embed_u32 ms)
 {
     g_now_ms = ms;
 }
@@ -219,8 +219,8 @@ void test_add_if_validation_and_table_full()
     TEST_ASSERT_FALSE(add_if(1));
     PhysicalV.iface.id = 9;
     PhysicalV.iface.kind = PROTOCORE_IF_ANY;
-    PhysicalV.iface.send = NULL;
-    PhysicalV.iface.ctx = NULL;
+    PhysicalV.iface.send = EMBED_NULL;
+    PhysicalV.iface.ctx = EMBED_NULL;
     Physical.iface_add(protocore_physical_span());
     TEST_ASSERT_FALSE(PhysicalV.ok);
     TEST_ASSERT_TRUE(add_if(2));
@@ -308,7 +308,7 @@ void test_get_stats_null_pointer_is_noop()
     TEST_ASSERT_EQUAL_UINT32(1, stats().forwarded);
 }
 
-static uint8_t in1(const uint8_t *b, uint16_t n)
+static embed_u8 in1(const embed_u8 *b, embed_u16 n)
 {
     ForwardV.src_if = 1;
     ForwardV.frame.data = b;
@@ -326,7 +326,7 @@ void test_acl_deny_by_byte_pattern()
     ForwardV.rule.action = PROTOCORE_FWD_ALLOW;
     ForwardV.rule.rate_cap_per_sec = 0;
     Forward.add_rule(protocore_forward_span());
-    uint8_t pat[1] = {0xFF}, msk[1] = {0xFF};
+    embed_u8 pat[1] = {0xFF}, msk[1] = {0xFF};
     ForwardV.src_if = 1;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = pat;
@@ -336,8 +336,8 @@ void test_acl_deny_by_byte_pattern()
     Forward.acl_add(protocore_forward_span());
     TEST_ASSERT_TRUE(ForwardV.ok);
 
-    uint8_t ok[3] = {'a', 'b', 'c'};
-    uint8_t bad[3] = {0xFF, 0x00, 0x00};
+    embed_u8 ok[3] = {'a', 'b', 'c'};
+    embed_u8 bad[3] = {0xFF, 0x00, 0x00};
     TEST_ASSERT_EQUAL_UINT8(1, in1(ok, 3));
     TEST_ASSERT_EQUAL_UINT8(0, in1(bad, 3));
     TEST_ASSERT_EQUAL_size_t(1, g_cap[2].count);
@@ -355,7 +355,7 @@ void test_acl_allowlist_default_deny()
     Forward.add_rule(protocore_forward_span());
     ForwardV.acl.fallback = PROTOCORE_FWD_DENY;
     Forward.acl_set_default(protocore_forward_span());
-    uint8_t pat[1] = {0xAA}, msk[1] = {0xFF};
+    embed_u8 pat[1] = {0xAA}, msk[1] = {0xFF};
     ForwardV.src_if = 1;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = pat;
@@ -364,8 +364,8 @@ void test_acl_allowlist_default_deny()
     ForwardV.acl.action = PROTOCORE_FWD_ALLOW;
     Forward.acl_add(protocore_forward_span());
 
-    uint8_t good[2] = {0xAA, 0x01};
-    uint8_t other[2] = {0xBB, 0x01};
+    embed_u8 good[2] = {0xAA, 0x01};
+    embed_u8 other[2] = {0xBB, 0x01};
     TEST_ASSERT_EQUAL_UINT8(1, in1(good, 2));
     TEST_ASSERT_EQUAL_UINT8(0, in1(other, 2));
     TEST_ASSERT_EQUAL_UINT32(1, stats().acl_denied);
@@ -380,7 +380,7 @@ void test_acl_first_match_wins()
     ForwardV.rule.action = PROTOCORE_FWD_ALLOW;
     ForwardV.rule.rate_cap_per_sec = 0;
     Forward.add_rule(protocore_forward_span());
-    uint8_t p1[1] = {0x01}, m1[1] = {0xFF};
+    embed_u8 p1[1] = {0x01}, m1[1] = {0xFF};
     ForwardV.src_if = 1;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = p1;
@@ -390,14 +390,14 @@ void test_acl_first_match_wins()
     Forward.acl_add(protocore_forward_span());
     ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
     ForwardV.match.offset = 0;
-    ForwardV.match.pattern = NULL;
-    ForwardV.match.pattern_mask = NULL;
+    ForwardV.match.pattern = EMBED_NULL;
+    ForwardV.match.pattern_mask = EMBED_NULL;
     ForwardV.match.patlen = 0;
     ForwardV.acl.action = PROTOCORE_FWD_DENY;
     Forward.acl_add(protocore_forward_span());
 
-    uint8_t a[1] = {0x01};
-    uint8_t b[1] = {0x02};
+    embed_u8 a[1] = {0x01};
+    embed_u8 b[1] = {0x02};
     TEST_ASSERT_EQUAL_UINT8(1, in1(a, 1));
     TEST_ASSERT_EQUAL_UINT8(0, in1(b, 1));
 }
@@ -413,12 +413,12 @@ void test_acl_src_any_content_wildcard()
     Forward.add_rule(protocore_forward_span());
     ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
     ForwardV.match.offset = 0;
-    ForwardV.match.pattern = NULL;
-    ForwardV.match.pattern_mask = NULL;
+    ForwardV.match.pattern = EMBED_NULL;
+    ForwardV.match.pattern_mask = EMBED_NULL;
     ForwardV.match.patlen = 0;
     ForwardV.acl.action = PROTOCORE_FWD_DENY;
     Forward.acl_add(protocore_forward_span());
-    uint8_t x[2] = {0x12, 0x34};
+    embed_u8 x[2] = {0x12, 0x34};
     TEST_ASSERT_EQUAL_UINT8(0, in1(x, 2));
     TEST_ASSERT_EQUAL_UINT32(1, stats().acl_denied);
 }
@@ -432,7 +432,7 @@ void test_acl_entry_src_mismatch_falls_through()
     ForwardV.rule.action = PROTOCORE_FWD_ALLOW;
     ForwardV.rule.rate_cap_per_sec = 0;
     Forward.add_rule(protocore_forward_span());
-    uint8_t pat[1] = {0xAA}, msk[1] = {0xFF};
+    embed_u8 pat[1] = {0xAA}, msk[1] = {0xFF};
     ForwardV.src_if = 2;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = pat;
@@ -441,7 +441,7 @@ void test_acl_entry_src_mismatch_falls_through()
     ForwardV.acl.action = PROTOCORE_FWD_DENY;
     Forward.acl_add(protocore_forward_span());
 
-    uint8_t frame[1] = {0xAA};
+    embed_u8 frame[1] = {0xAA};
     TEST_ASSERT_EQUAL_UINT8(1, in1(frame, 1));
     TEST_ASSERT_EQUAL_size_t(1, g_cap[2].count);
     TEST_ASSERT_EQUAL_UINT32(0, stats().acl_denied);
@@ -456,7 +456,7 @@ void test_acl_short_frame_skips_entry()
     ForwardV.rule.action = PROTOCORE_FWD_ALLOW;
     ForwardV.rule.rate_cap_per_sec = 0;
     Forward.add_rule(protocore_forward_span());
-    uint8_t pat[2] = {0x11, 0x22}, msk[2] = {0xFF, 0xFF};
+    embed_u8 pat[2] = {0x11, 0x22}, msk[2] = {0xFF, 0xFF};
     ForwardV.src_if = 1;
     ForwardV.match.offset = 4;
     ForwardV.match.pattern = pat;
@@ -464,13 +464,13 @@ void test_acl_short_frame_skips_entry()
     ForwardV.match.patlen = 2;
     ForwardV.acl.action = PROTOCORE_FWD_DENY;
     Forward.acl_add(protocore_forward_span());
-    uint8_t shortf[3] = {0x11, 0x22, 0x33};
+    embed_u8 shortf[3] = {0x11, 0x22, 0x33};
     TEST_ASSERT_EQUAL_UINT8(1, in1(shortf, 3));
 }
 
 void test_acl_add_validation_and_table_full()
 {
-    uint8_t big[PROTOCORE_FWD_ACL_PATLEN + 1] = {0}, bm[PROTOCORE_FWD_ACL_PATLEN + 1] = {0};
+    embed_u8 big[PROTOCORE_FWD_ACL_PATLEN + 1] = {0}, bm[PROTOCORE_FWD_ACL_PATLEN + 1] = {0};
     ForwardV.src_if = 1;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = big;
@@ -483,8 +483,8 @@ void test_acl_add_validation_and_table_full()
     {
         ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
         ForwardV.match.offset = 0;
-        ForwardV.match.pattern = NULL;
-        ForwardV.match.pattern_mask = NULL;
+        ForwardV.match.pattern = EMBED_NULL;
+        ForwardV.match.pattern_mask = EMBED_NULL;
         ForwardV.match.patlen = 0;
         ForwardV.acl.action = PROTOCORE_FWD_ALLOW;
         Forward.acl_add(protocore_forward_span());
@@ -492,8 +492,8 @@ void test_acl_add_validation_and_table_full()
     }
     ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
     ForwardV.match.offset = 0;
-    ForwardV.match.pattern = NULL;
-    ForwardV.match.pattern_mask = NULL;
+    ForwardV.match.pattern = EMBED_NULL;
+    ForwardV.match.pattern_mask = EMBED_NULL;
     ForwardV.match.patlen = 0;
     ForwardV.acl.action = PROTOCORE_FWD_ALLOW;
     Forward.acl_add(protocore_forward_span());
@@ -502,10 +502,10 @@ void test_acl_add_validation_and_table_full()
 
 void test_acl_add_null_pointer_validation()
 {
-    uint8_t pat[1] = {0x01}, msk[1] = {0xFF};
+    embed_u8 pat[1] = {0x01}, msk[1] = {0xFF};
     ForwardV.src_if = 1;
     ForwardV.match.offset = 0;
-    ForwardV.match.pattern = NULL;
+    ForwardV.match.pattern = EMBED_NULL;
     ForwardV.match.pattern_mask = msk;
     ForwardV.match.patlen = 1;
     ForwardV.acl.action = PROTOCORE_FWD_DENY;
@@ -514,17 +514,17 @@ void test_acl_add_null_pointer_validation()
     ForwardV.src_if = 1;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = pat;
-    ForwardV.match.pattern_mask = NULL;
+    ForwardV.match.pattern_mask = EMBED_NULL;
     ForwardV.match.patlen = 1;
     ForwardV.acl.action = PROTOCORE_FWD_DENY;
     Forward.acl_add(protocore_forward_span());
     TEST_ASSERT_FALSE(ForwardV.ok);
 }
 
-static embed_bool route_firstbyte(uint8_t src, char c, uint8_t egress, uint16_t cap)
+static embed_bool route_firstbyte(embed_u8 src, char c, embed_u8 egress, embed_u16 cap)
 {
-    uint8_t pat[1] = {(uint8_t)c};
-    uint8_t msk[1] = {0xFF};
+    embed_u8 pat[1] = {(embed_u8)c};
+    embed_u8 msk[1] = {0xFF};
     ForwardV.src_if = src;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = pat;
@@ -630,8 +630,8 @@ void test_route_default_any_content()
     add_if(2);
     ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
     ForwardV.match.offset = 0;
-    ForwardV.match.pattern = NULL;
-    ForwardV.match.pattern_mask = NULL;
+    ForwardV.match.pattern = EMBED_NULL;
+    ForwardV.match.pattern_mask = EMBED_NULL;
     ForwardV.match.patlen = 0;
     ForwardV.route.egress_if = 2;
     ForwardV.route.rate_cap_per_sec = 0;
@@ -655,7 +655,7 @@ void test_route_first_match_wins()
 
 void test_route_add_validation_and_table_full()
 {
-    uint8_t pat[PROTOCORE_FWD_ACL_PATLEN + 1] = {0}, msk[PROTOCORE_FWD_ACL_PATLEN + 1] = {0};
+    embed_u8 pat[PROTOCORE_FWD_ACL_PATLEN + 1] = {0}, msk[PROTOCORE_FWD_ACL_PATLEN + 1] = {0};
     ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = pat;
@@ -667,7 +667,7 @@ void test_route_add_validation_and_table_full()
     TEST_ASSERT_FALSE(ForwardV.ok);
     ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
     ForwardV.match.offset = 0;
-    ForwardV.match.pattern = NULL;
+    ForwardV.match.pattern = EMBED_NULL;
     ForwardV.match.pattern_mask = msk;
     ForwardV.match.patlen = 1;
     ForwardV.route.egress_if = 2;
@@ -677,7 +677,7 @@ void test_route_add_validation_and_table_full()
     ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = pat;
-    ForwardV.match.pattern_mask = NULL;
+    ForwardV.match.pattern_mask = EMBED_NULL;
     ForwardV.match.patlen = 1;
     ForwardV.route.egress_if = 2;
     ForwardV.route.rate_cap_per_sec = 0;
@@ -693,7 +693,7 @@ void test_route_add_validation_and_table_full()
 #if PROTOCORE_FWD_INSPECT
 static int g_inspect_calls = 0;
 
-static protocore_fwd_verdict inspect_drop_D(uint8_t src, const uint8_t *d, uint16_t n, void *ctx)
+static protocore_fwd_verdict inspect_drop_D(embed_u8 src, const embed_u8 *d, embed_u16 n, void *ctx)
 {
     (void)src;
     (void)ctx;
@@ -716,7 +716,7 @@ void test_inspect_pass_and_drop()
     ForwardV.rule.rate_cap_per_sec = 0;
     Forward.add_rule(protocore_forward_span());
     ForwardV.inspect.fn = inspect_drop_D;
-    ForwardV.inspect.ctx = NULL;
+    ForwardV.inspect.ctx = EMBED_NULL;
     Forward.set_inspector(protocore_forward_span());
 
     TEST_ASSERT_EQUAL_UINT8(1, ingress(1, "ok"));
@@ -738,10 +738,10 @@ void test_inspect_runs_after_acl()
     ForwardV.rule.rate_cap_per_sec = 0;
     Forward.add_rule(protocore_forward_span());
     ForwardV.inspect.fn = inspect_drop_D;
-    ForwardV.inspect.ctx = NULL;
+    ForwardV.inspect.ctx = EMBED_NULL;
     Forward.set_inspector(protocore_forward_span());
 
-    uint8_t pat[1] = {'X'}, msk[1] = {0xFF};
+    embed_u8 pat[1] = {'X'}, msk[1] = {0xFF};
     ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
     ForwardV.match.offset = 0;
     ForwardV.match.pattern = pat;
@@ -765,10 +765,10 @@ void test_inspect_cleared_by_null()
     ForwardV.rule.rate_cap_per_sec = 0;
     Forward.add_rule(protocore_forward_span());
     ForwardV.inspect.fn = inspect_drop_D;
-    ForwardV.inspect.ctx = NULL;
+    ForwardV.inspect.ctx = EMBED_NULL;
     Forward.set_inspector(protocore_forward_span());
-    ForwardV.inspect.fn = NULL;
-    ForwardV.inspect.ctx = NULL;
+    ForwardV.inspect.fn = EMBED_NULL;
+    ForwardV.inspect.ctx = EMBED_NULL;
     Forward.set_inspector(protocore_forward_span());
     TEST_ASSERT_EQUAL_UINT8(1, ingress(1, "Drop"));
     TEST_ASSERT_EQUAL_size_t(1, g_cap[2].count);

@@ -57,11 +57,11 @@ EMBED_ENUM_BYTE(protocore_audit_cat,
 /** @brief One audit record. seq is monotonic and never reused across evictions. */
 typedef struct
 {
-    uint32_t seq;                           ///< Monotonic sequence number (1-based).
-    uint32_t ts;                            ///< Timestamp from protocore_millis() at append.
-    protocore_audit_cat category;           ///< audit category (a ::protocore_audit_cat, or a user value cast in).
-    char msg[PROTOCORE_AUDIT_MSG_LEN];      ///< Null-terminated message (truncated).
-    uint8_t hash[PROTOCORE_AUDIT_HASH_LEN]; ///< SHA-256(prev_hash || fields).
+    embed_u32 seq;                           ///< Monotonic sequence number (1-based).
+    embed_u32 ts;                            ///< Timestamp from protocore_millis() at append.
+    protocore_audit_cat category;            ///< audit category (a ::protocore_audit_cat, or a user value cast in).
+    char msg[PROTOCORE_AUDIT_MSG_LEN];       ///< Null-terminated message (truncated).
+    embed_u8 hash[PROTOCORE_AUDIT_HASH_LEN]; ///< SHA-256(prev_hash || fields).
 } protocore_audit_entry;
 
 /** @brief Sink invoked once per record, at append time, for durable forwarding. */
@@ -83,13 +83,13 @@ typedef struct
 /** @brief What at takes. */
 typedef struct
 {
-    uint16_t i;
+    embed_u16 i;
 } AuditLogAtArgs;
 
 /** @brief What verify takes. */
 typedef struct
 {
-    uint32_t *first_broken_seq;
+    embed_u32 *first_broken_seq;
 } AuditLogVerifyArgs;
 
 /** @brief What cat_name takes. */
@@ -122,8 +122,8 @@ typedef struct
     AuditLogFormatArgs format_args;
     AuditLogDumpJsonArgs dump_json_args;
     embed_bool ok;
-    uint32_t ms;
-    uint16_t value;
+    embed_u32 ms;
+    embed_u16 value;
     const protocore_audit_entry *ptr;
     const char *text;
     int n;
@@ -135,28 +135,28 @@ extern AuditLogVars AuditLogV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const reset)(uint8_t *work);
-    void (*const set_sink)(uint8_t *work);
-    void (*const append)(uint8_t *work);
-    void (*const count)(uint8_t *work);
-    void (*const at)(uint8_t *work);
-    void (*const verify)(uint8_t *work);
-    void (*const cat_name)(const uint8_t *work);
-    void (*const format)(const uint8_t *work);
-    void (*const dump_json)(uint8_t *work);
+    void (*const reset)(embed_u8 *work);
+    void (*const set_sink)(embed_u8 *work);
+    void (*const append)(embed_u8 *work);
+    void (*const count)(embed_u8 *work);
+    void (*const at)(embed_u8 *work);
+    void (*const verify)(embed_u8 *work);
+    void (*const cat_name)(const embed_u8 *work);
+    void (*const format)(const embed_u8 *work);
+    void (*const dump_json)(embed_u8 *work);
 } AuditLogNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in AuditLogV, or a region of the borrow at a fixed offset.
-void protocore_audit_log_reset(uint8_t *work);
-void protocore_audit_log_set_sink(uint8_t *work);
-void protocore_audit_log_append(uint8_t *work);
-void protocore_audit_log_count(uint8_t *work);
-void protocore_audit_log_at(uint8_t *work);
-void protocore_audit_log_verify(uint8_t *work);
-void protocore_audit_log_cat_name(const uint8_t *work);
-void protocore_audit_log_format(const uint8_t *work);
-void protocore_audit_log_dump_json(uint8_t *work);
+void protocore_audit_log_reset(embed_u8 *work);
+void protocore_audit_log_set_sink(embed_u8 *work);
+void protocore_audit_log_append(embed_u8 *work);
+void protocore_audit_log_count(embed_u8 *work);
+void protocore_audit_log_at(embed_u8 *work);
+void protocore_audit_log_verify(embed_u8 *work);
+void protocore_audit_log_cat_name(const embed_u8 *work);
+void protocore_audit_log_format(const embed_u8 *work);
+void protocore_audit_log_dump_json(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `AuditLog.reset(work)` resolves to a named function
@@ -183,7 +183,7 @@ static const AuditLogNs AuditLog __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_audit_log_span(void);
+embed_u8 *protocore_audit_log_span(void);
 
 EMBED_END_DECLS
 

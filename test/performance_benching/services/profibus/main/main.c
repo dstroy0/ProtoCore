@@ -21,19 +21,19 @@
 #include "device_bench.h"
 #include "services/fieldbus/profibus/profibus.h"
 
-static uint8_t profibus_work[16]; // the borrow an entry takes; Profibus never reads it
+static embed_u8 profibus_work[16]; // the borrow an entry takes; Profibus never reads it
 
 void dbench_run(void)
 {
     // SD2 process-data payload (spec-conformant vector shape from test/test_profibus).
-    static const uint8_t data3[3] = {0xAA, 0xBB, 0xCC};
+    static const embed_u8 data3[3] = {0xAA, 0xBB, 0xCC};
     // FCS body: DA + SA + FC (matches test_fcs: 0x03 + 0x02 + 0x49 -> 0x4E).
-    static const uint8_t fcs_body[3] = {0x03, 0x02, PB_FC_REQUEST_FDL_STATUS};
-    static uint8_t out[16];
+    static const embed_u8 fcs_body[3] = {0x03, 0x02, PB_FC_REQUEST_FDL_STATUS};
+    static embed_u8 out[16];
 
     // Prebuilt telegrams for the parse bench (known-good. Thus Profibus.parse takes the accept path).
-    static uint8_t sd1_frame[8];
-    static uint8_t sd2_frame[16];
+    static embed_u8 sd1_frame[8];
+    static embed_u8 sd2_frame[16];
     ProfibusV.build_sd1_args.da = 0x03;
     ProfibusV.build_sd1_args.sa = 0x02;
     ProfibusV.build_sd1_args.fc = PB_FC_REQUEST_FDL_STATUS;
@@ -55,7 +55,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("profibus");
         volatile embed_word sink = 0;
-        volatile uint8_t sink8 = 0;
+        volatile embed_u8 sink8 = 0;
         PbTelegram tg;
 
         ProfibusV.fcs_args.bytes = fcs_body;

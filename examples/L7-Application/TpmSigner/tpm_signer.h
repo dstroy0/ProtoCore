@@ -40,7 +40,7 @@ EMBED_BEGIN_DECLS
 embed_bool tpm_signer_begin(const TpmLink *link);
 
 /** @brief The TPM_DID_VID of the TPM that tpm_signer_begin found. */
-uint32_t tpm_signer_vendor(void);
+embed_u32 tpm_signer_vendor(void);
 
 EMBED_END_DECLS
 

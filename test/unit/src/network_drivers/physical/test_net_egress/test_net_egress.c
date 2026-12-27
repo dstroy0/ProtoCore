@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for egress-interface reporting, driven against the L1 backend the host build compiles
@@ -22,7 +22,7 @@
 // A dotted quad in the network byte order protocore_net_*_ip() returns (RFC 791 app. B), first octet
 // in the low byte. The classifier compares for equality alone. Thus the encoding does not change its
 // answer; the addresses are RFC 5737 TEST-NET-1 so no expectation names a routable host.
-#define IP4(a, b, c, d) (((uint32_t)(d) << 24) | ((uint32_t)(c) << 16) | ((uint32_t)(b) << 8) | (uint32_t)(a))
+#define IP4(a, b, c, d) (((embed_u32)(d) << 24) | ((embed_u32)(c) << 16) | ((embed_u32)(b) << 8) | (embed_u32)(a))
 
 #define STA_IP IP4(192, 0, 2, 10)
 #define AP_IP IP4(192, 0, 2, 1)
@@ -36,7 +36,7 @@ void tearDown(void)
 {
 }
 
-static protocore_if_kind classify(uint32_t egress_ip, uint32_t sta_ip, uint32_t ap_ip)
+static protocore_if_kind classify(embed_u32 egress_ip, embed_u32 sta_ip, embed_u32 ap_ip)
 {
     PhysicalV.route.egress_ip = egress_ip;
     PhysicalV.route.sta_ip = sta_ip;
@@ -136,7 +136,7 @@ void test_wifi_bring_up_associates_the_station(void)
 void test_ipv6_autoconfigures_a_global_address(void)
 {
     protocore_ip addr;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&addr), .val = (uint8_t)(0), .bytes = (sizeof(addr)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&addr), .val = (embed_u8)(0), .bytes = (sizeof(addr)));
 
     Physical.ip6_ready(protocore_physical_span());
     TEST_ASSERT_FALSE(PhysicalV.ok); // not brought up yet
@@ -152,7 +152,7 @@ void test_ipv6_autoconfigures_a_global_address(void)
     TEST_ASSERT_TRUE(PhysicalV.ok);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_IP_V6, addr.family);
 
-    PhysicalV.read.ip6 = NULL;
+    PhysicalV.read.ip6 = EMBED_NULL;
     Physical.ip6_global(protocore_physical_span());
     TEST_ASSERT_FALSE(PhysicalV.ok);
 }
@@ -186,8 +186,8 @@ void test_radio_readouts_answer_from_the_link(void)
 // caller's six; a null destination is a caller bug and is refused without writing anything.
 void test_mac_readouts_fill_six_octets(void)
 {
-    static const uint8_t BEFORE[6] = {0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02};
-    uint8_t mac[6];
+    static const embed_u8 BEFORE[6] = {0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02};
+    embed_u8 mac[6];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (mac), .src = (BEFORE), .bytes = (sizeof(mac)));
 
     PhysicalV.wifi.ssid = "protocore-net";
@@ -207,10 +207,10 @@ void test_mac_readouts_fill_six_octets(void)
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (BEFORE), .other = (mac), .bytes = (6))) !=
                      0); // the readout wrote the six octets
 
-    PhysicalV.read.mac = NULL;
+    PhysicalV.read.mac = EMBED_NULL;
     Physical.egress_mac(protocore_physical_span());
     TEST_ASSERT_FALSE(PhysicalV.ok);
-    PhysicalV.read.mac = NULL;
+    PhysicalV.read.mac = EMBED_NULL;
     Physical.wifi_mac(protocore_physical_span());
     TEST_ASSERT_FALSE(PhysicalV.ok);
 }
@@ -229,7 +229,7 @@ void test_radio_control_applies_and_reads_back(void)
     TEST_ASSERT_TRUE(protocore_phy_tx_power_set(-1));
 
     // Capture with no place to deliver is a caller bug, and not a mode.
-    TEST_ASSERT_FALSE(protocore_phy_monitor_begin(6, NULL));
+    TEST_ASSERT_FALSE(protocore_phy_monitor_begin(6, EMBED_NULL));
 
     protocore_phy_monitor_set_channel(11);
     protocore_phy_monitor_end();

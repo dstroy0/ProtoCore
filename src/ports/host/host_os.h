@@ -56,12 +56,12 @@ extern "C"
 #define PROTOCORE_FILE_WRITE 2u
 
     /** @brief Write @p len octets of @p buf to the console stream @p stream. Returns the octets written, or -1. */
-    static inline int protocore_platform_console_write(uint8_t stream, const void *buf, uint32_t len)
+    static inline int protocore_platform_console_write(embed_u8 stream, const void *buf, embed_u32 len)
     {
 #if defined(_WIN32)
         HANDLE const out = GetStdHandle(stream == PROTOCORE_CONSOLE_ERR ? STD_ERROR_HANDLE : STD_OUTPUT_HANDLE);
         DWORD done = 0u;
-        return WriteFile(out, buf, len, &done, NULL) ? (int)done : -1;
+        return WriteFile(out, buf, len, &done, EMBED_NULL) ? (int)done : -1;
 #elif defined(__APPLE__)
     return (int)write(stream == PROTOCORE_CONSOLE_ERR ? 2 : 1, buf, len);
 #else
@@ -72,13 +72,13 @@ extern "C"
     }
 
     /** @brief Open the file at @p path in @p mode, a PROTOCORE_FILE_* value. Returns the handle, or -1. */
-    static inline intptr_t protocore_platform_file_open(const char *path, uint8_t mode)
+    static inline intptr_t protocore_platform_file_open(const char *path, embed_u8 mode)
     {
 #if defined(_WIN32)
-        HANDLE const h =
-            (mode == PROTOCORE_FILE_WRITE)
-                ? CreateFileA(path, GENERIC_WRITE, 0u, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)
-                : CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        HANDLE const h = (mode == PROTOCORE_FILE_WRITE) ? CreateFileA(path, GENERIC_WRITE, 0u, EMBED_NULL,
+                                                                      CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
+                                                        : CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, EMBED_NULL,
+                                                                      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL);
         return (h == INVALID_HANDLE_VALUE) ? (intptr_t)-1 : (intptr_t)h;
 #elif defined(__APPLE__)
     return (intptr_t)((mode == PROTOCORE_FILE_WRITE) ? open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600)
@@ -92,53 +92,54 @@ extern "C"
 
     /** @brief Read at most @p len octets of the file @p handle into @p buf. Returns the octets read, 0 at the end, or
      * -1. */
-    static inline int32_t protocore_platform_file_read(intptr_t handle, void *buf, uint32_t len)
+    static inline embed_i32 protocore_platform_file_read(intptr_t handle, void *buf, embed_u32 len)
     {
 #if defined(_WIN32)
         DWORD done = 0u;
-        return ReadFile((HANDLE)handle, buf, len, &done, NULL) ? (int32_t)done : -1;
+        return ReadFile((HANDLE)handle, buf, len, &done, EMBED_NULL) ? (embed_i32)done : -1;
 #elif defined(__APPLE__)
-    return (int32_t)read((int)handle, buf, len);
+    return (embed_i32)read((int)handle, buf, len);
 #else
     // Explicit casts narrow the descriptor to an int, and the count, which the kernel holds below 2^31
     const long done = protocore_linux_read((int)handle, buf, len);
-    return done < 0 ? -1 : (int32_t)done;
+    return done < 0 ? -1 : (embed_i32)done;
 #endif
     }
 
     /** @brief Write @p len octets of @p buf to the file @p handle. Returns the octets written, or -1. */
-    static inline int32_t protocore_platform_file_write(intptr_t handle, const void *buf, uint32_t len)
+    static inline embed_i32 protocore_platform_file_write(intptr_t handle, const void *buf, embed_u32 len)
     {
 #if defined(_WIN32)
         DWORD done = 0u;
-        return WriteFile((HANDLE)handle, buf, len, &done, NULL) ? (int32_t)done : -1;
+        return WriteFile((HANDLE)handle, buf, len, &done, EMBED_NULL) ? (embed_i32)done : -1;
 #elif defined(__APPLE__)
-    return (int32_t)write((int)handle, buf, len);
+    return (embed_i32)write((int)handle, buf, len);
 #else
     // Explicit casts narrow the descriptor to an int, and the count, which the kernel holds below 2^31
     const long done = protocore_linux_write((int)handle, buf, len);
-    return done < 0 ? -1 : (int32_t)done;
+    return done < 0 ? -1 : (embed_i32)done;
 #endif
     }
 
     /** @brief The octets of the file @p handle, or -1. The read position does not move. */
-    static inline int64_t protocore_platform_file_size(intptr_t handle)
+    static inline embed_i64 protocore_platform_file_size(intptr_t handle)
     {
 #if defined(_WIN32)
         DWORD high = 0u;
         const DWORD low = GetFileSize((HANDLE)handle, &high);
-        return (low == INVALID_FILE_SIZE && GetLastError() != NO_ERROR) ? -1 : (int64_t)(((uint64_t)high << 32) | low);
+        return (low == INVALID_FILE_SIZE && GetLastError() != NO_ERROR) ? -1
+                                                                        : (embed_i64)(((embed_u64)high << 32) | low);
 #elif defined(__APPLE__)
     const off_t at = lseek((int)handle, 0, SEEK_CUR);
     const off_t end = lseek((int)handle, 0, SEEK_END);
     (void)lseek((int)handle, at, SEEK_SET);
-    return (at < 0 || end < 0) ? -1 : (int64_t)end;
+    return (at < 0 || end < 0) ? -1 : (embed_i64)end;
 #else
     // The origins of the kernel: 0 is the start, 1 is the position, and 2 is the end
     const long at = protocore_linux_call(__NR_lseek, (long)handle, 0, 1, 0);
     const long end = protocore_linux_call(__NR_lseek, (long)handle, 0, 2, 0);
     (void)protocore_linux_call(__NR_lseek, (long)handle, at, 0, 0);
-    return (at < 0 || end < 0) ? -1 : (int64_t)end;
+    return (at < 0 || end < 0) ? -1 : (embed_i64)end;
 #endif
     }
 
@@ -161,7 +162,7 @@ extern "C"
      */
     static inline embed_bool protocore_platform_env_get(const char *name, char *out, embed_word cap)
     {
-        if (name == NULL || out == NULL || cap == 0u)
+        if (name == EMBED_NULL || out == EMBED_NULL || cap == 0u)
         {
             return EMBED_FALSE;
         }
@@ -237,14 +238,14 @@ extern "C"
     }
 
     /** @brief The milliseconds of the monotonic clock, modulo 2^32. */
-    static inline uint32_t protocore_platform_monotonic_ms(void)
+    static inline embed_u32 protocore_platform_monotonic_ms(void)
     {
         // Explicit casts drop the fraction, and then keep the low 32 bits of the count
-        return (uint32_t)(uint64_t)(protocore_platform_monotonic_ns() / 1e6);
+        return (embed_u32)(embed_u64)(protocore_platform_monotonic_ns() / 1e6);
     }
 
     /** @brief Wait @p ms milliseconds. A signal does not cut the wait. */
-    static inline void protocore_platform_wait_ms(uint32_t ms)
+    static inline void protocore_platform_wait_ms(embed_u32 ms)
     {
 #if defined(_WIN32)
         Sleep(ms);

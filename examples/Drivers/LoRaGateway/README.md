@@ -31,7 +31,7 @@ protocore_lora_init(&bus, &cfg);           // verifies the chip id, applies the 
 protocore_lora_set_rx(&bus);               // listen
 
 int n = protocore_lora_recv(&bus, buf, sizeof(buf), &rssi);   // -> a frame, or -1
-protocore_lora_header h; const uint8_t *payload; uint16_t plen;
+protocore_lora_header h; const embed_u8 *payload; embed_u16 plen;
 protocore_lora_frame_parse(buf, n, &h, &payload, &plen);
 protocore_gateway_uplink(0, h.from, payload, plen, rssi);      // bridge northbound
 ```

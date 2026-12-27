@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -57,36 +57,36 @@ extern "C"
 #define PROTOCORE_NET_ADDR_ANY4 protocore_net_any()
 #define PROTOCORE_NET_ADDR_ANY4_P protocore_net_any()
 
-    // Functions, and not macros. Thus the test for NULL applies to a pointer value, and a caller can give the address
-    // of a local.
+    // Functions, and not macros. Thus the test for EMBED_NULL applies to a pointer value, and a caller can give the
+    // address of a local.
 
-    /** @brief EMBED_TRUE when @p a is an IPv4 address. A NULL address is not one. */
+    /** @brief EMBED_TRUE when @p a is an IPv4 address. A EMBED_NULL address is not one. */
     static inline embed_bool protocore_net_ip_is_v4(const protocore_net_ip *a)
     {
-        return (embed_bool)(a != NULL && a->family == PROTOCORE_IP_V4);
+        return (embed_bool)(a != EMBED_NULL && a->family == PROTOCORE_IP_V4);
     }
 
-    /** @brief EMBED_TRUE when @p a is an IPv6 address. A NULL address is not one. */
+    /** @brief EMBED_TRUE when @p a is an IPv6 address. A EMBED_NULL address is not one. */
     static inline embed_bool protocore_net_ip_is_v6(const protocore_net_ip *a)
     {
-        return (embed_bool)(a != NULL && a->family == PROTOCORE_IP_V6);
+        return (embed_bool)(a != EMBED_NULL && a->family == PROTOCORE_IP_V6);
     }
 
 #define protocore_net_ip_as_v4(a) (a)
 #define protocore_net_ip_as_v6(a) (a)
-#define protocore_net_ip6_bytes(a) ((const uint8_t *)(a)->bytes)
-#define protocore_net_ip6_wbytes(a) ((uint8_t *)(a)->bytes)
+#define protocore_net_ip6_bytes(a) ((const embed_u8 *)(a)->bytes)
+#define protocore_net_ip6_wbytes(a) ((embed_u8 *)(a)->bytes)
 #define protocore_net_ip6_mark(a) ((a)->family = PROTOCORE_IP_V6)
 
     /** @brief The four octets of an IPv4 address as a word whose memory holds them in network order. */
-    static inline uint32_t protocore_net_ip4_u32(const protocore_net_ip *a)
+    static inline embed_u32 protocore_net_ip4_u32(const protocore_net_ip *a)
     {
-        uint32_t word = 0u;
-        if (a == NULL)
+        embed_u32 word = 0u;
+        if (a == EMBED_NULL)
         {
             return 0u;
         }
-        uint8_t *const octet = (uint8_t *)&word;
+        embed_u8 *const octet = (embed_u8 *)&word;
         octet[0] = a->bytes[0];
         octet[1] = a->bytes[1];
         octet[2] = a->bytes[2];
@@ -95,9 +95,9 @@ extern "C"
     }
 
     /** @brief Write the IPv4 address b0.b1.b2.b3 into @p a. The twelve octets after it are zero. */
-    static inline void protocore_net_ip4_set(protocore_net_ip *a, uint8_t b0, uint8_t b1, uint8_t b2, uint8_t b3)
+    static inline void protocore_net_ip4_set(protocore_net_ip *a, embed_u8 b0, embed_u8 b1, embed_u8 b2, embed_u8 b3)
     {
-        if (a == NULL)
+        if (a == EMBED_NULL)
         {
             return;
         }
@@ -121,7 +121,7 @@ extern "C"
     /**
      * @brief One run of octets. A received run names the segment text in the receive buffer of the link.
      *
-     * @var protocore_pbuf::next    the next run of the same packet, NULL at the last one
+     * @var protocore_pbuf::next    the next run of the same packet, EMBED_NULL at the last one
      * @var protocore_pbuf::payload the first octet of this run
      * @var protocore_pbuf::tot_len the octets of this run and each run after it
      * @var protocore_pbuf::len     the octets of this run
@@ -130,11 +130,11 @@ extern "C"
     {
         struct protocore_pbuf *next;
         void *payload;
-        uint16_t tot_len;
-        uint16_t len;
+        embed_u16 tot_len;
+        embed_u16 len;
     } protocore_pbuf;
 
-    typedef int8_t protocore_net_err;
+    typedef embed_i8 protocore_net_err;
 
 #define PROTOCORE_NET_OK 0
 #define PROTOCORE_NET_ERR_MEM (-1)
@@ -159,12 +159,12 @@ extern "C"
     typedef struct protocore_udp_pcb protocore_udp_pcb;
 
     typedef protocore_net_err (*protocore_net_recv_fn)(void *, protocore_pcb *, protocore_pbuf *, protocore_net_err);
-    typedef protocore_net_err (*protocore_net_sent_fn)(void *, protocore_pcb *, uint16_t);
+    typedef protocore_net_err (*protocore_net_sent_fn)(void *, protocore_pcb *, embed_u16);
     typedef protocore_net_err (*protocore_net_accept_fn)(void *, protocore_pcb *, protocore_net_err);
     typedef protocore_net_err (*protocore_net_connect_fn)(void *, protocore_pcb *, protocore_net_err);
     typedef void (*protocore_net_err_fn)(void *, protocore_net_err);
     typedef void (*protocore_net_udp_recv_fn)(void *, protocore_udp_pcb *, protocore_pbuf *, const protocore_net_ip *,
-                                              uint16_t);
+                                              embed_u16);
 
     /**
      * @brief The control block of one TCP connection or one listener. It names one TCB or one listener of
@@ -179,7 +179,7 @@ extern "C"
      * @var protocore_pcb::so_options   the PROTOCORE_NET_OPT_* set
      * @var protocore_pcb::snd_queuelen the segments that the peer did not acknowledge
      * @var protocore_pcb::arg          the first argument of each callback
-     * @var protocore_pcb::on_recv      the text, or the FIN as a NULL buffer
+     * @var protocore_pcb::on_recv      the text, or the FIN as a EMBED_NULL buffer
      * @var protocore_pcb::on_sent      the octets that the peer acknowledged
      * @var protocore_pcb::on_accept    a connection that a listener took
      * @var protocore_pcb::on_connect   the SYN of an active OPEN got its answer
@@ -191,23 +191,23 @@ extern "C"
      */
     struct protocore_pcb
     {
-        uint8_t tos;
-        uint8_t ttl;
-        uint16_t local_port;
-        uint16_t remote_port;
+        embed_u8 tos;
+        embed_u8 ttl;
+        embed_u16 local_port;
+        embed_u16 remote_port;
         protocore_net_ip local_ip;
         protocore_net_ip remote_ip;
-        uint32_t so_options;
-        uint16_t snd_queuelen;
+        embed_u32 so_options;
+        embed_u16 snd_queuelen;
         void *arg;
         protocore_net_recv_fn on_recv;
         protocore_net_sent_fn on_sent;
         protocore_net_accept_fn on_accept;
         protocore_net_connect_fn on_connect;
         protocore_net_err_fn on_err;
-        uint16_t index;
-        uint16_t index6;
-        uint8_t kind;
+        embed_u16 index;
+        embed_u16 index6;
+        embed_u8 kind;
     };
 
     /**
@@ -227,15 +227,15 @@ extern "C"
      */
     struct protocore_udp_pcb
     {
-        uint8_t tos;
-        uint8_t multicast_ttl;
-        uint16_t local_port;
+        embed_u8 tos;
+        embed_u8 multicast_ttl;
+        embed_u16 local_port;
         void *arg;
         protocore_net_udp_recv_fn on_recv;
-        uint32_t so_options;
-        uint16_t index;
-        uint16_t index6;
-        uint8_t in_use;
+        embed_u32 so_options;
+        embed_u16 index;
+        embed_u16 index6;
+        embed_u8 in_use;
     };
 
     // ---------------------------------------------------------------------------
@@ -243,9 +243,9 @@ extern "C"
     // ---------------------------------------------------------------------------
 
     protocore_pcb *protocore_net_new(int type);
-    protocore_net_err protocore_net_bind(protocore_pcb *p, const protocore_net_ip *a, uint16_t port);
-    protocore_pcb *protocore_net_listen(protocore_pcb *p, uint8_t backlog);
-    protocore_net_err protocore_net_connect(protocore_pcb *p, const protocore_net_ip *a, uint16_t port,
+    protocore_net_err protocore_net_bind(protocore_pcb *p, const protocore_net_ip *a, embed_u16 port);
+    protocore_pcb *protocore_net_listen(protocore_pcb *p, embed_u8 backlog);
+    protocore_net_err protocore_net_connect(protocore_pcb *p, const protocore_net_ip *a, embed_u16 port,
                                             protocore_net_connect_fn fn);
     // The octets of each earlier write go first. Where the stack has no room for the FIN, a later pass sends it.
     void protocore_net_close(protocore_pcb *p);
@@ -255,31 +255,31 @@ extern "C"
     void protocore_net_on_sent(protocore_pcb *p, protocore_net_sent_fn fn);
     void protocore_net_on_accept(protocore_pcb *p, protocore_net_accept_fn fn);
     void protocore_net_on_err(protocore_pcb *p, protocore_net_err_fn fn);
-    protocore_net_err protocore_net_write(const protocore_pcb *p, const void *data, uint16_t len, uint8_t flags);
+    protocore_net_err protocore_net_write(const protocore_pcb *p, const void *data, embed_u16 len, embed_u8 flags);
     protocore_net_err protocore_net_output(const protocore_pcb *p);
-    void protocore_net_recved(const protocore_pcb *p, uint16_t len);
-    uint16_t protocore_net_sndbuf(const protocore_pcb *p);
+    void protocore_net_recved(const protocore_pcb *p, embed_u16 len);
+    embed_u16 protocore_net_sndbuf(const protocore_pcb *p);
     void protocore_net_nagle_disable(const protocore_pcb *p);
-    void protocore_net_rcv_wnd_update(const protocore_pcb *p, uint16_t len);
-    void protocore_net_opt_set(void *p, uint32_t opt);
+    void protocore_net_rcv_wnd_update(const protocore_pcb *p, embed_u16 len);
+    void protocore_net_opt_set(void *p, embed_u32 opt);
 
     // ---------------------------------------------------------------------------
     // The packet buffer calls
     // ---------------------------------------------------------------------------
 
     void protocore_net_pbuf_free(const protocore_pbuf *p);
-    uint16_t protocore_net_pbuf_copy(const protocore_pbuf *p, void *dst, uint16_t len, uint16_t off);
-    protocore_pbuf *protocore_net_pbuf_alloc(int layer, uint16_t len, int type);
+    embed_u16 protocore_net_pbuf_copy(const protocore_pbuf *p, void *dst, embed_u16 len, embed_u16 off);
+    protocore_pbuf *protocore_net_pbuf_alloc(int layer, embed_u16 len, int type);
 
     // ---------------------------------------------------------------------------
     // The UDP calls. Each one runs in the stack task.
     // ---------------------------------------------------------------------------
 
     protocore_udp_pcb *protocore_net_udp_new(void);
-    protocore_net_err protocore_net_udp_bind(protocore_udp_pcb *p, const protocore_net_ip *a, uint16_t port);
+    protocore_net_err protocore_net_udp_bind(protocore_udp_pcb *p, const protocore_net_ip *a, embed_u16 port);
     void protocore_net_udp_recv(protocore_udp_pcb *p, protocore_net_udp_recv_fn fn, void *arg);
     protocore_net_err protocore_net_udp_sendto(const protocore_udp_pcb *p, const protocore_pbuf *b,
-                                               const protocore_net_ip *a, uint16_t port);
+                                               const protocore_net_ip *a, embed_u16 port);
     void protocore_net_udp_remove(protocore_udp_pcb *p);
 
 #define PROTOCORE_NET_HAS_IGMP 1

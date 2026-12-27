@@ -22,28 +22,28 @@
 
 // Writes the first 12 octets of a request: the MBAP header, the function code @p fc, and two words. @p pdu_len is the
 // length of the whole PDU. Returns 12.
-static embed_word request_head(uint8_t *out, uint16_t txid, uint8_t unit, uint8_t fc, embed_word pdu_len,
-                               uint16_t first, uint16_t second)
+static embed_word request_head(embed_u8 *out, embed_u16 txid, embed_u8 unit, embed_u8 fc, embed_word pdu_len,
+                               embed_u16 first, embed_u16 second)
 {
-    const uint16_t mbap_len =
-        (uint16_t)(1u + pdu_len); // unit + PDU. Explicit cast narrows it: a PDU has 253 octets at most
-    out[0] = (uint8_t)(txid >> 8);
-    out[1] = (uint8_t)(txid & 0xFF);
+    const embed_u16 mbap_len =
+        (embed_u16)(1u + pdu_len); // unit + PDU. Explicit cast narrows it: a PDU has 253 octets at most
+    out[0] = (embed_u8)(txid >> 8);
+    out[1] = (embed_u8)(txid & 0xFF);
     out[2] = 0; // protocol id (Modbus) = 0
     out[3] = 0;
-    out[4] = (uint8_t)(mbap_len >> 8);
-    out[5] = (uint8_t)(mbap_len & 0xFF);
+    out[4] = (embed_u8)(mbap_len >> 8);
+    out[5] = (embed_u8)(mbap_len & 0xFF);
     out[6] = unit;
     out[7] = fc;
-    out[8] = (uint8_t)(first >> 8);
-    out[9] = (uint8_t)(first & 0xFF);
-    out[10] = (uint8_t)(second >> 8);
-    out[11] = (uint8_t)(second & 0xFF);
+    out[8] = (embed_u8)(first >> 8);
+    out[9] = (embed_u8)(first & 0xFF);
+    out[10] = (embed_u8)(second >> 8);
+    out[11] = (embed_u8)(second & 0xFF);
     return 12;
 }
 
-embed_word protocore_modbus_master_build_read(const uint8_t *work, uint8_t fc, uint16_t txid, uint8_t unit,
-                                              uint16_t start, uint16_t count, uint8_t *out, embed_word cap)
+embed_word protocore_modbus_master_build_read(const embed_u8 *work, embed_u8 fc, embed_u16 txid, embed_u8 unit,
+                                              embed_u16 start, embed_u16 count, embed_u8 *out, embed_word cap)
 {
     (void)work;
 
@@ -66,7 +66,7 @@ embed_word protocore_modbus_master_build_read(const uint8_t *work, uint8_t fc, u
 // MODBUS Messaging on TCP/IP Implementation Guide V1.0b sec 3.1.3: the Length field counts the octets after it, the
 // unit id and the PDU. The result is the length of the response that starts at @p adu, or 0 where the header is not
 // valid. A response has a function code and one octet more at the least. Octets past the response are not part of it.
-static embed_word response_len(const uint8_t *adu, embed_word len)
+static embed_word response_len(const embed_u8 *adu, embed_word len)
 {
     if (!adu || len < 9u || adu[2] != 0u || adu[3] != 0u) // the protocol id must be 0
     {
@@ -77,16 +77,16 @@ static embed_word response_len(const uint8_t *adu, embed_word len)
     return (whole < 9u || whole > len) ? 0u : whole;
 }
 
-embed_bool protocore_modbus_master_response_matches(const uint8_t *work, const uint8_t *req, const uint8_t *adu,
+embed_bool protocore_modbus_master_response_matches(const embed_u8 *work, const embed_u8 *req, const embed_u8 *adu,
                                                     embed_word len)
 {
     (void)work;
-    return (embed_bool)(req != NULL && response_len(adu, len) != 0u && adu[0] == req[0] && adu[1] == req[1] &&
+    return (embed_bool)(req != EMBED_NULL && response_len(adu, len) != 0u && adu[0] == req[0] && adu[1] == req[1] &&
                         adu[6] == req[6] && (adu[7] & 0x7Fu) == req[7]);
 }
 
-int protocore_modbus_master_parse_response(const uint8_t *work, const uint8_t *adu, embed_word len, uint16_t *regs_out,
-                                           embed_word max_regs, uint8_t *exception_out)
+int protocore_modbus_master_parse_response(const embed_u8 *work, const embed_u8 *adu, embed_word len,
+                                           embed_u16 *regs_out, embed_word max_regs, embed_u8 *exception_out)
 {
     (void)work;
 
@@ -100,7 +100,7 @@ int protocore_modbus_master_parse_response(const uint8_t *work, const uint8_t *a
         return -1;
     }
 
-    uint8_t fc = adu[7];
+    embed_u8 fc = adu[7];
     if (fc & 0x80) // exception response: FC | 0x80, then the exception code
     {
         if (exception_out)
@@ -114,7 +114,7 @@ int protocore_modbus_master_parse_response(const uint8_t *work, const uint8_t *a
         return -1;
     }
 
-    uint8_t byte_count = adu[8];
+    embed_u8 byte_count = adu[8];
     if ((byte_count & 1) || len < (embed_word)(9 + byte_count)) // must be even and present
     {
         return -1;
@@ -126,15 +126,15 @@ int protocore_modbus_master_parse_response(const uint8_t *work, const uint8_t *a
     {
         if (regs_out)
         {
-            regs_out[i] = (uint16_t)((adu[9 + i * 2] << 8) | adu[9 + i * 2 + 1]);
+            regs_out[i] = (embed_u16)((adu[9 + i * 2] << 8) | adu[9 + i * 2 + 1]);
         }
         copied++;
     }
     return copied;
 }
 
-embed_word protocore_modbus_master_build_read_bits(const uint8_t *work, uint8_t fc, uint16_t txid, uint8_t unit,
-                                                   uint16_t start, uint16_t count, uint8_t *out, embed_word cap)
+embed_word protocore_modbus_master_build_read_bits(const embed_u8 *work, embed_u8 fc, embed_u16 txid, embed_u8 unit,
+                                                   embed_u16 start, embed_u16 count, embed_u8 *out, embed_word cap)
 {
     (void)work;
 
@@ -155,9 +155,9 @@ embed_word protocore_modbus_master_build_read_bits(const uint8_t *work, uint8_t 
     return request_head(out, txid, unit, fc, READ_PDU_LEN, start, count);
 }
 
-int protocore_modbus_master_parse_read_bits_response(const uint8_t *work, const uint8_t *adu, embed_word len,
-                                                     uint16_t count, uint8_t *bits_out, embed_word max_bits,
-                                                     uint8_t *exception_out)
+int protocore_modbus_master_parse_read_bits_response(const embed_u8 *work, const embed_u8 *adu, embed_word len,
+                                                     embed_u16 count, embed_u8 *bits_out, embed_word max_bits,
+                                                     embed_u8 *exception_out)
 {
     (void)work;
 
@@ -171,7 +171,7 @@ int protocore_modbus_master_parse_read_bits_response(const uint8_t *work, const 
         return -1;
     }
 
-    uint8_t fc = adu[7];
+    embed_u8 fc = adu[7];
     if (fc & 0x80) // exception response: FC | 0x80, then the exception code
     {
         if (exception_out)
@@ -189,28 +189,28 @@ int protocore_modbus_master_parse_read_bits_response(const uint8_t *work, const 
         return -1;
     }
 
-    uint8_t byte_count = adu[8];
-    uint16_t expect_bytes = (uint16_t)((count + 7) / 8);
+    embed_u8 byte_count = adu[8];
+    embed_u16 expect_bytes = (embed_u16)((count + 7) / 8);
     if (byte_count != expect_bytes || len < (embed_word)(9 + byte_count)) // must match the request and be present
     {
         return -1;
     }
 
     int copied = 0;
-    for (uint16_t i = 0; i < count && (embed_word)i < max_bits; i++)
+    for (embed_u16 i = 0; i < count && (embed_word)i < max_bits; i++)
     {
-        uint8_t byte = adu[9 + (i / 8)];
+        embed_u8 byte = adu[9 + (i / 8)];
         if (bits_out)
         {
-            bits_out[i] = (uint8_t)((byte >> (i % 8)) & 1); // LSB-first packing (Modbus)
+            bits_out[i] = (embed_u8)((byte >> (i % 8)) & 1); // LSB-first packing (Modbus)
         }
         copied++;
     }
     return copied;
 }
 
-embed_word protocore_modbus_master_build_write_single_coil(const uint8_t *work, uint16_t txid, uint8_t unit,
-                                                           uint16_t addr, embed_bool on, uint8_t *out, embed_word cap)
+embed_word protocore_modbus_master_build_write_single_coil(const embed_u8 *work, embed_u16 txid, embed_u8 unit,
+                                                           embed_u16 addr, embed_bool on, embed_u8 *out, embed_word cap)
 {
     (void)work;
 
@@ -219,8 +219,8 @@ embed_word protocore_modbus_master_build_write_single_coil(const uint8_t *work, 
         return 0;
     }
 
-    out[0] = (uint8_t)(txid >> 8);
-    out[1] = (uint8_t)(txid & 0xFF);
+    out[0] = (embed_u8)(txid >> 8);
+    out[1] = (embed_u8)(txid & 0xFF);
     out[2] = 0;
     out[3] = 0;
     out[4] = 0; // length = unit(1) + PDU(5) = 6
@@ -228,16 +228,16 @@ embed_word protocore_modbus_master_build_write_single_coil(const uint8_t *work, 
     out[6] = unit;
     // PDU (FC 0x05: address + value, where 0xFF00 = on and 0x0000 = off)
     out[7] = 0x05;
-    out[8] = (uint8_t)(addr >> 8);
-    out[9] = (uint8_t)(addr & 0xFF);
+    out[8] = (embed_u8)(addr >> 8);
+    out[9] = (embed_u8)(addr & 0xFF);
     out[10] = on ? 0xFF : 0x00;
     out[11] = 0x00;
     return 12;
 }
 
-embed_word protocore_modbus_master_build_write_multiple_coils(const uint8_t *work, uint16_t txid, uint8_t unit,
-                                                              uint16_t start, const uint8_t *bits, uint16_t count,
-                                                              uint8_t *out, embed_word cap)
+embed_word protocore_modbus_master_build_write_multiple_coils(const embed_u8 *work, embed_u16 txid, embed_u8 unit,
+                                                              embed_u16 start, const embed_u8 *bits, embed_u16 count,
+                                                              embed_u8 *out, embed_word cap)
 {
     (void)work;
 
@@ -250,7 +250,7 @@ embed_word protocore_modbus_master_build_write_multiple_coils(const uint8_t *wor
         return 0;
     }
 
-    uint8_t byte_count = (uint8_t)((count + 7) / 8);
+    embed_u8 byte_count = (embed_u8)((count + 7) / 8);
     embed_word pdu_len = 6u + (embed_word)byte_count; // fc(1) + start(2) + count(2) + byte_count(1) + data
     embed_word total = 7u + pdu_len;                  // MBAP(7) + PDU
     if (cap < total)
@@ -261,22 +261,22 @@ embed_word protocore_modbus_master_build_write_multiple_coils(const uint8_t *wor
     // PDU (FC 0x0F: start + count + byte count + packed bits)
     (void)request_head(out, txid, unit, 0x0F, pdu_len, start, count);
     out[12] = byte_count;
-    for (uint16_t i = 0; i < byte_count; i++)
+    for (embed_u16 i = 0; i < byte_count; i++)
     {
         out[13 + i] = 0;
     }
-    for (uint16_t i = 0; i < count; i++)
+    for (embed_u16 i = 0; i < count; i++)
     {
         if (bits[i])
         {
-            out[13 + (i / 8)] |= (uint8_t)(1u << (i % 8)); // LSB-first packing (Modbus)
+            out[13 + (i / 8)] |= (embed_u8)(1u << (i % 8)); // LSB-first packing (Modbus)
         }
     }
     return total;
 }
 
-embed_word protocore_modbus_master_build_write_single(const uint8_t *work, uint16_t txid, uint8_t unit, uint16_t addr,
-                                                      uint16_t value, uint8_t *out, embed_word cap)
+embed_word protocore_modbus_master_build_write_single(const embed_u8 *work, embed_u16 txid, embed_u8 unit,
+                                                      embed_u16 addr, embed_u16 value, embed_u8 *out, embed_word cap)
 {
     (void)work;
 
@@ -289,9 +289,9 @@ embed_word protocore_modbus_master_build_write_single(const uint8_t *work, uint1
     return request_head(out, txid, unit, 0x06, READ_PDU_LEN, addr, value);
 }
 
-embed_word protocore_modbus_master_build_write_multiple(const uint8_t *work, uint16_t txid, uint8_t unit,
-                                                        uint16_t start, const uint16_t *values, uint16_t count,
-                                                        uint8_t *out, embed_word cap)
+embed_word protocore_modbus_master_build_write_multiple(const embed_u8 *work, embed_u16 txid, embed_u8 unit,
+                                                        embed_u16 start, const embed_u16 *values, embed_u16 count,
+                                                        embed_u8 *out, embed_word cap)
 {
     (void)work;
 
@@ -304,7 +304,7 @@ embed_word protocore_modbus_master_build_write_multiple(const uint8_t *work, uin
         return 0;
     }
 
-    uint8_t byte_count = (uint8_t)(count * 2);
+    embed_u8 byte_count = (embed_u8)(count * 2);
     embed_word pdu_len = 6u + (embed_word)byte_count; // fc(1) + start(2) + count(2) + byte_count(1) + data
     embed_word total = 7u + pdu_len;                  // MBAP(7) + PDU
     if (cap < total)
@@ -315,16 +315,16 @@ embed_word protocore_modbus_master_build_write_multiple(const uint8_t *work, uin
     // PDU (FC 0x10: start + count + byte count + data)
     (void)request_head(out, txid, unit, 0x10, pdu_len, start, count);
     out[12] = byte_count;
-    for (uint16_t i = 0; i < count; i++)
+    for (embed_u16 i = 0; i < count; i++)
     {
-        out[13 + i * 2] = (uint8_t)(values[i] >> 8);
-        out[13 + i * 2 + 1] = (uint8_t)(values[i] & 0xFF);
+        out[13 + i * 2] = (embed_u8)(values[i] >> 8);
+        out[13 + i * 2 + 1] = (embed_u8)(values[i] & 0xFF);
     }
     return total;
 }
 
-int protocore_modbus_master_parse_write_response(const uint8_t *work, const uint8_t *adu, embed_word len,
-                                                 uint16_t *addr_out, uint8_t *exception_out)
+int protocore_modbus_master_parse_write_response(const embed_u8 *work, const embed_u8 *adu, embed_word len,
+                                                 embed_u16 *addr_out, embed_u8 *exception_out)
 {
     (void)work;
 
@@ -342,7 +342,7 @@ int protocore_modbus_master_parse_write_response(const uint8_t *work, const uint
         return -1;
     }
 
-    uint8_t fc = adu[7];
+    embed_u8 fc = adu[7];
     if (fc & 0x80) // exception response: FC | 0x80, then the exception code
     {
         if (exception_out)
@@ -362,15 +362,16 @@ int protocore_modbus_master_parse_write_response(const uint8_t *work, const uint
 
     if (addr_out)
     {
-        *addr_out = (uint16_t)((adu[8] << 8) | adu[9]);
+        *addr_out = (embed_u16)((adu[8] << 8) | adu[9]);
     }
-    uint16_t tail = (uint16_t)((adu[10] << 8) | adu[11]); // value (0x05/0x06) or quantity (0x0F/0x10)
-    embed_bool single = (fc == 0x05 || fc == 0x06);       // single-write echoes a value; multi echoes a count
+    embed_u16 tail = (embed_u16)((adu[10] << 8) | adu[11]); // value (0x05/0x06) or quantity (0x0F/0x10)
+    embed_bool single = (fc == 0x05 || fc == 0x06);         // single-write echoes a value; multi echoes a count
     return single ? 1 : (int)tail;
 }
 
-embed_word protocore_modbus_master_build_mask_write(const uint8_t *work, uint16_t txid, uint8_t unit, uint16_t addr,
-                                                    uint16_t and_mask, uint16_t or_mask, uint8_t *out, embed_word cap)
+embed_word protocore_modbus_master_build_mask_write(const embed_u8 *work, embed_u16 txid, embed_u8 unit, embed_u16 addr,
+                                                    embed_u16 and_mask, embed_u16 or_mask, embed_u8 *out,
+                                                    embed_word cap)
 {
     (void)work;
 
@@ -380,15 +381,15 @@ embed_word protocore_modbus_master_build_mask_write(const uint8_t *work, uint16_
     }
     // PDU (FC 0x16: address + And_Mask + Or_Mask)
     (void)request_head(out, txid, unit, 0x16, 7u, addr, and_mask);
-    out[12] = (uint8_t)(or_mask >> 8);
-    out[13] = (uint8_t)(or_mask & 0xFF);
+    out[12] = (embed_u8)(or_mask >> 8);
+    out[13] = (embed_u8)(or_mask & 0xFF);
     return 14;
 }
 
-embed_word protocore_modbus_master_build_read_write_multiple(const uint8_t *work, uint16_t txid, uint8_t unit,
-                                                             uint16_t read_start, uint16_t read_count,
-                                                             uint16_t write_start, const uint16_t *values,
-                                                             uint16_t write_count, uint8_t *out, embed_word cap)
+embed_word protocore_modbus_master_build_read_write_multiple(const embed_u8 *work, embed_u16 txid, embed_u8 unit,
+                                                             embed_u16 read_start, embed_u16 read_count,
+                                                             embed_u16 write_start, const embed_u16 *values,
+                                                             embed_u16 write_count, embed_u8 *out, embed_word cap)
 {
     (void)work;
 
@@ -401,7 +402,7 @@ embed_word protocore_modbus_master_build_read_write_multiple(const uint8_t *work
         return 0;
     }
 
-    uint8_t byte_count = (uint8_t)(write_count * 2);
+    embed_u8 byte_count = (embed_u8)(write_count * 2);
     embed_word pdu_len = 10u + (embed_word)byte_count; // fc + rStart(2) + rQty(2) + wStart(2) + wQty(2) + wBC(1) + data
     embed_word total = 7u + pdu_len;                   // MBAP(7) + PDU
     if (cap < total)
@@ -411,22 +412,22 @@ embed_word protocore_modbus_master_build_read_write_multiple(const uint8_t *work
 
     // PDU (FC 0x17: read span, write span, then the write data)
     (void)request_head(out, txid, unit, 0x17, pdu_len, read_start, read_count);
-    out[12] = (uint8_t)(write_start >> 8);
-    out[13] = (uint8_t)(write_start & 0xFF);
-    out[14] = (uint8_t)(write_count >> 8);
-    out[15] = (uint8_t)(write_count & 0xFF);
+    out[12] = (embed_u8)(write_start >> 8);
+    out[13] = (embed_u8)(write_start & 0xFF);
+    out[14] = (embed_u8)(write_count >> 8);
+    out[15] = (embed_u8)(write_count & 0xFF);
     out[16] = byte_count;
-    for (uint16_t i = 0; i < write_count; i++)
+    for (embed_u16 i = 0; i < write_count; i++)
     {
-        out[17 + i * 2] = (uint8_t)(values[i] >> 8);
-        out[17 + i * 2 + 1] = (uint8_t)(values[i] & 0xFF);
+        out[17 + i * 2] = (embed_u8)(values[i] >> 8);
+        out[17 + i * 2 + 1] = (embed_u8)(values[i] & 0xFF);
     }
     return total;
 }
 
-int protocore_modbus_master_parse_mask_write_response(const uint8_t *work, const uint8_t *adu, embed_word len,
-                                                      uint16_t *addr_out, uint16_t *and_out, uint16_t *or_out,
-                                                      uint8_t *exception_out)
+int protocore_modbus_master_parse_mask_write_response(const embed_u8 *work, const embed_u8 *adu, embed_word len,
+                                                      embed_u16 *addr_out, embed_u16 *and_out, embed_u16 *or_out,
+                                                      embed_u8 *exception_out)
 {
     (void)work;
 
@@ -439,7 +440,7 @@ int protocore_modbus_master_parse_mask_write_response(const uint8_t *work, const
     {
         return -1;
     }
-    uint8_t fc = adu[7];
+    embed_u8 fc = adu[7];
     if (fc & 0x80)
     {
         if (exception_out)
@@ -454,15 +455,15 @@ int protocore_modbus_master_parse_mask_write_response(const uint8_t *work, const
     }
     if (addr_out)
     {
-        *addr_out = (uint16_t)((adu[8] << 8) | adu[9]);
+        *addr_out = (embed_u16)((adu[8] << 8) | adu[9]);
     }
     if (and_out)
     {
-        *and_out = (uint16_t)((adu[10] << 8) | adu[11]);
+        *and_out = (embed_u16)((adu[10] << 8) | adu[11]);
     }
     if (or_out)
     {
-        *or_out = (uint16_t)((adu[12] << 8) | adu[13]);
+        *or_out = (embed_u16)((adu[12] << 8) | adu[13]);
     }
     return 1;
 }

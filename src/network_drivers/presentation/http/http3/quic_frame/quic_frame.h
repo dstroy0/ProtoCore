@@ -81,66 +81,66 @@ EMBED_BEGIN_DECLS
 /** @brief ACK payload (RFC 9000 sec 19.3). */
 typedef struct
 {
-    uint64_t largest;      ///< Largest Acknowledged
-    uint64_t delay;        ///< ACK Delay (encoded units)
-    uint64_t range_count;  ///< number of additional ACK Ranges
-    uint64_t first_range;  ///< First ACK Range
-    const uint8_t *ranges; ///< the Gap and ACK Range Length pairs, in the input buffer
-    embed_word ranges_len; ///< the bytes of those pairs
+    embed_u64 largest;      ///< Largest Acknowledged
+    embed_u64 delay;        ///< ACK Delay (encoded units)
+    embed_u64 range_count;  ///< number of additional ACK Ranges
+    embed_u64 first_range;  ///< First ACK Range
+    const embed_u8 *ranges; ///< the Gap and ACK Range Length pairs, in the input buffer
+    embed_word ranges_len;  ///< the bytes of those pairs
 } QuicAckFrame;
 
 /** @brief CRYPTO payload (RFC 9000 sec 19.6). @c data aliases the input buffer. */
 typedef struct
 {
-    uint64_t offset;
-    uint64_t length;
-    const uint8_t *data;
+    embed_u64 offset;
+    embed_u64 length;
+    const embed_u8 *data;
 } QuicCryptoFrame;
 
 /** @brief STREAM payload (RFC 9000 sec 19.8). @c data aliases the input buffer. */
 typedef struct
 {
-    uint64_t id;
-    uint64_t offset; ///< 0 when the OFF bit is clear
-    uint64_t length;
-    const uint8_t *data;
-    uint8_t fin;
+    embed_u64 id;
+    embed_u64 offset; ///< 0 when the OFF bit is clear
+    embed_u64 length;
+    const embed_u8 *data;
+    embed_u8 fin;
 } QuicStreamFrame;
 
 /** @brief MAX_DATA payload (RFC 9000 sec 19.9). */
 typedef struct
 {
-    uint64_t max;
+    embed_u64 max;
 } QuicMaxDataFrame;
 
 /** @brief RESET_STREAM, STOP_SENDING and MAX_STREAM_DATA payloads (RFC 9000 sec 19.4, 19.5, 19.10). */
 typedef struct
 {
-    uint64_t id;    ///< the stream
-    uint64_t value; ///< the application error code, or the limit of MAX_STREAM_DATA
-    uint64_t size;  ///< the Final Size of a RESET_STREAM
+    embed_u64 id;    ///< the stream
+    embed_u64 value; ///< the application error code, or the limit of MAX_STREAM_DATA
+    embed_u64 size;  ///< the Final Size of a RESET_STREAM
 } QuicStreamCtlFrame;
 
 /** @brief PATH_CHALLENGE payload (RFC 9000 sec 19.17). @c data aliases the input buffer. */
 typedef struct
 {
-    const uint8_t *data; ///< PROTOCORE_QUIC_PATH_DATA_LEN bytes
+    const embed_u8 *data; ///< PROTOCORE_QUIC_PATH_DATA_LEN bytes
 } QuicPathFrame;
 
 /** @brief CONNECTION_CLOSE payload (RFC 9000 sec 19.19). @c reason aliases the input buffer. */
 typedef struct
 {
-    uint64_t error_code;
-    uint64_t frame_type; ///< 0 for the application-level variant (0x1d)
-    uint64_t reason_len;
-    const uint8_t *reason;
-    uint8_t app; ///< 1 if this was the application-level close (0x1d)
+    embed_u64 error_code;
+    embed_u64 frame_type; ///< 0 for the application-level variant (0x1d)
+    embed_u64 reason_len;
+    const embed_u8 *reason;
+    embed_u8 app; ///< 1 if this was the application-level close (0x1d)
 } QuicCloseFrame;
 
 /** @brief One parsed frame. Pointer fields alias the input buffer (not copied). */
 typedef struct
 {
-    uint64_t type; ///< the frame type (STREAM reported as its exact 0x08..0x0f value)
+    embed_u64 type; ///< the frame type (STREAM reported as its exact 0x08..0x0f value)
     union {
         QuicAckFrame ack;
         QuicCryptoFrame crypto;
@@ -155,21 +155,21 @@ typedef struct
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_word (*parse)(const uint8_t *, const uint8_t *, embed_word, QuicFrameHeader *);
-    embed_word (*build_padding)(const uint8_t *, uint8_t *, embed_word, embed_word);
-    embed_word (*build_ping)(const uint8_t *, uint8_t *, embed_word);
-    embed_word (*build_handshake_done)(const uint8_t *, uint8_t *, embed_word);
-    embed_word (*build_ack)(const uint8_t *, uint8_t *, embed_word, uint64_t, uint64_t, uint64_t);
-    embed_word (*build_crypto)(const uint8_t *, uint8_t *, embed_word, uint64_t, const uint8_t *, embed_word);
-    embed_word (*build_stream)(const uint8_t *, uint8_t *, embed_word, uint64_t, uint64_t, const uint8_t *, embed_word,
-                               embed_bool);
-    embed_word (*build_max_data)(const uint8_t *, uint8_t *, embed_word, uint64_t);
-    embed_word (*build_ack_ranges)(const uint8_t *, uint8_t *, embed_word, uint64_t, uint64_t);
-    embed_word (*build_max_streams)(const uint8_t *, uint8_t *, embed_word, embed_bool, uint64_t);
-    embed_word (*build_reset_stream)(const uint8_t *, uint8_t *, embed_word, uint64_t, uint64_t, uint64_t);
-    embed_word (*build_stop_sending)(const uint8_t *, uint8_t *, embed_word, uint64_t, uint64_t);
-    embed_word (*build_path_response)(const uint8_t *, uint8_t *, embed_word, const uint8_t *);
-    embed_word (*build_connection_close)(const uint8_t *, uint8_t *, embed_word, embed_bool, uint64_t, uint64_t,
+    embed_word (*parse)(const embed_u8 *, const embed_u8 *, embed_word, QuicFrameHeader *);
+    embed_word (*build_padding)(const embed_u8 *, embed_u8 *, embed_word, embed_word);
+    embed_word (*build_ping)(const embed_u8 *, embed_u8 *, embed_word);
+    embed_word (*build_handshake_done)(const embed_u8 *, embed_u8 *, embed_word);
+    embed_word (*build_ack)(const embed_u8 *, embed_u8 *, embed_word, embed_u64, embed_u64, embed_u64);
+    embed_word (*build_crypto)(const embed_u8 *, embed_u8 *, embed_word, embed_u64, const embed_u8 *, embed_word);
+    embed_word (*build_stream)(const embed_u8 *, embed_u8 *, embed_word, embed_u64, embed_u64, const embed_u8 *,
+                               embed_word, embed_bool);
+    embed_word (*build_max_data)(const embed_u8 *, embed_u8 *, embed_word, embed_u64);
+    embed_word (*build_ack_ranges)(const embed_u8 *, embed_u8 *, embed_word, embed_u64, embed_u64);
+    embed_word (*build_max_streams)(const embed_u8 *, embed_u8 *, embed_word, embed_bool, embed_u64);
+    embed_word (*build_reset_stream)(const embed_u8 *, embed_u8 *, embed_word, embed_u64, embed_u64, embed_u64);
+    embed_word (*build_stop_sending)(const embed_u8 *, embed_u8 *, embed_word, embed_u64, embed_u64);
+    embed_word (*build_path_response)(const embed_u8 *, embed_u8 *, embed_word, const embed_u8 *);
+    embed_word (*build_connection_close)(const embed_u8 *, embed_u8 *, embed_word, embed_bool, embed_u64, embed_u64,
                                          const char *, embed_word);
 } QuicFrameNs;
 PROTOCORE_NS_LAYOUT(QuicFrameNs, parse, build_padding, build_ping, build_handshake_done, build_ack, build_crypto,
@@ -184,7 +184,7 @@ PROTOCORE_NS_LAYOUT(QuicFrameNs, parse, build_padding, build_ping, build_handsha
  * @param out Out
  * @return The embed_word.
  */
-embed_word protocore_quic_frame_parse(const uint8_t *work, const uint8_t *buf, embed_word len, QuicFrameHeader *out);
+embed_word protocore_quic_frame_parse(const embed_u8 *work, const embed_u8 *buf, embed_word len, QuicFrameHeader *out);
 /**
  * @brief N PADDING frames (n zero bytes). n, or 0 if it does not fit.
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -193,7 +193,7 @@ embed_word protocore_quic_frame_parse(const uint8_t *work, const uint8_t *buf, e
  * @param n N
  * @return The embed_word.
  */
-embed_word protocore_quic_frame_build_padding(const uint8_t *work, uint8_t *out, embed_word cap, embed_word n);
+embed_word protocore_quic_frame_build_padding(const embed_u8 *work, embed_u8 *out, embed_word cap, embed_word n);
 /**
  * @brief A PING frame.
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -201,7 +201,7 @@ embed_word protocore_quic_frame_build_padding(const uint8_t *work, uint8_t *out,
  * @param cap Cap
  * @return The embed_word.
  */
-embed_word protocore_quic_frame_build_ping(const uint8_t *work, uint8_t *out, embed_word cap);
+embed_word protocore_quic_frame_build_ping(const embed_u8 *work, embed_u8 *out, embed_word cap);
 /**
  * @brief A HANDSHAKE_DONE frame.
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -209,7 +209,7 @@ embed_word protocore_quic_frame_build_ping(const uint8_t *work, uint8_t *out, em
  * @param cap Cap
  * @return The embed_word.
  */
-embed_word protocore_quic_frame_build_handshake_done(const uint8_t *work, uint8_t *out, embed_word cap);
+embed_word protocore_quic_frame_build_handshake_done(const embed_u8 *work, embed_u8 *out, embed_word cap);
 /**
  * @brief A single-range ACK frame (ACK Range Count 0): Largest, ACK Delay, .
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -220,8 +220,8 @@ embed_word protocore_quic_frame_build_handshake_done(const uint8_t *work, uint8_
  * @param first_range First range
  * @return The embed_word.
  */
-embed_word protocore_quic_frame_build_ack(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t largest,
-                                          uint64_t delay, uint64_t first_range);
+embed_word protocore_quic_frame_build_ack(const embed_u8 *work, embed_u8 *out, embed_word cap, embed_u64 largest,
+                                          embed_u64 delay, embed_u64 first_range);
 /**
  * @brief A CRYPTO frame with @p len bytes at the offset @p offset of the handshake stream.
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -232,8 +232,8 @@ embed_word protocore_quic_frame_build_ack(const uint8_t *work, uint8_t *out, emb
  * @param len Len
  * @return The embed_word.
  */
-embed_word protocore_quic_frame_build_crypto(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t offset,
-                                             const uint8_t *data, embed_word len);
+embed_word protocore_quic_frame_build_crypto(const embed_u8 *work, embed_u8 *out, embed_word cap, embed_u64 offset,
+                                             const embed_u8 *data, embed_word len);
 /**
  * @brief A STREAM frame. It always has the LEN bit, and it has the OFF bit when @p offset is not 0.
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -246,8 +246,8 @@ embed_word protocore_quic_frame_build_crypto(const uint8_t *work, uint8_t *out, 
  * @param fin Fin
  * @return The embed_word.
  */
-embed_word protocore_quic_frame_build_stream(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t id,
-                                             uint64_t offset, const uint8_t *data, embed_word len, embed_bool fin);
+embed_word protocore_quic_frame_build_stream(const embed_u8 *work, embed_u8 *out, embed_word cap, embed_u64 id,
+                                             embed_u64 offset, const embed_u8 *data, embed_word len, embed_bool fin);
 /**
  * @brief A MAX_DATA frame.
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -256,7 +256,7 @@ embed_word protocore_quic_frame_build_stream(const uint8_t *work, uint8_t *out, 
  * @param max Max
  * @return The embed_word.
  */
-embed_word protocore_quic_frame_build_max_data(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t max);
+embed_word protocore_quic_frame_build_max_data(const embed_u8 *work, embed_u8 *out, embed_word cap, embed_u64 max);
 /**
  * @brief An ACK frame with the exact ranges of the packets that came (RFC 9000 sec 19.3).
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -266,8 +266,8 @@ embed_word protocore_quic_frame_build_max_data(const uint8_t *work, uint8_t *out
  * @param seen Bit k: the packet @p largest - k came. Bit 0 is always 1.
  * @return The bytes of the frame, or 0 when it does not fit.
  */
-embed_word protocore_quic_frame_build_ack_ranges(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t largest,
-                                                 uint64_t seen);
+embed_word protocore_quic_frame_build_ack_ranges(const embed_u8 *work, embed_u8 *out, embed_word cap, embed_u64 largest,
+                                                 embed_u64 seen);
 /**
  * @brief A MAX_STREAMS frame (RFC 9000 sec 19.11).
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -277,8 +277,8 @@ embed_word protocore_quic_frame_build_ack_ranges(const uint8_t *work, uint8_t *o
  * @param max The streams that the peer can open in total.
  * @return The bytes of the frame, or 0 when it does not fit.
  */
-embed_word protocore_quic_frame_build_max_streams(const uint8_t *work, uint8_t *out, embed_word cap, embed_bool uni,
-                                                  uint64_t max);
+embed_word protocore_quic_frame_build_max_streams(const embed_u8 *work, embed_u8 *out, embed_word cap, embed_bool uni,
+                                                  embed_u64 max);
 /**
  * @brief A RESET_STREAM frame (RFC 9000 sec 19.4).
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -289,8 +289,8 @@ embed_word protocore_quic_frame_build_max_streams(const uint8_t *work, uint8_t *
  * @param size The bytes that went out on the stream.
  * @return The bytes of the frame, or 0 when it does not fit.
  */
-embed_word protocore_quic_frame_build_reset_stream(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t id,
-                                                   uint64_t error, uint64_t size);
+embed_word protocore_quic_frame_build_reset_stream(const embed_u8 *work, embed_u8 *out, embed_word cap, embed_u64 id,
+                                                   embed_u64 error, embed_u64 size);
 /**
  * @brief A STOP_SENDING frame (RFC 9000 sec 19.5).
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -300,8 +300,8 @@ embed_word protocore_quic_frame_build_reset_stream(const uint8_t *work, uint8_t 
  * @param error The application error code.
  * @return The bytes of the frame, or 0 when it does not fit.
  */
-embed_word protocore_quic_frame_build_stop_sending(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t id,
-                                                   uint64_t error);
+embed_word protocore_quic_frame_build_stop_sending(const embed_u8 *work, embed_u8 *out, embed_word cap, embed_u64 id,
+                                                   embed_u64 error);
 /**
  * @brief A PATH_RESPONSE frame (RFC 9000 sec 19.18).
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -310,8 +310,8 @@ embed_word protocore_quic_frame_build_stop_sending(const uint8_t *work, uint8_t 
  * @param data The PROTOCORE_QUIC_PATH_DATA_LEN bytes of the PATH_CHALLENGE.
  * @return The bytes of the frame, or 0 when it does not fit.
  */
-embed_word protocore_quic_frame_build_path_response(const uint8_t *work, uint8_t *out, embed_word cap,
-                                                    const uint8_t *data);
+embed_word protocore_quic_frame_build_path_response(const embed_u8 *work, embed_u8 *out, embed_word cap,
+                                                    const embed_u8 *data);
 /**
  * @brief A CONNECTION_CLOSE with a reason phrase. app selects the .
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -324,8 +324,8 @@ embed_word protocore_quic_frame_build_path_response(const uint8_t *work, uint8_t
  * @param reason_len Reason len
  * @return The embed_word.
  */
-embed_word protocore_quic_frame_build_connection_close(const uint8_t *work, uint8_t *out, embed_word cap,
-                                                       embed_bool app, uint64_t error_code, uint64_t frame_type,
+embed_word protocore_quic_frame_build_connection_close(const embed_u8 *work, embed_u8 *out, embed_word cap,
+                                                       embed_bool app, embed_u64 error_code, embed_u64 frame_type,
                                                        const char *reason, embed_word reason_len);
 
 /** @brief Module namespace. */

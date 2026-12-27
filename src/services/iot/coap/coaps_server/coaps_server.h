@@ -62,22 +62,22 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    const uint8_t *cert_der;                   ///< the leaf certificate, DER, referenced and not copied
-    embed_word cert_len;                       ///< its length
-    uint8_t ed25519_seed[32];                  ///< the signing seed that matches @c cert_der
-    uint8_t cookie_key[32];                    ///< the HelloRetryRequest cookie secret (RFC 9147 sec 5.1)
-    void (*rng)(uint8_t *out, embed_word len); ///< the CSPRNG each handshake draws its ephemeral and random from
+    const embed_u8 *cert_der;                   ///< the leaf certificate, DER, referenced and not copied
+    embed_word cert_len;                        ///< its length
+    embed_u8 ed25519_seed[32];                  ///< the signing seed that matches @c cert_der
+    embed_u8 cookie_key[32];                    ///< the HelloRetryRequest cookie secret (RFC 9147 sec 5.1)
+    void (*rng)(embed_u8 *out, embed_word len); ///< the CSPRNG each handshake draws its ephemeral and random from
 } CoapsServerIdentityArgs;
 
 /** @brief The UDP endpoint the server receives on (RFC 7252 sec 12.7: port 5684, service "coaps"). */
 typedef struct
 {
-    uint16_t port; ///< the port a begin binds, or 0 for @ref PROTOCORE_COAPS_PORT
+    embed_u16 port; ///< the port a begin binds, or 0 for @ref PROTOCORE_COAPS_PORT
 } CoapsServerBindArgs;
 
 #if !PROTOCORE_HAS_NET_STACK
 /** @brief Where an outbound datagram goes where the build has no network stack. */
-typedef void (*CoapsServerOutFn)(void *ctx, const uint8_t *datagram, embed_word len, const char *ip, uint16_t port);
+typedef void (*CoapsServerOutFn)(void *ctx, const embed_u8 *datagram, embed_word len, const char *ip, embed_u16 port);
 
 /** @brief The outbound sink and the context it is handed back. */
 typedef struct
@@ -89,10 +89,10 @@ typedef struct
 /** @brief One datagram injected in place of a receive, and the peer it is attributed to. */
 typedef struct
 {
-    const uint8_t *data; ///< the datagram's octets
-    embed_word len;      ///< how many
-    const char *ip;      ///< the peer's address, as text
-    uint16_t port;       ///< its port
+    const embed_u8 *data; ///< the datagram's octets
+    embed_word len;       ///< how many
+    const char *ip;       ///< the peer's address, as text
+    embed_u16 port;       ///< its port
 } CoapsServerIngestArgs;
 #endif
 
@@ -140,7 +140,7 @@ typedef struct
     CoapsServerIngestArgs dgram; ///< what an injected datagram carries
 #endif
     embed_bool ok;
-    uint8_t u8;
+    embed_u8 u8;
 #if !PROTOCORE_HAS_NET_STACK
 #endif
 } CoapsServerVars;
@@ -151,23 +151,23 @@ extern CoapsServerVars CoapsServerV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const begin)(uint8_t *work);
-    void (*const poll)(uint8_t *work);
-    void (*const active_conns)(uint8_t *work);
-    void (*const stop)(uint8_t *work);
-    void (*const set_out_sink)(uint8_t *work);
-    void (*const ingest)(uint8_t *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const poll)(embed_u8 *work);
+    void (*const active_conns)(embed_u8 *work);
+    void (*const stop)(embed_u8 *work);
+    void (*const set_out_sink)(embed_u8 *work);
+    void (*const ingest)(embed_u8 *work);
 } CoapsServerNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in CoapsServerV, or a region of the borrow at a fixed offset.
-void protocore_coaps_server_begin(uint8_t *work);
-void protocore_coaps_server_poll(uint8_t *work);
-void protocore_coaps_server_active_conns(uint8_t *work);
-void protocore_coaps_server_stop(uint8_t *work);
+void protocore_coaps_server_begin(embed_u8 *work);
+void protocore_coaps_server_poll(embed_u8 *work);
+void protocore_coaps_server_active_conns(embed_u8 *work);
+void protocore_coaps_server_stop(embed_u8 *work);
 #if !PROTOCORE_HAS_NET_STACK
-void protocore_coaps_server_set_out_sink(uint8_t *work);
-void protocore_coaps_server_ingest(uint8_t *work);
+void protocore_coaps_server_set_out_sink(embed_u8 *work);
+void protocore_coaps_server_ingest(embed_u8 *work);
 #endif
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
@@ -183,8 +183,8 @@ static const CoapsServerNs CoapsServer __attribute__((unused)) = {
     .set_out_sink = protocore_coaps_server_set_out_sink,
     .ingest = protocore_coaps_server_ingest,
 #else
-    .set_out_sink = NULL,
-    .ingest = NULL,
+    .set_out_sink = EMBED_NULL,
+    .ingest = EMBED_NULL,
 #endif
 };
 
@@ -197,7 +197,7 @@ static const CoapsServerNs CoapsServer __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_coaps_server_span(void);
+embed_u8 *protocore_coaps_server_span(void);
 
 EMBED_END_DECLS
 

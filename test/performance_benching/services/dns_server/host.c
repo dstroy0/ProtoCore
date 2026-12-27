@@ -22,13 +22,13 @@
 #include "host_bench.h"
 
 // Always resolves. Thus build_response takes the A-answer path (the heaviest).
-static uint32_t resolve_hit(const char *name)
+static embed_u32 resolve_hit(const char *name)
 {
     (void)name;
     return 0xC0A80105u; // 192.168.1.5
 }
 
-static uint32_t resolve_miss(const char *name)
+static embed_u32 resolve_miss(const char *name)
 {
     (void)name;
     return 0; // -> NXDOMAIN
@@ -37,10 +37,10 @@ static uint32_t resolve_miss(const char *name)
 int main(void)
 {
     // "test.lan" A IN: 12-byte header + question (04 test 03 lan 00 + qtype/qclass).
-    const uint8_t query[] = {0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
-                             't',  'e',  's',  't',  0x03, 'l',  'a',  'n',  0x00, 0x00, 0x01, 0x00, 0x01};
+    const embed_u8 query[] = {0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+                              't',  'e',  's',  't',  0x03, 'l',  'a',  'n',  0x00, 0x00, 0x01, 0x00, 0x01};
     const embed_word qlen = sizeof(query);
-    uint8_t out[192]; // >= PROTOCORE_DNS_NAME_MAX (128) + one A answer
+    embed_u8 out[192]; // >= PROTOCORE_DNS_NAME_MAX (128) + one A answer
 
     hbench_header();
 

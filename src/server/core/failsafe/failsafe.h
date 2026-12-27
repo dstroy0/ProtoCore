@@ -29,11 +29,11 @@ EMBED_BEGIN_DECLS
 /** @brief One monitored lifeline. */
 typedef struct
 {
-    const char *name;      ///< label (for the breach callback + JSON); not copied.
-    uint32_t deadline_ms;  ///< max interval between feeds before it is considered stuck.
-    uint32_t last_feed_ms; ///< time of the last check-in (protocore_millis units).
-    embed_bool armed;      ///< slot in use.
-    embed_bool breached;   ///< currently in breach (so the callback fires once per episode).
+    const char *name;       ///< label (for the breach callback + JSON); not copied.
+    embed_u32 deadline_ms;  ///< max interval between feeds before it is considered stuck.
+    embed_u32 last_feed_ms; ///< time of the last check-in (protocore_millis units).
+    embed_bool armed;       ///< slot in use.
+    embed_bool breached;    ///< currently in breach (so the callback fires once per episode).
 } protocore_lifeline;
 
 /** @brief Breach callback: invoked once when @p id (named @p name) misses its deadline. */
@@ -49,7 +49,7 @@ typedef void (*protocore_failsafe_cb)(int id, const char *name, void *arg);
  * Wrap-safe: the unsigned delta `now - last_feed` is correct across a millis() rollover as long as the
  * true gap is under 2^32 ms (~49 days), which any real deadline is.
  */
-static inline embed_bool protocore_lifeline_overdue(uint32_t now, uint32_t last_feed_ms, uint32_t deadline_ms)
+static inline embed_bool protocore_lifeline_overdue(embed_u32 now, embed_u32 last_feed_ms, embed_u32 deadline_ms)
 {
     return (now - last_feed_ms) > deadline_ms;
 }
@@ -61,16 +61,16 @@ static inline embed_bool protocore_lifeline_overdue(uint32_t now, uint32_t last_
 /** @brief The lifeline a call names, and what arming it takes. */
 typedef struct
 {
-    const char *name;     ///< the lifeline's label; a persistent string
-    uint32_t deadline_ms; ///< how long it may go unfed before it is overdue
-    int id;               ///< the lifeline a feed names
-    uint32_t now;         ///< the caller's clock. Thus the module stays testable against a synthetic one
+    const char *name;      ///< the lifeline's label; a persistent string
+    embed_u32 deadline_ms; ///< how long it may go unfed before it is overdue
+    int id;                ///< the lifeline a feed names
+    embed_u32 now;         ///< the caller's clock. Thus the module stays testable against a synthetic one
 } FailsafeArgs;
 
 /** @brief What a breach fires, and where a report is written. */
 typedef struct
 {
-    protocore_failsafe_cb cb; ///< what a breach fires; NULL leaves the callback off
+    protocore_failsafe_cb cb; ///< what a breach fires; EMBED_NULL leaves the callback off
     void *arg;                ///< the opaque pointer it is given back
     char *out;                ///< where the JSON lands
     embed_word cap;           ///< how much room it has
@@ -116,7 +116,7 @@ typedef struct
     FailsafeOutArgs out_args;
     embed_bool ok;
     int i32;
-    uint32_t breached;
+    embed_u32 breached;
     int n;
 } FailsafeVars;
 
@@ -126,22 +126,22 @@ extern FailsafeVars FailsafeV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const reset)(uint8_t *work);
-    void (*const add)(uint8_t *work);
-    void (*const feed)(uint8_t *work);
-    void (*const on_breach)(uint8_t *work);
-    void (*const check)(uint8_t *work);
-    void (*const json)(uint8_t *work);
+    void (*const reset)(embed_u8 *work);
+    void (*const add)(embed_u8 *work);
+    void (*const feed)(embed_u8 *work);
+    void (*const on_breach)(embed_u8 *work);
+    void (*const check)(embed_u8 *work);
+    void (*const json)(embed_u8 *work);
 } FailsafeNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in FailsafeV, or a region of the borrow at a fixed offset.
-void protocore_failsafe_reset(uint8_t *work);
-void protocore_failsafe_add(uint8_t *work);
-void protocore_failsafe_feed(uint8_t *work);
-void protocore_failsafe_on_breach(uint8_t *work);
-void protocore_failsafe_check(uint8_t *work);
-void protocore_failsafe_json(uint8_t *work);
+void protocore_failsafe_reset(embed_u8 *work);
+void protocore_failsafe_add(embed_u8 *work);
+void protocore_failsafe_feed(embed_u8 *work);
+void protocore_failsafe_on_breach(embed_u8 *work);
+void protocore_failsafe_check(embed_u8 *work);
+void protocore_failsafe_json(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Failsafe.reset(work)` resolves to a named function
@@ -165,7 +165,7 @@ static const FailsafeNs Failsafe __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_failsafe_span(void);
+embed_u8 *protocore_failsafe_span(void);
 
 EMBED_END_DECLS
 

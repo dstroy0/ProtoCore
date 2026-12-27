@@ -28,7 +28,7 @@ static void fold_lower(char *text, embed_word n)
     for (embed_word i = 0u; i < n; i++)
     {
         // Each byte is a step of the fold. Thus this loop writes each byte, and makes no class test.
-        text[i] = (char)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (uint8_t)text[i]);
+        text[i] = (char)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (embed_u8)text[i]);
     }
 }
 
@@ -119,19 +119,19 @@ static embed_bool field_line_next(const char **at, const char *end, const char *
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_edge_cache_current_age(const uint8_t *work);
-void protocore_edge_cache_entry_fresh(const uint8_t *work);
-void protocore_edge_cache_entry_has_validator(const uint8_t *work);
-void protocore_edge_cache_entry_set_freshness(const uint8_t *work);
-void protocore_edge_cache_freshness_lifetime(const uint8_t *work);
-void protocore_edge_cache_header_value(const uint8_t *work);
-void protocore_edge_cache_heuristic_lifetime(const uint8_t *work);
-void protocore_edge_cache_initial_age(const uint8_t *work);
-void protocore_edge_cache_is_fresh_at(const uint8_t *work);
-void protocore_edge_cache_key_digest(const uint8_t *work);
-void protocore_edge_cache_vary_serialize(const uint8_t *work);
+void protocore_edge_cache_current_age(const embed_u8 *work);
+void protocore_edge_cache_entry_fresh(const embed_u8 *work);
+void protocore_edge_cache_entry_has_validator(const embed_u8 *work);
+void protocore_edge_cache_entry_set_freshness(const embed_u8 *work);
+void protocore_edge_cache_freshness_lifetime(const embed_u8 *work);
+void protocore_edge_cache_header_value(const embed_u8 *work);
+void protocore_edge_cache_heuristic_lifetime(const embed_u8 *work);
+void protocore_edge_cache_initial_age(const embed_u8 *work);
+void protocore_edge_cache_is_fresh_at(const embed_u8 *work);
+void protocore_edge_cache_key_digest(const embed_u8 *work);
+void protocore_edge_cache_vary_serialize(const embed_u8 *work);
 
-void protocore_edge_cache_header_value(const uint8_t *work)
+void protocore_edge_cache_header_value(const embed_u8 *work)
 {
     (void)work;
     const char *hdrs = EdgeCacheV.header_value_args.hdrs;
@@ -195,7 +195,7 @@ void protocore_edge_cache_header_value(const uint8_t *work)
 
 // RFC 9110 sec 5.3: the lines of one list field are one list, with a comma between them. The member ok is true where
 // the field has a line and the list fits. The member too_long is true where the list does not fit.
-void protocore_edge_cache_header_list(const uint8_t *work)
+void protocore_edge_cache_header_list(const embed_u8 *work)
 {
     (void)work;
     const char *const hdrs = EdgeCacheV.header_list_args.hdrs;
@@ -214,7 +214,7 @@ void protocore_edge_cache_header_list(const uint8_t *work)
     }
     at++;
     const embed_word namelen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = len + 1u);
-    const char *value = NULL;
+    const char *value = EMBED_NULL;
     embed_word value_len = 0u;
     embed_word pos = 0u;
     while (field_line_next(&at, hdrs + len, name, namelen, &value, &value_len))
@@ -246,13 +246,13 @@ EMBED_STATIC_ASSERT(EDGE_CONTROL_LIST_CAP + PROTOCORE_CELL_COST <= PROTOCORE_PLA
 
 // Read the Cache-Control of an answer. The member ok is true where the answer has the field. A field that does not fit
 // the cell can hold a directive that nobody reads. Thus it counts as no-store, and so does a pool with no cell.
-void protocore_edge_cache_response_control(const uint8_t *work)
+void protocore_edge_cache_response_control(const embed_u8 *work)
 {
     protocore_cache_control *const cc = EdgeCacheV.response_control_args.cc;
     // The call gives the cell back before it returns
     char *const list =
         (char *)protocore_plain_guard()->temporary_buf_alloc(EDGE_CONTROL_LIST_CAP, protocore_plain_owner());
-    if (list == NULL)
+    if (list == EMBED_NULL)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = cc, .val = 0u, .bytes = sizeof(*cc));
         cc->no_store = EMBED_TRUE;
@@ -265,13 +265,13 @@ void protocore_edge_cache_response_control(const uint8_t *work)
     EdgeCacheV.header_list_args.out = list;
     EdgeCacheV.header_list_args.out_cap = EDGE_CONTROL_LIST_CAP;
     protocore_edge_cache_header_list(work);
-    EdgeCacheV.header_list_args.out = NULL;
+    EdgeCacheV.header_list_args.out = EMBED_NULL;
     HttpcacheV.control_parse_args.s = list;
     HttpcacheV.control_parse_args.len =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = list, .cap = EDGE_CONTROL_LIST_CAP);
     HttpcacheV.control_parse_args.cc = cc;
     Httpcache.control_parse(work);
-    HttpcacheV.control_parse_args.s = NULL;
+    HttpcacheV.control_parse_args.s = EMBED_NULL;
     protocore_plain_guard()->buf_release(list, protocore_plain_owner());
     if (EdgeCacheV.too_long)
     {
@@ -282,12 +282,12 @@ void protocore_edge_cache_response_control(const uint8_t *work)
 
 // Read the Expires of an answer. The member epoch is -1 where the answer does not have the field. RFC 9111 sec 5.3: a
 // value that is no date, "0" above all, is a time in the past, and gives the epoch 0.
-void protocore_edge_cache_response_expires(const uint8_t *work)
+void protocore_edge_cache_response_expires(const embed_u8 *work)
 {
     static const char NAME[] = "Expires";
     const char *at = EdgeCacheV.response_expires_args.hdrs;
     const char *const end = at + EdgeCacheV.response_expires_args.len;
-    const char *value = NULL;
+    const char *value = EMBED_NULL;
     embed_word value_len = 0u;
     if (!field_line_next(&at, end, NAME, sizeof(NAME) - 1u, &value, &value_len))
     {
@@ -300,13 +300,13 @@ void protocore_edge_cache_response_expires(const uint8_t *work)
     EdgeCacheV.epoch = HttpDateV.epoch < 0 ? 0 : HttpDateV.epoch;
 }
 
-void protocore_edge_cache_freshness_lifetime(const uint8_t *work)
+void protocore_edge_cache_freshness_lifetime(const embed_u8 *work)
 {
     (void)work;
     const protocore_cache_control *cc = EdgeCacheV.freshness_lifetime_args.cc;
     embed_bool shared = EdgeCacheV.freshness_lifetime_args.shared;
-    int64_t date_epoch = EdgeCacheV.freshness_lifetime_args.date_epoch;
-    int64_t expires_epoch = EdgeCacheV.freshness_lifetime_args.expires_epoch;
+    embed_i64 date_epoch = EdgeCacheV.freshness_lifetime_args.date_epoch;
+    embed_i64 expires_epoch = EdgeCacheV.freshness_lifetime_args.expires_epoch;
 
     HttpcacheV.freshness_lifetime_args.cc = cc;
     HttpcacheV.freshness_lifetime_args.shared = shared;
@@ -328,11 +328,11 @@ void protocore_edge_cache_freshness_lifetime(const uint8_t *work)
     EdgeCacheV.secs = -1;
 }
 
-void protocore_edge_cache_heuristic_lifetime(const uint8_t *work)
+void protocore_edge_cache_heuristic_lifetime(const embed_u8 *work)
 {
     (void)work;
-    int64_t date_epoch = EdgeCacheV.heuristic_lifetime_args.date_epoch;
-    int64_t last_modified_epoch = EdgeCacheV.heuristic_lifetime_args.last_modified_epoch;
+    embed_i64 date_epoch = EdgeCacheV.heuristic_lifetime_args.date_epoch;
+    embed_i64 last_modified_epoch = EdgeCacheV.heuristic_lifetime_args.last_modified_epoch;
 
     if (date_epoch < 0 || last_modified_epoch < 0 || last_modified_epoch >= date_epoch)
     {
@@ -343,12 +343,12 @@ void protocore_edge_cache_heuristic_lifetime(const uint8_t *work)
     return; // RFC 9111 sec 4.2.2 (10%)
 }
 
-void protocore_edge_cache_initial_age(const uint8_t *work)
+void protocore_edge_cache_initial_age(const embed_u8 *work)
 {
     (void)work;
-    int32_t age_hdr = EdgeCacheV.initial_age_args.age_hdr;
-    int64_t date_epoch = EdgeCacheV.initial_age_args.date_epoch;
-    int64_t response_time_epoch = EdgeCacheV.initial_age_args.response_time_epoch;
+    embed_i32 age_hdr = EdgeCacheV.initial_age_args.age_hdr;
+    embed_i64 date_epoch = EdgeCacheV.initial_age_args.date_epoch;
+    embed_i64 response_time_epoch = EdgeCacheV.initial_age_args.response_time_epoch;
 
     long apparent = 0;
     if (date_epoch >= 0 && response_time_epoch >= 0 && response_time_epoch > date_epoch)
@@ -359,20 +359,20 @@ void protocore_edge_cache_initial_age(const uint8_t *work)
     EdgeCacheV.secs = (apparent > corrected) ? apparent : corrected;
 }
 
-void protocore_edge_cache_current_age(const uint8_t *work)
+void protocore_edge_cache_current_age(const embed_u8 *work)
 {
     (void)work;
     long initial_age = EdgeCacheV.current_age_args.initial_age;
-    uint32_t insert_ms = EdgeCacheV.current_age_args.insert_ms;
-    uint32_t now_ms = EdgeCacheV.current_age_args.now_ms;
+    embed_u32 insert_ms = EdgeCacheV.current_age_args.insert_ms;
+    embed_u32 now_ms = EdgeCacheV.current_age_args.now_ms;
 
-    uint32_t resident_ms = now_ms - insert_ms;         // unsigned: wrap-safe
+    embed_u32 resident_ms = now_ms - insert_ms;        // unsigned: wrap-safe
     const long resident = (long)(resident_ms / 1000u); // Explicit cast: the seconds stay below 2^23
     // RFC 9111 sec 1.2.2: an age past 2^31 - 1 stays at that value
-    EdgeCacheV.secs = initial_age > INT32_MAX - resident ? INT32_MAX : initial_age + resident;
+    EdgeCacheV.secs = initial_age > 2147483647 - resident ? 2147483647 : initial_age + resident;
 }
 
-void protocore_edge_cache_is_fresh_at(const uint8_t *work)
+void protocore_edge_cache_is_fresh_at(const embed_u8 *work)
 {
     (void)work;
     long lifetime = EdgeCacheV.is_fresh_at_args.lifetime;
@@ -381,7 +381,7 @@ void protocore_edge_cache_is_fresh_at(const uint8_t *work)
     EdgeCacheV.ok = lifetime >= 0 && current_age < lifetime;
 }
 
-void protocore_edge_cache_key_canon(const uint8_t *work)
+void protocore_edge_cache_key_canon(const embed_u8 *work)
 {
     (void)work;
     const char *method = EdgeCacheV.key_canon_args.method;
@@ -423,16 +423,16 @@ void protocore_edge_cache_key_canon(const uint8_t *work)
     EdgeCacheV.n = pos;
 }
 
-void protocore_edge_cache_key_digest(const uint8_t *work)
+void protocore_edge_cache_key_digest(const embed_u8 *work)
 {
     (void)work;
-    uint8_t *digest_work = EdgeCacheV.key_digest_args.digest_work;
+    embed_u8 *digest_work = EdgeCacheV.key_digest_args.digest_work;
     const char *canon = EdgeCacheV.key_digest_args.canon;
     embed_word len = EdgeCacheV.key_digest_args.len;
-    uint8_t *digest = EdgeCacheV.key_digest_args.digest;
+    embed_u8 *digest = EdgeCacheV.key_digest_args.digest;
 
     sha256.begin(digest_work);
-    sha256.take(digest_work, (const uint8_t *)canon, len); // the octets of the text
+    sha256.take(digest_work, (const embed_u8 *)canon, len); // the octets of the text
     EMBED_CALL(proxim.read, ProximusCfg, .dst = digest, .at = sha256.finish(digest_work),
                .size = (embed_word)IDEMIP_SHA256_LEN);
 }
@@ -461,7 +461,7 @@ static embed_bool vary_emit_one(const char **pp, const char *end, EdgeHdrLookup 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = p, .bytes = nl);
     fold_lower(name, nl);
     name[nl] = '\0';
-    const char *val = lookup ? lookup(ctx, name) : NULL;
+    const char *val = lookup ? lookup(ctx, name) : EMBED_NULL;
     if (!k_append(out, pos, out_cap, name, EMBED_FALSE) || !k_append(out, pos, out_cap, "\x1e", EMBED_FALSE))
     {
         return EMBED_FALSE;
@@ -473,7 +473,7 @@ static embed_bool vary_emit_one(const char **pp, const char *end, EdgeHdrLookup 
     return k_append(out, pos, out_cap, val ? "\x1f" : "\x1d", EMBED_FALSE);
 }
 
-void protocore_edge_cache_vary_serialize(const uint8_t *work)
+void protocore_edge_cache_vary_serialize(const embed_u8 *work)
 {
     (void)work;
     const char *vary_header = EdgeCacheV.vary_serialize_args.vary_header;
@@ -516,7 +516,7 @@ void protocore_edge_cache_vary_serialize(const uint8_t *work)
 
 // --- L1 store ------------------------------------------------------------------------------------
 
-static void lru_unlink(EdgeCacheStore *s, uint16_t i)
+static void lru_unlink(EdgeCacheStore *s, embed_u16 i)
 {
     EdgeEntry *e = &s->entries[i];
     if (e->lru.prev != PROTOCORE_EDGE_LRU_NONE)
@@ -539,7 +539,7 @@ static void lru_unlink(EdgeCacheStore *s, uint16_t i)
     e->lru.prev = PROTOCORE_EDGE_LRU_NONE;
 }
 
-static void lru_push_front(EdgeCacheStore *s, uint16_t i)
+static void lru_push_front(EdgeCacheStore *s, embed_u16 i)
 {
     EdgeEntry *e = &s->entries[i];
     e->lru.prev = PROTOCORE_EDGE_LRU_NONE;
@@ -556,12 +556,12 @@ static void lru_push_front(EdgeCacheStore *s, uint16_t i)
 }
 
 // A fetch or a response reads an entry across many polls. Its bytes stay until that ends, also after a free.
-static embed_bool entry_in_use(const EdgeCacheStore *s, uint16_t i)
+static embed_bool entry_in_use(const EdgeCacheStore *s, embed_u16 i)
 {
-    return s->in_use != NULL && s->in_use(&s->entries[i]);
+    return s->in_use != EMBED_NULL && s->in_use(&s->entries[i]);
 }
 
-static void store_free(EdgeCacheStore *s, uint16_t i)
+static void store_free(EdgeCacheStore *s, embed_u16 i)
 {
     lru_unlink(s, i);
     s->entries[i].used = EMBED_FALSE;
@@ -574,14 +574,14 @@ static const char *key_path(const char *key)
     const char *const method_end = EMBED_CALL(memor.chr, MemoriaCfg, .src = key, .bytes = len, .val = '\n');
     if (!method_end)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     const embed_word host_at = (embed_word)(method_end - key) + 1u;
     const char *const host_end =
         EMBED_CALL(memor.chr, MemoriaCfg, .src = key + host_at, .bytes = len - host_at, .val = '\n');
     if (!host_end)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     return host_end + 1;
 }
@@ -593,10 +593,10 @@ static embed_bool vary_is_star(const char *vary_header)
         return EMBED_FALSE;
     }
     return EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = vary_header, .cap = PROTOCORE_EDGE_VARY_MAX,
-                      .byte = (uint8_t)'*') != NULL;
+                      .byte = (embed_u8)'*') != EMBED_NULL;
 }
 
-void protocore_edge_cache_store_init(const uint8_t *work)
+void protocore_edge_cache_store_init(const embed_u8 *work)
 {
     (void)work;
     EdgeCacheStore *s = EdgeCacheV.store_init_args.s;
@@ -604,14 +604,14 @@ void protocore_edge_cache_store_init(const uint8_t *work)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = sizeof(*s));
     s->lru_head = PROTOCORE_EDGE_LRU_NONE;
     s->lru_tail = PROTOCORE_EDGE_LRU_NONE;
-    for (uint16_t i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
+    for (embed_u16 i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
         s->entries[i].lru.prev = PROTOCORE_EDGE_LRU_NONE;
         s->entries[i].lru.next = PROTOCORE_EDGE_LRU_NONE;
     }
 }
 
-void protocore_edge_cache_store_alloc(const uint8_t *work)
+void protocore_edge_cache_store_alloc(const embed_u8 *work)
 {
     (void)work;
     EdgeCacheStore *s = EdgeCacheV.store_alloc_args.s;
@@ -623,11 +623,11 @@ void protocore_edge_cache_store_alloc(const uint8_t *work)
     const embed_word vl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vary, .cap = sizeof(s->entries[0].vary_vals));
     if (klen >= sizeof(s->entries[0].key) || vl >= sizeof(s->entries[0].vary_vals))
     {
-        EdgeCacheV.entry = NULL;
+        EdgeCacheV.entry = EMBED_NULL;
         return; // a part of a key also names other requests, thus the store refuses it
     }
-    uint16_t slot = PROTOCORE_EDGE_LRU_NONE;
-    for (uint16_t i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
+    embed_u16 slot = PROTOCORE_EDGE_LRU_NONE;
+    for (embed_u16 i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
         if (!s->entries[i].used && !entry_in_use(s, i))
         {
@@ -644,7 +644,7 @@ void protocore_edge_cache_store_alloc(const uint8_t *work)
         }
         if (slot == PROTOCORE_EDGE_LRU_NONE)
         {
-            EdgeCacheV.entry = NULL;
+            EdgeCacheV.entry = EMBED_NULL;
             return; // each entry is in use
         }
         // Offer the evicted entry, with its content, to the L2 write-back hook. A transient entry has no key, and
@@ -677,16 +677,16 @@ void protocore_edge_cache_store_alloc(const uint8_t *work)
     EdgeCacheV.entry = e;
 }
 
-void protocore_edge_cache_store_lookup(const uint8_t *work)
+void protocore_edge_cache_store_lookup(const embed_u8 *work)
 {
     (void)work;
     EdgeCacheStore *s = EdgeCacheV.store_lookup_args.s;
     const char *canon = EdgeCacheV.store_lookup_args.canon;
     const char *vary_key = EdgeCacheV.store_lookup_args.vary_key;
-    uint32_t now_ms = EdgeCacheV.store_lookup_args.now_ms;
+    embed_u32 now_ms = EdgeCacheV.store_lookup_args.now_ms;
 
     const char *vk = vary_key ? vary_key : "";
-    for (uint16_t i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
+    for (embed_u16 i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
         EdgeEntry *e = &s->entries[i];
         if (e->used &&
@@ -702,19 +702,19 @@ void protocore_edge_cache_store_lookup(const uint8_t *work)
             return;
         }
     }
-    EdgeCacheV.entry = NULL;
+    EdgeCacheV.entry = EMBED_NULL;
 }
 
-void protocore_edge_cache_store_find(const uint8_t *work)
+void protocore_edge_cache_store_find(const embed_u8 *work)
 {
     (void)work;
     EdgeCacheStore *s = EdgeCacheV.store_find_args.s;
     const char *canon = EdgeCacheV.store_find_args.canon;
     EdgeHdrLookup lookup = EdgeCacheV.store_find_args.lookup;
     void *ctx = EdgeCacheV.store_find_args.ctx;
-    uint32_t now_ms = EdgeCacheV.store_find_args.now_ms;
+    embed_u32 now_ms = EdgeCacheV.store_find_args.now_ms;
 
-    for (uint16_t i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
+    for (embed_u16 i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
         EdgeEntry *e = &s->entries[i];
         if (!e->used || !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = canon, .other = e->key, .cap = sizeof(e->key),
@@ -744,24 +744,24 @@ void protocore_edge_cache_store_find(const uint8_t *work)
             return;
         }
     }
-    EdgeCacheV.entry = NULL;
+    EdgeCacheV.entry = EMBED_NULL;
 }
 
-void protocore_edge_cache_entry_set_freshness(const uint8_t *work)
+void protocore_edge_cache_entry_set_freshness(const embed_u8 *work)
 {
     (void)work;
     EdgeEntry *e = EdgeCacheV.entry_set_freshness_args.e;
     const protocore_cache_control *cc = EdgeCacheV.entry_set_freshness_args.cc;
     embed_bool shared = EdgeCacheV.entry_set_freshness_args.shared;
-    int64_t date_epoch = EdgeCacheV.entry_set_freshness_args.date_epoch;
-    int64_t expires_epoch = EdgeCacheV.entry_set_freshness_args.expires_epoch;
-    int64_t last_modified_epoch = EdgeCacheV.entry_set_freshness_args.last_modified_epoch;
-    int32_t age_hdr = EdgeCacheV.entry_set_freshness_args.age_hdr;
-    int64_t response_time_epoch = EdgeCacheV.entry_set_freshness_args.response_time_epoch;
-    uint32_t now_ms = EdgeCacheV.entry_set_freshness_args.now_ms;
+    embed_i64 date_epoch = EdgeCacheV.entry_set_freshness_args.date_epoch;
+    embed_i64 expires_epoch = EdgeCacheV.entry_set_freshness_args.expires_epoch;
+    embed_i64 last_modified_epoch = EdgeCacheV.entry_set_freshness_args.last_modified_epoch;
+    embed_i32 age_hdr = EdgeCacheV.entry_set_freshness_args.age_hdr;
+    embed_i64 response_time_epoch = EdgeCacheV.entry_set_freshness_args.response_time_epoch;
+    embed_u32 now_ms = EdgeCacheV.entry_set_freshness_args.now_ms;
 
     // RFC 9110 sec 6.6.1: the time of the arrival stands for a Date that the answer does not have
-    int64_t sent_epoch = date_epoch;
+    embed_i64 sent_epoch = date_epoch;
     if (sent_epoch < 0)
     {
         sent_epoch = response_time_epoch;
@@ -806,23 +806,23 @@ void protocore_edge_cache_entry_set_freshness(const uint8_t *work)
     e->age_hdr = (age_hdr > 0) ? age_hdr : 0;
 }
 
-void protocore_edge_cache_entry_has_validator(const uint8_t *work)
+void protocore_edge_cache_entry_has_validator(const embed_u8 *work)
 {
     (void)work;
     const EdgeEntry *e = EdgeCacheV.entry_has_validator_args.e;
 
     // A lookup that misses gives no entry. An entry that is not there has no validator.
-    EdgeCacheV.ok = e != NULL && (e->etag[0] != '\0' || e->last_modified[0] != '\0');
+    EdgeCacheV.ok = e != EMBED_NULL && (e->etag[0] != '\0' || e->last_modified[0] != '\0');
 }
 
-void protocore_edge_cache_entry_fresh(const uint8_t *work)
+void protocore_edge_cache_entry_fresh(const embed_u8 *work)
 {
     (void)work;
     const EdgeEntry *e = EdgeCacheV.entry_fresh_args.e;
-    uint32_t now_ms = EdgeCacheV.entry_fresh_args.now_ms;
+    embed_u32 now_ms = EdgeCacheV.entry_fresh_args.now_ms;
 
     // A lookup that misses gives no entry. An entry that is not there is not fresh.
-    if (e == NULL)
+    if (e == EMBED_NULL)
     {
         EdgeCacheV.ok = EMBED_FALSE;
         return;
@@ -839,14 +839,14 @@ void protocore_edge_cache_entry_fresh(const uint8_t *work)
     protocore_edge_cache_is_fresh_at(work);
 }
 
-void protocore_edge_cache_store_sweep(const uint8_t *work)
+void protocore_edge_cache_store_sweep(const embed_u8 *work)
 {
     (void)work;
     EdgeCacheStore *s = EdgeCacheV.store_sweep_args.s;
-    uint32_t now_ms = EdgeCacheV.store_sweep_args.now_ms;
+    embed_u32 now_ms = EdgeCacheV.store_sweep_args.now_ms;
 
-    uint32_t n = 0;
-    for (uint16_t i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
+    embed_u32 n = 0;
+    for (embed_u16 i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
         const EdgeEntry *e = &s->entries[i];
         if (!e->used)
@@ -872,14 +872,14 @@ void protocore_edge_cache_store_sweep(const uint8_t *work)
     EdgeCacheV.count = n;
 }
 
-void protocore_edge_cache_store_purge(const uint8_t *work)
+void protocore_edge_cache_store_purge(const embed_u8 *work)
 {
     (void)work;
     EdgeCacheStore *s = EdgeCacheV.store_purge_args.s;
     const char *canon = EdgeCacheV.store_purge_args.canon;
 
-    uint32_t n = 0;
-    for (uint16_t i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
+    embed_u32 n = 0;
+    for (embed_u16 i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
         if (s->entries[i].used && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = canon, .other = s->entries[i].key,
                                              .cap = sizeof(s->entries[i].key), .ci = EMBED_FALSE))
@@ -892,15 +892,15 @@ void protocore_edge_cache_store_purge(const uint8_t *work)
     EdgeCacheV.count = n;
 }
 
-void protocore_edge_cache_store_purge_prefix(const uint8_t *work)
+void protocore_edge_cache_store_purge_prefix(const embed_u8 *work)
 {
     (void)work;
     EdgeCacheStore *s = EdgeCacheV.store_purge_prefix_args.s;
     const char *prefix = EdgeCacheV.store_purge_prefix_args.prefix;
 
     embed_word plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = prefix, .cap = sizeof(s->entries[0].key));
-    uint32_t n = 0;
-    for (uint16_t i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
+    embed_u32 n = 0;
+    for (embed_u16 i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
         if (!s->entries[i].used)
         {
@@ -918,13 +918,13 @@ void protocore_edge_cache_store_purge_prefix(const uint8_t *work)
     EdgeCacheV.count = n;
 }
 
-void protocore_edge_cache_store_free_entry(const uint8_t *work)
+void protocore_edge_cache_store_free_entry(const embed_u8 *work)
 {
     (void)work;
     EdgeCacheStore *s = EdgeCacheV.store_free_entry_args.s;
     const EdgeEntry *e = EdgeCacheV.store_free_entry_args.e;
 
-    for (uint16_t i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
+    for (embed_u16 i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
         if (&s->entries[i] == e && s->entries[i].used)
         {
@@ -934,7 +934,7 @@ void protocore_edge_cache_store_free_entry(const uint8_t *work)
     }
 }
 
-void protocore_edge_cache_is_storeable(const uint8_t *work)
+void protocore_edge_cache_is_storeable(const embed_u8 *work)
 {
     (void)work;
     int status = EdgeCacheV.is_storeable_args.status;
@@ -981,7 +981,7 @@ static embed_bool hdr_line(char *out, embed_word *pos, embed_word cap, const cha
            k_append(out, pos, cap, value, EMBED_FALSE) && k_append(out, pos, cap, "\r\n", EMBED_FALSE);
 }
 
-void protocore_edge_cache_build_conditional(const uint8_t *work)
+void protocore_edge_cache_build_conditional(const embed_u8 *work)
 {
     (void)work;
     const EdgeEntry *e = EdgeCacheV.build_conditional_args.e;
@@ -1009,9 +1009,9 @@ void protocore_edge_cache_build_conditional(const uint8_t *work)
 }
 
 // RFC 9111 sec 5.1: the Age field is delta-seconds, and sec 1.2.2 makes that 1*DIGIT. A value past the greatest
-// integer that the cache holds counts as that integer. The text of INT32_MAX orders the runs of ten digits. Its array
+// integer that the cache holds counts as that integer. The text of 2147483647 orders the runs of ten digits. Its array
 // fills two words, because memor.cmp reads whole words.
-void protocore_edge_cache_age_seconds(const uint8_t *work)
+void protocore_edge_cache_age_seconds(const embed_u8 *work)
 {
     (void)work;
     static const char AGE_MAX[16] = "2147483647";
@@ -1028,21 +1028,21 @@ void protocore_edge_cache_age_seconds(const uint8_t *work)
     if (digits > max_digits || (digits == max_digits &&
                                 EMBED_CALL(memor.cmp, MemoriaCfg, .src = s, .other = AGE_MAX, .bytes = max_digits) > 0))
     {
-        EdgeCacheV.secs = INT32_MAX;
+        EdgeCacheV.secs = 2147483647;
         return;
     }
-    // Explicit cast puts the word, which holds at most INT32_MAX here, into the long of the result
-    EdgeCacheV.secs = (long)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = s, .end = NULL);
+    // Explicit cast puts the word, which holds at most 2147483647 here, into the long of the result
+    EdgeCacheV.secs = (long)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = s, .end = EMBED_NULL);
 }
 
-void protocore_edge_cache_apply_304(const uint8_t *work)
+void protocore_edge_cache_apply_304(const embed_u8 *work)
 {
     (void)work;
     EdgeEntry *e = EdgeCacheV.apply_304_args.e;
     const char *new_hdrs = EdgeCacheV.apply_304_args.new_hdrs;
     embed_word hdr_len = EdgeCacheV.apply_304_args.hdr_len;
-    int64_t response_time_epoch = EdgeCacheV.apply_304_args.response_time_epoch;
-    uint32_t now_ms = EdgeCacheV.apply_304_args.now_ms;
+    embed_i64 response_time_epoch = EdgeCacheV.apply_304_args.response_time_epoch;
+    embed_u32 now_ms = EdgeCacheV.apply_304_args.now_ms;
 
     char v[128];
     protocore_cache_control cc;
@@ -1054,7 +1054,7 @@ void protocore_edge_cache_apply_304(const uint8_t *work)
     const long kept_lifetime = e->lifetime_s;
     const embed_bool kept_no_stale = e->no_stale;
 
-    int64_t date = -1;
+    embed_i64 date = -1;
     EdgeCacheV.header_value_args.hdrs = new_hdrs;
     EdgeCacheV.header_value_args.len = hdr_len;
     EdgeCacheV.header_value_args.name = "Date";
@@ -1071,9 +1071,9 @@ void protocore_edge_cache_apply_304(const uint8_t *work)
     EdgeCacheV.response_expires_args.hdrs = new_hdrs;
     EdgeCacheV.response_expires_args.len = hdr_len;
     protocore_edge_cache_response_expires(work);
-    const int64_t expires = EdgeCacheV.epoch;
+    const embed_i64 expires = EdgeCacheV.epoch;
 
-    int32_t age = 0;
+    embed_i32 age = 0;
     EdgeCacheV.header_value_args.hdrs = new_hdrs;
     EdgeCacheV.header_value_args.len = hdr_len;
     EdgeCacheV.header_value_args.name = "Age";
@@ -1087,8 +1087,8 @@ void protocore_edge_cache_apply_304(const uint8_t *work)
         protocore_edge_cache_age_seconds(work);
         if (EdgeCacheV.ok)
         {
-            // Explicit cast keeps the value, which age_seconds clamps at INT32_MAX, in the int32_t of the age
-            age = (int32_t)EdgeCacheV.secs;
+            // Explicit cast keeps the value, which age_seconds clamps at 2147483647, in the embed_i32 of the age
+            age = (embed_i32)EdgeCacheV.secs;
         }
     }
 
@@ -1107,7 +1107,7 @@ void protocore_edge_cache_apply_304(const uint8_t *work)
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->etag, .src = v, .bytes = vlen + 1);
         }
     }
-    int64_t last_mod = -1;
+    embed_i64 last_mod = -1;
     EdgeCacheV.header_value_args.hdrs = new_hdrs;
     EdgeCacheV.header_value_args.len = hdr_len;
     EdgeCacheV.header_value_args.name = "Last-Modified";

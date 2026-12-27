@@ -40,7 +40,7 @@ EMBED_BEGIN_DECLS
  * @param seeds  PQ_SIGNER_SEED_BYTES octets
  * @return EMBED_FALSE when the cellblocks of the signer do not hold the keys, or a key generation fails.
  */
-embed_bool pq_signer_begin(const uint8_t *seeds);
+embed_bool pq_signer_begin(const embed_u8 *seeds);
 
 EMBED_END_DECLS
 

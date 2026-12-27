@@ -9,14 +9,15 @@
 #include "device_bench.h"
 #include "services/net/ws_client/ws_client.h"
 
-static uint8_t ws_client_work[16]; // the borrow of an entry that has no state
+static embed_u8 ws_client_work[16]; // the borrow of an entry that has no state
 
 void dbench_run(void)
 {
-    static const uint8_t mask[4] = {0x37, 0xFA, 0x21, 0x3D};
-    static const uint8_t payload[32] = {'h', 'e', 'l', 'l', 'o', '-', 'f', 'r', 'o', 'm', '-', 'd', 'w', 's', '-', 'r',
-                                        'i', 'g', '-', 'w', 's', 'c', 'l', 'i', 'e', 'n', 't', '!', '!', '!', '!', '!'};
-    static uint8_t frame[64];
+    static const embed_u8 mask[4] = {0x37, 0xFA, 0x21, 0x3D};
+    static const embed_u8 payload[32] = {'h', 'e', 'l', 'l', 'o', '-', 'f', 'r', 'o', 'm', '-',
+                                         'd', 'w', 's', '-', 'r', 'i', 'g', '-', 'w', 's', 'c',
+                                         'l', 'i', 'e', 'n', 't', '!', '!', '!', '!', '!'};
+    static embed_u8 frame[64];
     WsClientV.buf.out = frame;
     WsClientV.buf.cap = sizeof(frame);
     WsClientV.frame.opcode = WSC_OP_TEXT;
@@ -31,17 +32,17 @@ void dbench_run(void)
     {
         DBENCH_BANNER("ws_client");
         volatile embed_word sink = 0;
-        static uint8_t out[256];
+        static embed_u8 out[256];
         static char acc[32];
         WsClientV.handshake.host = "pc.example";
         WsClientV.handshake.port = 80;
         WsClientV.handshake.secure = EMBED_FALSE;
         WsClientV.handshake.resource_name = "/ws";
         WsClientV.handshake.key = "dGhlIHNhbXBsZSBub25jZQ==";
-        WsClientV.handshake.subprotocol = NULL;
+        WsClientV.handshake.subprotocol = EMBED_NULL;
         WsClientV.handshake.accept = acc;
         WsClientV.handshake.accept_cap = sizeof(acc);
-        WsClientV.buf.out = (uint8_t *)out;
+        WsClientV.buf.out = (embed_u8 *)out;
         WsClientV.buf.cap = sizeof(out);
         DBENCH_OP("WsClient.build_opening_handshake", 200000,
                   (WsClient.build_opening_handshake(ws_client_work), sink += WsClientV.n));

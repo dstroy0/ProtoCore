@@ -41,10 +41,10 @@ typedef embed_bool (*QpackEmitFn)(void *ctx, const char *name, embed_word name_l
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_word (*encode_prefix)(const uint8_t *, uint8_t *, embed_word);
-    embed_word (*encode_header)(const uint8_t *, uint8_t *, embed_word, const char *, embed_word, const char *,
+    embed_word (*encode_prefix)(const embed_u8 *, embed_u8 *, embed_word);
+    embed_word (*encode_header)(const embed_u8 *, embed_u8 *, embed_word, const char *, embed_word, const char *,
                                 embed_word);
-    embed_bool (*decode)(const uint8_t *, const uint8_t *, embed_word, char *, embed_word, QpackEmitFn, void *);
+    embed_bool (*decode)(const embed_u8 *, const embed_u8 *, embed_word, char *, embed_word, QpackEmitFn, void *);
 } QpackNs;
 PROTOCORE_NS_LAYOUT(QpackNs, encode_prefix, encode_header, decode);
 
@@ -56,7 +56,7 @@ PROTOCORE_NS_LAYOUT(QpackNs, encode_prefix, encode_header, decode);
  * @param cap Cap
  * @return bytes written (2), or 0 if @p cap < 2.
  */
-embed_word protocore_qpack_encode_prefix(const uint8_t *work, uint8_t *out, embed_word cap);
+embed_word protocore_qpack_encode_prefix(const embed_u8 *work, embed_u8 *out, embed_word cap);
 /**
  * @brief Encode one header field (server side). A full static match gives an Indexed Field Line. A
  * name match gives a Literal Field Line with a (static) Name Reference. Each other field gives a
@@ -72,7 +72,7 @@ embed_word protocore_qpack_encode_prefix(const uint8_t *work, uint8_t *out, embe
  * @return bytes written, or 0 on overflow. A complete field section is protocore_qpack_encode_prefix()
  * followed by one protocore_qpack_encode_header() per field.
  */
-embed_word protocore_qpack_encode_header(const uint8_t *work, uint8_t *out, embed_word cap, const char *name,
+embed_word protocore_qpack_encode_header(const embed_u8 *work, embed_u8 *out, embed_word cap, const char *name,
                                          embed_word name_len, const char *value, embed_word value_len);
 /**
  * @brief Decode a whole QPACK field section (prefix + representations), and give out each header.
@@ -85,7 +85,7 @@ embed_word protocore_qpack_encode_header(const uint8_t *work, uint8_t *out, embe
  * @param ctx Ctx
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_qpack_decode(const uint8_t *work, const uint8_t *block, embed_word len, char *scratch,
+embed_bool protocore_qpack_decode(const embed_u8 *work, const embed_u8 *block, embed_word len, char *scratch,
                                   embed_word scratch_cap, QpackEmitFn emit, void *ctx);
 
 /** @brief Callback invoked for each decoded header; return false to abort the decode. */

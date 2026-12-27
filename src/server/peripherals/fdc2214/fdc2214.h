@@ -65,44 +65,44 @@ EMBED_BEGIN_DECLS
 /** @brief What data takes: msb_reg, lsb_reg. */
 typedef struct
 {
-    uint16_t msb_reg;
-    uint16_t lsb_reg;
+    embed_u16 msb_reg;
+    embed_u16 lsb_reg;
 } Fdc2214DataArgs;
 
 /** @brief What error takes: msb_reg. */
 typedef struct
 {
-    uint16_t msb_reg;
+    embed_u16 msb_reg;
 } Fdc2214ErrorArgs;
 
 /** @brief What sensor_freq_hz takes: data28, fref_hz. */
 typedef struct
 {
-    uint32_t data28;
-    uint32_t fref_hz;
+    embed_u32 data28;
+    embed_u32 fref_hz;
 } Fdc2214SensorFreqHzArgs;
 
 /** @brief What build_config takes: buf, cap, rcount, settlecount. */
 typedef struct
 {
-    uint8_t *buf;
+    embed_u8 *buf;
     embed_word cap;
-    uint16_t rcount;
-    uint16_t settlecount;
+    embed_u16 rcount;
+    embed_u16 settlecount;
 } Fdc2214BuildConfigArgs;
 
 /** @brief What begin takes: addr, rcount, settlecount. */
 typedef struct
 {
-    uint8_t addr;
-    uint16_t rcount;
-    uint16_t settlecount;
+    embed_u8 addr;
+    embed_u16 rcount;
+    embed_u16 settlecount;
 } Fdc2214BeginArgs;
 
 /** @brief What read_ch0 takes: out. */
 typedef struct
 {
-    uint32_t *out;
+    embed_u32 *out;
 } Fdc2214ReadCh0Args;
 
 /**
@@ -166,9 +166,9 @@ typedef struct
     Fdc2214BeginArgs begin_args;
     Fdc2214ReadCh0Args read_ch0_args;
     embed_bool ok;
-    uint32_t value;
-    uint8_t flags;
-    uint64_t hz;
+    embed_u32 value;
+    embed_u8 flags;
+    embed_u64 hz;
     embed_word n;
 } Fdc2214Vars;
 
@@ -178,22 +178,22 @@ extern Fdc2214Vars Fdc2214V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const data)(const uint8_t *work);
-    void (*const error)(const uint8_t *work);
-    void (*const sensor_freq_hz)(const uint8_t *work);
-    void (*const build_config)(const uint8_t *work);
-    void (*const begin)(uint8_t *work);
-    void (*const read_ch0)(uint8_t *work);
+    void (*const data)(const embed_u8 *work);
+    void (*const error)(const embed_u8 *work);
+    void (*const sensor_freq_hz)(const embed_u8 *work);
+    void (*const build_config)(const embed_u8 *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const read_ch0)(embed_u8 *work);
 } Fdc2214Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Fdc2214V, or a region of the borrow at a fixed offset.
-void protocore_fdc2214_data(const uint8_t *work);
-void protocore_fdc2214_error(const uint8_t *work);
-void protocore_fdc2214_sensor_freq_hz(const uint8_t *work);
-void protocore_fdc2214_build_config(const uint8_t *work);
-void protocore_fdc2214_begin(uint8_t *work);
-void protocore_fdc2214_read_ch0(uint8_t *work);
+void protocore_fdc2214_data(const embed_u8 *work);
+void protocore_fdc2214_error(const embed_u8 *work);
+void protocore_fdc2214_sensor_freq_hz(const embed_u8 *work);
+void protocore_fdc2214_build_config(const embed_u8 *work);
+void protocore_fdc2214_begin(embed_u8 *work);
+void protocore_fdc2214_read_ch0(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Fdc2214.data(work)` resolves to a named function
@@ -217,7 +217,7 @@ static const Fdc2214Ns Fdc2214 __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_fdc2214_span(void);
+embed_u8 *protocore_fdc2214_span(void);
 
 EMBED_END_DECLS
 

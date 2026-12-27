@@ -14,7 +14,7 @@
 
 #include <unity.h>
 
-static uint8_t wamp_work[16]; // the borrow an entry takes; Wamp never reads it
+static embed_u8 wamp_work[16]; // the borrow an entry takes; Wamp never reads it
 
 void setUp(void)
 {
@@ -34,14 +34,14 @@ static void reset(void)
     WampV.id.request = 0;
     WampV.id.subscription = 0;
     WampV.id.registration = 0;
-    WampV.uri.realm = NULL;
-    WampV.uri.reason = NULL;
-    WampV.uri.topic = NULL;
-    WampV.uri.procedure = NULL;
-    WampV.payload.details = NULL;
-    WampV.payload.options = NULL;
-    WampV.payload.arguments = NULL;
-    WampV.payload.arguments_kw = NULL;
+    WampV.uri.realm = EMBED_NULL;
+    WampV.uri.reason = EMBED_NULL;
+    WampV.uri.topic = EMBED_NULL;
+    WampV.uri.procedure = EMBED_NULL;
+    WampV.payload.details = EMBED_NULL;
+    WampV.payload.options = EMBED_NULL;
+    WampV.payload.arguments = EMBED_NULL;
+    WampV.payload.arguments_kw = EMBED_NULL;
 }
 
 // WAMP sec 3.4.2.3: "[SUBSCRIBE, Request|id, Options|dict, Topic|uri]", printed as
@@ -277,12 +277,12 @@ void test_build_refuses_a_short_buffer(void)
     WampV.out.cap = sizeof(small);
     WampV.id.request = 713845233u;
     WampV.uri.topic = "com.myapp.mytopic1";
-    WampV.payload.options = NULL;
+    WampV.payload.options = EMBED_NULL;
     Wamp.build_subscribe(wamp_work);
     TEST_ASSERT_FALSE(WampV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, WampV.n);
 
-    WampV.out.buf = NULL;
+    WampV.out.buf = EMBED_NULL;
     WampV.out.cap = 0;
     Wamp.build_subscribe(wamp_work);
     TEST_ASSERT_FALSE(WampV.ok);
@@ -445,7 +445,7 @@ void test_get_uri_refuses_a_short_destination(void)
     Wamp.get_uri(wamp_work);
     TEST_ASSERT_FALSE(WampV.ok);
 
-    WampV.parse.uri_out = NULL;
+    WampV.parse.uri_out = EMBED_NULL;
     WampV.parse.uri_cap = 0;
     Wamp.get_uri(wamp_work);
     TEST_ASSERT_FALSE(WampV.ok);
@@ -463,7 +463,7 @@ void test_read_refuses_a_non_list(void)
     Wamp.element(wamp_work);
     TEST_ASSERT_FALSE(WampV.ok);
 
-    WampV.parse.msg = NULL;
+    WampV.parse.msg = EMBED_NULL;
     Wamp.element(wamp_work);
     TEST_ASSERT_FALSE(WampV.ok);
 
@@ -501,15 +501,15 @@ void test_build_then_read_round_trip(void)
 // Each builder writes nothing with no buffer, and each one with a URI writes nothing with no URI.
 void test_each_builder_needs_its_buffer(void)
 {
-    void (*const with_uri[])(const uint8_t *) = {Wamp.build_hello,   Wamp.build_goodbye, Wamp.build_subscribe,
-                                                 Wamp.build_publish, Wamp.build_call,    Wamp.build_register};
-    void (*const with_id[])(const uint8_t *) = {Wamp.build_unsubscribe, Wamp.build_unregister, Wamp.build_yield};
+    void (*const with_uri[])(const embed_u8 *) = {Wamp.build_hello,   Wamp.build_goodbye, Wamp.build_subscribe,
+                                                  Wamp.build_publish, Wamp.build_call,    Wamp.build_register};
+    void (*const with_id[])(const embed_u8 *) = {Wamp.build_unsubscribe, Wamp.build_unregister, Wamp.build_yield};
     for (embed_word i = 0u; i < sizeof(with_uri) / sizeof(with_uri[0]); i++)
     {
         reset();
         with_uri[i](wamp_work);
         TEST_ASSERT_FALSE(WampV.ok);
-        WampV.out.buf = NULL;
+        WampV.out.buf = EMBED_NULL;
         WampV.uri.realm = WampV.uri.reason = WampV.uri.topic = WampV.uri.procedure = "a.b";
         with_uri[i](wamp_work);
         TEST_ASSERT_FALSE(WampV.ok);
@@ -518,7 +518,7 @@ void test_each_builder_needs_its_buffer(void)
     for (embed_word i = 0u; i < sizeof(with_id) / sizeof(with_id[0]); i++)
     {
         reset();
-        WampV.out.buf = NULL;
+        WampV.out.buf = EMBED_NULL;
         with_id[i](wamp_work);
         TEST_ASSERT_FALSE(WampV.ok);
         TEST_ASSERT_EQUAL_UINT(0, WampV.n);
@@ -528,8 +528,8 @@ void test_each_builder_needs_its_buffer(void)
 // The caller can give an options dictionary to each message that has one.
 void test_each_message_carries_its_options(void)
 {
-    void (*const builders[])(const uint8_t *) = {Wamp.build_subscribe, Wamp.build_call, Wamp.build_register,
-                                                 Wamp.build_yield};
+    void (*const builders[])(const embed_u8 *) = {Wamp.build_subscribe, Wamp.build_call, Wamp.build_register,
+                                                  Wamp.build_yield};
     for (embed_word i = 0u; i < sizeof(builders) / sizeof(builders[0]); i++)
     {
         reset();
@@ -552,7 +552,7 @@ void test_an_id_with_no_memory_builds_nothing(void)
     while (size > 0u && count < sizeof(cells) / sizeof(cells[0]))
     {
         cells[count] = protocore_plain_guard()->temporary_buf_alloc(size, protocore_plain_owner());
-        if (cells[count] == NULL)
+        if (cells[count] == EMBED_NULL)
         {
             size /= 2u;
         }
@@ -596,7 +596,7 @@ void test_get_uri_needs_a_place_and_an_element(void)
 {
     WampV.parse.msg = "[1,\"a.b\"]";
     WampV.parse.index = 1u;
-    WampV.parse.uri_out = NULL;
+    WampV.parse.uri_out = EMBED_NULL;
     WampV.parse.uri_cap = sizeof(g_uri);
     Wamp.get_uri(wamp_work);
     TEST_ASSERT_FALSE(WampV.ok);

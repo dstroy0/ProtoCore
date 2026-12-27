@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -17,7 +17,8 @@ EMBED_BEGIN_DECLS
  * @brief Makes the key of the network @p name from @p password. The call takes some tenths of a second.
  *
  * @param name     the network name, a text of 1 to 32 octets
- * @param password 8 to 63 characters, or the key as 64 hexadecimal digits. NULL or "" is a network with no encryption
+ * @param password 8 to 63 characters, or the key as 64 hexadecimal digits. EMBED_NULL or "" is a network with no
+ * encryption
  * @return         EMBED_FALSE for a password out of its bounds, or where the secure pool has no room
  */
 embed_bool protocore_esp_wifi_key_set(const char *name, const char *password);

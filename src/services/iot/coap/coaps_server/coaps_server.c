@@ -30,7 +30,7 @@
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_COAPS_SERVER_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_COAPS_SERVER_BORROW persistent bytes
 } CoapsServerOwnCtx;
 static CoapsServerOwnCtx s_own;
 
@@ -39,12 +39,12 @@ PROTOCORE_POOL_STORAGE(coaps_server_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOC
 LocusCarcerum(coaps_server_span_site, MMGR_MAXIMUM_SECURITY(coaps_server_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_coaps_server_span(void)
+embed_u8 *protocore_coaps_server_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_secure_persist_from(&coaps_server_span_site.coaps_server_span_cells,
-                                                              PROTOCORE_COAPS_SERVER_BORROW);
+        s_own.span = (embed_u8 *)protocore_secure_persist_from(&coaps_server_span_site.coaps_server_span_cells,
+                                                               PROTOCORE_COAPS_SERVER_BORROW);
     }
     return s_own.span;
 }
@@ -75,10 +75,10 @@ EMBED_STATIC_ASSERT(COAPS_V6_OCTETS + COAPS_PORT_OCTETS <= PROTOCORE_DTLS_PEER_A
 /** @brief One buffered inbound datagram: its octets and the peer it arrived from. */
 typedef struct
 {
-    uint8_t data[PROTOCORE_COAPS_MAX_DATAGRAM];
-    uint16_t len;
+    embed_u8 data[PROTOCORE_COAPS_MAX_DATAGRAM];
+    embed_u16 len;
     char ip[COAPS_PEER_TEXT];
-    uint16_t port;
+    embed_u16 port;
 } CoapsIngest;
 
 /**
@@ -91,11 +91,11 @@ typedef struct
     embed_bool used;
     DtlsConn conn;
     DtlsServerConfig cfg; ///< the configuration of this entry
-    uint8_t eph[32];      ///< the X25519 ephemeral private key of this handshake
-    uint8_t srand[32];    ///< the ServerHello random of this handshake
+    embed_u8 eph[32];     ///< the X25519 ephemeral private key of this handshake
+    embed_u8 srand[32];   ///< the ServerHello random of this handshake
     char peer_ip[COAPS_PEER_TEXT];
-    uint16_t peer_port;
-    uint32_t last_ms; ///< the clock at the last inbound datagram, which the reclaim measures
+    embed_u16 peer_port;
+    embed_u32 last_ms; ///< the clock at the last inbound datagram, which the reclaim measures
 } CoapsSlot;
 
 /**
@@ -111,13 +111,13 @@ struct CoapsServerStorage
     embed_atomic_usize ring_head; ///< the receive path advances it
     embed_atomic_usize ring_tail; ///< the poll advances it
 
-    const uint8_t *cert_der;                   ///< the leaf certificate, referenced
-    embed_word cert_len;                       ///< its length
-    uint8_t ed25519_seed[32];                  ///< the signing seed, copied in
-    uint8_t cookie_key[32];                    ///< the cookie secret, copied in (RFC 9147 sec 5.1)
-    void (*rng)(uint8_t *out, embed_word len); ///< the CSPRNG each handshake draws from
-    uint16_t port;                             ///< the bound port
-    embed_bool running;                        ///< a begin succeeded and a stop has not run
+    const embed_u8 *cert_der;                   ///< the leaf certificate, referenced
+    embed_word cert_len;                        ///< its length
+    embed_u8 ed25519_seed[32];                  ///< the signing seed, copied in
+    embed_u8 cookie_key[32];                    ///< the cookie secret, copied in (RFC 9147 sec 5.1)
+    void (*rng)(embed_u8 *out, embed_word len); ///< the CSPRNG each handshake draws from
+    embed_u16 port;                             ///< the bound port
+    embed_bool running;                         ///< a begin succeeded and a stop has not run
 #if !PROTOCORE_HAS_NET_STACK
     CoapsServerOutFn out_sink; ///< where an outbound datagram goes
     void *out_ctx;             ///< the context that the sink gets back
@@ -136,7 +136,7 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define COAPS_SERVER_CTX(w)                                                                                            \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct CoapsServerStorage *)(const void *)((w) + COAPS_SERVER_OFF_CTX),                \
+        const embed_u8 *: (const struct CoapsServerStorage *)(const void *)((w) + COAPS_SERVER_OFF_CTX),               \
         default: (struct CoapsServerStorage *)(void *)((w) + COAPS_SERVER_OFF_CTX))
 
 // ---------------------------------------------------------------------------
@@ -146,8 +146,8 @@ EMBED_STATIC_ASSERT(
 // Write the address and the port of a peer into out: 4 or 16 octets, then 2. The HelloRetryRequest cookie holds them.
 // Thus a cookie for one peer has no value for another (RFC 9147 sec 5.1). Returns the count, or 0 when the text is no
 // address.
-static embed_word serialize_peer(const uint8_t *work, const char *ip, uint16_t port,
-                                 uint8_t out[PROTOCORE_DTLS_PEER_ADDR_MAX])
+static embed_word serialize_peer(const embed_u8 *work, const char *ip, embed_u16 port,
+                                 embed_u8 out[PROTOCORE_DTLS_PEER_ADDR_MAX])
 {
     protocore_ip addr = {PROTOCORE_IP_NONE, {0}};
     IpV.args.text = ip;
@@ -159,8 +159,8 @@ static embed_word serialize_peer(const uint8_t *work, const char *ip, uint16_t p
     }
     const embed_word octets = addr.family == PROTOCORE_IP_V6 ? COAPS_V6_OCTETS : COAPS_V4_OCTETS;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = addr.bytes, .bytes = octets);
-    out[octets] = (uint8_t)(port >> 8);        // Explicit cast: the high octet
-    out[octets + 1u] = (uint8_t)(port & 0xFF); // Explicit cast: the low octet
+    out[octets] = (embed_u8)(port >> 8);        // Explicit cast: the high octet
+    out[octets + 1u] = (embed_u8)(port & 0xFF); // Explicit cast: the low octet
     return octets + COAPS_PORT_OCTETS;
 }
 
@@ -170,7 +170,7 @@ static embed_word serialize_peer(const uint8_t *work, const char *ip, uint16_t p
 
 // Take a copy of one datagram and its peer. False when it does not fit or the ring is full, and a
 // dropped datagram is what the DTLS retransmission timer already recovers from.
-static embed_bool ring_push(uint8_t *work, const uint8_t *dg, embed_word len, const char *ip, uint16_t port)
+static embed_bool ring_push(embed_u8 *work, const embed_u8 *dg, embed_word len, const char *ip, embed_u16 port)
 {
     if (!dg || !ip || len == 0 || len > PROTOCORE_COAPS_MAX_DATAGRAM)
     {
@@ -186,7 +186,7 @@ static embed_bool ring_push(uint8_t *work, const uint8_t *dg, embed_word len, co
     }
     CoapsIngest *e = &COAPS_SERVER_CTX(work)->ring[head];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->data, .src = dg, .bytes = len);
-    e->len = (uint16_t)len;
+    e->len = (embed_u16)len;
     (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = e->ip, .src = ip, .cap = sizeof(e->ip));
     e->port = port;
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &COAPS_SERVER_CTX(work)->ring_head,
@@ -195,7 +195,7 @@ static embed_bool ring_push(uint8_t *work, const uint8_t *dg, embed_word len, co
 }
 
 // Take the oldest queued datagram. False when the ring holds none.
-static embed_bool ring_pop(uint8_t *work, CoapsIngest *out)
+static embed_bool ring_pop(embed_u8 *work, CoapsIngest *out)
 {
     embed_word tail =
         EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &COAPS_SERVER_CTX(work)->ring_tail);
@@ -214,10 +214,10 @@ static embed_bool ring_pop(uint8_t *work, CoapsIngest *out)
 // The pool: keyed by peer address, or by Connection ID after the peers negotiate one
 // ---------------------------------------------------------------------------
 
-// The entry whose peer is ip:port, or NULL.
-static CoapsSlot *slot_by_peer(uint8_t *work, const char *ip, uint16_t port)
+// The entry whose peer is ip:port, or EMBED_NULL.
+static CoapsSlot *slot_by_peer(embed_u8 *work, const char *ip, embed_u16 port)
 {
-    for (uint8_t i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
+    for (embed_u8 i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
     {
         CoapsSlot *s = &COAPS_SERVER_CTX(work)->pool[i];
         if (s->used && s->peer_port == port &&
@@ -227,16 +227,16 @@ static CoapsSlot *slot_by_peer(uint8_t *work, const char *ip, uint16_t port)
             return s;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // The entry whose Connection ID (RFC 9146, RFC 9147 sec 9) the record carries. Thus a peer that moved to a new address
 // still reaches its connection. The pointer @p cid points just past the first byte of the unified header, and @p avail
 // is the count that is readable there.
-static CoapsSlot *slot_by_cid(uint8_t *work, const uint8_t *cid, embed_word avail)
+static CoapsSlot *slot_by_cid(embed_u8 *work, const embed_u8 *cid, embed_word avail)
 {
-    uint8_t sc[PROTOCORE_DTLS_CID_MAX];
-    for (uint8_t i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
+    embed_u8 sc[PROTOCORE_DTLS_CID_MAX];
+    for (embed_u8 i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
     {
         CoapsSlot *s = &COAPS_SERVER_CTX(work)->pool[i];
         if (!s->used)
@@ -252,13 +252,13 @@ static CoapsSlot *slot_by_cid(uint8_t *work, const uint8_t *cid, embed_word avai
             return s;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
-// The first free entry, cleared and claimed, or NULL when the pool is full.
-static CoapsSlot *alloc_slot(uint8_t *work)
+// The first free entry, cleared and claimed, or EMBED_NULL when the pool is full.
+static CoapsSlot *alloc_slot(embed_u8 *work)
 {
-    for (uint8_t i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
+    for (embed_u8 i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
     {
         if (!COAPS_SERVER_CTX(work)->pool[i].used)
         {
@@ -268,19 +268,19 @@ static CoapsSlot *alloc_slot(uint8_t *work)
             return s;
         }
     }
-    return NULL;
+    return EMBED_NULL;
 }
 
 // Open a connection for a peer that has no entry. Draw the ephemeral and random of this handshake. A peer with no
 // address gets no connection, because its cookie would name nobody.
-static CoapsSlot *open_conn(uint8_t *work, const char *ip, uint16_t port)
+static CoapsSlot *open_conn(embed_u8 *work, const char *ip, embed_u16 port)
 {
-    uint8_t paddr[PROTOCORE_DTLS_PEER_ADDR_MAX];
+    embed_u8 paddr[PROTOCORE_DTLS_PEER_ADDR_MAX];
     const embed_word paddr_len = serialize_peer(work, ip, port, paddr);
-    CoapsSlot *const s = paddr_len != 0u ? alloc_slot(work) : NULL;
+    CoapsSlot *const s = paddr_len != 0u ? alloc_slot(work) : EMBED_NULL;
     if (!s)
     {
-        return NULL;
+        return EMBED_NULL;
     }
     COAPS_SERVER_CTX(work)->rng(s->eph, sizeof(s->eph));     // the X25519 ephemeral private key
     COAPS_SERVER_CTX(work)->rng(s->srand, sizeof(s->srand)); // the ServerHello random
@@ -305,7 +305,7 @@ static CoapsSlot *open_conn(uint8_t *work, const char *ip, uint16_t port)
 // ---------------------------------------------------------------------------
 
 // Put len octets on the wire to ip:port, from the bound port where there is one.
-static void server_send(uint8_t *work, const char *ip, uint16_t port, const uint8_t *data, embed_word len)
+static void server_send(embed_u8 *work, const char *ip, embed_u16 port, const embed_u8 *data, embed_word len)
 {
 #if PROTOCORE_HAS_NET_STACK
     protocore_ip dst = {PROTOCORE_IP_NONE, {0}};
@@ -328,13 +328,13 @@ static void server_send(uint8_t *work, const char *ip, uint16_t port, const uint
 
 // Route one queued datagram to its connection, opening one for a new peer's ClientHello, and drive
 // the handshake or the CoAP exchange through the bridge.
-static void route_datagram(uint8_t *work, const CoapsIngest *ig, uint32_t now, uint8_t *out, embed_word out_cap)
+static void route_datagram(embed_u8 *work, const CoapsIngest *ig, embed_u32 now, embed_u8 *out, embed_word out_cap)
 {
     // A record with a Connection ID (RFC 9147 sec 4 Figure 3, the C bit) routes by that id. Thus a peer that moved to a
     // new address still reaches its connection (RFC 9146, RFC 9147 sec 9). Everything else routes by source address,
     // and a new peer's plaintext ClientHello opens an entry. The ring takes no empty datagram.
     embed_bool cid_rec = (ig->data[0] & COAPS_UHDR_FIXED_MASK) == COAPS_UHDR_FIXED && (ig->data[0] & COAPS_UHDR_CID);
-    CoapsSlot *s = cid_rec ? slot_by_cid(work, ig->data + 1, ig->len - 1) : NULL;
+    CoapsSlot *s = cid_rec ? slot_by_cid(work, ig->data + 1, ig->len - 1) : EMBED_NULL;
     if (!s)
     {
         s = slot_by_peer(work, ig->ip, ig->port);
@@ -365,7 +365,7 @@ static void route_datagram(uint8_t *work, const CoapsIngest *ig, uint32_t now, u
     CoapV.exchange.src_port = s->peer_port;
     CoapV.exchange.secure = EMBED_TRUE;
     Coaps.process(work);
-    CoapV.exchange.src_ip = NULL;
+    CoapV.exchange.src_ip = EMBED_NULL;
     CoapV.exchange.secure = EMBED_FALSE;
     if (CoapsV.i32 > 0)
     {
@@ -379,7 +379,7 @@ static void route_datagram(uint8_t *work, const CoapsIngest *ig, uint32_t now, u
 
 // Fire the retransmission timer for the open flight of an entry (RFC 9147 sec 5.8). Then reclaim the entry if the
 // handshake gave up, or the connection is quiet.
-static void service_slot(uint8_t *work, CoapsSlot *s, uint32_t now, uint8_t *out, embed_word out_cap)
+static void service_slot(embed_u8 *work, CoapsSlot *s, embed_u32 now, embed_u8 *out, embed_word out_cap)
 {
     if (!s->used)
     {
@@ -411,11 +411,11 @@ static void service_slot(uint8_t *work, CoapsSlot *s, uint32_t now, uint8_t *out
 }
 
 #if PROTOCORE_HAS_NET_STACK
-static void udp_ingest_cb(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *user)
+static void udp_ingest_cb(const embed_u8 *data, embed_word len, const struct protocore_udp_peer *peer, void *user)
 {
     (void)user;
     char ip[COAPS_PEER_TEXT] = {0};
-    uint16_t port = 0;
+    embed_u16 port = 0;
     UdpListenerV.peer_args.peer = peer;
     UdpListenerV.peer_args.ip_out = ip;
     UdpListenerV.peer_args.ip_cap = sizeof(ip);
@@ -430,7 +430,7 @@ static void udp_ingest_cb(const uint8_t *data, embed_word len, const struct prot
 // ---------------------------------------------------------------------------
 
 // Install ns->identity, bind ns->bind.port, and route its datagrams into the pool.
-void protocore_coaps_server_begin(uint8_t *work)
+void protocore_coaps_server_begin(embed_u8 *work)
 {
     CoapsServerV.ok = EMBED_FALSE;
     if (!CoapsServerV.identity.rng || !CoapsServerV.identity.cert_der || CoapsServerV.identity.cert_len == 0)
@@ -445,7 +445,7 @@ void protocore_coaps_server_begin(uint8_t *work)
                .src = CoapsServerV.identity.cookie_key, .bytes = sizeof(COAPS_SERVER_CTX(work)->cookie_key));
     COAPS_SERVER_CTX(work)->rng = CoapsServerV.identity.rng;
     COAPS_SERVER_CTX(work)->port = CoapsServerV.bind.port ? CoapsServerV.bind.port : PROTOCORE_COAPS_PORT;
-    for (uint8_t i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
+    for (embed_u8 i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
     {
         COAPS_SERVER_CTX(work)->pool[i].used = EMBED_FALSE;
     }
@@ -457,7 +457,7 @@ void protocore_coaps_server_begin(uint8_t *work)
 #if PROTOCORE_HAS_NET_STACK
     UdpListenerV.port = COAPS_SERVER_CTX(work)->port;
     UdpListenerV.bind.handler = udp_ingest_cb;
-    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.handler_ctx = EMBED_NULL;
     UdpListener.listen(protocore_udp_listener_span());
     CoapsServerV.ok = UdpListenerV.ok;
 #else
@@ -466,15 +466,15 @@ void protocore_coaps_server_begin(uint8_t *work)
 }
 
 // Drain the queued datagrams, then service every entry.
-void protocore_coaps_server_poll(uint8_t *work)
+void protocore_coaps_server_poll(embed_u8 *work)
 {
     CoapsServerV.ok = EMBED_FALSE;
     if (!COAPS_SERVER_CTX(work)->running)
     {
         return;
     }
-    const uint32_t now = Clock.ms;
-    uint8_t out[PROTOCORE_COAPS_OUT_CAP];
+    const embed_u32 now = Clock.ms;
+    embed_u8 out[PROTOCORE_COAPS_OUT_CAP];
 
     CoapsIngest ig;
     while (ring_pop(work, &ig))
@@ -482,7 +482,7 @@ void protocore_coaps_server_poll(uint8_t *work)
         route_datagram(work, &ig, now, out, sizeof(out));
     }
 
-    for (uint8_t i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
+    for (embed_u8 i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
     {
         service_slot(work, &COAPS_SERVER_CTX(work)->pool[i], now, out, sizeof(out));
     }
@@ -490,10 +490,10 @@ void protocore_coaps_server_poll(uint8_t *work)
 }
 
 // The pool entries in use.
-void protocore_coaps_server_active_conns(uint8_t *work)
+void protocore_coaps_server_active_conns(embed_u8 *work)
 {
-    uint8_t n = 0;
-    for (uint8_t i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
+    embed_u8 n = 0;
+    for (embed_u8 i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
     {
         if (COAPS_SERVER_CTX(work)->pool[i].used)
         {
@@ -505,10 +505,10 @@ void protocore_coaps_server_active_conns(uint8_t *work)
 }
 
 // Stop the poll, release every entry, and empty the ingest ring. The port stays bound.
-void protocore_coaps_server_stop(uint8_t *work)
+void protocore_coaps_server_stop(embed_u8 *work)
 {
     COAPS_SERVER_CTX(work)->running = EMBED_FALSE;
-    for (uint8_t i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
+    for (embed_u8 i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
     {
         COAPS_SERVER_CTX(work)->pool[i].used = EMBED_FALSE;
     }
@@ -521,7 +521,7 @@ void protocore_coaps_server_stop(uint8_t *work)
 
 #if !PROTOCORE_HAS_NET_STACK
 // Install ns->sink as where every outbound datagram goes.
-void protocore_coaps_server_set_out_sink(uint8_t *work)
+void protocore_coaps_server_set_out_sink(embed_u8 *work)
 {
     COAPS_SERVER_CTX(work)->out_sink = CoapsServerV.sink.fn;
     COAPS_SERVER_CTX(work)->out_ctx = CoapsServerV.sink.ctx;
@@ -529,7 +529,7 @@ void protocore_coaps_server_set_out_sink(uint8_t *work)
 }
 
 // Queue ns->dgram as if it came in from the network, for the next poll to route.
-void protocore_coaps_server_ingest(uint8_t *work)
+void protocore_coaps_server_ingest(embed_u8 *work)
 {
     CoapsServerV.ok = ring_push(work, CoapsServerV.dgram.data, CoapsServerV.dgram.len, CoapsServerV.dgram.ip,
                                 CoapsServerV.dgram.port);

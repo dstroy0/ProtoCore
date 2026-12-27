@@ -36,7 +36,7 @@ EMBED_BEGIN_DECLS
  * @param cap       the capacity of @p out, in bytes.
  * @return length written, or 0 on overflow.
  */
-embed_word protocore_sep2_device_capability(uint32_t poll_rate, const char *edev_list_href, const char *derp_list_href,
+embed_word protocore_sep2_device_capability(embed_u32 poll_rate, const char *edev_list_href, const char *derp_list_href,
                                             char *out, embed_word cap);
 
 /**
@@ -48,7 +48,7 @@ embed_word protocore_sep2_device_capability(uint32_t poll_rate, const char *edev
  * @param cap   the capacity of @p out, in bytes.
  * @return length written, or 0 on overflow.
  */
-embed_word protocore_sep2_end_device(uint64_t sfdi, const char *lfdi, const char *href, char *out, embed_word cap);
+embed_word protocore_sep2_end_device(embed_u64 sfdi, const char *lfdi, const char *href, char *out, embed_word cap);
 
 /**
  * @brief Build a DERControl event document.
@@ -60,7 +60,7 @@ embed_word protocore_sep2_end_device(uint64_t sfdi, const char *lfdi, const char
  * @param cap           the capacity of @p out, in bytes.
  * @return length written, or 0 on overflow.
  */
-embed_word protocore_sep2_der_control(const char *mrid, uint32_t start, uint32_t duration, int32_t opmod_target_w,
+embed_word protocore_sep2_der_control(const char *mrid, embed_u32 start, embed_u32 duration, embed_i32 opmod_target_w,
                                       char *out, embed_word cap);
 
 EMBED_END_DECLS

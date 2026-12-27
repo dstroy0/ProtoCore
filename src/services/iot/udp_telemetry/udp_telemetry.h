@@ -49,7 +49,7 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     const char *addr; ///< the collector's address as text, v4 or v6, parsed once by a begin
-    uint16_t port;    ///< its UDP port
+    embed_u16 port;   ///< its UDP port
 } UdpTelemetryCollectorArgs;
 
 /** @brief Where one line is built, and the measurement it opens with (line protocol element 1). */
@@ -57,30 +57,30 @@ typedef struct
 {
     char *buf;               ///< the caller's buffer; it outlives the calls that build into it
     embed_word cap;          ///< how much room it has, the NUL included
-    const char *measurement; ///< the measurement name; NULL opens the line with nothing
+    const char *measurement; ///< the measurement name; EMBED_NULL opens the line with nothing
 } UdpTelemetryLineArgs;
 
 /** @brief One tag set entry, `,tag_key=tag_value` (line protocol element 2). */
 typedef struct
 {
     const char *key;   ///< the tag key; comma, equals and space are escaped
-    const char *value; ///< its tag value, escaped the same way; NULL writes nothing after the equals
+    const char *value; ///< its tag value, escaped the same way; EMBED_NULL writes nothing after the equals
 } UdpTelemetryTagArgs;
 
 /** @brief One field set entry, `field_key=field_value` (line protocol element 3). */
 typedef struct
 {
-    const char *key;  ///< the field key
-    int64_t i64;      ///< the value a field_int writes, suffixed `i`
-    uint64_t u64;     ///< the value a field_uint writes, suffixed `u`
-    float f32;        ///< the value a field_float writes, unsuffixed
-    uint8_t decimals; ///< digits after the point a field_float writes
+    const char *key;   ///< the field key
+    embed_i64 i64;     ///< the value a field_int writes, suffixed `i`
+    embed_u64 u64;     ///< the value a field_uint writes, suffixed `u`
+    float f32;         ///< the value a field_float writes, unsuffixed
+    embed_u8 decimals; ///< digits after the point a field_float writes
 } UdpTelemetryFieldArgs;
 
 /** @brief The trailing timestamp (line protocol element 4). */
 typedef struct
 {
-    int64_t unix_ns; ///< the point's time in Unix nanoseconds, the default precision
+    embed_i64 unix_ns; ///< the point's time in Unix nanoseconds, the default precision
 } UdpTelemetryTimestampArgs;
 
 /** @brief The octets one datagram carries. */
@@ -157,28 +157,28 @@ extern UdpTelemetryVars UdpTelemetryV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const begin)(uint8_t *work);
-    void (*const measurement)(uint8_t *work);
-    void (*const tag)(uint8_t *work);
-    void (*const field_int)(uint8_t *work);
-    void (*const field_uint)(uint8_t *work);
-    void (*const field_float)(uint8_t *work);
-    void (*const timestamp)(uint8_t *work);
-    void (*const send)(uint8_t *work);
-    void (*const write)(uint8_t *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const measurement)(embed_u8 *work);
+    void (*const tag)(embed_u8 *work);
+    void (*const field_int)(embed_u8 *work);
+    void (*const field_uint)(embed_u8 *work);
+    void (*const field_float)(embed_u8 *work);
+    void (*const timestamp)(embed_u8 *work);
+    void (*const send)(embed_u8 *work);
+    void (*const write)(embed_u8 *work);
 } UdpTelemetryNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in UdpTelemetryV, or a region of the borrow at a fixed offset.
-void protocore_udp_telemetry_begin(uint8_t *work);
-void protocore_udp_telemetry_measurement(uint8_t *work);
-void protocore_udp_telemetry_tag(uint8_t *work);
-void protocore_udp_telemetry_field_int(uint8_t *work);
-void protocore_udp_telemetry_field_uint(uint8_t *work);
-void protocore_udp_telemetry_field_float(uint8_t *work);
-void protocore_udp_telemetry_timestamp(uint8_t *work);
-void protocore_udp_telemetry_send(uint8_t *work);
-void protocore_udp_telemetry_write(uint8_t *work);
+void protocore_udp_telemetry_begin(embed_u8 *work);
+void protocore_udp_telemetry_measurement(embed_u8 *work);
+void protocore_udp_telemetry_tag(embed_u8 *work);
+void protocore_udp_telemetry_field_int(embed_u8 *work);
+void protocore_udp_telemetry_field_uint(embed_u8 *work);
+void protocore_udp_telemetry_field_float(embed_u8 *work);
+void protocore_udp_telemetry_timestamp(embed_u8 *work);
+void protocore_udp_telemetry_send(embed_u8 *work);
+void protocore_udp_telemetry_write(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `UdpTelemetry.begin(work)` resolves to a named
@@ -205,7 +205,7 @@ static const UdpTelemetryNs UdpTelemetry __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_udp_telemetry_span(void);
+embed_u8 *protocore_udp_telemetry_span(void);
 
 EMBED_END_DECLS
 

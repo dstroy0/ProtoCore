@@ -51,10 +51,10 @@
 // Raw memory-mapped register access - the only primitive; no vendor REG_* macro. The AES and SHA HALs have the same
 // pair.
 #ifndef PROTOCORE_HW_RD
-#define PROTOCORE_HW_RD(a) (*(volatile const uint32_t *)(embed_address)(a))
+#define PROTOCORE_HW_RD(a) (*(volatile const embed_u32 *)(embed_address)(a))
 #endif
 #ifndef PROTOCORE_HW_WR
-#define PROTOCORE_HW_WR(a, v) ((*(volatile uint32_t *)(embed_address)(a)) = (uint32_t)(v))
+#define PROTOCORE_HW_WR(a, v) ((*(volatile embed_u32 *)(embed_address)(a)) = (embed_u32)(v))
 #endif
 
 #ifdef PROTOCORE_RSA_CLASSIC
@@ -67,11 +67,11 @@
  *       interrupt level 5, just after a read of an APB word, and the level goes back after it. This is the sequence
  *       of the vendor's esp_dport_access_reg_read.
  */
-static inline uint32_t protocore_dport_read(uint32_t address)
+static inline embed_u32 protocore_dport_read(embed_u32 address)
 {
-    uint32_t level;
-    uint32_t apb;
-    uint32_t value;
+    embed_u32 level;
+    embed_u32 apb;
+    embed_u32 value;
     __asm__ __volatile__("rsil %[level], 5\n"
                          "l32i %[apb], %[apb_word], 0\n"
                          "l32i %[value], %[address], 0\n"
@@ -84,7 +84,7 @@ static inline uint32_t protocore_dport_read(uint32_t address)
     return value;
 }
 // Every read of the RSA block and its clock, reset and power registers lies in the DPORT window on this die.
-#define PROTOCORE_RSA_RD(a) protocore_dport_read((uint32_t)(a))
+#define PROTOCORE_RSA_RD(a) protocore_dport_read((embed_u32)(a))
 #else
 #define PROTOCORE_RSA_RD(a) PROTOCORE_HW_RD(a)
 #endif
@@ -241,7 +241,7 @@ EMBED_END_DECLS
 // Wait for the end of the operation, and clear its flag. EMBED_FALSE says that the poll passed its bound.
 static inline embed_bool protocore_rsa_wait(void)
 {
-    uint32_t spins = 0u;
+    embed_u32 spins = 0u;
     while (PROTOCORE_RSA_RD(PROTOCORE_RSA_DONE) == 0u)
     {
         spins++;
@@ -271,8 +271,8 @@ static inline embed_bool protocore_rsa_wait(void)
  *       multiply. Every read of the block goes through the DPORT-safe read.
  * @warning A poll that passes PROTOCORE_RSA_SPIN_MAX zeroes z. A zero result fails every downstream check.
  */
-static inline uint32_t protocore_rsa_montmul(uint32_t *z, const uint32_t *x, const uint32_t *y, const uint32_t *m,
-                                             uint32_t mprime, unsigned words)
+static inline embed_u32 protocore_rsa_montmul(embed_u32 *z, const embed_u32 *x, const embed_u32 *y, const embed_u32 *m,
+                                              embed_u32 mprime, unsigned words)
 {
     const unsigned block_words = (words + 15u) / 16u * 16u;
     const unsigned more = block_words - words;
@@ -299,36 +299,37 @@ static inline uint32_t protocore_rsa_montmul(uint32_t *z, const uint32_t *x, con
  * @note 2^bits - m is the residue of 2^bits, because m has its top bit. Each turn then doubles it modulo m, in the
  *       block itself. A mask selects the subtract. Thus the time depends on the size of m alone, and not on its value.
  */
-static inline void protocore_rsa_put_one(const uint32_t *m, unsigned words, unsigned bits)
+static inline void protocore_rsa_put_one(const embed_u32 *m, unsigned words, unsigned bits)
 {
     const unsigned spare = 32u * words - bits;
-    uint32_t borrow = 0u;
+    embed_u32 borrow = 0u;
     for (unsigned i = 0; i < words; i++)
     {
-        const uint64_t v = (uint64_t)0u - m[i] - borrow;
-        borrow = (uint32_t)(v >> 32) & 1u; // the bit that the word borrows from the next one
+        const embed_u64 v = (embed_u64)0u - m[i] - borrow;
+        borrow = (embed_u32)(v >> 32) & 1u; // the bit that the word borrows from the next one
         // Explicit cast keeps the low word. The top word loses the bits above those of m.
-        PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_Z + 4u * i, i + 1u == words ? ((uint32_t)v << spare) >> spare : (uint32_t)v);
+        PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_Z + 4u * i,
+                        i + 1u == words ? ((embed_u32)v << spare) >> spare : (embed_u32)v);
     }
     for (unsigned turn = 0; turn < spare; turn++)
     {
-        uint32_t carry = 0u;
+        embed_u32 carry = 0u;
         borrow = 0u;
         for (unsigned i = 0; i < words; i++)
         {
-            const uint32_t word = PROTOCORE_HW_RD(PROTOCORE_RSA_MEM_Z + 4u * i);
-            const uint32_t twice = (word << 1) | carry;
+            const embed_u32 word = PROTOCORE_HW_RD(PROTOCORE_RSA_MEM_Z + 4u * i);
+            const embed_u32 twice = (word << 1) | carry;
             carry = word >> 31;
-            borrow = (uint32_t)(((uint64_t)twice - m[i] - borrow) >> 32) & 1u; // the borrow of this word
+            borrow = (embed_u32)(((embed_u64)twice - m[i] - borrow) >> 32) & 1u; // the borrow of this word
             PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_Z + 4u * i, twice);
         }
-        const uint32_t take = borrow - 1u; // all ones where the double is not less than m
+        const embed_u32 take = borrow - 1u; // all ones where the double is not less than m
         borrow = 0u;
         for (unsigned i = 0; i < words; i++)
         {
-            const uint64_t v = (uint64_t)PROTOCORE_HW_RD(PROTOCORE_RSA_MEM_Z + 4u * i) - (m[i] & take) - borrow;
-            borrow = (uint32_t)(v >> 32) & 1u; // the borrow of this word
-            PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_Z + 4u * i, (uint32_t)v);
+            const embed_u64 v = (embed_u64)PROTOCORE_HW_RD(PROTOCORE_RSA_MEM_Z + 4u * i) - (m[i] & take) - borrow;
+            borrow = (embed_u32)(v >> 32) & 1u; // the borrow of this word
+            PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_Z + 4u * i, (embed_u32)v);
         }
     }
 }
@@ -346,8 +347,8 @@ static inline void protocore_rsa_put_one(const uint32_t *m, unsigned words, unsi
  *       block gives the plain residue. R mod m there leaves x as it is, and z has the form of Montgomery.
  * @warning A poll that passes PROTOCORE_RSA_SPIN_MAX zeroes z. A zero result fails every downstream check.
  */
-static inline void protocore_rsa_montmul(uint32_t *z, const uint32_t *x, const uint32_t *y, const uint32_t *m,
-                                         uint32_t mprime, unsigned words, unsigned bits)
+static inline void protocore_rsa_montmul(embed_u32 *z, const embed_u32 *x, const embed_u32 *y, const embed_u32 *m,
+                                         embed_u32 mprime, unsigned words, unsigned bits)
 {
     PROTOCORE_HW_WR(PROTOCORE_RSA_MODE, words - 1u); // mode = words - 1
     PROTOCORE_HW_WR(PROTOCORE_RSA_MPRIME, mprime);

@@ -51,7 +51,7 @@ typedef struct
     int handle;
 } protocore_wal_fs_ctx;
 
-EMBED_INLINE embed_word protocore_wal_fs_read(void *ctx, uint64_t off, uint8_t *buf, embed_word len)
+EMBED_INLINE embed_word protocore_wal_fs_read(void *ctx, embed_u64 off, embed_u8 *buf, embed_word len)
 {
     protocore_wal_fs_ctx *c = (protocore_wal_fs_ctx *)ctx;
     if (!c->fs->seek(c->handle, off))
@@ -62,7 +62,7 @@ EMBED_INLINE embed_word protocore_wal_fs_read(void *ctx, uint64_t off, uint8_t *
     return n < 0 ? 0 : (embed_word)n;
 }
 
-EMBED_INLINE embed_word protocore_wal_fs_write(void *ctx, uint64_t off, const uint8_t *buf, embed_word len)
+EMBED_INLINE embed_word protocore_wal_fs_write(void *ctx, embed_u64 off, const embed_u8 *buf, embed_word len)
 {
     protocore_wal_fs_ctx *c = (protocore_wal_fs_ctx *)ctx;
     if (!c->fs->seek(c->handle, off))
@@ -83,13 +83,13 @@ EMBED_INLINE embed_bool protocore_wal_fs_sync(void *ctx)
  * @brief Ensure @p path on @p fs exists and is at least @p size bytes (created zero-filled if missing/short).
  * @return true on success. Call once before opening the file for the store.
  */
-EMBED_INLINE embed_bool protocore_wal_fs_prealloc(const protocore_mnt_backend *fs, const char *path, uint64_t size)
+EMBED_INLINE embed_bool protocore_wal_fs_prealloc(const protocore_mnt_backend *fs, const char *path, embed_u64 size)
 {
     if (!fs || !path)
     {
         return EMBED_FALSE;
     }
-    if (fs->exists(path) && fs->size(path) >= 0 && (uint64_t)fs->size(path) >= size)
+    if (fs->exists(path) && fs->size(path) >= 0 && (embed_u64)fs->size(path) >= size)
     {
         return EMBED_TRUE;
     }
@@ -98,9 +98,9 @@ EMBED_INLINE embed_bool protocore_wal_fs_prealloc(const protocore_mnt_backend *f
     {
         return EMBED_FALSE;
     }
-    uint8_t z[256];
+    embed_u8 z[256];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = z, .bytes = sizeof z, .val = 0);
-    uint64_t left = size;
+    embed_u64 left = size;
     embed_bool ok = EMBED_TRUE;
     while (left)
     {
@@ -132,7 +132,7 @@ EMBED_INLINE embed_bool protocore_wal_fs_prealloc(const protocore_mnt_backend *f
  *         left open and @p dev is not usable.
  */
 EMBED_INLINE embed_bool protocore_wal_fs_open(protocore_wal_fs_ctx *c, WalDev *dev, const protocore_mnt_backend *fs,
-                                              const char *path, uint64_t size)
+                                              const char *path, embed_u64 size)
 {
     if (!c || !dev || !fs || !path || !fs->sync)
     {
@@ -159,7 +159,7 @@ EMBED_INLINE void protocore_wal_fs_close(protocore_wal_fs_ctx *c)
     if (c && c->fs)
     {
         c->fs->close(c->handle);
-        c->fs = NULL;
+        c->fs = EMBED_NULL;
         c->handle = -1;
     }
 }

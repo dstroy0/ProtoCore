@@ -24,13 +24,13 @@
 
 #include <unity.h>
 
-static uint8_t *g_conn;     // the borrow of the pool
-static uint8_t *g_listener; // the borrow of the listener
-static uint8_t *g_lower;    // the borrow of the seam
+static embed_u8 *g_conn;     // the borrow of the pool
+static embed_u8 *g_listener; // the borrow of the listener
+static embed_u8 *g_lower;    // the borrow of the seam
 
 // Move the virtual clock, and take the stamp that a dispatch pass takes. Clock.ms holds the last reading. Thus a case
 // that drives a module directly does the work of that pass.
-static void advance_to(uint32_t ms)
+static void advance_to(embed_u32 ms)
 {
     set_millis(ms);
     Clock.millis(Clock.internal);
@@ -70,10 +70,10 @@ void tearDown(void)
 // Put entry @p slot in the state that an accept leaves, with a real accept: a connection from the peer comes to the
 // listener on port 80. The accept takes the lowest free entry. Thus each free entry below @p slot stays taken until
 // the accept ran. Returns the connection of the peer.
-static int arm_slot(uint8_t slot)
+static int arm_slot(embed_u8 slot)
 {
     embed_bool held[MAX_CONNS] = {0};
-    for (uint8_t i = 0; i < slot; i++)
+    for (embed_u8 i = 0; i < slot; i++)
     {
         held[i] =
             EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[i].state) == CONN_FREE;
@@ -85,7 +85,7 @@ static int arm_slot(uint8_t slot)
         }
     }
     const int conn = host_peer_connect(80u);
-    for (uint8_t i = 0; i < slot; i++)
+    for (embed_u8 i = 0; i < slot; i++)
     {
         if (held[i])
         {
@@ -145,7 +145,7 @@ void test_a_close_behind_waiting_data_sends_the_data_and_the_fin(void)
     tcp_capture_reset();
     static const char text[] = "pc-close-behind-data";
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK,
-                          protocore_net_write(pcb, text, (uint16_t)(sizeof(text) - 1u), PROTOCORE_NET_WRITE_COPY));
+                          protocore_net_write(pcb, text, (embed_u16)(sizeof(text) - 1u), PROTOCORE_NET_WRITE_COPY));
     protocore_net_close(pcb);
     (void)host_peer_window(conn);
     host_peer_stall(conn, EMBED_FALSE);
@@ -164,13 +164,13 @@ void test_a_close_before_the_fin_of_the_peer_ends_in_time_wait(void)
     protocore_pcb *const pcb = host_peer_test_open();
     TEST_ASSERT_NOT_NULL(pcb);
     const int conn = host_peer_conn_of(pcb);
-    const uint16_t local_port = pcb->local_port;
-    const uint16_t remote_port = pcb->remote_port;
+    const embed_u16 local_port = pcb->local_port;
+    const embed_u16 remote_port = pcb->remote_port;
     host_peer_stall(conn, EMBED_TRUE);
     tcp_capture_reset();
     static const char text[] = "pc-close-first";
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK,
-                          protocore_net_write(pcb, text, (uint16_t)(sizeof(text) - 1u), PROTOCORE_NET_WRITE_COPY));
+                          protocore_net_write(pcb, text, (embed_u16)(sizeof(text) - 1u), PROTOCORE_NET_WRITE_COPY));
     protocore_net_close(pcb);
     TEST_ASSERT_FALSE_MESSAGE(host_peer_fin_seen(conn), "the FIN went out before the data that it waits behind");
     host_peer_close(conn);
@@ -467,12 +467,12 @@ void test_check_timeouts_reaps_a_stale_slot(void)
 void test_ack_consumed_reopens_the_window(void)
 {
     const int conn = arm_slot(0);
-    uint8_t payload[RX_BUF_SIZE / 2];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0xAB), .bytes = (sizeof(payload)));
+    embed_u8 payload[RX_BUF_SIZE / 2];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (embed_u8)(0xAB), .bytes = (sizeof(payload)));
     TEST_ASSERT_EQUAL_UINT(sizeof(payload), host_peer_send(conn, payload, sizeof(payload)));
     TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1 - sizeof(payload), host_peer_window(conn));
 
-    uint8_t got[sizeof(payload)];
+    embed_u8 got[sizeof(payload)];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = got;
     ConnPoolV.io.cap = sizeof(got);
@@ -487,17 +487,17 @@ void test_ack_consumed_reopens_the_window(void)
 // address of the peer. Its text arrives whole (RFC 9293 over RFC 8200).
 void test_a_connection_over_ipv6_is_accepted_and_carries_text(void)
 {
-    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     const int conn = host_peer_connect6(80u);
     TEST_ASSERT_NOT_EQUAL_INT(-1, conn);
     TEST_ASSERT_NOT_NULL(conn_pool[0].pcb);
-    static const uint8_t peer6[16] = HOST_PEER_IP6;
+    static const embed_u8 peer6[16] = HOST_PEER_IP6;
     TEST_ASSERT_TRUE(protocore_net_ip_is_v6(&conn_pool[0].pcb->remote_ip));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(peer6, conn_pool[0].pcb->remote_ip.bytes, 16);
 
-    const uint8_t payload[] = "over the sixth version";
+    const embed_u8 payload[] = "over the sixth version";
     TEST_ASSERT_EQUAL_UINT(sizeof(payload), host_peer_send(conn, payload, sizeof(payload)));
-    uint8_t got[sizeof(payload)];
+    embed_u8 got[sizeof(payload)];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = got;
     ConnPoolV.io.cap = sizeof(got);
@@ -526,7 +526,7 @@ void test_a_second_connection_runs_while_the_first_retransmits_in_last_ack(void)
     ConnPoolV.slot = 0;
     ConnPoolV.st = CONN_FREE;
     Tcp.conn->set_state(g_conn);
-    conn_pool[0].pcb = NULL;
+    conn_pool[0].pcb = EMBED_NULL;
 
     // The peer gives the record of the first connection to the second, as its FIN went out. It then answers no
     // retransmission of the first, as a client that left answers none.
@@ -534,14 +534,14 @@ void test_a_second_connection_runs_while_the_first_retransmits_in_last_ack(void)
     // The capture keeps the data of the second connection alone, as the peer drops each segment of the first. Thus its
     // octets are the replies in order, with no octet of the first among them.
     tcp_capture_reset();
-    for (uint32_t round = 1u; round <= 4u; round++)
+    for (embed_u32 round = 1u; round <= 4u; round++)
     {
         // Each round lets the first connection retransmit, then moves data both ways on the second.
         advance_to(round * 1500u);
         host_peer_pump();
         static const char request[] = "request";
         TEST_ASSERT_EQUAL_UINT(sizeof(request) - 1u, host_peer_send(second, request, sizeof(request) - 1u));
-        uint8_t got[16] = {0};
+        embed_u8 got[16] = {0};
         ConnPoolV.slot = 0;
         ConnPoolV.io.buf = got;
         ConnPoolV.io.cap = sizeof(got);

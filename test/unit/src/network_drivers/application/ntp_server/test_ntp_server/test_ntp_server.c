@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NTP/SNTP server reply builder (network_drivers/application/ntp_server/ntp_server.h).
@@ -54,24 +54,24 @@ void tearDown(void)
     UdpListener.close(protocore_udp_listener_span());
 }
 
-static uint32_t rd_be32(const uint8_t *p)
+static embed_u32 rd_be32(const embed_u8 *p)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+    return ((embed_u32)p[0] << 24) | ((embed_u32)p[1] << 16) | ((embed_u32)p[2] << 8) | (embed_u32)p[3];
 }
 
-static void wr_be32(uint8_t *p, uint32_t v)
+static void wr_be32(embed_u8 *p, embed_u32 v)
 {
-    p[0] = (uint8_t)(v >> 24);
-    p[1] = (uint8_t)(v >> 16);
-    p[2] = (uint8_t)(v >> 8);
-    p[3] = (uint8_t)v;
+    p[0] = (embed_u8)(v >> 24);
+    p[1] = (embed_u8)(v >> 16);
+    p[2] = (embed_u8)(v >> 8);
+    p[3] = (embed_u8)v;
 }
 
 // Fill a 48-octet request. The code writes @p first_octet raw. Thus the caller sets the LI/VN/Mode packing. The
 // transmit stamp goes to octets 40..47 (Figure 8 word 10 and word 11).
-static void make_request(uint8_t *req, uint8_t first_octet, uint8_t poll, uint32_t tx_sec, uint32_t tx_frac)
+static void make_request(embed_u8 *req, embed_u8 first_octet, embed_u8 poll, embed_u32 tx_sec, embed_u32 tx_frac)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (req), .val = (uint8_t)(0), .bytes = (PROTOCORE_NTP_PACKET_LEN));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (req), .val = (embed_u8)(0), .bytes = (PROTOCORE_NTP_PACKET_LEN));
     req[0] = first_octet;
     req[2] = poll;
     wr_be32(req + 40, tx_sec);
@@ -81,17 +81,17 @@ static void make_request(uint8_t *req, uint8_t first_octet, uint8_t poll, uint32
 // LI = 0, VN = 4, Mode = 3: 0*64 + 4*8 + 3 = 35 = 0x23.
 #define REQ_V4_CLIENT 0x23u
 
-static uint8_t li_of(uint8_t b)
+static embed_u8 li_of(embed_u8 b)
 {
-    return (uint8_t)(b >> 6);
+    return (embed_u8)(b >> 6);
 }
-static uint8_t vn_of(uint8_t b)
+static embed_u8 vn_of(embed_u8 b)
 {
-    return (uint8_t)((b >> 3) & 0x07u);
+    return (embed_u8)((b >> 3) & 0x07u);
 }
-static uint8_t mode_of(uint8_t b)
+static embed_u8 mode_of(embed_u8 b)
 {
-    return (uint8_t)(b & 0x07u);
+    return (embed_u8)(b & 0x07u);
 }
 
 // RFC 5905 sec 7.3 Figure 8 draws the header as twelve 32-bit words. Thus it is 12 * 4 = 48 octets, and word n starts
@@ -139,8 +139,8 @@ void test_rfc5905_header_layout(void)
 //   VN 4 client request  0 * 64 + 4 * 8 + 3 = 35 = 0x23  ->  reply 0 * 64 + 4 * 8 + 4 = 36 = 0x24
 void test_rfc5905_first_octet_packing(void)
 {
-    uint8_t req[PROTOCORE_NTP_PACKET_LEN];
-    uint8_t out[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 req[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 out[PROTOCORE_NTP_PACKET_LEN];
 
     make_request(req, 0x1Bu, 6, 1, 1);
     NtpServerV.build_response_args.req = req;
@@ -174,15 +174,15 @@ void test_rfc5905_first_octet_packing(void)
 // RFC 4330 sec 4 gives the poll field of a server message the range 4 (16 s) to 17 (131,072 s).
 void test_rfc4330_version_and_poll_are_copied_intact(void)
 {
-    static const uint8_t POLL[4] = {4u, 6u, 10u, 17u};
-    for (uint8_t vn = 1; vn <= 4; vn++)
+    static const embed_u8 POLL[4] = {4u, 6u, 10u, 17u};
+    for (embed_u8 vn = 1; vn <= 4; vn++)
     {
         for (unsigned i = 0; i < 4; i++)
         {
-            uint8_t req[PROTOCORE_NTP_PACKET_LEN];
-            uint8_t out[PROTOCORE_NTP_PACKET_LEN];
+            embed_u8 req[PROTOCORE_NTP_PACKET_LEN];
+            embed_u8 out[PROTOCORE_NTP_PACKET_LEN];
             // LI 0, VN vn, Mode 3: 0 * 64 + vn * 8 + 3.
-            make_request(req, (uint8_t)((vn * 8u) + 3u), POLL[i], 1, 1);
+            make_request(req, (embed_u8)((vn * 8u) + 3u), POLL[i], 1, 1);
             NtpServerV.build_response_args.req = req;
             NtpServerV.build_response_args.req_len = sizeof req;
             NtpServerV.build_response_args.stratum = 1;
@@ -204,8 +204,8 @@ void test_rfc4330_version_and_poll_are_copied_intact(void)
 // substitute value.
 void test_rfc4330_a_zero_poll_is_copied_intact_too(void)
 {
-    uint8_t req[PROTOCORE_NTP_PACKET_LEN];
-    uint8_t out[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 req[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 out[PROTOCORE_NTP_PACKET_LEN];
 
     make_request(req, REQ_V4_CLIENT, 0, 1, 1);
     NtpServerV.build_response_args.req = req;
@@ -226,8 +226,8 @@ void test_rfc4330_a_zero_poll_is_copied_intact_too(void)
 // publishes it. Thus the test asserts only the range.
 void test_rfc4330_precision_lies_in_the_published_range(void)
 {
-    uint8_t req[PROTOCORE_NTP_PACKET_LEN];
-    uint8_t out[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 req[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 out[PROTOCORE_NTP_PACKET_LEN];
     make_request(req, REQ_V4_CLIENT, 6, 1, 1);
     NtpServerV.build_response_args.req = req;
     NtpServerV.build_response_args.req_len = sizeof req;
@@ -240,7 +240,7 @@ void test_rfc4330_precision_lies_in_the_published_range(void)
     NtpServer.build_response(protocore_ntp_server_span());
     (void)NtpServerV.n;
 
-    int prec = (int)(int8_t)out[PROTOCORE_NTP_OFF_PRECISION];
+    int prec = (int)(embed_i8)out[PROTOCORE_NTP_OFF_PRECISION];
     TEST_ASSERT_LESS_OR_EQUAL_INT(-6, prec);
     TEST_ASSERT_GREATER_OR_EQUAL_INT(-20, prec);
 }
@@ -251,8 +251,8 @@ void test_rfc4330_precision_lies_in_the_published_range(void)
 // 0x00010000 is 1.0 s.
 void test_rfc4330_a_primary_server_zeroes_delay_and_dispersion(void)
 {
-    uint8_t req[PROTOCORE_NTP_PACKET_LEN];
-    uint8_t out[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 req[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 out[PROTOCORE_NTP_PACKET_LEN];
     make_request(req, REQ_V4_CLIENT, 6, 1, 1);
     NtpServerV.build_response_args.req = req;
     NtpServerV.build_response_args.req_len = sizeof req;
@@ -274,8 +274,8 @@ void test_rfc4330_a_primary_server_zeroes_delay_and_dispersion(void)
 // origin of the reply at 24..31.
 void test_rfc4330_origin_is_the_request_transmit_stamp(void)
 {
-    uint8_t req[PROTOCORE_NTP_PACKET_LEN];
-    uint8_t out[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 req[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 out[PROTOCORE_NTP_PACKET_LEN];
     make_request(req, REQ_V4_CLIENT, 6, 0xCAFEF00Du, 0x0000FFFFu);
     NtpServerV.build_response_args.req = req;
     NtpServerV.build_response_args.req_len = sizeof req;
@@ -300,10 +300,10 @@ void test_rfc4330_origin_is_the_request_transmit_stamp(void)
 // at offset 12.
 void test_rfc5905_stratum_and_reference_id_are_written_verbatim(void)
 {
-    uint8_t req[PROTOCORE_NTP_PACKET_LEN];
-    uint8_t out[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 req[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 out[PROTOCORE_NTP_PACKET_LEN];
 
-    for (uint8_t stratum = 1; stratum <= 15; stratum++)
+    for (embed_u8 stratum = 1; stratum <= 15; stratum++)
     {
         make_request(req, REQ_V4_CLIENT, 6, 1, 1);
         NtpServerV.build_response_args.req = req;
@@ -334,10 +334,10 @@ void test_rfc5905_stratum_and_reference_id_are_written_verbatim(void)
 // receive <= transmit, for each instant that a stateless server reads.
 void test_rfc5905_a_synchronized_reply_carries_no_zero_timestamp(void)
 {
-    uint8_t req[PROTOCORE_NTP_PACKET_LEN];
-    uint8_t out[PROTOCORE_NTP_PACKET_LEN];
-    const uint32_t secs = 0xE4A2C1F0u;
-    const uint32_t frac = 0x80000000u;
+    embed_u8 req[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 out[PROTOCORE_NTP_PACKET_LEN];
+    const embed_u32 secs = 0xE4A2C1F0u;
+    const embed_u32 frac = 0x80000000u;
 
     make_request(req, REQ_V4_CLIENT, 6, 1, 1);
     NtpServerV.build_response_args.req = req;
@@ -368,8 +368,8 @@ void test_rfc5905_a_synchronized_reply_carries_no_zero_timestamp(void)
 // reply. A null on either side is the same refusal.
 void test_a_packet_short_of_the_48_octet_header_is_refused(void)
 {
-    uint8_t req[PROTOCORE_NTP_PACKET_LEN];
-    uint8_t out[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 req[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 out[PROTOCORE_NTP_PACKET_LEN];
     make_request(req, REQ_V4_CLIENT, 6, 1, 1);
 
     NtpServerV.build_response_args.req = req;
@@ -392,7 +392,7 @@ void test_a_packet_short_of_the_48_octet_header_is_refused(void)
     NtpServerV.build_response_args.out_cap = PROTOCORE_NTP_PACKET_LEN - 1;
     NtpServer.build_response(protocore_ntp_server_span());
     TEST_ASSERT_EQUAL_UINT(0, NtpServerV.n);
-    NtpServerV.build_response_args.req = NULL;
+    NtpServerV.build_response_args.req = EMBED_NULL;
     NtpServerV.build_response_args.req_len = PROTOCORE_NTP_PACKET_LEN;
     NtpServerV.build_response_args.stratum = 1;
     NtpServerV.build_response_args.refid = 0x4C4F434Cu;
@@ -408,7 +408,7 @@ void test_a_packet_short_of_the_48_octet_header_is_refused(void)
     NtpServerV.build_response_args.refid = 0x4C4F434Cu;
     NtpServerV.build_response_args.protocore_ntp_secs = 1;
     NtpServerV.build_response_args.protocore_ntp_frac = 1;
-    NtpServerV.build_response_args.out = NULL;
+    NtpServerV.build_response_args.out = EMBED_NULL;
     NtpServerV.build_response_args.out_cap = PROTOCORE_NTP_PACKET_LEN;
     NtpServer.build_response(protocore_ntp_server_span());
     TEST_ASSERT_EQUAL_UINT(0, NtpServerV.n);
@@ -424,8 +424,8 @@ void test_a_packet_short_of_the_48_octet_header_is_refused(void)
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_NTP_PACKET_LEN, NtpServerV.n);
 }
 
-static uint32_t g_epoch = 0;
-static uint32_t fake_clock(void)
+static embed_u32 g_epoch = 0;
+static embed_u32 fake_clock(void)
 {
     return g_epoch;
 }
@@ -435,14 +435,14 @@ static void poll_once(void)
     UdpListener.poll(protocore_udp_listener_span());
 }
 
-static void serve(const void *req, uint16_t len, const char *from_ip, uint16_t from_port)
+static void serve(const void *req, embed_u16 len, const char *from_ip, embed_u16 from_port)
 {
     protocore_net_host_udp_reset();
     TEST_ASSERT_TRUE(protocore_net_host_udp_deliver(PROTOCORE_NTP_PORT, from_ip, from_port, (void *)req, len));
     poll_once();
 }
 
-static void start_server(uint32_t epoch, uint8_t stratum, uint32_t refid)
+static void start_server(embed_u32 epoch, embed_u8 stratum, embed_u32 refid)
 {
     protocore_net_host_reset();
     protocore_time_source_reset();
@@ -471,7 +471,7 @@ void test_a_client_request_is_answered_on_the_wire(void)
 {
     start_server(1700000000u, 1, 0x4C4F434Cu);
 
-    uint8_t req[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 req[PROTOCORE_NTP_PACKET_LEN];
     make_request(req, REQ_V4_CLIENT, 6, 0xCAFEF00Du, 0x0000FFFFu);
     serve(req, PROTOCORE_NTP_PACKET_LEN, "192.0.2.5", 40000);
 
@@ -493,14 +493,14 @@ void test_a_client_request_is_answered_on_the_wire(void)
 // and mode 1 (symmetric active).
 void test_rfc4330_a_non_client_mode_request_is_discarded(void)
 {
-    static const uint8_t MODE[6] = {0u, 2u, 4u, 5u, 6u, 7u};
+    static const embed_u8 MODE[6] = {0u, 2u, 4u, 5u, 6u, 7u};
     start_server(1700000000u, 1, 0x4C4F434Cu);
 
     for (unsigned i = 0; i < 6; i++)
     {
-        uint8_t req[PROTOCORE_NTP_PACKET_LEN];
+        embed_u8 req[PROTOCORE_NTP_PACKET_LEN];
         // LI 0, VN 4, Mode MODE[i]: 0 * 64 + 4 * 8 + MODE[i] = 32 + MODE[i].
-        make_request(req, (uint8_t)(32u + MODE[i]), 6, 1, 1);
+        make_request(req, (embed_u8)(32u + MODE[i]), 6, 1, 1);
         serve(req, PROTOCORE_NTP_PACKET_LEN, "192.0.2.5", 40000);
         TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
     }
@@ -513,7 +513,7 @@ void test_rfc4330_symmetric_active_is_answered_symmetric_passive(void)
 {
     start_server(1700000000u, 1, 0x4C4F434Cu);
 
-    uint8_t req[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 req[PROTOCORE_NTP_PACKET_LEN];
     make_request(req, 0x21u, 6, 1, 1);
     serve(req, PROTOCORE_NTP_PACKET_LEN, "192.0.2.5", 40000);
 
@@ -530,7 +530,7 @@ void test_a_server_with_no_clock_puts_no_time_on_the_wire(void)
 {
     start_server(0u, 1, 0x4C4F434Cu);
 
-    uint8_t req[PROTOCORE_NTP_PACKET_LEN];
+    embed_u8 req[PROTOCORE_NTP_PACKET_LEN];
     make_request(req, REQ_V4_CLIENT, 6, 1, 1);
     serve(req, PROTOCORE_NTP_PACKET_LEN, "192.0.2.5", 40000);
 
@@ -548,8 +548,8 @@ void test_a_runt_datagram_is_dropped(void)
 {
     start_server(1700000000u, 1, 0x4C4F434Cu);
 
-    uint8_t runt[8] = {REQ_V4_CLIENT, 0, 6, 0, 0, 0, 0, 0};
-    serve(runt, (uint16_t)sizeof runt, "192.0.2.5", 40000);
+    embed_u8 runt[8] = {REQ_V4_CLIENT, 0, 6, 0, 0, 0, 0, 0};
+    serve(runt, (embed_u16)sizeof runt, "192.0.2.5", 40000);
 
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
 }

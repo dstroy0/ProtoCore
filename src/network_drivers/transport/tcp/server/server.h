@@ -51,29 +51,29 @@ protocore_net_err listener_accept_cb(void *arg, protocore_pcb *newpcb, protocore
 /** @brief RFC 9293 sec 3.9.1.1 passive OPEN: what a bound port is. */
 typedef struct
 {
-    uint16_t port;            ///< the port it binds, or the one a lookup names
+    embed_u16 port;           ///< the port it binds, or the one a lookup names
     ProtoConn proto;          ///< the application protocol its connections take
     embed_bool tls;           ///< connections accepted here begin a handshake
-    uint8_t dscp;             ///< the code point a port marks with
-    uint32_t idle_ms;         ///< the idle limit of each connection accepted here; 0 takes conn_timeout_ms of the pool
-    const protocore_ip *addr; ///< the one address that add_dynamic binds, or NULL for each address
+    embed_u8 dscp;            ///< the code point a port marks with
+    embed_u32 idle_ms;        ///< the idle limit of each connection accepted here; 0 takes conn_timeout_ms of the pool
+    const protocore_ip *addr; ///< the one address that add_dynamic binds, or EMBED_NULL for each address
 } TcpBindArgs;
 
 /** @brief The accept-time gates: what a throttle or an allowlist judges. Nothing a bind reads. */
 typedef struct
 {
-    uint32_t now_ms;          ///< the clock a throttle window measures against
+    embed_u32 now_ms;         ///< the clock a throttle window measures against
     const protocore_ip *addr; ///< the source address a gate judges
-    uint8_t prefix_len;       ///< its CIDR prefix length (RFC 4632)
+    embed_u8 prefix_len;      ///< its CIDR prefix length (RFC 4632)
     const char *cidr;         ///< the same rule as text
 } TcpGateArgs;
 
 /** @brief Event routing: whose queue an event goes to, and what it names. */
 typedef struct
 {
-    int worker_id;     ///< the worker of the queue that a call names
-    const TcpEvt *evt; ///< the event an enqueue posts
-    uint8_t conn_slot; ///< the connection that event names
+    int worker_id;      ///< the worker of the queue that a call names
+    const TcpEvt *evt;  ///< the event an enqueue posts
+    embed_u8 conn_slot; ///< the connection that event names
 } TcpQueueArgs;
 
 /**
@@ -152,12 +152,12 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t idx;      ///< the listener row every call names
+    embed_u8 idx;     ///< the listener row every call names
     TcpBindArgs bind; ///< what a passive OPEN binds (RFC 9293 sec 3.9.1.1)
     TcpGateArgs gate; ///< what an accept-time gate judges
     TcpQueueArgs q;   ///< where an event goes
     embed_bool ok;
-    int32_t i32;
+    embed_i32 i32;
     protocore_platform_queue queue;
 #if PROTOCORE_WORKER_COUNT > 1
     // Above one worker, an event goes to the queue of the worker that owns its connection. Thus a
@@ -173,35 +173,35 @@ extern TcpListenerVars TcpListenerV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const stop)(const uint8_t *work);
-    void (*const stop_all)(const uint8_t *work);
-    void (*const stop_dynamic)(const uint8_t *work);
-    void (*const add)(uint8_t *work);
-    void (*const add_dynamic)(uint8_t *work);
-    void (*const enqueue)(const uint8_t *work);
-    void (*const set_dscp)(const uint8_t *work);
-    void (*const set_idle)(const uint8_t *work);
-    void (*const worker_queues_init)(uint8_t *work);
-    void (*const worker_queue)(uint8_t *work);
-    void (*const listener_queue)(const uint8_t *work);
-    void (*const accept_allowed)(uint8_t *work);
-    void (*const accept_throttle_reset)(uint8_t *work);
-    void (*const accept_allowed_ip)(uint8_t *work);
-    void (*const per_ip_throttle_reset)(uint8_t *work);
-    void (*const ip_allow_add)(uint8_t *work);
-    void (*const ip_allow_add_cidr)(uint8_t *work);
-    void (*const ip_allowed)(const uint8_t *work);
-    void (*const ip_allowlist_reset)(uint8_t *work);
+    void (*const stop)(const embed_u8 *work);
+    void (*const stop_all)(const embed_u8 *work);
+    void (*const stop_dynamic)(const embed_u8 *work);
+    void (*const add)(embed_u8 *work);
+    void (*const add_dynamic)(embed_u8 *work);
+    void (*const enqueue)(const embed_u8 *work);
+    void (*const set_dscp)(const embed_u8 *work);
+    void (*const set_idle)(const embed_u8 *work);
+    void (*const worker_queues_init)(embed_u8 *work);
+    void (*const worker_queue)(embed_u8 *work);
+    void (*const listener_queue)(const embed_u8 *work);
+    void (*const accept_allowed)(embed_u8 *work);
+    void (*const accept_throttle_reset)(embed_u8 *work);
+    void (*const accept_allowed_ip)(embed_u8 *work);
+    void (*const per_ip_throttle_reset)(embed_u8 *work);
+    void (*const ip_allow_add)(embed_u8 *work);
+    void (*const ip_allow_add_cidr)(embed_u8 *work);
+    void (*const ip_allowed)(const embed_u8 *work);
+    void (*const ip_allowlist_reset)(embed_u8 *work);
 } TcpListenerNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in TcpListenerV, or a region of the borrow at a fixed offset.
-void protocore_tcp_listener_stop(const uint8_t *work);
-void protocore_tcp_listener_stop_all(const uint8_t *work);
-void protocore_tcp_listener_stop_dynamic(const uint8_t *work);
-void protocore_tcp_listener_add(uint8_t *work);
-void protocore_tcp_listener_add_dynamic(uint8_t *work);
-void protocore_tcp_listener_enqueue(const uint8_t *work);
+void protocore_tcp_listener_stop(const embed_u8 *work);
+void protocore_tcp_listener_stop_all(const embed_u8 *work);
+void protocore_tcp_listener_stop_dynamic(const embed_u8 *work);
+void protocore_tcp_listener_add(embed_u8 *work);
+void protocore_tcp_listener_add_dynamic(embed_u8 *work);
+void protocore_tcp_listener_enqueue(const embed_u8 *work);
 
 /**
  * @brief Post @p evt to the queue that drains its connection, from any task. With one worker that is the queue of
@@ -210,23 +210,23 @@ void protocore_tcp_listener_enqueue(const uint8_t *work);
  *       as parameters and touches no member of TcpListenerV.
  * @return EMBED_TRUE where the queue took the event
  */
-embed_bool protocore_tcp_listener_post(uint8_t listener_idx, const TcpEvt *evt);
-void protocore_tcp_listener_set_dscp(const uint8_t *work);
-void protocore_tcp_listener_set_idle(const uint8_t *work);
+embed_bool protocore_tcp_listener_post(embed_u8 listener_idx, const TcpEvt *evt);
+void protocore_tcp_listener_set_dscp(const embed_u8 *work);
+void protocore_tcp_listener_set_idle(const embed_u8 *work);
 #if PROTOCORE_WORKER_COUNT > 1
-void protocore_tcp_listener_worker_queues_init(uint8_t *work);
-void protocore_tcp_listener_worker_queue(uint8_t *work);
+void protocore_tcp_listener_worker_queues_init(embed_u8 *work);
+void protocore_tcp_listener_worker_queue(embed_u8 *work);
 #else
-void protocore_tcp_listener_listener_queue(const uint8_t *work);
+void protocore_tcp_listener_listener_queue(const embed_u8 *work);
 #endif
-void protocore_tcp_listener_accept_allowed(uint8_t *work);
-void protocore_tcp_listener_accept_throttle_reset(uint8_t *work);
-void protocore_tcp_listener_accept_allowed_ip(uint8_t *work);
-void protocore_tcp_listener_per_ip_throttle_reset(uint8_t *work);
-void protocore_tcp_listener_ip_allow_add(uint8_t *work);
-void protocore_tcp_listener_ip_allow_add_cidr(uint8_t *work);
-void protocore_tcp_listener_ip_allowed(const uint8_t *work);
-void protocore_tcp_listener_ip_allowlist_reset(uint8_t *work);
+void protocore_tcp_listener_accept_allowed(embed_u8 *work);
+void protocore_tcp_listener_accept_throttle_reset(embed_u8 *work);
+void protocore_tcp_listener_accept_allowed_ip(embed_u8 *work);
+void protocore_tcp_listener_per_ip_throttle_reset(embed_u8 *work);
+void protocore_tcp_listener_ip_allow_add(embed_u8 *work);
+void protocore_tcp_listener_ip_allow_add_cidr(embed_u8 *work);
+void protocore_tcp_listener_ip_allowed(const embed_u8 *work);
+void protocore_tcp_listener_ip_allowlist_reset(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `TcpListener.stop(work)` resolves to a named
@@ -244,10 +244,10 @@ static const TcpListenerNs TcpListener __attribute__((unused)) = {
 #if PROTOCORE_WORKER_COUNT > 1
     .worker_queues_init = protocore_tcp_listener_worker_queues_init,
     .worker_queue = protocore_tcp_listener_worker_queue,
-    .listener_queue = NULL,
+    .listener_queue = EMBED_NULL,
 #else
-    .worker_queues_init = NULL,
-    .worker_queue = NULL,
+    .worker_queues_init = EMBED_NULL,
+    .worker_queue = EMBED_NULL,
     .listener_queue = protocore_tcp_listener_listener_queue,
 #endif
     .accept_allowed = protocore_tcp_listener_accept_allowed,
@@ -269,7 +269,7 @@ static const TcpListenerNs TcpListener __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_tcp_listener_span(void);
+embed_u8 *protocore_tcp_listener_span(void);
 
 EMBED_END_DECLS
 

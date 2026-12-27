@@ -16,7 +16,7 @@
 
 #include <unity.h>
 
-static uint8_t base64_work[16]; // the borrow an entry takes; Base64 never reads it
+static embed_u8 base64_work[16]; // the borrow an entry takes; Base64 never reads it
 
 void setUp(void)
 {
@@ -29,7 +29,7 @@ void tearDown(void)
 static void expect_encode(const char *in, const char *want)
 {
     char out[128];
-    Base64V.encode_args.src = (const uint8_t *)in;
+    Base64V.encode_args.src = (const embed_u8 *)in;
     Base64V.encode_args.src_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (in), .cap = MMGR_CARCER_MAX);
     Base64V.encode_args.dst = out;
     Base64.encode(base64_work);
@@ -38,14 +38,14 @@ static void expect_encode(const char *in, const char *want)
 
 static void expect_decode(const char *in, const char *want)
 {
-    uint8_t out[128];
+    embed_u8 out[128];
     Base64V.decode_args.src = in;
     Base64V.decode_args.dst = out;
     Base64V.decode_args.dst_cap = sizeof(out);
     Base64.decode(base64_work);
     embed_word n = Base64V.n;
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)want, out, n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY((const embed_u8 *)want, out, n);
 }
 
 // RFC 4648 sec 10, printed verbatim:
@@ -81,7 +81,7 @@ void test_rfc4648_section_10_vectors(void)
 // spellings are "/+//" and "_-__" respectively.
 void test_rfc4648_alphabets_are_the_two_tables(void)
 {
-    static const uint8_t INPUT[3] = {0xFF, 0xEF, 0xFF};
+    static const embed_u8 INPUT[3] = {0xFF, 0xEF, 0xFF};
     char std_enc[8];
     char url_enc[8];
 
@@ -99,7 +99,7 @@ void test_rfc4648_alphabets_are_the_two_tables(void)
     TEST_ASSERT_EQUAL_size_t(4, n);
     TEST_ASSERT_EQUAL_STRING("_-__", url_enc);
 
-    uint8_t out[4];
+    embed_u8 out[4];
     Base64V.url_decode_args.src = "_-__";
     Base64V.url_decode_args.src_len = 4;
     Base64V.url_decode_args.dst = out;
@@ -113,7 +113,7 @@ void test_rfc4648_alphabets_are_the_two_tables(void)
 // are outside the other's. Thus a JWS segment (RFC 7515) decodes as base64url alone and never as a mix.
 void test_each_alphabet_rejects_the_others_characters(void)
 {
-    uint8_t out[8];
+    embed_u8 out[8];
     Base64V.url_decode_args.src = "/+//";
     Base64V.url_decode_args.src_len = 4;
     Base64V.url_decode_args.dst = out;
@@ -131,7 +131,7 @@ void test_each_alphabet_rejects_the_others_characters(void)
 // a short quad and a pad anywhere but the tail of the final quad are not encoded data.
 void test_decode_rejects_malformed(void)
 {
-    uint8_t out[64];
+    embed_u8 out[64];
     Base64V.decode_args.src = "Zm9";
     Base64V.decode_args.dst = out;
     Base64V.decode_args.dst_cap = sizeof(out);
@@ -168,26 +168,26 @@ void test_decode_rejects_malformed(void)
 // overrun: "Zm9vYmFy" is 6 octets and a 2-octet destination cannot take it.
 void test_decode_refuses_a_short_destination(void)
 {
-    uint8_t small[2];
+    embed_u8 small[2];
     Base64V.decode_args.src = "Zm9vYmFy";
     Base64V.decode_args.dst = small;
     Base64V.decode_args.dst_cap = sizeof(small);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(0, Base64V.n);
 
-    uint8_t exact[6];
+    embed_u8 exact[6];
     Base64V.decode_args.src = "Zm9vYmFy";
     Base64V.decode_args.dst = exact;
     Base64V.decode_args.dst_cap = sizeof(exact);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(6, Base64V.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)"foobar", exact, 6);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY((const embed_u8 *)"foobar", exact, 6);
 }
 
 // The guard holds on each of the three octets a quad writes, not only on the last.
 void test_decode_guards_every_octet_of_a_quad(void)
 {
-    uint8_t out[4];
+    embed_u8 out[4];
     Base64V.decode_args.src = "Zm9v";
     Base64V.decode_args.dst = out;
     Base64V.decode_args.dst_cap = 0;
@@ -216,7 +216,7 @@ void test_decode_guards_every_octet_of_a_quad(void)
 // group carries no octet, and it is not valid.
 void test_url_decode_refuses_padding(void)
 {
-    uint8_t out[8];
+    embed_u8 out[8];
     static const char *const REFUSED[] = {"Zm9v=", "Zm8=", "Zg==", "=", "Zm9v=Zm9", "Z", "Zm9vZ"};
     for (embed_word k = 0u; k < sizeof(REFUSED) / sizeof(REFUSED[0]); k++)
     {
@@ -236,14 +236,14 @@ void test_url_decode_refuses_padding(void)
     Base64V.url_decode_args.dst_cap = sizeof(out);
     Base64.url_decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(1, Base64V.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)"f", out, 1);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY((const embed_u8 *)"f", out, 1);
     Base64V.url_decode_args.src = "Zm8";
     Base64V.url_decode_args.src_len = 3;
     Base64V.url_decode_args.dst = out;
     Base64V.url_decode_args.dst_cap = sizeof(out);
     Base64.url_decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(2, Base64V.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)"fo", out, 2);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY((const embed_u8 *)"fo", out, 2);
 }
 
 // url_encode drops the padding sec 5 does not carry. Thus its output is the sec 10 encoding minus
@@ -251,25 +251,25 @@ void test_url_decode_refuses_padding(void)
 void test_url_encode_carries_no_padding(void)
 {
     char out[16];
-    Base64V.url_encode_args.src = (const uint8_t *)"f";
+    Base64V.url_encode_args.src = (const embed_u8 *)"f";
     Base64V.url_encode_args.src_len = 1;
     Base64V.url_encode_args.dst = out;
     Base64.url_encode(base64_work);
     TEST_ASSERT_EQUAL_size_t(2, Base64V.n);
     TEST_ASSERT_EQUAL_STRING("Zg", out);
-    Base64V.url_encode_args.src = (const uint8_t *)"fo";
+    Base64V.url_encode_args.src = (const embed_u8 *)"fo";
     Base64V.url_encode_args.src_len = 2;
     Base64V.url_encode_args.dst = out;
     Base64.url_encode(base64_work);
     TEST_ASSERT_EQUAL_size_t(3, Base64V.n);
     TEST_ASSERT_EQUAL_STRING("Zm8", out);
-    Base64V.url_encode_args.src = (const uint8_t *)"foo";
+    Base64V.url_encode_args.src = (const embed_u8 *)"foo";
     Base64V.url_encode_args.src_len = 3;
     Base64V.url_encode_args.dst = out;
     Base64.url_encode(base64_work);
     TEST_ASSERT_EQUAL_size_t(4, Base64V.n);
     TEST_ASSERT_EQUAL_STRING("Zm9v", out);
-    Base64V.url_encode_args.src = (const uint8_t *)"";
+    Base64V.url_encode_args.src = (const embed_u8 *)"";
     Base64V.url_encode_args.src_len = 0;
     Base64V.url_encode_args.dst = out;
     Base64.url_encode(base64_work);
@@ -281,7 +281,7 @@ void test_url_encode_carries_no_padding(void)
 // destination with no room for it is refused.
 void test_url_decode_refuses_a_short_destination(void)
 {
-    uint8_t out[2];
+    embed_u8 out[2];
     Base64V.url_decode_args.src = "Zm9v";
     Base64V.url_decode_args.src_len = 4;
     Base64V.url_decode_args.dst = out;
@@ -301,14 +301,14 @@ void test_url_decode_refuses_a_short_destination(void)
 // deterministic corpus checks one against the other and not against itself.
 void test_round_trip_is_the_identity(void)
 {
-    uint32_t s = 0x12345678u; // fixed LCG seed: the same corpus on every run and every platform
+    embed_u32 s = 0x12345678u; // fixed LCG seed: the same corpus on every run and every platform
     for (embed_word len = 0; len <= 96; len++)
     {
-        uint8_t in[96];
+        embed_u8 in[96];
         for (embed_word i = 0; i < len; i++)
         {
             s = (s * 1664525u) + 1013904223u;
-            in[i] = (uint8_t)(s >> 24);
+            in[i] = (embed_u8)(s >> 24);
         }
 
         char enc[132];
@@ -319,7 +319,7 @@ void test_round_trip_is_the_identity(void)
         TEST_ASSERT_EQUAL_size_t(((len + 2u) / 3u) * 4u,
                                  EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (enc), .cap = MMGR_CARCER_MAX));
 
-        uint8_t dec[96];
+        embed_u8 dec[96];
         Base64V.decode_args.src = enc;
         Base64V.decode_args.dst = dec;
         Base64V.decode_args.dst_cap = sizeof(dec);
@@ -332,7 +332,7 @@ void test_round_trip_is_the_identity(void)
         Base64V.url_encode_args.dst = uenc;
         Base64.url_encode(base64_work);
         embed_word ulen = Base64V.n;
-        uint8_t udec[96];
+        embed_u8 udec[96];
         Base64V.url_decode_args.src = uenc;
         Base64V.url_decode_args.src_len = ulen;
         Base64V.url_decode_args.dst = udec;

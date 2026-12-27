@@ -25,7 +25,7 @@ void dbench_run(void)
             HttpParser.reset(protocore_http_parser_span(), &req);
             for (embed_word i = 0; i < n; i++)
             {
-                HttpParser.feed(protocore_http_parser_span(), &req, (uint8_t)GET_REQ[i]);
+                HttpParser.feed(protocore_http_parser_span(), &req, (embed_u8)GET_REQ[i]);
             }
             sink += (int)req.parse_state;
         });

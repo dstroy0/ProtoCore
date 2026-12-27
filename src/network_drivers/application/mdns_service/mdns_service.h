@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -36,7 +36,7 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     const char *hostname; ///< Host label without the `.local` suffix (e.g. "mydevice")
-    uint16_t http_port;   ///< TCP port the HTTP server listens on (default 80)
+    embed_u16 http_port;  ///< TCP port the HTTP server listens on (default 80)
 } MdnsServiceBeginArgs;
 
 /** @brief What txt takes: key, value. */
@@ -51,7 +51,7 @@ typedef struct
 {
     const char *service_type; ///< DNS-SD service type, e.g. `"_https"`
     const char *proto;        ///< `"_tcp"` or `"_udp"`
-    uint16_t port;            ///< TCP/UDP port the service listens on
+    embed_u16 port;           ///< TCP/UDP port the service listens on
 } MdnsServiceAddServiceArgs;
 
 /**
@@ -100,16 +100,16 @@ extern MdnsServiceVars MdnsServiceV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const begin)(uint8_t *work);
-    void (*const txt)(uint8_t *work);
-    void (*const add_service)(uint8_t *work);
+    void (*const begin)(embed_u8 *work);
+    void (*const txt)(embed_u8 *work);
+    void (*const add_service)(embed_u8 *work);
 } MdnsServiceNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in MdnsServiceV, or a region of the borrow at a fixed offset.
-void protocore_mdns_service_begin(uint8_t *work);
-void protocore_mdns_service_txt(uint8_t *work);
-void protocore_mdns_service_add_service(uint8_t *work);
+void protocore_mdns_service_begin(embed_u8 *work);
+void protocore_mdns_service_txt(embed_u8 *work);
+void protocore_mdns_service_add_service(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `MdnsService.begin(work)` resolves to a named
@@ -130,7 +130,7 @@ static const MdnsServiceNs MdnsService __attribute__((unused)) = {
  *
  * @return the span.
  */
-uint8_t *protocore_mdns_service_span(void);
+embed_u8 *protocore_mdns_service_span(void);
 
 EMBED_END_DECLS
 

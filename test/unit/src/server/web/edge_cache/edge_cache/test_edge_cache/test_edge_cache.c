@@ -42,11 +42,11 @@
 
 #include <unity.h>
 
-static uint8_t httpcache_work[16]; // the borrow an entry takes; Httpcache never reads it
+static embed_u8 httpcache_work[16]; // the borrow an entry takes; Httpcache never reads it
 
-static uint8_t http_range_work[16]; // the borrow an entry takes; HttpRange never reads it
+static embed_u8 http_range_work[16]; // the borrow an entry takes; HttpRange never reads it
 
-static uint8_t edge_cache_work[16]; // the borrow an entry takes; EdgeCache never reads it
+static embed_u8 edge_cache_work[16]; // the borrow an entry takes; EdgeCache never reads it
 
 void setUp(void)
 {
@@ -68,7 +68,7 @@ void tearDown(void)
 //                                                                              ----------
 //                                                                              784111777
 // ```
-#define NOV6_1994 ((int64_t)784111777)
+#define NOV6_1994 ((embed_i64)784111777)
 
 // RFC 9110 sec 14.1.2 prints these four against a representation of length 10000:
 //
@@ -237,7 +237,7 @@ void test_rfc9110_unusable_range_headers_fall_back_to_a_full_response(void)
         int http_range_n = HttpRange.http_parse_byte_range(http_range_work, IGNORED[i], 10000, &s, &e);
         TEST_ASSERT_EQUAL_INT_MESSAGE(0, http_range_n, IGNORED[i]);
     }
-    int http_range_n = HttpRange.http_parse_byte_range(http_range_work, NULL, 10000, &s, &e);
+    int http_range_n = HttpRange.http_parse_byte_range(http_range_work, EMBED_NULL, 10000, &s, &e);
     TEST_ASSERT_EQUAL_INT(0, http_range_n);
 
     http_range_n = HttpRange.http_parse_byte_range(http_range_work, "BYTES=0-9", 10000, &s, &e);
@@ -553,14 +553,14 @@ void test_rfc9111_current_age_over_a_wrapping_millisecond_clock(void)
 // sec 1.2.2: an age past 2^31 - 1 stays at that value, and it does not wrap to a low one.
 void test_rfc9111_an_age_does_not_wrap(void)
 {
-    EdgeCacheV.current_age_args.initial_age = INT32_MAX - 3;
+    EdgeCacheV.current_age_args.initial_age = 2147483647 - 3;
     EdgeCacheV.current_age_args.insert_ms = 0u;
     EdgeCacheV.current_age_args.now_ms = 2000u;
     EdgeCache.current_age(edge_cache_work);
-    TEST_ASSERT_EQUAL_INT32(INT32_MAX - 1, EdgeCacheV.secs);
+    TEST_ASSERT_EQUAL_INT32(2147483647 - 1, EdgeCacheV.secs);
     EdgeCacheV.current_age_args.now_ms = 10000u;
     EdgeCache.current_age(edge_cache_work);
-    TEST_ASSERT_EQUAL_INT32(INT32_MAX, EdgeCacheV.secs);
+    TEST_ASSERT_EQUAL_INT32(2147483647, EdgeCacheV.secs);
 }
 
 // sec 4.2 prints the predicate `response_is_fresh = (freshness_lifetime > current_age)`. The
@@ -701,7 +701,7 @@ void test_cache_key_is_canonical(void)
     EdgeCacheV.key_canon_args.method = "GET";
     EdgeCacheV.key_canon_args.host = "example.com";
     EdgeCacheV.key_canon_args.path = "/a/B";
-    EdgeCacheV.key_canon_args.query = NULL;
+    EdgeCacheV.key_canon_args.query = EMBED_NULL;
     EdgeCacheV.key_canon_args.include_query = EMBED_FALSE;
     EdgeCacheV.key_canon_args.out = small;
     EdgeCacheV.key_canon_args.out_cap = sizeof(small);
@@ -719,11 +719,11 @@ void test_cache_key_is_canonical(void)
 // Thus a wrong one puts every spilled entry in the wrong place, with no error.
 void test_key_digest_matches_the_published_sha256_vector(void)
 {
-    static const uint8_t WANT[32] = {0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea, 0x41, 0x41, 0x40,
-                                     0xde, 0x5d, 0xae, 0x22, 0x23, 0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17,
-                                     0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad};
-    static uint8_t work[IDEMIP_SHA256_STREAM_BYTES + 1];
-    uint8_t got[32];
+    static const embed_u8 WANT[32] = {0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea, 0x41, 0x41, 0x40,
+                                      0xde, 0x5d, 0xae, 0x22, 0x23, 0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17,
+                                      0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad};
+    static embed_u8 work[IDEMIP_SHA256_STREAM_BYTES + 1];
+    embed_u8 got[32];
 
     EdgeCacheV.key_digest_args.digest_work = work;
     EdgeCacheV.key_digest_args.canon = "abc";
@@ -739,7 +739,7 @@ static const char *lookup_accept_gzip(void *ctx, const char *name)
     return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = ("accept-encoding"), .cap = MMGR_CARCER_MAX,
                         .ci = EMBED_FALSE)) == 0
                ? "gzip"
-               : NULL;
+               : EMBED_NULL;
 }
 
 static const char *lookup_accept_br(void *ctx, const char *name)
@@ -748,14 +748,14 @@ static const char *lookup_accept_br(void *ctx, const char *name)
     return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = ("accept-encoding"), .cap = MMGR_CARCER_MAX,
                         .ci = EMBED_FALSE)) == 0
                ? "br"
-               : NULL;
+               : EMBED_NULL;
 }
 
 static const char *lookup_nothing(void *ctx, const char *name)
 {
     (void)ctx;
     (void)name;
-    return NULL;
+    return EMBED_NULL;
 }
 
 static const char *lookup_empty(void *ctx, const char *name)
@@ -786,28 +786,28 @@ void test_rfc9111_vary_secondary_key(void)
 
     EdgeCacheV.vary_serialize_args.vary_header = "Accept-Encoding";
     EdgeCacheV.vary_serialize_args.lookup = lookup_accept_gzip;
-    EdgeCacheV.vary_serialize_args.ctx = NULL;
+    EdgeCacheV.vary_serialize_args.ctx = EMBED_NULL;
     EdgeCacheV.vary_serialize_args.out = gzip;
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(gzip);
     EdgeCache.vary_serialize(edge_cache_work);
     TEST_ASSERT_TRUE(EdgeCacheV.ok);
     EdgeCacheV.vary_serialize_args.vary_header = "Accept-Encoding";
     EdgeCacheV.vary_serialize_args.lookup = lookup_accept_br;
-    EdgeCacheV.vary_serialize_args.ctx = NULL;
+    EdgeCacheV.vary_serialize_args.ctx = EMBED_NULL;
     EdgeCacheV.vary_serialize_args.out = br;
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(br);
     EdgeCache.vary_serialize(edge_cache_work);
     TEST_ASSERT_TRUE(EdgeCacheV.ok);
     EdgeCacheV.vary_serialize_args.vary_header = "Accept-Encoding";
     EdgeCacheV.vary_serialize_args.lookup = lookup_nothing;
-    EdgeCacheV.vary_serialize_args.ctx = NULL;
+    EdgeCacheV.vary_serialize_args.ctx = EMBED_NULL;
     EdgeCacheV.vary_serialize_args.out = absent;
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(absent);
     EdgeCache.vary_serialize(edge_cache_work);
     TEST_ASSERT_TRUE(EdgeCacheV.ok);
     EdgeCacheV.vary_serialize_args.vary_header = "Accept-Encoding";
     EdgeCacheV.vary_serialize_args.lookup = lookup_empty;
-    EdgeCacheV.vary_serialize_args.ctx = NULL;
+    EdgeCacheV.vary_serialize_args.ctx = EMBED_NULL;
     EdgeCacheV.vary_serialize_args.out = present_empty;
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(present_empty);
     EdgeCache.vary_serialize(edge_cache_work);
@@ -823,7 +823,7 @@ void test_rfc9111_vary_secondary_key(void)
     char spelled[PROTOCORE_EDGE_VARY_MAX];
     EdgeCacheV.vary_serialize_args.vary_header = "accept-encoding";
     EdgeCacheV.vary_serialize_args.lookup = lookup_accept_gzip;
-    EdgeCacheV.vary_serialize_args.ctx = NULL;
+    EdgeCacheV.vary_serialize_args.ctx = EMBED_NULL;
     EdgeCacheV.vary_serialize_args.out = spelled;
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(spelled);
     EdgeCache.vary_serialize(edge_cache_work);
@@ -832,9 +832,9 @@ void test_rfc9111_vary_secondary_key(void)
 
     // No Vary nominates no field. Thus every request matches: one key, and it is empty.
     char nothing[PROTOCORE_EDGE_VARY_MAX];
-    EdgeCacheV.vary_serialize_args.vary_header = NULL;
+    EdgeCacheV.vary_serialize_args.vary_header = EMBED_NULL;
     EdgeCacheV.vary_serialize_args.lookup = lookup_accept_gzip;
-    EdgeCacheV.vary_serialize_args.ctx = NULL;
+    EdgeCacheV.vary_serialize_args.ctx = EMBED_NULL;
     EdgeCacheV.vary_serialize_args.out = nothing;
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(nothing);
     EdgeCache.vary_serialize(edge_cache_work);
@@ -842,7 +842,7 @@ void test_rfc9111_vary_secondary_key(void)
     TEST_ASSERT_EQUAL_STRING("", nothing);
     EdgeCacheV.vary_serialize_args.vary_header = "";
     EdgeCacheV.vary_serialize_args.lookup = lookup_accept_gzip;
-    EdgeCacheV.vary_serialize_args.ctx = NULL;
+    EdgeCacheV.vary_serialize_args.ctx = EMBED_NULL;
     EdgeCacheV.vary_serialize_args.out = nothing;
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(nothing);
     EdgeCache.vary_serialize(edge_cache_work);
@@ -851,7 +851,7 @@ void test_rfc9111_vary_secondary_key(void)
 
     EdgeCacheV.vary_serialize_args.vary_header = "*";
     EdgeCacheV.vary_serialize_args.lookup = lookup_accept_gzip;
-    EdgeCacheV.vary_serialize_args.ctx = NULL;
+    EdgeCacheV.vary_serialize_args.ctx = EMBED_NULL;
     EdgeCacheV.vary_serialize_args.out = nothing;
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(nothing);
     EdgeCache.vary_serialize(edge_cache_work);
@@ -862,14 +862,14 @@ void test_rfc9111_vary_secondary_key(void)
     char one[PROTOCORE_EDGE_VARY_MAX];
     EdgeCacheV.vary_serialize_args.vary_header = "Accept-Encoding, Accept";
     EdgeCacheV.vary_serialize_args.lookup = lookup_accept_gzip;
-    EdgeCacheV.vary_serialize_args.ctx = NULL;
+    EdgeCacheV.vary_serialize_args.ctx = EMBED_NULL;
     EdgeCacheV.vary_serialize_args.out = two;
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(two);
     EdgeCache.vary_serialize(edge_cache_work);
     TEST_ASSERT_TRUE(EdgeCacheV.ok);
     EdgeCacheV.vary_serialize_args.vary_header = "Accept-Encoding";
     EdgeCacheV.vary_serialize_args.lookup = lookup_accept_gzip;
-    EdgeCacheV.vary_serialize_args.ctx = NULL;
+    EdgeCacheV.vary_serialize_args.ctx = EMBED_NULL;
     EdgeCacheV.vary_serialize_args.out = one;
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(one);
     EdgeCache.vary_serialize(edge_cache_work);
@@ -889,18 +889,18 @@ static EdgeEntry *store(const char *canon, const char *vary_key)
     return EdgeCacheV.entry;
 }
 
-// Read the field @p name of @p hdrs into a cell of @p cap octets. NULL when the call gives no value.
+// Read the field @p name of @p hdrs into a cell of @p cap octets. EMBED_NULL when the call gives no value.
 static const char *field(const char *hdrs, const char *name, embed_word cap)
 {
     static char value[64];
     EdgeCacheV.header_value_args.hdrs = hdrs;
     EdgeCacheV.header_value_args.len =
-        hdrs != NULL ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = hdrs, .cap = MMGR_CARCER_MAX) : 0u;
+        hdrs != EMBED_NULL ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = hdrs, .cap = MMGR_CARCER_MAX) : 0u;
     EdgeCacheV.header_value_args.name = name;
     EdgeCacheV.header_value_args.out = value;
     EdgeCacheV.header_value_args.out_cap = cap;
     EdgeCache.header_value(edge_cache_work);
-    return EdgeCacheV.ok ? value : NULL;
+    return EdgeCacheV.ok ? value : EMBED_NULL;
 }
 
 // RFC 9112 sec 2.2: a recipient can take a lone LF as the end of a line. The last line of the block can have no end,
@@ -915,10 +915,10 @@ void test_rfc9112_a_field_behind_each_form_of_a_line_end(void)
     TEST_ASSERT_NULL(field("HTTP/1.1 200 OK\r\nA: 1\r\n\r\nC: 3", "C", 64u));
     TEST_ASSERT_NULL(field("HTTP/1.1 200 OK", "A", 64u));
 
-    TEST_ASSERT_NULL(field(NULL, "A", 64u));
-    TEST_ASSERT_NULL(field(LONE, NULL, 64u));
+    TEST_ASSERT_NULL(field(EMBED_NULL, "A", 64u));
+    TEST_ASSERT_NULL(field(LONE, EMBED_NULL, 64u));
     TEST_ASSERT_NULL(field(LONE, "A", 0u));
-    EdgeCacheV.header_value_args.out = NULL;
+    EdgeCacheV.header_value_args.out = EMBED_NULL;
     EdgeCacheV.header_value_args.out_cap = 64u;
     EdgeCache.header_value(edge_cache_work);
     TEST_ASSERT_FALSE(EdgeCacheV.ok);
@@ -948,19 +948,19 @@ void test_a_key_is_whole_or_absent(void)
     }
     TEST_ASSERT_EQUAL_size_t(sizeof(KEY) - 1u, key_length("h", "q", EMBED_TRUE, sizeof(KEY)));
     TEST_ASSERT_EQUAL_size_t(sizeof(KEY) - 3u, key_length("h", "q", EMBED_FALSE, sizeof(KEY)));
-    TEST_ASSERT_EQUAL_size_t(sizeof(KEY) - 3u, key_length("h", NULL, EMBED_TRUE, sizeof(KEY)));
+    TEST_ASSERT_EQUAL_size_t(sizeof(KEY) - 3u, key_length("h", EMBED_NULL, EMBED_TRUE, sizeof(KEY)));
     TEST_ASSERT_EQUAL_size_t(sizeof(KEY) - 3u, key_length("h", "", EMBED_TRUE, sizeof(KEY)));
-    TEST_ASSERT_EQUAL_size_t(0u, key_length(NULL, "q", EMBED_TRUE, sizeof(KEY)));
+    TEST_ASSERT_EQUAL_size_t(0u, key_length(EMBED_NULL, "q", EMBED_TRUE, sizeof(KEY)));
 
     EdgeCacheV.store_init_args.s = &g_store;
     EdgeCache.store_init(edge_cache_work);
     static char values[PROTOCORE_EDGE_VARY_MAX + 1u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = values, .val = (uint8_t)'v', .bytes = PROTOCORE_EDGE_VARY_MAX);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = values, .val = (embed_u8)'v', .bytes = PROTOCORE_EDGE_VARY_MAX);
     TEST_ASSERT_NULL(store(KEY, values));
-    TEST_ASSERT_NOT_NULL(store(KEY, NULL));
+    TEST_ASSERT_NOT_NULL(store(KEY, EMBED_NULL));
     EdgeCacheV.store_lookup_args.s = &g_store;
     EdgeCacheV.store_lookup_args.canon = KEY;
-    EdgeCacheV.store_lookup_args.vary_key = NULL;
+    EdgeCacheV.store_lookup_args.vary_key = EMBED_NULL;
     EdgeCacheV.store_lookup_args.now_ms = 0u;
     EdgeCache.store_lookup(edge_cache_work);
     TEST_ASSERT_NOT_NULL(EdgeCacheV.entry);
@@ -978,7 +978,7 @@ void test_a_store_with_each_entry_in_use_refuses(void)
     char key[] = "GET\nh\n/0";
     EdgeCacheV.store_init_args.s = &g_store;
     EdgeCache.store_init(edge_cache_work);
-    for (uint32_t i = 0u; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
+    for (embed_u32 i = 0u; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
         key[sizeof(key) - 2u] = (char)('0' + i); // Explicit cast: a letter or a digit
         TEST_ASSERT_NOT_NULL(store(key, ""));
@@ -986,7 +986,7 @@ void test_a_store_with_each_entry_in_use_refuses(void)
     g_store.in_use = each_in_use;
     TEST_ASSERT_NULL(store("GET\nh\n/new", ""));
     TEST_ASSERT_EQUAL_UINT32(0u, g_store.stats.evictions);
-    g_store.in_use = NULL;
+    g_store.in_use = EMBED_NULL;
     TEST_ASSERT_NOT_NULL(store("GET\nh\n/new", ""));
     TEST_ASSERT_EQUAL_UINT32(1u, g_store.stats.evictions);
 }
@@ -1002,7 +1002,7 @@ void test_rfc9111_each_directive_alone_forbids_a_stale_answer(void)
     {
         const char *answer;
         embed_bool no_stale;
-        int32_t lifetime;
+        embed_i32 lifetime;
     } ROWS[] = {
         {"HTTP/1.1 304 Not Modified\r\nCache-Control: max-age=9\r\n\r\n", EMBED_FALSE, 9},
         {"HTTP/1.1 304 Not Modified\r\nCache-Control: max-age=9, no-cache\r\n\r\n", EMBED_TRUE, 0},
@@ -1023,15 +1023,15 @@ void test_rfc9111_each_directive_alone_forbids_a_stale_answer(void)
         TEST_ASSERT_EQUAL_MESSAGE(ROWS[k].no_stale, e->no_stale, ROWS[k].answer);
         TEST_ASSERT_EQUAL_INT32_MESSAGE(ROWS[k].lifetime, e->lifetime_s, ROWS[k].answer);
     }
-    EdgeCacheV.entry_has_validator_args.e = NULL;
+    EdgeCacheV.entry_has_validator_args.e = EMBED_NULL;
     EdgeCache.entry_has_validator(edge_cache_work);
     TEST_ASSERT_FALSE(EdgeCacheV.ok);
 
     protocore_cache_control cc = {0};
     EdgeCacheV.is_storeable_args.status = 200;
-    EdgeCacheV.is_storeable_args.method = NULL;
+    EdgeCacheV.is_storeable_args.method = EMBED_NULL;
     EdgeCacheV.is_storeable_args.cc = &cc;
-    EdgeCacheV.is_storeable_args.vary_header = NULL;
+    EdgeCacheV.is_storeable_args.vary_header = EMBED_NULL;
     EdgeCacheV.is_storeable_args.body_len = 1u;
     EdgeCache.is_storeable(edge_cache_work);
     TEST_ASSERT_FALSE(EdgeCacheV.ok);
@@ -1039,7 +1039,7 @@ void test_rfc9111_each_directive_alone_forbids_a_stale_answer(void)
     static char values[PROTOCORE_EDGE_VARY_MAX];
     EdgeCacheV.vary_serialize_args.vary_header = "Accept, *";
     EdgeCacheV.vary_serialize_args.lookup = lookup_accept_gzip;
-    EdgeCacheV.vary_serialize_args.ctx = NULL;
+    EdgeCacheV.vary_serialize_args.ctx = EMBED_NULL;
     EdgeCacheV.vary_serialize_args.out = values;
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(values);
     EdgeCache.vary_serialize(edge_cache_work);
@@ -1088,7 +1088,7 @@ void test_store_alloc_and_lookup(void)
     TEST_ASSERT_EQUAL_UINT32(2u, g_store.stats.stores);
 
     char huge[PROTOCORE_EDGE_KEY_MAX + 8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (huge), .val = (uint8_t)('k'), .bytes = (sizeof(huge) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (huge), .val = (embed_u8)('k'), .bytes = (sizeof(huge) - 1));
     huge[sizeof(huge) - 1] = '\0';
     TEST_ASSERT_NULL(store(huge, ""));
 }
@@ -1152,7 +1152,7 @@ void test_rfc9111_store_find_resolves_the_vary_variant(void)
 
     EdgeCacheV.vary_serialize_args.vary_header = "Accept-Encoding";
     EdgeCacheV.vary_serialize_args.lookup = lookup_accept_gzip;
-    EdgeCacheV.vary_serialize_args.ctx = NULL;
+    EdgeCacheV.vary_serialize_args.ctx = EMBED_NULL;
     EdgeCacheV.vary_serialize_args.out = vk;
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(vk);
     EdgeCache.vary_serialize(edge_cache_work);
@@ -1164,7 +1164,7 @@ void test_rfc9111_store_find_resolves_the_vary_variant(void)
 
     EdgeCacheV.vary_serialize_args.vary_header = "Accept-Encoding";
     EdgeCacheV.vary_serialize_args.lookup = lookup_accept_br;
-    EdgeCacheV.vary_serialize_args.ctx = NULL;
+    EdgeCacheV.vary_serialize_args.ctx = EMBED_NULL;
     EdgeCacheV.vary_serialize_args.out = vk;
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(vk);
     EdgeCache.vary_serialize(edge_cache_work);
@@ -1177,21 +1177,21 @@ void test_rfc9111_store_find_resolves_the_vary_variant(void)
     EdgeCacheV.store_find_args.s = &g_store;
     EdgeCacheV.store_find_args.canon = "GET\nexample.com\n/a";
     EdgeCacheV.store_find_args.lookup = lookup_accept_gzip;
-    EdgeCacheV.store_find_args.ctx = NULL;
+    EdgeCacheV.store_find_args.ctx = EMBED_NULL;
     EdgeCacheV.store_find_args.now_ms = 0u;
     EdgeCache.store_find(edge_cache_work);
     TEST_ASSERT_EQUAL_PTR(g, EdgeCacheV.entry);
     EdgeCacheV.store_find_args.s = &g_store;
     EdgeCacheV.store_find_args.canon = "GET\nexample.com\n/a";
     EdgeCacheV.store_find_args.lookup = lookup_accept_br;
-    EdgeCacheV.store_find_args.ctx = NULL;
+    EdgeCacheV.store_find_args.ctx = EMBED_NULL;
     EdgeCacheV.store_find_args.now_ms = 0u;
     EdgeCache.store_find(edge_cache_work);
     TEST_ASSERT_EQUAL_PTR(b, EdgeCacheV.entry);
     EdgeCacheV.store_find_args.s = &g_store;
     EdgeCacheV.store_find_args.canon = "GET\nexample.com\n/a";
     EdgeCacheV.store_find_args.lookup = lookup_nothing;
-    EdgeCacheV.store_find_args.ctx = NULL;
+    EdgeCacheV.store_find_args.ctx = EMBED_NULL;
     EdgeCacheV.store_find_args.now_ms = 0u;
     EdgeCache.store_find(edge_cache_work);
     TEST_ASSERT_NULL(EdgeCacheV.entry);
@@ -1238,12 +1238,12 @@ void test_store_purge_by_key_and_by_path_prefix(void)
 void test_an_absent_entry_is_not_fresh_and_has_no_validator(void)
 {
     EdgeCacheV.ok = EMBED_TRUE;
-    EdgeCacheV.entry_fresh_args.e = NULL;
+    EdgeCacheV.entry_fresh_args.e = EMBED_NULL;
     EdgeCacheV.entry_fresh_args.now_ms = 1000u;
     EdgeCache.entry_fresh(edge_cache_work);
     TEST_ASSERT_FALSE(EdgeCacheV.ok);
     EdgeCacheV.ok = EMBED_TRUE;
-    EdgeCacheV.entry_has_validator_args.e = NULL;
+    EdgeCacheV.entry_has_validator_args.e = EMBED_NULL;
     EdgeCache.entry_has_validator(edge_cache_work);
     TEST_ASSERT_FALSE(EdgeCacheV.ok);
 }
@@ -1339,13 +1339,13 @@ void test_rfc9111_storeability(void)
     EdgeCacheV.is_storeable_args.status = 200;
     EdgeCacheV.is_storeable_args.method = "GET";
     EdgeCacheV.is_storeable_args.cc = &cc;
-    EdgeCacheV.is_storeable_args.vary_header = NULL;
+    EdgeCacheV.is_storeable_args.vary_header = EMBED_NULL;
     EdgeCacheV.is_storeable_args.body_len = 100;
     EdgeCache.is_storeable(edge_cache_work);
     TEST_ASSERT_TRUE(EdgeCacheV.ok);
     EdgeCacheV.is_storeable_args.status = 200;
     EdgeCacheV.is_storeable_args.method = "GET";
-    EdgeCacheV.is_storeable_args.cc = NULL;
+    EdgeCacheV.is_storeable_args.cc = EMBED_NULL;
     EdgeCacheV.is_storeable_args.vary_header = "Accept-Encoding";
     EdgeCacheV.is_storeable_args.body_len = 100;
     EdgeCache.is_storeable(edge_cache_work);
@@ -1356,7 +1356,7 @@ void test_rfc9111_storeability(void)
     EdgeCacheV.is_storeable_args.status = 200;
     EdgeCacheV.is_storeable_args.method = "GET";
     EdgeCacheV.is_storeable_args.cc = &ns;
-    EdgeCacheV.is_storeable_args.vary_header = NULL;
+    EdgeCacheV.is_storeable_args.vary_header = EMBED_NULL;
     EdgeCacheV.is_storeable_args.body_len = 100;
     EdgeCache.is_storeable(edge_cache_work);
     TEST_ASSERT_FALSE(EdgeCacheV.ok);
@@ -1366,7 +1366,7 @@ void test_rfc9111_storeability(void)
     EdgeCacheV.is_storeable_args.status = 200;
     EdgeCacheV.is_storeable_args.method = "GET";
     EdgeCacheV.is_storeable_args.cc = &pv;
-    EdgeCacheV.is_storeable_args.vary_header = NULL;
+    EdgeCacheV.is_storeable_args.vary_header = EMBED_NULL;
     EdgeCacheV.is_storeable_args.body_len = 100;
     EdgeCache.is_storeable(edge_cache_work);
     TEST_ASSERT_FALSE(EdgeCacheV.ok);
@@ -1382,28 +1382,28 @@ void test_rfc9111_storeability(void)
     EdgeCacheV.is_storeable_args.status = 200;
     EdgeCacheV.is_storeable_args.method = "POST";
     EdgeCacheV.is_storeable_args.cc = &cc;
-    EdgeCacheV.is_storeable_args.vary_header = NULL;
+    EdgeCacheV.is_storeable_args.vary_header = EMBED_NULL;
     EdgeCacheV.is_storeable_args.body_len = 100;
     EdgeCache.is_storeable(edge_cache_work);
     TEST_ASSERT_FALSE(EdgeCacheV.ok);
     EdgeCacheV.is_storeable_args.status = 404;
     EdgeCacheV.is_storeable_args.method = "GET";
     EdgeCacheV.is_storeable_args.cc = &cc;
-    EdgeCacheV.is_storeable_args.vary_header = NULL;
+    EdgeCacheV.is_storeable_args.vary_header = EMBED_NULL;
     EdgeCacheV.is_storeable_args.body_len = 100;
     EdgeCache.is_storeable(edge_cache_work);
     TEST_ASSERT_FALSE(EdgeCacheV.ok);
     EdgeCacheV.is_storeable_args.status = 200;
     EdgeCacheV.is_storeable_args.method = "GET";
     EdgeCacheV.is_storeable_args.cc = &cc;
-    EdgeCacheV.is_storeable_args.vary_header = NULL;
+    EdgeCacheV.is_storeable_args.vary_header = EMBED_NULL;
     EdgeCacheV.is_storeable_args.body_len = PROTOCORE_EDGE_BODY_MAX;
     EdgeCache.is_storeable(edge_cache_work);
     TEST_ASSERT_TRUE(EdgeCacheV.ok);
     EdgeCacheV.is_storeable_args.status = 200;
     EdgeCacheV.is_storeable_args.method = "GET";
     EdgeCacheV.is_storeable_args.cc = &cc;
-    EdgeCacheV.is_storeable_args.vary_header = NULL;
+    EdgeCacheV.is_storeable_args.vary_header = EMBED_NULL;
     EdgeCacheV.is_storeable_args.body_len = PROTOCORE_EDGE_BODY_MAX + 1;
     EdgeCache.is_storeable(edge_cache_work);
     TEST_ASSERT_FALSE(EdgeCacheV.ok);
@@ -1640,20 +1640,20 @@ static long age_of(const char *text)
 }
 
 // RFC 9111 sec 5.1: the Age field is delta-seconds. Sec 1.2.2: a value past the greatest integer that the cache
-// holds counts as that integer, here INT32_MAX. A text that opens with no digit has no age.
+// holds counts as that integer, here 2147483647. A text that opens with no digit has no age.
 void test_rfc9111_age_is_delta_seconds_with_a_clamp(void)
 {
-    TEST_ASSERT_EQUAL_INT32(0, (int32_t)age_of("0"));
-    TEST_ASSERT_EQUAL_INT32(100, (int32_t)age_of("100"));
-    TEST_ASSERT_EQUAL_INT32(42, (int32_t)age_of("42, 7"));
-    TEST_ASSERT_EQUAL_INT32(INT32_MAX, (int32_t)age_of("2147483647"));
-    TEST_ASSERT_EQUAL_INT32(INT32_MAX, (int32_t)age_of("2147483648"));
-    TEST_ASSERT_EQUAL_INT32(INT32_MAX, (int32_t)age_of("9999999999"));
-    TEST_ASSERT_EQUAL_INT32(INT32_MAX, (int32_t)age_of("18446744073709551617"));
-    TEST_ASSERT_EQUAL_INT32(1999999999, (int32_t)age_of("1999999999"));
-    TEST_ASSERT_EQUAL_INT32(-1, (int32_t)age_of(""));
-    TEST_ASSERT_EQUAL_INT32(-1, (int32_t)age_of("-5"));
-    TEST_ASSERT_EQUAL_INT32(-1, (int32_t)age_of(" 5"));
+    TEST_ASSERT_EQUAL_INT32(0, (embed_i32)age_of("0"));
+    TEST_ASSERT_EQUAL_INT32(100, (embed_i32)age_of("100"));
+    TEST_ASSERT_EQUAL_INT32(42, (embed_i32)age_of("42, 7"));
+    TEST_ASSERT_EQUAL_INT32(2147483647, (embed_i32)age_of("2147483647"));
+    TEST_ASSERT_EQUAL_INT32(2147483647, (embed_i32)age_of("2147483648"));
+    TEST_ASSERT_EQUAL_INT32(2147483647, (embed_i32)age_of("9999999999"));
+    TEST_ASSERT_EQUAL_INT32(2147483647, (embed_i32)age_of("18446744073709551617"));
+    TEST_ASSERT_EQUAL_INT32(1999999999, (embed_i32)age_of("1999999999"));
+    TEST_ASSERT_EQUAL_INT32(-1, (embed_i32)age_of(""));
+    TEST_ASSERT_EQUAL_INT32(-1, (embed_i32)age_of("-5"));
+    TEST_ASSERT_EQUAL_INT32(-1, (embed_i32)age_of(" 5"));
 }
 
 // RFC 9111 sec 4.1: the Vary names are case-insensitive, and a cut name could equal the cut of another name. Thus a
@@ -1663,7 +1663,7 @@ void test_rfc9111_vary_name_past_the_bound_gives_no_key(void)
     char out[PROTOCORE_EDGE_VARY_MAX];
     EdgeCacheV.vary_serialize_args.vary_header = "X-A-Field-Name-Of-Forty-Eight-Octets-Exactly-Abc";
     EdgeCacheV.vary_serialize_args.lookup = lookup_nothing;
-    EdgeCacheV.vary_serialize_args.ctx = NULL;
+    EdgeCacheV.vary_serialize_args.ctx = EMBED_NULL;
     EdgeCacheV.vary_serialize_args.out = out;
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(out);
     EdgeCache.vary_serialize(edge_cache_work);
@@ -1671,7 +1671,7 @@ void test_rfc9111_vary_name_past_the_bound_gives_no_key(void)
 
     EdgeCacheV.vary_serialize_args.vary_header = " ,ACCEPT-Encoding ,\t";
     EdgeCacheV.vary_serialize_args.lookup = lookup_accept_gzip;
-    EdgeCacheV.vary_serialize_args.ctx = NULL;
+    EdgeCacheV.vary_serialize_args.ctx = EMBED_NULL;
     EdgeCacheV.vary_serialize_args.out = out;
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(out);
     EdgeCache.vary_serialize(edge_cache_work);
@@ -1688,13 +1688,13 @@ void test_a_second_free_keeps_the_store_whole(void)
     EdgeCache.store_init(edge_cache_work);
     const EdgeEntry *const freed = store("GET\nh\n/x", "");
     (void)store("GET\nh\n/y", "");
-    for (uint32_t k = 0u; k < 2u; k++)
+    for (embed_u32 k = 0u; k < 2u; k++)
     {
         EdgeCacheV.store_free_entry_args.s = &g_store;
         EdgeCacheV.store_free_entry_args.e = freed;
         EdgeCache.store_free_entry(edge_cache_work);
     }
-    for (uint32_t k = 0u; k < 2u * PROTOCORE_EDGE_CACHE_SLOTS; k++)
+    for (embed_u32 k = 0u; k < 2u * PROTOCORE_EDGE_CACHE_SLOTS; k++)
     {
         // Explicit cast keeps the character, because the count stays below the printable range
         canon[sizeof(canon) - 2u] = (char)('0' + (k % 64u));
@@ -1709,7 +1709,7 @@ void test_a_second_free_keeps_the_store_whole(void)
 }
 
 // Give @p e the 304 whose header block is @p hdrs.
-static void apply(EdgeEntry *e, const char *hdrs, int64_t response_time)
+static void apply(EdgeEntry *e, const char *hdrs, embed_i64 response_time)
 {
     EdgeCacheV.apply_304_args.e = e;
     EdgeCacheV.apply_304_args.new_hdrs = hdrs;
@@ -1804,7 +1804,7 @@ void test_a_304_gives_only_the_validators_that_fit(void)
     for (embed_word k = 0u; k < 2u; k++)
     {
         const embed_word name = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = NAMES[k], .cap = 64u);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = hdrs, .val = (uint8_t)'v', .bytes = name + 120u);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = hdrs, .val = (embed_u8)'v', .bytes = name + 120u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hdrs, .src = NAMES[k], .bytes = name);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hdrs + name + 120u, .src = "\r\n\r\n", .bytes = 5u);
         apply(e, hdrs, NOV6_1994);
@@ -1832,14 +1832,14 @@ void test_each_text_that_does_not_fit_gives_none(void)
         TEST_ASSERT_EQUAL_size_t((cap > full) ? full : 0u, EdgeCacheV.n);
     }
     const EdgeCacheKeyCanonArgs whole = EdgeCacheV.key_canon_args;
-    for (uint32_t k = 0u; k < 5u; k++)
+    for (embed_u32 k = 0u; k < 5u; k++)
     {
         EdgeCacheV.key_canon_args = whole;
         EdgeCacheV.key_canon_args.out_cap = (k == 4u) ? 0u : sizeof(out);
-        EdgeCacheV.key_canon_args.method = (k == 0u) ? NULL : "GET";
-        EdgeCacheV.key_canon_args.host = (k == 1u) ? NULL : "h";
-        EdgeCacheV.key_canon_args.path = (k == 2u) ? NULL : "/";
-        EdgeCacheV.key_canon_args.out = (k == 3u) ? NULL : out;
+        EdgeCacheV.key_canon_args.method = (k == 0u) ? EMBED_NULL : "GET";
+        EdgeCacheV.key_canon_args.host = (k == 1u) ? EMBED_NULL : "h";
+        EdgeCacheV.key_canon_args.path = (k == 2u) ? EMBED_NULL : "/";
+        EdgeCacheV.key_canon_args.out = (k == 3u) ? EMBED_NULL : out;
         EdgeCache.key_canon(edge_cache_work);
         TEST_ASSERT_EQUAL_size_t(0u, EdgeCacheV.n);
     }
@@ -1857,13 +1857,13 @@ void test_each_text_that_does_not_fit_gives_none(void)
     EdgeCacheV.vary_serialize_args.out_cap = 0u;
     EdgeCache.vary_serialize(edge_cache_work);
     TEST_ASSERT_FALSE(EdgeCacheV.ok);
-    EdgeCacheV.vary_serialize_args.out = NULL;
+    EdgeCacheV.vary_serialize_args.out = EMBED_NULL;
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(out);
     EdgeCache.vary_serialize(edge_cache_work);
     TEST_ASSERT_FALSE(EdgeCacheV.ok);
     // With no lookup, no request has the field
     EdgeCacheV.vary_serialize_args.out = out;
-    EdgeCacheV.vary_serialize_args.lookup = NULL;
+    EdgeCacheV.vary_serialize_args.lookup = EMBED_NULL;
     EdgeCache.vary_serialize(edge_cache_work);
     TEST_ASSERT_TRUE(EdgeCacheV.ok);
     TEST_ASSERT_EQUAL_STRING("accept-encoding\x1e\x1d", out);
@@ -1885,7 +1885,7 @@ void test_each_text_that_does_not_fit_gives_none(void)
     EdgeCache.build_conditional(edge_cache_work);
     TEST_ASSERT_EQUAL_size_t(0u, EdgeCacheV.n);
     EdgeCacheV.build_conditional_args.cap = sizeof(out);
-    EdgeCacheV.build_conditional_args.out = NULL;
+    EdgeCacheV.build_conditional_args.out = EMBED_NULL;
     EdgeCache.build_conditional(edge_cache_work);
     TEST_ASSERT_EQUAL_size_t(0u, EdgeCacheV.n);
 }
@@ -1932,7 +1932,7 @@ static embed_word plain_room(void)
         const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = protocore_plain_guard()->temporary_buf_alloc(mid, protocore_plain_owner());
         protocore_plain_guard()->buf_release(p, protocore_plain_owner());
-        if (p != NULL)
+        if (p != EMBED_NULL)
         {
             lo = mid;
         }
@@ -1962,7 +1962,7 @@ void test_a_full_pool_makes_an_answer_no_store(void)
     TEST_ASSERT_EQUAL_INT32(60, cc.max_age);
 }
 
-static uint32_t s_evicted;
+static embed_u32 s_evicted;
 
 static void count_evicted(void *ctx, const EdgeEntry *e)
 {
@@ -1981,10 +1981,10 @@ void test_the_store_passes_the_entries_with_no_key(void)
     EdgeCacheV.store_init_args.s = &g_store;
     EdgeCache.store_init(edge_cache_work);
     g_store.on_evict = count_evicted;
-    EdgeEntry *const transient = store("GET\nh\n/t", NULL);
+    EdgeEntry *const transient = store("GET\nh\n/t", EMBED_NULL);
     TEST_ASSERT_EQUAL_STRING("", transient->vary_vals);
     transient->key[0] = '\0';
-    for (uint32_t k = 0u; k <= PROTOCORE_EDGE_CACHE_SLOTS; k++)
+    for (embed_u32 k = 0u; k <= PROTOCORE_EDGE_CACHE_SLOTS; k++)
     {
         // Explicit cast keeps the character, because the count stays below the printable range
         canon[sizeof(canon) - 2u] = (char)('0' + (k % 64u));
@@ -1992,7 +1992,7 @@ void test_the_store_passes_the_entries_with_no_key(void)
     }
     TEST_ASSERT_EQUAL_UINT32(1u, s_evicted);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_key, .val = (uint8_t)'k', .bytes = sizeof(long_key) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_key, .val = (embed_u8)'k', .bytes = sizeof(long_key) - 1u);
     TEST_ASSERT_NULL(store(long_key, ""));
 
     EdgeCache.store_init(edge_cache_work);

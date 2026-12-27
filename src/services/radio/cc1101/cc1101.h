@@ -36,7 +36,7 @@ EMBED_BEGIN_DECLS
 // combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief Full-duplex SPI transfer of @p len bytes (chip-select toggled by the callback). */
-typedef void (*protocore_cc1101_spi_fn)(const uint8_t *tx, uint8_t *rx, uint8_t len, void *ctx);
+typedef void (*protocore_cc1101_spi_fn)(const embed_u8 *tx, embed_u8 *rx, embed_u8 len, void *ctx);
 
 /** @brief The bus a driver call uses: your SPI transfer behind it. */
 typedef struct
@@ -48,8 +48,8 @@ typedef struct
 /** @brief One modem-config register write (address + value). */
 typedef struct
 {
-    uint8_t addr;
-    uint8_t value;
+    embed_u8 addr;
+    embed_u8 value;
 } protocore_cc1101_reg;
 
 /** @brief Radio configuration applied by protocore_cc1101_init(). */
@@ -57,18 +57,18 @@ typedef struct
 {
     const protocore_cc1101_reg *regs; ///< SmartRF-exported register settings (may be null for none).
     embed_word nregs;
-    uint8_t channel; ///< CHANNR (0x0A): channel number on top of the base frequency.
+    embed_u8 channel; ///< CHANNR (0x0A): channel number on top of the base frequency.
 } protocore_cc1101_config;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_bool (*init)(const uint8_t *, const protocore_cc1101_bus *, const protocore_cc1101_config *);
-    embed_bool (*send)(const uint8_t *, const protocore_cc1101_bus *, const uint8_t *, uint8_t);
-    embed_bool (*tx_done)(const uint8_t *, const protocore_cc1101_bus *);
-    void (*set_rx)(const uint8_t *, const protocore_cc1101_bus *);
-    int (*recv)(const uint8_t *, const protocore_cc1101_bus *, uint8_t *, uint8_t, int16_t *);
-    int16_t (*rssi_dbm)(const uint8_t *, uint8_t);
+    embed_bool (*init)(const embed_u8 *, const protocore_cc1101_bus *, const protocore_cc1101_config *);
+    embed_bool (*send)(const embed_u8 *, const protocore_cc1101_bus *, const embed_u8 *, embed_u8);
+    embed_bool (*tx_done)(const embed_u8 *, const protocore_cc1101_bus *);
+    void (*set_rx)(const embed_u8 *, const protocore_cc1101_bus *);
+    int (*recv)(const embed_u8 *, const protocore_cc1101_bus *, embed_u8 *, embed_u8, embed_i16 *);
+    embed_i16 (*rssi_dbm)(const embed_u8 *, embed_u8);
 } Cc1101Ns;
 PROTOCORE_NS_LAYOUT(Cc1101Ns, init, send, tx_done, set_rx, recv, rssi_dbm);
 
@@ -79,7 +79,7 @@ PROTOCORE_NS_LAYOUT(Cc1101Ns, init, send, tx_done, set_rx, recv, rssi_dbm);
  * @param cfg Cfg
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_cc1101_init(const uint8_t *work, const protocore_cc1101_bus *bus,
+embed_bool protocore_cc1101_init(const embed_u8 *work, const protocore_cc1101_bus *bus,
                                  const protocore_cc1101_config *cfg);
 /**
  * @brief Transmit len bytes as a variable-length packet (leading length .
@@ -89,21 +89,21 @@ embed_bool protocore_cc1101_init(const uint8_t *work, const protocore_cc1101_bus
  * @param len Len
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_cc1101_send(const uint8_t *work, const protocore_cc1101_bus *bus, const uint8_t *data,
-                                 uint8_t len);
+embed_bool protocore_cc1101_send(const embed_u8 *work, const protocore_cc1101_bus *bus, const embed_u8 *data,
+                                 embed_u8 len);
 /**
  * @brief True once the state machine returned to IDLE after a transmit.
  * @param work PROTOCORE_CC1101_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param bus Bus
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_cc1101_tx_done(const uint8_t *work, const protocore_cc1101_bus *bus);
+embed_bool protocore_cc1101_tx_done(const embed_u8 *work, const protocore_cc1101_bus *bus);
 /**
  * @brief Flush RX and enter receive mode (strobe RX). Then poll protocore_cc1101_recv().
  * @param work PROTOCORE_CC1101_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param bus Bus
  */
-void protocore_cc1101_set_rx(const uint8_t *work, const protocore_cc1101_bus *bus);
+void protocore_cc1101_set_rx(const embed_u8 *work, const protocore_cc1101_bus *bus);
 /**
  * @brief If a packet is waiting, read it (length byte + payload + appended RSSI/LQI status).
  * @param work PROTOCORE_CC1101_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -113,18 +113,18 @@ void protocore_cc1101_set_rx(const uint8_t *work, const protocore_cc1101_bus *bu
  * @param[out] rssi_dbm set to the decoded RSSI in dBm (may be null).
  * @return the payload length (capped at @p cap), or -1 if the RX FIFO is empty.
  */
-int protocore_cc1101_recv(const uint8_t *work, const protocore_cc1101_bus *bus, uint8_t *buf, uint8_t cap,
-                          int16_t *rssi_dbm);
+int protocore_cc1101_recv(const embed_u8 *work, const protocore_cc1101_bus *bus, embed_u8 *buf, embed_u8 cap,
+                          embed_i16 *rssi_dbm);
 /**
  * @brief Convert a raw CC1101 RSSI register value to dBm (TI datasheet formula). Pure.
  * @param work PROTOCORE_CC1101_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param raw Raw
- * @return The int16_t.
+ * @return The embed_i16.
  */
-int16_t protocore_cc1101_rssi_dbm(const uint8_t *work, uint8_t raw);
+embed_i16 protocore_cc1101_rssi_dbm(const embed_u8 *work, embed_u8 raw);
 
 /** @brief Full-duplex SPI transfer of @p len bytes (chip-select toggled by the callback). */
-typedef void (*protocore_cc1101_spi_fn)(const uint8_t *tx, uint8_t *rx, uint8_t len, void *ctx);
+typedef void (*protocore_cc1101_spi_fn)(const embed_u8 *tx, embed_u8 *rx, embed_u8 len, void *ctx);
 
 /** @brief Module namespace. */
 PROTOCORE_NS Cc1101Ns Cc1101 PROTOCORE_UNUSED = {.init = protocore_cc1101_init,

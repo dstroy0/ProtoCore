@@ -115,32 +115,32 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define WEBDAV_HANDLER_CTX(w)                                                                                          \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const DavCtx *)(const void *)((w) + WEBDAV_HANDLER_OFF_CTX),                                 \
+        const embed_u8 *: (const DavCtx *)(const void *)((w) + WEBDAV_HANDLER_OFF_CTX),                                \
         default: (DavCtx *)(void *)((w) + WEBDAV_HANDLER_OFF_CTX))
 
 // The second of now, on the clock that the locks use.
-static uint32_t dav_now(void)
+static embed_u32 dav_now(void)
 {
     return Clock.ms / 1000u;
 }
 
 // Select the root of the store of route @p r for the request in progress. The mounted store has one root also where the
 // route names it. A lock is on a resource of one store. Thus the lock table takes the same root.
-static void dav_root_select(uint8_t *work, const HttpRoute *r)
+static void dav_root_select(embed_u8 *work, const HttpRoute *r)
 {
     MntV.args.id = r->mnt_id;
     Mnt.point_of(work);
     const protocore_mnt_backend *const backend = MntV.backend;
     Mnt.active(work);
     Fs.mount = "/";
-    Fs.backend = backend == MntV.backend ? NULL : backend;
+    Fs.backend = backend == MntV.backend ? EMBED_NULL : backend;
     Fs.begin(protocore_filesystem_span());
     WEBDAV_HANDLER_CTX(work)->root = Fs.i32;
     WEBDAV_HANDLER_CTX(work)->table.root = Fs.i32;
 }
 
 // The accessor root. Each request to a DAV route selects it first.
-static int dav_root(uint8_t *work)
+static int dav_root(embed_u8 *work)
 {
     return WEBDAV_HANDLER_CTX(work)->root;
 }
@@ -150,13 +150,13 @@ static void dav_path_drop(char *path, const char *run, embed_word run_len)
 {
     embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
     char *at = path;
-    while (at != NULL)
+    while (at != EMBED_NULL)
     {
         const embed_word rest = len - (embed_word)(at - path);
         const char *const found = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = rest + 1u, .other = run,
                                              .other_cap = run_len + 1u, .ci = EMBED_FALSE);
-        at = (found != NULL) ? at + (found - at) : NULL;
-        if (at != NULL)
+        at = (found != EMBED_NULL) ? at + (found - at) : EMBED_NULL;
+        if (at != EMBED_NULL)
         {
             const embed_word drop = run_len - 1u;
             EMBED_CALL(memor.move_down, MemoriaCfg, .dst = at, .src = at + drop,
@@ -234,7 +234,7 @@ static int dav_resolve_path(const HttpRoute *r, const char *reqpath, char *out, 
     char *const plain = WEBDAV_HANDLER_CTX(protocore_webdav_handler_span())->plain;
     HexV.io.text = sub;
     // Explicit cast narrows the length, which MAX_PATH_LEN bounds
-    HexV.io.n = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sub, .cap = MAX_PATH_LEN);
+    HexV.io.n = (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sub, .cap = MAX_PATH_LEN);
     HexV.io.out = plain;
     HexV.io.cap = MAX_PATH_LEN;
     Hex.uri_decode(protocore_webdav_handler_span());
@@ -262,7 +262,7 @@ static int dav_resolve_path(const HttpRoute *r, const char *reqpath, char *out, 
 // True when a lock stops a change of @p path. The If header then does not have the token (RFC 4918 sec 7). @p member
 // says that the request makes, replaces or removes the resource. The locks keep file system paths. Thus two names of
 // one file have one lock.
-static embed_bool dav_write_blocked(uint8_t *work, HttpReq *req, const char *path, embed_bool member)
+static embed_bool dav_write_blocked(embed_u8 *work, HttpReq *req, const char *path, embed_bool member)
 {
     const char *const if_hdr = HttpParser.get_header(protocore_http_parser_span(), req, "If");
     return (embed_bool)!Webdav.lock_can_write(work, &WEBDAV_HANDLER_CTX(work)->table, path, if_hdr, member);
@@ -277,7 +277,7 @@ static embed_bool dav_asks_shared(HttpReq *req)
     const embed_word cap = req->body_len + 1u;
     const char *const open = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = body, .cap = cap, .other = DAV_LOCKSCOPE,
                                         .other_cap = sizeof(DAV_LOCKSCOPE), .ci = EMBED_FALSE);
-    if (open == NULL)
+    if (open == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -285,7 +285,7 @@ static embed_bool dav_asks_shared(HttpReq *req)
     const char *const close =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = inside, .cap = cap - (embed_word)(inside - body),
                    .other = DAV_LOCKSCOPE, .other_cap = sizeof(DAV_LOCKSCOPE), .ci = EMBED_FALSE);
-    if (close == NULL)
+    if (close == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -324,11 +324,11 @@ static void dav_put_abort_tramp(HttpReq *req)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_webdav_handler_span();
+    embed_u8 *work = protocore_webdav_handler_span();
 
     // The PUT stopped before the handler ran. Close the half-written file. Thus the handle does not leak. A leak at
     // last fills all the open-file entries of the filesystem.
-    uint8_t slot = (uint8_t)(req - http_pool);
+    embed_u8 slot = (embed_u8)(req - http_pool);
     if (WEBDAV_HANDLER_CTX(work)->put[slot].active)
     {
         Fs.io.handle = WEBDAV_HANDLER_CTX(work)->put[slot].fh;
@@ -341,16 +341,16 @@ static embed_bool dav_stream_put_begin(HttpReq *req)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_webdav_handler_span();
+    embed_u8 *work = protocore_webdav_handler_span();
 
     if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "PUT", .cap = sizeof("PUT"),
                     .ci = EMBED_FALSE))
     {
         return EMBED_FALSE;
     }
-    uint8_t slot = (uint8_t)(req - http_pool);
-    uint8_t http_routes_value = HttpRoutes.count(protocore_http_route_span());
-    for (uint8_t i = 0; i < http_routes_value; i++)
+    embed_u8 slot = (embed_u8)(req - http_pool);
+    embed_u8 http_routes_value = HttpRoutes.count(protocore_http_route_span());
+    for (embed_u8 i = 0; i < http_routes_value; i++)
     {
         HttpRoute *http_routes_ptr = HttpRoutes.at(protocore_http_route_span(), i);
         HttpRoute *r = http_routes_ptr;
@@ -416,13 +416,13 @@ static embed_bool dav_stream_put_begin(HttpReq *req)
     return EMBED_FALSE;
 }
 
-static void dav_stream_put_data(HttpReq *req, const uint8_t *data, embed_word len)
+static void dav_stream_put_data(HttpReq *req, const embed_u8 *data, embed_word len)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    uint8_t *work = protocore_webdav_handler_span();
+    embed_u8 *work = protocore_webdav_handler_span();
 
-    uint8_t slot = (uint8_t)(req - http_pool);
+    embed_u8 slot = (embed_u8)(req - http_pool);
     DavPut *d = &WEBDAV_HANDLER_CTX(work)->put[slot];
     if (d->active && !d->error)
     {
@@ -446,7 +446,7 @@ void dav(const char *url_prefix, const protocore_mnt_backend *file_sys, const ch
 {
     // Public API with a signature that protocore.h sets. Thus the borrow comes from the accessor, and not from a
     // parameter. A callback gets to it in the same way.
-    uint8_t *work = protocore_webdav_handler_span();
+    embed_u8 *work = protocore_webdav_handler_span();
     // The pattern is the prefix with one '*' at its end. A prefix that does not fit takes no route.
     char pat[MAX_PATH_LEN];
     const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = url_prefix, .cap = MAX_PATH_LEN);
@@ -460,7 +460,7 @@ void dav(const char *url_prefix, const protocore_mnt_backend *file_sys, const ch
         return;
     }
     HttpRoute *const r = HttpRoutes.add(protocore_http_route_span());
-    if (r == NULL)
+    if (r == EMBED_NULL)
     {
         return;
     }
@@ -484,15 +484,15 @@ void dav(const char *url_prefix, const protocore_mnt_backend *file_sys, const ch
 }
 
 // A lock is on a file of a mount, and a reset ends the mounts. Thus the locks end with them.
-void protocore_dav_reset(uint8_t *work)
+void protocore_dav_reset(embed_u8 *work)
 {
     Webdav.lock_init(work, &WEBDAV_HANDLER_CTX(work)->table);
 }
 
-static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, const HttpRoute *r);
+static void serve_dav_request(embed_u8 *work, embed_u8 slot_id, HttpReq *req, const HttpRoute *r);
 
 // Send an answer with no body. @p extra_headers is a text of whole header lines, or "".
-static void dav_send_status(uint8_t slot_id, int code, const char *extra_headers)
+static void dav_send_status(embed_u8 slot_id, int code, const char *extra_headers)
 {
     if (!protocore_resp_open(slot_id))
     {
@@ -505,7 +505,7 @@ static void dav_send_status(uint8_t slot_id, int code, const char *extra_headers
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
                            .text = "HTTP/1.1 ");
     sb_header = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .sval = (int64_t)(code));
+                           .sval = (embed_i64)(code));
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
                            .text = " ");
     HttpV.code = code;
@@ -540,7 +540,7 @@ static void dav_send_status(uint8_t slot_id, int code, const char *extra_headers
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_WEBDAV_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_WEBDAV_BORROW persistent bytes
 } DavOwnCtx;
 static DavOwnCtx s_own;
 
@@ -549,23 +549,23 @@ PROTOCORE_POOL_STORAGE(webdav_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WE
 LocusCarcerum(webdav_span_site, MMGR_MAXIMUM_SECURITY(webdav_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_webdav_handler_span(void)
+embed_u8 *protocore_webdav_handler_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
         s_own.span =
-            (uint8_t *)protocore_secure_persist_from(&webdav_span_site.webdav_span_cells, PROTOCORE_WEBDAV_BORROW);
+            (embed_u8 *)protocore_secure_persist_from(&webdav_span_site.webdav_span_cells, PROTOCORE_WEBDAV_BORROW);
     }
     return s_own.span;
 }
 
-void protocore_dav_try_serve_dav(uint8_t *work)
+void protocore_dav_try_serve_dav(embed_u8 *work)
 {
-    uint8_t slot_id = DavV.try_serve_dav_args.slot_id;
+    embed_u8 slot_id = DavV.try_serve_dav_args.slot_id;
     HttpReq *req = DavV.try_serve_dav_args.req;
 
-    uint8_t http_routes_value = HttpRoutes.count(protocore_http_route_span());
-    for (uint8_t i = 0; i < http_routes_value; i++)
+    embed_u8 http_routes_value = HttpRoutes.count(protocore_http_route_span());
+    for (embed_u8 i = 0; i < http_routes_value; i++)
     {
         HttpRoute *http_routes_ptr = HttpRoutes.at(protocore_http_route_span(), i);
         HttpRoute *r = http_routes_ptr;
@@ -596,7 +596,7 @@ void protocore_dav_try_serve_dav(uint8_t *work)
 
 // Writes one PROPFIND response entry for each child of the open directory d, after the entries at len. The listing
 // stops at the end of the directory, at PROTOCORE_WEBDAV_MAX_ENTRIES, or when the buffer is full. Gives the new length.
-static embed_word dav_list_children(uint8_t *work, int d, embed_word cap, embed_word len, const char *self_href)
+static embed_word dav_list_children(embed_u8 *work, int d, embed_word cap, embed_word len, const char *self_href)
 {
     int count = 0;
     embed_bool more = EMBED_TRUE;
@@ -622,9 +622,9 @@ static embed_word dav_list_children(uint8_t *work, int d, embed_word cap, embed_
         HexV.io.text = child;
         // Explicit casts narrow the two lengths, which the two buffers bound
         HexV.io.n =
-            (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = child, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
+            (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = child, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
         HexV.io.out = chref + at;
-        HexV.io.cap = (uint32_t)(sizeof(chref) - at - 1u);
+        HexV.io.cap = (embed_u32)(sizeof(chref) - at - 1u);
         Hex.uri_encode(work);
         if (HexV.i32 < 0)
         {
@@ -634,12 +634,12 @@ static embed_word dav_list_children(uint8_t *work, int d, embed_word cap, embed_
         chref[at] = cst.is_dir ? '/' : '\0';
         chref[at + 1u] = '\0';
         char cmtbuf[40];
-        FileServingV.http_rfc1123_args.epoch = (int64_t)cst.mtime;
+        FileServingV.http_rfc1123_args.epoch = (embed_i64)cst.mtime;
         FileServingV.http_rfc1123_args.out = cmtbuf;
         FileServingV.http_rfc1123_args.cap = sizeof(cmtbuf);
         FileServing.http_rfc1123(protocore_file_serving_span());
         const embed_word before = len;
-        len = Webdav.ms_entry(work, WEBDAV_HANDLER_CTX(work)->buf, cap, len, chref, cst.is_dir, (uint32_t)cst.size,
+        len = Webdav.ms_entry(work, WEBDAV_HANDLER_CTX(work)->buf, cap, len, chref, cst.is_dir, (embed_u32)cst.size,
                               cmtbuf, cst.is_dir ? "" : mime_type(WEBDAV_HANDLER_CTX(work)->child));
         more = len != before; // an entry that does not fit stops the listing
         count++;
@@ -648,7 +648,7 @@ static embed_word dav_list_children(uint8_t *work, int d, embed_word cap, embed_
 }
 
 // Answer a LOCK with the lock that the request took or refreshed (RFC 4918 sec 9.10.1).
-static void dav_lock_answer(uint8_t *work, uint8_t slot_id, const DavLock *lock, int status)
+static void dav_lock_answer(embed_u8 *work, embed_u8 slot_id, const DavLock *lock, int status)
 {
     char *const out = WEBDAV_HANDLER_CTX(work)->buf;
     const embed_word cap = sizeof(WEBDAV_HANDLER_CTX(work)->buf);
@@ -685,10 +685,10 @@ static void dav_lock_answer(uint8_t *work, uint8_t slot_id, const DavLock *lock,
 }
 
 // Refresh the lock that the If header of a LOCK with no body names (RFC 4918 sec 9.10.2).
-static void dav_lock_refresh(uint8_t *work, uint8_t slot_id, HttpReq *req, const char *fs_path)
+static void dav_lock_refresh(embed_u8 *work, embed_u8 slot_id, HttpReq *req, const char *fs_path)
 {
     const char *const if_hdr = HttpParser.get_header(protocore_http_parser_span(), req, "If");
-    if (if_hdr == NULL)
+    if (if_hdr == EMBED_NULL)
     {
         dav_send_status(slot_id, 400, "");
         return;
@@ -696,7 +696,7 @@ static void dav_lock_refresh(uint8_t *work, uint8_t slot_id, HttpReq *req, const
     DavLockTable *const table = &WEBDAV_HANDLER_CTX(work)->table;
     char *const token = WEBDAV_HANDLER_CTX(work)->token;
     if (!Webdav.if_token(work, if_hdr, token, sizeof(WEBDAV_HANDLER_CTX(work)->token)) ||
-        Webdav.lock_of(work, table, fs_path, token) == NULL)
+        Webdav.lock_of(work, table, fs_path, token) == EMBED_NULL)
     {
         dav_send_status(slot_id, 412, ""); // sec 9.10.6: the token names no lock of the resource
         return;
@@ -705,7 +705,7 @@ static void dav_lock_refresh(uint8_t *work, uint8_t slot_id, HttpReq *req, const
 }
 
 // Serve a LOCK (RFC 4918 sec 9.10). A body asks for a new lock, and a request with no body refreshes one.
-static void dav_lock_request(uint8_t *work, uint8_t slot_id, HttpReq *req, const char *fs_path)
+static void dav_lock_request(embed_u8 *work, embed_u8 slot_id, HttpReq *req, const char *fs_path)
 {
     if (req->body_len == 0u)
     {
@@ -730,8 +730,8 @@ static void dav_lock_request(uint8_t *work, uint8_t slot_id, HttpReq *req, const
         dav_send_status(slot_id, 423, "");
         return;
     }
-    uint32_t drawn = 0;
-    RngV.fill_args.out = (uint8_t *)&drawn; // Explicit cast fills the number as octets
+    embed_u32 drawn = 0;
+    RngV.fill_args.out = (embed_u8 *)&drawn; // Explicit cast fills the number as octets
     RngV.fill_args.len = sizeof(drawn);
     Rng.fill(protocore_rng_span());
     char *const token = WEBDAV_HANDLER_CTX(work)->token;
@@ -745,7 +745,7 @@ static void dav_lock_request(uint8_t *work, uint8_t slot_id, HttpReq *req, const
     DavLockTable *const table = &WEBDAV_HANDLER_CTX(work)->table;
     const DavLock *const lock = Webdav.lock_acquire(work, table, fs_path, token, !dav_asks_shared(req), depth != 0,
                                                     dav_now() + DAV_LOCK_SECONDS);
-    if (lock == NULL)
+    if (lock == EMBED_NULL)
     {
         dav_send_status(slot_id, 423, ""); // a lock in conflict already holds this resource / subtree
         return;
@@ -770,17 +770,17 @@ static void dav_lock_request(uint8_t *work, uint8_t slot_id, HttpReq *req, const
 }
 
 // Serve an UNLOCK (RFC 4918 sec 9.11). The Lock-Token header names the lock, and the lock covers the resource.
-static void dav_unlock_request(uint8_t *work, uint8_t slot_id, HttpReq *req, const char *fs_path)
+static void dav_unlock_request(embed_u8 *work, embed_u8 slot_id, HttpReq *req, const char *fs_path)
 {
     const char *const coded = HttpParser.get_header(protocore_http_parser_span(), req, "Lock-Token");
     char *const token = WEBDAV_HANDLER_CTX(work)->token;
-    if (coded == NULL || !dav_coded_url_token(coded, token, sizeof(WEBDAV_HANDLER_CTX(work)->token)))
+    if (coded == EMBED_NULL || !dav_coded_url_token(coded, token, sizeof(WEBDAV_HANDLER_CTX(work)->token)))
     {
         dav_send_status(slot_id, 400, "");
         return;
     }
     DavLockTable *const table = &WEBDAV_HANDLER_CTX(work)->table;
-    if (Webdav.lock_of(work, table, fs_path, token) == NULL)
+    if (Webdav.lock_of(work, table, fs_path, token) == EMBED_NULL)
     {
         dav_send_status(slot_id, 409, ""); // no such lock to release (RFC 4918 §9.11.1)
         return;
@@ -789,7 +789,7 @@ static void dav_unlock_request(uint8_t *work, uint8_t slot_id, HttpReq *req, con
     dav_send_status(slot_id, 204, "");
 }
 
-static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, const HttpRoute *r)
+static void serve_dav_request(embed_u8 *work, embed_u8 slot_id, HttpReq *req, const HttpRoute *r)
 {
     char fs_path[256];
     int rc = dav_resolve_path(r, req->path, fs_path, sizeof(fs_path));
@@ -849,7 +849,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
         FileServingV.serve_file_internal_args.file_sys = MntV.backend;
         FileServingV.serve_file_internal_args.fs_path = fs_path;
         FileServingV.serve_file_internal_args.content_type = mime_type(fs_path);
-        FileServingV.serve_file_internal_args.content_encoding = NULL;
+        FileServingV.serve_file_internal_args.content_encoding = EMBED_NULL;
         FileServingV.serve_file_internal_args.negotiated = EMBED_FALSE;
         FileServing.serve_file_internal(protocore_file_serving_span());
         return;
@@ -1150,8 +1150,8 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
             return;
         }
         embed_bool isdir = fst.is_dir;
-        uint32_t fsize = (uint32_t)fst.size;
-        const int64_t mtime = (int64_t)fst.mtime;
+        embed_u32 fsize = (embed_u32)fst.size;
+        const embed_i64 mtime = (embed_i64)fst.mtime;
 
         const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Depth");
         int webdav_i32 = Webdav.depth(work, http_parser_text, 1);

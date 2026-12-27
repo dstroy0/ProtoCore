@@ -26,13 +26,13 @@ void tearDown(void)
 }
 
 // Set bits in v: the count that the parity rules use.
-static unsigned popcount8(uint8_t v)
+static unsigned popcount8(embed_u8 v)
 {
     unsigned n = 0;
     while (v)
     {
         n++;
-        v = (uint8_t)(v & (v - 1u));
+        v = (embed_u8)(v & (v - 1u));
     }
     return n;
 }
@@ -46,7 +46,7 @@ void test_eia_codes_carry_odd_parity(void)
 {
     for (const char *p = DNC_CHARS; *p; p++)
     {
-        const uint8_t e = protocore_dnc_iso_to_eia(*p);
+        const embed_u8 e = protocore_dnc_iso_to_eia(*p);
         TEST_ASSERT_NOT_EQUAL_UINT8_MESSAGE(0xFF, e, p);
         TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, popcount8(e) & 1u, p);
     }
@@ -62,28 +62,28 @@ void test_eia_codes_carry_odd_parity(void)
 // ```
 //
 // Then channel 5 (0x10) gets a hole when the count so far is even. Thus every code is odd.
-static uint8_t eia_expected(uint8_t zone, uint8_t bcd)
+static embed_u8 eia_expected(embed_u8 zone, embed_u8 bcd)
 {
-    const uint8_t base = (uint8_t)(zone | bcd);
-    return (popcount8(base) & 1u) ? base : (uint8_t)(base | 0x10u);
+    const embed_u8 base = (embed_u8)(zone | bcd);
+    return (popcount8(base) & 1u) ? base : (embed_u8)(base | 0x10u);
 }
 
 void test_eia_letters_and_digits_are_derived(void)
 {
     TEST_ASSERT_EQUAL_HEX8(0x20, protocore_dnc_iso_to_eia('0')); // digit 0 is channel 6 alone
-    for (uint8_t d = 1; d <= 9; d++)
+    for (embed_u8 d = 1; d <= 9; d++)
     {
         TEST_ASSERT_EQUAL_HEX8(eia_expected(0x00, d), protocore_dnc_iso_to_eia((char)('0' + d)));
     }
-    for (uint8_t d = 1; d <= 9; d++) // A..I
+    for (embed_u8 d = 1; d <= 9; d++) // A..I
     {
         TEST_ASSERT_EQUAL_HEX8(eia_expected(0x60, d), protocore_dnc_iso_to_eia((char)('A' + d - 1)));
     }
-    for (uint8_t d = 1; d <= 9; d++) // J..R
+    for (embed_u8 d = 1; d <= 9; d++) // J..R
     {
         TEST_ASSERT_EQUAL_HEX8(eia_expected(0x40, d), protocore_dnc_iso_to_eia((char)('J' + d - 1)));
     }
-    for (uint8_t d = 2; d <= 9; d++) // S..Z
+    for (embed_u8 d = 2; d <= 9; d++) // S..Z
     {
         TEST_ASSERT_EQUAL_HEX8(eia_expected(0x20, d), protocore_dnc_iso_to_eia((char)('S' + d - 2)));
     }
@@ -95,7 +95,7 @@ void test_eia_translation_is_a_bijection(void)
 {
     for (const char *p = DNC_CHARS; *p; p++)
     {
-        const uint8_t e = protocore_dnc_iso_to_eia(*p);
+        const embed_u8 e = protocore_dnc_iso_to_eia(*p);
         TEST_ASSERT_EQUAL_CHAR_MESSAGE(*p, protocore_dnc_eia_to_iso(e), p);
         for (const char *q = p + 1; *q; q++)
         {
@@ -122,8 +122,8 @@ void test_eia_special_codes(void)
 {
     TEST_ASSERT_EQUAL_HEX8(0x0B, DNC_EIA_EOR);
     TEST_ASSERT_EQUAL_HEX8(0x80, DNC_EIA_EOB);
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)DNC_EIA_EOR, protocore_dnc_iso_to_eia('%'));
-    TEST_ASSERT_EQUAL_CHAR('%', protocore_dnc_eia_to_iso((uint8_t)DNC_EIA_EOR));
+    TEST_ASSERT_EQUAL_HEX8((embed_u8)DNC_EIA_EOR, protocore_dnc_iso_to_eia('%'));
+    TEST_ASSERT_EQUAL_CHAR('%', protocore_dnc_eia_to_iso((embed_u8)DNC_EIA_EOR));
 }
 
 // The ISO tape convention (RS-358) is even parity in bit 7. The parity bit is 1 exactly when the seven data bits hold
@@ -132,14 +132,14 @@ void test_iso_parity_is_even(void)
 {
     for (unsigned c = 0; c < 128u; c++)
     {
-        const uint8_t out = protocore_dnc_iso_add_parity((uint8_t)c);
-        TEST_ASSERT_EQUAL_HEX8((uint8_t)c, (uint8_t)(out & 0x7Fu));
+        const embed_u8 out = protocore_dnc_iso_add_parity((embed_u8)c);
+        TEST_ASSERT_EQUAL_HEX8((embed_u8)c, (embed_u8)(out & 0x7Fu));
         TEST_ASSERT_EQUAL_UINT(0u, popcount8(out) & 1u);
     }
     // The call ignores bit 7 of the input. Thus parity added twice is the same as parity added once.
     for (unsigned c = 0; c < 256u; c++)
     {
-        const uint8_t once = protocore_dnc_iso_add_parity((uint8_t)c);
+        const embed_u8 once = protocore_dnc_iso_add_parity((embed_u8)c);
         TEST_ASSERT_EQUAL_HEX8(once, protocore_dnc_iso_add_parity(once));
     }
 }
@@ -152,19 +152,19 @@ void test_xon_xoff_flow_state(void)
     protocore_dnc_flow_init(&f);
     TEST_ASSERT_TRUE(protocore_dnc_flow_can_send(&f));
 
-    TEST_ASSERT_TRUE(protocore_dnc_flow_feed(&f, (uint8_t)DNC_XOFF));
+    TEST_ASSERT_TRUE(protocore_dnc_flow_feed(&f, (embed_u8)DNC_XOFF));
     TEST_ASSERT_FALSE(protocore_dnc_flow_can_send(&f));
 
     TEST_ASSERT_FALSE(protocore_dnc_flow_feed(&f, 'G')); // ordinary data, still paused
     TEST_ASSERT_FALSE(protocore_dnc_flow_can_send(&f));
 
-    TEST_ASSERT_TRUE(protocore_dnc_flow_feed(&f, (uint8_t)DNC_XON));
+    TEST_ASSERT_TRUE(protocore_dnc_flow_feed(&f, (embed_u8)DNC_XON));
     TEST_ASSERT_TRUE(protocore_dnc_flow_can_send(&f));
 
     // Repeats are idempotent: two XOFFs still take one XON.
-    TEST_ASSERT_TRUE(protocore_dnc_flow_feed(&f, (uint8_t)DNC_XOFF));
-    TEST_ASSERT_TRUE(protocore_dnc_flow_feed(&f, (uint8_t)DNC_XOFF));
-    TEST_ASSERT_TRUE(protocore_dnc_flow_feed(&f, (uint8_t)DNC_XON));
+    TEST_ASSERT_TRUE(protocore_dnc_flow_feed(&f, (embed_u8)DNC_XOFF));
+    TEST_ASSERT_TRUE(protocore_dnc_flow_feed(&f, (embed_u8)DNC_XOFF));
+    TEST_ASSERT_TRUE(protocore_dnc_flow_feed(&f, (embed_u8)DNC_XON));
     TEST_ASSERT_TRUE(protocore_dnc_flow_can_send(&f));
 
     TEST_ASSERT_EQUAL_HEX8(0x11, DNC_XON);  // DC1
@@ -176,7 +176,7 @@ void test_xon_xoff_flow_state(void)
 void test_iso_block_framing(void)
 {
     static const char LINE[] = "G01X10.5";
-    uint8_t out[32];
+    embed_u8 out[32];
 
     DncCfg cfg = {DNC_CODE_ISO, EMBED_FALSE, EMBED_FALSE, 0};
     embed_word n = protocore_dnc_encode_block(&cfg, LINE, sizeof(LINE) - 1, out, sizeof(out));
@@ -195,7 +195,7 @@ void test_iso_block_framing(void)
 void test_iso_block_carries_parity(void)
 {
     static const char LINE[] = "N10G01";
-    uint8_t out[32];
+    embed_u8 out[32];
     DncCfg cfg = {DNC_CODE_ISO, EMBED_TRUE, EMBED_TRUE, 0};
     const embed_word n = protocore_dnc_encode_block(&cfg, LINE, sizeof(LINE) - 1, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(sizeof(LINE) - 1 + 2, n);
@@ -213,7 +213,7 @@ void test_iso_block_carries_parity(void)
 void test_eia_block_framing(void)
 {
     static const char LINE[] = "G01";
-    uint8_t out[32];
+    embed_u8 out[32];
     DncCfg cfg = {DNC_CODE_EIA, EMBED_FALSE, EMBED_FALSE, 0};
     const embed_word n = protocore_dnc_encode_block(&cfg, LINE, sizeof(LINE) - 1, out, sizeof(out));
 
@@ -228,7 +228,7 @@ void test_eia_block_framing(void)
 // different, valid one.
 void test_eia_block_fails_closed(void)
 {
-    uint8_t out[32];
+    embed_u8 out[32];
     DncCfg cfg = {DNC_CODE_EIA, EMBED_FALSE, EMBED_FALSE, 0};
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnc_encode_block(&cfg, "G01(comment)", 12, out, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnc_encode_block(&cfg, "g01", 3, out, sizeof(out)));
@@ -237,7 +237,7 @@ void test_eia_block_fails_closed(void)
 // A buffer that cannot hold the line and its End-of-Block writes nothing.
 void test_block_refuses_a_short_buffer(void)
 {
-    uint8_t out[4];
+    embed_u8 out[4];
     DncCfg iso = {DNC_CODE_ISO, EMBED_FALSE, EMBED_FALSE, 0};
     TEST_ASSERT_EQUAL_UINT(4u, protocore_dnc_encode_block(&iso, "G01", 3, out, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnc_encode_block(&iso, "G01", 3, out, 3)); // no room for the LF
@@ -251,7 +251,7 @@ void test_block_refuses_a_short_buffer(void)
 // by an End-of-Block. Start and end are the same octets.
 void test_program_marker(void)
 {
-    uint8_t out[8];
+    embed_u8 out[8];
 
     DncCfg iso = {DNC_CODE_ISO, EMBED_FALSE, EMBED_FALSE, 0};
     TEST_ASSERT_EQUAL_UINT(2u, protocore_dnc_encode_marker(&iso, out, sizeof(out)));
@@ -277,7 +277,7 @@ void test_program_marker(void)
 // With CR LF, an ISO block needs room for the CR and for the LF. A buffer short of either writes nothing.
 void test_crlf_block_refuses_a_short_buffer(void)
 {
-    uint8_t out[8];
+    embed_u8 out[8];
     DncCfg iso = {.code = DNC_CODE_ISO, .crlf = EMBED_TRUE};
     TEST_ASSERT_EQUAL_UINT(5u, protocore_dnc_encode_block(&iso, "G01", 3, out, 5));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnc_encode_block(&iso, "G01", 3, out, 4)); // no room for the LF
@@ -287,9 +287,9 @@ void test_crlf_block_refuses_a_short_buffer(void)
 // The leader is runout: leader_len NUL octets, which the reader skips until the first '%'.
 void test_leader_runout(void)
 {
-    uint8_t out[16];
+    embed_u8 out[16];
     DncCfg cfg = {DNC_CODE_ISO, EMBED_FALSE, EMBED_FALSE, 8};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xAA), .bytes = (sizeof(out)));
     TEST_ASSERT_EQUAL_UINT(8u, protocore_dnc_encode_leader(&cfg, out, sizeof(out)));
     for (embed_word i = 0; i < 8; i++)
     {
@@ -316,7 +316,7 @@ void test_decoder_reports_markers_and_lines(void)
     char second[PROTOCORE_DNC_LINE_MAX + 1] = {0};
     for (embed_word i = 0; i < sizeof(STREAM) - 1; i++)
     {
-        const DncEvent ev = protocore_dnc_decode_feed(&d, (uint8_t)STREAM[i]);
+        const DncEvent ev = protocore_dnc_decode_feed(&d, (embed_u8)STREAM[i]);
         if (ev == DNC_EV_PROG_START)
         {
             starts++;
@@ -342,7 +342,7 @@ void test_decoder_reports_markers_and_lines(void)
 // The decoder skips leader NULs, the CR of a CR LF pair, and DEL runout. Thus they never join a block.
 void test_decoder_skips_runout(void)
 {
-    static const uint8_t STREAM[] = {0x00, 0x00, 0x7F, 'G', '0', '1', 0x0D, 0x0A};
+    static const embed_u8 STREAM[] = {0x00, 0x00, 0x7F, 'G', '0', '1', 0x0D, 0x0A};
     DncDecoder d;
     protocore_dnc_decode_init(&d, DNC_CODE_ISO);
 
@@ -394,7 +394,7 @@ void test_decoder_accepts_a_full_length_block(void)
         TEST_ASSERT_EQUAL_INT(DNC_EV_NONE, protocore_dnc_decode_feed(&d, 'X'));
     }
     TEST_ASSERT_EQUAL_INT(DNC_EV_LINE, protocore_dnc_decode_feed(&d, '\n'));
-    TEST_ASSERT_EQUAL_UINT16((uint16_t)PROTOCORE_DNC_LINE_MAX, d.len);
+    TEST_ASSERT_EQUAL_UINT16((embed_u16)PROTOCORE_DNC_LINE_MAX, d.len);
 }
 
 // The decoder strips the ISO parity bit. Thus a parity-punched tape decodes to the same characters an
@@ -402,7 +402,7 @@ void test_decoder_accepts_a_full_length_block(void)
 void test_decoder_strips_iso_parity(void)
 {
     static const char LINE[] = "N10G01X5.5";
-    uint8_t tape[32];
+    embed_u8 tape[32];
     DncCfg cfg = {DNC_CODE_ISO, EMBED_TRUE, EMBED_TRUE, 0};
     const embed_word n = protocore_dnc_encode_block(&cfg, LINE, sizeof(LINE) - 1, tape, sizeof(tape));
     TEST_ASSERT_TRUE(n > 0);
@@ -427,7 +427,7 @@ void test_program_round_trip(void)
 
     for (embed_word c = 0; c < 2; c++)
     {
-        uint8_t tape[512];
+        embed_u8 tape[512];
         embed_word n = 0;
         DncCfg cfg = {CODES[c], (embed_bool)(CODES[c] == DNC_CODE_ISO), EMBED_FALSE, 4};
 
@@ -495,6 +495,6 @@ void test_eia_decoder_does_not_filter_flow_bytes(void)
     TEST_ASSERT_EQUAL_HEX8(0x13, protocore_dnc_iso_to_eia('3'));
 
     (void)protocore_dnc_decode_feed(&d, 0x13); // '3'
-    TEST_ASSERT_EQUAL_INT(DNC_EV_LINE, protocore_dnc_decode_feed(&d, (uint8_t)DNC_EIA_EOB));
+    TEST_ASSERT_EQUAL_INT(DNC_EV_LINE, protocore_dnc_decode_feed(&d, (embed_u8)DNC_EIA_EOB));
     TEST_ASSERT_EQUAL_STRING("3", d.line);
 }

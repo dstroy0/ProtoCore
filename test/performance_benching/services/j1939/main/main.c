@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SAE J1939 codec (services/fieldbus/j1939): the pure CPU-side
@@ -32,7 +32,7 @@
 // reassembler many times so the timed loop measures only decode + validate + memcpy, not frame build.
 static CanFrame g_tp_cm;
 static CanFrame g_tp_dt[3];
-static uint8_t g_tp_packets;
+static embed_u8 g_tp_packets;
 static J1939TpRx g_tp_rx;
 
 // Full BAM reassembly of a 16-octet message: reset the context, feed the announce, then feed every
@@ -45,7 +45,7 @@ static J1939TpResult j1939_tp_reassemble(void)
     J1939V.tp_feed_args.f = &g_tp_cm;
     J1939.tp_feed(protocore_j1939_span());
     J1939TpResult r = J1939_TP_IGNORED;
-    for (uint8_t s = 0; s < g_tp_packets; s++)
+    for (embed_u8 s = 0; s < g_tp_packets; s++)
     {
         J1939V.tp_feed_args.rx = &g_tp_rx;
         J1939V.tp_feed_args.f = &g_tp_dt[s];
@@ -59,14 +59,14 @@ void dbench_run(void)
 {
     // Realistic sample data lifted from test/test_j1939/: a PDU2 (broadcast, PF>=240) engine-ish PGN,
     // a source address, and an 8-octet payload.
-    const uint8_t priority = 6;
-    const uint32_t pgn = 0x00FEEE; // PDU2 broadcast PGN (PF = 0xFE)
-    const uint8_t sa = 0x21;
-    const uint8_t da = J1939_ADDR_GLOBAL;
-    static const uint8_t payload8[8] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88};
+    const embed_u8 priority = 6;
+    const embed_u32 pgn = 0x00FEEE; // PDU2 broadcast PGN (PF = 0xFE)
+    const embed_u8 sa = 0x21;
+    const embed_u8 da = J1939_ADDR_GLOBAL;
+    static const embed_u8 payload8[8] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88};
 
     // A pre-encoded id to feed the decode bench (the encode step is timed separately below).
-    uint32_t enc_id = 0;
+    embed_u32 enc_id = 0;
     J1939V.encode_id_args.id = &enc_id;
     J1939V.encode_id_args.priority = priority;
     J1939V.encode_id_args.pgn = pgn;
@@ -75,12 +75,12 @@ void dbench_run(void)
     J1939.encode_id(protocore_j1939_span());
 
     // Build the TP reassembly fixtures once: a 16-octet BAM message split into 3 TP.DT packets.
-    static uint8_t tp_msg[16];
+    static embed_u8 tp_msg[16];
     for (int i = 0; i < 16; i++)
     {
-        tp_msg[i] = (uint8_t)(0xA0 + i);
+        tp_msg[i] = (embed_u8)(0xA0 + i);
     }
-    const uint32_t tp_pgn = 0x00FECA; // DM1-style broadcast PGN
+    const embed_u32 tp_pgn = 0x00FECA; // DM1-style broadcast PGN
     J1939V.build_bam_cm_args.out = &g_tp_cm;
     J1939V.build_bam_cm_args.sa = sa;
     J1939V.build_bam_cm_args.pgn = tp_pgn;
@@ -89,10 +89,10 @@ void dbench_run(void)
     J1939V.tp_num_packets_args.total_size = 16;
     J1939.tp_num_packets(protocore_j1939_span());
     g_tp_packets = J1939V.u8; // 3
-    for (uint8_t seq = 1; seq <= g_tp_packets; seq++)
+    for (embed_u8 seq = 1; seq <= g_tp_packets; seq++)
     {
-        uint16_t off = (uint16_t)((seq - 1) * J1939_TP_DT_LEN);
-        uint8_t len = (uint8_t)((16 - off) < J1939_TP_DT_LEN ? (16 - off) : J1939_TP_DT_LEN);
+        embed_u16 off = (embed_u16)((seq - 1) * J1939_TP_DT_LEN);
+        embed_u8 len = (embed_u8)((16 - off) < J1939_TP_DT_LEN ? (16 - off) : J1939_TP_DT_LEN);
         J1939V.build_tp_dt_args.out = &g_tp_dt[seq - 1];
         J1939V.build_tp_dt_args.sa = sa;
         J1939V.build_tp_dt_args.da = J1939_ADDR_GLOBAL;
@@ -108,10 +108,10 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("j1939");
-        volatile uint32_t sink = 0;
+        volatile embed_u32 sink = 0;
 
         DBENCH_OP("J1939.encode_id (PDU2)", 200000, {
-            uint32_t _id = 0;
+            embed_u32 _id = 0;
             J1939V.encode_id_args.id = &_id;
             J1939V.encode_id_args.priority = priority;
             J1939V.encode_id_args.pgn = pgn;
@@ -145,7 +145,7 @@ void dbench_run(void)
         J1939V.build_bam_cm_args.total_size = 16;
         DBENCH_OP("J1939.build_bam_cm", 100000,
                   sink += (J1939.build_bam_cm(protocore_j1939_span()), J1939V.ok) ? frame.id : 0);
-        DBENCH_BULK("j1939 TP reassemble 16B", 50000, 16, sink += (uint32_t)j1939_tp_reassemble());
+        DBENCH_BULK("j1939 TP reassemble 16B", 50000, 16, sink += (embed_u32)j1939_tp_reassemble());
 
         (void)sink;
         DBENCH_DONE();

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -43,35 +43,35 @@ EMBED_BEGIN_DECLS
 /** @brief What build_frame takes: tfi, data, len, out, cap. */
 typedef struct
 {
-    uint8_t tfi;
-    const uint8_t *data;
-    uint8_t len;
-    uint8_t *out;
-    uint16_t cap;
+    embed_u8 tfi;
+    const embed_u8 *data;
+    embed_u8 len;
+    embed_u8 *out;
+    embed_u16 cap;
 } Pn532BuildFrameArgs;
 
 /** @brief What parse_frame takes: raw, len, tfi, pdata, pdata_len. */
 typedef struct
 {
-    const uint8_t *raw;
-    uint16_t len;
-    uint8_t *tfi;
-    const uint8_t **pdata;
-    uint8_t *pdata_len;
+    const embed_u8 *raw;
+    embed_u16 len;
+    embed_u8 *tfi;
+    const embed_u8 **pdata;
+    embed_u8 *pdata_len;
 } Pn532ParseFrameArgs;
 
 /** @brief What is_ack takes: raw, len. */
 typedef struct
 {
-    const uint8_t *raw;
-    uint16_t len;
+    const embed_u8 *raw;
+    embed_u16 len;
 } Pn532IsAckArgs;
 
 /** @brief What build_ack takes: out, cap. */
 typedef struct
 {
-    uint8_t *out;
-    uint16_t cap;
+    embed_u8 *out;
+    embed_u16 cap;
 } Pn532BuildAckArgs;
 
 /**
@@ -124,7 +124,7 @@ typedef struct
     Pn532IsAckArgs is_ack_args;
     Pn532BuildAckArgs build_ack_args;
     embed_bool ok;
-    uint16_t len;
+    embed_u16 len;
     int n;
 } Pn532Vars;
 
@@ -134,18 +134,18 @@ extern Pn532Vars Pn532V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_frame)(const uint8_t *work);
-    void (*const parse_frame)(const uint8_t *work);
-    void (*const is_ack)(const uint8_t *work);
-    void (*const build_ack)(const uint8_t *work);
+    void (*const build_frame)(const embed_u8 *work);
+    void (*const parse_frame)(const embed_u8 *work);
+    void (*const is_ack)(const embed_u8 *work);
+    void (*const build_ack)(const embed_u8 *work);
 } Pn532Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Pn532V, or a region of the borrow at a fixed offset.
-void protocore_pn532_build_frame(const uint8_t *work);
-void protocore_pn532_parse_frame(const uint8_t *work);
-void protocore_pn532_is_ack(const uint8_t *work);
-void protocore_pn532_build_ack(const uint8_t *work);
+void protocore_pn532_build_frame(const embed_u8 *work);
+void protocore_pn532_parse_frame(const embed_u8 *work);
+void protocore_pn532_is_ack(const embed_u8 *work);
+void protocore_pn532_build_ack(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Pn532.build_frame(work)` resolves to a named

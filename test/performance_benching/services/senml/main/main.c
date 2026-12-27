@@ -9,7 +9,7 @@
 #include "network_drivers/presentation/codec/cbor/cbor.h"
 #include "services/iot/senml/senml.h"
 
-static uint8_t senml_work[16]; // the borrow an entry takes; Senml never reads it
+static embed_u8 senml_work[16]; // the borrow an entry takes; Senml never reads it
 
 /** @brief Encode @p n Records as application/senml+json into @p out; the octets written. */
 static embed_word senml_json(char *out, embed_word cap, const SenmlRecord *recs, embed_word n)
@@ -23,7 +23,7 @@ static embed_word senml_json(char *out, embed_word cap, const SenmlRecord *recs,
 }
 
 /** @brief Encode @p n Records through the CBOR codec into @p out; the octets written. */
-static embed_word senml_cbor(uint8_t *out, embed_word cap, const SenmlRecord *recs, embed_word n)
+static embed_word senml_cbor(embed_u8 *out, embed_word cap, const SenmlRecord *recs, embed_word n)
 {
     SenmlV.pack.records = recs;
     SenmlV.pack.count = n;
@@ -37,10 +37,11 @@ static embed_word senml_cbor(uint8_t *out, embed_word cap, const SenmlRecord *re
 void dbench_run(void)
 {
     static const SenmlRecord recs[3] = {
-        {"urn:dev:ow:10e2073a01080063:", EMBED_TRUE, 1720700000.0, "temp", "Cel", SENML_VALUE_NUMBER, 21.4, NULL,
+        {"urn:dev:ow:10e2073a01080063:", EMBED_TRUE, 1720700000.0, "temp", "Cel", SENML_VALUE_NUMBER, 21.4, EMBED_NULL,
          EMBED_FALSE, EMBED_FALSE, 0},
-        {NULL, EMBED_FALSE, 0, "humidity", "%RH", SENML_VALUE_NUMBER, 48.0, NULL, EMBED_FALSE, EMBED_TRUE, 10.0},
-        {NULL, EMBED_FALSE, 0, "status", NULL, SENML_VALUE_STRING, 0, "ok", EMBED_FALSE, EMBED_FALSE, 0},
+        {EMBED_NULL, EMBED_FALSE, 0, "humidity", "%RH", SENML_VALUE_NUMBER, 48.0, EMBED_NULL, EMBED_FALSE, EMBED_TRUE,
+         10.0},
+        {EMBED_NULL, EMBED_FALSE, 0, "status", EMBED_NULL, SENML_VALUE_STRING, 0, "ok", EMBED_FALSE, EMBED_FALSE, 0},
     };
 
     for (;;)
@@ -48,7 +49,7 @@ void dbench_run(void)
         DBENCH_BANNER("senml");
         volatile embed_word sink = 0;
         static char jbuf[512];
-        static uint8_t cbuf[512];
+        static embed_u8 cbuf[512];
         DBENCH_OP("Senml.json_build (3 recs)", 200000, sink += senml_json(jbuf, sizeof(jbuf), recs, 3));
         DBENCH_OP("Senml.binary_build CBOR (3 recs)", 200000, sink += senml_cbor(cbuf, sizeof(cbuf), recs, 3));
         (void)sink;

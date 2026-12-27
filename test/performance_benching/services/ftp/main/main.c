@@ -20,14 +20,14 @@
 #include "device_bench.h"
 #include "services/file_transfer/ftp/ftp/ftp.h"
 
-static uint8_t ftp_work[16]; // the borrow an entry takes; Ftp never reads it
+static embed_u8 ftp_work[16]; // the borrow an entry takes; Ftp never reads it
 
 void dbench_run(void)
 {
     static char cmdbuf[64];
     static char portbuf[64];
     static char eprtbuf[64];
-    const uint8_t ip[4] = {192, 168, 1, 50};
+    const embed_u8 ip[4] = {192, 168, 1, 50};
 
     // Real FEAT reply: many indented continuation lines, terminated by "211 End." (authentic
     // test.rebex.net capture, see test/test_ftp/test_ftp.cpp::test_reply_multiline_feat).
@@ -50,8 +50,8 @@ void dbench_run(void)
         volatile embed_bool sinkb = EMBED_FALSE;
         int code = 0;
         embed_word consumed = 0;
-        uint8_t out_ip[4] = {0, 0, 0, 0};
-        uint16_t out_port = 0;
+        embed_u8 out_ip[4] = {0, 0, 0, 0};
+        embed_u16 out_port = 0;
 
         DBENCH_OP("Ftp.build_command", 100000, {
             FtpV.build_command_args.buf = cmdbuf;

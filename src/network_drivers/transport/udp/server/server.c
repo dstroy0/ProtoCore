@@ -40,17 +40,17 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    uint16_t port;                 ///< Bound port, 0 when the entry is free.
+    embed_u16 port;                ///< Bound port, 0 when the entry is free.
     protocore_udp_handler handler; ///< Called once per received datagram by poll().
     void *ctx;                     ///< Opaque context handed back to the handler.
     protocore_ip group;            ///< Multicast group of this entry; valid only when mcast is true.
     embed_bool mcast;              ///< The entry joined a group, and must leave it on close.
-    uint8_t multicast_ttl;         ///< The TTL of a send to a group; 0 keeps the default of the stack.
+    embed_u8 multicast_ttl;        ///< The TTL of a send to a group; 0 keeps the default of the stack.
 
-    uint8_t rx[PROTOCORE_UDP_RX_RING];
+    embed_u8 rx[PROTOCORE_UDP_RX_RING];
     mmgr_ring ring; ///< Over rx. Producer: the stack's trampoline. Consumer: poll().
 
-    protocore_udp_pcb *pcb; ///< The control block of the stack; NULL when the entry is free.
+    protocore_udp_pcb *pcb; ///< The control block of the stack; EMBED_NULL when the entry is free.
 } UdpBind;
 
 EMBED_STATIC_ASSERT(MMGR_RING_POW2(PROTOCORE_UDP_RX_RING),
@@ -68,13 +68,13 @@ EMBED_STATIC_ASSERT(PROTOCORE_MAX_UDP_LISTENERS <= 32,
 struct UdpListenerStorage
 {
     UdpBind bind[PROTOCORE_MAX_UDP_LISTENERS];
-    uint8_t rx_stage[PROTOCORE_UDP_RX_BUF_SIZE]; ///< Contiguous payload handed to the handler.
-    uint8_t rx_whdr[PROTOCORE_UDP_DGRAM_HDR];    ///< Header staged by the receive ring's producer.
-    uint8_t rx_rhdr[PROTOCORE_UDP_DGRAM_HDR];    ///< Header staged by the receive ring's consumer.
-    char group_text[PROTOCORE_IP_STR_MAX];       ///< Where joined_group() formats the group it reports.
-    embed_atomic_u32 bound;                      ///< Bit i set = bind[i] is bound; one ctz instead of a scan.
-    embed_atomic_u32 polling;                    ///< 1 during a poll(). A second call then returns at once.
-    UdpBind *slot;                               ///< The entry of the private steps below.
+    embed_u8 rx_stage[PROTOCORE_UDP_RX_BUF_SIZE]; ///< Contiguous payload handed to the handler.
+    embed_u8 rx_whdr[PROTOCORE_UDP_DGRAM_HDR];    ///< Header staged by the receive ring's producer.
+    embed_u8 rx_rhdr[PROTOCORE_UDP_DGRAM_HDR];    ///< Header staged by the receive ring's consumer.
+    char group_text[PROTOCORE_IP_STR_MAX];        ///< Where joined_group() formats the group it reports.
+    embed_atomic_u32 bound;                       ///< Bit i set = bind[i] is bound; one ctz instead of a scan.
+    embed_atomic_u32 polling;                     ///< 1 during a poll(). A second call then returns at once.
+    UdpBind *slot;                                ///< The entry of the private steps below.
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
@@ -89,14 +89,14 @@ EMBED_STATIC_ASSERT(
 // The region, at its offset in the caller's borrow.
 #define UDP_LISTENER_CTX(w)                                                                                            \
     _Generic((w),                                                                                                      \
-        const uint8_t *: (const struct UdpListenerStorage *)(const void *)((w) + UDP_LISTENER_OFF_CTX),                \
+        const embed_u8 *: (const struct UdpListenerStorage *)(const void *)((w) + UDP_LISTENER_OFF_CTX),               \
         default: (struct UdpListenerStorage *)(void *)((w) + UDP_LISTENER_OFF_CTX))
 
 /** @brief The reply token that a handler gets: the sender, and the port entry of the datagram. */
 typedef struct protocore_udp_peer
 {
     protocore_ip addr;
-    uint16_t port;
+    embed_u16 port;
     UdpBind *bind;
 } protocore_udp_peer;
 
@@ -112,30 +112,30 @@ static embed_bool addr_is_group(const protocore_ip *a)
 }
 
 /** @brief The index of the entry that `UDP_LISTENER_CTX(work)->slot` points at. */
-static embed_word bind_idx(uint8_t *work)
+static embed_word bind_idx(embed_u8 *work)
 {
     return (embed_word)(UDP_LISTENER_CTX(work)->slot - UDP_LISTENER_CTX(work)->bind);
 }
 
 /** @brief The bound-mask bit of entry @p idx. */
-static uint32_t bind_bit(embed_word idx)
+static embed_u32 bind_bit(embed_word idx)
 {
-    return (uint32_t)1u << idx;
+    return (embed_u32)1u << idx;
 }
 
 /** @brief The bound-mask bits of every entry in the pool. */
-static uint32_t bind_all(void)
+static embed_u32 bind_all(void)
 {
-    uint32_t all = 0xFFFFFFFFu;
+    embed_u32 all = 0xFFFFFFFFu;
     if (PROTOCORE_MAX_UDP_LISTENERS < 32)
     {
-        all = ((uint32_t)1u << PROTOCORE_MAX_UDP_LISTENERS) - 1u;
+        all = ((embed_u32)1u << PROTOCORE_MAX_UDP_LISTENERS) - 1u;
     }
     return all;
 }
 
 /** @brief True when entry @p idx has a bound port. */
-static embed_bool bind_used(uint8_t *work, embed_word idx)
+static embed_bool bind_used(embed_u8 *work, embed_word idx)
 {
     return (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &UDP_LISTENER_CTX(work)->bound) &
             bind_bit(idx)) != 0u;
@@ -147,7 +147,7 @@ static embed_bool bind_used(uint8_t *work, embed_word idx)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    uint8_t *span; ///< PROTOCORE_UDP_LISTENER_BORROW persistent bytes
+    embed_u8 *span; ///< PROTOCORE_UDP_LISTENER_BORROW persistent bytes
 } UdpListenerOwnCtx;
 static UdpListenerOwnCtx s_own;
 
@@ -156,25 +156,25 @@ PROTOCORE_POOL_STORAGE(udp_listener_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOC
 LocusCarcerum(udp_listener_span_site, MMGR_MINIMUM_SECURITY(udp_listener_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
-uint8_t *protocore_udp_listener_span(void)
+embed_u8 *protocore_udp_listener_span(void)
 {
-    if (s_own.span == NULL)
+    if (s_own.span == EMBED_NULL)
     {
-        s_own.span = (uint8_t *)protocore_plain_persist_from(&udp_listener_span_site.udp_listener_span_cells,
-                                                             PROTOCORE_UDP_LISTENER_BORROW);
+        s_own.span = (embed_u8 *)protocore_plain_persist_from(&udp_listener_span_site.udp_listener_span_cells,
+                                                              PROTOCORE_UDP_LISTENER_BORROW);
     }
     return s_own.span;
 }
 
-/** @brief Point `UDP_LISTENER_CTX(work)->slot` at the bound entry for ns->port, or NULL. */
-static void find_bind(uint8_t *work)
+/** @brief Point `UDP_LISTENER_CTX(work)->slot` at the bound entry for ns->port, or EMBED_NULL. */
+static void find_bind(embed_u8 *work)
 {
-    uint32_t m =
+    embed_u32 m =
         EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &UDP_LISTENER_CTX(work)->bound) &
         bind_all();
     while (m != 0u)
     {
-        const int32_t i = (int32_t)EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = m);
+        const embed_i32 i = (embed_i32)EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = m);
         if (UDP_LISTENER_CTX(work)->bind[i].port == UdpListenerV.port)
         {
             UDP_LISTENER_CTX(work)->slot = &UDP_LISTENER_CTX(work)->bind[i];
@@ -182,17 +182,17 @@ static void find_bind(uint8_t *work)
         }
         m &= ~bind_bit((embed_word)i);
     }
-    UDP_LISTENER_CTX(work)->slot = NULL;
+    UDP_LISTENER_CTX(work)->slot = EMBED_NULL;
 }
 
-/** @brief Point `UDP_LISTENER_CTX(work)->slot` at the first free entry, or NULL when the pool is full. */
-static void free_bind(uint8_t *work)
+/** @brief Point `UDP_LISTENER_CTX(work)->slot` at the first free entry, or EMBED_NULL when the pool is full. */
+static void free_bind(embed_u8 *work)
 {
-    const uint32_t free_slots =
+    const embed_u32 free_slots =
         ~EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &UDP_LISTENER_CTX(work)->bound) &
         bind_all();
-    const int32_t i = (int32_t)EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = free_slots);
-    UDP_LISTENER_CTX(work)->slot = NULL;
+    const embed_i32 i = (embed_i32)EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = free_slots);
+    UDP_LISTENER_CTX(work)->slot = EMBED_NULL;
     if (i >= 0)
     {
         UDP_LISTENER_CTX(work)->slot = &UDP_LISTENER_CTX(work)->bind[i];
@@ -200,12 +200,12 @@ static void free_bind(uint8_t *work)
 }
 
 /** @brief Reset the ring and handler state of the entry at `UDP_LISTENER_CTX(work)->slot`, and leave it free. */
-static void bind_clear(uint8_t *work)
+static void bind_clear(embed_u8 *work)
 {
     protocore_ip empty = {PROTOCORE_IP_NONE, {0}};
     UDP_LISTENER_CTX(work)->slot->port = 0;
-    UDP_LISTENER_CTX(work)->slot->handler = NULL;
-    UDP_LISTENER_CTX(work)->slot->ctx = NULL;
+    UDP_LISTENER_CTX(work)->slot->handler = EMBED_NULL;
+    UDP_LISTENER_CTX(work)->slot->ctx = EMBED_NULL;
     UDP_LISTENER_CTX(work)->slot->group = empty;
     UDP_LISTENER_CTX(work)->slot->mcast = EMBED_FALSE;
     UDP_LISTENER_CTX(work)->slot->multicast_ttl = 0u;
@@ -230,7 +230,7 @@ typedef struct
     protocore_net_call base;
     protocore_udp_op op;
     UdpBind *b;
-    uint16_t port;
+    embed_u16 port;
     protocore_ip group;
     embed_bool result;
 } protocore_udp_call;
@@ -240,8 +240,8 @@ typedef struct
 static void apply_dscp(const protocore_udp_pcb *pcb)
 {
 #if PROTOCORE_ENABLE_DIFFSERV
-    uint8_t dscp = protocore_diffserv_udp_dscp();
-    if (pcb != NULL && dscp != 0)
+    embed_u8 dscp = protocore_diffserv_udp_dscp();
+    if (pcb != EMBED_NULL && dscp != 0)
     {
         pcb->tos = protocore_tos_with_dscp(pcb->tos, dscp);
     }
@@ -251,7 +251,7 @@ static void apply_dscp(const protocore_udp_pcb *pcb)
 }
 
 // Allocate, copy, send, free. Runs in the stack's thread only.
-static embed_bool wire_send(const protocore_udp_pcb *pcb, const protocore_ip *a, uint16_t port, const uint8_t *data,
+static embed_bool wire_send(const protocore_udp_pcb *pcb, const protocore_ip *a, embed_u16 port, const embed_u8 *data,
                             embed_word len)
 {
     protocore_net_ip dst;
@@ -260,11 +260,11 @@ static embed_bool wire_send(const protocore_udp_pcb *pcb, const protocore_ip *a,
         return EMBED_FALSE; // a family that this stack cannot send to, refused before the code takes a pbuf
     }
     protocore_pbuf *p = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, (embed_u16)len, PROTOCORE_NET_PBUF_RAM);
-    if (p == NULL)
+    if (p == EMBED_NULL)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = (uint8_t *)p->payload, .at = data, .size = len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = (embed_u8 *)p->payload, .at = data, .size = len);
     protocore_net_err e = protocore_net_udp_sendto(pcb, p, &dst, port);
     protocore_net_pbuf_free(p);
     return e == PROTOCORE_NET_OK;
@@ -300,15 +300,15 @@ static void udp_trampoline(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *p,
     }
     // The stack fixes this signature. Thus there is no borrow to take and the module's own span is
     // what the producer's header stage lives in.
-    uint8_t *work = protocore_udp_listener_span();
-    uint8_t *whdr = UDP_LISTENER_CTX(work)->rx_whdr;
+    embed_u8 *work = protocore_udp_listener_span();
+    embed_u8 *whdr = UDP_LISTENER_CTX(work)->rx_whdr;
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = whdr, .cap = PROTOCORE_UDP_DGRAM_HDR);
     protocore_udp_dgram_encode(&w, &d);
     (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &b->ring, .src = whdr, .bytes = PROTOCORE_UDP_DGRAM_HDR);
     // The segments of the chain have tot_len octets together.
-    for (const protocore_pbuf *q = p; q != NULL; q = q->next)
+    for (const protocore_pbuf *q = p; q != EMBED_NULL; q = q->next)
     {
-        (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &b->ring, .src = (const uint8_t *)q->payload,
+        (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &b->ring, .src = (const embed_u8 *)q->payload,
                          .bytes = q->len);
     }
     protocore_net_pbuf_free(p);
@@ -322,7 +322,7 @@ static protocore_net_err udp_do(protocore_net_call *c)
     {
     case UDP_OP_BIND: {
         protocore_udp_pcb *pcb = protocore_net_udp_new();
-        if (pcb != NULL)
+        if (pcb != EMBED_NULL)
         {
             if (protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY, k->port) == PROTOCORE_NET_OK)
             {
@@ -343,7 +343,7 @@ static protocore_net_err udp_do(protocore_net_call *c)
         protocore_net_ip grp;
         (void)protocore_net_addr_from_ip(&k->group, &grp); // a family that the stack does not have fails the join
         protocore_udp_pcb *pcb = protocore_net_udp_new();
-        if (pcb == NULL)
+        if (pcb == EMBED_NULL)
         {
             break;
         }
@@ -390,14 +390,14 @@ static protocore_net_err udp_do(protocore_net_call *c)
             protocore_net_igmp_leave(PROTOCORE_NET_ADDR_ANY4_P, protocore_net_ip_as_v4(&grp));
         }
         protocore_net_udp_remove(k->b->pcb);
-        k->b->pcb = NULL;
+        k->b->pcb = EMBED_NULL;
         k->result = EMBED_TRUE;
 #endif
         break;
     }
     default: // UDP_OP_UNBIND
         protocore_net_udp_remove(k->b->pcb);
-        k->b->pcb = NULL;
+        k->b->pcb = EMBED_NULL;
         k->result = EMBED_TRUE;
         break;
     }
@@ -405,13 +405,13 @@ static protocore_net_err udp_do(protocore_net_call *c)
 }
 
 // Run one marshaled op on the entry at `UDP_LISTENER_CTX(work)->slot`, and report what it set.
-static embed_bool marshal_op(uint8_t *work, protocore_udp_op op, uint16_t port, const protocore_ip *group)
+static embed_bool marshal_op(embed_u8 *work, protocore_udp_op op, embed_u16 port, const protocore_ip *group)
 {
-    protocore_udp_call k = {{0}, UDP_OP_BIND, NULL, 0, {PROTOCORE_IP_NONE, {0}}, EMBED_FALSE};
+    protocore_udp_call k = {{0}, UDP_OP_BIND, EMBED_NULL, 0, {PROTOCORE_IP_NONE, {0}}, EMBED_FALSE};
     k.op = op;
     k.b = UDP_LISTENER_CTX(work)->slot;
     k.port = port;
-    if (group != NULL)
+    if (group != EMBED_NULL)
     {
         k.group = *group;
     }
@@ -421,14 +421,14 @@ static embed_bool marshal_op(uint8_t *work, protocore_udp_op op, uint16_t port, 
 
 // Drop the control block of the stack for the entry at `UDP_LISTENER_CTX(work)->slot`. First leave its group, if it
 // joined one.
-static void unbind_port(uint8_t *work)
+static void unbind_port(embed_u8 *work)
 {
     if (UDP_LISTENER_CTX(work)->slot->mcast)
     {
-        (void)marshal_op(work, UDP_OP_LEAVE_MCAST, 0, NULL);
+        (void)marshal_op(work, UDP_OP_LEAVE_MCAST, 0, EMBED_NULL);
         return;
     }
-    (void)marshal_op(work, UDP_OP_UNBIND, 0, NULL);
+    (void)marshal_op(work, UDP_OP_UNBIND, 0, EMBED_NULL);
 }
 
 // The datagram, carried to the thread of the stack by pointer. The buffer of the caller is the send buffer. Thus the
@@ -438,9 +438,9 @@ typedef struct
     protocore_net_call base;
     UdpBind *b;
     const protocore_ip *dst;
-    const uint8_t *data;
+    const embed_u8 *data;
     embed_word len;
-    uint16_t port;
+    embed_u16 port;
     embed_bool ok;
 } protocore_udp_send_call;
 
@@ -449,7 +449,7 @@ typedef struct
 static protocore_net_err send_do(protocore_net_call *c)
 {
     protocore_udp_send_call *k = (protocore_udp_send_call *)c;
-    if (k->b->pcb == NULL)
+    if (k->b->pcb == EMBED_NULL)
     {
         return PROTOCORE_NET_OK; // unbound: k->ok stays false and the caller still holds its bytes
     }
@@ -460,9 +460,9 @@ static protocore_net_err send_do(protocore_net_call *c)
 
 // Send one datagram out of the entry at `UDP_LISTENER_CTX(work)->slot` to @p a, from the current place of the bytes of
 // the caller.
-static embed_bool send_now(uint8_t *work, const protocore_ip *a, uint16_t port)
+static embed_bool send_now(embed_u8 *work, const protocore_ip *a, embed_u16 port)
 {
-    if (UdpListenerV.send_args.data == NULL || UdpListenerV.send_args.len == 0 ||
+    if (UdpListenerV.send_args.data == EMBED_NULL || UdpListenerV.send_args.len == 0 ||
         UdpListenerV.send_args.len > PROTOCORE_UDP_RX_BUF_SIZE)
     {
         return EMBED_FALSE;
@@ -479,12 +479,12 @@ static embed_bool send_now(uint8_t *work, const protocore_ip *a, uint16_t port)
 // The bodies behind the table
 // ---------------------------------------------------------------------------
 
-void protocore_udp_listener_listen(uint8_t *work)
+void protocore_udp_listener_listen(embed_u8 *work)
 {
     // A port that is already bound binds its own entry again. The call find_bind() can never get to a second entry on
     // one port, and that entry spends one of the two entries of the pool.
     find_bind(work);
-    if (UDP_LISTENER_CTX(work)->slot != NULL)
+    if (UDP_LISTENER_CTX(work)->slot != EMBED_NULL)
     {
         UDP_LISTENER_CTX(work)->slot->handler = UdpListenerV.bind.handler;
         UDP_LISTENER_CTX(work)->slot->ctx = UdpListenerV.bind.handler_ctx;
@@ -492,7 +492,7 @@ void protocore_udp_listener_listen(uint8_t *work)
         return;
     }
     free_bind(work);
-    if (UDP_LISTENER_CTX(work)->slot == NULL)
+    if (UDP_LISTENER_CTX(work)->slot == EMBED_NULL)
     {
         UdpListenerV.ok = EMBED_FALSE; // pool exhausted
         return;
@@ -504,9 +504,9 @@ void protocore_udp_listener_listen(uint8_t *work)
     (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &UDP_LISTENER_CTX(work)->slot->ring,
                      .buf = UDP_LISTENER_CTX(work)->slot->rx, .capacity = PROTOCORE_UDP_RX_RING, .segment_count = 1u);
     UDP_LISTENER_CTX(work)->slot->port = UdpListenerV.port;
-    if (!marshal_op(work, UDP_OP_BIND, UdpListenerV.port, NULL))
+    if (!marshal_op(work, UDP_OP_BIND, UdpListenerV.port, EMBED_NULL))
     {
-        UDP_LISTENER_CTX(work)->slot->handler = NULL;
+        UDP_LISTENER_CTX(work)->slot->handler = EMBED_NULL;
         UdpListenerV.ok = EMBED_FALSE;
         return;
     }
@@ -515,7 +515,7 @@ void protocore_udp_listener_listen(uint8_t *work)
     UdpListenerV.ok = EMBED_TRUE;
 }
 
-void protocore_udp_listener_listen_multicast(uint8_t *work)
+void protocore_udp_listener_listen_multicast(embed_u8 *work)
 {
     protocore_ip group = {PROTOCORE_IP_NONE, {0}};
     UdpListenerV.ok = EMBED_FALSE;
@@ -531,7 +531,7 @@ void protocore_udp_listener_listen_multicast(uint8_t *work)
         return; // a join of a unicast address never delivers, and gives no error
     }
     free_bind(work);
-    if (UDP_LISTENER_CTX(work)->slot == NULL)
+    if (UDP_LISTENER_CTX(work)->slot == EMBED_NULL)
     {
         return;
     }
@@ -544,7 +544,7 @@ void protocore_udp_listener_listen_multicast(uint8_t *work)
     UDP_LISTENER_CTX(work)->slot->port = UdpListenerV.port;
     if (!marshal_op(work, UDP_OP_BIND_MCAST, UdpListenerV.port, &group))
     {
-        UDP_LISTENER_CTX(work)->slot->handler = NULL;
+        UDP_LISTENER_CTX(work)->slot->handler = EMBED_NULL;
         return;
     }
     EMBED_CALL(embed_atomic_u32_table.fetch_or, EmbedAtomicU32FetchOrCfg, .word = &UDP_LISTENER_CTX(work)->bound,
@@ -552,10 +552,10 @@ void protocore_udp_listener_listen_multicast(uint8_t *work)
     UdpListenerV.ok = EMBED_TRUE;
 }
 
-void protocore_udp_listener_leave_multicast(uint8_t *work)
+void protocore_udp_listener_leave_multicast(embed_u8 *work)
 {
     find_bind(work);
-    if (UDP_LISTENER_CTX(work)->slot == NULL || !UDP_LISTENER_CTX(work)->slot->mcast)
+    if (UDP_LISTENER_CTX(work)->slot == EMBED_NULL || !UDP_LISTENER_CTX(work)->slot->mcast)
     {
         UdpListenerV.ok = EMBED_FALSE;
         return;
@@ -565,7 +565,7 @@ void protocore_udp_listener_leave_multicast(uint8_t *work)
     UdpListenerV.ok = EMBED_TRUE;
 }
 
-void protocore_udp_listener_poll(uint8_t *work)
+void protocore_udp_listener_poll(embed_u8 *work)
 {
     // One context at a time drains the rings, because each ring has one consumer and the stage has one payload. The
     // second one is a handler that calls poll() again, or another task.
@@ -586,7 +586,7 @@ void protocore_udp_listener_poll(uint8_t *work)
         while (protocore_udp_dgram_take(&b->ring, UDP_LISTENER_CTX(work)->rx_rhdr, &d, UDP_LISTENER_CTX(work)->rx_stage,
                                         sizeof(UDP_LISTENER_CTX(work)->rx_stage)))
         {
-            if (b->handler != NULL)
+            if (b->handler != EMBED_NULL)
             {
                 protocore_udp_peer peer = {d.addr, d.port, b};
                 b->handler(UDP_LISTENER_CTX(work)->rx_stage, d.len, &peer, b->ctx);
@@ -597,9 +597,9 @@ void protocore_udp_listener_poll(uint8_t *work)
                .value = 0u);
 }
 
-void protocore_udp_listener_reply(uint8_t *work)
+void protocore_udp_listener_reply(embed_u8 *work)
 {
-    if (UdpListenerV.peer_args.peer == NULL)
+    if (UdpListenerV.peer_args.peer == EMBED_NULL)
     {
         UdpListenerV.ok = EMBED_FALSE;
         return;
@@ -608,11 +608,11 @@ void protocore_udp_listener_reply(uint8_t *work)
     UdpListenerV.ok = send_now(work, &UdpListenerV.peer_args.peer->addr, UdpListenerV.peer_args.peer->port);
 }
 
-void protocore_udp_listener_peer_addr(const uint8_t *work)
+void protocore_udp_listener_peer_addr(const embed_u8 *work)
 {
     (void)work;
     UdpListenerV.ok = EMBED_FALSE;
-    if (UdpListenerV.peer_args.peer == NULL || UdpListenerV.peer_args.ip_out == NULL ||
+    if (UdpListenerV.peer_args.peer == EMBED_NULL || UdpListenerV.peer_args.ip_out == EMBED_NULL ||
         UdpListenerV.peer_args.ip_cap < 8u)
     {
         return;
@@ -625,17 +625,17 @@ void protocore_udp_listener_peer_addr(const uint8_t *work)
     {
         return;
     }
-    if (UdpListenerV.peer_args.port_out != NULL)
+    if (UdpListenerV.peer_args.port_out != EMBED_NULL)
     {
         *UdpListenerV.peer_args.port_out = UdpListenerV.peer_args.peer->port;
     }
     UdpListenerV.ok = EMBED_TRUE;
 }
 
-void protocore_udp_listener_sendto(uint8_t *work)
+void protocore_udp_listener_sendto(embed_u8 *work)
 {
     find_bind(work);
-    if (UDP_LISTENER_CTX(work)->slot == NULL || UdpListenerV.send_args.dst == NULL ||
+    if (UDP_LISTENER_CTX(work)->slot == EMBED_NULL || UdpListenerV.send_args.dst == EMBED_NULL ||
         UdpListenerV.send_args.dst->family == PROTOCORE_IP_NONE)
     {
         UdpListenerV.ok = EMBED_FALSE;
@@ -645,10 +645,10 @@ void protocore_udp_listener_sendto(uint8_t *work)
 }
 
 // Close ns->port: leave its group if it joined one, drop the control block, and free the entry.
-void protocore_udp_listener_close(uint8_t *work)
+void protocore_udp_listener_close(embed_u8 *work)
 {
     find_bind(work);
-    if (UDP_LISTENER_CTX(work)->slot == NULL)
+    if (UDP_LISTENER_CTX(work)->slot == EMBED_NULL)
     {
         UdpListenerV.ok = EMBED_FALSE;
         return;
@@ -658,12 +658,12 @@ void protocore_udp_listener_close(uint8_t *work)
     UdpListenerV.ok = EMBED_TRUE;
 }
 
-// The group ns->port joined, formatted, or NULL when the port is unbound or joined none.
-void protocore_udp_listener_joined_group(uint8_t *work)
+// The group ns->port joined, formatted, or EMBED_NULL when the port is unbound or joined none.
+void protocore_udp_listener_joined_group(embed_u8 *work)
 {
-    UdpListenerV.text = NULL;
+    UdpListenerV.text = EMBED_NULL;
     find_bind(work);
-    if (UDP_LISTENER_CTX(work)->slot == NULL || !UDP_LISTENER_CTX(work)->slot->mcast)
+    if (UDP_LISTENER_CTX(work)->slot == EMBED_NULL || !UDP_LISTENER_CTX(work)->slot->mcast)
     {
         return;
     }

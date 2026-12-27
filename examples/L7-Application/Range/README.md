@@ -16,7 +16,7 @@ browser asks for byte ranges as the user moves the position.
 Range support:
 
 ```cpp
-on_http("/data.bin", HTTP_GET, [](uint8_t id, HttpReq *) {
+on_http("/data.bin", HTTP_GET, [](embed_u8 id, HttpReq *) {
     FileServingV.serve_file_args.slot_id = id; // serve_file obeys Range
     FileServingV.serve_file_args.file_sys = protocore_mnt_fs(&LittleFS);
     FileServingV.serve_file_args.fs_path = "/data.bin";
@@ -105,10 +105,10 @@ static void make_demo_file()
     {
         return;
     }
-    uint8_t buf[256];
+    embed_u8 buf[256];
     for (int i = 0; i < 256; i++)
     {
-        buf[i] = (uint8_t)i;
+        buf[i] = (embed_u8)i;
     }
     for (int k = 0; k < 4; k++) // 4 * 256 = 1024 bytes
     {
@@ -140,7 +140,7 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // FileServing.serve_file honors Range automatically when PROTOCORE_ENABLE_RANGE is set.
-    on_http("/data.bin", HTTP_GET, [](uint8_t id, HttpReq *) {
+    on_http("/data.bin", HTTP_GET, [](embed_u8 id, HttpReq *) {
         FileServingV.serve_file_args.slot_id = id;
         FileServingV.serve_file_args.file_sys = protocore_mnt_fs(&LittleFS);
         FileServingV.serve_file_args.fs_path = "/data.bin";
@@ -148,7 +148,7 @@ void setup()
         FileServing.serve_file(protocore_file_serving_span());
     });
 
-    int32_t result = begin_http(80, NULL);
+    embed_i32 result = begin_http(80, EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin() failed (error %d)\n", result);
