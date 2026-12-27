@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`fec3cae`](https://github.com/dstroy0/ProtoCore/commit/fec3caecc7d6dbe9687c9542f419dbe29070fd93))
 - update CHANGELOG.md [skip ci] ([`9ac3bff`](https://github.com/dstroy0/ProtoCore/commit/9ac3bffb37ff7bd6afe9739b794659906ac2c8d5))
 - update CHANGELOG.md [skip ci] ([`0dc91d2`](https://github.com/dstroy0/ProtoCore/commit/0dc91d2e65c158410f1fea335eee051a425f1d47))
 - update CHANGELOG.md [skip ci] ([`46ecd23`](https://github.com/dstroy0/ProtoCore/commit/46ecd23649595689eb3c72b2e8cafc86ba280c54))
@@ -21,6 +22,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The WebSocket client includes the header of MMgr that has the bound of its texts. ([`9cb3635`](https://github.com/dstroy0/ProtoCore/commit/9cb3635ba5e10f56cf6ff5e8239309beec9c8548))
 - The fragment test of the classic ESP32 has the counts of its board profile. ([`429aa10`](https://github.com/dstroy0/ProtoCore/commit/429aa108a2d706e0eb5af9ffc03f997b0b6f0214))
 - The table of the worst case has each formula at the default sizes. ([`f6a9a0a`](https://github.com/dstroy0/ProtoCore/commit/f6a9a0ae99c23b6933162c976a917baf04568759))
 - A test stops where a loop has more turns than its ceiling. ([`f307161`](https://github.com/dstroy0/ProtoCore/commit/f3071613fb3a237cbf05a28f388760150979c447))
@@ -39,6 +41,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`8cba905`](https://github.com/dstroy0/ProtoCore/commit/8cba9059cd7a4f1630301d478119e267bbafa595))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`04c4ed2`](https://github.com/dstroy0/ProtoCore/commit/04c4ed2b039c66dca1caf07244773cf65770bbe4))
 - update the ESP32 build footprint table [skip ci] ([`0aa4643`](https://github.com/dstroy0/ProtoCore/commit/0aa4643706a326f62f09a363880e08d7a2877aaf))
 - update the ESP32 build footprint table [skip ci] ([`a7e2b0f`](https://github.com/dstroy0/ProtoCore/commit/a7e2b0fa1505d68ab240a5b7c5be1c84416b7f02))
