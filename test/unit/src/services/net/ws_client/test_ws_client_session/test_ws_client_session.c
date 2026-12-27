@@ -608,7 +608,11 @@ void test_a_second_connect_ends_the_first_connection(void)
     TEST_ASSERT_TRUE(WsClientV.ok);
 }
 
-void test_the_client_closes(void)
+// RFC 6455 sec 7.1.2: "To _Start the WebSocket Closing Handshake_ with a status code (Section 7.4) /code/ and an
+// optional close reason (Section 7.1.6) /reason/, an endpoint MUST send a Close control frame".
+//
+// RFC 6455 sec 7.1.1: "when a client is instructed to do the same, it SHOULD wait for a TCP Close from the server."
+void test_the_client_closes_after_the_server(void)
 {
     session_up();
     WsClient.close(work());
@@ -616,4 +620,40 @@ void test_the_client_closes(void)
     client_sent(0x88u, EMBED_NULL, 0u);
     WsClient.connected(work());
     TEST_ASSERT_FALSE(WsClientV.ok);
+    WsClientV.msg.text = "late";
+    WsClient.send_text(work());
+    TEST_ASSERT_FALSE_MESSAGE(WsClientV.ok, "no message goes out behind a Close frame");
+
+    // The Close frame of the server gets no second answer, and this end still waits.
+    TEST_ASSERT_FALSE(SERVER_SENDS(0x88, 0x00));
+    TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());
+    TEST_ASSERT_FALSE(host_peer_fin_seen(g_conn));
+    host_peer_close(g_conn);
+    (void)steps();
+    TEST_ASSERT_TRUE(host_peer_fin_seen(g_conn) || host_peer_conn_to(SERVER_PORT) < 0);
+}
+
+// The server never closes. RFC 6455 sec 7.1.1 then lets the client close "after a reasonable amount of time".
+void test_a_server_that_does_not_close_is_closed_after_the_wait(void)
+{
+    session_up();
+    TEST_ASSERT_FALSE(SERVER_SENDS(0x88, 0x00, 'x', 'y'));
+    TEST_ASSERT_FALSE(host_peer_fin_seen(g_conn));
+    set_millis(millis() + PROTOCORE_WS_CLIENT_CLOSE_MS);
+    TEST_ASSERT_FALSE(steps());
+    TEST_ASSERT_TRUE(host_peer_fin_seen(g_conn) || host_peer_conn_to(SERVER_PORT) < 0);
+    WsClient.close(work()); // there is no connection any more
+    WsClient.connected(work());
+    TEST_ASSERT_FALSE(WsClientV.ok);
+}
+
+// A message that the server sent ahead of its Close frame still comes to the sink after the client asked to close.
+void test_a_message_on_its_way_arrives_while_the_client_closes(void)
+{
+    session_up();
+    WsClient.close(work());
+    host_peer_pump();
+    TEST_ASSERT_FALSE(SERVER_SENDS(0x81, 0x02, 'h', 'i', 0x88, 0x00));
+    TEST_ASSERT_EQUAL_UINT(1u, g_messages);
+    TEST_ASSERT_EQUAL_MEMORY("hi", g_payload, 2u);
 }

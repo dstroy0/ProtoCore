@@ -68,15 +68,15 @@ CI does that each night. A loop that no test enters has no check.
 
 | What                         | Count |
 | ---------------------------- | ----- |
-| Entries of the library       | 2801  |
-| With a formula               | 2775  |
+| Entries of the library       | 2807  |
+| With a formula               | 2781  |
 | Open                         | 26    |
-| Ceilings that a person wrote | 423   |
+| Ceilings that a person wrote | 425   |
 
 | Class of a loop | Loops of `src/` |
 | --------------- | --------------- |
-| `define`        | 403             |
-| `constant`      | 231             |
+| `define`        | 406             |
+| `constant`      | 232             |
 | `clock`         | 7               |
 | `table`         | 19              |
 | `packet`        | 320             |
@@ -87,9 +87,9 @@ CI does that each night. A loop that no test enters has no check.
 | Wait                                                               | Limit in milliseconds       | Reason                                                               |
 | ------------------------------------------------------------------ | --------------------------- | -------------------------------------------------------------------- |
 | `server/clock/clock.h:protocore_delay_us:1`                        | `(us/1000+1)`               | the caller gives the microseconds                                    |
-| `services/net/smtp/smtp.c:plain_recv:1`                            | `PROTOCORE_SMTP_TIMEOUT_MS` | each wait for a reply has this limit                                 |
 | `services/net/smtp/smtp.c:protocore_smtp_send:1`                   | `PROTOCORE_SMTP_TIMEOUT_MS` | the lookup of the name has this limit                                |
-| `services/net/smtp/smtp.c:protocore_smtp_send:2`                   | `PROTOCORE_SMTP_TIMEOUT_MS` | the connect has the same limit as the lookup before it               |
+| `services/net/smtp/smtp.c:wire_recv:1`                             | `PROTOCORE_SMTP_TIMEOUT_MS` | each wait for a reply has this limit                                 |
+| `services/net/smtp/smtp.c:wire_up:1`                               | `PROTOCORE_SMTP_TIMEOUT_MS` | the connect and the handshake have this limit                        |
 | `services/net/ws_client/ws_client.c:protocore_ws_client_connect:1` | `WSC_CONNECT_TIMEOUT_MS`    | the lookup of the name has this limit                                |
 | `services/net/ws_client/ws_client.c:protocore_ws_client_connect:2` | `WSC_CONNECT_TIMEOUT_MS`    | the connect has the same limit as the lookup before it               |
 | `services/net/ws_client/ws_client.c:protocore_ws_client_connect:3` | `WSC_CONNECT_TIMEOUT_MS`    | the answer of the server has the same limit as the connect before it |

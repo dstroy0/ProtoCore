@@ -111,7 +111,9 @@ struct WsClientStorage
     embed_word msg_len;          ///< how much of it is filled
     embed_u8 msg_op;             ///< the opcode the first fragment carried
     embed_bool fragmented;       ///< a message has its first fragment and not its last one
-    embed_bool ended;            ///< a Close frame went out, and no frame of the server counts behind it
+    embed_bool ended;            ///< no frame of the server counts any more
+    embed_bool closing;          ///< a Close frame went out, and this end waits for the end of the server
+    embed_u32 closing_ms;        ///< when that wait began
 };
 
 #endif // PROTOCORE_HAS_NET_STACK
@@ -625,6 +627,13 @@ void protocore_ws_client_parse_frame(const embed_u8 *work)
 // ---------------------------------------------------------------------------
 #if PROTOCORE_HAS_NET_STACK
 
+// The time now. Clock.ms alone is the time of the last reading.
+static embed_u32 now_ms(void)
+{
+    Clock.millis(Clock.internal);
+    return Clock.ms;
+}
+
 static embed_word ring_avail(embed_u8 *work)
 {
     return (WS_CLIENT_CTX(work)->rx_head + WSC_RING_SIZE - WS_CLIENT_CTX(work)->rx_tail) & WSC_RING_MASK;
@@ -742,10 +751,13 @@ static embed_bool ws_emit_frame(embed_u8 *work, embed_u8 opcode, const embed_u8 
     return n != 0 && ws_tx(work, WS_CLIENT_CTX(work)->tx, n);
 }
 
-// RFC 6455 sec 7.1.1: close the WebSocket connection - end the TLS session, then the transport slot.
+// Close the transport, and the TLS session with it.
 //
 // RFC 6455 sec 5.5.1: "After both sending and receiving a Close message, an endpoint considers the WebSocket connection
 // closed and MUST close the underlying TCP connection."
+//
+// RFC 6455 sec 7.1.1: "An endpoint SHOULD use a method that cleanly closes the TCP connection, as well as the TLS
+// session, if applicable, discarding any trailing bytes that may have been received."
 static void ws_close_transport(embed_u8 *work)
 {
     if (WS_CLIENT_CTX(work)->cid >= 0)
@@ -755,14 +767,26 @@ static void ws_close_transport(embed_u8 *work)
     }
     WS_CLIENT_CTX(work)->cid = -1;
     WS_CLIENT_CTX(work)->established = EMBED_FALSE;
+    WS_CLIENT_CTX(work)->closing = EMBED_FALSE;
 }
 
-// Sends a Close frame, and takes no more frames. The caller of the loop then closes the transport.
-static void ws_end(embed_u8 *work, const embed_u8 *body, embed_word length)
+// Sends a Close frame, and starts the wait for the server. The application sends nothing behind it.
+static void ws_send_close(embed_u8 *work, const embed_u8 *body, embed_word length)
 {
     ws_emit_frame(work, (embed_u8)WSC_OP_CLOSE, body, length);
+    WS_CLIENT_CTX(work)->established = EMBED_FALSE;
+    WS_CLIENT_CTX(work)->closing = EMBED_TRUE;
+    WS_CLIENT_CTX(work)->closing_ms = now_ms();
+}
+
+// Sends a Close frame, and takes no more frames.
+static void ws_end(embed_u8 *work, const embed_u8 *body, embed_word length)
+{
     WS_CLIENT_CTX(work)->ended = EMBED_TRUE;
-    WS_CLIENT_CTX(work)->closed = EMBED_TRUE;
+    if (!WS_CLIENT_CTX(work)->closing)
+    {
+        ws_send_close(work, body, length);
+    }
 }
 
 // RFC 6455 sec 7.1.7: "An endpoint MUST NOT continue to attempt to process data (including a responding Close frame)
@@ -925,7 +949,7 @@ static void ws_handle_frame(embed_u8 *work, embed_u8 opcode, embed_bool fin, con
     }
     if (opcode == (embed_u8)WSC_OP_PING)
     {
-        ws_emit_frame(work, (embed_u8)WSC_OP_PONG, payload, length);
+        ws_emit_frame(work, (embed_u8)WSC_OP_PONG, payload, length); // it sends nothing behind a Close frame
         return;
     }
     if (is_control(opcode))
@@ -959,7 +983,7 @@ static void ws_handle_frame(embed_u8 *work, embed_u8 opcode, embed_bool fin, con
 static void ws_process_rx(embed_u8 *work)
 {
     ws_pump(work);
-    while (WS_CLIENT_CTX(work)->established && !WS_CLIENT_CTX(work)->ended)
+    while (WS_CLIENT_CTX(work)->cid >= 0 && !WS_CLIENT_CTX(work)->ended)
     {
         const embed_word avail = ring_avail(work);
         // A frame header is at most WSC_FRAME_HDR_MAX octets. Thus peeking that many is enough to
@@ -1003,13 +1027,6 @@ void protocore_ws_client_on_message(embed_u8 *work)
     WS_CLIENT_CTX(work)->on_message = WsClientV.msg.on_message;
 }
 
-// The time now. Clock.ms alone is the time of the last reading.
-static embed_u32 now_ms(void)
-{
-    Clock.millis(Clock.internal);
-    return Clock.ms;
-}
-
 // RFC 6455 sec 4.1: dial /host/ and /port/, raise TLS when /secure/ is set, send the client's
 // opening handshake and verify the server's. The connection is established when that verifies.
 //
@@ -1051,8 +1068,12 @@ void protocore_ws_client_connect(embed_u8 *work)
     {
         return;
     }
-    // One connection at a time. A new one ends the connection that is open.
-    protocore_ws_client_close(work);
+    // One connection at a time. A new one ends the connection that is open, with no wait for its server.
+    if (WS_CLIENT_CTX(work)->established)
+    {
+        ws_send_close(work, EMBED_NULL, 0u);
+    }
+    ws_close_transport(work);
     WsClientV.ok = EMBED_FALSE;
     WS_CLIENT_CTX(work)->rx_head = 0;
     WS_CLIENT_CTX(work)->rx_tail = 0;
@@ -1061,6 +1082,7 @@ void protocore_ws_client_connect(embed_u8 *work)
     WS_CLIENT_CTX(work)->msg_len = 0;
     WS_CLIENT_CTX(work)->fragmented = EMBED_FALSE;
     WS_CLIENT_CTX(work)->ended = EMBED_FALSE;
+    WS_CLIENT_CTX(work)->closing = EMBED_FALSE;
 
     const embed_u32 began = now_ms();
 
@@ -1199,12 +1221,19 @@ void protocore_ws_client_send_binary(embed_u8 *work)
 void protocore_ws_client_loop(embed_u8 *work)
 {
     WsClientV.ok = EMBED_FALSE;
-    if (!WS_CLIENT_CTX(work)->established)
+    if (WS_CLIENT_CTX(work)->cid < 0)
     {
         return;
     }
     ws_process_rx(work);
-    if (WS_CLIENT_CTX(work)->closed)
+    if (WS_CLIENT_CTX(work)->ended)
+    {
+        ring_advance(work, ring_avail(work)); // The octets behind the last frame have no use.
+    }
+    const embed_bool too_long =
+        (embed_bool)(WS_CLIENT_CTX(work)->closing &&
+                     now_ms() - WS_CLIENT_CTX(work)->closing_ms >= PROTOCORE_WS_CLIENT_CLOSE_MS);
+    if (WS_CLIENT_CTX(work)->closed || too_long)
     {
         ws_close_transport(work);
     }
@@ -1216,14 +1245,22 @@ void protocore_ws_client_connected(embed_u8 *work)
     WsClientV.ok = WS_CLIENT_CTX(work)->established;
 }
 
-// RFC 6455 sec 5.5.1 then sec 7.1.1: send a Close frame, then close the WebSocket connection.
+// RFC 6455 sec 7.1.2: "To _Start the WebSocket Closing Handshake_ with a status code (Section 7.4) /code/ and an
+// optional close reason (Section 7.1.6) /reason/, an endpoint MUST send a Close control frame".
+//
+// RFC 6455 sec 7.1.1: "when a client is instructed to do the same, it SHOULD wait for a TCP Close from the server." The
+// loop does that wait, and PROTOCORE_WS_CLIENT_CLOSE_MS is its limit.
 void protocore_ws_client_close(embed_u8 *work)
 {
     if (WS_CLIENT_CTX(work)->established)
     {
-        ws_emit_frame(work, (embed_u8)WSC_OP_CLOSE, EMBED_NULL, 0);
+        ws_send_close(work, EMBED_NULL, 0u);
+        return;
     }
-    ws_close_transport(work);
+    if (!WS_CLIENT_CTX(work)->closing)
+    {
+        ws_close_transport(work);
+    }
 }
 
 #else // no network stack: the codec stands alone and the connection calls answer no

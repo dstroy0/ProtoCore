@@ -2350,6 +2350,11 @@
 #define PROTOCORE_WS_CLIENT_BUF_SIZE 1024
 #endif
 
+/** @brief The time (ms) that the WebSocket client waits for the server to close the connection (RFC 6455 sec 7.1.1). */
+#ifndef PROTOCORE_WS_CLIENT_CLOSE_MS
+#define PROTOCORE_WS_CLIENT_CLOSE_MS 2000
+#endif
+
 // Each feature that dials out goes through the single TCP client, and has no private copy of the connect-and-drain
 // pattern. Thus each of these features needs that client in the build.
 

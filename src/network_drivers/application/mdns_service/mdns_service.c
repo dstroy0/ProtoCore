@@ -147,6 +147,12 @@ void protocore_mdns_service_add_service(embed_u8 *work)
 #define PROTOCORE_MDNS_TTL_HOST 120u
 #define PROTOCORE_MDNS_TTL_SVC 4500u
 
+/** @brief The longest TTL in the answer to a simple resolver, in seconds (RFC 6762 sec 6.7). */
+#define MDNS_LEGACY_TTL_S 10u
+
+/** @brief The octets of a DNS message header (RFC 1035 sec 4.1.1). */
+#define MDNS_HEADER_LEN 12u
+
 /** @brief The name every DNS-SD browser walks to enumerate what a host offers (RFC 6763 sec 9). */
 #define PROTOCORE_MDNS_ENUM_NAME "_services._dns-sd._udp.local"
 
@@ -188,6 +194,8 @@ typedef struct
     mmgr_span qname;     ///< the name of the question
     mmgr_span svc_name;  ///< "<type>.<proto>.local"
     mmgr_span inst_name; ///< "<host>.<type>.<proto>.local"
+    embed_bool legacy;   ///< the answer goes to a simple resolver (RFC 6762 sec 6.7)
+    embed_bool cut;      ///< a record did not fit the answer
 } MdnsCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -335,10 +343,24 @@ static embed_bool name_is_sound(embed_u8 *work, const char *a, const char *b)
     return (embed_bool)(DnsWireV.n != 0);
 }
 
+// RFC 6762 sec 6.7: "the cache-flush bit described in Section 10.2, "Announcements to Flush Outdated Cache Entries",
+// MUST NOT be set in legacy unicast responses."
+static embed_u16 class_of(const embed_u8 *work, embed_u16 cls)
+{
+    return MDNS_SERVICE_CTX(work)->legacy ? PROTOCORE_MDNS_C_IN : cls;
+}
+
+// RFC 6762 sec 6.7: "The resource record TTL given in a legacy unicast response SHOULD NOT be greater than ten
+// seconds".
+static embed_u32 ttl_of(const embed_u8 *work, embed_u32 ttl)
+{
+    return (MDNS_SERVICE_CTX(work)->legacy && ttl > MDNS_LEGACY_TTL_S) ? MDNS_LEGACY_TTL_S : ttl;
+}
+
 // Write one resource record: the owner name, then type / class / ttl / rdlength / rdata. False when
 // the record does not fit the rest of the buffer.
-static embed_bool rr_put(embed_u8 *out, embed_word cap, embed_word *n, const char *owner, embed_u16 type, embed_u16 cls,
-                         embed_u32 ttl, const embed_u8 *rdata, embed_word rdlen)
+static embed_bool rr_write(embed_u8 *out, embed_word cap, embed_word *n, const char *owner, embed_u16 type,
+                           embed_u16 cls, embed_u32 ttl, const embed_u8 *rdata, embed_word rdlen)
 {
     embed_word p = *n;
     DnsWireV.text.dotted = owner;
@@ -381,6 +403,19 @@ static embed_bool rr_put(embed_u8 *out, embed_word cap, embed_word *n, const cha
     return EMBED_TRUE;
 }
 
+// Append one record to the answer, in the form that its reader needs. The result is the count of the records.
+static embed_u16 rr_put(embed_u8 *work, embed_word *n, const char *owner, embed_u16 type, embed_u16 cls, embed_u32 ttl,
+                        const embed_u8 *rdata, embed_word rdlen)
+{
+    MdnsCtx *const ctx = MDNS_SERVICE_CTX(work);
+    if (!rr_write(ctx->tx.buf, ctx->tx.cap, n, owner, type, class_of(work, cls), ttl_of(work, ttl), rdata, rdlen))
+    {
+        ctx->cut = EMBED_TRUE;
+        return 0u;
+    }
+    return 1u;
+}
+
 // The A record for this host, when the interface has an address to advertise. A responder with no
 // address does not answer, because 0.0.0.0 names no host.
 static embed_u16 put_a(embed_u8 *work, embed_word *n)
@@ -393,13 +428,8 @@ static embed_u16 put_a(embed_u8 *work, embed_word *n)
     }
     EMBED_CALL(proxim.read, ProximusCfg, .dst = MDNS_SERVICE_CTX(work)->rd.buf, .at = &ip,
                .size = 4); // network order already, as the stack keeps it
-    if (!rr_put(MDNS_SERVICE_CTX(work)->tx.buf, MDNS_SERVICE_CTX(work)->tx.cap, n,
-                mdns_str(MDNS_SERVICE_CTX(work)->fqdn), PROTOCORE_MDNS_T_A, PROTOCORE_MDNS_C_FLUSH,
-                PROTOCORE_MDNS_TTL_HOST, MDNS_SERVICE_CTX(work)->rd.buf, 4))
-    {
-        return 0;
-    }
-    return 1;
+    return rr_put(work, n, mdns_str(MDNS_SERVICE_CTX(work)->fqdn), PROTOCORE_MDNS_T_A, PROTOCORE_MDNS_C_FLUSH,
+                  PROTOCORE_MDNS_TTL_HOST, MDNS_SERVICE_CTX(work)->rd.buf, 4);
 }
 
 // SRV: priority, weight, port, then the target host name (RFC 2782).
@@ -417,13 +447,8 @@ static embed_u16 put_srv(embed_u8 *work, const MdnsSvc *s, embed_word *n)
     DnsWireV.text.out_cap = MDNS_SERVICE_CTX(work)->rd.cap - 6;
     DnsWire.encode(work); // begin() proved that this name goes on the wire
     embed_word w = DnsWireV.n;
-    if (!rr_put(MDNS_SERVICE_CTX(work)->tx.buf, MDNS_SERVICE_CTX(work)->tx.cap, n,
-                mdns_str(MDNS_SERVICE_CTX(work)->inst_name), PROTOCORE_MDNS_T_SRV, PROTOCORE_MDNS_C_FLUSH,
-                PROTOCORE_MDNS_TTL_HOST, rd, 6 + w))
-    {
-        return 0;
-    }
-    return 1;
+    return rr_put(work, n, mdns_str(MDNS_SERVICE_CTX(work)->inst_name), PROTOCORE_MDNS_T_SRV, PROTOCORE_MDNS_C_FLUSH,
+                  PROTOCORE_MDNS_TTL_HOST, rd, 6 + w);
 }
 
 // TXT: the packed key=value strings, or one empty string where the service has none. The data of a DNS-SD TXT always
@@ -438,13 +463,8 @@ static embed_u16 put_txt(embed_u8 *work, embed_word *n)
         rd = MDNS_SERVICE_CTX(work)->rd.buf;
         rdlen = 1;
     }
-    if (!rr_put(MDNS_SERVICE_CTX(work)->tx.buf, MDNS_SERVICE_CTX(work)->tx.cap, n,
-                mdns_str(MDNS_SERVICE_CTX(work)->inst_name), PROTOCORE_MDNS_T_TXT, PROTOCORE_MDNS_C_FLUSH,
-                PROTOCORE_MDNS_TTL_SVC, rd, rdlen))
-    {
-        return 0;
-    }
-    return 1;
+    return rr_put(work, n, mdns_str(MDNS_SERVICE_CTX(work)->inst_name), PROTOCORE_MDNS_T_TXT, PROTOCORE_MDNS_C_FLUSH,
+                  PROTOCORE_MDNS_TTL_SVC, rd, rdlen);
 }
 
 // A PTR whose rdata is one name.
@@ -455,12 +475,8 @@ static embed_u16 put_ptr(embed_u8 *work, const char *owner, const char *target, 
     DnsWireV.text.out_cap = MDNS_SERVICE_CTX(work)->rd.cap;
     DnsWire.encode(work); // begin() and add_service() proved each part of this name
     embed_word w = DnsWireV.n;
-    if (!rr_put(MDNS_SERVICE_CTX(work)->tx.buf, MDNS_SERVICE_CTX(work)->tx.cap, n, owner, PROTOCORE_MDNS_T_PTR,
-                PROTOCORE_MDNS_C_IN, PROTOCORE_MDNS_TTL_SVC, MDNS_SERVICE_CTX(work)->rd.buf, w))
-    {
-        return 0;
-    }
-    return 1;
+    return rr_put(work, n, owner, PROTOCORE_MDNS_T_PTR, PROTOCORE_MDNS_C_IN, PROTOCORE_MDNS_TTL_SVC,
+                  MDNS_SERVICE_CTX(work)->rd.buf, w);
 }
 
 // True when a question of @p qtype asks for @p want.
@@ -525,8 +541,94 @@ static embed_u16 answer_for(embed_u8 *work, const char *qname, embed_u16 qtype, 
     return added;
 }
 
-// Answer each question the query carries. A response goes back to the group and not to the
-// sender. Thus every resolver on the link updates its cache from it (RFC 6762 sec 6).
+// Read the question at @p off into the qname buffer. The result is the offset of the next question, or 0 for a question
+// that is not whole. After a malformed question, nothing tells where the next one starts.
+static embed_word question_read(embed_u8 *work, const embed_u8 *data, embed_word len, embed_word off, embed_u16 *qtype,
+                                embed_u16 *qclass)
+{
+    DnsWireV.msg.pkt = data;
+    DnsWireV.msg.len = len;
+    DnsWireV.msg.off = off;
+    DnsWireV.msg.out = mdns_str(MDNS_SERVICE_CTX(work)->qname);
+    DnsWireV.msg.out_cap = MDNS_SERVICE_CTX(work)->qname.cap;
+    DnsWireV.msg.allow_ptr = EMBED_TRUE;
+    DnsWire.decode(work);
+    const embed_word at = DnsWireV.next;
+    if (!DnsWireV.ok || at + 4 > len)
+    {
+        return 0u;
+    }
+    *qtype = (embed_u16)(((embed_u16)data[at] << 8) | data[at + 1]);
+    // RFC 6762 sec 5.4: the top bit of the class asks for a unicast answer, and it is not a part of the class.
+    *qclass = (embed_u16)((((embed_u16)data[at + 2] << 8) | data[at + 3]) & 0x7FFFu);
+    return at + 4u;
+}
+
+// The offset behind the @p count questions of the query, or 0 when one of them is malformed.
+static embed_word questions_end(embed_u8 *work, const embed_u8 *data, embed_word len, embed_u16 count)
+{
+    embed_word off = MDNS_HEADER_LEN;
+    for (embed_u16 q = 0; q < count && off != 0u; q++)
+    {
+        embed_u16 qtype = 0u;
+        embed_u16 qclass = 0u;
+        off = question_read(work, data, len, off, &qtype, &qclass);
+    }
+    return off;
+}
+
+// Write the head of the answer. The result is its length, or 0 when the answer has no room for it. A multicast answer
+// has no id and repeats no question. It sets QR and AA (RFC 6762 sec 18).
+//
+// RFC 6762 sec 6.7: "This unicast response MUST be a conventional unicast response as would be generated by a
+// conventional Unicast DNS server; for example, it MUST repeat the query ID and the question given in the query
+// message." The question stays at its offset. Thus a compression pointer in it is still right.
+static embed_word response_head(embed_u8 *work, const embed_u8 *data, embed_word questions)
+{
+    embed_u8 *const tx = MDNS_SERVICE_CTX(work)->tx.buf;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = tx, .val = 0u, .bytes = MDNS_HEADER_LEN);
+    tx[2] = 0x84u;
+    if (!MDNS_SERVICE_CTX(work)->legacy)
+    {
+        return MDNS_HEADER_LEN;
+    }
+    if (questions > MDNS_SERVICE_CTX(work)->tx.cap)
+    {
+        return 0u;
+    }
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = tx, .at = data, .size = questions);
+    tx[2] = (embed_u8)(0x84u | (data[2] & 0x01u)); // QR and AA, and the RD of the query (RFC 1035 sec 4.1.1)
+    tx[3] = 0u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = tx + 6, .val = 0u, .bytes = MDNS_HEADER_LEN - 6u);
+    return questions;
+}
+
+// Send the answer. It goes to the group. Thus every resolver on the link updates its cache from it (RFC 6762 sec 6).
+//
+// RFC 6762 sec 6.7: "In this case, the Multicast DNS responder MUST send a UDP response directly back to the querier,
+// via unicast, to the query packet's source IP address and port."
+static void response_send(embed_u8 *work, const struct protocore_udp_peer *peer, embed_word n)
+{
+    UdpListenerV.send_args.data = MDNS_SERVICE_CTX(work)->tx.buf;
+    UdpListenerV.send_args.len = n;
+    if (MDNS_SERVICE_CTX(work)->legacy)
+    {
+        UdpListenerV.peer_args.peer = peer;
+        UdpListener.reply(protocore_udp_listener_span());
+        return;
+    }
+    protocore_ip group = {PROTOCORE_IP_NONE, {0}};
+    IpV.args.text = PROTOCORE_MDNS_GROUP;
+    IpV.args.out = &group;
+    Ip.parse(work);
+    UdpListenerV.port = PROTOCORE_MDNS_PORT;
+    UdpListenerV.send_args.dst = &group;
+    UdpListenerV.send_args.dst_port = PROTOCORE_MDNS_PORT;
+    UdpListener.sendto(protocore_udp_listener_span());
+}
+
+// Answer each question the query carries. RFC 6762 sec 6.7: a query from a port other than 5353 comes from a simple
+// resolver, which does not read the group.
 static void mdns_udp_handler(const embed_u8 *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
@@ -534,8 +636,7 @@ static void mdns_udp_handler(const embed_u8 *data, embed_word len, const struct 
     embed_u8 *work = protocore_mdns_service_span();
 
     (void)ctx;
-    (void)peer;
-    if (len < 12)
+    if (len < MDNS_HEADER_LEN)
     {
         return;
     }
@@ -544,40 +645,28 @@ static void mdns_udp_handler(const embed_u8 *data, embed_word len, const struct 
         return; // This is a response, and this responder has no cache.
     }
     const embed_u16 qd = (embed_u16)(((embed_u16)data[4] << 8) | data[5]);
-
-    // The response header: no id to echo, no questions repeated, QR and AA set (RFC 6762 sec 18).
-    embed_u8 *tx = MDNS_SERVICE_CTX(work)->tx.buf;
-    for (embed_word i = 0; i < 12; i++)
+    embed_u16 port = 0u;
+    UdpListenerV.peer_args.peer = peer;
+    UdpListenerV.peer_args.ip_out = (char *)MDNS_SERVICE_CTX(work)->rd.buf; // the text has no use here
+    UdpListenerV.peer_args.ip_cap = MDNS_SERVICE_CTX(work)->rd.cap;
+    UdpListenerV.peer_args.port_out = &port;
+    UdpListener.peer_addr(protocore_udp_listener_span());
+    MDNS_SERVICE_CTX(work)->legacy = (embed_bool)(port != PROTOCORE_MDNS_PORT);
+    MDNS_SERVICE_CTX(work)->cut = EMBED_FALSE;
+    const embed_word questions = questions_end(work, data, len, qd);
+    embed_word n = questions != 0u ? response_head(work, data, questions) : 0u;
+    if (n == 0u)
     {
-        tx[i] = 0;
+        return;
     }
-    tx[2] = 0x84;
-    embed_word n = 12;
 
     embed_u16 an = 0;
-    embed_word off = 12;
+    embed_word off = MDNS_HEADER_LEN;
     for (embed_u16 q = 0; q < qd; q++)
     {
-        DnsWireV.msg.pkt = data;
-        DnsWireV.msg.len = len;
-        DnsWireV.msg.off = off;
-        DnsWireV.msg.out = mdns_str(MDNS_SERVICE_CTX(work)->qname);
-        DnsWireV.msg.out_cap = MDNS_SERVICE_CTX(work)->qname.cap;
-        DnsWireV.msg.allow_ptr = EMBED_TRUE;
-        DnsWire.decode(protocore_mdns_service_span());
-        if (!DnsWireV.ok)
-        {
-            return; // After a malformed question, nothing tells where the next one starts.
-        }
-        off = DnsWireV.next;
-        if (off + 4 > len)
-        {
-            return;
-        }
-        const embed_u16 qtype = (embed_u16)(((embed_u16)data[off] << 8) | data[off + 1]);
-        // RFC 6762 sec 5.4: the top bit of the class asks for a unicast answer, and it is not a part of the class.
-        const embed_u16 qclass = (embed_u16)((((embed_u16)data[off + 2] << 8) | data[off + 3]) & 0x7FFFu);
-        off += 4;
+        embed_u16 qtype = 0u;
+        embed_u16 qclass = 0u;
+        off = question_read(work, data, len, off, &qtype, &qclass);
         if (qclass == PROTOCORE_MDNS_C_IN || qclass == PROTOCORE_MDNS_C_ANY)
         {
             an += answer_for(work, mdns_str(MDNS_SERVICE_CTX(work)->qname), qtype, &n);
@@ -587,19 +676,14 @@ static void mdns_udp_handler(const embed_u8 *data, embed_word len, const struct 
     {
         return; // No question names a record of this host.
     }
+    embed_u8 *const tx = MDNS_SERVICE_CTX(work)->tx.buf;
     tx[6] = (embed_u8)(an >> 8);
     tx[7] = (embed_u8)an;
-
-    protocore_ip group = {PROTOCORE_IP_NONE, {0}};
-    IpV.args.text = PROTOCORE_MDNS_GROUP;
-    IpV.args.out = &group;
-    Ip.parse(protocore_mdns_service_span());
-    UdpListenerV.port = PROTOCORE_MDNS_PORT;
-    UdpListenerV.send_args.dst = &group;
-    UdpListenerV.send_args.dst_port = PROTOCORE_MDNS_PORT;
-    UdpListenerV.send_args.data = tx;
-    UdpListenerV.send_args.len = n;
-    UdpListener.sendto(protocore_udp_listener_span());
+    if (MDNS_SERVICE_CTX(work)->legacy && MDNS_SERVICE_CTX(work)->cut)
+    {
+        tx[2] |= 0x02u; // TC: a conventional server tells that records are absent (RFC 1035 sec 4.1.1)
+    }
+    response_send(work, peer, n);
 }
 
 // Copy @p src into the field @p dst of PROTOCORE_MDNS_LABEL_MAX octets. name_is_sound() proved that it fits whole.

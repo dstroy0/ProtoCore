@@ -3179,6 +3179,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_WORKER_TASK_PRIORITY` | `5` | FreeRTOS priority for each server worker task (ESP32). |
 | `PROTOCORE_WS_CLIENT_BORROW` | `4608u` | The three rings of the WebSocket client: received octets, the assembled packet, and the queue to send. |
 | `PROTOCORE_WS_CLIENT_BUF_SIZE` | `1024` | WebSocket client send/receive buffer size in bytes (bounds one frame). |
+| `PROTOCORE_WS_CLIENT_CLOSE_MS` | `2000` | The time (ms) that the WebSocket client waits for the server to close the connection (RFC 6455 sec 7.1.1). |
 | `PROTOCORE_WS_FRAG_SIZE` | `0` | WebSocket outbound fragmentation size (RFC 6455 sec 5.4), in payload bytes. |
 | `PROTOCORE_ZIGBEE_MAX_DATA` | `128` | Max ASH payload bytes (an EZSP frame; the ASH data field caps near 128). |
 | `PROTOCORE_ZWAVE_MAX_DATA` | `64` | Reject a Z-Wave frame whose declared length exceeds this data cap (sanity). |

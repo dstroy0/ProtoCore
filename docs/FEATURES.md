@@ -2489,7 +2489,10 @@ Thus the meter values can go to Wi-Fi. See `src/services/fieldbus/mbus/mbus.h`.
 
 `PROTOCORE_ENABLE_MDNS`
 
-The mDNS / DNS-SD announcement (`name.local` + `_http._tcp`) through ESPmDNS.
+The mDNS / DNS-SD responder (`name.local` + `_http._tcp`), in `network_drivers/application/mdns_service`. It gives
+the A, SRV, TXT and PTR records of the device to the multicast group. A simple resolver sends its query from a
+port other than 5353. It gets a conventional unicast answer, with its query ID and its question (RFC 6762 sec
+6.7). The host test is `native_mdns_service`.
 
 ## MELSEC
 
@@ -5488,8 +5491,9 @@ endpoint. That needs `PROTOCORE_ENABLE_TLS_CLIENT` and a server that you trust (
 [TLS Client](#tls-client)).
 
 It does the client handshake of RFC 6455 (Sec-WebSocket-Key/Accept). It sends masked text and binary
-frames, and it gets the frames of the server through a callback. It is for a stream to a cloud dashboard,
-or for control in both directions. A host test can cover the frame and handshake codec.
+frames, and it gets the frames of the server through a callback. `WsClient.close` sends a Close frame. The loop
+then waits for the server to close the connection, for `PROTOCORE_WS_CLIENT_CLOSE_MS` at most. The client is for
+a stream to a cloud dashboard, or for control in both directions. A host test can cover the frame and handshake codec.
 
 ## WS Deflate
 

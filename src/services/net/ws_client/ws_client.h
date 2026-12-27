@@ -165,7 +165,8 @@ typedef struct
  * @var WsClientNs::connected
  *                             true while the WebSocket connection is established
  * @var WsClientNs::close
- * Send a Close frame and then Close the WebSocket Connection (RFC 6455 sec 5.5.1, sec 7.1.1).
+ * Send a Close frame (RFC 6455 sec 5.5.1). The loop then waits for the server to close the connection
+ * (sec 7.1.1), for PROTOCORE_WS_CLIENT_CLOSE_MS at most. Thus call the loop after it too.
  */
 typedef struct
 {
